@@ -260,6 +260,7 @@ export function PlayersDirectoryTable({
               <PlayerIdentityLink
                 uuid={row.uuid}
                 name={row.name}
+                skinHash={row.skinHash}
                 nickname={row.nickname}
               />
             </th>

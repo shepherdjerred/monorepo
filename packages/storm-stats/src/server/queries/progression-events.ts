@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import { type SkinHashLookup, loadSkinHashLookup } from "./skin-hashes.ts";
 import type { ProgressionOverviewResponse } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
 import {
   AdvancementNamespaceSchema,
@@ -28,6 +29,69 @@ export function parseShardOutcome(raw: string): ShardOutcome {
   return parsed.success ? parsed.data : "failed";
 }
 
+export type ShardEventRow = {
+  readonly event_id: string;
+  readonly occurred_at: string;
+  readonly player_uuid: string;
+  readonly player_name: string;
+  readonly item_material: string;
+  readonly from_tier: number;
+  readonly to_tier: number;
+  readonly outcome: string;
+  readonly shards_spent: number;
+};
+
+export type AdvancementEventRow = {
+  readonly event_id: string;
+  readonly occurred_at: string;
+  readonly player_uuid: string;
+  readonly player_name: string;
+  readonly advancement_key: string;
+  readonly namespace: string;
+  readonly tab: string;
+  readonly title: string;
+};
+
+export const SHARD_EVENT_COLUMNS =
+  "event_id, occurred_at, player_uuid, player_name, item_material, from_tier, to_tier, outcome, shards_spent";
+export const ADVANCEMENT_EVENT_COLUMNS =
+  "event_id, occurred_at, player_uuid, player_name, advancement_key, namespace, tab, title";
+
+export function toShardUpgradeFeedItem(
+  r: ShardEventRow,
+  skinHashOf: SkinHashLookup,
+): ShardUpgradeFeedItem {
+  return {
+    eventId: r.event_id,
+    occurredAt: r.occurred_at,
+    playerUuid: r.player_uuid,
+    playerName: r.player_name,
+    skinHash: skinHashOf(r.player_uuid),
+    itemMaterial: r.item_material,
+    fromTier: r.from_tier,
+    toTier: r.to_tier,
+    outcome: parseShardOutcome(r.outcome),
+    shardsSpent: r.shards_spent,
+  };
+}
+
+export function toAdvancementFeedItem(
+  r: AdvancementEventRow,
+  skinHashOf: SkinHashLookup,
+): AdvancementFeedItem {
+  return {
+    eventId: r.event_id,
+    occurredAt: r.occurred_at,
+    playerUuid: r.player_uuid,
+    playerName: r.player_name,
+    skinHash: skinHashOf(r.player_uuid),
+    advancementKey: r.advancement_key,
+    namespace: parseAdvancementNamespace(r.namespace),
+    tab: parseAdvancementTab(r.tab),
+    title: r.title,
+  };
+}
+
 export function queryShardAnalytics(db: Database): {
   readonly totalShardUpgrades: number;
   readonly stormVForged: number;
@@ -44,22 +108,8 @@ export function queryShardAnalytics(db: Database): {
     .get();
 
   const hallRows = db
-    .query<
-      {
-        event_id: string;
-        occurred_at: string;
-        player_uuid: string;
-        player_name: string;
-        item_material: string;
-        from_tier: number;
-        to_tier: number;
-        outcome: string;
-        shards_spent: number;
-      },
-      []
-    >(
-      `SELECT event_id, occurred_at, player_uuid, player_name,
-              item_material, from_tier, to_tier, outcome, shards_spent
+    .query<ShardEventRow, []>(
+      `SELECT ${SHARD_EVENT_COLUMNS}
        FROM shard_events
        ORDER BY to_tier DESC, occurred_at DESC
        LIMIT 40`,
@@ -86,55 +136,25 @@ export function queryShardAnalytics(db: Database): {
     )
     .all();
 
+  const skinHashOf = loadSkinHashLookup(db);
   return {
     totalShardUpgrades: kpiRow?.upgrades ?? 0,
     stormVForged: kpiRow?.storm_v ?? 0,
-    shardHallOfFame: hallRows.map((r) => ({
-      eventId: r.event_id,
-      occurredAt: r.occurred_at,
-      playerUuid: r.player_uuid,
-      playerName: r.player_name,
-      itemMaterial: r.item_material,
-      fromTier: r.from_tier,
-      toTier: r.to_tier,
-      outcome: parseShardOutcome(r.outcome),
-      shardsSpent: r.shards_spent,
-    })),
+    shardHallOfFame: hallRows.map((r) => toShardUpgradeFeedItem(r, skinHashOf)),
     shardTierCounts: tierRows,
   };
 }
 
 export function queryRecentAdvancements(db: Database): AdvancementFeedItem[] {
   const rows = db
-    .query<
-      {
-        event_id: string;
-        occurred_at: string;
-        player_uuid: string;
-        player_name: string;
-        advancement_key: string;
-        namespace: string;
-        tab: string;
-        title: string;
-      },
-      []
-    >(
-      `SELECT event_id, occurred_at, player_uuid, player_name,
-              advancement_key, namespace, tab, title
+    .query<AdvancementEventRow, []>(
+      `SELECT ${ADVANCEMENT_EVENT_COLUMNS}
        FROM advancement_events
        ORDER BY occurred_at DESC
        LIMIT 40`,
     )
     .all();
 
-  return rows.map((r) => ({
-    eventId: r.event_id,
-    occurredAt: r.occurred_at,
-    playerUuid: r.player_uuid,
-    playerName: r.player_name,
-    advancementKey: r.advancement_key,
-    namespace: parseAdvancementNamespace(r.namespace),
-    tab: parseAdvancementTab(r.tab),
-    title: r.title,
-  }));
+  const skinHashOf = loadSkinHashLookup(db);
+  return rows.map((r) => toAdvancementFeedItem(r, skinHashOf));
 }

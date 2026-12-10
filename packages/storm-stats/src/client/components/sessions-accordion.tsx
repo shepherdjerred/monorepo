@@ -40,7 +40,10 @@ export function SessionsAccordion({
               <div className="session-summary-primary">
                 {showPlayerIdentity ? (
                   <>
-                    <PlayerAvatar seed={session.playerUuid} />
+                    <PlayerAvatar
+                      seed={session.playerUuid}
+                      skinHash={session.skinHash}
+                    />
                     <strong>{session.playerName}</strong>
                   </>
                 ) : (

@@ -21,6 +21,7 @@ import {
   tailscaleIngressRule,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
+import { MOJANG_TEXTURES_CIDR } from "@shepherdjerred/homelab/cdk8s/src/misc/mojang-textures.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { TailscaleIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
@@ -120,7 +121,16 @@ export function createStormStatsDeployment(chart: Chart) {
               ports: [tcp(STORM_STATS_INGEST_PORT)],
             },
           ],
-          egress: [dnsEgressRule(), flagsEgress()],
+          egress: [
+            dnsEgressRule(),
+            flagsEgress(),
+            // The head route fetches each skin PNG once from Mojang's texture
+            // host (see mojang-textures.ts for the block and how to refresh it).
+            {
+              to: [{ ipBlock: { cidr: MOJANG_TEXTURES_CIDR } }],
+              ports: [tcp(443)],
+            },
+          ],
         },
       ],
     },

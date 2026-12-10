@@ -24,6 +24,7 @@ import {
   type StaffQueryFilters,
 } from "./staff-filters.ts";
 import type { SessionRow } from "@shepherdjerred/storm-stats/server/schema.ts";
+import { loadSkinHashLookup } from "./skin-hashes.ts";
 import {
   msToHours,
   safePercent,
@@ -237,6 +238,7 @@ export function queryStaffBounces(
     )
     .all();
 
+  const skinHashOf = loadSkinHashLookup(db);
   return {
     generatedAt: nowIso,
     byCategory,
@@ -245,6 +247,7 @@ export function queryStaffBounces(
       occurredAt: r.occurred_at,
       playerUuid: r.player_uuid,
       playerName: r.player_name,
+      skinHash: skinHashOf(r.player_uuid),
       category: parseBounceCategoryOrOther(r.category),
       reason: r.reason,
       joinAddress: r.join_address,

@@ -1,4 +1,6 @@
 import { seedDemoData } from "@shepherdjerred/storm-stats/seed-demo.ts";
+import { createDemoSkinTexturePort } from "./demo/skins.ts";
+import { DEMO_PLAYERS } from "./demo/profiles.ts";
 import { createIngestApp, createPublicApp, createStaffApp } from "./app.ts";
 import {
   createStormStatsBehaviorResolver,
@@ -9,6 +11,10 @@ import { initStormStatsFlags, shutdownStormStatsFlags } from "./flags.ts";
 import { LiveMapPresenceCache } from "./livemap-presence.ts";
 import { createStormStatsMetrics, type StormStatsMetrics } from "./metrics.ts";
 import { DEFAULT_CLIENT_ROOT } from "./static.ts";
+import {
+  SkinTextureService,
+  createMojangSkinTexturePort,
+} from "./skin-textures.ts";
 import { StormStatsStore } from "./store.ts";
 
 export type StormStatsRunningServer = {
@@ -52,6 +58,13 @@ export async function startStormStatsServer(
 
   const store = StormStatsStore.open(bootstrap.databasePath);
   const liveMapPresence = new LiveMapPresenceCache();
+  // Demo mode serves generated skins; otherwise heads come from Mojang.
+  const skinTextures = new SkinTextureService({
+    storage: store,
+    port: bootstrap.seedDemo
+      ? createDemoSkinTexturePort(DEMO_PLAYERS.map((p) => p.index))
+      : createMojangSkinTexturePort(),
+  });
   const startedServers: ReturnType<typeof Bun.serve>[] = [];
 
   try {
@@ -69,6 +82,7 @@ export async function startStormStatsServer(
 
     const publicApp = createPublicApp({
       store,
+      skinTextures,
       publicEnabled: () => behavior.value("publicEnabled"),
       metrics,
       clientRoot,
@@ -93,6 +107,7 @@ export async function startStormStatsServer(
     if (bootstrap.adminPort !== undefined) {
       const staffApp = createStaffApp({
         store,
+        skinTextures,
         publicEnabled: () => behavior.value("publicEnabled"),
         metrics,
         clientRoot,

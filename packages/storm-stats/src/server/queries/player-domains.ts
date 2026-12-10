@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import { loadSkinHashLookup } from "./skin-hashes.ts";
 import type {
   PlayerArenaDetail,
   PlayerRwfDetail,
@@ -16,9 +17,12 @@ import type {
 import { mapCreativePlotRow } from "./economy.ts";
 import { parseArenaRunMode } from "./minigames.ts";
 import {
-  parseAdvancementNamespace,
-  parseAdvancementTab,
-  parseShardOutcome,
+  ADVANCEMENT_EVENT_COLUMNS,
+  SHARD_EVENT_COLUMNS,
+  toAdvancementFeedItem,
+  toShardUpgradeFeedItem,
+  type AdvancementEventRow,
+  type ShardEventRow,
 } from "./progression-events.ts";
 import { parseNumberRecordJson } from "@shepherdjerred/storm-stats/server/schema.ts";
 import {
@@ -106,21 +110,8 @@ export function buildPlayerProgressionCard(
   }
 
   const advRows = db
-    .query<
-      {
-        event_id: string;
-        occurred_at: string;
-        player_uuid: string;
-        player_name: string;
-        advancement_key: string;
-        namespace: string;
-        tab: string;
-        title: string;
-      },
-      [string]
-    >(
-      `SELECT event_id, occurred_at, player_uuid, player_name,
-              advancement_key, namespace, tab, title
+    .query<AdvancementEventRow, [string]>(
+      `SELECT ${ADVANCEMENT_EVENT_COLUMNS}
        FROM advancement_events
        WHERE player_uuid = ?
        ORDER BY occurred_at DESC
@@ -129,22 +120,8 @@ export function buildPlayerProgressionCard(
     .all(playerUuid);
 
   const shardRows = db
-    .query<
-      {
-        event_id: string;
-        occurred_at: string;
-        player_uuid: string;
-        player_name: string;
-        item_material: string;
-        from_tier: number;
-        to_tier: number;
-        outcome: string;
-        shards_spent: number;
-      },
-      [string]
-    >(
-      `SELECT event_id, occurred_at, player_uuid, player_name,
-              item_material, from_tier, to_tier, outcome, shards_spent
+    .query<ShardEventRow, [string]>(
+      `SELECT ${SHARD_EVENT_COLUMNS}
        FROM shard_events
        WHERE player_uuid = ?
        ORDER BY occurred_at DESC
@@ -152,28 +129,14 @@ export function buildPlayerProgressionCard(
     )
     .all(playerUuid);
 
-  const recentAdvancements: AdvancementFeedItem[] = advRows.map((r) => ({
-    eventId: r.event_id,
-    occurredAt: r.occurred_at,
-    playerUuid: r.player_uuid,
-    playerName: r.player_name,
-    advancementKey: r.advancement_key,
-    namespace: parseAdvancementNamespace(r.namespace),
-    tab: parseAdvancementTab(r.tab),
-    title: r.title,
-  }));
+  const skinHashOf = loadSkinHashLookup(db);
+  const recentAdvancements: AdvancementFeedItem[] = advRows.map((r) =>
+    toAdvancementFeedItem(r, skinHashOf),
+  );
 
-  const recentShardUpgrades: ShardUpgradeFeedItem[] = shardRows.map((r) => ({
-    eventId: r.event_id,
-    occurredAt: r.occurred_at,
-    playerUuid: r.player_uuid,
-    playerName: r.player_name,
-    itemMaterial: r.item_material,
-    fromTier: r.from_tier,
-    toTier: r.to_tier,
-    outcome: parseShardOutcome(r.outcome),
-    shardsSpent: r.shards_spent,
-  }));
+  const recentShardUpgrades: ShardUpgradeFeedItem[] = shardRows.map((r) =>
+    toShardUpgradeFeedItem(r, skinHashOf),
+  );
 
   return {
     skillXp: parseNumberRecordJson(row.skill_xp_json),
@@ -274,7 +237,7 @@ export function buildPlayerEconomyCard(
        ORDER BY COALESCE(avg_rating, 0) DESC, plot_x ASC, plot_z ASC`,
     )
     .all(playerUuid);
-
+  const skinHashOf = loadSkinHashLookup(db);
   return {
     chestShopsOwned: extras.chest_shops_owned,
     marketParcelsOwned: extras.market_parcels_owned,
@@ -286,7 +249,7 @@ export function buildPlayerEconomyCard(
     stargateCount: extras.stargate_count,
     merchantTrades: merchant.trades,
     merchantRevenue: merchant.revenue,
-    creativePlots: plots.map((p) => mapCreativePlotRow(p)),
+    creativePlots: plots.map((p) => mapCreativePlotRow(p, skinHashOf)),
   };
 }
 

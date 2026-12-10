@@ -4224,6 +4224,21 @@ Destroy. Citizens NPCs are excluded from every session, combat, and snapshot sur
   players without a departure are checked every 5 seconds and the first departure is stored once.
   `journey` is null for players never observed while tracking ran, such as players last seen before
   it shipped, and when the towns module is disabled.
+- Every player snapshot carries `skinTextureHash`: the lowercase-hex hash (16 to 64 characters, 64
+  today) from the player's Mojang skin URL `http(s)://textures.minecraft.net/texture/<hash>`
+  (`domain.SkinTextureHash`; anything else, including uppercase, is null). `null` is a normal state
+  meaning "no custom skin known": default Steve/Alex skin, an unresolved profile, or a Bedrock
+  player without a skin; the site draws a generated avatar for it. Online snapshots read the
+  profile Paper already holds (`getPlayerProfile().getTextures().getSkin()`, no network, main-thread
+  safe). The last observed value is kept in `stats_player_skin` (written off-thread whenever an
+  online snapshot sees a different value) so offline and backfill snapshots keep it. Each backfill
+  cycle (every 6 hours) then asks the Mojang session server about offline Java players with no
+  stored hash, through `adapter.http.MojangSkinResolver`: one lookup at a time, 2 seconds apart, at
+  most 100 per cycle, never on the main thread. Every attempt is stored in
+  `skin_lookup_attempted_ms`, so an account that cannot resolve (deleted, no profile) or has no
+  custom skin is retried at most every 7 days; Floodgate (Bedrock) UUIDs are never asked about. A
+  429 stops the cycle (the player that hit it is remembered), a 5xx or any unexpected failure also
+  stops it (not remembered), and each cycle logs one INFO summary line.
 - When `GrimAC` is enabled, `ConnectionFunnelListener` observes pre-play handshake, login, and
   configuration packets through GrimAC's shaded PacketEvents (ignoring `STATUS` pings) and logs a
   structured `conn-drop` line for every pre-play disconnect (exact stage, client protocol/version,

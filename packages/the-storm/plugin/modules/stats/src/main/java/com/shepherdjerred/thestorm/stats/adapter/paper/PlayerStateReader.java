@@ -11,6 +11,7 @@ import com.shepherdjerred.thestorm.stats.domain.Platform;
 import com.shepherdjerred.thestorm.stats.domain.ProtocolVersions;
 import com.shepherdjerred.thestorm.stats.domain.ResourceGroups;
 import com.shepherdjerred.thestorm.stats.domain.SessionLedger;
+import com.shepherdjerred.thestorm.stats.domain.SkinTextureHash;
 import com.shepherdjerred.thestorm.stats.domain.WorldBucket;
 import com.shepherdjerred.thestorm.stats.domain.WorldClassifier;
 import java.time.InstantSource;
@@ -239,6 +240,16 @@ public final class PlayerStateReader {
             .viaProtocolVersion(player.getUniqueId())
             .orElse(player.getProtocolVersion());
     return ProtocolVersions.clientVersion(platform, realProtocol);
+  }
+
+  /**
+   * The hash of the skin texture on the player's live profile, or null when it has none (default
+   * skin, or a profile without textures). Reads the profile Paper already holds; no network.
+   */
+  public @Nullable String skinTextureHash(Player player) {
+    var skin = player.getPlayerProfile().getTextures().getSkin();
+    // String.valueOf keeps java.net types out of this main-thread adapter's calls.
+    return SkinTextureHash.fromUrl(skin == null ? null : String.valueOf(skin)).orElse(null);
   }
 
   public String primaryGroup(Player player) {

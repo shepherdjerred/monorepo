@@ -149,6 +149,17 @@ export const PlayerUuidSchema = z
   .string()
   .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu)
   .transform((value) => value.toLowerCase());
+/**
+ * Mojang texture id (the last path segment of a `textures.minecraft.net`
+ * skin URL): lowercase hex, 16-64 chars. Doubles as the cache key of the
+ * same-origin head route.
+ */
+export const SkinTextureHashSchema = z.string().regex(/^[0-9a-f]{16,64}$/u);
+/**
+ * `skinHash` on every response row that carries a player UUID. null means no
+ * custom skin is known: the client draws its generated avatar, by design.
+ */
+export const SkinHashFieldSchema = SkinTextureHashSchema.nullable();
 export const BoundedNameSchema = z.string().min(1).max(64);
 export const NonNegIntSchema = z.number().int().min(0);
 export const NonNegFloatSchema = z.number().min(0);
@@ -169,6 +180,13 @@ export const OnlinePlayerSummarySchema = z.strictObject({
   sessionStartedAt: IsoTimestampSchema,
 });
 export type OnlinePlayerSummary = z.infer<typeof OnlinePlayerSummarySchema>;
+
+/** An online player as the site serves it: the ingest summary plus the skin. */
+export const OnlinePlayerViewSchema = z.strictObject({
+  ...OnlinePlayerSummarySchema.shape,
+  skinHash: SkinHashFieldSchema,
+});
+export type OnlinePlayerView = z.infer<typeof OnlinePlayerViewSchema>;
 
 export const IngestBatchAckSchema = z.strictObject({
   acceptedEvents: NonNegIntSchema,
@@ -228,6 +246,7 @@ export const SessionSummarySchema = z.strictObject({
   sessionId: UuidSchema,
   playerUuid: PlayerUuidSchema,
   playerName: z.string(),
+  skinHash: SkinHashFieldSchema,
   startedAt: IsoTimestampSchema,
   endedAt: IsoTimestampSchema.nullable(),
   ongoing: z.boolean(),
@@ -305,7 +324,7 @@ export const ServerOverviewResponseSchema = z.strictObject({
   lastIngestAt: IsoTimestampSchema.nullable(),
   onlineNow: NonNegIntSchema,
   maxPlayers: z.number().int().min(1),
-  onlinePlayers: z.array(OnlinePlayerSummarySchema),
+  onlinePlayers: z.array(OnlinePlayerViewSchema),
   kpis: ServerOverviewKpisSchema,
   liveHealth: ServerHealthLatestSchema.nullable(),
   highlights: ServerOverviewHighlightsSchema,
@@ -380,6 +399,7 @@ export type StaffPlayerRowSummary = z.infer<typeof StaffPlayerRowSummarySchema>;
 export const PlayerDirectoryRowSchema = z.strictObject({
   uuid: PlayerUuidSchema,
   name: z.string(),
+  skinHash: SkinHashFieldSchema,
   nickname: z.string().nullable(),
   online: z.boolean(),
   activityIndex: z.number().min(0).max(5),

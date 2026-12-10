@@ -11,6 +11,7 @@ import com.shepherdjerred.thestorm.stats.adapter.files.VanillaPlayerDataReader;
 import com.shepherdjerred.thestorm.stats.adapter.grim.ConnectionFunnelListener;
 import com.shepherdjerred.thestorm.stats.adapter.http.HttpLiveMapPresencePublisher;
 import com.shepherdjerred.thestorm.stats.adapter.http.HttpStatsTransport;
+import com.shepherdjerred.thestorm.stats.adapter.http.MojangSkinResolver;
 import com.shepherdjerred.thestorm.stats.adapter.http.StatsEndpoint;
 import com.shepherdjerred.thestorm.stats.adapter.network.LiveMapPresence;
 import com.shepherdjerred.thestorm.stats.adapter.paper.PaperFirstPlayedRead;
@@ -24,6 +25,7 @@ import com.shepherdjerred.thestorm.stats.adapter.paper.StatsSampler;
 import com.shepherdjerred.thestorm.stats.adapter.paper.StatsSessionListener;
 import com.shepherdjerred.thestorm.stats.adapter.paper.StatsSignalListener;
 import com.shepherdjerred.thestorm.stats.app.PlayerSnapshotAssembler;
+import com.shepherdjerred.thestorm.stats.app.SkinBackfill;
 import com.shepherdjerred.thestorm.stats.app.StatsBackfillCoordinator;
 import com.shepherdjerred.thestorm.stats.app.StatsConfig;
 import com.shepherdjerred.thestorm.stats.app.StatsService;
@@ -40,6 +42,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import org.bukkit.entity.Player;
 import org.bukkit.event.HandlerList;
 import org.jspecify.annotations.Nullable;
 
@@ -153,6 +157,7 @@ public final class StatsModule implements StormModule {
       current.flushTask().cancel();
       current.presenceTask().cancel();
       current.presenceClose().run();
+      current.skinResolverClose().run();
       current.signalListener().close();
       current.afkUnsubscribe().run();
       current.funnelUnsubscribe().run();
@@ -208,10 +213,25 @@ public final class StatsModule implements StormModule {
             context.time(),
             context.logger());
     var presence = startLiveMapPresence(bootstrap);
+    var skinResolver = new MojangSkinResolver(MojangSkinResolver.SESSION_SERVER);
+    var skinBackfill =
+        new SkinBackfill(
+            new SkinBackfill.Dependencies(
+                service.store(), skinResolver, SkinBackfill.Limits.DEFAULT),
+            context.time(),
+            context.logger());
     var backfill =
         new StatsBackfillCoordinator(
             new StatsBackfillCoordinator.Dependencies(
-                service, ports.analytics(), assembler, vanillaReader),
+                service,
+                ports.analytics(),
+                assembler,
+                vanillaReader,
+                skinBackfill,
+                () ->
+                    server.getOnlinePlayers().stream()
+                        .map(Player::getUniqueId)
+                        .collect(Collectors.toUnmodifiableSet())),
             context.time(),
             context.logger());
     boolean packetFunnelEnabled = server.getPluginManager().isPluginEnabled("GrimAC");
@@ -288,7 +308,8 @@ public final class StatsModule implements StormModule {
         flushTask,
         presence.task(),
         presence.close(),
-        departures);
+        departures,
+        skinResolver::close);
   }
 
   /**
@@ -463,5 +484,6 @@ public final class StatsModule implements StormModule {
       Cancellable flushTask,
       Cancellable presenceTask,
       Runnable presenceClose,
-      DeparturesHandle departures) {}
+      DeparturesHandle departures,
+      Runnable skinResolverClose) {}
 }

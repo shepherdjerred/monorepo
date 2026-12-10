@@ -263,7 +263,11 @@ export function EconomyMarketTabPanel({
                   <tbody>
                     {merchantSort.sortedRows.map((row) => (
                       <tr key={row.uuid}>
-                        <PlayerRowHeader uuid={row.uuid} name={row.name} />
+                        <PlayerRowHeader
+                          uuid={row.uuid}
+                          name={row.name}
+                          skinHash={row.skinHash}
+                        />
                         <td data-label="Shops" className="num-col">
                           {formatInt(row.shopsCount)}
                         </td>
@@ -389,7 +393,11 @@ export function EconomyMarketTabPanel({
               <tbody>
                 {baltopSort.sortedRows.map((row) => (
                   <tr key={row.uuid}>
-                    <PlayerRowHeader uuid={row.uuid} name={row.name} />
+                    <PlayerRowHeader
+                      uuid={row.uuid}
+                      name={row.name}
+                      skinHash={row.skinHash}
+                    />
                     <td data-label="Home">
                       {row.townName === null
                         ? "—"

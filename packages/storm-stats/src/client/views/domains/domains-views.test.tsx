@@ -77,6 +77,7 @@ const PROGRESSION_FIXTURE: ProgressionOverviewResponse = {
     {
       uuid: PLAYER_UUID,
       name: "StormKnight",
+      skinHash: null,
       stormCount: 48,
       vanillaCount: 64,
       totalCount: 112,
@@ -88,6 +89,7 @@ const PROGRESSION_FIXTURE: ProgressionOverviewResponse = {
       occurredAt: TIMESTAMP,
       playerUuid: PLAYER_UUID,
       playerName: "StormKnight",
+      skinHash: null,
       advancementKey: "thestorm:a_survival/first_altar",
       namespace: "thestorm",
       tab: "a_survival",
@@ -96,7 +98,13 @@ const PROGRESSION_FIXTURE: ProgressionOverviewResponse = {
   ],
   skillsByCategory: {
     mining: [
-      { uuid: PLAYER_UUID, name: "StormKnight", level: 92, xp: 480_120 },
+      {
+        uuid: PLAYER_UUID,
+        name: "StormKnight",
+        skinHash: null,
+        level: 92,
+        xp: 480_120,
+      },
     ],
   },
   trackDistribution: [
@@ -106,6 +114,7 @@ const PROGRESSION_FIXTURE: ProgressionOverviewResponse = {
     {
       uuid: PLAYER_UUID,
       name: "StormKnight",
+      skinHash: null,
       primaryTrack: "spellcaster",
       totalTrackLevels: 18,
       tracks: { spellcaster: 5, mechanic: 4 },
@@ -117,6 +126,7 @@ const PROGRESSION_FIXTURE: ProgressionOverviewResponse = {
       occurredAt: TIMESTAMP,
       playerUuid: PLAYER_UUID,
       playerName: "StormKnight",
+      skinHash: null,
       itemMaterial: "NETHERITE_SWORD",
       fromTier: 4,
       toTier: 5,
@@ -135,6 +145,7 @@ const PROGRESSION_FIXTURE: ProgressionOverviewResponse = {
     {
       uuid: PLAYER_UUID,
       name: "StormKnight",
+      skinHash: null,
       spellCastsTotal: 1980,
       spellsUnlocked: 14,
       spellFociCount: 3,
@@ -144,6 +155,7 @@ const PROGRESSION_FIXTURE: ProgressionOverviewResponse = {
     {
       uuid: PLAYER_UUID,
       name: "StormKnight",
+      skinHash: null,
       questsCompleted: 62,
       questPoints: 1840,
       collectionsCount: 17,
@@ -152,11 +164,26 @@ const PROGRESSION_FIXTURE: ProgressionOverviewResponse = {
     },
   ],
   vanillaLeaders: {
-    blocksMined: [{ uuid: PLAYER_UUID, name: "StormKnight", value: 420_000 }],
-    oresMined: [{ uuid: PLAYER_UUID, name: "StormKnight", value: 18_500 }],
-    elytraKm: [{ uuid: PLAYER_UUID, name: "StormKnight", value: 245.6 }],
-    fishCaught: [{ uuid: PLAYER_UUID, name: "StormKnight", value: 640 }],
-    villagerTrades: [{ uuid: PLAYER_UUID, name: "StormKnight", value: 910 }],
+    blocksMined: [
+      {
+        uuid: PLAYER_UUID,
+        name: "StormKnight",
+        skinHash: null,
+        value: 420_000,
+      },
+    ],
+    oresMined: [
+      { uuid: PLAYER_UUID, name: "StormKnight", skinHash: null, value: 18_500 },
+    ],
+    elytraKm: [
+      { uuid: PLAYER_UUID, name: "StormKnight", skinHash: null, value: 245.6 },
+    ],
+    fishCaught: [
+      { uuid: PLAYER_UUID, name: "StormKnight", skinHash: null, value: 640 },
+    ],
+    villagerTrades: [
+      { uuid: PLAYER_UUID, name: "StormKnight", skinHash: null, value: 910 },
+    ],
   },
 };
 
@@ -185,6 +212,7 @@ const ECONOMY_FIXTURE: EconomyOverviewResponse = {
     {
       uuid: PLAYER_UUID,
       name: "StormKnight",
+      skinHash: null,
       crystals: 95_000,
       rwfCredits: 4200,
       townName: "Stormhold",
@@ -211,6 +239,7 @@ const ECONOMY_FIXTURE: EconomyOverviewResponse = {
       {
         uuid: PLAYER_UUID,
         name: "StormKnight",
+        skinHash: null,
         shopsCount: 8,
         trades: 140,
         revenue: 52_000,
@@ -264,6 +293,7 @@ const ECONOMY_FIXTURE: EconomyOverviewResponse = {
       plotZ: -1,
       ownerUuid: PLAYER_UUID,
       ownerName: "StormKnight",
+      ownerSkinHash: null,
       name: "Sky Citadel",
       description: "Floating quartz fortress",
       biome: "cherry_grove",
@@ -290,6 +320,7 @@ const MINIGAMES_FIXTURE: MinigamesOverviewResponse = {
     {
       uuid: PLAYER_UUID,
       name: "StormKnight",
+      skinHash: null,
       matches: 95,
       wins: 62,
       losses: 33,
@@ -376,6 +407,7 @@ const MINIGAMES_FIXTURE: MinigamesOverviewResponse = {
       arena: "colosseum",
       uuid: PLAYER_UUID,
       name: "StormKnight",
+      skinHash: null,
       bestWave: 72,
       runs: 28,
       victories: 6,
@@ -401,6 +433,7 @@ const MINIGAMES_FIXTURE: MinigamesOverviewResponse = {
       arenaId: "rustworks",
       uuid: PLAYER_UUID,
       name: "StormKnight",
+      skinHash: null,
       runs: 15,
       xp: 12_400,
       bestEvent: "storm_siege",

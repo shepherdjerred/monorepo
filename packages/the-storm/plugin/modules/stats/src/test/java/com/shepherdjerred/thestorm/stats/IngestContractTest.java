@@ -24,6 +24,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -353,40 +355,53 @@ final class IngestContractTest {
     var resources =
         new StatsWire.PlayerResources(40L, 64L, 1L, 128L, 2L, 30L, 24L, 12L, 1L, 3L, 5L, 90L);
     var journey = new StatsWire.PlayerJourney(null);
-    var playerSnapshot =
-        new StatsWire.PlayerGameplaySnapshot(
-            id,
-            "Alice",
-            ts,
-            null,
-            "default",
-            500L,
-            75L,
-            null,
-            null,
-            null,
-            0,
-            12,
-            "mining",
-            12,
-            Map.of("mining", 12),
-            Map.of("governor", 1),
-            3,
-            Map.of("colosseum", 15),
-            4,
-            2,
-            2,
-            8,
-            5,
-            progression,
-            rwfDetail,
-            arenaDetail,
-            vanillaStats,
-            worldExtras,
-            resources,
-            journey,
-            "2025-10-01T08:00:00Z");
+    Function<@Nullable String, StatsWire.PlayerGameplaySnapshot> snapshotWithSkin =
+        skin ->
+            new StatsWire.PlayerGameplaySnapshot(
+                id,
+                "Alice",
+                ts,
+                null,
+                "default",
+                500L,
+                75L,
+                null,
+                null,
+                null,
+                0,
+                12,
+                "mining",
+                12,
+                Map.of("mining", 12),
+                Map.of("governor", 1),
+                3,
+                Map.of("colosseum", 15),
+                4,
+                2,
+                2,
+                8,
+                5,
+                progression,
+                rwfDetail,
+                arenaDetail,
+                vanillaStats,
+                worldExtras,
+                resources,
+                journey,
+                "2025-10-01T08:00:00Z",
+                skin);
+    var playerSnapshot = snapshotWithSkin.apply("a".repeat(64));
     assertJsonKeysMatch(contract.required("playerSnapshotFields"), playerSnapshot);
+    assertThat(
+            JSON.readTree(JSON.writeValueAsString(playerSnapshot))
+                .required("skinTextureHash")
+                .asString())
+        .isEqualTo("a".repeat(64));
+    var skinless = snapshotWithSkin.apply(null);
+    assertJsonKeysMatch(contract.required("playerSnapshotFields"), skinless);
+    assertThat(
+            JSON.readTree(JSON.writeValueAsString(skinless)).required("skinTextureHash").isNull())
+        .isTrue();
     assertJsonKeysMatch(contract.required("playerProgressionFields"), progression);
     assertJsonKeysMatch(contract.required("playerRwfDetailFields"), rwfDetail);
     assertJsonKeysMatch(contract.required("playerRwfKitFields"), rwfKit);

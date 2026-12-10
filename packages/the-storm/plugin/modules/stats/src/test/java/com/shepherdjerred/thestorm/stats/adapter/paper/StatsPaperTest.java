@@ -490,6 +490,7 @@ final class StatsPaperTest {
                       null,
                       null,
                       null,
+                      null,
                       null)));
 
           customService.flush().get();

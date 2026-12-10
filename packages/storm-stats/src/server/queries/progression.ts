@@ -20,6 +20,7 @@ import type {
   PlayerProgressionRow,
   PlayerVanillaStatsRow,
 } from "@shepherdjerred/storm-stats/server/schema-domains.ts";
+import { loadSkinHashLookup, type SkinHashLookup } from "./skin-hashes.ts";
 import { round2 } from "@shepherdjerred/storm-stats/server/time.ts";
 
 type NamedProgression = {
@@ -64,11 +65,9 @@ function buildAdvancementTabSummary(
 function buildSkillsByCategory(
   gameplayRows: readonly PlayerGameplayRow[],
   progByUuid: ReadonlyMap<string, PlayerProgressionRow>,
+  skinHashOf: SkinHashLookup,
 ): ProgressionOverviewResponse["skillsByCategory"] {
-  const result: Record<
-    string,
-    { uuid: string; name: string; level: number; xp: number }[]
-  > = {};
+  const result: ProgressionOverviewResponse["skillsByCategory"] = {};
   for (const skill of STORM_SKILLS) {
     result[skill] = [];
   }
@@ -84,6 +83,7 @@ function buildSkillsByCategory(
         result[skill]?.push({
           uuid: g.player_uuid,
           name: g.player_name,
+          skinHash: skinHashOf(g.player_uuid),
           level,
           xp,
         });
@@ -106,6 +106,7 @@ function buildSkillsByCategory(
 function buildTrackAnalytics(
   gameplayRows: readonly PlayerGameplayRow[],
   progByUuid: ReadonlyMap<string, PlayerProgressionRow>,
+  skinHashOf: SkinHashLookup,
 ): {
   readonly trackDistribution: ProgressionOverviewResponse["trackDistribution"];
   readonly trackMasters: ProgressionOverviewResponse["trackMasters"];
@@ -152,6 +153,7 @@ function buildTrackAnalytics(
       masters.push({
         uuid: g.player_uuid,
         name: g.player_name,
+        skinHash: skinHashOf(g.player_uuid),
         primaryTrack,
         totalTrackLevels,
         tracks,
@@ -206,11 +208,13 @@ function buildTopSpells(
 function topVanillaEntries(
   rows: readonly NamedVanilla[],
   selector: (row: PlayerVanillaStatsRow) => number,
+  skinHashOf: SkinHashLookup,
 ): VanillaLeaderEntry[] {
   return rows
     .map((entry) => ({
       uuid: entry.uuid,
       name: entry.name,
+      skinHash: skinHashOf(entry.uuid),
       value: selector(entry.row),
     }))
     .filter((entry) => entry.value > 0)
@@ -222,6 +226,7 @@ export function queryProgressionOverview(
   db: Database,
   nowIso: string,
 ): ProgressionOverviewResponse {
+  const skinHashOf = loadSkinHashLookup(db);
   const nameRows = db
     .query<{ uuid: string; name: string }, []>("SELECT uuid, name FROM players")
     .all();
@@ -271,12 +276,14 @@ export function queryProgressionOverview(
   const { trackDistribution, trackMasters } = buildTrackAnalytics(
     gameplayRows,
     progByUuid,
+    skinHashOf,
   );
 
   const advancementLeaders = namedProgs
     .map((p) => ({
       uuid: p.uuid,
       name: p.name,
+      skinHash: skinHashOf(p.uuid),
       stormCount: p.row.advancements_storm_count,
       vanillaCount: p.row.advancements_vanilla_count,
       totalCount:
@@ -296,6 +303,7 @@ export function queryProgressionOverview(
     .map((p) => ({
       uuid: p.uuid,
       name: p.name,
+      skinHash: skinHashOf(p.uuid),
       spellCastsTotal: p.row.spell_casts_total,
       spellsUnlocked: p.row.spells_unlocked,
       spellFociCount: p.row.spell_foci_count,
@@ -314,6 +322,7 @@ export function queryProgressionOverview(
       return {
         uuid: g.player_uuid,
         name: g.player_name,
+        skinHash: skinHashOf(g.player_uuid),
         questsCompleted: g.quests_completed,
         questPoints: prog?.quest_points ?? 0,
         collectionsCount: prog?.quest_collections ?? 0,
@@ -352,7 +361,11 @@ export function queryProgressionOverview(
     advancementTabSummary: buildAdvancementTabSummary(namedProgs),
     advancementLeaders,
     recentAdvancements: queryRecentAdvancements(db),
-    skillsByCategory: buildSkillsByCategory(gameplayRows, progByUuid),
+    skillsByCategory: buildSkillsByCategory(
+      gameplayRows,
+      progByUuid,
+      skinHashOf,
+    ),
     trackDistribution,
     trackMasters,
     shardHallOfFame: shard.shardHallOfFame,
@@ -361,13 +374,31 @@ export function queryProgressionOverview(
     topSpellcasters,
     questLeaders,
     vanillaLeaders: {
-      blocksMined: topVanillaEntries(namedVanilla, (r) => r.blocks_mined),
-      oresMined: topVanillaEntries(namedVanilla, (r) => r.ores_mined),
-      elytraKm: topVanillaEntries(namedVanilla, (r) =>
-        round2(r.distance_elytra_cm / 100_000),
+      blocksMined: topVanillaEntries(
+        namedVanilla,
+        (r) => r.blocks_mined,
+        skinHashOf,
       ),
-      fishCaught: topVanillaEntries(namedVanilla, (r) => r.fish_caught),
-      villagerTrades: topVanillaEntries(namedVanilla, (r) => r.villager_trades),
+      oresMined: topVanillaEntries(
+        namedVanilla,
+        (r) => r.ores_mined,
+        skinHashOf,
+      ),
+      elytraKm: topVanillaEntries(
+        namedVanilla,
+        (r) => round2(r.distance_elytra_cm / 100_000),
+        skinHashOf,
+      ),
+      fishCaught: topVanillaEntries(
+        namedVanilla,
+        (r) => r.fish_caught,
+        skinHashOf,
+      ),
+      villagerTrades: topVanillaEntries(
+        namedVanilla,
+        (r) => r.villager_trades,
+        skinHashOf,
+      ),
     },
   };
 }

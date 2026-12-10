@@ -346,7 +346,6 @@ export const CreativePlotSnapshotSchema = z.strictObject({
   trustedCount: NonNegIntSchema,
 });
 export type CreativePlotSnapshot = z.infer<typeof CreativePlotSnapshotSchema>;
-export const CreativePlotSchema = CreativePlotSnapshotSchema;
 export type CreativePlot = CreativePlotSnapshot;
 
 export const StargateNetworkSnapshotSchema = z.strictObject({

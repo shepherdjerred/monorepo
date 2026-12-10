@@ -27,6 +27,7 @@ import {
 } from "./domains-players.ts";
 import { DEMO_TOWNS_V3 } from "./domains-catalog.ts";
 import { buildDemoPlayerJourney, buildDemoPlayerResources } from "./journey.ts";
+import { demoSkinHashFor } from "./skins.ts";
 import { DAY_MS, HOUR_MS } from "@shepherdjerred/storm-stats/server/time.ts";
 
 export type DemoPlayerSeed = {
@@ -288,6 +289,7 @@ export function buildDemoGameplaySnapshot(
     vanillaStats: buildDemoPlayerVanillaStats(playerRef, rand),
     worldExtras: buildDemoPlayerWorldExtras(playerRef, rand),
     resources: buildDemoPlayerResources(player.index, mult),
+    skinTextureHash: demoSkinHashFor(player.index),
     journey: buildDemoPlayerJourney(
       player.index,
       player.firstSeenDaysAgo,

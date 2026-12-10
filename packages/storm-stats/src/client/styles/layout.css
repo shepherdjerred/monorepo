@@ -537,6 +537,40 @@ td[data-label="Type"] > .pill-danger,
   block-size: 96px;
 }
 
+/*
+ * A real Minecraft head: the skin PNG (64x64, or legacy 64x32) is drawn twice
+ * from the same same-origin URL, scaled so one texel is --head / 8 px. The
+ * hat layer (texels 40,8) sits above the face (8,8). The height stays `auto`,
+ * and both offsets are lengths, so a 64x32 skin lines up exactly like a 64x64
+ * one. The ring is a box-shadow so the head box stays an exact multiple of
+ * eight pixels and the pixels stay crisp.
+ */
+.mc-head {
+  --head: 24px;
+  display: inline-block;
+  inline-size: var(--head);
+  block-size: var(--head);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 1px var(--border);
+  flex: none;
+  background-color: var(--bg-subtle);
+  background-repeat: no-repeat;
+  background-image: var(--skin), var(--skin);
+  background-size:
+    calc(var(--head) * 8) auto,
+    calc(var(--head) * 8) auto;
+  background-position:
+    calc(var(--head) * -5) calc(var(--head) * -1),
+    calc(var(--head) * -1) calc(var(--head) * -1);
+  image-rendering: pixelated;
+}
+
+.mc-head-lg {
+  --head: 64px;
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 2px var(--border);
+}
+
 @media (max-width: 900px) {
   .grid-2,
   .grid-3 {

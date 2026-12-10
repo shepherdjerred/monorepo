@@ -31,7 +31,11 @@ import {
 import { seedDemoData } from "@shepherdjerred/storm-stats/seed-demo.ts";
 import { createIngestApp, createPublicApp, createStaffApp } from "./app.ts";
 import { StormStatsStore } from "./store.ts";
-import { openSeededTestApps, requestJson } from "./test-harness.ts";
+import {
+  createTestSkinTextures,
+  openSeededTestApps,
+  requestJson,
+} from "./test-harness.ts";
 
 const FIXED_NOW = new Date("2026-11-22T20:00:00Z");
 const TEST_TOKEN = "storm-stats-unit-test-bearer-token-0001";
@@ -54,6 +58,7 @@ test("public v1 endpoints validate strictly against contract Zod schemas on seed
 
     const publicApp = createPublicApp({
       store,
+      skinTextures: createTestSkinTextures(store),
       publicEnabled: async () => true,
       now: () => FIXED_NOW,
     });
@@ -544,6 +549,7 @@ test("normalizes mixed-precision and offset timestamps and expires stale online 
       {
         uuid: playerUuid,
         name: "Chrono",
+        skinHash: null,
         crystals: 950,
         townName: "Chrono",
         townKind: "camp",
@@ -634,6 +640,7 @@ test("accepts Floodgate Bedrock player UUIDs while keeping RFC checks for batch 
     });
     const publicApp = createPublicApp({
       store,
+      skinTextures: createTestSkinTextures(store),
       publicEnabled: async () => true,
       now: () => FIXED_NOW,
     });
@@ -881,6 +888,7 @@ test("migrates legacy v1 SQLite database on disk cleanly to v2 schema and scrubs
   try {
     const publicApp = createPublicApp({
       store,
+      skinTextures: createTestSkinTextures(store),
       publicEnabled: async () => true,
       now: () => FIXED_NOW,
     });
@@ -1053,6 +1061,7 @@ test("populates economyTop townKind and falls back PvP weapons to PvE kills unti
 
     const publicApp = createPublicApp({
       store,
+      skinTextures: createTestSkinTextures(store),
       publicEnabled: async () => true,
       now: () => FIXED_NOW,
     });
@@ -1064,6 +1073,7 @@ test("populates economyTop townKind and falls back PvP weapons to PvE kills unti
       {
         uuid: campPlayerUuid,
         name: "goodgamergg556",
+        skinHash: null,
         crystals: 1200,
         townName: "goodgamergg556",
         townKind: "camp",
@@ -1071,6 +1081,7 @@ test("populates economyTop townKind and falls back PvP weapons to PvE kills unti
       {
         uuid: townPlayerUuid,
         name: "DuelistTwo",
+        skinHash: null,
         crystals: 800,
         townName: "Altaria",
         townKind: "town",
@@ -1317,11 +1328,13 @@ test("hygiene: skips v2-UUID Citizens NPC ingest, purges legacy NPC rows on open
     expect(store.getPlayerProfile(npcUuid, FIXED_NOW)).toBeNull();
     const publicApp = createPublicApp({
       store,
+      skinTextures: createTestSkinTextures(store),
       publicEnabled: async () => true,
       now: () => FIXED_NOW,
     });
     const staffApp = createStaffApp({
       store,
+      skinTextures: createTestSkinTextures(store),
       publicEnabled: async () => true,
       now: () => FIXED_NOW,
     });

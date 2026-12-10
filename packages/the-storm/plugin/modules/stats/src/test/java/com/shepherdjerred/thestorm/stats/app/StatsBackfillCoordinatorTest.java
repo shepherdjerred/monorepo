@@ -190,7 +190,19 @@ final class StatsBackfillCoordinatorTest {
         var coordinator =
             new StatsBackfillCoordinator(
                 new StatsBackfillCoordinator.Dependencies(
-                    service, ports, assembler, VanillaPlayerData.empty()),
+                    service,
+                    ports,
+                    assembler,
+                    VanillaPlayerData.empty(),
+                    new SkinBackfill(
+                        new SkinBackfill.Dependencies(
+                            store,
+                            uuid ->
+                                CompletableFuture.failedFuture(new AssertionError("no lookups")),
+                            SkinBackfill.Limits.DEFAULT),
+                        clock::get,
+                        LOG),
+                    Set::of),
                 clock::get,
                 LOG);
 

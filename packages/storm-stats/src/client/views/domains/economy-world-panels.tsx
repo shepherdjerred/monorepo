@@ -1,8 +1,8 @@
 import { useState } from "react";
 import type { EconomyOverviewResponse } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
+import type { CreativePlotView } from "@shepherdjerred/storm-stats/shared/player-contract.ts";
 import {
   TOWN_KINDS,
-  type CreativePlotSnapshot,
   type StargateNetworkSnapshot,
   type TownKind,
   type TownSummarySnapshot,
@@ -57,7 +57,7 @@ const STARGATE_ACCESSORS: Readonly<
   gateCount: { kind: "number", getValue: (row) => row.gateCount },
 };
 
-function formatPlotLabel(row: CreativePlotSnapshot): string {
+function formatPlotLabel(row: CreativePlotView): string {
   return row.name === null || row.name.trim().length === 0
     ? `Plot (${String(row.plotX)}, ${String(row.plotZ)})`
     : row.name;
@@ -66,7 +66,7 @@ function formatPlotLabel(row: CreativePlotSnapshot): string {
 const PLOT_ACCESSORS: Readonly<
   Record<
     "name" | "ownerName" | "avgRating" | "biome" | "trustedCount",
-    ColumnAccessor<CreativePlotSnapshot>
+    ColumnAccessor<CreativePlotView>
   >
 > = {
   name: {
@@ -399,6 +399,7 @@ export function CreativePlotsTabPanel({
                     <PlayerIdentityLink
                       uuid={row.ownerUuid}
                       name={row.ownerName}
+                      skinHash={row.ownerSkinHash}
                     />
                   </td>
                   <td data-label="Rating" className="num-col">

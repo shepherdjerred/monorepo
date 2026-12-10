@@ -20,6 +20,7 @@ import {
   type ServerStateRow,
   type SessionRow,
 } from "./schema.ts";
+import { loadSkinHashLookup } from "./queries/skin-hashes.ts";
 import { DAY_MS, MINUTE_MS, computeActivityIndex } from "./time.ts";
 
 export const SERVER_SNAPSHOT_STALE_MS = 5 * MINUTE_MS;
@@ -300,10 +301,12 @@ export function toSessionSummaries(
     db,
     ids,
   );
+  const skinHashOf = loadSkinHashLookup(db);
   return rows.map((row) => ({
     sessionId: row.session_id,
     playerUuid: row.player_uuid,
     playerName: row.player_name,
+    skinHash: skinHashOf(row.player_uuid),
     startedAt: row.started_at,
     endedAt: row.ended_at,
     ongoing: row.ongoing === 1,
@@ -408,6 +411,7 @@ export function buildPlayerDirectoryRow(
   const base: PlayerDirectoryRow = {
     uuid: row.uuid,
     name: row.name,
+    skinHash: row.skin_texture_hash,
     nickname: row.nickname,
     online: onlineEntry !== undefined,
     activityIndex: score.activityIndex,

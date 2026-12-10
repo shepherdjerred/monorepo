@@ -46,6 +46,7 @@ Operational behavior is resolved via `@shepherdjerred/config` and `@shepherdjerr
 - `GET /api/v1/minigames` — `MinigamesOverviewResponse` (Search & Destroy career/24 kits/31 maps/recent matches/TrueSkill bots, Mob Arena & Survival Arenas)
 - `GET /api/v1/minigames/rwf/matches/:id` — `RwfMatchDetailResponse` (per-match full player scoreboard)
 - `GET /api/v1/server-health` — `ServerHealthResponse` (`?window=24h|7d|30d`: TPS, MSPT, chunks, entities, JVM heap, Windmill Altar weather, per-world live table)
+- `GET /api/v1/heads/:hash.png` — a player's skin PNG, served same-origin (see Player Heads)
 
 ### Staff-Only Diagnostics (`/api/staff/*`, `:7421` only)
 
@@ -67,6 +68,18 @@ Plugin builds that predate these fields omit both keys; ingest treats a missing 
 Player snapshots also carry `firstPlayedAt`, the game server's first-join time for the player (`null` when the server has none; older plugin builds omit it). The plugin's startup backfill sends a snapshot for every player with saved stats, including players who never had a recorded session, so ingest lowers `players.first_seen_at` to `firstPlayedAt` instead of treating the capture time as a first visit. Without it, backfilled veterans would count as new players.
 
 The Activity page's **New Player Journey** panel groups players by first session (`players.first_seen_at`, Pacific days) into last 30 days, last 90 days, and all time, excluding monitor bots. Each milestone shows how many players ever reached it, in any order. The denominator is explicit per step: **Left Spawn Town** counts only players first seen on or after the earliest `tracked_since`, block and resource steps count players with a vanilla-stats or resources row, **Set a home** counts players with world extras, and **Joined a town** counts players with a gameplay snapshot. Three tiles show the median and p75 of blocks mined, blocks placed, and interactions across the cohort.
+
+## Player Heads
+
+Player snapshots carry `skinTextureHash` (`playerSnapshotFields`): the Mojang texture id of the player's skin, lowercase hex, 16-64 characters. `null` means no custom skin is known, so the site draws its generated avatar; that is the intended display, not a fallback. Plugin builds that predate the field omit the key. Only a non-null hash updates `players.skin_texture_hash`, so an absent key or a `null` never erases a known skin, and an out-of-order snapshot never rewinds it.
+
+Every response row that carries a player UUID also carries `skinHash` (`killerSkinHash`, `victimSkinHash` and `ownerSkinHash` for those UUIDs), resolved by the single lookup in `src/server/queries/skin-hashes.ts`. Rows that only have a name carry none and keep the generated avatar.
+
+`GET /api/v1/heads/<hash>.png` serves the PNG on both listeners. The first request fetches `https://textures.minecraft.net/texture/<hash>` once (single flight per hash, 5 s timeout, 64 KiB cap, PNG signature and 64x64 or 64x32 size check from the IHDR chunk) and stores it in `skin_textures`; every later request is answered from SQLite with `Cache-Control: public, max-age=31536000, immutable`. Only a hash some player row reports is ever fetched, so the route is not an open proxy. A malformed hash is `400`, a texture Mojang does not have is `404`, and an unusable upstream answer is `502`; failures are remembered in memory for ten minutes so a bad hash cannot hammer Mojang. The path avoids words content blockers match (EasyPrivacy blocks things like `/api/v1/activity|` and avatar or tracking names) and was checked against all uBlock Origin Lite rulesets.
+
+The Content Security Policy is unchanged (`img-src 'self' data:`). The client draws the head as a CSS background of that same-origin URL, twice: the face at texel (8, 8) and the hat layer at (40, 8), scaled so one texel is an exact whole number of pixels with `image-rendering: pixelated`. Height is `auto` and both offsets are lengths, so legacy 64x32 skins line up like 64x64 ones with no server-side image processing.
+
+The pod reaches `textures.minecraft.net` through the `storm-stats-app-netpol` egress rule (TCP 443 to `MOJANG_TEXTURES_CIDR`, shared with BlueMap's rule in `packages/homelab/src/cdk8s/src/misc/mojang-textures.ts`, which also says how to refresh it). With `STORM_STATS_SEED_DEMO=1` the heads are original, generated demo skins and nothing leaves the process.
 
 ## Interface
 

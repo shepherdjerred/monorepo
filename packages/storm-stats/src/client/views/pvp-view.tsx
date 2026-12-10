@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { Skull, Swords, Trophy, Users } from "lucide-react";
 import {
   PvpOverviewResponseSchema,
@@ -20,10 +19,8 @@ import {
   formatTitleIdentifier,
 } from "@shepherdjerred/storm-stats/client/format.ts";
 import type { ColumnAccessor } from "@shepherdjerred/storm-stats/client/sort.ts";
-import {
-  PlayerRowHeader,
-  renderQueryGate,
-} from "@shepherdjerred/storm-stats/client/components/brand.tsx";
+import { renderQueryGate } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
+import { PlayerLeaderboardPanel } from "@shepherdjerred/storm-stats/client/views/pvp-leaderboard-panel.tsx";
 import { ShareBreakdownPanel } from "@shepherdjerred/storm-stats/client/components/charts-matrix.tsx";
 import { CombatFeedTable } from "@shepherdjerred/storm-stats/client/components/combat-feed-table.tsx";
 import {
@@ -250,104 +247,6 @@ function PvpContent({ data }: { readonly data: PvpOverviewResponse }) {
         initialColumn="totalBosses"
         columns={BOSS_COLUMNS}
       />
-    </div>
-  );
-}
-
-function PlayerLeaderboardPanel<
-  Row extends { readonly uuid: string; readonly name: string },
->({
-  title,
-  subtitle,
-  caption,
-  emptyText,
-  playerLabel = "Player",
-  rows,
-  initialColumn,
-  columns,
-  compact = false,
-}: {
-  readonly title: string;
-  readonly subtitle: string;
-  readonly caption: string;
-  readonly emptyText: string;
-  readonly playerLabel?: string;
-  readonly rows: readonly Row[];
-  readonly initialColumn: string;
-  readonly columns: readonly LeaderboardColumn<Row>[];
-  readonly compact?: boolean;
-}) {
-  const { accessors, labels } = useMemo(() => {
-    const acc: Record<string, ColumnAccessor<Row>> = {
-      name: { kind: "text", getValue: (row) => row.name },
-    };
-    const lbl: Record<string, string> = { name: playerLabel };
-    for (const col of columns) {
-      if (col.getValue !== undefined) {
-        acc[col.key] = { kind: "number", getValue: col.getValue };
-        lbl[col.key] = col.label;
-      }
-    }
-    return { accessors: acc, labels: lbl };
-  }, [columns, playerLabel]);
-
-  const { sortedRows, headerProps } = useClientTableSort({
-    rows,
-    initial: { column: initialColumn, direction: "descending" },
-    accessors,
-    labels,
-  });
-
-  return (
-    <div className="panel">
-      <div className="panel-header">
-        <h2>{title}</h2>
-        <span className="panel-subtitle">{subtitle}</span>
-      </div>
-      {sortedRows.length === 0 ? (
-        <p className="panel-subtitle">{emptyText}</p>
-      ) : (
-        <ResponsiveTable caption={caption} compact={compact}>
-          <thead>
-            <tr>
-              <SortableTh label={playerLabel} {...headerProps("name")} />
-              {columns.map((col) =>
-                col.getValue === undefined ? (
-                  <th key={col.key} scope="col">
-                    {col.label}
-                  </th>
-                ) : (
-                  <SortableTh
-                    key={col.key}
-                    label={col.label}
-                    numeric={col.numeric}
-                    {...headerProps(col.key)}
-                  />
-                ),
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {sortedRows.map((row) => (
-              <tr key={row.uuid}>
-                <PlayerRowHeader uuid={row.uuid} name={row.name} />
-                {columns.map((col) => (
-                  <td
-                    key={col.key}
-                    data-label={col.label}
-                    className={
-                      col.cellClassName ??
-                      (col.numeric === true ? "num-col" : undefined)
-                    }
-                  >
-                    {col.render(row)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </ResponsiveTable>
-      )}
     </div>
   );
 }

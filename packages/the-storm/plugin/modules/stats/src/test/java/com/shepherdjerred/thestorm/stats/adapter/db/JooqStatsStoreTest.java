@@ -30,6 +30,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,6 +42,8 @@ final class JooqStatsStoreTest {
 
   private static final UUID ALICE = UUID.fromString("11111111-1111-4111-8111-111111111111");
   private static final UUID BOB = UUID.fromString("22222222-2222-4222-8222-222222222222");
+  private static final String SKIN_A = "a".repeat(64);
+  private static final String SKIN_B = "b".repeat(64);
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final StatsConfig CONFIG =
       new StatsConfig(
@@ -261,6 +264,74 @@ final class JooqStatsStoreTest {
 
     store.resetPlayer(ALICE).get();
     assertThat(store.readJourney(ALICE).get()).isEmpty();
+  }
+
+  @Test
+  void persistsTheLastKnownSkinAndEmitsItOnOfflineSnapshots() throws Exception {
+    var store = new JooqStatsStore(database);
+    var assembler =
+        new PlayerSnapshotAssembler(
+            StatsAnalyticsPorts.discover(new Services()),
+            store,
+            PlayerSnapshotAssembler.SavedPlayerSources.none(),
+            LoggerFactory.getLogger(JooqStatsStoreTest.class));
+    var seenAt = Instant.parse("2026-12-01T10:00:00Z");
+    var offline = new PlayerSnapshotAssembler.OfflineContext(seenAt, Set.of(), Map.of());
+    assertThat(store.readSkin(ALICE).get()).isEqualTo(StatsStore.Skin.UNKNOWN);
+    assertThat(assembler.assembleOffline(ALICE, "Alice", offline).get().skinTextureHash()).isNull();
+
+    // An online snapshot reports the live hash and stores it.
+    var online = assembler.assembleOnline(live(seenAt, SKIN_A)).get();
+    assertThat(online.skinTextureHash()).isEqualTo(SKIN_A);
+    assertThat(store.readSkin(ALICE).get()).isEqualTo(new StatsStore.Skin(SKIN_A, null));
+    assertThat(assembler.assembleOffline(ALICE, "Alice", offline).get().skinTextureHash())
+        .isEqualTo(SKIN_A);
+
+    // A changed live hash replaces it; observing no skin clears it.
+    assembler.assembleOnline(live(seenAt, SKIN_B)).get();
+    assertThat(store.readSkin(ALICE).get().textureHash()).isEqualTo(SKIN_B);
+    assembler.assembleOnline(live(seenAt, null)).get();
+    assertThat(store.readSkin(ALICE).get().textureHash()).isNull();
+
+    // A lookup keeps what a live profile reported when it finds nothing, and records the attempt.
+    store.recordSkinTextureHash(ALICE, SKIN_A).get();
+    var attempted = seenAt.plusSeconds(60);
+    store.recordSkinLookup(ALICE, null, attempted).get();
+    assertThat(store.readSkin(ALICE).get()).isEqualTo(new StatsStore.Skin(SKIN_A, attempted));
+    store.recordSkinLookup(ALICE, SKIN_B, attempted.plusSeconds(1)).get();
+    assertThat(store.readSkin(ALICE).get())
+        .isEqualTo(new StatsStore.Skin(SKIN_B, attempted.plusSeconds(1)));
+    // A live observation keeps the recorded attempt.
+    store.recordSkinTextureHash(ALICE, SKIN_A).get();
+    assertThat(store.readSkin(ALICE).get())
+        .isEqualTo(new StatsStore.Skin(SKIN_A, attempted.plusSeconds(1)));
+
+    store.recordSkinLookup(BOB, null, attempted).get();
+    assertThat(store.readSkins().get())
+        .containsEntry(ALICE, new StatsStore.Skin(SKIN_A, attempted.plusSeconds(1)))
+        .containsEntry(BOB, new StatsStore.Skin(null, attempted));
+
+    store.resetPlayer(ALICE).get();
+    assertThat(store.readSkin(ALICE).get()).isEqualTo(StatsStore.Skin.UNKNOWN);
+    assertThat(store.readSkins().get()).containsOnlyKeys(BOB);
+  }
+
+  private static PlayerSnapshotAssembler.LiveCapture live(
+      Instant at, @Nullable String skinTextureHash) {
+    return new PlayerSnapshotAssembler.LiveCapture(
+        ALICE,
+        "Alice",
+        at,
+        null,
+        "default",
+        PlayerSnapshotAssembler.TownAffiliation.NONE,
+        null,
+        null,
+        0,
+        null,
+        null,
+        null,
+        skinTextureHash);
   }
 
   @Test
