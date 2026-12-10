@@ -1,0 +1,21 @@
+# Command catalog for the mechanics module: Stargate networks.
+commands:
+  - name: stargate
+    category: progression
+    page: progression
+    audience: player
+    summary: "Learn to build Stargates and manage your gate networks."
+    usage:
+      - syntax: "/stargate"
+        does: "Show how to build and use a Stargate."
+      - syntax: "/stargate network create <public|private|town> <name>"
+        does: "Create a network."
+      - syntax: "/stargate network invite|uninvite <network> <player>"
+        does: "Manage a private network's members."
+      - syntax: "/stargate remove <network> <gate>"
+        does: "Remove your gate after its portal closes."
+    guide:
+      - "Build the small obsidian frame or the seven-block circle."
+      - "Put a wall sign and a button on opposite middle side blocks."
+      - "Sign: gate name on line 1, network on line 3 (blank means central)."
+      - "Use the sign to pick a destination, then press the button."

@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.messages.adapter.paper;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.messages.config.MessagesConfig;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -16,7 +17,7 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 /**
  * Registers {@code /links} and each configured link command (such as {@code /website}, {@code
- * /wiki}, {@code /map}) directly from {@code messages.yml}'s {@code serverLinks}.
+ * /wiki}) directly from {@code messages.yml}'s {@code serverLinks}.
  */
 public final class ServerLinkCommands {
 
@@ -26,20 +27,17 @@ public final class ServerLinkCommands {
     this.links = List.copyOf(links);
   }
 
-  /** Registers {@code /links} and every link entry that declares command labels. */
-  public void register(Commands registrar) {
-    registrar.register(linksNode(), "Show official server links");
+  /**
+   * Registers {@code /links} and each catalog command a link names. A configured command without a
+   * catalog entry fails startup.
+   */
+  public void register(CommandRegistrar registrar) {
+    registrar.register(linksNode());
     for (var link : links) {
-      if (link.commands().isEmpty()) {
-        continue;
-      }
-      var primary = link.commands().getFirst();
-      var aliases = link.commands().subList(1, link.commands().size());
       var plainLabel = plainLabel(link);
-      registrar.register(
-          singleNode(primary, plainLabel, link.url()),
-          "Open The Storm " + plainLabel + " link",
-          aliases);
+      for (var command : link.commands()) {
+        registrar.register(singleNode(command, plainLabel, link.url()));
+      }
     }
   }
 

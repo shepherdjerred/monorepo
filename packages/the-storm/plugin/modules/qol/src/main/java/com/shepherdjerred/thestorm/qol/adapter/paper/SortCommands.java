@@ -2,9 +2,9 @@ package com.shepherdjerred.thestorm.qol.adapter.paper;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
-import java.util.List;
 import java.util.function.Consumer;
 import org.bukkit.entity.Player;
 
@@ -17,7 +17,7 @@ final class SortCommands {
     this.sorting = sorting;
   }
 
-  void register(Commands commands) {
+  void register(CommandRegistrar commands) {
     var root =
         Commands.literal("sort")
             .requires(source -> source.getSender().hasPermission(QolPermissions.SORT))
@@ -40,7 +40,7 @@ final class SortCommands {
                     .executes(context -> player(context, sorting::inventory)))
             .then(Commands.literal("hotbar").executes(context -> player(context, sorting::hotbar)))
             .then(Commands.literal("all").executes(context -> player(context, sorting::all)));
-    commands.register(root.build(), "Sorting settings and commands", List.of("chestsort", "isort"));
+    commands.register(root.build());
   }
 
   private static int player(CommandContext<CommandSourceStack> context, Consumer<Player> action) {

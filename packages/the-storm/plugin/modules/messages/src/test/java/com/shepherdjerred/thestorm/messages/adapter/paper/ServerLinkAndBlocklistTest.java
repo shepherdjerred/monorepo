@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.messages.config.MessagesConfig;
 import com.shepherdjerred.thestorm.messages.domain.CommandBlocklist;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -67,9 +68,10 @@ final class ServerLinkAndBlocklistTest {
 
   @Test
   void blocklistListenerRedirectsNamespacedStormCommandsAndBypassesStaff() {
+    var catalog = CatalogCommands.load(getClass().getClassLoader()).catalog();
     var blocklist =
         new CommandBlocklist(
-            Set.of(), Set.of("?", "help"), Set.copyOf(ServerInfoCommands.labels()));
+            Set.of(), Set.of("?", "help"), ServerInfoCommands.labels(catalog));
     var listener =
         new CommandBlocklistListener(
             blocklist, "thestorm.messages.bypass-blocklist", Component.text("Denied"));

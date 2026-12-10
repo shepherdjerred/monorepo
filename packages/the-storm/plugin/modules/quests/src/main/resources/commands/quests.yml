@@ -1,0 +1,17 @@
+# Command catalog for the quests module: the quest journal.
+commands:
+  - name: quests
+    aliases: [q, quest, journal]
+    category: progression
+    page: quests
+    audience: player
+    summary: "Open your quest journal and track progress."
+    usage:
+      - syntax: "/quests"
+        does: "Open your quest journal."
+      - syntax: "/quests track <quest>"
+        does: "Track an active quest."
+      - syntax: "/quests abandon <quest>"
+        does: "Abandon an active quest."
+      - syntax: "/quests top"
+        does: "View the quest leaderboard."

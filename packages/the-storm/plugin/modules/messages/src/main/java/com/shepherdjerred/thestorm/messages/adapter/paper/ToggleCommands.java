@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.messages.adapter.paper;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.messages.domain.Channel;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -29,10 +30,9 @@ public final class ToggleCommands {
   }
 
   /** Registers the command for each announced channel. */
-  public void register(Commands registrar) {
+  public void register(CommandRegistrar registrar) {
     for (var node : nodes()) {
-      registrar.register(
-          node, "Turn " + node.getLiteral().substring("toggle-".length()) + " on or off");
+      registrar.register(node);
     }
   }
 

@@ -1,548 +1,241 @@
 package com.shepherdjerred.thestorm.essentials.adapter.paper;
 
+import static java.util.stream.Collectors.joining;
+
+import com.shepherdjerred.thestorm.core.commands.CommandAudience;
+import com.shepherdjerred.thestorm.core.commands.CommandCatalog;
+import com.shepherdjerred.thestorm.core.commands.CommandCategory;
+import com.shepherdjerred.thestorm.core.commands.CommandEntry;
+import com.shepherdjerred.thestorm.core.commands.CommandHelp;
+import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
-import java.util.TreeMap;
-import org.bukkit.command.CommandSender;
-import org.jspecify.annotations.Nullable;
+import java.util.Set;
+import java.util.function.Predicate;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 
-/** Curated, permission-aware command catalog for {@code /help} and {@code /?}. */
+/**
+ * Renders {@code /help} from the command catalog for one sender.
+ *
+ * <p>{@code visible} decides which entries this sender may see (permission, identity rollout and
+ * staff rollout); everything else comes from the catalog.
+ */
 final class HelpCatalog {
 
-  static final String DOCS_URL = "https://docs.ts-mc.net/";
-  static final String STAFF_CATEGORY = "staff";
+  static final String LABEL = "Help";
+  static final int STAFF_PAGE_SIZE = 12;
 
-  record Entry(
-      String name,
-      String usage,
-      List<String> aliases,
-      String description,
-      @Nullable String permission,
-      boolean requiresIdentity) {
-
-    Entry requires(String requiredPermission) {
-      return new Entry(name, usage, aliases, description, requiredPermission, requiresIdentity);
-    }
-
-    boolean visibleTo(CommandSender sender, boolean identity) {
-      if (requiresIdentity && !identity) {
-        return false;
-      }
-      return permission == null || sender.hasPermission(permission);
-    }
-
-    boolean matches(String query) {
-      if (name.equalsIgnoreCase(query)) {
-        return true;
-      }
-      for (var alias : aliases) {
-        if (alias.equalsIgnoreCase(query)) {
-          return true;
-        }
-      }
-      return false;
-    }
-  }
-
-  record Category(String id, String title, String summary, List<Entry> entries) {}
-
-  private static final List<Category> CATEGORIES =
-      List.of(
-          new Category(
-              "start",
-              "Getting Started & Info",
-              "Guide, rules, server links, live map & tickets",
-              List.of(
-                  entry(
-                          "guide",
-                          "guide",
-                          List.of("tutorial", "gettingstarted"),
-                          "Open the first-session welcome book.")
-                      .requires(EssentialsPermissions.GUIDE),
-                  entry("rules", "rules", List.of("rule"), "Read the server rules book.")
-                      .requires(EssentialsPermissions.RULES),
-                  entry(
-                          "kit",
-                          "kit",
-                          List.of("kits"),
-                          "See what the first-join starter kit holds and where minigame kits are.")
-                      .requires(EssentialsPermissions.KIT),
-                  entry("motd", "motd", List.of(), "Show the join message and server links."),
-                  entry("links", "links", List.of(), "Show all official Storm links."),
-                  entry(
-                      "version",
-                      "version",
-                      List.of("ver", "about"),
-                      "Show which Java and Bedrock versions can join."),
-                  entry("plugins", "plugins", List.of("pl"), "List the server's plugins."),
-                  entry(
-                      "website",
-                      "website",
-                      List.of("site", "web"),
-                      "Open The Storm website (ts-mc.net)."),
-                  entry(
-                      "wiki",
-                      "wiki",
-                      List.of("docs"),
-                      "Open the player documentation (docs.ts-mc.net)."),
-                  entry(
-                      "map",
-                      "map",
-                      List.of("livemap", "bluemap", "dynmap"),
-                      "Open the live 3D BlueMap (bluemap.ts-mc.net)."),
-                  entry(
-                      "discord",
-                      "discord [link <code>|unlink|dms <on|off>]",
-                      List.of(),
-                      "Get the Discord invite or link your account."),
-                  entry(
-                      "ticket",
-                      "ticket <message>",
-                      List.of("report", "modreq", "helpop", "tickets"),
-                      "Open a support ticket or view your tickets."))),
-          new Category(
-              "travel",
-              "Travel & Worlds",
-              "Worlds, random teleport, homes, warps & TPA",
-              List.of(
-                  entry(
-                      "worlds",
-                      "worlds [world]",
-                      List.of("travel", "worldlist", "mv", "mvtp", "mvl", "mvlist"),
-                      "Open the world travel hub or travel directly to a world."),
-                  entry(
-                      "rtp",
-                      "rtp [world|biome]",
-                      List.of("wild", "wilderness", "randomtp", "tpr"),
-                      "Teleport to a random safe location in the wild."),
-                  entry(
-                      "travelcompass",
-                      "travelcompass",
-                      List.of(),
-                      "Get your Travel Compass back after dropping it to put it away."),
-                  entry("spawn", "spawn", List.of("hub", "lobby"), "Return to spawn.")
-                      .requires(EssentialsPermissions.SPAWN),
-                  entry(
-                          "back",
-                          "back",
-                          List.of("return"),
-                          "Return to your previous teleport or death location.")
-                      .requires(EssentialsPermissions.BACK),
-                  entry("home", "home [name]", List.of(), "Teleport to a saved home.")
-                      .requires(EssentialsPermissions.HOME),
-                  entry(
-                          "sethome",
-                          "sethome [name]",
-                          List.of("createhome"),
-                          "Save your current spot as a home.")
-                      .requires(EssentialsPermissions.HOME),
-                  entry(
-                          "delhome",
-                          "delhome <name>",
-                          List.of("remhome", "rmhome", "deletehome"),
-                          "Delete a saved home.")
-                      .requires(EssentialsPermissions.HOME),
-                  entry("homes", "homes", List.of(), "List all of your saved homes.")
-                      .requires(EssentialsPermissions.HOME),
-                  entry("warp", "warp [name]", List.of("warps"), "List warps or travel to one.")
-                      .requires(EssentialsPermissions.WARP),
-                  entry(
-                          "tpa",
-                          "tpa <player>",
-                          List.of("call", "tpask"),
-                          "Ask to teleport to another player.")
-                      .requires(EssentialsPermissions.TPA),
-                  entry(
-                          "tpahere",
-                          "tpahere <player>",
-                          List.of(),
-                          "Ask another player to teleport to you.")
-                      .requires(EssentialsPermissions.TPA),
-                  entry(
-                          "tpaccept",
-                          "tpaccept [player]",
-                          List.of("tpyes"),
-                          "Accept a pending teleport request.")
-                      .requires(EssentialsPermissions.TPA),
-                  entry(
-                          "tpdeny",
-                          "tpdeny [player]",
-                          List.of("tpno"),
-                          "Decline a pending teleport request.")
-                      .requires(EssentialsPermissions.TPA),
-                  entry(
-                          "tpacancel",
-                          "tpacancel",
-                          List.of("tpcancel"),
-                          "Withdraw the teleport requests you sent.")
-                      .requires(EssentialsPermissions.TPA),
-                  entry(
-                          "tptoggle",
-                          "tptoggle",
-                          List.of("tpatoggle"),
-                          "Toggle incoming teleport requests.")
-                      .requires(EssentialsPermissions.TPA),
-                  entry(
-                      "tpinfo",
-                      "tpinfo [category]",
-                      List.of(),
-                      "Inspect teleport costs, cooldowns & rules."))),
-          new Category(
-              "land",
-              "Camps, Towns, Claims & Locks",
-              "Land protection, containers, PvP & market plots",
-              List.of(
-                  entry(
-                      "camp",
-                      "camp <create|info|invite|join|leave|delete>",
-                      List.of(),
-                      "Start or manage a personal camp before founding a town."),
-                  entry(
-                      "town",
-                      "town [create|info|list|invite|join|bank|...]",
-                      List.of("towns", "towny"),
-                      "Found, join, and manage towns."),
-                  entry(
-                      "claim",
-                      "claim",
-                      List.of("claimchunk"),
-                      "Claim the current chunk for your camp or town."),
-                  entry(
-                      "unclaim",
-                      "unclaim",
-                      List.of("abandonclaim", "unclaimchunk"),
-                      "Release the current chunk claim."),
-                  entry(
-                      "lock",
-                      "lock [info|trust|untrust|share|redstone|password]",
-                      List.of("lwc", "cprivate", "cinfo", "cmodify"),
-                      "Protect chests, doors, and containers."),
-                  entry(
-                      "unlock",
-                      "unlock",
-                      List.of("cunlock", "cremove"),
-                      "Remove a lock from the block you are looking at."),
-                  entry(
-                      "cpublic",
-                      "cpublic",
-                      List.of("cdonation", "cpassword", "cpersist"),
-                      "Quick LWC-style public, donation, password, or persist lock modes."),
-                  entry(
-                      "pvp", "pvp [on|off|status]", List.of(), "Toggle your survival PvP opt-in."),
-                  entry(
-                      "areamessages",
-                      "areamessages [chat|title|actionbar|off]",
-                      List.of(),
-                      "Choose how entering Spawn, towns and claims is shown."),
-                  entry(
-                      "plot",
-                      "plot [list|rent|info|extend|unrent]",
-                      List.of(),
-                      "Rent and manage survival market shop plots."))),
-          new Category(
-              "economy",
-              "Economy, Shops, Sorting & Banks",
-              "Crystals, trading, chest sorting, banks & trash",
-              List.of(
-                  entry(
-                      "balance",
-                      "balance [player]",
-                      List.of("bal", "money", "wallet", "crystals"),
-                      "Check your crystal balance."),
-                  entry(
-                      "pay",
-                      "pay <player> <amount>",
-                      List.of(),
-                      "Send crystals to another player."),
-                  entry(
-                      "baltop",
-                      "baltop [page]",
-                      List.of("balancetop", "moneytop", "richest", "btop"),
-                      "View the richest players leaderboard."),
-                  entry(
-                      "shop",
-                      "shop [catalog]",
-                      List.of("shops", "chestshop"),
-                      "Browse NPC shops or manage chest shops."),
-                  entry(
-                      "iteminfo",
-                      "iteminfo [item]",
-                      List.of("ii", "itemdb"),
-                      "Show an item's shop ID and details."),
-                  entry(
-                      "sort",
-                      "sort [settings]",
-                      List.of(),
-                      "Sort your inventory or configure auto-sorting."),
-                  entry(
-                      "bank",
-                      "bank [create|add|find|trust|...]",
-                      List.of(),
-                      "Create and search linked deposit banks."),
-                  entry(
-                          "trash",
-                          "trash",
-                          List.of("disposal", "bin"),
-                          "Open a portable disposal chest (items deleted on close).")
-                      .requires(EssentialsPermissions.TRASH))),
-          new Category(
-              "games",
-              "Minigames & Creative",
-              "Mob Arena, Search and Destroy & Creative plots",
-              List.of(
-                  entry(
-                      "arena",
-                      "arena <join|leave|class|ready|spec|list|top> [arena]",
-                      List.of("ma", "mobarena"),
-                      "Join or spectate Mob Arena (defaults to colosseum: /ma j)."),
-                  entry(
-                      "survival",
-                      "survival <guide|classes|upgrades|ability|status|tips>",
-                      List.of(),
-                      "Survival Arena classes, upgrades, abilities & tips."),
-                  entry(
-                      "rwf",
-                      "rwf <join|leave|kits|kit|buy|vote|spectate|stats|top>",
-                      List.of("snd", "sd", "searchanddestroy", "redwarfare"),
-                      "Play or spectate Search and Destroy."),
-                  entry(
-                      "creative",
-                      "creative <leave|auto|claim|home|visit|trust|flag|clear|...>",
-                      List.of("plots", "plotme", "p", "p2"),
-                      "Claim and build on Creative plots. /creative leave or /spawn takes you"
-                          + " back."))),
-          new Category(
-              "progression",
-              "Quests, Skills, Spells & Perks",
-              "Quests, mcMMO-style skills, spells, tracks & graves",
-              List.of(
-                  entry(
-                      "quests",
-                      "quests",
-                      List.of("q", "quest", "journal"),
-                      "Open your quest journal and track progress."),
-                  entry(
-                      "skills",
-                      "skills [skill]",
-                      List.of("mcmmo", "skill", "mcstats"),
-                      "View your skill levels and bonuses."),
-                  entry("mctop", "mctop [skill]", List.of(), "View skill leaderboards."),
-                  entry(
-                      "spells",
-                      "spells",
-                      List.of("spell", "magic"),
-                      "Browse and manage your spells."),
-                  entry(
-                      "perks",
-                      "perks [buy <track>|info <track>]",
-                      List.of("ranks", "tracks"),
-                      "View or buy progression track levels."),
-                  entry("shards", "shards", List.of(), "Check Storm Shard upgrades and guide."),
-                  entry(
-                      "stargate",
-                      "stargate <network|info|...>",
-                      List.of(),
-                      "Manage Stargate teleport networks."),
-                  entry(
-                      "graves",
-                      "graves",
-                      List.of("grave", "deathchest", "corpse"),
-                      "List your active death graves and coordinates."),
-                  entry(
-                      "beginnersluck",
-                      "beginnersluck",
-                      List.of(),
-                      "Check your newcomer mob-protection status."))),
-          new Category(
-              "social",
-              "Chat, Mail & Utilities",
-              "Messages, channels, online players, ping, playtime & coords",
-              List.of(
-                  entry(
-                      "msg",
-                      "msg <player> <message>",
-                      List.of("m", "pm", "dm", "tell", "w", "whisper", "message"),
-                      "Send a private message."),
-                  entry(
-                      "r", "r <message>", List.of("reply"), "Reply to your last private message."),
-                  entry(
-                      "ignore",
-                      "ignore [player]",
-                      List.of("block"),
-                      "Hide a player's chat, messages, teleport requests and payment notices."),
-                  entry(
-                      "unignore",
-                      "unignore <player>",
-                      List.of("unblock"),
-                      "Stop ignoring a player."),
-                  entry("ignorelist", "ignorelist", List.of(), "List the players you ignore."),
-                  entry(
-                      "mail",
-                      "mail [send <player> <text>|read <id>|reply <id> <text>|delete <id>]",
-                      List.of("letter", "letters", "inbox"),
-                      "Send and read offline mail."),
-                  entry(
-                      "channels",
-                      "channels",
-                      List.of("ch", "channel", "chat"),
-                      "List and switch chat channels."),
-                  entry(
-                      "g", "g [message]", List.of("global"), "Switch to or speak in Global chat."),
-                  entry(
-                      "tc",
-                      "tc [message]",
-                      List.of("townchat"),
-                      "Switch to or speak in Town chat."),
-                  entry(
-                      "me",
-                      "me <action>",
-                      List.of("action", "emote"),
-                      "Send a third-person action message."),
-                  entry("afk", "afk", List.of("away"), "Mark yourself away or back.")
-                      .requires(EssentialsPermissions.AFK),
-                  entry(
-                      "list",
-                      "list",
-                      List.of("who", "online", "players"),
-                      "See who is currently online."),
-                  entry("ping", "ping [player]", List.of(), "Check your connection latency.")
-                      .requires(EssentialsPermissions.PING),
-                  entry("playtime", "playtime [player]", List.of(), "Check your total playtime.")
-                      .requires(EssentialsPermissions.PLAYTIME),
-                  entry(
-                      "seen",
-                      "seen [player]",
-                      List.of(),
-                      "Check when a player was last online and their playtime."),
-                  entry(
-                      "stats",
-                      "stats [player]",
-                      List.of(),
-                      "View server or player analytics and web profile."),
-                  entry(
-                          "getpos",
-                          "getpos [player]",
-                          List.of("coords", "whereami"),
-                          "Show your current world and coordinates.")
-                      .requires(EssentialsPermissions.GETPOS),
-                  entry(
-                          "compass",
-                          "compass",
-                          List.of(),
-                          "Show your current facing direction and yaw.")
-                      .requires(EssentialsPermissions.COMPASS),
-                  entry(
-                          "depth",
-                          "depth",
-                          List.of(),
-                          "Show your current elevation relative to sea level.")
-                      .requires(EssentialsPermissions.DEPTH),
-                  entry(
-                      "toggle-tips",
-                      "toggle-tips",
-                      List.of(),
-                      "Turn periodic chat tips on or off."),
-                  identityEntry(
-                      "nick", "nick <name|off>", List.of("nickname"), "Set your nickname."),
-                  identityEntry(
-                      "realname",
-                      "realname <nickname>",
-                      List.of("rn"),
-                      "Find the username behind a nickname."),
-                  identityEntry(
-                      "msgtoggle", "msgtoggle", List.of(), "Toggle incoming private messages."),
-                  identityEntry(
-                      "rtoggle", "rtoggle", List.of(), "Toggle reply target locking for /r."))));
+  /** Identity commands, shown only while the identity rollout is on for the sender. */
+  static final Set<String> IDENTITY = Set.of("nick", "realname", "msgtoggle", "rtoggle");
 
   private HelpCatalog() {}
 
-  static List<Category> categories() {
-    return CATEGORIES;
+  /** The {@code /help [topic] [page]} reply. */
+  static List<Component> render(
+      CommandCatalog catalog, Predicate<CommandEntry> visible, String requested, int page) {
+    var topic = normalize(requested);
+    if (topic.isEmpty()) return overview(catalog, visible);
+    if (CommandCategory.STAFF.equals(topic)) {
+      var staff = staff(catalog, visible);
+      if (!staff.isEmpty()) return staffPage(staff, page);
+    }
+    var category =
+        catalog.category(topic).filter(found -> !CommandCategory.STAFF.equals(found.id()));
+    if (category.isPresent()) {
+      var entries = players(catalog, category.orElseThrow(), visible);
+      if (!entries.isEmpty()) return category(category.orElseThrow(), entries);
+    }
+    var entry = catalog.find(topic).filter(visible);
+    if (entry.isPresent()) {
+      var found = entry.orElseThrow();
+      return CommandHelp.render(
+          found,
+          found.audience() == CommandAudience.PLAYER
+              ? Optional.of(CommandHelp.searchUrl(found.name()))
+              : Optional.empty());
+    }
+    return List.of(
+        HouseStyle.error(
+            LABEL,
+            Component.text(
+                "Unknown topic '"
+                    + requested.strip()
+                    + "'. Use /help to browse categories or /help <command> for usage.")),
+        CommandHelp.link("  Search: ", CommandHelp.searchUrl(topic)));
   }
 
-  static Optional<Category> category(String id) {
-    for (var category : CATEGORIES) {
-      if (category.id().equalsIgnoreCase(id)) {
-        return Optional.of(category);
+  /** Every topic {@code /help} completes: categories, then command names. */
+  static List<String> topics(CommandCatalog catalog, Predicate<CommandEntry> visible) {
+    var topics = new LinkedHashSet<String>();
+    for (var category : catalog.categories()) {
+      var entries =
+          CommandCategory.STAFF.equals(category.id())
+              ? staff(catalog, visible)
+              : players(catalog, category, visible);
+      if (entries.isEmpty()) continue;
+      topics.add(category.id());
+      entries.forEach(entry -> topics.add(entry.name()));
+    }
+    return List.copyOf(topics);
+  }
+
+  static String normalize(String input) {
+    var trimmed = input.strip().toLowerCase(Locale.ROOT);
+    return trimmed.length() > 1 && trimmed.startsWith("/") ? trimmed.substring(1) : trimmed;
+  }
+
+  private static List<CommandEntry> players(
+      CommandCatalog catalog, CommandCategory category, Predicate<CommandEntry> visible) {
+    return catalog.inCategory(category.id()).stream().filter(visible).toList();
+  }
+
+  private static List<CommandEntry> staff(CommandCatalog catalog, Predicate<CommandEntry> visible) {
+    return catalog.inCategory(CommandCategory.STAFF).stream()
+        .filter(visible)
+        .sorted(java.util.Comparator.comparing(CommandEntry::name))
+        .toList();
+  }
+
+  private static List<Component> overview(CommandCatalog catalog, Predicate<CommandEntry> visible) {
+    var lines = new ArrayList<Component>();
+    lines.add(
+        HouseStyle.info(
+            LABEL,
+            Component.text("The Storm Command Guide", NamedTextColor.WHITE)
+                .append(
+                    Component.text(
+                        " — click a category or run /help <command>", NamedTextColor.GRAY))));
+    for (var category : catalog.categories()) {
+      if (CommandCategory.STAFF.equals(category.id())) continue;
+      var entries = players(catalog, category, visible);
+      if (entries.isEmpty()) continue;
+      var samples =
+          entries.stream().limit(5).map(entry -> "/" + entry.name()).collect(joining(", "));
+      var line =
+          Component.text("  ")
+              .append(topicLink(category.id(), category.title() + " (" + samples + ", ...)"))
+              .append(Component.text(" — ", NamedTextColor.DARK_GRAY))
+              .append(Component.text(category.summary(), NamedTextColor.GRAY));
+      for (var page : category.page().stream().toList()) {
+        line = line.append(Component.text(" ")).append(docs(CommandHelp.pageUrl(page)));
       }
+      lines.add(line);
     }
-    return Optional.empty();
+    var staff = staff(catalog, visible);
+    if (!staff.isEmpty()) {
+      lines.add(
+          Component.text("  ")
+              .append(topicLink(CommandCategory.STAFF, "Staff & moderation commands"))
+              .append(Component.text(" — ", NamedTextColor.DARK_GRAY))
+              .append(
+                  Component.text(
+                      "Moderation & staff tools (" + staff.size() + " commands)",
+                      NamedTextColor.GRAY)));
+    }
+    lines.add(
+        HouseStyle.info(LABEL, Component.text("Every command: ").append(link(CommandHelp.ALL))));
+    return List.copyOf(lines);
   }
 
-  static List<Entry> visibleEntries(CommandSender sender, Category category, boolean identity) {
-    return category.entries().stream().filter(entry -> entry.visibleTo(sender, identity)).toList();
+  private static List<Component> category(CommandCategory category, List<CommandEntry> entries) {
+    var lines = new ArrayList<Component>();
+    lines.add(
+        HouseStyle.info(
+            LABEL,
+            Component.text(category.title(), NamedTextColor.WHITE)
+                .append(Component.text(" (" + entries.size() + ")", NamedTextColor.DARK_GRAY))));
+    for (var entry : entries) {
+      lines.add(entryLine(entry));
+    }
+    category
+        .page()
+        .ifPresent(page -> lines.add(CommandHelp.link("  More: ", CommandHelp.pageUrl(page))));
+    return List.copyOf(lines);
   }
 
-  static Optional<Entry> findEntry(CommandSender sender, String query, boolean identity) {
-    var normalized = stripSlash(query);
-    for (var category : CATEGORIES) {
-      for (var entry : category.entries()) {
-        if (entry.visibleTo(sender, identity) && entry.matches(normalized)) {
-          return Optional.of(entry);
-        }
+  private static List<Component> staffPage(List<CommandEntry> entries, int requestedPage) {
+    int totalPages = Math.max(1, (entries.size() + STAFF_PAGE_SIZE - 1) / STAFF_PAGE_SIZE);
+    int page = Math.min(Math.max(1, requestedPage), totalPages);
+    int from = (page - 1) * STAFF_PAGE_SIZE;
+    int to = Math.min(entries.size(), from + STAFF_PAGE_SIZE);
+    var lines = new ArrayList<Component>();
+    lines.add(
+        HouseStyle.info(
+            LABEL,
+            Component.text("Staff & Moderation", NamedTextColor.WHITE)
+                .append(
+                    Component.text(
+                        " (page " + page + "/" + totalPages + ")", NamedTextColor.DARK_GRAY))));
+    for (var entry : entries.subList(from, to)) {
+      lines.add(entryLine(entry));
+    }
+    if (totalPages > 1) {
+      var nav = Component.text("  ");
+      if (page > 1) {
+        nav =
+            nav.append(
+                Component.text("[Previous]", HouseStyle.BRAND)
+                    .clickEvent(ClickEvent.runCommand("/help staff " + (page - 1))));
       }
-    }
-    return Optional.empty();
-  }
-
-  private record ModerationItem(String name, String usage, String permission) {}
-
-  private static final List<ModerationItem> MODERATION_ITEMS =
-      List.of(
-          new ModerationItem("setwarp", "setwarp <name>", EssentialsPermissions.SET_WARP),
-          new ModerationItem("delwarp", "delwarp <name>", EssentialsPermissions.DEL_WARP),
-          new ModerationItem("kick", "kick <player> [reason]", EssentialsPermissions.KICK),
-          new ModerationItem("ban", "ban <player> [reason]", EssentialsPermissions.BAN),
-          new ModerationItem(
-              "tempban", "tempban <player> <duration> [reason]", EssentialsPermissions.BAN),
-          new ModerationItem("unban", "unban <player>", EssentialsPermissions.BAN),
-          new ModerationItem("banlist", "banlist", EssentialsPermissions.BAN),
-          new ModerationItem("history", "history <player>", EssentialsPermissions.HISTORY),
-          new ModerationItem("socialspy", "socialspy", EssentialsPermissions.PREFIX + "socialspy"));
-
-  static Map<String, String> moderationCommands(CommandSender sender) {
-    var visible = new TreeMap<String, String>();
-    for (var item : MODERATION_ITEMS) {
-      if (sender.hasPermission(item.permission())) {
-        visible.put(item.name(), item.usage());
+      if (page > 1 && page < totalPages) {
+        nav = nav.append(Component.text(" ", NamedTextColor.DARK_GRAY));
       }
-    }
-    return visible;
-  }
-
-  static List<String> suggestTopics(
-      CommandSender sender, boolean identity, Map<String, String> staffCommands) {
-    var topics = new ArrayList<String>();
-    for (var category : CATEGORIES) {
-      var entries = visibleEntries(sender, category, identity);
-      if (!entries.isEmpty()) {
-        topics.add(category.id());
-        entries.forEach(entry -> topics.add(entry.name()));
+      if (page < totalPages) {
+        nav =
+            nav.append(
+                Component.text("[Next]", HouseStyle.BRAND)
+                    .clickEvent(ClickEvent.runCommand("/help staff " + (page + 1))));
       }
+      lines.add(nav);
     }
-    if (!staffCommands.isEmpty()) {
-      topics.add(STAFF_CATEGORY);
-      topics.addAll(staffCommands.keySet());
+    return List.copyOf(lines);
+  }
+
+  private static Component entryLine(CommandEntry entry) {
+    var line =
+        Component.text("  ")
+            .append(
+                Component.text("/" + entry.name(), HouseStyle.BRAND)
+                    .clickEvent(ClickEvent.runCommand("/help " + entry.name()))
+                    .hoverEvent(
+                        HoverEvent.showText(
+                            Component.text(
+                                "Show how to use /" + entry.name(), NamedTextColor.GRAY))))
+            .append(Component.text(" — ", NamedTextColor.DARK_GRAY))
+            .append(Component.text(entry.summary(), NamedTextColor.GRAY));
+    if (!entry.aliases().isEmpty()) {
+      line =
+          line.append(
+              Component.text(
+                  " (/" + String.join(", /", entry.aliases()) + ")", NamedTextColor.DARK_GRAY));
     }
-    return topics;
+    return line;
   }
 
-  static String stripSlash(String input) {
-    var trimmed = input.strip();
-    return trimmed.startsWith("/")
-        ? trimmed.substring(1).toLowerCase(Locale.ROOT)
-        : trimmed.toLowerCase(Locale.ROOT);
+  private static Component topicLink(String topic, String hover) {
+    return Component.text("/help " + topic, HouseStyle.BRAND)
+        .decorate(TextDecoration.UNDERLINED)
+        .clickEvent(ClickEvent.runCommand("/help " + topic))
+        .hoverEvent(HoverEvent.showText(Component.text("Open " + hover, NamedTextColor.GRAY)));
   }
 
-  private static Entry entry(String name, String usage, List<String> aliases, String description) {
-    return new Entry(name, usage, aliases, description, null, false);
+  private static Component docs(String url) {
+    return Component.text("[docs]", NamedTextColor.DARK_AQUA)
+        .clickEvent(ClickEvent.openUrl(url))
+        .hoverEvent(HoverEvent.showText(Component.text("Open " + url, NamedTextColor.GRAY)));
   }
 
-  private static Entry identityEntry(
-      String name, String usage, List<String> aliases, String description) {
-    return new Entry(name, usage, aliases, description, EssentialsPermissions.PREFIX + name, true);
+  private static Component link(String url) {
+    return Component.text(url, HouseStyle.BRAND)
+        .decorate(TextDecoration.UNDERLINED)
+        .clickEvent(ClickEvent.openUrl(url))
+        .hoverEvent(HoverEvent.showText(Component.text("Open " + url, NamedTextColor.GRAY)));
   }
 }

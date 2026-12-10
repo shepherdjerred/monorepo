@@ -1,9 +1,6 @@
 # Player-facing copy for the stats module.
 label: "Stats"
 
-command:
-  description: "View server and player analytics"
-
 error:
   load_failed: "Could not load player analytics."
   no_stats: "No stats recorded for {target}."

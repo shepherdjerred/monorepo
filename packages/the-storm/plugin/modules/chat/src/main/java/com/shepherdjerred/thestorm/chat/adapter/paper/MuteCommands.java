@@ -8,6 +8,7 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.chat.app.ChatService;
 import com.shepherdjerred.thestorm.chat.domain.Durations;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.result.Result;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
@@ -37,9 +38,9 @@ public final class MuteCommands {
   }
 
   /** Registers {@code /mute} and {@code /unmute}. */
-  public void register(Commands commands) {
-    commands.register(muteCommand(), "Mute a player's chat for a while, with a reason");
-    commands.register(unmuteCommand(), "Lift a player's chat mute");
+  public void register(CommandRegistrar commands) {
+    commands.register(muteCommand());
+    commands.register(unmuteCommand());
   }
 
   private LiteralCommandNode<CommandSourceStack> muteCommand() {

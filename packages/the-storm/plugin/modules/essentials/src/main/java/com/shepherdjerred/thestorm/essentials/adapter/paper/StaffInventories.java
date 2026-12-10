@@ -40,9 +40,8 @@ final class StaffInventories implements Listener {
 
   void register() {
     for (var name : List.of("invsee", "enderchest")) {
-      var aliases = "invsee".equals(name) ? List.of("inv") : List.of("ec", "echest", "endersee");
       tools.permission(name + ".edit");
-      tools.add(name + " <player> [edit]", aliases, request -> open(request, name));
+      tools.add(name, request -> open(request, name));
     }
   }
 

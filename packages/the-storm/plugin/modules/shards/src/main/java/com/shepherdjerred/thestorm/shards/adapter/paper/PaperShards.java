@@ -105,10 +105,7 @@ public final class PaperShards {
         .lifecycle()
         .registerEventHandler(
             LifecycleEvents.COMMANDS,
-            event ->
-                event
-                    .registrar()
-                    .register(command.node(), "Storm Shards: help, info and admin give"));
+            event -> context.commands(event.registrar()).register(command.node()));
     return shards;
   }
 }

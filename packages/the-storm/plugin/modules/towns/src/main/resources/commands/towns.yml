@@ -1,0 +1,242 @@
+# Command catalog for the towns module: camps, towns, claims, container locks, PvP and market plots.
+commands:
+  - name: areamessages
+    category: land
+    page: claims-locks-and-pvp
+    audience: player
+    summary: "Choose how entering and leaving Spawn, towns, and claims is shown."
+    usage:
+      - syntax: "/areamessages"
+        does: "Show your current area message setting."
+      - syntax: "/areamessages chat"
+        does: "Show area messages in chat."
+      - syntax: "/areamessages title"
+        does: "Show area messages as an on-screen title."
+      - syntax: "/areamessages actionbar"
+        does: "Show area messages above the hotbar."
+      - syntax: "/areamessages off"
+        does: "Turn off area messages."
+
+  - name: camp
+    category: land
+    page: camps-and-towns
+    audience: player
+    summary: "Start or manage your camp, the usual first home."
+    usage:
+      - syntax: "/camp"
+        does: "Show your camp's members, chunks and time left."
+      - syntax: "/camp create"
+        does: "Start a camp without waiting to build one."
+      - syntax: "/camp invite <player>"
+        does: "Invite a player to your camp."
+      - syntax: "/camp join <owner>"
+        does: "Join the camp you were invited to."
+      - syntax: "/camp leave"
+        does: "Leave your camp."
+      - syntax: "/camp kick <player>"
+        does: "Remove a member from your camp."
+      - syntax: "/camp charter <name>"
+        does: "Turn your camp into a town at Governor I."
+      - syntax: "/camp delete"
+        does: "Delete your camp; confirm with /camp delete delete."
+    guide:
+      - "A camp is a free first home named for you; anyone can have one."
+      - "A bed, or a chest and a door, starts one; or run /camp create, then /claim."
+      - "It stays while a member is seen; long idle camps return to wilderness."
+      - "At Governor I, /camp charter <name> turns it into a town."
+
+  - name: town
+    aliases: [towns, towny]
+    category: land
+    page: camps-and-towns
+    audience: player
+    summary: "Found, join and manage a town."
+    usage:
+      - syntax: "/town"
+        does: "Show your town."
+      - syntax: "/town list [page]"
+        does: "Browse the town directory."
+      - syntax: "/town info [name]"
+        does: "Inspect your town or a named one."
+      - syntax: "/town create <name>"
+        does: "Found a town; needs Governor I."
+      - syntax: "/town invite <player>"
+        does: "Invite a player to your town."
+      - syntax: "/town accept|deny <town>"
+        does: "Answer a town invitation."
+      - syntax: "/town balance"
+        does: "Check the town treasury."
+      - syntax: "/town deposit|withdraw <amount>"
+        does: "Move crystals in or out of the treasury."
+      - syntax: "/town leave|kick|promote|demote|transfer|rename|delete"
+        does: "Run your membership or town."
+
+  - name: claim
+    aliases: [claimchunk]
+    category: land
+    page: claims-locks-and-pvp
+    audience: player
+    summary: "Claim the chunk you stand in for your camp or town."
+    usage:
+      - syntax: "/claim"
+        does: "Claim the current chunk."
+      - syntax: "/claim info"
+        does: "Inspect the current chunk's claim."
+      - syntax: "/claim personal|shared"
+        does: "Keep a camp chunk for you or open it to the camp."
+      - syntax: "/claim trust|untrust <player>"
+        does: "Change who may use this claim."
+      - syntax: "/claim flag <flag> <true|false>"
+        does: "Change a claim setting."
+
+  - name: unclaim
+    aliases: [abandonclaim, unclaimchunk]
+    category: land
+    page: claims-locks-and-pvp
+    audience: player
+    summary: "Give up the chunk you stand in."
+    usage:
+      - syntax: "/unclaim"
+        does: "Release the current chunk claim."
+
+  - name: lock
+    aliases: [lwc]
+    category: land
+    page: claims-locks-and-pvp
+    audience: player
+    summary: "Lock the container or door you look at, or manage its lock."
+    usage:
+      - syntax: "/lock"
+        does: "Lock the block you look at."
+      - syntax: "/lock info"
+        does: "Inspect the lock you look at."
+      - syntax: "/lock trust <player> [manage]"
+        does: "Grant use, or management, access."
+      - syntax: "/lock untrust <player>"
+        does: "Remove a player's access."
+      - syntax: "/lock private|public|donation|supply|display"
+        does: "Set the lock type."
+      - syntax: "/lock password <password>"
+        does: "Make it a password lock."
+      - syntax: "/lock <option> on|off"
+        does: "Toggle share, redstone, hopper, golem, magnet and more."
+      - syntax: "/lock mode persist|nolock|droptransfer|quiet"
+        does: "Toggle your lock modes."
+
+  - name: unlock
+    aliases: [cunlock]
+    category: land
+    page: claims-locks-and-pvp
+    audience: player
+    summary: "Remove your lock from the container you look at."
+    usage:
+      - syntax: "/unlock"
+        does: "Remove the lock you look at."
+
+  - name: cprivate
+    category: land
+    page: claims-locks-and-pvp
+    audience: player
+    summary: "Lock the container you look at as private."
+    usage:
+      - syntax: "/cprivate"
+        does: "Make a private lock."
+
+  - name: cpublic
+    category: land
+    page: claims-locks-and-pvp
+    audience: player
+    summary: "Lock the container you look at as public."
+    usage:
+      - syntax: "/cpublic"
+        does: "Make a public lock."
+
+  - name: cdonation
+    category: land
+    page: claims-locks-and-pvp
+    audience: player
+    summary: "Lock the container you look at as a donation box."
+    usage:
+      - syntax: "/cdonation"
+        does: "Make a donation lock."
+
+  - name: cpassword
+    category: land
+    page: claims-locks-and-pvp
+    audience: player
+    summary: "Lock the container you look at with a password."
+    usage:
+      - syntax: "/cpassword <password>"
+        does: "Make a password lock."
+
+  - name: cpersist
+    category: land
+    page: claims-locks-and-pvp
+    audience: player
+    summary: "Toggle lock persist mode."
+    usage:
+      - syntax: "/cpersist"
+        does: "Toggle persist mode."
+
+  - name: cinfo
+    category: land
+    page: claims-locks-and-pvp
+    audience: player
+    summary: "Show the lock on the container you look at."
+    usage:
+      - syntax: "/cinfo"
+        does: "Inspect the lock you look at."
+
+  - name: cremove
+    category: land
+    page: claims-locks-and-pvp
+    audience: player
+    summary: "Remove your lock from the container you look at."
+    usage:
+      - syntax: "/cremove"
+        does: "Remove the lock you look at."
+
+  - name: cmodify
+    category: land
+    page: claims-locks-and-pvp
+    audience: player
+    summary: "Show the lock you look at; change its type with /lock."
+    usage:
+      - syntax: "/cmodify"
+        does: "Inspect the lock you look at."
+
+  - name: pvp
+    category: land
+    page: claims-locks-and-pvp
+    audience: player
+    summary: "Turn your own PvP on or off, or check it."
+    usage:
+      - syntax: "/pvp [status]"
+        does: "Show your PvP setting."
+      - syntax: "/pvp on|off"
+        does: "Change your PvP setting."
+
+  - name: plot
+    category: land
+    page: crystals-and-shops
+    audience: player
+    summary: "Find, rent and renew market shop plots."
+    usage:
+      - syntax: "/plot [list]"
+        does: "List plots, rent and occupancy."
+      - syntax: "/plot rent|renew <id>"
+        does: "Rent a plot or extend your rental by a week."
+      - syntax: "/plot confirm|cancel"
+        does: "Confirm or cancel a packed-shop placement preview."
+      - syntax: "/plot reissue <id>"
+        does: "Reissue a packed shop through mail."
+
+  - name: region
+    category: staff
+    audience: staff
+    summary: "List and describe admin regions."
+    usage:
+      - syntax: "/region list"
+        does: "List admin regions."
+      - syntax: "/region info [id]"
+        does: "Describe the region here or a named one."

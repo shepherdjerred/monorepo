@@ -3,11 +3,11 @@ package com.shepherdjerred.thestorm.essentials.adapter.paper;
 import static io.papermc.paper.command.brigadier.Commands.literal;
 
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.essentials.app.AfkTracker;
 import com.shepherdjerred.thestorm.essentials.app.store.KitClaimStore;
 import com.shepherdjerred.thestorm.essentials.domain.config.KitSettings;
 import com.shepherdjerred.thestorm.essentials.domain.kit.KitGuide;
-import io.papermc.paper.command.brigadier.Commands;
 import java.util.List;
 import net.kyori.adventure.inventory.Book;
 import org.bukkit.entity.Player;
@@ -50,7 +50,7 @@ final class PlayerCommands {
     this.afk = afk;
   }
 
-  void register(Commands commands) {
+  void register(CommandRegistrar commands) {
     commands.register(
         literal("guide")
             .requires(Cmd.permission(EssentialsPermissions.GUIDE))
@@ -63,17 +63,13 @@ final class PlayerCommands {
                           .analytics()
                           .interaction(player.getUniqueId(), ProductAnalytics.Action.GUIDE_OPENED);
                     }))
-            .build(),
-        "Read the first-session guide",
-        List.of("tutorial", "gettingstarted"));
+            .build());
     commands.register(
         literal("rules")
             .requires(Cmd.permission(EssentialsPermissions.RULES))
             .executes(
                 context -> Cmd.asPlayer(context, player -> player.openBook(reference.rules())))
-            .build(),
-        "Read the server rules",
-        List.of("rule"));
+            .build());
     commands.register(
         literal("kit")
             .requires(Cmd.permission(EssentialsPermissions.KIT))
@@ -82,16 +78,12 @@ final class PlayerCommands {
               reference.kit().forEach(line -> Say.info(sender, Say.KITS, line));
               return Cmd.OK;
             })
-            .build(),
-        "Learn about the starter kit and minigame kits",
-        List.of("kits"));
+            .build());
     commands.register(
         literal("afk")
             .requires(Cmd.permission(EssentialsPermissions.AFK))
             .executes(context -> Cmd.asPlayer(context, this::toggleAfk))
-            .build(),
-        "Mark yourself away, or back",
-        List.of("away"));
+            .build());
   }
 
   /** Announces that {@code player} is now away or back. */

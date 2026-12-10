@@ -1,0 +1,35 @@
+# Command catalog for the skills module: skill progress, loadouts and leaderboards.
+commands:
+  - name: skills
+    aliases: [mcmmo, skill, mcstats]
+    category: progression
+    page: progression
+    audience: player
+    summary: "View your skill levels, perks and abilities."
+    usage:
+      - syntax: "/skills"
+        does: "Open your preferred skills overview."
+      - syntax: "/skills menu|text"
+        does: "Open the skills menu, or list levels in chat."
+      - syntax: "/skills <skill>"
+        does: "View one skill's level, tier, perks and ability."
+      - syntax: "/skills loadout <skill> <ability|spec1|spec2> <id>"
+        does: "Equip an unlocked ability or specialization."
+      - syntax: "/skills top [skill|towns]"
+        does: "View power-level, skill or town leaderboards."
+      - syntax: "/skills town"
+        does: "View your town's combined power level."
+      - syntax: "/skills gifts"
+        does: "Claim unlocked milestone rewards."
+      - syntax: "/skills settings"
+        does: "Set your default view, XP bars, sounds, skill chat and ability trigger."
+      - syntax: "/skills disable|enable"
+        does: "Switch abilities, passives and skill messages off or on. You keep earning XP either way."
+  - name: mctop
+    category: progression
+    page: progression
+    audience: player
+    summary: "View skill leaderboards."
+    usage:
+      - syntax: "/mctop [skill|towns]"
+        does: "View power-level, skill or town leaderboards."

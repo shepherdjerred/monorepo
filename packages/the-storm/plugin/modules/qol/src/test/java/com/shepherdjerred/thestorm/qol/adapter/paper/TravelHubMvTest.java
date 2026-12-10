@@ -73,20 +73,15 @@ final class TravelHubMvTest {
               return Set.of(node.getName());
             })
         .when(registrar)
-        .register(any(), eq("Travel to another world"), eq(List.of("travel", "worldlist")));
-    doAnswer(
-            invocation -> {
-              LiteralCommandNode<CommandSourceStack> node = invocation.getArgument(0);
-              captured.put(node.getName(), node);
-              return Set.of(node.getName());
-            })
-        .when(registrar)
-        .register(any(), eq("Travel to another world"));
+        .register(any(), eq("Open the world travel menu or travel straight to a world."));
 
-    fixture.hub.register(registrar);
+    fixture.hub.register(
+        com.shepherdjerred.thestorm.core.commands.CatalogCommands.load(getClass().getClassLoader())
+            .on(registrar));
 
+    // Every label is its own command, so each can replace another plugin's command.
     assertThat(captured.keySet())
-        .containsExactlyInAnyOrder("worlds", "mv", "mvtp", "mvl", "mvlist");
+        .containsExactlyInAnyOrder("worlds", "travel", "worldlist", "mv", "mvtp", "mvl", "mvlist");
 
     var dispatcher = dispatcher(captured);
     var player = mock(Player.class);

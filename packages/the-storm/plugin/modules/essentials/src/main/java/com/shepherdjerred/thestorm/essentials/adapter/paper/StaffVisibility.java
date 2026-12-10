@@ -37,7 +37,6 @@ final class StaffVisibility implements Listener {
     tools.permission("vanish.see");
     tools.add(
         "vanish",
-        List.of("v"),
         request -> {
           var player = request.self();
           var hidden = !PlayerVisibility.hidden(player);
@@ -51,7 +50,7 @@ final class StaffVisibility implements Listener {
               });
         });
     tools.add(
-        "whois <player>",
+        "whois",
         request -> {
           var player = tools.player(request.actor(), request.word(0));
           request.say(
@@ -66,7 +65,7 @@ final class StaffVisibility implements Listener {
                   + PlayerVisibility.hidden(player));
         });
     tools.add(
-        "near [radius]",
+        "near",
         request -> {
           var self = request.self();
           int radius = request.words().length == 0 ? 100 : request.number(0, 1, 1000);

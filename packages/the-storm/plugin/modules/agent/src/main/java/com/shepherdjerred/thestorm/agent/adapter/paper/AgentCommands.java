@@ -12,6 +12,7 @@ import com.shepherdjerred.thestorm.agent.app.FaqFlow;
 import com.shepherdjerred.thestorm.agent.app.OverturnFlow;
 import com.shepherdjerred.thestorm.agent.app.SweepFlow;
 import com.shepherdjerred.thestorm.agent.domain.AgentDecision;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.players.KnownPlayer;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -60,9 +61,9 @@ public final class AgentCommands {
   }
 
   /** Registers {@code /agent} and {@code /escalations}. */
-  public void register(Commands commands) {
-    commands.register(agent(), "Inspect the AI staff member");
-    commands.register(queue(), "Review cases the AI escalated");
+  public void register(CommandRegistrar commands) {
+    commands.register(agent());
+    commands.register(queue());
   }
 
   private LiteralCommandNode<CommandSourceStack> agent() {

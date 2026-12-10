@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.messages;
 
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.players.HostPresence;
@@ -65,6 +66,7 @@ public final class MessagesModule implements StormModule {
 
     var deaths = config.deaths();
     var commands = config.commands();
+    var catalog = context.services().require(CatalogCommands.class).catalog();
     var joinMotd =
         MiniText.parseAll(config.joinMotd(), "joinMotd").stream()
             .map(line -> HouseStyle.info("The Storm", line))
@@ -98,7 +100,7 @@ public final class MessagesModule implements StormModule {
             joinMotd,
             config.firstJoinMessage()),
         new CommandBlocklistListener(
-            commands.blocklist(Set.copyOf(ServerInfoCommands.labels())),
+            commands.blocklist(ServerInfoCommands.labels(catalog)),
             commands.staffBypassPermission(),
             MiniText.parse(commands.blockedMessage(), "commands.blockedMessage")));
 
@@ -145,11 +147,12 @@ public final class MessagesModule implements StormModule {
         .registerEventHandler(
             LifecycleEvents.COMMANDS,
             event -> {
-              toggles.register(event.registrar());
-              motdCommand.register(event.registrar());
-              listCommand.register(event.registrar());
-              linkCommands.register(event.registrar());
-              serverInfo.register(event.registrar());
+              var registrar = context.commands(event.registrar());
+              toggles.register(registrar);
+              motdCommand.register(registrar);
+              listCommand.register(registrar);
+              linkCommands.register(registrar);
+              serverInfo.register(registrar);
             });
   }
 

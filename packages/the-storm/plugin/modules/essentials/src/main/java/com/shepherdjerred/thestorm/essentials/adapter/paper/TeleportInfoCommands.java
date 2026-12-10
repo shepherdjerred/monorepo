@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.essentials.adapter.paper;
 
 import static com.mojang.brigadier.arguments.StringArgumentType.word;
 
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.essentials.app.TeleportTravel;
 import com.shepherdjerred.thestorm.essentials.domain.place.DurationText;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportKind;
@@ -23,7 +24,7 @@ final class TeleportInfoCommands {
     this.travel = travel;
   }
 
-  void register(Commands commands) {
+  void register(CommandRegistrar commands) {
     commands.register(
         Commands.literal("tpinfo")
             .executes(context -> Cmd.asPlayer(context, player -> show(player, Optional.empty())))
@@ -39,8 +40,7 @@ final class TeleportInfoCommands {
                     .executes(context ->
                         Cmd.asPlayer(
                             context, player -> category(player, Cmd.string(context, "category")))))
-            .build(),
-        "Teleport prices and cooldowns");
+            .build());
   }
 
   private void category(Player player, String name) {

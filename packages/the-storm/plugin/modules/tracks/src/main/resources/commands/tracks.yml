@@ -1,0 +1,17 @@
+# Command catalog for the tracks module: progression tracks and their perks.
+commands:
+  - name: perks
+    aliases: [ranks, tracks]
+    category: progression
+    page: progression
+    audience: player
+    summary: "View or buy progression track levels."
+    usage:
+      - syntax: "/perks"
+        does: "Open the perks menu to view tracks, levels, and upgrade prices."
+      - syntax: "/perks text"
+        does: "Show the track overview in chat."
+      - syntax: "/perks info <track>"
+        does: "Inspect a track's levels and perks."
+      - syntax: "/perks buy <track>"
+        does: "Buy the next level. Repeat the command to confirm."

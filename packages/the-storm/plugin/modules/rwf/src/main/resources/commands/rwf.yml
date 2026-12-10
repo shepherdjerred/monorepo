@@ -1,0 +1,34 @@
+# Command catalog for the rwf module: Red Warfare Search and Destroy.
+commands:
+  - name: rwf
+    aliases: [snd, sd, searchanddestroy, redwarfare]
+    category: games
+    page: games
+    audience: player
+    summary: "Play, spectate and track Search and Destroy."
+    usage:
+      - syntax: "/rwf join|leave"
+        does: "Join or leave Search and Destroy."
+      - syntax: "/rwf kits|kit <name>|buy <kit>"
+        does: "Browse, choose or buy kits."
+      - syntax: "/rwf vote <map>"
+        does: "Vote for the next map."
+      - syntax: "/rwf maps|visit <map>|return"
+        does: "Browse the ballot or visit a candidate map."
+      - syntax: "/rwf spectate [next|previous]"
+        does: "Spectate and switch players."
+      - syntax: "/rwf teamchat"
+        does: "Toggle team chat."
+      - syntax: "/rwf killstreaks"
+        does: "Pick your three killstreak rewards."
+      - syntax: "/rwf stats [player]|top [stat]|history"
+        does: "View stats, leaderboards or match history."
+
+  - name: suicide
+    category: games
+    page: games
+    audience: player
+    summary: "Give up your life in an active Search and Destroy match."
+    usage:
+      - syntax: "/suicide"
+        does: "Give up your life in the current match."

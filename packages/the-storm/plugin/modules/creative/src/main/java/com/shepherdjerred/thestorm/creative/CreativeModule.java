@@ -210,7 +210,8 @@ public final class CreativeModule implements StormModule {
     context
         .lifecycle()
         .registerEventHandler(
-            LifecycleEvents.COMMANDS, event -> commands.register(event.registrar()));
+            LifecycleEvents.COMMANDS,
+            event -> commands.register(context.commands(event.registrar())));
     visits.recoverOnline();
     var loaded =
         store

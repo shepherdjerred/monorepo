@@ -97,7 +97,8 @@ public final class StargatesPaper {
     context
         .lifecycle()
         .registerEventHandler(
-            LifecycleEvents.COMMANDS, event -> commands.register(event.registrar()));
+            LifecycleEvents.COMMANDS,
+            event -> commands.register(context.commands(event.registrar())));
     var _ =
         book.load()
             .whenCompleteAsync(

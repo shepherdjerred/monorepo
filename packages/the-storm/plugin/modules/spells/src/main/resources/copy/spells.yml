@@ -45,7 +45,6 @@ item:
   scroll_single_use: "Single-use scroll · read to cast"
 
 command:
-  description: "Lists, binds and describes spells"
   list_header_player: "Spells (yours in green):"
   list_header_all: "Spells (all):"
   list_status: "Spellcaster {tier}"

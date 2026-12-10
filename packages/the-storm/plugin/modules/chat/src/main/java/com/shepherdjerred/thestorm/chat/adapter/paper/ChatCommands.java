@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.chat.domain.ChannelKey;
 import com.shepherdjerred.thestorm.chat.domain.ChatDenial;
 import com.shepherdjerred.thestorm.chat.domain.ChatProfile;
 import com.shepherdjerred.thestorm.chat.domain.ProfileError;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.players.KnownPlayer;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.players.PlayerHandles;
@@ -68,47 +69,32 @@ public final class ChatCommands {
   /**
    * Registers every command on {@code commands}; staff moderation lives in {@link MuteCommands}.
    */
-  public void register(Commands commands) {
+  public void register(CommandRegistrar commands) {
     for (var channel : ChannelKey.values()) {
       // Every label is its own command: Paper lets a label replace an existing command, but not
       // an alias.
-      for (var label : labels(channel)) {
-        commands.register(
-            channelCommand(label, channel),
-            "Talk in " + channel.displayName() + " chat, or send one message there");
-      }
+      commands.registerEachLabel(label(channel), label -> channelCommand(label, channel));
     }
-    commands.register(
-        emoteCommand(), "Act something out in your channel", List.of("action", "emote"));
-    commands.register(
-        ignoreCommand(),
-        "Ignore a player's chat, messages and requests, or list who you ignore",
-        List.of("block"));
-    commands.register(ignoreListCommand(), "List the players you ignore");
-    commands.register(unignoreCommand(), "Stop ignoring a player", List.of("unblock"));
-    commands.register(
-        channelsCommand(),
-        "List chat channels, or hide and show them",
-        List.of("ch", "channel", "chat"));
-  }
-
-  /** The main command that switches to {@code channel}. */
-  static String label(ChannelKey channel) {
-    return labels(channel).getFirst();
+    commands.register(emoteCommand());
+    commands.register(ignoreCommand());
+    commands.register(ignoreListCommand());
+    commands.register(unignoreCommand());
+    commands.register(channelsCommand());
   }
 
   /**
-   * Every command that switches to {@code channel}, or for a channel that cannot be focused sends
-   * one message there; {@code /w} is whisper, so War is /war.
+   * The main command that switches to {@code channel}, or for a channel that cannot be focused
+   * sends one message there; its other labels are the catalog's aliases. {@code /w} is whisper, so
+   * War is /war.
    */
-  static List<String> labels(ChannelKey channel) {
+  static String label(ChannelKey channel) {
     return switch (channel) {
-      case GLOBAL -> List.of("g", "global");
-      case WAR -> List.of("war", "wc");
-      case STAFF -> List.of("sc", "staffchat", "ac", "adminchat");
-      case TOWN -> List.of("tc", "townchat");
-      case TEAM -> List.of("t");
-      case DEAD -> List.of("dead");
+      case GLOBAL -> "g";
+      case WAR -> "war";
+      case STAFF -> "sc";
+      case TOWN -> "tc";
+      case TEAM -> "t";
+      case DEAD -> "dead";
     };
   }
 

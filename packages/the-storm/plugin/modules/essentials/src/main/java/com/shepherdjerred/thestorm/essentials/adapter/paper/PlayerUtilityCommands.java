@@ -9,12 +9,12 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
-import io.papermc.paper.command.brigadier.Commands;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
@@ -54,7 +54,7 @@ final class PlayerUtilityCommands {
       String othersPermission,
       BiConsumer<CommandSender, Player> action) {}
 
-  void register(Commands commands) {
+  void register(CommandRegistrar commands) {
     registerSelfOrTarget(
         commands,
         new TargetCommand(
@@ -89,26 +89,22 @@ final class PlayerUtilityCommands {
         literal("compass")
             .requires(Cmd.permission(EssentialsPermissions.COMPASS))
             .executes(context -> Cmd.asPlayer(context, this::sendCompass))
-            .build(),
-        "Show your current facing direction");
+            .build());
 
     commands.register(
         literal("depth")
             .requires(Cmd.permission(EssentialsPermissions.DEPTH))
             .executes(context -> Cmd.asPlayer(context, this::sendDepth))
-            .build(),
-        "Show your current elevation");
+            .build());
 
     commands.register(
         literal("trash")
             .requires(Cmd.permission(EssentialsPermissions.TRASH))
             .executes(context -> Cmd.asPlayer(context, this::openTrash))
-            .build(),
-        "Open a portable item disposal chest",
-        List.of("disposal", "bin"));
+            .build());
   }
 
-  private void registerSelfOrTarget(Commands commands, TargetCommand spec) {
+  private void registerSelfOrTarget(CommandRegistrar commands, TargetCommand spec) {
     commands.register(
         literal(spec.name())
             .requires(Cmd.permission(spec.basePermission()))
@@ -122,9 +118,7 @@ final class PlayerUtilityCommands {
                             context.getSource().getSender(),
                             getString(context, "player"),
                             spec.action())))
-            .build(),
-        spec.description(),
-        spec.aliases());
+            .build());
   }
 
   private int runOnSelf(CommandSender sender, BiConsumer<CommandSender, Player> action) {

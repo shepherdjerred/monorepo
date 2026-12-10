@@ -54,7 +54,7 @@ final class StaffJails implements Listener {
 
   void register() {
     tools.add(
-        "setjail <name>",
+        "setjail",
         request -> {
           var name = name(request.word(0));
           var location = Positions.current(request.self());
@@ -67,7 +67,7 @@ final class StaffJails implements Listener {
               () -> request.say("Jail set."));
         });
     tools.add(
-        "deljail <name>",
+        "deljail",
         request -> {
           var name = name(request.word(0));
           if (tools.state.keys("jail").stream()
@@ -104,10 +104,10 @@ final class StaffJails implements Listener {
                         tools.state.keys("jail").stream()
                             .filter(id -> active(UUID.fromString(id)).isPresent())
                             .toList())));
-    tools.add("jail <player> <jail> [duration]", this::jail);
-    tools.add("unjail <player>", this::release);
+    tools.add("jail", this::jail);
+    tools.add("unjail", this::release);
     tools.add(
-        "togglejail <player> [jail] [duration]",
+        "togglejail",
         request -> {
           var player = tools.player(request.actor(), request.word(0));
           request.others(player);

@@ -1,0 +1,21 @@
+# Command catalog for the mail module: letters between players and reward deliveries.
+commands:
+  - name: mail
+    aliases: [letter, letters, inbox]
+    category: social
+    page: mail-and-discord
+    audience: player
+    summary: "Send and read mail, and collect reward deliveries."
+    usage:
+      - syntax: "/mail"
+        does: "Open your inbox and reward deliveries."
+      - syntax: "/mail send <player> <text>"
+        does: "Send a letter, even to an offline player."
+      - syntax: "/mail read <id>"
+        does: "Read a letter."
+      - syntax: "/mail reply <id> <text>"
+        does: "Reply to a letter."
+      - syntax: "/mail delete <id>"
+        does: "Delete a letter."
+      - syntax: "/mail claim <id> <option>"
+        does: "Collect a reward delivery with the option shown."

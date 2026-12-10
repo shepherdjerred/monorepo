@@ -1,0 +1,9 @@
+# Command catalog for the safety module: the private evidence archive.
+commands:
+  - name: safety
+    category: staff
+    audience: staff
+    summary: "Search the permanent private evidence archive."
+    usage:
+      - syntax: "/safety search <player> [text]"
+        does: "Search a player's archived evidence."

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.mobs.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.mobs.app.BeginnerStatus;
 import com.shepherdjerred.thestorm.mobs.app.BeginnerXpBonus;
@@ -13,7 +14,7 @@ import org.bukkit.entity.Player;
 final class BeginnerCommands {
   private BeginnerCommands() {}
 
-  static void register(ModuleContext context, BeginnerStatus beginner, Commands commands) {
+  static void register(ModuleContext context, BeginnerStatus beginner, CommandRegistrar commands) {
     commands.register(
         Commands.literal("beginnersluck")
             .executes(command -> {
@@ -39,8 +40,7 @@ final class BeginnerCommands {
                           context.scheduler().mainThread());
               return 1;
             })
-            .build(),
-        "Show your beginner protection and active playtime");
+            .build());
   }
 
   /** The phase, current damage, mob cap, XP bonus, time left and the NPC truce. */

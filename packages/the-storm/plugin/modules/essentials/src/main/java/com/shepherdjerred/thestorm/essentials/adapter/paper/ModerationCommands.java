@@ -9,6 +9,7 @@ import static java.time.format.DateTimeFormatter.ofPattern;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.players.Nicknames;
 import com.shepherdjerred.thestorm.core.players.PlayerHandles;
@@ -22,7 +23,6 @@ import com.shepherdjerred.thestorm.essentials.domain.moderation.Exemption;
 import com.shepherdjerred.thestorm.essentials.domain.moderation.ModerationAction;
 import com.shepherdjerred.thestorm.essentials.domain.place.DurationText;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
-import io.papermc.paper.command.brigadier.Commands;
 import java.time.Duration;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -69,7 +69,7 @@ final class ModerationCommands {
   /** A player named in a command, online or not. */
   private record Target(UUID uuid, String name, Optional<Player> online) {}
 
-  void register(Commands commands) {
+  void register(CommandRegistrar commands) {
     commands.register(
         literal("kick")
             .requires(Cmd.permission(EssentialsPermissions.KICK))
@@ -80,8 +80,7 @@ final class ModerationCommands {
                     .then(
                         argument(REASON, greedyString())
                             .executes(context -> kick(context, Cmd.string(context, REASON)))))
-            .build(),
-        "Kick a player");
+            .build());
     commands.register(
         literal("ban")
             .requires(Cmd.permission(EssentialsPermissions.BAN))
@@ -93,8 +92,7 @@ final class ModerationCommands {
                         argument(REASON, greedyString())
                             .executes(context ->
                                 ban(context, Optional.empty(), Cmd.string(context, REASON)))))
-            .build(),
-        "Ban a player permanently");
+            .build());
     commands.register(
         literal("tempban")
             .requires(Cmd.permission(EssentialsPermissions.BAN))
@@ -108,27 +106,22 @@ final class ModerationCommands {
                                 argument(REASON, greedyString())
                                     .executes(
                                         context -> tempban(context, Cmd.string(context, REASON))))))
-            .build(),
-        "Ban a player for a while, for example /tempban name 3d griefing",
-        List.of("tban"));
+            .build());
     registerListings(commands);
   }
 
-  private void registerListings(Commands commands) {
-    commands.register(unban().build(), "Lift a ban", List.of("pardon"));
+  private void registerListings(CommandRegistrar commands) {
+    commands.register(unban().build());
     commands.register(
         literal("banlist")
             .requires(Cmd.permission(EssentialsPermissions.BAN))
             .executes(this::banlist)
-            .build(),
-        "List the bans in force",
-        List.of("bans"));
+            .build());
     commands.register(
         literal("history")
             .requires(Cmd.permission(EssentialsPermissions.HISTORY))
             .then(argument(PLAYER, word()).suggests(knownPlayers()).executes(this::history))
-            .build(),
-        "Show a player's moderation history");
+            .build());
   }
 
   private LiteralArgumentBuilder<CommandSourceStack> unban() {

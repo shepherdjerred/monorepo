@@ -1,0 +1,40 @@
+# Command catalog for the economy module: balances, payments and the leaderboard.
+commands:
+  - name: balance
+    aliases: [bal, money, wallet, crystals]
+    category: economy
+    page: crystals-and-shops
+    audience: player
+    summary: "Check your crystal balance."
+    usage:
+      - syntax: "/balance"
+        does: "Show your balances."
+      - syntax: "/balance <player>"
+        does: "Show another player's balance."
+  - name: pay
+    category: economy
+    page: crystals-and-shops
+    audience: player
+    summary: "Send crystals to another player."
+    usage:
+      - syntax: "/pay <player> <amount>"
+        does: "Pay a player crystals."
+  - name: baltop
+    aliases: [balancetop, moneytop, richest, btop]
+    category: economy
+    page: crystals-and-shops
+    audience: player
+    summary: "View the richest players leaderboard."
+    usage:
+      - syntax: "/baltop [currency]"
+        does: "List the richest players in a currency."
+  - name: eco
+    aliases: [economy]
+    category: staff
+    audience: staff
+    summary: "Give, take or set a player's money."
+    usage:
+      - syntax: "/eco give|take <player> <amount> [currency]"
+        does: "Add or remove money."
+      - syntax: "/eco set <player> <amount> [currency]"
+        does: "Set a balance."

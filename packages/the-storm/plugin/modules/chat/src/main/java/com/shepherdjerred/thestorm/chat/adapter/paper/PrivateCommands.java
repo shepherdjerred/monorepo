@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.chat.app.ChatService;
 import com.shepherdjerred.thestorm.chat.app.Correspondent;
 import com.shepherdjerred.thestorm.chat.app.PrivateLine;
 import com.shepherdjerred.thestorm.chat.domain.ChatDenial;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.players.HostPresence;
 import com.shepherdjerred.thestorm.core.players.PlayerHandles;
 import com.shepherdjerred.thestorm.core.result.Result;
@@ -26,9 +27,8 @@ import org.bukkit.entity.Player;
  */
 public final class PrivateCommands {
 
-  /** The labels of the message command; each replaces the vanilla command of that name. */
-  static final List<String> MESSAGE_LABELS =
-      List.of("msg", "tell", "whisper", "w", "m", "pm", "dm", "message");
+  /** The message command; each of its catalog labels replaces the vanilla command of that name. */
+  static final String MESSAGE_COMMAND = "msg";
 
   private static final String PLAYER = "player";
   private static final String MESSAGE = "message";
@@ -51,12 +51,10 @@ public final class PrivateCommands {
   }
 
   /** Registers {@code /msg}, its other labels, and {@code /r}. */
-  public void register(Commands commands) {
-    for (var label : MESSAGE_LABELS) {
-      // Separate commands, not aliases: Paper lets a label replace a vanilla command, not an alias.
-      commands.register(messageCommand(label), "Send a player a private message");
-    }
-    commands.register(replyCommand(), "Reply to your last private message", List.of("reply"));
+  public void register(CommandRegistrar commands) {
+    // Separate commands, not aliases: Paper lets a label replace a vanilla command, not an alias.
+    commands.registerEachLabel(MESSAGE_COMMAND, this::messageCommand);
+    commands.register(replyCommand());
   }
 
   private LiteralCommandNode<CommandSourceStack> messageCommand(String label) {

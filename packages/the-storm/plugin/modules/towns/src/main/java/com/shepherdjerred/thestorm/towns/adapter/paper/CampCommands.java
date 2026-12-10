@@ -4,6 +4,7 @@ import static com.mojang.brigadier.arguments.StringArgumentType.getString;
 import static com.mojang.brigadier.arguments.StringArgumentType.word;
 
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.towns.app.Change;
 import com.shepherdjerred.thestorm.towns.app.MembershipService;
@@ -62,16 +63,13 @@ final class CampCommands {
     this.life = parts.life();
   }
 
-  void register(Commands commands) {
-    commands.register(camp(), "Creates and runs your camp, the usual first home");
+  void register(CommandRegistrar commands) {
+    commands.register(camp());
   }
 
   private LiteralCommandNode<CommandSourceStack> camp() {
     return Commands.literal("camp")
         .executes(context -> TownCommands.asPlayer(context, this::status))
-        .then(
-            Commands.literal("help")
-                .executes(context -> TownCommands.asPlayer(context, this::help)))
         .then(
             Commands.literal("create")
                 .executes(context -> TownCommands.asPlayer(context, this::create)))
@@ -175,47 +173,6 @@ final class CampCommands {
                 + " chunks. It stays while a member is seen. About "
                 + Math.max(0, days)
                 + " days remain. /camp help explains it."));
-  }
-
-  private void help(Player player) {
-    String[] lines = {
-      "A camp is the usual first home. Anyone can make one. It is named for you and costs nothing."
-          + " A town is the later, public step.",
-      "Start building and a camp can appear on its own: a bed, or a chest and a door, claims that"
-          + " chunk at once. "
-          + policy.settleBlocks()
-          + " solid blocks count after "
-          + policy.settleStayMinutes()
-          + " minutes in that chunk or a neighbor. It also sets your default home if you have"
-          + " none.",
-      "Or run /camp create, stand in the chunk, and /claim. A camp holds "
-          + policy.chunks()
-          + " chunks in one connected shape. The next chunk must share a full edge. Corners do not"
-          + " count. /unclaim cannot split the shape.",
-      "/claim personal keeps the chunk you stand in for you. Other members, including the owner,"
-          + " cannot build, open containers, or use animals there. /claim shared opens it to the"
-          + " camp. The owner can still unclaim it and change flags.",
-      "Outsiders cannot build, open containers, or harm animals. Explosions, fire spread, and mob"
-          + " grief stay off. Containers lock when you place them. PvP stays on.",
-      "The owner invites with /camp invite. A player joins with /camp join <owner>. Up to "
-          + policy.members()
-          + " people, including the owner. Any member can /claim. The owner kicks and deletes."
-          + " Leaving or being kicked returns your personal chunks to the camp.",
-      "Any member online keeps the camp. After "
-          + policy.idleDays()
-          + " days with nobody seen, the camp is removed and its chunks become wilderness. Blocks"
-          + " stay. Locked containers stay locked. You are told the next time you log in. A warning"
-          + " shows during the last "
-          + policy.warnDays()
-          + " days.",
-      "At Governor I, the owner runs /camp charter <name>. The same chunks, members, and personal"
-          + " chunks become a town, and the clock stops. /town create <name> also takes Governor I."
-          + " That path is unusual. /town list shows towns, not camps.",
-      "Undo an automatic camp with /unclaim, /delhome, and /camp delete delete."
-    };
-    for (var line : lines) {
-      player.sendMessage(Notices.info(line));
-    }
   }
 
   private void create(Player player) {

@@ -10,6 +10,7 @@ import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.arena.app.store.LeaderboardStore;
 import com.shepherdjerred.thestorm.arena.domain.game.GameEvent;
 import com.shepherdjerred.thestorm.arena.domain.kit.ClassBook;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.Collection;
@@ -33,7 +34,6 @@ final class ArenaCommands {
   private static final int TOP_ROWS = 10;
   private static final int TARGET_REACH = 6;
   private static final String DEFAULT_ARENA = "colosseum";
-  private static final List<String> ALIASES = List.of("ma", "mobarena");
 
   private final PaperContext context;
   private final Arenas arenas;
@@ -48,8 +48,8 @@ final class ArenaCommands {
     this.leaderboard = leaderboard;
   }
 
-  void register(Commands commands) {
-    commands.register(tree(), "Mob Arena: /arena join <arena>", ALIASES);
+  void register(CommandRegistrar commands) {
+    commands.register(tree());
   }
 
   LiteralCommandNode<CommandSourceStack> tree() {

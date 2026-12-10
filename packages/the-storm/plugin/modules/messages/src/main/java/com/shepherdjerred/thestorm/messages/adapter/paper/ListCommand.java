@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.messages.adapter.paper;
 
 import com.mojang.brigadier.Command;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.players.HostPresence;
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
@@ -30,16 +31,14 @@ public final class ListCommand {
   }
 
   /** Registers {@code /list} and its common aliases. */
-  public void register(Commands commands) {
+  public void register(CommandRegistrar commands) {
     commands.register(
         Commands.literal("list")
             .executes(context -> {
               show(context.getSource().getSender());
               return Command.SINGLE_SUCCESS;
             })
-            .build(),
-        "Show online players",
-        java.util.List.of("who", "online", "players"));
+            .build());
   }
 
   void show(CommandSender sender) {

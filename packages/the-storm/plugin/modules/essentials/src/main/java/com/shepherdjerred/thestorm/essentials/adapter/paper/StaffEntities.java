@@ -30,7 +30,7 @@ final class StaffEntities implements Listener {
   void register() {
     tools.permission("sudo.exempt");
     tools.add(
-        "give <material> [amount] [player]",
+        "give",
         request -> {
           var item = material(request.word(0));
           var amount = request.words().length > 1 ? request.number(1, 1, 64) : 1;
@@ -43,9 +43,9 @@ final class StaffEntities implements Listener {
                   stack -> target.getWorld().dropItemNaturally(Positions.current(target), stack));
           request.say("Items delivered.");
         });
-    tools.add("spawnmob <type> [count]", List.of("mob"), this::spawn);
+    tools.add("spawnmob", this::spawn);
     tools.add(
-        "spawner <type>",
+        "spawner",
         request -> {
           var block = request.self().getTargetBlockExact(6);
           if (block == null || !(block.getState() instanceof CreatureSpawner spawner))
@@ -55,10 +55,10 @@ final class StaffEntities implements Listener {
           spawner.update();
           request.say("Spawner changed.");
         });
-    tools.add("remove <type|all> [radius]", request -> remove(request, false));
-    tools.add("kill <type|all> [radius]", request -> remove(request, true));
+    tools.add("remove", request -> remove(request, false));
+    tools.add("kill", request -> remove(request, true));
     tools.add(
-        "sudo <player> <command>",
+        "sudo",
         request -> {
           var target = tools.player(request.actor(), request.word(0));
           request.others(target);
@@ -91,8 +91,7 @@ final class StaffEntities implements Listener {
           request.say("Unlimited held item: " + unlimited.contains(id));
         });
     tools.add(
-        "powertool <command|off>",
-        List.of("pt"),
+        "powertool",
         request -> {
           var item = request.self().getInventory().getItemInMainHand().getType();
           if (item.isAir()) throw new IllegalArgumentException("Hold an item first.");

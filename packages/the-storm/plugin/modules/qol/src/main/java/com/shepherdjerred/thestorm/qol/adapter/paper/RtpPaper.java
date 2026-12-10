@@ -72,9 +72,9 @@ public final class RtpPaper {
         .registerEventHandler(
             LifecycleEvents.COMMANDS,
             event -> {
-              commands.register(event.registrar());
-              hub.register(event.registrar());
-              travelCompass.register(event.registrar());
+              commands.register(context.commands(event.registrar()));
+              hub.register(context.commands(event.registrar()));
+              travelCompass.register(context.commands(event.registrar()));
             });
   }
 }

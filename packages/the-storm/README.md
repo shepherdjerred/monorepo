@@ -278,6 +278,28 @@ before writing:
 A suite passes only when Vitest exits 0, no test or file failed, and at least
 one test passed.
 
+## Command catalog
+
+Every root command is described once, in a language-neutral catalog:
+`plugin/modules/<module>/src/main/resources/commands/<module>.yml` for each
+module's commands and `plugin/core/src/main/resources/commands/categories.yml`
+for the `/help` categories. An entry names the command, its aliases, its
+`/help` category, its docs page under `docs.ts-mc.net/commands/<page>/`
+(player commands only), its audience (`player` or `staff`), a one-line
+summary, its usage forms and up to four guide lines. `aliases` and `guide` may
+be left out; every other key is required and unknown keys fail. The
+ts-mc-docs site reads the same files for its command tables.
+
+Modules register roots through `ModuleContext.commands(registrar)`, which takes
+the description and aliases from the catalog and adds `help` and `?`
+subcommands that print the entry. A root that takes free text (`/ticket`,
+chat channels, staff tools) answers help only when the whole text is `help` or
+`?`, so `/ticket help I'm stuck` still files a ticket. Labels that must replace
+a vanilla or other plugin command register each label separately with
+`registerEachLabel`. Startup fails when a registered root has no entry, when a
+label appears in two modules, or when a file breaks the schema. `/help` renders
+the same catalog, filtered by each command's own requirement and rollout.
+
 ## Essentials command surface
 
 `/guide` opens the same welcome book delivered by the starter kit. It is optional

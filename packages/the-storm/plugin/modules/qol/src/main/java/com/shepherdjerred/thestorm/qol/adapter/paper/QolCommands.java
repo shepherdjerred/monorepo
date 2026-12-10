@@ -2,13 +2,13 @@ package com.shepherdjerred.thestorm.qol.adapter.paper;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.qol.app.GraveRegistry;
 import com.shepherdjerred.thestorm.qol.domain.grave.GravePolicy;
 import com.shepherdjerred.thestorm.qol.domain.grave.GravePolicy.Status;
 import com.shepherdjerred.thestorm.qol.domain.text.DurationText;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
-import java.util.List;
 import java.util.function.Consumer;
 import org.bukkit.entity.Player;
 
@@ -25,14 +25,12 @@ final class QolCommands {
     this.policy = policy;
   }
 
-  void register(Commands commands) {
+  void register(CommandRegistrar commands) {
     commands.register(
         Commands.literal("graves")
             .requires(source -> source.getSender().hasPermission(QolPermissions.GRAVES))
             .executes(context -> asPlayer(context, this::listGraves))
-            .build(),
-        "List your graves and where they are",
-        List.of("grave", "deathchest", "corpse"));
+            .build());
   }
 
   private void listGraves(Player player) {

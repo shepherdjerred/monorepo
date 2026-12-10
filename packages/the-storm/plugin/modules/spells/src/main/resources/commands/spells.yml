@@ -1,0 +1,17 @@
+# Command catalog for the spells module: your spellbook and spell foci.
+commands:
+  - name: spells
+    aliases: [spell, magic]
+    category: progression
+    page: progression
+    audience: player
+    summary: "Browse your spells, inspect one, or bind its focus."
+    usage:
+      - syntax: "/spells"
+        does: "List your spells."
+      - syntax: "/spells info <spell>"
+        does: "Show a spell's tier, reagents and cooldown."
+      - syntax: "/spells bind <spell>"
+        does: "Receive the reusable focus that casts a spell."
+    guide:
+      - "Hold a bound focus and right-click to cast; each cast uses its reagents."

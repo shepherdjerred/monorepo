@@ -37,6 +37,23 @@ final class MessagesConfigTest {
       Path.of("../../../server/owned/plugins/TheStorm/messages.yml");
 
   @Test
+  void shippedLinkCommandsAreThisModulesCatalogEntries() {
+    var catalog =
+        com.shepherdjerred.thestorm.core.commands.CatalogCommands.load(getClass().getClassLoader())
+            .catalog();
+
+    var commands =
+        shipped().serverLinks().stream().flatMap(link -> link.commands().stream()).toList();
+
+    assertThat(commands).containsExactly("website", "wiki");
+    assertThat(commands)
+        .allSatisfy(command -> {
+          assertThat(catalog.find(command).orElseThrow().name()).isEqualTo(command);
+          assertThat(catalog.owner(command)).hasValue("commands/messages.yml");
+        });
+  }
+
+  @Test
   void theShippedFileParses() {
     var config = shipped();
 

@@ -6,6 +6,7 @@ import static com.mojang.brigadier.arguments.StringArgumentType.word;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.skills.adapter.integrations.TownSkillRankings;
 import com.shepherdjerred.thestorm.skills.adapter.paper.ui.SkillMenus;
 import com.shepherdjerred.thestorm.skills.adapter.paper.ui.SkillSay;
@@ -44,7 +45,7 @@ final class SkillsCommands {
     this.menus = menus;
   }
 
-  void register(Commands commands) {
+  void register(CommandRegistrar commands) {
     commands.register(
         Commands.literal("skills")
             .executes(ctx -> overview(ctx.getSource().getSender()))
@@ -67,9 +68,7 @@ final class SkillsCommands {
                 Commands.argument("skill", word())
                     .suggests((_, builder) -> suggestSkills(builder))
                     .executes(ctx -> detail(ctx.getSource().getSender(), getString(ctx, "skill"))))
-            .build(),
-        "Shows your skill progression, menus, loadouts, gifts, and leaderboards",
-        List.of("mcmmo", "skill", "mcstats"));
+            .build());
     commands.register(
         Commands.literal("mctop")
             .executes(ctx -> topOverall(ctx.getSource().getSender()))
@@ -79,8 +78,7 @@ final class SkillsCommands {
                     .suggests((_, builder) -> suggestSkills(builder))
                     .executes(
                         ctx -> topSkill(ctx.getSource().getSender(), getString(ctx, "skill"))))
-            .build(),
-        "Shows the skill power-level leaderboard");
+            .build());
   }
 
   private com.mojang.brigadier.builder.LiteralArgumentBuilder<

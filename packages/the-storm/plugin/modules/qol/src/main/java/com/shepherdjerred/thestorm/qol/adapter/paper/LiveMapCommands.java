@@ -2,11 +2,11 @@ package com.shepherdjerred.thestorm.qol.adapter.paper;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.qol.domain.LiveMapUrl;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
-import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
@@ -14,16 +14,15 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.entity.Player;
 
-/** {@code /livemap} (alias {@code /map}). */
+/**
+ * {@code /map} and its catalog aliases, such as {@code /livemap}: the only owner of those labels.
+ */
 final class LiveMapCommands {
 
   private static final String LABEL = "LiveMap";
 
-  void register(Commands commands) {
-    commands.register(
-        Commands.literal("livemap").executes(LiveMapCommands::open).build(),
-        "Open the live map centered on you",
-        List.of("map"));
+  void register(CommandRegistrar commands) {
+    commands.register(Commands.literal("map").executes(LiveMapCommands::open).build());
   }
 
   private static int open(CommandContext<CommandSourceStack> context) {

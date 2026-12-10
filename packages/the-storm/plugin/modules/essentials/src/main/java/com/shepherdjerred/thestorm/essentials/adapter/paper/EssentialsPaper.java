@@ -202,7 +202,7 @@ public final class EssentialsPaper {
         .registerEventHandler(
             LifecycleEvents.COMMANDS,
             event -> {
-              var commands = event.registrar();
+              var commands = context.commands(event.registrar());
               teleportCommands.register(commands);
               tpaCommands.register(commands);
               teleportInfo.register(commands);
