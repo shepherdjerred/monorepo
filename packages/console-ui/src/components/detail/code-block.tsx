@@ -23,7 +23,14 @@ export function CodeBlock({
   activeLine,
   wrap = false,
 }: CodeBlockProps): React.JSX.Element {
-  const lines = code.replace(/\n$/, "").split("\n");
+  const lines = code
+    .replace(/\n$/, "")
+    .split("\n")
+    .map((text, offset) => ({
+      lineNumber: offset + 1,
+      displayNumber: firstLine + offset,
+      text,
+    }));
   return (
     <div
       className="ui-code"
@@ -41,15 +48,16 @@ export function CodeBlock({
         }
       >
         <code>
-          {lines.map((line, index) => (
+          {lines.map((line) => (
             <span
-              // Lines have no identity beyond their position.
-              key={index}
+              key={line.displayNumber}
               className="ui-code-line"
-              data-active={activeLine === index + 1 ? "" : undefined}
-              aria-current={activeLine === index + 1 ? "location" : undefined}
+              data-active={activeLine === line.lineNumber ? "" : undefined}
+              aria-current={
+                activeLine === line.lineNumber ? "location" : undefined
+              }
             >
-              {line}
+              {line.text}
             </span>
           ))}
         </code>

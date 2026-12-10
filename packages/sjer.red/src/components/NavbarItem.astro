@@ -2,18 +2,20 @@
 type Props = {
   isHighlighted: boolean;
   href: string;
+  label: string;
 };
 
-const { href, isHighlighted } = Astro.props;
+const { href, isHighlighted, label } = Astro.props;
 ---
 
-<a href={href}>
-  <li
+<li>
+  <a
+    href={href}
     class:list={[
-      "p-1 hover:bg-white hover:text-black underline",
+      "block p-1 hover:bg-white hover:text-black underline",
       isHighlighted ? "bg-white text-black" : "",
     ]}
   >
-    <slot />
-  </li>
-</a>
+    {label}
+  </a>
+</li>

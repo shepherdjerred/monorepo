@@ -26,14 +26,14 @@ export function ExploreMentionPicker(props: {
     return null;
   }
   return (
-    <ul
+    <div
       id={props.id}
       role="listbox"
       aria-label="Mention suggestions"
       className="absolute bottom-full left-0 z-20 mb-2 max-h-64 w-full overflow-y-auto rounded-lg border border-scout-border bg-scout-surface py-1 shadow-lg"
     >
       {props.candidates.map((candidate, index) => (
-        <li
+        <div
           key={`${candidate.kind}-${candidate.insertText}`}
           id={props.optionId(index)}
           role="option"
@@ -54,11 +54,11 @@ export function ExploreMentionPicker(props: {
               {candidate.detail}
             </span>
           )}
-        </li>
+        </div>
       ))}
       {props.loading && props.candidates.length === 0 && (
-        <li className="px-3 py-1.5 text-sm text-scout-subtle">Searching…</li>
+        <div className="px-3 py-1.5 text-sm text-scout-subtle">Searching…</div>
       )}
-    </ul>
+    </div>
   );
 }

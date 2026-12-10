@@ -112,6 +112,10 @@ function AnalyticsNav({
   );
 }
 
+function renderAnalyticsNav(close?: () => void): React.JSX.Element {
+  return <AnalyticsNav close={close} />;
+}
+
 /** Shared application shell with app switcher, sidebar navigation, and theme toggle. */
 export function AnalyticsShell({
   children,
@@ -125,7 +129,7 @@ export function AnalyticsShell({
       apps={APPS}
       theme={theme}
       navLabel="Analytics"
-      nav={(close) => <AnalyticsNav close={close} />}
+      nav={renderAnalyticsNav}
       sidebarActions={
         <span className="ui-sr-only">
           <BarChart3Icon aria-hidden="true" />

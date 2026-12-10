@@ -35,6 +35,7 @@ export function MediaActionButton({
   return (
     <div className="action-control">
       <button
+        type="button"
         className={`button ${!quiet && (action === "keep" || action === "restore") ? "primary" : "subtle"}`}
         disabled={
           mutation.isPending ||

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { jsxA11yRules } from "./configs/accessibility.js";
 import { importRules } from "./configs/import-rules.js";
+import { reactRules } from "./configs/react.js";
 import { typescriptRules } from "./configs/typescript-rules.js";
 import { unicornExtraRules, unicornRules } from "./configs/unicorn-rules.js";
 
@@ -107,18 +108,47 @@ describe("ESLint parity regression pins", () => {
     expect(missing).toEqual([]);
   });
 
-  it("enables all 23 jsx-a11y rules uniformly across JSX and Astro", () => {
-    expect(Object.keys(jsxA11yRules).length).toBeGreaterThanOrEqual(23);
-    expect(jsxA11yRules["jsx-a11y/interactive-supports-focus"]).toBe("error");
-    expect(
-      jsxA11yRules["jsx-a11y/no-interactive-element-to-noninteractive-role"],
-    ).toBe("error");
-    expect(
-      jsxA11yRules["jsx-a11y/no-noninteractive-element-interactions"],
-    ).toBe("error");
-    expect(jsxA11yRules["jsx-a11y/no-static-element-interactions"]).toBe(
-      "error",
-    );
+  it("enables all 34 jsx-a11y rules uniformly across JSX and Astro", () => {
+    expect(Object.keys(jsxA11yRules).length).toBeGreaterThanOrEqual(34);
+    for (const rule of [
+      "jsx-a11y/anchor-has-content",
+      "jsx-a11y/aria-activedescendant-has-tabindex",
+      "jsx-a11y/autocomplete-valid",
+      "jsx-a11y/click-events-have-key-events",
+      "jsx-a11y/control-has-associated-label",
+      "jsx-a11y/interactive-supports-focus",
+      "jsx-a11y/lang",
+      "jsx-a11y/no-aria-hidden-on-focusable",
+      "jsx-a11y/no-interactive-element-to-noninteractive-role",
+      "jsx-a11y/no-noninteractive-element-interactions",
+      "jsx-a11y/no-noninteractive-element-to-interactive-role",
+      "jsx-a11y/no-static-element-interactions",
+      "jsx-a11y/role-has-required-aria-props",
+      "jsx-a11y/role-supports-aria-props",
+      "jsx-a11y/scope",
+    ]) {
+      expect(jsxA11yRules[rule]).toBe("error");
+    }
+  });
+
+  it("enables React 19 Compiler and strict correctness rules", () => {
+    for (const rule of [
+      "react/button-has-type",
+      "react/iframe-missing-sandbox",
+      "react/immutability",
+      "react/jsx-no-duplicate-props",
+      "react/jsx-no-script-url",
+      "react/jsx-props-no-spread-multi",
+      "react/no-array-index-key",
+      "react/no-deriving-state-in-effects",
+      "react/no-unstable-nested-components",
+      "react/purity",
+      "react/set-state-in-effect",
+      "react/set-state-in-render",
+      "react/static-components",
+    ]) {
+      expect(reactRules[rule]).toBe("error");
+    }
   });
 
   it("enables all 9 native import parity rules plus strict cycle/mutability rules", () => {

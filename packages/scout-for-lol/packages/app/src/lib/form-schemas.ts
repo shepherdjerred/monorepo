@@ -118,16 +118,6 @@ export const SubscriptionFiltersFormSchema = z.object({
   filters: SubscriptionFilterSpecSchema.nullable(),
 });
 
-export type SubscriptionFiltersFormValue = z.input<
-  typeof SubscriptionFiltersFormSchema
->;
-
-export function emptySubscriptionFiltersFormValue(
-  channelId: string,
-): SubscriptionFiltersFormValue {
-  return { channelId, filters: null };
-}
-
 export type SubscriptionFormValue = z.input<typeof SubscriptionFormSchema>;
 
 export function emptySubscriptionFormValue(

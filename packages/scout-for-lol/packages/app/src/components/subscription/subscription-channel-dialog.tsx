@@ -1,5 +1,5 @@
 import type { DiscordGuildId } from "@scout-for-lol/data";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { analyticsMeta } from "#src/lib/analytics.ts";
@@ -32,11 +32,35 @@ function channelLabel(channels: Channel[], channelId: string): string {
 }
 
 export function SubscriptionChannelDialog(props: Props) {
+  if (props.action === null) return null;
+  const actionKey =
+    props.action.kind === "move"
+      ? `move:${props.action.alias}:${props.action.fromChannelId}`
+      : `add-channel:${props.action.alias}`;
+  return (
+    <SubscriptionChannelDialogContent
+      key={actionKey}
+      {...props}
+      action={props.action}
+    />
+  );
+}
+
+type ContentProps = Omit<Props, "action"> & {
+  action: SubscriptionChannelAction;
+};
+
+function SubscriptionChannelDialogContent(props: ContentProps) {
   const trpc = useTRPC();
+  const action = props.action;
   const firstChannel = props.channels[0]?.id ?? "";
+  const initialChannel =
+    (action.kind === "move"
+      ? props.channels.find((channel) => channel.id !== action.fromChannelId)
+          ?.id
+      : firstChannel) ?? "";
   const formElement = useRef<HTMLFormElement>(null);
   const [error, setError] = useState<string | null>(null);
-  const action = props.action;
 
   const addChannelMutation = useMutation(
     trpc.subscription.addChannel.mutationOptions({
@@ -99,11 +123,10 @@ export function SubscriptionChannelDialog(props: Props) {
   );
 
   const form = useScoutForm({
-    defaultValues: { channelId: firstChannel },
+    defaultValues: { channelId: initialChannel },
     validationLogic: submitThenChangeValidation,
     validators: { onDynamic: SubscriptionChannelFormSchema },
     onSubmit: ({ value }) => {
-      if (action === null) return;
       setError(null);
       const parsed = SubscriptionChannelFormSchema.parse(value);
       if (action.kind === "add-channel") {
@@ -125,19 +148,6 @@ export function SubscriptionChannelDialog(props: Props) {
       focusFirstInvalid(formElement.current);
     },
   });
-
-  useEffect(() => {
-    if (action === null) return;
-    const fallback =
-      action.kind === "move"
-        ? props.channels.find((channel) => channel.id !== action.fromChannelId)
-            ?.id
-        : firstChannel;
-    form.reset({ channelId: fallback ?? "" });
-    setError(null);
-  }, [action, firstChannel, form, props.channels]);
-
-  if (action === null) return null;
 
   const isMove = action.kind === "move";
   const pending = addChannelMutation.isPending || moveMutation.isPending;

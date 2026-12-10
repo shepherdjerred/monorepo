@@ -83,8 +83,10 @@ export function FlagDiff({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row, index) => (
-            <tr key={index}>
+          {rows.map((row) => (
+            <tr
+              key={`${String(row.left?.number ?? "")}:${String(row.right?.number ?? "")}`}
+            >
               <Cells cell={row.left} side="left" />
               <Cells cell={row.right} side="right" />
             </tr>

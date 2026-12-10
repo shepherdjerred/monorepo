@@ -236,6 +236,7 @@ export function Settings({
                   {l.name}
                 </span>
                 <button
+                  type="button"
                   disabled={!bootstrap.writesEnabled}
                   className="text-button danger"
                   onClick={() => {
@@ -263,7 +264,10 @@ export function Settings({
               setLabelName(e.target.value);
             }}
           />
-          <button disabled={!bootstrap.writesEnabled || label.isPending}>
+          <button
+            type="submit"
+            disabled={!bootstrap.writesEnabled || label.isPending}
+          >
             Create label
           </button>
         </form>
@@ -311,7 +315,10 @@ export function Settings({
               <option key={type}>{type}</option>
             ))}
           </select>
-          <button disabled={!bootstrap.writesEnabled || state.isPending}>
+          <button
+            type="submit"
+            disabled={!bootstrap.writesEnabled || state.isPending}
+          >
             Create state
           </button>
         </form>
@@ -326,6 +333,7 @@ export function Settings({
               </span>
               {p.archivedAt === null && (
                 <button
+                  type="button"
                   disabled={!bootstrap.writesEnabled}
                   className="text-button"
                   onClick={() => {
@@ -364,7 +372,10 @@ export function Settings({
             }}
             required
           />
-          <button disabled={!bootstrap.writesEnabled || project.isPending}>
+          <button
+            type="submit"
+            disabled={!bootstrap.writesEnabled || project.isPending}
+          >
             Create project
           </button>
         </form>

@@ -263,7 +263,7 @@ export const ReportFormFields = withScoutForm({
                         value={field.state.value}
                       />
                       <div
-                        role="group"
+                        role="application"
                         aria-labelledby="report-query-label"
                         aria-describedby={
                           message === undefined

@@ -1,5 +1,5 @@
 import type { DiscordGuildId } from "@scout-for-lol/data";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { useDebouncedValue } from "#src/hooks/use-debounced-value.ts";
@@ -38,11 +38,14 @@ export function DiscordMemberCombobox(props: {
 }) {
   const trpc = useTRPC();
   const [query, setQuery] = useState("");
+  const [prevValue, setPrevValue] = useState(props.value);
+  if (props.value !== prevValue) {
+    setPrevValue(props.value);
+    if (props.value.length === 0) {
+      setQuery("");
+    }
+  }
   const debounced = useDebouncedValue(query);
-
-  useEffect(() => {
-    if (props.value.length === 0) setQuery("");
-  }, [props.value]);
 
   const search = useQuery(
     trpc.discord.searchMembers.queryOptions(

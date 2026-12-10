@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useIsFetching } from "@tanstack/react-query";
@@ -29,13 +29,14 @@ export function CatalogCard({
   headingLevel: 2 | 3;
   layout: "grid" | "rail";
 }) {
+  const [today] = useState(() => localDay(new Date()));
   const { item, access } = entry;
   const household = householdState(item.library, access);
   return (
     <PosterCard
       to={titleAddress(item)}
       title={item.title}
-      detail={releaseDetail(item, localDay(new Date()))}
+      detail={releaseDetail(item, today)}
       note={household.note}
       posterPath={item.posterPath}
       state={household.state}

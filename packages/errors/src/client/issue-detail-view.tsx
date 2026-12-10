@@ -12,6 +12,7 @@ import {
   formatRelative,
   HeaderBar,
   Section,
+  useNow,
   type DescriptionItem,
   type Figure,
 } from "@shepherdjerred/console-ui";
@@ -251,6 +252,7 @@ export function IssueDetailView(
     actionError = null,
     nowMs,
   } = props;
+  const ticked = useNow();
 
   const figures: readonly Figure[] = [
     {
@@ -274,7 +276,7 @@ export function IssueDetailView(
     },
     {
       label: "Last seen",
-      value: formatRelative(issue.lastSeen, nowMs ?? Date.now()),
+      value: formatRelative(issue.lastSeen, nowMs ?? ticked),
       hint: formatExact(issue.lastSeen),
     },
   ];

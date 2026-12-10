@@ -7,7 +7,11 @@ import type {
 import { statusPill } from "#client/ops/pages/cluster-page.tsx";
 import { formatValue, unitFormatter } from "#shared/ops-format";
 
-import { formatTokenInt, prettyPrintJson } from "./traces-format.ts";
+import {
+  formatTokenInt,
+  prettyPrintJson,
+  withUniqueKeys,
+} from "./traces-format.ts";
 
 function ProbabilityMeters({
   prefix,
@@ -175,8 +179,11 @@ export function CodexAgentBody({
           {turn.prompt === null ? null : (
             <p className="traces-msg-text">{turn.prompt}</p>
           )}
-          {turn.assistantMessages.map((text, idx) => (
-            <p key={idx} className="traces-msg-text">
+          {withUniqueKeys(
+            turn.assistantMessages,
+            (text) => `${turn.spanId}:${text}`,
+          ).map(({ key, item: text }) => (
+            <p key={key} className="traces-msg-text">
               {text}
             </p>
           ))}

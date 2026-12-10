@@ -7,21 +7,22 @@ const pathname = new URL(Astro.request.url).pathname;
 <nav class="bg-black text-white">
   <Container width="normal">
     <ul class="flex flex-wrap content-center place-content-center sm:justify-start gap-2 pt-2 pb-2">
-      <NavbarItem href="/" isHighlighted={pathname === "/"}>
-        Home
-      </NavbarItem>
+      <NavbarItem href="/" isHighlighted={pathname === "/"} label="Home" />
       <NavbarItem
         href="/projects/"
         isHighlighted={pathname.includes("projects")}
-      >
-        Projects
-      </NavbarItem>
-      <NavbarItem href="/blog/" isHighlighted={pathname.includes("blog")}>
-        Blog
-      </NavbarItem>
-      <NavbarItem href="/bookmarks/" isHighlighted={pathname === "/bookmarks/"}>
-        Bookmarks
-      </NavbarItem>
+        label="Projects"
+      />
+      <NavbarItem
+        href="/blog/"
+        isHighlighted={pathname.includes("blog")}
+        label="Blog"
+      />
+      <NavbarItem
+        href="/bookmarks/"
+        isHighlighted={pathname === "/bookmarks/"}
+        label="Bookmarks"
+      />
     </ul>
   </Container>
 </nav>

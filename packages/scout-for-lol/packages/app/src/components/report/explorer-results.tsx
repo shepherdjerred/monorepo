@@ -9,6 +9,21 @@ import {
 } from "@scout-for-lol/design-system/components/table";
 import type { RouterOutputs } from "#src/lib/query/trpc.ts";
 
+function keyedExplorerRows(result: RouterOutputs["report"]["browseData"]): {
+  key: string;
+  row: RouterOutputs["report"]["browseData"]["rows"][number];
+}[] {
+  const seen = new Map<string, number>();
+  return result.rows.map((row) => {
+    const base = result.columns
+      .map((column) => `${column.id}=${String(row[column.id] ?? "")}`)
+      .join("|");
+    const count = (seen.get(base) ?? 0) + 1;
+    seen.set(base, count);
+    return { key: count === 1 ? base : `${base}#${String(count)}`, row };
+  });
+}
+
 export function ExplorerResults(props: {
   result: RouterOutputs["report"]["browseData"];
   cursor: number;
@@ -17,6 +32,7 @@ export function ExplorerResults(props: {
   onCursor: (cursor: number) => void;
 }) {
   const { result, ...pagination } = props;
+  const rows = keyedExplorerRows(result);
   return (
     <>
       <div className="overflow-x-auto rounded-md border border-border">
@@ -30,8 +46,8 @@ export function ExplorerResults(props: {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {result.rows.map((row, rowIndex) => (
-              <TableRow key={rowIndex.toString()}>
+            {rows.map(({ key, row }) => (
+              <TableRow key={key}>
                 {result.columns.map((column) => (
                   <TableCell key={column.id} className="whitespace-nowrap">
                     {formatExplorerValue(row[column.id], column.type)}

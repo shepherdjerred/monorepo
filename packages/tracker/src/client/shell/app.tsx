@@ -88,6 +88,31 @@ const headings = {
   "not-found": "Page not found",
 } as const;
 
+function makeTrackerNav(
+  bootstrap: BootstrapData | undefined,
+  teamKey: string | undefined,
+): (close?: () => void) => React.JSX.Element {
+  return (close) => (
+    <TrackerNav bootstrap={bootstrap} teamKey={teamKey} close={close} />
+  );
+}
+
+function makeTrackerFooter(
+  setOverlay: (next: Overlay) => void,
+): (close?: () => void) => React.JSX.Element {
+  return (close) => (
+    <TrackerFooter
+      close={close}
+      help={() => {
+        setOverlay("help");
+      }}
+      identity={() => {
+        setOverlay("identity");
+      }}
+    />
+  );
+}
+
 function pageHeading(route: RouteInfo, data: BootstrapData | undefined) {
   if (route.view === "issue") {
     return route.identifier ?? headings.issues;
@@ -348,20 +373,8 @@ export function Shell() {
         navLabel="Main navigation"
         theme={trackerTheme}
         palette={{ store: paletteStore, label: "Search and commands" }}
-        nav={(close) => (
-          <TrackerNav bootstrap={data} teamKey={teamKey} close={close} />
-        )}
-        sidebarFooter={(close) => (
-          <TrackerFooter
-            close={close}
-            help={() => {
-              setOverlay("help");
-            }}
-            identity={() => {
-              setOverlay("identity");
-            }}
-          />
-        )}
+        nav={makeTrackerNav(data, teamKey)}
+        sidebarFooter={makeTrackerFooter(setOverlay)}
         topBarActions={
           <button
             type="button"

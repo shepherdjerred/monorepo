@@ -142,30 +142,53 @@ export function ToolbarSkeleton() {
   );
 }
 
-const cardsPerColumn = [3, 2, 3, 1];
+const skeletonColumns = [
+  {
+    id: "col-0",
+    cards: [
+      { id: "col-0-card-0", width: titleWidths[0] ?? "60%" },
+      { id: "col-0-card-1", width: titleWidths[1] ?? "60%" },
+      { id: "col-0-card-2", width: titleWidths[2] ?? "60%" },
+    ],
+  },
+  {
+    id: "col-1",
+    cards: [
+      { id: "col-1-card-0", width: titleWidths[3] ?? "60%" },
+      { id: "col-1-card-1", width: titleWidths[4] ?? "60%" },
+    ],
+  },
+  {
+    id: "col-2",
+    cards: [
+      { id: "col-2-card-0", width: titleWidths[6] ?? "60%" },
+      { id: "col-2-card-1", width: titleWidths[7] ?? "60%" },
+      { id: "col-2-card-2", width: titleWidths[8] ?? "60%" },
+    ],
+  },
+  {
+    id: "col-3",
+    cards: [{ id: "col-3-card-0", width: titleWidths[9] ?? "60%" }],
+  },
+] as const;
 
 export function BoardSkeleton() {
   return (
     <Loading what="board" className="board">
-      {cardsPerColumn.map((cards, column) => (
-        <section className="board-column" key={column}>
+      {skeletonColumns.map((column) => (
+        <section className="board-column" key={column.id}>
           <h2 className="board-column-head">
             <Bone width={14} height={14} className="bone-icon bone-round" />
             <Bone width={64} />
           </h2>
-          {Array.from({ length: cards }, (_, card) => (
-            <div className="skeleton-card" key={card}>
+          {column.cards.map((card) => (
+            <div className="skeleton-card" key={card.id}>
               <div className="card-top">
                 <Bone width={14} height={14} className="bone-icon bone-round" />
                 <Bone width={38} />
               </div>
               <span className="card-title">
-                <Bone
-                  width={
-                    titleWidths[(column * 3 + card) % titleWidths.length] ??
-                    "60%"
-                  }
-                />
+                <Bone width={card.width} />
               </span>
               <div className="card-bottom">
                 <Bone width={14} height={14} className="bone-icon" />

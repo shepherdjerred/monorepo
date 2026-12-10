@@ -10,7 +10,13 @@ import {
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type { FlagsDrift } from "@shepherdjerred/flags/client/trpc.ts";
-import { GitCompareArrowsIcon, RadarIcon } from "lucide-react";
+import {
+  BoxIcon,
+  FlaskConicalIcon,
+  GitCompareArrowsIcon,
+  RadarIcon,
+  RocketIcon,
+} from "lucide-react";
 import { RouterLink } from "@shepherdjerred/flags/client/router.tsx";
 import { useDeployments } from "@shepherdjerred/flags/client/api.ts";
 import {
@@ -18,7 +24,6 @@ import {
   splitDeploymentId,
   stageLabel,
 } from "@shepherdjerred/flags/client/model.ts";
-import { deploymentIcon } from "@shepherdjerred/flags/client/nav.ts";
 import {
   FlagsReadFailure,
   FlagsRefreshNotice,
@@ -41,6 +46,26 @@ type Summary = {
   readonly flagCount: number;
 };
 
+function DeploymentStageIcon({
+  stage,
+  className,
+}: {
+  readonly stage: string;
+  readonly className?: string;
+}): React.JSX.Element {
+  switch (stage) {
+    case "prod": {
+      return <RocketIcon className={className} aria-hidden="true" />;
+    }
+    case "beta": {
+      return <FlaskConicalIcon className={className} aria-hidden="true" />;
+    }
+    default: {
+      return <BoxIcon className={className} aria-hidden="true" />;
+    }
+  }
+}
+
 function DeploymentRow({
   summary,
   ids,
@@ -51,7 +76,6 @@ function DeploymentRow({
   readonly drift: ReadonlyMap<string, DeploymentDrift> | undefined;
 }): React.JSX.Element {
   const { catalog, stage } = splitDeploymentId(summary.id);
-  const Icon = deploymentIcon(stage);
   const partner = stage === "beta" ? pairedStage(ids, summary.id) : undefined;
   return (
     <tr>
@@ -60,7 +84,7 @@ function DeploymentRow({
           className="ui-row-link fl-row-link"
           href={deploymentPath(catalog, stage)}
         >
-          <Icon className="fl-icon" aria-hidden="true" />
+          <DeploymentStageIcon stage={stage} className="fl-icon" />
           {stageLabel(stage)}
         </RouterLink>
       </th>

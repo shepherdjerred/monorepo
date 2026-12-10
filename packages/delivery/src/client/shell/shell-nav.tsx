@@ -198,6 +198,14 @@ function TopbarApprovalsLink({ count }: { readonly count: number }) {
   );
 }
 
+function createDeliveryNav(
+  waitingCount: number,
+): (close?: () => void) => React.JSX.Element {
+  return (close) => (
+    <NavGroups waitingCount={waitingCount} onNavigate={close} />
+  );
+}
+
 /**
  * The console frame: sidebar above 900px, phone top bar and drawer below.
  * The phone bar carries the waiting-approvals link and the live-feed
@@ -218,9 +226,7 @@ export function DeliveryShell({
       apps={SWITCHER_APPS}
       navLabel="Main"
       theme={deliveryTheme}
-      nav={(close) => (
-        <NavGroups waitingCount={waitingCount} onNavigate={close} />
-      )}
+      nav={createDeliveryNav(waitingCount)}
       topBarActions={
         <>
           <TopbarApprovalsLink count={waitingCount} />

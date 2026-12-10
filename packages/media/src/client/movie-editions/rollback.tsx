@@ -69,6 +69,7 @@ export function MovieRollbackControlV1({
             <Notice>
               <p>The outcome is unknown. Retry the original reviewed action.</p>
               <button
+                type="button"
                 className="button"
                 disabled={command.isPending}
                 onClick={command.retryOriginal}
@@ -81,7 +82,7 @@ export function MovieRollbackControlV1({
             <Notice>
               Recovery command accepted. Current playback and file ownership are
               checked before effects.
-              <button className="button subtle" onClick={refresh}>
+              <button type="button" className="button subtle" onClick={refresh}>
                 Review current recovery state
               </button>
             </Notice>
@@ -217,7 +218,7 @@ function MovieRollbackReviewFormV1({
             window.
           </label>
         )}
-        <button className="button" disabled={command.blocked}>
+        <button type="submit" className="button" disabled={command.blocked}>
           {review.state === "request"
             ? "Restore reviewed previous file"
             : "Resume admitted rollback"}

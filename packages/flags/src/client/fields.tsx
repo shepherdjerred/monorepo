@@ -39,6 +39,33 @@ import {
  * variant's stored string in a control that fits its encoding.
  */
 
+type SegmentIdentity = {
+  readonly id: number;
+  readonly constraintIds: readonly number[];
+};
+
+type SegmentKeyState = {
+  readonly nextId: number;
+  readonly segments: readonly SegmentIdentity[];
+};
+
+function syncSegmentKeys(
+  prev: SegmentKeyState,
+  flag: BooleanFlagValue,
+): SegmentKeyState {
+  let nextId = prev.nextId;
+  const segments = flag.rollouts.map((rollout, rolloutIndex) => {
+    const existing = prev.segments[rolloutIndex];
+    const id = existing?.id ?? nextId++;
+    const constraintIds = rollout.constraints.map(
+      (_, constraintIndex) =>
+        existing?.constraintIds[constraintIndex] ?? nextId++,
+    );
+    return { id, constraintIds };
+  });
+  return { nextId, segments };
+}
+
 export function BooleanFields({
   flag,
   onChange,
@@ -46,6 +73,11 @@ export function BooleanFields({
   flag: BooleanFlagValue;
   onChange: (flag: BooleanFlagValue) => void;
 }) {
+  const [keyState, setKeyState] = useState<SegmentKeyState>(() =>
+    syncSegmentKeys({ nextId: 1, segments: [] }, flag),
+  );
+  const segmentKeys = syncSegmentKeys(keyState, flag).segments;
+
   return (
     <>
       <Fieldset legend="Default">
@@ -61,105 +93,145 @@ export function BooleanFields({
         {flag.rollouts.length === 0 ? (
           <p className="ui-muted">No segments.</p>
         ) : null}
-        {flag.rollouts.map((rollout, rolloutIndex) => (
-          <Fieldset
-            legend={`Segment ${String(rolloutIndex + 1)}`}
-            key={rolloutIndex}
-          >
-            <p className="ui-chips" aria-label="Constraints">
+        {flag.rollouts.map((rollout, rolloutIndex) => {
+          const identity = segmentKeys[rolloutIndex];
+          const segmentKey = identity?.id ?? 0;
+          return (
+            <Fieldset
+              legend={`Segment ${String(rolloutIndex + 1)}`}
+              key={segmentKey}
+            >
+              <p className="ui-chips" aria-label="Constraints">
+                {rollout.constraints.map((constraint, constraintIndex) => (
+                  <Chip
+                    key={identity?.constraintIds[constraintIndex]}
+                    label={constraint.property || "…"}
+                    value={constraint.value || "…"}
+                  />
+                ))}
+              </p>
               {rollout.constraints.map((constraint, constraintIndex) => (
-                <Chip
-                  key={constraintIndex}
-                  label={constraint.property || "…"}
-                  value={constraint.value || "…"}
-                />
+                <div
+                  className="fl-constraint"
+                  key={identity?.constraintIds[constraintIndex]}
+                >
+                  <Field label="Property">
+                    {(control) => (
+                      <input
+                        {...control}
+                        value={constraint.property}
+                        required
+                        onChange={(event) => {
+                          onChange(
+                            setConstraintField(flag, {
+                              rolloutIndex,
+                              constraintIndex,
+                              field: "property",
+                              value: event.target.value,
+                            }),
+                          );
+                        }}
+                      />
+                    )}
+                  </Field>
+                  <Field label="Value">
+                    {(control) => (
+                      <input
+                        {...control}
+                        value={constraint.value}
+                        required
+                        onChange={(event) => {
+                          onChange(
+                            setConstraintField(flag, {
+                              rolloutIndex,
+                              constraintIndex,
+                              field: "value",
+                              value: event.target.value,
+                            }),
+                          );
+                        }}
+                      />
+                    )}
+                  </Field>
+                  <IconButton
+                    icon={Trash2Icon}
+                    label={`Remove constraint ${String(constraintIndex + 1)} of segment ${String(rolloutIndex + 1)}`}
+                    disabled={rollout.constraints.length === 1}
+                    onClick={() => {
+                      const nextFlag = removeConstraint(
+                        flag,
+                        rolloutIndex,
+                        constraintIndex,
+                      );
+                      setKeyState((prev) => {
+                        const synced = syncSegmentKeys(prev, flag);
+                        return {
+                          ...synced,
+                          segments: synced.segments.map((seg, i) =>
+                            i === rolloutIndex
+                              ? {
+                                  ...seg,
+                                  constraintIds: seg.constraintIds.filter(
+                                    (_, j) => j !== constraintIndex,
+                                  ),
+                                }
+                              : seg,
+                          ),
+                        };
+                      });
+                      onChange(nextFlag);
+                    }}
+                  />
+                </div>
               ))}
-            </p>
-            {rollout.constraints.map((constraint, constraintIndex) => (
-              <div className="fl-constraint" key={constraintIndex}>
-                <Field label="Property">
-                  {(control) => (
-                    <input
-                      {...control}
-                      value={constraint.property}
-                      required
-                      onChange={(event) => {
-                        onChange(
-                          setConstraintField(flag, {
-                            rolloutIndex,
-                            constraintIndex,
-                            field: "property",
-                            value: event.target.value,
-                          }),
-                        );
-                      }}
-                    />
-                  )}
-                </Field>
-                <Field label="Value">
-                  {(control) => (
-                    <input
-                      {...control}
-                      value={constraint.value}
-                      required
-                      onChange={(event) => {
-                        onChange(
-                          setConstraintField(flag, {
-                            rolloutIndex,
-                            constraintIndex,
-                            field: "value",
-                            value: event.target.value,
-                          }),
-                        );
-                      }}
-                    />
-                  )}
-                </Field>
-                <IconButton
-                  icon={Trash2Icon}
-                  label={`Remove constraint ${String(constraintIndex + 1)} of segment ${String(rolloutIndex + 1)}`}
-                  disabled={rollout.constraints.length === 1}
+              <Switch
+                label="Segment result is on"
+                checked={rollout.result}
+                onCheckedChange={(checked) => {
+                  onChange(setSegmentResult(flag, rolloutIndex, checked));
+                }}
+              />
+              <div className="fl-actions">
+                <Button
+                  type="button"
                   onClick={() => {
-                    onChange(
-                      removeConstraint(flag, rolloutIndex, constraintIndex),
-                    );
+                    const nextFlag = addConstraint(flag, rolloutIndex);
+                    setKeyState((prev) => syncSegmentKeys(prev, nextFlag));
+                    onChange(nextFlag);
                   }}
-                />
+                >
+                  <PlusIcon aria-hidden="true" />
+                  Add constraint
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    const nextFlag = removeSegment(flag, rolloutIndex);
+                    setKeyState((prev) => {
+                      const synced = syncSegmentKeys(prev, flag);
+                      return {
+                        ...synced,
+                        segments: synced.segments.filter(
+                          (_, i) => i !== rolloutIndex,
+                        ),
+                      };
+                    });
+                    onChange(nextFlag);
+                  }}
+                >
+                  Remove segment
+                </Button>
               </div>
-            ))}
-            <Switch
-              label="Segment result is on"
-              checked={rollout.result}
-              onCheckedChange={(checked) => {
-                onChange(setSegmentResult(flag, rolloutIndex, checked));
-              }}
-            />
-            <div className="fl-actions">
-              <Button
-                type="button"
-                onClick={() => {
-                  onChange(addConstraint(flag, rolloutIndex));
-                }}
-              >
-                <PlusIcon aria-hidden="true" />
-                Add constraint
-              </Button>
-              <Button
-                type="button"
-                onClick={() => {
-                  onChange(removeSegment(flag, rolloutIndex));
-                }}
-              >
-                Remove segment
-              </Button>
-            </div>
-          </Fieldset>
-        ))}
+            </Fieldset>
+          );
+        })}
         <div className="fl-actions">
           <Button
             type="button"
             onClick={() => {
-              onChange(addSegment(flag));
+              const nextFlag = addSegment(flag);
+              setKeyState((prev) => syncSegmentKeys(prev, nextFlag));
+              onChange(nextFlag);
             }}
           >
             <PlusIcon aria-hidden="true" />

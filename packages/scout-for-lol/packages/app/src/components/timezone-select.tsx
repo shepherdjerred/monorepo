@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Combobox } from "@scout-for-lol/design-system/components/forms/combobox";
 
 type Zone = {
@@ -138,13 +138,19 @@ export function TimezoneSelect(props: {
   onBlur?: () => void;
 }) {
   const selectedLabel = labelForValue(props.value);
-  const [query, setQuery] = useState(selectedLabel);
-
-  // Keep the input text in sync when the selected zone changes from outside
-  // (initial default, editing an existing report).
-  useEffect(() => {
-    setQuery(selectedLabel);
-  }, [selectedLabel]);
+  // Keyed on selectedLabel so external changes to props.value (initial default,
+  // editing an existing report) resync the displayed text without an effect.
+  const [queryState, setQueryState] = useState({
+    selectedLabel,
+    query: selectedLabel,
+  });
+  const query =
+    queryState.selectedLabel === selectedLabel
+      ? queryState.query
+      : selectedLabel;
+  const setQuery = (next: string) => {
+    setQueryState({ selectedLabel, query: next });
+  };
 
   const items = useMemo(
     () => zonesForQuery(query, selectedLabel),
@@ -194,7 +200,7 @@ export function TimezoneSelect(props: {
       renderItem={(zone) => zone.label}
       onSelect={(zone) => {
         props.onChange(zone.id);
-        setQuery(zone.label);
+        setQueryState({ selectedLabel: zone.label, query: zone.label });
       }}
     />
   );

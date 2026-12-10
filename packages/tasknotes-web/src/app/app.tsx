@@ -304,16 +304,13 @@ function Workspace(props: WorkspaceProps) {
             Settings
           </Link>
         }
-        groupActions={(group) => (
-          <TaskGroupActions
-            group={group}
-            canWrite={canWrite}
-            onCapture={captureGroup}
-            today={currentDay}
-            timeZone={timeZone}
-            onCommand={onCommand}
-          />
-        )}
+        groupActions={createTaskGroupActions({
+          canWrite,
+          onCapture: captureGroup,
+          today: currentDay,
+          timeZone,
+          onCommand,
+        })}
         statusAction={
           undo === null ? null : (
             <div className="undo-bar" role="status">
@@ -384,6 +381,12 @@ function BoardDeleteDialog(props: {
       }}
     />
   );
+}
+
+function createTaskGroupActions(
+  props: Omit<Parameters<typeof TaskGroupActions>[0], "group">,
+) {
+  return (group: TaskGroup) => <TaskGroupActions group={group} {...props} />;
 }
 
 function TaskGroupActions(props: {

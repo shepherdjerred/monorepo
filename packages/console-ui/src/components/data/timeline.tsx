@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { StatusGlyph } from "@shepherdjerred/console-ui/components/status-glyph.tsx";
 import type { Severity } from "@shepherdjerred/console-ui/tokens.ts";
 
@@ -215,10 +215,12 @@ export function Timeline({
   groupByDay = false,
   density = "default",
   timeZone = DEFAULT_TIME_ZONE,
-  now = new Date(),
+  now,
   dayHeadingLevel = 3,
   emptyMessage = "Nothing has happened yet.",
 }: TimelineProps): React.JSX.Element {
+  const [defaultNow] = useState(() => new Date());
+  const referenceNow = now ?? defaultNow;
   if (items.length === 0) {
     return <p className="ui-timeline-empty">{emptyMessage}</p>;
   }
@@ -239,7 +241,7 @@ export function Timeline({
         const heading =
           first === undefined
             ? day.key
-            : dayLabel(toDate(first.when), toDate(now), timeZone);
+            : dayLabel(toDate(first.when), toDate(referenceNow), timeZone);
         return (
           <Fragment key={day.key}>
             <Heading className="ui-timeline-day">{heading}</Heading>

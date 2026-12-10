@@ -55,16 +55,16 @@ export function PlainBody<T extends RowData>({
   items,
   ctx,
   emptyText,
-  scrollTo,
+  scrollTo: scrollToRef,
 }: BodyProps<T>): React.JSX.Element {
   const [body, setBody] = useState<HTMLTableSectionElement | null>(null);
   useLayoutEffect(() => {
-    scrollTo.current = (index) => {
+    scrollToRef.current = (index) => {
       body
         ?.querySelector(`[data-index="${String(index)}"]`)
         ?.scrollIntoView({ block: "nearest" });
     };
-  }, [body, scrollTo]);
+  }, [body, scrollToRef]);
   if (emptyText !== undefined) {
     return <EmptyBody text={emptyText} colCount={ctx.colCount} />;
   }
@@ -166,14 +166,14 @@ function lineOptions<T extends RowData>(
 
 /** The mounted body: lets row navigation scroll a line into view. */
 function useScrollTo(
-  scrollTo: RefObject<ScrollToItem | null>,
+  scrollToRef: RefObject<ScrollToItem | null>,
   virtualizer: AnyVirtualizer,
 ): void {
   useLayoutEffect(() => {
-    scrollTo.current = (index) => {
+    scrollToRef.current = (index) => {
       virtualizer.scrollToIndex(index, { align: "auto" });
     };
-  }, [scrollTo, virtualizer]);
+  }, [scrollToRef, virtualizer]);
 }
 
 function VirtualBody<T extends RowData>({

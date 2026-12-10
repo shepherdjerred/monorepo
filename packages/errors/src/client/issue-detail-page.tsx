@@ -174,6 +174,12 @@ function CreateTrackerIssueDialog({
   );
 }
 
+function recoverIssueError(error: unknown): React.JSX.Element | undefined {
+  return error instanceof ErrorsApiError && error.status === 404 ? (
+    <ButtonLink render={<Link to="/issues" />}>Back to issues</ButtonLink>
+  ) : undefined;
+}
+
 export function IssueDetailPage(): React.JSX.Element {
   const params = useParams();
   const issueId = params["id"] ?? "";
@@ -254,11 +260,7 @@ export function IssueDetailPage(): React.JSX.Element {
       retry={() => {
         void issueQuery.refetch();
       }}
-      recover={(error) =>
-        error instanceof ErrorsApiError && error.status === 404 ? (
-          <ButtonLink render={<Link to="/issues" />}>Back to issues</ButtonLink>
-        ) : undefined
-      }
+      recover={recoverIssueError}
     >
       {(issue) => {
         const activeEvent =

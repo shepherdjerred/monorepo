@@ -174,30 +174,41 @@ function MarkdownPreview({ description }: { description: string }) {
   );
 }
 
-export function InspectorForm(props: InspectorProps) {
-  const [baseline, setBaseline] = useState(() =>
-    taskDraft(props.task, props.timeZone),
-  );
-  const [draft, setDraft] = useState(() => props.initialDraft ?? baseline);
+function useTaskDraftSync(
+  task: Task,
+  timeZone: string,
+  initialDraft: TaskDraft | undefined,
+) {
+  const [baseline, setBaseline] = useState(() => taskDraft(task, timeZone));
+  const [draft, setDraft] = useState(() => initialDraft ?? baseline);
   const [received, setReceived] = useState(() => JSON.stringify(baseline));
+  const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
+
+  const next = taskDraft(task, timeZone);
+  const serialized = JSON.stringify(next);
+  if (received !== serialized) {
+    setReceived(serialized);
+    if (!dirty) {
+      setBaseline(next);
+      setDraft(next);
+    }
+  }
+
+  return { baseline, setBaseline, draft, setDraft, dirty };
+}
+
+export function InspectorForm(props: InspectorProps) {
+  const { baseline, setBaseline, draft, setDraft, dirty } = useTaskDraftSync(
+    props.task,
+    props.timeZone,
+    props.initialDraft,
+  );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const titleId = useId();
   const formId = useId();
   const canWrite = props.canWrite !== false;
   const { onDraftChange, onDirtyChange } = props;
-  const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-
-  useEffect(() => {
-    const next = taskDraft(props.task, props.timeZone);
-    const serialized = JSON.stringify(next);
-    if (received === serialized) return;
-    setReceived(serialized);
-    if (!dirty) {
-      setBaseline(next);
-      setDraft(next);
-    }
-  }, [dirty, props.task, props.timeZone, received]);
 
   useEffect(() => {
     onDirtyChange?.(dirty);
