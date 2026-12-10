@@ -7,6 +7,7 @@ import { getResourceMonitoringRuleGroups } from "./rules/platform/resource-monit
 import { getZfsMonitoringRuleGroups } from "./rules/storage/zfs.ts";
 import { getSmartctlRuleGroups } from "./rules/storage/smartctl.ts";
 import { getNvmeRuleGroups } from "./rules/storage/nvme.ts";
+import { getCiRamPoolRuleGroups } from "./rules/storage/ci-ram-pool.ts";
 import { getQBitTorrentRuleGroups } from "./rules/qbittorrent.ts";
 import { getStaticSitesRuleGroups } from "./rules/static-sites.ts";
 import { getServiceProbeRuleGroups } from "./rules/service-probes.ts";
@@ -174,6 +175,18 @@ export function createPrometheusMonitoring(chart: Chart) {
     },
     spec: {
       groups: getNvmeRuleGroups(),
+    },
+  });
+
+  // liskov's RAM workspace pool: present and ONLINE, with room to write.
+  new PrometheusRule(chart, "prometheus-ci-ram-pool-rules", {
+    metadata: {
+      name: "prometheus-ci-ram-pool-rules",
+      namespace: "prometheus",
+      labels: { release: "prometheus" },
+    },
+    spec: {
+      groups: getCiRamPoolRuleGroups(),
     },
   });
 

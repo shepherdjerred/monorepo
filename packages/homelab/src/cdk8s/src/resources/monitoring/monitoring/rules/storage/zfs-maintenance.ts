@@ -1,9 +1,12 @@
 import type { PrometheusRuleSpecGroups } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
 import { PrometheusRuleSpecGroupsRulesExpr } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
 import { escapePrometheusTemplate } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/shared.ts";
+import { CI_RAM_POOL } from "@shepherdjerred/homelab/cdk8s/src/resources/ci-ram-pool.ts";
 
+// liskov's RAM workspace pool is never scrubbed: it holds disposable CI
+// workspaces in memory and is re-created empty at every boot.
 const zfsScrubOverdueExpression = [
-  "(time() - zfs_zpool_last_scrub_completion_timestamp > 777600) and ",
+  `(time() - zfs_zpool_last_scrub_completion_timestamp{zpool_name!="${CI_RAM_POOL}"} > 777600) and `,
   "on(instance, zpool_name) (zfs_zpool_scan_state != 1)",
 ].join("");
 
