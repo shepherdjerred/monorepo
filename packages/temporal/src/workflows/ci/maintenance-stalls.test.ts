@@ -19,6 +19,7 @@ import type {
   MaintenanceRequest,
 } from "#shared/ci-maintenance.ts";
 import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
+import { idleRamPoolTrim } from "./maintenance-test-support.ts";
 
 const workflowsPath = new URL("../index.ts", import.meta.url).pathname;
 const beforePath = new URL(
@@ -31,6 +32,8 @@ const beforeTrackingPath = new URL(
 ).pathname;
 const BOUNDED_PATCH = "ci-maintenance-bounded-stalls-v1";
 const TRACKING_PATCH = "ci-maintenance-inspection-tracking-v1";
+const GOLDEN_RAM_PATCH = "ci-maintenance-golden-ram-v1";
+const RAM_TRIM_PATCH = "ci-maintenance-ram-trim-v1";
 const source = "c".repeat(40);
 const clockStart = Date.parse("2026-11-27T04:00:00.000Z");
 
@@ -186,6 +189,25 @@ function isTrackingUpsert(events: readonly HistoryEvent[], index: number) {
   return patchId(events[previous]) === TRACKING_PATCH;
 }
 
+/**
+ * The infra worker's RAM golden read, which the coordinator makes beside every
+ * NVMe golden candidate, and the RAM pool trim check that ends every tick.
+ * Neither proposes work here.
+ */
+async function startInfraWorker(environment: TestWorkflowEnvironment) {
+  const worker = await Worker.create({
+    connection: environment.nativeConnection,
+    namespace: "default",
+    taskQueue: TASK_QUEUES.INFRA,
+    activities: { inspectCiWorkspaceGoldenRam: () => null, ...idleRamPoolTrim },
+  });
+  const run = worker.run();
+  return async () => {
+    worker.shutdown();
+    await run;
+  };
+}
+
 /** Each tick ends with one memo upsert; the tracking upsert is the only other. */
 function coordinatorDriver(handle: WorkflowHandle) {
   let ticks = 1;
@@ -271,6 +293,7 @@ test("an upgraded coordinator replays its unbounded retries, then blocks after s
     activities,
   });
   const activityRun = activityWorker.run();
+  const stopInfra = await startInfraWorker(environment);
   const stopBefore = await startWorkflowWorker(environment, beforePath);
   let stopAfter: (() => Promise<void>) | undefined;
   const handle = await environment.client.workflow.start(
@@ -332,10 +355,18 @@ test("an upgraded coordinator replays its unbounded retries, then blocks after s
     expect(world.submitted).toHaveLength(15);
 
     await expectCleanReplay(handle);
-    expect(await patchMarkers(handle)).toEqual([TRACKING_PATCH, BOUNDED_PATCH]);
+    // The RAM pool trim check ends the first upgraded tick; the RAM golden
+    // kind's marker follows on the next, beside the NVMe golden candidate.
+    expect(await patchMarkers(handle)).toEqual([
+      TRACKING_PATCH,
+      BOUNDED_PATCH,
+      RAM_TRIM_PATCH,
+      GOLDEN_RAM_PATCH,
+    ]);
   } finally {
     await handle.terminate("Test complete");
     await (stopAfter ?? stopBefore)();
+    await stopInfra();
     activityWorker.shutdown();
     await activityRun;
     await environment.teardown();
@@ -369,6 +400,7 @@ async function withCoordinator(
     activities,
   });
   const activityRun = activityWorker.run();
+  const stopInfra = await startInfraWorker(environment);
   let stop = await startWorkflowWorker(environment, recordedBy);
   const upgrade = async () => {
     await stop();
@@ -389,6 +421,7 @@ async function withCoordinator(
   } finally {
     await handle.terminate("Test complete");
     await stop();
+    await stopInfra();
     activityWorker.shutdown();
     await activityRun;
     await environment.teardown();
@@ -628,8 +661,10 @@ test("a coordinator that has never completed an inspection pages once it is trac
       expect(
         firingFor(recovered, new Date(clock(world).getTime() + 60_000)),
       ).toEqual([]);
+      // The failed tracked ticks still ended with the RAM pool trim check.
       expect(await patchMarkers(handle)).toEqual([
         TRACKING_PATCH,
+        RAM_TRIM_PATCH,
         BOUNDED_PATCH,
       ]);
     },
@@ -696,6 +731,7 @@ test("an upgrade over a coordinator that has inspected replays, and its last ins
       expect(await patchMarkers(handle)).toEqual([
         BOUNDED_PATCH,
         TRACKING_PATCH,
+        RAM_TRIM_PATCH,
       ]);
     },
     { recordedBy: beforeTrackingPath },

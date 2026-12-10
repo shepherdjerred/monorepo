@@ -55,19 +55,26 @@ export const zfsMaintenanceActivities = {
     return runZfsMaintenanceWithDependencies({
       listClusterNodes: findKubernetesNodes,
       listCollectorPods: findZfsCollectorPods,
-      execInPod: (pod, command) =>
-        kubectlExecInPod({
-          namespace: NAMESPACE,
-          container: ZFS_COLLECTOR_CONTAINER,
-          pod: pod.pod,
-          command,
-        }),
+      execInPod: execInZfsCollector,
       heartbeat: (details) => {
         Context.current().heartbeat(details);
       },
     });
   },
 };
+
+/** Runs a command in a node's zfs-zpool-collector pod, which can reach the host's pools. */
+export async function execInZfsCollector(
+  pod: ZfsCollectorPod,
+  command: string | readonly string[],
+): Promise<string> {
+  return await kubectlExecInPod({
+    namespace: NAMESPACE,
+    container: ZFS_COLLECTOR_CONTAINER,
+    pod: pod.pod,
+    command,
+  });
+}
 
 export async function runZfsMaintenanceWithDependencies(
   dependencies: ZfsMaintenanceDependencies,
@@ -187,7 +194,9 @@ export function parseManagedZfsPools(
   return managedPools.toSorted();
 }
 
-async function findZfsCollectorPods(): Promise<ZfsCollectorPodCandidate[]> {
+export async function findZfsCollectorPods(): Promise<
+  ZfsCollectorPodCandidate[]
+> {
   const kc = new k8s.KubeConfig();
   kc.loadFromCluster();
   const response = await kc.makeApiClient(k8s.CoreV1Api).listNamespacedPod({

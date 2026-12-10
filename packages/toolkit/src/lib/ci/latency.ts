@@ -12,7 +12,8 @@ export function pipelineKind(pipeline: WoodpeckerPipeline): string {
     names.has("maintenance-release-notes") ||
     names.has("maintenance-ci-images") ||
     names.has("maintenance-workspace-seeds") ||
-    names.has("maintenance-workspace-golden")
+    names.has("maintenance-workspace-golden") ||
+    names.has("maintenance-workspace-golden-ram")
   )
     return "maintenance";
   // The nightly extended test tier is a manual main run without the release

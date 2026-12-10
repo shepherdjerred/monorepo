@@ -43,6 +43,8 @@ import { tasknotesCanaryActivities } from "./maintenance/tasknotes-canary.ts";
 import { reportFreshnessActivities } from "./reports/report-freshness.ts";
 import { ciWorkspaceReaperActivities } from "./maintenance/ci-workspace-reaper.ts";
 import { ciWorkspaceGoldenActivities } from "./maintenance/ci-workspace-golden.ts";
+import { ciWorkspaceGoldenRamActivities } from "./maintenance/ci-workspace-golden-ram.ts";
+import { ciRamPoolTrimActivities } from "./maintenance/ci-ram-pool-trim.ts";
 import { ciMaintenanceHealthActivities } from "./ops/ci-maintenance/ci-maintenance-health.ts";
 import { feedsActivities } from "./maintenance/feeds/feeds.ts";
 import { flagInventoryActivities } from "./flag-inventory-sync.ts";
@@ -115,6 +117,8 @@ export const infraActivities = {
   ...tasknotesCanaryActivities,
   ...ciWorkspaceReaperActivities,
   ...ciWorkspaceGoldenActivities,
+  ...ciWorkspaceGoldenRamActivities,
+  ...ciRamPoolTrimActivities,
   ...opsActivities,
   refreshBrimArchive,
   ...agentDeliverySyncActivities,

@@ -94,6 +94,7 @@ describe("CI maintenance alerts", () => {
       "CiMaintenanceStreamBlocked:ci-images",
       "CiMaintenanceStreamBlocked:workspace-seeds",
       "CiMaintenanceStreamBlocked:workspace-golden",
+      "CiMaintenanceStreamBlocked:workspace-golden-ram",
       "CiMaintenanceRequestStalled",
       "CiMaintenanceCoordinatorStalled",
       "CiWorkspaceGoldenStale:workspace-golden",
@@ -222,6 +223,7 @@ describe("CI maintenance alerts", () => {
       "CiMaintenanceStreamBlocked:ci-images",
       "CiMaintenanceStreamBlocked:workspace-seeds",
       "CiMaintenanceStreamBlocked:workspace-golden",
+      "CiMaintenanceStreamBlocked:workspace-golden-ram",
       "CiMaintenanceRequestStalled",
       "CiMaintenanceCoordinatorStalled",
     ]);

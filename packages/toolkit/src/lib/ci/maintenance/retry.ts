@@ -16,6 +16,7 @@ export const CI_MAINTENANCE_KINDS = [
   "ci-images",
   "workspace-seeds",
   "workspace-golden",
+  "workspace-golden-ram",
 ] as const;
 export type CiMaintenanceKind = (typeof CI_MAINTENANCE_KINDS)[number];
 export const MAINTENANCE_RETRY_SIGNAL = "maintenanceRetry";

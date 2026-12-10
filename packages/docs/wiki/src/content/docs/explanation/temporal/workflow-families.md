@@ -178,8 +178,8 @@ ancestry cannot be proven complete, it deletes nothing and fails the
 deletion. The audit stays read-only and shares none of the sweep's logic.
 
 `ci-workspace-reaper` deletes CI state Woodpecker failed to clean up: terminal
-`wp-` step and service pods and `ci-workspace` claims older than any workflow
-can run. It is destructive because what it deletes is disposable and
+`wp-` step and service pods and `ci-workspace` or `ci-workspace-ram` claims
+older than any workflow can run. It is destructive because what it deletes is disposable and
 unambiguous. Its age threshold is past every workflow timeout. No pod that is
 still running or terminating can lose its claim. Every delete carries the
 listed UID as a precondition. The grant lives on the infra worker, so the CI

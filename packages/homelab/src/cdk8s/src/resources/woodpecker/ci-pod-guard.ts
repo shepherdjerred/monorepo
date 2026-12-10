@@ -9,6 +9,10 @@ import {
   CI_STEP_PRIORITY,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/priority-classes.ts";
 import { WOODPECKER_CI_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts";
+import {
+  WOODPECKER_WORKSPACE_GOLDEN_CLAIM,
+  WOODPECKER_WORKSPACE_GOLDEN_RAM_CLAIM,
+} from "./caches.ts";
 import { WOODPECKER_TASK_LABEL } from "./pod-labels.ts";
 import { createRamScratchPolicy } from "./ram-scratch-policy.ts";
 import { createWorkspaceClonePolicy } from "./workspace-clone-policy.ts";
@@ -22,6 +26,34 @@ export const CI_BOUNDED_RESOURCES = [
 ] as const;
 
 export const CI_POD_GUARD_POLICY = "woodpecker-ci-pod-guard.sjer.red";
+export const GOLDEN_RAM_READER_POLICY =
+  "woodpecker-workspace-golden-ram-reader.sjer.red";
+const GOLDEN_STEP = "maintenance-workspace-golden";
+const GOLDEN_RAM_STEP = "maintenance-workspace-golden-ram";
+const stepIs = (key: string) =>
+  `has(object.metadata.labels) && 'ci.sjer.red/step-key' in object.metadata.labels && object.metadata.labels['ci.sjer.red/step-key'] == '${key}'`;
+/** Names of the pod's volumes that are `claim`, or an empty list. */
+const claimVolumes = (claim: string) =>
+  `has(object.spec.volumes) ? object.spec.volumes.filter(v, has(v.persistentVolumeClaim) && v.persistentVolumeClaim.claimName == '${claim}').map(v, v.name) : []`;
+/** Every container of `field` mounts the volumes `names` read-only, if at all. */
+const mountsReadOnly = (
+  field: "containers" | "initContainers",
+  names: string,
+) => {
+  const all = `object.spec.${field}.all(c, !has(c.volumeMounts) || c.volumeMounts.all(m, !(m.name in ${names}) || (has(m.readOnly) && m.readOnly)))`;
+  return field === "containers"
+    ? all
+    : `(!has(object.spec.initContainers) || ${all})`;
+};
+
+/** Only a main manual maintenance step in `stepKeys` may mount `claim`. */
+function mainMaintenanceOnly(
+  claim: string,
+  stepKeys: readonly string[],
+): string {
+  const keys = stepKeys.map((key) => `'${key}'`).join(", ");
+  return `!has(object.spec.volumes) || !object.spec.volumes.exists(v, has(v.persistentVolumeClaim) && v.persistentVolumeClaim.claimName == '${claim}') || (has(object.metadata.labels) && 'ci.sjer.red/step-key' in object.metadata.labels && object.metadata.labels['ci.sjer.red/step-key'] in [${keys}] && has(object.metadata.annotations) && 'ci.sjer.red/branch' in object.metadata.annotations && object.metadata.annotations['ci.sjer.red/branch'] == 'main' && 'ci.sjer.red/event' in object.metadata.annotations && object.metadata.annotations['ci.sjer.red/event'] == 'manual')`;
+}
 
 function allContainersBounded(field: "containers" | "initContainers"): string {
   const resources = `[${CI_BOUNDED_RESOURCES.map((name) => `'${name}'`).join(", ")}]`;
@@ -47,6 +79,7 @@ function allContainersBounded(field: "containers" | "initContainers"): string {
  */
 export function createWoodpeckerCiPodGuard(chart: Chart): void {
   createWorkspaceSeedPolicy(chart);
+  createGoldenRamReaderPolicy(chart);
   new ApiObject(chart, "woodpecker-ci-pod-guard-policy", {
     apiVersion: "admissionregistration.k8s.io/v1",
     kind: "ValidatingAdmissionPolicy",
@@ -73,14 +106,41 @@ export function createWoodpeckerCiPodGuard(chart: Chart): void {
           },
         ],
       },
+      variables: [
+        {
+          name: "nvmeGoldenVolumes",
+          expression: claimVolumes(WOODPECKER_WORKSPACE_GOLDEN_CLAIM),
+        },
+      ],
       validations: [
         {
           // Every new workspace clones the golden checkout, so only the
-          // verified-main maintenance publisher may write it.
-          expression:
-            "!has(object.spec.volumes) || !object.spec.volumes.exists(v, has(v.persistentVolumeClaim) && v.persistentVolumeClaim.claimName == 'woodpecker-workspace-golden') || (has(object.metadata.labels) && 'ci.sjer.red/step-key' in object.metadata.labels && object.metadata.labels['ci.sjer.red/step-key'] == 'maintenance-workspace-golden' && has(object.metadata.annotations) && 'ci.sjer.red/branch' in object.metadata.annotations && object.metadata.annotations['ci.sjer.red/branch'] == 'main' && 'ci.sjer.red/event' in object.metadata.annotations && object.metadata.annotations['ci.sjer.red/event'] == 'manual')",
+          // verified-main maintenance publisher may write it, and the RAM
+          // golden seed, which copies it into the RAM pool.
+          expression: mainMaintenanceOnly(WOODPECKER_WORKSPACE_GOLDEN_CLAIM, [
+            GOLDEN_STEP,
+            GOLDEN_RAM_STEP,
+          ]),
           message:
             "The golden workspace may only be mounted by its main maintenance publisher",
+          reason: "Forbidden",
+        },
+        {
+          // Every RAM workspace clones the RAM golden; only its seed writes it.
+          expression: mainMaintenanceOnly(
+            WOODPECKER_WORKSPACE_GOLDEN_RAM_CLAIM,
+            [GOLDEN_RAM_STEP],
+          ),
+          message:
+            "The RAM golden workspace may only be mounted by its main maintenance seed",
+          reason: "Forbidden",
+        },
+        {
+          // The RAM seed only reads the NVMe golden every workspace clones;
+          // the reader policy below makes its mounts read-only.
+          expression: `!(${stepIs(GOLDEN_RAM_STEP)}) || (${mountsReadOnly("containers", "variables.nvmeGoldenVolumes")} && ${mountsReadOnly("initContainers", "variables.nvmeGoldenVolumes")})`,
+          message:
+            "The RAM golden seed may mount the golden workspace only read-only",
           reason: "Forbidden",
         },
         {
@@ -134,11 +194,28 @@ export function createWoodpeckerCiPodGuard(chart: Chart): void {
 }
 
 /** Keep the CSI mount RW for ZFS; only container bind mounts become RO. */
-const readerMounts = (field: "containers" | "initContainers") =>
-  `object.spec.${field}.filter(c, has(c.volumeMounts)).map(c, Object.spec.${field}{name: c.name, volumeMounts: c.volumeMounts.filter(m, m.name in variables.seedVolumes).map(m, Object.spec.${field}.volumeMounts{name: m.name, mountPath: m.mountPath, readOnly: true})})`;
-function createWorkspaceSeedPolicy(chart: Chart): void {
-  const name = "woodpecker-workspace-seeds.sjer.red";
-  new ApiObject(chart, "woodpecker-workspace-seeds-policy", {
+const readerMounts = (
+  field: "containers" | "initContainers",
+  volumes: string,
+) =>
+  `object.spec.${field}.filter(c, has(c.volumeMounts)).map(c, Object.spec.${field}{name: c.name, volumeMounts: c.volumeMounts.filter(m, m.name in ${volumes}).map(m, Object.spec.${field}.volumeMounts{name: m.name, mountPath: m.mountPath, readOnly: true})})`;
+
+type ReaderMountPolicy = {
+  /** Construct id prefix. */
+  readonly id: string;
+  readonly name: string;
+  readonly matchConditions: readonly { name: string; expression: string }[];
+  /** The CEL variable listing the volumes whose container mounts become read-only. */
+  readonly volumes: { readonly name: string; readonly expression: string };
+};
+
+/** A mutation that makes the matched pods' container mounts of some volumes read-only. */
+function createReaderMountPolicy(
+  chart: Chart,
+  { id, name, matchConditions, volumes }: ReaderMountPolicy,
+): void {
+  const variable = `variables.${volumes.name}`;
+  new ApiObject(chart, `${id}-policy`, {
     apiVersion: "admissionregistration.k8s.io/v1",
     kind: "MutatingAdmissionPolicy",
     metadata: {
@@ -165,31 +242,19 @@ function createWorkspaceSeedPolicy(chart: Chart): void {
           },
         ],
       },
-      matchConditions: [
-        {
-          name: "seed-reader",
-          expression:
-            "has(object.spec.volumes) && object.spec.volumes.exists(v, has(v.persistentVolumeClaim) && v.persistentVolumeClaim.claimName == 'woodpecker-workspace-seeds') && !(has(object.metadata.labels) && 'ci.sjer.red/step-key' in object.metadata.labels && object.metadata.labels['ci.sjer.red/step-key'] in ['maintenance-workspace-seeds', 'workspace-seed-browser'] && has(object.metadata.annotations) && 'ci.sjer.red/branch' in object.metadata.annotations && object.metadata.annotations['ci.sjer.red/branch'] == 'main' && 'ci.sjer.red/event' in object.metadata.annotations && object.metadata.annotations['ci.sjer.red/event'] == 'manual')",
-        },
-      ],
-      variables: [
-        {
-          name: "seedVolumes",
-          expression:
-            "object.spec.volumes.filter(v, has(v.persistentVolumeClaim) && v.persistentVolumeClaim.claimName == 'woodpecker-workspace-seeds').map(v, v.name)",
-        },
-      ],
+      matchConditions,
+      variables: [volumes],
       mutations: [
         {
           patchType: "ApplyConfiguration",
           applyConfiguration: {
-            expression: `Object{spec: Object.spec{containers: ${readerMounts("containers")}, initContainers: has(object.spec.initContainers) ? ${readerMounts("initContainers")} : []}}`,
+            expression: `Object{spec: Object.spec{containers: ${readerMounts("containers", variable)}, initContainers: has(object.spec.initContainers) ? ${readerMounts("initContainers", variable)} : []}}`,
           },
         },
       ],
     },
   });
-  new ApiObject(chart, "woodpecker-workspace-seeds-binding", {
+  new ApiObject(chart, `${id}-binding`, {
     apiVersion: "admissionregistration.k8s.io/v1",
     kind: "MutatingAdmissionPolicyBinding",
     metadata: {
@@ -199,5 +264,48 @@ function createWorkspaceSeedPolicy(chart: Chart): void {
       },
     },
     spec: { policyName: name },
+  });
+}
+
+/**
+ * The RAM golden seed copies the NVMe golden, which every NVMe workspace
+ * clones, and must never write it. Its mounts of the NVMe golden claim become
+ * read-only, the same way the workspace-seeds policy treats seed readers; the
+ * pod guard refuses the step if one is still writable.
+ */
+function createGoldenRamReaderPolicy(chart: Chart): void {
+  createReaderMountPolicy(chart, {
+    id: "woodpecker-workspace-golden-ram-reader",
+    name: GOLDEN_RAM_READER_POLICY,
+    matchConditions: [
+      { name: "golden-ram-seed", expression: stepIs(GOLDEN_RAM_STEP) },
+      {
+        name: "mounts-nvme-golden",
+        expression: `has(object.spec.volumes) && object.spec.volumes.exists(v, has(v.persistentVolumeClaim) && v.persistentVolumeClaim.claimName == '${WOODPECKER_WORKSPACE_GOLDEN_CLAIM}')`,
+      },
+    ],
+    volumes: {
+      name: "goldenVolumes",
+      expression: claimVolumes(WOODPECKER_WORKSPACE_GOLDEN_CLAIM),
+    },
+  });
+}
+
+function createWorkspaceSeedPolicy(chart: Chart): void {
+  createReaderMountPolicy(chart, {
+    id: "woodpecker-workspace-seeds",
+    name: "woodpecker-workspace-seeds.sjer.red",
+    matchConditions: [
+      {
+        name: "seed-reader",
+        expression:
+          "has(object.spec.volumes) && object.spec.volumes.exists(v, has(v.persistentVolumeClaim) && v.persistentVolumeClaim.claimName == 'woodpecker-workspace-seeds') && !(has(object.metadata.labels) && 'ci.sjer.red/step-key' in object.metadata.labels && object.metadata.labels['ci.sjer.red/step-key'] in ['maintenance-workspace-seeds', 'workspace-seed-browser'] && has(object.metadata.annotations) && 'ci.sjer.red/branch' in object.metadata.annotations && object.metadata.annotations['ci.sjer.red/branch'] == 'main' && 'ci.sjer.red/event' in object.metadata.annotations && object.metadata.annotations['ci.sjer.red/event'] == 'manual')",
+      },
+    ],
+    volumes: {
+      name: "seedVolumes",
+      expression:
+        "object.spec.volumes.filter(v, has(v.persistentVolumeClaim) && v.persistentVolumeClaim.claimName == 'woodpecker-workspace-seeds').map(v, v.name)",
+    },
   });
 }

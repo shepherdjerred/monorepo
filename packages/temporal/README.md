@@ -722,8 +722,8 @@ dispatch flag and unpause this exact schedule. Reconciliation preserves the
 operator's subsequent pause state.
 
 Describe the workflow and read its `ciMaintenance` memo for the pending request ID, pipeline receipt,
-queue and start times, any age-out, completed fingerprints, pre-work retry and
-age-out counts, the last successful inspection (`inspectedAt`), when
+queue and start times, any age-out, completed fingerprints, pre-work retry,
+RAM seed retry and age-out counts, the last successful inspection (`inspectedAt`), when
 inspection tracking began (`inspectionTrackedSince`), and blocked streams. The coordinator allows one submission at a time, coalesces repeated ticks, and retains fingerprints
 across worker replacement and continue-as-new. The memo is refreshed after
 each tick; Workflow history records in-flight writes before that snapshot.
@@ -748,6 +748,32 @@ after both profiles finish. Capacity deferral leaves the fingerprint pending
 for a later tick. The extension's workspace-cache reference documents the
 immutable generation and reader-lock contract.
 
+The `workspace-golden` stream, gated by `ci-workspace-golden-refresh-enabled`,
+refreshes the NVMe golden workspace when its dependency inputs change and at
+least daily. After its pipeline succeeds, the infra worker snapshots the claim
+and selects the snapshot in `ci-workspace-golden`; only then is the fingerprint
+completed. The `workspace-golden-ram` stream rides on it: whenever the NVMe
+candidate exists, an infra read proposes a RAM seed at the same source, with
+the selected NVMe snapshot and the live RAM pool GUID as its fingerprint. It is
+seeded again after each NVMe refresh and each reboot. Before submitting it, the
+infra worker makes `woodpecker-workspace-golden-ram` belong to the live pool;
+afterwards it snapshots that claim and selects it in `ci-workspace-golden-ram`
+with the GUID, keeping the predecessor and never pruning a RAM snapshot that a
+Pending or Bound claim in `woodpecker-ci` still clones. A RAM claim, read or
+snapshot failure affects only the RAM stream. Patch `ci-maintenance-golden-ram-v1` keeps earlier coordinator
+histories replaying without these activities.
+
+Every tick ends with a RAM pool trim check (patch `ci-maintenance-ram-trim-v1`).
+An infra activity reads `residentBytes`, `allocBytes` and `publishedAt` from
+the `ci-workspace-route` ConfigMap and `zpool status -t zfspv-pool-ram` through
+liskov's `zfs-zpool-collector` pod. When the route is ONLINE and at most five
+minutes old, no trim is running or suspended, and drift (resident minus
+allocated) is at least 2 GiB above the residual the last trim on that pool GUID
+left, a second activity runs `zpool trim zfspv-pool-ram` without waiting. The
+memo's `ramTrim` holds the request and its residual, `ramTrimObservation` the
+latest outcome. A failed check or trim is recorded there and never fails the
+tick or another stream.
+
 Qualify seeds through an owner-triggered manual `workspace-seeds` pipeline
 before enabling automatic refresh. The dispatcher and its repo-automation
 worker run in `prod`; the producer flag is an explicit production control.
@@ -757,7 +783,11 @@ Writes have one activity attempt. After a lost response, subsequent ticks
 search for the recorded request ID; they never repeat the POST blindly.
 Read failures preserve state. A pipeline that fails after a command started
 blocks that stream until an operator inspects it and sends `maintenanceRetry`
-with its exact `kind` and `requestId`. A pipeline that ends before any command
+with its exact `kind` and `requestId`. The disposable `workspace-golden-ram`
+stream is the exception: its expected failures pass (a reboot mid-seed, the
+RAM pool filling beside verifies, an older snapshot held inside the claim's
+quota), so it is resubmitted up to six consecutive times (`workRetries` in the
+memo) before it blocks the same way. A pipeline that ends before any command
 starts (a config-extension or forge error) is resubmitted automatically up to
 six consecutive times per stream; the seventh such ending blocks the stream
 with a reason that says so. The other streams may continue. An absent

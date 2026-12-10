@@ -5,6 +5,10 @@ import {
   getWoodpeckerQueueRecordingRules,
 } from "./woodpecker-queue.ts";
 import { escapePrometheusTemplate } from "./shared.ts";
+import {
+  CI_RAM_WORKSPACE_STORAGE_CLASS,
+  CI_WORKSPACE_STORAGE_CLASS,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
 
 /**
  * Pod names Woodpecker's Kubernetes backend generates for clone and step pods.
@@ -476,7 +480,7 @@ unless on (namespace, pod)
           annotations: {
             summary: "Old CI workspace volume was not cleaned up",
             description: escapePrometheusTemplate(
-              "CI workspace PVC {{ $labels.persistentvolumeclaim }} has outlived both the maximum workflow timeout and the reaper grace window, consuming storage on the CI ZFS pool. Check the ci-workspace-reaper Temporal schedule and inspect whether a stuck non-terminal pod still mounts the claim.",
+              "CI workspace PVC {{ $labels.persistentvolumeclaim }} has outlived both the maximum workflow timeout and the reaper grace window, consuming storage on the CI ZFS pool or memory on liskov's RAM workspace pool. Check the ci-workspace-reaper Temporal schedule and inspect whether a stuck non-terminal pod still mounts the claim.",
             ),
           },
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(`(
@@ -488,7 +492,7 @@ and on (namespace, persistentvolumeclaim)
   max by (namespace, persistentvolumeclaim) (
     kube_persistentvolumeclaim_info{
       namespace="woodpecker-ci",
-      storageclass="ci-workspace"
+      storageclass=~"${CI_WORKSPACE_STORAGE_CLASS}|${CI_RAM_WORKSPACE_STORAGE_CLASS}"
     }
   )`),
           for: "10m",
