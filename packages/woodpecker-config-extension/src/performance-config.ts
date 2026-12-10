@@ -18,6 +18,8 @@ export const DISABLED_PERFORMANCE = {
   copyfile: false,
   scratch: false,
   miseInstalls: false,
+  /** Route the workspace-heavy steps to the RAM workspace agents (routing.ts). */
+  ramWorkspace: false,
 };
 export type PerformanceOptions = typeof DISABLED_PERFORMANCE;
 
@@ -33,6 +35,7 @@ export async function performanceConfig(
       copyfile: booleanFlag("woodpecker-bun-copyfile-enabled"),
       scratch: booleanFlag("woodpecker-ram-scratch-enabled"),
       miseInstalls: booleanFlag("woodpecker-mise-shared-installs-enabled"),
+      ramWorkspace: booleanFlag("woodpecker-ram-workspace-enabled"),
     },
     sources: {
       flag: createFlagConfigSource({
@@ -48,6 +51,7 @@ export async function performanceConfig(
           copyfile: "boolean",
           scratch: "boolean",
           miseInstalls: "boolean",
+          ramWorkspace: "boolean",
         },
         requireFreshSnapshot: true,
       }),
@@ -68,6 +72,7 @@ export async function performanceConfig(
     copyfile,
     scratch,
     miseInstalls,
+    ramWorkspace,
   ] = await Promise.all([
     resolver.get("incremental"),
     resolver.get("prepared"),
@@ -76,6 +81,7 @@ export async function performanceConfig(
     resolver.get("copyfile"),
     resolver.get("scratch"),
     resolver.get("miseInstalls"),
+    resolver.get("ramWorkspace"),
   ]);
   return {
     incremental: incremental.value,
@@ -85,5 +91,6 @@ export async function performanceConfig(
     copyfile: copyfile.value,
     scratch: scratch.value,
     miseInstalls: miseInstalls.value,
+    ramWorkspace: ramWorkspace.value,
   };
 }

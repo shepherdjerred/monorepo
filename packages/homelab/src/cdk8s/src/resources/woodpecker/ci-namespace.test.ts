@@ -60,9 +60,11 @@ const EnvSchema = z.array(
 const AGENT_DEPLOYMENTS = [
   "completion",
   "main",
+  "main-ram",
   "maintenance",
   "pr",
   "pr-light",
+  "pr-ram",
   "review",
 ].map((pool) => `woodpecker-woodpecker-agent-${pool}`);
 
@@ -356,7 +358,9 @@ describe("Woodpecker CI namespace", () => {
       })
       .parse(find("Deployment", name));
     expect(deployment.spec.template.spec).toMatchObject({
-      serviceAccountName: "woodpecker-agent",
+      serviceAccountName: name.endsWith("-ram")
+        ? "woodpecker-agent-ram"
+        : "woodpecker-agent",
       automountServiceAccountToken: true,
     });
   });

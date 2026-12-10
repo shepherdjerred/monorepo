@@ -407,6 +407,14 @@
         "count": 2
       }
     ],
+    "ci-workspace-golden-ram-enabled": [
+      {
+        "package": "@shepherdjerred/temporal",
+        "file": "packages/temporal/src/config/ci-maintenance.ts",
+        "kind": "call-argument",
+        "count": 1
+      }
+    ],
     "ci-workspace-golden-refresh-enabled": [
       {
         "package": "@shepherdjerred/temporal",
@@ -2792,6 +2800,14 @@
       }
     ],
     "woodpecker-ram-scratch-enabled": [
+      {
+        "package": "@shepherdjerred/woodpecker-config-extension",
+        "file": "packages/woodpecker-config-extension/src/performance-config.ts",
+        "kind": "call-argument",
+        "count": 1
+      }
+    ],
+    "woodpecker-ram-workspace-enabled": [
       {
         "package": "@shepherdjerred/woodpecker-config-extension",
         "file": "packages/woodpecker-config-extension/src/performance-config.ts",

@@ -63,7 +63,68 @@ export type RoutingContext = {
   readonly canary?: boolean;
   /** The manual extended test tier (`CI_EXTENDED_REQUEST`) on the default branch. */
   readonly extended?: boolean;
+  /** `woodpecker-ram-workspace-enabled`: give the workspace-heavy steps a RAM workspace. */
+  readonly ramWorkspace?: boolean;
 };
+
+/**
+ * The workflows given a RAM workspace, chosen for the workspace writes they
+ * would otherwise put on the CI pool drive: verify's build outputs, the
+ * static-site builds and OpenTofu validation's regenerated provider bindings.
+ * With the flag on they run on the RAM workspace agents, whose claims the
+ * homelab routing policy keeps on liskov's RAM pool or, explicitly, moves to
+ * NVMe.
+ */
+export const RAM_WORKSPACE_STEP_KEYS: ReadonlySet<string> = new Set([
+  "verify",
+  "sites",
+  "scout-site-archives",
+  "tofu-validate",
+]);
+
+/** Agent pools whose workspace claims ask for the RAM pool. */
+const RAM_WORKSPACE_POOLS: ReadonlySet<string> = new Set([
+  "pr-ram",
+  "main-ram",
+]);
+
+/** Whether a routed workflow runs on a RAM workspace agent. */
+export function onRamWorkspace(step: CiStep): boolean {
+  return RAM_WORKSPACE_POOLS.has(step.agentLabels?.["ci-pool"] ?? "");
+}
+
+type Lane = {
+  readonly main: boolean;
+  readonly maintenance: boolean;
+  readonly background: boolean;
+  readonly ramWorkspace: boolean;
+};
+
+/**
+ * The agent pool for a workflow outside the gate reserve.
+ *
+ * Maintenance has its own one-slot agent, so the golden workspace refresh
+ * never waits behind the PR backlog in the `pr` agent's first-in-first-out
+ * queue. Its pods still share the compute quota. Benchmarks, reproductions
+ * and the extended tier stay in the PR pool.
+ *
+ * Short, service-free PR checks get `pr-light` for the same reason: in `pr` a
+ * one-minute scanner waited behind every verify holding a slot while Kueue
+ * gated it. Main keeps them in its own pool.
+ *
+ * With the flag on, the workspace-heavy workflows move to their lane's RAM
+ * workspace pool. Background work keeps its NVMe workspace and its usual pool.
+ */
+function agentPool(step: CiStep, lane: Lane): string {
+  const ram =
+    lane.ramWorkspace &&
+    !lane.background &&
+    RAM_WORKSPACE_STEP_KEYS.has(step.key);
+  if (lane.main) return ram ? "main-ram" : "main";
+  if (lane.maintenance) return "maintenance";
+  if (ram) return "pr-ram";
+  return !lane.background && isPrLightWorkflow(step) ? "pr-light" : "pr";
+}
 
 /** Agent pools and Kueue priority are separate from production pod priority. */
 export function routeSteps(
@@ -107,23 +168,14 @@ export function routeSteps(
         `${step.key}: reserved gate capacity requires no checkout or services`,
       );
     }
-    // Maintenance has its own one-slot agent, so the golden workspace refresh
-    // never waits behind the PR backlog in the `pr` agent's first-in-first-out
-    // queue. Its pods still share the compute quota. Benchmarks,
-    // reproductions and the extended tier stay in the PR pool.
-    //
-    // Short, service-free PR checks get `pr-light` for the same reason: in
-    // `pr` a one-minute scanner waited behind every verify holding a slot
-    // while Kueue gated it. Main keeps them in its own pool.
     const pool = gate
       ? "completion"
-      : main
-        ? "main"
-        : maintenance
-          ? "maintenance"
-          : !background && isPrLightWorkflow(step)
-            ? "pr-light"
-            : "pr";
+      : agentPool(step, {
+          main,
+          maintenance,
+          background,
+          ramWorkspace: context.ramWorkspace === true,
+        });
     return {
       ...step,
       agentLabels: {

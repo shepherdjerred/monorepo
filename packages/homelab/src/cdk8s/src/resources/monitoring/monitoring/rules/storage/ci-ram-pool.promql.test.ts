@@ -448,3 +448,56 @@ test("CIRamRouteStale fires once the route ConfigMap has not changed for 15 minu
     },
   ]);
 });
+
+const datasetUsed = (dataset: string, values: string) => ({
+  series: `zfs_dataset_used_bytes{node="liskov",dataset_name="${dataset}",instance="liskov:9100"}`,
+  values,
+});
+
+test("CIRamWorkspaceNearQuota records a RAM dataset past 85% of its 12Gi quota, never the pool root or NVMe", async () => {
+  const near = String(Math.ceil(0.86 * 12 * GIB));
+  const under = String(Math.floor(0.84 * 12 * GIB));
+  await runPromtool([
+    {
+      input_series: [
+        // A verify that grows past 85% for five minutes.
+        datasetUsed("zfspv-pool-ram/pvc-a", `${under}x3 ${near}x5`),
+      ],
+      alert_rule_test: [
+        {
+          eval_time: "3m",
+          alertname: "CIRamWorkspaceNearQuota",
+          exp_alerts: [],
+        },
+        {
+          eval_time: "7m",
+          alertname: "CIRamWorkspaceNearQuota",
+          exp_alerts: [
+            {
+              exp_labels: {
+                severity: "warning",
+                category: "ci-capacity",
+                node: "liskov",
+              },
+            },
+          ],
+        },
+      ],
+    },
+    {
+      // The pool root sums every workspace, and NVMe workspaces have 32Gi.
+      input_series: [
+        datasetUsed("zfspv-pool-ram", `${String(20 * GIB)}x10`),
+        datasetUsed("zfspv-pool-nvme/pvc-b", `${String(20 * GIB)}x10`),
+        datasetUsed("zfspv-pool-ram/pvc-c", `${under}x10`),
+      ],
+      alert_rule_test: [
+        {
+          eval_time: "8m",
+          alertname: "CIRamWorkspaceNearQuota",
+          exp_alerts: [],
+        },
+      ],
+    },
+  ]);
+});

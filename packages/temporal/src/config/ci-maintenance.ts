@@ -29,6 +29,15 @@ export async function ciWorkspaceGoldenRefreshState() {
   return maintenanceFlagState("ci-workspace-golden-refresh-enabled");
 }
 
+/**
+ * Enables the RAM golden seed before Woodpecker routes workspaces to the pool.
+ * The production inventory keeps this switch on while Woodpecker's separate
+ * routing switch is on.
+ */
+export async function ciWorkspaceGoldenRamEnabled() {
+  return maintenanceFlag("ci-workspace-golden-ram-enabled");
+}
+
 /** Dispatch fails closed: an unavailable Flags source disables maintenance. */
 async function maintenanceFlag(flag: string) {
   return (await maintenanceFlagState(flag)) === "on";
