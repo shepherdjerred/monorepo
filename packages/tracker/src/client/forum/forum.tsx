@@ -32,6 +32,7 @@ import { ActiveNoticesStrip } from "./forum-notices-strip.tsx";
 import {
   hasActiveForumFilters,
   noProjectFilterValue,
+  clearedForumSearch,
   forumChanges,
   readForumFilters,
   toForumListInput,
@@ -423,7 +424,7 @@ export function Forum() {
           active={hasActiveForumFilters(filters)}
           onClear={() => {
             searchText.reset();
-            navigate("/forum", { replace: true });
+            write(clearedForumSearch(), { replace: true });
           }}
           end={
             <Button

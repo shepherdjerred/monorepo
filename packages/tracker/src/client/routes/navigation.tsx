@@ -51,6 +51,8 @@ export type GoOptions = {
   readonly replace?: boolean;
   /** Morph into the destination (routes/view-transitions.ts). */
   readonly viewTransition?: boolean;
+  /** Keep the current search (`to` is then a path without one). */
+  readonly keepSearch?: boolean;
 };
 
 /** Go to an app href (query string included), or step through history. */
@@ -64,7 +66,7 @@ export function useGo(): Go {
       return;
     }
     void router.navigate({
-      href: to,
+      ...(options.keepSearch === true ? { to, search: true } : { href: to }),
       replace: options.replace ?? false,
       ...(options.viewTransition === true ? { viewTransition: true } : {}),
     });

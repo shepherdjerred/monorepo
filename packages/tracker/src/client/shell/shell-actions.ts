@@ -306,7 +306,8 @@ export function shellActions(shell: Shell): Record<string, () => boolean> {
         return;
       }
       if (peek.identifier === undefined) {
-        navigate(`/issues/${next.identifier}`);
+        // The team and other keys of the address stay as they are.
+        navigate(`/issues/${next.identifier}`, { keepSearch: true });
       } else {
         peek.open(next.identifier);
       }

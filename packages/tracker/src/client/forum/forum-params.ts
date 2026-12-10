@@ -4,7 +4,7 @@ import {
   type ForumListInput,
   type ForumSort,
 } from "#shared/forum.ts";
-import type { ForumSearch } from "#client/routes/search.ts";
+import { forumSearch, type ForumSearch } from "#client/routes/search.ts";
 
 export type ForumStateFilter = ForumListInput["state"];
 
@@ -103,4 +103,14 @@ export function toForumListInput(
     ...(trimmedQuery === "" ? {} : { query: trimmedQuery }),
     limit: 50,
   };
+}
+
+/**
+ * "Clear filters": every forum key removed, the rest of the address (the
+ * team in view) kept.
+ */
+export function clearedForumSearch(): Record<string, undefined> {
+  return Object.fromEntries(
+    Object.keys(forumSearch({})).map((key) => [key, undefined]),
+  );
 }

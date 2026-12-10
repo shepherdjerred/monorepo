@@ -170,18 +170,6 @@ export function activeFilterChips(
   );
 }
 
-/** The search with every chip's filter removed. */
-export function withoutFilters(
-  search: ListSearch,
-  chips: readonly FilterChip[],
-): ListSearch {
-  let next = search;
-  for (const chip of chips) {
-    next = setFilter(next, chip.field, []);
-  }
-  return next;
-}
-
 /** Each filter in force as a chip that reopens its field or removes it. */
 function FilterChips({
   chips,

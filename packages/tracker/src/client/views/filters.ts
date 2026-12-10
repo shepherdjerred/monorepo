@@ -278,3 +278,33 @@ export function viewPrefill(
       : { assigneeKey: assignee === meValue ? scope.me : assignee }),
   };
 }
+
+/** The search with every chip's filter removed. */
+export function withoutFilters(
+  search: ListSearch,
+  chips: readonly FilterChip[],
+): ListSearch {
+  let next = search;
+  for (const chip of chips) {
+    next = setFilter(next, chip.field, []);
+  }
+  return next;
+}
+
+/**
+ * The search after "Clear filters": every chip's filter and the text search
+ * go. On a project page the project is the page itself (its path), so a
+ * `project` key, which no chip shows there, goes too rather than staying
+ * hidden and reappearing as a filter on the list.
+ */
+export function clearedFilters(
+  search: ListSearch,
+  chips: readonly FilterChip[],
+  projectRoute: boolean,
+): ListSearch {
+  return {
+    ...withoutFilters(search, chips),
+    q: undefined,
+    ...(projectRoute ? { project: undefined } : {}),
+  };
+}

@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { forumSearch, parseSearch } from "#client/routes/search.ts";
+import {
+  forumSearch,
+  parseSearch,
+  stringifySearch,
+} from "#client/routes/search.ts";
 import {
   expiryDelay,
   fromLocalDateTimeValue,
@@ -8,6 +12,7 @@ import {
   toLocalDateTimeValue,
 } from "./data.ts";
 import {
+  clearedForumSearch,
   forumChanges,
   noProjectFilterValue,
   readForumFilters,
@@ -58,6 +63,15 @@ describe("forum URL filter params", () => {
     );
     expect(explicitActive.state).toBe("active");
     expect(explicitActive.explicitState).toBe(true);
+  });
+
+  test("Clear filters removes every forum key and keeps the team", () => {
+    const current = parseSearch(
+      "team=SJ&q=dispatcher&kind=question&state=open&inbox=1&compose=1",
+    );
+    expect(stringifySearch({ ...current, ...clearedForumSearch() })).toBe(
+      "?team=SJ",
+    );
   });
 
   test("maps URL filters to ForumListSchema input", () => {

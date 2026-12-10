@@ -14,12 +14,9 @@ import { readDisplay } from "#client/views/display-options.ts";
 import { IssueBulkBar } from "#client/controls/bulk-bar.tsx";
 import { IssueContextMenu } from "#client/controls/issue-menu.tsx";
 import { DisplayMenu } from "#client/views/display-menu.tsx";
-import {
-  activeFilterChips,
-  IssueFilters,
-  withoutFilters,
-} from "#client/views/filter-bar.tsx";
+import { activeFilterChips, IssueFilters } from "#client/views/filter-bar.tsx";
 import { SortControl } from "#client/views/sort-control.tsx";
+import { clearedFilters } from "#client/views/filters.ts";
 import { IssueList } from "./issue-list.tsx";
 import { useShell } from "#client/shell/shell-context.ts";
 import { useRoute } from "#client/shell/route.ts";
@@ -255,7 +252,7 @@ function Toolbar({
         active={chips.length > 0 || search.text !== ""}
         onClear={() => {
           search.reset();
-          write({ ...withoutFilters(current, chips), q: undefined });
+          write(clearedFilters(current, chips, projectRoute));
         }}
         end={
           <>

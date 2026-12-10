@@ -14,6 +14,7 @@ import {
   writeDisplay,
 } from "./display-options.ts";
 import {
+  clearedFilters,
   filterChips,
   filterValues,
   setFilter,
@@ -342,6 +343,21 @@ describe("filters", () => {
     );
     expect(query(setFilter(params, "state", []))).toBe(
       "team=AI&mine=true&sort=created",
+    );
+  });
+
+  test("Clear filters keeps the layout and the team, and on a project page drops a hidden project key", () => {
+    const search = list(
+      "team=AI&project=homelab&state=Todo&q=login&sort=created&peek=AI-1",
+    );
+    const chips = filterChips(search, workspaceFixture);
+    expect(query(clearedFilters(search, chips, false))).toBe(
+      "team=AI&sort=created",
+    );
+    // A project page shows no project chip; its project is the path.
+    const pageChips = chips.filter(({ field }) => field !== "project");
+    expect(query(clearedFilters(search, pageChips, true))).toBe(
+      "team=AI&sort=created",
     );
   });
 
