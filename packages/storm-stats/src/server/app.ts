@@ -30,6 +30,8 @@ import {
 } from "./static.ts";
 import type { StormStatsStore } from "./store.ts";
 
+const MAX_LOGGED_INGEST_ISSUES = 20;
+
 export type ReadAppDependencies = {
   readonly store: StormStatsStore;
   readonly publicEnabled: () => Promise<boolean>;
@@ -345,16 +347,21 @@ export function createIngestApp(deps: IngestAppDependencies): Hono {
     const parsed = IngestBatchSchema.safeParse(rawJson);
     if (!parsed.success) {
       metrics.ingestBatchesTotal.inc({ result: "invalid" });
-      return c.json(
-        {
-          error: "Invalid ingest batch payload",
-          issues: parsed.error.issues.map((i) => ({
-            path: i.path.join("."),
-            message: i.message,
-          })),
-        },
-        400,
+      const issues = parsed.error.issues.map((i) => ({
+        path: i.path.join("."),
+        message: i.message,
+      }));
+      // The exporter retries a rejected batch unchanged, so one invalid item
+      // stalls ingest until someone can see which field the contract refused.
+      // Paths and messages only: payload values may carry player data.
+      console.warn(
+        JSON.stringify({
+          msg: "storm-stats ingest batch rejected",
+          issueCount: issues.length,
+          issues: issues.slice(0, MAX_LOGGED_INGEST_ISSUES),
+        }),
       );
+      return c.json({ error: "Invalid ingest batch payload", issues }, 400);
     }
 
     const ack = deps.store.ingestBatch(parsed.data);

@@ -1,7 +1,8 @@
 import os from "node:os";
 import path from "node:path";
 import { Database } from "bun:sqlite";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
+import { z } from "zod";
 import {
   INGEST_CONTRACT,
   IngestBatchAckSchema,
@@ -326,8 +327,20 @@ test("ingest endpoint enforces auth, ingestEnabled flag, payload size limit, sch
 
     const brokenJsonRes = await postBatch("{broken-json");
     expect(brokenJsonRes.status).toBe(400);
+    const logged: unknown[] = [];
+    const warn = vi.spyOn(console, "warn").mockImplementation((line) => {
+      logged.push(line);
+    });
     const badSchemaRes = await postBatch(JSON.stringify({ schemaVersion: 1 }));
     expect(badSchemaRes.status).toBe(400);
+    warn.mockRestore();
+    const rejection = z
+      .object({
+        msg: z.literal("storm-stats ingest batch rejected"),
+        issues: z.array(z.object({ path: z.string(), message: z.string() })),
+      })
+      .parse(JSON.parse(String(logged.at(-1))));
+    expect(rejection.issues.map((i) => i.path)).toContain("schemaVersion");
 
     const firstRes = await postBatch(JSON.stringify(validBatch));
     expect(firstRes.status).toBe(200);
