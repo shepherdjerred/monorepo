@@ -2245,16 +2245,7 @@
       "default": false,
       "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "prod",
-          "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
-          "issue": "AI-442",
-          "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "scout-explore-analysis-enabled",
@@ -2437,16 +2428,7 @@
       "default": false,
       "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "prod",
-          "reason": "Production crawl waits for the owner to switch the flag on; the code no longer hard-disables it, so with the flag off it is a no-op.",
-          "issue": "AI-561",
-          "enableWhen": "The owner turns the flag on in the production Flags deployment; the privacy page disclosure and crawl deletion are live.",
-          "reviewBy": "2026-12-11"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "scout-rank-refresh-enabled",
@@ -4877,6 +4859,30 @@
           "key": "scout-explore-quota-limits",
           "type": "variant",
           "default": "{\"userMinute\":12,\"userHour\":90,\"userDay\":300,\"userWeek\":900,\"globalHour\":360,\"globalDay\":1800,\"globalWeek\":6000}",
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "scout-consumer-player-profiles-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "scout-participant-crawl-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "scout-participant-crawl-daily-match-budget",
+          "type": "variant",
+          "default": "20000",
           "rollouts": [],
           "rules": [],
           "thresholdRollouts": []

@@ -2695,15 +2695,17 @@ probe and at most one crawl probe.
 ### Participant crawl
 
 `src/league/crawl/` crawls players near tracked matches on spare Riot rate and
-keeps what it fetches as raw segments. It ships disabled:
-`scout-participant-crawl-enabled` is off until switched on per environment, and
-that flag alone decides in every environment, production included; with it off
-the Activity returns a `disabled` tick without touching PostgreSQL, S3 or Riot.
-`scout-participant-crawl-utilisation-target` (default 0.25) is how much of
-each Riot window the crawl may fill, tracked traffic included, and
-`scout-participant-crawl-daily-match-budget` (default 1000) is the storage
-safety cap on matches stored per UTC day. Both are read per tick, the target
-also on every Riot admission.
+keeps what it fetches as raw segments.
+`scout-participant-crawl-enabled` is on in beta and production; the flag alone
+decides in every environment, and with it off the Activity returns a `disabled`
+tick without touching PostgreSQL, S3 or Riot (the code default is off, so a
+Flags outage stops the crawl).
+`scout-participant-crawl-utilisation-target` (default 0.25, the first ramp
+step) is how much of each Riot window the crawl may fill, tracked traffic
+included, and `scout-participant-crawl-daily-match-budget` is the storage
+safety cap on matches stored per UTC day: 1000 in beta (the code default) and
+20000 in production, a per-environment inventory override. Both are read per
+tick, the target also on every Riot admission.
 
 - **Schedule and queue.** `scoutParticipantCrawlWorkflow` runs every minute
   (overlap SKIP; both Schedules are created paused and reconciliation clears
@@ -2731,7 +2733,8 @@ also on every Riot admission.
   and visits a few hundred players a day, so nearly every row waits;
   `crawl-frontier-prune.ts` bounds the table. `scoutCrawlFrontierPruneWorkflow`
   (Schedule `scout-{stage}-crawl-frontier-prune`, every 15 minutes, overlap
-  SKIP, created paused like the crawl) calls `pruneCrawlFrontier` on the crawl
+  SKIP, created paused like the crawl and cleared by reconciliation in both
+  stages) calls `pruneCrawlFrontier` on the crawl
   queue in batches of 2,000 deletes, at most 50 a run, each locking only the
   rows it removes and skipping rows a crawl commit holds. Two rules:
   a row unclaimed 28 days after it became eligible goes (visited or not), and
@@ -2972,7 +2975,7 @@ pages (which read ranks through `latestRanksByPuuid`) are not blank or stale.
   players come first, then the longest unrefreshed.
 - **Schedule and queue.** `scoutRankRefreshWorkflow` (Schedule
   `scout-{stage}-rank-refresh`, daily at 05:00 UTC, overlap SKIP, created
-  paused like the crawl until the worker bundle that exports it is live)
+  paused like the crawl and cleared by reconciliation in both stages)
   repeats the `refreshStaleRanks` Activity on the `background` queue, which
   other backfills (initial history, silent post-match backfill) use, at most 20
   times per run. Each call handles up to 50 players, heartbeats between them,

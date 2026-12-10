@@ -50,7 +50,7 @@ describe("Scout participant crawl schedule", () => {
     },
   );
 
-  test("only the crawl's pause is retired in production", () => {
+  test("only the crawl, frontier prune, and rank refresh pauses are retired in production", () => {
     const prod = SCOUT_SCHEDULES.filter(
       (candidate) => candidate.namespace === "prod",
     );
@@ -59,6 +59,8 @@ describe("Scout participant crawl schedule", () => {
     );
     expect(retiring.map((candidate) => candidate.id)).toEqual([
       "scout-prod-participant-crawl",
+      "scout-prod-crawl-frontier-prune",
+      "scout-prod-rank-refresh",
     ]);
   });
 });
