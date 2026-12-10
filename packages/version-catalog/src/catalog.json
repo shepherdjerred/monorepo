@@ -472,7 +472,7 @@
         "datasource": "github-releases",
         "versioning": "semver"
       },
-      "value": "v1.32.0"
+      "value": "v1.34.1"
     },
     {
       "name": "JeffSteinbok/hass-dreo",
@@ -483,7 +483,7 @@
         "datasource": "github-releases",
         "versioning": "semver"
       },
-      "value": "v1.11.12"
+      "value": "v1.12.0"
     },
     {
       "name": "magico13/ha-emporia-vue",
@@ -494,7 +494,7 @@
         "datasource": "github-releases",
         "versioning": "semver"
       },
-      "value": "v0.13.0"
+      "value": "v0.13.1"
     },
     {
       "name": "dlarrick/hass-kumo",
@@ -549,7 +549,7 @@
         "datasource": "github-releases",
         "versioning": "semver"
       },
-      "value": "2026.11.3"
+      "value": "2026.12.0"
     },
     {
       "name": "linuxserver/syncthing",

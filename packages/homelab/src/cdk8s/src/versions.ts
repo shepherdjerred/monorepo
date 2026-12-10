@@ -68,7 +68,7 @@ export const EUFY_TARBALL_SHA256 =
  *   curl -fSL "https://codeload.github.com/basnijholt/adaptive-lighting/tar.gz/refs/tags/$VERSION" | sha256sum
  */
 export const ADAPTIVE_LIGHTING_TARBALL_SHA256 =
-  "ac29d5e76cb8461e882f0f13c60fd438b83fdce0e23e18690f50ed3f10a07934";
+  "8e3183c652a6bce859ee8962375cc54c8483d0c2006a88ee6f3535866448eca4";
 
 /**
  * SHA-256 of the GitHub release tarball for `JeffSteinbok/hass-dreo`, pinned
@@ -79,7 +79,7 @@ export const ADAPTIVE_LIGHTING_TARBALL_SHA256 =
  *   curl -fSL "https://codeload.github.com/JeffSteinbok/hass-dreo/tar.gz/refs/tags/$VERSION" | sha256sum
  */
 export const DREO_TARBALL_SHA256 =
-  "2df11ef6887f48f9801455af6da494918aaa33cbc6503fda29c271c5ace1f9e8";
+  "48cd2226ec7ce682ccba87a1d8d76d8312ac5bd02a3f1a15be5d4d0080c3b5dd";
 
 /**
  * SHA-256 of the GitHub release tarball for `magico13/ha-emporia-vue`,
@@ -90,7 +90,7 @@ export const DREO_TARBALL_SHA256 =
  *   curl -fSL "https://codeload.github.com/magico13/ha-emporia-vue/tar.gz/refs/tags/$VERSION" | sha256sum
  */
 export const EMPORIA_VUE_TARBALL_SHA256 =
-  "f3372a4b4f533d60128b9d1844f2cdd55d314c221c2ee1159f345fde151a5109";
+  "a61b8501ff02845bf5a23d28dbf90ffd8c5a0e85282458c1cfa168783ef1ceba";
 
 /**
  * SHA-256 of the GitHub release tarball for `dlarrick/hass-kumo`, pinned to
@@ -151,6 +151,6 @@ export const SONOFF_TARBALL_SHA256 =
  *   curl -fSL "https://codeload.github.com/elax46/custom-brand-icons/tar.gz/refs/tags/$VERSION" | sha256sum
  */
 export const CUSTOM_BRAND_ICONS_TARBALL_SHA256 =
-  "008078956fb7a19a5842a02e7bfc0c79849e2fd4df39f301daa45f44dcdc62b9";
+  "00c1464d83c6224318b3935b433a4bd743a07cce8b3995e3e52c3c7aba94f91f";
 
 export default versions;
