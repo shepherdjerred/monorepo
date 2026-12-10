@@ -6,6 +6,8 @@ modules:
   economy: true
   messages: true
   safety: true
+  # Mutual friendships; locks, claims, /tpa, homes, plots, games and mail read them.
+  friends: true
   mail: true
   chat: true
   discord: true

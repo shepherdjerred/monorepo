@@ -485,7 +485,7 @@ Every module implements `StormModule` and is listed in `dist`'s `Modules`
 (a test fails if one is missing). `plugins/TheStorm/config.yml` must name every
 module under `modules:` with `true` or `false`; a missing or unknown key stops
 the plugin. The repository owns that file; the plugin never writes it.
-The shipped `config.yml` registers 32 modules and enables all of them. Every
+The shipped `config.yml` registers 34 modules and enables all of them. Every
 module must also declare its player-reset cleanup or explicitly declare itself
 stateless; startup fails if a module is omitted. This includes `creative` (the recovered plot world, which must already be loaded
 with generator `TheStorm:creative`, and whose CoreProtect block and WorldEdit
@@ -522,6 +522,26 @@ schedule main-thread work only through `core.schedule.Scheduler`. No class may
 use `net.minecraft` or `org.bukkit.craftbukkit`, and `rwfbots.app` may not use
 Paper at all because it drives bots from worker threads. ArchUnit tests in
 `architecture/` enforce all of this.
+
+## Friends
+
+The `friends` module keeps mutual friendships, pending requests and two
+per-player switches (`notify_online`, on unless changed; `tpa_auto`, off unless
+changed) in memory, saving each change behind it; a failed save reloads every
+friendship and refuses changes until the reload finishes. Players use
+`/friend add|accept|deny|remove|list|requests|settings` (alias `/friends`);
+limits come from `plugins/TheStorm/friends.yml`. Online and offline notices to
+friends follow the server's join announcement, so a vanished player is never
+announced.
+
+Other modules read core's `Friends` port (`core.players.Friends`) with
+`services().find(Friends.class)`: the module can be switched off, and then no
+friend-based access applies. Friendship is evaluated when a check runs, never
+copied into another module's stored roles, and never grants management powers.
+`core.players.PlayerNameSuggestions` completes player names with online friends
+first, then other visible online players, then (for commands that accept
+offline players) offline friends, filtering everyone through
+`PlayerVisibility.visibleTo`.
 
 ## Skylands
 

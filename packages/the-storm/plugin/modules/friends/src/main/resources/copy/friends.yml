@@ -1,0 +1,69 @@
+# Player-facing copy for the friends module.
+label: "Friends"
+
+command:
+  description: "Add friends, answer friend requests and change friend settings"
+
+button:
+  accept: "[Accept]"
+  deny: "[Deny]"
+  withdraw: "[Cancel]"
+  accept_hover: "Become friends with {player}"
+  deny_hover: "Turn down {player}'s friend request"
+  withdraw_hover: "Take back your friend request to {player}"
+
+friendship:
+  added: "You and {player} are now friends."
+  accepted_notice: "{player} accepted your friend request. You are now friends."
+  removed: "{player} is no longer your friend."
+
+request:
+  sent: "Friend request sent to {player}."
+  received: "{player} wants to be friends. "
+  denied: "You turned down {player}'s friend request."
+  withdrawn: "You took back your friend request to {player}."
+
+list:
+  header: "Your friends ({count}/{max}):"
+  online: "{player} - online"
+  offline: "{player} - offline"
+  empty: "You have no friends yet. Add someone with /friend add <player>."
+
+requests:
+  incoming_header: "Waiting for your answer:"
+  outgoing_header: "Waiting for their answer:"
+  incoming_line: "{player} "
+  outgoing_line: "{player} "
+  empty: "You have no friend requests waiting."
+
+login:
+  one: "You have a friend request waiting:"
+  many: "You have {count} friend requests waiting:"
+
+presence:
+  online: "{player} is now online."
+  offline: "{player} went offline."
+
+settings:
+  show: "Friends online notices: {notify}. Accept friends' /tpa without asking: {tpa}."
+  notify_on: "You will hear when friends come online or go offline."
+  notify_off: "You will no longer hear when friends come online or go offline."
+  tpa_on: "Friends' /tpa requests to you are now accepted without asking."
+  tpa_off: "Friends' /tpa requests to you now ask you first."
+  state_on: "on"
+  state_off: "off"
+
+error:
+  self: "You can't add yourself as a friend."
+  already_friends: "You and {player} are already friends."
+  already_requested: "You already sent {player} a friend request."
+  no_request: "{player} hasn't sent you a friend request."
+  not_friends: "{player} isn't your friend."
+  friend_limit: "You already have {max} friends, the most you can have."
+  their_friend_limit: "{player} already has {max} friends, the most they can have."
+  pending_limit: "You already have {max} friend requests waiting. Take one back with /friend remove <player>."
+  their_pending_limit: "{player} has too many friend requests waiting. Try again later."
+  busy: "Friends are reloading. Try again in a moment."
+  unknown_player: "Nobody named {player} has played on The Storm."
+  lookup_failed: "Could not look up {player}. Try again in a moment."
+  save_failed: "That change could not be saved, so your friends were reloaded. Try again."

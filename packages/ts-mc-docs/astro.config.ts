@@ -363,6 +363,7 @@ export default defineConfig({
               label: "Chat and settings",
               link: "/commands/chat-and-settings/",
             },
+            { label: "Friends", link: "/commands/friends/" },
             { label: "Mail and Discord", link: "/commands/mail-and-discord/" },
             { label: "Help and tickets", link: "/commands/help-and-tickets/" },
           ],

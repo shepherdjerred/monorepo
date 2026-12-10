@@ -24,6 +24,7 @@ final class PlayerResetStoresTest {
               "core",
               "economy",
               "safety",
+              "friends",
               "chat",
               "mail",
               "tracks",
@@ -63,6 +64,9 @@ final class PlayerResetStoresTest {
               .reset(player));
       await(
           new com.shepherdjerred.thestorm.essentials.adapter.db.JooqPlayerReset(database)
+              .reset(player));
+      await(
+          new com.shepherdjerred.thestorm.friends.adapter.db.JooqPlayerReset(database)
               .reset(player));
       await(
           new com.shepherdjerred.thestorm.mail.adapter.db.JooqPlayerReset(database).reset(player));

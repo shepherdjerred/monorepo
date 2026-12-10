@@ -1,0 +1,10 @@
+# Friends: mutual friendships other modules read (locks, /tpa, homes, plots).
+# Owned by the repository; the plugin never writes it. Every key is required.
+
+# Most friends one player can have. A request or accept that would pass it is
+# refused for whichever player is full.
+maxFriends: 100
+
+# Most unanswered requests one player can have sent, and most one player can
+# be waiting to answer.
+maxPendingRequests: 20

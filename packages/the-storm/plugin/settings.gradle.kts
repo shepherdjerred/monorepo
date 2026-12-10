@@ -81,6 +81,7 @@ val modules =
     listOf(
         "economy",
         "safety",
+        "friends",
         "shops",
         "chat",
         "discord",

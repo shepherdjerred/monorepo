@@ -1,0 +1,151 @@
+package com.shepherdjerred.thestorm.core.players;
+
+import com.mojang.brigadier.LiteralMessage;
+import com.mojang.brigadier.context.StringRange;
+import com.mojang.brigadier.suggestion.Suggestion;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import org.bukkit.Server;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+
+/**
+ * Player-name completion that lists the viewer's online friends first, then everyone else online,
+ * then (when the command accepts offline recipients) their offline friends. Every online player is
+ * filtered through {@link PlayerVisibility#visibleTo}, so vanished staff are never suggested to
+ * players who cannot see them; a hidden friend is suggested only as an offline friend, exactly as
+ * if they had logged out. The viewer is never suggested. Main thread only.
+ *
+ * <p>Brigadier sorts suggestions alphabetically when a builder builds them; {@link #suggest}
+ * returns them in this order instead, and the client keeps it.
+ */
+public final class PlayerNameSuggestions {
+
+  /** Which players a command can name. */
+  public enum Scope {
+    /** Players who are online and visible to the viewer. */
+    ONLINE,
+    /** As {@link #ONLINE}, followed by the viewer's friends who are offline (or hidden). */
+    ONLINE_AND_OFFLINE_FRIENDS
+  }
+
+  private static final LiteralMessage FRIEND = new LiteralMessage("Friend");
+  private static final LiteralMessage OFFLINE_FRIEND = new LiteralMessage("Friend (offline)");
+
+  private final Server server;
+  private final Optional<Friends> friends;
+
+  /**
+   * @param friends the friends port, or empty when the friends module is off (completion then lists
+   *     visible online players only)
+   */
+  public PlayerNameSuggestions(Server server, Optional<Friends> friends) {
+    this.server = server;
+    this.friends = friends;
+  }
+
+  /** The names {@code viewer} may complete, in display order, that start with {@code prefix}. */
+  public List<String> names(CommandSender viewer, String prefix, Scope scope) {
+    return candidates(viewer, prefix, scope).stream().map(Candidate::name).toList();
+  }
+
+  /** The suggestions for the word {@code builder} is completing, in display order. */
+  public CompletableFuture<Suggestions> suggest(
+      CommandSender viewer, SuggestionsBuilder builder, Scope scope) {
+    var range = StringRange.between(builder.getStart(), builder.getInput().length());
+    var suggestions = new ArrayList<Suggestion>();
+    for (var candidate : candidates(viewer, builder.getRemaining(), scope)) {
+      suggestions.add(
+          switch (candidate.kind()) {
+            case ONLINE_FRIEND -> new Suggestion(range, candidate.name(), FRIEND);
+            case ONLINE -> new Suggestion(range, candidate.name());
+            case OFFLINE_FRIEND -> new Suggestion(range, candidate.name(), OFFLINE_FRIEND);
+          });
+    }
+    return CompletableFuture.completedFuture(new Suggestions(range, suggestions));
+  }
+
+  /** A Brigadier provider over {@link #suggest} for the command's sender. */
+  public SuggestionProvider<CommandSourceStack> provider(Scope scope) {
+    return (context, builder) -> suggest(context.getSource().getSender(), builder, scope);
+  }
+
+  private enum Kind {
+    ONLINE_FRIEND,
+    ONLINE,
+    OFFLINE_FRIEND
+  }
+
+  private record Candidate(String name, Kind kind) {}
+
+  private List<Candidate> candidates(CommandSender viewer, String prefix, Scope scope) {
+    var typed = prefix.toLowerCase(Locale.ROOT);
+    var friendIds = friendIdsOf(viewer);
+    var onlineFriends = new ArrayList<String>();
+    var others = new ArrayList<String>();
+    var shown = new LinkedHashSet<UUID>();
+    for (var online : server.getOnlinePlayers()) {
+      if (!listed(viewer, online)) {
+        continue;
+      }
+      shown.add(online.getUniqueId());
+      if (startsWith(online.getName(), typed)) {
+        (friendIds.contains(online.getUniqueId()) ? onlineFriends : others).add(online.getName());
+      }
+    }
+    var result = new ArrayList<Candidate>();
+    add(result, onlineFriends, Kind.ONLINE_FRIEND);
+    add(result, others, Kind.ONLINE);
+    if (scope == Scope.ONLINE_AND_OFFLINE_FRIENDS) {
+      add(result, offlineFriends(friendIds, shown, typed), Kind.OFFLINE_FRIEND);
+    }
+    return result;
+  }
+
+  private Set<UUID> friendIdsOf(CommandSender viewer) {
+    if (viewer instanceof Player player) {
+      return friends.map(port -> port.friendsOf(player.getUniqueId())).orElseGet(Set::of);
+    }
+    return Set.of();
+  }
+
+  private static boolean listed(CommandSender viewer, Player online) {
+    return !viewer.equals(online)
+        && Humans.isHuman(online)
+        && PlayerVisibility.visibleTo(viewer, online);
+  }
+
+  private static boolean startsWith(String name, String typedLowerCase) {
+    return name.toLowerCase(Locale.ROOT).startsWith(typedLowerCase);
+  }
+
+  private List<String> offlineFriends(Set<UUID> friendIds, Set<UUID> shown, String typed) {
+    var names = new ArrayList<String>();
+    for (var friend : friendIds) {
+      if (!shown.contains(friend)) {
+        friends
+            .flatMap(port -> port.knownName(friend))
+            .filter(name -> startsWith(name, typed))
+            .ifPresent(names::add);
+      }
+    }
+    return names;
+  }
+
+  private static void add(List<Candidate> into, List<String> names, Kind kind) {
+    names.stream()
+        .sorted(Comparator.comparing((String name) -> name.toLowerCase(Locale.ROOT)))
+        .forEach(name -> into.add(new Candidate(name, kind)));
+  }
+}
