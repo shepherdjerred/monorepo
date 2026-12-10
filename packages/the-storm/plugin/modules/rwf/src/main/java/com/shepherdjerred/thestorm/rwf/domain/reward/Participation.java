@@ -19,6 +19,7 @@ import java.util.Optional;
  * @param leftAt when they left or disconnected, if they did
  * @param forfeited whether they threw the match away: a suicide or a quit while it was live
  * @param afk whether they never looked around while alive in the live match (Red Warfare's AFK)
+ * @param kills the kills credited to them this match
  */
 public record Participation(
     CombatantId id,
@@ -27,7 +28,14 @@ public record Participation(
     Optional<Instant> diedAt,
     Optional<Instant> leftAt,
     boolean forfeited,
-    boolean afk) {
+    boolean afk,
+    int kills) {
+
+  public Participation {
+    if (kills < 0) {
+      throw new IllegalArgumentException("kills must not be negative: " + kills);
+    }
+  }
 
   /** Whether they stayed until they died or the match ended. */
   public boolean stayedToTheEnd() {

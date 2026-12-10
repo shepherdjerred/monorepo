@@ -168,8 +168,8 @@ describe("The kit shop and the weekly rotation", () => {
       expect(await creditsOf(a)).toBe(0);
       await giveCredits(rcon, bot, 400);
       expect(await creditsOf(a)).toBe(400);
-      await buy(a, "explosive", 150);
-      expect(await creditsOf(a)).toBe(250);
+      await buy(a, "explosive", 90);
+      expect(await creditsOf(a)).toBe(310);
 
       const { database } = await matchDatabase(server, `kits-${bot.username}`);
       const player = z.uuid().parse(bot.player.uuid);
@@ -204,9 +204,9 @@ describe("Kit abilities in a live match", () => {
       await openKits(brain.port, [a, b]);
       await giveCredits(rcon, bot, 400);
       await giveCredits(rcon, secondBot, 400);
-      await buy(a, "explosive", 150);
-      await buy(a, "ninja", 200);
-      await buy(b, "engineer", 400);
+      await buy(a, "explosive", 90);
+      await buy(a, "ninja", 120);
+      await buy(b, "engineer", 240);
 
       // Batches C and B: the Explosive's RPG and the Teleporter's creator.
       await playWith(a, b, [

@@ -158,23 +158,25 @@ of the two; the rest still wait for a suite.
 
 ## Payouts and recordings
 
-16. A win pays `round(3 x (0.25 + 0.75 x humanShare))` Red Warfare credits
-    (`rwf_credits`) through the economy with reason `rwf:<matchId>:WIN` and
-    idempotency key `rwf:<matchId>:<uuid>`; crystals are never touched;
-    `kill -9` between the outbox write and the transfer pays exactly once on
-    restart. **Proven** for the payout itself (3 credits to the winner, 1 to
-    the loser, `/balance` lists them beside unchanged crystals, and
-    `rwf_match_player` agrees, rows end `PAID`; a match shorter than
-    `minMatchLength` pays nobody), and
-    with bots for the human share (one human in eight: `round(3 x 0.34)` = 1
-    for a win, 0 for a loss, the bots never paid); the crash replay is not.
+16. A win pays `round((10 + min(kills, 5)) x (0.6 + 0.4 x humanShare))` Red
+    Warfare credits (`rwf_credits`, a loss 4 in place of 10) through the
+    economy with reason `rwf:<matchId>:WIN` and idempotency key
+    `rwf:<matchId>:<uuid>`; crystals are never touched; `kill -9` between the
+    outbox write and the transfer pays exactly once on restart. **Proven** for
+    the payout itself (10 credits to the winner, 4 to the loser,
+    `/balance` lists them beside unchanged crystals, and `rwf_match_player`
+    agrees, rows end `PAID`; a match shorter than `minMatchLength` pays
+    nobody), and with bots for the human share (one human in eight:
+    `round((10 + kills) x 0.65)` for a win, the bots never paid); the crash
+    replay is not.
 17. There is no daily cap, and a player AFK for the whole match is charged
     instead of paid. **Proven**: the nuke's three players play a second match
     past `minMatchLength` the same day (joining again on the same connection)
     and everyone off the armer's team is killed; every player who turned their
-    head is paid in full again (`WIN` 3 or `LOSE` 1, `PAID` the same), while
-    the first match's loser never turns theirs: their row is `AFK`, owes -2 and
-    is `PAID` -1 (all they held), they are told `2 credits were taken for being
+    head is paid in full again (`WIN` 10 or `LOSE` 4, `PAID` the same), while
+    the first match's loser, left holding 1 after an operator's
+    `/eco take`, never turns theirs: their row is `AFK`, owes -2 and is
+    `PAID` -1 (all they held), they are told `2 credits were taken for being
     AFK.` and earn nothing; every player's credits end at the sum of both
     matches and their crystals at the starting balance.
 18. `plugins/TheStorm/rwf-recordings/yyyy/MM/dd/<matchId>.rwfrec.gz` decodes
@@ -317,7 +319,7 @@ join, and gives Red Warfare credits with `/eco give <player> <n> rwf_credits`.
 37. This week's free kits are listed and credits buy a kit for good.
     **Proven**: `/rwf rotation` names four kits; `/rwf credits` reads 0, then
     400 after the grant; `/rwf buy explosive` answers `Purchased kit Explosive
-    for 150 credits!` and `/rwf credits` reads 250; `rwf_kit_owned` holds one
+    for 90 credits!` and `/rwf credits` reads 310; `rwf_kit_owned` holds one
     `explosive` row with source `PURCHASE`; and `/rwf kit explosive` hands out
     the RPGs in slot 2 and the grenades in slot 3.
 38. One kit ability from each batch works in a live match. **Proven** over two

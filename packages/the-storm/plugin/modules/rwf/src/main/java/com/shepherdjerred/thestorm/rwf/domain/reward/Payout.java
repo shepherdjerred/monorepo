@@ -6,40 +6,83 @@
 // packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.rwf.domain.reward;
 
+import java.time.Duration;
+import java.util.Objects;
+
 /**
- * Red Warfare credits for a match. Red Warfare paid 3 for a win, 1 for a loss and nothing per kill,
- * and took 2 from anyone AFK. Here the win and loss base is scaled by how many of the combatants
- * were human: a match with no humans but you pays a quarter, a full human match pays in full. The
- * AFK penalty is never scaled.
+ * What a match pays in Red Warfare credits. A player earns {@code win} or {@code lose}, plus {@code
+ * kill} for each kill up to {@code killCap} credits in all, and that total is scaled by how many of
+ * the combatants were human: a match with no humans but you pays {@code botFloor} of it, a full
+ * human match pays in full. Anyone AFK for the whole match earns nothing and loses {@code
+ * afkPenalty} instead, never scaled.
+ *
+ * @param win credits for being on the winning team
+ * @param lose credits for anyone else, including everyone after a draw
+ * @param kill credits for each kill credited to the player
+ * @param killCap the most kill credits one match pays one player
+ * @param afkPenalty credits taken from a player AFK for the whole match, instead of any pay
+ * @param botFloor the share of the total paid when no other combatant is human, 0 to 1
+ * @param minMatchLength matches shorter than this pay, and charge, nobody
  */
-public final class Payout {
-
-  public static final int WIN = 3;
-  public static final int LOSE = 1;
-  public static final int KILL = 0;
-
-  /** Credits taken from a player who was AFK for the whole match, instead of any pay. */
-  public static final int AFK_PENALTY = 2;
-
-  /** The share of the base paid when no other combatant is human. */
-  public static final double FLOOR = 0.25;
-
-  private Payout() {}
+public record Payout(
+    int win,
+    int lose,
+    int kill,
+    int killCap,
+    int afkPenalty,
+    double botFloor,
+    Duration minMatchLength) {
 
   /**
-   * {@code round(base × (0.25 + 0.75 × humanShare))}.
+   * Red Warfare's own rates: 3 for a win, 1 for a loss, nothing per kill and 2 taken from anyone
+   * AFK. The scaling by human share, and its quarter floor, are this port's.
+   */
+  public static final Payout RED_WARFARE = new Payout(3, 1, 0, 0, 2, 0.25, Duration.ofMinutes(1));
+
+  public Payout {
+    Objects.requireNonNull(minMatchLength, "minMatchLength");
+    if (win < 0 || lose < 0 || kill < 0 || killCap < 0 || afkPenalty < 0) {
+      throw new IllegalArgumentException("credit rates must not be negative");
+    }
+    if (!(botFloor >= 0 && botFloor <= 1)) {
+      throw new IllegalArgumentException("botFloor must be 0-1: " + botFloor);
+    }
+    if (minMatchLength.isNegative()) {
+      throw new IllegalArgumentException("minMatchLength must not be negative");
+    }
+  }
+
+  /**
+   * What one eligible, non-AFK player earns: {@code round((base + kill credits) × (botFloor + (1 -
+   * botFloor) × humanShare))}, where the kill credits are {@code kill × kills} capped at {@code
+   * killCap}.
    *
-   * @param base the unscaled credits
+   * @param won whether they were on the winning team
+   * @param kills the kills credited to them this match
    * @param humanShare the fraction of combatants who were human, 0 to 1
    */
-  public static long scale(int base, double humanShare) {
-    if (base < 0) {
-      throw new IllegalArgumentException("base must not be negative: " + base);
+  public long earned(boolean won, int kills, double humanShare) {
+    if (kills < 0) {
+      throw new IllegalArgumentException("kills must not be negative: " + kills);
+    }
+    var killCredits = Math.min((long) kill * kills, killCap);
+    return scale((won ? win : lose) + killCredits, humanShare);
+  }
+
+  /**
+   * {@code round(total × (botFloor + (1 - botFloor) × humanShare))}.
+   *
+   * @param total the unscaled credits
+   * @param humanShare the fraction of combatants who were human, 0 to 1
+   */
+  public long scale(long total, double humanShare) {
+    if (total < 0) {
+      throw new IllegalArgumentException("total must not be negative: " + total);
     }
     if (!(humanShare >= 0 && humanShare <= 1)) {
       throw new IllegalArgumentException("humanShare must be 0-1: " + humanShare);
     }
-    return Math.round(base * (FLOOR + (1 - FLOOR) * humanShare));
+    return Math.round(total * (botFloor + (1 - botFloor) * humanShare));
   }
 
   /** The human fraction of a roster. */

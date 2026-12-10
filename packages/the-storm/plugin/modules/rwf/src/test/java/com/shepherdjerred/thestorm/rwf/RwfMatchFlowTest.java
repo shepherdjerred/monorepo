@@ -252,8 +252,8 @@ final class RwfMatchFlowTest {
     harness.until(() -> !harness.wallets.receipts().isEmpty());
     var receipt = harness.wallets.receipts().getFirst();
     assertThat(receipt.amount())
-        .as("3 x (0.25 + 0.75 / 8), rounded, in Red Warfare credits")
-        .isEqualTo(Money.rwfCredits(1));
+        .as("rwf.yml's 10 for a win x (0.6 + 0.4 / 8), rounded, in Red Warfare credits")
+        .isEqualTo(Money.rwfCredits(7));
     assertThat(harness.wallets.held(new AccountId.Player(alice.getUniqueId()), CurrencyId.CRYSTALS))
         .isEqualTo(Money.crystals(0));
     assertThat(receipt.reason()).isEqualTo(PayoutService.reason(matchId, MatchStore.Outcome.WIN));
@@ -266,7 +266,7 @@ final class RwfMatchFlowTest {
         .satisfies(row -> {
           assertThat(row.player()).isEqualTo(alice.getUniqueId());
           assertThat(row.outcome()).isEqualTo(MatchStore.Outcome.WIN);
-          assertThat(row.creditsOwed()).isEqualTo(1);
+          assertThat(row.creditsOwed()).isEqualTo(7);
         });
 
     harness.tick(Duration.ofSeconds(16));
@@ -289,7 +289,7 @@ final class RwfMatchFlowTest {
     assertThat(record.header().roster()).hasSize(8);
     assertThat(record.header().roster()).filteredOn(entry -> !entry.bot()).hasSize(1);
     assertThat(record.end().reason()).isEqualTo(RecordEnd.Reason.LAST_TEAM_STANDING);
-    assertThat(record.end().payouts()).containsEntry(pseudonym, 1L);
+    assertThat(record.end().payouts()).containsEntry(pseudonym, 7L);
     assertThat(record.frames()).isNotEmpty();
     assertThat(record.events()).anyMatch(event -> event.kind().equals("died"));
     assertThat(text).doesNotContain("Alice").doesNotContain(alice.getUniqueId().toString());

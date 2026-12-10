@@ -73,7 +73,7 @@ final class KitShopTest {
 
   @Test
   void aPurchaseTakesThePriceInCreditsOnceAndOwnsTheKit() {
-    fund(450);
+    fund(290);
 
     var bought = shop().buy(ALICE, KitPool.ALL, KitBook.BERSERKER, T0).join();
 
@@ -83,7 +83,7 @@ final class KitShopTest {
     assertThat(store.pending().join()).isEmpty();
     var receipt = wallets.receipts().getLast();
     assertThat(receipt.reason()).isEqualTo("rwf:kit:berserker");
-    assertThat(receipt.amount()).isEqualTo(Money.of(CurrencyId.RWF_CREDITS, 400));
+    assertThat(receipt.amount()).isEqualTo(Money.of(CurrencyId.RWF_CREDITS, 240));
     assertThat(receipt.to()).isEqualTo(new AccountId.Server());
   }
 
@@ -95,20 +95,20 @@ final class KitShopTest {
     var again = shop().buy(ALICE, KitPool.ALL, KitBook.BERSERKER, T0).join();
 
     assertThat(again).isEqualTo(Result.err(new ShopError.AlreadyOwned("berserker")));
-    assertThat(held()).isEqualTo(600);
+    assertThat(held()).isEqualTo(760);
   }
 
   @Test
   void tooFewCreditsBuysNothingAndLeavesNothingPending() {
-    fund(399);
+    fund(239);
 
     var refused = shop().buy(ALICE, KitPool.ALL, KitBook.BERSERKER, T0).join();
 
-    assertThat(refused).isEqualTo(Result.err(new ShopError.TooPoor(400, 399)));
-    assertThat(held()).isEqualTo(399);
+    assertThat(refused).isEqualTo(Result.err(new ShopError.TooPoor(240, 239)));
+    assertThat(held()).isEqualTo(239);
     assertThat(store.owned(ALICE).join()).isEmpty();
     assertThat(store.pending().join()).isEmpty();
-    fund(400);
+    fund(240);
     assertThat(shop().buy(ALICE, KitPool.ALL, KitBook.BERSERKER, T0).join())
         .isInstanceOf(Result.Ok.class);
   }
@@ -135,7 +135,7 @@ final class KitShopTest {
 
   @Test
   void aSecondPurchaseOfTheSameKitWhileOneIsPendingIsRefused() {
-    var first = new Purchase(UUID.randomUUID(), ALICE, "berserker", 400, T0);
+    var first = new Purchase(UUID.randomUUID(), ALICE, "berserker", 240, T0);
     assertThat(store.begin(first).join()).isTrue();
     fund(1000);
 
@@ -147,7 +147,7 @@ final class KitShopTest {
 
   @Test
   void aChargedPurchaseCanStillBeSettledAfterThePoolExcludesIt() {
-    fund(800);
+    fund(480);
     var buying = shop();
     database
         .write(dsl ->
@@ -162,7 +162,7 @@ final class KitShopTest {
     var pending = store.pending().join();
     assertThat(pending).hasSize(1);
     assertThat(store.owned(ALICE).join()).isEmpty();
-    assertThat(held()).isEqualTo(400);
+    assertThat(held()).isEqualTo(240);
     database.write(dsl -> dsl.execute("DROP TRIGGER reject_kit_grant")).join();
 
     var laterPool = new KitPool(java.util.Set.of("trooper"));
@@ -170,7 +170,7 @@ final class KitShopTest {
         .isEqualTo(Result.ok(pending.getFirst()));
     assertThat(store.owned(ALICE).join()).containsExactly("berserker");
     assertThat(store.pending().join()).isEmpty();
-    assertThat(held()).as("the retry grants the original debit").isEqualTo(400);
+    assertThat(held()).as("the retry grants the original debit").isEqualTo(240);
     assertThat(wallets.receipts()).hasSize(1);
   }
 
@@ -178,16 +178,16 @@ final class KitShopTest {
   void aCrashAfterTheChargeGrantsTheKitOnTheNextStart() {
     // The purchase was opened and the ledger took the credits, then the server died before the
     // grant was written.
-    var purchase = new Purchase(UUID.randomUUID(), ALICE, "venom", 400, T0);
+    var purchase = new Purchase(UUID.randomUUID(), ALICE, "venom", 240, T0);
     store.begin(purchase).join();
-    fund(400);
+    fund(240);
     wallets
         .transferOnce(
             new KeyedTransfer(
                 purchase.id(),
                 WALLET,
                 new AccountId.Server(),
-                Money.of(CurrencyId.RWF_CREDITS, 400),
+                Money.of(CurrencyId.RWF_CREDITS, 240),
                 purchase.reason()))
         .join();
 
@@ -201,15 +201,15 @@ final class KitShopTest {
 
   @Test
   void aCrashBeforeTheChargeCancelsThePurchaseOnTheNextStart() {
-    var purchase = new Purchase(UUID.randomUUID(), ALICE, "venom", 400, T0);
+    var purchase = new Purchase(UUID.randomUUID(), ALICE, "venom", 240, T0);
     store.begin(purchase).join();
-    fund(400);
+    fund(240);
 
     var settled = shop().replay(T0.plusSeconds(60)).join();
 
     assertThat(settled).containsExactly(new KitShop.Settled(purchase, false));
     assertThat(store.owned(ALICE).join()).isEmpty();
-    assertThat(held()).as("nothing was taken").isEqualTo(400);
+    assertThat(held()).as("nothing was taken").isEqualTo(240);
     assertThat(store.pending().join()).isEmpty();
     // The player can buy it afresh.
     assertThat(shop().buy(ALICE, KitPool.ALL, KitBook.VENOM, T0.plusSeconds(61)).join())
@@ -218,7 +218,7 @@ final class KitShopTest {
 
   @Test
   void aSettledPurchaseCannotChangeSides() {
-    var purchase = new Purchase(UUID.randomUUID(), ALICE, "venom", 400, T0);
+    var purchase = new Purchase(UUID.randomUUID(), ALICE, "venom", 240, T0);
     store.begin(purchase).join();
     store.grant(purchase.id(), T0).join();
     store.grant(purchase.id(), T0).join();

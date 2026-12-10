@@ -343,6 +343,49 @@ final class RwfMatchTest {
     }
 
     @Test
+    void theKillsAMatchCreditsArePaidOnTopOfTheWin() {
+      var base = Play.SETTINGS;
+      var rates =
+          new com.shepherdjerred.thestorm.rwf.domain.reward.Payout(
+              10, 4, 1, 5, 2, 0.6, java.time.Duration.ofMinutes(1));
+      var paying =
+          new Play(
+              new MatchSettings(
+                  base.minPlayers(),
+                  base.absoluteMinPlayers(),
+                  base.maxPlayers(),
+                  base.countdown(),
+                  base.relaxEvery(),
+                  base.endLinger(),
+                  rates,
+                  base.voteLead(),
+                  base.previewLength(),
+                  base.freezeLength(),
+                  base.carryOver(),
+                  base.kitPool()),
+              T0);
+      paying.start(Samples.twoTeams(), ALICE, BOB, CAROL, DAVE);
+      tickFor(paying, 61);
+      var reds = paying.on(TeamColor.RED);
+      var killer = paying.anyOn(TeamColor.BLUE);
+      paying.died(reds.get(0).id(), Optional.of(killer.id()));
+
+      var effects = paying.died(reds.get(1).id(), Optional.of(killer.id()));
+
+      // Every combatant is human, so nothing is scaled: 10 for the win and 1 for each kill.
+      var pays = only(effects, Pay.class);
+      assertThat(pays).contains(new Pay(killer.id(), 12, "WIN"));
+      for (var blue : paying.on(TeamColor.BLUE)) {
+        if (!blue.id().equals(killer.id())) {
+          assertThat(pays).contains(new Pay(blue.id(), 10, "WIN"));
+        }
+      }
+      for (var red : reds) {
+        assertThat(pays).contains(new Pay(red.id(), 4, "LOSE"));
+      }
+    }
+
+    @Test
     void aShortMatchPaysNobody() {
       play.start(Samples.twoTeams(), ALICE, BOB);
 

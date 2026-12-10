@@ -136,17 +136,23 @@ rules:
 
 # Paid in Red Warfare credits (the economy's rwf_credits, shown as RC), never
 # crystals, and with no daily cap. Bots earn nothing. A suicide or a quit
-# while the match is live forfeits the reward.
+# while the match is live forfeits the reward. A player earns win or lose,
+# plus kill for each kill up to killCap, and that total is scaled by the
+# share of combatants who were human: botFloor of it when every other
+# combatant is a bot, all of it in a full human match.
 rewards:
-  # Red Warfare paid 3 credits for a win and 1 for a loss (pinned).
-  win: 3
-  lose: 1
+  # Red Warfare paid 3 for a win, 1 for a loss and nothing per kill; these are
+  # raised so a kit takes a few dozen matches, not hundreds.
+  win: 10
+  lose: 4
+  kill: 1
+  killCap: 5
   # Taken instead of any pay from a player who never looked around while alive
-  # in the live match, as Red Warfare did; a balance never goes below zero
-  # (pinned).
+  # in the live match, as Red Warfare did; never scaled, and a balance never
+  # goes below zero.
   afkPenalty: 2
-  # The share of a payout when every other combatant is a bot (pinned).
-  botFloor: 0.25
+  # The share of a payout when every other combatant is a bot.
+  botFloor: 0.6
   # Matches shorter than this pay, and charge, nobody.
   minMatchLength: PT1M
 

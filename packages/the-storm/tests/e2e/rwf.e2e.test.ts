@@ -507,8 +507,8 @@ async function expectPaidWin(
     ),
   ).toEqual(
     sorted([
-      [winner.toUpperCase(), "trooper", "WIN", 3, "PAID", 3],
-      [loser.toUpperCase(), "trooper", "LOSE", 1, "PAID", 1],
+      [winner.toUpperCase(), "trooper", "WIN", 10, "PAID", 10],
+      [loser.toUpperCase(), "trooper", "LOSE", 4, "PAID", 4],
     ]),
   );
   expect(
@@ -556,8 +556,8 @@ async function awaitDetonation(
   await attacker.log.until(new RegExp(`${teamB} Team was defeated!`, "u"));
   await attacker.log.until(new RegExp(`${teamA} Team wins!`, "u"));
   await owner.log.until(new RegExp(`${teamA} Team wins!`, "u"));
-  await attacker.log.until(/Given 3 credits/u);
-  await owner.log.until(/Given 1 credit/u);
+  await attacker.log.until(/Given 10 credits/u);
+  await owner.log.until(/Given 4 credits/u);
   return { spectated };
 }
 
@@ -659,9 +659,10 @@ describe("Search and Destroy with humans only", () => {
       ).toContain("Test passed");
 
       // The payout outbox paid through the economy in Red Warfare credits:
-      // 3 for the win, 1 for the loss, and crystals untouched.
-      await expectCredits(bot, 3);
-      await expectCredits(secondBot, 1);
+      // 10 for the win, 4 for the loss (no kill: the bomb's victim was last
+      // hit long before it went off), and crystals untouched.
+      await expectCredits(bot, 10);
+      await expectCredits(secondBot, 4);
       await expectPaidWin(server, live.matchId, {
         winner: teamA,
         loser: teamB,
@@ -1255,8 +1256,8 @@ async function nukeMatch(
     expect(
       [row?.result, row?.deaths, row?.credits_owed, row?.credits_paid],
       one.bot.username,
-    ).toEqual(won ? ["WIN", 0, 3, 3] : ["LOSE", 1, 1, 1]);
-    earned.set(one.bot.username, won ? 3 : 1);
+    ).toEqual(won ? ["WIN", 0, 10, 10] : ["LOSE", 1, 4, 4]);
+    earned.set(one.bot.username, won ? 10 : 4);
   }
   // Notices and domain settlement precede the native health packet that Mineflayer turns into
   // a death event. Require that actual event, retaining the exact spared/victim counts.
@@ -1282,7 +1283,7 @@ function secondReward(
   paid: number;
   told: string;
 } {
-  const pay = won ? 3 : 1;
+  const pay = won ? 10 : 4;
   const outcome = won ? "WIN" : "LOSE";
   const paid = afk ? -Math.min(afkPenalty, before) : pay;
   return {
@@ -1361,14 +1362,21 @@ describe("The nuke and a second paid match", () => {
         await disconnectAll(humans);
         humans = [];
         humans = await connectAll(server, names);
-        // The nuke's lone victim earned 1 credit; they idle through the
-        // second match and lose it, never going below zero.
+        // The nuke's lone victim earned 4 credits. An operator takes 3, and
+        // they idle through the second match: charged 2, they lose only the 1
+        // they hold, never going below zero.
         const idle = humans.find(
-          ({ bot: player }) => first.earned.get(player.username) === 1,
+          ({ bot: player }) => first.earned.get(player.username) === 4,
         );
         if (idle === undefined) {
           throw new Error("nobody lost the first match");
         }
+        const taken = await rcon.command(
+          `eco take ${idle.bot.username} 3 rwf_credits`,
+        );
+        expect(taken).not.toMatch(/unknown|error/iu);
+        first.earned.set(idle.bot.username, 1);
+        await expectCredits(idle.bot, 1);
         await secondPaidMatch(rcon, server, humans, { ...first, idle });
         for (const { bot: player } of humans) {
           await expectCredits(player, first.earned.get(player.username) ?? 0);

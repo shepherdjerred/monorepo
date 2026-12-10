@@ -13,6 +13,23 @@ public enum KitTier {
   /** An ability that takes practice to use well. */
   ADVANCED;
 
+  /** The dearest a {@link #BASIC} kit costs, in credits. */
+  public static final int BASIC_MAX_PRICE = 120;
+
+  /** The dearest a {@link #MID} kit costs, in credits. */
+  public static final int MID_MAX_PRICE = 210;
+
+  /** The tier a bought kit's price puts it in. */
+  public static KitTier forPrice(int price) {
+    if (price <= 0) {
+      throw new IllegalArgumentException("only a bought kit's tier follows its price: " + price);
+    }
+    if (price <= BASIC_MAX_PRICE) {
+      return BASIC;
+    }
+    return price <= MID_MAX_PRICE ? MID : ADVANCED;
+  }
+
   /** The name shown in the menu. */
   public String displayName() {
     return switch (this) {

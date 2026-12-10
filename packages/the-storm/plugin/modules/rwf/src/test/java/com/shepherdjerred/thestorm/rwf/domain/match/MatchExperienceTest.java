@@ -121,7 +121,7 @@ final class MatchExperienceTest {
               Duration.ofSeconds(90),
               Duration.ofSeconds(15),
               Duration.ofSeconds(15),
-              Duration.ofMinutes(1),
+              com.shepherdjerred.thestorm.rwf.domain.reward.Payout.RED_WARFARE,
               Duration.ofSeconds(20),
               Duration.ofSeconds(10),
               Duration.ofSeconds(5),

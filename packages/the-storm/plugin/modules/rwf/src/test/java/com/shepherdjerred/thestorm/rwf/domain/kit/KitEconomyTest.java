@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -104,39 +103,81 @@ final class KitEconomyTest {
       }
     }
 
-    @Test
-    void pricesAreRedWarfaresOwnAndTheNewKitsFollowThePlan() {
-      Map<String, Integer> prices =
-          KitBook.ALL.stream().collect(Collectors.toUnmodifiableMap(KitSpec::id, KitSpec::price));
+    /**
+     * Every kit's price and tier, in menu order. Prices are three fifths of Red Warfare's (and the
+     * original plan's), rounded to ten, and no kit changed tier when they were cut.
+     */
+    private static final List<Priced> PRICES =
+        List.of(
+            new Priced("trooper", 0, KitTier.BASIC),
+            new Priced("berserker", 240, KitTier.ADVANCED),
+            new Priced("demolitions", 180, KitTier.MID),
+            new Priced("dwarf", 300, KitTier.ADVANCED),
+            new Priced("explosive", 90, KitTier.BASIC),
+            new Priced("ghost", 90, KitTier.BASIC),
+            new Priced("juggernaut", 210, KitTier.MID),
+            new Priced("longbow", 0, KitTier.BASIC),
+            new Priced("medic", 0, KitTier.MID),
+            new Priced("pyro", 120, KitTier.BASIC),
+            new Priced("rewind", 0, KitTier.MID),
+            new Priced("shortbow", 0, KitTier.BASIC),
+            new Priced("spy", 150, KitTier.MID),
+            new Priced("teleporter", 0, KitTier.MID),
+            new Priced("vampire", 180, KitTier.MID),
+            new Priced("venom", 240, KitTier.ADVANCED),
+            new Priced("warper", 150, KitTier.MID),
+            new Priced("ninja", 120, KitTier.BASIC),
+            new Priced("frost", 90, KitTier.BASIC),
+            new Priced("skinner", 180, KitTier.MID),
+            new Priced("wraith", 120, KitTier.BASIC),
+            new Priced("bleeder", 240, KitTier.ADVANCED),
+            new Priced("equality", 210, KitTier.MID),
+            new Priced("inertia", 210, KitTier.MID),
+            new Priced("sacrificial", 300, KitTier.ADVANCED),
+            new Priced("sapper", 90, KitTier.BASIC),
+            new Priced("saboteur", 120, KitTier.BASIC),
+            new Priced("spotter", 150, KitTier.MID),
+            new Priced("grappler", 180, KitTier.MID),
+            new Priced("bannerman", 180, KitTier.MID),
+            new Priced("engineer", 240, KitTier.ADVANCED),
+            new Priced("tracker", 240, KitTier.ADVANCED),
+            new Priced("decoy", 270, KitTier.ADVANCED),
+            new Priced("duelist", 150, KitTier.MID),
+            new Priced("knight", 180, KitTier.MID),
+            new Priced("ravager", 120, KitTier.BASIC),
+            new Priced("acrobat", 150, KitTier.MID),
+            new Priced("alchemist", 180, KitTier.MID),
+            new Priced("scavenger", 120, KitTier.BASIC),
+            new Priced("arbalist", 150, KitTier.MID),
+            new Priced("volley", 150, KitTier.MID),
+            new Priced("marksman", 210, KitTier.MID),
+            new Priced("windrunner", 180, KitTier.MID),
+            new Priced("harpooner", 180, KitTier.MID),
+            new Priced("fletcher", 180, KitTier.MID),
+            new Priced("lancer", 180, KitTier.MID),
+            new Priced("maceguard", 240, KitTier.ADVANCED),
+            new Priced("quartermaster", 150, KitTier.MID),
+            new Priced("warden", 210, KitTier.MID),
+            new Priced("smokescreen", 240, KitTier.ADVANCED),
+            new Priced("tactician", 180, KitTier.MID));
 
-      assertThat(prices)
-          .containsEntry("berserker", 400)
-          .containsEntry("bleeder", 400)
-          .containsEntry("demolitions", 300)
-          .containsEntry("dwarf", 500)
-          .containsEntry("equality", 350)
-          .containsEntry("explosive", 150)
-          .containsEntry("frost", 150)
-          .containsEntry("ghost", 150)
-          .containsEntry("juggernaut", 350)
-          .containsEntry("ninja", 200)
-          .containsEntry("pyro", 200)
-          .containsEntry("sacrificial", 500)
-          .containsEntry("skinner", 300)
-          .containsEntry("spy", 250)
-          .containsEntry("vampire", 300)
-          .containsEntry("venom", 400)
-          .containsEntry("warper", 250)
-          .containsEntry("wraith", 200)
-          .containsEntry("sapper", 150)
-          .containsEntry("saboteur", 200)
-          .containsEntry("spotter", 250)
-          .containsEntry("grappler", 300)
-          .containsEntry("bannerman", 300)
-          .containsEntry("engineer", 400)
-          .containsEntry("tracker", 400)
-          .containsEntry("decoy", 450);
-      assertThat(prices.values()).allMatch(price -> price == 0 || (price >= 150 && price <= 500));
+    private record Priced(String id, int price, KitTier tier) {}
+
+    @Test
+    void everyKitHasItsListedPriceAndTier() {
+      assertThat(KitBook.ALL)
+          .extracting(kit -> new Priced(kit.id(), kit.price(), kit.tier()))
+          .containsExactlyElementsOf(PRICES);
+    }
+
+    @Test
+    void aBoughtKitCostsNinetyToThreeHundredCreditsInTens() {
+      for (var kit : KitBook.ALL) {
+        var price = kit.price();
+        assertThat(price == 0 || (price >= 90 && price <= 300 && price % 10 == 0))
+            .as("%s costs %d", kit.id(), price)
+            .isTrue();
+      }
     }
 
     @Test
@@ -146,11 +187,17 @@ final class KitEconomyTest {
           continue;
         }
         var expected =
-            kit.price() <= 200
+            kit.price() <= 120
                 ? KitTier.BASIC
-                : kit.price() <= 350 ? KitTier.MID : KitTier.ADVANCED;
+                : kit.price() <= 210 ? KitTier.MID : KitTier.ADVANCED;
         assertThat(kit.tier()).as(kit.id()).isEqualTo(expected);
+        assertThat(KitTier.forPrice(kit.price())).as(kit.id()).isEqualTo(expected);
       }
+      assertThat(KitTier.forPrice(120)).isEqualTo(KitTier.BASIC);
+      assertThat(KitTier.forPrice(130)).isEqualTo(KitTier.MID);
+      assertThat(KitTier.forPrice(210)).isEqualTo(KitTier.MID);
+      assertThat(KitTier.forPrice(220)).isEqualTo(KitTier.ADVANCED);
+      assertThatThrownBy(() -> KitTier.forPrice(0)).isInstanceOf(IllegalArgumentException.class);
       assertThat(KitBook.SAPPER.tier()).isEqualTo(KitTier.BASIC);
       assertThat(KitBook.SPOTTER.tier()).isEqualTo(KitTier.MID);
       assertThat(KitBook.DECOY.tier()).isEqualTo(KitTier.ADVANCED);

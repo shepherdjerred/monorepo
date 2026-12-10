@@ -397,7 +397,7 @@ final class RwfKitMenuTest {
     var harness = start();
     var alice = harness.loadedPlayer("Alice");
     harness.enter(alice);
-    fund(harness, alice, 800);
+    fund(harness, alice, 480);
     harness
         .database
         .write(dsl ->
@@ -415,7 +415,7 @@ final class RwfKitMenuTest {
     alice.performCommand("rwf buy berserker");
 
     harness.until(() -> said(alice, "Purchased kit Berserker"));
-    assertThat(credits(harness, alice)).isEqualTo(400);
+    assertThat(credits(harness, alice)).isEqualTo(240);
   }
 
   @Test

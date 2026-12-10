@@ -448,8 +448,7 @@ final class Flow {
     }
     var span = new RewardEligibility.Span(live.startedAt(), now);
     for (var award :
-        RewardEligibility.settle(
-            roster, outcome.winner(), span, draft.settings.minimumRewardLength())) {
+        RewardEligibility.settle(roster, outcome.winner(), span, draft.settings.rewards())) {
       var id = award.to().id();
       draft.effect(new MatchEffect.Pay(id, award.credits(), award.reason().name()));
       // An AFK charge is told once settled, with what was actually taken (never more than held).
@@ -478,7 +477,8 @@ final class Flow {
                 member.diedAt(),
                 member.leftAt(),
                 member.forfeited(),
-                member.afk()));
+                member.afk(),
+                member.score().kills()));
   }
 
   static Optional<MatchError> stop(Draft draft) {

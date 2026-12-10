@@ -147,13 +147,13 @@ async function capture(scenario: Scenario, frozen: ConversionInputs) {
     await setRwfKits(brain.port, [body]);
     if (scenario.kit === "juggernaut") {
       const credit = await console.command(
-        "eco give RwfHealthProof 350 rwf_credits",
+        "eco give RwfHealthProof 210 rwf_credits",
       );
       if (/unknown|error|failed/iu.test(credit))
         throw new Error("Native kit purchase credit setup refused");
       const purchased = waitForMessage(
         client,
-        /Purchased kit Juggernaut for 350 credits!/u,
+        /Purchased kit Juggernaut for 210 credits!/u,
       );
       client.chat("/rwf buy juggernaut");
       await purchased;

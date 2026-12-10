@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
  * @param spectator where players stand when no match places them elsewhere
  * @param match how matches fill and start
  * @param rules the ported Red Warfare constants this build plays by
- * @param rewards credit payouts
+ * @param rewards credit payouts, paid in the economy's {@code rwf_credits}
  * @param recording match recordings
  * @param loadtest whether {@code /rwf admin loadtest} is available
  * @param quarantine map id to why it is kept out of the rotation; quarantined maps still ship and
@@ -34,7 +34,7 @@ public record RwfConfig(
     PointEntry spectator,
     Match match,
     Rules rules,
-    Rewards rewards,
+    Payout rewards,
     Recording recording,
     LoadTest loadtest,
     com.shepherdjerred.thestorm.rwf.app.ExperienceSettings experience,
@@ -106,7 +106,7 @@ public record RwfConfig(
         match.countdown(),
         match.relaxEvery(),
         match.endLinger(),
-        rewards.minMatchLength(),
+        rewards,
         match.voteLead(),
         match.previewLength(),
         match.freezeLength(),
@@ -203,31 +203,6 @@ public record RwfConfig(
           CombatRules.ATTACK_SPEED_MODIFIER);
       pin("steakHealth", steakHealth == CombatRules.STEAK_HEALTH, CombatRules.STEAK_HEALTH);
       pin("hunger", hunger == CombatRules.HUNGER, CombatRules.HUNGER);
-    }
-  }
-
-  /**
-   * Red Warfare credit payouts, paid in the economy's {@code rwf_credits}.
-   *
-   * @param win {@link Payout#WIN}, pinned
-   * @param lose {@link Payout#LOSE}, pinned
-   * @param afkPenalty {@link Payout#AFK_PENALTY}, pinned: taken from a player AFK for the whole
-   *     match instead of any pay
-   * @param botFloor {@link Payout#FLOOR}, pinned: the share paid when every other combatant is a
-   *     bot
-   * @param minMatchLength matches shorter than this pay, and charge, nobody
-   */
-  public record Rewards(
-      int win, int lose, int afkPenalty, double botFloor, Duration minMatchLength) {
-
-    public Rewards {
-      pin("win", win == Payout.WIN, Payout.WIN);
-      pin("lose", lose == Payout.LOSE, Payout.LOSE);
-      pin("afkPenalty", afkPenalty == Payout.AFK_PENALTY, Payout.AFK_PENALTY);
-      pin("botFloor", botFloor == Payout.FLOOR, Payout.FLOOR);
-      if (minMatchLength.isNegative()) {
-        throw new IllegalArgumentException("minMatchLength must not be negative");
-      }
     }
   }
 

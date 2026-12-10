@@ -132,9 +132,11 @@ running.
 ## Rewards
 
 Search and Destroy pays in its own currency, Red Warfare Credits (RC), not
-Crystals. A win pays 3 Credits and a loss pays 1, as in the original Red
-Warfare. The payout shrinks as the share of bots in the round rises, and a
-round shorter than a minute pays nobody. There is no daily cap.
+Crystals. A win pays 10 Credits and a loss pays 4, and each kill adds 1 more,
+up to 5 a round. The payout shrinks as the share of bots in the round rises,
+down to 60% when you are the only player, so a win alone against bots pays
+6 to 9 Credits. A round shorter than a minute pays nobody. There is no daily
+cap.
 
 You forfeit the round's reward if you kill yourself or leave the round while
 it is being played, even after you have died. If you never turn your head
