@@ -53,14 +53,18 @@ import org.jspecify.annotations.Nullable;
 final class LockCommands {
 
   /** How far away (in blocks) the container a player looks at may be. */
-  private static final int REACH = 5;
+  private static final int REACH = LookedAtLock.REACH;
 
   private static final String PLAYER = "player";
+
+  /** The settings a player changes by name, in the order commands suggest them. */
+  private static final Map<String, LockModes.Mode> SETTINGS = settings();
 
   private final LockService service;
   private final LockGuard locks;
   private final Wallets wallets;
   private final Parts parts;
+  private final LookedAtLock lookedAtLock;
   private final Map<UUID, Pending> confirming = new HashMap<>();
 
   private record Pending(Instant until, Runnable action) {}
@@ -73,15 +77,36 @@ final class LockCommands {
    * @param placers who placed each container
    * @param names players by name and names by player
    * @param runtime reports saves
+   * @param friends the friends module's friend counts, for the settings menu
    */
   record Parts(
-      Guard guard, BlockKinds kinds, Placers placers, Names names, TownCommands.Services runtime) {}
+      Guard guard,
+      BlockKinds kinds,
+      Placers placers,
+      Names names,
+      TownCommands.Services runtime,
+      LockFriends friends) {}
 
   LockCommands(LockService service, LockGuard locks, Wallets wallets, Parts parts) {
     this.service = service;
     this.locks = locks;
     this.wallets = wallets;
     this.parts = parts;
+    this.lookedAtLock = new LookedAtLock(locks);
+  }
+
+  private static Map<String, LockModes.Mode> settings() {
+    var named = new java.util.LinkedHashMap<String, LockModes.Mode>();
+    named.put("autolock", LockModes.Mode.AUTO_LOCK);
+    named.put("containers", LockModes.Mode.CONTAINERS);
+    named.put("doors", LockModes.Mode.DOORS);
+    named.put("frames", LockModes.Mode.ENTITIES);
+    named.put("town", LockModes.Mode.DEFAULT_TOWN);
+    named.put("friends", LockModes.Mode.DEFAULT_FRIENDS);
+    named.put("persist", LockModes.Mode.PERSIST);
+    named.put("quiet", LockModes.Mode.QUIET);
+    named.put("droptransfer", LockModes.Mode.DROP_TRANSFER);
+    return java.util.Collections.unmodifiableMap(named);
   }
 
   void register(CommandRegistrar commands) {
@@ -185,6 +210,16 @@ final class LockCommands {
                         .executes(context ->
                             onTarget(context, (player, block) -> share(player, block, false)))))
         .then(
+            Commands.literal("friends")
+                .then(
+                    Commands.literal("on")
+                        .executes(context ->
+                            onTarget(context, (player, block) -> friends(player, block, true))))
+                .then(
+                    Commands.literal("off")
+                        .executes(context ->
+                            onTarget(context, (player, block) -> friends(player, block, false)))))
+        .then(
             Commands.literal("redstone")
                 .then(
                     Commands.literal("on")
@@ -220,22 +255,43 @@ final class LockCommands {
         .then(flagCommand("autoclose", LockFlag.AUTOCLOSE))
         .then(flagCommand("explosions", LockFlag.EXPLOSIONS))
         .then(flagCommand("exempt", LockFlag.EXEMPT))
+        .then(settingsCommand())
         .then(modeCommand())
         .then(adminCommand())
         .build();
   }
 
-  private LiteralArgumentBuilder<CommandSourceStack> modeCommand() {
-    return Commands.literal("mode")
-        .then(modeLiteral("persist", LockModes.Mode.PERSIST))
-        .then(modeLiteral("nolock", LockModes.Mode.NOLOCK))
-        .then(modeLiteral("droptransfer", LockModes.Mode.DROP_TRANSFER))
-        .then(modeLiteral("quiet", LockModes.Mode.QUIET));
+  /** {@code /lock settings} opens the menu; {@code /lock settings <name> on|off} sets one. */
+  private LiteralArgumentBuilder<CommandSourceStack> settingsCommand() {
+    var settings =
+        Commands.literal("settings")
+            .executes(context -> TownCommands.asPlayer(context, this::openSettings));
+    SETTINGS.forEach((name, mode) ->
+        settings.then(
+            Commands.literal(name)
+                .then(
+                    Commands.literal("on")
+                        .executes(context ->
+                            TownCommands.asPlayer(context, player -> setMode(player, mode, true))))
+                .then(
+                    Commands.literal("off")
+                        .executes(context ->
+                            TownCommands.asPlayer(
+                                context, player -> setMode(player, mode, false))))));
+    return settings;
   }
 
-  private LiteralArgumentBuilder<CommandSourceStack> modeLiteral(String name, LockModes.Mode mode) {
-    return Commands.literal(name)
-        .executes(context -> TownCommands.asPlayer(context, player -> toggleMode(player, mode)));
+  /** {@code /lock mode <name>} toggles a setting; it predates {@code /lock settings}. */
+  private LiteralArgumentBuilder<CommandSourceStack> modeCommand() {
+    var mode = Commands.literal("mode");
+    SETTINGS.forEach((name, setting) ->
+        mode.then(
+            Commands.literal(name)
+                .executes(context ->
+                    TownCommands.asPlayer(context, player -> toggleMode(player, setting)))));
+    return mode.then(
+        Commands.literal("nolock")
+            .executes(context -> TownCommands.asPlayer(context, this::toggleNolock)));
   }
 
   private LiteralArgumentBuilder<CommandSourceStack> adminCommand() {
@@ -389,11 +445,16 @@ final class LockCommands {
   /** What a player hears once a new lock is saved: its type, and who else may open it. */
   private static String locked(Lock lock) {
     var type = "Locked as " + lock.options().type().name().toLowerCase(java.util.Locale.ROOT) + ".";
+    var friends =
+        lock.options().sharedWithFriends()
+            ? " Your friends can open it too; /lock friends off keeps them out."
+            : "";
     return lock.options().sharedWithTown()
         ? type
             + " Your town or camp mates can open it but not break it; /lock share off keeps it"
             + " to you. Grant more access with /lock trust."
-        : type + " You can grant use or manage access with /lock trust.";
+            + friends
+        : type + " You can grant use or manage access with /lock trust." + friends;
   }
 
   private void flag(Player player, Block block, LockFlag flag, boolean on) {
@@ -513,6 +574,18 @@ final class LockCommands {
                 Notices.LOCKS, on ? "Your town can now open it." : "Town sharing is off."));
   }
 
+  private void friends(Player player, Block block, boolean on) {
+    if (frozen(player, block)) {
+      return;
+    }
+    report(
+        player,
+        service.shareWithFriends(player.getUniqueId(), lockedPart(block), on),
+        lock ->
+            Notices.success(
+                Notices.LOCKS, on ? "Your friends can now open it." : "Friend sharing is off."));
+  }
+
   private void redstone(Player player, Block block, boolean on) {
     if (frozen(player, block)) {
       return;
@@ -579,6 +652,9 @@ final class LockCommands {
         + (lock.options().sharedWithTown()
             ? "; their town or camp mates may open it"
             : "; not shared with their town")
+        + (lock.options().sharedWithFriends()
+            ? "; their friends may open it"
+            : "; not shared with their friends")
         + "; trusted: "
         + trusted
         + redstone(lock, privateClaim)
@@ -655,39 +731,53 @@ final class LockCommands {
     return true;
   }
 
+  private void openSettings(Player player) {
+    var modes = service.modes().get(player.getUniqueId());
+    LockSettingsMenu.open(
+        player, new LockSettingsMenu.View(modes, parts.friends().count(player.getUniqueId())));
+  }
+
   private void toggleMode(Player player, LockModes.Mode mode) {
     var wasQuiet = service.modes().get(player.getUniqueId()).quiet();
-    var template = mode == LockModes.Mode.PERSIST ? lookedAtLock(player) : Optional.<UUID>empty();
-    var next = service.toggleMode(player.getUniqueId(), mode, template);
-    if (wasQuiet && mode != LockModes.Mode.QUIET) {
+    var next = service.toggleMode(player.getUniqueId(), mode, persistTemplate(player, mode));
+    reportMode(player, mode, new ModeChange(wasQuiet, next.on(mode)));
+  }
+
+  private void setMode(Player player, LockModes.Mode mode, boolean on) {
+    var wasQuiet = service.modes().get(player.getUniqueId()).quiet();
+    var next = service.setMode(player.getUniqueId(), mode, on, persistTemplate(player, mode));
+    reportMode(player, mode, new ModeChange(wasQuiet, next.on(mode)));
+  }
+
+  /** {@code /lock mode nolock}: the old name for turning the auto-lock master switch off. */
+  private void toggleNolock(Player player) {
+    var wasQuiet = service.modes().get(player.getUniqueId()).quiet();
+    var next = service.toggleMode(player.getUniqueId(), LockModes.Mode.AUTO_LOCK, Optional.empty());
+    if (!wasQuiet) {
+      player.sendMessage(
+          Notices.success(Notices.LOCKS, "nolock is " + (next.autoLock() ? "off" : "on") + "."));
+    }
+  }
+
+  private Optional<UUID> persistTemplate(Player player, LockModes.Mode mode) {
+    return mode == LockModes.Mode.PERSIST ? lookedAtLock.of(player) : Optional.empty();
+  }
+
+  /** Whether the player had quiet on before the change, and whether the setting is on now. */
+  private record ModeChange(boolean wasQuiet, boolean on) {}
+
+  private void reportMode(Player player, LockModes.Mode mode, ModeChange change) {
+    if (change.wasQuiet() && mode != LockModes.Mode.QUIET) {
       return;
     }
     var label =
-        switch (mode) {
-          case PERSIST -> "persist";
-          case NOLOCK -> "nolock";
-          case DROP_TRANSFER -> "droptransfer";
-          case QUIET -> "quiet";
-        };
+        SETTINGS.entrySet().stream()
+            .filter(entry -> entry.getValue() == mode)
+            .map(Map.Entry::getKey)
+            .findFirst()
+            .orElseThrow();
     player.sendMessage(
-        Notices.success(Notices.LOCKS, label + " is " + (next.on(mode) ? "on" : "off") + "."));
-  }
-
-  private Optional<UUID> lookedAtLock(Player player) {
-    var lookedAt = player.getTargetEntity(REACH);
-    if (lookedAt instanceof ItemFrame || lookedAt instanceof ArmorStand) {
-      return lockId(lookedAt.getLocation().getBlock(), true);
-    }
-    var block = player.getTargetBlockExact(REACH, FluidCollisionMode.NEVER);
-    return block == null ? Optional.empty() : lockId(block, false);
-  }
-
-  private Optional<UUID> lockId(Block block, boolean entity) {
-    var lock = locks.lockOf(block);
-    if (lock == null && entity) {
-      lock = locks.keptAt(block);
-    }
-    return lock == null ? Optional.empty() : Optional.of(lock.id());
+        Notices.success(Notices.LOCKS, label + " is " + (change.on() ? "on" : "off") + "."));
   }
 
   private void askExpire(Player player) {

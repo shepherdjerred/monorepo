@@ -168,6 +168,16 @@ public final class TownsModule implements StormModule {
             });
     var pvp = new PvpService(pvpStore, config.pvp(), clocks);
     pvp.load(await(pvpStore.loadAll(), "PvP switches"));
+    var settling = new Settling(state, store, clocks, mapEvents(context, state));
+    var locks =
+        new LockService(
+            book,
+            lockStore,
+            new LockService.Dependencies(config.locks(), clocks, settling::isPlayerBusy));
+    var lockSaves = new com.shepherdjerred.thestorm.towns.app.LockSaves();
+    locks.watchSaves(lockSaves);
+    context.services().provide(com.shepherdjerred.thestorm.towns.app.LockSaves.class, lockSaves);
+    locks.modes().load(await(lockStore.loadModes(), "lock modes"));
     var reset =
         new com.shepherdjerred.thestorm.towns.adapter.db.JooqPlayerReset(context.database());
     context
@@ -185,17 +195,9 @@ public final class TownsModule implements StormModule {
                     .thenCompose(ignored -> leases.load())
                     .thenAcceptAsync(parcels::load, context.scheduler().mainThread())
                     .thenCompose(ignored -> pvpStore.loadAll())
-                    .thenAcceptAsync(pvp::load, context.scheduler().mainThread()));
-    var settling = new Settling(state, store, clocks, mapEvents(context, state));
-    var locks =
-        new LockService(
-            book,
-            lockStore,
-            new LockService.Dependencies(config.locks(), clocks, settling::isPlayerBusy));
-    var lockSaves = new com.shepherdjerred.thestorm.towns.app.LockSaves();
-    locks.watchSaves(lockSaves);
-    context.services().provide(com.shepherdjerred.thestorm.towns.app.LockSaves.class, lockSaves);
-    locks.modes().load(await(lockStore.loadModes(), "lock modes"));
+                    .thenAcceptAsync(pvp::load, context.scheduler().mainThread())
+                    .thenCompose(ignored -> lockStore.loadModes())
+                    .thenAcceptAsync(locks.modes()::load, context.scheduler().mainThread()));
     settling.onSettled(locks::flushDeferred);
     var recoveryStore = new JooqRecoveryStore(context.database());
     // Schematic and item archive encoding is CPU work for core's bounded pool, which closes

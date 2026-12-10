@@ -91,6 +91,7 @@ final class LockTypeTest {
             new Lock.Options(
                 false,
                 false,
+                false,
                 LockType.PUBLIC,
                 "secret",
                 Lock.Flags.NONE,

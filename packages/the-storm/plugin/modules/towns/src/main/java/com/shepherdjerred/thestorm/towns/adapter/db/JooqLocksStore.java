@@ -122,6 +122,7 @@ public final class JooqLocksStore implements LocksStore {
         .set(TOWNS_LOCK.ID, id)
         .set(TOWNS_LOCK.OWNER_ID, lock.owner().toString())
         .set(TOWNS_LOCK.SHARED_WITH_TOWN, bit(options.sharedWithTown()))
+        .set(TOWNS_LOCK.SHARED_WITH_FRIENDS, bit(options.sharedWithFriends()))
         .set(TOWNS_LOCK.REDSTONE, bit(options.redstone()))
         .set(TOWNS_LOCK.LOCK_TYPE, options.type().name())
         .set(TOWNS_LOCK.PASSWORD, options.password())
@@ -138,6 +139,7 @@ public final class JooqLocksStore implements LocksStore {
         .doUpdate()
         .set(TOWNS_LOCK.OWNER_ID, lock.owner().toString())
         .set(TOWNS_LOCK.SHARED_WITH_TOWN, bit(options.sharedWithTown()))
+        .set(TOWNS_LOCK.SHARED_WITH_FRIENDS, bit(options.sharedWithFriends()))
         .set(TOWNS_LOCK.REDSTONE, bit(options.redstone()))
         .set(TOWNS_LOCK.LOCK_TYPE, options.type().name())
         .set(TOWNS_LOCK.PASSWORD, options.password())
@@ -213,9 +215,15 @@ public final class JooqLocksStore implements LocksStore {
             UUID.fromString(row.getPlayerId()),
             new LockModes(
                 row.getPersist() == 1,
-                row.getNolock() == 1,
+                row.getAutoLock() == 1,
+                row.getAutoLockContainers() == 1,
+                row.getAutoLockDoors() == 1,
+                row.getAutoLockEntities() == 1,
+                row.getDefaultTown() == 1,
+                row.getDefaultFriends() == 1,
                 row.getDropTransfer() == 1,
                 row.getQuiet() == 1,
+                row.getPlacementTipShown() == 1,
                 template == null || template.isEmpty()
                     ? Optional.empty()
                     : Optional.of(UUID.fromString(template))));
@@ -227,20 +235,24 @@ public final class JooqLocksStore implements LocksStore {
   @Override
   public CompletableFuture<Void> saveMode(UUID player, LockModes modes) {
     return write(dsl -> {
+      var row = dsl.newRecord(TOWNS_LOCK_MODE);
+      row.setPlayerId(player.toString());
+      row.setPersist(bit(modes.persist()));
+      row.setAutoLock(bit(modes.autoLock()));
+      row.setAutoLockContainers(bit(modes.autoLockContainers()));
+      row.setAutoLockDoors(bit(modes.autoLockDoors()));
+      row.setAutoLockEntities(bit(modes.autoLockEntities()));
+      row.setDefaultTown(bit(modes.defaultTown()));
+      row.setDefaultFriends(bit(modes.defaultFriends()));
+      row.setDropTransfer(bit(modes.dropTransfer()));
+      row.setQuiet(bit(modes.quiet()));
+      row.setPlacementTipShown(bit(modes.placementTipShown()));
+      row.setTemplateId(modes.template().map(UUID::toString).orElse(null));
       dsl.insertInto(TOWNS_LOCK_MODE)
-          .set(TOWNS_LOCK_MODE.PLAYER_ID, player.toString())
-          .set(TOWNS_LOCK_MODE.PERSIST, bit(modes.persist()))
-          .set(TOWNS_LOCK_MODE.NOLOCK, bit(modes.nolock()))
-          .set(TOWNS_LOCK_MODE.DROP_TRANSFER, bit(modes.dropTransfer()))
-          .set(TOWNS_LOCK_MODE.QUIET, bit(modes.quiet()))
-          .set(TOWNS_LOCK_MODE.TEMPLATE_ID, modes.template().map(UUID::toString).orElse(null))
+          .set(row)
           .onConflict(TOWNS_LOCK_MODE.PLAYER_ID)
           .doUpdate()
-          .set(TOWNS_LOCK_MODE.PERSIST, bit(modes.persist()))
-          .set(TOWNS_LOCK_MODE.NOLOCK, bit(modes.nolock()))
-          .set(TOWNS_LOCK_MODE.DROP_TRANSFER, bit(modes.dropTransfer()))
-          .set(TOWNS_LOCK_MODE.QUIET, bit(modes.quiet()))
-          .set(TOWNS_LOCK_MODE.TEMPLATE_ID, modes.template().map(UUID::toString).orElse(null))
+          .set(row)
           .execute();
     });
   }
@@ -256,6 +268,7 @@ public final class JooqLocksStore implements LocksStore {
   private static Lock.Options options(TownsLockRecord row, Set<String> groups, Set<UUID> towns) {
     return new Lock.Options(
         row.getSharedWithTown() == 1,
+        row.getSharedWithFriends() == 1,
         row.getRedstone() == 1,
         LockType.valueOf(row.getLockType()),
         row.getPassword(),

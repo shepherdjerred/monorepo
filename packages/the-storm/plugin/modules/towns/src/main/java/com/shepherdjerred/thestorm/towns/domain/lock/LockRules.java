@@ -99,6 +99,16 @@ public final class LockRules {
                 : Result.ok(found.withOptions(found.options().withShared(on))));
   }
 
+  /** The lock shared with the owner's friends (opening only), or no longer shared. Owner only. */
+  public static Result<Lock, List<LockProblem>> shareWithFriends(
+      UUID player, Optional<Lock> lock, boolean on) {
+    return owned(player, lock)
+        .flatMap(found ->
+            found.options().sharedWithFriends() == on
+                ? err(new LockProblem.Unchanged("friend sharing", on))
+                : Result.ok(found.withOptions(found.options().withFriends(on))));
+  }
+
   /** The lock letting redstone dispense or craft from it, or not. Owner only. */
   public static Result<Lock, List<LockProblem>> redstone(
       UUID player, Optional<Lock> lock, boolean on) {

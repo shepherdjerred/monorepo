@@ -128,6 +128,12 @@ commands:
         does: "Make it a password lock."
       - syntax: "/lock share on|off"
         does: "Let town or camp mates open the lock, or turn sharing off. New locks start shared."
+      - syntax: "/lock friends on|off"
+        does: "Let friends open the lock, or turn friend access off. New locks start shared with friends."
+      - syntax: "/lock settings"
+        does: "Open your auto-lock settings menu."
+      - syntax: "/lock settings <autolock|containers|doors|frames|town|friends|persist|quiet|droptransfer> <on|off>"
+        does: "Change one auto-lock setting."
       - syntax: "/lock redstone on|off"
         does: "Allow or block redstone access."
       - syntax: "/lock hopper|hopperin|hopperout on|off"
@@ -135,7 +141,7 @@ commands:
       - syntax: "/lock golem|magnet|autoclose|explosions|exempt on|off"
         does: "Change golem, magnet, auto-close, explosion and exemption options."
       - syntax: "/lock mode persist|nolock|droptransfer|quiet"
-        does: "Toggle your lock modes."
+        does: "Toggle your lock settings using the older form of /lock settings."
 
   - name: unlock
     aliases: [cunlock]

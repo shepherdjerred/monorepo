@@ -94,8 +94,8 @@ public final class LockService {
   }
 
   /**
-   * Locks the container made of {@code blocks} for {@code player}, as a private lock their town or
-   * camp mates may open.
+   * Locks the container made of {@code blocks} for {@code player}, as a private lock that opens for
+   * the town, camp mates and friends their preferences say.
    */
   public Result<Change<Lock>, List<LockProblem>> lock(
       UUID player, List<BlockPos> blocks, LockAttempt.Standing standing) {
@@ -116,10 +116,15 @@ public final class LockService {
     if (type == LockType.PASSWORD && password.isBlank()) {
       return Result.err(List.of(new LockProblem.PasswordMissing()));
     }
-    // Every new lock starts open to its owner's town or camp mates; a persist template overrides.
+    // A new lock starts as its owner's preferences say (by default open to their town or camp
+    // mates and friends); a persist template overrides.
     var attempt =
         new LockAttempt(
-            player, blocks, standing, TownRules.newId(clocks.random()), Lock.Options.TOWN_SHARED);
+            player,
+            blocks,
+            standing,
+            TownRules.newId(clocks.random()),
+            modes.get(player).startingOptions());
     return LockRules.lock(attempt, book, policy)
         .map(lock -> {
           var typed =
@@ -180,6 +185,12 @@ public final class LockService {
   public Result<Change<Lock>, List<LockProblem>> shareWithTown(
       UUID player, BlockPos block, boolean on) {
     return change(block, lock -> LockRules.shareWithTown(player, lock, on));
+  }
+
+  /** Shares the lock on {@code block} with its owner's friends (opening only), or stops. */
+  public Result<Change<Lock>, List<LockProblem>> shareWithFriends(
+      UUID player, BlockPos block, boolean on) {
+    return change(block, lock -> LockRules.shareWithFriends(player, lock, on));
   }
 
   /** Lets redstone dispense or craft from the lock on {@code block}, or not. */
@@ -252,7 +263,20 @@ public final class LockService {
 
   /** Flips {@code mode} for {@code player}. {@code template} is kept when persist turns on. */
   public LockModes toggleMode(UUID player, LockModes.Mode mode, Optional<UUID> template) {
-    var next = modes.get(player).toggled(mode, template);
+    return storeModes(player, modes.get(player).toggled(mode, template));
+  }
+
+  /** Sets {@code mode} for {@code player}. {@code template} is kept when persist turns on. */
+  public LockModes setMode(UUID player, LockModes.Mode mode, boolean on, Optional<UUID> template) {
+    return storeModes(player, modes.get(player).with(mode, on, template));
+  }
+
+  /** Records that {@code player} was told where the lock settings are. */
+  public void markPlacementTipShown(UUID player) {
+    storeModes(player, modes.get(player).tipShown());
+  }
+
+  private LockModes storeModes(UUID player, LockModes next) {
     modes.put(player, next);
     var _ =
         store
