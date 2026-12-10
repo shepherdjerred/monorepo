@@ -71,6 +71,16 @@ final class DiscordConfigTest {
   }
 
   @Test
+  void rejectsAnOwnerIdTooLargeForADiscordSnowflake() throws Exception {
+    var yaml =
+        Files.readString(SHIPPED)
+            .replace(
+                "discordUserId: \"160509172704739328\"", "discordUserId: \"99999999999999999999\"");
+
+    assertThat(problems(parse(yaml))).contains("owner.discordUserId");
+  }
+
+  @Test
   void rejectsAnOwnerThatIsNotADiscordUserId() throws Exception {
     var yaml =
         Files.readString(SHIPPED)

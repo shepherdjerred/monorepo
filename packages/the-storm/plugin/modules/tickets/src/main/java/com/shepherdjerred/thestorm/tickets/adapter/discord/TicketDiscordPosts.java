@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
 import com.shepherdjerred.thestorm.discord.app.TicketDetails;
 import com.shepherdjerred.thestorm.tickets.app.TicketEvent;
 import com.shepherdjerred.thestorm.tickets.app.TicketSnapshot;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
@@ -45,16 +46,33 @@ public final class TicketDiscordPosts {
   }
 
   private void send(TicketSnapshot ticket, Consumer<TicketDetails> notify) {
-    var reporter = ticket.reporter();
     var _ =
-        players
-            .byId(reporter)
-            .thenApply(found -> found.map(KnownPlayer::lastName).orElseGet(() -> shortId(ticket)))
+        reporterName(players, ticket, logger)
             .thenAccept(name -> notify.accept(details(ticket, name)))
             .exceptionally(failure -> {
               logger.error(Component.text("tickets: sending a ticket to Discord failed"), failure);
               return null;
             });
+  }
+
+  /**
+   * The reporter's last known name, or the start of their id when they are unknown or the lookup
+   * fails, so a directory outage never keeps a ticket from reaching the owner.
+   */
+  static CompletableFuture<String> reporterName(
+      PlayerDirectory players, TicketSnapshot ticket, ComponentLogger logger) {
+    return players
+        .byId(ticket.reporter())
+        .thenApply(found -> found.map(KnownPlayer::lastName).orElseGet(() -> shortId(ticket)))
+        .exceptionally(failure -> {
+          logger.warn(
+              Component.text(
+                  "tickets: reporter lookup for ticket #"
+                      + ticket.id()
+                      + " failed; using their id"),
+              failure);
+          return shortId(ticket);
+        });
   }
 
   static TicketDetails details(TicketSnapshot ticket, String reporter) {
