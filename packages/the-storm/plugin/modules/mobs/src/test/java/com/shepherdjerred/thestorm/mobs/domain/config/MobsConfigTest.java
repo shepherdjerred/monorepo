@@ -48,6 +48,7 @@ final class MobsConfigTest {
     var config = parsed(shipped());
 
     assertThat(config.beginnerLuck().maxAggro()).isEqualTo(3);
+    assertThat(config.beginnerLuck().finalMaxAggro()).isEqualTo(8);
     assertThat(config.levels().cap()).isEqualTo(50);
     assertThat(config.levels().depth().multiplier()).isEqualTo(0.05);
     assertThat(config.levels().depth().period()).isEqualTo(5);
@@ -79,6 +80,11 @@ final class MobsConfigTest {
     assertThat(problems(shipped() + "\nextra: true\n")).isNotEmpty();
     assertThat(problems(shipped().replace("  calmFor: PT6H\n", ""))).isNotEmpty();
     assertThat(problems(shipped().replace("normalAfter: PT12H", "normalAfter: PT3H"))).isNotEmpty();
+    assertThat(problems(shipped().replace("  finalMaxAggro: 8\n", ""))).isNotEmpty();
+    assertThat(problems(shipped().replace("finalMaxAggro: 8", "finalMaxAggro: 2")))
+        .anySatisfy(problem -> assertThat(problem.toString()).contains("finalMaxAggro"));
+    assertThat(problems(shipped().replace("finalMaxAggro: 8", "finalMaxAggro: 17")))
+        .anySatisfy(problem -> assertThat(problem.toString()).contains("finalMaxAggro"));
     assertThat(
             problems(
                 shipped().replace("initialDamageMultiplier: 0.1", "initialDamageMultiplier: 0")))

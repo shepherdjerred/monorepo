@@ -115,6 +115,7 @@ export default defineConfig({
             { label: "How to join", link: "/join/" },
             { label: "Your first session", link: "/getting-started/" },
             { label: "How to play", link: "/how-to-play/" },
+            { label: "Beginner's luck", link: "/survival/beginners-luck/" },
             { label: "About The Storm", link: "/about/" },
           ],
         },
@@ -141,7 +142,7 @@ export default defineConfig({
               collapsed: true,
               items: [
                 {
-                  label: "Combat and beginner protection",
+                  label: "PvP and combat tags",
                   link: "/survival/advanced/combat/",
                 },
                 {
@@ -157,7 +158,7 @@ export default defineConfig({
                   link: "/survival/advanced/travel/",
                 },
                 {
-                  label: "Beginner's Luck",
+                  label: "Beginner's luck rules",
                   link: "/survival/advanced/beginners-luck/",
                 },
                 {

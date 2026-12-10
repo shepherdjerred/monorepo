@@ -12,12 +12,20 @@
 
 # Everyone starts a fresh active-play allowance when the flag first enables.
 # AFK and offline time pause it; active minigame time still counts.
-# At most maxAggro levelled hostile mobs can gather near a beginner; additional
-# natural spawns are refused and extra mobs cannot join the fight. Shared levels
-# are reduced near beginners, including existing mobs. Levels and personal
-# incoming damage ramp to normal at 12 hours.
-# Survival Citizens and protected players cannot damage each other. Bosses,
-# player-versus-player combat, environmental hazards and sealed minigames keep their rules.
+# Shared levels are reduced near beginners, including existing mobs. For calmFor,
+# levels start at startingLevel and personal incoming damage is
+# initialDamageMultiplier; both then ease back to normal by normalAfter along a
+# smoothstep curve (slow start, fastest at the midpoint, slow finish).
+# At most maxAggro levelled hostile mobs can gather near a beginner during the
+# calm period; additional natural spawns are refused and extra mobs cannot join
+# the fight. The cap grows with the same curve to finalMaxAggro (1-16, at least
+# maxAggro) and is lifted at normalAfter.
+# Players are told when their allowance starts, when the ramp begins, at two
+# hours and at thirty minutes left (skipped if that falls inside calmFor), and
+# when it ends.
+# Survival Citizens and protected players cannot damage each other until
+# normalAfter. Bosses, player-versus-player combat, environmental hazards and
+# sealed minigames keep their rules.
 # Enabled through the managed the-storm-beginners-luck-enabled flag.
 beginnerLuck:
   calmFor: PT6H
@@ -26,6 +34,7 @@ beginnerLuck:
   startingLevel: 1
   radius: 64.0
   maxAggro: 3
+  finalMaxAggro: 8
 
 levels:
   cap: 50

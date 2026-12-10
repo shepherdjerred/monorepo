@@ -103,7 +103,9 @@ public class NpcsTestPlugin extends JavaPlugin {
                     java.time.Duration.ZERO,
                     java.time.Duration.ofHours(6),
                     java.time.Duration.ofHours(12),
-                    1)));
+                    0.1,
+                    0,
+                    3)));
     context.services().provide(com.shepherdjerred.thestorm.mobs.app.BeginnerStatus.class, beginner);
     var trainer =
         new Trainer(

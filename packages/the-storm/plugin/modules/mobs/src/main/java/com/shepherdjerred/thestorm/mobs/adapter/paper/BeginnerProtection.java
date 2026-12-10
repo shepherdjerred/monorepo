@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.mobs.app.BeginnerClock;
 import com.shepherdjerred.thestorm.mobs.app.BeginnerStatus;
 import com.shepherdjerred.thestorm.mobs.app.BeginnerTimeStore;
 import com.shepherdjerred.thestorm.mobs.domain.config.BeginnerLuck;
+import com.shepherdjerred.thestorm.mobs.domain.config.BeginnerLuck.Milestone;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -27,6 +28,9 @@ import org.jspecify.annotations.Nullable;
 
 /** Async rollout and storage at session boundaries; combat reads an in-memory snapshot. */
 final class BeginnerProtection implements BeginnerStatus {
+  /** A status that first loads within this much active time greets the player. */
+  private static final long WELCOME_WITHIN_MILLIS = 60_000;
+
   private final ModuleContext context;
   private final BeginnerLuck rules;
   private final ManagedGameplay rollout;
@@ -36,7 +40,8 @@ final class BeginnerProtection implements BeginnerStatus {
   private final Map<UUID, CompletableFuture<Boolean>> pending = new HashMap<>();
   private final Map<UUID, Instant> refreshAt = new HashMap<>();
   private final Set<UUID> evaluated = new HashSet<>();
-  private final Map<UUID, Integer> phases = new ConcurrentHashMap<>();
+  private final Map<UUID, Milestone> phases = new ConcurrentHashMap<>();
+  private final Set<UUID> welcomed = ConcurrentHashMap.newKeySet();
   private final Map<UUID, Long> minutes = new ConcurrentHashMap<>();
   private final List<java.util.function.Consumer<UUID>> changes = new ArrayList<>();
   private boolean stopped;
@@ -120,7 +125,9 @@ final class BeginnerProtection implements BeginnerStatus {
         Duration.ofMillis(millis),
         rules.calmFor(),
         rules.normalAfter(),
-        rules.damageMultiplier(millis));
+        rules.damageMultiplier(millis),
+        rules.progress(millis),
+        rules.maxAggro(millis));
   }
 
   private CompletableFuture<Boolean> refresh(Player player) {
@@ -161,6 +168,7 @@ final class BeginnerProtection implements BeginnerStatus {
       var was = clock.enabled(id);
       clock.enabled(id, on, on && !afk.isAfk(id));
       if (was != on) changed(id);
+      if (on && !was) welcome(player);
     }
     result.complete(on);
   }
@@ -199,6 +207,7 @@ final class BeginnerProtection implements BeginnerStatus {
     pending.remove(id);
     phases.remove(id);
     minutes.remove(id);
+    welcomed.remove(id);
     return clock.reset(id);
   }
 
@@ -208,25 +217,47 @@ final class BeginnerProtection implements BeginnerStatus {
     clock.close();
   }
 
+  /** Greets a brand-new allowance once per server run; reconnects stay quiet. */
+  private void welcome(Player player) {
+    var id = player.getUniqueId();
+    if (clock.millis(id) >= WELCOME_WITHIN_MILLIS || !welcomed.add(id)) return;
+    player.sendMessage(
+        "Beginner's luck is on: wilderness mobs are much gentler for your first "
+            + rules.normalAfter().toHours()
+            + " active hours. /beginnersluck shows your progress.");
+  }
+
   private void advanced(UUID id, long millis) {
     if (stopped) return;
-    var phase =
-        millis >= rules.normalAfter().toMillis() ? 2 : millis >= rules.calmFor().toMillis() ? 1 : 0;
+    var phase = rules.milestone(millis);
     var previous = phases.put(id, phase);
     var minute = minutes.put(id, millis / 60_000);
     if (minute == null || minute != millis / 60_000) changed(id);
-    if (previous == null || previous >= phase) return;
+    if (previous == null || previous.compareTo(phase) >= 0) return;
+    var message = announcement(phase);
     context
         .scheduler()
         .runOnMainThread(() -> {
           var player = context.plugin().getServer().getPlayer(id);
-          if (player != null && !stopped)
-            player.sendMessage(
-                phase == 1
-                    ? "Beginner's luck: difficulty now rises gradually until "
-                        + rules.normalAfter().toHours()
-                        + " active hours. /beginnersluck shows your progress."
-                    : "Your beginner's luck has ended. Wilderness combat is now at normal difficulty.");
+          if (player != null && !stopped) player.sendMessage(message);
         });
+  }
+
+  /** What a player is told on reaching {@code phase}; the calm phase is announced by welcome. */
+  String announcement(Milestone phase) {
+    return switch (phase) {
+      case CALM -> throw new IllegalArgumentException("the calm phase is never reached later");
+      case EASING ->
+          "Beginner's luck: difficulty now rises gradually until "
+              + rules.normalAfter().toHours()
+              + " active hours. /beginnersluck shows your progress.";
+      case TWO_HOURS_LEFT ->
+          "About 2 active hours of beginner's luck left — mobs are nearly back to normal.";
+      case HALF_HOUR_LEFT ->
+          "Beginner's luck ends in about 30 active minutes, and survival NPCs will be able to"
+              + " fight you.";
+      case ENDED ->
+          "Your beginner's luck has ended. Wilderness combat is now at normal difficulty.";
+    };
   }
 }

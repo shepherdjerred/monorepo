@@ -55,7 +55,7 @@ Several survival bonuses stack to increase the skill XP you earn:
 - **Leveled mobs**: Higher-level monsters award bonus combat XP.
 - **Wilderness**: Practicing skills in unclaimed wilderness grants a bonus over claimed land.
 - **Track synergy**: Progressing a matching [Track](/progression/tracks/) boosts related skills—Mechanic boosts Mining, Repair, and Smelting; Spellcaster boosts Arcana and Alchemy; Shopkeeper boosts Trading, Salvage, and Fishing; Governor boosts Woodcutting, Herbalism, and Cooking.
-- **Beginner's Luck**: Players under beginner protection earn bonus XP on skills below level 50.
+- **Beginner's luck**: During [beginner's luck](/survival/beginners-luck/), skills below level 50 earn up to +25% XP. The bonus shrinks as beginner's luck winds down.
 
 ## Mob Arena, PvE isolation, and restrictions
 

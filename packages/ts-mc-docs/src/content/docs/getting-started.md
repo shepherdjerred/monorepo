@@ -51,6 +51,10 @@ Craft and place a chest for your supplies. New containers lock automatically; lo
 
 You now have a shelter, a checked claim, and a way back. If you die, `/graves` lists your graves; their protection expires, so [recover your belongings](/survival/graves/) promptly. For your first five deaths you also get a **Return to Death Point** item that takes you back to where you died for free.
 
+## Your first hours are safer
+
+For your first 12 hours of active play, [beginner's luck](/survival/beginners-luck/) makes wilderness monsters much gentler and keeps survival NPCs from fighting you. It fades out gradually, and chat warns you before it ends. Enter `/beginnersluck` to see how much is left.
+
 ## Keep exploring
 
 For a suggested way to keep playing, from skills and quests to tracks and minigames, see [how to play](/how-to-play/). Use `/spawn` to return to the windmill and meet the townsfolk. Anna offers a daily reward, and `/quests` opens your quest journal. For ideas, see [playing in a shared world](/survival/shared-world/). Ask in chat if you need help, use `/help` for commands, or contact staff with `/ticket <what happened>`. You can also join [Discord](/discord/).

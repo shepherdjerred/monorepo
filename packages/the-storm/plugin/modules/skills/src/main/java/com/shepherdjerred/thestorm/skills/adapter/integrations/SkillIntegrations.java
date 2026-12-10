@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.core.towns.TownDirectory;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
 import com.shepherdjerred.thestorm.mobs.app.BeginnerStatus;
+import com.shepherdjerred.thestorm.mobs.app.BeginnerXpBonus;
 import com.shepherdjerred.thestorm.mobs.app.MobLevels;
 import com.shepherdjerred.thestorm.quests.app.QuestHooks;
 import com.shepherdjerred.thestorm.rwf.app.RwfCareers;
@@ -46,6 +47,13 @@ public final class SkillIntegrations {
                 services.find(ArenaPresence.class)));
     runtime.addXpMultiplier(multipliers);
     services.provide(XpMultipliers.class, multipliers);
+    if (services.find(BeginnerStatus.class).isPresent()) {
+      services.provide(
+          BeginnerXpBonus.class,
+          new BeginnerXpBonus(
+              runtime.config().multipliers().beginnerBonus(),
+              XpMultipliers.BEGINNER_MAX_SKILL_LEVEL));
+    }
 
     var townRankings =
         new TownSkillRankings(
