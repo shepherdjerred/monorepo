@@ -989,7 +989,7 @@
         "datasource": "github-releases",
         "versioning": "semver"
       },
-      "value": "1.14.7"
+      "value": "1.14.8"
     },
     {
       "name": "siderolabs/installer-liskov",
@@ -1002,7 +1002,7 @@
         "versioning": "semver",
         "packageName": "metal-installer-secureboot/d953d04c966642907c1061252288cdc30189c2973f083de93355faac1e9d54cb"
       },
-      "value": "v1.14.7@sha256:da256665a44170bc93547b7dcff202062550a160a6d064578d7b338b6077bffb",
+      "value": "v1.14.8@sha256:a3e1ceb19c7d7d68187816abdc66c4f6e039af7d0a317dbb9fec6121568e4326",
       "component": true
     },
     {
@@ -1016,7 +1016,7 @@
         "versioning": "semver",
         "packageName": "metal-installer-secureboot/4560d31e3c529f9808e0898c2804d25be14201992fe2792abd4a09618e0d39a9"
       },
-      "value": "v1.14.7@sha256:6b98b590312ca65190373192c35c98a957631185b2fb387eacc8573af764d6a8",
+      "value": "v1.14.8@sha256:9c174a9a521e4a211456492acb2215286b934b728c1b2624f5e11631f2c58b1c",
       "component": true
     },
     {
