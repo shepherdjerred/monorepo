@@ -574,28 +574,28 @@ test("metrics serves Prometheus text before the SPA client fallback and shares c
       'flags_http_request_duration_seconds_count{service="flags",method="GET",route="/healthz",status="200"} 1',
     );
     expect(body).toContain(
-      'flags_http_requests_total{surface="management",route="deployments",status="401",service="flags"} 1',
+      'flags_http_requests_total{surface="management",api="rest",route="deployments",status="401",service="flags"} 1',
     );
     expect(body).toContain(
-      'flags_http_requests_total{surface="management",route="deployments",status="200",service="flags"} 1',
+      'flags_http_requests_total{surface="management",api="rest",route="deployments",status="200",service="flags"} 1',
     );
     expect(body).toContain(
-      'flags_http_requests_total{surface="management",route="evaluate",status="400",service="flags"} 1',
+      'flags_http_requests_total{surface="management",api="rest",route="evaluate",status="400",service="flags"} 1',
     );
     expect(body).toContain(
-      'flags_http_requests_total{surface="management",route="other",status="200",service="flags"} 1',
+      'flags_http_requests_total{surface="management",api="rest",route="other",status="200",service="flags"} 1',
     );
     expect(body).toContain(
-      'flags_http_requests_total{surface="evaluation",route="snapshot",status="200",service="flags"} 1',
+      'flags_http_requests_total{surface="evaluation",api="rest",route="snapshot",status="200",service="flags"} 1',
     );
     expect(body).toContain(
-      'flags_http_requests_total{surface="evaluation",route="snapshot",status="304",service="flags"} 1',
+      'flags_http_requests_total{surface="evaluation",api="rest",route="snapshot",status="304",service="flags"} 1',
     );
     expect(body).toContain(
-      'flags_http_requests_total{surface="evaluation",route="evaluate",status="200",service="flags"} 1',
+      'flags_http_requests_total{surface="evaluation",api="rest",route="evaluate",status="200",service="flags"} 1',
     );
     expect(body).toContain(
-      'flags_http_requests_total{surface="evaluation",route="other",status="404",service="flags"} 1',
+      'flags_http_requests_total{surface="evaluation",api="rest",route="other",status="404",service="flags"} 1',
     );
 
     const created = store.createMissing("scout/prod", [added], testActor);

@@ -5,8 +5,9 @@ the first-party `@shepherdjerred/flags` service. Load the repository
 `feature-flags` skill for rollout procedure.
 
 - Hosted workloads bootstrap with `FEATURE_FLAGS_MODE=flags`, `FLAGS_URL`, and
-  `FLAGS_DEPLOYMENT` (`<catalog>/<stage>`). Missing or malformed bootstrap
-  values fail at startup.
+  `FLAGS_DEPLOYMENT` (`<catalog>/<stage>`), plus the optional
+  `FLAGS_TRANSPORT` (`rest`, the default, or `trpc`). Missing or malformed
+  bootstrap values fail at startup. Never add a fallback between transports.
 - Direct flag evaluations treat a missing flag (`FLAG_NOT_FOUND`) on an active
   provider as an error (`FlagNotFoundError`), and `createFlagConfigSource`
   keeps undeclared or wrong-kind keys and missing `StaticProvider` overrides

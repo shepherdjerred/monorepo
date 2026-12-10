@@ -1,5 +1,8 @@
 export class SnapshotUnavailableError extends Error {}
 
+/** A Flags answer that breaks the snapshot contract; never availability. */
+export class SnapshotContractError extends Error {}
+
 export async function settleRefresh(
   task: Promise<unknown> | undefined,
 ): Promise<void> {

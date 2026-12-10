@@ -239,7 +239,7 @@ test("operator apply, history, metadata bases, machine retire and archive", asyn
     const rendered = await metrics.registry.metrics();
     for (const route of ["history", "metadata", "archive"]) {
       expect(rendered).toContain(
-        `surface="management",route="${route}",status="200",service="flags"`,
+        `surface="management",api="rest",route="${route}",status="200",service="flags"`,
       );
     }
   } finally {

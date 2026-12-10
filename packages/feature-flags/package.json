@@ -17,6 +17,8 @@
   },
   "dependencies": {
     "@openfeature/server-sdk": "^1.23.0",
+    "@trpc/client": "catalog:",
+    "@trpc/server": "catalog:",
     "zod": "^4.4.3"
   },
   "devDependencies": {

@@ -55,9 +55,3 @@ export const RetireBodySchema = z.strictObject({
   expectedRevision: z.number().int().nonnegative(),
   keys: KeyListSchema,
 });
-
-export const EvaluateBodySchema = z.strictObject({
-  deployment: z.string().min(1),
-  key: z.string().min(1),
-  context: z.record(z.string(), z.string()).optional(),
-});

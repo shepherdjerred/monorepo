@@ -5,10 +5,8 @@ import {
 } from "@shepherdjerred/feature-flags/index.ts";
 import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
 import { StaticProvider } from "@shepherdjerred/feature-flags/providers/static.ts";
-import {
-  FlagsProvider,
-  type FlagsFetcher,
-} from "@shepherdjerred/feature-flags/providers/flags.ts";
+import { FlagsProvider } from "@shepherdjerred/feature-flags/providers/flags.ts";
+import type { FlagsFetcher } from "@shepherdjerred/feature-flags/providers/snapshot-transport.ts";
 
 afterEach(async () => {
   await shutdownFeatureFlags();

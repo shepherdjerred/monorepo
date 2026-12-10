@@ -52,8 +52,9 @@ Do not make `@shepherdjerred/config` depend on the Flags provider;
 unbounded targeting keys or log sensitive values. A flag evaluation of `false`
 is an answer, not an outage.
 
-Flags evaluation (port `7361` in-cluster: `/v1/deployments/:catalog/:stage/snapshot`
-and `/v1/evaluate`) and management (port `7360`) use separate listeners and
+Flags evaluation (port `7361` in-cluster: `/v1/deployments/:catalog/:stage/snapshot`,
+`/v1/evaluate`, and their tRPC procedures at `/trpc`, read through
+`FLAGS_TRANSPORT`) and management (port `7360`) use separate listeners and
 NetworkPolicy ports. Evaluation is credentialless and rejects `Authorization`
 headers. Management writes require verified Tailscale operator identity or the
 brokered `FLAGS_MACHINE_TOKEN` (`flags-auth` in 1Password, resolved via

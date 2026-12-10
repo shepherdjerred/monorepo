@@ -129,13 +129,15 @@ function bearer(header: string | undefined): string | undefined {
 
 /**
  * Machine callers present the brokered token. Humans are the tailnet login
- * the trusted proxy inserts; a browser-supplied login header is ignored.
+ * the trusted proxy inserts; a browser-supplied login header is ignored. A
+ * request that presents neither and does not come through the trusted proxy
+ * is unnamed (`undefined`).
  */
-export async function authenticate(
+async function identify(
   request: Request,
   peerAddress: string | null,
   config: FlagsAuthConfig,
-): Promise<FlagsPrincipal | AuthFailure> {
+): Promise<FlagsPrincipal | AuthFailure | undefined> {
   const authorization = request.headers.get("authorization");
   if (authorization !== null) {
     const presented = bearer(authorization);
@@ -146,21 +148,15 @@ export async function authenticate(
       ? { status: 401, error: "invalid machine credential" }
       : { kind: "machine" };
   }
-  if (peerAddress === null) {
-    return { status: 401, error: "authenticated private ingress required" };
-  }
+  if (peerAddress === null) return undefined;
   const peer = canonicalPeer(peerAddress);
   const family = ipType(isIP(peer));
-  if (family === undefined) {
-    return { status: 401, error: "authenticated private ingress required" };
-  }
+  if (family === undefined) return undefined;
   const resolved = await resolveTrustedProxyBlockList(
     config.trustedProxyAddresses,
   );
   if ("status" in resolved) return resolved;
-  if (!resolved.check(peer, family)) {
-    return { status: 401, error: "authenticated private ingress required" };
-  }
+  if (!resolved.check(peer, family)) return undefined;
   const login = request.headers.get("tailscale-user-login");
   if (login === null || !config.operatorLogins.includes(login)) {
     return { status: 403, error: "operator identity is not authorized" };
@@ -180,20 +176,40 @@ export async function authenticate(
   return { kind: "human", login };
 }
 
+const INGRESS_REQUIRED: AuthFailure = {
+  status: 401,
+  error: "authenticated private ingress required",
+};
+
+/**
+ * `identify`, refusing an unnamed request with 401: the rule Flags shares
+ * with the consoles that reuse its operator check (Hub's proxy, Experiments).
+ */
+export async function authenticate(
+  request: Request,
+  peerAddress: string | null,
+  config: FlagsAuthConfig,
+): Promise<FlagsPrincipal | AuthFailure> {
+  return (await identify(request, peerAddress, config)) ?? INGRESS_REQUIRED;
+}
+
 /** The machine identity every `FLAGS_MACHINE_TOKEN` holder shares. */
 export const FLAGS_MACHINE_ID = "flags-machine-token";
 
 /**
  * Flags' trust rule as a console-server identity scheme, shared by the `/v1`
  * management routes and tRPC: the brokered machine token, or a tailnet
- * operator named by a verified ingress proxy. It never answers anonymous: a
- * request it cannot name is refused with the status `authenticate` chose. The
- * kit resolves identity lazily, so credentialless snapshot and evaluate reads
- * never reach it.
+ * operator named by a verified ingress proxy. A presented credential that
+ * fails, an unauthorized operator, or an unverifiable proxy is refused with
+ * the status `identify` chose. An unnamed request is anonymous: tRPC
+ * resolves identity for every call, and the credentialless
+ * `evaluation.snapshot` serves it, while every management route and procedure
+ * refuses it with 401 `authenticated private ingress required`.
  */
 export function flagsIdentity(config: FlagsAuthConfig): IdentityScheme {
   return async ({ request, peerAddress }) => {
-    const principal = await authenticate(request, peerAddress, config);
+    const principal = await identify(request, peerAddress, config);
+    if (principal === undefined) return;
     if ("status" in principal) {
       throw new IdentityRejectedError(principal.status, principal.error);
     }

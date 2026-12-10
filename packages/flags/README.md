@@ -19,9 +19,10 @@ logs one JSON line, and `GET /metrics` renders its registry. That registry
 carries `service="flags"`, the process metrics prefixed `flags_`,
 `flags_http_request_duration_seconds{method,route,status}` for every request on
 the primary listener (tRPC, the client build, `/v1`; `route` is the Hono route
-pattern), `flags_http_requests_total{surface,route,status}` for the `/v1` API on
-both listeners with bounded route labels, and gauges for stored deployments,
-revisions, and flag counts read on each scrape.
+pattern), `flags_http_requests_total{surface,api,route,status}` for the `/v1`
+API (`api="rest"`) and the evaluation procedures (`api="trpc"`, `route` is
+`snapshot` or `evaluate`) on both listeners with bounded route labels, and
+gauges for stored deployments, revisions, and flag counts read on each scrape.
 
 Credentialless routes reject an `Authorization` header:
 
@@ -32,12 +33,42 @@ Credentialless routes reject an `Authorization` header:
   variant flag is 400. `enabled: false` is a successful answer.
 
 When `FLAGS_EVALUATION_PORT` is set (`7361` in production), a second listener
-mounts only `/healthz`, `/v1/deployments/:catalog/:stage/snapshot`, and
-`/v1/evaluate`. It rejects any `Authorization` header on `/v1/*` with 401,
+mounts only `/healthz`, `/v1/deployments/:catalog/:stage/snapshot`,
+`/v1/evaluate`, and the [evaluation procedures](#evaluation-api-trpc) at
+`/trpc`. It rejects any `Authorization` header on `/v1/*` and `/trpc` with 401,
 never reads `Tailscale-User-Login`, and omits management routes and the
 operator UI so in-cluster consumer NetworkPolicies can open evaluation without
 exposing management. The primary `PORT` (`7360`) serves all routes, including
 tailnet evaluation, management, and the browser UI.
+
+### Evaluation API (tRPC)
+
+The snapshot and evaluate routes are also tRPC procedures, on the same
+handlers (`src/evaluation.ts`) and with the same credentialless rule. The
+router and its input schemas live in `@shepherdjerred/feature-flags`
+(`src/flags-evaluation-router.ts`), so the client package that calls it does
+not depend on this one.
+
+| Procedure             | Mirrors                       | Listeners      |
+| --------------------- | ----------------------------- | -------------- |
+| `evaluation.snapshot` | `GET …/snapshot`              | `7361`, `7360` |
+| `evaluation.evaluate` | `POST /v1/evaluate` (a query) | `7361`         |
+
+`evaluation.snapshot` takes `{ deployment: "catalog/stage", knownRevision? }`
+and returns `{ kind: "snapshot", deployment, revision, flags }`, or
+`{ kind: "not-modified", revision }` when `knownRevision` is current (REST's
+304). `evaluation.evaluate` takes the REST body and returns `{ enabled }`. An
+unknown deployment or a missing flag is `NOT_FOUND`, a variant flag is
+`BAD_REQUEST`, and a request carrying `Authorization` is `UNAUTHORIZED`, with
+the REST messages. Consumer reads on the evaluation listener count in `usage`
+as REST's do.
+
+The management listener serves `evaluation.snapshot` on its `/trpc` beside
+the management procedures for the Temporal repo worker, whose `FLAGS_URL` is
+`7360`. Its identity scheme answers an unnamed request (no credential, not
+from the trusted proxy) as anonymous rather than refusing it, so this one
+procedure can serve it; every management route and procedure still refuses it
+with 401 `authenticated private ingress required`.
 
 Management routes require the brokered `FLAGS_MACHINE_TOKEN` or a tailnet
 operator login (`FLAGS_OPERATOR_LOGINS`) inserted by the verified Tailscale
@@ -80,7 +111,7 @@ deployment or key is `NOT_FOUND`. A write the caller can act on is a result,
 not an error: `{ kind: "saved", revision }` (with `created` for
 `createMissing`), `{ kind: "conflict", revision, flags }`,
 `{ kind: "invalid", issues }`, or, for `retire`, `{ kind: "missing", keys }`.
-Snapshot and evaluate are not procedures; consumers read them over `/v1`.
+Snapshot and evaluate are the [evaluation procedures](#evaluation-api-trpc).
 
 ### REST callers
 
@@ -102,8 +133,15 @@ caller:
 `bun run check-flag-inventory` (`scripts/checks/check-flag-inventory.ts`, through
 `flags-reconcile.ts` and `flags-drift.ts` in `@shepherdjerred/feature-flags`)
 still calls `GET /v1/deployments/:catalog/:stage`, `POST …/apply` and
-`POST …/create-missing`. Snapshot and evaluate are read by every consumer and
-stay REST.
+`POST …/create-missing`.
+
+Every TypeScript consumer reads its snapshot through `FlagsProvider` in
+`@shepherdjerred/feature-flags`, over REST or tRPC as `FLAGS_TRANSPORT` says
+(default `rest`). The REST snapshot route is deleted once
+`flags_http_requests_total{api="rest",route="snapshot"}` is zero on both
+listeners across a full release of every consumer. `POST /v1/evaluate` keeps
+callers that stay on REST: the Java Storm client in `packages/the-storm`, and
+the `mc-harness` rollout recorder that proxies it.
 
 `apply` and `create-missing` validate every submitted flag before touching the
 database. A key absent from `managed-flag-inventory.json`, a type other than the
@@ -207,7 +245,8 @@ their deployments. Its schema is `FlagsUsageResponseSchema` in
   consumer fetched it since `since`. Snapshot reads on the primary port are
   tooling (`check-flag-inventory`, operators), so they are not counted.
 - `evaluations` has one entry per deployment and key answered by
-  `POST /v1/evaluate` on the evaluation listener (the Java Storm client). Only a
+  `POST /v1/evaluate` (the Java Storm client) or `evaluation.evaluate` on the
+  evaluation listener. Only a
   stored deployment's live key is recorded, and the tracker is capped, so
   unauthenticated requests cannot grow it.
 - Liveness is in memory: `since` is when the process started, and every
