@@ -21,6 +21,21 @@ test("survival melee requires both players to opt in", async ({
   secondBot,
   rcon,
 }) => {
+  const staging = "execute in minecraft:frontier positioned 620 200 630";
+  await rcon.command(`${staging} run minecraft:forceload add ~ ~ ~6 ~`);
+  try {
+    await waitUntil("Frontier sparring area loaded", async () =>
+      (await rcon.command(`${staging} if loaded ~6 ~ ~`)).includes(
+        "Test passed",
+      ),
+    );
+    await rcon.command(
+      `${staging} run minecraft:fill ~ ~-1 ~-1 ~6 ~-1 ~1 stone`,
+    );
+    await rcon.command(`${staging} run minecraft:fill ~ ~ ~-1 ~6 ~2 ~1 air`);
+  } finally {
+    await rcon.command(`${staging} run minecraft:forceload remove ~ ~ ~6 ~`);
+  }
   for (const [player, x] of [
     [bot, 622.5],
     [secondBot, 624.5],
@@ -31,11 +46,13 @@ test("survival melee requires both players to opt in", async ({
     );
     await rcon.command(`minecraft:gamemode survival ${player.username}`);
     await rcon.command(
-      `execute in minecraft:overworld run minecraft:tp ${player.username} ${x} -60 630.5`,
+      `execute in minecraft:frontier run minecraft:tp ${player.username} ${x} 200 630.5`,
     );
     await waitUntil(
       "wilderness arrival",
-      () => Math.abs(player.entity.position.x - x) < 0.1,
+      () =>
+        Math.abs(player.entity.position.x - x) < 0.1 &&
+        Math.abs(player.entity.position.y - 200) < 0.1,
     );
   }
   await waitUntil(
@@ -64,9 +81,12 @@ test("survival melee requires both players to opt in", async ({
   expect(await health(rcon, bot)).toBe(ownHealth);
 
   await optIn(secondBot);
-  attack(bot, secondBot);
   await waitUntil(
-    "mutually opted-in damage",
-    async () => (await health(rcon, secondBot)) < startingHealth,
+    "a mutually opted-in hit lands after the join protection expires",
+    async () => {
+      attack(bot, secondBot);
+      await bot.waitForTicks(10);
+      return (await health(rcon, secondBot)) < startingHealth;
+    },
   );
 });
