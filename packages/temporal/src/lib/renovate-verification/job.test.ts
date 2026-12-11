@@ -232,6 +232,24 @@ describe("Renovate native verification request", () => {
 });
 
 describe("Renovate native verification Job", () => {
+  test("declares matching requests and limits for every verifier container", () => {
+    const pod = renovateVerificationJobManifest(request, operationId).spec
+      ?.template.spec;
+    const containerResources = [
+      ...(pod?.initContainers ?? []),
+      ...(pod?.containers ?? []),
+    ].map(({ resources }) => resources);
+    const expected = [
+      { cpu: "2", memory: "2Gi" },
+      { cpu: "50m", memory: "32Mi" },
+      { cpu: "2", memory: "4Gi" },
+    ];
+    expect(containerResources.map((entry) => entry?.requests)).toEqual(
+      expected,
+    );
+    expect(containerResources.map((entry) => entry?.limits)).toEqual(expected);
+  });
+
   test("runs only once with separately mounted read-only verifier inputs", () => {
     const job = renovateVerificationJobManifest(request, operationId);
     const pod = job.spec?.template.spec;

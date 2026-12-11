@@ -46,9 +46,11 @@ export const RENOVATE_VERIFICATION_MOUNTS = {
     { name: "cache", mountPath: "/acquired-cache", readOnly: true },
   ],
 } as const;
+// Guaranteed Pods keep their declared requests through Pod admission, so the
+// Job and Pod validators can both require the same exact resource quantities.
 export const RENOVATE_VERIFICATION_RESOURCES = {
   fetch: {
-    requests: { cpu: "500m", memory: "256Mi" },
+    requests: { cpu: "2", memory: "2Gi" },
     limits: { cpu: "2", memory: "2Gi" },
   },
   seal: {
@@ -56,7 +58,7 @@ export const RENOVATE_VERIFICATION_RESOURCES = {
     limits: { cpu: "50m", memory: "32Mi" },
   },
   verify: {
-    requests: { cpu: "1", memory: "1Gi" },
+    requests: { cpu: "2", memory: "4Gi" },
     limits: { cpu: "2", memory: "4Gi" },
   },
 } as const;
