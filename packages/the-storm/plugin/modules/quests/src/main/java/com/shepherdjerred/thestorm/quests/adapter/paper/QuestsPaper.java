@@ -37,8 +37,7 @@ public final class QuestsPaper {
       NpcDialogs dialogs,
       NpcActions actions,
       NpcMarkers markers,
-      PlayerDirectory players,
-      ActiveSeasons seasons) {}
+      PlayerDirectory players) {}
 
   private final ModuleContext context;
   private final QuestsConfig config;
@@ -75,7 +74,7 @@ public final class QuestsPaper {
             context.hud().actionBars(),
             config.mainWorld(),
             Duration.ofSeconds(config.spawnedMobSeconds()),
-            ports.seasons()));
+            context.services().require(ActiveSeasons.class)));
   }
 
   /** The journal as a dialog (runtime dialogs are not in MockBukkit). */

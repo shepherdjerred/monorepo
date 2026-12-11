@@ -278,7 +278,11 @@ public final class ShopsPaper {
                 usage.preload(player.getUniqueId()), logger, "load catalog usage"));
     var seasons = services.require(ActiveSeasons.class);
     var catalogTrades =
-        new CatalogTrades(state.catalogs(), wiring, usage, config.catalogs().maxLots(), seasons);
+        new CatalogTrades(
+            state.catalogs(),
+            wiring,
+            usage,
+            new CatalogTrades.Limits(config.catalogs().maxLots(), seasons));
     // The seasonal calendar registers later and checks these events exist.
     seasons.reference("shops", catalogTrades.seasons());
     var dialogs =

@@ -86,7 +86,9 @@ final class CatalogTradesTest {
             return running.contains(eventId);
           }
         });
-    trades = new CatalogTrades(List.of(CATALOG, VIGIL), wiring, usage, 16, seasons);
+    trades =
+        new CatalogTrades(
+            List.of(CATALOG, VIGIL), wiring, usage, new CatalogTrades.Limits(16, seasons));
   }
 
   private TradeOutcome trade(CatalogEntry entry, Direction direction, int lots, Holdings items)
@@ -254,8 +256,9 @@ final class CatalogTradesTest {
             InstantSource.fixed(NOW),
             NOPLogger.NOP_LOGGER);
 
-    assertThatThrownBy(
-            () -> new CatalogTrades(List.of(CATALOG, CATALOG), wiring, usage, 1, seasons))
+    assertThatThrownBy(() ->
+            new CatalogTrades(
+                List.of(CATALOG, CATALOG), wiring, usage, new CatalogTrades.Limits(1, seasons)))
         .hasMessageContaining("exchange");
   }
 
