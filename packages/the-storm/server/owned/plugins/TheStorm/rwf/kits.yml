@@ -16,12 +16,12 @@
 # name an amplifier and delivered duration in ticks. category groups kits as
 # CLASSIC, RANGED or TACTICAL independently of the price tier.
 # Prices are Red Warfare credits; a kit is PURCHASE exactly when it has a price.
-# tier (BASIC, MID or
-# ADVANCED) follows the price and drives the weekly free rotation. icon and
-# iconTint are what the kit menu and the lobby alcove show it by; summary is
-# one to four lines of at most 40 characters, the alcove's label. A description
-# keeps Red Warfare's lines (a literal block, one line each) and its section-sign
-# colours; an empty item name is Red Warfare's bare colour title.
+# tier (BASIC up to 120, MID up to 210, ADVANCED above) follows the price and
+# drives the weekly free rotation. icon and iconTint are what the kit menu and
+# the lobby alcove show it by; summary is one to four lines of at most 40
+# characters, the alcove's label. A description keeps Red Warfare's lines (a
+# literal block, one line each) and its section-sign colours; an empty item
+# name is Red Warfare's bare colour title.
 kits:
   - id: trooper
     name: Trooper
@@ -70,7 +70,7 @@ kits:
     name: Berserker
     description: >-
       An offensive kit with a powerful axe and low armor. Its damage increases by half a heart every kill as it works up a bloodlust.
-    price: 400
+    price: 240
     tier: ADVANCED
     category: CLASSIC
     availability: PURCHASE
@@ -112,7 +112,7 @@ kits:
     name: Demolitions
     description: >-
       A kit equipped with a flaming sword and two landmines which it can set. When triggered by an enemy, they will explode, dealing severe damage! Additionally, it can fuse and defuse bombs twice as fast!
-    price: 300
+    price: 180
     tier: MID
     category: CLASSIC
     availability: PURCHASE
@@ -179,7 +179,7 @@ kits:
     name: Dwarf
     description: >-
       A defensive kit that gains power by sneaking. As it levels up, it gets stronger and stronger, but there is a cost. The more powerful a dwarf is, the slower it gets. When not sneaking, it will lose power at the same rate as it gained, with a much higher cost for sprinting.
-    price: 500
+    price: 300
     tier: ADVANCED
     category: CLASSIC
     availability: PURCHASE
@@ -214,7 +214,7 @@ kits:
     name: Explosive
     description: >-
       An offensive kit equipped with RPGs and grenades. When launched, RPGs will soar through the air until they make contact, then explode. Beware, because explosives can be damaged by their own RPGs. Grenades will explode a short time after being thrown. Though they can't be thrown as far or deal as much damage, you will get more over time and can throw multiple at once.
-    price: 150
+    price: 90
     tier: BASIC
     category: CLASSIC
     availability: PURCHASE
@@ -283,7 +283,7 @@ kits:
     name: Ghost
     description: >-
       This kit is invisible and can sneak around unseen by the enemy, but its invisibility is not perfect. Held items, sprint particles, flames, and arrows will all reveal a ghost's presence. While it has no armor, it is given enderpearls to help travel around and make hasty escapes.
-    price: 150
+    price: 90
     tier: BASIC
     category: CLASSIC
     availability: PURCHASE
@@ -328,7 +328,7 @@ kits:
       Juggernauts however will still suffer from the damage it would normally take from other sources, such as fall.
       Additionally, due to its heavy armor, it's hard to knock a juggernaut back.
       This comes at great cost to its mobility, as it cannot sprint.
-    price: 350
+    price: 210
     tier: MID
     category: CLASSIC
     availability: PURCHASE
@@ -487,7 +487,7 @@ kits:
     name: Pyro
     description: >-
       A master of fire, this kit is given a flaming bow and sword, and fire resistant leather armor.
-    price: 200
+    price: 120
     tier: BASIC
     category: RANGED
     availability: PURCHASE
@@ -698,7 +698,7 @@ kits:
     name: Spy
     description: >-
       A sneaky kit that always looks like the team of the view. He looks like a trooper!
-    price: 250
+    price: 150
     tier: MID
     category: CLASSIC
     availability: PURCHASE
@@ -802,7 +802,7 @@ kits:
     name: Vampire
     description: >-
       A kit that must pick its early kills carefully, as it only starts with 8 hearts. However, every kill grants it a vital reward of 2 hearts, with a maximum of 20.
-    price: 300
+    price: 180
     tier: MID
     category: CLASSIC
     availability: PURCHASE
@@ -844,7 +844,7 @@ kits:
     name: Venom
     description: >-
       An offensive kit that excels at hit and runs. Its blade is coated in deadly poison and paralyzer, making every hit it lands poison its foe and slow them down!
-    price: 400
+    price: 240
     tier: ADVANCED
     category: CLASSIC
     availability: PURCHASE
@@ -890,7 +890,7 @@ kits:
     name: Warper
     description: >-
       A supportive kit, it has the ability to warp a group of enemies to where it was standing 10 seconds ago, making it useful against an otherwise strong defense.
-    price: 250
+    price: 150
     tier: MID
     category: TACTICAL
     availability: PURCHASE
@@ -942,7 +942,7 @@ kits:
       The ninja starts with enderpearls and can sprint about the map with a speed boost
       He is known as one who can outrun the stronger warriors
       With fall protection, he's not afraid of heights!
-    price: 200
+    price: 120
     tier: BASIC
     category: CLASSIC
     availability: PURCHASE
@@ -996,7 +996,7 @@ kits:
     description: |-
       Master of ice and frost, this special guy can freeze the hands of your enemies for 10 seconds!
       When frozen, your enemies cannot switch items or use their offhand!
-    price: 150
+    price: 90
     tier: BASIC
     category: CLASSIC
     availability: PURCHASE
@@ -1048,7 +1048,7 @@ kits:
       A stealth fighter kit which gains the nametag and nametag color of any enemy slain nearby.
       Much like an adaptive Spy.
       Every kill they are defenseless for 3 seconds.
-    price: 300
+    price: 180
     tier: MID
     category: CLASSIC
     availability: PURCHASE
@@ -1085,7 +1085,7 @@ kits:
       A kit that is extremely similar to what Ghost is, however this kit functions differently!
 
       Inferior to a normal ghost, wraith has no enderpearls or sword but instead must make do with a bow with power II!
-    price: 200
+    price: 120
     tier: BASIC
     category: RANGED
     availability: PURCHASE
@@ -1119,7 +1119,7 @@ kits:
     name: Bleeder
     description: >-
       One of the most feared kits, the bleeder can permanently destroy the health of his foes with every blow
-    price: 400
+    price: 240
     tier: ADVANCED
     category: CLASSIC
     availability: PURCHASE
@@ -1171,7 +1171,7 @@ kits:
     name: Equality
     description: >-
       You will always take 3 damage, you will always deal 3 damage. You were born equal and you will die equal.
-    price: 350
+    price: 210
     tier: MID
     category: CLASSIC
     availability: PURCHASE
@@ -1221,7 +1221,7 @@ kits:
     name: Inertia
     description: >-
       An unstoppable force that can be as much danger to itself as it is to others. Damage increases as you run, sharp turns negate this and running into a wall can be quite painful.
-    price: 350
+    price: 210
     tier: MID
     category: CLASSIC
     availability: PURCHASE
@@ -1279,7 +1279,7 @@ kits:
     name: Sacrificial
     description: >-
       This kit will lets the user sacrifice their health in place of one of their allies. When being sacrificed for, the ally will transfer all damage taken to the sacrificial, who must consume their every replenishing steak to survive. Be cautious, for the sacrificial will take 5x more damage when directly attacked!
-    price: 500
+    price: 300
     tier: ADVANCED
     category: TACTICAL
     availability: PURCHASE
@@ -1352,7 +1352,7 @@ kits:
     name: Sapper
     description: >-
       A bomb disposal expert. Its fuse defuses three seconds faster, and its training means explosions only do it half the harm they do to anyone else.
-    price: 150
+    price: 90
     tier: BASIC
     category: TACTICAL
     availability: PURCHASE
@@ -1397,7 +1397,7 @@ kits:
     name: Saboteur
     description: >-
       A quiet bomber. Its fuse arms three seconds faster, and while its team arms a bomb the enemy cannot see how far along the fuse is until there are ten seconds left.
-    price: 200
+    price: 120
     tier: BASIC
     category: TACTICAL
     availability: PURCHASE
@@ -1447,7 +1447,7 @@ kits:
     name: Spotter
     description: >-
       A scout who marks targets. Looking through its spyglass makes every enemy in sight within 60 blocks glow for its team for six seconds.
-    price: 250
+    price: 150
     tier: MID
     category: TACTICAL
     availability: PURCHASE
@@ -1502,7 +1502,7 @@ kits:
     name: Grappler
     description: >-
       A climber with a grappling hook. Cast it and reel in to be pulled to the hook, then land without fall damage.
-    price: 300
+    price: 180
     tier: MID
     category: TACTICAL
     availability: PURCHASE
@@ -1562,7 +1562,7 @@ kits:
     name: Bannerman
     description: >-
       A rallying point for its team. It plants a banner that gives nearby allies Regeneration until the enemy tears it down.
-    price: 300
+    price: 180
     tier: MID
     category: TACTICAL
     availability: PURCHASE
@@ -1612,7 +1612,7 @@ kits:
     name: Engineer
     description: >-
       A builder of cover. It raises a short-lived barricade wherever it looks, though never right beside a bomb.
-    price: 400
+    price: 240
     tier: ADVANCED
     category: TACTICAL
     availability: PURCHASE
@@ -1662,7 +1662,7 @@ kits:
     name: Tracker
     description: >-
       A hunter that reads the ground. It sees the footprints enemies left in the last eight seconds, and its first hit on someone marks them on its team's compasses.
-    price: 400
+    price: 240
     tier: ADVANCED
     category: RANGED
     availability: PURCHASE
@@ -1718,7 +1718,7 @@ kits:
     name: Decoy
     description: >-
       A trickster. It sends a running copy of itself the way it looks and turns invisible while the enemy chases the copy.
-    price: 450
+    price: 270
     tier: ADVANCED
     category: TACTICAL
     availability: PURCHASE
@@ -1767,7 +1767,7 @@ kits:
   - id: duelist
     name: Duelist
     description: "Iron sword and chainmail; isolated melee hits add 1.5 damage before armour when nobody else stands within 6 blocks of the victim."
-    price: 250
+    price: 150
     tier: MID
     category: CLASSIC
     availability: PURCHASE
@@ -1816,7 +1816,7 @@ kits:
   - id: knight
     name: Knight
     description: "Raise your shield just before a hit: blocking within 0.4 seconds primes a counterstrike adding 2 damage for 3 seconds, once every 12 seconds."
-    price: 300
+    price: 180
     tier: MID
     category: CLASSIC
     availability: PURCHASE
@@ -1873,7 +1873,7 @@ kits:
   - id: ravager
     name: Ravager
     description: "An axe fighter with two golden apples; striking a raised enemy shield disables it for 3 seconds, once every 12 seconds."
-    price: 200
+    price: 120
     tier: BASIC
     category: CLASSIC
     availability: PURCHASE
@@ -1930,7 +1930,7 @@ kits:
   - id: acrobat
     name: Acrobat
     description: "Right-click your feather while airborne to jump again. One extra jump per landing and an 8-second recharge; light armour and Feather Falling II."
-    price: 250
+    price: 150
     tier: MID
     category: CLASSIC
     availability: PURCHASE
@@ -1987,7 +1987,7 @@ kits:
   - id: alchemist
     name: Alchemist
     description: "Three finite flasks weaken and slow enemies within 3 blocks for 5 seconds; allies are safe. Wait 10 seconds between throws."
-    price: 300
+    price: 180
     tier: MID
     category: CLASSIC
     availability: PURCHASE
@@ -2048,7 +2048,7 @@ kits:
   - id: scavenger
     name: Scavenger
     description: "Your first three credited kills leave salvage for you alone. Collect it within 10 seconds to heal 4 health and receive 8 arrows."
-    price: 200
+    price: 120
     tier: BASIC
     category: CLASSIC
     availability: PURCHASE
@@ -2097,7 +2097,7 @@ kits:
   - id: arbalist
     name: Arbalist
     description: "A precise crossbow with Quick Charge II and Piercing II, 48 finite arrows, a stone sword and archer armour."
-    price: 250
+    price: 150
     tier: MID
     category: RANGED
     availability: PURCHASE
@@ -2162,7 +2162,7 @@ kits:
   - id: volley
     name: Volley
     description: "A spread crossbow with Multishot I and Quick Charge I, 36 finite arrows, a wooden sword and light armour."
-    price: 250
+    price: 150
     tier: MID
     category: RANGED
     availability: PURCHASE
@@ -2227,7 +2227,7 @@ kits:
   - id: marksman
     name: Marksman
     description: "An Infinity and Power I bow rewards fully drawn shots travelling at least 24 blocks with 2 extra raw damage, once every 8 seconds."
-    price: 350
+    price: 210
     tier: MID
     category: RANGED
     availability: PURCHASE
@@ -2300,7 +2300,7 @@ kits:
   - id: windrunner
     name: Windrunner
     description: "A copper spear and Infinity bow with four finite wind charges for positioning; light armour keeps the loadout mobile."
-    price: 300
+    price: 180
     tier: MID
     category: RANGED
     availability: PURCHASE
@@ -2373,7 +2373,7 @@ kits:
   - id: harpooner
     name: Harpooner
     description: "Throw a Loyalty III trident and wait for its return. A stone sword and archer armour cover the recovery; no Riptide or Channeling."
-    price: 300
+    price: 180
     tier: MID
     category: RANGED
     availability: PURCHASE
@@ -2430,7 +2430,7 @@ kits:
   - id: fletcher
     name: Fletcher
     description: "A Power I bow with 24 ordinary arrows and eight finite arrows that slow enemies for 3 seconds. Select the tipped stack in your offhand to prioritise it."
-    price: 300
+    price: 180
     tier: MID
     category: RANGED
     availability: PURCHASE
@@ -2503,7 +2503,7 @@ kits:
   - id: lancer
     name: Lancer
     description: "An iron spear and shield with chainmail. Use native spear reach, timed jabs and kinetic charge attacks to control a lane."
-    price: 300
+    price: 180
     tier: MID
     category: TACTICAL
     availability: PURCHASE
@@ -2560,7 +2560,7 @@ kits:
   - id: maceguard
     name: Maceguard
     description: "A native mace with three finite wind charges and light armour with Feather Falling II. Smash damage and landing reset follow the native weapon rules."
-    price: 400
+    price: 240
     tier: ADVANCED
     category: TACTICAL
     availability: PURCHASE
@@ -2617,7 +2617,7 @@ kits:
   - id: quartermaster
     name: Quartermaster
     description: "Three supply bundles give living allies within 6 blocks 8 arrows and Absorption I for 4 seconds. Excludes yourself; 20-second recharge."
-    price: 250
+    price: 150
     tier: MID
     category: TACTICAL
     availability: PURCHASE
@@ -2674,7 +2674,7 @@ kits:
   - id: warden
     name: Warden
     description: "Deploy a listening post for 30 seconds. It reports approximate directions of nearby enemy sounds within 12 blocks, at most once every 3 seconds; 35-second recharge."
-    price: 350
+    price: 210
     tier: MID
     category: TACTICAL
     availability: PURCHASE
@@ -2731,7 +2731,7 @@ kits:
   - id: smokescreen
     name: Smokescreen
     description: "Create a smoke field of radius 4 for 6 seconds, blocking human and bot vision while sounds and projectiles still pass. Recharges in 30 seconds."
-    price: 400
+    price: 240
     tier: ADVANCED
     category: TACTICAL
     availability: PURCHASE
@@ -2788,7 +2788,7 @@ kits:
   - id: tactician
     name: Tactician
     description: "Hold still for a 1.2-second horn windup to grant nearby allies within 8 blocks Speed I and Resistance I for 6 seconds. Excludes self, never stacks; 40-second recharge."
-    price: 300
+    price: 180
     tier: MID
     category: TACTICAL
     availability: PURCHASE

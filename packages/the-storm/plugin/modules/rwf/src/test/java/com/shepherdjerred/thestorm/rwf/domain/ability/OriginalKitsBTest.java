@@ -95,14 +95,15 @@ final class OriginalKitsBTest {
 
   @Test
   void kitsCarryTheOriginalItemsPricesAndWords() {
-    assertThat(KitBook.DWARF.price()).isEqualTo(500);
-    assertThat(KitBook.DEMOLITIONS.price()).isEqualTo(300);
-    assertThat(KitBook.EXPLOSIVE.price()).isEqualTo(150);
-    assertThat(KitBook.GHOST.price()).isEqualTo(150);
-    assertThat(KitBook.WRAITH.price()).isEqualTo(200);
-    assertThat(KitBook.SPY.price()).isEqualTo(250);
-    assertThat(KitBook.SKINNER.price()).isEqualTo(300);
-    assertThat(KitBook.SACRIFICIAL.price()).isEqualTo(500);
+    // Three fifths of Red Warfare's prices, rounded to ten.
+    assertThat(KitBook.DWARF.price()).isEqualTo(300);
+    assertThat(KitBook.DEMOLITIONS.price()).isEqualTo(180);
+    assertThat(KitBook.EXPLOSIVE.price()).isEqualTo(90);
+    assertThat(KitBook.GHOST.price()).isEqualTo(90);
+    assertThat(KitBook.WRAITH.price()).isEqualTo(120);
+    assertThat(KitBook.SPY.price()).isEqualTo(150);
+    assertThat(KitBook.SKINNER.price()).isEqualTo(180);
+    assertThat(KitBook.SACRIFICIAL.price()).isEqualTo(300);
     assertThat(KitBook.TELEPORTER.price()).isZero();
 
     assertThat(KitBook.SPY.description())

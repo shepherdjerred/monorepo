@@ -316,7 +316,8 @@ final class OriginalKitsATest {
                   KitBook.BLEEDER.price(),
                   KitBook.FROST.price(),
                   KitBook.WARPER.price()))
-          .containsExactly(0, 0, 0, 0, 200, 200, 400, 350, 400, 350, 300, 400, 150, 250);
+          // Three fifths of Red Warfare's 200, 200, 400, 350, 400, 350, 300, 400, 150 and 250.
+          .containsExactly(0, 0, 0, 0, 120, 120, 240, 210, 240, 210, 180, 240, 90, 150);
       assertThat(
               List.of(
                   KitBook.TROOPER.menu().icon(),

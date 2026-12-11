@@ -15,7 +15,7 @@ public final class ExpansionKits {
               "duelist",
               "Duelist",
               "Iron sword and chainmail; isolated melee hits add 1.5 damage before armour when nobody else stands within 6 blocks of the victim.",
-              250,
+              150,
               KitCategory.CLASSIC),
           new Gear(
               List.of(ItemSpec.of("IRON_SWORD")),
@@ -38,7 +38,7 @@ public final class ExpansionKits {
               "knight",
               "Knight",
               "Raise your shield just before a hit: blocking within 0.4 seconds primes a counterstrike adding 2 damage for 3 seconds, once every 12 seconds.",
-              300,
+              180,
               KitCategory.CLASSIC),
           new Gear(
               List.of(ItemSpec.of("IRON_SWORD"), ItemSpec.of("SHIELD")),
@@ -61,7 +61,7 @@ public final class ExpansionKits {
               "ravager",
               "Ravager",
               "An axe fighter with two golden apples; striking a raised enemy shield disables it for 3 seconds, once every 12 seconds.",
-              200,
+              120,
               KitCategory.CLASSIC),
           new Gear(
               List.of(ItemSpec.of("IRON_AXE"), ItemSpec.of("GOLDEN_APPLE", 2)),
@@ -84,7 +84,7 @@ public final class ExpansionKits {
               "acrobat",
               "Acrobat",
               "Right-click your feather while airborne to jump again. One extra jump per landing and an 8-second recharge; light armour and Feather Falling II.",
-              250,
+              150,
               KitCategory.CLASSIC),
           new Gear(
               List.of(ItemSpec.of("STONE_SWORD"), ItemSpec.of("FEATHER")),
@@ -107,7 +107,7 @@ public final class ExpansionKits {
               "alchemist",
               "Alchemist",
               "Three finite flasks weaken and slow enemies within 3 blocks for 5 seconds; allies are safe. Wait 10 seconds between throws.",
-              300,
+              180,
               KitCategory.CLASSIC),
           new Gear(
               List.of(
@@ -135,7 +135,7 @@ public final class ExpansionKits {
               "scavenger",
               "Scavenger",
               "Your first three credited kills leave salvage for you alone. Collect it within 10 seconds to heal 4 health and receive 8 arrows.",
-              200,
+              120,
               KitCategory.CLASSIC),
           new Gear(
               List.of(ItemSpec.of("IRON_SWORD")),
@@ -158,7 +158,7 @@ public final class ExpansionKits {
               "arbalist",
               "Arbalist",
               "A precise crossbow with Quick Charge II and Piercing II, 48 finite arrows, a stone sword and archer armour.",
-              250,
+              150,
               KitCategory.RANGED),
           new Gear(
               List.of(
@@ -184,7 +184,7 @@ public final class ExpansionKits {
               "volley",
               "Volley",
               "A spread crossbow with Multishot I and Quick Charge I, 36 finite arrows, a wooden sword and light armour.",
-              250,
+              150,
               KitCategory.RANGED),
           new Gear(
               List.of(
@@ -210,7 +210,7 @@ public final class ExpansionKits {
               "marksman",
               "Marksman",
               "An Infinity and Power I bow rewards fully drawn shots travelling at least 24 blocks with 2 extra raw damage, once every 8 seconds.",
-              350,
+              210,
               KitCategory.RANGED),
           new Gear(
               List.of(
@@ -237,7 +237,7 @@ public final class ExpansionKits {
               "windrunner",
               "Windrunner",
               "A copper spear and Infinity bow with four finite wind charges for positioning; light armour keeps the loadout mobile.",
-              300,
+              180,
               KitCategory.RANGED),
           new Gear(
               List.of(
@@ -261,7 +261,7 @@ public final class ExpansionKits {
               "harpooner",
               "Harpooner",
               "Throw a Loyalty III trident and wait for its return. A stone sword and archer armour cover the recovery; no Riptide or Channeling.",
-              300,
+              180,
               KitCategory.RANGED),
           new Gear(
               List.of(ItemSpec.of("STONE_SWORD"), ItemSpec.of("TRIDENT").enchanted("loyalty", 3)),
@@ -284,7 +284,7 @@ public final class ExpansionKits {
               "fletcher",
               "Fletcher",
               "A Power I bow with 24 ordinary arrows and eight finite arrows that slow enemies for 3 seconds. Select the tipped stack in your offhand to prioritise it.",
-              300,
+              180,
               KitCategory.RANGED),
           new Gear(
               List.of(
@@ -311,7 +311,7 @@ public final class ExpansionKits {
               "lancer",
               "Lancer",
               "An iron spear and shield with chainmail. Use native spear reach, timed jabs and kinetic charge attacks to control a lane.",
-              300,
+              180,
               KitCategory.TACTICAL),
           new Gear(
               List.of(ItemSpec.of("IRON_SPEAR"), ItemSpec.of("SHIELD")),
@@ -334,7 +334,7 @@ public final class ExpansionKits {
               "maceguard",
               "Maceguard",
               "A native mace with three finite wind charges and light armour with Feather Falling II. Smash damage and landing reset follow the native weapon rules.",
-              400,
+              240,
               KitCategory.TACTICAL),
           new Gear(
               List.of(ItemSpec.of("MACE"), ItemSpec.of("WIND_CHARGE", 3)),
@@ -357,7 +357,7 @@ public final class ExpansionKits {
               "quartermaster",
               "Quartermaster",
               "Three supply bundles give living allies within 6 blocks 8 arrows and Absorption I for 4 seconds. Excludes yourself; 20-second recharge.",
-              250,
+              150,
               KitCategory.TACTICAL),
           new Gear(
               List.of(ItemSpec.of("STONE_SWORD"), ItemSpec.of("BUNDLE", 3)),
@@ -380,7 +380,7 @@ public final class ExpansionKits {
               "warden",
               "Warden",
               "Deploy a listening post for 30 seconds. It reports approximate directions of nearby enemy sounds within 12 blocks, at most once every 3 seconds; 35-second recharge.",
-              350,
+              210,
               KitCategory.TACTICAL),
           new Gear(
               List.of(ItemSpec.of("IRON_SWORD"), ItemSpec.of("CALIBRATED_SCULK_SENSOR")),
@@ -403,7 +403,7 @@ public final class ExpansionKits {
               "smokescreen",
               "Smokescreen",
               "Create a smoke field of radius 4 for 6 seconds, blocking human and bot vision while sounds and projectiles still pass. Recharges in 30 seconds.",
-              400,
+              240,
               KitCategory.TACTICAL),
           new Gear(
               List.of(ItemSpec.of("STONE_SWORD"), ItemSpec.of("GRAY_DYE")),
@@ -426,7 +426,7 @@ public final class ExpansionKits {
               "tactician",
               "Tactician",
               "Hold still for a 1.2-second horn windup to grant nearby allies within 8 blocks Speed I and Resistance I for 6 seconds. Excludes self, never stacks; 40-second recharge.",
-              300,
+              180,
               KitCategory.TACTICAL),
           new Gear(
               List.of(ItemSpec.of("IRON_SWORD"), ItemSpec.of("GOAT_HORN")),
@@ -470,10 +470,7 @@ public final class ExpansionKits {
   private record Gear(List<ItemSpec> hotbar, List<ItemSpec> armor, Optional<String> ability) {}
 
   private static KitSpec kit(Offer offer, Gear gear, KitSpec.Menu menu) {
-    var tier =
-        offer.price() <= 200
-            ? KitTier.BASIC
-            : offer.price() <= 350 ? KitTier.MID : KitTier.ADVANCED;
+    var tier = KitTier.forPrice(offer.price());
     return new KitSpec(
         offer.id(),
         offer.name(),

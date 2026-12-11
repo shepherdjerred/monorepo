@@ -527,9 +527,10 @@ async function paysOnlyTheHuman(
   );
   const lasted = (times?.ended_at ?? 0) - (times?.started_at ?? 0);
   const won = outcome.winner === outcome.team;
-  const share = 0.25 + 0.75 * (1 / match.target);
-  const owed = lasted >= 60_000 ? Math.round((won ? 3 : 1) * share) : 0;
   const [row] = settled.players;
+  const share = 0.6 + 0.4 * (1 / match.target);
+  const total = (won ? 10 : 4) + Math.min(row?.kills ?? 0, 5);
+  const owed = lasted >= 60_000 ? Math.round(total * share) : 0;
   expect(row?.result).toBe(won ? "WIN" : "LOSE");
   expect(row?.credits_owed).toBe(owed);
   expect(row?.payout_status).toBe(owed > 0 ? "PAID" : "NONE");

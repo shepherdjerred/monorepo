@@ -5,6 +5,7 @@
 package com.shepherdjerred.thestorm.rwf.domain.match;
 
 import com.shepherdjerred.thestorm.rwf.domain.kit.KitPool;
+import com.shepherdjerred.thestorm.rwf.domain.reward.Payout;
 import java.time.Duration;
 
 /**
@@ -16,7 +17,7 @@ import java.time.Duration;
  * @param countdown from enough players to going live
  * @param relaxEvery every this long of waiting takes one off the player requirement
  * @param endLinger how long the end screen lasts before the arena resets
- * @param minimumRewardLength matches shorter than this pay nobody
+ * @param rewards what a match pays, and the shortest match that pays at all
  * @param voteLead how long before the countdown ends the map vote closes, so the chosen map can
  *     load while it finishes
  * @param previewLength how long members fly over the chosen map before the teams are dealt; zero
@@ -33,14 +34,17 @@ public record MatchSettings(
     Duration countdown,
     Duration relaxEvery,
     Duration endLinger,
-    Duration minimumRewardLength,
+    Payout rewards,
     Duration voteLead,
     Duration previewLength,
     Duration freezeLength,
     boolean carryOver,
     KitPool kitPool) {
 
-  /** Red Warfare's Search and Destroy server: 4 wanted, 2 at least, 60 at most, 90 s countdown. */
+  /**
+   * Red Warfare's Search and Destroy server: 4 wanted, 2 at least, 60 at most, 90 s countdown, and
+   * its own credit rates.
+   */
   public static final MatchSettings RED_WARFARE =
       new MatchSettings(
           4,
@@ -49,7 +53,7 @@ public record MatchSettings(
           Duration.ofSeconds(90),
           Duration.ofSeconds(15),
           Duration.ofSeconds(15),
-          Duration.ofMinutes(1),
+          Payout.RED_WARFARE,
           Duration.ofSeconds(20),
           Duration.ofSeconds(10),
           Duration.ofSeconds(5),
@@ -58,6 +62,7 @@ public record MatchSettings(
 
   public MatchSettings {
     java.util.Objects.requireNonNull(kitPool);
+    java.util.Objects.requireNonNull(rewards);
     if (absoluteMinPlayers < 1 || minPlayers < absoluteMinPlayers || maxPlayers < minPlayers) {
       throw new IllegalArgumentException("need 1 <= absoluteMin <= min <= max players");
     }
@@ -66,7 +71,6 @@ public record MatchSettings(
         || relaxEvery.isNegative()
         || relaxEvery.isZero()
         || endLinger.isNegative()
-        || minimumRewardLength.isNegative()
         || voteLead.isNegative()
         || previewLength.isNegative()
         || freezeLength.isNegative()) {
@@ -93,7 +97,7 @@ public record MatchSettings(
         countdown,
         relaxEvery,
         endLinger,
-        minimumRewardLength,
+        rewards,
         voteLead,
         previewLength,
         freezeLength,
@@ -111,7 +115,7 @@ public record MatchSettings(
         countdown,
         relaxEvery,
         endLinger,
-        minimumRewardLength,
+        rewards,
         newVoteLead,
         newPreview,
         newFreeze,
@@ -127,7 +131,7 @@ public record MatchSettings(
         countdown,
         relaxEvery,
         endLinger,
-        minimumRewardLength,
+        rewards,
         voteLead,
         previewLength,
         freezeLength,

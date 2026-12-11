@@ -1792,8 +1792,9 @@ Configuration and content live under `server/owned/plugins/TheStorm`:
   countdown, the 30 s no-humans abort, the 20 s `voteLead` the map vote closes
   before the countdown ends, the 30 s `previewLength` and the 5 s
   `freezeLength`), the ported rule constants pinned to the code, rewards in
-  Red Warfare credits (3 win / 1 lose scaled by the human share, the 2-credit
-  AFK penalty, the minimum match length; no daily cap), recording, the
+  Red Warfare credits (10 win / 4 lose plus 1 a kill up to 5, scaled by the
+  human share down to the 0.6 `botFloor`, the 2-credit AFK penalty, the
+  minimum match length; no daily cap), recording, the
   load-test switch and `quarantine`: the maps kept out of the rotation, each
   with its reason (Saigon and Wonderland, whose conversion found a bomb no
   team can reach). Quarantined maps still ship and are verified; no match is
@@ -3436,9 +3437,11 @@ authored-only ticks, pending startup, flag outages, load rejections and inferenc
 deadline, lifecycle and batch counters. The flag change does not publish or
 install an artifact.
 
-Payouts are Red Warfare credits (the economy's `rwf_credits`), at the
-original scale: 3 for a win and 1 for a loss, scaled by the human share of the
-roster, for any match at least `minMatchLength` long. There is no daily cap:
+Payouts are Red Warfare credits (the economy's `rwf_credits`) at the rates in
+`rwf.yml`'s `rewards` (`domain/reward/Payout`): 10 for a win and 4 for a
+loss, plus 1 for each kill up to 5, the total scaled by the human share of the
+roster between `botFloor` (0.6) and 1, for any match at least
+`minMatchLength` long. Red Warfare itself paid 3 and 1 and nothing per kill. There is no daily cap:
 it protected the crystal economy, and credits are a separate currency. A
 suicide or a quit (a disconnect or `/rwf leave`) while the match is live
 forfeits the reward. Red Warfare's AFK rule applies: every combatant is AFK

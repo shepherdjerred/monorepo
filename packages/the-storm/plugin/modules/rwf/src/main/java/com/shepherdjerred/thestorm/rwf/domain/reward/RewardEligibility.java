@@ -15,9 +15,9 @@ import java.util.Optional;
  * Who is paid, or charged, after a match. A combatant counts when they are human, were there when
  * the match went live, stayed until they died or it ended, did not forfeit (a suicide or a quit
  * while it was live), and the match lasted at least {@code minimumLength}. Of those, anyone AFK for
- * the whole match loses {@link Payout#AFK_PENALTY} credits and earns nothing, as in Red Warfare;
- * winners get {@link Payout#WIN} and everyone else {@link Payout#LOSE}, each scaled by the roster's
- * human share.
+ * the whole match loses {@link Payout#afkPenalty} credits and earns nothing, as in Red Warfare;
+ * everyone else earns {@link Payout#earned}: the win or loss rate plus their capped kill credits,
+ * scaled by the roster's human share.
  */
 public final class RewardEligibility {
 
@@ -35,21 +35,22 @@ public final class RewardEligibility {
 
   /** Everyone's award for {@code match}; winners first, as the original announced them. */
   public static List<Award> settle(
-      List<Participation> roster, Optional<TeamColor> winner, Span match, Duration minimumLength) {
+      List<Participation> roster, Optional<TeamColor> winner, Span match, Payout payout) {
     var humans = roster.stream().filter(p -> !p.id().isBot()).count();
     var share = roster.isEmpty() ? 0 : Payout.humanShare((int) humans, roster.size());
     var awards = new ArrayList<Award>();
     for (var participant : roster) {
-      if (!eligible(participant, match, minimumLength)) {
+      if (!eligible(participant, match, payout.minMatchLength())) {
         continue;
       }
       if (participant.afk()) {
-        awards.add(new Award(participant, Reason.AFK, -Payout.AFK_PENALTY));
+        if (payout.afkPenalty() > 0) {
+          awards.add(new Award(participant, Reason.AFK, -payout.afkPenalty()));
+        }
         continue;
       }
       var won = winner.filter(team -> team == participant.team()).isPresent();
-      var base = won ? Payout.WIN : Payout.LOSE;
-      var credits = Payout.scale(base, share);
+      var credits = payout.earned(won, participant.kills(), share);
       if (credits > 0) {
         awards.add(new Award(participant, won ? Reason.WIN : Reason.LOSE, credits));
       }

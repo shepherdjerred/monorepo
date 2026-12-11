@@ -26,7 +26,7 @@ final class Play {
           Duration.ofSeconds(90),
           Duration.ofSeconds(15),
           Duration.ofSeconds(15),
-          Duration.ofMinutes(1),
+          com.shepherdjerred.thestorm.rwf.domain.reward.Payout.RED_WARFARE,
           Duration.ZERO,
           Duration.ZERO,
           Duration.ZERO,

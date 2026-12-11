@@ -18,8 +18,9 @@ import java.util.Set;
  * in play, follow, and the new kits close the list. The module's KITS.md describes every one.
  *
  * <p>Six of Red Warfare's kits stay free for good: Trooper, Longbow, Shortbow, Rewind, Medic and
- * Teleporter. Every other kit is bought with Red Warfare credits at its original price. A kit's
- * {@link KitTier} follows its price: up to 200 credits is basic, up to 350 mid, and more advanced.
+ * Teleporter. Every other kit is bought with Red Warfare credits, at three fifths of its original
+ * price rounded to ten. A bought kit's {@link KitTier} follows its price ({@link
+ * KitTier#forPrice}): up to 120 credits is basic, up to 210 mid, and more advanced.
  */
 public final class KitBook {
 
@@ -61,7 +62,7 @@ public final class KitBook {
               "Berserker",
               "An offensive kit with a powerful axe and low armor. Its damage increases by half a heart"
                   + " every kill as it works up a bloodlust.",
-              400,
+              240,
               KitTier.ADVANCED,
               KitCategory.CLASSIC),
           gear(
@@ -85,7 +86,7 @@ public final class KitBook {
               "A kit equipped with a flaming sword and two landmines which it can set. When triggered"
                   + " by an enemy, they will explode, dealing severe damage! Additionally, it can fuse"
                   + " and defuse bombs twice as fast!",
-              300,
+              180,
               KitTier.MID,
               KitCategory.CLASSIC),
           gear(
@@ -117,7 +118,7 @@ public final class KitBook {
                   + " stronger, but there is a cost. The more powerful a dwarf is, the slower it gets."
                   + " When not sneaking, it will lose power at the same rate as it gained, with a much"
                   + " higher cost for sprinting.",
-              500,
+              300,
               KitTier.ADVANCED,
               KitCategory.CLASSIC),
           gear(List.of(ItemSpec.of("IRON_SWORD")), fullSet("IRON"), Optional.of("dwarf")),
@@ -138,7 +139,7 @@ public final class KitBook {
                   + " damaged by their own RPGs. Grenades will explode a short time after being"
                   + " thrown. Though they can't be thrown as far or deal as much damage, you will get"
                   + " more over time and can throw multiple at once.",
-              150,
+              90,
               KitTier.BASIC,
               KitCategory.CLASSIC),
           gear(
@@ -168,7 +169,7 @@ public final class KitBook {
                   + " not perfect. Held items, sprint particles, flames, and arrows will all reveal a"
                   + " ghost's presence. While it has no armor, it is given enderpearls to help travel"
                   + " around and make hasty escapes.",
-              150,
+              90,
               KitTier.BASIC,
               KitCategory.CLASSIC),
           gear(
@@ -195,7 +196,7 @@ public final class KitBook {
                   + " suffer from the damage it would normally take from other sources, such as"
                   + " fall.\nAdditionally, due to its heavy armor, it's hard to knock a juggernaut"
                   + " back.\nThis comes at great cost to its mobility, as it cannot sprint.",
-              350,
+              210,
               KitTier.MID,
               KitCategory.CLASSIC),
           gear(
@@ -266,7 +267,7 @@ public final class KitBook {
               "Pyro",
               "A master of fire, this kit is given a flaming bow and sword, and fire resistant leather"
                   + " armor.",
-              200,
+              120,
               KitTier.BASIC,
               KitCategory.RANGED),
           gear(
@@ -343,7 +344,7 @@ public final class KitBook {
               "spy",
               "Spy",
               "A sneaky kit that always looks like the team of the view. He looks like a trooper!",
-              250,
+              150,
               KitTier.MID,
               KitCategory.CLASSIC),
           gear(List.of(ItemSpec.of("IRON_SWORD")), fullSet("IRON"), Optional.of("spy")),
@@ -391,7 +392,7 @@ public final class KitBook {
               "Vampire",
               "A kit that must pick its early kills carefully, as it only starts with 8 hearts."
                   + " However, every kill grants it a vital reward of 2 hearts, with a maximum of 20.",
-              300,
+              180,
               KitTier.MID,
               KitCategory.CLASSIC),
           gear(
@@ -415,7 +416,7 @@ public final class KitBook {
               "Venom",
               "An offensive kit that excels at hit and runs. Its blade is coated in deadly poison and"
                   + " paralyzer, making every hit it lands poison its foe and slow them down!",
-              400,
+              240,
               KitTier.ADVANCED,
               KitCategory.CLASSIC),
           gear(
@@ -442,7 +443,7 @@ public final class KitBook {
               "Warper",
               "A supportive kit, it has the ability to warp a group of enemies to where it was"
                   + " standing 10 seconds ago, making it useful against an otherwise strong defense.",
-              250,
+              150,
               KitTier.MID,
               KitCategory.TACTICAL),
           gear(
@@ -466,7 +467,7 @@ public final class KitBook {
               "The ninja starts with enderpearls and can sprint about the map with a speed boost\nHe"
                   + " is known as one who can outrun the stronger warriors\nWith fall protection,"
                   + " he's not afraid of heights!",
-              200,
+              120,
               KitTier.BASIC,
               KitCategory.CLASSIC),
           gear(
@@ -489,7 +490,7 @@ public final class KitBook {
               "Frost",
               "Master of ice and frost, this special guy can freeze the hands of your enemies for 10"
                   + " seconds!\nWhen frozen, your enemies cannot switch items or use their offhand!",
-              150,
+              90,
               KitTier.BASIC,
               KitCategory.CLASSIC),
           gear(
@@ -515,7 +516,7 @@ public final class KitBook {
               "A stealth fighter kit which gains the nametag and nametag color of any enemy slain"
                   + " nearby.\nMuch like an adaptive Spy.\nEvery kill they are defenseless for 3"
                   + " seconds.",
-              300,
+              180,
               KitTier.MID,
               KitCategory.CLASSIC),
           gear(
@@ -536,7 +537,7 @@ public final class KitBook {
               "A kit that is extremely similar to what Ghost is, however this kit functions"
                   + " differently!\n\nInferior to a normal ghost, wraith has no enderpearls or sword but"
                   + " instead must make do with a bow with power II!",
-              200,
+              120,
               KitTier.BASIC,
               KitCategory.RANGED),
           gear(
@@ -556,7 +557,7 @@ public final class KitBook {
               "Bleeder",
               "One of the most feared kits, the bleeder can permanently destroy the health of his foes"
                   + " with every blow",
-              400,
+              240,
               KitTier.ADVANCED,
               KitCategory.CLASSIC),
           gear(
@@ -574,7 +575,7 @@ public final class KitBook {
               "Equality",
               "You will always take 3 damage, you will always deal 3 damage. You were born equal and"
                   + " you will die equal.",
-              350,
+              210,
               KitTier.MID,
               KitCategory.CLASSIC),
           gear(
@@ -597,7 +598,7 @@ public final class KitBook {
               "An unstoppable force that can be as much danger to itself as it is to others. Damage"
                   + " increases as you run, sharp turns negate this and running into a wall can be"
                   + " quite painful.",
-              350,
+              210,
               KitTier.MID,
               KitCategory.CLASSIC),
           gear(
@@ -626,7 +627,7 @@ public final class KitBook {
                   + " sacrificial, who must consume their every replenishing steak to survive. Be"
                   + " cautious, for the"
                   + " sacrificial will take 5x more damage when directly attacked!",
-              500,
+              300,
               KitTier.ADVANCED,
               KitCategory.TACTICAL),
           gear(
@@ -652,7 +653,7 @@ public final class KitBook {
               "Sapper",
               "A bomb disposal expert. Its fuse defuses three seconds faster, and its training means"
                   + " explosions only do it half the harm they do to anyone else.",
-              150,
+              90,
               KitTier.BASIC,
               KitCategory.TACTICAL),
           gear(
@@ -674,7 +675,7 @@ public final class KitBook {
               "Saboteur",
               "A quiet bomber. Its fuse arms three seconds faster, and while its team arms a bomb the"
                   + " enemy cannot see how far along the fuse is until there are ten seconds left.",
-              200,
+              120,
               KitTier.BASIC,
               KitCategory.TACTICAL),
           gear(
@@ -700,7 +701,7 @@ public final class KitBook {
               "Spotter",
               "A scout who marks targets. Looking through its spyglass makes every enemy in sight"
                   + " within 60 blocks glow for its team for six seconds.",
-              250,
+              150,
               KitTier.MID,
               KitCategory.TACTICAL),
           gear(
@@ -725,7 +726,7 @@ public final class KitBook {
               "Grappler",
               "A climber with a grappling hook. Cast it and reel in to be pulled to the hook, then"
                   + " land without fall damage.",
-              300,
+              180,
               KitTier.MID,
               KitCategory.TACTICAL),
           gear(
@@ -754,7 +755,7 @@ public final class KitBook {
               "Bannerman",
               "A rallying point for its team. It plants a banner that gives nearby allies"
                   + " Regeneration until the enemy tears it down.",
-              300,
+              180,
               KitTier.MID,
               KitCategory.TACTICAL),
           gear(
@@ -784,7 +785,7 @@ public final class KitBook {
               "Engineer",
               "A builder of cover. It raises a short-lived barricade wherever it looks, though never"
                   + " right beside a bomb.",
-              400,
+              240,
               KitTier.ADVANCED,
               KitCategory.TACTICAL),
           gear(
@@ -809,7 +810,7 @@ public final class KitBook {
               "Tracker",
               "A hunter that reads the ground. It sees the footprints enemies left in the last eight"
                   + " seconds, and its first hit on someone marks them on its team's compasses.",
-              400,
+              240,
               KitTier.ADVANCED,
               KitCategory.RANGED),
           gear(
@@ -830,7 +831,7 @@ public final class KitBook {
               "Decoy",
               "A trickster. It sends a running copy of itself the way it looks and turns invisible"
                   + " while the enemy chases the copy.",
-              450,
+              270,
               KitTier.ADVANCED,
               KitCategory.TACTICAL),
           gear(

@@ -203,6 +203,17 @@ final class ContentFilesTest {
   }
 
   @Test
+  void creditRatesAreReadFromTheFileAndABadFloorIsRefused() {
+    shippedCopy();
+    edit("rwf.yml", "  kill: 1\n", "  kill: 2\n");
+
+    assertThat(ContentFiles.load(directory, PARSER).config().rewards().kill()).isEqualTo(2);
+
+    edit("rwf.yml", "botFloor: 0.6", "botFloor: 1.5");
+    assertThatThrownBy(() -> ContentFiles.load(directory, PARSER)).hasMessageContaining("botFloor");
+  }
+
+  @Test
   void aMapFolderNamedUnlikeItsIdIsRefused() throws IOException {
     shippedCopy();
     Files.move(directory.resolve("rwf/maps/training-yard"), directory.resolve("rwf/maps/yard"));
