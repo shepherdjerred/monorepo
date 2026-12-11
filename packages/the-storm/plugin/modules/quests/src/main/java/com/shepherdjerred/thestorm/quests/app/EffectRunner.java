@@ -42,8 +42,7 @@ final class EffectRunner {
           CompletableFuture.completedFuture(world.take(player, item, amount));
       case Action.Crystals(var amount) -> pay(effect, quest, amount);
       case Action.Grant(var node) -> grant(node, "");
-      case Action.Title(var id) ->
-          grant(PermissionGrants.title(id), "You earned the title " + Names.pretty(id) + ".");
+      case Action.Title(var id) -> title(quest, id);
       case Action.Spell(var id) ->
           grant(PermissionGrants.spell(id), "You learned the " + Names.pretty(id) + " spell.");
       case Action.Message(var text) -> {
@@ -121,6 +120,26 @@ final class EffectRunner {
               }
               if (!message.isEmpty()) {
                 wiring.world().send(player, Notices.success(message));
+              }
+              return true;
+            },
+            wiring.mainThread());
+  }
+
+  /** The titles module tells the player about a new title, with a button to equip it. */
+  private CompletableFuture<Boolean> title(String quest, String id) {
+    var awards = service.titleAwards();
+    if (awards.isEmpty()) {
+      return grant(PermissionGrants.title(id), "You earned the title " + Names.pretty(id) + ".");
+    }
+    return awards
+        .orElseThrow()
+        .award(player, id, "quest:" + quest)
+        .handleAsync(
+            (ignored, failure) -> {
+              if (failure != null) {
+                wiring.logger().error("Awarding title {} to {} failed", id, player, failure);
+                return false;
               }
               return true;
             },

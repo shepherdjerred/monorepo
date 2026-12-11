@@ -26,4 +26,7 @@ public interface Facts {
 
   /** Whether the player has permission {@code node}. */
   boolean hasPermission(String node);
+
+  /** Whether the seasonal event {@code event} is running. */
+  boolean seasonActive(String event);
 }

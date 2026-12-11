@@ -16,13 +16,24 @@ public final class TitleCatalog {
 
   public static final String DEFAULT_ID = "newcomer";
 
-  private static final List<TitleDefinition> ALL = buildCatalog();
-  private static final Map<String, TitleDefinition> BY_ID = indexById(ALL);
-  private static final Set<String> PERMISSION_NODES = permissionNodes(ALL);
+  private static final List<TitleDefinition> BUILT_IN = buildCatalog();
+  private static volatile List<TitleDefinition> ALL = BUILT_IN;
+  private static volatile Map<String, TitleDefinition> BY_ID = indexById(ALL);
+  private static volatile Set<String> PERMISSION_NODES = permissionNodes(ALL);
   private static final TitleDefinition DEFAULT_TITLE =
       requireNonNull(BY_ID.get(DEFAULT_ID), "missing default title");
 
   private TitleCatalog() {}
+
+  /** Installs configured permanent grants while retaining built-in and dynamic titles. */
+  public static synchronized void configure(List<GrantedTitle> granted) {
+    var definitions = new ArrayList<>(BUILT_IN);
+    granted.forEach(title -> definitions.add(title.definition()));
+    var indexed = indexById(definitions);
+    ALL = List.copyOf(definitions);
+    BY_ID = indexed;
+    PERMISSION_NODES = permissionNodes(definitions);
+  }
 
   public static List<TitleDefinition> all() {
     return ALL;

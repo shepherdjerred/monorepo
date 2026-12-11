@@ -19,7 +19,9 @@ final class MoneyFormatTest {
               CurrencyId.CRYSTALS,
               new Currency("crystal", "crystals", "CR"),
               CurrencyId.RWF_CREDITS,
-              new Currency("Credit", "Credits", "RC")));
+              new Currency("Credit", "Credits", "RC"),
+              CurrencyId.FESTIVAL_TOKENS,
+              new Currency("Festival Token", "Festival Tokens", "FT")));
 
   @CsvSource(
       delimiter = '|',
@@ -52,6 +54,8 @@ final class MoneyFormatTest {
     assertThat(FORMAT.words(Money.rwfCredits(3))).isEqualTo("3 Credits");
     assertThat(FORMAT.symbol(Money.rwfCredits(3000))).isEqualTo("3,000 RC");
     assertThat(FORMAT.currency(CurrencyId.RWF_CREDITS).plural()).isEqualTo("Credits");
+    assertThat(FORMAT.words(Money.festivalTokens(2))).isEqualTo("2 Festival Tokens");
+    assertThat(FORMAT.symbol(Money.festivalTokens(2))).isEqualTo("2 FT");
   }
 
   @Test

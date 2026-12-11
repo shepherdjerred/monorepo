@@ -49,6 +49,7 @@ public final class NpcAdmissionE2EPlugin extends JavaPlugin {
               schedule: none
               dialogue: none
               trainer: none
+              activeWhen: always
           """
               .formatted(definition.id(), definition.name(), home.world(), home.position().x()));
       expected.add(seed(definition, stamped));
@@ -87,6 +88,7 @@ public final class NpcAdmissionE2EPlugin extends JavaPlugin {
         NpcPose.STANDING,
         new Mount.None(),
         Set.of(),
+        Optional.empty(),
         Optional.empty(),
         Optional.empty(),
         Optional.empty());

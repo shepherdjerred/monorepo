@@ -71,6 +71,11 @@ public record ModuleContext(
           com.shepherdjerred.thestorm.core.ui.menu.Menus.class,
           new com.shepherdjerred.thestorm.core.ui.menu.Menus(plugin, scheduler));
     }
+    if (services.find(com.shepherdjerred.thestorm.core.season.ActiveSeasons.class).isEmpty()) {
+      services.provide(
+          com.shepherdjerred.thestorm.core.season.ActiveSeasons.class,
+          new com.shepherdjerred.thestorm.core.season.ActiveSeasons());
+    }
     if (services.find(Hud.class).isEmpty()) {
       services.provide(Hud.class, new Hud(plugin, scheduler, time, database));
     }

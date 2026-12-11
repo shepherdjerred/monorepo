@@ -336,7 +336,9 @@ dialogues:
             then: close
 
 # The NPCs. `name` is all Bedrock players see, so it carries the role;
-# `description` is a second line for Java players only.
+# `description` is a second line for Java players only. `activeWhen` is
+# `always`, or `season:<event>` for an NPC that is in the world only while that
+# seasonal event (an id from seasonal.yml) runs.
 npcs:
   stan:
     name: Stan · Shopkeeper Trainer
@@ -355,6 +357,7 @@ npcs:
     schedule: none
     dialogue: stan
     trainer: shopkeeper
+    activeWhen: always
   darren:
     name: Darren · Mechanic Trainer
     description: Teaches the Mechanic track
@@ -372,6 +375,7 @@ npcs:
     schedule: none
     dialogue: darren
     trainer: mechanic
+    activeWhen: always
   lynn:
     name: Lynn · Spellcaster Trainer
     description: Teaches the Spellcaster track
@@ -389,6 +393,7 @@ npcs:
     schedule: none
     dialogue: lynn
     trainer: spellcaster
+    activeWhen: always
   aldric:
     name: Aldric · Governor Trainer
     description: Teaches the Governor track
@@ -406,6 +411,7 @@ npcs:
     schedule: none
     dialogue: aldric
     trainer: governor
+    activeWhen: always
   braxton:
     name: Braxton · Crystal Bank
     description: Banker
@@ -423,6 +429,7 @@ npcs:
     schedule: none
     dialogue: braxton
     trainer: none
+    activeWhen: always
   nat:
     name: Nat · Tavern Keeper
     description: Runs the tavern
@@ -440,6 +447,7 @@ npcs:
     schedule: tavern-keeper
     dialogue: nat
     trainer: none
+    activeWhen: always
   thomas:
     name: Thomas · Blacksmith
     description: Works the forge
@@ -457,6 +465,7 @@ npcs:
     schedule: blacksmith
     dialogue: thomas
     trainer: none
+    activeWhen: always
   east-guard:
     name: Town Guard · East Watch
     description: Patrols and defends Spawn
@@ -474,6 +483,7 @@ npcs:
     schedule: east-guard
     dialogue: east-guard
     trainer: none
+    activeWhen: always
   west-guard:
     name: Town Guard · West Watch
     description: Patrols and defends Spawn
@@ -491,3 +501,4 @@ npcs:
     schedule: west-guard
     dialogue: west-guard
     trainer: none
+    activeWhen: always

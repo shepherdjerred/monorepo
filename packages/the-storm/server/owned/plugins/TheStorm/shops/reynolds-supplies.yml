@@ -2,16 +2,23 @@
 # for 128 crystals on purpose, to cap player prices. NPC asks price the
 # convenience of buying on demand and leave room for player shops.
 #
+# currency is what every price is paid in: CRYSTALS or FESTIVAL_TOKENS (the
+# seasonal events' currency). availability is always, or season:<event> for a
+# shop that opens only while that seasonal event runs (the event id from
+# seasonal.yml). Both are required.
+#
 # Every entry states buy, sell and dailyLimit; write null for "not offered" or
 # "no limit". buy is what a player pays per trade, sell what a player is paid.
 # A sell price is never above the buy price, and no catalog pays more per item
-# than another charges. Keep server bids limited and check reversible recipes
+# than another charges in the same currency. Keep server bids limited and check reversible recipes
 # (such as hay blocks into wheat) when changing offers.
 id: reynolds-supplies
 name: Reynold's Supplies
 greeting: >-
   Reynold looks up from his ledger. "Coal, rope and lanterns: everything a new
   arrival needs. The Storm doesn't wait for anyone to be ready."
+currency: CRYSTALS
+availability: always
 entries:
   - item: coal
     quantity: 16

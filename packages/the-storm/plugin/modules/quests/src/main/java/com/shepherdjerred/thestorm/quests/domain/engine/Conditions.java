@@ -28,6 +28,7 @@ public final class Conditions {
       case Condition.WeatherIs(var weather) -> facts.weather() == weather;
       case Condition.InRegion(var region) -> facts.inRegion(region);
       case Condition.HasPermission(var node) -> facts.hasPermission(node);
+      case Condition.SeasonActive(var event) -> facts.seasonActive(event);
       case Condition.Compare(var variable, var comparison, var value) ->
           comparison.test(state.variable(variable), value);
       case Condition.Not(var inner) -> !holds(inner, state, facts);

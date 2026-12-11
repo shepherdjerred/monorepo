@@ -107,6 +107,7 @@ public final class QuestService
   private final Set<UUID> handinNoticeSent = new HashSet<>();
   private final Map<UUID, DeferredNotices> deferredNotices = new HashMap<>();
   private final Map<String, CustomAction> customActions = new HashMap<>();
+  private @Nullable TitleAwards titleAwards;
 
   public QuestService(Wiring wiring) {
     this(wiring, (source, state, context) -> source);
@@ -704,6 +705,25 @@ public final class QuestService
     if (customActions.putIfAbsent(hook, action) != null) {
       throw new IllegalStateException("custom quest action " + hook + " is already registered");
     }
+  }
+
+  @Override
+  public void awardTitlesWith(TitleAwards awards) {
+    if (titleAwards != null) {
+      throw new IllegalStateException("quest title awards are already installed");
+    }
+    var unknown =
+        wiring.content().awardedTitles().stream().filter(id -> !awards.exists(id)).toList();
+    if (!unknown.isEmpty()) {
+      throw new IllegalArgumentException(
+          "Quest content awards titles that titles.yml does not grant: " + unknown);
+    }
+    titleAwards = awards;
+  }
+
+  /** Who gives awarded titles, once the titles module installed it. */
+  Optional<TitleAwards> titleAwards() {
+    return Optional.ofNullable(titleAwards);
   }
 
   @Override

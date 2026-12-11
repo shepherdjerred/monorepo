@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.quests.adapter.content;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.core.config.ConfigFiles;
 import com.shepherdjerred.thestorm.quests.domain.board.BoardQuests;
 import com.shepherdjerred.thestorm.quests.domain.content.QuestContent;
 import com.shepherdjerred.thestorm.quests.domain.engine.Catalog;
@@ -95,7 +96,7 @@ final class ShippedContentTest {
           "rails-below",
           "the-bell-casting",
           "names-on-the-tide",
-          "winter-vigil",
+          "winter_vigil",
           "the-frost-falls-banner");
 
   /** The third two-quest chapter in each historical region. */
@@ -453,6 +454,21 @@ final class ShippedContentTest {
         .doesNotContain("RAW_FISH", "INK_SACK", "POTATO_ITEM", "SKULL_ITEM");
     assertThat(registry.items()).contains("COD", "TROPICAL_FISH", "COCOA_BEANS", "POTATO");
     assertThat(registry.entities()).doesNotContain("PIG_ZOMBIE").contains("ZOMBIFIED_PIGLIN");
+  }
+
+  /** {@code titles.yml}, read on its own: quests cannot depend on the titles module. */
+  record TitlesFile(List<GrantedTitle> granted) {}
+
+  record GrantedTitle(String id, String name, String miniMessage, String hint) {}
+
+  @Test
+  void everyAwardedTitleIsAGrantedTitle() {
+    var titles = ConfigFiles.load(ShippedContent.OWNED.resolve("titles.yml"), TitlesFile.class);
+    var granted = titles.granted().stream().map(GrantedTitle::id).toList();
+
+    assertThat(content.awardedTitles())
+        .containsExactlyInAnyOrder("conned", "scientist", "city-guard");
+    assertThat(granted).containsAll(content.awardedTitles());
   }
 
   private static List<String> stageOrder(Quest quest) {

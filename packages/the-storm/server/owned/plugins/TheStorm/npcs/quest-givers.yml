@@ -338,6 +338,7 @@ npcs:
     schedule: none
     dialogue: marcus
     trainer: none
+    activeWhen: always
   martha:
     name: Martha · Farmer
     description: Tends the wheat fields
@@ -357,6 +358,7 @@ npcs:
     schedule: martha-farm
     dialogue: martha
     trainer: none
+    activeWhen: always
   mason:
     name: Mason · Refugee
     description: Lost his home to the storm
@@ -376,6 +378,7 @@ npcs:
     schedule: mason-round
     dialogue: mason
     trainer: none
+    activeWhen: always
   stanley:
     name: Stanley · Tavern Regular
     description: Having a bad day
@@ -395,6 +398,7 @@ npcs:
     schedule: stanley-tavern
     dialogue: stanley
     trainer: none
+    activeWhen: always
   bridge-hobo:
     name: Bridge Hobo
     description: Lives under the north bridge
@@ -414,6 +418,7 @@ npcs:
     schedule: none
     dialogue: bridge-hobo
     trainer: none
+    activeWhen: always
   walter:
     name: Walter · Wizard
     description: Building a study by the tower
@@ -433,6 +438,7 @@ npcs:
     schedule: none
     dialogue: walter
     trainer: none
+    activeWhen: always
   addison:
     name: Addison · Lodger
     description: Upstairs at the tavern
@@ -452,6 +458,7 @@ npcs:
     schedule: none
     dialogue: addison
     trainer: none
+    activeWhen: always
   iovita:
     name: Iovita · Herbalist
     description: Brews behind the tavern
@@ -471,6 +478,7 @@ npcs:
     schedule: none
     dialogue: iovita
     trainer: none
+    activeWhen: always
   guard-captain:
     name: The Guard Captain
     description: Commands the Storm Watch
@@ -490,6 +498,7 @@ npcs:
     schedule: none
     dialogue: guard-captain
     trainer: none
+    activeWhen: always
   edgar:
     name: Edgar · Townsfolk
     description: Keeps a cold hearth
@@ -509,6 +518,7 @@ npcs:
     schedule: none
     dialogue: edgar
     trainer: none
+    activeWhen: always
   alger:
     name: Alger · Warp Keeper
     description: Watches the old warp shrine
@@ -528,6 +538,7 @@ npcs:
     schedule: none
     dialogue: alger
     trainer: none
+    activeWhen: always
   cade:
     name: Cade · Townsfolk
     description: Loves cheese a little too much
@@ -547,6 +558,7 @@ npcs:
     schedule: none
     dialogue: cade
     trainer: none
+    activeWhen: always
   oswin:
     name: Oswin · Townsfolk
     description: Brings bread home every day
@@ -566,6 +578,7 @@ npcs:
     schedule: oswin-dock
     dialogue: oswin
     trainer: none
+    activeWhen: always
   fergus:
     name: Fergus · Down on His Luck
     description: A single parent, he says
@@ -585,6 +598,7 @@ npcs:
     schedule: fergus-round
     dialogue: fergus
     trainer: none
+    activeWhen: always
   dorran:
     name: Dorran · Mine Foreman
     description: Runs the South Mines
@@ -604,6 +618,7 @@ npcs:
     schedule: none
     dialogue: dorran
     trainer: none
+    activeWhen: always
   lenox:
     name: Lenox · Townsfolk
     description: Worried about the winter
@@ -623,6 +638,7 @@ npcs:
     schedule: lenox-round
     dialogue: lenox
     trainer: none
+    activeWhen: always
   leight:
     name: Leight · Alchemist
     description: Turns iron into gold, he claims
@@ -642,6 +658,7 @@ npcs:
     schedule: leight-round
     dialogue: leight
     trainer: none
+    activeWhen: always
   winston:
     name: Winston · Inventor
     description: Watches the station's rail machinery
@@ -661,6 +678,7 @@ npcs:
     schedule: none
     dialogue: winston
     trainer: none
+    activeWhen: always
   bobert:
     name: Bobert · Outside the Bakery
     description: Has a sweet tooth
@@ -680,6 +698,7 @@ npcs:
     schedule: bobert-bakery
     dialogue: bobert
     trainer: none
+    activeWhen: always
   anna:
     name: Anna · Daily Rewards
     description: Thanks you for logging in
@@ -699,6 +718,7 @@ npcs:
     schedule: none
     dialogue: anna
     trainer: none
+    activeWhen: always
   quest-board:
     name: Tamsin · Quest Board
     description: Daily and weekly work
@@ -718,3 +738,4 @@ npcs:
     schedule: none
     dialogue: quest-board
     trainer: none
+    activeWhen: always

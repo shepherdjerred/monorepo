@@ -5,6 +5,8 @@ name: The Town Blacksmith
 greeting: >-
   John sets down his hammer. "Bring me ingots for the forge, or have a look
   at the tools and armor on the rack."
+currency: CRYSTALS
+availability: always
 entries:
   - item: iron_ingot
     quantity: 8

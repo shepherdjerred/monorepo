@@ -82,9 +82,24 @@ final class Replies {
         });
   }
 
-  /** Tells the customer how a trade ended. */
+  /** Tells the customer how a trade ended, with prices in crystals. */
   void outcome(
       Player customer, TradeOutcome outcome, String itemName, LongFunction<String> completed) {
+    outcome(customer, texts, new Outcome(outcome, itemName, completed));
+  }
+
+  /**
+   * How a trade ended, and how to say so.
+   *
+   * @param completed the message for a completed trade, given what was paid
+   */
+  record Outcome(TradeOutcome outcome, String itemName, LongFunction<String> completed) {}
+
+  /** Tells the customer how a trade ended, with prices written by {@code texts}. */
+  void outcome(Player customer, ShopTexts texts, Outcome ended) {
+    var outcome = ended.outcome();
+    var itemName = ended.itemName();
+    var completed = ended.completed();
     var message =
         switch (outcome) {
           case TradeOutcome.Completed(var receipt) ->

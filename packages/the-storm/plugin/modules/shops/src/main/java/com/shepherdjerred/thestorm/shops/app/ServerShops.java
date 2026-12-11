@@ -7,8 +7,10 @@ import org.bukkit.entity.Player;
 /**
  * The NPC shops. The npcs module calls {@link #open(Player, String, Location)} when a player talks
  * to a shopkeeper; its content should name catalogs that {@link #has} accepts. The player must stay
- * within {@code catalogs.maxDistance} blocks of the shopkeeper for every button in the shop. Main
- * thread only.
+ * within {@code catalogs.maxDistance} blocks of the shopkeeper for every button in the shop. A
+ * catalog with {@code availability: season:<event>} opens only while core's {@code ActiveSeasons}
+ * says that event is running; otherwise {@code open} tells the player when it opens instead of
+ * showing the menu, and its trades are refused. Main thread only.
  */
 public interface ServerShops {
 

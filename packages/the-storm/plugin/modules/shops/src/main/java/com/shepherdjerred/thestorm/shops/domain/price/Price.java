@@ -1,9 +1,10 @@
 package com.shepherdjerred.thestorm.shops.domain.price;
 
 /**
- * A shop price in whole crystals: at least one, at most {@link #MAX}.
+ * A shop price in whole units of the shop's currency: at least one, at most {@link #MAX}. Chest and
+ * admin shops always price in crystals; a catalog names its {@link ShopCurrency}.
  *
- * @param crystals the number of crystals
+ * @param crystals the number of units (crystals, unless a catalog names another currency)
  */
 public record Price(long crystals) implements Comparable<Price> {
 

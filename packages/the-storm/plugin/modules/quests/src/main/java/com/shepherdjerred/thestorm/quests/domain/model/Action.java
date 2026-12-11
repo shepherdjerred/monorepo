@@ -39,7 +39,7 @@ public sealed interface Action {
   /** Grants a permission node through LuckPerms. */
   record Grant(String permission) implements Action {}
 
-  /** Grants title {@code id} (the permission {@code thestorm.titles.<id>}). */
+  /** Gives the granted title {@code id} from {@code titles.yml}, through the titles module. */
   record Title(String id) implements Action {}
 
   /** Teaches spell {@code id} (the permission {@code thestorm.spells.learned.<id>}). */

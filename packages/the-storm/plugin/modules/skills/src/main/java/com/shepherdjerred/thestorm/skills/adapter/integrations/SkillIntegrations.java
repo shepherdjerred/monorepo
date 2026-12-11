@@ -17,6 +17,8 @@ import com.shepherdjerred.thestorm.shards.app.StormShards;
 import com.shepherdjerred.thestorm.skills.adapter.paper.SkillRuntime;
 import com.shepherdjerred.thestorm.skills.app.SkillLevels;
 import com.shepherdjerred.thestorm.skills.app.SkillSignals;
+import com.shepherdjerred.thestorm.skills.app.XpBoostRegistry;
+import com.shepherdjerred.thestorm.skills.app.XpBoosts;
 import com.shepherdjerred.thestorm.spells.app.SpellCasts;
 import com.shepherdjerred.thestorm.spells.app.SpellScrolls;
 import com.shepherdjerred.thestorm.towns.app.LandRead;
@@ -35,6 +37,8 @@ public final class SkillIntegrations {
 
   public static void install(ModuleContext context, SkillRuntime runtime, SkillSignals signals) {
     var services = context.services();
+    var boosts = new XpBoostRegistry();
+    services.provide(XpBoosts.class, boosts);
     var multipliers =
         new XpMultipliers(
             runtime.config().multipliers(),
@@ -44,7 +48,8 @@ public final class SkillIntegrations {
                 services.find(LandRead.class),
                 services.find(TrackLevels.class),
                 services.find(BeginnerStatus.class),
-                services.find(ArenaPresence.class)));
+                services.find(ArenaPresence.class)),
+            boosts);
     runtime.addXpMultiplier(multipliers);
     services.provide(XpMultipliers.class, multipliers);
     if (services.find(BeginnerStatus.class).isPresent()) {

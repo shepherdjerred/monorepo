@@ -2,8 +2,8 @@ package com.shepherdjerred.thestorm.quests.domain.model;
 
 /**
  * Something that is true or false for a player right now: quest requirements and branch guards.
- * World conditions (items, tracks, time, weather, region, permission) are answered by the server;
- * state conditions (quests, reputation, variables, points) by the player's quest state.
+ * World conditions (items, tracks, time, weather, region, permission, season) are answered by the
+ * server; state conditions (quests, reputation, variables, points) by the player's quest state.
  */
 public sealed interface Condition {
 
@@ -45,6 +45,12 @@ public sealed interface Condition {
 
   /** Has permission {@code node}. */
   record HasPermission(String node) implements Condition {}
+
+  /**
+   * The seasonal event {@code event} is running. Answered by the seasonal module's calendar; while
+   * that module is off, no season is running.
+   */
+  record SeasonActive(String event) implements Condition {}
 
   /** Variable {@code name} (0 if never set) compares to {@code value}. */
   record Compare(String variable, Comparison comparison, long value) implements Condition {}

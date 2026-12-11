@@ -129,6 +129,7 @@ public final class Dsl {
       case "weather" -> new Condition.WeatherIs(weather(arg(words, 1, 2)));
       case "region" -> new Condition.InRegion(arg(words, 1, 2));
       case "permission" -> new Condition.HasPermission(arg(words, 1, 2));
+      case "season" -> new Condition.SeasonActive(arg(words, 1, 2));
       case "var" ->
           new Condition.Compare(
               arg(words, 1, 4), comparison(arg(words, 2, 4)), number(arg(words, 3, 4)));
