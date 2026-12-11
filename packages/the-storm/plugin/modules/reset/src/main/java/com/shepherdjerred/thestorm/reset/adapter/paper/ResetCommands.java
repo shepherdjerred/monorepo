@@ -7,6 +7,7 @@ import static io.papermc.paper.command.brigadier.Commands.literal;
 import com.shepherdjerred.thestorm.core.expansion.ExpansionSettings;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
+import com.shepherdjerred.thestorm.reset.app.PendingResets;
 import com.shepherdjerred.thestorm.reset.app.PlayerResetService;
 import com.shepherdjerred.thestorm.reset.domain.ResetActor;
 import com.shepherdjerred.thestorm.reset.domain.ResetConfig;
@@ -103,6 +104,11 @@ public final class ResetCommands {
   private void confirm(CommandSender actor, String input, UUID target) {
     if (!allowed(actor, config)) {
       actor.sendMessage(Component.text("You do not have permission for that action."));
+      return;
+    }
+    if (resets.pendingResets().admit(target) == PendingResets.Admission.UNAVAILABLE) {
+      actor.sendMessage(
+          Component.text("Player reset status is unavailable. Please try again shortly."));
       return;
     }
     var key = actor instanceof Player player ? player.getUniqueId().toString() : "console";

@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.reset.app;
 import com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import java.time.InstantSource;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -35,8 +36,14 @@ public final class PlayerResetService {
     return markers;
   }
 
-  /** Starts a reset, or returns the reset already running for this player. Main thread only. */
+  /**
+   * Starts a reset, or returns the reset already running for this player. Call on the main thread
+   * after the stored markers load.
+   */
   public CompletableFuture<Void> reset(UUID player) {
+    if (markers.admit(player) == PendingResets.Admission.UNAVAILABLE) {
+      throw new IllegalStateException("Reset markers have not loaded");
+    }
     var existing = running.get(player);
     if (existing != null) {
       return existing;
@@ -78,13 +85,16 @@ public final class PlayerResetService {
         .thenComposeAsync(
             pending -> {
               markers.load(pending);
-              var result = CompletableFuture.<Void>completedFuture(null);
+              var ready = CompletableFuture.<Void>completedFuture(null);
+              var attempts = new ArrayList<CompletableFuture<Void>>();
               for (var player : pending) {
-                result =
-                    result.thenComposeAsync(
+                var attempt =
+                    ready.thenComposeAsync(
                         ignored -> reset(player), timing.scheduler().mainThread());
+                attempts.add(attempt);
+                ready = attempt.handle((ignored, failure) -> null);
               }
-              return result;
+              return CompletableFuture.allOf(attempts.toArray(CompletableFuture<?>[]::new));
             },
             timing.scheduler().mainThread());
   }
