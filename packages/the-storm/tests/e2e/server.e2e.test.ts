@@ -139,9 +139,12 @@ describe("disposable Paper 26.3 server", () => {
     server,
   }) => {
     const username = `style_${randomBytes(3).toString("hex")}`;
+    // The observer's own first-join announcement can arrive after it spawns.
+    const frame = (message: string) =>
+      new RegExp(`^\\[Server\\]: (${username}) ${message}$`, "u");
     const firstJoined = waitForMessage(
       bot,
-      /^\[Server\]: (\w+) joined for the first time!$/u,
+      frame("joined for the first time!"),
     );
     const visitor = await connectBot({
       host: server.host,
@@ -152,16 +155,13 @@ describe("disposable Paper 26.3 server", () => {
       const [, firstName] = await firstJoined;
       expect(firstName).toBe(username);
     } finally {
-      const quit = waitForMessage(bot, /^\[Server\]: (\w+) left the game$/u);
+      const quit = waitForMessage(bot, frame("left the game"));
       await disconnectBot(visitor);
       const [, quitName] = await quit;
       expect(quitName).toBe(username);
     }
 
-    const rejoined = waitForMessage(
-      bot,
-      /^\[Server\]: (\w+) joined the game$/u,
-    );
+    const rejoined = waitForMessage(bot, frame("joined the game"));
     const returning = await connectBot({
       host: server.host,
       port: server.gamePort,
@@ -171,7 +171,7 @@ describe("disposable Paper 26.3 server", () => {
       const [, rejoinedName] = await rejoined;
       expect(rejoinedName).toBe(username);
     } finally {
-      const quit = waitForMessage(bot, /^\[Server\]: (\w+) left the game$/u);
+      const quit = waitForMessage(bot, frame("left the game"));
       await disconnectBot(returning);
       const [, quitName] = await quit;
       expect(quitName).toBe(username);
