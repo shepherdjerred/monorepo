@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  * @param settings the spell's own numbers
  * @param <S> the settings record
  */
-public record SpellEntry<S>(
+public record SpellEntry<S extends SpellSettings>(
     boolean enabled,
     int tier,
     boolean learned,

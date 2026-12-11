@@ -47,7 +47,8 @@
         "scripts/bots/mineskin.test.ts",
         "scripts/bots/expanded-kit-weights.test.ts",
         "scripts/bots/archery.test.ts",
-        "scripts/check-managed-flags.test.ts"
+        "scripts/check-managed-flags.test.ts",
+        "scripts/spell-advancements.test.ts"
       ]
     },
     {

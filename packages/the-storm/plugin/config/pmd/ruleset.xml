@@ -29,15 +29,16 @@
   </rule>
   <!--
     Paper fixes the signatures of ChunkGenerator and BlockPopulator hooks at five
-    parameters, so only those overrides, declared directly in a class that
-    extends ChunkGenerator or BlockPopulator, are exempt. Every other method, including overrides
-    of our own interfaces, stays within four.
+    parameters, and World's ray traces at five and seven, so only those overrides, declared
+    directly in a class that extends ChunkGenerator, BlockPopulator or (in tests) MockBukkit's
+    WorldMock, are exempt. Every other method, including overrides of our own interfaces, stays
+    within four.
   -->
   <rule ref="category/java/design.xml/ExcessiveParameterList">
     <properties>
       <property name="minimum" value="5"/>
       <property name="violationSuppressXPath"
-          value="./ancestor-or-self::MethodDeclaration[pmd-java:hasAnnotation('java.lang.Override')][(@Name=('generateNoise', 'generateSurface', 'generateBedrock', 'generateCaves', 'getBaseHeight', 'generateChunkData') and parent::ClassBody/parent::ClassDeclaration/ExtendsList/ClassType[@SimpleName='ChunkGenerator']) or (@Name='populate' and parent::ClassBody/parent::ClassDeclaration/ExtendsList/ClassType[@SimpleName='BlockPopulator'])]"/>
+          value="./ancestor-or-self::MethodDeclaration[pmd-java:hasAnnotation('java.lang.Override')][(@Name=('generateNoise', 'generateSurface', 'generateBedrock', 'generateCaves', 'getBaseHeight', 'generateChunkData') and parent::ClassBody/parent::ClassDeclaration/ExtendsList/ClassType[@SimpleName='ChunkGenerator']) or (@Name='populate' and parent::ClassBody/parent::ClassDeclaration/ExtendsList/ClassType[@SimpleName='BlockPopulator']) or (@Name=('rayTrace', 'rayTraceBlocks') and parent::ClassBody/parent::ClassDeclaration/ExtendsList/ClassType[@SimpleName='WorldMock'])]"/>
     </properties>
   </rule>
   <rule ref="category/java/bestpractices.xml/UnusedPrivateField"/>

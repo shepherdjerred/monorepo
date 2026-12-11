@@ -1,16 +1,14 @@
 package com.shepherdjerred.thestorm.skills.adapter.integrations;
 
-import static java.util.Comparator.naturalOrder;
-
 import com.shepherdjerred.thestorm.shards.app.ShardUpgrades;
 import com.shepherdjerred.thestorm.shards.app.StormShards;
 import com.shepherdjerred.thestorm.skills.adapter.paper.SkillRuntime;
 import com.shepherdjerred.thestorm.skills.adapter.paper.TreasureMaterializer;
+import com.shepherdjerred.thestorm.skills.domain.ScrollDraw;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.spells.app.SpellCasts;
 import com.shepherdjerred.thestorm.spells.app.SpellScrolls;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -104,12 +102,14 @@ public final class ArcaneShardBridge {
       return Optional.empty();
     }
     var scrolls = scrollsOpt.orElseThrow();
-    var ids = new ArrayList<>(scrolls.spellIds());
-    if (ids.isEmpty()) {
-      return Optional.empty();
+    var tiers = new HashMap<String, Integer>();
+    for (var id : scrolls.spellIds()) {
+      tiers.put(
+          id,
+          scrolls
+              .tier(id)
+              .orElseThrow(() -> new IllegalStateException("spell " + id + " has no tier")));
     }
-    ids.sort(naturalOrder());
-    var chosen = ids.get(rng.nextInt(ids.size()));
-    return scrolls.scroll(chosen, amount);
+    return ScrollDraw.pick(tiers, rng).flatMap(chosen -> scrolls.scroll(chosen, amount));
   }
 }

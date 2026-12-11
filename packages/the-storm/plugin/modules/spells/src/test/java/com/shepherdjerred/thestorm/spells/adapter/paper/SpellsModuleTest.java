@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
 import com.shepherdjerred.thestorm.spells.app.SpellScrolls;
+import com.shepherdjerred.thestorm.spells.domain.SpellKind;
 import com.shepherdjerred.thestorm.tracks.app.Track;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -24,6 +25,10 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryAction;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -322,14 +327,101 @@ final class SpellsModuleTest {
   }
 
   @Test
-  void spellsListsWhatThePlayerCanUse() {
+  void spellsListPagesThroughEverySpellOnce() {
+    var player = spellcaster(2);
+    var listed = new ArrayList<String>();
+
+    for (var page = 1; ; page++) {
+      player.performCommand("spells list " + page);
+      var lines = said(player);
+      lines.stream()
+          .filter(line -> line.startsWith(" "))
+          .map(line -> line.strip().substring(0, line.strip().indexOf(' ')))
+          .forEach(listed::add);
+      assertThat(lines.stream().filter(line -> line.startsWith(" ")))
+          .hasSizeLessThanOrEqualTo(SpellsCommand.LIST_PAGE);
+      var next = "Next: /spells list " + (page + 1);
+      if (lines.stream().noneMatch(line -> line.contains(next))) {
+        break;
+      }
+    }
+
+    assertThat(listed)
+        .containsExactlyElementsOf(Arrays.stream(SpellKind.values()).map(SpellKind::id).toList());
+    player.performCommand("spells list 99");
+    assertThat(said(player)).anyMatch(line -> line.contains("There is no page 99"));
+  }
+
+  @Test
+  void spellAliasHelpDescribesTheMenuAndPagedList() {
+    var player = spellcaster(2);
+
+    player.performCommand("magic ?");
+
+    assertThat(said(player))
+        .anyMatch(line -> line.contains("Open the spell menu on your Spellcaster tier."))
+        .anyMatch(line -> line.contains("/spells list [page]"));
+  }
+
+  @Test
+  void spellsOpensTheMenuOnTheCastersTierAndClickingASpellBindsIt() {
     var player = spellcaster(2);
 
     player.performCommand("spells");
 
-    var lines = said(player);
-    assertThat(lines).anyMatch(line -> line.contains("wall") && line.contains("Spellcaster II"));
-    assertThat(lines).anyMatch(line -> line.contains("chainlightning"));
+    var menu = menuOf(player);
+    assertThat(menu.tier()).isEqualTo(2);
+    assertThat(menu.spellAt(SpellMenu.FIRST_SPELL)).isPresent();
+
+    click(player, SpellMenu.FIRST_TAB + 4);
+    assertThat(menuOf(player).tier()).isEqualTo(5);
+
+    click(player, SpellMenu.FIRST_TAB);
+    var tierOne = menuOf(player);
+    var haste = SpellMenu.FIRST_SPELL + 2;
+    assertThat(tierOne.spellAt(haste)).contains(SpellKind.HASTE);
+    click(player, haste);
+    settleUntilHeard(player, "haste focus is ready");
+
+    assertThat(plugin.services.require(SpellScrolls.class).spellOf(focusIn(player)))
+        .contains("haste");
+  }
+
+  private static SpellMenuHolder menuOf(PlayerMock player) {
+    if (player.getOpenInventory().getTopInventory().getHolder() instanceof SpellMenuHolder menu) {
+      return menu;
+    }
+    return fail("%s has no spell menu open", player.getName());
+  }
+
+  private void click(PlayerMock player, int slot) {
+    server
+        .getPluginManager()
+        .callEvent(
+            new InventoryClickEvent(
+                player.getOpenInventory(),
+                InventoryType.SlotType.CONTAINER,
+                slot,
+                ClickType.LEFT,
+                InventoryAction.PICKUP_ALL));
+  }
+
+  private void settleUntilHeard(PlayerMock player, String text) {
+    var lines = heard.computeIfAbsent(player.getUniqueId(), id -> new ArrayList<>());
+    try {
+      for (var tick = 0; tick < 2_000; tick++) {
+        server.getScheduler().performOneTick();
+        lines.addAll(drain(player));
+        if (lines.stream().anyMatch(line -> line.contains(text))) {
+          return;
+        }
+        Thread.sleep(5);
+      }
+    } catch (InterruptedException failure) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException("interrupted while waiting for " + text, failure);
+    }
+    fail("%s never heard %s", player.getName(), text);
   }
 
   /** Another plugin that cancels every read after the spells module has prepared it. */

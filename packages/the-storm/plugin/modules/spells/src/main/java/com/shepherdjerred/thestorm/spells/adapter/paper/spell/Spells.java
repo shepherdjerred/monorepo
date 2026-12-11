@@ -1,61 +1,104 @@
 package com.shepherdjerred.thestorm.spells.adapter.paper.spell;
 
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
+import com.shepherdjerred.thestorm.spells.domain.config.SpellSettings;
 import com.shepherdjerred.thestorm.spells.domain.config.Spellbook;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 
-/** Builds every spell from its {@code spells.yml} settings. */
+/**
+ * Builds every spell from its {@code spells.yml} settings. {@link #FACTORIES} is the one place a
+ * new {@link SpellKind} gets its behavior: one line naming the spell class and its settings record.
+ */
 public final class Spells {
+
+  /** Builds one kind's spell from the spellbook. */
+  @FunctionalInterface
+  private interface Factory {
+    Spell build(SpellKind kind, Spellbook book, Toolbox tools);
+  }
+
+  private static final Map<SpellKind, Factory> FACTORIES = factories();
 
   private Spells() {}
 
-  /** One spell per {@link SpellKind}; throws if any kind lacks a spell. */
-  public static Map<SpellKind, Spell> create(Spellbook book, Toolbox tools) {
-    var spells = new EnumMap<SpellKind, Spell>(SpellKind.class);
-    add(spells, new Mark(tools));
-    add(spells, new Recall(book.recall().settings(), tools));
-    add(spells, new Haste(book.haste().settings(), tools));
-    add(spells, new FireNova(book.firenova().settings(), tools));
-    add(spells, new Cripple(book.cripple().settings(), tools));
-    add(spells, new Confusion(book.confusion().settings(), tools));
-    add(spells, new Roar(book.roar().settings(), tools));
-    add(spells, new Silence(book.silence().settings(), tools));
-    add(spells, new Dowse(book.dowse().settings(), tools));
-    add(spells, new Cleanse(tools));
-    add(spells, new Phase(book.phase().settings(), tools));
-    add(spells, new Wall(book.wall().settings(), tools));
-    add(spells, new Geyser(book.geyser().settings(), tools));
-    add(spells, new Stealth(book.stealth().settings(), tools));
-    add(spells, new Farm(book.farm().settings(), tools));
-    add(spells, new ForcePush(book.forcepush().settings(), tools));
-    add(spells, new Disarm(book.disarm().settings(), tools));
-    add(spells, new Shadowstep(book.shadowstep().settings(), tools));
-    add(spells, new Divine(book.divine().settings(), tools));
-    add(spells, new Leap(book.leap().settings(), tools));
-    add(spells, new ShiftSky(SpellKind.DAWN, book.dawn().settings(), tools));
-    add(spells, new ShiftSky(SpellKind.DUSK, book.dusk().settings(), tools));
-    add(spells, new Freeze(book.freeze().settings(), tools));
-    add(spells, new DrainLife(book.drainlife().settings(), tools));
-    add(spells, new Blink(book.blink().settings(), tools));
-    add(spells, new Carpet(book.carpet().settings(), tools));
-    add(spells, new Entomb(book.entomb().settings(), tools));
-    add(spells, new Purge(book.purge().settings(), tools));
-    add(spells, new StormCall(book.stormcall().settings(), tools));
-    add(spells, new Ward(book.ward().settings(), tools));
-    add(spells, new Thunderclap(book.thunderclap().settings(), tools));
-    add(spells, new ChainLightning(book.chainlightning().settings(), tools));
-    for (var kind : SpellKind.values()) {
-      if (!spells.containsKey(kind)) {
-        throw new IllegalStateException("no spell implements " + kind);
-      }
-    }
-    return Map.copyOf(spells);
+  private static Map<SpellKind, Factory> factories() {
+    var table = new EnumMap<SpellKind, Factory>(SpellKind.class);
+    table.put(SpellKind.MARK, plain(Mark::new));
+    table.put(SpellKind.RECALL, with(SpellSettings.Search.class, Recall::new));
+    table.put(SpellKind.HASTE, with(SpellSettings.Buff.class, Haste::new));
+    table.put(SpellKind.FIRENOVA, with(SpellSettings.Nova.class, FireNova::new));
+    table.put(SpellKind.CRIPPLE, with(SpellSettings.Afflict.class, Cripple::new));
+    table.put(SpellKind.CONFUSION, with(SpellSettings.Radius.class, Confusion::new));
+    table.put(SpellKind.ROAR, with(SpellSettings.Radius.class, Roar::new));
+    table.put(SpellKind.SILENCE, with(SpellSettings.Targeted.class, Silence::new));
+    table.put(SpellKind.DOWSE, with(SpellSettings.Radius.class, Dowse::new));
+    table.put(SpellKind.CLEANSE, plain(Cleanse::new));
+    table.put(SpellKind.PHASE, with(SpellSettings.Phase.class, Phase::new));
+    table.put(SpellKind.WALL, with(SpellSettings.Wall.class, Wall::new));
+    table.put(SpellKind.GEYSER, with(SpellSettings.Geyser.class, Geyser::new));
+    table.put(SpellKind.STEALTH, with(SpellSettings.Timed.class, Stealth::new));
+    table.put(SpellKind.FARM, with(SpellSettings.Farm.class, Farm::new));
+    table.put(SpellKind.FORCEPUSH, with(SpellSettings.Push.class, ForcePush::new));
+    table.put(SpellKind.DISARM, with(SpellSettings.Range.class, Disarm::new));
+    table.put(SpellKind.SHADOWSTEP, with(SpellSettings.Range.class, Shadowstep::new));
+    table.put(SpellKind.DIVINE, with(SpellSettings.Divine.class, Divine::new));
+    table.put(SpellKind.LEAP, with(SpellSettings.Leap.class, Leap::new));
+    table.put(SpellKind.DAWN, sky());
+    table.put(SpellKind.DUSK, sky());
+    table.put(SpellKind.FREEZE, with(SpellSettings.Freeze.class, Freeze::new));
+    table.put(SpellKind.DRAINLIFE, with(SpellSettings.Drain.class, DrainLife::new));
+    table.put(SpellKind.BLINK, with(SpellSettings.Range.class, Blink::new));
+    table.put(SpellKind.CARPET, with(SpellSettings.Carpet.class, Carpet::new));
+    table.put(SpellKind.ENTOMB, with(SpellSettings.Entomb.class, Entomb::new));
+    table.put(SpellKind.PURGE, with(SpellSettings.AreaDamage.class, Purge::new));
+    table.put(SpellKind.STORMCALL, with(SpellSettings.StormCall.class, StormCall::new));
+    table.put(SpellKind.WARD, with(SpellSettings.Ward.class, Ward::new));
+    table.put(SpellKind.THUNDERCLAP, with(SpellSettings.Thunderclap.class, Thunderclap::new));
+    table.put(SpellKind.CHAINLIGHTNING, with(SpellSettings.Chain.class, ChainLightning::new));
+    return table;
   }
 
-  private static void add(Map<SpellKind, Spell> spells, Spell spell) {
-    if (spells.put(spell.kind(), spell) != null) {
-      throw new IllegalStateException("two spells implement " + spell.kind());
+  /** A spell with nothing to tune. */
+  private static Factory plain(Function<Toolbox, Spell> make) {
+    return (kind, book, tools) -> make.apply(tools);
+  }
+
+  /** A spell built from its kind's {@code type} settings. */
+  private static <S extends SpellSettings> Factory with(
+      Class<S> type, BiFunction<S, Toolbox, Spell> make) {
+    return (kind, book, tools) -> make.apply(book.settings(kind, type), tools);
+  }
+
+  /** Dawn and Dusk: one class, told which of the two it is. */
+  private static Factory sky() {
+    return (kind, book, tools) ->
+        new ShiftSky(kind, book.settings(kind, SpellSettings.TimeShift.class), tools);
+  }
+
+  /**
+   * One spell per {@link SpellKind}.
+   *
+   * @throws IllegalStateException when a kind has no factory, a factory builds another kind's
+   *     spell, or asks for settings of a type its kind does not declare
+   */
+  public static Map<SpellKind, Spell> create(Spellbook book, Toolbox tools) {
+    var missing =
+        Arrays.stream(SpellKind.values()).filter(kind -> !FACTORIES.containsKey(kind)).toList();
+    if (!missing.isEmpty()) {
+      throw new IllegalStateException("no spell implements " + missing);
     }
+    var spells = new EnumMap<SpellKind, Spell>(SpellKind.class);
+    FACTORIES.forEach((kind, factory) -> {
+      var spell = factory.build(kind, book, tools);
+      if (spell.kind() != kind) {
+        throw new IllegalStateException(kind + " built the spell for " + spell.kind());
+      }
+      spells.put(kind, spell);
+    });
+    return Map.copyOf(spells);
   }
 }

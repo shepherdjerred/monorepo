@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.result.Result;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 final class StrictYamlTest {
@@ -112,5 +113,62 @@ final class StrictYamlTest {
           .singleElement()
           .satisfies(problem -> assertThat(problem.path()).isEqualTo("rewards[0].amount"));
     }
+  }
+
+  /** A document whose {@code sections} values are typed by their keys. */
+  record Keyed(String name, Map<String, Object> sections) {}
+
+  record Section<S>(int weight, S settings) {}
+
+  private static Map<String, Object> sections(String yaml) {
+    return StrictYaml.parse("keyed.yml", yaml, Keyed.class)
+        .fold(
+            Keyed::sections,
+            errors -> {
+              throw new AssertionError(errors.toString());
+            });
+  }
+
+  @Test
+  void convertsAPlainSubtreeIntoAGenericRecord() {
+    var tree =
+        sections(
+            "name: x\nsections:\n  reward: { weight: 2, settings: { item: COD, amount: 3 } }\n");
+
+    assertThat(
+            StrictYaml.<Section<Reward>>convert(
+                new StrictYaml.Part("keyed.yml", "sections.reward", tree.get("reward")),
+                Section.class,
+                Reward.class))
+        .isEqualTo(Result.ok(new Section<>(2, new Reward("COD", 3))));
+  }
+
+  @Test
+  void conversionKeepsTheParserStrictnessAndPrefixesPaths() {
+    var tree =
+        sections(
+            """
+            name: x
+            sections:
+              extra: { weight: 1, settings: { item: COD, amount: 1, bonus: 2 } }
+              fraction: { weight: 1.5, settings: { item: COD, amount: 1 } }
+              invalid: { weight: 1, settings: { item: COD, amount: 0 } }
+              missing: { weight: 1 }
+            """);
+
+    assertThat(sectionProblem(tree, "extra").path()).isEqualTo("sections.extra.settings.bonus");
+    assertThat(sectionProblem(tree, "fraction").path()).isEqualTo("sections.fraction.weight");
+    assertThat(sectionProblem(tree, "invalid").message()).isEqualTo("amount must be positive");
+    assertThat(sectionProblem(tree, "missing").message()).contains("settings");
+    assertThat(sectionProblem(tree, "absent").message()).isEqualTo("missing value");
+  }
+
+  private static Problem sectionProblem(Map<String, Object> tree, String key) {
+    var result =
+        StrictYaml.<Section<Reward>>convert(
+            new StrictYaml.Part("keyed.yml", "sections." + key, tree.get(key)),
+            Section.class,
+            Reward.class);
+    return result.fold(value -> List.<Problem>of(), errors -> errors).getFirst();
   }
 }

@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.config.ConfigFiles;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.core.world.AuditedBlockChanges;
+import com.shepherdjerred.thestorm.spells.adapter.config.SpellsConfigFile;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellsConfig;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -26,8 +27,9 @@ final class Harness implements AutoCloseable {
   final WorldMock world = server.addSimpleWorld("world");
   final SpellsConfig config =
       ConfigFiles.load(
-          Path.of(Objects.requireNonNull(System.getProperty("thestorm.spells.config"))),
-          SpellsConfig.class);
+              Path.of(Objects.requireNonNull(System.getProperty("thestorm.spells.config"))),
+              SpellsConfigFile.class)
+          .require("spells.yml");
   final Clock clock = new Clock();
   final Async async = new Async(new InlineScheduler(), plugin.getComponentLogger());
   final FakeProtection protection = new FakeProtection();

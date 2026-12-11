@@ -52,7 +52,8 @@ public final class SpellsPaper {
       ModuleContext context, SpellsConfig config, SpellStore store, Hooks hooks) {
     var problems = PaperNames.problems(config);
     if (!problems.isEmpty()) {
-      throw new IllegalStateException("Invalid spells.yml:\n" + String.join("\n", problems));
+      throw new IllegalStateException(
+          "Invalid spells.yml:\n%s".formatted(String.join("\n", problems)));
     }
     var server = context.plugin().getServer();
     var async = new Async(context.scheduler(), context.logger());
@@ -99,7 +100,11 @@ public final class SpellsPaper {
     plugins.registerEvents(new TemporaryBlockGuard(tools.blocks()), context.plugin());
     plugins.registerEvents(new WorldLoadListener(tools.blocks()), context.plugin());
     plugins.registerEvents(new CraftingGuard(items), context.plugin());
-    var command = new SpellsCommand(config, items, binder, say);
+    var menu =
+        new SpellMenu(
+            server, config.spells(), binder, new SpellMenu.Parts(state, context.time(), say));
+    plugins.registerEvents(new SpellMenuListener(menu), context.plugin());
+    var command = new SpellsCommand(config, new SpellsCommand.Parts(items, binder, menu), say);
     context
         .lifecycle()
         .registerEventHandler(
@@ -142,7 +147,7 @@ public final class SpellsPaper {
             failed);
   }
 
-  private static Set<EntityType> immune(SpellsConfig config) {
+  static Set<EntityType> immune(SpellsConfig config) {
     var immune = new HashSet<EntityType>();
     for (var name : config.immuneEntities()) {
       immune.add(
@@ -152,7 +157,7 @@ public final class SpellsPaper {
     return immune;
   }
 
-  private static Fx fx(SpellsConfig config) {
+  static Fx fx(SpellsConfig config) {
     var resolved = new EnumMap<SpellKind, Fx.Resolved>(SpellKind.class);
     config
         .spells()

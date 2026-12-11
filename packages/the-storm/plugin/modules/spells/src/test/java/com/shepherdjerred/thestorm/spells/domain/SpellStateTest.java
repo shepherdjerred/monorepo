@@ -26,7 +26,6 @@ final class SpellStateTest {
       assertThat(SpellKind.byId(kind.id())).contains(kind);
     }
     assertThat(SpellKind.byId("fire_nova")).isEmpty();
-    assertThat(SpellKind.values()).hasSize(32);
   }
 
   @Test

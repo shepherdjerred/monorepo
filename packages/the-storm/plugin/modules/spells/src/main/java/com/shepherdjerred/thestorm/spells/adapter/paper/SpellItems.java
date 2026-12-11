@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -124,18 +125,19 @@ final class SpellItems implements SpellScrolls {
   private static List<Component> focusLore(SpellEntry<?> entry) {
     var lines = flavor(entry);
     lines.add(Component.empty());
-    lines.add(
-        label(
-            entry.learned()
-                ? SpellsCopy.itemFocusTierQuest(RefusalText.roman(entry.tier()))
-                : SpellsCopy.itemFocusTier(RefusalText.roman(entry.tier()))));
-    lines.add(
-        label(
-            entry.reagents().isEmpty()
-                ? SpellsCopy.itemCostsNothing()
-                : SpellsCopy.itemCostsReagents(RefusalText.reagents(entry.reagents()))));
-    lines.add(label(SpellsCopy.itemCooldown(RefusalText.seconds(entry.cooldown()))));
+    terms(entry).forEach(line -> lines.add(label(line)));
     return lines;
+  }
+
+  /** The tier, cost and cooldown lines a focus and the {@code /spells} menu show. */
+  static List<String> terms(SpellEntry<?> entry) {
+    var tier = RefusalText.roman(entry.tier());
+    return List.of(
+        entry.learned() ? SpellsCopy.itemFocusTierQuest(tier) : SpellsCopy.itemFocusTier(tier),
+        entry.reagents().isEmpty()
+            ? SpellsCopy.itemCostsNothing()
+            : SpellsCopy.itemCostsReagents(RefusalText.reagents(entry.reagents())),
+        SpellsCopy.itemCooldown(RefusalText.seconds(entry.cooldown())));
   }
 
   private static List<Component> scrollLore(SpellEntry<?> entry) {
@@ -200,6 +202,13 @@ final class SpellItems implements SpellScrolls {
     return Arrays.stream(SpellKind.values())
         .map(SpellKind::id)
         .collect(Collectors.toUnmodifiableSet());
+  }
+
+  @Override
+  public OptionalInt tier(String spellId) {
+    return SpellKind.byId(spellId)
+        .map(spell -> OptionalInt.of(config.spells().entry(spell).tier()))
+        .orElseGet(OptionalInt::empty);
   }
 
   @Override

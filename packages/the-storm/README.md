@@ -510,6 +510,48 @@ The prefix carries a hover card with the title's requirement and unlock date
 dates use; it is required. An equipped title the player no longer holds shows
 as Newcomer without changing the stored choice.
 
+## Spells
+
+The `spells` module's spells are items: a reusable focus bound with
+`/spells bind <spell>`, gated by Spellcaster tier (and, for quest-only
+spells, `thestorm.spells.learned.<id>`) and paid in reagents, or a single-use
+scroll. `/spells` opens a chest menu with one tab per tier, pages of that
+tier's spells (tier, reagents, cooldown remaining and whether the viewer may
+use each), and click-to-bind. `/spells list [page]` is the same list in chat,
+ten spells a page. Treasure scrolls are drawn by tier weight (I 5, II 4,
+III 3, IV 2, V 1) through the `SpellScrolls` port.
+
+`server/owned/plugins/TheStorm/spells.yml` is parsed in two steps: the
+document strictly, then each `spells.<id>` entry as the settings record its
+`SpellKind` declares (`StrictYaml.convert`). An unknown, missing or empty
+spell, or any bad field, stops the module and names its path.
+
+### Adding a spell
+
+1. Add the constant to `domain/SpellKind.java` with its settings record, for
+   example `FROST(SpellSettings.Freeze.class)`. A spell with new numbers adds a
+   record to `domain/config/SpellSettings.java` that bounds every field in its
+   compact constructor; a field naming a block it places or looks for is
+   returned from `placedBlocks()` or `soughtBlocks()`, so enable checks it.
+2. Write `adapter/paper/spell/<Name>.java` implementing `Spell`: `prepare`
+   finds targets and checks protection without changing anything, and the
+   returned `Effect` acts. Add one line to the factory table in `Spells`
+   (`with(SpellSettings.<Record>.class, <Name>::new)`); the module refuses to
+   start while a kind has none.
+3. Add the `spells.<id>` entry to `spells.yml` with every key. A cooldown group
+   shared on purpose is declared in `SpellsConfigTest.COOLDOWN_FAMILIES`.
+4. Add the advancement: one `spell(out, "<id>", new Copy(...))` line in the
+   advancements module's `Catalog.java`, then write its datapack file with
+   `bun run --cwd packages/the-storm advancements:spells` (`lint:ts` runs
+   `advancements:spells:check`, and `CatalogTest` matches the files to every
+   `SpellKind`).
+5. Run the spells tests. `SpellGuardTest` casts every kind through the real
+   cast flow, in the wilderness and as an outsider inside a claim. A cast that
+   throws, or that changes a claimed block, the other player or the animal,
+   fails; so does a wilderness cast that does not go off, unless the spell is
+   listed in `REFUSED_IN_THE_SCENE` with the reason the scene cannot set it
+   off. Its `SightWorld` stands in for the ray traces MockBukkit lacks.
+
 ## Citizens NPCs
 
 Upstream Citizens owns player bodies, skins and navigation for every scripted

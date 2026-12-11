@@ -5,6 +5,12 @@ import java.util.regex.Pattern;
 /** Bounds shared by the config records' compact constructors. Each throws on a bad value. */
 final class Checks {
 
+  /** The longest effect any spell may have, in seconds. */
+  static final int MAX_SECONDS = 600;
+
+  /** The farthest any spell may reach, in blocks. */
+  static final double MAX_RANGE = 64;
+
   private static final Pattern NAME = Pattern.compile("[A-Z][A-Z0-9_]*");
 
   private Checks() {}

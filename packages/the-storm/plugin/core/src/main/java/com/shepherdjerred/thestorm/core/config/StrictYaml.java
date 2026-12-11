@@ -4,6 +4,7 @@ import static java.util.stream.Collectors.joining;
 
 import com.shepherdjerred.thestorm.core.result.Result;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.DatabindException;
@@ -64,15 +65,55 @@ public final class StrictYaml {
     }
   }
 
+  /**
+   * Part of a document already parsed into plain maps, lists and scalars, for example the value of
+   * a {@code Map<String, Object>} record component.
+   *
+   * @param source the document
+   * @param path where {@code tree} sits in the document; every problem's path starts with it
+   * @param tree the part's plain value, or null when the document left it empty
+   */
+  public record Part(String source, String path, @Nullable Object tree) {}
+
+  /**
+   * Converts {@code part} into {@code type} with the same strictness as {@link #parse}. Use it when
+   * a key decides its value's type: parse the document with that part left as plain values, then
+   * convert each part to the type its key names.
+   *
+   * @param type the record to build; for a generic record, its raw class
+   * @param typeArguments {@code type}'s type arguments, for a generic record such as {@code
+   *     Entry<Settings>}; the caller names the parameterized result, as in {@code
+   *     StrictYaml.<Entry<Settings>>convert(part, Entry.class, Settings.class)}
+   */
+  public static <T> Result<T, List<Problem>> convert(
+      Part part, Class<? super T> type, Class<?>... typeArguments) {
+    var tree = part.tree();
+    if (tree == null) {
+      return Result.err(List.of(new Problem(part.source(), part.path(), "missing value")));
+    }
+    var target =
+        typeArguments.length == 0
+            ? YAML.constructType(type)
+            : YAML.getTypeFactory().constructParametricType(type, typeArguments);
+    try {
+      T value = YAML.convertValue(tree, target);
+      return Result.ok(value);
+    } catch (JacksonException e) {
+      return Result.err(List.of(toProblem(part.source(), part.path(), e)));
+    }
+  }
+
   private static Problem toProblem(String source, JacksonException exception) {
+    return toProblem(source, "", exception);
+  }
+
+  private static Problem toProblem(String source, String prefix, JacksonException exception) {
     var path =
         exception instanceof DatabindException databind
-            ? databind.getPath().stream()
-                .map(StrictYaml::describe)
-                .collect(joining("."))
-                .replace(".[", "[")
+            ? databind.getPath().stream().map(StrictYaml::describe).collect(joining("."))
             : "";
-    return new Problem(source, path, rootMessage(exception));
+    var full = prefix.isEmpty() || path.isEmpty() ? prefix + path : prefix + "." + path;
+    return new Problem(source, full.replace(".[", "["), rootMessage(exception));
   }
 
   private static String describe(JacksonException.Reference reference) {
