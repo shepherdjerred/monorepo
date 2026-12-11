@@ -73,6 +73,12 @@ final class HelpCatalog {
                   entry("motd", "motd", List.of(), "Show the join message and server links."),
                   entry("links", "links", List.of(), "Show all official Storm links."),
                   entry(
+                      "version",
+                      "version",
+                      List.of("ver", "about"),
+                      "Show which Java and Bedrock versions can join."),
+                  entry("plugins", "plugins", List.of("pl"), "List the server's plugins."),
+                  entry(
                       "website",
                       "website",
                       List.of("site", "web"),

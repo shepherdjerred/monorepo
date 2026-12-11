@@ -136,6 +136,19 @@ describe("Essentials expansion", () => {
 });
 
 describe("Essentials permissions and communication", () => {
+  test("plugins and version answer for ordinary players, namespaced or not", async ({
+    bot,
+  }) => {
+    let response = waitForMessage(bot, /Plugins \(\d+\): .*\bTheStorm\b/);
+    bot.chat("/bukkit:pl");
+    await response;
+    response = waitForMessage(bot, /Java Edition: \S+ – 26\.3/);
+    bot.chat("/ver");
+    await response;
+    response = waitForMessage(bot, /Server: Minecraft 26\.3/);
+    bot.chat("/bukkit:version");
+    await response;
+  });
   test("ordinary players can browse warps and help but cannot create warps or use staff tools", async ({
     bot,
   }) => {
@@ -151,7 +164,7 @@ describe("Essentials permissions and communication", () => {
     const guide = matchedGuide[0];
     expect(guide).toContain("/warp");
     expect(guide).not.toMatch(/\/kit\b|\/setwarp\b|\/fly\b|\/invsee\b/);
-    response = waitForMessage(bot, /Plugins \(1\): TheStorm/);
+    response = waitForMessage(bot, /Plugins \(\d+\): .*\bTheStorm\b/);
     bot.chat("/pl");
     await response;
     // /kit is a read-only explainer for everyone; the "Ignores, teleport

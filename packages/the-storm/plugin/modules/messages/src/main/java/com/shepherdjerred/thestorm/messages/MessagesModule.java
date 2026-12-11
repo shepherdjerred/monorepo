@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.messages.adapter.grim.HostTabList;
 import com.shepherdjerred.thestorm.messages.adapter.grim.SystemChatListener;
 import com.shepherdjerred.thestorm.messages.adapter.paper.Announcer;
+import com.shepherdjerred.thestorm.messages.adapter.paper.ClientVersions;
 import com.shepherdjerred.thestorm.messages.adapter.paper.CommandBlocklistListener;
 import com.shepherdjerred.thestorm.messages.adapter.paper.DeathMessageListener;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ListCommand;
@@ -18,6 +19,7 @@ import com.shepherdjerred.thestorm.messages.adapter.paper.PlayerPresentation;
 import com.shepherdjerred.thestorm.messages.adapter.paper.PreferenceStore;
 import com.shepherdjerred.thestorm.messages.adapter.paper.PublicQueryListener;
 import com.shepherdjerred.thestorm.messages.adapter.paper.RegistryChecks;
+import com.shepherdjerred.thestorm.messages.adapter.paper.ServerInfoCommands;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ServerLinkCommands;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ToggleCommands;
 import com.shepherdjerred.thestorm.messages.config.MessagesConfig;
@@ -25,7 +27,6 @@ import com.shepherdjerred.thestorm.messages.config.PublicQueryContract;
 import com.shepherdjerred.thestorm.messages.domain.Channel;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
 import net.kyori.adventure.text.Component;
@@ -35,8 +36,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The Storm's voice: joke death messages with death-spam hiding, the rotating server-list MOTD, the
- * join MOTD and {@code /motd}, Pause-menu server links, tips and ads, the tab list, and a blocklist
- * for commands that reveal the server's plugins. Successor to stServerMessages.
+ * join MOTD and {@code /motd}, Pause-menu server links, tips and ads, the tab list, {@code
+ * /plugins} and {@code /version}, and a blocklist for commands that reveal server internals.
+ * Successor to stServerMessages.
  */
 public final class MessagesModule implements StormModule {
 
@@ -68,15 +70,6 @@ public final class MessagesModule implements StormModule {
             .map(line -> HouseStyle.info("The Storm", line))
             .toList();
     var hostPresence = context.services().find(HostPresence.class).orElseGet(HostPresence::new);
-    var customReplies = new HashMap<String, List<Component>>();
-    commands
-        .customReplyLines()
-        .forEach((key, rawLines) ->
-            customReplies.put(
-                key,
-                MiniText.parseAll(rawLines, "commands.customReplies." + key).stream()
-                    .map(line -> HouseStyle.info("The Storm", line))
-                    .toList()));
     register(
         context,
         new PublicQueryListener(
@@ -105,10 +98,9 @@ public final class MessagesModule implements StormModule {
             joinMotd,
             config.firstJoinMessage()),
         new CommandBlocklistListener(
-            commands.blocklist(),
+            commands.blocklist(Set.copyOf(ServerInfoCommands.labels())),
             commands.staffBypassPermission(),
-            MiniText.parse(commands.blockedMessage(), "commands.blockedMessage"),
-            customReplies));
+            MiniText.parse(commands.blockedMessage(), "commands.blockedMessage")));
 
     registerServerLinks(context.plugin().getServer().getServerLinks(), config.serverLinks());
 
@@ -144,6 +136,10 @@ public final class MessagesModule implements StormModule {
     var motdCommand = new MotdCommand(joinMotd);
     var listCommand = new ListCommand(context.plugin().getServer(), hostPresence);
     var linkCommands = new ServerLinkCommands(config.serverLinks());
+    var server = context.plugin().getServer();
+    var serverInfo =
+        new ServerInfoCommands(
+            server, ClientVersions.installed(server.getPluginManager()), config.versionLinks());
     context
         .lifecycle()
         .registerEventHandler(
@@ -153,6 +149,7 @@ public final class MessagesModule implements StormModule {
               motdCommand.register(event.registrar());
               listCommand.register(event.registrar());
               linkCommands.register(event.registrar());
+              serverInfo.register(event.registrar());
             });
   }
 

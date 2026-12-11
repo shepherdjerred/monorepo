@@ -26,7 +26,7 @@ Not sure which edition you have? Look at the name on your launcher or the game's
 
 ## Java Edition on Windows or Mac
 
-1. Open the **Minecraft Launcher**, sign in with your Microsoft account, and start **Minecraft: Java Edition**. The server runs **26.3**, and older versions can join too.
+1. Open the **Minecraft Launcher**, sign in with your Microsoft account, and start **Minecraft: Java Edition**. The server runs **26.3**, and older versions can join too. Once you are in, `/version` lists every Java and Bedrock version the server accepts.
 2. Choose **Multiplayer**, then **Add Server**.
 3. Name the server **The Storm** and enter **`ts-mc.net`** as the **Server Address**.
 4. Choose **Done**, select The Storm in the list, and choose **Join Server**.
