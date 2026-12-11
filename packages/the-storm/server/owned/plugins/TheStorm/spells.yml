@@ -846,3 +846,318 @@ spells:
       model: minecraft:feather
     fx: { particle: WHITE_SMOKE, sound: entity.shulker.shoot }
     settings: { range: 16, durationSeconds: 3, amplifier: 0 }
+  # ---- Spells batch 3
+  thornskin:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 10, CACTUS: 2 }
+    cooldownSeconds: 60
+    cooldownGroup: thornskin
+    look:
+      name: "<light_purple>Thornskin"
+      lore: ["<gray>Grow thorns: whatever strikes you", "<gray>pricks itself."]
+      model: minecraft:cactus
+    fx: { particle: CRIT, sound: enchant.thorns.hit }
+    settings: { durationSeconds: 20, damage: 2 }
+
+  frostwalk:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 10, PACKED_ICE: 1 }
+    cooldownSeconds: 60
+    cooldownGroup: frostwalk
+    look:
+      name: "<light_purple>Frostwalk"
+      lore: ["<gray>Still water freezes", "<gray>under your feet."]
+      model: minecraft:packed_ice
+    fx: { particle: SNOWFLAKE, sound: entity.player.hurt_freeze }
+    settings:
+      { durationSeconds: 30, radius: 2, blockSeconds: 8, material: PACKED_ICE }
+
+  hex:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2, FERMENTED_SPIDER_EYE: 1 }
+    cooldownSeconds: 40
+    cooldownGroup: hex
+    look:
+      name: "<light_purple>Hex"
+      lore: ["<gray>Curse what you look at:", "<gray>every blow lands harder."]
+      model: minecraft:wither_rose
+    fx: { particle: SQUID_INK, sound: entity.witch.celebrate }
+    settings: { range: 16, durationSeconds: 10, multiplier: 1.25 }
+
+  mist:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 10, GLOWSTONE_DUST: 4 }
+    cooldownSeconds: 90
+    cooldownGroup: mist
+    look:
+      name: "<light_purple>Mist"
+      lore:
+        [
+          "<gray>A bank of fog blinds the others",
+          "<gray>and hides you inside it.",
+        ]
+      model: minecraft:light_gray_dye
+    fx: { particle: CLOUD, sound: block.fire.extinguish }
+    settings: { radius: 6, durationSeconds: 8, blindSeconds: 5 }
+
+  spores:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2, BROWN_MUSHROOM: 2 }
+    cooldownSeconds: 30
+    cooldownGroup: spores
+    look:
+      name: "<light_purple>Spores"
+      lore:
+        ["<gray>A cloud of spores poisons", "<gray>whatever breathes it in."]
+      model: minecraft:brown_mushroom
+    fx: { particle: SPORE_BLOSSOM_AIR, sound: block.fungus.break }
+    settings:
+      {
+        range: 16,
+        radius: 3,
+        durationSeconds: 6,
+        poisonSeconds: 3,
+        amplifier: 0,
+      }
+
+  pixie:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2, BROWN_MUSHROOM: 1 }
+    cooldownSeconds: 120
+    cooldownGroup: pixie
+    look:
+      name: "<light_purple>Pixie"
+      lore:
+        ["<gray>Shrink to half your size", "<gray>and slip through the gaps."]
+      model: minecraft:glow_berries
+    fx: { particle: GLOW, sound: entity.allay.ambient_without_item }
+    settings: { durationSeconds: 30, scale: 0.5 }
+
+  skyhook:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2, STRING: 4 }
+    cooldownSeconds: 12
+    cooldownGroup: skyhook
+    look:
+      name: "<light_purple>Skyhook"
+      lore: ["<gray>A grapple line yanks you", "<gray>to where you look."]
+      model: minecraft:fishing_rod
+    fx: { particle: CRIT, sound: entity.fishing_bobber.retrieve }
+    settings: { range: 24, strength: 1.4 }
+
+  wallcrawl:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2, SPIDER_EYE: 1 }
+    cooldownSeconds: 60
+    cooldownGroup: wallcrawl
+    look:
+      name: "<light_purple>Wallcrawl"
+      lore: ["<gray>Climb any wall like a spider.", "<gray>Sneak to cling."]
+      model: minecraft:spider_eye
+    fx: { particle: ITEM_COBWEB, sound: entity.spider.ambient }
+    settings: { durationSeconds: 20 }
+
+  surge:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2, PRISMARINE_SHARD: 2 }
+    cooldownSeconds: 15
+    cooldownGroup: surge
+    look:
+      name: "<light_purple>Surge"
+      lore:
+        ["<gray>Ride the water like a riptide.", "<gray>Only in water or rain."]
+      model: minecraft:trident
+    fx: { particle: SPLASH, sound: item.trident.riptide_1 }
+    settings: { strength: 1.8 }
+
+  staticfield:
+    enabled: true
+    tier: 3
+    learned: false
+    reagents: { REDSTONE: 15, AMETHYST_SHARD: 1, COPPER_INGOT: 2 }
+    cooldownSeconds: 60
+    cooldownGroup: staticfield
+    look:
+      name: "<light_purple>Static Field"
+      lore:
+        [
+          "<gray>Sparks leap from you to nearby",
+          "<gray>monsters, fiercer in the rain.",
+        ]
+      model: minecraft:copper_ingot
+    fx: { particle: ELECTRIC_SPARK, sound: block.copper_bulb.turn_on }
+    settings: { radius: 4, durationSeconds: 20, damage: 2, rainDamage: 4 }
+
+  hailstorm:
+    enabled: true
+    tier: 3
+    learned: false
+    reagents: { REDSTONE: 20, AMETHYST_SHARD: 2, SNOWBALL: 8 }
+    cooldownSeconds: 45
+    cooldownGroup: hailstorm
+    look:
+      name: "<light_purple>Hailstorm"
+      lore: ["<gray>Hail pounds where you look,", "<gray>bruising and slowing."]
+      model: minecraft:snowball
+    fx: { particle: ITEM_SNOWBALL, sound: entity.snowball.throw }
+    settings: { range: 24, radius: 5, waves: 3, damage: 2, slownessSeconds: 3 }
+
+  whirlpool:
+    enabled: true
+    tier: 3
+    learned: false
+    reagents: { REDSTONE: 15, AMETHYST_SHARD: 2, PRISMARINE_CRYSTALS: 2 }
+    cooldownSeconds: 45
+    cooldownGroup: whirlpool
+    look:
+      name: "<light_purple>Whirlpool"
+      lore:
+        ["<gray>The water spins and drags", "<gray>swimmers down to its heart."]
+      model: minecraft:nautilus_shell
+    fx: { particle: BUBBLE_POP, sound: block.bubble_column.whirlpool_inside }
+    settings: { range: 16, radius: 6, durationSeconds: 5, strength: 0.25 }
+
+  cyclone:
+    enabled: true
+    tier: 3
+    learned: false
+    reagents: { REDSTONE: 15, AMETHYST_SHARD: 1, FEATHER: 4 }
+    cooldownSeconds: 40
+    cooldownGroup: cyclone
+    look:
+      name: "<light_purple>Cyclone"
+      lore:
+        [
+          "<gray>A little whirlwind lifts and",
+          "<gray>spins whatever it catches.",
+        ]
+      model: minecraft:wind_charge
+    fx: { particle: SMALL_GUST, sound: entity.breeze.wind_burst }
+    settings: { range: 16, radius: 3, durationSeconds: 4, strength: 0.3 }
+
+  thunderstep:
+    enabled: true
+    tier: 3
+    learned: false
+    reagents: { REDSTONE: 15, AMETHYST_SHARD: 2 }
+    cooldownSeconds: 25
+    cooldownGroup: thunderstep
+    look:
+      name: "<light_purple>Thunderstep"
+      lore:
+        ["<gray>Blink where you look", "<gray>with a thunderclap at each end."]
+      model: minecraft:echo_shard
+    fx: { particle: ELECTRIC_SPARK, sound: entity.lightning_bolt.thunder }
+    settings: { range: 16, radius: 3, damage: 3, knockback: 0.8 }
+
+  flamewreath:
+    enabled: true
+    tier: 3
+    learned: false
+    reagents: { REDSTONE: 15, AMETHYST_SHARD: 1, BLAZE_POWDER: 2 }
+    cooldownSeconds: 60
+    cooldownGroup: flamewreath
+    look:
+      name: "<light_purple>Flame Wreath"
+      lore: ["<gray>Your blows burn, and so does", "<gray>whoever strikes you."]
+      model: minecraft:fire_charge
+    fx: { particle: FLAME, sound: item.firecharge.use }
+    settings: { durationSeconds: 15, fireSeconds: 4 }
+
+  cauterize:
+    enabled: true
+    tier: 3
+    learned: false
+    reagents: { REDSTONE: 10, AMETHYST_SHARD: 1 }
+    cooldownSeconds: 60
+    cooldownGroup: cauterize
+    look:
+      name: "<light_purple>Cauterize"
+      lore: ["<gray>Burn out poison and close", "<gray>your wounds. It stings."]
+      model: minecraft:flint_and_steel
+    fx: { particle: SMALL_FLAME, sound: item.flintandsteel.use }
+    settings: { heal: 4, fireSeconds: 2 }
+
+  emberwalk:
+    enabled: true
+    tier: 3
+    learned: false
+    reagents: { REDSTONE: 15, AMETHYST_SHARD: 2, MAGMA_CREAM: 2 }
+    cooldownSeconds: 90
+    cooldownGroup: emberwalk
+    look:
+      name: "<light_purple>Emberwalk"
+      lore:
+        ["<gray>Shrug off fire; lava cools", "<gray>to basalt under your feet."]
+      model: minecraft:magma_cream
+    fx: { particle: LAVA, sound: block.basalt.place }
+    settings:
+      { durationSeconds: 20, radius: 2, blockSeconds: 10, material: BASALT }
+
+  gravitywell:
+    enabled: true
+    tier: 3
+    learned: false
+    reagents: { REDSTONE: 20, AMETHYST_SHARD: 2, ENDER_PEARL: 2 }
+    cooldownSeconds: 45
+    cooldownGroup: gravitywell
+    look:
+      name: "<light_purple>Gravity Well"
+      lore:
+        ["<gray>A point where you look drags", "<gray>in creatures and loot."]
+      model: minecraft:heavy_core
+    fx: { particle: REVERSE_PORTAL, sound: block.respawn_anchor.charge }
+    settings: { range: 24, radius: 6, durationSeconds: 4, strength: 0.25 }
+
+  displace:
+    enabled: true
+    tier: 3
+    learned: false
+    reagents: { REDSTONE: 15, AMETHYST_SHARD: 2, ENDER_PEARL: 1 }
+    cooldownSeconds: 45
+    cooldownGroup: displace
+    look:
+      name: "<light_purple>Displace"
+      lore: ["<gray>Send what you look at", "<gray>somewhere else entirely."]
+      model: minecraft:ender_pearl
+    fx: { particle: PORTAL, sound: entity.enderman.teleport }
+    settings: { range: 16, minDistance: 8, maxDistance: 16 }
+
+  bulwark:
+    enabled: true
+    tier: 3
+    learned: false
+    reagents: { REDSTONE: 20, AMETHYST_SHARD: 2, COBBLESTONE: 16 }
+    cooldownSeconds: 60
+    cooldownGroup: bulwark
+    look:
+      name: "<light_purple>Bulwark"
+      lore: ["<gray>Raise a curved stone rampart", "<gray>for a little while."]
+      model: minecraft:cobblestone_wall
+    fx: { particle: DUST_PLUME, sound: block.stone.place }
+    settings:
+      {
+        range: 16,
+        width: 7,
+        height: 3,
+        durationSeconds: 20,
+        material: STONE_BRICKS,
+      }

@@ -18,7 +18,10 @@ public record BlockFacts(Kind kind, boolean blockEntity, boolean multiBlock) {
     /** A still water source. */
     WATER_SOURCE,
     /** Anything else: solid blocks, flowing or other fluids, fire, ores, valuables. */
-    OTHER
+    OTHER,
+    // Spells batch 3
+    /** A still lava source (Emberwalk cools it into a temporary block). */
+    LAVA_SOURCE
   }
 
   public static BlockFacts air() {

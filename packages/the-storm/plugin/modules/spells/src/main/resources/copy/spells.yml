@@ -110,3 +110,6 @@ target:
   hostile_in_sight: "hostile monster in sight"
   ripe_crop_nearby: "ripe crop nearby"
   wounded_player_in_sight: "wounded player in sight"
+  # ---- Spells batch 3
+  water_nearby: "water nearby"
+  water_or_rain: "water or rain"

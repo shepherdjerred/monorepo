@@ -13,6 +13,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
+import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LightningStrike;
 import org.bukkit.event.entity.EntityRegainHealthEvent;
@@ -21,6 +22,7 @@ import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
 import org.jspecify.annotations.Nullable;
 import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.attribute.AttributeInstanceMock;
 import org.mockbukkit.mockbukkit.block.BlockMock;
 import org.mockbukkit.mockbukkit.entity.CowMock;
 import org.mockbukkit.mockbukkit.entity.LightningStrikeMock;
@@ -189,6 +191,8 @@ final class SightWorld extends WorldMock {
 
     SeeingPlayer(ServerMock server, String name) {
       super(server, name, UUID.nameUUIDFromBytes(name.getBytes(UTF_8)));
+      // Spells batch 3: a server player always has a scale, which MockBukkit knows no default for.
+      attributes.put(Attribute.SCALE, new AttributeInstanceMock(Attribute.SCALE, 1.0));
     }
 
     @Override

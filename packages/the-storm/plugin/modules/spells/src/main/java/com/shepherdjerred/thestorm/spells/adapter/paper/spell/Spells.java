@@ -80,6 +80,27 @@ public final class Spells {
     table.put(SpellKind.STAIRWAY, with(SpellSettings.Stairway.class, Stairway::new));
     table.put(SpellKind.ECHO, with(SpellSettings.Echo.class, Echo::new));
     table.put(SpellKind.LEVITATE, with(SpellSettings.Afflict.class, Levitate::new));
+    // Spells batch 3
+    table.put(SpellKind.THORNSKIN, with(SpellSettings.Thorns.class, Thornskin::new));
+    table.put(SpellKind.FROSTWALK, treads());
+    table.put(SpellKind.HEX, with(SpellSettings.Hex.class, Hex::new));
+    table.put(SpellKind.MIST, with(SpellSettings.Mist.class, Mist::new));
+    table.put(SpellKind.SPORES, with(SpellSettings.Cloud.class, Spores::new));
+    table.put(SpellKind.PIXIE, with(SpellSettings.Shrink.class, Pixie::new));
+    table.put(SpellKind.SKYHOOK, with(SpellSettings.Grapple.class, Skyhook::new));
+    table.put(SpellKind.WALLCRAWL, with(SpellSettings.Timed.class, Wallcrawl::new));
+    table.put(SpellKind.SURGE, with(SpellSettings.Launch.class, Surge::new));
+    table.put(SpellKind.STATICFIELD, with(SpellSettings.StaticField.class, StaticField::new));
+    table.put(SpellKind.HAILSTORM, with(SpellSettings.Hail.class, Hailstorm::new));
+    table.put(SpellKind.WHIRLPOOL, with(SpellSettings.Vortex.class, Whirlpool::new));
+    table.put(SpellKind.CYCLONE, with(SpellSettings.Vortex.class, Cyclone::new));
+    table.put(SpellKind.THUNDERSTEP, with(SpellSettings.Thunderstep.class, Thunderstep::new));
+    table.put(SpellKind.FLAMEWREATH, with(SpellSettings.Wreath.class, FlameWreath::new));
+    table.put(SpellKind.CAUTERIZE, with(SpellSettings.Cauterize.class, Cauterize::new));
+    table.put(SpellKind.EMBERWALK, treads());
+    table.put(SpellKind.GRAVITYWELL, with(SpellSettings.Vortex.class, GravityWell::new));
+    table.put(SpellKind.DISPLACE, with(SpellSettings.Displace.class, Displace::new));
+    table.put(SpellKind.BULWARK, with(SpellSettings.Rampart.class, Bulwark::new));
     return table;
   }
 
@@ -98,6 +119,13 @@ public final class Spells {
   private static Factory sky() {
     return (kind, book, tools) ->
         new ShiftSky(kind, book.settings(kind, SpellSettings.TimeShift.class), tools);
+  }
+
+  // Spells batch 3
+  /** Frostwalk and Emberwalk: one class, told which of the two it is. */
+  private static Factory treads() {
+    return (kind, book, tools) ->
+        new Treads(kind, book.settings(kind, SpellSettings.Stride.class), tools);
   }
 
   /**

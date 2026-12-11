@@ -17,6 +17,7 @@ import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.time.Duration;
 import java.util.EnumMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import org.bukkit.Server;
@@ -26,21 +27,26 @@ import org.bukkit.entity.EntityType;
 public final class SpellsPaper {
 
   private static final Duration TICK = Duration.ofMillis(250);
+  // Spells batch 3
+  private static final Duration SERVER_TICK = Duration.ofMillis(50);
 
   private final SpellItems items;
   private final TemporaryBlocks blocks;
   private final SpellState state;
   private final Server server;
-  private final Cancellable ticker;
   private final Toolbox tools;
+  private final List<Cancellable> tickers;
+  // Spells batch 3
+  private final Lasting lasting;
 
-  private SpellsPaper(Toolbox tools, SpellItems items, Cancellable ticker) {
+  private SpellsPaper(Toolbox tools, SpellItems items, List<Cancellable> tickers) {
     this.tools = tools;
     this.items = items;
     this.blocks = tools.blocks();
     this.state = tools.state();
     this.server = tools.server();
-    this.ticker = ticker;
+    this.tickers = List.copyOf(tickers);
+    this.lasting = tools.lasting();
   }
 
   /** Land protection and the signal published when a spell goes off. */
@@ -73,6 +79,18 @@ public final class SpellsPaper {
         new TemporaryBlocks(
             store,
             new TemporaryBlocks.Dependencies(server, context.time(), async, protection, changes));
+    // Spells batch 3
+    var lastingParts =
+        new Lasting.Parts(
+            server,
+            context.time(),
+            targets,
+            guard,
+            harm,
+            fx,
+            state,
+            context.services().require(SealedWorlds.class));
+    var lasting = new Lasting(lastingParts);
     var tools =
         new Toolbox(
             targets,
@@ -93,7 +111,9 @@ public final class SpellsPaper {
             new SpellProjectiles(harm, targets, fx, new ServerClock(server, context.time())),
             new MobControl(targets, guard, server, context.time()),
             new Allies(context.services().find(TownMembership.class)),
-            new WispLights(state.wisps(), blocks, guard, new ServerClock(server, context.time())));
+            new WispLights(state.wisps(), blocks, guard, new ServerClock(server, context.time())),
+            // Spells batch 3
+            lasting);
     var items = new SpellItems(context.plugin(), config);
     var flow =
         new CastFlow(
@@ -127,8 +147,13 @@ public final class SpellsPaper {
             event -> command.register(context.commands(event.registrar())));
     var ticker = new SpellTicker(tools);
     var repeating = context.scheduler().repeatOnMainThread(TICK, TICK, ticker::tick);
+    // Spells batch 3
+    plugins.registerEvents(new BuffListener(lastingParts), context.plugin());
+    plugins.registerEvents(new LastingListener(lasting), context.plugin());
+    var lastingTicker =
+        context.scheduler().repeatOnMainThread(SERVER_TICK, SERVER_TICK, lasting::tick);
     load(store, tools, async);
-    return new SpellsPaper(tools, items, repeating);
+    return new SpellsPaper(tools, items, List.of(repeating, lastingTicker));
   }
 
   /** Reserves leftover blocks, then loads Marks and binds before casting opens. */
@@ -192,14 +217,16 @@ public final class SpellsPaper {
   }
 
   /**
-   * Stops the ticker, reverts every temporary block, resets shifted skies, removes spell
-   * projectiles and restores controlled mobs.
+   * Stops the tickers, removes spell projectiles, restores controlled mobs, ends every lasting
+   * spell (removing its modifiers), reverts every temporary block and resets shifted skies.
    */
   public void stop() {
-    ticker.cancel();
+    tickers.forEach(Cancellable::cancel);
     // Spells batch 2
     tools.projectiles().clear();
     tools.mobs().releaseAll();
+    // Spells batch 3
+    lasting.endAll();
     blocks.revertAll();
     for (var player : state.timeShifts().keys()) {
       var online = server.getPlayer(player);

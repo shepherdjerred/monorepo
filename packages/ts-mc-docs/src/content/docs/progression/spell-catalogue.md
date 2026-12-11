@@ -58,6 +58,26 @@ Buy the matching Spellcaster level to bind a tier's spells. Cleanse, Blink and C
 | II   | `stairway`       | Raise temporary stone steps ahead of you.                               |
 | II   | `echo`           | Return to where you stood a few seconds ago.                            |
 | II   | `levitate`       | Make a target float upward briefly.                                     |
+| II   | `thornskin`      | Hurt whatever hits you in melee for a while.                            |
+| II   | `frostwalk`      | Freeze still water under your feet into temporary ice as you walk.      |
+| II   | `hex`            | Make a target take more damage from every source.                       |
+| II   | `mist`           | Blind others in a fog bank that hides you while you stay inside.        |
+| II   | `spores`         | Leave a cloud that poisons creatures where you look.                    |
+| II   | `pixie`          | Shrink to half size for a while.                                        |
+| II   | `skyhook`        | Yank yourself toward the block you look at.                             |
+| II   | `wallcrawl`      | Climb walls like a spider; sneak to cling.                              |
+| II   | `surge`          | Launch the way you look; only in water or rain.                         |
+| III  | `staticfield`    | Spark nearby monsters every second; stronger in rain.                   |
+| III  | `hailstorm`      | Call hail that damages and slows targets where you look.                |
+| III  | `whirlpool`      | Spin nearby water, dragging swimmers in and under.                      |
+| III  | `cyclone`        | Lift and spin targets in a small whirlwind.                             |
+| III  | `thunderstep`    | Teleport where you look with a thunderclap at both ends.                |
+| III  | `flamewreath`    | Burn what you hit in melee and whatever hits you.                       |
+| III  | `cauterize`      | Burn out poison, wither and hunger and heal, at the cost of brief fire. |
+| III  | `emberwalk`      | Resist fire and cool still lava under your feet into temporary basalt.  |
+| III  | `gravitywell`    | Drag creatures and dropped items toward a point.                        |
+| III  | `displace`       | Send a target to a random safe spot some distance away.                 |
+| III  | `bulwark`        | Raise a curved temporary stone rampart where you look.                  |
 
 Allies are you, members of your town and creatures you have tamed.
 

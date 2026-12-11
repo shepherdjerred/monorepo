@@ -106,6 +106,7 @@ final class SpellGuardTest {
     var targets = new Targets(SpellsPaper.immune(harness.config));
     var harm = new Harm(guard, state, harness.clock, Optional.of(SpellGuardTest::serverDamage));
     var fx = SpellsPaper.fx(harness.config);
+    var sealed = new SealedWorlds();
     var blocks =
         new TemporaryBlocks(
                 store,
@@ -126,14 +127,18 @@ final class SpellGuardTest {
         harness.server,
         harness.clock,
         RandomGenerator.of("L64X128MixRandom"),
-        new SealedWorlds(),
+        sealed,
         harness.changes,
         // Spells batch 2
         new SpellProjectiles(harm, targets, fx, new ServerClock(harness.server, harness.clock)),
         new MobControl(targets, guard, harness.server, harness.clock),
         new Allies(Optional.empty()),
         new WispLights(
-            state.wisps(), blocks, guard, new ServerClock(harness.server, harness.clock)));
+            state.wisps(), blocks, guard, new ServerClock(harness.server, harness.clock)),
+        // Spells batch 3
+        new Lasting(
+            new Lasting.Parts(
+                harness.server, harness.clock, targets, guard, harm, fx, state, sealed)));
   }
 
   /** What the server does for magic damage, which MockBukkit cannot deal from a source itself. */
