@@ -12,7 +12,11 @@ $run = static function (string $payload, array $options = []) use ($console): st
     $input->setStream($stream);
     $output = new Symfony\Component\Console\Output\BufferedOutput();
     $code = $console->find('storm:announce')->run($input, $output);
-    if ($code === 65 && trim($output->fetch()) === 'Invalid forum announcement.') {
+    if ($code === 65) {
+        $rejection = trim($output->fetch());
+        if ($input->getOption('json') && $rejection !== 'Invalid forum announcement.') {
+            throw new RuntimeException('The JSON rejection disclosed native validation details');
+        }
         throw new DomainException('Invalid forum announcement.');
     }
     if ($code !== 0) { throw new RuntimeException('Announcement failed'); }
@@ -20,7 +24,7 @@ $run = static function (string $payload, array $options = []) use ($console): st
     return $output->fetch();
 };
 $rejects = static function (string $payload, string $case) use ($run): void {
-    try { $run($payload, ['--publish' => true]); } catch (DomainException) { return; }
+    try { $run($payload, ['--publish' => true, '--json' => true]); } catch (DomainException) { return; }
     throw new RuntimeException('Accepted ' . $case);
 };
 $threads = static fn (): int => (int)$app->db()->fetchOne('SELECT COUNT(*) FROM xf_thread');

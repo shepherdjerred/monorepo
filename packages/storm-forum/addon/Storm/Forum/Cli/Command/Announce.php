@@ -30,9 +30,9 @@ final class Announce extends \XF\Cli\Command\AbstractCommand
     {
         try {
             return $this->publish($input, $output);
-        } catch (InvalidAnnouncement|\JsonException $error) {
+        } catch (InvalidAnnouncement $error) {
             // Native validation can include private content. Automation receives only a stable code.
-            $output->writeln('Invalid forum announcement.');
+            $output->writeln($input->getOption('json') ? 'Invalid forum announcement.' : $error->getMessage());
             return 65;
         }
     }
@@ -109,7 +109,11 @@ final class Announce extends \XF\Cli\Command\AbstractCommand
         if (stream_isatty($stream)) {
             throw new InvalidAnnouncement('Pipe the announcement JSON on stdin, for example < /opt/storm-forum/config/welcome-announcement.json.');
         }
-        $announcement = json_decode(stream_get_contents($stream), true, 512, JSON_THROW_ON_ERROR);
+        try {
+            $announcement = json_decode(stream_get_contents($stream), true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $error) {
+            throw new InvalidAnnouncement('The announcement must be valid JSON.', 0, $error);
+        }
         $keys = is_array($announcement) ? array_keys($announcement) : [];
         sort($keys);
         if ($keys !== ['authorId', 'key', 'message', 'node', 'title']
