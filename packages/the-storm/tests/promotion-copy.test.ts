@@ -49,7 +49,8 @@ it("the profile bio and Reddit titles rule out pay-to-win", async () => {
   expect(await readCopy("profile-bio.txt")).toMatch(
     /no P2W, no store, no donations/i,
   );
-  const titles = (await readCopy("reddit-titles.txt"))
+  const titleCopy = await readCopy("reddit-titles.txt");
+  const titles = titleCopy
     .split("\n")
     .filter((line) => line.startsWith("The Storm"));
   expect(titles).toHaveLength(2);
