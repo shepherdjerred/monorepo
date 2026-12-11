@@ -775,3 +775,62 @@ describe("Hub 2.0 OpsFacets schemas", () => {
     );
   });
 });
+
+describe("Renovate enriched version delta schemas", () => {
+  it("parses enriched deltas with headline, categorized highlights, links, and attempts", () => {
+    const enriched = RenovateVersionDeltaSchema.parse({
+      cacheKey: "v2:bun:1.3.0->1.3.2",
+      generatedAt: "2026-12-07T18:00:00Z",
+      runningVersion: "1.3.0",
+      pinnedVersion: "1.3.0",
+      targetVersion: "1.3.2",
+      effectiveFromVersion: "1.3.0",
+      versionsBehindCount: 2,
+      headline: "Faster workspace installs and HTTP/2 fixes",
+      summary:
+        "Bun 1.3.2 improves frozen lockfile install throughput and resolves an HTTP/2 stream reset leak.",
+      impactLevel: "low",
+      breakingChanges: [],
+      migrationNotes: ["Re-run bun install --frozen-lockfile after upgrade."],
+      highlights: ["Faster isolated linker installs"],
+      categorizedHighlights: [
+        { category: "perf", text: "Faster isolated linker installs" },
+        { category: "fix", text: "Fixes HTTP/2 stream reset leak" },
+      ],
+      repoRelevance: "Used across all workspace packages and CI runners.",
+      evidenceSource: "official-announcement",
+      evidenceComplete: true,
+      synthesisSucceeded: true,
+      reason: "notes-found",
+      releaseUrls: ["https://github.com/oven-sh/bun/releases/tag/bun-v1.3.2"],
+      bestLinks: [
+        {
+          kind: "announcement",
+          label: "Official release post · bun.com",
+          url: "https://bun.com/blog/bun-v1.3.2",
+          primary: true,
+        },
+        {
+          kind: "release",
+          label: "GitHub Release bun-v1.3.2",
+          url: "https://github.com/oven-sh/bun/releases/tag/bun-v1.3.2",
+        },
+      ],
+      attempts: [
+        {
+          source: "github-releases",
+          url: "https://github.com/oven-sh/bun/releases/tag/bun-v1.3.2",
+          outcome: "hit",
+          detail: "Matched bun-v1.3.2 release notes",
+          checkedAt: "2026-12-07T18:00:00Z",
+        },
+      ],
+    });
+    expect(enriched.headline).toBe(
+      "Faster workspace installs and HTTP/2 fixes",
+    );
+    expect(enriched.bestLinks?.[0]?.primary).toBe(true);
+    expect(enriched.categorizedHighlights).toHaveLength(2);
+    expect(enriched.attempts).toHaveLength(1);
+  });
+});

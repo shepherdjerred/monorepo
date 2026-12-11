@@ -67,16 +67,104 @@ export const RenovateImpactLevelSchema = z.enum(RENOVATE_IMPACT_LEVELS);
 export type RenovateImpactLevel = z.infer<typeof RenovateImpactLevelSchema>;
 
 export const RENOVATE_EVIDENCE_SOURCES = [
+  "official-announcement",
   "github-releases",
+  "github-tags",
   "github-compare",
+  "changelog-file",
   "registry-metadata",
   "pr-body",
+  "web-research",
   "none",
 ] as const;
 export const RenovateEvidenceSourceSchema = z.enum(RENOVATE_EVIDENCE_SOURCES);
 export type RenovateEvidenceSource = z.infer<
   typeof RenovateEvidenceSourceSchema
 >;
+
+export const RENOVATE_ENRICHMENT_REASONS = [
+  "notes-found",
+  "digest-only",
+  "verified-no-notes",
+  "no-github-releases",
+  "tag-format-unmatched",
+  "no-source-resolved",
+  "notes-empty",
+  "truncated",
+  "fetch-failed",
+  "synthesis-failed",
+  "research-deferred",
+] as const;
+export const RenovateEnrichmentReasonSchema = z.enum(
+  RENOVATE_ENRICHMENT_REASONS,
+);
+export type RenovateEnrichmentReason = z.infer<
+  typeof RenovateEnrichmentReasonSchema
+>;
+
+export const RENOVATE_HIGHLIGHT_CATEGORIES = [
+  "security",
+  "breaking",
+  "feature",
+  "fix",
+  "perf",
+  "deprecation",
+  "ops",
+] as const;
+export const RenovateHighlightCategorySchema = z.enum(
+  RENOVATE_HIGHLIGHT_CATEGORIES,
+);
+export type RenovateHighlightCategory = z.infer<
+  typeof RenovateHighlightCategorySchema
+>;
+
+export const RenovateHighlightSchema = z.object({
+  category: RenovateHighlightCategorySchema,
+  text: z.string().min(1).max(300),
+});
+export type RenovateHighlight = z.infer<typeof RenovateHighlightSchema>;
+
+export const RENOVATE_LINK_KINDS = [
+  "announcement",
+  "release",
+  "compare",
+  "changelog",
+  "migration",
+  "registry",
+  "repo",
+  "docs",
+] as const;
+export const RenovateLinkKindSchema = z.enum(RENOVATE_LINK_KINDS);
+export type RenovateLinkKind = z.infer<typeof RenovateLinkKindSchema>;
+
+export const RenovateLinkSchema = z.object({
+  kind: RenovateLinkKindSchema,
+  label: z.string().min(1).max(80),
+  url: z.url({ protocol: /^https$/u }),
+  primary: z.boolean().optional(),
+});
+export type RenovateLink = z.infer<typeof RenovateLinkSchema>;
+
+export const RENOVATE_ATTEMPT_OUTCOMES = [
+  "hit",
+  "partial",
+  "miss",
+  "skipped",
+  "error",
+] as const;
+export const RenovateAttemptOutcomeSchema = z.enum(RENOVATE_ATTEMPT_OUTCOMES);
+export type RenovateAttemptOutcome = z.infer<
+  typeof RenovateAttemptOutcomeSchema
+>;
+
+export const RenovateAttemptSchema = z.object({
+  source: z.string().min(1).max(40),
+  url: z.url({ protocol: /^https$/u }).optional(),
+  outcome: RenovateAttemptOutcomeSchema,
+  detail: z.string().min(1).max(240),
+  checkedAt: z.iso.datetime(),
+});
+export type RenovateAttempt = z.infer<typeof RenovateAttemptSchema>;
 
 export const RENOVATE_UPDATE_TYPES = [
   "major",
@@ -97,20 +185,30 @@ export const RenovateVersionDeltaSchema = z.object({
   targetVersion: z.string(),
   effectiveFromVersion: z.string().nullable(),
   versionsBehindCount: z.number().nullable(),
+  headline: z.string().min(1).max(160).optional(),
   summary: z.string(),
   impactLevel: RenovateImpactLevelSchema,
   breakingChanges: z.array(z.string()),
+  migrationNotes: z.array(z.string().min(1).max(300)).max(6).optional(),
   highlights: z.array(z.string()),
+  categorizedHighlights: z.array(RenovateHighlightSchema).max(10).optional(),
   repoRelevance: z.string(),
   evidenceSource: RenovateEvidenceSourceSchema,
+  evidenceComplete: z.boolean().optional(),
+  synthesisSucceeded: z.boolean().optional(),
+  reason: RenovateEnrichmentReasonSchema.optional(),
   compareUrl: z.string().optional(),
   releaseUrls: z.array(z.string()),
+  bestLinks: z.array(RenovateLinkSchema).max(12).optional(),
+  attempts: z.array(RenovateAttemptSchema).max(20).optional(),
 });
 export type RenovateVersionDelta = z.infer<typeof RenovateVersionDeltaSchema>;
 
 export const RenovateCandidateEnrichmentSchema = z.object({
   packageName: z.string().min(1),
   state: z.enum(["pending", "complete", "partial", "unavailable"]),
+  checkedAt: z.iso.datetime().optional(),
+  reason: RenovateEnrichmentReasonSchema.optional(),
   currentVersion: z.string().nullish(),
   targetVersion: z.string().nullish(),
   currentDigest: z.string().nullish(),

@@ -2,85 +2,36 @@ import { z } from "zod";
 import {
   bearer,
   fetchJson,
+  readTextWithByteLimit,
   UpstreamError,
   type Fetch,
 } from "@shepherdjerred/ops-clients/http.ts";
 import { postGraphql } from "@shepherdjerred/ops-clients/graphql.ts";
-import {
-  BRANCH_HEAD,
-  CommitSchema,
-  connection,
-  GRAPHQL_RATE_LIMIT,
-  GraphqlRateLimitSchema,
-  isExactHeadApproved,
-  ISSUE_SEARCH,
-  MERGED_PULL_REQUESTS,
-  MergedPullRequestSchema,
-  OPEN_PULL_REQUESTS,
-  OpenPullRequestSchema,
-  PATH_HISTORY,
-  PULL_REQUEST_BODY,
-  PullRequestBodySchema,
-  RestCompareSchema,
-  RestRateLimitSchema,
-  RestReleaseSchema,
-  RollupStateSchema,
-  toAuthor,
-  toGitHubReleaseNote,
-} from "@shepherdjerred/ops-clients/github-schemas.ts";
+import * as schemas from "@shepherdjerred/ops-clients/github-schemas.ts";
 
-export type GitHubReleaseNote = ReturnType<typeof toGitHubReleaseNote>;
+export type GitHubReleaseNote = ReturnType<typeof schemas.toGitHubReleaseNote>;
+export type OpenPullRequest = ReturnType<typeof schemas.toOpenPullRequest>;
+export type MergedPullRequest = ReturnType<typeof schemas.toMergedPullRequest>;
+export type Commit = ReturnType<typeof schemas.toCommit>;
+export type BranchHead = ReturnType<typeof schemas.toBranchHead>;
+export type IssueBody = ReturnType<typeof schemas.toOpenIssue>;
+export type PullRequestBody = ReturnType<typeof schemas.toPullRequestBody>;
+export type CommitComparison = ReturnType<typeof schemas.toCommitComparison>;
+export type GitHubRepoInfo = ReturnType<typeof schemas.toGitHubRepoInfo>;
 
 const GITHUB_API_URL = "https://api.github.com";
 const GITHUB_GRAPHQL_URL = `${GITHUB_API_URL}/graphql`;
 const MAX_PAGES = 20;
 const RELEASES_PER_PAGE = 100;
+const DEFAULT_RETRY_DELAY_MS = 400;
+const DEFAULT_MAX_TAGS = 200;
+const DEFAULT_RAW_FILE_MAX_BYTES = 512 * 1024;
+const RAW_FILE_TIMEOUT_MS = 15_000;
+const TRANSIENT_HTTP_STATUSES = new Set([429, 500, 502, 503, 504]);
 
 export type AuthorKind = "user" | "bot";
-
 export type Author = { login: string; kind: AuthorKind } | undefined;
-
-export type CheckRollup = z.infer<typeof RollupStateSchema> | "NONE";
-
-export type OpenPullRequest = {
-  number: number;
-  title: string;
-  url: string;
-  author: Author;
-  draft: boolean;
-  createdAt: string;
-  updatedAt: string;
-  reviewDecision: "APPROVED" | "CHANGES_REQUESTED" | "REVIEW_REQUIRED" | null;
-  mergeable: "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
-  branch: string;
-  baseRefName: string;
-  headOid: string | undefined;
-  exactHeadApproved: boolean;
-  labels: string[];
-  checks: CheckRollup;
-};
-
-export type MergedPullRequest = {
-  number: number;
-  title: string;
-  url: string;
-  branch?: string;
-  author: Author;
-  createdAt: string;
-  mergedAt: string;
-};
-
-export type Commit = {
-  oid: string;
-  headline: string;
-  committedAt: string;
-  url: string;
-};
-
-export type BranchHead = Commit & { checks: CheckRollup };
-
-export type IssueBody = { number: number; url: string; body: string };
-
+export type CheckRollup = BranchHead["checks"];
 export type RateLimitWindow = {
   limit: number;
   remaining: number;
@@ -88,20 +39,12 @@ export type RateLimitWindow = {
   resetAt: string;
   cost?: number;
 };
-
-export type PullRequestBody = {
-  number: number;
-  title: string;
-  body: string;
-  headRefName: string;
-  url: string;
-};
-
 export type GitHubReleaseHistory = {
   readonly releases: GitHubReleaseNote[];
   readonly complete: boolean;
+  readonly failedAtPage?: number;
+  readonly errorMessage?: string;
 };
-
 type GitHubReleaseLookup = {
   owner: string;
   name: string;
@@ -109,49 +52,24 @@ type GitHubReleaseLookup = {
   pageSize?: number;
 };
 
-export type CommitComparison = {
-  aheadBy: number;
-  htmlUrl: string;
-  commits: { sha: string; headline: string; committedAt: string }[];
-};
+const repoBasePath = (owner: string, name: string) =>
+  `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
 
-function toOpenPullRequest(
-  pr: z.infer<typeof OpenPullRequestSchema>,
-): OpenPullRequest {
-  const headCommit = pr.commits.nodes[0]?.commit;
-  const headOid = headCommit?.oid;
-  return {
-    number: pr.number,
-    title: pr.title,
-    url: pr.url,
-    author: toAuthor(pr.author),
-    draft: pr.isDraft,
-    createdAt: pr.createdAt,
-    updatedAt: pr.updatedAt,
-    reviewDecision: pr.reviewDecision,
-    mergeable: pr.mergeable,
-    branch: pr.headRefName,
-    baseRefName: pr.baseRefName,
-    headOid,
-    exactHeadApproved: isExactHeadApproved(headOid, pr.reviews.nodes),
-    labels: pr.labels.nodes.map((label) => label.name),
-    checks: headCommit?.statusCheckRollup?.state ?? "NONE",
-  };
-}
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
 
-function toMergedPullRequest(
-  pr: z.infer<typeof MergedPullRequestSchema>,
-  mergedAt: string,
-): MergedPullRequest {
-  return {
-    number: pr.number,
-    title: pr.title,
-    url: pr.url,
-    ...(pr.headRefName === undefined ? {} : { branch: pr.headRefName }),
-    author: toAuthor(pr.author),
-    createdAt: pr.createdAt,
-    mergedAt,
-  };
+const isNotFoundError = (error: unknown) =>
+  error instanceof UpstreamError && error.status === 404;
+
+function isTransientError(error: unknown): boolean {
+  if (error instanceof UpstreamError) {
+    return (
+      error.status !== undefined && TRANSIENT_HTTP_STATUSES.has(error.status)
+    );
+  }
+  return error instanceof Error && !(error instanceof SyntaxError);
 }
 
 /** Read-only GitHub GraphQL + REST client for repository and upstream delta reads. */
@@ -160,17 +78,20 @@ export class GitHubClient {
   readonly #name: string;
   readonly #token: () => Promise<string>;
   readonly #fetch: Fetch;
+  readonly #retryDelayMs: number;
 
   constructor(options: {
     owner: string;
     name: string;
     token: () => Promise<string>;
     fetch?: Fetch;
+    retryDelayMs?: number;
   }) {
     this.#owner = options.owner;
     this.#name = options.name;
     this.#token = options.token;
     this.#fetch = options.fetch ?? fetch;
+    this.#retryDelayMs = options.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
   }
 
   #repository(): { owner: string; name: string } {
@@ -225,20 +146,56 @@ export class GitHubClient {
     );
   }
 
+  async #withTransientRetry<T>(operation: () => Promise<T>): Promise<T> {
+    try {
+      return await operation();
+    } catch (error) {
+      if (!isTransientError(error)) {
+        throw error;
+      }
+      if (this.#retryDelayMs > 0) {
+        await sleep(this.#retryDelayMs);
+      }
+      return await operation();
+    }
+  }
+
+  async #restGetWithRetry<T extends z.ZodType>(
+    path: string,
+    schema: T,
+    captureHeaders?: (headers: Headers) => void,
+  ): Promise<z.infer<T>> {
+    return await this.#withTransientRetry(() =>
+      this.#restGet(path, schema, captureHeaders),
+    );
+  }
+
+  async #restGetOrUndefined<T extends z.ZodType>(
+    path: string,
+    schema: T,
+  ): Promise<z.infer<T> | undefined> {
+    try {
+      return await this.#restGetWithRetry(path, schema);
+    } catch (error) {
+      if (isNotFoundError(error)) {
+        return;
+      }
+      throw error;
+    }
+  }
+
   async openPullRequests(): Promise<OpenPullRequest[]> {
-    const Schema = z.object({
-      repository: z.object({ pullRequests: connection(OpenPullRequestSchema) }),
-    });
     const results: OpenPullRequest[] = [];
     let after: string | null = null;
     for (let page = 0; page < MAX_PAGES; page += 1) {
-      const data: z.infer<typeof Schema> = await this.#query(
-        OPEN_PULL_REQUESTS,
-        { ...this.#repository(), after },
-        Schema,
-      );
+      const data: z.infer<typeof schemas.OpenPullRequestsResponseSchema> =
+        await this.#query(
+          schemas.OPEN_PULL_REQUESTS,
+          { ...this.#repository(), after },
+          schemas.OpenPullRequestsResponseSchema,
+        );
       const { nodes, pageInfo } = data.repository.pullRequests;
-      results.push(...nodes.map((pr) => toOpenPullRequest(pr)));
+      results.push(...nodes.map((pr) => schemas.toOpenPullRequest(pr)));
       if (!pageInfo.hasNextPage) {
         return results;
       }
@@ -255,27 +212,23 @@ export class GitHubClient {
    * `since` (a PR cannot be merged after its last update).
    */
   async mergedPullRequests(since: Date): Promise<MergedPullRequest[]> {
-    const Schema = z.object({
-      repository: z.object({
-        pullRequests: connection(MergedPullRequestSchema),
-      }),
-    });
     const sinceMs = since.getTime();
     const results: MergedPullRequest[] = [];
     let after: string | null = null;
     for (let page = 0; page < MAX_PAGES; page += 1) {
-      const data: z.infer<typeof Schema> = await this.#query(
-        MERGED_PULL_REQUESTS,
-        { ...this.#repository(), after },
-        Schema,
-      );
+      const data: z.infer<typeof schemas.MergedPullRequestsResponseSchema> =
+        await this.#query(
+          schemas.MERGED_PULL_REQUESTS,
+          { ...this.#repository(), after },
+          schemas.MergedPullRequestsResponseSchema,
+        );
       const { nodes, pageInfo } = data.repository.pullRequests;
       for (const pr of nodes) {
         if (Date.parse(pr.updatedAt) < sinceMs) {
           return results;
         }
         if (pr.mergedAt !== null && Date.parse(pr.mergedAt) >= sinceMs) {
-          results.push(toMergedPullRequest(pr, pr.mergedAt));
+          results.push(schemas.toMergedPullRequest(pr, pr.mergedAt));
         }
       }
       if (!pageInfo.hasNextPage) {
@@ -294,39 +247,26 @@ export class GitHubClient {
     path: string;
     since: Date;
   }): Promise<Commit[]> {
-    const Schema = z.object({
-      repository: z.object({
-        ref: z
-          .object({ target: z.object({ history: connection(CommitSchema) }) })
-          .nullable(),
-      }),
-    });
     const results: Commit[] = [];
     let after: string | null = null;
     for (let page = 0; page < MAX_PAGES; page += 1) {
-      const data: z.infer<typeof Schema> = await this.#query(
-        PATH_HISTORY,
-        {
-          ...this.#repository(),
-          ref: `refs/heads/${input.branch}`,
-          path: input.path,
-          since: input.since.toISOString(),
-          after,
-        },
-        Schema,
-      );
+      const data: z.infer<typeof schemas.PathHistoryResponseSchema> =
+        await this.#query(
+          schemas.PATH_HISTORY,
+          {
+            ...this.#repository(),
+            ref: `refs/heads/${input.branch}`,
+            path: input.path,
+            since: input.since.toISOString(),
+            after,
+          },
+          schemas.PathHistoryResponseSchema,
+        );
       if (data.repository.ref === null) {
         throw new Error(`GitHub branch ${input.branch} does not exist`);
       }
       const { nodes, pageInfo } = data.repository.ref.target.history;
-      results.push(
-        ...nodes.map((commit) => ({
-          oid: commit.oid,
-          headline: commit.messageHeadline,
-          committedAt: commit.committedDate,
-          url: commit.url,
-        })),
-      );
+      results.push(...nodes.map((commit) => schemas.toCommit(commit)));
       if (!pageInfo.hasNextPage) {
         return results;
       }
@@ -337,66 +277,24 @@ export class GitHubClient {
 
   /** The head commit of a branch with its combined check state. */
   async branchHead(branch: string): Promise<BranchHead> {
-    const Schema = z.object({
-      repository: z.object({
-        ref: z
-          .object({
-            target: CommitSchema.extend({
-              statusCheckRollup: z
-                .object({ state: RollupStateSchema })
-                .nullable(),
-            }),
-          })
-          .nullable(),
-      }),
-    });
     const data = await this.#query(
-      BRANCH_HEAD,
+      schemas.BRANCH_HEAD,
       { ...this.#repository(), ref: `refs/heads/${branch}` },
-      Schema,
+      schemas.BranchHeadResponseSchema,
     );
-    const target = data.repository.ref?.target;
-    if (target === undefined) {
-      throw new Error(`GitHub branch ${branch} does not exist`);
-    }
-    return {
-      oid: target.oid,
-      headline: target.messageHeadline,
-      committedAt: target.committedDate,
-      url: target.url,
-      checks: target.statusCheckRollup?.state ?? "NONE",
-    };
+    return schemas.toBranchHead(data, branch);
   }
 
   /** The single open issue in this repository whose title is exactly `title`. */
   async openIssueByTitle(title: string): Promise<IssueBody> {
-    const Schema = z.object({
-      search: z.object({
-        nodes: z.array(
-          z.object({
-            number: z.number().int(),
-            title: z.string(),
-            url: z.url(),
-            body: z.string(),
-          }),
-        ),
-      }),
-    });
     const data = await this.#query(
-      ISSUE_SEARCH,
+      schemas.ISSUE_SEARCH,
       {
         query: `repo:${this.#owner}/${this.#name} is:issue is:open in:title "${title}"`,
       },
-      Schema,
+      schemas.IssueSearchResponseSchema,
     );
-    const matches = data.search.nodes.filter((issue) => issue.title === title);
-    const [issue] = matches;
-    if (issue === undefined || matches.length > 1) {
-      throw new Error(
-        `Expected one open issue titled "${title}", found ${String(matches.length)}`,
-      );
-    }
-    return { number: issue.number, url: issue.url, body: issue.body };
+    return schemas.toOpenIssue(data, title);
   }
 
   /** GraphQL and REST core rate limit windows for the configured token. */
@@ -405,46 +303,24 @@ export class GitHubClient {
     core: RateLimitWindow;
   }> {
     const [graphqlData, restData] = await Promise.all([
-      this.#query(GRAPHQL_RATE_LIMIT, {}, GraphqlRateLimitSchema),
-      this.#restGet("/rate_limit", RestRateLimitSchema),
+      this.#query(
+        schemas.GRAPHQL_RATE_LIMIT,
+        {},
+        schemas.GraphqlRateLimitSchema,
+      ),
+      this.#restGet("/rate_limit", schemas.RestRateLimitSchema),
     ]);
-    const gql = graphqlData.rateLimit;
-    const core = restData.resources.core;
-    return {
-      graphql: {
-        limit: gql.limit,
-        remaining: gql.remaining,
-        used: gql.used,
-        resetAt: gql.resetAt,
-        cost: gql.cost,
-      },
-      core: {
-        limit: core.limit,
-        remaining: core.remaining,
-        used: core.used,
-        resetAt: new Date(core.reset * 1000).toISOString(),
-      },
-    };
+    return schemas.toRateLimits(graphqlData, restData);
   }
 
   /** Read one pull request's full body and head branch. */
   async pullRequestBody(number: number): Promise<PullRequestBody> {
     const data = await this.#query(
-      PULL_REQUEST_BODY,
+      schemas.PULL_REQUEST_BODY,
       { ...this.#repository(), number },
-      PullRequestBodySchema,
+      schemas.PullRequestBodySchema,
     );
-    const pr = data.repository.pullRequest;
-    if (pr === null) {
-      throw new UpstreamError("github", `PR #${String(number)} not found`, 404);
-    }
-    return {
-      number: pr.number,
-      title: pr.title,
-      body: pr.body,
-      headRefName: pr.headRefName,
-      url: pr.url,
-    };
+    return schemas.toPullRequestBody(data, number);
   }
 
   /** Published releases of an upstream repository, newest pages first. */
@@ -463,28 +339,138 @@ export class GitHubClient {
       Math.max(input.pageSize ?? RELEASES_PER_PAGE, 1),
       RELEASES_PER_PAGE,
     );
-    const PageSchema = z.array(RestReleaseSchema);
+    const PageSchema = z.array(schemas.RestReleaseSchema);
     const releases: GitHubReleaseNote[] = [];
-    const repoPath = `/repos/${encodeURIComponent(input.owner)}/${encodeURIComponent(input.name)}/releases`;
+    const base = `${repoBasePath(input.owner, input.name)}/releases`;
     for (let page = 1; page <= maxPages; page += 1) {
       const pagination = { link: "" };
-      const items = await this.#restGet(
-        `${repoPath}?per_page=${String(pageSize)}&page=${String(page)}`,
-        PageSchema,
-        (headers) => {
-          pagination.link = headers.get("link") ?? "";
-        },
-      );
+      let items: z.infer<typeof PageSchema>;
+      try {
+        items = await this.#restGetWithRetry(
+          `${base}?per_page=${String(pageSize)}&page=${String(page)}`,
+          PageSchema,
+          (headers) => {
+            pagination.link = headers.get("link") ?? "";
+          },
+        );
+      } catch (error) {
+        if (page === 1) {
+          throw error;
+        }
+        return {
+          releases,
+          complete: false,
+          failedAtPage: page,
+          errorMessage: error instanceof Error ? error.message : String(error),
+        };
+      }
       releases.push(
         ...items
           .filter((release) => !release.draft)
-          .map((release) => toGitHubReleaseNote(release)),
+          .map((release) => schemas.toGitHubReleaseNote(release)),
       );
       if (!/;\s*rel="next"(?:\s*[,;]|\s*$)/u.test(pagination.link)) {
         return { releases, complete: true };
       }
     }
     return { releases, complete: false };
+  }
+
+  /** Read a single published release by exact tag, returning `undefined` on 404 or draft. */
+  async releaseByTag(input: {
+    owner: string;
+    name: string;
+    tag: string;
+  }): Promise<GitHubReleaseNote | undefined> {
+    const path = `${repoBasePath(input.owner, input.name)}/releases/tags/${encodeURIComponent(input.tag)}`;
+    const release = await this.#restGetOrUndefined(
+      path,
+      schemas.RestReleaseSchema,
+    );
+    if (release === undefined || release.draft) {
+      return;
+    }
+    return schemas.toGitHubReleaseNote(release);
+  }
+
+  /** List matching tag names with `refs/tags/` stripped, returning `[]` on 404. */
+  async matchingTags(input: {
+    owner: string;
+    name: string;
+    prefix?: string;
+    maxTags?: number;
+  }): Promise<string[]> {
+    const suffix =
+      input.prefix !== undefined && input.prefix !== ""
+        ? `/${encodeURIComponent(input.prefix)}`
+        : "";
+    const path = `${repoBasePath(input.owner, input.name)}/git/matching-refs/tags${suffix}`;
+    const refs = await this.#restGetOrUndefined(
+      path,
+      z.array(schemas.RestGitRefSchema),
+    );
+    if (refs === undefined) {
+      return [];
+    }
+    const maxTags = Math.max(input.maxTags ?? DEFAULT_MAX_TAGS, 0);
+    return refs
+      .slice(0, maxTags)
+      .map((entry) => entry.ref.replace(/^refs\/tags\//u, ""));
+  }
+
+  /** Fetch raw file text from a repository, returning `undefined` on 404 or when exceeding `maxBytes`. */
+  async rawRepoFile(input: {
+    owner: string;
+    name: string;
+    path: string;
+    ref?: string;
+    maxBytes?: number;
+  }): Promise<string | undefined> {
+    const encodedPath = input.path
+      .replace(/^\/+/u, "")
+      .split("/")
+      .map((segment) => encodeURIComponent(segment))
+      .join("/");
+    const refQuery =
+      input.ref !== undefined && input.ref !== ""
+        ? `?ref=${encodeURIComponent(input.ref)}`
+        : "";
+    const url = `${GITHUB_API_URL}${repoBasePath(input.owner, input.name)}/contents/${encodedPath}${refQuery}`;
+    const maxBytes = input.maxBytes ?? DEFAULT_RAW_FILE_MAX_BYTES;
+    return await this.#withTransientRetry(async () => {
+      const response = await this.#fetch(url, {
+        headers: {
+          accept: "application/vnd.github.raw+json",
+          ...bearer(await this.#token()),
+        },
+        signal: AbortSignal.timeout(RAW_FILE_TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        if (response.status === 404) {
+          return;
+        }
+        throw new UpstreamError(
+          "github",
+          `HTTP ${String(response.status)}`,
+          response.status,
+        );
+      }
+      return await readTextWithByteLimit(response, maxBytes);
+    });
+  }
+
+  /** Read canonical repository metadata (follows transfers/renames), returning `undefined` on 404. */
+  async repoInfo(input: {
+    owner: string;
+    name: string;
+  }): Promise<GitHubRepoInfo | undefined> {
+    const path = repoBasePath(input.owner, input.name);
+    const data = await this.#restGetOrUndefined(
+      path,
+      schemas.RestRepoMetaSchema,
+    );
+    return data === undefined ? undefined : schemas.toGitHubRepoInfo(data);
   }
 
   /** Compare `base...head` commits on an upstream GitHub repository. */
@@ -494,17 +480,9 @@ export class GitHubClient {
     base: string;
     head: string;
   }): Promise<CommitComparison> {
-    const path = `/repos/${encodeURIComponent(input.owner)}/${encodeURIComponent(input.name)}/compare/${encodeURIComponent(input.base)}...${encodeURIComponent(input.head)}`;
-    const data = await this.#restGet(path, RestCompareSchema);
-    return {
-      aheadBy: data.ahead_by,
-      htmlUrl: data.html_url,
-      commits: data.commits.map((entry) => ({
-        sha: entry.sha,
-        headline: (entry.commit.message.split("\n")[0] ?? "").trim(),
-        committedAt:
-          entry.commit.committer?.date ?? entry.commit.author?.date ?? "",
-      })),
-    };
+    const path = `${repoBasePath(input.owner, input.name)}/compare/${encodeURIComponent(input.base)}...${encodeURIComponent(input.head)}`;
+    return schemas.toCommitComparison(
+      await this.#restGet(path, schemas.RestCompareSchema),
+    );
   }
 }

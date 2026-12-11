@@ -99,6 +99,40 @@ export function serviceBaseUrl(serviceName: string, value: string): string {
   return url.toString().replace(/\/$/u, "");
 }
 
+/** Read response text, discarding the body if it exceeds the byte limit. */
+export async function readTextWithByteLimit(
+  response: Response,
+  maxBytes: number,
+): Promise<string | undefined> {
+  const lengthHeader = response.headers.get("content-length");
+  if (lengthHeader !== null && Number(lengthHeader) > maxBytes) {
+    await response.body?.cancel();
+    return undefined;
+  }
+  if (response.body === null) return "";
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let text = "";
+  try {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) return text + decoder.decode();
+      const value: unknown = chunk.value;
+      if (!(value instanceof Uint8Array)) {
+        throw new TypeError("Expected a binary response chunk");
+      }
+      bytes += value.byteLength;
+      if (bytes > maxBytes) return undefined;
+      text += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    await reader.cancel().catch(() => false);
+    reader.releaseLock();
+  }
+}
+
 type TrpcRequestInit = Omit<RequestInit, "signal"> & {
   signal?: AbortSignal | null | undefined;
 };
