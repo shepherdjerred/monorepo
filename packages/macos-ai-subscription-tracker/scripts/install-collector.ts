@@ -9,6 +9,11 @@ import {
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { resolveXcodeEnvironment } from "./xcode-env.ts";
+import {
+  isDeveloperIdSignature,
+  requireDeveloperId,
+  signingIdentity,
+} from "./signing-identity.ts";
 
 const label = "com.sjerred.brim-collector";
 const service = "BRIM_MACBOOK_PUBLISH_TOKEN";
@@ -34,6 +39,7 @@ if (
 const toolkit = Bun.which("toolkit");
 if (toolkit === null)
   throw new Error("Install toolkit before enrolling the collector.");
+const identity = requireDeveloperId(signingIdentity());
 
 function run(command: string[]) {
   const result = Bun.spawnSync(command, {
@@ -91,6 +97,28 @@ const binaryTemp = await mkdtemp(join(dirname(collector), ".brim-collector-"));
 const preparedBinary = join(binaryTemp, basename(collector));
 await copyFile(binarySource, preparedBinary);
 await chmod(preparedBinary, 0o755);
+run([
+  "codesign",
+  "--force",
+  "--sign",
+  identity,
+  "--identifier",
+  "com.sjerred.brim-collector",
+  preparedBinary,
+]);
+run(["codesign", "--verify", "--strict", preparedBinary]);
+const signature = Bun.spawnSync(
+  ["codesign", "-dv", "--verbose=4", preparedBinary],
+  { stderr: "pipe" },
+);
+if (
+  signature.exitCode !== 0 ||
+  !isDeveloperIdSignature(signature.stderr.toString())
+) {
+  throw new Error(
+    "Collector must be signed with a Developer ID Application identity.",
+  );
+}
 const plistTemp = await mkdtemp(join(launchAgents, ".brim-collector-"));
 const preparedPlist = join(plistTemp, basename(launchPlist));
 await Bun.write(
