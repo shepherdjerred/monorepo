@@ -84,7 +84,7 @@ quests:
     estimatedMinutes: 10
     requirements: []
     text:
-      offer: Thinking of setting up a stall in the Shop Plot District, or just learning who's who around Spawn Town? Take a quick turn through the Central Plaza stalls and introduce yourself.
+      offer: Thinking of setting up a stall in the Shop Plot District, or just learning who's who around Spawn? Take a quick turn through the Central Plaza stalls and introduce yourself.
       accept: Stop by Stan, Reynold, Vesper, and Braxton in the Central Plaza, then come back and tell me what you thought.
       decline: Whenever you're ready. The plaza stalls aren't going anywhere.
       finish: Now you know half the merchants in town! If you ever open a shop plot of your own, you'll know where the trade flows.

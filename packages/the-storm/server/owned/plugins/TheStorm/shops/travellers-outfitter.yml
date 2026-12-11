@@ -6,7 +6,7 @@ id: travellers-outfitter
 name: Sable's Mounts & Travel
 greeting: >-
   Sable cinches a saddlebag and checks a rack of horse barding. "Heading past
-  Spawn Town? Pack light, pack bright, and keep your mount fed."
+  Spawn? Pack light, pack bright, and keep your mount fed."
 entries:
   - item: leather_horse_armor
     quantity: 1
