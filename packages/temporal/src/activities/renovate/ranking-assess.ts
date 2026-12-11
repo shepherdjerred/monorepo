@@ -5,16 +5,29 @@ import {
   type RenovateTarget,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 
-import { isVersionInDeltaWindow } from "#activities/ops/renovate-delta/semver-utils.ts";
+import {
+  compareSemver,
+  isVersionInDeltaWindow,
+  parseSemver,
+} from "#activities/ops/renovate-delta/semver-utils.ts";
+import { filterReleasesForComponent } from "#activities/ops/renovate-delta/tag-matching.ts";
 import { manualOnlyReason } from "./manual-only.ts";
 import type { AdvisoryImpact } from "./ranking-advisories.ts";
 import { publicEvidenceUrl } from "./ranking-diagnostics.ts";
 import { candidateId, targetKey, type LookupTarget } from "./ranking-report.ts";
 
+export type ReleaseSourceStatus =
+  | "ok"
+  | "digest-only"
+  | "no-github-source"
+  | "fetch-failed"
+  | "empty-notes";
+
 export type ReleaseEvidence = {
   readonly breaking: boolean;
   readonly urls: string[];
   readonly complete: boolean;
+  readonly sourceStatus?: ReleaseSourceStatus;
 };
 
 type AssessmentEvidence = {
@@ -47,27 +60,53 @@ export function extractReleaseEvidence(
   complete: boolean,
 ): ReleaseEvidence {
   const version = entry.target.targetVersion;
-  if (version === null) return { breaking: false, urls: [], complete };
-  const matching = releases.filter(
+  if (version === null) {
+    return {
+      breaking: false,
+      urls: [],
+      complete,
+      sourceStatus: "no-github-source",
+    };
+  }
+  const allowPrerelease = parseSemver(version)?.prerelease !== undefined;
+  const scoped = filterReleasesForComponent(releases, {
+    packageName: entry.target.packageName,
+    lookupName: entry.lookupName,
+  });
+  const matching = scoped.filter(
     (release) =>
-      !release.prerelease &&
+      (allowPrerelease || !release.prerelease) &&
       isVersionInDeltaWindow({
         candidateTag: release.tagName,
         effectiveFromVersion: entry.target.currentVersion,
         targetVersion: version,
       }),
   );
+  const withNotes = matching.filter((release) => release.body.trim() !== "");
+  const emptyBodies = withNotes.length < matching.length;
+  const lowerCovered =
+    entry.target.currentVersion === null ||
+    complete ||
+    scoped.some(
+      (release) =>
+        (compareSemver(release.tagName, entry.target.currentVersion ?? "") ??
+          Infinity) <= 0,
+    );
+  const effectiveComplete = !emptyBodies && lowerCovered && complete;
   return {
-    complete,
-    breaking: matching.some((release) =>
+    complete: effectiveComplete,
+    sourceStatus: emptyBodies ? "empty-notes" : "ok",
+    breaking: withNotes.some((release) =>
       /^\s*(?:#+\s*|[-*]\s*)?breaking\b|\bbreaking\s+changes?\b/imu.test(
         release.body,
       ),
     ),
-    urls: matching.slice(0, 4).flatMap((release) => {
-      const url = publicEvidenceUrl(release.url);
-      return url === undefined ? [] : [url];
-    }),
+    urls: (withNotes.length > 0 ? withNotes : matching)
+      .slice(0, 4)
+      .flatMap((release) => {
+        const url = publicEvidenceUrl(release.url);
+        return url === undefined ? [] : [url];
+      }),
   };
 }
 
@@ -182,14 +221,34 @@ function advisoryBlocker(impact: AdvisoryImpact | undefined): string | null {
   }
 }
 
+function releaseCoverageRationale(
+  releaseNotes: readonly ReleaseEvidence[],
+  releaseNotesPartial: boolean,
+): string {
+  if (releaseNotes.some((item) => item.sourceStatus === "fetch-failed")) {
+    return "Upstream release-note fetch failed.";
+  }
+  if (releaseNotes.some((item) => item.sourceStatus === "no-github-source")) {
+    return "No GitHub release source configured; check enrichment evidence.";
+  }
+  if (releaseNotes.some((item) => item.sourceStatus === "empty-notes")) {
+    return "Upstream GitHub releases had empty bodies; check enrichment evidence.";
+  }
+  return releaseNotesPartial
+    ? "Upstream release-note coverage is incomplete."
+    : "";
+}
+
 function changeSummary(input: {
   readonly breaking: boolean;
   readonly releaseNotesBreaking: boolean;
   readonly releaseNotesPartial: boolean;
+  readonly allDigestOnly: boolean;
 }): string {
   if (input.releaseNotesBreaking)
     return "Upstream release notes identify breaking changes.";
   if (input.breaking) return "The version jump may require source migration.";
+  if (input.allDigestOnly) return "Digest-only update for a pinned tag.";
   return input.releaseNotesPartial
     ? ""
     : "Routine maintenance for a declared dependency.";
@@ -260,12 +319,20 @@ function classifyGroup(input: {
   const devOnly = entries.every((entry) => entry.devOnly);
   const urgency: RankedRenovateUpdate["urgency"] =
     fixed.size > 0 ? "high" : devOnly ? "low" : "medium";
+  const allDigestOnly =
+    releaseNotes.length > 0 &&
+    releaseNotes.every((release) => release.sourceStatus === "digest-only");
   const rationale = [
     fixed.size === 0
       ? ""
       : `Fixes known advisories ${[...fixed].slice(0, 4).join(", ")}.`,
-    changeSummary({ breaking, releaseNotesBreaking, releaseNotesPartial }),
-    releaseNotesPartial ? "Upstream release-note coverage is incomplete." : "",
+    changeSummary({
+      breaking,
+      releaseNotesBreaking,
+      releaseNotesPartial,
+      allDigestOnly,
+    }),
+    releaseCoverageRationale(releaseNotes, releaseNotesPartial),
     `Renovate found ${String(paths.size)} affected declaration ${paths.size === 1 ? "file" : "files"}.`,
   ]
     .filter(Boolean)

@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { opsFacetResponseSchema } from "#shared/ops-schema";
+
 import {
   DESKTOP,
   expectPagesFitViewport,
@@ -51,6 +53,60 @@ test("/renovate shows scan health, release-note evidence, and dependency history
       name: "Recently merged dependency pull requests",
     }),
   ).toContainText("#4805");
+});
+
+test("/renovate preserves saved summaries with unverified coverage", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/ops/facets/renovate", async (route) => {
+    const response = await route.fetch();
+    const facet = opsFacetResponseSchema("renovate").parse(
+      await response.json(),
+    );
+    const data = facet.data;
+    const hono = data?.enrichmentByCandidate?.["Hono"]?.[0];
+    if (data == null || hono?.delta === undefined) {
+      throw new Error("Missing Hono evidence");
+    }
+    await route.fulfill({
+      response,
+      json: {
+        ...facet,
+        data: {
+          ...data,
+          enrichmentByCandidate: {
+            ...data.enrichmentByCandidate,
+            Hono: [
+              {
+                ...hono,
+                delta: { ...hono.delta, evidenceComplete: undefined },
+              },
+            ],
+          },
+        },
+      },
+    });
+  });
+
+  await page.goto("/renovate?expand=Hono");
+  const drawer = page.getByRole("region", { name: "Release-note evidence" });
+  await expect(drawer).toContainText(
+    "Showing a saved summary. Release-note coverage is unverified.",
+  );
+  await expect(drawer).toContainText(
+    "Custom streaming adapters must pass an abort signal.",
+  );
+  await expect(
+    drawer.getByRole("link", { name: "Hono v4.13 release post" }),
+  ).toBeVisible();
+  await expect(drawer).not.toContainText("Complete · Official post");
+
+  await page
+    .getByRole("combobox", { name: "Evidence" })
+    .selectOption("partial");
+  await expect(
+    page.getByRole("button", { name: "Expand details for Hono" }),
+  ).toBeVisible();
 });
 
 test("/renovate ranks tracked updates and filters by effective effort and execution", async ({

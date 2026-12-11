@@ -12,11 +12,15 @@ import {
 import type { RenovateRankingSnapshot } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { z } from "zod";
 
+import { normalizeVersionString } from "./semver-utils.ts";
+
 const ROOT = "renovate-deltas/v2";
+const LAG_CARRYOVER_MAX_AGE_MS = 48 * 60 * 60 * 1000;
 export const RENOVATE_DELTA_LATEST_INDEX_KEY = `${ROOT}/latest-index.json`;
 const CachedEnrichmentSchema = z.object({
   key: z.string(),
   checkedAt: z.iso.datetime(),
+  noisyEvidence: z.literal(true).optional(),
   summary: RenovateCandidateEnrichmentSchema,
 });
 export type CachedEnrichment = z.infer<typeof CachedEnrichmentSchema>;
@@ -111,6 +115,124 @@ async function readJsonFromS3<T extends z.ZodType>(
   }
 }
 
+export function hasWebResearchAttempt(item: CachedEnrichment): boolean {
+  return (
+    item.summary.delta?.attempts?.some(
+      (attempt) => attempt.source === "web-research",
+    ) === true
+  );
+}
+
+function isCompleteUpgrade(
+  previous: CachedEnrichment,
+  next: CachedEnrichment,
+): boolean {
+  if (
+    previous.summary.state !== "complete" ||
+    next.summary.state !== "complete" ||
+    next.checkedAt <= previous.checkedAt
+  ) {
+    return false;
+  }
+  const prevDelta = previous.summary.delta;
+  const nextDelta = next.summary.delta;
+  if (prevDelta === undefined || nextDelta === undefined) return false;
+  const gainedAnnouncement =
+    nextDelta.evidenceSource === "official-announcement" &&
+    prevDelta.evidenceSource !== "official-announcement";
+  const gainedHeadline =
+    nextDelta.headline !== undefined && prevDelta.headline === undefined;
+  const recordedNoisyResearch =
+    previous.noisyEvidence === true &&
+    next.noisyEvidence === true &&
+    !hasWebResearchAttempt(previous) &&
+    hasWebResearchAttempt(next);
+  return gainedAnnouncement || gainedHeadline || recordedNoisyResearch;
+}
+
+function summaryWithCheckedAt(
+  entry: CachedEnrichment,
+): RenovateCandidateEnrichment {
+  return entry.summary.checkedAt === undefined
+    ? { ...entry.summary, checkedAt: entry.checkedAt }
+    : entry.summary;
+}
+
+function carryoverKey(input: {
+  readonly packageName: string;
+  readonly currentVersion?: string | null | undefined;
+  readonly targetVersion?: string | null | undefined;
+  readonly currentDigest?: string | null | undefined;
+  readonly targetDigest?: string | null | undefined;
+}): string {
+  return JSON.stringify([
+    input.packageName,
+    input.currentVersion ?? null,
+    input.targetVersion ?? null,
+    input.currentDigest ?? null,
+    input.targetDigest ?? null,
+  ]);
+}
+
+function indexPriorByRange(
+  index: RenovateDeltaIndex,
+): Map<string, CachedEnrichment> {
+  const byRange = new Map<string, CachedEnrichment>();
+  for (const entries of Object.values(index.byCandidate)) {
+    for (const entry of entries) {
+      if (entry.summary.state === "pending") continue;
+      const key = carryoverKey(entry.summary);
+      const existing = byRange.get(key);
+      if (existing === undefined || entry.checkedAt > existing.checkedAt) {
+        byRange.set(key, entry);
+      }
+    }
+  }
+  return byRange;
+}
+
+function matchCandidateCarryover(
+  candidate: RenovateRankingSnapshot["candidates"][number],
+  byRange: ReadonlyMap<string, CachedEnrichment>,
+): RenovateCandidateEnrichment[] {
+  const seen = new Set<string>();
+  const matched: RenovateCandidateEnrichment[] = [];
+  for (const target of candidate.targets) {
+    const effectiveFrom =
+      target.installedVersion ??
+      target.currentVersion ??
+      normalizeVersionString(target.currentValue);
+    const key = carryoverKey({
+      packageName: target.packageName,
+      currentVersion: effectiveFrom,
+      targetVersion: target.targetVersion ?? target.targetValue,
+      currentDigest: target.currentDigest,
+      targetDigest: target.digest,
+    });
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const entry = byRange.get(key);
+    if (entry !== undefined) matched.push(summaryWithCheckedAt(entry));
+  }
+  return matched;
+}
+
+function carryOverEnrichment(
+  snapshot: RenovateRankingSnapshot,
+  index: RenovateDeltaIndex,
+): Record<string, RenovateCandidateEnrichment[]> {
+  const indexAgeMs =
+    Date.parse(snapshot.scannedAt) - Date.parse(index.updatedAt);
+  if (indexAgeMs > LAG_CARRYOVER_MAX_AGE_MS) return {};
+  const byRange = indexPriorByRange(index);
+  const summaries: Record<string, RenovateCandidateEnrichment[]> = {};
+  for (const candidate of snapshot.candidates) {
+    const matched = matchCandidateCarryover(candidate, byRange);
+    if (matched.length > 0) summaries[candidate.id] = matched;
+  }
+  return summaries;
+}
+
 function carryCompletedItems(
   index: RenovateDeltaIndex,
   current: RenovateDeltaIndex | undefined,
@@ -181,7 +303,8 @@ export function createS3RenovateDeltaStore(options?: {
         CachedEnrichmentSchema,
       );
       if (
-        previous?.value.summary.state === "complete" ||
+        (previous?.value.summary.state === "complete" &&
+          !isCompleteUpgrade(previous.value, validated)) ||
         (previous !== undefined &&
           previous.value.checkedAt >= validated.checkedAt)
       ) {
@@ -252,17 +375,18 @@ export async function readLatestRenovateEnrichment(
 ): Promise<Record<string, RenovateCandidateEnrichment[]>> {
   if (store === undefined && Bun.env["S3_ENDPOINT"] === undefined) return {};
   const index = await (store ?? createS3RenovateDeltaStore()).getLatestIndex();
+  if (index === undefined) return {};
   if (
-    index?.baseSha !== snapshot.baseSha ||
+    index.baseSha !== snapshot.baseSha ||
     index.scannedAt !== snapshot.scannedAt
   ) {
-    return {};
+    return carryOverEnrichment(snapshot, index);
   }
   const summaries: Record<string, RenovateCandidateEnrichment[]> = {};
   for (const { id } of snapshot.candidates) {
     const entries = index.byCandidate[id];
     if (entries !== undefined) {
-      summaries[id] = entries.map((entry) => entry.summary);
+      summaries[id] = entries.map((entry) => summaryWithCheckedAt(entry));
     }
   }
   return summaries;

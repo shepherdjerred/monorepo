@@ -298,6 +298,44 @@ describe("Renovate lookup ranking", () => {
   });
 });
 
+test("keeps populated release evidence but marks a mixed range incomplete", () => {
+  const [target] = lookup([
+    dependency("library", { updates: [update("library")] }),
+  ]).targets;
+  if (target === undefined) throw new Error("expected lookup fixture");
+  const release = {
+    name: "Example",
+    prerelease: false,
+    publishedAt: null,
+  };
+  const url = "https://github.com/example/library/releases/tag/v2.0.0";
+  expect(
+    extractReleaseEvidence(
+      target,
+      [
+        {
+          ...release,
+          tagName: "v2.0.0",
+          body: "Breaking changes: changed the API.",
+          url,
+        },
+        {
+          ...release,
+          tagName: "v1.5.0",
+          body: "",
+          url: "https://github.com/example/library/releases/tag/v1.5.0",
+        },
+      ],
+      true,
+    ),
+  ).toEqual({
+    complete: false,
+    sourceStatus: "empty-notes",
+    breaking: true,
+    urls: [url],
+  });
+});
+
 describe("Renovate group evidence", () => {
   test("holds related candidates without discarding unrelated valid lookup results", () => {
     const inventory = lookup(
@@ -635,6 +673,72 @@ describe("Renovate advisory ranking", () => {
     ).toBe(true);
     expect(failed?.blockers).toContain(
       "Advisory lookup did not complete for this target.",
+    );
+  });
+
+  test("extracts component-prefixed monorepo tags and records explicit non-GitHub rationale", () => {
+    const inventory = lookup([
+      dependency("oxlint", {
+        currentValue: "1.96.0",
+        currentVersion: "1.96.0",
+        sourceUrl: "https://github.com/oxc-project/oxc",
+        updates: [
+          update("oxlint", {
+            updateType: "minor",
+            newValue: "1.97.0",
+            newVersion: "1.97.0",
+          }),
+        ],
+      }),
+    ]);
+    const entry = inventory.targets[0];
+    expect(entry).toBeDefined();
+    if (entry === undefined) return;
+    const extracted = extractReleaseEvidence(
+      entry,
+      [
+        {
+          tagName: "oxc_v0.72.0",
+          name: "oxc_v0.72.0",
+          body: "Breaking: unrelated rust crate",
+          url: "https://github.com/oxc-project/oxc/releases/tag/oxc_v0.72.0",
+          prerelease: false,
+          publishedAt: "2026-11-20T00:00:00Z",
+        },
+        {
+          tagName: "oxlint_v1.97.0",
+          name: "oxlint_v1.97.0",
+          body: "Adds new React lint rules.",
+          url: "https://github.com/oxc-project/oxc/releases/tag/oxlint_v1.97.0",
+          prerelease: false,
+          publishedAt: "2026-11-21T00:00:00Z",
+        },
+      ],
+      true,
+    );
+    expect(extracted).toEqual({
+      complete: true,
+      sourceStatus: "ok",
+      breaking: false,
+      urls: ["https://github.com/oxc-project/oxc/releases/tag/oxlint_v1.97.0"],
+    });
+
+    const [noSourceCandidate] = rankLookupTargets([entry], {
+      advisories: new Map(),
+      releases: new Map([
+        [
+          entry,
+          {
+            breaking: false,
+            urls: [],
+            complete: false,
+            sourceStatus: "no-github-source",
+          },
+        ],
+      ]),
+    });
+    expect(noSourceCandidate?.rationale).toContain(
+      "No GitHub release source configured; check enrichment evidence.",
     );
   });
 });

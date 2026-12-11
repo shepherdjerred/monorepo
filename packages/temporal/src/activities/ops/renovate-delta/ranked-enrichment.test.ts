@@ -3,6 +3,7 @@ import {
   NoSuchKey,
   PutObjectCommand,
 } from "@aws-sdk/client-s3";
+import type { Fetch } from "@shepherdjerred/ops-clients/http.ts";
 import {
   RenovateRankingSnapshotSchema,
   type RankedRenovateUpdate,
@@ -197,17 +198,413 @@ describe("Ranked Renovate summary enrichment", () => {
     expect(objects.has(RENOVATE_DELTA_LATEST_INDEX_KEY)).toBe(true);
     const afterStaleWrite = await readLatestRenovateEnrichment(snapshot, store);
     expect(afterStaleWrite["held"]?.[0]?.state).toBe("complete");
+    // Within 48h, exact matching ranges carry over across a fresh scan.
+    const carried = await readLatestRenovateEnrichment(
+      {
+        ...snapshot,
+        scannedAt: "2026-11-22T22:30:00.000Z",
+      },
+      store,
+    );
+    expect(carried["ready"]).toHaveLength(2);
+    expect(carried["held"]?.[0]?.state).toBe("complete");
+
+    // Beyond 48h, stale index data is not carried over.
     await expect(
       readLatestRenovateEnrichment(
         {
           ...snapshot,
-          scannedAt: "2026-11-22T22:30:00.000Z",
+          scannedAt: "2026-11-25T22:30:00.000Z",
         },
         store,
       ),
     ).resolves.toEqual({});
   });
+});
 
+describe("Range deduplication and web research stage", () => {
+  test("dedupes ranges split on raw currentValue/installedVersion and runs bounded web research on misses", async () => {
+    const { store } = inMemoryStore();
+    const snapshot = RenovateRankingSnapshotSchema.parse({
+      scannedAt: "2026-11-21T22:30:00.000Z",
+      baseSha: "b".repeat(40),
+      coverage: "complete",
+      warnings: [],
+      candidates: [
+        {
+          id: "otel-dedupe",
+          name: "@opentelemetry/sdk-node",
+          ecosystem: "npm",
+          urgency: "medium",
+          effort: "s",
+          needed: true,
+          rationale: "Minor update.",
+          evidenceUrls: [],
+          bake: {
+            state: "ready",
+            eligibleAt: "2026-11-20T00:00:00.000Z",
+            reason: "Aged.",
+          },
+          blockers: [],
+          targets: [
+            {
+              manager: "bun",
+              datasource: "npm",
+              packageName: "@opentelemetry/sdk-node",
+              filePath: "packages/a/package.json",
+              currentValue: "^0.300.0",
+              currentVersion: "0.300.0",
+              installedVersion: "0.300.0",
+              targetValue: "^0.301.1",
+              targetVersion: "0.301.1",
+              digest: null,
+              updateType: "minor",
+            },
+            {
+              manager: "bun",
+              datasource: "npm",
+              packageName: "@opentelemetry/sdk-node",
+              filePath: "packages/b/package.json",
+              currentValue: "0.300.0",
+              currentVersion: "0.300.0",
+              installedVersion: null,
+              targetValue: "0.301.1",
+              targetVersion: "0.301.1",
+              digest: null,
+              updateType: "minor",
+            },
+          ],
+        },
+      ],
+    });
+    let researchCalls = 0;
+    const result = await runRenovateDeltaEnrichmentPipeline({
+      isFlagEnabled: () => Promise.resolve(true),
+      readRanking: () => Promise.resolve(snapshot),
+      loadManifests: () => Promise.resolve(EMPTY_REPO_MANIFESTS),
+      loadClusterSnapshot: () => Promise.resolve(EMPTY_CLUSTER_SNAPSHOT),
+      store,
+      now: () => new Date("2026-11-21T22:30:00.000Z"),
+      github: {
+        releasesBetweenWithCoverage: () =>
+          Promise.resolve({ releases: [], complete: true }),
+        compareCommits: () => Promise.reject(new Error("no tags")),
+      },
+      fetchImpl: (url) => {
+        if (String(url).includes("opentelemetry.io/blog/v0-301-1")) {
+          return Promise.resolve(
+            new Response(
+              "<html><body><h1>OpenTelemetry JS 0.301.1</h1><p>OpenTelemetry SDK Node 0.301.1 fixes OTLP exporter batch flushing and improves resource attribute caching for production Node and Bun runtimes.</p></body></html>",
+              { status: 200, headers: { "content-type": "text/html" } },
+            ),
+          );
+        }
+        return Promise.resolve(new Response("not found", { status: 404 }));
+      },
+      researchLlm: () => {
+        researchCalls += 1;
+        return Promise.resolve({
+          proposal: {
+            verdict: "found",
+            rationale: "Found official OpenTelemetry release announcement.",
+            proposedUrls: ["https://opentelemetry.io/blog/v0-301-1"],
+            bestLinks: [
+              {
+                kind: "announcement",
+                label: "OpenTelemetry 0.301.1 announcement",
+                url: "https://opentelemetry.io/blog/v0-301-1",
+              },
+            ],
+          },
+          searchedSources: ["https://opentelemetry.io/blog/v0-301-1"],
+        });
+      },
+      generateLlmText: () =>
+        Promise.resolve(
+          JSON.stringify({
+            headline:
+              "Fixes OTLP batch flushing and caches resource attributes",
+            summary:
+              "OpenTelemetry SDK Node 0.301.1 resolves OTLP exporter batch flush bugs and caches resource attributes.",
+            impactLevel: "low",
+            breakingChanges: [],
+            migrationNotes: [],
+            categorizedHighlights: [
+              { category: "fix", text: "Fixes OTLP exporter batch flushing." },
+            ],
+            highlights: ["Fixes OTLP exporter batch flushing."],
+            repoRelevance: "Used by packages/a and packages/b.",
+          }),
+        ),
+    });
+
+    expect(result).toMatchObject({
+      skipped: false,
+      totalCandidates: 1,
+      researchedCount: 1,
+    });
+    expect(researchCalls).toBe(1);
+    const enriched = await readLatestRenovateEnrichment(snapshot, store);
+    expect(enriched["otel-dedupe"]).toHaveLength(1);
+    expect(enriched["otel-dedupe"]?.[0]).toMatchObject({
+      state: "complete",
+      reason: "notes-found",
+      delta: {
+        evidenceSource: "official-announcement",
+        headline: "Fixes OTLP batch flushing and caches resource attributes",
+      },
+    });
+  });
+});
+
+describe("Legacy enrichment during cache refresh", () => {
+  test("keeps a v1 range visible until that range gets new evidence", async () => {
+    const { store } = inMemoryStore();
+    const snapshot = RenovateRankingSnapshotSchema.parse({
+      baseSha: "a".repeat(40),
+      scannedAt: NOW.toISOString(),
+      coverage: "complete",
+      warnings: [],
+      candidates: [candidate("group", [target("pkg", "package.json")], true)],
+    });
+    // Key already written by v1 for the fixture's exact package, pin and range.
+    const legacyKey =
+      "99752b2f8f1b4320c8713b087604b37ee845b4e67b50a9cb3db0ad9fcbe9f55d";
+    const legacy = {
+      key: legacyKey,
+      checkedAt: "2026-11-20T22:30:00.000Z",
+      summary: {
+        packageName: "pkg",
+        state: "complete" as const,
+        delta: {
+          cacheKey: legacyKey,
+          generatedAt: "2026-11-20T22:30:00.000Z",
+          pinnedVersion: "1.1.0",
+          effectiveFromVersion: "1.2.0",
+          targetVersion: "1.3.0",
+          runningVersion: null,
+          versionsBehindCount: 1,
+          summary: "Release page links to changelog.",
+          impactLevel: "low" as const,
+          breakingChanges: [],
+          highlights: [],
+          repoRelevance: "Used by the parser.",
+          evidenceSource: "github-releases" as const,
+          releaseUrls: ["https://github.com/acme/pkg/releases/tag/v1.3.0"],
+        },
+      },
+    };
+    await store.putItem(legacy);
+    await store.putLatestIndex({
+      baseSha: snapshot.baseSha,
+      scannedAt: snapshot.scannedAt,
+      updatedAt: legacy.checkedAt,
+      byCandidate: { group: [legacy] },
+    });
+    const inputs = {
+      store,
+      isFlagEnabled: async () => true,
+      readRanking: async () => snapshot,
+      loadManifests: async () => EMPTY_REPO_MANIFESTS,
+      loadClusterSnapshot: async () => EMPTY_CLUSTER_SNAPSHOT,
+      now: () => NOW,
+      enableWebResearch: false,
+      fetchImpl: async () => new Response(null, { status: 404 }),
+      github: {
+        releasesBetweenWithCoverage: async () => ({
+          complete: true,
+          releases: [
+            {
+              tagName: "v1.3.0",
+              name: "Release",
+              body: "Improves parser throughput.",
+              url: "https://github.com/acme/pkg/releases/tag/v1.3.0",
+              prerelease: false,
+              publishedAt: NOW.toISOString(),
+            },
+          ],
+        }),
+        compareCommits: async () => {
+          throw new Error("Complete evidence should avoid comparisons");
+        },
+      },
+      generateLlmText: async () =>
+        JSON.stringify({
+          summary: "Improves parser throughput.",
+          impactLevel: "low",
+          breakingChanges: [],
+          highlights: [],
+          repoRelevance: "Used by the parser.",
+        }),
+    };
+    await expect(
+      runRenovateDeltaEnrichmentPipeline({ ...inputs, maxMissesPerRun: 0 }),
+    ).resolves.toMatchObject({
+      synthesizedCount: 0,
+      deferredMisses: 1,
+      cacheHits: 0,
+    });
+    const deferred = await readLatestRenovateEnrichment(snapshot, store);
+    expect(deferred["group"]?.[0]?.delta).toEqual(legacy.summary.delta);
+
+    await expect(
+      runRenovateDeltaEnrichmentPipeline({ ...inputs, maxMissesPerRun: 1 }),
+    ).resolves.toMatchObject({
+      synthesizedCount: 1,
+      deferredMisses: 0,
+      cacheHits: 0,
+    });
+    const refreshed = await readLatestRenovateEnrichment(snapshot, store);
+    expect(refreshed["group"]?.[0]?.delta?.summary).toBe(
+      "Improves parser throughput.",
+    );
+    expect(refreshed["group"]?.[0]?.delta?.cacheKey).not.toBe(legacyKey);
+  });
+});
+
+describe("Deferred upstream research", () => {
+  test.each([false, true])(
+    "researches a complete noisy range later and remembers the attempt (announcement available: %s)",
+    async (hasAnnouncement) => {
+      const { store } = inMemoryStore();
+      const announcement = {
+        kind: "announcement" as const,
+        label: "Release announcement",
+        url: "https://bun.sh/blog/bun-v1.3",
+      };
+      const snapshot = RenovateRankingSnapshotSchema.parse({
+        baseSha: "d".repeat(40),
+        scannedAt: NOW.toISOString(),
+        coverage: "complete",
+        warnings: [],
+        candidates: [
+          candidate(
+            "noisy",
+            [{ ...target("pkg", "package.json"), updateType: "minor" }],
+            true,
+          ),
+        ],
+      });
+      let readCount = 0;
+      let researchCount = 0;
+      const deps = {
+        store,
+        isFlagEnabled: async () => true,
+        readRanking: async () => snapshot,
+        loadManifests: async () => EMPTY_REPO_MANIFESTS,
+        loadClusterSnapshot: async () => EMPTY_CLUSTER_SNAPSHOT,
+        fetchImpl: async (input: Parameters<Fetch>[0]) =>
+          String(input) === announcement.url
+            ? new Response(
+                "Version 1.3.0 improves parser retries and records actionable diagnostics after an interrupted request. This release also preserves prior parser behavior.",
+              )
+            : new Response(null, { status: 404 }),
+        github: {
+          releasesBetweenWithCoverage: async () => {
+            readCount += 1;
+            return {
+              complete: true,
+              releases: [
+                {
+                  tagName: "v1.3.0",
+                  name: "Release",
+                  body:
+                    "## What's Changed\n" +
+                    "* Improve parser retries by @acme in https://github.com/remix-run/react-router/pull/15913\n".repeat(
+                      400,
+                    ),
+                  url: "https://github.com/acme/pkg/releases/tag/v1.3.0",
+                  prerelease: false,
+                  publishedAt: NOW.toISOString(),
+                },
+              ],
+            };
+          },
+          compareCommits: async () => {
+            throw new Error("Complete evidence should avoid comparisons");
+          },
+        },
+        generateLlmText: async () =>
+          JSON.stringify({
+            summary: "Improves parser retries.",
+            impactLevel: "low",
+            breakingChanges: [],
+            highlights: [],
+            repoRelevance: "Used by the parser.",
+          }),
+        researchLlm: async () => {
+          researchCount += 1;
+          if (hasAnnouncement) {
+            return {
+              proposal: {
+                verdict: "found" as const,
+                rationale: "Found the official release announcement.",
+                proposedUrls: [announcement.url],
+                bestLinks: [announcement],
+              },
+              searchedSources: [announcement.url],
+            };
+          }
+          return {
+            proposal: {
+              verdict: "no-notes-published" as const,
+              rationale: "No separate announcement.",
+              proposedUrls: [],
+              bestLinks: [],
+            },
+            searchedSources: [],
+          };
+        },
+      };
+      await expect(
+        runRenovateDeltaEnrichmentPipeline({
+          ...deps,
+          now: () => NOW,
+          maxWebResearchPerRun: 0,
+        }),
+      ).resolves.toMatchObject({ synthesizedCount: 1, researchedCount: 0 });
+      expect(researchCount).toBe(0);
+
+      await expect(
+        runRenovateDeltaEnrichmentPipeline({
+          ...deps,
+          now: () => new Date(NOW.getTime() + 60_000),
+        }),
+      ).resolves.toMatchObject({ cacheHits: 1, researchedCount: 1 });
+      expect(researchCount).toBe(1);
+      expect(readCount).toBe(2);
+      const index = await store.getLatestIndex();
+      const cached = index?.byCandidate["noisy"]?.[0];
+      expect(cached?.summary).toMatchObject({
+        state: "complete",
+        reason: "truncated",
+        delta: {
+          summary: "Improves parser retries.",
+          evidenceSource: hasAnnouncement
+            ? "official-announcement"
+            : "github-releases",
+        },
+      });
+      expect(cached?.summary.delta?.attempts).toContainEqual(
+        expect.objectContaining({
+          source: "web-research",
+          outcome: hasAnnouncement ? "hit" : "miss",
+        }),
+      );
+
+      await expect(
+        runRenovateDeltaEnrichmentPipeline({
+          ...deps,
+          now: () => new Date(NOW.getTime() + 120_000),
+        }),
+      ).resolves.toMatchObject({ cacheHits: 1, researchedCount: 0 });
+      expect(researchCount).toBe(1);
+      expect(readCount).toBe(2);
+    },
+  );
+});
+
+describe("Digest-only updates", () => {
   test("an OCI digest-only change does not reuse the tag's release notes", async () => {
     const evidence = await fetchCandidateChangelogEvidence({
       candidate: {

@@ -31,14 +31,17 @@ export function collectRankedReleaseRanges(
   const ranges = new Map<string, RankedReleaseRange>();
   for (const candidate of queue) {
     for (const target of candidate.targets) {
+      const effectiveFromVersion =
+        target.installedVersion ??
+        target.currentVersion ??
+        normalizeVersionString(target.currentValue);
       const key = JSON.stringify([
         target.datasource,
         target.packageName,
         target.lookupName,
         target.sourceUrl,
         target.changelogUrl,
-        target.currentVersion ?? target.currentValue,
-        target.installedVersion,
+        effectiveFromVersion,
         target.currentDigest,
         target.targetVersion ?? target.targetValue,
         target.digest,
@@ -72,11 +75,17 @@ function updateType(
   }
 }
 
+function hashRangeKey(parts: readonly unknown[]): string {
+  return new Bun.CryptoHasher("sha256")
+    .update(JSON.stringify(parts))
+    .digest("hex");
+}
+
 export function resolveRankedReleaseRange(
   range: RankedReleaseRange,
   manifests: MainRepoManifests,
   cluster: LiveClusterSnapshot,
-): ResolvedRenovateCandidate {
+): ResolvedRenovateCandidate & { readonly legacyCacheKey: string } {
   const { target } = range;
   const lookupName = target.lookupName ?? target.packageName;
   const repoPin =
@@ -98,29 +107,25 @@ export function resolveRankedReleaseRange(
   const consumers = [
     ...new Set([...range.filePaths, ...(repoPin?.consumers ?? [])]),
   ].toSorted();
-  const cacheKey = new Bun.CryptoHasher("sha256")
-    .update(
-      JSON.stringify([
-        "ranked-release-range-v1",
-        ecosystem,
-        target.packageName,
-        lookupName,
-        target.sourceUrl,
-        target.changelogUrl,
-        repoPin?.upstreamGithubRepo,
-        repoPin?.overrideNotes,
-        repoPin?.overrideUrl,
-        effectiveFromVersion,
-        pinnedVersion,
-        target.currentDigest,
-        targetVersion,
-        target.digest,
-        runningVersion,
-        target.updateType,
-        consumers,
-      ]),
-    )
-    .digest("hex");
+  const sourceKey = [
+    ecosystem,
+    target.packageName,
+    lookupName,
+    target.sourceUrl,
+    target.changelogUrl,
+    repoPin?.upstreamGithubRepo,
+    repoPin?.overrideNotes,
+    repoPin?.overrideUrl,
+    effectiveFromVersion,
+  ];
+  const rangeKey = [
+    target.currentDigest,
+    targetVersion,
+    target.digest,
+    runningVersion,
+    target.updateType,
+    consumers,
+  ];
   return {
     packageName: target.packageName,
     lookupName,
@@ -136,6 +141,16 @@ export function resolveRankedReleaseRange(
     ecosystem,
     updateType: updateType(target),
     repoPin,
-    cacheKey,
+    cacheKey: hashRangeKey([
+      "ranked-release-range-v2",
+      ...sourceKey,
+      ...rangeKey,
+    ]),
+    legacyCacheKey: hashRangeKey([
+      "ranked-release-range-v1",
+      ...sourceKey,
+      pinnedVersion,
+      ...rangeKey,
+    ]),
   };
 }

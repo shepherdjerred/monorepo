@@ -113,19 +113,18 @@ export function normalizeImageRepo(repo: string): string {
 
 export function parseSemver(version: string): ParsedSemver | undefined {
   const normalized = normalizeVersionString(version);
-  if (normalized === null) {
-    return undefined;
+  if (normalized !== null) {
+    const direct = SemverPattern.exec(normalized);
+    if (direct?.[1] !== undefined && direct[2] !== undefined) {
+      return {
+        major: Number(direct[1]),
+        minor: Number(direct[2]),
+        patch: direct[3] === undefined ? 0 : Number(direct[3]),
+        prerelease: direct[4],
+      };
+    }
   }
-  const direct = SemverPattern.exec(normalized);
-  if (direct?.[1] !== undefined && direct[2] !== undefined) {
-    return {
-      major: Number(direct[1]),
-      minor: Number(direct[2]),
-      patch: direct[3] === undefined ? 0 : Number(direct[3]),
-      prerelease: direct[4],
-    };
-  }
-  const embedded = /[@/-]v?(\d+)\.(\d+)\.(\d+)(?:-([0-9a-z.-]+))?$/iu.exec(
+  const embedded = /[@/_-]v?(\d+)\.(\d+)\.(\d+)(?:-([0-9a-z.-]+))?$/iu.exec(
     version.trim(),
   );
   if (

@@ -18,6 +18,7 @@ import {
 import { rootInstallWithoutHooks } from "#activities/bot-clone.ts";
 import { captureCommand } from "#activities/command-runner.ts";
 import { mapWithBoundedConcurrency } from "#activities/ops/renovate-delta/changelog-fetcher.ts";
+import { compareSemver } from "#activities/ops/renovate-delta/semver-utils.ts";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
 import {
   readRenovateAdvisories,
@@ -52,6 +53,21 @@ async function optionalEvidence<T>(
   }
 }
 
+function isDigestOnlyTarget(entry: LookupTarget): boolean {
+  const { currentDigest, digest, currentVersion, targetVersion } = entry.target;
+  if (
+    currentDigest === digest ||
+    currentVersion === null ||
+    targetVersion === null
+  ) {
+    return false;
+  }
+  return (
+    currentVersion === targetVersion ||
+    compareSemver(currentVersion, targetVersion) === 0
+  );
+}
+
 async function readReleaseEvidence(
   targets: readonly LookupTarget[],
   github: Pick<GitHubClient, "releasesBetweenWithCoverage">,
@@ -65,8 +81,25 @@ async function readReleaseEvidence(
   const failed: string[] = [];
   await mapWithBoundedConcurrency(targets, 4, async (entry) => {
     signal?.throwIfAborted();
+    if (isDigestOnlyTarget(entry)) {
+      evidence.set(entry, {
+        breaking: false,
+        urls: [],
+        complete: true,
+        sourceStatus: "digest-only",
+      });
+      return;
+    }
     const source = githubReleaseSource(entry);
-    if (source === null || entry.target.targetVersion === null) return;
+    if (source === null || entry.target.targetVersion === null) {
+      evidence.set(entry, {
+        breaking: false,
+        urls: [],
+        complete: false,
+        sourceStatus: "no-github-source",
+      });
+      return;
+    }
     const key = `${source.owner}/${source.name}`;
     const request =
       lookups.get(key) ??
@@ -86,11 +119,14 @@ async function readReleaseEvidence(
     const history = await request;
     evidence.set(
       entry,
-      extractReleaseEvidence(
-        entry,
-        history?.releases ?? [],
-        history?.complete ?? false,
-      ),
+      history === null
+        ? {
+            breaking: false,
+            urls: [],
+            complete: false,
+            sourceStatus: "fetch-failed",
+          }
+        : extractReleaseEvidence(entry, history.releases, history.complete),
     );
   });
   return { evidence, failed: failed.sort() };

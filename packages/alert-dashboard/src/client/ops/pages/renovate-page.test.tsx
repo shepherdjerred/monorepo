@@ -195,7 +195,13 @@ describe("Renovate dependency page", () => {
       ...fixture,
       enrichmentByCandidate: legacyEnrichment,
     });
-    expect(html).toContain("Complete · GitHub Releases");
+    expect(html).toContain("Summarized");
+    expect(html).toContain(
+      "Showing a saved summary. Release-note coverage is unverified.",
+    );
+    expect(html).not.toContain("Complete · GitHub Releases");
+    expect(html).not.toContain("Verified upstream release notes");
+    expect(html).toContain("Partial (2)");
     expect(html).toContain("Compare changes");
     expect(html).toContain("Release notes 1");
     expect(html).toContain("Legacy bullet highlight.");
@@ -220,10 +226,12 @@ describe("renovate evidence classification and badges", () => {
   );
 
   it("classifies entries and rolls up candidate buckets accurately", () => {
-    const complete: RenovateCandidateEnrichment = {
-      packageName: "hono",
-      state: "complete",
-      reason: "notes-found",
+    const complete =
+      requireFixtureFacet("renovate").enrichmentByCandidate?.["Hono"]?.[0];
+    if (complete?.delta === undefined) throw new Error("Missing Hono fixture");
+    const incomplete = {
+      ...complete,
+      delta: { ...complete.delta, evidenceComplete: false },
     };
     const digestOnly: RenovateCandidateEnrichment = {
       packageName: "postgres",
@@ -256,6 +264,10 @@ describe("renovate evidence classification and badges", () => {
     };
 
     expect(classifyEnrichmentEntry(complete)).toBe("complete");
+    expect(classifyEnrichmentEntry(incomplete)).toBe("partial");
+    expect(
+      classifyEnrichmentEntry({ packageName: "hono", state: "complete" }),
+    ).toBe("partial");
     expect(classifyEnrichmentEntry(digestOnly)).toBe("digest-only");
     expect(classifyEnrichmentEntry(verifiedNone)).toBe("verified-none");
     expect(classifyEnrichmentEntry(fetchFailed)).toBe("pending");
