@@ -2,16 +2,78 @@ import { randomBytes } from "node:crypto";
 import type { Bot } from "mineflayer";
 import { describe, expect } from "vitest";
 import { test } from "./fixtures.ts";
+import { offlineUuid, resetOwner } from "./gameplay-fixtures.ts";
 import { serverLogs } from "#e2e/harness/external/files.ts";
+import type { ServerInfo } from "#e2e/harness/server.ts";
 import {
   collectMessages,
   connectBot,
   disconnectBot,
+  waitForMessage,
   waitUntil,
 } from "./harness/bot.ts";
 
 function username(prefix: string): string {
   return `${prefix}_${randomBytes(4).toString("hex")}`;
+}
+
+/** Joins once the reset login gate reopens; it refuses the account until cleanup finishes. */
+async function rejoin(connect: () => Promise<Bot>): Promise<Bot> {
+  let joined: Bot | undefined;
+  await waitUntil(
+    "reset login gate reopened",
+    async () => {
+      try {
+        joined = await connect();
+        return true;
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          error.message.includes("Your player reset is still finishing")
+        ) {
+          return false;
+        }
+        throw error;
+      }
+    },
+    30_000,
+  );
+  if (joined === undefined) throw new Error("Expected a rejoined player");
+  return joined;
+}
+
+/** Confirms `/reset <own name>` and waits for the whole reset to finish. */
+async function resetSelf(server: ServerInfo, bot: Bot): Promise<void> {
+  const name = bot.username;
+  const done = `Permissions reset complete for ${offlineUuid(name)}`;
+  const count = async () => {
+    const logs = await serverLogs(server);
+    return logs.split(done).length;
+  };
+  const before = await count();
+  const confirmation = waitForMessage(bot, /Repeat \/reset/u);
+  bot.chat(`/reset ${name}`);
+  await confirmation;
+  const kicked = new Promise<void>((resolve) =>
+    bot.once("end", () => {
+      resolve();
+    }),
+  );
+  bot.chat(`/reset ${name}`);
+  await kicked;
+  await waitUntil(
+    "self-reset completed",
+    async () => (await count()) > before,
+    30_000,
+  );
+}
+
+/** Whether the server lets the bot run `/reset`; Brigadier answers an unknown command otherwise. */
+async function offersReset(bot: Bot): Promise<boolean> {
+  const collecting = collectMessages(bot, 1000);
+  bot.chat("/reset");
+  const messages = await collecting;
+  return messages.some((line) => line.includes("Usage: /reset"));
 }
 
 describe("onboarding", () => {
@@ -296,12 +358,7 @@ describe("player reset", () => {
     );
     await rcon.command(`reset ${name}`);
     await kicked;
-    await waitUntil("reset completed", async () => {
-      const logs = await serverLogs(server);
-      return logs.includes("Permissions reset complete for ");
-    });
-
-    const fresh = await connect();
+    const fresh = await rejoin(connect);
     await waitUntil("replacement starter kit", () =>
       fresh.inventory.items().some((item) => item.name === "cooked_porkchop"),
     );
@@ -313,5 +370,48 @@ describe("player reset", () => {
       fresh.inventory.items().some((item) => item.name === "diamond"),
     ).toBe(false);
     await disconnectBot(fresh);
+  });
+
+  test("an always-allowed player keeps /reset across repeated self-resets", async ({
+    server,
+  }) => {
+    const connect = () =>
+      connectBot({
+        host: server.host,
+        port: server.gamePort,
+        username: resetOwner,
+      });
+    const first = await connect();
+    expect(await offersReset(first)).toBe(true);
+    await resetSelf(server, first);
+
+    const second = await rejoin(connect);
+    expect(await offersReset(second)).toBe(true);
+    await resetSelf(server, second);
+
+    const third = await rejoin(connect);
+    expect(await offersReset(third)).toBe(true);
+    await disconnectBot(third);
+  });
+
+  test("a permission grant alone is erased by a self-reset", async ({
+    server,
+    rcon,
+  }) => {
+    const name = username("grant");
+    const connect = () =>
+      connectBot({
+        host: server.host,
+        port: server.gamePort,
+        username: name,
+      });
+    const first = await connect();
+    await rcon.command(`lp user ${name} permission set thestorm.reset true`);
+    await waitUntil("granted /reset", async () => offersReset(first));
+    await resetSelf(server, first);
+
+    const returning = await rejoin(connect);
+    expect(await offersReset(returning)).toBe(false);
+    await disconnectBot(returning);
   });
 });

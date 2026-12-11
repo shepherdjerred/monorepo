@@ -24,6 +24,8 @@ export type ModuleConfigOverrides = {
   stargatesConfig?: string;
   /** Disposable towns.yml contents, such as a lock limit a suite can reach. */
   townsConfig?: string;
+  /** Disposable reset.yml contents, such as an always-allowed test account. */
+  resetConfig?: string;
 };
 
 /** Write explicit module overrides only after copying the owned configuration. */
@@ -36,6 +38,7 @@ export async function stageModuleConfigs(
     ["rwfbots.yml", options.rwfbotsConfig],
     ["stargates.yml", options.stargatesConfig],
     ["towns.yml", options.townsConfig],
+    ["reset.yml", options.resetConfig],
     [path.join("arena", "survival.yml"), options.survivalConfig],
   ] as const) {
     if (content !== undefined)

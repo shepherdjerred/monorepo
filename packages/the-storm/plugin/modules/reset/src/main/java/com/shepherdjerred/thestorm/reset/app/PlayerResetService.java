@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.reset.app;
 import com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import java.time.InstantSource;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -20,6 +21,7 @@ public final class PlayerResetService {
   private final ResetOperations operations;
   private final Timing timing;
   private final Map<UUID, CompletableFuture<Void>> running = new HashMap<>();
+  private final PendingResets markers = new PendingResets();
 
   public PlayerResetService(
       ResetStore store, PlayerResetRegistry modules, ResetOperations operations, Timing timing) {
@@ -29,8 +31,19 @@ public final class PlayerResetService {
     this.timing = timing;
   }
 
-  /** Starts a reset, or returns the reset already running for this player. Main thread only. */
+  /** The markers the login gate reads. */
+  public PendingResets pendingResets() {
+    return markers;
+  }
+
+  /**
+   * Starts a reset, or returns the reset already running for this player. Call on the main thread
+   * after the stored markers load.
+   */
   public CompletableFuture<Void> reset(UUID player) {
+    if (markers.admit(player) == PendingResets.Admission.UNAVAILABLE) {
+      throw new IllegalStateException("Reset markers have not loaded");
+    }
     var existing = running.get(player);
     if (existing != null) {
       return existing;
@@ -38,6 +51,7 @@ public final class PlayerResetService {
     var result =
         store
             .begin(player, timing.time().instant())
+            .thenRun(() -> markers.begin(player))
             .thenRunAsync(() -> operations.kick(player), timing.scheduler().mainThread())
             .thenComposeAsync(ignored -> modules.reset(player), timing.scheduler().mainThread())
             .thenRunAsync(
@@ -52,7 +66,8 @@ public final class PlayerResetService {
             .thenRunAsync(
                 () -> timing.log().accept("Permissions reset complete for " + player),
                 timing.scheduler().mainThread())
-            .thenCompose(ignored -> store.finish(player));
+            .thenCompose(ignored -> store.finish(player))
+            .thenRun(() -> markers.finish(player));
     running.put(player, result);
     var _ =
         result.whenCompleteAsync(
@@ -60,17 +75,26 @@ public final class PlayerResetService {
     return result;
   }
 
-  /** Resumes every durable incomplete reset. Call on the main thread after modules are ready. */
+  /**
+   * Loads the durable markers into {@link #pendingResets}, which opens login, and resumes every
+   * incomplete reset. Call on the main thread after modules are ready.
+   */
   public CompletableFuture<Void> resume() {
     return store
         .pending()
         .thenComposeAsync(
             pending -> {
-              var result = CompletableFuture.<Void>completedFuture(null);
+              markers.load(pending);
+              var ready = CompletableFuture.<Void>completedFuture(null);
+              var attempts = new ArrayList<CompletableFuture<Void>>();
               for (var player : pending) {
-                result = result.thenCompose(ignored -> reset(player));
+                var attempt =
+                    ready.thenComposeAsync(
+                        ignored -> reset(player), timing.scheduler().mainThread());
+                attempts.add(attempt);
+                ready = attempt.handle((ignored, failure) -> null);
               }
-              return result;
+              return CompletableFuture.allOf(attempts.toArray(CompletableFuture<?>[]::new));
             },
             timing.scheduler().mainThread());
   }
