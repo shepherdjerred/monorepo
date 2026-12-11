@@ -93,7 +93,7 @@ const JOURNEY_STEPS: readonly StepDefinition[] = [
   { key: "joined", label: "Joined", basis: "cohort", reached: () => true },
   {
     key: "leftSpawn",
-    label: "Left Spawn Town",
+    label: "Left Spawn",
     basis: "journeyTracking",
     reached: (player) => player.leftSpawnAt !== null,
   },
@@ -302,7 +302,7 @@ function buildWindow(
  * last 30 / 90 Pacific days or at any time (cohorts by `players.first_seen_at`,
  * like the weekly retention cohorts). Monitor bots are excluded.
  *
- * Eligibility is explicit per step: "Left Spawn Town" counts only players
+ * Eligibility is explicit per step: "Left Spawn" counts only players
  * first seen on/after the earliest `player_journey.tracked_since` (none when
  * tracking never started); data-backed steps count only players that have the
  * relevant snapshot row (vanilla stats, resources, world extras, gameplay).

@@ -37,7 +37,7 @@ function formatTrackedSince(iso: string): string {
   return PACIFIC_DAY.format(new Date(iso));
 }
 
-/** Row note for "Left Spawn Town", whose denominator is the tracked players. */
+/** Row note for "Left Spawn", whose denominator is the tracked players. */
 function trackingNote(trackedSince: string | null): string {
   return trackedSince === null
     ? "Not tracked yet"
