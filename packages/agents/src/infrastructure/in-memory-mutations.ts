@@ -3,6 +3,7 @@ import type {
   AgentLink,
   AgentMetadata,
   AgentPlan,
+  AgentRecord,
   AgentStatus,
   AgentWorktree,
   AgentWorktreeRemovedInput,
@@ -10,12 +11,17 @@ import type {
   HeartbeatWorktree,
   ListPlansInput,
   ListWorktreesInput,
+  RegisterAgentOutput,
   UpsertPlanInput,
 } from "#shared/contract.ts";
 import { mergeAgentMetadata } from "#domain/snapshot.ts";
 import { isLiveAgentStatus } from "#domain/staleness.ts";
 import { buildInitialAgentFields } from "#infrastructure/agent-fields.ts";
 import type { StoredAgent } from "#infrastructure/in-memory-search.ts";
+
+export function unchangedRegistration(agent: AgentRecord): RegisterAgentOutput {
+  return { agent, created: false, snapshotRecorded: false, linksUpserted: 0 };
+}
 
 export function buildNewStoredAgent(options: {
   readonly envelope: AgentEnvelope;

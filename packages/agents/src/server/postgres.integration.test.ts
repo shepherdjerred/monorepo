@@ -77,6 +77,60 @@ afterAll(async () => {
 });
 
 describe("PostgreSQL AgentsRepository — agents, snapshots, and pagination", () => {
+  it("creates historical agents only when absent without altering a live agent", async () => {
+    await clean();
+    const repo = createRepository();
+    const agent = {
+      key: "codex:create-only",
+      kind: "agent" as const,
+      name: "Live",
+      metadata: { model: "live" },
+    };
+    const initial = await repo.registerAgent({ agent, status: "active" }, T0);
+    const results = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        repo.registerAgent(
+          {
+            agent: { ...agent, name: "Historical", metadata: { model: "old" } },
+            status: "ended",
+            createOnly: true,
+          },
+          new Date(T0.getTime() + 1000),
+        ),
+      ),
+    );
+    expect(
+      results.every((result) => !result.created && !result.snapshotRecorded),
+    ).toBe(true);
+    const profile = await repo.getAgentProfile(agent.key);
+    expect(profile?.agent).toMatchObject({
+      id: initial.agent.id,
+      status: "active",
+      name: "Live",
+    });
+    expect(profile?.snapshots).toHaveLength(1);
+
+    const historical = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        repo.registerAgent(
+          {
+            agent: { ...agent, key: "codex:historical" },
+            status: "ended",
+            createOnly: true,
+          },
+          T0,
+        ),
+      ),
+    );
+    expect(historical.filter((result) => result.created)).toHaveLength(1);
+    expect(historical.filter((result) => result.snapshotRecorded)).toHaveLength(
+      1,
+    );
+    expect(historical.every((result) => result.agent.status === "ended")).toBe(
+      true,
+    );
+  });
+
   it("persists agents, records material-diff snapshots, and paginates list queries", async () => {
     await clean();
     const repo = createRepository();

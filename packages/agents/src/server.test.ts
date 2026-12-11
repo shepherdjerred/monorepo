@@ -214,6 +214,44 @@ describe("Agents server health, metrics, wire client, and auth", () => {
     );
   });
 
+  it("leaves an active agent unchanged through create-only registration on the wire", async () => {
+    const repository = new InMemoryAgentsRepository();
+    const server = createAgentsServer({
+      repository,
+      tokens: TOKENS,
+      now: () => TEST_TIME,
+    });
+    const agent = {
+      key: "codex:wire-create-only",
+      kind: "agent",
+      name: "Live",
+      metadata: {},
+    };
+    const first = await trpcMutate(
+      server.app,
+      "agents.register",
+      { agent, status: "active" },
+      TOKENS.service,
+    );
+    expect(first.status).toBe(200);
+    const result = await trpcMutate(
+      server.app,
+      "agents.register",
+      {
+        agent: { ...agent, name: "Historical" },
+        status: "ended",
+        createOnly: true,
+      },
+      TOKENS.service,
+    );
+    expect(result.status).toBe(200);
+    expect(RegisterAgentOutputSchema.parse(result.data)).toMatchObject({
+      created: false,
+      snapshotRecorded: false,
+      agent: { name: "Live", status: "active" },
+    });
+  });
+
   it("is wire-compatible with AgentsRegistryClient for all canonical push procedures", async () => {
     const repository = new InMemoryAgentsRepository();
     const server = createAgentsServer({

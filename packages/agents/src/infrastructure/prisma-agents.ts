@@ -103,6 +103,44 @@ export async function upsertAgentInTx(
   return { row: updatedRow, created: false, snapshotRecorded };
 }
 
+export async function createAgentIfAbsentInTx(
+  tx: Tx,
+  options: {
+    readonly envelope: AgentEnvelope;
+    readonly status?: AgentStatus | undefined;
+    readonly observedAt: Date;
+  },
+): Promise<{
+  readonly row: PrismaAgentRow;
+  readonly created: boolean;
+  readonly snapshotRecorded: boolean;
+}> {
+  const result = await tx.agent.createMany({
+    data: [
+      buildCreateAgentData({
+        envelope: options.envelope,
+        status: options.status ?? "active",
+        terminalState: null,
+        observedAt: options.observedAt,
+        lastActivityAt: options.observedAt,
+      }),
+    ],
+    skipDuplicates: true,
+  });
+  const row = await tx.agent.findUniqueOrThrow({
+    where: { key: options.envelope.key },
+  });
+  const created = result.count === 1;
+  const snapshotRecorded = created
+    ? await recordSnapshotIfChangedInTx(tx, {
+        previous: null,
+        row,
+        recordedAt: options.observedAt,
+      })
+    : false;
+  return { row, created, snapshotRecorded };
+}
+
 function resolveLinkUpdateFields(
   input: ExtendedAgentLinkInput,
   existing: PrismaAgentLinkRow | null,

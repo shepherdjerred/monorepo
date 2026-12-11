@@ -51,6 +51,7 @@ import {
   filterInMemoryPlans,
   filterInMemoryWorktrees,
   markInMemoryWorktreeRemoved,
+  unchangedRegistration,
 } from "#infrastructure/in-memory-mutations.ts";
 import {
   findInMemoryLinksByRef,
@@ -104,7 +105,6 @@ export class InMemoryAgentsRepository implements AgentsRepository {
     });
     return true;
   }
-
   #upsertAgentInternal(options: {
     readonly envelope: AgentEnvelope;
     readonly status?: AgentStatus | undefined;
@@ -225,11 +225,14 @@ export class InMemoryAgentsRepository implements AgentsRepository {
     );
     return { endedKeys, snapshots };
   }
-
   registerAgent(
     input: RegisterAgentExpandedInput,
     now: Date,
   ): Promise<RegisterAgentOutput> {
+    const existing = this.#agentsByKey.get(input.agent.key);
+    if (input.createOnly === true && existing !== undefined) {
+      return Promise.resolve(unchangedRegistration(toAgentRecord(existing)));
+    }
     const observedAt = parseTimestamp(input.observedAt, now);
     const { stored, created, snapshotRecorded } = this.#upsertAgentInternal({
       envelope: AgentEnvelopeSchema.parse(input.agent),
@@ -252,7 +255,6 @@ export class InMemoryAgentsRepository implements AgentsRepository {
       linksUpserted: links.length,
     });
   }
-
   heartbeatBatch(
     input: HeartbeatBatchInput,
     now: Date,

@@ -27,6 +27,7 @@ import { toPriorityState } from "#domain/brim.ts";
 import { LIVE_AGENT_STATUSES, staleCutoffDate } from "#domain/staleness.ts";
 import { PrismaClient } from "#generated/prisma/client.ts";
 import {
+  createAgentIfAbsentInTx,
   markVanishedTerminalsInTx,
   recordSnapshotIfChangedInTx,
   upsertAgentInTx,
@@ -77,13 +78,17 @@ export function createPrismaAgentsRepository(
       const observedAt = parseTimestamp(input.observedAt, now);
       const envelope = AgentEnvelopeSchema.parse(input.agent);
       return prisma.$transaction(async (tx) => {
-        const { row, created, snapshotRecorded } = await upsertAgentInTx(tx, {
+        const register =
+          input.createOnly === true ? createAgentIfAbsentInTx : upsertAgentInTx;
+        const { row, created, snapshotRecorded } = await register(tx, {
           envelope,
           status: input.status,
           observedAt,
         });
         const links =
-          input.links === undefined || input.links.length === 0
+          (input.createOnly === true && !created) ||
+          input.links === undefined ||
+          input.links.length === 0
             ? []
             : await upsertLinksInTx(tx, row.id, input.links, input.source);
         return {
