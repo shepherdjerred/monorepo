@@ -6,8 +6,12 @@ import {
 import { z } from "zod";
 import { forumManifest, StageSchema } from "./config.ts";
 import { assembleBundle, releaseForum } from "./release.ts";
-import { createMaintainStormForum } from "./activities.ts";
+import {
+  createMaintainStormForum,
+  publishForumAnnouncement,
+} from "./activities.ts";
 import { recoverForumRelease } from "./recovery.ts";
+import type { StormForumActivities } from "./contracts.ts";
 const command = z.enum(["assemble", "release", "worker"]).parse(Bun.argv[2]);
 switch (command) {
   case "assemble": {
@@ -41,7 +45,8 @@ switch (command) {
         taskQueue: forumManifest.stages[env.STORM_FORUM_STAGE].taskQueue,
         activities: {
           maintainStormForum: createMaintainStormForum(env.STORM_FORUM_STAGE),
-        },
+          publishForumAnnouncement,
+        } satisfies StormForumActivities,
         maxConcurrentActivityTaskExecutions: 1,
       });
       await worker.run();

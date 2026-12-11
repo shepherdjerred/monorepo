@@ -2,6 +2,7 @@ export async function runPhp(
   args: readonly string[],
   cwd = "/app/forum",
   timeoutMs = 90_000,
+  stdin?: string,
 ): Promise<string> {
   const command =
     args[0] === "cmd.php"
@@ -9,6 +10,7 @@ export async function runPhp(
       : args;
   const child = Bun.spawn(["php", ...command], {
     cwd,
+    stdin: stdin === undefined ? "ignore" : new Blob([stdin]),
     stdout: "pipe",
     stderr: "pipe",
     timeout: timeoutMs,
@@ -18,6 +20,9 @@ export async function runPhp(
     new Response(child.stderr).text(),
     child.exited,
   ]);
+  if (args[0] === "cmd.php" && args[1] === "storm:announce" && code === 65) {
+    throw new InvalidForumAnnouncementError();
+  }
   if (
     code !== 0 ||
     /An exception occurred:|Fatal error:|An unexpected error occurred|Command .* is not defined/.test(
@@ -30,4 +35,11 @@ export async function runPhp(
     );
   }
   return stdout;
+}
+/** The native announcement command rejected its request before publication. */
+export class InvalidForumAnnouncementError extends Error {
+  constructor() {
+    super("Native forum announcement validation rejected the request");
+    this.name = "InvalidForumAnnouncementError";
+  }
 }
