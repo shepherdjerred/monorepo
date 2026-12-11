@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.players.IgnoreLookup;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
+import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.economy.app.AccountId;
 import com.shepherdjerred.thestorm.economy.app.CurrencyId;
@@ -73,12 +74,14 @@ final class EconomyCommands {
    *
    * @param server the server, for online players
    * @param replies messages and main-thread completion
+   * @param names leaderboard names for accounts the ledger has no name for
    * @param ignores whose {@code /pay} notices a recipient does not want; the payment still lands
    */
   record Paper(
       Server server,
       Replies replies,
       PlayerDirectory players,
+      PlayerNames names,
       ProductAnalytics analytics,
       IgnoreLookup ignores) {}
 
@@ -298,7 +301,9 @@ final class EconomyCommands {
     paper
         .replies()
         .whenDone(
-            wallets.leaderboard(currency, baltopSize),
+            wallets
+                .leaderboard(currency, baltopSize)
+                .thenCompose(ranked -> RankedPlayer.named(ranked, paper.names())),
             sender,
             ranked -> {
               if (ranked.isEmpty()) {
@@ -314,8 +319,7 @@ final class EconomyCommands {
   }
 
   private String standingLine(int rank, RankedPlayer player) {
-    var name = player.name().orElseGet(() -> player.account().uuid().toString());
-    return "#" + rank + " " + name + " " + format.symbol(player.balance());
+    return "#" + rank + " " + player.name().orElseThrow() + " " + format.symbol(player.balance());
   }
 
   private void give(CommandSender admin, SeenPlayer target, Money amount) {

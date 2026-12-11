@@ -11,6 +11,7 @@ import {
   ServerHealthWindowSchema,
   type ServerHealthWindow,
 } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
+import { knownPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import {
   formatDocumentTitle,
   matchSpaPath,
@@ -311,6 +312,18 @@ export function playerProfilePath(idOrName: string, tab?: string): string {
     "overview",
     PLAYER_TABS,
   );
+}
+
+/**
+ * Profile link for a player: by name when it is known, otherwise by UUID (the
+ * URL is the only place a UUID may appear).
+ */
+export function playerProfilePathFor(
+  name: string | null | undefined,
+  uuid: string,
+  tab?: string,
+): string {
+  return playerProfilePath(knownPlayerName(name, uuid) ?? uuid, tab);
 }
 
 export function buildRouteHref(route: AppRoute): string {

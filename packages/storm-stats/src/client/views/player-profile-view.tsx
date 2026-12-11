@@ -9,6 +9,10 @@ import {
   type PlayerProgressionCard,
 } from "@shepherdjerred/storm-stats/shared/player-contract.ts";
 import {
+  displayPlayerName,
+  knownPlayerName,
+} from "@shepherdjerred/storm-stats/shared/player-name.ts";
+import {
   buildPlayerApiUrl,
   isNotFoundError,
   useApiQuery,
@@ -106,7 +110,10 @@ export function PlayerProfileView({
     PlayerProfileResponseSchema,
   );
   if (query.state.status === "done" || query.state.status === "degraded") {
-    setPageDocumentTitle(playerPageTitle(query.state.data.player.name));
+    const { player } = query.state.data;
+    setPageDocumentTitle(
+      playerPageTitle(displayPlayerName(player.name, player.uuid)),
+    );
   }
   if (
     query.state.status === "error" &&
@@ -114,6 +121,9 @@ export function PlayerProfileView({
   ) {
     return <PlayerNotFoundNotice playerId={playerId} />;
   }
+  // Profiles of unnamed players are linked by UUID, which is never displayed.
+  const routeName = knownPlayerName(playerId);
+  const label = routeName ?? "player";
 
   return (
     <div className="stack-lg">
@@ -122,7 +132,7 @@ export function PlayerProfileView({
         <PageHeader>
           <div>
             <h1 id="page-heading" tabIndex={-1}>
-              Player Profile · {playerId}
+              Player Profile{routeName === null ? null : ` · ${routeName}`}
             </h1>
             <p className="page-subtitle">
               Inspecting Storm session history, progression, survival, combat,
@@ -131,7 +141,7 @@ export function PlayerProfileView({
           </div>
         </PageHeader>
       )}
-      {renderQueryGate(query, `Loading profile for ${playerId}…`, (data) => (
+      {renderQueryGate(query, `Loading profile for ${label}…`, (data) => (
         <PlayerProfileLoaded
           key={data.player.uuid}
           data={data}
@@ -147,28 +157,33 @@ export function PlayerProfileView({
 /** The API answers 404 "Player not found" for an unknown name or UUID. */
 function PlayerNotFoundNotice({ playerId }: { readonly playerId: string }) {
   setPageDocumentTitle("Player Not Found");
+  const routeName = knownPlayerName(playerId);
   return (
     <div className="stack-lg">
       <PageHeader>
         <h1 id="page-heading" tabIndex={-1}>
-          No player named {playerId}
+          {routeName === null
+            ? "Player not found"
+            : `No player named ${routeName}`}
         </h1>
       </PageHeader>
       <p className="block-message">
         Nobody with that exact name or UUID has joined The Storm. The player
         directory also finds partial names.
       </p>
-      <p className="form-actions">
-        <SpaLink
-          href={buildRouteHref({
-            kind: "players",
-            query: { ...DEFAULT_PLAYERS_QUERY, q: playerId },
-          })}
-          className="btn btn-primary"
-        >
-          Search players for “{playerId}”
-        </SpaLink>
-      </p>
+      {routeName === null ? null : (
+        <p className="form-actions">
+          <SpaLink
+            href={buildRouteHref({
+              kind: "players",
+              query: { ...DEFAULT_PLAYERS_QUERY, q: routeName },
+            })}
+            className="btn btn-primary"
+          >
+            Search players for “{routeName}”
+          </SpaLink>
+        </p>
+      )}
     </div>
   );
 }
@@ -207,6 +222,8 @@ function PlayerIdentityHeader({
 }) {
   const townLabel = formatTownBadge(gameplay);
   const highestTier = progression?.highestStormTier ?? 0;
+  const shownName = displayPlayerName(player.name, player.uuid);
+  const nickname = knownPlayerName(player.nickname, player.uuid);
 
   return (
     <div className="panel">
@@ -216,11 +233,10 @@ function PlayerIdentityHeader({
           <div>
             <div className="profile-name-row">
               <h1 id="page-heading" tabIndex={-1}>
-                {player.name}
+                {shownName}
               </h1>
-              {player.nickname === null ||
-              player.nickname === player.name ? null : (
-                <span className="pill pill-neutral">“{player.nickname}”</span>
+              {nickname === null || nickname === shownName ? null : (
+                <span className="pill pill-neutral">“{nickname}”</span>
               )}
               {player.online ? (
                 <span className="pill pill-regular">
@@ -262,7 +278,6 @@ function PlayerIdentityHeader({
         </div>
 
         <div className="profile-timestamps">
-          <div className="mono-code panel-subtitle">{player.uuid}</div>
           <div>
             First seen: <strong>{formatDateTime(player.firstSeenAt)}</strong>
           </div>
@@ -318,7 +333,7 @@ function PlayerOverviewTab({ data }: { readonly data: PlayerProfileResponse }) {
       >
         <ActivityCalendarHeatmap
           days={data.calendar365d}
-          caption={`${data.player.name} 365-day activity heatmap`}
+          caption={`${displayPlayerName(data.player.name, data.player.uuid)} 365-day activity heatmap`}
           maxDays={365}
         />
       </PanelFrame>
@@ -346,7 +361,7 @@ function PlayerOverviewTab({ data }: { readonly data: PlayerProfileResponse }) {
       </div>
       <PanelFrame
         title="Recent Sessions"
-        subtitle={`Latest ${formatCount(data.recentSessions.length, "session")} for ${data.player.name}`}
+        subtitle={`Latest ${formatCount(data.recentSessions.length, "session")} for ${displayPlayerName(data.player.name, data.player.uuid)}`}
       >
         <SessionsAccordion
           sessions={data.recentSessions}

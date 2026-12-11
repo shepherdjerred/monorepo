@@ -12,6 +12,7 @@ final class DiscordCommandReplies {
 
   private DiscordCommandReplies() {}
 
+  /** Every row must already be named ({@link RankedPlayer#named}); ids are never shown. */
   static String baltop(List<RankedPlayer> ranked, MoneyFormatter formatter) {
     if (ranked.isEmpty()) {
       return "Nobody holds any crystals yet.";
@@ -23,10 +24,9 @@ final class DiscordCommandReplies {
                 IntStream.range(0, ranked.size())
                     .mapToObj(index -> {
                       var player = ranked.get(index);
-                      var name = player.name().orElseGet(() -> player.account().uuid().toString());
                       return (index + 1)
                           + ". "
-                          + DiscordText.forDiscord(name)
+                          + DiscordText.forDiscord(player.name().orElseThrow())
                           + " — "
                           + DiscordText.forDiscord(formatter.symbol(player.balance()));
                     })

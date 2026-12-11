@@ -5,6 +5,8 @@ import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
+import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
+import com.shepherdjerred.thestorm.core.players.SqlPlayerDirectory;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.schedule.PaperScheduler;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
@@ -59,11 +61,15 @@ public final class PaperHarness implements AutoCloseable {
   /** Ways out of sealed worlds the test registers. */
   public final WorldExits exits = new WorldExits();
 
+  /** Core's player directory, which names offline players on staff surfaces. */
+  public final SqlPlayerDirectory players;
+
   public final FakeClock clock = FakeClock.at("2026-09-25T12:00:00Z");
 
   private PaperHarness(ServerMock server, StormDatabase database) {
     this.server = server;
     this.database = database;
+    this.players = new SqlPlayerDirectory(database);
   }
 
   public static PaperHarness start(Path directory, Wallets wallets) {
@@ -82,6 +88,8 @@ public final class PaperHarness implements AutoCloseable {
     services.provide(
         CatalogCommands.class, CatalogCommands.load(PaperHarness.class.getClassLoader()));
     services.provide(Wallets.class, wallets);
+    database.migrate("core", SqlPlayerDirectory.class.getClassLoader());
+    services.provide(PlayerDirectory.class, harness.players);
     services.provide(Protection.class, new AllowAllProtection());
     services.provide(
         com.shepherdjerred.thestorm.core.players.VisitPass.class,

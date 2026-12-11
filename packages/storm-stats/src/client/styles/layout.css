@@ -508,12 +508,15 @@ td[data-label="Type"] > .pill-danger,
 }
 
 /* Player identity */
-.stormSiteMain a.player-chip {
+.stormSiteMain .player-chip {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: var(--link);
   font-weight: bold;
+}
+
+.stormSiteMain a.player-chip {
+  color: var(--link);
   text-decoration: none;
 }
 

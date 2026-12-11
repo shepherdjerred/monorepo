@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.agent.adapter.paper;
 
+import static java.util.Objects.requireNonNull;
+
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -13,8 +15,12 @@ import com.shepherdjerred.thestorm.agent.app.OverturnFlow;
 import com.shepherdjerred.thestorm.agent.app.SweepFlow;
 import com.shepherdjerred.thestorm.agent.domain.AgentDecision;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
+import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.KnownPlayer;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
+import com.shepherdjerred.thestorm.core.players.PlayerIdText;
+import com.shepherdjerred.thestorm.core.players.PlayerNames;
+import com.shepherdjerred.thestorm.tickets.app.TicketService;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.List;
@@ -43,6 +49,7 @@ public final class AgentCommands {
 
   private final DecisionLog log;
   private final PlayerDirectory players;
+  private final PlayerNames names;
   private final AgentFlows flows;
   private final AgentRuntime runtime;
 
@@ -53,9 +60,10 @@ public final class AgentCommands {
   private record CasePayload(CaseFlow.CaseView view, String reporter) {}
 
   public AgentCommands(
-      DecisionLog log, PlayerDirectory players, AgentFlows flows, AgentRuntime runtime) {
+      DecisionLog log, ModuleContext context, AgentFlows flows, AgentRuntime runtime) {
     this.log = log;
-    this.players = players;
+    this.players = context.services().require(PlayerDirectory.class);
+    this.names = PlayerNames.from(context);
     this.flows = flows;
     this.runtime = runtime;
   }
@@ -178,7 +186,10 @@ public final class AgentCommands {
                 listed -> send(sender, listed, playerName),
                 () ->
                     sender.sendMessage(
-                        Component.text("No player named " + playerName + " has joined."))),
+                        Component.text(
+                            "No player named "
+                                + PlayerIdText.redact(playerName)
+                                + " has joined."))),
         failure -> sender.sendMessage(Component.text("Couldn't read the decision log.")));
     return Command.SINGLE_SUCCESS;
   }
@@ -243,25 +254,17 @@ public final class AgentCommands {
       case EndorseFlow.Outcome.Missing(var id) ->
           CompletableFuture.completedFuture(Component.text("No decision #" + id + "."));
       case EndorseFlow.Outcome.AlreadyOverturned(var decision, var by) ->
-          players
-              .byId(by)
-              .thenApply(found ->
+          names
+              .accountName(by)
+              .thenApply(name ->
                   Component.text(
-                      "Decision #"
-                          + decision.id()
-                          + " was already overturned by "
-                          + found.map(KnownPlayer::lastName).orElseGet(() -> shortId(by))
-                          + "."));
+                      "Decision #" + decision.id() + " was already overturned by " + name + "."));
       case EndorseFlow.Outcome.AlreadyEndorsed(var decision, var by) ->
-          players
-              .byId(by)
-              .thenApply(found ->
+          names
+              .accountName(by)
+              .thenApply(name ->
                   Component.text(
-                      "Decision #"
-                          + decision.id()
-                          + " was already endorsed by "
-                          + found.map(KnownPlayer::lastName).orElseGet(() -> shortId(by))
-                          + "."));
+                      "Decision #" + decision.id() + " was already endorsed by " + name + "."));
       case EndorseFlow.Outcome.Endorsed(var decision) ->
           CompletableFuture.completedFuture(
               Component.text("Decision #" + decision.id() + " endorsed and cleared from review."));
@@ -294,15 +297,11 @@ public final class AgentCommands {
       case OverturnFlow.Outcome.Missing(var id) ->
           CompletableFuture.completedFuture(Component.text("No decision #" + id + "."));
       case OverturnFlow.Outcome.AlreadyOverturned(var decision, var by) ->
-          players
-              .byId(by)
-              .thenApply(found ->
+          names
+              .accountName(by)
+              .thenApply(name ->
                   Component.text(
-                      "Decision #"
-                          + decision.id()
-                          + " was already overturned by "
-                          + found.map(KnownPlayer::lastName).orElseGet(() -> shortId(by))
-                          + "."));
+                      "Decision #" + decision.id() + " was already overturned by " + name + "."));
       case OverturnFlow.Outcome.Overturned(var decision, var lifted) ->
           CompletableFuture.completedFuture(Component.text(overturnedMessage(decision, lifted)));
     };
@@ -329,11 +328,12 @@ public final class AgentCommands {
                 return CompletableFuture.completedFuture(Optional.<CasePayload>empty());
               }
               var view = found.orElseThrow();
-              return players
-                  .byId(view.ticket().reporter())
-                  .thenApply(reporter ->
-                      Optional.of(
-                          new CasePayload(view, reporter.map(KnownPlayer::lastName).orElse("?"))));
+              var reporter = view.ticket().reporter();
+              var named =
+                  reporter.equals(TicketService.SYSTEM_REPORTER)
+                      ? CompletableFuture.completedFuture(TicketService.SYSTEM_REPORTER_NAME)
+                      : names.accountName(reporter);
+              return named.thenApply(name -> Optional.of(new CasePayload(view, name)));
             });
     runtime.onMain(
         assembled,
@@ -402,7 +402,7 @@ public final class AgentCommands {
     return "#"
         + row.id()
         + " "
-        + row.classification()
+        + PlayerIdText.redact(row.classification())
         + " conf="
         + String.format(Locale.ROOT, "%.2f", row.confidence())
         + " "
@@ -411,24 +411,16 @@ public final class AgentCommands {
         + (row.overturnedBy().isPresent() ? " overturned" : "")
         + (row.endorsedBy().isPresent() ? " endorsed" : "")
         + " — "
-        + row.note();
+        + PlayerIdText.redact(row.note());
   }
 
   private CompletableFuture<List<Named>> named(List<AgentDecision> rows) {
-    var lookups =
-        rows.stream()
-            .map(row ->
-                players
-                    .byId(row.player())
-                    .thenApply(found ->
-                        new Named(
-                            row,
-                            found
-                                .map(KnownPlayer::lastName)
-                                .orElseGet(() -> shortId(row.player())))))
-            .toList();
-    return CompletableFuture.allOf(lookups.toArray(CompletableFuture[]::new))
-        .thenApply(done -> lookups.stream().map(CompletableFuture::join).toList());
+    return names
+        .accountNames(rows.stream().map(AgentDecision::player).toList())
+        .thenApply(found ->
+            rows.stream()
+                .map(row -> new Named(row, requireNonNull(found.get(row.player()))))
+                .toList());
   }
 
   private void send(CommandSender sender, List<Named> rows, String playerName) {
@@ -481,15 +473,11 @@ public final class AgentCommands {
     if (decision.sampled()) {
       line += " sampled";
     }
-    var note = decision.note();
+    var note = PlayerIdText.redact(decision.note());
     if (note.length() > NOTE_LENGTH) {
       note = note.substring(0, NOTE_LENGTH) + "...";
     }
     return line + " — " + note;
-  }
-
-  private static String shortId(UUID id) {
-    return id.toString().substring(0, 8);
   }
 
   private record Named(AgentDecision decision, String name) {}

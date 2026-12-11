@@ -196,7 +196,7 @@ public final class EssentialsPaper {
             app.afk());
     var utilityCommands = new PlayerUtilityCommands(server, app.sealed());
     var moderationCommands =
-        new ModerationCommands(runtime, app.moderation(), app.players(), context.services());
+        new ModerationCommands(runtime, app.moderation(), app.players(), context);
     context
         .lifecycle()
         .registerEventHandler(

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.tickets.app;
 
+import com.shepherdjerred.thestorm.core.players.PlayerIdText;
 import com.shepherdjerred.thestorm.tickets.domain.Ticket;
 import com.shepherdjerred.thestorm.tickets.domain.TicketComment;
 import com.shepherdjerred.thestorm.tickets.domain.TicketLocation;
@@ -29,8 +30,12 @@ public final class TicketSnapshots {
 
   /** The snapshot of {@code comment}. */
   public static CommentSnapshot from(TicketComment comment) {
+    var body =
+        TicketService.SYSTEM_REPORTER.equals(comment.author())
+            ? PlayerIdText.redact(comment.body())
+            : comment.body();
     return new CommentSnapshot(
-        comment.id(), comment.author(), comment.staffOnly(), comment.body(), comment.at());
+        comment.id(), comment.author(), comment.staffOnly(), body, comment.at());
   }
 
   /** The snapshot of {@code triage}. */

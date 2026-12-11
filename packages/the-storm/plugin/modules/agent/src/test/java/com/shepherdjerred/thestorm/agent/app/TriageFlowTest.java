@@ -171,16 +171,30 @@ final class TriageFlowTest {
 
   @Test
   void convincingResolutionsClose() {
-    var flow = flow(brain(proposal("normal", 0.97, true, "rebuilt your wall")), config("active"));
+    var proposal =
+        new TriageProposal(
+            "normal",
+            0.97,
+            List.of(),
+            "Blocks were missing from " + ALICE,
+            "Can " + ALICE + " confirm?",
+            true,
+            "Rebuilt the wall for " + ALICE,
+            "stub",
+            0);
+    var flow = flow(brain(proposal), config("active"));
 
     var ticket = filed();
     flow.onEvent(new TicketEvent.Opened(ticket)).join();
 
     var worked = tickets.snapshot(ticket.id()).join().orElseThrow();
     assertThat(worked.statusId()).isEqualTo("resolved");
+    assertThat(worked.triage().orElseThrow().evidence())
+        .isEqualTo("Blocks were missing from Unknown player");
+    assertThat(worked.triage().orElseThrow().draftReply()).isEqualTo("Can Unknown player confirm?");
     assertThat(tickets.commentSnapshots(ticket.id()).join())
         .extracting(comment -> comment.body())
-        .containsExactly("rebuilt your wall");
+        .containsExactly("Rebuilt the wall for Unknown player");
     assertThat(log.recent(10).join().getFirst().action()).isEqualTo(DecisionAction.ALLOW);
   }
 

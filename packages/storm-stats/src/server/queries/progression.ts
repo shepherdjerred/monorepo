@@ -7,6 +7,7 @@ import type {
   ProgressionOverviewResponse,
   VanillaLeaderEntry,
 } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
+import { UNKNOWN_PLAYER_NAME } from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import { ADVANCEMENT_TABS } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
 import {
   queryRecentAdvancements,
@@ -246,7 +247,7 @@ export function queryProgressionOverview(
     name:
       nameByUuid.get(row.player_uuid) ??
       gameplayByUuid.get(row.player_uuid)?.player_name ??
-      "Unknown",
+      UNKNOWN_PLAYER_NAME,
     row,
   }));
 
@@ -258,7 +259,7 @@ export function queryProgressionOverview(
     name:
       nameByUuid.get(row.player_uuid) ??
       gameplayByUuid.get(row.player_uuid)?.player_name ??
-      "Unknown",
+      UNKNOWN_PLAYER_NAME,
     row,
   }));
 

@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.chat.app.ChatChannel;
 import com.shepherdjerred.thestorm.chat.app.ChatLine;
 import com.shepherdjerred.thestorm.chat.app.GlobalChat;
 import com.shepherdjerred.thestorm.core.players.HostPresence;
+import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.discord.domain.DiscordText;
@@ -491,7 +492,7 @@ public final class HostPresenceService {
     var watched =
         activeWatches.entrySet().stream()
             .filter(entry -> now.isBefore(entry.getValue()))
-            .map(entry -> watchedNames.getOrDefault(entry.getKey(), entry.getKey().toString()))
+            .map(entry -> watchedNames.getOrDefault(entry.getKey(), PlayerNames.UNKNOWN))
             .sorted(String.CASE_INSENSITIVE_ORDER)
             .toList();
     var state =

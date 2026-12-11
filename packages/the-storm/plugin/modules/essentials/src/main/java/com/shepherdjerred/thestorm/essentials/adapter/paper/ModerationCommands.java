@@ -10,9 +10,11 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
+import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.players.Nicknames;
 import com.shepherdjerred.thestorm.core.players.PlayerHandles;
+import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.essentials.app.ModerationService;
 import com.shepherdjerred.thestorm.essentials.app.PlayerDirectory;
@@ -27,6 +29,7 @@ import java.time.Duration;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -53,18 +56,23 @@ final class ModerationCommands {
   private final PaperRuntime runtime;
   private final ModerationService moderation;
   private final PlayerDirectory players;
+  private final PlayerNames names;
   private final Services services;
 
   ModerationCommands(
       PaperRuntime runtime,
       ModerationService moderation,
       PlayerDirectory players,
-      Services services) {
+      ModuleContext context) {
     this.runtime = runtime;
     this.moderation = moderation;
     this.players = players;
-    this.services = services;
+    this.names = PlayerNames.from(context);
+    this.services = context.services();
   }
+
+  /** The bans in force with each banned player's account name. */
+  private record NamedBans(List<ModerationService.ActiveBan> bans, Map<UUID, String> names) {}
 
   /** A player named in a command, online or not. */
   private record Target(UUID uuid, String name, Optional<Player> online) {}
@@ -252,9 +260,15 @@ final class ModerationCommands {
   private int banlist(CommandContext<CommandSourceStack> context) {
     var sender = context.getSource().getSender();
     runtime.onMain(
-        moderation.activeBans(),
+        moderation
+            .activeBans()
+            .thenCompose(bans ->
+                names
+                    .accountNames(bans.stream().map(ModerationService.ActiveBan::player).toList())
+                    .thenApply(found -> new NamedBans(bans, found))),
         "listing bans",
-        bans -> {
+        named -> {
+          var bans = named.bans();
           if (bans.isEmpty()) {
             Say.info(sender, Say.MODERATION, "Nobody is banned.");
             return;
@@ -270,7 +284,7 @@ final class ModerationCommands {
             Say.info(
                 sender,
                 Say.MODERATION,
-                nameOf(active.player())
+                named.names().get(active.player())
                     + " ("
                     + ends
                     + ", by "
@@ -334,7 +348,8 @@ final class ModerationCommands {
     if (id.isPresent()) {
       var uuid = id.orElseThrow();
       var player = Optional.ofNullable(runtime.server().getPlayer(uuid));
-      var name = player.map(Player::getName).or(() -> players.name(uuid)).orElse(input);
+      var name =
+          player.map(Player::getName).or(() -> players.name(uuid)).orElse(PlayerNames.UNKNOWN);
       return Optional.of(new Target(uuid, name, player));
     }
     var online = PlayerHandles.online(runtime.server(), services.find(Nicknames.class), input);
@@ -375,10 +390,6 @@ final class ModerationCommands {
     var refusal = Exemption.refusal(who, state);
     refusal.ifPresent(message -> Say.error(sender, Say.MODERATION, message));
     return refusal.isPresent();
-  }
-
-  private String nameOf(UUID player) {
-    return players.name(player).orElseGet(player::toString);
   }
 
   private static Optional<UUID> parseUuid(String input) {

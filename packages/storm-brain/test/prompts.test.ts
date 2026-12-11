@@ -28,6 +28,7 @@ describe("storm-brain prompts", () => {
     });
     expect(prompt).toContain("Alice");
     expect(prompt).toContain("buy gold");
+    expect(prompt).not.toContain("f47ac10b");
   });
 
   test("triage assembles the whole case", () => {
@@ -43,7 +44,7 @@ describe("storm-brain prompts", () => {
         location: { world: "world", x: 1, y: 2, z: 3 },
         createdAt: "2017-06-01T12:00:00.000Z",
         updatedAt: "2017-06-01T12:00:00.000Z",
-        claimer: null,
+        claimer: "6ba7b810-9dad-41d1-80b4-00c04fd430c8",
         triage: null,
       },
       comments: [
@@ -75,6 +76,9 @@ describe("storm-brain prompts", () => {
     expect(prompt).toContain("checked the logs");
     expect(prompt).toContain("kick by Console");
     expect(prompt).toContain("currently banned: no");
+    expect(prompt).toContain("A staff member has claimed this ticket.");
+    expect(prompt).not.toContain("f47ac10b");
+    expect(prompt).not.toContain("6ba7b810");
   });
 
   test("welcome prompt omits usernames and carries rejoin, online count, and recent welcomes", () => {

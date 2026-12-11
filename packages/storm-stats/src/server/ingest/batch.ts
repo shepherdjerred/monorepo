@@ -11,6 +11,7 @@ import {
   type ServerSnapshot,
 } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
 import { isCitizensNpcUuid } from "@shepherdjerred/storm-stats/server/hygiene.ts";
+import { UNKNOWN_PLAYER_NAME } from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import {
   applyAdvancementUnlocked,
   applyArenaRunCompleted,
@@ -45,7 +46,7 @@ function applyCombatKiller(
   touched.add(event.killerUuid);
   ensurePlayerRow(db, {
     uuid: event.killerUuid,
-    name: event.killerName ?? "Unknown",
+    name: event.killerName ?? UNKNOWN_PLAYER_NAME,
     seenAt: event.occurredAt,
   });
   if (event.combatKind === "pvp") {
@@ -80,7 +81,7 @@ function applyCombatVictim(
   touched.add(event.victimUuid);
   ensurePlayerRow(db, {
     uuid: event.victimUuid,
-    name: event.victimName ?? "Unknown",
+    name: event.victimName ?? UNKNOWN_PLAYER_NAME,
     seenAt: event.occurredAt,
   });
 

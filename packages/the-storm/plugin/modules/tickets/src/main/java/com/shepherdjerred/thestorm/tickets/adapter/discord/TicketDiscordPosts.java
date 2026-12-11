@@ -2,9 +2,11 @@ package com.shepherdjerred.thestorm.tickets.adapter.discord;
 
 import com.shepherdjerred.thestorm.core.players.KnownPlayer;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
+import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
 import com.shepherdjerred.thestorm.discord.app.TicketDetails;
 import com.shepherdjerred.thestorm.tickets.app.TicketEvent;
+import com.shepherdjerred.thestorm.tickets.app.TicketService;
 import com.shepherdjerred.thestorm.tickets.app.TicketSnapshot;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -55,23 +57,23 @@ public final class TicketDiscordPosts {
             });
   }
 
-  /**
-   * The reporter's last known name, or the start of their id when they are unknown or the lookup
-   * fails, so a directory outage never keeps a ticket from reaching the owner.
-   */
+  /** The reporter's last known name. An unavailable name still lets the ticket reach the owner. */
   static CompletableFuture<String> reporterName(
       PlayerDirectory players, TicketSnapshot ticket, ComponentLogger logger) {
+    if (TicketService.SYSTEM_REPORTER.equals(ticket.reporter())) {
+      return CompletableFuture.completedFuture(TicketService.SYSTEM_REPORTER_NAME);
+    }
     return players
         .byId(ticket.reporter())
-        .thenApply(found -> found.map(KnownPlayer::lastName).orElseGet(() -> shortId(ticket)))
+        .thenApply(found -> found.map(KnownPlayer::lastName).orElse(PlayerNames.UNKNOWN))
         .exceptionally(failure -> {
           logger.warn(
               Component.text(
                   "tickets: reporter lookup for ticket #"
                       + ticket.id()
-                      + " failed; using their id"),
+                      + " failed; sending without their name"),
               failure);
-          return shortId(ticket);
+          return PlayerNames.UNKNOWN;
         });
   }
 
@@ -86,9 +88,5 @@ public final class TicketDiscordPosts {
         ticket
             .location()
             .map(at -> new TicketDetails.Location(at.world(), at.x(), at.y(), at.z())));
-  }
-
-  private static String shortId(TicketSnapshot ticket) {
-    return ticket.reporter().toString().substring(0, 8);
   }
 }

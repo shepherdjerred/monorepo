@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.agent.app;
 
+import com.shepherdjerred.thestorm.core.players.PlayerIdText;
 import java.util.List;
 
 /**
@@ -37,5 +38,8 @@ public record TriageProposal(
     if (costMicros < 0) {
       throw new IllegalArgumentException("costMicros must not be negative");
     }
+    evidence = PlayerIdText.redact(evidence);
+    draftReply = PlayerIdText.redact(draftReply);
+    resolutionNote = PlayerIdText.redact(resolutionNote);
   }
 }

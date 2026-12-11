@@ -10,8 +10,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
-import com.shepherdjerred.thestorm.core.players.KnownPlayer;
-import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
+import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.quests.app.QuestService;
@@ -57,7 +56,7 @@ final class QuestCommands {
   record Wiring(
       QuestService service,
       BiConsumer<Player, Journal.View> journal,
-      PlayerDirectory players,
+      PlayerNames players,
       Executor mainThread,
       ComponentLogger logger,
       String mainWorld) {}
@@ -349,21 +348,24 @@ final class QuestCommands {
     return false;
   }
 
-  /** "1. Name: 12" lines, looking names up in order. */
+  /** "1. Name: 12" lines, in standing order. */
   private CompletableFuture<List<String>> named(List<QuestStore.Standing> standings) {
-    CompletableFuture<List<String>> lines = CompletableFuture.completedFuture(List.of());
-    for (var standing : standings) {
-      lines =
-          lines.thenCombine(
-              wiring.players().byId(standing.player()),
-              (sofar, known) -> {
-                var name = known.map(KnownPlayer::lastName).orElseGet(standing.player()::toString);
-                var next = new ArrayList<>(sofar);
-                next.add(" " + (sofar.size() + 1) + ". " + name + ": " + standing.points());
-                return List.copyOf(next);
-              });
-    }
-    return lines;
+    return wiring
+        .players()
+        .displayNames(standings.stream().map(QuestStore.Standing::player).toList())
+        .thenApply(names -> {
+          var lines = new ArrayList<String>();
+          for (var standing : standings) {
+            lines.add(
+                " "
+                    + (lines.size() + 1)
+                    + ". "
+                    + names.get(standing.player())
+                    + ": "
+                    + standing.points());
+          }
+          return List.copyOf(lines);
+        });
   }
 
   private int admin(

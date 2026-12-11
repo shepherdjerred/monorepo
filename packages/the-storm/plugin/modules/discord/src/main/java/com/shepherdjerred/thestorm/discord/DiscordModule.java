@@ -12,6 +12,7 @@ import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.players.HostPresence;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
+import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
@@ -139,7 +140,8 @@ public final class DiscordModule implements StormModule {
                 context.services().require(PlayerLeaderboard.class),
                 context.services().require(MoneyFormatter.class),
                 context.services().require(TownRead.class),
-                context.scheduler()),
+                context.scheduler(),
+                PlayerNames.from(context)),
             relay,
             context.logger());
     server

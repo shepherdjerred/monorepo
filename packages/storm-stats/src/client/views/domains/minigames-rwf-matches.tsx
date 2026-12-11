@@ -6,6 +6,7 @@ import {
   type RwfMatchDetailResponse,
 } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
 import type { RwfBotSnapshot } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
+import { displayPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
 import {
   formatCount,
@@ -234,7 +235,8 @@ function RwfMatchAccordionItem({
           </span>
           {match.mvpName === null ? null : (
             <span>
-              MVP: <strong>{match.mvpName}</strong> ({formatInt(match.mvpKills)}
+              MVP: <strong>{displayPlayerName(match.mvpName)}</strong> (
+              {formatInt(match.mvpKills)}
               K)
             </span>
           )}

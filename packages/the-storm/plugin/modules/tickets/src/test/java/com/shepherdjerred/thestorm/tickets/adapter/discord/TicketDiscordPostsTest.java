@@ -57,7 +57,7 @@ final class TicketDiscordPostsTest {
   }
 
   @Test
-  void stillNamesTheReporterByIdWhenTheirLookupFails() {
+  void stillNamesTheReporterWithoutExposingTheirIdWhenTheirLookupFails() {
     var outage =
         new PlayerDirectory() {
           @Override
@@ -76,6 +76,6 @@ final class TicketDiscordPostsTest {
                 outage, ticket(Optional.empty()), ComponentLogger.logger("test"))
             .join();
 
-    assertThat(name).isEqualTo("455dad50");
+    assertThat(name).isEqualTo("Unknown player");
   }
 }

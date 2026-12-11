@@ -2,6 +2,7 @@ import type { Database } from "bun:sqlite";
 import { normalizeIsoTimestamp } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import type { IngestEvent } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
 import { toPacificParts } from "@shepherdjerred/storm-stats/server/time.ts";
+import { UNKNOWN_PLAYER_NAME } from "@shepherdjerred/storm-stats/shared/player-name.ts";
 
 export type MinimalPlayerInput = {
   readonly uuid: string;
@@ -61,16 +62,18 @@ export function ensurePlayerRow(db: Database, input: MinimalPlayerInput): void {
     return;
   }
 
+  // A combat event without a name must not replace the player's known name.
+  const name = input.name === UNKNOWN_PLAYER_NAME ? null : input.name;
   db.query(
     `UPDATE players
-     SET name = ?,
-         name_lower = ?,
+     SET name = COALESCE(?, name),
+         name_lower = COALESCE(?, name_lower),
          first_seen_at = ?,
          last_seen_at = ?
      WHERE uuid = ?`,
   ).run(
-    input.name,
-    input.name.toLowerCase(),
+    name,
+    name?.toLowerCase() ?? null,
     minIso(existing.first_seen_at, candidateFirst),
     maxIso(existing.last_seen_at, seenAt),
     input.uuid,

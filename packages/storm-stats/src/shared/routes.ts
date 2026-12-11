@@ -1,4 +1,5 @@
 import type { ViewerRole } from "./contract.ts";
+import { displayPlayerName } from "./player-name.ts";
 
 export type SpaPathMatch =
   | { readonly kind: "overview" }
@@ -98,7 +99,7 @@ const STATIC_PAGE_TITLES: Readonly<
 
 /** The page part of a player profile's title, for a name or UUID. */
 export function playerPageTitle(idOrName: string): string {
-  return `${idOrName} · Player Stats`;
+  return `${displayPlayerName(idOrName)} · Player Stats`;
 }
 
 /** The page part of the document title for every page but a profile. */

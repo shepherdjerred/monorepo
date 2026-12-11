@@ -23,7 +23,6 @@ import com.shepherdjerred.thestorm.chat.app.GlobalChat;
 import com.shepherdjerred.thestorm.chat.app.Subscription;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
-import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.essentials.app.ModerationService;
 import com.shepherdjerred.thestorm.tickets.app.TicketEvent;
@@ -80,7 +79,6 @@ public final class AgentModule implements StormModule {
     var lines = context.services().require(GlobalChat.class);
     var chat = context.services().require(ChatService.class);
     var moderation = context.services().find(ModerationService.class);
-    var players = context.services().require(PlayerDirectory.class);
 
     var brain =
         new HttpBrainClient(
@@ -155,7 +153,7 @@ public final class AgentModule implements StormModule {
     var commands =
         new AgentCommands(
             log,
-            players,
+            context,
             new AgentCommands.AgentFlows(
                 sweep,
                 new OverturnFlow(

@@ -27,7 +27,7 @@ export function classifyPrompt(request: ClassifyRequest): string {
   const lines = request.lines
     .map((line) => `- [${line.at}] ${line.text}`)
     .join("\n");
-  return `Player ${request.player.name} (${request.player.id}), newest first:\n${lines}`;
+  return `Player ${request.player.name}, newest first:\n${lines}`;
 }
 
 export const TRIAGE_SYSTEM = `You are the triage staffer for The Storm, a community Minecraft survival server. Work the ticket below.
@@ -41,7 +41,7 @@ Rules:
 - Apply the server rules: unlocked chests are fair game; locked containers are off-limits. PvP is allowed outside spawn when players' PvP settings permit it. Do not treat permitted theft or combat as misconduct, or invent evidence that a lock, spawn protection, or PvP setting was bypassed.
 - Griefing, killing others' animals, pets, or villagers, harassment, hacks, and exploits remain prohibited. A ban or temporary ban always needs human staff; never claim one was applied by this service.
 - Evidence is a two-or-three-sentence summary of what the ticket, comments, history, and chat show. Quote decisive words.
-- The draft reply addresses the reporter by plain text (no markdown, no @mentions): what happens next and what you need from them, if anything.
+- The draft reply addresses the reporter by plain text (no markdown, no @mentions): what happens next and what you need from them, if anything. Refer to players only by the names shown; never write an id or UUID.
 - Resolve true only when no human action remains: a question fully answered by the reply, a duplicate of a handled ticket, or something already fixed. When in doubt, leave it open.
 - The resolution note is the public closing line, only when resolving.
 - Duplicates MUST be an empty array: duplicate search is not wired yet, so never invent ticket ids.
@@ -51,7 +51,6 @@ export function triagePrompt(request: TriageRequest): string {
   const ticket = request.ticket;
   const parts = [
     `Ticket #${ticket.id.toString()} (${ticket.categoryId}, ${ticket.statusId}, ${ticket.priorityId})`,
-    `Reporter: ${ticket.reporter}`,
     `Summary: ${ticket.summary}`,
   ];
   if (ticket.location !== null) {
@@ -60,7 +59,7 @@ export function triagePrompt(request: TriageRequest): string {
     );
   }
   if (ticket.claimer !== null) {
-    parts.push(`Claimer: ${ticket.claimer}`);
+    parts.push("A staff member has claimed this ticket.");
   }
   if (request.comments.length > 0) {
     parts.push(

@@ -9,7 +9,8 @@ import {
   formatRelativeTime,
   formatWorldMode,
 } from "@shepherdjerred/storm-stats/client/format.ts";
-import { playerProfilePath } from "@shepherdjerred/storm-stats/client/router.ts";
+import { playerProfilePathFor } from "@shepherdjerred/storm-stats/client/router.ts";
+import { displayPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import { PlatformBadge, PlayerAvatar } from "./brand.tsx";
 import { SpaLink } from "./spa-link.tsx";
 
@@ -44,7 +45,12 @@ export function SessionsAccordion({
                       seed={session.playerUuid}
                       skinHash={session.skinHash}
                     />
-                    <strong>{session.playerName}</strong>
+                    <strong>
+                      {displayPlayerName(
+                        session.playerName,
+                        session.playerUuid,
+                      )}
+                    </strong>
                   </>
                 ) : (
                   <strong>{formatDateTime(session.startedAt)}</strong>
@@ -115,8 +121,18 @@ export function SessionsAccordion({
                 <div>
                   <div className="session-kv-label">Player Profile</div>
                   <div className="session-kv-val">
-                    <SpaLink href={playerProfilePath(session.playerName)}>
-                      Inspect {session.playerName} →
+                    <SpaLink
+                      href={playerProfilePathFor(
+                        session.playerName,
+                        session.playerUuid,
+                      )}
+                    >
+                      Inspect{" "}
+                      {displayPlayerName(
+                        session.playerName,
+                        session.playerUuid,
+                      )}{" "}
+                      →
                     </SpaLink>
                   </div>
                 </div>

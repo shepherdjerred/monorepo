@@ -36,7 +36,8 @@ import {
   formatRelativeTime,
   formatWorldMode,
 } from "@shepherdjerred/storm-stats/client/format.ts";
-import { playerProfilePath } from "@shepherdjerred/storm-stats/client/router.ts";
+import { playerProfilePathFor } from "@shepherdjerred/storm-stats/client/router.ts";
+import { displayPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import {
   PlayerAvatar,
   renderQueryGate,
@@ -426,14 +427,16 @@ function OnlineRosterPanel({
             return (
               <SpaLink
                 key={player.uuid}
-                href={playerProfilePath(player.name)}
+                href={playerProfilePathFor(player.name, player.uuid)}
                 className="online-player-card"
               >
                 <div className="session-summary-primary">
                   <PlayerAvatar seed={player.uuid} skinHash={player.skinHash} />
                   <div>
                     <div>
-                      <strong>{player.name}</strong>
+                      <strong>
+                        {displayPlayerName(player.name, player.uuid)}
+                      </strong>
                     </div>
                     <div className="panel-subtitle">
                       {formatWorldMode(player.world, player.mode)}

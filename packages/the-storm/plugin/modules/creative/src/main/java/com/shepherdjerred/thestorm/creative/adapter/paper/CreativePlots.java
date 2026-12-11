@@ -12,6 +12,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.Humans;
+import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.creative.adapter.export.SchematicFiles;
 import com.shepherdjerred.thestorm.creative.adapter.worldedit.PlotSchematics;
@@ -45,6 +46,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -77,6 +79,7 @@ public final class CreativePlots {
   private final CreativeReviewCommands reviews;
   private final CreativeAdminCommands admins;
   private final PlotTeleport mover;
+  private final PlayerNames names;
 
   /** What the plot commands need. Redraw runs on the main thread after a claim changes. */
   public record Parts(
@@ -107,6 +110,7 @@ public final class CreativePlots {
     this.schematics = parts.schematics();
     this.grid = config.grid();
     this.mover = new PlotTeleport(context, world, grid, arrival);
+    this.names = PlayerNames.from(context);
     this.choices = new CreativeSurfaceCommands(this::ready, this::owned, this::persist);
     this.maintenance =
         new CreativeMaintenanceCommands(
@@ -456,11 +460,35 @@ public final class CreativePlots {
       return Command.SINGLE_SUCCESS;
     }
     var id = at.orElseThrow();
-    tell(player, describe(book.view(id)));
-    for (var line : reviews.lines(id)) {
-      tell(player, line);
-    }
+    var view = book.view(id);
+    var lines = reviews.lines(id);
+    var _ =
+        ownerName(view)
+            .whenCompleteAsync(
+                (owner, failure) -> {
+                  if (failure != null) {
+                    this.context
+                        .logger()
+                        .error("Creative plot info could not name {}", id.text(), failure);
+                    error(player, "Could not look up the plot owner; try again.");
+                    return;
+                  }
+                  tell(player, describe(view, owner));
+                  for (var line : lines) {
+                    tell(player, line);
+                  }
+                },
+                this.context.scheduler().mainThread());
     return Command.SINGLE_SUCCESS;
+  }
+
+  private CompletableFuture<String> ownerName(PlotView view) {
+    if (view.staffHeld()) {
+      return CompletableFuture.completedFuture("staff");
+    }
+    return view.owner()
+        .map(names::displayName)
+        .orElseGet(() -> CompletableFuture.completedFuture("nobody"));
   }
 
   private int list(CommandContext<CommandSourceStack> context) {
@@ -1079,8 +1107,7 @@ public final class CreativePlots {
         PlotSurface.DEFAULT);
   }
 
-  private static String describe(PlotView view) {
-    var owner = view.staffHeld() ? "staff" : view.owner().map(UUID::toString).orElse("nobody");
+  private static String describe(PlotView view, String owner) {
     return view.id().text() + " owner " + owner + " " + view.name() + " " + view.description();
   }
 

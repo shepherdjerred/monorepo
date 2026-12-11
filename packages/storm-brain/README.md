@@ -29,7 +29,9 @@ unknown keys fail with 400 so plugin/brain version skew surfaces loudly.
   in context, and a link alone is not advertising. Raw prompts are not logged.
 - `POST /v1/triage` — `{ ticket, comments, reporterHistory, reporterBanned,
   reporterRecentChat }` → `{ priorityId, confidence, duplicates, evidence,
-  draftReply, resolve, resolutionNote, model, costMicros }`
+  draftReply, resolve, resolutionNote, model, costMicros }`. The triage prompt
+  omits the reporter and claimer UUIDs and describes whether staff claimed the
+  ticket.
 - `POST /v1/welcome` — `{ player, onlinePlayers, isRejoin, recentWelcomes }` →
   `{ message, model, costMicros }` (casual Global welcome for new players during
   waking-hours host presence)

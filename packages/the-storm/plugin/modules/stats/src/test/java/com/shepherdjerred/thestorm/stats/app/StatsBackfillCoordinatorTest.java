@@ -227,6 +227,14 @@ final class StatsBackfillCoordinatorTest {
         var firstFlushedPlayers =
             exportedBatches.stream().mapToInt(b -> b.playerSnapshots().size()).sum();
         assertThat(firstFlushedPlayers).isEqualTo(55);
+        // Players the backfill cannot name read as "Unknown player", never a piece of their id.
+        var exportedNames =
+            exportedBatches.stream()
+                .flatMap(batch -> batch.playerSnapshots().stream())
+                .map(StatsWire.PlayerGameplaySnapshot::playerName)
+                .toList();
+        assertThat(exportedNames).containsOnly("Alice", "Unknown player");
+        assertThat(exportedNames).filteredOn("Unknown player"::equals).hasSize(54);
 
         // Second backfill with unchanged data -> 0 players buffered, 0 RWF matches re-queued!
         clock.set(clock.get().plusSeconds(3600));
