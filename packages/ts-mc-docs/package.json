@@ -12,7 +12,8 @@
     "deploy": "bun ../../scripts/release/deploy-site.ts ts-mc-docs",
     "archive": "uv run scripts/world_archive.py",
     "overviews": "uv run scripts/world_overviews.py",
-    "test": "bun test src && python3 -m unittest discover -s scripts -p 'test_*.py' && python3 -m unittest discover -s tests -p 'test_*.py'",
+    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src && bun run test:world-archive",
+    "test:world-archive": "python3 -m unittest discover -s scripts -p 'test_*.py' && python3 -m unittest discover -s tests -p 'test_*.py'",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
   "dependencies": {
@@ -27,6 +28,7 @@
   "devDependencies": {
     "@types/bun": "1.4.5",
     "@typescript/native": "npm:typescript@7.0.2",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vitest": "catalog:"
   }
 }

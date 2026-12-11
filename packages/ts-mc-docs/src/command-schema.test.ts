@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { CategoryFileSchema, CommandFileSchema } from "./command-schema.ts";
 
 const player = {

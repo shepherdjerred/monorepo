@@ -3,9 +3,13 @@
   "package": "@shepherdjerred/ts-mc-docs",
   "steps": [
     {
+      "runner": "vitest",
+      "args": ["src"]
+    },
+    {
       "runner": "command",
       "name": "world-archive",
-      "command": ["bun", "run", "test"]
+      "command": ["bun", "run", "test:world-archive"]
     }
   ]
 }
