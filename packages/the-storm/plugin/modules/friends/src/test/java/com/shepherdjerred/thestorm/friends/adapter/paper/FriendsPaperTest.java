@@ -143,7 +143,7 @@ final class FriendsPaperTest {
     alice.performCommand("friend settings");
     assertThat(messages(alice))
         .containsExactly(
-            "[Friends]: Friends online notices: off. Future friend /tpa preference: off.");
+            "[Friends]: Friends online notices: off. Accept friends' /tpa without asking: off.");
     assertThat(messages(carol)).isEmpty();
   }
 
