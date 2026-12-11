@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.spells.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
@@ -58,6 +59,8 @@ public class SpellsTestPlugin extends JavaPlugin {
     }
     var database = StormDatabase.open(directory.resolve("t.db"));
     this.database = database;
+    services.provide(
+        CatalogCommands.class, CatalogCommands.load(SpellsTestPlugin.class.getClassLoader()));
     services.provide(Protection.class, new FarClaim());
     services.provide(SealedWorlds.class, sealed);
     services.provide(BlockChanges.class, new AuditedBlockChanges(change -> {}));

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwf;
 
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
@@ -248,6 +249,8 @@ public final class RwfHarness implements AutoCloseable {
     services.provide(
         com.shepherdjerred.thestorm.core.world.BlockChanges.class,
         new com.shepherdjerred.thestorm.core.world.AuditedBlockChanges(_ -> {}));
+    services.provide(
+        CatalogCommands.class, CatalogCommands.load(RwfHarness.class.getClassLoader()));
     services.provide(Wallets.class, wallets);
     services.provide(MoneyFormatter.class, wallets);
     services.provide(SealedWorlds.class, sealed);

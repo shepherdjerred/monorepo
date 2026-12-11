@@ -18,6 +18,7 @@ import com.shepherdjerred.thestorm.chat.domain.ChannelKey;
 import com.shepherdjerred.thestorm.chat.domain.ChatProfile;
 import com.shepherdjerred.thestorm.chat.domain.FilterSettings;
 import com.shepherdjerred.thestorm.chat.domain.Mute;
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
@@ -240,6 +241,8 @@ public final class RwfBotsHarness implements AutoCloseable {
             chat);
     service.load().join();
     chatService = service;
+    services.provide(
+        CatalogCommands.class, CatalogCommands.load(RwfBotsHarness.class.getClassLoader()));
     services.provide(ChannelRegistry.class, chat);
     services.provide(
         NpcChat.class, new PaperNpcChat(service, new PaperChatOutput(server, service)));

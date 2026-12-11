@@ -4,6 +4,7 @@ import static com.shepherdjerred.thestorm.quests.domain.Fixtures.quest;
 import static com.shepherdjerred.thestorm.quests.domain.Fixtures.stage;
 import static com.shepherdjerred.thestorm.quests.domain.Fixtures.talk;
 
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
@@ -146,6 +147,9 @@ public class QuestsTestPlugin extends JavaPlugin {
     var db = StormDatabase.open(data.resolve("t.db"));
     database = db;
     db.migrate("quests", getClass().getClassLoader());
+    var services = new Services();
+    services.provide(
+        CatalogCommands.class, CatalogCommands.load(QuestsTestPlugin.class.getClassLoader()));
     var context =
         new ModuleContext(
             this,
@@ -153,7 +157,7 @@ public class QuestsTestPlugin extends JavaPlugin {
             new PaperScheduler(this),
             new DirectComputePool(),
             db,
-            new Services(),
+            services,
             data,
             InstantSource.system(),
             RandomGenerator.getDefault(),

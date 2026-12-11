@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import com.shepherdjerred.thestorm.chat.app.PrefixProvider;
 import com.shepherdjerred.thestorm.chat.app.PrefixRegistry;
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
@@ -76,6 +77,8 @@ final class TitlePaperTest {
     database.migrate("titles", getClass().getClassLoader());
     var services = new Services();
     registeredPrefix = new AtomicReference<>(PrefixProvider.NONE);
+    services.provide(
+        CatalogCommands.class, CatalogCommands.load(TitlePaperTest.class.getClassLoader()));
     services.provide(PrefixRegistry.class, registeredPrefix::set);
     skillSignals = new SkillSignals();
     services.provide(SkillSignals.class, skillSignals);

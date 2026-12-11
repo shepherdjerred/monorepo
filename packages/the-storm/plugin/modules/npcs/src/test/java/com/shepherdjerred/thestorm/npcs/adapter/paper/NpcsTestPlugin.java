@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.npcs.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.config.ConfigFiles;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
@@ -77,6 +78,9 @@ public class NpcsTestPlugin extends JavaPlugin {
     var db = StormDatabase.open(data.resolve("t.db"));
     database = db;
     var config = ConfigFiles.load(SHIPPED_CONFIG, NpcsConfig.class);
+    var services = new Services();
+    services.provide(
+        CatalogCommands.class, CatalogCommands.load(NpcsTestPlugin.class.getClassLoader()));
     var context =
         new ModuleContext(
             this,
@@ -84,7 +88,7 @@ public class NpcsTestPlugin extends JavaPlugin {
             new PaperScheduler(this),
             new DirectComputePool(),
             db,
-            new Services(),
+            services,
             data,
             InstantSource.system(),
             RandomGenerator.getDefault(),

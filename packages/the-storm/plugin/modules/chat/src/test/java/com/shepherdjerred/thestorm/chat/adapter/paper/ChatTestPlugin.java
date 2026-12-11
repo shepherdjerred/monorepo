@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.chat.adapter.paper;
 
 import com.shepherdjerred.thestorm.chat.ChatModule;
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
@@ -51,6 +52,8 @@ public class ChatTestPlugin extends JavaPlugin {
     this.database = database;
     database.migrate("core", SqlPlayerDirectory.class.getClassLoader());
     players = new SqlPlayerDirectory(database);
+    services.provide(
+        CatalogCommands.class, CatalogCommands.load(ChatTestPlugin.class.getClassLoader()));
     services.provide(PlayerDirectory.class, players);
     services.provide(
         ManagedGameplay.class,
