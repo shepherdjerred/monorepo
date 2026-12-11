@@ -251,13 +251,9 @@ final class QuestCommands {
         .suggests((context, builder) -> {
           if (context.getSource().getSender() instanceof Player player) {
             var prefix = builder.getRemainingLowerCase();
-            wiring
-                .service()
-                .state(player.getUniqueId())
-                .ifPresent(state ->
-                    state.active().keySet().stream()
-                        .filter(id -> id.startsWith(prefix))
-                        .forEach(builder::suggest));
+            wiring.service().activeInSeason(player.getUniqueId()).stream()
+                .filter(id -> id.startsWith(prefix))
+                .forEach(builder::suggest);
           }
           return builder.buildFuture();
         });

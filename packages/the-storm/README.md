@@ -1028,7 +1028,10 @@ action syntax is defined by `quests/domain/content/Dsl.java`.
 Two pieces of quest content reach other modules. The `season <event>` condition
 holds while that seasonal event runs, answered by core's `ActiveSeasons` (see
 [Seasonal events](#seasonal-events)); event quests are ordinary quest content
-gated on it. The `title <id>` action gives the granted title `<id>` from
+gated on it. Seasonal offers, journal entries, markers and player command
+suggestions appear while their event runs. Existing quest state stays in the
+journal store between events, with objective checks and hand-ins suspended
+until the calendar opens again. The `title <id>` action gives the granted title `<id>` from
 `titles.yml` through the titles module's `TitleGrants`: the titles module
 installs it with `QuestHooks.awardTitlesWith`, and startup fails if quest
 content awards a title `titles.yml` does not grant. Servers with titles
