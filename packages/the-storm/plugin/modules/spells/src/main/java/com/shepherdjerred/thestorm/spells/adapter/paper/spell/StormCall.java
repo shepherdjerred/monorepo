@@ -69,7 +69,7 @@ final class StormCall implements Spell {
         .map(hit -> hit.getHitPosition().toLocation(caster.getWorld()));
   }
 
-  private static boolean raining(Location where) {
+  static boolean raining(Location where) {
     var world = where.getWorld();
     var block = where.getBlock();
     var openSky = world.getHighestBlockYAt(block.getX(), block.getZ()) <= block.getY();

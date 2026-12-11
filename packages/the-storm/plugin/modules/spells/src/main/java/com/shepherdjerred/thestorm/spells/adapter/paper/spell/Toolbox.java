@@ -20,8 +20,10 @@ import com.shepherdjerred.thestorm.spells.adapter.paper.TemporaryBlocks;
 import com.shepherdjerred.thestorm.spells.adapter.paper.Waypoints;
 import com.shepherdjerred.thestorm.spells.adapter.paper.WispLights;
 import java.time.InstantSource;
+import java.util.function.Predicate;
 import java.util.random.RandomGenerator;
 import org.bukkit.Server;
+import org.bukkit.entity.Player;
 
 /**
  * What spells share: targeting, the protection guard, safe teleports, temporary blocks, runtime
@@ -56,4 +58,6 @@ public record Toolbox(
     Summons summons,
     SpellFlight flight,
     // Spells batch 5
-    Spellbinds binds) {}
+    Spellbinds binds,
+    // Spells batch 1
+    Predicate<Player> openWorkbench) {}

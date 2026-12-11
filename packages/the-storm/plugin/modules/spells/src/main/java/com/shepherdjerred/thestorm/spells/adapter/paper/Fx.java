@@ -32,6 +32,11 @@ public final class Fx {
     this.bySpell = copy;
   }
 
+  /** The spell's configured particle, for an effect visible only to the caster. */
+  public Particle particle(SpellKind kind) {
+    return of(kind).particle();
+  }
+
   private Resolved of(SpellKind kind) {
     var resolved = bySpell.get(kind);
     if (resolved == null) {

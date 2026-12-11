@@ -40,6 +40,7 @@ import org.bukkit.block.data.type.Bed;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Hanging;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
 import org.bukkit.util.BoundingBox;
 import org.jspecify.annotations.Nullable;
 
@@ -139,6 +140,21 @@ public final class TemporaryBlocks {
         .toList();
   }
 
+  /** Open blocks of a Scaffold column, counting its caster as about to step aside. */
+  public List<Block> eligibleForLift(List<Block> candidates, Player caster) {
+    return eligible(candidates, Replaceability.Mode.OPEN_SPACE, Footprint.PASSABLE).stream()
+        .filter(block -> freeExceptCaster(block, caster))
+        .toList();
+  }
+
+  private static boolean freeExceptCaster(Block block, Player caster) {
+    return block
+        .getWorld()
+        .getNearbyEntities(
+            BoundingBox.of(block), entity -> !entity.equals(caster) && occupies(entity))
+        .isEmpty();
+  }
+
   /** True when no creature or hanging entity overlaps {@code block}. */
   static boolean unoccupied(Block block) {
     return block
@@ -193,6 +209,77 @@ public final class TemporaryBlocks {
 
   /** Checks that a delayed cast is still valid before the persisted blocks enter the world. */
   public record GuardedPlacement(BooleanSupplier stillValid, Consumer<Boolean> completed) {}
+
+  /** A caster being lifted by a column that must be placed in its entirety. */
+  public record Lift(
+      Player caster,
+      BooleanSupplier stillValid,
+      BooleanSupplier move,
+      Consumer<Boolean> completed) {}
+
+  /** Reserves and records the whole column before placing it and lifting its caster in one tick. */
+  public void placeForLift(List<Block> blocks, BlockData placed, Duration duration, Lift lift) {
+    var records = records(blocks, placed, duration);
+    if (records.size() != blocks.size()) {
+      lift.completed().accept(false);
+      return;
+    }
+    var reserved = ledger.reserve(records);
+    if (reserved.size() != records.size()) {
+      reserved.forEach(block -> ledger.release(block.key()));
+      lift.completed().accept(false);
+      return;
+    }
+    async.onMain(
+        store.saveTemporaryBlocks(reserved),
+        "recording Scaffold (no blocks were placed)",
+        saved -> finishLift(reserved, saved, lift),
+        failure -> {
+          reserved.forEach(block -> ledger.release(block.key()));
+          lift.completed().accept(false);
+        });
+  }
+
+  private void finishLift(List<TemporaryBlock> reserved, List<BlockKey> saved, Lift lift) {
+    try {
+      var stored = new HashSet<>(saved);
+      var allSaved = reserved.stream().allMatch(block -> stored.contains(block.key()));
+      var column =
+          allSaved && lift.stillValid().getAsBoolean()
+              ? clearColumn(reserved, lift.caster())
+              : List.<Block>of();
+      if (column.size() != reserved.size()) {
+        apply(reserved, saved, false, Footprint.SOLID);
+        lift.completed().accept(false);
+        return;
+      }
+      for (var i = 0; i < column.size(); i++) {
+        write(column.get(i), reserved.get(i));
+      }
+      var moved = lift.move().getAsBoolean();
+      if (!moved) {
+        revertNow(reserved);
+      }
+      lift.completed().accept(moved);
+    } catch (RuntimeException failure) {
+      async.logger().error("Could not apply a recorded Scaffold; shutting down", failure);
+      server.shutdown();
+    }
+  }
+
+  private List<Block> clearColumn(List<TemporaryBlock> reserved, Player caster) {
+    var column = new ArrayList<Block>();
+    for (var record : reserved) {
+      var block = blockAt(record.key());
+      if (block.isEmpty()
+          || !placeable(block.get(), record, Footprint.PASSABLE)
+          || !freeExceptCaster(block.get(), caster)) {
+        return List.of();
+      }
+      column.add(block.get());
+    }
+    return column;
+  }
 
   /** Places only if {@code stillValid} holds after the storage write, before changing the world. */
   public void place(
@@ -253,9 +340,7 @@ public final class TemporaryBlocks {
               ? blockAt(key).filter(found -> placeable(found, record, footprint))
               : Optional.<Block>empty();
       if (stored.contains(key) && block.isPresent()) {
-        ChunkMarkers.put(block.get().getChunk(), record);
-        changes.set("#storm-spells", block.get(), server.createBlockData(record.placed()), false);
-        ledger.placed(key);
+        write(block.get(), record);
         applied = true;
         continue;
       }
@@ -277,6 +362,12 @@ public final class TemporaryBlocks {
         .forEach(key ->
             async.logger().error("Temporary-block position already has a recovery row: {}", key));
     return applied;
+  }
+
+  private void write(Block block, TemporaryBlock record) {
+    ChunkMarkers.put(block.getChunk(), record);
+    changes.set("#storm-spells", block, server.createBlockData(record.placed()), false);
+    ledger.placed(record.key());
   }
 
   /** The block still shows the recorded original and nobody has moved into it. */

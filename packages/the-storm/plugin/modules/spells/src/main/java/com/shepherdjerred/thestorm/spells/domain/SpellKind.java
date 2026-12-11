@@ -128,7 +128,28 @@ public enum SpellKind {
   DEATHMARK(SpellSettings.DeathMark.class),
   STORMLORD(SpellSettings.Stormlord.class),
   METEOR(SpellSettings.Meteor.class),
-  SEISMIC(SpellSettings.Seismic.class);
+  SEISMIC(SpellSettings.Seismic.class),
+  // Spells batch 1
+  SPARK(SpellSettings.Spark.class),
+  FEATHERFALL(SpellSettings.Buff.class),
+  GILLS(SpellSettings.Buff.class),
+  OWLEYES(SpellSettings.Buff.class),
+  KINDLE(SpellSettings.Range.class),
+  MEND(SpellSettings.Buff.class),
+  GUST(SpellSettings.Push.class),
+  MAGNET(SpellSettings.Radius.class),
+  PATHFINDER(SpellSettings.Timed.class),
+  LASTRITES(SpellSettings.Timed.class),
+  SOUNDING(SpellSettings.None.class),
+  BAROMETER(SpellSettings.None.class),
+  TREMOR(SpellSettings.Sway.class),
+  CHILL(SpellSettings.Afflict.class),
+  STONESKIN(SpellSettings.Buff.class),
+  SCAFFOLD(SpellSettings.TemporaryRun.class),
+  BRIDGE(SpellSettings.TemporaryRun.class),
+  WORKBENCH(SpellSettings.None.class),
+  WHISTLE(SpellSettings.Range.class),
+  DASH(SpellSettings.Range.class);
 
   private final Class<? extends SpellSettings> settingsType;
 
