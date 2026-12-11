@@ -765,6 +765,42 @@ describe("signed cache trust domain", () => {
   );
 });
 
+const RoutedWorkflowSchema = z.object({
+  labels: z.record(z.string(), z.string()),
+  steps: z.array(z.object({ commands: z.array(z.string()) })),
+});
+
+describe("signed RAM workspace routing", () => {
+  const gateImage = `docker.io/shepherdjerred/woodpecker-config-extension@sha256:${"c".repeat(64)}`;
+  test.each([
+    [false, "pr"],
+    [true, "pr-ram"],
+  ])(
+    "routes verify's workspace to the RAM pool only when the flag is on (%s)",
+    async (ramWorkspace, pool) => {
+      const { app } = harness(true, gateImage, false, {
+        performance: { ramWorkspace },
+      });
+      const response = await app.request(await request({ pr_draft: false }));
+      expect(response.status).toBe(200);
+      const { configs } = ConfigResponseSchema.parse(await response.json());
+      const [verify, complete] = ["verify", "ci-complete"].map((key) =>
+        RoutedWorkflowSchema.parse(
+          parse(
+            configs.find((entry) => entry.name === `.woodpecker/${key}.yaml`)
+              ?.data ?? "",
+          ),
+        ),
+      );
+      expect(verify?.labels["ci-pool"]).toBe(pool);
+      expect(
+        verify?.steps[0]?.commands[0]?.startsWith("trap 'ci_step_status="),
+      ).toBe(ramWorkspace);
+      expect(complete?.labels["ci-pool"]).toBe("completion");
+    },
+  );
+});
+
 describe("signed extended verification routing", () => {
   const REQUEST = "8f6d3a2e-4c1b-4e7a-9f0d-2b5c6d7e8f90";
   const manual = {

@@ -1108,6 +1108,18 @@
       "thresholdRollouts": []
     },
     {
+      "key": "ci-workspace-golden-ram-enabled",
+      "owner": "platform",
+      "namespace": "temporal",
+      "source": "ci-maintenance",
+      "purpose": "Seed and snapshot the RAM pool's golden workspace that RAM workspace claims clone. Temporal's side of woodpecker-ram-workspace-enabled, which Temporal cannot read from its own Flags deployment. It must be on wherever routing is on, and goes on first so the RAM golden is seeded before any workspace is routed to the pool.",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "woodpecker-source-incremental-enabled",
       "owner": "platform",
       "namespace": "woodpecker",
@@ -1202,6 +1214,27 @@
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
+    },
+    {
+      "key": "woodpecker-ram-workspace-enabled",
+      "owner": "platform",
+      "namespace": "woodpecker",
+      "source": "woodpecker-performance",
+      "purpose": "Route the verify, sites, scout-site-archives and tofu-validate workspaces to liskov's RAM workspace pool through the pr-ram and main-ram agents.",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": [],
+      "defaultOffExceptions": [
+        {
+          "environment": "prod",
+          "reason": "Routing waits for liskov's RAM workspace pool to pass its live canary after #5495-#5500 roll out; merging the routing change must not route workspaces before then.",
+          "issue": "AI-1474",
+          "enableWhen": "The ci-ram-pool pod runs with zfspv-pool-ram ONLINE, the RAM golden is seeded, the pr-ram and main-ram agents are Ready and connected, and the liskov README routing canary passes, including the velero.io/backup readback.",
+          "reviewBy": "2026-12-24"
+        }
+      ]
     },
     {
       "key": "woodpecker-small-check-grouping-enabled",
@@ -4499,6 +4532,14 @@
           "thresholdRollouts": []
         },
         {
+          "key": "woodpecker-ram-workspace-enabled",
+          "type": "boolean",
+          "default": false,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
           "key": "woodpecker-bun-copyfile-enabled",
           "type": "boolean",
           "default": true,
@@ -4555,6 +4596,14 @@
         },
         {
           "key": "ci-workspace-golden-refresh-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "ci-workspace-golden-ram-enabled",
           "type": "boolean",
           "default": true,
           "rollouts": [],

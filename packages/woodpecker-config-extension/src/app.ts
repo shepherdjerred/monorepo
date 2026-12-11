@@ -189,7 +189,7 @@ async function pipelineEmitter(
           performance,
           credentialless,
         ),
-        context,
+        { ...context, ramWorkspace: performance.ramWorkspace },
         options.trustedGateImage,
       ),
       identity,

@@ -157,6 +157,7 @@ test.each([
   ["woodpecker", "woodpecker-bun-copyfile-enabled"],
   ["temporal", "ci-maintenance-dispatch-enabled"],
   ["temporal", "ci-workspace-golden-refresh-enabled"],
+  ["temporal", "ci-workspace-golden-ram-enabled"],
 ] as const)(
   "production enables %s/%s with a complete override",
   (namespace, key) => {
@@ -184,3 +185,34 @@ test.each([
     });
   },
 );
+
+function prodFlag(namespace: "temporal" | "woodpecker", key: string) {
+  return materializeManagedNamespaceEnvironment(
+    managedFlagInventory,
+    "prod",
+    namespace,
+  ).find((flag) => flag.key === key);
+}
+
+test("production seeds the RAM golden workspace before it routes RAM workspaces", () => {
+  // Temporal reads only temporal/prod, so the RAM golden seed has its own
+  // switch beside woodpecker-ram-workspace-enabled. Seeding is on in
+  // production; routing stays off until the pool's live canary passes
+  // (AI-1474), and must never be on without seeding.
+  const seed = prodFlag("temporal", "ci-workspace-golden-ram-enabled");
+  const routing = prodFlag("woodpecker", "woodpecker-ram-workspace-enabled");
+  expect(seed).toMatchObject({
+    default: true,
+    rollouts: [],
+    rules: [],
+    thresholdRollouts: [],
+  });
+  expect(routing).toBeDefined();
+  expect(routing?.default).toBe(false);
+  expect(
+    managedFlagInventory.flags
+      .find((flag) => flag.key === "woodpecker-ram-workspace-enabled")
+      ?.defaultOffExceptions?.find((entry) => entry.environment === "prod")
+      ?.issue,
+  ).toBe("AI-1474");
+});

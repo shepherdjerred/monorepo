@@ -393,8 +393,9 @@ function renderedNodeBudget(): NodeBudget {
  * 62Gi of compute memory, and the pool leaves room for 51.25Gi. So the
  * maintenance and gate reserves shrink to their pods' requests (500m and 1Gi;
  * four 128Mi gate pods) and the budget states the remaining 8.25Gi as
- * overcommit. The resident requests grow by the pool's two agents (100m and
- * 128Mi each), its route publisher (10m, 32Mi) and the pool pod's own 10m.
+ * overcommit. Its resident requests are the rendered ones, which include the
+ * pool's two agents (100m and 128Mi each), its route publisher (10m, 32Mi) and
+ * the pool pod's own 10m.
  */
 const RAM_POOL_NODE_BUDGET: NodeBudget = {
   compute: { cpu: 23, memory: 62 * GIB },
@@ -404,10 +405,8 @@ const RAM_POOL_NODE_BUDGET: NodeBudget = {
     { cpu: 0.5, memory: 1 * GIB }, // maintenance worker
     { cpu: 2, memory: 8 * GIB }, // one Delivery stage Job
   ],
-  resident: {
-    cpu: RESIDENT.cpu + 2 * 0.1 + 0.01 + 0.01,
-    memory: RESIDENT.memory + 2 * 128 * MIB + 32 * MIB,
-  },
+  // The rendered requests now include the pool's two agents and its pod.
+  resident: renderedNodeBudget().resident,
   ramPool: 13 * GIB,
   overcommit: { cpu: 2, memory: 8448 * MIB },
 };

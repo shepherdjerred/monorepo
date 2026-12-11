@@ -752,8 +752,10 @@ The `workspace-golden` stream, gated by `ci-workspace-golden-refresh-enabled`,
 refreshes the NVMe golden workspace when its dependency inputs change and at
 least daily. After its pipeline succeeds, the infra worker snapshots the claim
 and selects the snapshot in `ci-workspace-golden`; only then is the fingerprint
-completed. The `workspace-golden-ram` stream rides on it: whenever the NVMe
-candidate exists, an infra read proposes a RAM seed at the same source, with
+completed. The `workspace-golden-ram` stream rides on it: while
+`ci-workspace-golden-ram-enabled` (Temporal's side of
+`woodpecker-ram-workspace-enabled`) is on and the NVMe candidate exists, an
+infra read proposes a RAM seed at the same source, with
 the selected NVMe snapshot and the live RAM pool GUID as its fingerprint. It is
 seeded again after each NVMe refresh and each reboot. Before submitting it, the
 infra worker makes `woodpecker-workspace-golden-ram` belong to the live pool;
