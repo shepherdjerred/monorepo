@@ -32,7 +32,7 @@ final class PlayerNameSuggestionsTest {
   }
 
   @Test
-  void onlineFriendsComeFirstThenOtherPlayersThenOfflineFriends() {
+  void friendsComeBeforeOtherPlayersAndOnlineFriendsComeFirst() {
     var viewer = server.addPlayer("Viewer");
     var zed = server.addPlayer("zed");
     server.addPlayer("Amy");
@@ -48,7 +48,7 @@ final class PlayerNameSuggestionsTest {
         .containsExactly("Mia", "zed", "Amy");
     assertThat(
             suggestions.names(viewer, "", PlayerNameSuggestions.Scope.ONLINE_AND_OFFLINE_FRIENDS))
-        .containsExactly("Mia", "zed", "Amy", "Bea");
+        .containsExactly("Mia", "zed", "Bea", "Amy");
     assertThat(
             suggestions.names(viewer, "B", PlayerNameSuggestions.Scope.ONLINE_AND_OFFLINE_FRIENDS))
         .containsExactly("Bea");

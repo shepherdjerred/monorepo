@@ -237,7 +237,7 @@ final class MailCommandsTest {
     // Brigadier clients may re-sort what they are sent; the server's order is what is asserted.
     assertThat(all.getList())
         .extracting(Suggestion::getText)
-        .containsExactly("Mia", "Zed", "Amy", "Bea");
+        .containsExactly("Mia", "Zed", "Bea", "Amy");
     assertThat(some.getList()).extracting(Suggestion::getText).containsExactly("Bea");
   }
 

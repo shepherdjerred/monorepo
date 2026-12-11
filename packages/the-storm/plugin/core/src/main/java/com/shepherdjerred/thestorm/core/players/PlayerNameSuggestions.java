@@ -21,14 +21,14 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 /**
- * Player-name completion that lists the viewer's online friends first, then everyone else online,
- * then (when the command accepts offline recipients) their offline friends. Every online player is
+ * Player-name completion that lists the viewer's online friends first, then their offline friends
+ * (when the command accepts offline recipients), then everyone else online. Every online player is
  * filtered through {@link PlayerVisibility#visibleTo}, so vanished staff are never suggested to
  * players who cannot see them; a hidden friend is suggested only as an offline friend, exactly as
  * if they had logged out. The viewer is never suggested. Main thread only.
  *
- * <p>Brigadier sorts suggestions alphabetically when a builder builds them; {@link #suggest}
- * returns them in this order instead, and the client keeps it.
+ * <p>Brigadier sorts suggestions alphabetically when a builder builds them; {@link #suggest} sends
+ * them in this order instead. Clients may re-sort them.
  */
 public final class PlayerNameSuggestions {
 
@@ -36,7 +36,7 @@ public final class PlayerNameSuggestions {
   public enum Scope {
     /** Players who are online and visible to the viewer. */
     ONLINE,
-    /** As {@link #ONLINE}, followed by the viewer's friends who are offline (or hidden). */
+    /** Also include friends who are offline (or hidden) before other online players. */
     ONLINE_AND_OFFLINE_FRIENDS
   }
 
@@ -106,10 +106,10 @@ public final class PlayerNameSuggestions {
     }
     var result = new ArrayList<Candidate>();
     add(result, onlineFriends, Kind.ONLINE_FRIEND);
-    add(result, others, Kind.ONLINE);
     if (scope == Scope.ONLINE_AND_OFFLINE_FRIENDS) {
       add(result, offlineFriends(friendIds, shown, typed), Kind.OFFLINE_FRIEND);
     }
+    add(result, others, Kind.ONLINE);
     return result;
   }
 
