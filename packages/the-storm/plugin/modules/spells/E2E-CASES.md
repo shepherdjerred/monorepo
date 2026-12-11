@@ -18,6 +18,7 @@ Behaviour MockBukkit cannot exercise. The e2e suite (`packages/the-storm/tests/e
 11. `kill -9` while Lullaby holds a monster: after restart the monster loads awake.
 12. Glimmer's light follows a running caster without leaving lights behind; no hostile mob spawns in its glow.
 13. A Snare cobweb or Glimmer light cannot be replaced by a placed block, a bucket or flowing water, and reverts on time.
+
 <!-- Spells batch 3 -->
 
 14. Two Thornskin players trade melee hits: each hit reflects once as magic damage and nothing bounces further; a PvP-off claim reflects nothing.
