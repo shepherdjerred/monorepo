@@ -2,6 +2,8 @@ package com.shepherdjerred.thestorm.rwf;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.rwf.adapter.content.Schematic;
+import com.shepherdjerred.thestorm.rwf.adapter.content.SchematicWriter;
 import com.shepherdjerred.thestorm.rwf.app.RwfFeatures;
 import com.shepherdjerred.thestorm.rwf.app.map.MapResources;
 import com.shepherdjerred.thestorm.rwf.domain.match.MatchEvent;
@@ -12,8 +14,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.regex.Pattern;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.damage.DamageSource;
@@ -36,32 +38,64 @@ class RwfCandidateVisitsTest {
     var harness = RwfHarness.prepare(directory);
     running = harness;
     harness.features = RwfFeatures.ALL;
-    secondCandidate();
+    candidateMaps();
     return harness.enable(directory);
   }
 
-  private void secondCandidate() {
+  private void candidateMaps() {
     try {
-      var maps = directory.resolve("rwf/maps");
-      var source = maps.resolve("training-yard");
-      var target = maps.resolve("other-yard");
-      Files.createDirectories(target);
-      for (var filename : new String[] {"blocks.schem", "details.json"}) {
-        Files.copy(source.resolve(filename), target.resolve(filename));
-      }
-      var text =
-          Files.readString(source.resolve("map.yml"))
-              .replace("id: training-yard", "id: other-yard")
-              .replace("name: Training Yard", "name: Other Yard");
-      var matcher = Pattern.compile("(?<![a-z])x: ([0-9]+(?:\\.[0-9]+)?)").matcher(text);
-      var shifted =
-          matcher.replaceAll(result -> "x: " + (Double.parseDouble(result.group(1)) + 1024));
-      // Integral region/bomb positions are strict integers in YAML.
-      shifted = shifted.replaceAll("x: ([0-9]+)\\.0(?=[, }])", "x: $1");
-      Files.writeString(target.resolve("map.yml"), shifted);
+      // These cases exercise visits and evacuation, not the shipped 65,536-block map. Small,
+      // distinct maps still run real terrain preparation without making readiness depend on how
+      // quickly MockBukkit can paste two full production schematics under shared-host load.
+      var blocks = new int[16 * 4 * 16];
+      blocks[(1 * 16 + 7) * 16 + 2] = 1;
+      blocks[(1 * 16 + 7) * 16 + 13] = 1;
+      var schematic =
+          new Schematic(
+              new Schematic.Dimensions(16, 4, 16),
+              List.of("minecraft:air", "minecraft:tnt[unstable=false]"),
+              blocks);
+      writeCandidate("training-yard", "Training Yard", 0, schematic);
+      writeCandidate("other-yard", "Other Yard", 1024, schematic);
     } catch (IOException error) {
       throw new UncheckedIOException(error);
     }
+  }
+
+  private void writeCandidate(String id, String name, int x, Schematic blocks) throws IOException {
+    var path = directory.resolve("rwf/maps").resolve(id);
+    Files.createDirectories(path);
+    Files.write(path.resolve("blocks.schem"), SchematicWriter.write(blocks));
+    Files.writeString(
+        path.resolve("details.json"),
+        "{\"version\":1,\"blocksSha256\":\"%s\",\"containers\":[],\"signs\":[]}"
+            .formatted(blocks.sha256()));
+    Files.writeString(
+        path.resolve("map.yml"),
+        """
+        id: %s
+        name: %s
+        author: The Storm
+        description: Candidate visit fixture
+        region:
+          min: { x: %d, y: 64, z: 0 }
+          max: { x: %d, y: 67, z: 15 }
+        spectator: { x: %s, y: 66.0, z: 7.5, yaw: 0.0, pitch: 45.0 }
+        teams:
+          - color: RED
+            spawns:
+              - { x: %s, y: 65.0, z: 6.5, yaw: 0.0, pitch: 0.0 }
+          - color: BLUE
+            spawns:
+              - { x: %s, y: 65.0, z: 6.5, yaw: 0.0, pitch: 0.0 }
+        bombs:
+          - { id: red-1, team: RED, at: { x: %d, y: 65, z: 7 } }
+          - { id: blue-1, team: BLUE, at: { x: %d, y: 65, z: 7 } }
+        nukes: []
+        blocksSha256: %s
+        """
+            .formatted(
+                id, name, x, x + 15, x + 7.5, x + 1.5, x + 14.5, x + 2, x + 13, blocks.sha256()));
   }
 
   @AfterEach
