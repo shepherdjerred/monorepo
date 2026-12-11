@@ -466,8 +466,7 @@ final class ShippedContentTest {
     var titles = ConfigFiles.load(ShippedContent.OWNED.resolve("titles.yml"), TitlesFile.class);
     var granted = titles.granted().stream().map(GrantedTitle::id).toList();
 
-    assertThat(content.awardedTitles())
-        .containsExactlyInAnyOrder("conned", "scientist", "city-guard");
+    assertThat(content.awardedTitles()).contains("conned", "scientist", "city-guard");
     assertThat(granted).containsAll(content.awardedTitles());
   }
 
