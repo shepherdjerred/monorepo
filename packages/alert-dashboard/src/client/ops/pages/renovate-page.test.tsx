@@ -206,6 +206,19 @@ describe("Renovate dependency page", () => {
 });
 
 describe("renovate evidence classification and badges", () => {
+  it.each(["github-compare", "github-tags"] as const)(
+    "describes %s evidence as a commit summary",
+    (evidenceSource) => {
+      const entry =
+        requireFixtureFacet("renovate").enrichmentByCandidate?.["Hono"]?.[0];
+      if (entry?.delta === undefined) throw new Error("Missing Hono fixture");
+
+      expect(
+        evidenceWhy({ ...entry, delta: { ...entry.delta, evidenceSource } }),
+      ).toBe("Summarized upstream commits in the version range.");
+    },
+  );
+
   it("classifies entries and rolls up candidate buckets accurately", () => {
     const complete: RenovateCandidateEnrichment = {
       packageName: "hono",

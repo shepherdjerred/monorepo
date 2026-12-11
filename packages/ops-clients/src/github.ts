@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   bearer,
   fetchJson,
+  readTextWithByteLimit,
   UpstreamError,
   type Fetch,
 } from "@shepherdjerred/ops-clients/http.ts";
@@ -69,21 +70,6 @@ function isTransientError(error: unknown): boolean {
     );
   }
   return error instanceof Error && !(error instanceof SyntaxError);
-}
-
-async function readTextWithByteLimit(
-  response: Response,
-  maxBytes: number,
-): Promise<string | undefined> {
-  const lengthHeader = response.headers.get("content-length");
-  if (lengthHeader !== null && Number(lengthHeader) > maxBytes) {
-    await response.body?.cancel();
-    return;
-  }
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  return bytes.byteLength > maxBytes
-    ? undefined
-    : new TextDecoder().decode(bytes);
 }
 
 /** Read-only GitHub GraphQL + REST client for repository and upstream delta reads. */

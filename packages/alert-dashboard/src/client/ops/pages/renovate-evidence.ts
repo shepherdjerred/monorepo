@@ -156,6 +156,12 @@ export function evidenceWhy(entry: RenovateCandidateEnrichment): string {
     return REASON_WHY["synthesis-failed"] ?? "Showing deterministic fallback.";
   }
   if (state === "complete") {
+    if (
+      delta?.evidenceSource === "github-compare" ||
+      delta?.evidenceSource === "github-tags"
+    ) {
+      return "Summarized upstream commits in the version range.";
+    }
     return delta?.evidenceComplete === false
       ? "Summarized available upstream release notes; intermediate versions may be omitted."
       : "Verified upstream release notes covering target version.";

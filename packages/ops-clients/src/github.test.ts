@@ -757,6 +757,37 @@ describe("GitHubClient releaseByTag, matchingTags, rawRepoFile, and repoInfo", (
     ).resolves.toBeUndefined();
   });
 
+  test("rawRepoFile cancels a chunked response once it exceeds the byte limit", async () => {
+    let pulls = 0;
+    let canceled = false;
+    const stream = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          pulls += 1;
+          controller.enqueue(new Uint8Array(3));
+          if (pulls === 3) controller.close();
+        },
+        cancel() {
+          canceled = true;
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const fake = fakeFetch(() => new Response(stream));
+    const client = makeClient(fake.fetch);
+
+    await expect(
+      client.rawRepoFile({
+        owner: "acme",
+        name: "foo",
+        path: "CHANGELOG.md",
+        maxBytes: 5,
+      }),
+    ).resolves.toBeUndefined();
+    expect(pulls).toBe(2);
+    expect(canceled).toBe(true);
+  });
+
   test("repoInfo parses canonical renamed full_name and returns undefined on 404", async () => {
     const fake = fakeFetch((_request, index) => {
       if (index === 0) {
