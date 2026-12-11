@@ -12,11 +12,11 @@ claims:
   # Governor level (one entry each for Governor I to V, never falling). The
   # owner's level is the one last seen while they were online.
   #
-  #   Governor:   -   I   II  III  IV   V
-  #   chunks:    16  24   32   48  64  80
+  #   Governor:   -    I   II  III   IV    V
+  #   chunks:    16   50  100  200  350  500
   limits:
     base: 16
-    governorBonus: [8, 16, 32, 48, 64]
+    governorBonus: [34, 84, 184, 334, 484]
   # Flags a new claim starts with; every flag not listed is off. Server rule:
   # PvP is on in new claims (towns may turn it off with /claim flag pvp false);
   # spawn stays PvP-off and the wilderness PvP-on. Flags: PVP, EXPLOSIONS,

@@ -89,7 +89,7 @@ final class TownFlowsTest extends AegisServer {
   void infoAndListDescribeTowns() throws InterruptedException {
     bobJoins();
     run(alice, "town info");
-    assertThat(awaitLine(alice, "Land: 2 of 24 chunks (owner's Governor level 1)."))
+    assertThat(awaitLine(alice, "Land: 2 of 50 chunks (owner's Governor level 1)."))
         .anyMatch(line -> line.equals("[Towns]: Aegis: owner Alice; member Bob"));
     run(bob, "town list");
     awaitLine(bob, "Aegis [PLAYER] — 2 members, 2 claims, 0 permanently protected chunks");
@@ -101,7 +101,7 @@ final class TownFlowsTest extends AegisServer {
   void theOwnersGovernorLevelRaisesTheLimit() throws InterruptedException {
     plugin.governor.put(alice.getUniqueId(), 3);
     run(alice, "town info");
-    awaitLine(alice, "Land: 2 of 48 chunks (owner's Governor level 3).");
+    awaitLine(alice, "Land: 2 of 200 chunks (owner's Governor level 3).");
   }
 
   @Test
