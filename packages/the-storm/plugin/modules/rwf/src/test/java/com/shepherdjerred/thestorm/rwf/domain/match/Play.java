@@ -107,6 +107,11 @@ final class Play {
     return ok(new MatchEvent.Join(id, name(id), now));
   }
 
+  /** {@code id} joins having friends with {@code friends}. */
+  List<MatchEffect> join(CombatantId id, java.util.Set<CombatantId> friends) {
+    return ok(new MatchEvent.Join(id, name(id), now, friends));
+  }
+
   /** Opens the vote on {@code maps}. */
   List<MatchEffect> ballot(MapDefinition... maps) {
     return ok(

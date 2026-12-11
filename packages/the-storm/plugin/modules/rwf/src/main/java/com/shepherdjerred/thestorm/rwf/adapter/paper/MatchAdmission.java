@@ -1,10 +1,13 @@
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.players.Friends;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.CombatantId;
 import com.shepherdjerred.thestorm.rwf.domain.match.MatchError;
 import com.shepherdjerred.thestorm.rwf.domain.match.MatchEvent;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.bukkit.entity.Player;
 import org.jspecify.annotations.Nullable;
 
@@ -47,13 +50,31 @@ final class MatchAdmission {
         runner
             .handle(
                 new MatchEvent.Join(
-                    new CombatantId.Human(player.getUniqueId()), player.getName(), runner.now()))
+                    new CombatantId.Human(player.getUniqueId()),
+                    player.getName(),
+                    runner.now(),
+                    friendsOf(player)))
             .map(Texts::describe);
     if (refused.isEmpty()) {
       runner.streakPicker().restore(player);
       runner.picker().load(player.getUniqueId());
     }
     return refused;
+  }
+
+  /**
+   * Who {@code player} is friends with, for dealing friends onto one team. Empty while the friends
+   * module is off, which leaves teams to the ordinary balance.
+   */
+  private Set<CombatantId> friendsOf(Player player) {
+    return context
+        .services()
+        .find(Friends.class)
+        .map(friends -> friends.friendsOf(player.getUniqueId()))
+        .orElseGet(Set::of)
+        .stream()
+        .<CombatantId>map(CombatantId.Human::new)
+        .collect(Collectors.toUnmodifiableSet());
   }
 
   private Optional<String> admission(Player player) {

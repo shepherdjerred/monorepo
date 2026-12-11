@@ -33,7 +33,8 @@ final class RwfMatchSeedTest {
                 original.bombs(),
                 original.damage(),
                 original.pinned(),
-                original.abilities()));
+                original.abilities(),
+                original.friends()));
     assertThat(original.seed()).isEqualTo(Samples.SEED);
   }
 
@@ -65,7 +66,8 @@ final class RwfMatchSeedTest {
               empty.bombs(),
               empty.damage(),
               empty.pinned(),
-              empty.abilities());
+              empty.abilities(),
+              empty.friends());
       assertThatThrownBy(() -> match.reseedEmptyLobby(1))
           .as("cannot reseed %s", phase)
           .isInstanceOf(IllegalStateException.class);

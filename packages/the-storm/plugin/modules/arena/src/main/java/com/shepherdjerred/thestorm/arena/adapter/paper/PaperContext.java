@@ -3,9 +3,12 @@ package com.shepherdjerred.thestorm.arena.adapter.paper;
 import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
 import com.shepherdjerred.thestorm.core.compute.ComputePool;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
+import com.shepherdjerred.thestorm.core.module.Services;
+import com.shepherdjerred.thestorm.core.players.Friends;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.core.world.BlockChanges;
 import java.time.InstantSource;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -25,6 +28,7 @@ final class PaperContext {
   private final InstantSource time;
   private final RandomGenerator random;
   private final BlockChanges blocks;
+  private final Services services;
   private final com.shepherdjerred.thestorm.core.analytics.GameActivity activity;
   private @Nullable ArenaPresence presence;
 
@@ -34,7 +38,8 @@ final class PaperContext {
     this.compute = module.compute();
     this.time = module.time();
     this.random = module.random();
-    this.blocks = module.services().require(BlockChanges.class);
+    this.services = module.services();
+    this.blocks = services.require(BlockChanges.class);
     this.activity =
         new com.shepherdjerred.thestorm.core.analytics.GameActivity(
             module.analytics(),
@@ -67,6 +72,11 @@ final class PaperContext {
 
   RandomGenerator random() {
     return random;
+  }
+
+  /** The friends list, looked up at the moment it is wanted; absent while the module is off. */
+  Optional<Friends> friends() {
+    return services.find(Friends.class);
   }
 
   BlockChanges blocks() {

@@ -323,7 +323,10 @@ final class Flow {
         draft.members().stream()
             .map(m ->
                 new TeamBalancer.Seat(
-                    m.id(), m.kit(), Optional.ofNullable(draft.pinned.get(m.id()))))
+                    m.id(),
+                    m.kit(),
+                    Optional.ofNullable(draft.pinned.get(m.id())),
+                    draft.friends.getOrDefault(m.id(), Set.of())))
             .toList();
     var assignment =
         TeamBalancer.assign(

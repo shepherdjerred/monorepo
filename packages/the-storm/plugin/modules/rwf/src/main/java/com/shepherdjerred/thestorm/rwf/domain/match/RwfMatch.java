@@ -14,9 +14,11 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.UUID;
 import java.util.random.RandomGenerator;
+import java.util.stream.Collectors;
 
 /**
  * One Search and Destroy match: an immutable state and its transitions. Each event gives the next
@@ -42,6 +44,8 @@ import java.util.random.RandomGenerator;
  * @param damage every living combatant's recent damage, for kills and assists
  * @param pinned teams an operator assigned members to before the teams are dealt
  * @param abilities every kit ability's state once live
+ * @param friends who each member was friends with when they joined, for dealing friends onto one
+ *     team
  */
 public record RwfMatch(
     MatchSettings settings,
@@ -54,13 +58,15 @@ public record RwfMatch(
     List<Bomb> bombs,
     DamageLog damage,
     Map<CombatantId, TeamColor> pinned,
-    Abilities abilities) {
+    Abilities abilities,
+    Map<CombatantId, Set<CombatantId>> friends) {
 
   public RwfMatch {
     members = List.copyOf(members);
     departed = List.copyOf(departed);
     bombs = List.copyOf(bombs);
     pinned = Map.copyOf(pinned);
+    friends = Map.copyOf(friends);
   }
 
   /** An empty lobby. */
@@ -76,7 +82,8 @@ public record RwfMatch(
         List.of(),
         DamageLog.EMPTY,
         Map.of(),
-        Abilities.NONE);
+        Abilities.NONE,
+        Map.of());
   }
 
   /**
@@ -100,7 +107,15 @@ public record RwfMatch(
         List.of(),
         DamageLog.EMPTY,
         Map.of(),
-        Abilities.NONE);
+        Abilities.NONE,
+        carriedFriends(carried));
+  }
+
+  private Map<CombatantId, Set<CombatantId>> carriedFriends(List<Combatant> carried) {
+    var ids = carried.stream().map(Combatant::id).collect(Collectors.toUnmodifiableSet());
+    return friends.entrySet().stream()
+        .filter(entry -> ids.contains(entry.getKey()))
+        .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
   }
 
   /** Applies {@code event}. */
@@ -199,7 +214,8 @@ public record RwfMatch(
       throw new IllegalStateException("only a lobby with no vote open changes its rules");
     }
     return new RwfMatch(
-        next, matchId, seed, phase, map, members, departed, bombs, damage, pinned, abilities);
+        next, matchId, seed, phase, map, members, departed, bombs, damage, pinned, abilities,
+        friends);
   }
 
   /** Reconfigures only an empty lobby, preserving its identity, map, ballot and rules. */
@@ -209,7 +225,7 @@ public record RwfMatch(
     }
     return new RwfMatch(
         settings, matchId, nextSeed, phase, map, members, departed, bombs, damage, pinned,
-        abilities);
+        abilities, friends);
   }
 
   /**

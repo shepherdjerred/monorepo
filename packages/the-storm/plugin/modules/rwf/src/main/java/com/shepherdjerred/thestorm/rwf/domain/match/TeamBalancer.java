@@ -18,8 +18,9 @@ import java.util.random.RandomGenerator;
  * Puts players on teams as the match freezes, in Red Warfare's order: anyone an operator placed
  * goes to that team; then the kits that asked to be spread evenly (Red Warfare's {@code
  * isBalancedTeams}, such as Medic) are dealt one at a time to the team holding fewest of them; then
- * everyone else, in join order, goes to the smallest team, ties broken at random. Filling in order
- * keeps every pair of teams within one player of each other unless an operator pinned players.
+ * groups of friends are placed together (see {@link FriendPass}); then everyone else, in join
+ * order, goes to the smallest team, ties broken at random. Every pass keeps every pair of teams
+ * within one player of each other unless an operator pinned players.
  */
 public final class TeamBalancer {
 
@@ -31,8 +32,21 @@ public final class TeamBalancer {
    * @param id who
    * @param kit their kit, if picked
    * @param pinned the team an operator placed them on, if any
+   * @param friends who they are friends with, recorded when they joined; friends who are not in the
+   *     match are ignored
    */
-  public record Seat(CombatantId id, Optional<String> kit, Optional<TeamColor> pinned) {}
+  public record Seat(
+      CombatantId id, Optional<String> kit, Optional<TeamColor> pinned, Set<CombatantId> friends) {
+
+    public Seat {
+      friends = Set.copyOf(friends);
+    }
+
+    /** A seat with no friends. */
+    public Seat(CombatantId id, Optional<String> kit, Optional<TeamColor> pinned) {
+      this(id, kit, pinned, Set.of());
+    }
+  }
 
   /** Team for every player, in the order given, with no kits to spread and nobody pinned. */
   public static Map<CombatantId, TeamColor> assign(
@@ -78,6 +92,8 @@ public final class TeamBalancer {
       sizes.merge(team, 1, Integer::sum);
       spread.merge(team, 1, Integer::sum);
     }
+    new FriendPass(new FriendPass.Board(teams, sizes, assignment), seats.size(), random)
+        .place(seats);
     for (var seat : seats) {
       if (assignment.containsKey(seat.id())) {
         continue;

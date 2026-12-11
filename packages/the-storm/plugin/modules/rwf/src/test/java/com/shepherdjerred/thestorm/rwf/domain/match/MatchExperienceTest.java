@@ -614,6 +614,52 @@ final class MatchExperienceTest {
     }
 
     @Test
+    void friendsWhoJoinedTogetherAreDealtOntoOneTeam() {
+      var play = new Play();
+      play.join(ALICE, java.util.Set.of(BOB));
+      play.join(CAROL);
+      play.join(BOB, java.util.Set.of(ALICE));
+      play.join(DAVE, java.util.Set.of(Samples.ERIN));
+      play.join(Samples.ERIN, java.util.Set.of(DAVE, Samples.FRANK));
+      play.join(Samples.FRANK, java.util.Set.of(Samples.ERIN));
+      play.ballot(Samples.threeTeams());
+      play.ok(new MatchEvent.ForceStart(play.now));
+      play.ready(Samples.threeTeams());
+
+      assertThat(play.teamOf(ALICE)).isEqualTo(play.teamOf(BOB));
+      assertThat(play.teamOf(DAVE)).isEqualTo(play.teamOf(Samples.ERIN));
+      var sizes = new java.util.EnumMap<TeamColor, Integer>(TeamColor.class);
+      play.match.members().forEach(m -> sizes.merge(m.team().orElseThrow(), 1, Integer::sum));
+      assertThat(sizes.values()).containsOnly(2);
+    }
+
+    @Test
+    void aFriendWhoLeavesTheLobbyIsForgotten() {
+      var play = new Play();
+      play.join(ALICE, java.util.Set.of(BOB));
+      play.ok(new MatchEvent.Leave(ALICE, play.now));
+
+      assertThat(play.match.friends()).isEmpty();
+    }
+
+    @Test
+    void anOperatorPinWinsOverAFriendship() {
+      var play = new Play();
+      play.join(ALICE, java.util.Set.of(BOB));
+      play.join(BOB, java.util.Set.of(ALICE));
+      play.join(CAROL);
+      play.join(DAVE);
+      play.ballot(HARBOUR);
+      play.ok(new MatchEvent.AssignTeam(ALICE, TeamColor.RED));
+      play.ok(new MatchEvent.AssignTeam(BOB, TeamColor.BLUE));
+      play.ok(new MatchEvent.ForceStart(play.now));
+      play.ready(HARBOUR);
+
+      assertThat(play.teamOf(ALICE)).isEqualTo(TeamColor.RED);
+      assertThat(play.teamOf(BOB)).isEqualTo(TeamColor.BLUE);
+    }
+
+    @Test
     void anOperatorPlacesAMemberOnATeamBeforeTheyAreDealt() {
       var play = new Play();
       play.join(ALICE);

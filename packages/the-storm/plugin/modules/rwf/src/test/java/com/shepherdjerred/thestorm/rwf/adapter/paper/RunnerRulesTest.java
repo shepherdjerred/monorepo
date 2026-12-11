@@ -53,7 +53,8 @@ final class RunnerRulesTest {
         List.of(),
         DamageLog.EMPTY,
         Map.of(),
-        Abilities.NONE);
+        Abilities.NONE,
+        Map.of());
   }
 
   @Test
@@ -169,6 +170,7 @@ final class RunnerRulesTest {
         List.of(),
         DamageLog.EMPTY,
         Map.of(),
-        Abilities.NONE);
+        Abilities.NONE,
+        Map.of());
   }
 }

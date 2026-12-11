@@ -67,6 +67,10 @@ yet:
   more, `/rwf top <stat>` the leaders and `/rwf history` your last
   matches.
 
+## Playing with friends
+
+Players who are [friends](/commands/friends/) and join the same lobby are put on the same team when the teams are dealt, as long as the teams can stay even. A group of friends is split only when it is too big to fit on one team. Two friends who both picked a spread kit such as Medic are still split between teams, and an operator who places a player on a team always wins.
+
 ## Poison
 
 Rounds do not last forever. About ten minutes in, or sooner if nobody has

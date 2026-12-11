@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.UUID;
 import java.util.random.RandomGenerator;
@@ -34,6 +35,7 @@ final class Draft {
   private final List<MatchEffect> effects = new ArrayList<>();
   DamageLog damage;
   final Map<CombatantId, TeamColor> pinned;
+  final Map<CombatantId, Set<CombatantId>> friends;
 
   Draft(RwfMatch match) {
     this.settings = match.settings();
@@ -47,6 +49,7 @@ final class Draft {
     this.abilities = match.abilities();
     this.damage = match.damage();
     this.pinned = new HashMap<>(match.pinned());
+    this.friends = new HashMap<>(match.friends());
   }
 
   /** The map vote, while the lobby or the countdown runs. */
@@ -94,6 +97,7 @@ final class Draft {
     members.removeIf(member -> member.id().equals(id));
     damage = damage.forget(id);
     pinned.remove(id);
+    friends.remove(id);
   }
 
   /** Moves a member who left mid-match to the departed list, for rewards. */
@@ -107,6 +111,7 @@ final class Draft {
     departed.clear();
     damage = DamageLog.EMPTY;
     pinned.clear();
+    friends.clear();
   }
 
   void clearDeparted() {
@@ -183,7 +188,7 @@ final class Draft {
     return new RwfMatch.Step(
         new RwfMatch(
             settings, matchId, seed, phase, map, members, departed, bombs, damage, pinned,
-            abilities),
+            abilities, friends),
         List.copyOf(effects));
   }
 }
