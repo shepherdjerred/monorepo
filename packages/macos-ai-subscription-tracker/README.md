@@ -88,6 +88,10 @@ base URL for the deployed Brim endpoint. Toolkit resolves the scoped publisher
 credential by name from the MacBook login Keychain service
 `monorepo-brim-macbook-publish-token`, or from its configured credential override.
 Install the toolkit from the same checkout so it recognizes that credential.
+The collector installer also requires a Developer ID Application signing
+identity. It uses the same identity selection as the Brim app; set
+`QUOTABAR_CODESIGN_IDENTITY` if more than one identity is available. Signing
+gives the collector a stable identity for Keychain approvals across builds.
 
 ```sh
 collector_dir=$(bun scripts/xcode-env.ts -- swift build -c release --show-bin-path)
