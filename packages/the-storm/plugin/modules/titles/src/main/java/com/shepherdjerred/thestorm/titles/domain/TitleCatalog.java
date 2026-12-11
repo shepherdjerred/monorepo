@@ -35,9 +35,15 @@ public final class TitleCatalog {
     return Optional.ofNullable(BY_ID.get(id.toLowerCase(Locale.ROOT)));
   }
 
-  /** Evaluates whether {@code definition} is unlocked for {@code snapshot}. */
+  /**
+   * Evaluates whether {@code definition} is unlocked for {@code snapshot}. A title whose source is
+   * still loading is not unlocked yet.
+   */
   public static boolean isUnlocked(TitleDefinition definition, TitleProgressSnapshot snapshot) {
     var meta = definition.meta();
+    if (!snapshot.knows(meta.source())) {
+      return false;
+    }
     return switch (meta.source()) {
       case STARTER -> true;
       case SKILL -> snapshot.skills().level(meta.requirementKey()) >= meta.threshold();
@@ -51,6 +57,35 @@ public final class TitleCatalog {
     };
   }
 
+  /**
+   * Whether a player may keep showing {@code definition}: it is unlocked, or its source is still
+   * loading and so cannot be judged yet.
+   */
+  public static boolean stillHeld(TitleDefinition definition, TitleProgressSnapshot snapshot) {
+    return !snapshot.knows(definition.meta().source()) || isUnlocked(definition, snapshot);
+  }
+
+  /**
+   * Whether a player can equip {@code definition}: {@code snapshot} unlocks it, or it was {@code
+   * recorded} earlier and its source is still loading.
+   */
+  public static boolean holds(
+      TitleDefinition definition, TitleProgressSnapshot snapshot, Set<String> recorded) {
+    return isUnlocked(definition, snapshot)
+        || (!snapshot.knows(definition.meta().source()) && recorded.contains(definition.id()));
+  }
+
+  /** Every title id {@link #holds held} with {@code snapshot} and {@code recorded}. */
+  public static Set<String> heldIds(TitleProgressSnapshot snapshot, Set<String> recorded) {
+    var held = new LinkedHashSet<String>();
+    for (var definition : ALL) {
+      if (holds(definition, snapshot, recorded)) {
+        held.add(definition.id());
+      }
+    }
+    return Set.copyOf(held);
+  }
+
   /** Returns the ordered set of all title ids unlocked by {@code snapshot}. */
   public static Set<String> unlockedIds(TitleProgressSnapshot snapshot) {
     var unlocked = new LinkedHashSet<String>();
@@ -62,48 +97,27 @@ public final class TitleCatalog {
     return Set.copyOf(unlocked);
   }
 
-  /** Skill titles crossed when {@code skillId} rises from {@code fromLevel} to {@code toLevel}. */
-  public static List<TitleDefinition> newlyUnlockedForSkill(
-      String skillId, int fromLevel, int toLevel) {
-    var normalized = skillId.toLowerCase(Locale.ROOT);
+  /** Titles {@code snapshot} unlocks that are not among {@code recorded}, in catalog order. */
+  public static List<TitleDefinition> newlyUnlocked(
+      TitleProgressSnapshot snapshot, Set<String> recorded) {
     var unlocked = new ArrayList<TitleDefinition>();
-    for (var def : ALL) {
-      var meta = def.meta();
-      if (meta.source() == TitleSource.SKILL
-          && meta.requirementKey().equals(normalized)
-          && fromLevel < meta.threshold()
-          && toLevel >= meta.threshold()) {
-        unlocked.add(def);
+    for (var definition : ALL) {
+      if (!recorded.contains(definition.id()) && isUnlocked(definition, snapshot)) {
+        unlocked.add(definition);
       }
     }
     return List.copyOf(unlocked);
   }
 
-  /** Track titles unlocked when {@code trackId} reaches {@code level}. */
-  public static List<TitleDefinition> newlyUnlockedForTrack(String trackId, int level) {
-    var normalized = trackId.toLowerCase(Locale.ROOT);
-    var unlocked = new ArrayList<TitleDefinition>();
-    for (var def : ALL) {
-      var meta = def.meta();
-      if (meta.source() == TitleSource.TRACK
-          && meta.requirementKey().equals(normalized)
-          && meta.threshold() == level) {
-        unlocked.add(def);
-      }
-    }
-    return List.copyOf(unlocked);
-  }
-
-  /** Advancement titles unlocked when completed advancement count hits a threshold. */
-  public static List<TitleDefinition> newlyUnlockedForAdvancements(int completedCount) {
-    var unlocked = new ArrayList<TitleDefinition>();
-    for (var def : ALL) {
-      var meta = def.meta();
-      if (meta.source() == TitleSource.ADVANCEMENT && meta.threshold() == completedCount) {
-        unlocked.add(def);
-      }
-    }
-    return List.copyOf(unlocked);
+  /**
+   * What to record after checking {@code snapshot} against the player's {@code recorded} unlocks.
+   * Titles found on the player's first check (nothing recorded yet) or while {@code restoring}
+   * saved progress were already held, so they are recorded quietly as backfilled. Otherwise they
+   * were just earned and are announced.
+   */
+  public static UnlockPlan plan(
+      TitleProgressSnapshot snapshot, Set<String> recorded, boolean restoring) {
+    return new UnlockPlan(newlyUnlocked(snapshot, recorded), !restoring && !recorded.isEmpty());
   }
 
   private static Map<String, TitleDefinition> indexById(List<TitleDefinition> list) {

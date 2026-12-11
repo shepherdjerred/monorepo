@@ -467,6 +467,25 @@ saplings stay ineligible across restarts through the `skills_placed_block`
 table. Block markers follow pistons, falling blocks, and Enderman movement.
 The module is enabled alongside retirement of the old mcMMO plugin.
 
+## Titles
+
+The `titles` module derives each chat title from live progress (skills, power
+level, tracks, playtime, advancements, quests and Mob Arena waves) and supplies
+the chat prefix through chat's `PrefixRegistry`. `titles_unlocks` records when a
+player first held each title. An unlock check compares live progress with those
+rows, one check per player at a time, on join, an advancement, a skill level-up,
+a track purchase or load, a quest completion or load, a cleared arena wave, and a
+new playtime hour (checked each minute). Progress restored on join or load is
+recorded quietly with `backfilled` set; progress earned while online is
+announced to that player alone with an on-screen title, a sound and an
+`[Equip]` chat line. A title whose source is still loading (tracks or quests
+right after join) is neither unlocked nor locked yet.
+
+The prefix carries a hover card with the title's requirement and unlock date
+("Earned before" for backfilled rows). `titles.yml` sets the `timezone` those
+dates use; it is required. An equipped title the player no longer holds shows
+as Newcomer without changing the stored choice.
+
 ## Citizens NPCs
 
 Upstream Citizens owns player bodies, skins and navigation for every scripted

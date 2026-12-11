@@ -1,0 +1,3 @@
+# Chat titles. Unlock dates in the chat hover, the /title menu and /title list
+# are shown as calendar days in this IANA time zone.
+timezone: America/Los_Angeles

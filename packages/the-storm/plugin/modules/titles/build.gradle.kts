@@ -7,3 +7,10 @@ dependencies {
   implementation(project(":quests"))
   implementation(project(":arena"))
 }
+
+tasks.test {
+  inputs
+      .file(layout.projectDirectory.file("../../../server/owned/plugins/TheStorm/titles.yml"))
+      .withPathSensitivity(PathSensitivity.RELATIVE)
+      .withPropertyName("ownedTitlesConfig")
+}

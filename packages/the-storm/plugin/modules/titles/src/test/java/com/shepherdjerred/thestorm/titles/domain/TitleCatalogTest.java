@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.titles.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 final class TitleCatalogTest {
@@ -17,19 +18,11 @@ final class TitleCatalogTest {
   }
 
   @Test
-  void skillTierUnlocksAtExactThresholdsAndReportsCrossings() {
-    var below =
-        new TitleProgressSnapshot(
-            new TitleProgressSnapshot.SkillSnapshot(Map.of("mining", 99), 99),
-            Map.of(),
-            new TitleProgressSnapshot.ActivitySnapshot(0, 0, 0, 0));
+  void skillTierUnlocksAtExactThresholds() {
+    var below = snapshot(Map.of("mining", 99), 99, Map.of(), activity(0, 0, 0, 0));
     assertThat(TitleCatalog.unlockedIds(below)).doesNotContain("mining_apprentice");
 
-    var grandmaster =
-        new TitleProgressSnapshot(
-            new TitleProgressSnapshot.SkillSnapshot(Map.of("mining", 1000), 1000),
-            Map.of(),
-            new TitleProgressSnapshot.ActivitySnapshot(0, 0, 0, 0));
+    var grandmaster = snapshot(Map.of("mining", 1000), 1000, Map.of(), activity(0, 0, 0, 0));
     assertThat(TitleCatalog.unlockedIds(grandmaster))
         .contains(
             "mining_apprentice",
@@ -38,59 +31,30 @@ final class TitleCatalogTest {
             "mining_master",
             "mining_grandmaster",
             "veteran");
-
-    assertThat(TitleCatalog.newlyUnlockedForSkill("mining", 99, 100))
-        .extracting(TitleDefinition::id)
-        .containsExactly("mining_apprentice");
-    assertThat(TitleCatalog.newlyUnlockedForSkill("mining", 240, 500))
-        .extracting(TitleDefinition::id)
-        .containsExactly("mining_journeyman", "mining_expert");
-    assertThat(TitleCatalog.newlyUnlockedForSkill("mining", 100, 150)).isEmpty();
   }
 
   @Test
   void powerLevelTitlesUnlockAtMilestones() {
-    var snap =
-        new TitleProgressSnapshot(
-            new TitleProgressSnapshot.SkillSnapshot(Map.of(), 10_000),
-            Map.of(),
-            new TitleProgressSnapshot.ActivitySnapshot(0, 0, 0, 0));
+    var snap = snapshot(Map.of(), 10_000, Map.of(), activity(0, 0, 0, 0));
     assertThat(TitleCatalog.unlockedIds(snap))
         .contains("veteran", "champion", "stormforged")
         .doesNotContain("ascendant");
 
-    var max =
-        new TitleProgressSnapshot(
-            new TitleProgressSnapshot.SkillSnapshot(Map.of(), 20_000),
-            Map.of(),
-            new TitleProgressSnapshot.ActivitySnapshot(0, 0, 0, 0));
+    var max = snapshot(Map.of(), 20_000, Map.of(), activity(0, 0, 0, 0));
     assertThat(TitleCatalog.unlockedIds(max)).contains("ascendant");
   }
 
   @Test
   void trackTitlesUnlockAtLevelsOneThreeAndFive() {
-    var snap =
-        new TitleProgressSnapshot(
-            new TitleProgressSnapshot.SkillSnapshot(Map.of(), 0),
-            Map.of("spellcaster", 3, "governor", 5),
-            new TitleProgressSnapshot.ActivitySnapshot(0, 0, 0, 0));
+    var snap = snapshot(Map.of(), 0, Map.of("spellcaster", 3, "governor", 5), activity(0, 0, 0, 0));
     assertThat(TitleCatalog.unlockedIds(snap))
         .contains("spellcaster_1", "spellcaster_3", "governor_1", "governor_3", "governor_5")
         .doesNotContain("spellcaster_5", "mechanic_1");
-
-    assertThat(TitleCatalog.newlyUnlockedForTrack("mechanic", 3))
-        .extracting(TitleDefinition::id)
-        .containsExactly("mechanic_3");
-    assertThat(TitleCatalog.newlyUnlockedForTrack("mechanic", 2)).isEmpty();
   }
 
   @Test
   void playtimeQuestsArenaAndAdvancementTitlesUnlockAtThresholds() {
-    var snap =
-        new TitleProgressSnapshot(
-            new TitleProgressSnapshot.SkillSnapshot(Map.of(), 0),
-            Map.of(),
-            new TitleProgressSnapshot.ActivitySnapshot(100, 20, 50, 50));
+    var snap = snapshot(Map.of(), 0, Map.of(), activity(100, 20, 50, 50));
     assertThat(TitleCatalog.unlockedIds(snap))
         .contains(
             "traveler",
@@ -103,9 +67,83 @@ final class TitleCatalogTest {
             "trailblazer",
             "completionist")
         .doesNotContain("timeless", "legend");
+  }
 
-    assertThat(TitleCatalog.newlyUnlockedForAdvancements(10))
+  @Test
+  void newlyUnlockedIsEveryUnrecordedUnlockInCatalogOrderEvenAcrossSeveralThresholds() {
+    // A jump past two thresholds at once reports both; a level between thresholds reports none.
+    var jumped = snapshot(Map.of("mining", 500), 500, Map.of(), activity(0, 0, 0, 0));
+    assertThat(TitleCatalog.newlyUnlocked(jumped, Set.of("newcomer", "mining_apprentice")))
+        .extracting(TitleDefinition::id)
+        .containsExactly("mining_journeyman", "mining_expert");
+
+    var between = snapshot(Map.of("mining", 150), 150, Map.of(), activity(0, 0, 0, 0));
+    assertThat(TitleCatalog.newlyUnlocked(between, Set.of("newcomer", "mining_apprentice")))
+        .isEmpty();
+
+    // Crossing an advancement threshold by more than one (10 -> 12) is still caught.
+    var advancements = snapshot(Map.of(), 0, Map.of(), activity(0, 0, 0, 12));
+    assertThat(TitleCatalog.newlyUnlocked(advancements, Set.of("newcomer")))
         .extracting(TitleDefinition::id)
         .containsExactly("trailblazer");
+  }
+
+  @Test
+  void firstCheckAndRestoredProgressAreQuietWhileEarnedProgressIsAnnounced() {
+    var snap = snapshot(Map.of(), 0, Map.of(), activity(5, 0, 0, 0));
+
+    var first = TitleCatalog.plan(snap, Set.of(), false);
+    assertThat(first.announce()).isFalse();
+    assertThat(first.titles())
+        .extracting(TitleDefinition::id)
+        .containsExactly("newcomer", "traveler");
+
+    var restored = TitleCatalog.plan(snap, Set.of("newcomer"), true);
+    assertThat(restored.announce()).isFalse();
+    assertThat(restored.titles()).extracting(TitleDefinition::id).containsExactly("traveler");
+
+    var earned = TitleCatalog.plan(snap, Set.of("newcomer"), false);
+    assertThat(earned.announce()).isTrue();
+    assertThat(earned.titles()).extracting(TitleDefinition::id).containsExactly("traveler");
+
+    assertThat(TitleCatalog.plan(snap, Set.of("newcomer", "traveler"), false).isEmpty()).isTrue();
+  }
+
+  @Test
+  void aLoadingSourceIsNeitherUnlockedNorLockedYet() {
+    var loading =
+        new TitleProgressSnapshot(
+            new TitleProgressSnapshot.SkillSnapshot(Map.of(), 0),
+            Map.of(),
+            activity(0, 0, 0, 0),
+            Set.of(TitleSource.QUEST));
+    var adventurer = TitleCatalog.byId("adventurer").orElseThrow();
+    var traveler = TitleCatalog.byId("traveler").orElseThrow();
+
+    assertThat(TitleCatalog.isUnlocked(adventurer, loading)).isFalse();
+    assertThat(TitleCatalog.newlyUnlocked(loading, Set.of("newcomer"))).isEmpty();
+    // Still shown while loading, and equippable if it was recorded before.
+    assertThat(TitleCatalog.stillHeld(adventurer, loading)).isTrue();
+    assertThat(TitleCatalog.holds(adventurer, loading, Set.of("adventurer"))).isTrue();
+    assertThat(TitleCatalog.holds(adventurer, loading, Set.of())).isFalse();
+    // A loaded source judges live progress, whatever was recorded.
+    assertThat(TitleCatalog.stillHeld(traveler, loading)).isFalse();
+    assertThat(TitleCatalog.holds(traveler, loading, Set.of("traveler"))).isFalse();
+    assertThat(TitleCatalog.heldIds(loading, Set.of("adventurer", "traveler")))
+        .containsExactlyInAnyOrder("newcomer", "adventurer");
+  }
+
+  private static TitleProgressSnapshot snapshot(
+      Map<String, Integer> skills,
+      int power,
+      Map<String, Integer> tracks,
+      TitleProgressSnapshot.ActivitySnapshot activity) {
+    return new TitleProgressSnapshot(
+        new TitleProgressSnapshot.SkillSnapshot(skills, power), tracks, activity, Set.of());
+  }
+
+  private static TitleProgressSnapshot.ActivitySnapshot activity(
+      int playtime, int quests, int wave, int advancements) {
+    return new TitleProgressSnapshot.ActivitySnapshot(playtime, quests, wave, advancements);
   }
 }

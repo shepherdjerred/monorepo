@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.economy.domain.TransferRules;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.time.InstantSource;
 import java.util.List;
 import java.util.UUID;
@@ -92,8 +93,14 @@ final class PlayerResetStoresTest {
       await(
           new com.shepherdjerred.thestorm.skills.adapter.db.JooqSkillLevels(database)
               .reset(player));
-      await(
-          new com.shepherdjerred.thestorm.titles.adapter.db.JooqTitleStore(database).reset(player));
+      var titles = new com.shepherdjerred.thestorm.titles.adapter.db.JooqTitleStore(database);
+      await(titles.setEquipped(player, "newcomer"));
+      await(titles.recordUnlocks(player, java.util.Set.of("newcomer"), Instant.EPOCH, true));
+      await(titles.reset(player));
+      for (var table : List.of("titles_equipped", "titles_unlocks")) {
+        int rows = await(database.read(dsl -> dsl.fetchCount(org.jooq.impl.DSL.table(table))));
+        assertThat(rows).as(table).isZero();
+      }
       await(
           new com.shepherdjerred.thestorm.discord.adapter.db.JooqLinkStore(database)
               .unlinkPlayer(player));

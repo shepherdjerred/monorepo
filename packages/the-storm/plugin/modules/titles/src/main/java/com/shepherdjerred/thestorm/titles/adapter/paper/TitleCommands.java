@@ -17,14 +17,11 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 /** {@code /title} (alias {@code /titles}) Brigadier command tree. */
 final class TitleCommands {
-
-  private static final MiniMessage MINI = MiniMessage.miniMessage();
 
   private final TitleRuntime runtime;
   private final TitleMenu menu;
@@ -105,8 +102,9 @@ final class TitleCommands {
   }
 
   private void sendList(Player player, TitleProgressSnapshot snapshot) {
-    var unlocked = TitleCatalog.unlockedIds(snapshot);
+    var unlocked = runtime.heldIds(player.getUniqueId(), snapshot);
     String active = runtime.equippedId(player.getUniqueId());
+    var text = runtime.text();
     player.sendMessage(
         HouseStyle.info(
             "Titles",
@@ -119,8 +117,12 @@ final class TitleCommands {
       boolean isEquipped = def.id().equals(active);
       var line =
           Component.text(" - ", NamedTextColor.DARK_GRAY)
-              .append(MINI.deserialize(def.miniMessage()))
+              .append(text.styled(def))
               .append(Component.text(" (" + def.id() + ") ", NamedTextColor.GRAY));
+      var unlock = runtime.unlockOf(player.getUniqueId(), def.id());
+      if (unlock.isPresent()) {
+        line = line.append(text.earned(unlock.orElseThrow())).append(Component.text(" "));
+      }
       if (isEquipped) {
         line = line.append(Component.text("[Equipped]", NamedTextColor.GREEN));
       } else {

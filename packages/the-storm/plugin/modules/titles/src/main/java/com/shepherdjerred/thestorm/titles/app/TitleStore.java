@@ -1,11 +1,15 @@
 package com.shepherdjerred.thestorm.titles.app;
 
+import com.shepherdjerred.thestorm.titles.domain.TitleUnlock;
+import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.jspecify.annotations.Nullable;
 
-/** Asynchronous persistence port for each player's equipped chat title. */
+/** Asynchronous persistence port for each player's equipped chat title and unlock history. */
 public interface TitleStore {
 
   /**
@@ -17,6 +21,16 @@ public interface TitleStore {
   /** Persists {@code titleId} for {@code playerId}, or {@code null} to explicitly clear it. */
   CompletableFuture<Void> setEquipped(UUID playerId, @Nullable String titleId);
 
-  /** Deletes the player's stored title row, returning them to first-join state. */
+  /** Every recorded unlock for {@code playerId}, by title id. */
+  CompletableFuture<Map<String, TitleUnlock>> unlocks(UUID playerId);
+
+  /**
+   * Records {@code titleIds} as unlocked at {@code at}. A title already recorded keeps its first
+   * record.
+   */
+  CompletableFuture<Void> recordUnlocks(
+      UUID playerId, Set<String> titleIds, Instant at, boolean backfilled);
+
+  /** Deletes the player's equipped title and unlock history, returning them to first-join state. */
   CompletableFuture<Void> reset(UUID playerId);
 }
