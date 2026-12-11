@@ -50,7 +50,9 @@ public final class Auras {
    */
   public record Aura(SpellKind kind, double radius, Duration every, Duration lasts) {}
 
-  private final Zones<Pulse> zones = new Zones<>();
+  private record Action(Pulse pulse, Runnable onClose) {}
+
+  private final Zones<Action> zones = new Zones<>(action -> action.onClose().run());
   private final Lasting.Parts parts;
 
   Auras(Lasting.Parts parts) {
@@ -63,12 +65,17 @@ public final class Auras {
         caster,
         new Zones.Anchor.Fixed(centre.getWorld().getKey().asString(), vec(centre)),
         aura,
-        pulse);
+        new Action(pulse, () -> {}));
   }
 
   /** Opens {@code aura} for {@code caster}, centred on them wherever they go. */
   public void following(Player caster, Aura aura, Pulse pulse) {
-    open(caster, new Zones.Anchor.Following(), aura, pulse);
+    following(caster, aura, pulse, () -> {});
+  }
+
+  /** A following aura that cleans up its own effect when it closes or is replaced. */
+  public void following(Player caster, Aura aura, Pulse pulse, Runnable onClose) {
+    open(caster, new Zones.Anchor.Following(), aura, new Action(pulse, onClose));
   }
 
   /**
@@ -110,7 +117,7 @@ public final class Auras {
     return zones.active(parts.time().instant()).stream().anyMatch(zone -> zone.key().equals(key));
   }
 
-  private void open(Player caster, Zones.Anchor anchor, Aura aura, Pulse pulse) {
+  private void open(Player caster, Zones.Anchor anchor, Aura aura, Action action) {
     var now = parts.time().instant();
     zones.open(
         new Zones.Zone<>(
@@ -119,7 +126,7 @@ public final class Auras {
             aura.radius(),
             aura.every(),
             now.plus(aura.lasts()),
-            pulse),
+            action),
         now);
   }
 
@@ -133,7 +140,7 @@ public final class Auras {
         zones.close(zone.key());
         continue;
       }
-      zone.action().pulse(caster, centre.get(), due.index());
+      zone.action().pulse().pulse(caster, centre.get(), due.index());
     }
   }
 

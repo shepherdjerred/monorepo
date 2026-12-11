@@ -1,7 +1,6 @@
 package com.shepherdjerred.thestorm.spells.adapter.paper;
 
 import com.shepherdjerred.thestorm.spells.domain.geometry.Vec3;
-import java.time.InstantSource;
 import java.util.Optional;
 import org.bukkit.Location;
 import org.bukkit.entity.Creeper;
@@ -19,22 +18,19 @@ import org.bukkit.event.entity.ExplosionPrimeEvent;
 
 /**
  * Sanctuary's zones ({@link SpellState#sanctuaries()}): a player inside cannot hurt another player
- * and cannot be hurt by one, by hand, projectile or spell; hostile monsters cannot pick a target
- * inside and creepers inside cannot ignite. The ticker pushes monsters out. Like Ward, a monster on
- * land where the sanctuary's caster may not build is left alone, and the immune bosses ignore it.
+ * and cannot be hurt by one, by hand, projectile, spell or summon. Hostile monsters cannot pick a
+ * target inside and creepers inside cannot ignite. The ticker pushes monsters out. Like Ward, a
+ * monster on land where the sanctuary's caster may not build is left alone, and the immune bosses
+ * ignore it.
  */
 final class SanctuaryListener implements Listener {
 
-  private final SpellState state;
-  private final InstantSource time;
-  private final Targets targets;
-  private final Guard guard;
+  private final Lasting.Parts parts;
+  private final Summons summons;
 
-  SanctuaryListener(SpellState state, InstantSource time, Targets targets, Guard guard) {
-    this.state = state;
-    this.time = time;
-    this.targets = targets;
-    this.guard = guard;
+  SanctuaryListener(Lasting.Parts parts, Summons summons) {
+    this.parts = parts;
+    this.summons = summons;
   }
 
   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -54,7 +50,7 @@ final class SanctuaryListener implements Listener {
     if (target != null
         && event.getEntity() instanceof Enemy
         && event.getEntity() instanceof LivingEntity mob
-        && !targets.isImmune(mob)
+        && !parts.targets().isImmune(mob)
         && guarded(target.getLocation(), mob)) {
       event.setCancelled(true);
     }
@@ -63,39 +59,39 @@ final class SanctuaryListener implements Listener {
   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
   void onPrime(ExplosionPrimeEvent event) {
     if (event.getEntity() instanceof Creeper creeper
-        && !targets.isImmune(creeper)
+        && !parts.targets().isImmune(creeper)
         && guarded(creeper.getLocation(), creeper)) {
       event.setCancelled(true);
     }
   }
 
-  private static Optional<Player> attacker(Entity damager) {
-    if (damager instanceof Player player) {
-      return Optional.of(player);
-    }
-    if (damager instanceof Projectile projectile
-        && projectile.getShooter() instanceof Player player) {
-      return Optional.of(player);
-    }
-    return Optional.empty();
+  private Optional<Player> attacker(Entity damager) {
+    var source =
+        damager instanceof Projectile projectile
+                && projectile.getShooter() instanceof Entity shooter
+            ? shooter
+            : damager;
+    return source instanceof Player player ? Optional.of(player) : summons.casterOf(source);
   }
 
   private boolean sheltered(Player player) {
     Entity body = player;
     var at = body.getLocation();
-    return state
+    return parts
+        .state()
         .sanctuaries()
-        .covering(at.getWorld().getKey().asString(), vec(at), time.instant())
+        .covering(at.getWorld().getKey().asString(), vec(at), parts.time().instant())
         .isPresent();
   }
 
   /** True when a sanctuary covers {@code where} and its caster may affect {@code mob}. */
   private boolean guarded(Location where, LivingEntity mob) {
     var point = vec(where);
-    return state.sanctuaries().active(time.instant()).stream()
+    return parts.state().sanctuaries().active(parts.time().instant()).stream()
         .filter(zone -> zone.contains(where.getWorld().getKey().asString(), point))
         .anyMatch(zone ->
-            guard
+            parts
+                .guard()
                 .harmDenial(
                     zone.owner(),
                     new Location(

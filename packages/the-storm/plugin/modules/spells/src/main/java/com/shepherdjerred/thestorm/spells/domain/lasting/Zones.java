@@ -8,6 +8,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * Timed zones that pulse: a spell's area that stays for a while and acts on whatever is inside
@@ -74,10 +76,19 @@ public final class Zones<A> {
   }
 
   private final Map<Key, Entry<A>> zones = new LinkedHashMap<>();
+  private final Consumer<A> onClose;
 
-  /** Opens {@code zone} (replacing its caster's earlier zone from the spell); it pulses at once. */
+  /** Creates a zone collection that reports action data whenever a zone closes. */
+  public Zones(Consumer<A> onClose) {
+    this.onClose = onClose;
+  }
+
+  /** Opens {@code zone} (replacing and closing its caster's earlier zone); it pulses at once. */
   public void open(Zone<A> zone, Instant now) {
-    zones.put(zone.key(), new Entry<>(zone, now));
+    var replaced = zones.put(zone.key(), new Entry<>(zone, now));
+    if (replaced != null) {
+      onClose.accept(replaced.zone.action());
+    }
   }
 
   /**
@@ -85,7 +96,7 @@ public final class Zones<A> {
    * at most once per call: a late tick skips the missed pulses rather than firing them in a burst.
    */
   public List<Pulse<A>> due(Instant now) {
-    zones.values().removeIf(entry -> !entry.zone.until().isAfter(now));
+    removeMatching(zone -> !zone.until().isAfter(now));
     var due = new ArrayList<Pulse<A>>();
     for (var entry : zones.values()) {
       if (!entry.next.isAfter(now)) {
@@ -108,26 +119,36 @@ public final class Zones<A> {
 
   /** Closes one zone; true if it was open. */
   public boolean close(Key key) {
-    return zones.remove(key) != null;
+    var closed = zones.remove(key);
+    if (closed == null) {
+      return false;
+    }
+    onClose.accept(closed.zone.action());
+    return true;
   }
 
   /** Closes and returns every zone {@code owner} cast. */
   public List<Zone<A>> closeOwnedBy(UUID owner) {
+    return removeMatching(zone -> zone.key().owner().equals(owner));
+  }
+
+  private List<Zone<A>> removeMatching(Predicate<Zone<A>> matches) {
     var closed = new ArrayList<Zone<A>>();
     var entries = zones.values().iterator();
     while (entries.hasNext()) {
       var entry = entries.next();
-      if (entry.zone.key().owner().equals(owner)) {
+      if (matches.test(entry.zone)) {
         closed.add(entry.zone);
         entries.remove();
       }
     }
+    closed.forEach(zone -> onClose.accept(zone.action()));
     return closed;
   }
 
   /** Closes every zone, at shutdown. */
   public void clear() {
-    zones.clear();
+    removeMatching(zone -> true);
   }
 
   /** How many zones are open, faded or not. */

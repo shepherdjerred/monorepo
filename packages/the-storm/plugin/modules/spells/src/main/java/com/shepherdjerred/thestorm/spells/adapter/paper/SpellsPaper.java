@@ -174,8 +174,7 @@ public final class SpellsPaper {
     plugins.registerEvents(summons, context.plugin());
     plugins.registerEvents(flight, context.plugin());
     plugins.registerEvents(new DeflectListener(lastingParts), context.plugin());
-    plugins.registerEvents(
-        new SanctuaryListener(state, context.time(), targets, guard), context.plugin());
+    plugins.registerEvents(new SanctuaryListener(lastingParts, summons), context.plugin());
     load(store, tools, async);
     return new SpellsPaper(tools, items, List.of(repeating, lastingTicker));
   }

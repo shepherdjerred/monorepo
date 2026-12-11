@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.spells.adapter.paper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.fail;
 
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
@@ -13,11 +14,14 @@ import com.shepherdjerred.thestorm.spells.app.SpellScrolls;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
 import com.shepherdjerred.thestorm.spells.domain.Waypoint;
 import com.shepherdjerred.thestorm.spells.domain.cast.CastMode;
+import com.shepherdjerred.thestorm.spells.domain.config.SpellSettings;
 import com.shepherdjerred.thestorm.tracks.app.Track;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.random.RandomGenerator;
@@ -31,8 +35,10 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockbukkit.mockbukkit.entity.EntityMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
@@ -314,5 +320,86 @@ final class SpellGuardTest {
     assertThat(store.rows).isEmpty();
     assertThat(condition(scene.other())).as("the other player").isEqualTo(other);
     assertThat(condition(scene.cow())).as("the cow").isEqualTo(cow);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void riftFindsAnotherSafeLandingAtEitherEnd(boolean returning) {
+    var scene = scene(WILDERNESS);
+    var caster = scene.caster();
+    var near = caster.getLocation();
+    var far = Waypoints.locate(harness.server, mark(WILDERNESS)).orElseThrow();
+    assertThat(cast(scene, SpellKind.RIFT)).isTrue();
+    var from = returning ? far : near;
+    var to = returning ? near : far;
+    caster.teleport(from);
+
+    var settings = (SpellSettings.Rift) harness.config.spells().entry(SpellKind.RIFT).settings();
+    var radius = settings.searchRadius();
+    for (var dx = -radius; dx <= radius; dx++) {
+      for (var dz = -radius; dz <= radius; dz++) {
+        world.getBlockAt(to.getBlockX() + dx, FLOOR, to.getBlockZ() + dz).setType(Material.AIR);
+      }
+    }
+    to.getBlock().setType(Material.LAVA);
+
+    tools.lasting().tick();
+    assertThat(caster.getLocation()).isEqualTo(from);
+
+    var alternative = to.clone().add(0, 0, -2);
+    alternative.clone().subtract(0, 1, 0).getBlock().setType(Material.STONE);
+    harness.clock.advance(Duration.ofMillis(250));
+    tools.lasting().tick();
+
+    assertThat(caster.getLocation()).isEqualTo(alternative);
+  }
+
+  @Test
+  void riftRechecksLandAccessAfterOpening() {
+    var scene = scene(-5);
+    var caster = scene.caster();
+    var id = caster.getUniqueId();
+    var from = caster.getLocation();
+    var mark = new Waypoint(world.getKey().asString(), 6.5, FLOOR + 1, 0.5, 0, 0);
+    tools.waypoints().restore(Map.of(id, mark));
+    harness.protection.residents.add(id);
+    assertThat(cast(scene, SpellKind.RIFT)).isTrue();
+
+    harness.protection.residents.remove(id);
+    tools.lasting().tick();
+    assertThat(caster.getLocation()).isEqualTo(from);
+
+    harness.protection.residents.add(id);
+    harness.clock.advance(Duration.ofMillis(250));
+    tools.lasting().tick();
+    assertThat(caster.getLocation())
+        .isEqualTo(Waypoints.locate(harness.server, mark).orElseThrow());
+  }
+
+  @Test
+  void recastingSoulLinkKeepsItsNewShareAndSilenceRemovesIt() {
+    var scene = scene(WILDERNESS);
+    var caster = scene.caster();
+    var id = caster.getUniqueId();
+    var now = harness.clock.instant();
+    assertThat(cast(scene, SpellKind.SOULLINK)).isTrue();
+    var first = state.buffs().active(id, now).getFirst();
+
+    // Test equal-valued consecutive grants at one instant, regardless of the cast cooldown.
+    var link =
+        Objects.requireNonNull(
+            Spells.create(harness.config.spells(), tools).get(SpellKind.SOULLINK));
+    link.prepare(caster)
+        .fold(effect -> effect, refusal -> fail("Soul Link refused: %s", refusal))
+        .apply();
+    assertThat(state.buffs().active(id, now))
+        .singleElement()
+        .satisfies(share -> assertThat(share).isEqualTo(first).isNotSameAs(first));
+
+    state.silences().start(id, Duration.ofSeconds(10), now);
+    tools.lasting().tick();
+
+    assertThat(tools.lasting().auras().active(caster, SpellKind.SOULLINK)).isFalse();
+    assertThat(state.buffs().active(id, now)).isEmpty();
   }
 }

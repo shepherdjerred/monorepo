@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
+import com.shepherdjerred.thestorm.spells.domain.Wards;
+import com.shepherdjerred.thestorm.spells.domain.geometry.Vec3;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,6 +17,7 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
+import org.bukkit.entity.Bee;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.IronGolem;
 import org.bukkit.entity.Zombie;
@@ -44,18 +47,17 @@ final class SummonsTest {
   private final Harness harness = new Harness();
   private final SpellState state = new SpellState();
   private final Guard guard = new Guard(harness.protection);
-  private final Summons summons =
-      new Summons(
-          new Lasting.Parts(
-              harness.server,
-              harness.clock,
-              new Targets(Set.of()),
-              guard,
-              new Harm(guard, state, harness.clock),
-              SpellsPaper.fx(harness.config),
-              state,
-              new SealedWorlds()),
-          new Allies(Optional.empty()));
+  private final Lasting.Parts parts =
+      new Lasting.Parts(
+          harness.server,
+          harness.clock,
+          new Targets(Set.of()),
+          guard,
+          new Harm(guard, state, harness.clock),
+          SpellsPaper.fx(harness.config),
+          state,
+          new SealedWorlds());
+  private final Summons summons = new Summons(parts, new Allies(Optional.empty()));
   private PlayerMock caster;
   private PlayerMock stranger;
 
@@ -192,6 +194,45 @@ final class SummonsTest {
     assertThat(strike(golem, wild).isCancelled()).isFalse();
     assertThat(target(golem, caster).isCancelled()).isTrue();
     assertThat(target(golem, wild).isCancelled()).isFalse();
+  }
+
+  @Test
+  void aSwarmBeeCannotHitWhenItsCasterOrVictimIsInSanctuary() {
+    harness
+        .server
+        .getPluginManager()
+        .registerEvents(new SanctuaryListener(parts, summons), harness.plugin);
+    var bee =
+        summons
+            .summon(
+                caster,
+                new Location(harness.world, -8.5, 64, 0.5),
+                new Summons.Spec<>(
+                    SpellKind.SWARM,
+                    Bee.class,
+                    Duration.ofSeconds(10),
+                    1,
+                    Summons.Hurt.FIGHTS,
+                    0,
+                    spawned -> {},
+                    Summons.Behaviour.none()))
+            .orElseThrow();
+
+    assertThat(strike(bee, stranger).isCancelled()).isFalse();
+    for (var sheltered : List.of(caster, stranger)) {
+      var at = sheltered.getLocation();
+      state
+          .sanctuaries()
+          .raise(
+              new Wards.Ward(
+                  caster.getUniqueId(),
+                  at.getWorld().getKey().asString(),
+                  new Vec3(at.getX(), at.getY(), at.getZ()),
+                  1,
+                  0,
+                  harness.clock.instant().plusSeconds(10)));
+      assertThat(strike(bee, stranger).isCancelled()).isTrue();
+    }
   }
 
   @Test

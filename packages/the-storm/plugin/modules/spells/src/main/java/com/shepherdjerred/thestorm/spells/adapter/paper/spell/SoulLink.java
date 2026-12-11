@@ -17,7 +17,8 @@ import org.bukkit.entity.Player;
  * Soul Link (IV): the caster binds their soul to the creature in sight. For a while, a share of the
  * damage the caster takes passes to it instead, dealt as the caster's magic, so claims and PvP
  * decide it like any spell. The link snaps as soon as the creature dies, strays out of reach or may
- * no longer be harmed by the caster. Passed damage never passes on again.
+ * no longer be harmed by the caster, or when the caster can no longer sustain the link. Passed
+ * damage never passes on again.
  */
 final class SoulLink implements Spell {
 
@@ -40,36 +41,36 @@ final class SoulLink implements Spell {
   @Override
   public Result<Effect, CastProblem> prepare(Player caster) {
     return Aim.creatureEffect(tools, caster, settings.range())
-        .map(target -> {
-          var lasts = Duration.ofSeconds(settings.durationSeconds());
-          var bind =
-              Harm.Blow.none()
-                  .then(linked ->
-                      tools
-                          .state()
-                          .buffs()
-                          .grant(
-                              new Buffs.Buff(
-                                  caster.getUniqueId(),
-                                  caster.getUniqueId(),
-                                  kind().id(),
-                                  List.of(
-                                      new Buffs.Hook.Share(linked.getUniqueId(), settings.share())),
-                                  tools.time().instant().plus(lasts))));
-          return () -> {
-            if (tools.harm().strike(caster, target, bind)) {
-              tools
-                  .lasting()
-                  .auras()
-                  .following(
-                      caster,
-                      new Auras.Aura(kind(), settings.tether(), PULSE, lasts),
-                      (owner, at, index) -> hold(owner, at, target, index));
-              tools.fx().line(kind(), Magic.chest(caster), Magic.chest(target));
-              tools.fx().sound(kind(), target.getLocation());
-            }
-          };
-        });
+        .map(target ->
+            () ->
+                tools
+                    .harm()
+                    .strike(caster, target, Harm.Blow.none().then(linked -> link(caster, linked))));
+  }
+
+  private void link(Player caster, LivingEntity linked) {
+    var lasts = Duration.ofSeconds(settings.durationSeconds());
+    var ownerId = caster.getUniqueId();
+    var share =
+        new Buffs.Buff(
+            ownerId,
+            ownerId,
+            kind().id(),
+            List.of(new Buffs.Hook.Share(linked.getUniqueId(), settings.share())),
+            tools.time().instant().plus(lasts));
+    var buffs = tools.state().buffs();
+    // Close any previous link before installing the new share.
+    tools
+        .lasting()
+        .auras()
+        .following(
+            caster,
+            new Auras.Aura(kind(), settings.tether(), PULSE, lasts),
+            (owner, at, index) -> hold(owner, at, linked, index),
+            () -> buffs.revoke(ownerId, kind().id()));
+    buffs.grant(share);
+    tools.fx().line(kind(), Magic.chest(caster), Magic.chest(linked));
+    tools.fx().sound(kind(), linked.getLocation());
   }
 
   /** Keeps the link while it may hold, showing it once a second; snaps it otherwise. */
@@ -82,7 +83,6 @@ final class SoulLink implements Spell {
             && tools.targets().affectable(caster, linked, Targets.Mode.EFFECT)
             && tools.harm().denial(caster, linked).isEmpty();
     if (!holds) {
-      tools.state().buffs().revoke(caster.getUniqueId(), kind().id());
       tools.lasting().auras().end(caster, kind());
       return;
     }

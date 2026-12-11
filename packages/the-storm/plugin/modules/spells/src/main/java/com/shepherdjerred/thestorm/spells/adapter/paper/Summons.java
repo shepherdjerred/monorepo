@@ -266,6 +266,11 @@ public final class Summons implements Listener {
     return retinue.isEmpty() ? Optional.empty() : retinue.of(entity.getUniqueId());
   }
 
+  /** The online caster an active summon acts for. */
+  Optional<Player> casterOf(Entity entity) {
+    return summonOf(entity).map(summon -> clock.server().getPlayer(summon.caster()));
+  }
+
   private void refuse(Entity entity, Cancellable event) {
     if (summonOf(entity).isPresent()) {
       event.setCancelled(true);

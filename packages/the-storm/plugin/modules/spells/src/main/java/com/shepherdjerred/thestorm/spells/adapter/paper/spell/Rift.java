@@ -13,7 +13,6 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 import org.bukkit.Location;
-import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerTeleportEvent;
 
@@ -103,26 +102,30 @@ final class Rift implements Spell {
                 settings.radius(),
                 creature -> creature.getLocation().distance(from) <= settings.radius())) {
       if (crossed.contains(traveller.getUniqueId())
-          || !tools.allies().includes(caster, traveller)
-          || !mayEnter(caster, traveller, to)) {
+          || !tools.allies().includes(caster, traveller)) {
+        continue;
+      }
+      var who = traveller instanceof Player player ? player : caster;
+      if (!(tools
+              .teleports()
+              .arrival(
+                  who,
+                  to,
+                  settings.searchRadius(),
+                  spot -> tools.guard().denial(who, ProtectedAction.TELEPORT_INTO, spot).isEmpty())
+          instanceof Result.Ok(var landing))) {
         continue;
       }
       crossed.add(traveller.getUniqueId());
       var moved =
           traveller instanceof Player player
-              ? Teleports.teleport(player, to)
-              : traveller.teleport(to, PlayerTeleportEvent.TeleportCause.PLUGIN);
+              ? Teleports.teleport(player, landing)
+              : traveller.teleport(landing, PlayerTeleportEvent.TeleportCause.PLUGIN);
       if (moved) {
-        tools.fx().burst(kind(), to.clone().add(0, 1, 0), 16, 0.4);
-        tools.fx().sound(kind(), to);
+        tools.fx().burst(kind(), landing.clone().add(0, 1, 0), 16, 0.4);
+        tools.fx().sound(kind(), landing);
       }
     }
-  }
-
-  /** A player crosses into land they may enter; a pet into land its caster may enter. */
-  private boolean mayEnter(Player caster, LivingEntity traveller, Location to) {
-    var who = traveller instanceof Player player ? player : caster;
-    return tools.guard().denial(who, ProtectedAction.TELEPORT_INTO, to).isEmpty();
   }
 
   private boolean inside(UUID id, Location end) {
