@@ -83,12 +83,10 @@ record Scaffold(SpellSettings.TemporaryRun settings, Toolbox tools) implements S
   }
 
   private boolean clearToLift(Player caster, Location start, Location top, List<Block> blocks) {
-    return caster.isOnline()
-        && caster.getWorld().equals(start.getWorld())
+    return Aim.mayPlace(tools, caster, blocks)
         && Magic.at(caster).distanceSquared(start) < 0.25
         && headroom(top)
-        && tools.guard().denial(caster, ProtectedAction.TELEPORT_INTO, top).isEmpty()
-        && tools.guard().blocks(caster, ProtectedAction.BUILD, blocks).firstDenial().isEmpty();
+        && tools.guard().denial(caster, ProtectedAction.TELEPORT_INTO, top).isEmpty();
   }
 
   private static boolean headroom(Location at) {

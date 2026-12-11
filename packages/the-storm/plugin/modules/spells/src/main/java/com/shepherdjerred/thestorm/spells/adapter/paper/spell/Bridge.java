@@ -1,6 +1,5 @@
 package com.shepherdjerred.thestorm.spells.adapter.paper.spell;
 
-import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.spells.adapter.paper.PaperNames;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
@@ -52,14 +51,7 @@ record Bridge(SpellSettings.TemporaryRun settings, Toolbox tools) implements Spe
                   new Raise.Plan(
                       material.createBlockData(),
                       Duration.ofSeconds(settings.durationSeconds()),
-                      () ->
-                          caster.isOnline()
-                              && caster.getWorld().equals(world)
-                              && tools
-                                  .guard()
-                                  .blocks(caster, ProtectedAction.BUILD, run)
-                                  .firstDenial()
-                                  .isEmpty(),
+                      () -> Aim.mayPlace(tools, caster, run),
                       at)));
         });
   }

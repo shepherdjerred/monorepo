@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.spells.domain.SpellKind;
 import com.shepherdjerred.thestorm.spells.domain.Waypoint;
 import com.shepherdjerred.thestorm.spells.domain.cast.CastMode;
 import com.shepherdjerred.thestorm.spells.domain.cast.CooldownKey;
+import com.shepherdjerred.thestorm.spells.domain.cast.ReagentPlan;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellSettings;
 import com.shepherdjerred.thestorm.spells.domain.temporary.TemporaryBlock;
 import com.shepherdjerred.thestorm.tracks.app.Track;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.random.RandomGenerator;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -41,12 +43,14 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.MenuType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.BoundingBox;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockbukkit.mockbukkit.entity.EntityMock;
+import org.mockbukkit.mockbukkit.entity.HorseMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 /**
@@ -523,6 +527,94 @@ final class SpellGuardTest {
     assertThat(scene.caster().getLocation()).isEqualTo(start);
     assertThat(store.pending()).containsExactly(existing);
     assertThat(harness.recordedChanges).isEmpty();
+  }
+
+  @EnumSource(
+      value = SpellKind.class,
+      names = {"BRIDGE", "SCAFFOLD"})
+  @ParameterizedTest
+  void delayedConstructionRefundsWhenTheCasterDies(SpellKind kind) {
+    var scene = sceneFor(kind, WILDERNESS);
+    var caster = scene.caster();
+    var before = blocks(WILDERNESS);
+    var terms = harness.config.spells().entry(kind).terms();
+    var cost = terms.cost();
+    store.gate = new CompletableFuture<>();
+
+    assertThat(cast(scene, kind)).isTrue();
+    assertThat(ReagentPlan.held(Reagents.stacks(caster.getInventory(), cost)))
+        .isEqualTo(cost.amounts());
+    caster.setHealth(0);
+    assertThat(caster.isDead()).isTrue();
+    var feet = caster.getLocation();
+    var afterDeath = ReagentPlan.held(Reagents.stacks(caster.getInventory(), cost));
+
+    store.gate.complete(true);
+
+    assertThat(caster.getLocation()).isEqualTo(feet);
+    assertThat(blocks(WILDERNESS)).isEqualTo(before);
+    assertThat(harness.recordedChanges).isEmpty();
+    assertThat(store.rows).isEmpty();
+    assertThat(
+            state
+                .cooldowns()
+                .remaining(
+                    new CooldownKey(caster.getUniqueId(), terms.cooldownGroup()),
+                    harness.clock.instant()))
+        .isZero();
+    var refunded = ReagentPlan.held(Reagents.stacks(caster.getInventory(), cost));
+    cost.amounts()
+        .forEach((material, amount) ->
+            assertThat(refunded)
+                .containsEntry(material, afterDeath.getOrDefault(material, 0) + amount));
+  }
+
+  @Test
+  void whistleSkipsAnOpenLandingWhoseAdjacentLavaTouchesTheHorse() {
+    var scene = scene(WILDERNESS);
+    var caster = scene.caster();
+    var start = caster.getLocation().add(-5, 0, 0);
+    var horse =
+        new HorseMock(harness.server, UUID.randomUUID()) {
+          @Override
+          public BoundingBox getBoundingBox() {
+            var at = getLocation();
+            return new BoundingBox(
+                at.getX() - 0.7,
+                at.getY(),
+                at.getZ() - 0.7,
+                at.getX() + 0.7,
+                at.getY() + 1.6,
+                at.getZ() + 0.7);
+          }
+
+          @Override
+          public boolean wouldCollideUsing(BoundingBox box) {
+            // These candidate bodies meet no collision shape, even where they touch the lava.
+            return false;
+          }
+        };
+    place(horse, start);
+    horse.setOwner(caster);
+    horse.setTamed(true);
+    var centre = caster.getLocation();
+    var unsafe = centre.clone().add(-2, 0, 0);
+    var safe = centre.clone().add(0, 0, 2);
+    for (var dx = -3; dx <= 3; dx++) {
+      for (var dz = -3; dz <= 3; dz++) {
+        world.getBlockAt(WILDERNESS + dx, FLOOR, dz).setType(Material.AIR);
+      }
+    }
+    centre.getBlock().getRelative(0, -1, 0).setType(Material.STONE);
+    unsafe.getBlock().getRelative(0, -1, 0).setType(Material.STONE);
+    unsafe.getBlock().getRelative(-1, 0, 0).setType(Material.LAVA);
+
+    assertThat(cast(scene, SpellKind.WHISTLE)).isTrue();
+    assertThat(horse.getLocation()).isEqualTo(start);
+
+    safe.getBlock().getRelative(0, -1, 0).setType(Material.STONE);
+    assertThat(cast(scene, SpellKind.WHISTLE)).isTrue();
+    assertThat(horse.getLocation()).isEqualTo(safe);
   }
 
   private Scene sceneFor(SpellKind kind, int x) {

@@ -9,7 +9,6 @@ import java.util.Collection;
 import org.bukkit.Location;
 import org.bukkit.entity.AbstractHorse;
 import org.bukkit.entity.Cat;
-import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Parrot;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Tameable;
@@ -34,20 +33,10 @@ final class Whistle implements Spell {
   @Override
   public Result<Effect, CastProblem> prepare(Player caster) {
     var at = Magic.at(caster);
-    var range = settings.range();
     var pets =
         at.getWorld()
             .getNearbyEntitiesByType(
-                Tameable.class,
-                at,
-                range,
-                pet ->
-                    ownedBy(caster, pet)
-                        && pet.getLocation().distanceSquared(at) <= range * range
-                        && tools
-                            .guard()
-                            .denial(caster, ProtectedAction.BUILD, pet.getLocation())
-                            .isEmpty());
+                Tameable.class, at, settings.range(), pet -> mayCall(caster, pet, at));
     if (pets.isEmpty()) {
       return Result.err(CastProblem.noTarget(SpellsCopy.targetPetNearby()));
     }
@@ -72,12 +61,24 @@ final class Whistle implements Spell {
   private boolean move(Player caster, Location at, Collection<Tameable> pets) {
     var moved = false;
     for (var pet : pets) {
-      if (tools.teleports().arrival(caster, at, 3, spot -> landable(caster, pet, spot))
-          instanceof Result.Ok<Location, CastProblem>(var spot)) {
+      if (mayCall(caster, pet, at)
+          && tools.teleports().sizedArrival(caster, pet, at, 3)
+              instanceof Result.Ok<Location, CastProblem>(var spot)) {
         moved |= pet.teleport(spot);
       }
     }
     return moved;
+  }
+
+  private boolean mayCall(Player caster, Tameable pet, Location at) {
+    var origin = pet.getLocation();
+    var range = settings.range();
+    return pet.isValid()
+        && !pet.isDead()
+        && ownedBy(caster, pet)
+        && origin.getWorld().equals(at.getWorld())
+        && origin.distanceSquared(at) <= range * range
+        && tools.guard().denial(caster, ProtectedAction.BUILD, origin).isEmpty();
   }
 
   private static boolean ownedBy(Player caster, Tameable pet) {
@@ -91,17 +92,5 @@ final class Whistle implements Spell {
         && owner.getUniqueId().equals(caster.getUniqueId())
         && !pet.isInsideVehicle()
         && pet.getPassengers().isEmpty();
-  }
-
-  private boolean landable(Player caster, Tameable pet, Location spot) {
-    var origin = pet.getLocation();
-    var box = pet.getBoundingBox().shift(spot.toVector().subtract(origin.toVector()));
-    var occupied =
-        spot.getWorld()
-            .getNearbyEntities(
-                box, entity -> entity instanceof LivingEntity && !entity.equals(pet));
-    return occupied.isEmpty()
-        && !pet.wouldCollideUsing(box)
-        && tools.guard().denial(caster, ProtectedAction.TELEPORT_INTO, spot).isEmpty();
   }
 }
