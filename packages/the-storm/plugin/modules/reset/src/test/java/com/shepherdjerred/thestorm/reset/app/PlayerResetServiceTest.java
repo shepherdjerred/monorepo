@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
+import com.shepherdjerred.thestorm.reset.app.PendingResets.Admission;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Test;
 final class PlayerResetServiceTest {
 
   private static final UUID PLAYER = new UUID(0, 1);
+  private static final UUID OTHER = new UUID(0, 2);
 
   @Test
   void runsTheWholeResetAndCoalescesDuplicateCalls() {
@@ -61,13 +63,42 @@ final class PlayerResetServiceTest {
             new PlayerResetService.Timing(
                 new DirectScheduler(), InstantSource.system(), message -> {}));
 
+    assertThat(service.resume()).succeedsWithin(Duration.ofSeconds(1));
     assertThat(service.reset(PLAYER)).failsWithin(Duration.ofSeconds(1));
     assertThat(store.pending).containsExactly(PLAYER);
     assertThat(store.finished).isEmpty();
+    assertThat(service.pendingResets().admit(PLAYER)).isEqualTo(Admission.RESETTING);
 
     operations.failVanilla = false;
     assertThat(service.reset(PLAYER)).succeedsWithin(Duration.ofSeconds(1));
     assertThat(store.pending).isEmpty();
+    assertThat(service.pendingResets().admit(PLAYER)).isEqualTo(Admission.ALLOWED);
+  }
+
+  @Test
+  void loginStaysClosedUntilMarkersLoadAndWhileAResetRuns() {
+    var calls = new ArrayList<String>();
+    var store = new MemoryStore(calls);
+    store.pending.add(PLAYER);
+    var releaseVanilla = new CompletableFuture<Void>();
+    var service =
+        new PlayerResetService(
+            store,
+            registry(calls),
+            new Operations(calls, releaseVanilla),
+            new PlayerResetService.Timing(
+                new DirectScheduler(), InstantSource.system(), message -> {}));
+    var gate = service.pendingResets();
+
+    assertThat(gate.admit(OTHER)).isEqualTo(Admission.UNAVAILABLE);
+
+    var resumed = service.resume();
+
+    assertThat(gate.admit(PLAYER)).isEqualTo(Admission.RESETTING);
+    assertThat(gate.admit(OTHER)).isEqualTo(Admission.ALLOWED);
+    releaseVanilla.complete(null);
+    assertThat(resumed).succeedsWithin(Duration.ofSeconds(1));
+    assertThat(gate.admit(PLAYER)).isEqualTo(Admission.ALLOWED);
   }
 
   @Test
@@ -120,11 +151,6 @@ final class PlayerResetServiceTest {
     @Override
     public CompletableFuture<Set<UUID>> pending() {
       return CompletableFuture.completedFuture(Set.copyOf(pending));
-    }
-
-    @Override
-    public CompletableFuture<Boolean> isPending(UUID player) {
-      return CompletableFuture.completedFuture(pending.contains(player));
     }
 
     @Override

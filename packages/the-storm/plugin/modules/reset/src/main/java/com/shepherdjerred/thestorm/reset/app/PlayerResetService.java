@@ -20,6 +20,7 @@ public final class PlayerResetService {
   private final ResetOperations operations;
   private final Timing timing;
   private final Map<UUID, CompletableFuture<Void>> running = new HashMap<>();
+  private final PendingResets markers = new PendingResets();
 
   public PlayerResetService(
       ResetStore store, PlayerResetRegistry modules, ResetOperations operations, Timing timing) {
@@ -27,6 +28,11 @@ public final class PlayerResetService {
     this.modules = modules;
     this.operations = operations;
     this.timing = timing;
+  }
+
+  /** The markers the login gate reads. */
+  public PendingResets pendingResets() {
+    return markers;
   }
 
   /** Starts a reset, or returns the reset already running for this player. Main thread only. */
@@ -38,6 +44,7 @@ public final class PlayerResetService {
     var result =
         store
             .begin(player, timing.time().instant())
+            .thenRun(() -> markers.begin(player))
             .thenRunAsync(() -> operations.kick(player), timing.scheduler().mainThread())
             .thenComposeAsync(ignored -> modules.reset(player), timing.scheduler().mainThread())
             .thenRunAsync(
@@ -52,7 +59,8 @@ public final class PlayerResetService {
             .thenRunAsync(
                 () -> timing.log().accept("Permissions reset complete for " + player),
                 timing.scheduler().mainThread())
-            .thenCompose(ignored -> store.finish(player));
+            .thenCompose(ignored -> store.finish(player))
+            .thenRun(() -> markers.finish(player));
     running.put(player, result);
     var _ =
         result.whenCompleteAsync(
@@ -60,15 +68,21 @@ public final class PlayerResetService {
     return result;
   }
 
-  /** Resumes every durable incomplete reset. Call on the main thread after modules are ready. */
+  /**
+   * Loads the durable markers into {@link #pendingResets}, which opens login, and resumes every
+   * incomplete reset. Call on the main thread after modules are ready.
+   */
   public CompletableFuture<Void> resume() {
     return store
         .pending()
         .thenComposeAsync(
             pending -> {
+              markers.load(pending);
               var result = CompletableFuture.<Void>completedFuture(null);
               for (var player : pending) {
-                result = result.thenCompose(ignored -> reset(player));
+                result =
+                    result.thenComposeAsync(
+                        ignored -> reset(player), timing.scheduler().mainThread());
               }
               return result;
             },
