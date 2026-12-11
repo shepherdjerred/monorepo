@@ -20,6 +20,7 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 
 /**
  * Trading with the NPC catalogs: the server account is always the other side, so stock and room
@@ -96,6 +97,14 @@ public final class CatalogTrades {
   /** Whether {@code catalog} is open now: always, or while its seasonal event runs. */
   public boolean open(Catalog catalog) {
     return catalog.season().map(limits.seasons()::isActive).orElse(true);
+  }
+
+  /** Seasonal catalogs currently available to players. */
+  public Set<String> openSeasonalCatalogIds() {
+    return catalogs.values().stream()
+        .filter(catalog -> catalog.season().isPresent() && open(catalog))
+        .map(Catalog::id)
+        .collect(Collectors.toUnmodifiableSet());
   }
 
   /** Every seasonal event a catalog waits for. */

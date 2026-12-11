@@ -22,7 +22,7 @@ public interface ServerShops {
   void open(Player player, String catalogId, Location shopkeeper);
 
   /**
-   * Shows {@code player} the catalog's menu, tied to where the player stands (admin testing).
+   * Shows {@code player} the catalog's menu, tied to where the player stands.
    *
    * @throws IllegalArgumentException if no catalog has {@code catalogId}
    */
@@ -33,4 +33,7 @@ public interface ServerShops {
 
   /** Every loaded catalog id. */
   Set<String> catalogIds();
+
+  /** Seasonal catalogs whose event is running and can be opened with the player command. */
+  Set<String> openSeasonalCatalogIds();
 }

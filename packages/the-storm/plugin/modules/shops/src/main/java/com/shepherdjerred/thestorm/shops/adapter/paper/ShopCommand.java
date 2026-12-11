@@ -17,6 +17,7 @@ import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Material;
@@ -25,7 +26,8 @@ import org.bukkit.entity.Player;
 
 /**
  * {@code /shop}: how many chest shops you own and may own; admins also see every closed admin shop.
- * Admins also get {@code /shop <catalog>}, which opens any NPC shop without its NPC, for testing.
+ * {@code /shop <catalog>} opens an active seasonal catalog. Operators may also open regular NPC
+ * catalogs without their NPC for testing.
  */
 final class ShopCommand {
 
@@ -70,7 +72,7 @@ final class ShopCommand {
             .build());
   }
 
-  private LiteralCommandNode<CommandSourceStack> node() {
+  LiteralCommandNode<CommandSourceStack> node() {
     return Commands.literal("shop")
         .executes(context -> status(context.getSource().getSender()))
         .then(
@@ -88,10 +90,12 @@ final class ShopCommand {
                             namedItem(context.getSource().getSender(), getString(context, ITEM)))))
         .then(
             Commands.argument(CATALOG, word())
-                .requires(source -> source.getSender().hasPermission(ShopsPermissions.OPEN_CATALOG))
+                .requires(source ->
+                    source.getSender() instanceof Player
+                        || source.getSender().hasPermission(ShopsPermissions.OPEN_CATALOG))
                 .suggests((context, builder) -> {
                   var prefix = builder.getRemainingLowerCase();
-                  serverShops.catalogIds().stream()
+                  catalogIds(context.getSource().getSender()).stream()
                       .filter(id -> id.toLowerCase(Locale.ROOT).startsWith(prefix))
                       .sorted()
                       .forEach(builder::suggest);
@@ -100,6 +104,12 @@ final class ShopCommand {
                 .executes(
                     context -> open(context.getSource().getSender(), getString(context, CATALOG))))
         .build();
+  }
+
+  private Set<String> catalogIds(CommandSender sender) {
+    return sender.hasPermission(ShopsPermissions.OPEN_CATALOG)
+        ? serverShops.catalogIds()
+        : serverShops.openSeasonalCatalogIds();
   }
 
   private int status(CommandSender sender) {
@@ -295,14 +305,17 @@ final class ShopCommand {
       sender.sendMessage(Replies.error("Only players can open a shop."));
       return 0;
     }
-    if (!serverShops.has(catalog)) {
+    var accessible = catalogIds(player);
+    if (!accessible.contains(catalog)) {
       player.sendMessage(
           Replies.error(
-              "No shop called "
-                  + catalog
-                  + ". Shops: "
-                  + String.join(", ", serverShops.catalogIds().stream().sorted().toList())
-                  + "."));
+              player.hasPermission(ShopsPermissions.OPEN_CATALOG)
+                  ? "No shop called "
+                      + catalog
+                      + ". Shops: "
+                      + String.join(", ", accessible.stream().sorted().toList())
+                      + "."
+                  : "No seasonal shop called " + catalog + " is open."));
       return 0;
     }
     serverShops.open(player, catalog);

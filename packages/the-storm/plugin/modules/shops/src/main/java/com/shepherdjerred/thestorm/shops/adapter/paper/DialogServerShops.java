@@ -112,6 +112,11 @@ final class DialogServerShops implements ServerShops {
     return trades.ids();
   }
 
+  @Override
+  public Set<String> openSeasonalCatalogIds() {
+    return trades.openSeasonalCatalogIds();
+  }
+
   private Dialog menu(Visit visit) {
     var catalog = visit.catalog();
     var buttons =

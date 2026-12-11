@@ -16,8 +16,8 @@ import org.bukkit.plugin.PluginManager;
  * <ul>
  *   <li>{@link #ADMIN} (false): make admin shops, open and break anyone's shop, sneak-break shop
  *       signs.
- *   <li>{@link #OPEN_CATALOG} (op): the staff command {@code /shop <catalog>} and the list of
- *       closed admin shops.
+ *   <li>{@link #OPEN_CATALOG} (op): open regular NPC catalogs with {@code /shop <catalog>} and view
+ *       the list of closed admin shops.
  *   <li>Shopkeeper levels (false): owned by the tracks module; registered here too if tracks has
  *       not, so an unregistered node never falls back to ops.
  * </ul>

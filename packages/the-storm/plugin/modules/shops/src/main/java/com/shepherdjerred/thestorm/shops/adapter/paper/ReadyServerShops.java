@@ -41,6 +41,11 @@ final class ReadyServerShops implements ServerShops {
     return delegate.catalogIds();
   }
 
+  @Override
+  public Set<String> openSeasonalCatalogIds() {
+    return registry.isReady() ? delegate.openSeasonalCatalogIds() : Set.of();
+  }
+
   boolean isReady() {
     return registry.isReady();
   }
