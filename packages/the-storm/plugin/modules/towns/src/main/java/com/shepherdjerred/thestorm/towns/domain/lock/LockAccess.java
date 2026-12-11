@@ -215,16 +215,17 @@ public final class LockAccess {
 
   /**
    * True when a claim lets nobody but {@code owner} work its switches: {@code owner} is its town's
-   * only member, nobody else is trusted on it, and neither its switches nor its building are
-   * public. A locked machine there may run from redstone without its owner allowing it, since every
-   * lever and button around it is theirs to use alone.
+   * only member, nobody else is trusted on it, and neither its switches nor its building are public
+   * and it is not open to friends. A locked machine there may run from redstone without its owner
+   * allowing it, since every lever and button around it is theirs to use alone.
    */
   public static boolean privateTo(UUID owner, Claim claim, Set<UUID> townMembers) {
     return townMembers.equals(Set.of(owner))
         && claim.trusted().isEmpty()
         && claim.resident().map(owner::equals).orElse(true)
         && !claim.flags().has(ClaimFlag.PUBLIC_SWITCHES)
-        && !claim.flags().has(ClaimFlag.PUBLIC_BUILD);
+        && !claim.flags().has(ClaimFlag.PUBLIC_BUILD)
+        && !claim.flags().has(ClaimFlag.FRIENDS);
   }
 
   /**

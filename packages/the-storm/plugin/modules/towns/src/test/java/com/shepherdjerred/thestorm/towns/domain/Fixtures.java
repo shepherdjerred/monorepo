@@ -72,9 +72,15 @@ public final class Fixtures {
 
   /** Trust as town membership and claim trust give it, for towns A and B. */
   public static TrustLookup trust() {
+    return trust(ClaimTrust.Friends.NONE);
+  }
+
+  /** As {@link #trust()}, with claims that opt in letting friends in as {@code friends} says. */
+  public static TrustLookup trust(ClaimTrust.Friends friends) {
     var towns = List.of(townA(), townB());
+    var claimTrust = ClaimTrust.withFriends(friends);
     return (player, claim, act) ->
-        ClaimTrust.of(
+        claimTrust.trust(
             towns.stream()
                 .filter(town -> town.id().equals(claim.townId()))
                 .findFirst()

@@ -43,6 +43,7 @@ public final class TownsState
   private com.shepherdjerred.thestorm.towns.domain.heritage.HeritageIndex heritage =
       new com.shepherdjerred.thestorm.towns.domain.heritage.HeritageIndex(List.of());
   private @Nullable ParcelBook parcels;
+  private ClaimTrust.Friends friends = ClaimTrust.Friends.NONE;
   private final Map<String, Land.RegionLand> regionLands = new HashMap<>();
   private final Map<String, AdminRegion> workAreas = new HashMap<>();
   private final Map<UUID, Town> towns = new HashMap<>();
@@ -100,6 +101,11 @@ public final class TownsState
 
   public com.shepherdjerred.thestorm.towns.domain.heritage.HeritageIndex heritage() {
     return heritage;
+  }
+
+  /** Counts friendships for claims with the friends flag on; until attached nobody has friends. */
+  public void attachFriends(ClaimTrust.Friends friends) {
+    this.friends = friends;
   }
 
   public void attachParcels(ParcelBook parcels) {
@@ -312,7 +318,7 @@ public final class TownsState
     if (town == null) {
       throw new IllegalStateException("claim for unknown town " + claim.townId());
     }
-    return ClaimTrust.of(town, claim, player, act);
+    return ClaimTrust.withFriends(friends).trust(town, claim, player, act);
   }
 
   /** True when {@code player} owns or assists {@code townId}. */

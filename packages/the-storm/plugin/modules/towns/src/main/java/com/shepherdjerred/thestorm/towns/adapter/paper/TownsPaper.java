@@ -85,6 +85,8 @@ public final class TownsPaper {
     var levels = new GovernorLevels(server, services.require(TrackLevels.class));
     var names = new Names(server, services.require(PlayerDirectory.class), context.scheduler());
     var state = loaded.settling().state();
+    var lockFriends = new LockFriends(services);
+    state.attachFriends(lockFriends);
     var claiming =
         new Claiming(
             config.claims(),
@@ -222,7 +224,6 @@ public final class TownsPaper {
         });
     var kinds = new BlockKinds();
     var placers = new Placers(new NamespacedKey(plugin, "placed_by"));
-    var lockFriends = new LockFriends(services);
     var locks =
         new LockGuard(
             new LockGuard.Parts(

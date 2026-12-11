@@ -451,28 +451,35 @@ public final class JooqTownsStore implements TownsStore {
 
   @Override
   public CompletableFuture<Void> saveClaim(Claim claim) {
-    return write(dsl -> {
-      var chunk = claim.chunk();
-      var stored =
-          dsl.fetchExists(
-              TOWNS_CLAIM,
-              TOWNS_CLAIM.WORLD.eq(chunk.world()),
-              TOWNS_CLAIM.CHUNK_X.eq(chunk.x()),
-              TOWNS_CLAIM.CHUNK_Z.eq(chunk.z()),
-              TOWNS_CLAIM.TOWN_ID.eq(claim.townId().toString()));
-      if (!stored) {
-        throw new IllegalStateException("claim " + chunk + " is not stored for that town");
-      }
-      deleteSettings(dsl, chunk);
-      insertSettings(dsl, claim);
-      dsl.update(TOWNS_CLAIM)
-          .set(TOWNS_CLAIM.RESIDENT_ID, claim.resident().map(UUID::toString).orElse(null))
-          .where(
-              TOWNS_CLAIM.WORLD.eq(chunk.world()),
-              TOWNS_CLAIM.CHUNK_X.eq(chunk.x()),
-              TOWNS_CLAIM.CHUNK_Z.eq(chunk.z()))
-          .execute();
-    });
+    return write(dsl -> saveClaim(dsl, claim));
+  }
+
+  @Override
+  public CompletableFuture<Void> saveClaims(List<Claim> claims) {
+    return write(dsl -> claims.forEach(claim -> saveClaim(dsl, claim)));
+  }
+
+  private static void saveClaim(DSLContext dsl, Claim claim) {
+    var chunk = claim.chunk();
+    var stored =
+        dsl.fetchExists(
+            TOWNS_CLAIM,
+            TOWNS_CLAIM.WORLD.eq(chunk.world()),
+            TOWNS_CLAIM.CHUNK_X.eq(chunk.x()),
+            TOWNS_CLAIM.CHUNK_Z.eq(chunk.z()),
+            TOWNS_CLAIM.TOWN_ID.eq(claim.townId().toString()));
+    if (!stored) {
+      throw new IllegalStateException("claim " + chunk + " is not stored for that town");
+    }
+    deleteSettings(dsl, chunk);
+    insertSettings(dsl, claim);
+    dsl.update(TOWNS_CLAIM)
+        .set(TOWNS_CLAIM.RESIDENT_ID, claim.resident().map(UUID::toString).orElse(null))
+        .where(
+            TOWNS_CLAIM.WORLD.eq(chunk.world()),
+            TOWNS_CLAIM.CHUNK_X.eq(chunk.x()),
+            TOWNS_CLAIM.CHUNK_Z.eq(chunk.z()))
+        .execute();
   }
 
   /** Runs {@code work} in a write transaction. */

@@ -145,6 +145,17 @@ the events itself. These need a real server:
   them in again; removing the friendship shuts them out at once; an explicit
   `/lock trust` still wins. With the friends module switched off nobody gains
   access by friendship. `/lock info` says whether friends may open it.
+- Friends on land (needs the friends module): with `/claim friends on` every
+  claim of the camp or town has the `friends` flag on (`/claim flag friends
+  true` does one chunk, `/claim info` lists it and says whose friends count).
+  A friend of the owner builds, breaks, opens unlocked containers and uses
+  switches on a shared chunk; on a personal chunk only the resident's friends
+  can, not the owner's. They still cannot teleport to or set a home on the
+  land, hurt animals, or open a lock that is not shared with friends.
+  `/claim friends off` or removing the friendship shuts them out at once. A
+  claim with the flag on is no longer private to its owner for locked
+  redstone machines. New claims start with the flag off, and flags saved
+  before the migration are unchanged.
 - `/lock settings` opens a 27-slot menu. Clicking a switch toggles it and
   redraws the menu; items cannot be taken out, dragged in, or shift-clicked
   from the player's inventory. The info item shows the friend count and points
@@ -158,7 +169,7 @@ the events itself. These need a real server:
   auto-lock sends one clickable "Click to change what auto-locks:
   /lock settings" line and never again; a kind switched off does not use it up.
 - On a claim only its owner can use (sole member of the camp or town, nobody
-  trusted on the claim, switches and building not public), redstone fires the
+  trusted on the claim, switches and building not public, friends flag off), redstone fires the
   owner's locked dispenser, dropper or crafter without `/lock redstone on`,
   unless the power comes from a control or wire on land that is not equally
   private to the owner, including a claim of the same town whose switches are

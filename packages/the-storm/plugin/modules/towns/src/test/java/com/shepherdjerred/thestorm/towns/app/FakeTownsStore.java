@@ -184,4 +184,9 @@ final class FakeTownsStore implements TownsStore {
   public CompletableFuture<Void> saveClaim(Claim claim) {
     return record(() -> claims.put(claim.chunk(), claim));
   }
+
+  @Override
+  public CompletableFuture<Void> saveClaims(List<Claim> updated) {
+    return record(() -> updated.forEach(claim -> claims.put(claim.chunk(), claim)));
+  }
 }

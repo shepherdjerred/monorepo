@@ -274,9 +274,45 @@ final class TownCommands {
                                                 player,
                                                 getString(context, FLAG),
                                                 getBool(context, VALUE)))))))
+        .then(friendsCommand())
         .then(trustCommand("trust", true))
         .then(trustCommand("untrust", false))
         .build();
+  }
+
+  private LiteralArgumentBuilder<CommandSourceStack> friendsCommand() {
+    return Commands.literal("friends")
+        .then(
+            Commands.literal("on")
+                .executes(context -> asPlayer(context, player -> friendsEverywhere(player, true))))
+        .then(
+            Commands.literal("off")
+                .executes(
+                    context -> asPlayer(context, player -> friendsEverywhere(player, false))));
+  }
+
+  /** Lets the friends of each chunk's resident, or of the owner, work every claim of the town. */
+  private void friendsEverywhere(Player player, boolean on) {
+    switch (towns.setFlagEverywhere(player.getUniqueId(), ClaimFlag.FRIENDS, on)) {
+      case Result.Ok<Change<Integer>, List<ClaimProblem>>(var change) ->
+          parts
+              .runtime()
+              .whenSaved(
+                  player,
+                  change.saved(),
+                  Notices.success(
+                      on
+                          ? "Friends can now build, open containers and use switches on your land"
+                              + " ("
+                              + change.value()
+                              + " chunks changed)."
+                          : "Friends no longer have access to your land ("
+                              + change.value()
+                              + " chunks changed)."));
+      case Result.Err<Change<Integer>, List<ClaimProblem>>(var problems) ->
+          problems.forEach(problem ->
+              player.sendMessage(Notices.error(Explanations.explain(problem, this::townName))));
+    }
   }
 
   private LiteralArgumentBuilder<CommandSourceStack> trustCommand(String literal, boolean on) {
@@ -515,7 +551,12 @@ final class TownCommands {
               + "."
               + (claim.trusted().isEmpty()
                   ? ""
-                  : " " + claim.trusted().size() + " outsider(s) are trusted here.");
+                  : " " + claim.trusted().size() + " outsider(s) are trusted here.")
+              + (claim.flags().has(ClaimFlag.FRIENDS)
+                  ? " Friends of "
+                      + (claim.resident().isPresent() ? "its resident" : "the owner")
+                      + " may build and open containers here."
+                  : "");
       case Land.RegionLand(var region) ->
           "This is " + region.name() + ", an admin region; it cannot be claimed.";
       case Land.ParcelLand(var parcel) ->

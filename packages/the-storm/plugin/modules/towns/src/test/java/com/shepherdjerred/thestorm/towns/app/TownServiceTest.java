@@ -175,6 +175,56 @@ final class TownServiceTest {
   }
 
   @Test
+  void friendsOnEverywhereChangesEveryClaimOfTheTownAndSavesThemTogether() {
+    ok(service.claim(OWNER, chunk(1, 0)));
+    store.succeedAll();
+    ok(service.setFlag(OWNER, chunk(1, 0), ClaimFlag.FRIENDS, true));
+    store.succeedAll();
+
+    var changed = ok(service.setFlagEverywhere(OWNER, ClaimFlag.FRIENDS, true));
+
+    assertThat(changed).isEqualTo(1);
+    assertThat(state.claimAt(chunk(0, 0)).orElseThrow().flags().has(ClaimFlag.FRIENDS)).isFalse();
+    store.succeedAll();
+    assertThat(state.claimAt(chunk(0, 0)).orElseThrow().flags().has(ClaimFlag.FRIENDS)).isTrue();
+    assertThat(store.snapshot().claims())
+        .allSatisfy(claim -> assertThat(claim.flags().has(ClaimFlag.FRIENDS)).isTrue());
+
+    assertThat(ok(service.setFlagEverywhere(OWNER, ClaimFlag.FRIENDS, false))).isEqualTo(2);
+    store.succeedAll();
+    assertThat(store.snapshot().claims())
+        .allSatisfy(claim -> assertThat(claim.flags().has(ClaimFlag.FRIENDS)).isFalse());
+  }
+
+  @Test
+  void friendsOnEverywhereNeedsAManagerAndChangesNothingOtherwise() {
+    assertThat(service.setFlagEverywhere(MEMBER, ClaimFlag.FRIENDS, true))
+        .isEqualTo(Result.err(List.of(new ClaimProblem.CannotManageClaims(TownRole.MEMBER))));
+    assertThat(service.setFlagEverywhere(NOMAD, ClaimFlag.FRIENDS, true))
+        .isEqualTo(Result.err(List.of(new ClaimProblem.NotInTown())));
+    assertThat(state.claimAt(chunk(0, 0))).contains(claim(TOWN_A, 0, 0));
+  }
+
+  @Test
+  void friendsEverywhereKeepsTownBusyAndRollsBackAllClaimsOnFailure() {
+    ok(service.claim(OWNER, chunk(1, 0)));
+    store.succeedAll();
+
+    var saved = saved(service.setFlagEverywhere(OWNER, ClaimFlag.FRIENDS, true));
+    assertThat(store.pending()).isEqualTo(1);
+    assertThat(service.setFlag(OWNER, chunk(0, 0), ClaimFlag.PVP, true))
+        .isEqualTo(Result.err(List.of(new ClaimProblem.Busy())));
+    assertThat(state.claimAt(chunk(0, 0)).orElseThrow().flags().has(ClaimFlag.FRIENDS)).isFalse();
+    assertThat(state.claimAt(chunk(1, 0)).orElseThrow().flags().has(ClaimFlag.FRIENDS)).isFalse();
+
+    store.fail();
+    assertThat(saved).isCompletedExceptionally();
+    assertThat(state.claimAt(chunk(0, 0)).orElseThrow().flags().has(ClaimFlag.FRIENDS)).isFalse();
+    assertThat(state.claimAt(chunk(1, 0)).orElseThrow().flags().has(ClaimFlag.FRIENDS)).isFalse();
+    assertThat(service.isSettling()).isFalse();
+  }
+
+  @Test
   void savedFoundingsAndClaimsAreMilestonesButUndoneOnesAreNot() {
     var milestones = new ArrayList<TownMilestones.Milestone>();
     var _ = service.milestones().subscribe(milestones::add);

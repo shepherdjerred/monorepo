@@ -11,14 +11,17 @@ Stand in the chunk and use `/claim info` to check its current settings. Change o
 
 This example shows the camp that owns the chunk followed by its current flags. Your camp name and settings will differ.
 
-| Flag              | What turning it on allows                                         |
-| ----------------- | ----------------------------------------------------------------- |
-| `pvp`             | Players can fight each other.                                     |
-| `explosions`      | Explosions can affect the land.                                   |
-| `fire-spread`     | Fire can spread.                                                  |
-| `mob-griefing`    | Mobs can affect the land.                                         |
-| `public-build`    | Outsiders can build and open unlocked containers.                 |
-| `public-switches` | Outsiders can use doors and redstone controls.                    |
-| `public-entities` | Outsiders can use and harm protected entities, including animals. |
+| Flag              | What turning it on allows                                                                      |
+| ----------------- | ---------------------------------------------------------------------------------------------- |
+| `pvp`             | Players can fight each other.                                                                  |
+| `explosions`      | Explosions can affect the land.                                                                |
+| `fire-spread`     | Fire can spread.                                                                               |
+| `mob-griefing`    | Mobs can affect the land.                                                                      |
+| `public-build`    | Outsiders can build and open unlocked containers.                                              |
+| `public-switches` | Outsiders can use doors and redstone controls.                                                 |
+| `public-entities` | Outsiders can use and harm protected entities, including animals.                              |
+| `friends`         | Friends of the chunk's resident, or of the owner, can build, open containers and use switches. |
+
+Friends get the same access as a trusted player and nothing more: no teleporting to the land, no homes, and no harming animals. On a personal chunk the resident's friends count; everywhere else the owner's friends do. `/claim friends on` turns the flag on for every claim of your camp or town at once, and `/claim friends off` turns it off again. Remove the friendship with `/friend` and the access ends at once.
 
 To grant one outsider access without opening the chunk to everyone, use `/claim trust <player>`. Remove that access with `/claim untrust <player>`. Locks still apply; see [Managing locks](/homes/managing-locks/).
