@@ -2015,12 +2015,11 @@ the per-machine manifest are zstd-compressed and age-encrypted to
 `age1pq1…`) so the stored ciphertext resists harvest-now-decrypt-later;
 X25519 recipients are refused for new objects. Pull,
 `reencrypt` and manifest adoption read the hybrid identity
-(`BRIM_SYNC_AGE_HYBRID_IDENTITY`, `AGE-SECRET-KEY-PQ-1…`) and, only until
-`brim sync reencrypt` has rewritten every older X25519 object, the legacy
-`BRIM_SYNC_AGE_IDENTITY`. `reencrypt` walks the whole bucket, skips objects already
-hybrid-only, rewrites the rest only after proving the new object opens with the
-hybrid identity alone and yields identical bytes, and skips (and reports) any
-object its owner rewrote mid-run. `--dry-run` prints the recipient census
+(`BRIM_SYNC_AGE_IDENTITY`, `AGE-SECRET-KEY-PQ-1…`). To re-encrypt a legacy
+object, provide its X25519 identity in the same variable on a separate line.
+`reencrypt` walks the whole bucket, skips objects already hybrid-only, rewrites the rest only after proving
+the new object opens with the hybrid identity alone and yields identical bytes,
+and skips (and reports) any object its owner rewrote mid-run. `--dry-run` prints the recipient census
 without writing; rerun it after every machine runs a hybrid-aware toolkit.
 Object keys are opaque hashes. The manifest is the commit
 point and is written last, so a crash resumes from the last commit. A file
@@ -2190,7 +2189,7 @@ header values and root paths containing the same text are preserved.
 | `discord`                                                                                                                     | macOS Keychain / Windows DPAPI |
 | `scout ops` (`SCOUT_OPERATIONS_TOKEN_BETA`, `SCOUT_OPERATIONS_TOKEN_PROD`)                                                    | 1Password service account      |
 | `flags --machine` (`FLAGS_MACHINE_TOKEN`)                                                                                     | 1Password service account      |
-| `brim sync pull` (`BRIM_SYNC_AGE_HYBRID_IDENTITY`, `BRIM_SYNC_AGE_IDENTITY`)                                                  | 1Password service account      |
+| `brim sync pull` (`BRIM_SYNC_AGE_IDENTITY`)                                                                                   | 1Password service account      |
 | `brim sync` in broker mode (`BRIM_SYNC_S3_ACCESS_KEY_ID`, `BRIM_SYNC_S3_SECRET_ACCESS_KEY`)                                   | 1Password service account      |
 
 The registry in `src/lib/credential-registry.ts` owns the variable names and
