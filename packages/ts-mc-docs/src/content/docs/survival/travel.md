@@ -15,7 +15,7 @@ At your shelter, use `/sethome` to save a home and `/home` to return. Right-clic
 <div><storm-media data-manifest="/media/saved-homes/media.json"><figure><img alt="The saved-home list contains riverside, saved at the player&apos;s real position." src="/media/saved-homes/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Use /sethome riverside to save a location and /homes to list saved names.</figcaption></figure></storm-media></div>
 <p><a href="/media/saved-homes/annotated.webp" download>Download annotated image</a></p>
 
-Use `/spawn` to return to the windmill, `/back` to return to your previous location, or `/tpa <player>` to ask to visit another player. `/tpahere <player>` asks them to come to you; the other player must accept.
+Use `/spawn` to return to the windmill, `/back` to return to your previous location, or `/tpa <player>` to ask to visit another player. `/tpahere <player>` asks them to come to you; the other player must accept. Friends can also share homes (`/home share <name> on`) and skip the question for `/tpa` (`/friend settings tpa on`); see [friends commands](/commands/friends/).
 
 These commands have crystal prices and separate cooldowns. Run `/tpinfo` or `/tpinfo home` to see your current price, cooldown, and readiness. Random teleport is free for your first seven days, but its cooldown still applies. A failed or cancelled trip does not charge you. Walking, boats, mounts, and elytra are useful ways to explore between teleports.
 

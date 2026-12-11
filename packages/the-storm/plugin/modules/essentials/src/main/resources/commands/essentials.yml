@@ -70,12 +70,16 @@ commands:
     category: travel
     page: travel
     audience: player
-    summary: "Teleport to a saved home."
+    summary: "Visit your home or a friend's shared home."
     usage:
       - syntax: "/home"
         does: "Go to your default home."
       - syntax: "/home <name>"
         does: "Go to a named home."
+      - syntax: "/home share <name> <on|off>"
+        does: "Choose whether friends can visit a home."
+      - syntax: "/home <player> <name>"
+        does: "Visit a home shared by a friend."
 
   - name: sethome
     aliases: [createhome]
@@ -103,10 +107,12 @@ commands:
     category: travel
     page: travel
     audience: player
-    summary: "List all of your saved homes."
+    summary: "List your homes or a friend's shared homes."
     usage:
       - syntax: "/homes"
         does: "List your homes."
+      - syntax: "/homes <player>"
+        does: "List the homes a friend shared with you."
 
   - name: warp
     aliases: [warps]

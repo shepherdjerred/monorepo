@@ -71,6 +71,33 @@ public final class HomeRules {
         .orElseGet(() -> Result.err(new HomeError.Ambiguous(names)));
   }
 
+  /** Whether {@code name} may be shared; the respawn bed never is. */
+  public static boolean shareable(PlaceName name) {
+    return !name.equals(BED);
+  }
+
+  /**
+   * Finds the home a friend asked to visit among the owner's {@code shared} homes. Unlike {@link
+   * #resolve}, a name is always required: there is no default shared home.
+   */
+  public static Result<Home, HomeError> resolveShared(List<Home> shared, PlaceName requested) {
+    if (shared.isEmpty()) {
+      return Result.err(new HomeError.NoHomes());
+    }
+    return find(shared, requested)
+        .filter(home -> shareable(home.name()))
+        .<Result<Home, HomeError>>map(Result::ok)
+        .orElseGet(() ->
+            Result.err(
+                new HomeError.NotFound(
+                    requested,
+                    shared.stream()
+                        .map(Home::name)
+                        .filter(HomeRules::shareable)
+                        .sorted()
+                        .toList())));
+  }
+
   private static Optional<Home> find(List<Home> homes, PlaceName name) {
     return homes.stream().filter(home -> home.name().equals(name)).findFirst();
   }

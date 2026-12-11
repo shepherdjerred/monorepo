@@ -53,6 +53,27 @@ public final class JooqHomeStore implements HomeStore {
   }
 
   @Override
+  public CompletableFuture<Boolean> share(UUID player, PlaceName name, boolean shared) {
+    return write(dsl ->
+        dsl.update(ESSENTIALS_HOMES)
+                .set(ESSENTIALS_HOMES.SHARED, shared)
+                .where(ESSENTIALS_HOMES.PLAYER.eq(player.toString()))
+                .and(ESSENTIALS_HOMES.NAME.eq(name.value()))
+                .execute()
+            == 1);
+  }
+
+  @Override
+  public CompletableFuture<List<Home>> sharedHomes(UUID player) {
+    return read(dsl ->
+        dsl.selectFrom(ESSENTIALS_HOMES)
+            .where(ESSENTIALS_HOMES.PLAYER.eq(player.toString()))
+            .and(ESSENTIALS_HOMES.SHARED.isTrue())
+            .orderBy(ESSENTIALS_HOMES.NAME)
+            .fetch(JooqHomeStore::toHome));
+  }
+
+  @Override
   public CompletableFuture<Result<HomeRules.Change, HomeError>> set(
       UUID player, Home home, int limit) {
     return write(dsl -> {

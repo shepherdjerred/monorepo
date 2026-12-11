@@ -94,7 +94,7 @@ final class TeleportFlow implements TeleportTravel {
    * @param arrivals world-spawn squares where warmup is skipped
    * @param spawn the essentials spawn; nearby departures also skip warmup
    * @param newcomerSpawn the first-join arrival plaza; nearby departures also skip warmup
-   * @param visits one accepted tpa landing, so the move is not refused at the claim
+   * @param visits one accepted tpa or shared-home landing, so the move is not refused at the claim
    */
   record Services(
       TeleportPayments payments,
@@ -517,6 +517,29 @@ final class TeleportFlow implements TeleportTravel {
       release(ticket);
       return;
     }
+    var visit = ticket.visit();
+    if (visit.isEmpty()) {
+      quoteFinalPrice(ticket, safe.orElseThrow());
+      return;
+    }
+    next(
+        visit.orElseThrow().stillShared().get(),
+        ticket,
+        "rechecking a shared home",
+        stillShared -> {
+          if (!active(ticket) || !bothOnline(ticket)) {
+            release(ticket);
+          } else if (stillShared) {
+            quoteFinalPrice(ticket, safe.orElseThrow());
+          } else {
+            release(ticket);
+            Say.error(
+                ticket.payer(), Say.TELEPORT, "Teleport cancelled: that home is no longer shared.");
+          }
+        });
+  }
+
+  private void quoteFinalPrice(Ticket ticket, Location target) {
     next(
         check(ticket.payer(), ticket.kind()),
         ticket,
@@ -547,7 +570,7 @@ final class TeleportFlow implements TeleportTravel {
                         .charge(ticket.payer().getUniqueId(), ticket.kind(), checked.exemptions()),
                     ticket,
                     "charging a teleport",
-                    charged -> afterCharge(ticket, charged, safe.orElseThrow()));
+                    charged -> afterCharge(ticket, charged, target));
               }
             }
           }
@@ -567,6 +590,27 @@ final class TeleportFlow implements TeleportTravel {
   }
 
   private void deliver(Ticket ticket, @Nullable Charge payment, Location safe) {
+    var visit = ticket.visit();
+    if (visit.isPresent()) {
+      try {
+        runtime.onMain(
+            visit.orElseThrow().stillShared().get(),
+            "rechecking a shared home before arrival",
+            stillShared -> {
+              if (stillShared) deliverChecked(ticket, payment, safe);
+              else cancel(ticket, payment, "that home is no longer shared");
+            },
+            failure -> cancel(ticket, payment, "the shared home could not be checked"));
+      } catch (RuntimeException error) {
+        runtime.report("rechecking a shared home before arrival", error);
+        cancel(ticket, payment, "the shared home could not be checked");
+      }
+      return;
+    }
+    deliverChecked(ticket, payment, safe);
+  }
+
+  private void deliverChecked(Ticket ticket, @Nullable Charge payment, Location safe) {
     if (!active(ticket) || !bothOnline(ticket)) {
       abort(ticket, payment, "a player left");
       return;
@@ -577,7 +621,7 @@ final class TeleportFlow implements TeleportTravel {
     }
     var mover = ticket.mover();
     var left = Positions.of(mover);
-    if (ticket.kind() == TeleportKind.TPA) {
+    if (ticket.entersClaims()) {
       services.visits().allowNextPluginTeleport(mover.getUniqueId());
     }
     CompletableFuture<Boolean> arrival;
@@ -588,7 +632,7 @@ final class TeleportFlow implements TeleportTravel {
               ? landing.move().move(mover, safe)
               : this.arrival.move(mover, safe);
     } catch (RuntimeException e) {
-      if (ticket.kind() == TeleportKind.TPA) {
+      if (ticket.entersClaims()) {
         services.visits().consumePluginTeleport(mover.getUniqueId());
       }
       runtime.report("teleporting a player", e);
@@ -599,7 +643,7 @@ final class TeleportFlow implements TeleportTravel {
         arrival,
         "teleporting a player",
         moved -> {
-          if (ticket.kind() == TeleportKind.TPA && !Boolean.TRUE.equals(moved)) {
+          if (ticket.entersClaims() && !Boolean.TRUE.equals(moved)) {
             services.visits().consumePluginTeleport(mover.getUniqueId());
           }
           landed(ticket, payment, left, Boolean.TRUE.equals(moved));
@@ -776,7 +820,11 @@ final class TeleportFlow implements TeleportTravel {
     if (guard.isPresent() || !playerChosen(ticket.kind())) {
       return guard;
     }
-    if (ticket.kind() == TeleportKind.TPA) {
+    var visit = ticket.visit();
+    if (visit.isPresent() && !visit.orElseThrow().stillFriends().getAsBoolean()) {
+      return Optional.of(Component.text("that home is no longer shared with you."));
+    }
+    if (ticket.entersClaims()) {
       return Optional.empty();
     }
     return switch (services.protection().check(mover, ProtectedAction.TELEPORT_INTO, destination)) {

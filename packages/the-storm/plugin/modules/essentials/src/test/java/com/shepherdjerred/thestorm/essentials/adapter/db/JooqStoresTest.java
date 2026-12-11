@@ -91,6 +91,47 @@ final class JooqStoresTest {
   }
 
   @Test
+  void aHomeIsPrivateUntilItsOwnerSharesIt() {
+    var store = new JooqHomeStore(database);
+    store.set(ALICE, home("base", 9), 3).join();
+    store.set(ALICE, home("farm", 10), 3).join();
+    assertThat(store.sharedHomes(ALICE).join()).isEmpty();
+
+    assertThat(store.share(ALICE, new PlaceName("farm"), true).join()).isTrue();
+    assertThat(store.sharedHomes(ALICE).join()).containsExactly(home("farm", 10));
+    assertThat(store.sharedHomes(BOB).join()).isEmpty();
+    assertThat(store.homes(ALICE).join()).containsExactly(home("base", 9), home("farm", 10));
+
+    assertThat(store.share(ALICE, new PlaceName("farm"), false).join()).isTrue();
+    assertThat(store.sharedHomes(ALICE).join()).isEmpty();
+  }
+
+  @Test
+  void sharingAHomeThatDoesNotExistChangesNothing() {
+    var store = new JooqHomeStore(database);
+    store.set(BOB, home("base", 9), 3).join();
+    assertThat(store.share(ALICE, new PlaceName("base"), true).join()).isFalse();
+    assertThat(store.sharedHomes(BOB).join()).isEmpty();
+  }
+
+  @Test
+  void movingOrRenamingASharedHomeKeepsItSharedAndDeletingForgetsIt() {
+    var store = new JooqHomeStore(database);
+    store.set(ALICE, home("base", 9), 3).join();
+    store.share(ALICE, new PlaceName("base"), true).join();
+
+    store.set(ALICE, home("base", 20), 3).join();
+    assertThat(store.sharedHomes(ALICE).join()).containsExactly(home("base", 20));
+
+    assertThat(store.rename(ALICE, new PlaceName("base"), new PlaceName("castle")).join()).isTrue();
+    assertThat(store.sharedHomes(ALICE).join()).containsExactly(home("castle", 20));
+
+    assertThat(store.delete(ALICE, new PlaceName("castle")).join()).isTrue();
+    store.set(ALICE, home("castle", 30), 3).join();
+    assertThat(store.sharedHomes(ALICE).join()).isEmpty();
+  }
+
+  @Test
   void migratingTwiceIsHarmless() {
     database.migrate("essentials", JooqStoresTest.class.getClassLoader());
   }

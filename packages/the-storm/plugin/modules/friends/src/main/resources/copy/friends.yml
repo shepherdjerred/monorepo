@@ -42,11 +42,11 @@ presence:
   offline: "{player} went offline."
 
 settings:
-  show: "Friends online notices: {notify}. Future friend /tpa preference: {tpa}."
+  show: "Friends online notices: {notify}. Accept friends' /tpa without asking: {tpa}."
   notify_on: "You will hear when friends come online or go offline."
   notify_off: "You will no longer hear when friends come online or go offline."
-  tpa_on: "Friend /tpa preference saved as on for a future update."
-  tpa_off: "Friend /tpa preference saved as off for a future update."
+  tpa_on: "Friends' /tpa requests to you are now accepted without asking."
+  tpa_off: "Friends' /tpa requests to you now ask you first."
   state_on: "on"
   state_off: "off"
 
