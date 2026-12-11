@@ -86,7 +86,10 @@ function candidate(id = "first", pin = target(id)): RankedRenovateUpdate {
   };
 }
 
-function sandboxRepo(manifest = baseManifest) {
+function sandboxRepo(
+  manifest = baseManifest,
+  rootManifest?: typeof baseManifest,
+) {
   const verification: string[] = [];
   return {
     verification,
@@ -98,10 +101,18 @@ function sandboxRepo(manifest = baseManifest) {
           createPath: true,
         });
         await Bun.write(`${repoDir}/bun.lock`, "base-lock\n");
+        const files = [samplePath, "bun.lock"];
+        if (rootManifest !== undefined) {
+          await Bun.write(
+            `${repoDir}/package.json`,
+            JSON.stringify(rootManifest),
+          );
+          files.push("package.json");
+        }
         await runCommand(["git", "init", "--initial-branch=main"], {
           cwd: repoDir,
         });
-        await runCommand(["git", "add", "--", samplePath, "bun.lock"], {
+        await runCommand(["git", "add", "--", ...files], {
           cwd: repoDir,
         });
         await runCommand(
@@ -486,6 +497,51 @@ describe("Renovate independent verification", () => {
 });
 
 describe("Renovate proposal canary input", () => {
+  test("loads only the requested eligible candidate from the stored ranking", async () => {
+    const earlier = { ...candidate(), id: "a".repeat(64) };
+    const requested = { ...candidate("second"), id: "b".repeat(64) };
+    const summary = { packageName: "second", state: "complete" };
+    mockProposalRanking([earlier, requested]);
+    proposalReads.readEnrichment.mockResolvedValueOnce({
+      [earlier.id]: [{ packageName: "first", state: "complete" }],
+      [requested.id]: [summary],
+    });
+
+    await expect(
+      renovateAutomationActivities.loadRenovateProposalCanary(requested.id),
+    ).resolves.toEqual({
+      candidates: [requested],
+      rankedBaseSha: "a".repeat(40),
+      enrichmentByCandidate: { [requested.id]: [summary] },
+    });
+  });
+
+  test.each([
+    { label: "absent", requestedId: "c".repeat(64) },
+    { label: "ineligible", requestedId: "b".repeat(64) },
+  ])(
+    "rejects an $label requested candidate before loading optional summaries",
+    async ({ requestedId }) => {
+      const eligible = { ...candidate(), id: "a".repeat(64) };
+      const ineligible = {
+        ...candidate("second"),
+        id: "b".repeat(64),
+        needed: false,
+      };
+      mockProposalRanking([eligible, ineligible]);
+      const previousReads = proposalReads.readEnrichment.mock.calls.length;
+
+      await expect(
+        renovateAutomationActivities.loadRenovateProposalCanary(requestedId),
+      ).rejects.toMatchObject({
+        message:
+          "The requested candidate is unavailable for Renovate proposal verification.",
+        nonRetryable: true,
+      });
+      expect(proposalReads.readEnrichment).toHaveBeenCalledTimes(previousReads);
+    },
+  );
+
   test("offers up to twelve usable pins after stale candidates even if release-note storage fails", async () => {
     const ids = Array.from({ length: 13 }, (_, index) =>
       String(index).padStart(2, "0"),
@@ -606,8 +662,51 @@ test.skipIf(process.platform === "win32")(
   },
 );
 
-describe("Renovate bundle executor", () => {
-  test("checks the exact staged proposal before offline verification with a read-only Git index", async ({
+describe("Renovate bundle admission", () => {
+  test.each([
+    { reservedPaths: [], status: "oversized", reason: "monorepo-wide run" },
+    { reservedPaths: ["package.json"], status: "reserved", reason: "open PR" },
+  ])(
+    "reports the root update as $status and verifies the package-local Bun update",
+    async ({ reservedPaths, status, reason }) => {
+      const root = candidate("root", { ...target(), filePath: "package.json" });
+      const local = candidate();
+      const { deps, verification } = sandboxRepo(baseManifest, {
+        ...baseManifest,
+        name: "root",
+      });
+      const publish = vi.fn(() =>
+        Promise.resolve({ status: "queued" as const, reason: "CI busy" }),
+      );
+      const result = await executeRenovateBundle(
+        { candidates: [root, local], reservedPaths },
+        publish,
+        {
+          ...deps,
+          runBundleTurn: ({ repoDir, prompt }) => {
+            const offered: unknown = JSON.parse(
+              prompt.slice(prompt.lastIndexOf("\n\n") + 2),
+            );
+            expect(offered).toEqual([{ ...local, releaseNoteSummaries: [] }]);
+            return editPins(repoDir, [local.id]);
+          },
+        },
+      );
+
+      expect(result.candidateIds).toEqual([local.id]);
+      expect(result.dispositions).toEqual([
+        { id: root.id, status, reason: expect.stringContaining(reason) },
+      ]);
+      expect(publish).toHaveBeenCalledTimes(1);
+      expect(verification).toContain(
+        "bunx --no-install turbo run build typecheck test lint test:extended --filter=...[HEAD] --continue",
+      );
+    },
+  );
+});
+
+describe("Renovate offline verification", () => {
+  test("checks the exact proposal with a read-only index and different Git abbreviations", async ({
     onTestFinished,
   }) => {
     const { deps, verification } = sandboxRepo();
@@ -615,6 +714,9 @@ describe("Renovate bundle executor", () => {
     onTestFinished(workspace.cleanup);
     const { repoDir, tempDir } = workspace;
     await deps.cloneRepo(repoDir);
+    await runCommand(["git", "config", "--local", "core.abbrev", "10"], {
+      cwd: repoDir,
+    });
     const baseSha = await runCommand(["git", "rev-parse", "HEAD"], {
       cwd: repoDir,
     });
@@ -629,6 +731,12 @@ describe("Renovate bundle executor", () => {
       commandRunner: deps.commandRunner,
     };
     const expected = await inspectProposedRenovateBundle(input);
+    expect(expected.patch).toMatch(
+      /^index [a-f0-9]{40}\.\.[a-f0-9]{40} 100644$/mu,
+    );
+    await runCommand(["git", "config", "--local", "core.abbrev", "8"], {
+      cwd: repoDir,
+    });
     const offlineInput = {
       ...input,
       expected,
@@ -654,8 +762,13 @@ describe("Renovate bundle executor", () => {
     expect(verification[0]).toBe(
       "bun install --frozen-lockfile --ignore-scripts --offline",
     );
+    expect(verification).toContain(
+      "bunx --no-install turbo run build typecheck test lint test:extended --filter=...[HEAD] --continue --env-mode=loose --concurrency=1",
+    );
   });
+});
 
+describe("Renovate bundle executor", () => {
   test("prepares an isolated proposal without executing affected build or test commands", async () => {
     const { deps, verification } = sandboxRepo();
     const { bundle, result } = await proposeRenovateBundle(

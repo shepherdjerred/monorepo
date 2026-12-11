@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { Client, Connection, ScheduleNotFoundError } from "@temporalio/client";
 import { ScoutScheduleOwnershipMemoSchema } from "@scout-for-lol/temporal";
+import { z } from "zod/v4";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import {
   enqueueReportScheduleDeletion,
@@ -21,6 +22,9 @@ import {
 } from "#src/testing/test-ids.ts";
 
 const { prisma } = createTestDatabase("report-schedule-real-server");
+const MiseTemporalPinSchema = z.object({
+  tools: z.object({ "aqua:temporalio/cli": z.string() }),
+});
 let server: ReturnType<typeof Bun.spawn> | undefined;
 let connection: Connection | undefined;
 let client: Client | undefined;
@@ -47,7 +51,26 @@ async function unusedPort(): Promise<number> {
   return port;
 }
 
-beforeAll(async () => {
+async function resolveTemporalExecutable(): Promise<string> {
+  const preinstalled = Bun.env["CI_PREINSTALLED_TEMPORAL"];
+  if (preinstalled !== undefined) {
+    if (!path.isAbsolute(preinstalled))
+      throw new Error("CI_PREINSTALLED_TEMPORAL must be an absolute path");
+    const config = new URL("../../../../../../../.mise.toml", import.meta.url);
+    const pin = MiseTemporalPinSchema.parse(
+      Bun.TOML.parse(await Bun.file(config).text()),
+    ).tools["aqua:temporalio/cli"];
+    const result = Bun.spawnSync([preinstalled, "--version"], {
+      stdout: "pipe",
+      stderr: "inherit",
+    });
+    const version = /^temporal version (\S+)/u.exec(
+      result.stdout.toString(),
+    )?.[1];
+    if (result.exitCode !== 0 || version !== pin)
+      throw new Error(`CI_PREINSTALLED_TEMPORAL must be Temporal CLI ${pin}`);
+    return preinstalled;
+  }
   const executableResult = Bun.spawnSync(["mise", "which", "temporal"], {
     stdout: "pipe",
     stderr: "inherit",
@@ -55,7 +78,11 @@ beforeAll(async () => {
   if (executableResult.exitCode !== 0) {
     throw new Error("mise could not resolve the pinned Temporal CLI");
   }
-  const executable = executableResult.stdout.toString().trim();
+  return executableResult.stdout.toString().trim();
+}
+
+beforeAll(async () => {
+  const executable = await resolveTemporalExecutable();
   const port = await unusedPort();
   directory = await mkdtemp(path.join(tmpdir(), "scout-report-schedules-"));
   server = Bun.spawn(

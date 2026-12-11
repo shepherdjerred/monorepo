@@ -21,7 +21,6 @@ import {
   parseAgentChoice,
   type BundleEnrichment,
 } from "./bundle-choice.ts";
-import { expectedPinFile, targetsByFile } from "./bundle-pins.ts";
 import { hasManualOnlyTarget } from "./manual-only.ts";
 import {
   canBundleTogether,
@@ -30,8 +29,9 @@ import {
 } from "./bundle-policy.ts";
 import {
   inspectProposedRenovateBundle,
-  readCommittedPinFile,
+  unrecognizedPin,
   verifyPreparedRenovateBundle,
+  type BundleRepository,
   type PreparedBundleEvidence,
   type ProposedBundleEvidence,
 } from "./bundle-verify.ts";
@@ -167,14 +167,21 @@ async function checkRankingPolicy(
 async function collectOfferedCandidates(input: {
   candidatePool: readonly RankedRenovateUpdate[];
   reservedPaths: ReadonlySet<string>;
-  repo: Parameters<typeof readCommittedPinFile>[0];
+  repo: BundleRepository;
   which: (command: string) => string | null;
   dispositions: RenovateBundleDisposition[];
 }): Promise<RankedRenovateUpdate[]> {
   const offered: RankedRenovateUpdate[] = [];
   const committedFiles = new Map<string, Promise<string>>();
   for (const candidate of input.candidatePool) {
-    if (offered.some((other) => !canBundleTogether(other, candidate))) continue;
+    const changesRootManifest = candidate.targets.some(
+      ({ filePath }) => filePath === "package.json",
+    );
+    if (
+      !changesRootManifest &&
+      offered.some((other) => !canBundleTogether(other, candidate))
+    )
+      continue;
     const reserved = candidateReservedPaths(candidate, input.repo.trackedPaths);
     if ([...reserved].some((path) => input.reservedPaths.has(path))) {
       input.dispositions.push({
@@ -182,6 +189,15 @@ async function collectOfferedCandidates(input: {
         status: "reserved",
         reason:
           "An open PR already touches a dependency file or lockfile required by this update.",
+      });
+      continue;
+    }
+    if (changesRootManifest) {
+      input.dispositions.push({
+        id: candidate.id,
+        status: "oversized",
+        reason:
+          "A repository-root package.json change requires a monorepo-wide run outside the isolated verifier budget.",
       });
       continue;
     }
@@ -217,24 +233,6 @@ async function collectOfferedCandidates(input: {
     if (offered.length === MAX_OFFERED_CANDIDATES) break;
   }
   return offered;
-}
-
-async function unrecognizedPin(
-  candidate: RankedRenovateUpdate,
-  repo: Parameters<typeof readCommittedPinFile>[0],
-  committedFiles: Map<string, Promise<string>>,
-): Promise<string | undefined> {
-  for (const [file, fileTargets] of targetsByFile(candidate.targets)) {
-    if (!repo.trackedPaths.has(file)) return file;
-    let content = committedFiles.get(file);
-    if (content === undefined) {
-      content = readCommittedPinFile(repo, file);
-      committedFiles.set(file, content);
-    }
-    if (expectedPinFile(file, await content, fileTargets) === undefined)
-      return file;
-  }
-  return undefined;
 }
 
 async function tryBundle<E extends ProposedBundleEvidence>(

@@ -150,7 +150,7 @@ function fixedVolumes() {
   const items = "v.configMap.items";
   const file = cel(RENOVATE_VERIFICATION_REQUEST_FILE);
   const configMap = `(v.name == 'request' && has(v.configMap) && v.configMap.name == variables.jobName && ${absentOrFalse("v.configMap.optional")} && (!has(v.configMap.defaultMode) || v.configMap.defaultMode == 420) && (${absentOrEmpty(items)} || (size(${items}) == 1 && ${items}.all(i, i.key == ${file} && i.path == ${file} && (!has(i.mode) || i.mode == 420)))))`;
-  return `size(variables.pod.volumes) == 4 && variables.pod.volumes.all(v, ${[configMap, ...emptyDirs].join(" || ")})`;
+  return `size(variables.pod.volumes) == ${String(emptyDirs.length + 1)} && variables.pod.volumes.all(v, ${[configMap, ...emptyDirs].join(" || ")})`;
 }
 
 function fixedPod() {
