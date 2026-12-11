@@ -1,7 +1,7 @@
 package com.shepherdjerred.thestorm.towns.adapter.paper;
 
-import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.towns.domain.area.AreaMessageMode;
 import io.papermc.paper.command.brigadier.CommandSourceStack;

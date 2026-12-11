@@ -8,7 +8,7 @@ commands:
     summary: "View or buy progression track levels."
     usage:
       - syntax: "/perks"
-        does: "Open the perks menu to view tracks, levels, and upgrade prices."
+        does: "Open the perks menu to inspect levels and confirm upgrades."
       - syntax: "/perks text"
         does: "Show the track overview in chat."
       - syntax: "/perks info <track>"
