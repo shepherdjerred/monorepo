@@ -31,22 +31,22 @@ public final class CatalogTrades {
   private final Map<String, Catalog> catalogs;
   private final ChestShops.Wiring wiring;
   private final DailyUsage usage;
-  private final int maxLots;
-  private final ActiveSeasons seasons;
+  private final Limits limits;
+
+  /**
+   * @param maxLots the most trades one purchase may bundle
+   * @param seasons which seasonal events are running, for seasonal catalogs
+   */
+  public record Limits(int maxLots, ActiveSeasons seasons) {}
 
   /**
    * @param catalogs the validated catalogs, in menu order
    * @param wiring the shared collaborators
    * @param usage today's counts per player, for the daily limits
-   * @param maxLots the most trades one purchase may bundle
-   * @param seasons which seasonal events are running, for seasonal catalogs
+   * @param limits purchase and availability limits
    */
   public CatalogTrades(
-      List<Catalog> catalogs,
-      ChestShops.Wiring wiring,
-      DailyUsage usage,
-      int maxLots,
-      ActiveSeasons seasons) {
+      List<Catalog> catalogs, ChestShops.Wiring wiring, DailyUsage usage, Limits limits) {
     var byId = new LinkedHashMap<String, Catalog>();
     for (var catalog : catalogs) {
       if (byId.putIfAbsent(catalog.id(), catalog) != null) {
@@ -56,8 +56,7 @@ public final class CatalogTrades {
     this.catalogs = byId;
     this.wiring = wiring;
     this.usage = usage;
-    this.maxLots = maxLots;
-    this.seasons = seasons;
+    this.limits = limits;
   }
 
   /**
@@ -87,12 +86,12 @@ public final class CatalogTrades {
   }
 
   public int maxLots() {
-    return maxLots;
+    return limits.maxLots();
   }
 
   /** Whether {@code catalog} is open now: always, or while its seasonal event runs. */
   public boolean open(Catalog catalog) {
-    return catalog.season().map(seasons::isActive).orElse(true);
+    return catalog.season().map(limits.seasons()::isActive).orElse(true);
   }
 
   /** Every seasonal event a catalog waits for. */
@@ -117,8 +116,8 @@ public final class CatalogTrades {
 
   /** Trades {@code order.lots()} lots with the catalog. */
   public CompletableFuture<TradeOutcome> trade(Order order) {
-    if (order.lots() < 1 || order.lots() > maxLots) {
-      throw new IllegalArgumentException("lots must be 1.." + maxLots + ": " + order.lots());
+    if (order.lots() < 1 || order.lots() > maxLots()) {
+      throw new IllegalArgumentException("lots must be 1.." + maxLots() + ": " + order.lots());
     }
     if (!open(order.catalog())) {
       return completedFuture(

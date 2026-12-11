@@ -78,10 +78,16 @@ final class NpcsPaperTest {
   }
 
   private String npc(String id, String name, double x, String dialogue) {
-    return seasonalNpc(id, name, x, dialogue, "always");
+    return npc(new NpcContent(id, name, x, dialogue), "always");
   }
 
-  private String seasonalNpc(String id, String name, double x, String dialogue, String when) {
+  private record NpcContent(String id, String name, double x, String dialogue) {}
+
+  private String vigilKeeper(String event) {
+    return npc(new NpcContent("keeper", "Vigil Keeper", 3.5, "none"), "season:" + event);
+  }
+
+  private String npc(NpcContent npc, String when) {
     return """
       %s:
         name: "%s"
@@ -96,7 +102,7 @@ final class NpcsPaperTest {
         trainer: none
         activeWhen: %s
     """
-        .formatted(id, name, worldKey(), x, dialogue, when);
+        .formatted(npc.id(), npc.name(), worldKey(), npc.x(), npc.dialogue(), when);
   }
 
   private void writeContent(String npcs) throws IOException {
@@ -205,9 +211,7 @@ final class NpcsPaperTest {
 
   @Test
   void aSeasonalNpcIsInTheWorldOnlyWhileItsEventRuns() throws IOException {
-    writeContent(
-        npc("nat", "Nat", 0.5, "hello")
-            + seasonalNpc("keeper", "Vigil Keeper", 3.5, "none", "season:winter_vigil"));
+    writeContent(npc("nat", "Nat", 0.5, "hello") + vigilKeeper("winter_vigil"));
     enable();
     assertThat(present("nat")).isTrue();
     assertThat(present("keeper")).isFalse();
@@ -227,7 +231,7 @@ final class NpcsPaperTest {
 
   @Test
   void aSeasonalNpcLoadedWithItsChunkOutOfSeasonIsRemoved() throws IOException {
-    writeContent(seasonalNpc("keeper", "Vigil Keeper", 3.5, "none", "season:winter_vigil"));
+    writeContent(vigilKeeper("winter_vigil"));
     enable();
     seasons().register(new Calendar());
     var stray = spawnTagged("keeper", 3.5);
@@ -240,7 +244,7 @@ final class NpcsPaperTest {
 
   @Test
   void npcContentNamingAnUnknownSeasonFailsLoudly() throws IOException {
-    writeContent(seasonalNpc("keeper", "Vigil Keeper", 3.5, "none", "season:winter_vigl"));
+    writeContent(vigilKeeper("winter_vigl"));
     enable();
     assertThatThrownBy(() -> seasons().register(new Calendar()))
         .isInstanceOf(IllegalStateException.class)
@@ -252,7 +256,7 @@ final class NpcsPaperTest {
     server.dispatchCommand(admin, "stormnpc reload");
     server.getScheduler().performTicks(2);
     seasons().register(new Calendar());
-    writeContent(seasonalNpc("keeper", "Vigil Keeper", 3.5, "none", "season:winter_vigl"));
+    writeContent(vigilKeeper("winter_vigl"));
     messages(admin);
     server.dispatchCommand(admin, "stormnpc reload");
     server.getScheduler().performTicks(2);
