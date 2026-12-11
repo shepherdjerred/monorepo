@@ -17,6 +17,7 @@ export const WorkerRoleSchema = z.enum([
   "media-network",
   "media-files",
   "repo",
+  "renovate-proposal",
   "reports",
   "promotion",
   "scout",

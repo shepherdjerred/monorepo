@@ -3,8 +3,10 @@ import { describe, expect, test, vi } from "vitest";
 import {
   isRenovateUpdateEligible,
   type RankedRenovateUpdate,
+  type RenovateRankingSnapshot,
   type RenovateTarget,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
+import type * as enrichmentStore from "#activities/ops/renovate-delta/s3-cache.ts";
 import { createScratchWorkspace } from "#activities/remediation/codex-pr-remediation-git.ts";
 import { runCommand } from "#activities/scout/scout-season-refresh-git.ts";
 import { actualPinFile, expectedPinFile } from "./bundle-pins.ts";
@@ -14,8 +16,27 @@ import { sandboxBundleVerification } from "./bundle-sandbox.ts";
 import { missingVerification, readBundleDiff } from "./bundle-verify.ts";
 import {
   executeRenovateBundle,
+  proposeRenovateBundle,
   type VerifiedRenovateBundle,
 } from "./bundle.ts";
+import { renovateAutomationActivities } from "./index.ts";
+
+const proposalReads = vi.hoisted(() => ({
+  readRanking: vi.fn(),
+  readDispatch: vi.fn(),
+  readEnrichment: vi.fn(),
+}));
+
+vi.mock("./store.ts", () => ({
+  createRenovateStore: () => proposalReads,
+}));
+vi.mock(
+  "#activities/ops/renovate-delta/s3-cache.ts",
+  async (importOriginal) => ({
+    ...(await importOriginal<typeof enrichmentStore>()),
+    readLatestRenovateEnrichment: proposalReads.readEnrichment,
+  }),
+);
 
 const samplePath = "packages/sample/package.json";
 const baseManifest = {
@@ -59,7 +80,7 @@ function candidate(id = "first", pin = target(id)): RankedRenovateUpdate {
   };
 }
 
-function sandboxRepo() {
+function sandboxRepo(manifest = baseManifest) {
   const verification: string[] = [];
   return {
     verification,
@@ -67,11 +88,9 @@ function sandboxRepo() {
       which: () => "tool-present",
       now: () => Date.parse("2026-08-02T00:00:00.000Z"),
       cloneRepo: async (repoDir: string) => {
-        await Bun.write(
-          `${repoDir}/${samplePath}`,
-          JSON.stringify(baseManifest),
-          { createPath: true },
-        );
+        await Bun.write(`${repoDir}/${samplePath}`, JSON.stringify(manifest), {
+          createPath: true,
+        });
         await Bun.write(`${repoDir}/bun.lock`, "base-lock\n");
         await runCommand(["git", "init", "--initial-branch=main"], {
           cwd: repoDir,
@@ -109,17 +128,35 @@ function sandboxRepo() {
 async function editPins(
   repoDir: string,
   included: readonly string[],
+  manifest = baseManifest,
 ): Promise<string> {
   const dependencies = {
-    ...baseManifest.dependencies,
+    ...manifest.dependencies,
     ...Object.fromEntries(included.map((name) => [name, "^2.0.0"])),
   };
   await Bun.write(
     `${repoDir}/${samplePath}`,
-    JSON.stringify({ ...baseManifest, dependencies }),
+    JSON.stringify({ ...manifest, dependencies }),
   );
   await Bun.write(`${repoDir}/bun.lock`, "verified-lock\n");
   return JSON.stringify({ included, oversized: [] });
+}
+
+function mockProposalRanking(
+  candidates: RankedRenovateUpdate[],
+  baseSha = "a".repeat(40),
+) {
+  const snapshot: RenovateRankingSnapshot = {
+    scannedAt: new Date().toISOString(),
+    baseSha,
+    coverage: "complete",
+    warnings: [],
+    candidates,
+  };
+  proposalReads.readRanking.mockResolvedValueOnce(snapshot);
+  proposalReads.readDispatch.mockResolvedValueOnce({
+    value: { dispositions: {}, publications: {} },
+  });
 }
 
 describe("Renovate exact bundle pins", () => {
@@ -442,7 +479,110 @@ describe("Renovate independent verification", () => {
   );
 });
 
+describe("Renovate proposal canary input", () => {
+  test("offers up to twelve usable pins after stale candidates even if release-note storage fails", async () => {
+    const ids = Array.from({ length: 13 }, (_, index) =>
+      String(index).padStart(2, "0"),
+    );
+    const stale = ids.map((id) => candidate(`stale-${id}`));
+    const usable = ids.map((id) => candidate(`usable-${id}`));
+    const manifest = {
+      ...baseManifest,
+      dependencies: {
+        ...baseManifest.dependencies,
+        ...Object.fromEntries(usable.map(({ id }) => [id, "^1.0.0"])),
+      },
+    };
+    const { deps } = sandboxRepo(manifest);
+    const workspace = await createScratchWorkspace("renovate-proposal-test");
+    try {
+      await deps.cloneRepo(workspace.repoDir);
+      const baseSha = await runCommand(["git", "rev-parse", "HEAD"], {
+        cwd: workspace.repoDir,
+      });
+      mockProposalRanking([...stale, ...usable], baseSha);
+      proposalReads.readEnrichment.mockRejectedValueOnce(
+        new Error("S3 timeout"),
+      );
+      const input =
+        await renovateAutomationActivities.loadRenovateProposalCanary();
+      expect(input?.enrichmentByCandidate).toEqual({});
+      if (input === undefined) throw new Error("Missing proposal input");
+
+      const runBundleTurn = vi.fn(
+        async ({ repoDir, prompt }: { repoDir: string; prompt: string }) => {
+          const offered: unknown = JSON.parse(
+            prompt.slice(prompt.lastIndexOf("\n\n") + 2),
+          );
+          expect(offered).toEqual(
+            usable
+              .slice(0, 12)
+              .map((entry) => ({ ...entry, releaseNoteSummaries: [] })),
+          );
+          return await editPins(repoDir, ["usable-00"], manifest);
+        },
+      );
+      const { result } = await proposeRenovateBundle(input, {
+        ...deps,
+        createWorkspace: () => Promise.resolve(workspace),
+        cloneRepo: () => Promise.resolve(),
+        runBundleTurn,
+      });
+      expect(runBundleTurn).toHaveBeenCalledTimes(1);
+      expect(result.candidateIds).toEqual(["usable-00"]);
+      expect(result.dispositions.map(({ id, status }) => [id, status])).toEqual(
+        stale.map(({ id }) => [id, "stale"]),
+      );
+    } finally {
+      await workspace.cleanup();
+    }
+  });
+
+  test("keeps later usable summaries when earlier optional evidence exceeds its budget", async () => {
+    const candidates = [candidate("first"), candidate("second")];
+    mockProposalRanking(candidates);
+    const summary = { packageName: "second", state: "complete" };
+    proposalReads.readEnrichment.mockResolvedValueOnce({
+      first: [{ packageName: "é".repeat(70_000), state: "complete" }],
+      second: [summary],
+    });
+
+    await expect(
+      renovateAutomationActivities.loadRenovateProposalCanary(),
+    ).resolves.toEqual({
+      candidates,
+      rankedBaseSha: "a".repeat(40),
+      enrichmentByCandidate: { second: [summary] },
+    });
+  });
+
+  test("rejects an oversized required candidate pool before reading optional summaries", async () => {
+    mockProposalRanking([{ ...candidate(), rationale: "é".repeat(1_050_000) }]);
+    const previousReads = proposalReads.readEnrichment.mock.calls.length;
+    await expect(
+      renovateAutomationActivities.loadRenovateProposalCanary(),
+    ).rejects.toThrow("Temporal payload budget");
+    expect(proposalReads.readEnrichment).toHaveBeenCalledTimes(previousReads);
+  });
+});
+
 describe("Renovate bundle executor", () => {
+  test("prepares an isolated proposal without executing affected build or test commands", async () => {
+    const { deps, verification } = sandboxRepo();
+    const { bundle, result } = await proposeRenovateBundle(
+      { candidates: [candidate()] },
+      {
+        ...deps,
+        runBundleTurn: ({ repoDir }) => editPins(repoDir, ["first"]),
+      },
+    );
+    expect(result.candidateIds).toEqual(["first"]);
+    expect(result.publication).toBeUndefined();
+    expect(bundle?.changedFiles).toEqual(["bun.lock", samplePath]);
+    expect(bundle?.patch).toContain('"first":"^2.0.0"');
+    expect(bundle).not.toHaveProperty("verificationSummary");
+    expect(verification).toEqual([]);
+  });
   test("refuses a direct bundle request containing a XenForo target", async () => {
     const xenforo = candidate("xenforo", {
       ...target("xenforo"),

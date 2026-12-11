@@ -343,7 +343,7 @@ describe("Temporal release budgets", () => {
     const deployments = workerResources.filter(
       (resource) => resource.kind === "Deployment",
     );
-    expect(deployments.length).toBe(13);
+    expect(deployments.length).toBe(14);
     const selectors = new Map<string, string>();
     for (const deployment of deployments) {
       const spec = z
@@ -374,6 +374,9 @@ describe("Temporal release budgets", () => {
     );
     expect(selectors.get("temporal-temporal-streambot-worker")).toBe(
       "temporal-temporal-streambot-worker-c86f4f27",
+    );
+    expect(selectors.get("temporal-temporal-renovate-proposal-worker")).toBe(
+      "temporal-temporal-renovate-proposal-worker-c8c03889",
     );
   });
 });

@@ -44,12 +44,22 @@ type BundleRepository = {
 
 type VerificationCommand = { args: string[]; cwd: string };
 
-export type PreparedBundleEvidence = {
+export type ProposedBundleEvidence = {
   changedFiles: string[];
-  verificationSummary: string;
   demo: string;
   patch: string;
   diffSha256: string;
+};
+
+export type PreparedBundleEvidence = ProposedBundleEvidence & {
+  verificationSummary: string;
+};
+
+type BundleVerificationInput = BundleRepository & {
+  tempDir: string;
+  candidates: readonly RankedRenovateUpdate[];
+  reservedPaths: ReadonlySet<string>;
+  verificationSandbox: boolean;
 };
 
 export async function readCommittedPinFile(
@@ -369,14 +379,7 @@ export async function readBundleDiff(
   );
 }
 
-export async function verifyPreparedRenovateBundle(
-  input: BundleRepository & {
-    tempDir: string;
-    candidates: readonly RankedRenovateUpdate[];
-    reservedPaths: ReadonlySet<string>;
-    verificationSandbox: boolean;
-  },
-): Promise<PreparedBundleEvidence> {
+async function checkProposedChanges(input: BundleVerificationInput) {
   const targets = input.candidates.flatMap((candidate) => candidate.targets);
   const allowedFiles = new Set(
     input.candidates.flatMap((candidate) => [
@@ -395,11 +398,45 @@ export async function verifyPreparedRenovateBundle(
     input.reservedPaths,
   );
   await assertExactTargets(input, targets, changedFiles);
-  const beforeChecks = await readBundleDiff(
+  const patch = await readBundleDiff(
     input.repoDir,
     changedFiles,
     input.commandRunner,
   );
+  if (patch.length === 0)
+    throw new Error("The proposed dependency diff is empty.");
+  return { allowedFiles, sourceRoots, targets, changedFiles, patch };
+}
+
+function proposalEvidence(
+  targets: RenovateTarget[],
+  changedFiles: string[],
+  patch: string,
+): ProposedBundleEvidence {
+  return {
+    changedFiles,
+    demo: verifiedPinTable(targets),
+    patch,
+    diffSha256: new Bun.CryptoHasher("sha256").update(patch).digest("hex"),
+  };
+}
+
+export async function inspectProposedRenovateBundle(
+  input: BundleVerificationInput,
+): Promise<ProposedBundleEvidence> {
+  const { targets, changedFiles, patch } = await checkProposedChanges(input);
+  return proposalEvidence(targets, changedFiles, patch);
+}
+
+export async function verifyPreparedRenovateBundle(
+  input: BundleVerificationInput,
+): Promise<PreparedBundleEvidence> {
+  const {
+    allowedFiles,
+    sourceRoots,
+    targets,
+    patch: beforeChecks,
+  } = await checkProposedChanges(input);
   await cleanIgnoredAgentArtifacts(input);
   const lanes = new Set(
     input.candidates.flatMap((candidate) => [...bundleLanes(candidate)]),
@@ -445,17 +482,14 @@ export async function verifyPreparedRenovateBundle(
     verifiedFiles,
     input.commandRunner,
   );
-  if (patch !== beforeChecks || patch.length === 0)
+  if (patch !== beforeChecks)
     throw new Error("Verification changed the prepared dependency diff.");
   return {
-    changedFiles: verifiedFiles,
+    ...proposalEvidence(targets, verifiedFiles, patch),
     verificationSummary: [
       "- Exact ranked pins and repository path scope verified.",
       "- `bun install --frozen-lockfile --ignore-scripts` passed.",
       ...commands.map((check) => `- \`${check.args.join(" ")}\` passed.`),
     ].join("\n"),
-    demo: verifiedPinTable(targets),
-    patch,
-    diffSha256: new Bun.CryptoHasher("sha256").update(patch).digest("hex"),
   };
 }

@@ -9,7 +9,7 @@ import {
   runCommand,
 } from "#activities/scout/scout-season-refresh-git.ts";
 import { renovatePublishingEnabled } from "#config/renovate-publishing.ts";
-import { readLatestRenovateEnrichment } from "#activities/ops/renovate-delta/s3-cache.ts";
+import type { readLatestRenovateEnrichment } from "#activities/ops/renovate-delta/s3-cache.ts";
 import { createStructuredLogger } from "#observability/logging.ts";
 import {
   executeRenovateBundle,
@@ -17,6 +17,7 @@ import {
   type RenovateBundleResult,
   type VerifiedRenovateBundle,
 } from "./bundle.ts";
+import { readOptionalBundleEnrichment } from "./bundle-enrichment.ts";
 import { withRenovatePublicationCheckout } from "./bundle-publication-checkout.ts";
 import { BUNDLE_DIFF_OPTIONS } from "./bundle-verify.ts";
 import {
@@ -364,12 +365,11 @@ export async function dispatchRenovateBundle(
     return { outcome: "idle" as const };
   }
   const reservedPaths = (await github?.openWorkPaths()) ?? new Set<string>();
-  const enrichmentByCandidate = await (
-    deps.readEnrichment ?? readLatestRenovateEnrichment
-  )(snapshot).catch(() => {
-    log("warning", "Release-note summaries are unavailable for this bundle");
-    return {};
-  });
+  const enrichmentByCandidate = await readOptionalBundleEnrichment(
+    snapshot,
+    log,
+    deps.readEnrichment,
+  );
   const result = await execute(
     {
       candidates,

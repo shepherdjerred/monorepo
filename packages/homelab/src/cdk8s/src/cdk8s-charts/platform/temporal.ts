@@ -16,6 +16,7 @@ import { createTemporalServerDeployment } from "@shepherdjerred/homelab/cdk8s/sr
 import { createTemporalUiDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/ui.ts";
 import { createTemporalNamespaceInitJob } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/namespace-init.ts";
 import { createTemporalSchemaMigrationJob } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/schema-migration.ts";
+import { RENOVATE_PROPOSAL_COMPONENT } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/renovate-proposal-worker.ts";
 import { SCOUT_STAGES } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/topology.ts";
 import {
   createTemporalExternalAuthSecret,
@@ -176,6 +177,7 @@ export function createTemporalChart(app: App) {
                       "reports-worker",
                       "infra-worker",
                       "repo-worker",
+                      RENOVATE_PROPOSAL_COMPONENT,
                       "streambot-worker",
                       "scout-worker",
                       "glitter-corpus-worker",

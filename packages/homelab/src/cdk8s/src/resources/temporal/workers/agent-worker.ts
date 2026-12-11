@@ -35,6 +35,8 @@ type CreateTemporalAgentWorkerProps = {
   sandboxSeccompProfile?: string;
   initializeStickyTmpDirectory?: boolean;
   terminationGraceSeconds?: number;
+  mountKubernetesAuditAccess?: boolean;
+  additionalProviderBlockedTcpPorts?: readonly number[];
 };
 
 const AGENT_WORKER_UID = 1000;
@@ -45,9 +47,9 @@ export const TEMPORAL_AGENT_POD_SECURITY_ENFORCEMENT = "privileged";
 /**
  * Run provider-controlled report-only subprocesses outside domain workers.
  *
- * The service account receives the audit reader ClusterRole but none of the
- * namespace-scoped exec roles required by deterministic maintenance and
- * canary activities. The deployment receives provider auth only so its
+ * Auditing deployments may use a read-only service account without the
+ * namespace-scoped exec roles of deterministic maintenance and canaries.
+ * The deployment receives provider auth only so its
  * parent-owned loopback broker can inject it upstream; provider subprocesses
  * receive only an ephemeral broker credential. Non-secret evidence endpoints
  * remain available, email delivery runs on the reports queue, and the public
@@ -110,6 +112,11 @@ export function createTemporalAgentWorker(
     "firewall-run",
   );
   const tmpVolume = Volume.fromEmptyDir(chart, `${name}-tmp`, "agent-tmp");
+  const blockedProviderPorts = [
+    7233,
+    8080,
+    ...(props.additionalProviderBlockedTcpPorts ?? []),
+  ].join(" ");
   const stickyTmpBootstrap =
     props.initializeStickyTmpDirectory === true
       ? `if [ ! -d /tmp ] || [ -L /tmp ] || [ "$(stat -c '%u' /tmp)" != 0 ]; then
@@ -131,7 +138,7 @@ fi
       args: [
         `set -eu
 ${stickyTmpBootstrap}for firewall in iptables ip6tables; do
-  for port in 7233 8080; do
+  for port in ${blockedProviderPorts}; do
     if "$firewall" -C OUTPUT -p tcp -m owner --uid-owner ${AGENT_PROVIDER_UID.toString()} --dport "$port" -j REJECT --reject-with tcp-reset; then
       echo "provider firewall already rejects tcp/$port via $firewall"
     else
@@ -228,67 +235,69 @@ ip6tables -L OUTPUT -n`,
     }),
   );
 
-  const publicClusterCa = Volume.fromConfigMap(
-    chart,
-    `${name}-public-cluster-ca`,
-    ConfigMap.fromConfigMapName(
+  if (props.mountKubernetesAuditAccess !== false) {
+    const publicClusterCa = Volume.fromConfigMap(
       chart,
-      `${name}-cluster-ca-config-map`,
-      "kube-root-ca.crt",
-    ),
-    {
-      name: "public-cluster-ca",
-      items: { "ca.crt": { path: "ca.crt" } },
-      defaultMode: 0o444,
-    },
-  );
-  container.mount("/etc/kubernetes", publicClusterCa, { readOnly: true });
-
-  // The root poller needs read-only Kubernetes evidence, but provider code runs
-  // as uid/gid 1001 with supplementary groups cleared. This pod deliberately
-  // has no fsGroup, so kubelet cannot grant the provider group access to the
-  // owner-only projected token.
-  const hiddenServiceAccountVolume = "provider-hidden-service-account";
-  ApiObject.of(deployment).addJsonPatch(
-    JsonPatch.add("/spec/template/spec/volumes/-", {
-      name: hiddenServiceAccountVolume,
-      projected: {
-        defaultMode: 0o600,
-        sources: [
-          {
-            serviceAccountToken: {
-              path: "token",
-              expirationSeconds: 3600,
-            },
-          },
-          {
-            configMap: {
-              name: "kube-root-ca.crt",
-              items: [{ key: "ca.crt", path: "ca.crt" }],
-            },
-          },
-          {
-            downwardApi: {
-              items: [
-                {
-                  path: "namespace",
-                  fieldRef: {
-                    apiVersion: "v1",
-                    fieldPath: "metadata.namespace",
-                  },
-                },
-              ],
-            },
-          },
-        ],
+      `${name}-public-cluster-ca`,
+      ConfigMap.fromConfigMapName(
+        chart,
+        `${name}-cluster-ca-config-map`,
+        "kube-root-ca.crt",
+      ),
+      {
+        name: "public-cluster-ca",
+        items: { "ca.crt": { path: "ca.crt" } },
+        defaultMode: 0o444,
       },
-    } satisfies k8s.Volume),
-    JsonPatch.add("/spec/template/spec/containers/0/volumeMounts/-", {
-      name: hiddenServiceAccountVolume,
-      mountPath: "/var/run/secrets/kubernetes.io/serviceaccount",
-      readOnly: true,
-    }),
-  );
+    );
+    container.mount("/etc/kubernetes", publicClusterCa, { readOnly: true });
+
+    // The root poller needs read-only Kubernetes evidence, but provider code runs
+    // as uid/gid 1001 with supplementary groups cleared. This pod deliberately
+    // has no fsGroup, so kubelet cannot grant the provider group access to the
+    // owner-only projected token.
+    const hiddenServiceAccountVolume = "provider-hidden-service-account";
+    ApiObject.of(deployment).addJsonPatch(
+      JsonPatch.add("/spec/template/spec/volumes/-", {
+        name: hiddenServiceAccountVolume,
+        projected: {
+          defaultMode: 0o600,
+          sources: [
+            {
+              serviceAccountToken: {
+                path: "token",
+                expirationSeconds: 3600,
+              },
+            },
+            {
+              configMap: {
+                name: "kube-root-ca.crt",
+                items: [{ key: "ca.crt", path: "ca.crt" }],
+              },
+            },
+            {
+              downwardApi: {
+                items: [
+                  {
+                    path: "namespace",
+                    fieldRef: {
+                      apiVersion: "v1",
+                      fieldPath: "metadata.namespace",
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      } satisfies k8s.Volume),
+      JsonPatch.add("/spec/template/spec/containers/0/volumeMounts/-", {
+        name: hiddenServiceAccountVolume,
+        mountPath: "/var/run/secrets/kubernetes.io/serviceaccount",
+        readOnly: true,
+      }),
+    );
+  }
 
   container.mount("/tmp", tmpVolume);
 
