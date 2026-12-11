@@ -212,7 +212,7 @@ final class HelpCatalog {
                   entry(
                       "lock",
                       "lock [info|trust|untrust|share|redstone|password]",
-                      List.of("lwc", "cprivate", "cinfo", "cmodify"),
+                      List.of("cprivate", "cinfo", "cmodify"),
                       "Protect chests, doors, and containers."),
                   entry(
                       "unlock",
@@ -223,7 +223,7 @@ final class HelpCatalog {
                       "cpublic",
                       "cpublic",
                       List.of("cdonation", "cpassword", "cpersist"),
-                      "Quick LWC-style public, donation, password, or persist lock modes."),
+                      "Quick public, donation, password, or persist lock modes."),
                   entry(
                       "pvp", "pvp [on|off|status]", List.of(), "Toggle your survival PvP opt-in."),
                   entry(

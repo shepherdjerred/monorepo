@@ -262,9 +262,9 @@ permissions; the plugin has no owned LuckPerms configuration and `/npc` stays
 operator-only. See [Citizens artifact](#citizens-artifact) for how its jar and
 runtime libraries are sourced.
 
-Legacy gameplay jars are retired, including manually installed LWC jars.
-The image removes stale top-level jars with `REMOVE_OLD_MODS`; there is no
-LWC exception. Their old data is archived during the one-time cutover.
+Legacy gameplay jars are retired, including manually installed ones.
+The image removes stale top-level jars with `REMOVE_OLD_MODS`; no hand-placed
+jar is exempt. Their old data is archived during the one-time cutover.
 
 Configuration belongs in these places:
 
