@@ -102,6 +102,7 @@ final class HomeVisitTest {
                 closedLand(),
                 new BackRecorder(runtime, new JooqBackStore(harness.database), 5, harness.sealed),
                 harness.sealed,
+                harness.exits,
                 nowhere(),
                 unused,
                 unused,
