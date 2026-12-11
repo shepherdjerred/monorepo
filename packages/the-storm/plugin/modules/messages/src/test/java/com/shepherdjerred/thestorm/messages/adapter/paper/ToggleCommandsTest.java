@@ -7,6 +7,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.CommandNode;
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
+import com.shepherdjerred.thestorm.core.commands.CommandAudience;
 import com.shepherdjerred.thestorm.messages.domain.AnnouncementPreferences;
 import com.shepherdjerred.thestorm.messages.domain.Channel;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -112,6 +114,11 @@ final class ToggleCommandsTest {
     assertThat(new ToggleCommands(preferences, Set.of(Channel.values())).nodes())
         .extracting(CommandNode::getName)
         .containsExactly("toggle-tips", "toggle-ads", "toggle-games");
+
+    var catalog = CatalogCommands.load(getClass().getClassLoader()).catalog();
+    var gameToggle = catalog.find("toggle-games").orElseThrow();
+    assertThat(gameToggle.audience()).isEqualTo(CommandAudience.PLAYER);
+    assertThat(gameToggle.page()).hasValue("chat-and-settings");
   }
 
   @Test
