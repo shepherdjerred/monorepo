@@ -61,6 +61,8 @@ val worldMaintenanceTest = tasks.register<Exec>("worldMaintenanceTest") {
 }
 tasks.test {
   dependsOn(worldMaintenanceTest)
+  // ModulesTest imports every plugin class with ArchUnit to discover module implementations.
+  maxHeapSize = "1g"
   // ModulesTest checks the shipped module inventory against the registry.
   inputs
       .file(rootProject.file("../server/owned/plugins/TheStorm/config.yml"))
