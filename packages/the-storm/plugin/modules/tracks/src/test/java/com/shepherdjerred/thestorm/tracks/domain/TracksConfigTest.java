@@ -32,7 +32,7 @@ final class TracksConfigTest {
         + id
         + ":\n    displayName: "
         + id
-        + "\n    color: \"#112233\"\n    summary: About "
+        + "\n    color: \"#112233\"\n    icon: PISTON\n    summary: About "
         + id
         + "\n"
         + LEVELS;
@@ -143,6 +143,28 @@ final class TracksConfigTest {
   void colorsMustBeHex() {
     assertThat(parses(VALID.replace("\"#112233\"", "gold"))).isFalse();
     assertThat(parses(VALID.replace("\"#112233\"", "\"#12345\""))).isFalse();
+  }
+
+  @Test
+  void everyTrackNeedsAnIcon() {
+    assertThat(parses(VALID.replace("    icon: PISTON\n", ""))).isFalse();
+  }
+
+  @Test
+  void iconsAreMaterialNames() {
+    assertThat(parses(VALID.replace("icon: PISTON", "icon: piston"))).isFalse();
+    assertThat(parses(VALID.replace("icon: PISTON", "icon: \"\""))).isFalse();
+    assertThat(parses(VALID.replace("icon: PISTON", "icon: \"STICKY PISTON\""))).isFalse();
+  }
+
+  @Test
+  void theShippedFileNamesAnIconForEveryTrack() {
+    var config = ConfigFiles.load(SHIPPED, TracksConfig.class);
+
+    assertThat(config.info(Track.SHOPKEEPER).icon()).isEqualTo("EMERALD");
+    assertThat(config.info(Track.MECHANIC).icon()).isEqualTo("PISTON");
+    assertThat(config.info(Track.SPELLCASTER).icon()).isEqualTo("ENCHANTED_BOOK");
+    assertThat(config.info(Track.GOVERNOR).icon()).isEqualTo("BELL");
   }
 
   @Test

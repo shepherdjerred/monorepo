@@ -136,6 +136,14 @@ public final class PurchaseService implements TrackPurchases {
    * Every track's standing for {@code player}, for {@code /perks}; refused until they have loaded.
    */
   public CompletableFuture<Result<List<TrackStanding>, PurchaseProblem>> overview(UUID player) {
+    return standings(player).thenApply(result -> result.map(Standings::tracks));
+  }
+
+  /**
+   * Every track's standing for {@code player} with the crystals they hold, for the {@code /perks}
+   * menu; refused until they have loaded. Completes on the main thread.
+   */
+  public CompletableFuture<Result<Standings, PurchaseProblem>> standings(UUID player) {
     return switch (ready(player)) {
       case Result.Err<TrackProgress, PurchaseProblem>(var problem) ->
           completedFuture(Result.err(problem));
@@ -145,7 +153,9 @@ public final class PurchaseService implements TrackPurchases {
               .thenApplyAsync(
                   balance ->
                       Result.ok(
-                          rules.overview(progress, runtime.time().instant(), balance.amount())),
+                          new Standings(
+                              rules.overview(progress, runtime.time().instant(), balance.amount()),
+                              balance.amount())),
                   runtime.mainThread());
     };
   }

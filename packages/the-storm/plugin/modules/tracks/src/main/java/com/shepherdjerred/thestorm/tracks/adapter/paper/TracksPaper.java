@@ -4,6 +4,9 @@ import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.economy.app.Money;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
+import com.shepherdjerred.thestorm.tracks.adapter.paper.ui.PerkItems;
+import com.shepherdjerred.thestorm.tracks.adapter.paper.ui.PerkMenuListener;
+import com.shepherdjerred.thestorm.tracks.adapter.paper.ui.PerkMenus;
 import com.shepherdjerred.thestorm.tracks.domain.Explanations;
 import com.shepherdjerred.thestorm.tracks.domain.TracksConfig;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
@@ -36,11 +39,13 @@ public final class TracksPaper {
   public static TracksPermissions install(
       ModuleContext context, TracksConfig config, UseCases useCases) {
     var server = context.plugin().getServer();
+    var formatter = context.services().require(MoneyFormatter.class);
+    var explanations = new Explanations(config, amount -> formatter.words(Money.crystals(amount)));
+    // Checks every track's icon before anything is registered, so a bad icon fails cleanly.
+    var items = new PerkItems(config, explanations, context.time());
     var permissions = new TracksPermissions(server.getPluginManager());
     permissions.register();
-    var formatter = context.services().require(MoneyFormatter.class);
     var replies = new Replies(context.scheduler().mainThread(), context.logger());
-    var explanations = new Explanations(config, amount -> formatter.words(Money.crystals(amount)));
     var presenter = new Presenter(config, explanations);
     var paper =
         new Paper(
@@ -49,10 +54,11 @@ public final class TracksPaper {
             replies,
             context.time(),
             config.confirmWindow());
-    var commands = new PerksCommands(useCases, presenter, paper);
-    server
-        .getPluginManager()
-        .registerEvents(new SessionListener(useCases.sessions(), commands), context.plugin());
+    var menus = new PerkMenus(server, useCases, replies, items);
+    var commands = new PerksCommands(useCases, presenter, paper, menus);
+    var plugins = server.getPluginManager();
+    plugins.registerEvents(new SessionListener(useCases.sessions(), commands), context.plugin());
+    plugins.registerEvents(new PerkMenuListener(menus), context.plugin());
     // Players already online (a plugin reload) never fire a join event.
     for (var player : server.getOnlinePlayers()) {
       useCases.sessions().joined(player.getUniqueId());

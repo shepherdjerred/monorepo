@@ -32,7 +32,7 @@ export default defineCaptureScene({
       ],
       [
         "perks-overview",
-        "perks",
+        "perks text",
         "Your tracks:",
         "The perks overview shows your level and the next price for every track.",
       ],

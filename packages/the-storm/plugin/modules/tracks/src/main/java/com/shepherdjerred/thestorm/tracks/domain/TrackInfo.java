@@ -10,12 +10,16 @@ import java.util.regex.Pattern;
  *
  * @param displayName the track's name in messages
  * @param color the track's color as {@code #RRGGBB}
+ * @param icon the item that stands for the track in the {@code /perks} menu, as a Bukkit material
+ *     name such as {@code PISTON}; the Paper adapter checks that it names an item
  * @param summary one sentence on what the track is for
  * @param levels levels I to V in order
  */
-public record TrackInfo(String displayName, String color, String summary, List<LevelInfo> levels) {
+public record TrackInfo(
+    String displayName, String color, String icon, String summary, List<LevelInfo> levels) {
 
   private static final Pattern HEX_COLOR = Pattern.compile("#[0-9A-Fa-f]{6}");
+  private static final Pattern MATERIAL_NAME = Pattern.compile("[A-Z][A-Z0-9_]*");
 
   public TrackInfo {
     levels = List.copyOf(levels);
@@ -24,6 +28,9 @@ public record TrackInfo(String displayName, String color, String summary, List<L
     }
     if (!HEX_COLOR.matcher(color).matches()) {
       throw new IllegalArgumentException("color must be #RRGGBB: " + color);
+    }
+    if (!MATERIAL_NAME.matcher(icon).matches()) {
+      throw new IllegalArgumentException("icon must be a material name such as PISTON: " + icon);
     }
     if (levels.size() != Track.MAX_LEVEL) {
       throw new IllegalArgumentException(

@@ -26,7 +26,7 @@ export default defineCaptureScene({
     await helper.command("balance", "Balance: 500 crystals");
     await context.track("shopkeeper", 1);
     await helper.track("shopkeeper", 1);
-    await helper.command("perks", "Shopkeeper I");
+    await helper.command("perks text", "Shopkeeper I");
     for (const name of [context.name, helper.name])
       await context.defer({ kind: "command", command: `eco set ${name} 500` });
     await pad(context, [13, 4, 8]);
