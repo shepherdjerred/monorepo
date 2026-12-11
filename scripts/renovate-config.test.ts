@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import jsonata from "jsonata";
 import { z } from "zod";
 import { parseVersionCatalog } from "@shepherdjerred/version-catalog";
 import {
@@ -116,6 +117,24 @@ test("tracks the XenForo policy pin and filters announcements for stable release
   ).toMatch(/^\d+\.\d+\.\d+$/u);
 
   const transform = config.customDatasources.xenforo.transformTemplates[0];
+  if (transform === undefined) throw new Error("XenForo transform missing");
+  const titles = [
+    "XenForo 2.3.14 and Add-ons Released (Includes Security Fixes)",
+    "XenForo 2.3.10 &amp; Add-ons and 2.2.19 Released (Includes Security Fix)",
+    "XenForo 2.3.9 (inc XFMG) &amp; 2.2.18 Released (Security Fix)",
+    "XenForo 2.3.5 (Includes Security Fix) &amp; Add-ons Released",
+    "XenForo 2.4.0 Beta 1 Released",
+    "XenForo 2.4.0 (Beta 1) Released",
+  ];
+  expect(
+    await jsonata(transform).evaluate({
+      releases: titles.map((title) => ({ version: `<title>${title}</title>` })),
+    }),
+  ).toEqual({
+    releases: ["2.3.14", "2.3.10", "2.2.19", "2.3.9", "2.2.18", "2.3.5"].map(
+      (version) => ({ version }),
+    ),
+  });
   const expression =
     transform === undefined
       ? undefined
@@ -129,7 +148,25 @@ test("tracks the XenForo policy pin and filters announcements for stable release
       "<title>XenForo 2.3.14 and Add-ons Released (Includes Security Fixes)</title>",
     )?.[1],
   ).toBe("2.3.14");
+  for (const [title, expected] of [
+    [
+      "XenForo 2.3.10 &amp; Add-ons and 2.2.19 Released (Includes Security Fix)",
+      ["2.3.10", "2.2.19"],
+    ],
+    [
+      "XenForo 2.3.9 (inc XFMG) &amp; 2.2.18 Released (Security Fix)",
+      ["2.3.9", "2.2.18"],
+    ],
+    ["XenForo 2.3.5 (Includes Security Fix) &amp; Add-ons Released", ["2.3.5"]],
+  ] as const) {
+    expect(
+      release.exec(`<title>${title}</title>`)?.slice(1).filter(Boolean),
+    ).toEqual(expected);
+  }
   expect(release.test("<title>XenForo 2.4.0 Beta 1 Released</title>")).toBe(
+    false,
+  );
+  expect(release.test("<title>XenForo 2.4.0 (Beta 1) Released</title>")).toBe(
     false,
   );
   expect(

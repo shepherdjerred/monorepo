@@ -100,6 +100,8 @@
     "ai": "7.0.183",
     "csv-parse": "^7.0.1",
     "discord.js": "^14.27.0",
+    "fast-xml-parser": "5.12.1",
+    "fast-xml-validator": "1.4.2",
     "fflate": "^0.8.3",
     "firebase": "^13.0.0",
     "homelab": "workspace:*",

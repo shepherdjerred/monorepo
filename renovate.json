@@ -446,7 +446,7 @@
       "defaultRegistryUrlTemplate": "https://xenforo.com/community/forums/announcements/index.rss",
       "format": "plain",
       "transformTemplates": [
-        "{\"releases\": [releases.($match(version, /<title>XenForo (?:&amp; Add-ons )?([0-9]+\\.[0-9]+\\.[0-9]+)(?: (?:and |&amp; )?Add-ons)? Released(?: \\([^<]*\\))?<\\/title>/).groups[0]).{\"version\": $}]}"
+        "{\"releases\": [releases.($match(version, /<title>XenForo ([0-9]+\\.[0-9]+\\.[0-9]+)(?: \\(inc XFMG\\)| \\(Includes Security Fix(?:es)?\\))?(?: (?:&amp;|and) Add-ons)?(?: (?:and|&amp;) ([0-9]+\\.[0-9]+\\.[0-9]+))?(?: (?:&amp;|and) Add-ons)? Released(?: \\([^<]*\\))?<\\/title>/).groups[$ != null]).{\"version\": $}]}"
       ]
     },
     "modrinth": {
@@ -511,7 +511,7 @@
     {
       "matchDatasources": ["custom.xenforo"],
       "prBodyNotes": [
-        "Manual upgrade required: download the licensed XenForo release, rebuild and publish the private bundle and styles, and implement and verify the version migration. Security updates that do not change the version require separate monitoring."
+        "Manual upgrade required: download the licensed XenForo release, rebuild and publish the private bundle and styles, and implement and verify the version migration. Separately announced security bulletins are manual-only ranking reminders."
       ]
     },
     {

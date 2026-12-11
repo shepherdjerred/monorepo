@@ -36,6 +36,7 @@ export function manualOnlyReason(
 ): string | undefined {
   if (
     target.datasource === "custom.xenforo" ||
+    target.datasource === "custom.xenforo-security" ||
     target.datasource?.startsWith("custom.storm-") === true ||
     (target.datasource === "custom.modrinth" &&
       target.packageName.startsWith("the-storm/")) ||

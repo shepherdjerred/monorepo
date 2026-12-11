@@ -101,8 +101,16 @@ independently verifies completion.
 Release code rejects an incomplete installation rather than overwriting tables.
 An upgrade to a different XenForo version requires an explicit migration change.
 Renovate tracks numbered XenForo releases as a reminder to prepare a licensed
-bundle and migration. Separately announced security updates for the same version
-do not change that version pin; monitor XenForo's security announcements too.
+bundle and migration. Its ranking scan also surfaces separately announced XenForo
+security bulletins as manual-only reminders, including fixes that do not change
+the version pin. Review each bulletin and prepare any licensed patch before
+advancing `packages/ops-model/src/xenforo-security-review.json`'s
+`reviewedThrough` to the latest reviewed publication time in UTC. This marker
+acknowledges every bulletin through that time; do not advance it past an
+unreviewed notice. A feed failure marks the scan partial and preserves prior
+unacknowledged notices as stale across unrelated commits. The feed is a rolling window;
+edited older threads and notices that disappear between scans need separate
+operator review.
 
 For an interrupted `install`, `addons`, `seed`, `history` or `accounts` step,
 the operator recovery command reports the exact journal hash. It does not retry

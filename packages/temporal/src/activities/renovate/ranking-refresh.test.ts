@@ -4,6 +4,7 @@ import { renovateAutomationActivities } from "./index.ts";
 
 const dependencies = vi.hoisted(() => ({
   collect: vi.fn(),
+  readRanking: vi.fn(),
   writeRanking: vi.fn(),
   writeScanAttempt: vi.fn(),
 }));
@@ -57,6 +58,39 @@ describe("refreshRenovateRanking", () => {
         status: "succeeded",
         baseSha: ranking.baseSha,
       }),
+    );
+  });
+
+  test("passes the previous ranking into the scan", async () => {
+    const bulletin = {
+      id: "bulletin",
+      name: "XenForo security announcement",
+      ecosystem: "manual security review",
+      targets: [{ datasource: "custom.xenforo-security" }],
+      rationale: "Review the announcement.",
+    };
+    const ranking = {
+      scannedAt: "2026-11-26T12:00:00.000Z",
+      baseSha: "a".repeat(40),
+      coverage: "partial",
+      warnings: [
+        "XenForo security announcements could not be checked; review the official announcements feed.",
+      ],
+      candidates: [],
+    };
+    dependencies.collect.mockResolvedValueOnce(ranking);
+    const previous = {
+      ...ranking,
+      candidates: [bulletin],
+    };
+    dependencies.readRanking.mockResolvedValueOnce(previous);
+
+    await expect(
+      renovateAutomationActivities.refreshRenovateRanking(),
+    ).resolves.toMatchObject({ total: 0 });
+    expect(dependencies.collect).toHaveBeenCalledWith(
+      expect.any(Date),
+      previous,
     );
   });
 });
