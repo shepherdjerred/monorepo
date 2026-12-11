@@ -22,6 +22,16 @@ final class MountWatchTest {
   }
 
   @Test
+  void aLossRecordedBeforeDawnCanRemountOnTheFirstCheckAfterDawn() {
+    var watch = new MountWatch();
+    watch.shouldRemount("east-outrider", true, 4);
+    watch.dismounted("east-outrider", 4);
+    watch.dismounted("east-outrider", 5);
+
+    assertThat(watch.shouldRemount("east-outrider", false, 5)).isTrue();
+  }
+
+  @Test
   void ridingAgainClearsTheFall() {
     var watch = new MountWatch();
     watch.shouldRemount("east-outrider", false, 4);

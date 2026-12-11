@@ -17,6 +17,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityDismountEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
@@ -136,7 +137,13 @@ final class NpcListener implements Listener {
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  void onDismount(EntityDismountEvent event) {
+    world.mountDismounted(event.getEntity(), event.getDismounted());
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   void onDeath(EntityDeathEvent event) {
+    world.mountDied(event.getEntity());
     world
         .npcOf(event.getEntity())
         .ifPresent(npc -> {

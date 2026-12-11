@@ -131,7 +131,7 @@ profiles:
     effect: none
     barks:
       - "Open parcels ready along the north avenue!"
-      - "Run /parcel to inspect any plot in the district."
+      - "Run /plot list to see the shop plots in the district."
       - "Nothing livens up town like a bustling player shop."
   rowan:
     effect: none

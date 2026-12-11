@@ -290,7 +290,7 @@ dialogues:
           - label: Goodbye
             then: close
       plots:
-        text: Use /parcel to inspect, rent, or manage a player shop plot along these avenues. Once you claim a parcel, set up your chest shops and welcome buyers from across Spawn Town.
+        text: Use /plot list to find a player shop plot along these avenues, then /plot rent <id> to claim it. Set up your chest shops and welcome buyers from across Spawn Town.
         next: greet
         options: []
   cassian:

@@ -230,6 +230,28 @@ final class NpcWorld {
     return parts.bodies().riderOf(entity).isPresent();
   }
 
+  void mountDismounted(Entity rider, Entity mount) {
+    parts
+        .bodies()
+        .riderOf(mount)
+        .ifPresent(id -> {
+          var entry = live.get(id);
+          if (entry != null && entry.entity.equals(rider)) {
+            recordDismount(entry, mount);
+          }
+        });
+  }
+
+  void mountDied(Entity mount) {
+    parts.bodies().riderOf(mount).map(live::get).ifPresent(entry -> recordDismount(entry, mount));
+  }
+
+  private void recordDismount(Live entry, Entity mount) {
+    if (entry.entity.isValid() && parts.bodies().pauseRemount(entry.entity)) {
+      mounts.dismounted(entry.npc.id(), AmbientDirector.worldDay(mount.getWorld().getFullTime()));
+    }
+  }
+
   /** Makes the world match the catalog: holds chunks, then spawns, updates and removes NPCs. */
   Report reconcile() {
     if (!ready() || !parts.bodies().ready()) {

@@ -10,7 +10,7 @@ import java.util.random.RandomGenerator;
 
 /**
  * Pure, deterministic state machine for ambient NPC barks, NPC-to-NPC banter (including delayed
- * replies), per-player quiet windows, and daily gift claim caps.
+ * replies) and per-player quiet windows.
  */
 public final class AmbientDirector {
 
@@ -26,9 +26,14 @@ public final class AmbientDirector {
   /** A line spoken by an NPC. */
   public record Speech(String npcId, String line) {}
 
-  private record PendingReply(long dueTick, String npcId, String line) {}
+  /** A delayed line and the listeners who heard its opening line. */
+  public record Reply(Speech speech, List<UUID> audience) {
+    public Reply {
+      audience = List.copyOf(audience);
+    }
+  }
 
-  private record GiftKey(UUID playerId, String npcId) {}
+  private record PendingReply(long dueTick, Reply reply) {}
 
   private final AmbienceConfig config;
   private final RandomGenerator random;
@@ -37,7 +42,6 @@ public final class AmbientDirector {
   private final Map<UUID, Long> playerQuietUntilTick = new HashMap<>();
   private final Map<Integer, Long> banterNextTick = new HashMap<>();
   private final List<PendingReply> pendingReplies = new ArrayList<>();
-  private final Map<GiftKey, Long> lastClaimedDay = new HashMap<>();
 
   public AmbientDirector(AmbienceConfig config, RandomGenerator random) {
     this.config = config;
@@ -49,41 +53,21 @@ public final class AmbientDirector {
     return Math.floorDiv(fullTime, TICKS_PER_DAY);
   }
 
-  /**
-   * Claims today's gift from {@code npcId} for {@code playerId}. Returns {@code true} if newly
-   * claimed, or {@code false} if already claimed on {@code worldDay}.
-   */
-  public boolean tryClaimGift(UUID playerId, String npcId, long worldDay) {
-    var key = new GiftKey(playerId, npcId);
-    var previous = lastClaimedDay.get(key);
-    if (previous != null && previous >= worldDay) {
-      return false;
-    }
-    lastClaimedDay.put(key, worldDay);
-    return true;
-  }
-
-  /** Whether {@code playerId} has not yet claimed {@code npcId}'s gift on {@code worldDay}. */
-  public boolean canClaimGift(UUID playerId, String npcId, long worldDay) {
-    var previous = lastClaimedDay.get(new GiftKey(playerId, npcId));
-    return previous == null || previous < worldDay;
-  }
-
   /** Whether {@code playerId} recently heard ambient chatter and should stay quiet. */
   public boolean isPlayerQuiet(UUID playerId, long nowTick) {
     return nowTick < playerQuietUntilTick.getOrDefault(playerId, Long.MIN_VALUE);
   }
 
   /** Drains every scheduled banter reply whose due tick has been reached. */
-  public List<Speech> pollReplies(long nowTick) {
+  public List<Reply> pollReplies(long nowTick) {
     if (pendingReplies.isEmpty()) {
       return List.of();
     }
-    var due = new ArrayList<Speech>();
+    var due = new ArrayList<Reply>();
     var remaining = new ArrayList<PendingReply>();
     for (var reply : pendingReplies) {
       if (reply.dueTick() <= nowTick) {
-        due.add(new Speech(reply.npcId(), reply.line()));
+        due.add(reply.reply());
       } else {
         remaining.add(reply);
       }
@@ -122,7 +106,9 @@ public final class AmbientDirector {
         nowTick + BANTER_REPLY_DELAY_TICKS + config.playerQuietSeconds() * TICKS_PER_SECOND;
     audience.forEach(playerId -> playerQuietUntilTick.put(playerId, quietUntil));
     pendingReplies.add(
-        new PendingReply(nowTick + BANTER_REPLY_DELAY_TICKS, entry.second(), entry.secondLine()));
+        new PendingReply(
+            nowTick + BANTER_REPLY_DELAY_TICKS,
+            new Reply(new Speech(entry.second(), entry.secondLine()), audience)));
     return Optional.of(new Speech(entry.first(), entry.firstLine()));
   }
 
@@ -151,7 +137,7 @@ public final class AmbientDirector {
     return Optional.of(new Speech(npcId, line));
   }
 
-  /** Drops transient quiet-window state when a player disconnects (keeps daily gift caps). */
+  /** Drops transient quiet-window state when a player disconnects. */
   public void forgetPlayer(UUID playerId) {
     playerQuietUntilTick.remove(playerId);
   }

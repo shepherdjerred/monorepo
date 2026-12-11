@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.npcs.domain.ambient.AmbienceConfig.Banter;
 import com.shepherdjerred.thestorm.npcs.domain.ambient.AmbienceConfig.Profile;
+import com.shepherdjerred.thestorm.npcs.domain.ambient.AmbientDirector.Reply;
 import com.shepherdjerred.thestorm.npcs.domain.ambient.AmbientDirector.Speech;
 import java.util.List;
 import java.util.Map;
@@ -61,7 +62,7 @@ final class AmbientDirectorTest {
     assertThat(opening).contains(new Speech("nat", "Long day?"));
     assertThat(director.pollReplies(139L)).isEmpty();
     assertThat(director.pollReplies(140L))
-        .containsExactly(new Speech("malachi", "Every loaf sold!"));
+        .containsExactly(new Reply(new Speech("malachi", "Every loaf sold!"), List.of(alice)));
     assertThat(director.pollReplies(141L)).isEmpty();
     // Banter pair is on 180s (3600 tick) cooldown.
     assertThat(director.tryBanter(0, 3699L, List.of(alice))).isEmpty();
@@ -70,20 +71,16 @@ final class AmbientDirectorTest {
   }
 
   @Test
-  void dailyGiftClaimsCapAtOncePerNpcPerWorldDayAndSurviveQuit() {
+  void delayedBanterReplyKeepsOnlyListenersWhoHeardTheOpeningLine() {
     var director = new AmbientDirector(sampleConfig(), new SplittableRandom(3));
     var alice = UUID.randomUUID();
-    var dayZero = AmbientDirector.worldDay(12_000L);
-    var dayOne = AmbientDirector.worldDay(24_000L);
+    var bob = UUID.randomUUID();
 
-    assertThat(director.tryClaimGift(alice, "malachi", dayZero)).isTrue();
-    assertThat(director.tryClaimGift(alice, "malachi", dayZero)).isFalse();
-    // Different NPC on the same day is independent.
-    assertThat(director.tryClaimGift(alice, "nat", dayZero)).isTrue();
-    // Disconnecting drops quiet state, not daily gift caps.
-    director.forgetPlayer(alice);
-    assertThat(director.tryClaimGift(alice, "malachi", dayZero)).isFalse();
-    // Next Minecraft day unlocks the gift again.
-    assertThat(director.tryClaimGift(alice, "malachi", dayOne)).isTrue();
+    director.tryBark("malachi", 100L, List.of(bob));
+    assertThat(director.tryBanter(0, 101L, List.of(alice, bob)))
+        .contains(new Speech("nat", "Long day?"));
+    assertThat(director.isPlayerQuiet(alice, 141L)).isTrue();
+    assertThat(director.pollReplies(141L))
+        .containsExactly(new Reply(new Speech("malachi", "Every loaf sold!"), List.of(alice)));
   }
 }

@@ -11,6 +11,11 @@ public final class MountWatch {
 
   private final Map<String, Long> dismountedOn = new HashMap<>();
 
+  /** Records the day when the rider lost its mount, before any periodic checks at dawn. */
+  public void dismounted(String npc, long worldDay) {
+    dismountedOn.putIfAbsent(npc, worldDay);
+  }
+
   /**
    * Records whether {@code npc} rides its mount on {@code worldDay}, and returns {@code true} once
    * it has been without one since an earlier day.

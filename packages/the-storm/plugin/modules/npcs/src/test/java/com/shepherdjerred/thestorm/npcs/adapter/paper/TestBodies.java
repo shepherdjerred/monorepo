@@ -87,6 +87,11 @@ final class TestBodies implements NpcBodies {
   }
 
   @Override
+  public boolean pauseRemount(LivingEntity entity) {
+    return true;
+  }
+
+  @Override
   public void remount(LivingEntity entity, NpcDefinition definition) {
     remounted.add(definition.id());
   }

@@ -56,6 +56,7 @@ public final class CitizensBodies implements NpcBodies, Listener {
   private final NpcsConfig config;
   private @Nullable NPCRegistry registry;
   private @Nullable Runnable reconcile;
+  private @Nullable LivingEntity relocatingRider;
 
   public CitizensBodies(Plugin plugin, NpcKeys keys, NpcsConfig config) {
     this.server = plugin.getServer();
@@ -174,7 +175,6 @@ public final class CitizensBodies implements NpcBodies, Listener {
   public void dress(LivingEntity entity, NpcDefinition definition) {
     var npc = require(entity);
     configure(npc, definition);
-    npc.data().setPersistent(FINGERPRINT, definition.fingerprint());
     entity.getPersistentDataContainer().set(keys.npc(), PersistentDataType.STRING, definition.id());
     entity.customName(Component.text(definition.name(), NamedTextColor.WHITE));
     entity.setCustomNameVisible(true);
@@ -186,6 +186,7 @@ public final class CitizensBodies implements NpcBodies, Listener {
     entity.addScoreboardTag("thestorm_npc_" + definition.id());
     pose(entity, definition.pose());
     syncMount(npc, definition, location(definition));
+    npc.data().setPersistent(FINGERPRINT, definition.fingerprint());
   }
 
   private void syncMount(NPC riderNpc, NpcDefinition definition, Location at) {
@@ -359,6 +360,18 @@ public final class CitizensBodies implements NpcBodies, Listener {
   }
 
   @Override
+  public boolean pauseRemount(LivingEntity entity) {
+    if (entity.equals(relocatingRider)) {
+      return false;
+    }
+    var rider = require(entity);
+    if (rider.hasTrait(MountTrait.class)) {
+      rider.getOrAddTrait(MountTrait.class).setMountedOn(null);
+    }
+    return true;
+  }
+
+  @Override
   public void remount(LivingEntity entity, NpcDefinition definition) {
     syncMount(require(entity), definition, entity.getLocation());
   }
@@ -429,16 +442,22 @@ public final class CitizensBodies implements NpcBodies, Listener {
     }
     var mountEntity = vehicle.get();
     stop(entity);
-    entity.leaveVehicle();
-    if (!mountEntity.teleport(destination) || !entity.teleport(destination)) {
-      return false;
+    var previous = relocatingRider;
+    relocatingRider = entity;
+    try {
+      entity.leaveVehicle();
+      if (!mountEntity.teleport(destination) || !entity.teleport(destination)) {
+        return false;
+      }
+      var rider = require(entity);
+      rider.getOrAddTrait(MountTrait.class).checkMounted();
+      if (entity.getVehicle() == null && mountEntity.isValid()) {
+        mountEntity.addPassenger(entity);
+      }
+      return true;
+    } finally {
+      relocatingRider = previous;
     }
-    var rider = require(entity);
-    rider.getOrAddTrait(MountTrait.class).checkMounted();
-    if (entity.getVehicle() == null && mountEntity.isValid()) {
-      mountEntity.addPassenger(entity);
-    }
-    return true;
   }
 
   @Override

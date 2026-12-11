@@ -22,6 +22,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Zombie;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityDismountEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -111,7 +112,15 @@ final class NpcMountListenerTest {
 
     assertThat(drops).isEmpty();
     verify(death).setDroppedExp(0);
+    verify(world).mountDied(horse);
     verify(world, never()).died(riderDef.id());
     verify(combat, never()).died(riderDef, horse, Optional.empty());
+  }
+
+  @Test
+  void dismountReportsTheRiderAndCompanionBeforeTheNextTick() {
+    listener.onDismount(new EntityDismountEvent(riderEntity, horse));
+
+    verify(world).mountDismounted(riderEntity, horse);
   }
 }

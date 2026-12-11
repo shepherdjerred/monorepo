@@ -282,25 +282,43 @@ describe("living Spawn Town", () => {
     await waitUntil("nora afloat", () => rides("nora", "spruce_boat"));
 
     // Guard horses take combat damage, and a fallen horse drops nothing.
-    const horse = "@e[tag=thestorm_npc_east-outrider,limit=1]";
+    const rider = "@e[tag=thestorm_npc_east-outrider,limit=1]";
     const health = async () =>
       Number(
         /([\d.]+)f/u.exec(
           await rcon.command(
-            `execute as ${horse} on vehicle run data get entity @s Health`,
+            `execute as ${rider} on vehicle run data get entity @s Health`,
           ),
         )?.[1],
       );
     const before = await health();
     await rcon.command(
-      `execute as ${horse} on vehicle run damage @s 2 minecraft:generic`,
+      `execute as ${rider} on vehicle run damage @s 2 minecraft:generic`,
     );
     await waitUntil(
       "horse takes damage",
       async () => (await health()) < before,
     );
+    const gameTime = async () => {
+      const response = await rcon.command("time query gametime");
+      const ticks = /(\d+) tick/u.exec(response)?.[1];
+      if (ticks === undefined) throw new Error(`No game time: ${response}`);
+      return Number(ticks);
+    };
+    await rcon.command(`ride ${rider} dismount`);
+    const dismountedAt = await gameTime();
+    await waitUntil(
+      "mount watch had time to run",
+      async () => (await gameTime()) - dismountedAt >= 25,
+    );
+    expect(await rides("east-outrider", "horse")).toBe(false);
+    await rcon.command("time add 24000");
+    await waitUntil("rider remounts at dawn", () =>
+      rides("east-outrider", "horse"),
+    );
+
     await rcon.command(
-      `execute as ${horse} on vehicle run damage @s 200 minecraft:generic`,
+      `execute as ${rider} on vehicle run damage @s 200 minecraft:generic`,
     );
     await waitUntil(
       "horse fell",
@@ -308,7 +326,7 @@ describe("living Spawn Town", () => {
     );
     expect(
       await rcon.command(
-        `execute at ${horse} unless entity @e[type=minecraft:item,distance=..8]`,
+        `execute at ${rider} unless entity @e[type=minecraft:item,distance=..8]`,
       ),
     ).toContain("Test passed");
 

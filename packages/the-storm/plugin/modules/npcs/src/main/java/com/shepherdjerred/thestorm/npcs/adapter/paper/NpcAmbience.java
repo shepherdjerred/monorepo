@@ -100,7 +100,7 @@ final class NpcAmbience {
       return;
     }
     var worldDay = AmbientDirector.worldDay(player.getWorld().getFullTime());
-    if (director.tryClaimGift(player.getUniqueId(), gift.npcId(), worldDay)) {
+    if (GiftClaims.claim(player.getPersistentDataContainer(), gift.npcId(), worldDay)) {
       deliverGift(player, npc.get(), gift);
     } else {
       player.sendMessage(HouseStyle.info(npc.get().name(), Component.text(gift.claimedMessage())));
@@ -133,14 +133,17 @@ final class NpcAmbience {
   }
 
   private void deliverDueReplies(long tick) {
-    for (var speech : director.pollReplies(tick)) {
+    for (var reply : director.pollReplies(tick)) {
+      var speech = reply.speech();
       var npc = catalog.content().npc(speech.npcId());
       var feet = world.feet(speech.npcId());
       if (npc.isEmpty() || feet.isEmpty() || !world.available(speech.npcId())) {
         continue;
       }
       var line = HouseStyle.info(npc.get().name(), Component.text(speech.line()));
-      nearbyHumans(feet.get(), config.chatterRadius()).forEach(player -> player.sendMessage(line));
+      nearbyHumans(feet.get(), config.chatterRadius()).stream()
+          .filter(player -> reply.audience().contains(player.getUniqueId()))
+          .forEach(player -> player.sendMessage(line));
     }
   }
 
@@ -210,7 +213,7 @@ final class NpcAmbience {
       }
       var worldDay = AmbientDirector.worldDay(feet.get().getWorld().getFullTime());
       for (var player : nearbyHumans(feet.get(), config.giftProximityRadius())) {
-        if (director.tryClaimGift(player.getUniqueId(), gift.npcId(), worldDay)) {
+        if (GiftClaims.claim(player.getPersistentDataContainer(), gift.npcId(), worldDay)) {
           deliverGift(player, npc.get(), gift);
           break;
         }

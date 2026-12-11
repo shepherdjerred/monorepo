@@ -60,6 +60,9 @@ public interface NpcBodies {
   /** Whether {@code entity} rides its live companion mount. */
   boolean mounted(LivingEntity entity);
 
+  /** Disables automatic mounting after a real dismount. Returns false during a mounted teleport. */
+  boolean pauseRemount(LivingEntity entity);
+
   /** Gives {@code entity} its {@code definition}'s companion mount again, where it stands. */
   void remount(LivingEntity entity, NpcDefinition definition);
 
