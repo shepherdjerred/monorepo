@@ -80,7 +80,8 @@ final class BuffHooksListener implements Listener {
     if (ignored(event) || !(event.getEntity() instanceof LivingEntity victim)) {
       return;
     }
-    var health = victim.getHealth() + victim.getAbsorptionAmount();
+    // Paper has already deducted absorption from the final damage.
+    var health = victim.getHealth();
     buffs()
         .lastStand(victim.getUniqueId(), event.getFinalDamage(), health, parts.time().instant())
         .ifPresent(rescue -> {

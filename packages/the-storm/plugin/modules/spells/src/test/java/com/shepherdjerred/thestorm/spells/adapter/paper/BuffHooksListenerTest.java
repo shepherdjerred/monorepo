@@ -190,6 +190,24 @@ final class BuffHooksListenerTest {
   }
 
   @Test
+  void aLastStandUsesHealthAfterAbsorption() {
+    bob.setHealth(10);
+    bob.setAbsorptionAmount(4);
+    grant(bob, bob.getUniqueId(), "phoenix", new Buffs.Hook.LastStand(8, 80, 200));
+
+    // MockBukkit takes the final event damage directly, so supply amounts after absorption.
+    var grazed = hit(alice, bob, 9);
+    assertThat(grazed.isCancelled()).isFalse();
+    assertThat(state.buffs().has(bob.getUniqueId(), "phoenix", harness.clock.instant())).isTrue();
+
+    bob.setHealth(10);
+    var lethal = hit(alice, bob, 10);
+    assertThat(lethal.isCancelled()).isTrue();
+    assertThat(bob.getHealth()).isEqualTo(8.0);
+    assertThat(state.buffs().has(bob.getUniqueId(), "phoenix", harness.clock.instant())).isFalse();
+  }
+
+  @Test
   void aDeathMarkBurstsOnceWithAShareOfWhatItsHolderTook() {
     var zombie = zombie();
     state
