@@ -24,11 +24,10 @@ test("survival melee requires both players to opt in", async ({
   const staging = "execute in minecraft:frontier positioned 620 200 630";
   await rcon.command(`${staging} run minecraft:forceload add ~ ~ ~6 ~`);
   try {
-    await waitUntil("Frontier sparring area loaded", async () =>
-      (await rcon.command(`${staging} if loaded ~6 ~ ~`)).includes(
-        "Test passed",
-      ),
-    );
+    await waitUntil("Frontier sparring area loaded", async () => {
+      const result = await rcon.command(`${staging} if loaded ~6 ~ ~`);
+      return result.includes("Test passed");
+    });
     await rcon.command(
       `${staging} run minecraft:fill ~ ~-1 ~-1 ~6 ~-1 ~1 stone`,
     );
@@ -46,7 +45,7 @@ test("survival melee requires both players to opt in", async ({
     );
     await rcon.command(`minecraft:gamemode survival ${player.username}`);
     await rcon.command(
-      `execute in minecraft:frontier run minecraft:tp ${player.username} ${x} 200 630.5`,
+      `execute in minecraft:frontier run minecraft:tp ${player.username} ${x.toString()} 200 630.5`,
     );
     await waitUntil(
       "wilderness arrival",

@@ -13,12 +13,24 @@ function atFrame(world: string): string {
   return `execute in ${world} positioned ${position}`;
 }
 
+async function atPortal(
+  rcon: RconClient,
+  name: string,
+  world: string,
+): Promise<boolean> {
+  const result = await rcon.command(
+    `${atFrame(world)} if entity @a[name=${name},distance=..4]`,
+  );
+  return result.includes("Test passed");
+}
+
 async function placeFrame(rcon: RconClient, world: string): Promise<void> {
   const at = atFrame(world);
   await rcon.command(`${at} run forceload add ~ ~`);
-  await waitUntil(`${world} portal fixture chunk loaded`, async () =>
-    (await rcon.command(`${at} if loaded ~ ~ ~`)).includes("Test passed"),
-  );
+  await waitUntil(`${world} portal fixture chunk loaded`, async () => {
+    const result = await rcon.command(`${at} if loaded ~ ~ ~`);
+    return result.includes("Test passed");
+  });
   for (const command of [
     "fill ~-1 ~-1 ~-1 ~3 ~4 ~3 air",
     "fill ~-1 ~-1 ~-1 ~3 ~-1 ~3 obsidian",
@@ -52,12 +64,7 @@ test("two survival worlds share a Nether portal and each player returns to their
     for (const { name } of travellers) {
       await waitUntil(
         `${name} travelled through the shared Nether portal`,
-        async () =>
-          (
-            await rcon.command(
-              `${atFrame(nether)} if entity @a[name=${name},distance=..4]`,
-            )
-          ).includes("Test passed"),
+        () => atPortal(rcon, name, nether),
       );
       await rcon.command(
         `${atFrame(nether)} run minecraft:tp ${name} ~0.5 ~ ~2.5`,
@@ -66,21 +73,19 @@ test("two survival worlds share a Nether portal and each player returns to their
     for (const { name, world } of travellers) {
       await waitUntil(
         `${name} is ready to enter a portal again`,
-        async () =>
-          (await rcon.command(`data get entity ${name} PortalCooldown`))
-            .trimEnd()
-            .endsWith(": 0"),
+        async () => {
+          const cooldown = await rcon.command(
+            `data get entity ${name} PortalCooldown`,
+          );
+          return cooldown.trimEnd().endsWith(": 0");
+        },
         30_000,
       );
       await rcon.command(
         `${atFrame(nether)} run minecraft:tp ${name} ~0.5 ~ ~0.5`,
       );
-      await waitUntil(`${name} returned to the portal in ${world}`, async () =>
-        (
-          await rcon.command(
-            `${atFrame(world)} if entity @a[name=${name},distance=..4]`,
-          )
-        ).includes("Test passed"),
+      await waitUntil(`${name} returned to the portal in ${world}`, () =>
+        atPortal(rcon, name, world),
       );
     }
   } finally {
