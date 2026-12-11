@@ -86,7 +86,28 @@ public enum SpellKind {
   EMBERWALK(SpellSettings.Stride.class),
   GRAVITYWELL(SpellSettings.Vortex.class),
   DISPLACE(SpellSettings.Displace.class),
-  BULWARK(SpellSettings.Rampart.class);
+  BULWARK(SpellSettings.Rampart.class),
+  // Spells batch 4
+  MIRRORIMAGE(SpellSettings.Decoys.class),
+  BARKSKIN(SpellSettings.Bark.class),
+  LIFEBLOOM(SpellSettings.Allied.class),
+  SENTINEL(SpellSettings.Turret.class),
+  SWARM(SpellSettings.Swarm.class),
+  BANISH(SpellSettings.Banish.class),
+  OVERCHARGE(SpellSettings.Overcharge.class),
+  REPEL(SpellSettings.Timed.class),
+  SHATTER(SpellSettings.Shatter.class),
+  ASTRAL(SpellSettings.Astral.class),
+  RIFT(SpellSettings.Rift.class),
+  GLACIER(SpellSettings.Glacier.class),
+  SANCTUARY(SpellSettings.Ward.class),
+  STORMSHIELD(SpellSettings.StormShield.class),
+  WHIRLWIND(SpellSettings.Whirlwind.class),
+  VORTEX(SpellSettings.Tornado.class),
+  SOULLINK(SpellSettings.SoulLink.class),
+  PLAGUE(SpellSettings.Plague.class),
+  EARTHGUARD(SpellSettings.Guardian.class),
+  SKYFALL(SpellSettings.Skyfall.class);
 
   private final Class<? extends SpellSettings> settingsType;
 

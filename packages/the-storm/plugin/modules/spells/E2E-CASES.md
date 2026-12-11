@@ -25,3 +25,17 @@ Behaviour MockBukkit cannot exercise. The e2e suite (`packages/the-storm/tests/e
 15. Pixie: `kill -9` while shrunk, then restart and rejoin at full size (the modifier is transient, and any `thestorm:spell_*` leftover is stripped on join).
 16. Emberwalk over a lava lake: basalt forms only where the caster may build, melts back to still lava sources, and a `kill -9` while basalt stands leaves lava after restart.
 17. Wallcrawl climbs a wall the caster walks into and holds while sneaking; Whirlpool drags only swimmers.
+
+<!-- Spells batch 4 -->
+
+18. Mirror Image: a zombie chasing the caster turns on a copy within 16 blocks and one hit pops it; killing a copy, a Swarm bee or an Earthguard golem with `/kill` drops no item or experience.
+19. Summons: `kill -9` while Mirror Image copies, Sentinel's turret, Swarm's bees and an Earthguard golem stand, then restart: none of them load (not saved, and a marked leftover is removed on chunk load); the caster quitting, dying or changing worlds removes them at once.
+20. Summons cannot be leashed, ridden, named, traded with or led into a hive or portal; a Swarm bee or the golem never hits its caster, a town member or a pet, and in a PvP-off claim a bee stings no player.
+21. Astral Projection: the spirit is invisible to another player (armour included), cannot cross into a claim the caster may not build in or drift past 32 blocks, and cannot break, place, pick up, drop or cast; a zombie hitting the body returns the caster to it at once.
+22. Astral Projection and Skyfall: `kill -9` mid-flight, restart and rejoin: the caster is back at the body (Astral) with flight off, survival as before, and takes no fall damage; a kick or quit mid-flight restores the same way.
+23. Skyfall is refused inside an arena session; its glide ends without fall damage when the caster lands.
+24. Repel turns a skeleton's arrow, a drowned's trident and a ghast's fireball aside; the projectile keeps flying and its shooter is unchanged.
+25. Overcharge: one melee hit on a zombie arcs to up to three more zombies, once; Soul Link: two players linked to each other trade one hit without the damage bouncing back.
+26. Sanctuary: two players inside cannot hit each other by hand, arrow or spell, and a creeper inside does not ignite.
+27. Rift: the caster and a town member cross both ways, a stranger does not, and a crossing into a claim the traveller may not enter is refused.
+28. Glacier, Vortex and Plague over a claim border: ice forms only where the caster may build and melts back on time, and the tornado and rot leave a PvP-off claim's players and animals alone.

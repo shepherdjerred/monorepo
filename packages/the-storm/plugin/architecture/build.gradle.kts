@@ -13,3 +13,8 @@ dependencies {
   // their runtime classpath); ArchUnit needs the classes to resolve the Citizens rules.
   testRuntimeOnly(libs.findLibrary("citizens").get()) { isTransitive = false }
 }
+
+tasks.test {
+  // ArchUnit holds the full plugin class and dependency graph in this test worker.
+  maxHeapSize = "1g"
+}

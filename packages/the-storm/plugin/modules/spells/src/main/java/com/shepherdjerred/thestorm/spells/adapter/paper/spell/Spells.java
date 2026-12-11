@@ -101,6 +101,27 @@ public final class Spells {
     table.put(SpellKind.GRAVITYWELL, with(SpellSettings.Vortex.class, GravityWell::new));
     table.put(SpellKind.DISPLACE, with(SpellSettings.Displace.class, Displace::new));
     table.put(SpellKind.BULWARK, with(SpellSettings.Rampart.class, Bulwark::new));
+    // Spells batch 4
+    table.put(SpellKind.MIRRORIMAGE, with(SpellSettings.Decoys.class, MirrorImage::new));
+    table.put(SpellKind.BARKSKIN, with(SpellSettings.Bark.class, Barkskin::new));
+    table.put(SpellKind.LIFEBLOOM, with(SpellSettings.Allied.class, Lifebloom::new));
+    table.put(SpellKind.SENTINEL, with(SpellSettings.Turret.class, Sentinel::new));
+    table.put(SpellKind.SWARM, with(SpellSettings.Swarm.class, Swarm::new));
+    table.put(SpellKind.BANISH, with(SpellSettings.Banish.class, Banish::new));
+    table.put(SpellKind.OVERCHARGE, with(SpellSettings.Overcharge.class, Overcharge::new));
+    table.put(SpellKind.REPEL, with(SpellSettings.Timed.class, Repel::new));
+    table.put(SpellKind.SHATTER, with(SpellSettings.Shatter.class, Shatter::new));
+    table.put(SpellKind.ASTRAL, with(SpellSettings.Astral.class, Astral::new));
+    table.put(SpellKind.RIFT, with(SpellSettings.Rift.class, Rift::new));
+    table.put(SpellKind.GLACIER, with(SpellSettings.Glacier.class, Glacier::new));
+    table.put(SpellKind.SANCTUARY, with(SpellSettings.Ward.class, Sanctuary::new));
+    table.put(SpellKind.STORMSHIELD, with(SpellSettings.StormShield.class, StormShield::new));
+    table.put(SpellKind.WHIRLWIND, with(SpellSettings.Whirlwind.class, Whirlwind::new));
+    table.put(SpellKind.VORTEX, with(SpellSettings.Tornado.class, Vortex::new));
+    table.put(SpellKind.SOULLINK, with(SpellSettings.SoulLink.class, SoulLink::new));
+    table.put(SpellKind.PLAGUE, with(SpellSettings.Plague.class, Plague::new));
+    table.put(SpellKind.EARTHGUARD, with(SpellSettings.Guardian.class, Earthguard::new));
+    table.put(SpellKind.SKYFALL, with(SpellSettings.Skyfall.class, Skyfall::new));
     return table;
   }
 

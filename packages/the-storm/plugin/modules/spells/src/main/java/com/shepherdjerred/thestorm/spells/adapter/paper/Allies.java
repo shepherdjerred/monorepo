@@ -69,4 +69,14 @@ public final class Allies {
   private Optional<UUID> town(UUID player) {
     return towns.flatMap(membership -> membership.townIdOf(player));
   }
+
+  // Spells batch 4
+
+  /** True when {@code entity} is {@code caster} or one of their allies, wherever it stands. */
+  public boolean includes(Player caster, LivingEntity entity) {
+    return entity.equals(caster)
+        || (eligible(entity)
+            && Allegiance.isAlly(
+                caster.getUniqueId(), town(caster.getUniqueId()), candidate(entity)));
+  }
 }

@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.shepherdjerred.thestorm.spells.domain.geometry.Vec3;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -16,7 +18,8 @@ final class ZonesTest {
   private static final UUID BOB = new UUID(0, 2);
   private static final Duration SECOND = Duration.ofSeconds(1);
 
-  private final Zones<String> zones = new Zones<>();
+  private final List<String> closed = new ArrayList<>();
+  private final Zones<String> zones = new Zones<>(closed::add);
 
   private static Zones.Zone<String> zone(UUID owner, String spell, Duration lasts, String action) {
     return new Zones.Zone<>(
@@ -38,6 +41,7 @@ final class ZonesTest {
     assertThat(zones.due(NOW.plusSeconds(2))).extracting(Zones.Pulse::index).containsExactly(2);
     assertThat(zones.due(NOW.plusSeconds(3))).isEmpty();
     assertThat(zones.size()).isZero();
+    assertThat(closed).containsExactly("spark");
   }
 
   @Test
@@ -59,17 +63,19 @@ final class ZonesTest {
     assertThat(zones.due(NOW))
         .extracting(pulse -> pulse.zone().action())
         .containsExactly("new", "other");
+    assertThat(closed).containsExactly("old");
   }
 
   @Test
   void leavingClosesOnlyTheLeaversZones() {
-    zones.open(zone(ALICE, "mist", Duration.ofSeconds(5), "fog"), NOW);
-    zones.open(zone(BOB, "mist", Duration.ofSeconds(5), "fog"), NOW);
+    zones.open(zone(ALICE, "mist", Duration.ofSeconds(5), "alice"), NOW);
+    zones.open(zone(BOB, "mist", Duration.ofSeconds(5), "bob"), NOW);
 
     assertThat(zones.closeOwnedBy(ALICE)).hasSize(1);
     assertThat(zones.active(NOW)).extracting(zone -> zone.key().owner()).containsExactly(BOB);
     zones.clear();
     assertThat(zones.size()).isZero();
+    assertThat(closed).containsExactly("alice", "bob");
   }
 
   @Test

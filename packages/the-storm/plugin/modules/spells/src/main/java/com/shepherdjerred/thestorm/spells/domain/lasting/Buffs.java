@@ -62,6 +62,34 @@ public final class Buffs {
         }
       }
     }
+
+    // Spells batch 4
+
+    /** Projectiles aimed at the holder glance away (Repel); see {@link Buffs#deflects}. */
+    record Deflect() implements Hook {}
+
+    /**
+     * The holder's next melee hit arcs to {@code arcs} more hostile monsters within {@code
+     * jumpRange} of each other, each taking {@code damage}; the buff is then spent (Overcharge).
+     */
+    record Overcharge(int arcs, double damage, double jumpRange) implements Hook {
+      public Overcharge {
+        if (arcs < 1 || !(damage > 0) || !(jumpRange > 0)) {
+          throw new IllegalArgumentException("an overcharge needs arcs, damage and reach");
+        }
+      }
+    }
+
+    /**
+     * {@code fraction} of the damage the holder takes passes to {@code linked} instead (Soul Link).
+     */
+    record Share(UUID linked, double fraction) implements Hook {
+      public Share {
+        if (!(fraction > 0) || fraction > 1) {
+          throw new IllegalArgumentException("a share must be in (0, 1]: " + fraction);
+        }
+      }
+    }
   }
 
   /**
@@ -103,6 +131,18 @@ public final class Buffs {
 
     /** The buff's {@code caster} sets {@code target} (the victim of a melee hit) alight. */
     record Ignite(UUID caster, UUID target, int fireTicks) implements Reaction {}
+
+    // Spells batch 4
+
+    /**
+     * The buff's {@code caster} arcs lightning from {@code from} (the victim of their melee hit) to
+     * up to {@code arcs} more hostile monsters, each jump at most {@code jumpRange}.
+     */
+    record Arc(UUID caster, UUID from, int arcs, double damage, double jumpRange)
+        implements Reaction {}
+
+    /** The buff's {@code caster} passes {@code damage} the holder was spared to {@code target}. */
+    record Redirect(UUID caster, UUID target, double damage) implements Reaction {}
   }
 
   /**
@@ -160,7 +200,15 @@ public final class Buffs {
       reactions.addAll(retaliations(victimBuffs, attacker));
       reactions.addAll(ignitions(active(attacker, now), hit.victim()));
     }
-    return new Resolution(hit.damage() * multiplier, reactions, List.of());
+    // Spells batch 4
+    var rebound =
+        Rebounds.of(
+            hit,
+            hit.damage() * multiplier,
+            victimBuffs,
+            hit.attacker().map(attacker -> active(attacker, now)).orElseGet(List::of));
+    reactions.addAll(rebound.reactions());
+    return new Resolution(rebound.damage(), reactions, rebound.consumed());
   }
 
   /** The victim's reflecting buffs, each answering {@code attacker}. */
@@ -232,6 +280,18 @@ public final class Buffs {
   /** Drops every buff, at shutdown. */
   public void clearAll() {
     buffs.clear();
+  }
+
+  // Spells batch 4
+
+  /** True while {@code holder} carries a buff that turns projectiles away (Repel). */
+  public boolean deflects(UUID holder, Instant now) {
+    return Rebounds.deflects(active(holder, now));
+  }
+
+  /** Removes {@code holder}'s buff from {@code spell}; true if it had one. */
+  public boolean revoke(UUID holder, String spell) {
+    return buffs.remove(new Key(holder, spell)) != null;
   }
 
   private static <H extends Hook> List<H> hooks(List<Buff> from, Class<H> type) {

@@ -81,4 +81,31 @@ Buy the matching Spellcaster level to bind a tier's spells. Cleanse, Blink and C
 
 Allies are you, members of your town and creatures you have tamed.
 
+<!-- Spells batch 4 -->
+
+| Tier | ID            | Effect                                                                    |
+| ---- | ------------- | ------------------------------------------------------------------------- |
+| III  | `mirrorimage` | Scatter copies of yourself that draw monsters while you turn invisible.   |
+| III  | `barkskin`    | Resist damage and knockback for a while, at the cost of speed.            |
+| III  | `lifebloom`   | Regenerate with nearby allies as flowers bloom at your feet.              |
+| III  | `sentinel`    | Raise a temporary amethyst turret that shoots nearby monsters.            |
+| III  | `swarm`       | Send temporary bees after a target; no hive, honey or drops.              |
+| III  | `banish`      | Fling a wild monster far away; never bosses, named, tamed or farmed mobs. |
+| III  | `overcharge`  | Make your next melee hit arc to more monsters.                            |
+| III  | `repel`       | Make arrows, tridents and fireballs glance off you for a while.           |
+| III  | `shatter`     | Hit a target with ice; frozen or slowed targets take double.              |
+| IV   | `astral`      | Leave your body and drift nearby as an invisible spirit for a moment.     |
+| IV   | `rift`        | Open a two-way rift to your Mark for you and your allies.                 |
+| IV   | `glacier`     | Push a temporary ice wall forward that freezes what it passes.            |
+| IV   | `sanctuary`   | Make a zone where players cannot fight and monsters cannot enter.         |
+| IV   | `stormshield` | Gain extra hearts; lightning lashes nearby monsters when they break.      |
+| IV   | `whirlwind`   | Spin, quickly hurting everything around you that is not an ally.          |
+| IV   | `vortex`      | Send a tornado forward that flings creatures into the air.                |
+| IV   | `soullink`    | Pass half the damage you take to a bound target for a while.              |
+| IV   | `plague`      | Inflict withering that spreads to nearby creatures.                       |
+| IV   | `earthguard`  | Summon a temporary iron golem that guards you.                            |
+| IV   | `skyfall`     | Fly freely for a moment, then glide down; not in arenas.                  |
+
+Spell summons (copies, turrets, bees and golems) drop nothing and vanish when their time is up or you leave.
+
 See [Spells](/progression/spells/) for focus and scroll use.

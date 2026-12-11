@@ -35,6 +35,10 @@ public final class RefusalText {
       // Spells batch 2
       case Refusal.TooWeak() -> SpellsCopy.refusalTooWeak();
       case Refusal.NoEcho() -> SpellsCopy.refusalNoEcho();
+      // Spells batch 4
+      case Refusal.InArena() -> SpellsCopy.refusalInArena();
+      case Refusal.Aloft() -> SpellsCopy.refusalAloft();
+      case Refusal.MarkElsewhere() -> SpellsCopy.refusalMarkElsewhere();
     };
   }
 

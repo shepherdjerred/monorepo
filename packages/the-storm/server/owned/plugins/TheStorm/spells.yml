@@ -1161,3 +1161,366 @@ spells:
         durationSeconds: 20,
         material: STONE_BRICKS,
       }
+
+  # ---- Spells batch 4
+  mirrorimage:
+    enabled: true
+    tier: 3
+    learned: false
+    reagents: { REDSTONE: 15, AMETHYST_SHARD: 2, GLASS_PANE: 4 }
+    cooldownSeconds: 60
+    cooldownGroup: mirrorimage
+    look:
+      name: "<light_purple>Mirror Image"
+      lore:
+        [
+          "<gray>Copies of you scatter and draw",
+          "<gray>monsters while you fade away.",
+        ]
+      model: minecraft:glass_pane
+    fx: { particle: WHITE_SMOKE, sound: entity.illusioner.mirror_move }
+    settings:
+      {
+        copies: 3,
+        durationSeconds: 10,
+        invisibleSeconds: 3,
+        scatter: 0.6,
+        lureRadius: 16,
+      }
+
+  barkskin:
+    enabled: true
+    tier: 3
+    learned: false
+    reagents: { REDSTONE: 15, AMETHYST_SHARD: 1, OAK_LOG: 4 }
+    cooldownSeconds: 90
+    cooldownGroup: barkskin
+    look:
+      name: "<light_purple>Barkskin"
+      lore:
+        ["<gray>Harden your skin to bark:", "<gray>tough, unmoving and slow."]
+      model: minecraft:oak_log
+    fx: { particle: COMPOSTER, sound: block.wood.place }
+    settings:
+      {
+        durationSeconds: 30,
+        resistance: 1,
+        knockbackResistance: 1.0,
+        slowness: 0,
+      }
+
+  lifebloom:
+    enabled: true
+    tier: 3
+    learned: false
+    reagents: { REDSTONE: 20, AMETHYST_SHARD: 2, BONE_MEAL: 8 }
+    cooldownSeconds: 90
+    cooldownGroup: lifebloom
+    look:
+      name: "<light_purple>Lifebloom"
+      lore:
+        ["<gray>You and allies near you", "<gray>regenerate as flowers bloom."]
+      model: minecraft:flowering_azalea
+    fx: { particle: CHERRY_LEAVES, sound: item.bone_meal.use }
+    settings: { radius: 6, durationSeconds: 12, amplifier: 0 }
+
+  sentinel:
+    enabled: true
+    tier: 3
+    learned: false
+    reagents: { REDSTONE: 20, AMETHYST_SHARD: 2, ARROW: 8 }
+    cooldownSeconds: 90
+    cooldownGroup: sentinel
+    look:
+      name: "<light_purple>Sentinel"
+      lore:
+        [
+          "<gray>Raise an amethyst turret that",
+          "<gray>shoots monsters for a while.",
+        ]
+      model: minecraft:amethyst_cluster
+    fx: { particle: ENCHANTED_HIT, sound: block.amethyst_block.chime }
+    settings: { range: 16, reach: 10, durationSeconds: 20, damage: 3 }
+
+  swarm:
+    enabled: true
+    tier: 3
+    learned: false
+    reagents: { REDSTONE: 20, AMETHYST_SHARD: 2, HONEYCOMB: 2 }
+    cooldownSeconds: 90
+    cooldownGroup: swarm
+    look:
+      name: "<light_purple>Swarm"
+      lore:
+        [
+          "<gray>Bees attack what you look at,",
+          "<gray>then vanish. No hive, no honey.",
+        ]
+      model: minecraft:honeycomb
+    fx: { particle: FALLING_HONEY, sound: entity.bee.loop_aggressive }
+    settings: { range: 16, bees: 3, durationSeconds: 10 }
+
+  banish:
+    enabled: true
+    tier: 3
+    learned: false
+    reagents: { REDSTONE: 20, AMETHYST_SHARD: 2 }
+    cooldownSeconds: 60
+    cooldownGroup: banish
+    look:
+      name: "<light_purple>Banish"
+      lore: ["<gray>Fling a wild monster far", "<gray>away into the dark."]
+      model: minecraft:ender_eye
+    fx: { particle: SCULK_SOUL, sound: entity.shulker.teleport }
+    settings: { range: 16, minDistance: 64, maxDistance: 128 }
+
+  overcharge:
+    enabled: true
+    tier: 3
+    learned: false
+    reagents: { REDSTONE: 15, AMETHYST_SHARD: 1, COPPER_INGOT: 2 }
+    cooldownSeconds: 30
+    cooldownGroup: overcharge
+    look:
+      name: "<light_purple>Overcharge"
+      lore:
+        ["<gray>Your next melee hit arcs", "<gray>to the monsters around it."]
+      model: minecraft:lightning_rod
+    fx: { particle: ELECTRIC_SPARK, sound: entity.lightning_bolt.impact }
+    settings: { durationSeconds: 10, arcs: 3, damage: 4, jumpRange: 6 }
+
+  repel:
+    enabled: true
+    tier: 3
+    learned: false
+    reagents: { REDSTONE: 15, AMETHYST_SHARD: 1 }
+    cooldownSeconds: 60
+    cooldownGroup: repel
+    look:
+      name: "<light_purple>Repel"
+      lore:
+        [
+          "<gray>Arrows, tridents and fireballs",
+          "<gray>glance off you for a while.",
+        ]
+      model: minecraft:shield
+    fx: { particle: WAX_OFF, sound: item.shield.block }
+    settings: { durationSeconds: 15 }
+
+  shatter:
+    enabled: true
+    tier: 3
+    learned: false
+    reagents: { REDSTONE: 15, AMETHYST_SHARD: 2 }
+    cooldownSeconds: 30
+    cooldownGroup: shatter
+    look:
+      name: "<light_purple>Shatter"
+      lore:
+        [
+          "<gray>An ice shard that strikes twice",
+          "<gray>as hard at frozen foes.",
+        ]
+      model: minecraft:ice
+    fx: { particle: ITEM_SNOWBALL, sound: block.glass.break }
+    settings: { range: 16, damage: 6, frozenMultiplier: 2 }
+
+  astral:
+    enabled: true
+    tier: 4
+    learned: false
+    reagents: { REDSTONE: 20, AMETHYST_SHARD: 2, PHANTOM_MEMBRANE: 2 }
+    cooldownSeconds: 300
+    cooldownGroup: astral
+    look:
+      name: "<light_purple>Astral Projection"
+      lore:
+        ["<gray>Leave your body behind and", "<gray>drift nearby as a spirit."]
+      model: minecraft:phantom_membrane
+    fx: { particle: SOUL, sound: entity.phantom.flap }
+    settings: { durationSeconds: 10, tether: 32 }
+
+  rift:
+    enabled: true
+    tier: 4
+    learned: false
+    reagents: { REDSTONE: 30, AMETHYST_SHARD: 4, ENDER_PEARL: 4 }
+    cooldownSeconds: 300
+    cooldownGroup: rift
+    look:
+      name: "<light_purple>Rift"
+      lore:
+        [
+          "<gray>Open a two-way rift to your",
+          "<gray>Mark for you and your allies.",
+        ]
+      model: minecraft:end_portal_frame
+    fx: { particle: PORTAL, sound: block.end_portal.spawn }
+    settings: { durationSeconds: 15, radius: 1.5, searchRadius: 4 }
+
+  glacier:
+    enabled: true
+    tier: 4
+    learned: false
+    reagents: { REDSTONE: 30, AMETHYST_SHARD: 4, PACKED_ICE: 8 }
+    cooldownSeconds: 120
+    cooldownGroup: glacier
+    look:
+      name: "<light_purple>Glacier"
+      lore:
+        [
+          "<gray>A wall of ice grinds forward,",
+          "<gray>freezing all in its way.",
+        ]
+      model: minecraft:blue_ice
+    fx: { particle: SNOWFLAKE, sound: entity.player.hurt_freeze }
+    settings:
+      {
+        length: 12,
+        width: 5,
+        height: 2,
+        blockSeconds: 3,
+        freezeSeconds: 4,
+        material: PACKED_ICE,
+      }
+
+  sanctuary:
+    enabled: true
+    tier: 4
+    learned: false
+    reagents: { REDSTONE: 40, AMETHYST_SHARD: 4, GOLD_INGOT: 2 }
+    cooldownSeconds: 300
+    cooldownGroup: sanctuary
+    look:
+      name: "<light_purple>Sanctuary"
+      lore:
+        [
+          "<gray>A haven where nobody fights",
+          "<gray>and monsters cannot enter.",
+        ]
+      model: minecraft:beacon
+    fx: { particle: GLOW, sound: block.beacon.power_select }
+    settings: { radius: 6, durationSeconds: 20, pushStrength: 0.6 }
+
+  stormshield:
+    enabled: true
+    tier: 4
+    learned: false
+    reagents: { REDSTONE: 20, AMETHYST_SHARD: 2, BREEZE_ROD: 1 }
+    cooldownSeconds: 120
+    cooldownGroup: stormshield
+    look:
+      name: "<light_purple>Storm Shield"
+      lore:
+        [
+          "<gray>A shield of extra hearts that",
+          "<gray>lashes out when it breaks.",
+        ]
+      model: minecraft:copper_bulb
+    fx: { particle: WAX_ON, sound: item.trident.thunder }
+    settings: { durationSeconds: 20, amplifier: 3, radius: 5, damage: 6 }
+
+  whirlwind:
+    enabled: true
+    tier: 4
+    learned: false
+    reagents: { REDSTONE: 20, AMETHYST_SHARD: 2, BREEZE_ROD: 1 }
+    cooldownSeconds: 45
+    cooldownGroup: whirlwind
+    look:
+      name: "<light_purple>Whirlwind"
+      lore:
+        [
+          "<gray>Spin with blades of wind that",
+          "<gray>cut everything around you.",
+        ]
+      model: minecraft:iron_sword
+    fx: { particle: SWEEP_ATTACK, sound: entity.player.attack.sweep }
+    settings: { radius: 4, durationSeconds: 3, damage: 3, speedAmplifier: 0 }
+
+  vortex:
+    enabled: true
+    tier: 4
+    learned: false
+    reagents: { REDSTONE: 30, AMETHYST_SHARD: 2, BREEZE_ROD: 2 }
+    cooldownSeconds: 90
+    cooldownGroup: vortex
+    look:
+      name: "<light_purple>Vortex"
+      lore:
+        [
+          "<gray>Send a tornado rolling ahead",
+          "<gray>that flings creatures skyward.",
+        ]
+      model: minecraft:breeze_spawn_egg
+    fx: { particle: GUST, sound: entity.breeze.shoot }
+    settings: { radius: 2.5, durationSeconds: 6, speed: 2, lift: 1.1 }
+
+  soullink:
+    enabled: true
+    tier: 4
+    learned: false
+    reagents: { REDSTONE: 30, AMETHYST_SHARD: 4, SOUL_SAND: 4 }
+    cooldownSeconds: 120
+    cooldownGroup: soullink
+    look:
+      name: "<light_purple>Soul Link"
+      lore:
+        [
+          "<gray>Half the harm you take passes",
+          "<gray>to the creature you bind.",
+        ]
+      model: minecraft:soul_lantern
+    fx: { particle: SOUL_FIRE_FLAME, sound: particle.soul_escape }
+    settings: { range: 16, durationSeconds: 15, share: 0.5, tether: 24 }
+
+  plague:
+    enabled: true
+    tier: 4
+    learned: false
+    reagents: { REDSTONE: 30, AMETHYST_SHARD: 4, ROTTEN_FLESH: 8 }
+    cooldownSeconds: 120
+    cooldownGroup: plague
+    look:
+      name: "<light_purple>Plague"
+      lore:
+        ["<gray>Withering rot that leaps from", "<gray>creature to creature."]
+      model: minecraft:rotten_flesh
+    fx: { particle: ASH, sound: entity.wither.ambient }
+    settings:
+      {
+        range: 16,
+        durationSeconds: 10,
+        spreadRadius: 3,
+        maxHosts: 5,
+        amplifier: 0,
+      }
+
+  earthguard:
+    enabled: true
+    tier: 4
+    learned: false
+    reagents: { REDSTONE: 40, AMETHYST_SHARD: 4, IRON_BLOCK: 1 }
+    cooldownSeconds: 600
+    cooldownGroup: earthguard
+    look:
+      name: "<light_purple>Earthguard"
+      lore: ["<gray>An iron golem rises to guard", "<gray>you for a minute."]
+      model: minecraft:iron_block
+    fx: { particle: POOF, sound: entity.iron_golem.repair }
+    settings: { durationSeconds: 60, guardRadius: 12 }
+
+  skyfall:
+    enabled: true
+    tier: 4
+    learned: false
+    reagents:
+      { REDSTONE: 30, AMETHYST_SHARD: 2, BREEZE_ROD: 2, PHANTOM_MEMBRANE: 1 }
+    cooldownSeconds: 180
+    cooldownGroup: skyfall
+    look:
+      name: "<light_purple>Skyfall"
+      lore: ["<gray>Fly freely for a moment,", "<gray>then glide gently down."]
+      model: minecraft:elytra
+    fx: { particle: FIREWORK, sound: item.elytra.flying }
+    settings: { flightSeconds: 10, glideSeconds: 20 }

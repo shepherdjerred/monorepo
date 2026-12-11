@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.spells.adapter.paper;
 
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
 import com.shepherdjerred.thestorm.spells.domain.geometry.Vec3;
+import com.shepherdjerred.thestorm.spells.domain.lasting.Travel;
 import com.shepherdjerred.thestorm.spells.domain.lasting.Zones;
 import java.time.Duration;
 import java.time.Instant;
@@ -13,6 +14,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.util.Vector;
 
 /**
  * Zones that stay after a cast and pulse on what is inside: fixed at a point (Whirlpool, Cyclone,
@@ -48,7 +50,9 @@ public final class Auras {
    */
   public record Aura(SpellKind kind, double radius, Duration every, Duration lasts) {}
 
-  private final Zones<Pulse> zones = new Zones<>();
+  private record Action(Pulse pulse, Runnable onClose) {}
+
+  private final Zones<Action> zones = new Zones<>(action -> action.onClose().run());
   private final Lasting.Parts parts;
 
   Auras(Lasting.Parts parts) {
@@ -61,12 +65,17 @@ public final class Auras {
         caster,
         new Zones.Anchor.Fixed(centre.getWorld().getKey().asString(), vec(centre)),
         aura,
-        pulse);
+        new Action(pulse, () -> {}));
   }
 
   /** Opens {@code aura} for {@code caster}, centred on them wherever they go. */
   public void following(Player caster, Aura aura, Pulse pulse) {
-    open(caster, new Zones.Anchor.Following(), aura, pulse);
+    following(caster, aura, pulse, () -> {});
+  }
+
+  /** A following aura that cleans up its own effect when it closes or is replaced. */
+  public void following(Player caster, Aura aura, Pulse pulse, Runnable onClose) {
+    open(caster, new Zones.Anchor.Following(), aura, new Action(pulse, onClose));
   }
 
   /**
@@ -108,7 +117,7 @@ public final class Auras {
     return zones.active(parts.time().instant()).stream().anyMatch(zone -> zone.key().equals(key));
   }
 
-  private void open(Player caster, Zones.Anchor anchor, Aura aura, Pulse pulse) {
+  private void open(Player caster, Zones.Anchor anchor, Aura aura, Action action) {
     var now = parts.time().instant();
     zones.open(
         new Zones.Zone<>(
@@ -117,7 +126,7 @@ public final class Auras {
             aura.radius(),
             aura.every(),
             now.plus(aura.lasts()),
-            pulse),
+            action),
         now);
   }
 
@@ -131,7 +140,7 @@ public final class Auras {
         zones.close(zone.key());
         continue;
       }
-      zone.action().pulse(caster, centre.get(), due.index());
+      zone.action().pulse().pulse(caster, centre.get(), due.index());
     }
   }
 
@@ -163,6 +172,44 @@ public final class Auras {
   /** How many zones are open, for tests. */
   int open() {
     return zones.size();
+  }
+
+  // Spells batch 4
+
+  /**
+   * A straight path for a travelling zone.
+   *
+   * @param start where the first pulse happens; its facing is passed on to every pulse
+   * @param step how far the zone moves between pulses
+   */
+  public record Route(Location start, Vector step) {}
+
+  /**
+   * Opens {@code aura} for {@code caster} along {@code route}, moving a step further with each
+   * pulse (Vortex's tornado, Glacier's ice wall); each pulse is told where the zone is then. It
+   * closes like a fixed zone, and also when its caster leaves the route's world.
+   */
+  public void travelling(Player caster, Route route, Aura aura, Pulse pulse) {
+    var start = route.start();
+    var step = route.step();
+    var travel = new Travel(vec(start), new Vec3(step.getX(), step.getY(), step.getZ()));
+    fixed(
+        caster,
+        start,
+        aura,
+        (owner, origin, index) -> {
+          var at = travel.at(index);
+          pulse.pulse(
+              owner,
+              new Location(
+                  origin.getWorld(), at.x(), at.y(), at.z(), start.getYaw(), start.getPitch()),
+              index);
+        });
+  }
+
+  /** Closes {@code caster}'s zone from {@code kind}; true if one stood. */
+  public boolean end(Player caster, SpellKind kind) {
+    return zones.close(key(caster.getUniqueId(), kind));
   }
 
   private static Zones.Key key(UUID owner, SpellKind kind) {

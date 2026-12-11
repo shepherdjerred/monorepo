@@ -642,4 +642,239 @@ public sealed interface SpellSettings {
       return Map.of("material", material);
     }
   }
+
+  // Spells batch 4
+
+  /**
+   * Mirror Image: {@code copies} decoys of the caster scatter at {@code scatter} blocks per tick
+   * and last {@code durationSeconds}, drawing monsters within {@code lureRadius}, while the caster
+   * is invisible for {@code invisibleSeconds}.
+   */
+  public record Decoys(
+      int copies, int durationSeconds, int invisibleSeconds, double scatter, double lureRadius)
+      implements SpellSettings {
+    public Decoys {
+      Checks.between("copies", copies, 1, 5);
+      Checks.between("durationSeconds", durationSeconds, 1, 60);
+      Checks.between("invisibleSeconds", invisibleSeconds, 1, 30);
+      Checks.between("scatter", scatter, 0, 2);
+      Checks.between("lureRadius", lureRadius, 1, 32);
+    }
+  }
+
+  /**
+   * Barkskin: Resistance at {@code resistance} (0 = level I), {@code knockbackResistance} (1 = none
+   * taken) and Slowness at {@code slowness}, for {@code durationSeconds}.
+   */
+  public record Bark(int durationSeconds, int resistance, double knockbackResistance, int slowness)
+      implements SpellSettings {
+    public Bark {
+      Checks.between("durationSeconds", durationSeconds, 1, Checks.MAX_SECONDS);
+      Checks.between("resistance", resistance, 0, 4);
+      Checks.between("knockbackResistance", knockbackResistance, 0, 1);
+      Checks.between("slowness", slowness, 0, 4);
+    }
+  }
+
+  /**
+   * Sentinel: a turret on the block in sight that, every second for {@code durationSeconds}, hits
+   * the nearest hostile monster it can see within {@code reach} for {@code damage}.
+   */
+  public record Turret(double range, double reach, int durationSeconds, double damage)
+      implements SpellSettings {
+    public Turret {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("reach", reach, 1, 16);
+      Checks.between("durationSeconds", durationSeconds, 1, 60);
+      Checks.between("damage", damage, 0.5, 20);
+    }
+  }
+
+  /** Swarm: {@code bees} bees attack the creature in sight for {@code durationSeconds}. */
+  public record Swarm(double range, int bees, int durationSeconds) implements SpellSettings {
+    public Swarm {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("bees", bees, 1, 5);
+      Checks.between("durationSeconds", durationSeconds, 1, 30);
+    }
+  }
+
+  /**
+   * Banish: the hostile monster in sight lands on a safe spot {@code minDistance} to {@code
+   * maxDistance} blocks away.
+   */
+  public record Banish(double range, int minDistance, int maxDistance) implements SpellSettings {
+    public Banish {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("minDistance", minDistance, 16, 160);
+      Checks.between("maxDistance", maxDistance, minDistance, 160);
+    }
+  }
+
+  /**
+   * Overcharge: for {@code durationSeconds}, the caster's next melee hit arcs to {@code arcs} more
+   * hostile monsters, each jump at most {@code jumpRange}, each taking {@code damage}.
+   */
+  public record Overcharge(int durationSeconds, int arcs, double damage, double jumpRange)
+      implements SpellSettings {
+    public Overcharge {
+      Checks.between("durationSeconds", durationSeconds, 1, 60);
+      Checks.between("arcs", arcs, 1, 8);
+      Checks.between("damage", damage, 0.5, 20);
+      Checks.between("jumpRange", jumpRange, 1, 12);
+    }
+  }
+
+  /**
+   * Shatter: {@code damage} to the creature in sight, times {@code frozenMultiplier} when it is
+   * frozen or chilled.
+   */
+  public record Shatter(double range, double damage, double frozenMultiplier)
+      implements SpellSettings {
+    public Shatter {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("damage", damage, 0.5, 40);
+      Checks.between("frozenMultiplier", frozenMultiplier, 1, 4);
+    }
+  }
+
+  /**
+   * Astral Projection: the caster's spirit floats for {@code durationSeconds} up to {@code tether}
+   * blocks from their body.
+   */
+  public record Astral(int durationSeconds, double tether) implements SpellSettings {
+    public Astral {
+      Checks.between("durationSeconds", durationSeconds, 1, 60);
+      Checks.between("tether", tether, 4, 64);
+    }
+  }
+
+  /**
+   * Rift: a two-way rift between the caster and their Mark for {@code durationSeconds}; whoever
+   * steps within {@code radius} of one end crosses to a safe spot within {@code searchRadius} of
+   * the other.
+   */
+  public record Rift(int durationSeconds, double radius, int searchRadius)
+      implements SpellSettings {
+    public Rift {
+      Checks.between("durationSeconds", durationSeconds, 1, 60);
+      Checks.between("radius", radius, 0.5, 3);
+      Checks.between("searchRadius", searchRadius, 0, 8);
+    }
+  }
+
+  /**
+   * Glacier: a wall of {@code material} {@code width} wide and {@code height} tall grinds {@code
+   * length} blocks forward; each slice stands {@code blockSeconds} and freezes what it passes for
+   * {@code freezeSeconds}.
+   */
+  public record Glacier(
+      int length, int width, int height, int blockSeconds, int freezeSeconds, String material)
+      implements SpellSettings {
+    public Glacier {
+      Checks.between("length", length, 2, 24);
+      Checks.between("width", width, 1, 9);
+      Checks.between("height", height, 1, 4);
+      Checks.between("blockSeconds", blockSeconds, 1, 30);
+      Checks.between("freezeSeconds", freezeSeconds, 1, 30);
+      Checks.upperName("material", material);
+    }
+
+    @Override
+    public Map<String, String> placedBlocks() {
+      return Map.of("material", material);
+    }
+  }
+
+  /**
+   * Storm Shield: Absorption at {@code amplifier} for {@code durationSeconds}; when it breaks,
+   * lightning hits every hostile monster within {@code radius} for {@code damage}.
+   */
+  public record StormShield(int durationSeconds, int amplifier, double radius, double damage)
+      implements SpellSettings {
+    public StormShield {
+      Checks.between("durationSeconds", durationSeconds, 1, Checks.MAX_SECONDS);
+      Checks.between("amplifier", amplifier, 0, 4);
+      Checks.between("radius", radius, 1, 12);
+      Checks.between("damage", damage, 0.5, 20);
+    }
+  }
+
+  /**
+   * Whirlwind: for {@code durationSeconds}, every half second {@code damage} to each creature
+   * within {@code radius} that is not an ally, and Speed at {@code speedAmplifier}.
+   */
+  public record Whirlwind(double radius, int durationSeconds, double damage, int speedAmplifier)
+      implements SpellSettings {
+    public Whirlwind {
+      Checks.between("radius", radius, 1, 8);
+      Checks.between("durationSeconds", durationSeconds, 1, 15);
+      Checks.between("damage", damage, 0.5, 20);
+      Checks.between("speedAmplifier", speedAmplifier, 0, 4);
+    }
+  }
+
+  /**
+   * Vortex: a tornado {@code radius} wide travels the way the caster looks at {@code speed} blocks
+   * a second for {@code durationSeconds}, throwing creatures up at {@code lift} blocks per tick.
+   */
+  public record Tornado(double radius, int durationSeconds, double speed, double lift)
+      implements SpellSettings {
+    public Tornado {
+      Checks.between("radius", radius, 1, 6);
+      Checks.between("durationSeconds", durationSeconds, 1, 20);
+      Checks.between("speed", speed, 0.5, 8);
+      Checks.between("lift", lift, 0.2, 3);
+    }
+  }
+
+  /**
+   * Soul Link: for {@code durationSeconds}, {@code share} of the damage the caster takes passes to
+   * the creature in sight, while it stays within {@code tether} blocks.
+   */
+  public record SoulLink(double range, int durationSeconds, double share, double tether)
+      implements SpellSettings {
+    public SoulLink {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("durationSeconds", durationSeconds, 1, 60);
+      Checks.between("share", share, 0.05, 1);
+      Checks.between("tether", tether, 4, 64);
+    }
+  }
+
+  /**
+   * Plague: Wither at {@code amplifier} on the creature in sight for {@code durationSeconds}; each
+   * time it ticks it jumps from every host to a creature within {@code spreadRadius}, up to {@code
+   * maxHosts} hosts.
+   */
+  public record Plague(
+      double range, int durationSeconds, double spreadRadius, int maxHosts, int amplifier)
+      implements SpellSettings {
+    public Plague {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("durationSeconds", durationSeconds, 2, 60);
+      Checks.between("spreadRadius", spreadRadius, 1, 8);
+      Checks.between("maxHosts", maxHosts, 1, 12);
+      Checks.between("amplifier", amplifier, 0, 2);
+    }
+  }
+
+  /**
+   * Earthguard: an iron golem guards the caster for {@code durationSeconds}, fighting hostile
+   * monsters within {@code guardRadius} of them.
+   */
+  public record Guardian(int durationSeconds, double guardRadius) implements SpellSettings {
+    public Guardian {
+      Checks.between("durationSeconds", durationSeconds, 1, 300);
+      Checks.between("guardRadius", guardRadius, 4, 24);
+    }
+  }
+
+  /** Skyfall: {@code flightSeconds} of flight, then a slow fall for up to {@code glideSeconds}. */
+  public record Skyfall(int flightSeconds, int glideSeconds) implements SpellSettings {
+    public Skyfall {
+      Checks.between("flightSeconds", flightSeconds, 1, 60);
+      Checks.between("glideSeconds", glideSeconds, 1, 60);
+    }
+  }
 }

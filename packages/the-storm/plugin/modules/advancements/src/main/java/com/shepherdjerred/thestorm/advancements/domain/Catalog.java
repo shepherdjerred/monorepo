@@ -247,6 +247,34 @@ public final class Catalog {
     spell(out, "gravitywell", new Copy("Gravity", "Cast Gravity Well.", "minecraft:heavy_core"));
     spell(out, "displace", new Copy("Ally Switch", "Cast Displace.", "minecraft:ender_pearl"));
     spell(out, "bulwark", new Copy("Wide Guard", "Cast Bulwark.", "minecraft:cobblestone_wall"));
+    // Spells batch 4
+    spell(out, "mirrorimage", new Copy("Substitute", "Cast Mirror Image.", "minecraft:glass_pane"));
+    spell(out, "barkskin", new Copy("Ingrain", "Cast Barkskin.", "minecraft:oak_log"));
+    spell(
+        out,
+        "lifebloom",
+        new Copy("Floral Healing", "Cast Lifebloom.", "minecraft:flowering_azalea"));
+    spell(out, "sentinel", new Copy("Lock-On", "Cast Sentinel.", "minecraft:amethyst_cluster"));
+    spell(out, "swarm", new Copy("Attack Order", "Cast Swarm.", "minecraft:honeycomb"));
+    spell(out, "banish", new Copy("Circle Throw", "Cast Banish.", "minecraft:ender_eye"));
+    spell(out, "overcharge", new Copy("Charge", "Cast Overcharge.", "minecraft:lightning_rod"));
+    spell(out, "repel", new Copy("Detect", "Cast Repel.", "minecraft:shield"));
+    spell(out, "shatter", new Copy("Sheer Cold", "Cast Shatter.", "minecraft:ice"));
+    spell(
+        out,
+        "astral",
+        new Copy("Astral Barrage", "Cast Astral Projection.", "minecraft:phantom_membrane"));
+    spell(out, "rift", new Copy("Hyperspace Hole", "Cast Rift.", "minecraft:end_portal_frame"));
+    spell(out, "glacier", new Copy("Glaciate", "Cast Glacier.", "minecraft:blue_ice"));
+    spell(out, "sanctuary", new Copy("Misty Terrain", "Cast Sanctuary.", "minecraft:beacon"));
+    spell(
+        out, "stormshield", new Copy("Shell Trap", "Cast Storm Shield.", "minecraft:copper_bulb"));
+    spell(out, "whirlwind", new Copy("Rapid Spin", "Cast Whirlwind.", "minecraft:iron_sword"));
+    spell(out, "vortex", new Copy("Twister", "Cast Vortex.", "minecraft:breeze_spawn_egg"));
+    spell(out, "soullink", new Copy("Pain Split", "Cast Soul Link.", "minecraft:soul_lantern"));
+    spell(out, "plague", new Copy("Toxic", "Cast Plague.", "minecraft:rotten_flesh"));
+    spell(out, "earthguard", new Copy("Iron Defense", "Cast Earthguard.", "minecraft:iron_block"));
+    spell(out, "skyfall", new Copy("Fly", "Cast Skyfall.", "minecraft:elytra"));
 
     root(
         out,

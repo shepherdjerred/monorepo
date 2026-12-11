@@ -592,6 +592,37 @@ world and its creatures on its own.
   `SpellState.trails()` four times a second (40 seconds kept); a trail is
   cleared when its player leaves or changes world.
 
+<!-- Spells batch 4 -->
+
+- **Summons**: `Summons.summon(caster, at, Spec)` spawns a caster-owned
+  entity (Mirror Image's copies, Astral's body, Sentinel's turret, Swarm's
+  bees, Earthguard's golem) with a lifetime, a per-spell cap (eight per
+  caster in all, oldest dismissed first), a `Hurt` rule, an optional lure
+  radius and a per-step `Behaviour`. A summon drops nothing, cannot be
+  leashed, ridden, traded with or bred, enters no hive or portal, is not
+  saved with its chunk (a crash leftover carries `thestorm:spell_summon`
+  and is removed when it loads), and vanishes on expiry, chunk unload, its
+  caster leaving, dying or changing worlds, and plugin stop. It never
+  targets or hurts its caster, their allies or their other summons, and
+  its hits are guarded as the caster's own; a luring decoy draws hostile
+  monsters that target its caster.
+- **Spell flight**: `SpellFlight.fly` (Skyfall) and `project` (Astral)
+  set flight without spectator mode and store the restore state on the
+  player as `thestorm:spell_flight`, so joining after a crash restores it.
+  Flight ends, restoring game mode, flight flags, position (a spirit
+  returns to its body) and visibility, on expiry, quit, kick, death, world
+  change, silence, a sealed world, an arena session (`ArenaSessions`) and
+  plugin stop. A spirit stays within its tether, enters only land its
+  caster may build on, and cannot interact or cast.
+- **Rebounding buffs**: `Buffs.Hook.Deflect` turns projectiles away
+  (`DeflectListener`), `Overcharge` arcs the holder's next melee hit to
+  hostile monsters, and `Share` passes part of the damage the holder takes
+  to a linked creature. Reaction hits never react again.
+- **Travelling zones and contagion**: `Auras.travelling` moves a zone a
+  step each pulse (Vortex, Glacier); `Outbreak` spreads a curse from host
+  to host up to a limit (Plague); `SpellState.sanctuaries()` holds
+  Sanctuary's PvP-free, monster-free zones.
+
 ## Citizens NPCs
 
 Upstream Citizens owns player bodies, skins and navigation for every scripted
