@@ -228,9 +228,9 @@ public final class TitleRuntime implements Listener {
   }
 
   /**
-   * Checks {@code player}'s progress against their recorded unlocks after any check already running
-   * for them. {@code restoring} marks progress restored rather than just earned, which is recorded
-   * quietly.
+   * Captures {@code player}'s progress now, then checks it against their recorded unlocks after any
+   * check already running for them. {@code restoring} marks progress restored rather than just
+   * earned, which is recorded quietly.
    */
   public void reconcile(Player player, boolean restoring) {
     if (!Humans.isHuman(player)) {
@@ -238,11 +238,12 @@ public final class TitleRuntime implements Listener {
     }
     var id = player.getUniqueId();
     var main = context.scheduler().mainThread();
+    var captured = snapshot(player);
     checks.compute(
         id,
         (key, running) ->
             (running == null ? CompletableFuture.<Void>completedFuture(null) : running)
-                .thenComposeAsync(ignored -> runCheck(player, restoring), main));
+                .thenComposeAsync(ignored -> runCheck(player, captured, restoring), main));
   }
 
   /** Attempts to equip {@code titleId} for {@code player} after verifying unlock eligibility. */
@@ -303,12 +304,13 @@ public final class TitleRuntime implements Listener {
                     loading));
   }
 
-  private CompletableFuture<Void> runCheck(Player player, boolean restoring) {
+  private CompletableFuture<Void> runCheck(
+      Player player, CompletableFuture<TitleProgressSnapshot> captured, boolean restoring) {
     if (!player.isOnline()) {
       return CompletableFuture.completedFuture(null);
     }
     var id = player.getUniqueId();
-    return snapshot(player)
+    return captured
         .thenCombine(store.unlocks(id), Check::new)
         .thenComposeAsync(
             found -> record(player, found, restoring), context.scheduler().mainThread())

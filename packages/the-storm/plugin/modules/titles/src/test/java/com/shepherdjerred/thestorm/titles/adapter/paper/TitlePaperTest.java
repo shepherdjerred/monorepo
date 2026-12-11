@@ -171,8 +171,10 @@ final class TitlePaperTest {
 
   @Test
   void menuCancelsDragAndClickAndEquipsUnlockedTitle() {
-    var player = server.addPlayer("Cara");
-    skillLevels.setLevel(player.getUniqueId(), Skill.MINING, 100);
+    var id = UUID.randomUUID();
+    skillLevels.setLevel(id, Skill.MINING, 100);
+    var player = new PlayerMock(server, "Cara", id);
+    server.addPlayer(player);
     until(() -> runtime.unlockOf(player.getUniqueId(), "mining_apprentice").isPresent());
 
     menu.open(player, 0);
@@ -307,6 +309,25 @@ final class TitlePaperTest {
         messages(player).stream().filter(line -> line.contains("Unlocked title")).toList();
     assertThat(unlocks).singleElement().satisfies(line -> assertThat(line).contains("Loremaster"));
     assertThat(runtime.unlockOf(id, "loremaster").orElseThrow().backfilled()).isFalse();
+  }
+
+  @Test
+  void earningsAfterQueuedRestorationAreAnnounced() {
+    var player = join("QuestRunner");
+    var id = player.getUniqueId();
+
+    // Both signals arrive before the main-thread queue runs the restoration check.
+    quests.publish(new QuestCompletions.Standing(id, 4, QuestCompletions.Standing.Origin.LOADED));
+    quests.publish(new QuestCompletions.Standing(id, 5, QuestCompletions.Standing.Origin.EARNED));
+    until(() -> runtime.unlockOf(id, "adventurer").isPresent());
+    settle();
+
+    assertThat(runtime.unlockOf(id, "adventurer").orElseThrow().backfilled()).isFalse();
+    var announcements =
+        messages(player).stream().filter(line -> line.contains("Unlocked title")).toList();
+    assertThat(announcements)
+        .singleElement()
+        .satisfies(line -> assertThat(line).contains("Adventurer"));
   }
 
   @Test
