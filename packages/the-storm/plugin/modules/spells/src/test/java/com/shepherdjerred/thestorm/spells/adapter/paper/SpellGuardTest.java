@@ -16,6 +16,7 @@ import com.shepherdjerred.thestorm.spells.domain.Waypoint;
 import com.shepherdjerred.thestorm.spells.domain.cast.CastMode;
 import com.shepherdjerred.thestorm.spells.domain.cast.CooldownKey;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellSettings;
+import com.shepherdjerred.thestorm.spells.domain.temporary.TemporaryBlock;
 import com.shepherdjerred.thestorm.tracks.app.Track;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -31,10 +32,13 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.block.data.Ageable;
+import org.bukkit.block.data.Lightable;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Snowball;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.MenuType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.junit.jupiter.api.AfterEach;
@@ -86,7 +90,10 @@ final class SpellGuardTest {
           "the scene runs no ticker, so the caster has no position trail to return along",
           // Spells batch 4
           SpellKind.BANISH,
-          "the other player, not a monster, stands in the caster's sight");
+          "the other player, not a monster, stands in the caster's sight",
+          // Spells batch 1
+          SpellKind.WHISTLE,
+          "the scene has no tamed animals");
 
   private final Harness harness = new Harness();
   private final SightWorld world = world();
@@ -166,7 +173,12 @@ final class SpellGuardTest {
                 Optional::empty,
                 new Say(harness.config.label()))),
         // Spells batch 5
-        new Spellbinds(parts));
+        new Spellbinds(parts),
+        // MockBukkit can open the native menu but does not implement the builder's location.
+        caster -> {
+          MenuType.CRAFTING.create(caster, InventoryType.WORKBENCH.defaultTitle()).open();
+          return caster.getOpenInventory().getType() == InventoryType.WORKBENCH;
+        });
   }
 
   /** What the server does for magic damage, which MockBukkit cannot deal from a source itself. */
@@ -300,7 +312,7 @@ final class SpellGuardTest {
   @EnumSource(SpellKind.class)
   @ParameterizedTest
   void goesOffInTheWilderness(SpellKind kind) {
-    var scene = scene(WILDERNESS);
+    var scene = sceneFor(kind, WILDERNESS);
     var wentOff = new boolean[1];
 
     assertThatCode(() -> wentOff[0] = cast(scene, kind)).doesNotThrowAnyException();
@@ -360,7 +372,7 @@ final class SpellGuardTest {
   @EnumSource(SpellKind.class)
   @ParameterizedTest
   void anOutsiderInAClaimChangesNoBlockAndHarmsNoPlayerOrAnimal(SpellKind kind) {
-    var scene = scene(CLAIM);
+    var scene = sceneFor(kind, CLAIM);
     var before = blocks(CLAIM);
     var other = condition(scene.other());
     var cow = condition(scene.cow());
@@ -490,5 +502,49 @@ final class SpellGuardTest {
 
     assertThat(tools.lasting().auras().active(caster, SpellKind.SOULLINK)).isFalse();
     assertThat(state.buffs().active(id, now)).isEmpty();
+  }
+
+  @Test
+  void scaffoldDoesNotLiftWhenAnotherCastAlreadyOwnsARecoveryRow() {
+    var scene = scene(WILDERNESS);
+    var start = scene.caster().getLocation();
+    var obstructed = world.getBlockAt(WILDERNESS, FLOOR + 3, 0);
+    var key = TemporaryBlocks.key(obstructed);
+    var existing =
+        new TemporaryBlock(
+            key,
+            "minecraft:air",
+            "minecraft:stone",
+            harness.clock.instant().plus(Duration.ofSeconds(30)));
+    store.rows.put(key, new MemoryStore.Row(existing, false));
+
+    cast(scene, SpellKind.SCAFFOLD);
+
+    assertThat(scene.caster().getLocation()).isEqualTo(start);
+    assertThat(store.pending()).containsExactly(existing);
+    assertThat(harness.recordedChanges).isEmpty();
+  }
+
+  private Scene sceneFor(SpellKind kind, int x) {
+    var scene = scene(x);
+    switch (kind) {
+      case KINDLE -> {
+        var campfire = world.getBlockAt(x + 5, FLOOR + 2, 0);
+        campfire.setType(Material.CAMPFIRE);
+        var data = (Lightable) campfire.getBlockData();
+        data.setLit(false);
+        campfire.setBlockData(data);
+      }
+      case LASTRITES ->
+          scene.caster().setLastDeathLocation(new Location(world, x - 4, FLOOR + 1, 2));
+      case BRIDGE -> {
+        for (var step = 1; step <= 12; step++) {
+          world.getBlockAt(x + step, FLOOR, 0).setType(Material.AIR);
+        }
+      }
+      case DASH -> scene.caster().teleport(new Location(world, x + 0.5, FLOOR + 1, 0.5, 90, 0));
+      default -> {}
+    }
+    return scene;
   }
 }

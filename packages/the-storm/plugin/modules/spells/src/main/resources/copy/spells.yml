@@ -99,6 +99,17 @@ cast:
   spirit_returns: "Your spirit returns to your body."
   spirit_tethered: "Your spirit cannot drift there."
   flight_fades: "Your flight fades; you glide down."
+  # ---- Spells batch 1
+  sounding: "Ground: {ground}. Bedrock: {bedrock}. Lava within 16 blocks: {lava}."
+  sounding_depth: "{depth} blocks down"
+  sounding_no_ground: "none below"
+  sounding_void: "none, void beyond {depth} blocks"
+  sounding_lava: "yes"
+  sounding_dry: "no"
+  forecast: "Rain {rain}. Thunder {thunder}."
+  forecast_starts: "starts in {minutes} min"
+  forecast_clears: "clears in {minutes} min"
+  forecast_held_clear: "holds off for at least {minutes} min"
 
 target:
   affliction: "affliction"
@@ -123,3 +134,8 @@ target:
   water_or_rain: "water or rain"
   # ---- Spells batch 4
   banishable_in_sight: "wild monster in sight"
+  # ---- Spells batch 1
+  unlit_in_sight: "unlit campfire, candle or Nether portal frame in sight"
+  mark_here: "Mark in this world"
+  last_death_here: "last death in this world"
+  pet_nearby: "tamed wolf, cat, parrot or horse nearby"

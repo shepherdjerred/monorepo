@@ -16,6 +16,7 @@ import java.util.function.Predicate;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
 import org.bukkit.attribute.Attribute;
@@ -72,7 +73,7 @@ final class SightWorld extends WorldMock {
     for (var distance = 0.0; distance <= maxDistance; distance += STEP) {
       var point = from.clone().add(heading.clone().multiply(distance));
       var block = world.getBlockAt(point.getBlockX(), point.getBlockY(), point.getBlockZ());
-      if (block.getType().isSolid()) {
+      if (block.getType().isSolid() || Tag.CAMPFIRES.isTagged(block.getType())) {
         var hit = BoundingBox.of(block).rayTrace(from, heading, maxDistance);
         if (hit != null) {
           return new RayTraceResult(hit.getHitPosition(), block, hit.getHitBlockFace());
@@ -319,6 +320,21 @@ final class SightWorld extends WorldMock {
       var eyes = getEyeLocation();
       var between = location.toVector().subtract(eyes.toVector());
       return blocks(getWorld(), eyes, between, between.length()) == null;
+    }
+
+    @Override
+    public boolean wouldCollideUsing(BoundingBox box) {
+      for (var x = (int) Math.floor(box.getMinX()); x < box.getMaxX(); x++) {
+        for (var y = (int) Math.floor(box.getMinY()); y < box.getMaxY(); y++) {
+          for (var z = (int) Math.floor(box.getMinZ()); z < box.getMaxZ(); z++) {
+            var block = getWorld().getBlockAt(x, y, z);
+            if (block.getType().isSolid() && BoundingBox.of(block).overlaps(box)) {
+              return true;
+            }
+          }
+        }
+      }
+      return false;
     }
   }
 

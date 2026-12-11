@@ -22,7 +22,11 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import org.bukkit.Server;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.inventory.MenuType;
 
 /** Hooks spells into Paper: items, listeners, the ticker and {@code /spells}. */
 public final class SpellsPaper {
@@ -39,6 +43,20 @@ public final class SpellsPaper {
   private final List<Cancellable> tickers;
   // Spells batch 3
   private final Lasting lasting;
+
+  /** Opens the native 3×3 crafting menu without requiring a placed crafting table. */
+  private static boolean openWorkbench(Player caster) {
+    Entity body = caster;
+    var previous = caster.getOpenInventory();
+    MenuType.CRAFTING
+        .builder()
+        .location(body.getLocation())
+        .checkReachable(false)
+        .build(caster)
+        .open();
+    var opened = caster.getOpenInventory();
+    return !opened.equals(previous) && opened.getType() == InventoryType.WORKBENCH;
+  }
 
   private SpellsPaper(Toolbox tools, SpellItems items, List<Cancellable> tickers) {
     this.tools = tools;
@@ -135,7 +153,9 @@ public final class SpellsPaper {
             summons,
             flight,
             // Spells batch 5
-            binds);
+            binds,
+            // Spells batch 1
+            SpellsPaper::openWorkbench);
     var items = new SpellItems(context.plugin(), config);
     var flow =
         new CastFlow(

@@ -138,3 +138,30 @@ The strongest spells reach Spellcaster IV and V. Their effects are temporary, an
 | V    | `exodus`      | Teleport you and nearby allies to your Mark; refused in worlds closed to magic.                 |
 | V    | `deathmark`   | Mark a target; when the mark bursts it takes a share of the damage it took again.               |
 | V    | `stormlord`   | Become the storm: speed, slow falling, your own rain, lightning on every hit, Storm Call ready. |
+
+<!-- Spells batch 1 -->
+
+## Tier I spells
+
+| Tier | ID            | Effect                                                                          |
+| ---- | ------------- | ------------------------------------------------------------------------------- |
+| I    | `spark`       | Deal 3 damage to a creature in sight, doubled when rain falls on it.            |
+| I    | `featherfall` | Slow your fall for 30 seconds.                                                  |
+| I    | `gills`       | Breathe underwater and gain Dolphin's Grace for 60 seconds.                     |
+| I    | `owleyes`     | See in the dark for three minutes.                                              |
+| I    | `kindle`      | Light a campfire, candle or Nether portal within 8 blocks.                      |
+| I    | `mend`        | Gain Regeneration II for five seconds.                                          |
+| I    | `gust`        | Push creatures and dropped items in a cone up to 6 blocks ahead.                |
+| I    | `magnet`      | Pull dropped items and experience orbs within 8 blocks to your feet.            |
+| I    | `pathfinder`  | Follow motes pointing toward your Mark for 20 seconds.                          |
+| I    | `lastrites`   | Follow ghostly motes toward your last death in this world for 30 seconds.       |
+| I    | `sounding`    | Measure the depth to ground and bedrock and detect lava within 16 blocks below. |
+| I    | `barometer`   | Read the time until rain or thunder starts or clears.                           |
+| I    | `tremor`      | Make hostile mobs within 16 blocks glow for eight seconds, even behind walls.   |
+| I    | `chill`       | Give the creature in sight Slowness II and frost for five seconds.              |
+| I    | `stoneskin`   | Gain Resistance I and Slowness I for 30 seconds.                                |
+| I    | `scaffold`    | Rise on a six-block plank pillar that crumbles after 30 seconds.                |
+| I    | `bridge`      | Lay a one-block-wide plank walkway up to 12 blocks ahead for 30 seconds.        |
+| I    | `workbench`   | Open a portable crafting table.                                                 |
+| I    | `whistle`     | Call your tamed wolves, cats, parrots and horses within 64 blocks to your side. |
+| I    | `dash`        | Dash five blocks along the ground without fall damage.                          |

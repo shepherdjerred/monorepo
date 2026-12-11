@@ -310,6 +310,31 @@ public final class Catalog {
         "deathmark",
         new Copy("Perish Song", "Cast Death Mark.", "minecraft:wither_skeleton_skull"));
     spell(out, "stormlord", new Copy("Bolt Strike", "Cast Stormlord.", "minecraft:mace"));
+    // Spells batch 1
+    spell(out, "spark", new Copy("Spark", "Cast Spark.", "minecraft:redstone"));
+    spell(out, "featherfall", new Copy("Featherfall", "Cast Featherfall.", "minecraft:feather"));
+    spell(out, "gills", new Copy("Gills", "Cast Gills.", "minecraft:dried_kelp"));
+    spell(out, "owleyes", new Copy("Owl Eyes", "Cast Owl Eyes.", "minecraft:glow_berries"));
+    spell(out, "kindle", new Copy("Kindle", "Cast Kindle.", "minecraft:coal"));
+    spell(out, "mend", new Copy("Mend", "Cast Mend.", "minecraft:bone_meal"));
+    spell(out, "gust", new Copy("Gust", "Cast Gust.", "minecraft:feather"));
+    spell(
+        out, "magnet", new Copy("Lodestone Pull", "Cast Lodestone Pull.", "minecraft:iron_nugget"));
+    spell(out, "pathfinder", new Copy("Pathfinder", "Cast Pathfinder.", "minecraft:lapis_lazuli"));
+    spell(out, "lastrites", new Copy("Last Rites", "Cast Last Rites.", "minecraft:bone"));
+    spell(out, "sounding", new Copy("Sounding", "Cast Sounding.", "minecraft:stone"));
+    spell(out, "barometer", new Copy("Barometer", "Cast Barometer.", "minecraft:copper_ingot"));
+    spell(out, "tremor", new Copy("Tremorsense", "Cast Tremorsense.", "minecraft:flint"));
+    spell(out, "chill", new Copy("Chill", "Cast Chill.", "minecraft:snowball"));
+    spell(out, "stoneskin", new Copy("Stoneskin", "Cast Stoneskin.", "minecraft:stone"));
+    spell(out, "scaffold", new Copy("Scaffold", "Cast Scaffold.", "minecraft:stick"));
+    spell(out, "bridge", new Copy("Bridge", "Cast Bridge.", "minecraft:oak_planks"));
+    spell(
+        out,
+        "workbench",
+        new Copy("Pocket Workbench", "Cast Pocket Workbench.", "minecraft:crafting_table"));
+    spell(out, "whistle", new Copy("Whistle", "Cast Whistle.", "minecraft:bone"));
+    spell(out, "dash", new Copy("Dash", "Cast Dash.", "minecraft:feather"));
 
     root(
         out,

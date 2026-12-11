@@ -5,9 +5,11 @@ import com.shepherdjerred.thestorm.spells.domain.config.SpellSettings;
 import com.shepherdjerred.thestorm.spells.domain.config.Spellbook;
 import java.util.Arrays;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import org.bukkit.potion.PotionEffectType;
 
 /**
  * Builds every spell from its {@code spells.yml} settings. {@link #FACTORIES} is the one place a
@@ -143,7 +145,40 @@ public final class Spells {
     table.put(SpellKind.STORMLORD, stormlord());
     table.put(SpellKind.METEOR, with(SpellSettings.Meteor.class, Meteor::new));
     table.put(SpellKind.SEISMIC, with(SpellSettings.Seismic.class, Seismic::new));
+    // Spells batch 1
+    table.put(SpellKind.SPARK, with(SpellSettings.Spark.class, Spark::new));
+    table.put(SpellKind.FEATHERFALL, potion(PotionEffectType.SLOW_FALLING));
+    table.put(
+        SpellKind.GILLS, potion(PotionEffectType.WATER_BREATHING, PotionEffectType.DOLPHINS_GRACE));
+    table.put(SpellKind.OWLEYES, potion(PotionEffectType.NIGHT_VISION));
+    table.put(SpellKind.KINDLE, with(SpellSettings.Range.class, Kindle::new));
+    table.put(SpellKind.MEND, potion(PotionEffectType.REGENERATION));
+    table.put(SpellKind.GUST, with(SpellSettings.Push.class, Gust::new));
+    table.put(SpellKind.MAGNET, with(SpellSettings.Radius.class, Magnet::new));
+    table.put(SpellKind.PATHFINDER, trail(Guide.Destination.MARK));
+    table.put(SpellKind.LASTRITES, trail(Guide.Destination.DEATH));
+    table.put(SpellKind.SOUNDING, plain(Sounding::new));
+    table.put(SpellKind.BAROMETER, plain(Barometer::new));
+    table.put(SpellKind.TREMOR, with(SpellSettings.Sway.class, Tremorsense::new));
+    table.put(SpellKind.CHILL, with(SpellSettings.Afflict.class, Chill::new));
+    table.put(SpellKind.STONESKIN, potion(PotionEffectType.RESISTANCE, PotionEffectType.SLOWNESS));
+    table.put(SpellKind.SCAFFOLD, with(SpellSettings.TemporaryRun.class, Scaffold::new));
+    table.put(SpellKind.BRIDGE, with(SpellSettings.TemporaryRun.class, Bridge::new));
+    table.put(SpellKind.WORKBENCH, plain(Workbench::new));
+    table.put(SpellKind.WHISTLE, with(SpellSettings.Range.class, Whistle::new));
+    table.put(SpellKind.DASH, with(SpellSettings.Range.class, Dash::new));
     return table;
+  }
+
+  private static Factory potion(PotionEffectType... effects) {
+    return (kind, book, tools) ->
+        new SelfPotions(
+            kind, book.settings(kind, SpellSettings.Buff.class), List.of(effects), tools);
+  }
+
+  private static Factory trail(Guide.Destination destination) {
+    return (kind, book, tools) ->
+        new Guide(kind, book.settings(kind, SpellSettings.Timed.class), destination, tools);
   }
 
   /** A spell with nothing to tune. */

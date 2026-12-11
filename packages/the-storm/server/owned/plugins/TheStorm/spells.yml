@@ -1929,3 +1929,342 @@ spells:
       model: minecraft:mace
     fx: { particle: ELECTRIC_SPARK, sound: item.trident.thunder }
     settings: { durationSeconds: 30, speedAmplifier: 1, boltDamage: 6 }
+
+  # ---- Spells batch 1
+  spark:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 5 }
+    cooldownSeconds: 4
+    cooldownGroup: spark
+    look:
+      name: "<light_purple>Spark"
+      lore:
+        [
+          "<gray>Deal 3 damage to a creature in sight,",
+          "<gray>doubled when rain falls on it.",
+        ]
+      model: minecraft:redstone
+    fx: { particle: ELECTRIC_SPARK, sound: block.redstone_torch.burnout }
+    settings: { range: 16, damage: 3 }
+
+  featherfall:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 10, FEATHER: 1 }
+    cooldownSeconds: 60
+    cooldownGroup: featherfall
+    look:
+      name: "<light_purple>Featherfall"
+      lore: ["<gray>Slow your fall for 30 seconds."]
+      model: minecraft:feather
+    fx: { particle: CLOUD, sound: entity.breeze.slide }
+    settings: { durationSeconds: 30, amplifier: 0 }
+
+  gills:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 10, DRIED_KELP: 4 }
+    cooldownSeconds: 90
+    cooldownGroup: gills
+    look:
+      name: "<light_purple>Gills"
+      lore:
+        [
+          "<gray>Breathe underwater and gain Dolphin's",
+          "<gray>Grace for 60 seconds.",
+        ]
+      model: minecraft:dried_kelp
+    fx: { particle: BUBBLE, sound: entity.dolphin.play }
+    settings: { durationSeconds: 60, amplifier: 0 }
+
+  owleyes:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 10, GLOW_BERRIES: 2 }
+    cooldownSeconds: 120
+    cooldownGroup: owleyes
+    look:
+      name: "<light_purple>Owl Eyes"
+      lore: ["<gray>See in the dark for three minutes."]
+      model: minecraft:glow_berries
+    fx: { particle: GLOW, sound: block.amethyst_block.chime }
+    settings: { durationSeconds: 180, amplifier: 0 }
+
+  kindle:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 5, COAL: 1 }
+    cooldownSeconds: 5
+    cooldownGroup: kindle
+    look:
+      name: "<light_purple>Kindle"
+      lore:
+        [
+          "<gray>Light a campfire, candle or Nether",
+          "<gray>portal within 8 blocks.",
+        ]
+      model: minecraft:coal
+    fx: { particle: FLAME, sound: item.flintandsteel.use }
+    settings: { range: 8 }
+
+  mend:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 10, BONE_MEAL: 4 }
+    cooldownSeconds: 30
+    cooldownGroup: mend
+    look:
+      name: "<light_purple>Mend"
+      lore: ["<gray>Gain Regeneration II for five seconds."]
+      model: minecraft:bone_meal
+    fx: { particle: HEART, sound: block.amethyst_block.chime }
+    settings: { durationSeconds: 5, amplifier: 1 }
+
+  gust:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 10, FEATHER: 1 }
+    cooldownSeconds: 10
+    cooldownGroup: gust
+    look:
+      name: "<light_purple>Gust"
+      lore:
+        [
+          "<gray>Push creatures and dropped items in a",
+          "<gray>cone up to 6 blocks ahead.",
+        ]
+      model: minecraft:feather
+    fx: { particle: GUST, sound: entity.breeze.shoot }
+    settings: { radius: 6, strength: 0.8, lift: 0.18 }
+
+  magnet:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 10, IRON_NUGGET: 4 }
+    cooldownSeconds: 20
+    cooldownGroup: magnet
+    look:
+      name: "<light_purple>Lodestone Pull"
+      lore:
+        [
+          "<gray>Pull dropped items and experience orbs",
+          "<gray>within 8 blocks to your feet.",
+        ]
+      model: minecraft:iron_nugget
+    fx: { particle: WAX_ON, sound: block.lodestone.place }
+    settings: { radius: 8 }
+
+  pathfinder:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 10, LAPIS_LAZULI: 2 }
+    cooldownSeconds: 60
+    cooldownGroup: pathfinder
+    look:
+      name: "<light_purple>Pathfinder"
+      lore:
+        [
+          "<gray>Follow motes pointing toward your Mark",
+          "<gray>for 20 seconds.",
+        ]
+      model: minecraft:lapis_lazuli
+    fx: { particle: END_ROD, sound: block.amethyst_block.chime }
+    settings: { durationSeconds: 20 }
+
+  lastrites:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 10, BONE: 2 }
+    cooldownSeconds: 120
+    cooldownGroup: lastrites
+    look:
+      name: "<light_purple>Last Rites"
+      lore:
+        [
+          "<gray>Follow ghostly motes toward your last",
+          "<gray>death in this world for 30 seconds.",
+        ]
+      model: minecraft:bone
+    fx: { particle: SCULK_SOUL, sound: block.soul_sand.step }
+    settings: { durationSeconds: 30 }
+
+  sounding:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 5 }
+    cooldownSeconds: 5
+    cooldownGroup: sounding
+    look:
+      name: "<light_purple>Sounding"
+      lore:
+        [
+          "<gray>Measure the depth to ground and bedrock",
+          "<gray>and detect lava within 16 blocks below.",
+        ]
+      model: minecraft:stone
+    fx: { particle: DUST_PLUME, sound: block.stone.hit }
+    settings: {}
+
+  barometer:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 5, COPPER_INGOT: 1 }
+    cooldownSeconds: 30
+    cooldownGroup: barometer
+    look:
+      name: "<light_purple>Barometer"
+      lore:
+        ["<gray>Read the time until rain or thunder", "<gray>starts or clears."]
+      model: minecraft:copper_ingot
+    fx: { particle: CLOUD, sound: block.copper_bulb.turn_on }
+    settings: {}
+
+  tremor:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 10, FLINT: 2 }
+    cooldownSeconds: 30
+    cooldownGroup: tremor
+    look:
+      name: "<light_purple>Tremorsense"
+      lore:
+        [
+          "<gray>Make hostile mobs within 16 blocks glow",
+          "<gray>for eight seconds, even behind walls.",
+        ]
+      model: minecraft:flint
+    fx: { particle: SCULK_CHARGE_POP, sound: block.sculk_sensor.clicking }
+    settings: { radius: 16, durationSeconds: 8 }
+
+  chill:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 10, SNOWBALL: 2 }
+    cooldownSeconds: 15
+    cooldownGroup: chill
+    look:
+      name: "<light_purple>Chill"
+      lore:
+        [
+          "<gray>Give the creature in sight Slowness II",
+          "<gray>and frost for five seconds.",
+        ]
+      model: minecraft:snowball
+    fx: { particle: SNOWFLAKE, sound: block.powder_snow.step }
+    settings: { range: 16, durationSeconds: 5, amplifier: 1 }
+
+  stoneskin:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 10, STONE: 4 }
+    cooldownSeconds: 90
+    cooldownGroup: stoneskin
+    look:
+      name: "<light_purple>Stoneskin"
+      lore: ["<gray>Gain Resistance I and Slowness I for 30", "<gray>seconds."]
+      model: minecraft:stone
+    fx: { particle: DUST_PLUME, sound: block.stone.place }
+    settings: { durationSeconds: 30, amplifier: 0 }
+
+  scaffold:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 10, STICK: 4 }
+    cooldownSeconds: 20
+    cooldownGroup: scaffold
+    look:
+      name: "<light_purple>Scaffold"
+      lore:
+        [
+          "<gray>Rise on a six-block plank pillar that",
+          "<gray>crumbles after 30 seconds.",
+        ]
+      model: minecraft:stick
+    fx: { particle: HAPPY_VILLAGER, sound: block.wood.place }
+    settings: { length: 6, durationSeconds: 30, material: OAK_PLANKS }
+
+  bridge:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 15, OAK_PLANKS: 4 }
+    cooldownSeconds: 20
+    cooldownGroup: bridge
+    look:
+      name: "<light_purple>Bridge"
+      lore:
+        [
+          "<gray>Lay a one-block-wide plank walkway up to",
+          "<gray>12 blocks ahead for 30 seconds.",
+        ]
+      model: minecraft:oak_planks
+    fx: { particle: HAPPY_VILLAGER, sound: block.wood.place }
+    settings: { length: 12, durationSeconds: 30, material: OAK_PLANKS }
+
+  workbench:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 5, OAK_PLANKS: 1 }
+    cooldownSeconds: 5
+    cooldownGroup: workbench
+    look:
+      name: "<light_purple>Pocket Workbench"
+      lore: ["<gray>Open a portable crafting table."]
+      model: minecraft:crafting_table
+    fx: { particle: HAPPY_VILLAGER, sound: block.wood.place }
+    settings: {}
+
+  whistle:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 5, BONE: 1 }
+    cooldownSeconds: 30
+    cooldownGroup: whistle
+    look:
+      name: "<light_purple>Whistle"
+      lore:
+        [
+          "<gray>Call your tamed wolves, cats, parrots",
+          "<gray>and horses within 64 blocks to your",
+          "<gray>side.",
+        ]
+      model: minecraft:bone
+    fx: { particle: NOTE, sound: entity.allay.ambient_with_item }
+    settings: { range: 64 }
+
+  dash:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 10, FEATHER: 1 }
+    cooldownSeconds: 8
+    cooldownGroup: dash
+    look:
+      name: "<light_purple>Dash"
+      lore:
+        [
+          "<gray>Dash five blocks along the ground",
+          "<gray>without fall damage.",
+        ]
+      model: minecraft:feather
+    fx: { particle: CLOUD, sound: entity.breeze.slide }
+    settings: { range: 5 }

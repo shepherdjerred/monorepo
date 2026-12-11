@@ -1217,4 +1217,29 @@ public sealed interface SpellSettings {
       Checks.between("push", push, 0, 3);
     }
   }
+
+  // Spells batch 1
+
+  /** Spark: range and damage before the rain bonus. */
+  public record Spark(double range, double damage) implements SpellSettings {
+    public Spark {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("damage", damage, 0.5, 20);
+    }
+  }
+
+  /** The length, life and material of a temporary pillar or walkway. */
+  public record TemporaryRun(int length, int durationSeconds, String material)
+      implements SpellSettings {
+    public TemporaryRun {
+      Checks.between("length", length, 1, 16);
+      Checks.between("durationSeconds", durationSeconds, 1, 120);
+      Checks.upperName("material", material);
+    }
+
+    @Override
+    public Map<String, String> placedBlocks() {
+      return Map.of("material", material);
+    }
+  }
 }
