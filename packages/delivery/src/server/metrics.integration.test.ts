@@ -105,6 +105,34 @@ test("supersession neither restarts the queued wait nor outlives the next claim"
     'delivery_deployments_superseded_total{environment="arcade/prod"} 1\n',
   );
 
+  // Only a strictly later claim serves the superseded request. An equal
+  // timestamp must still retain its wait, while even one millisecond later
+  // resets it to the new request's outbox time.
+  await database.deployment.update({
+    where: { id: oldId },
+    data: { startedAt: anHourAgo },
+  });
+  const equalClaim = await deliveryMetrics(database);
+  const equalWait =
+    /delivery_queued_oldest_seconds\{environment="arcade\/prod"\} ([\d.]+)/u.exec(
+      equalClaim,
+    )?.[1];
+  expect(Number(equalWait)).toBeGreaterThanOrEqual(3595);
+  await database.deployment.update({
+    where: { id: oldId },
+    data: { startedAt: new Date(anHourAgo.getTime() + 1) },
+  });
+  const laterClaim = await deliveryMetrics(database);
+  const laterWait =
+    /delivery_queued_oldest_seconds\{environment="arcade\/prod"\} ([\d.]+)/u.exec(
+      laterClaim,
+    )?.[1];
+  expect(Number(laterWait)).toBeLessThan(60);
+  await database.deployment.update({
+    where: { id: oldId },
+    data: { startedAt: null },
+  });
+
   // The claim serves the environment, so the earlier supersession no longer
   // counts toward a later request's wait.
   await context.delivery.claim(newId, testExecutor);

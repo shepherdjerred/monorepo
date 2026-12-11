@@ -149,22 +149,28 @@ function recoveryRequired(database: MetricsDatabase) {
  * claimable. A newer set revision superseding a queued automatic request does
  * not restart the wait: a superseded request no later claim in its
  * environment served still counts from its own creation (D3).
+ * Materialize the small per-environment sets so the planner does not repeat
+ * the supersession history scan for every queued environment.
  */
 function queuedWait(database: MetricsDatabase) {
   return database.$queryRaw`
-    WITH queued AS (
+    WITH queued AS MATERIALIZED (
       SELECT d."environmentId", MIN(o."createdAt") AS since
       FROM "Deployment" d JOIN "Outbox" o ON o."deploymentId" = d.id
       WHERE d.status = 'queued'
       GROUP BY 1
-    ), superseded AS (
+    ), latest_claim AS MATERIALIZED (
+      SELECT c."environmentId", MAX(c."startedAt") AS latest
+      FROM "Deployment" c JOIN queued q ON q."environmentId" = c."environmentId"
+      GROUP BY 1
+    ), superseded AS MATERIALIZED (
       SELECT d."environmentId", MIN(d."createdAt") AS since
       FROM "Deployment" d JOIN queued q ON q."environmentId" = d."environmentId"
+      LEFT JOIN latest_claim l ON l."environmentId" = d."environmentId"
       WHERE d.status = 'canceled'
+        AND (l.latest IS NULL OR l.latest <= d."createdAt")
         AND EXISTS (SELECT 1 FROM "Audit" a
           WHERE a."entityId" = d.id AND a.action = 'deployment.superseded')
-        AND NOT EXISTS (SELECT 1 FROM "Deployment" c
-          WHERE c."environmentId" = d."environmentId" AND c."startedAt" > d."createdAt")
       GROUP BY 1
     )
     SELECT q."environmentId" AS environment,
