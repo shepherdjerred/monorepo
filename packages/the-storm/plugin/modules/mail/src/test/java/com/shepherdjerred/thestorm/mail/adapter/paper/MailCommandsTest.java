@@ -13,6 +13,8 @@ import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.players.Friends;
+import com.shepherdjerred.thestorm.core.players.KnownPlayer;
+import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
@@ -75,6 +77,24 @@ final class MailCommandsTest {
             () -> {}));
     services.provide(MessagingPolicy.class, policy());
     services.provide(Friends.class, friends());
+    var playerDirectory =
+        new PlayerDirectory() {
+          @Override
+          public CompletableFuture<Optional<KnownPlayer>> byName(String name) {
+            return CompletableFuture.completedFuture(
+                names.entrySet().stream()
+                    .filter(entry -> entry.getValue().equalsIgnoreCase(name))
+                    .map(entry -> new KnownPlayer(entry.getKey(), entry.getValue(), NOW))
+                    .findFirst());
+          }
+
+          @Override
+          public CompletableFuture<Optional<KnownPlayer>> byId(UUID id) {
+            return CompletableFuture.completedFuture(
+                Optional.ofNullable(names.get(id)).map(name -> new KnownPlayer(id, name, NOW)));
+          }
+        };
+    services.provide(PlayerDirectory.class, playerDirectory);
     var plugin = MockBukkit.createMockPlugin();
     context =
         new ModuleContext(
@@ -146,7 +166,9 @@ final class MailCommandsTest {
     assertThat(checked.getFirst().addressees())
         .extracting(MessagingPolicy.Addressee::id)
         .containsExactlyInAnyOrder(amy.getUniqueId(), bea, cy.getUniqueId(), ed.getUniqueId());
-    assertThat(delivered).containsExactly("hello friends");
+    assertThat(delivered)
+        .as("batch acceptance owns repeat state; completion must not overwrite newer text")
+        .isEmpty();
     assertThat(amy.nextMessage()).isEqualTo("A letter from Viewer arrived. /mail");
   }
 

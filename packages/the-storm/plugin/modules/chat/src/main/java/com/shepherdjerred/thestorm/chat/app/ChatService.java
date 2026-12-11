@@ -141,10 +141,8 @@ public final class ChatService {
       if (addressee.id().equals(author.id())) continue;
       (canReceive(author.id(), addressee) ? deliverable : refused).add(addressee.id());
     }
-    if (deliverable.isEmpty())
-      return Result.ok(new MessagingPolicy.BatchVerdict(attempt.text(), List.of(), refused));
     var speaker = new Speaker(author.id(), author.realName(), author.staff(), author.bypass());
-    return switch (accept(speaker, attempt.text())) {
+    return switch (accept(speaker, attempt.text(), !deliverable.isEmpty())) {
       case Result.Err<String, String>(var error) -> Result.err(error);
       case Result.Ok<String, String>(var text) ->
           Result.ok(new MessagingPolicy.BatchVerdict(text, deliverable, refused));
@@ -158,6 +156,10 @@ public final class ChatService {
 
   /** Runs the sender's mute, blank and repeat rules once and, when they pass, records the text. */
   private Result<String, String> accept(Speaker sender, String text) {
+    return accept(sender, text, true);
+  }
+
+  private Result<String, String> accept(Speaker sender, String text, boolean record) {
     var rules =
         new MessageValidator(
             List.of(
@@ -177,7 +179,7 @@ public final class ChatService {
           return switch (checked) {
             case Result.Ok<AcceptedMessage, List<ChatDenial>>(var accepted) -> {
               outcome.set(Result.ok(accepted.text()));
-              yield RecentMessage.of(accepted.text(), now);
+              yield record ? RecentMessage.of(accepted.text(), now) : previous;
             }
             case Result.Err<AcceptedMessage, List<ChatDenial>>(var denials) -> {
               outcome.set(Result.err(letterDenial(denials.getFirst())));
@@ -203,7 +205,11 @@ public final class ChatService {
   }
 
   public void letterDelivered(UUID sender, String text) {
-    recent.put(sender, RecentMessage.of(text, time.instant()));
+    var delivered = RecentMessage.of(text, time.instant());
+    recent.computeIfPresent(
+        sender,
+        (id, previous) ->
+            previous.normalized().equals(delivered.normalized()) ? delivered : previous);
   }
 
   /** The channel a new player talks in. */

@@ -146,11 +146,6 @@ final class FriendLetters {
             case Result.Ok<Letters.Delivery, String>(var delivery) -> {
               var all = new ArrayList<>(skipped);
               delivery.mailboxFull().forEach(id -> all.add(new Skipped(id, MAILBOX_FULL)));
-              if (!delivery.delivered().isEmpty())
-                context
-                    .services()
-                    .require(MessagingPolicy.class)
-                    .delivered(actor.getUniqueId(), accepted.text());
               notifyRecipients(actor, delivery.delivered());
               if (actor.isOnline()) report(actor, friends, delivery.delivered(), all);
             }

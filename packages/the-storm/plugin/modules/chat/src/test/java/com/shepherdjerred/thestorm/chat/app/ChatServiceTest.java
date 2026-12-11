@@ -163,6 +163,46 @@ final class ChatServiceTest {
   }
 
   @Test
+  void pendingSingleLetterCompletionCannotOverwriteANewerBatchAcceptance() {
+    service.load().join();
+    var completion = new java.util.concurrent.CompletableFuture<Void>();
+    assertThat(
+            service
+                .letter(
+                    new MessagingPolicy.Attempt(
+                        ALICE,
+                        "Alice",
+                        false,
+                        false,
+                        BOB,
+                        "single A",
+                        new MessagingPolicy.LetterPolicy(2000, true)))
+                .isOk())
+        .isTrue();
+    var notified = completion.thenRun(() -> service.letterDelivered(ALICE, "single A"));
+    verdict(service.letterToMany(batch("batch B", addressee(CAROL))));
+    completion.complete(null);
+    notified.join();
+    assertThat(refusal(service.letterToMany(batch("batch B", addressee(CAROL)))))
+        .contains("before repeating");
+  }
+
+  @Test
+  void anUndeliverableBatchStillValidatesItsAuthorWithoutRecordingText() {
+    service.load().join();
+    service.ignore(BOB, new ChatProfile.IgnoreTarget(ALICE, "Alice", false));
+    assertThat(refusal(service.letterToMany(batch("   ", addressee(BOB)))))
+        .contains("Write some text");
+    service.mute(ALICE, Duration.ofMinutes(5), "spam", "Carol");
+    assertThat(refusal(service.letterToMany(batch("hello", addressee(BOB)))))
+        .contains("You are muted");
+    service.unmute(ALICE);
+    verdict(service.letterToMany(batch("hello", addressee(CAROL))));
+    assertThat(refusal(service.letterToMany(batch("hello", addressee(BOB)))))
+        .contains("before repeating");
+  }
+
+  @Test
   void aBatchNobodyCanReceiveDoesNotSpendTheSendersRepeatWindow() {
     service.load().join();
     service.ignore(BOB, new ChatProfile.IgnoreTarget(ALICE, "Alice", false));

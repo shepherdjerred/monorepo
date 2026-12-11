@@ -32,6 +32,55 @@ final class PlayerNameSuggestionsTest {
   }
 
   @Test
+  void offlineFriendSuggestionsRequireTheCurrentNameOwnerToMatchTheFriendId() {
+    var viewer = server.addPlayer("Viewer");
+    var formerOwner = UUID.randomUUID();
+    var currentOwner = UUID.randomUUID();
+    friends.befriend(viewer.getUniqueId(), formerOwner);
+    friends.names.put(formerOwner, "Bea");
+    var directory = new Directory();
+    directory.names.put("Bea", new KnownPlayer(currentOwner, "Bea", java.time.Instant.EPOCH));
+    var suggestions =
+        new PlayerNameSuggestions(server, Optional.of(friends), Optional.of(directory));
+    assertThat(
+            suggestions
+                .suggest(
+                    viewer,
+                    new SuggestionsBuilder("", 0),
+                    PlayerNameSuggestions.Scope.ONLINE_AND_OFFLINE_FRIENDS)
+                .join()
+                .getList())
+        .isEmpty();
+    directory.names.put("Bea", new KnownPlayer(formerOwner, "Bea", java.time.Instant.EPOCH));
+    assertThat(
+            suggestions
+                .suggest(
+                    viewer,
+                    new SuggestionsBuilder("", 0),
+                    PlayerNameSuggestions.Scope.ONLINE_AND_OFFLINE_FRIENDS)
+                .join()
+                .getList())
+        .extracting(Suggestion::getText)
+        .containsExactly("Bea");
+  }
+
+  private static final class Directory implements PlayerDirectory {
+    private final Map<String, KnownPlayer> names = new HashMap<>();
+
+    @Override
+    public java.util.concurrent.CompletableFuture<Optional<KnownPlayer>> byName(String name) {
+      return java.util.concurrent.CompletableFuture.completedFuture(
+          Optional.ofNullable(names.get(name)));
+    }
+
+    @Override
+    public java.util.concurrent.CompletableFuture<Optional<KnownPlayer>> byId(UUID id) {
+      return java.util.concurrent.CompletableFuture.completedFuture(
+          names.values().stream().filter(player -> player.uuid().equals(id)).findFirst());
+    }
+  }
+
+  @Test
   void friendsComeBeforeOtherPlayersAndOnlineFriendsComeFirst() {
     var viewer = server.addPlayer("Viewer");
     var zed = server.addPlayer("zed");

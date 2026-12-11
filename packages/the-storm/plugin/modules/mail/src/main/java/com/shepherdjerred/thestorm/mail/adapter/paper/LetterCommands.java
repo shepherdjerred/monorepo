@@ -53,7 +53,8 @@ public final class LetterCommands {
                     .suggests(
                         new PlayerNameSuggestions(
                                 context.plugin().getServer(),
-                                context.services().find(Friends.class))
+                                context.services().find(Friends.class),
+                                Optional.of(context.services().require(PlayerDirectory.class)))
                             .provider(PlayerNameSuggestions.Scope.ONLINE_AND_OFFLINE_FRIENDS))
                     .then(
                         argument("text", greedyString())
