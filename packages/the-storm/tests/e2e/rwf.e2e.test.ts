@@ -1292,7 +1292,7 @@ function secondReward(
     paid,
     told: afk
       ? `you earned nothing and ${(-paid).toString()} credits were taken`
-      : `Given ${pay.toString()} ${pay === 1 ? "credit" : "credits"}`,
+      : `Given ${pay.toString()} credits`,
   };
 }
 

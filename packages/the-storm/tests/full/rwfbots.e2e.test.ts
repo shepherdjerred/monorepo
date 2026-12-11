@@ -528,8 +528,6 @@ async function paysOnlyTheHuman(
   const lasted = (times?.ended_at ?? 0) - (times?.started_at ?? 0);
   const won = outcome.winner === outcome.team;
   const [row] = settled.players;
-  // rwf.yml's rewards: 10 a win or 4 a loss, plus 1 a kill up to 5, scaled
-  // between the 0.6 botFloor and 1 by the human share.
   const share = 0.6 + 0.4 * (1 / match.target);
   const total = (won ? 10 : 4) + Math.min(row?.kills ?? 0, 5);
   const owed = lasted >= 60_000 ? Math.round(total * share) : 0;
