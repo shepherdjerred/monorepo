@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.spells.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.spells.adapter.paper.spell.CastProblem;
 import com.shepherdjerred.thestorm.spells.adapter.paper.spell.Effect;
 import com.shepherdjerred.thestorm.spells.adapter.paper.spell.Spell;
@@ -27,6 +28,7 @@ import java.util.Optional;
 import java.util.Set;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 
 /**
  * One cast, start to finish: the gates (availability, tier, learning, silence, cooldown, reagents),
@@ -46,19 +48,21 @@ final class CastFlow {
   private final Map<SpellKind, Spell> spells;
   private final Spellbook book;
   private final Toolbox tools;
+  private final Scheduler scheduler;
   private final ProductAnalytics analytics;
   private final SpellCasts casts;
   private final Set<CooldownKey> pending = new HashSet<>();
 
-  /** Analytics and the advancement signal for a spell that went off. */
-  record Reported(ProductAnalytics analytics, SpellCasts casts) {}
+  /** Schedules scroll returns and reports casts that went off. */
+  record Dependencies(Scheduler scheduler, ProductAnalytics analytics, SpellCasts casts) {}
 
-  CastFlow(Map<SpellKind, Spell> spells, Spellbook book, Toolbox tools, Reported reported) {
+  CastFlow(Map<SpellKind, Spell> spells, Spellbook book, Toolbox tools, Dependencies dependencies) {
     this.spells = new EnumMap<>(spells);
     this.book = book;
     this.tools = tools;
-    this.analytics = reported.analytics();
-    this.casts = reported.casts();
+    this.scheduler = dependencies.scheduler();
+    this.analytics = dependencies.analytics();
+    this.casts = dependencies.casts();
   }
 
   /**
@@ -152,26 +156,28 @@ final class CastFlow {
             },
             () -> {
               pending.remove(key);
-              Reagents.refund(inventory, reserved)
-                  .values()
-                  .forEach(leftover ->
-                      cast.caster()
-                          .getWorld()
-                          .dropItem(cast.caster().getEyeLocation(), leftover)
-                          .setOwner(cast.caster().getUniqueId()));
+              var caster = cast.caster();
               if (cast.mode() == CastMode.SCROLL) {
-                cast.caster()
-                    .getInventory()
-                    .addItem(item.asQuantity(1))
-                    .values()
-                    .forEach(leftover ->
-                        cast.caster()
-                            .getWorld()
-                            .dropItem(cast.caster().getEyeLocation(), leftover)
-                            .setOwner(cast.caster().getUniqueId()));
+                var scroll = item.asQuantity(1);
+                // A synchronous failure is still inside Paper's consume event.
+                scheduler.runOnMainThreadLater(
+                    Duration.ofMillis(MILLIS_PER_TICK),
+                    () -> refund(caster, caster.getInventory(), List.of(scroll)));
+              } else {
+                refund(caster, inventory, reserved);
               }
-              tools.say().error(cast.caster(), SpellsCopy.castRefunded());
+              tools.say().error(caster, SpellsCopy.castRefunded());
             });
+  }
+
+  private static void refund(Player caster, PlayerInventory inventory, List<ItemStack> items) {
+    Reagents.refund(inventory, items)
+        .values()
+        .forEach(leftover ->
+            caster
+                .getWorld()
+                .dropItem(caster.getEyeLocation(), leftover)
+                .setOwner(caster.getUniqueId()));
   }
 
   private void applyCommitted(Prepared cast, ItemStack item) {

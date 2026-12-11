@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.fail;
 
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
+import com.shepherdjerred.thestorm.core.schedule.PaperScheduler;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.spells.adapter.paper.TemporaryBlocksWorldTest.MemoryStore;
 import com.shepherdjerred.thestorm.spells.adapter.paper.spell.Spells;
@@ -39,6 +40,8 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Snowball;
 import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.MenuType;
 import org.bukkit.potion.PotionEffect;
@@ -110,7 +113,8 @@ final class SpellGuardTest {
           Spells.create(harness.config.spells(), tools),
           harness.config.spells(),
           tools,
-          new CastFlow.Reported(ProductAnalytics.disabled(), new SpellCasts()));
+          new CastFlow.Dependencies(
+              new PaperScheduler(harness.plugin), ProductAnalytics.disabled(), new SpellCasts()));
 
   @AfterEach
   void tearDown() {
@@ -609,12 +613,63 @@ final class SpellGuardTest {
     unsafe.getBlock().getRelative(0, -1, 0).setType(Material.STONE);
     unsafe.getBlock().getRelative(-1, 0, 0).setType(Material.LAVA);
 
-    assertThat(cast(scene, SpellKind.WHISTLE)).isTrue();
+    registerScrollListener();
+    var scroll = items.scroll(SpellKind.WHISTLE.id(), 1).orElseThrow();
+    caster.getInventory().setItemInMainHand(scroll);
+    readHeldScroll(caster);
     assertThat(horse.getLocation()).isEqualTo(start);
+    assertThat(caster.getInventory().getItemInMainHand().getAmount()).isOne();
+
+    // Paper consumes the original after all read listeners return.
+    caster.getInventory().setItemInMainHand(null);
+    harness.server.getScheduler().performOneTick();
+    assertThat(caster.getInventory().getItemInMainHand()).isEqualTo(scroll.asQuantity(1));
+    assertThat(caster.getInventory().all(Material.PAPER)).hasSize(1);
 
     safe.getBlock().getRelative(0, -1, 0).setType(Material.STONE);
-    assertThat(cast(scene, SpellKind.WHISTLE)).isTrue();
+    readHeldScroll(caster);
     assertThat(horse.getLocation()).isEqualTo(safe);
+    caster.getInventory().setItemInMainHand(null);
+    harness.server.getScheduler().performOneTick();
+    assertThat(caster.getInventory().contains(Material.PAPER)).isFalse();
+  }
+
+  @Test
+  void failedDeferredScrollReturnsExactlyOneAfterTheStoreFinishes() {
+    var scene = sceneFor(SpellKind.BRIDGE, WILDERNESS);
+    var caster = scene.caster();
+    var scroll = items.scroll(SpellKind.BRIDGE.id(), 1).orElseThrow();
+    caster.getInventory().setItemInMainHand(scroll);
+    store.gate = new CompletableFuture<>();
+    registerScrollListener();
+
+    readHeldScroll(caster);
+    caster.getInventory().setItemInMainHand(null);
+    harness.server.getScheduler().performOneTick();
+    assertThat(caster.getInventory().contains(Material.PAPER)).isFalse();
+
+    store.gate.completeExceptionally(new IllegalStateException("storage failed"));
+    harness.server.getScheduler().performOneTick();
+    harness.server.getScheduler().performOneTick();
+    assertThat(caster.getInventory().getItemInMainHand()).isEqualTo(scroll);
+    assertThat(caster.getInventory().all(Material.PAPER)).hasSize(1);
+    assertThat(harness.recordedChanges).isEmpty();
+  }
+
+  private void registerScrollListener() {
+    harness
+        .server
+        .getPluginManager()
+        .registerEvents(
+            new CastListener(items, state, flow, new Say(harness.config.label())), harness.plugin);
+  }
+
+  private void readHeldScroll(PlayerMock caster) {
+    var event =
+        new PlayerItemConsumeEvent(
+            caster, caster.getInventory().getItemInMainHand(), EquipmentSlot.HAND);
+    harness.server.getPluginManager().callEvent(event);
+    assertThat(event.isCancelled()).isFalse();
   }
 
   private Scene sceneFor(SpellKind kind, int x) {

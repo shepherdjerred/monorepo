@@ -162,7 +162,7 @@ public final class SpellsPaper {
             Spells.create(config.spells(), tools),
             config.spells(),
             tools,
-            new CastFlow.Reported(context.analytics(), hooks.casts()));
+            new CastFlow.Dependencies(context.scheduler(), context.analytics(), hooks.casts()));
     var binder = new Binder(items, state, config.spells(), new Binder.Storage(store, async));
     var plugins = server.getPluginManager();
     plugins.registerEvents(new CastListener(items, state, flow, say), context.plugin());
