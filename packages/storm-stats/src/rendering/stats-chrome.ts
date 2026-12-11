@@ -63,11 +63,7 @@ export function renderStatsChrome(html: string, now: Date): string {
     })),
   });
   let output = replaceMarker(html, "__STORM_THEME__", theme.id);
-  output = replaceMarker(
-    output,
-    "<!-- storm:navigation -->",
-    navigation.tabs,
-  );
+  output = replaceMarker(output, "<!-- storm:navigation -->", navigation.tabs);
   output = replaceMarker(
     output,
     "<!-- storm:drawer-navigation -->",

@@ -2,7 +2,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import type { ConfigSource } from "@shepherdjerred/config/source.ts";
-import { renderStatsChrome } from "./build/stats-chrome.ts";
+import { renderStatsChrome } from "./rendering/stats-chrome.ts";
 import { STAFF_SECTIONS } from "./client/sections.ts";
 import { handle } from "./server.ts";
 import {

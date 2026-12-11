@@ -1,6 +1,6 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
-import { renderStatsChrome } from "./src/build/stats-chrome.ts";
+import { renderStatsChrome } from "./src/rendering/stats-chrome.ts";
 
 function stormChrome(): Plugin {
   return {
