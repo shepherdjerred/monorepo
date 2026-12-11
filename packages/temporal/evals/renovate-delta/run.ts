@@ -64,8 +64,8 @@ function usageText(): string {
 
 function parseJudgeLimit(raw: string | undefined): number | undefined {
   if (raw === undefined || raw.toLowerCase() === "all") return undefined;
-  const parsed = Number.parseInt(raw, 10);
-  if (!Number.isInteger(parsed) || parsed <= 0) {
+  const parsed = Number(raw);
+  if (!/^\d+$/u.test(raw) || !Number.isSafeInteger(parsed) || parsed <= 0) {
     throw new Error(`Invalid --judge-limit value: ${raw}`);
   }
   return parsed;
@@ -251,9 +251,8 @@ async function writeTextFile(filePath: string, content: string): Promise<void> {
 
 async function runQualityPass(
   targets: readonly EvalTarget[],
-  rawLimit: string | undefined,
+  limit: number | undefined,
 ): Promise<NonNullable<EvalReport["quality"]>> {
-  const limit = parseJudgeLimit(rawLimit);
   const selected = limit === undefined ? targets : targets.slice(0, limit);
   const grades = await mapWithBoundedConcurrency(
     selected,
@@ -295,6 +294,9 @@ async function main(): Promise<void> {
     process.exitCode = 2;
     return;
   }
+  const judgeLimit = parseJudgeLimit(
+    values["judge-limit"] ?? values["judge-sample"],
+  );
 
   const { targets, source } =
     mode === "golden"
@@ -317,10 +319,7 @@ async function main(): Promise<void> {
   );
   const deterministic = summarizeDeterministicGrades(deterministicGrades);
   const quality = values.judge
-    ? await runQualityPass(
-        targets,
-        values["judge-limit"] ?? values["judge-sample"],
-      )
+    ? await runQualityPass(targets, judgeLimit)
     : undefined;
 
   const report: EvalReport = {

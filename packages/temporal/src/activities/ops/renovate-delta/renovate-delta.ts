@@ -11,6 +11,7 @@ import {
   fetchCandidateChangelogEvidence,
   mapWithBoundedConcurrency,
   MAX_CACHE_MISSES_PER_RUN,
+  type ChangelogEvidence,
 } from "./changelog-fetcher.ts";
 import {
   collectLiveClusterSnapshot,
@@ -154,18 +155,38 @@ function isWebResearchEnabled(deps: RenovateDeltaDependencies): boolean {
   return providerCredentialsFromEnv().openai !== undefined;
 }
 
+type FetchEvidence = (
+  candidate: ResolvedRenovateCandidate,
+) => Promise<ChangelogEvidence>;
+
+function createEvidenceFetcher(
+  github: ChangelogClient,
+  now: Date,
+  fetchImpl: Fetch | undefined,
+): FetchEvidence {
+  const releaseCache: ChangelogLookupCache = new Map();
+  const tagCache: TagLookupCache = new Map();
+  return (candidate) =>
+    fetchCandidateChangelogEvidence({
+      candidate,
+      github,
+      releaseCache,
+      tagCache,
+      now,
+      ...(fetchImpl === undefined ? {} : { fetchImpl }),
+    });
+}
+
 async function runDeterministicStage(input: {
   readonly selected: readonly {
     readonly candidate: ResolvedRenovateCandidate;
   }[];
-  readonly github: ChangelogClient;
+  readonly fetchEvidence: FetchEvidence;
   readonly store: RenovateDeltaStore;
   readonly deps: RenovateDeltaDependencies;
   readonly now: Date;
   readonly context: Context | undefined;
 }): Promise<StageOneResult[]> {
-  const releaseCache: ChangelogLookupCache = new Map();
-  const tagCache: TagLookupCache = new Map();
   return await mapWithBoundedConcurrency(
     input.selected,
     CHANGELOG_CONCURRENCY,
@@ -183,16 +204,7 @@ async function runDeterministicStage(input: {
           cacheHit: true,
         };
       }
-      const evidence = await fetchCandidateChangelogEvidence({
-        candidate,
-        github: input.github,
-        releaseCache,
-        tagCache,
-        now: input.now,
-        ...(input.deps.fetchImpl === undefined
-          ? {}
-          : { fetchImpl: input.deps.fetchImpl }),
-      });
+      const evidence = await input.fetchEvidence(candidate);
       const delta = await synthesizeRenovateVersionDelta({
         candidate,
         evidence,
@@ -220,6 +232,7 @@ async function runResearchStage(input: {
   readonly ranges: readonly { readonly candidate: ResolvedRenovateCandidate }[];
   readonly priorByKey: ReadonlyMap<string, CachedEnrichment>;
   readonly currentByKey: Map<string, CachedEnrichment>;
+  readonly fetchEvidence: FetchEvidence;
   readonly store: RenovateDeltaStore;
   readonly deps: RenovateDeltaDependencies;
   readonly now: Date;
@@ -239,8 +252,13 @@ async function runResearchStage(input: {
   await mapWithBoundedConcurrency(jobs, RESEARCH_CONCURRENCY, async (job) => {
     if (Date.now() - input.startedAtMs >= wallClockBudgetMs) return;
     input.context?.cancellationSignal.throwIfAborted();
+    const evidence =
+      job.mode === "upgrade-noisy" && job.evidence === undefined
+        ? await input.fetchEvidence(job.candidate)
+        : job.evidence;
+    if (job.mode === "upgrade-noisy" && evidence?.complete !== true) return;
     const updated = await runWebResearchJob({
-      job,
+      job: { ...job, evidence },
       researchLlm: input.deps.researchLlm,
       generateLlmText: input.deps.generateLlmText,
       fetchImpl: input.deps.fetchImpl,
@@ -337,9 +355,10 @@ async function enrichRankedSnapshot(
     deps.maxMissesPerRun ?? MAX_CACHE_MISSES_PER_RUN,
   );
 
+  const fetchEvidence = createEvidenceFetcher(github, now, deps.fetchImpl);
   const stageOne = await runDeterministicStage({
     selected,
-    github,
+    fetchEvidence,
     store,
     deps,
     now,
@@ -351,6 +370,7 @@ async function enrichRankedSnapshot(
     ranges,
     priorByKey,
     currentByKey,
+    fetchEvidence,
     store,
     deps,
     now,

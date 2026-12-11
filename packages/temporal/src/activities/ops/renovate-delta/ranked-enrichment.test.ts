@@ -461,6 +461,114 @@ describe("Legacy enrichment during cache refresh", () => {
   });
 });
 
+describe("Deferred upstream research", () => {
+  test("researches a complete noisy range on a later run and remembers the attempt", async () => {
+    const { store } = inMemoryStore();
+    const snapshot = RenovateRankingSnapshotSchema.parse({
+      baseSha: "d".repeat(40),
+      scannedAt: NOW.toISOString(),
+      coverage: "complete",
+      warnings: [],
+      candidates: [
+        candidate(
+          "noisy",
+          [{ ...target("pkg", "package.json"), updateType: "minor" }],
+          true,
+        ),
+      ],
+    });
+    let readCount = 0;
+    let researchCount = 0;
+    const deps = {
+      store,
+      isFlagEnabled: async () => true,
+      readRanking: async () => snapshot,
+      loadManifests: async () => EMPTY_REPO_MANIFESTS,
+      loadClusterSnapshot: async () => EMPTY_CLUSTER_SNAPSHOT,
+      fetchImpl: async () => new Response(null, { status: 404 }),
+      github: {
+        releasesBetweenWithCoverage: async () => {
+          readCount += 1;
+          return {
+            complete: true,
+            releases: [
+              {
+                tagName: "v1.3.0",
+                name: "Release",
+                body: "## What's Changed\n* Improve parser retries by @acme in https://github.com/acme/pkg/pull/42",
+                url: "https://github.com/acme/pkg/releases/tag/v1.3.0",
+                prerelease: false,
+                publishedAt: NOW.toISOString(),
+              },
+            ],
+          };
+        },
+        compareCommits: async () => {
+          throw new Error("Complete evidence should avoid comparisons");
+        },
+      },
+      generateLlmText: async () =>
+        JSON.stringify({
+          summary: "Improves parser retries.",
+          impactLevel: "low",
+          breakingChanges: [],
+          highlights: [],
+          repoRelevance: "Used by the parser.",
+        }),
+      researchLlm: async () => {
+        researchCount += 1;
+        return {
+          proposal: {
+            verdict: "no-notes-published" as const,
+            rationale: "No separate announcement.",
+            proposedUrls: [],
+            bestLinks: [],
+          },
+          searchedSources: [],
+        };
+      },
+    };
+    await expect(
+      runRenovateDeltaEnrichmentPipeline({
+        ...deps,
+        now: () => NOW,
+        maxWebResearchPerRun: 0,
+      }),
+    ).resolves.toMatchObject({ synthesizedCount: 1, researchedCount: 0 });
+    expect(researchCount).toBe(0);
+
+    await expect(
+      runRenovateDeltaEnrichmentPipeline({
+        ...deps,
+        now: () => new Date(NOW.getTime() + 60_000),
+      }),
+    ).resolves.toMatchObject({ cacheHits: 1, researchedCount: 1 });
+    expect(researchCount).toBe(1);
+    expect(readCount).toBe(2);
+    const index = await store.getLatestIndex();
+    const cached = index?.byCandidate["noisy"]?.[0];
+    expect(cached?.summary).toMatchObject({
+      state: "complete",
+      delta: { summary: "Improves parser retries." },
+    });
+    expect(cached?.summary.delta?.attempts).toContainEqual(
+      expect.objectContaining({
+        source: "web-research",
+        outcome: "miss",
+      }),
+    );
+
+    await expect(
+      runRenovateDeltaEnrichmentPipeline({
+        ...deps,
+        now: () => new Date(NOW.getTime() + 120_000),
+      }),
+    ).resolves.toMatchObject({ cacheHits: 1, researchedCount: 0 });
+    expect(researchCount).toBe(1);
+    expect(readCount).toBe(2);
+  });
+});
+
 describe("Digest-only updates", () => {
   test("an OCI digest-only change does not reuse the tag's release notes", async () => {
     const evidence = await fetchCandidateChangelogEvidence({

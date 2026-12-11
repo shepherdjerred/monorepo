@@ -20,6 +20,7 @@ export const RENOVATE_DELTA_LATEST_INDEX_KEY = `${ROOT}/latest-index.json`;
 const CachedEnrichmentSchema = z.object({
   key: z.string(),
   checkedAt: z.iso.datetime(),
+  noisyEvidence: z.literal(true).optional(),
   summary: RenovateCandidateEnrichmentSchema,
 });
 export type CachedEnrichment = z.infer<typeof CachedEnrichmentSchema>;
@@ -114,6 +115,14 @@ async function readJsonFromS3<T extends z.ZodType>(
   }
 }
 
+export function hasWebResearchAttempt(item: CachedEnrichment): boolean {
+  return (
+    item.summary.delta?.attempts?.some(
+      (attempt) => attempt.source === "web-research",
+    ) === true
+  );
+}
+
 function isCompleteUpgrade(
   previous: CachedEnrichment,
   next: CachedEnrichment,
@@ -133,7 +142,12 @@ function isCompleteUpgrade(
     prevDelta.evidenceSource !== "official-announcement";
   const gainedHeadline =
     nextDelta.headline !== undefined && prevDelta.headline === undefined;
-  return gainedAnnouncement || gainedHeadline;
+  const recordedNoisyResearch =
+    previous.noisyEvidence === true &&
+    next.noisyEvidence === true &&
+    !hasWebResearchAttempt(previous) &&
+    hasWebResearchAttempt(next);
+  return gainedAnnouncement || gainedHeadline || recordedNoisyResearch;
 }
 
 function summaryWithCheckedAt(

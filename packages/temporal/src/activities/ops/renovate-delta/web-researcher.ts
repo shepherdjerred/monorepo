@@ -15,6 +15,8 @@ import { temporalLlmRuntime } from "#activities/agent/synthesis-runtime.ts";
 import {
   extractReadableBody,
   fetchPublicHttpsText,
+  normalizeSourceUrl,
+  normalizedSourceUrls,
   sanitizePublicHttpsUrl,
   type PublicTextFetchResult,
 } from "./http-safety.ts";
@@ -96,28 +98,6 @@ export type WebResearchOutcome =
       readonly bestLinks: RenovateLink[];
       readonly attempts: RenovateAttempt[];
     };
-
-/** Normalize URLs for source-grounding: strip `utm_*`, fragments, and trailing slashes. */
-export function normalizeSourceUrl(url: string): string | undefined {
-  const trimmed = url.trim();
-  if (trimmed === "" || !URL.canParse(trimmed)) return undefined;
-  const parsed = new URL(trimmed);
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    return undefined;
-  }
-  const params = [...parsed.searchParams]
-    .filter(([k]) => !k.toLowerCase().startsWith("utm_"))
-    .toSorted(([a], [b]) => a.localeCompare(b));
-  const q = new URLSearchParams(params).toString();
-  const path = parsed.pathname.replace(/\/+$/u, "");
-  return `${parsed.hostname.toLowerCase()}${path}${q === "" ? "" : `?${q}`}`;
-}
-
-function normUrlSet(urls: readonly string[]): Set<string> {
-  return new Set(
-    urls.map((u) => normalizeSourceUrl(u)).filter((v) => v !== undefined),
-  );
-}
 
 function findTargetVersionMention(
   text: string,
@@ -261,6 +241,8 @@ function mergeLinks(
 type VerifyContext = {
   readonly groundedUrls: ReadonlySet<string>;
   readonly existingNorms: ReadonlySet<string>;
+  readonly searchedNorms: ReadonlySet<string>;
+  readonly recheckSearchedLinks: boolean;
   readonly verifiedOkNorms: Set<string>;
   readonly fetchUrl: (url: string) => Promise<PublicTextFetchResult>;
   readonly record: (
@@ -343,7 +325,10 @@ async function verifyBestLink(
     ctx.record("error", "Best link rejected by public HTTPS safety policy");
     return undefined;
   }
-  if (!ctx.existingNorms.has(norm) && !ctx.verifiedOkNorms.has(norm)) {
+  const canReuse =
+    ctx.existingNorms.has(norm) &&
+    !(ctx.recheckSearchedLinks && ctx.searchedNorms.has(norm));
+  if (!canReuse && !ctx.verifiedOkNorms.has(norm)) {
     const fetched = await ctx.fetchUrl(safe.url);
     if (!fetched.ok) {
       const outcome = fetched.status === undefined ? "error" : "miss";
@@ -389,7 +374,7 @@ function buildFoundOutcome(
   input: WebResearchInput,
   attempts: RenovateAttempt[],
 ): WebResearchOutcome {
-  const norms = normUrlSet([hit.url, hit.requestedUrl]);
+  const norms = normalizedSourceUrls([hit.url, hit.requestedUrl]);
   const matched = verifiedBestLinks.find((l) =>
     norms.has(normalizeSourceUrl(l.url) ?? ""),
   );
@@ -460,16 +445,19 @@ export async function researchCandidateReleaseNotes(
     };
   }
 
-  const existingNorms = normUrlSet(input.existingLinks.map((l) => l.url));
+  const existingNorms = normalizedSourceUrls(
+    input.existingLinks.map((l) => l.url),
+  );
+  const searchedNorms = normalizedSourceUrls(rawResult.searchedSources);
+  const verifiedOkNorms = new Set<string>();
   const fetchOpts =
     input.fetchImpl === undefined ? {} : { fetchImpl: input.fetchImpl };
   const verified = await verifyProposal(rawResult.proposal, input.candidate, {
-    groundedUrls: new Set([
-      ...existingNorms,
-      ...normUrlSet(rawResult.searchedSources),
-    ]),
+    groundedUrls: new Set([...existingNorms, ...searchedNorms]),
     existingNorms,
-    verifiedOkNorms: new Set<string>(),
+    searchedNorms,
+    recheckSearchedLinks: rawResult.proposal.verdict === "no-notes-published",
+    verifiedOkNorms,
     fetchUrl: (url) =>
       fetchPublicHttpsText({ url, signal: abortSignal, ...fetchOpts }),
     record,
@@ -481,16 +469,28 @@ export async function researchCandidateReleaseNotes(
   const rationale = rawResult.proposal.rationale.trim().slice(0, 400);
   const noNotes = rawResult.proposal.verdict === "no-notes-published";
   if (noNotes && input.mode === "find-missing") {
-    record("miss", `Confirmed no upstream notes: ${rationale}`);
+    if ([...verifiedOkNorms].some((norm) => searchedNorms.has(norm))) {
+      record("miss", `Confirmed no upstream notes: ${rationale}`);
+      return {
+        outcome: "verified-no-notes",
+        rationale,
+        bestLinks: merged,
+        attempts,
+      };
+    }
+    const unverifiedRationale =
+      "No searched source was verified for the no-notes claim.";
+    record("error", unverifiedRationale);
     return {
-      outcome: "verified-no-notes",
-      rationale,
+      outcome: "unchanged",
+      rationale: unverifiedRationale,
       bestLinks: merged,
       attempts,
     };
   }
   const fallback =
     "No proposed release-notes URL passed HTTP 200 and version verification.";
+  if (attempts.length === 0) record("miss", noNotes ? rationale : fallback);
   return {
     outcome: "unchanged",
     rationale: noNotes ? rationale : fallback,

@@ -12,7 +12,7 @@ import {
   synthesizeRenovateVersionDelta,
   type LlmTextGenerator,
 } from "./llm-synthesizer.ts";
-import type { CachedEnrichment } from "./s3-cache.ts";
+import { hasWebResearchAttempt, type CachedEnrichment } from "./s3-cache.ts";
 import type { ResolvedRenovateCandidate } from "./version-resolver.ts";
 import {
   researchCandidateReleaseNotes,
@@ -70,6 +70,9 @@ export function buildEnrichedCacheItem(input: {
   return {
     key: candidate.cacheKey,
     checkedAt,
+    ...(evidence.noisyEvidence === true
+      ? { noisyEvidence: true as const }
+      : {}),
     summary: {
       ...pendingSummary(candidate),
       state,
@@ -78,12 +81,6 @@ export function buildEnrichedCacheItem(input: {
       delta: { ...storedDelta, synthesisSucceeded: delta.synthesisSucceeded },
     },
   };
-}
-
-function hasAttemptedWebResearch(
-  attempts: readonly RenovateAttempt[] | undefined,
-): boolean {
-  return (attempts ?? []).some((attempt) => attempt.source === "web-research");
 }
 
 function isFindMissingEligible(
@@ -115,7 +112,7 @@ export function selectResearchJobs(
     const fresh = stageOneByKey.get(candidate.cacheKey);
     const current = fresh?.item ?? priorByKey.get(candidate.cacheKey);
     if (current === undefined || current.summary.state === "pending") continue;
-    if (hasAttemptedWebResearch(current.summary.delta?.attempts)) continue;
+    if (hasWebResearchAttempt(current)) continue;
 
     if (isFindMissingEligible(current, effectiveReason(current))) {
       findMissing.push({
@@ -129,14 +126,14 @@ export function selectResearchJobs(
 
     if (
       current.summary.state === "complete" &&
-      fresh?.evidence?.noisyEvidence === true &&
+      current.noisyEvidence === true &&
       (candidate.updateType === "major" || candidate.updateType === "minor")
     ) {
       upgradeNoisy.push({
         candidate,
         mode: "upgrade-noisy",
         current,
-        evidence: fresh.evidence,
+        evidence: fresh?.evidence,
       });
     }
   }
@@ -227,7 +224,11 @@ export async function runWebResearchJob(input: {
     ...(signal === undefined ? {} : { signal }),
   });
 
-  const mergedAttempts = [...priorAttempts, ...research.attempts].slice(0, 20);
+  const keptPrior = priorAttempts.slice(
+    0,
+    Math.max(0, 20 - research.attempts.length),
+  );
+  const mergedAttempts = [...keptPrior, ...research.attempts].slice(0, 20);
   if (research.outcome === "found") {
     return await synthesizeResearchEvidence({
       candidate: job.candidate,

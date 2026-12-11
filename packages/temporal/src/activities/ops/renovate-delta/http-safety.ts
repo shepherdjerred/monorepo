@@ -79,6 +79,30 @@ export function sanitizePublicHttpsUrl(
   return url.href;
 }
 
+/** Normalize a research citation for comparison before validating public HTTPS. */
+export function normalizeSourceUrl(url: string): string | undefined {
+  const trimmed = url.trim();
+  if (trimmed === "" || !URL.canParse(trimmed)) return undefined;
+  const parsed = new URL(trimmed);
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    return undefined;
+  }
+  const params = [...parsed.searchParams]
+    .filter(([key]) => !key.toLowerCase().startsWith("utm_"))
+    .toSorted(([left], [right]) => left.localeCompare(right));
+  const query = new URLSearchParams(params).toString();
+  const path = parsed.pathname.replace(/\/+$/u, "");
+  return `${parsed.hostname.toLowerCase()}${path}${query === "" ? "" : `?${query}`}`;
+}
+
+export function normalizedSourceUrls(urls: readonly string[]): Set<string> {
+  return new Set(
+    urls
+      .map((url) => normalizeSourceUrl(url))
+      .filter((url) => url !== undefined),
+  );
+}
+
 export type PublicTextFetchResult =
   | {
       readonly ok: true;

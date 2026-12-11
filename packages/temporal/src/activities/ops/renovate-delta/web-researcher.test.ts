@@ -1,9 +1,9 @@
 import type { Fetch } from "@shepherdjerred/ops-clients/http.ts";
 import type { RenovateLink } from "@shepherdjerred/ops-model/facets.ts";
 import { describe, expect, test } from "vitest";
+import { normalizeSourceUrl } from "./http-safety.ts";
 import type { ResolvedRenovateCandidate } from "./version-resolver.ts";
 import {
-  normalizeSourceUrl,
   researchCandidateReleaseNotes,
   type WebResearchLlm,
   type WebResearchRawResult,
@@ -462,5 +462,43 @@ describe("web-researcher verified-no-notes and upgrade-noisy fallbacks", () => {
     expect(result.outcome).toBe("unchanged");
     if (result.outcome !== "unchanged") return;
     expect(result.rationale).toContain("No separate blog announcement");
+    expect(result.attempts).toMatchObject([
+      { source: "web-research", outcome: "miss" },
+    ]);
   });
+
+  test.each([
+    { searched: false, status: 200 },
+    { searched: true, status: 404 },
+  ])(
+    "keeps a no-notes verdict unverified without a successful searched source ($searched, $status)",
+    async ({ searched, status }) => {
+      const link = {
+        kind: "repo" as const,
+        label: "GitHub Repository",
+        url: "https://github.com/acme/widget",
+      };
+      const result = await researchCandidateReleaseNotes({
+        candidate: makeCandidate(),
+        mode: "find-missing",
+        existingLinks: [link],
+        priorAttempts: [],
+        researchLlm: staticLlm({
+          searchedSources: searched ? [link.url] : [],
+          proposal: {
+            verdict: "no-notes-published",
+            rationale: "No releases were published.",
+            proposedUrls: [],
+            bestLinks: [link],
+          },
+        }),
+        fetchImpl: async () => new Response("Repository", { status }),
+        now: FIXED_NOW,
+      });
+      expect(result).toMatchObject({
+        outcome: "unchanged",
+        rationale: "No searched source was verified for the no-notes claim.",
+      });
+    },
+  );
 });
