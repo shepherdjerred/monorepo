@@ -152,6 +152,35 @@ describe("pointer", () => {
 });
 
 describe("keyboard", () => {
+  test("a child layer follows its parent as it resizes, moves and scrolls", async () => {
+    await page.viewport(1600, 1200);
+    await render(<ThreeLayers />);
+    const parent = layer("Ahri");
+    const child = layer("Charm").filter({ hasText: "Ahri's E" });
+    await expect.element(parent).toBeVisible();
+    await expect.element(child).toBeVisible();
+    const parentEl = parent.element();
+    if (!(parentEl instanceof HTMLElement))
+      throw new TypeError("Expected HTML tooltip");
+    const initialParent = parentEl.getBoundingClientRect();
+    const initialChild = child.element().getBoundingClientRect();
+    parentEl.style.width = `${String(initialParent.width + 50)}px`;
+    await expect
+      .poll(() => child.element().getBoundingClientRect().x - initialChild.x)
+      .toBeCloseTo(50, 0);
+    const resizedChild = child.element().getBoundingClientRect();
+    parentEl.style.transform = "translateX(30px)";
+    await expect
+      .poll(() => child.element().getBoundingClientRect().x - resizedChild.x)
+      .toBeCloseTo(30, 0);
+    parentEl.style.height = "200px";
+    await expect.poll(() => parentEl.scrollHeight).toBeGreaterThan(240);
+    const beforeScroll = child.element().getBoundingClientRect();
+    parentEl.scrollTop = 40;
+    await expect
+      .poll(() => child.element().getBoundingClientRect().y - beforeScroll.y)
+      .toBeCloseTo(-40, 0);
+  });
   test("Escape closes only the top layer", async () => {
     await render(<ThreeLayers />);
     await expect.element(layer("Ahri")).toBeVisible();

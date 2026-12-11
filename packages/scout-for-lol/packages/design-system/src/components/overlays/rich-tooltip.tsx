@@ -106,6 +106,7 @@ function RichTooltipPopover(props: TooltipProps) {
   const id = useId();
   const contentId = `${id}-layer`;
   const [open, setOpen] = useState(defaultOpen);
+  const [anchorRevision, setAnchorRevision] = useState(0);
 
   const triggerRef = useRef<HTMLElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
@@ -160,11 +161,32 @@ function RichTooltipPopover(props: TooltipProps) {
     [controller],
   );
 
+  // The virtual anchor spans the parent's width but has the part's vertical
+  // position. Floating UI observes the part, so also refresh the anchor when
+  // the parent changes size. Schedule outside the observer delivery cycle.
+  useEffect(() => {
+    const parentElement = parent?.contentElement();
+    if (!open || parentElement == null) return;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        setAnchorRevision((value) => value + 1);
+      });
+    });
+    observer.observe(parentElement);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [open, parent]);
+
   // A child layer sits beside its parent's edge, level with the part that
   // opened it; a top-level layer sits under its trigger.
   const anchorRef = useMemo(
     () => ({
       current: {
+        revision: anchorRevision,
         getBoundingClientRect: (): DOMRect => {
           const trigger =
             triggerRef.current?.getBoundingClientRect() ?? new DOMRect();
@@ -185,7 +207,7 @@ function RichTooltipPopover(props: TooltipProps) {
         },
       },
     }),
-    [parent],
+    [parent, anchorRevision],
   );
 
   const enterLayer = useCallback(() => {
@@ -311,10 +333,8 @@ function RichTooltipPopover(props: TooltipProps) {
             align="start"
             sideOffset={parent === undefined ? 10 : CHILD_SIDE_OFFSET}
             collisionPadding={12}
-            // A child tracks its parent, which is itself still being placed.
-            updatePositionStrategy={
-              parent === undefined ? "optimized" : "always"
-            }
+            // Observe the trigger and parent instead of recomputing every frame.
+            updatePositionStrategy="optimized"
             className="scout-tooltip"
             onOpenAutoFocus={(event) => {
               if (enterOnOpenRef.current) {
