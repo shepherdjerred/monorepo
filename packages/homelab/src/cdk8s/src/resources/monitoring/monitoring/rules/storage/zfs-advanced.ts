@@ -1,6 +1,14 @@
 import type { PrometheusRuleSpecGroups } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
 import { PrometheusRuleSpecGroupsRulesExpr } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
 import { escapePrometheusTemplate } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/shared.ts";
+import { CI_RAM_POOL } from "@shepherdjerred/homelab/cdk8s/src/resources/ci-ram-pool.ts";
+
+/**
+ * Fraction of each durable pool in use. liskov's RAM workspace pool is left
+ * out: filling it is routine (claims then go to NVMe), and its own
+ * `CIRamPoolSpaceLow` and `CIRamPoolOverReservation` alerts watch its space.
+ */
+export const ZFS_POOL_USED_FRACTION = `(1 - (zfs_zpool_free_bytes{zpool_name!="${CI_RAM_POOL}"} / zfs_zpool_size_bytes{zpool_name!="${CI_RAM_POOL}"}))`;
 
 /**
  * Advanced ZFS monitoring rule groups:
@@ -193,7 +201,7 @@ export function getZfsAdvancedRuleGroups(): PrometheusRuleSpecGroups[] {
             ),
           },
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            "(1 - (zfs_zpool_free_bytes / zfs_zpool_size_bytes)) > 0.80",
+            `${ZFS_POOL_USED_FRACTION} > 0.80`,
           ),
           for: "30m",
           labels: { severity: "warning", category: "storage" },
@@ -209,7 +217,7 @@ export function getZfsAdvancedRuleGroups(): PrometheusRuleSpecGroups[] {
             ),
           },
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            "(1 - (zfs_zpool_free_bytes / zfs_zpool_size_bytes)) > 0.90",
+            `${ZFS_POOL_USED_FRACTION} > 0.90`,
           ),
           for: "10m",
           labels: { severity: "critical", category: "storage" },

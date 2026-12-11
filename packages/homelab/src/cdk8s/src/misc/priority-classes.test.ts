@@ -5,6 +5,8 @@ import { KubePriorityClass } from "@shepherdjerred/homelab/cdk8s/generated/impor
 import {
   BATCH_PRIORITY,
   BURST_SERVICE_PRIORITY,
+  CI_RAM_POOL_PRIORITY,
+  CI_STEP_PRIORITY,
   createPriorityClasses,
   INFRASTRUCTURE_PRIORITY,
   SERVICE_PRIORITY,
@@ -15,6 +17,7 @@ const PriorityClassSchema = z.object({
   kind: z.literal("PriorityClass"),
   metadata: z.object({ name: z.string() }),
   value: z.number(),
+  preemptionPolicy: z.string(),
 });
 
 describe("priority classes", () => {
@@ -35,6 +38,8 @@ describe("priority classes", () => {
       [
         BATCH_PRIORITY,
         BURST_SERVICE_PRIORITY,
+        CI_RAM_POOL_PRIORITY,
+        CI_STEP_PRIORITY,
         INFRASTRUCTURE_PRIORITY,
         SERVICE_PRIORITY,
       ].sort(),
@@ -43,5 +48,33 @@ describe("priority classes", () => {
       classes.find((item) => item.metadata.name === BURST_SERVICE_PRIORITY)
         ?.value,
     ).toBe(100_000);
+  });
+
+  test("the RAM workspace pool may preempt CI step pods and nothing else", () => {
+    const chart = Testing.chart();
+    createPriorityClasses(chart);
+    const classes = Testing.synth(chart).flatMap((document) => {
+      const parsed = PriorityClassSchema.safeParse(document);
+      return parsed.success ? [parsed.data] : [];
+    });
+    const value = (name: string) => {
+      const found = classes.find((item) => item.metadata.name === name);
+      if (found === undefined) throw new Error(`Missing class ${name}`);
+      return found;
+    };
+    const pool = value(CI_RAM_POOL_PRIORITY);
+    expect(pool.preemptionPolicy).toBe("PreemptLowerPriority");
+    // Preemption only reaches lower values: exactly the CI step class.
+    expect(
+      classes
+        .filter((item) => item.value < pool.value)
+        .map((item) => item.metadata.name),
+    ).toEqual([CI_STEP_PRIORITY]);
+    // Delivery stage Jobs and mc-sandbox pods (batch-low) and every service
+    // sit above it, so it can never preempt them.
+    expect(value(BATCH_PRIORITY).value).toBeGreaterThan(pool.value);
+    expect(value(CI_STEP_PRIORITY).preemptionPolicy).toBe("Never");
+    // Pods without a class get the global default, far above both.
+    expect(value(SERVICE_PRIORITY).value).toBeGreaterThan(pool.value);
   });
 });

@@ -23,6 +23,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/woodpecker.ts";
 import { transitionRendering } from "@shepherdjerred/homelab/cdk8s/src/release-configuration.ts";
 import { createBuildkitdDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/buildkitd.ts";
+import { createCiRamPool } from "@shepherdjerred/homelab/cdk8s/src/resources/ci-ram-pool.ts";
 import { createWoodpeckerAgent } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/agent.ts";
 import { parseQuantity } from "@shepherdjerred/root-scripts/lib/ci/admission-budget.ts";
 import { TURBO_VERIFY_TIER } from "@shepherdjerred/woodpecker-config-extension/src/pipeline/tiers.ts";
@@ -293,7 +294,7 @@ const RequestingContainerSchema = z
 
 const WorkloadSchema = z
   .object({
-    kind: z.enum(["Deployment", "StatefulSet"]),
+    kind: z.enum(["Deployment", "StatefulSet", "DaemonSet"]),
     spec: z
       .object({
         replicas: z.number().int().nonnegative().optional(),
@@ -313,7 +314,8 @@ const WorkloadSchema = z
 /**
  * Requests of the long-running workloads a chart renders onto liskov: each
  * pod's effective request (its containers together, or its largest init
- * container if that is larger) times its replicas.
+ * container if that is larger) times its replicas. A DaemonSet here runs on
+ * liskov alone, so it counts once.
  */
 function renderedRequests(create: (chart: Chart) => unknown): {
   cpu: number;
@@ -357,6 +359,15 @@ const RESIDENT = [
   memory: sum.memory + part.memory,
 }));
 
+const RAM_POOL = parseQuantity(CI_ADMISSION_BUDGET.ramPool.memory);
+
+/**
+ * The RAM workspace pool's pod. Its pool container requests `ramPool`, which
+ * the budget charges on its own; the pod's CPU and any other container's
+ * memory are resident like any other pod's.
+ */
+const RAM_POOL_POD = renderedRequests(createCiRamPool);
+
 /** The budget as this repository renders it. */
 function renderedNodeBudget(): NodeBudget {
   return {
@@ -364,8 +375,11 @@ function renderedNodeBudget(): NodeBudget {
     reserves: CLUSTER_QUEUES.filter((name) => name !== CI_CLUSTER_QUEUE).map(
       (name) => requestsOf(name),
     ),
-    resident: RESIDENT,
-    ramPool: parseQuantity(CI_ADMISSION_BUDGET.ramPool.memory),
+    resident: {
+      cpu: RESIDENT.cpu + RAM_POOL_POD.cpu,
+      memory: RESIDENT.memory + RAM_POOL_POD.memory - RAM_POOL,
+    },
+    ramPool: RAM_POOL,
     overcommit: {
       cpu: parseQuantity(CI_ADMISSION_BUDGET.nodeOvercommit.cpu),
       memory: parseQuantity(CI_ADMISSION_BUDGET.nodeOvercommit.memory),
@@ -471,7 +485,7 @@ describe("kueue-config", () => {
 
   it("takes the CI budget from its language-neutral source", () => {
     expect(quota(CI_CLUSTER_QUEUE, "cpu")).toBe("23");
-    expect(quota(CI_CLUSTER_QUEUE, "memory")).toBe("64Gi");
+    expect(quota(CI_CLUSTER_QUEUE, "memory")).toBe("62Gi");
     expect(quota(CI_CLUSTER_QUEUE, "ephemeral-storage")).toBe("56Gi");
     // The light reserve's CPU and 6Gi of its memory came out of compute; the
     // rest of its memory and its ephemeral storage came from node slack.
@@ -479,22 +493,31 @@ describe("kueue-config", () => {
     expect(quota(CI_LIGHT_CLUSTER_QUEUE, "memory")).toBe("8Gi");
     expect(quota(CI_LIGHT_CLUSTER_QUEUE, "ephemeral-storage")).toBe("8Gi");
     expect(quota(CI_GATE_CLUSTER_QUEUE, "cpu")).toBe("1");
-    expect(quota(CI_GATE_CLUSTER_QUEUE, "memory")).toBe("2Gi");
+    expect(quota(CI_GATE_CLUSTER_QUEUE, "memory")).toBe("512Mi");
     expect(quota(CI_GATE_CLUSTER_QUEUE, "ephemeral-storage")).toBe("4Gi");
     expect(CI_ADMISSION_BUDGET.quota).toEqual({
       cpu: "26",
-      memory: "74Gi",
+      memory: "72192Mi",
       "ephemeral-storage": "68Gi",
     });
+    expect(CI_ADMISSION_BUDGET.ramPool).toEqual({ memory: "13Gi" });
   });
 });
 
 describe("kueue-config on liskov's allocatable capacity", () => {
+  it("charges the RAM pool pod's reservation once, as ramPool", () => {
+    // The pod requests at least the reservation, so the rest of its requests
+    // count as resident without charging the reservation twice.
+    expect(RAM_POOL).toBe(13 * GIB);
+    expect(RAM_POOL_POD.memory).toBeGreaterThanOrEqual(RAM_POOL);
+  });
+
   it("fits the rendered budget on liskov within its stated overcommit, with three verify slots", () => {
     // Kueue admits against each queue alone, so an admitted pod can still sit
-    // unschedulable when the queues together exceed the node. CPU states 2:
-    // 23 + 2 + 1 + 1 + 2 + 1.93 = 30.93 against 29. Memory states none:
-    // 84Gi + 6.96Gi + 0 = 90.96Gi against 91.49Gi.
+    // unschedulable when the queues together exceed the node. CPU states
+    // 1.75: 23 + 2 + 1 + 0.5 + 2 + 1.94 = 30.44 against 29, and 30.65 once
+    // the RAM workspace agents render. Memory states 8.25Gi: 79.5Gi + 6.95Gi
+    // + 13Gi = 99.45Gi against 91.49Gi, and 99.74Gi with the RAM agents.
     expect(nodeFitViolations(renderedNodeBudget())).toEqual([]);
   });
 
@@ -562,9 +585,9 @@ describe("kueue-config on liskov's allocatable capacity", () => {
   });
 
   it("admits three verify pods, never four or two, beside every reserve within liskov's allocatable", () => {
-    // 3 x 7 + 6 + 1.93 = 28.93 CPU against 29, and 60 + 20 + 6.96 = 86.96Gi
-    // against 91.49Gi; a full compute queue at the reserves' measured peak
-    // needs 23 + 3.5 + 1.93 = 28.43 CPU.
+    // 3 x 7 + 5.5 + 1.94 = 28.44 CPU against 29, and 60 + 17.5 + 6.95 + 13 =
+    // 97.45Gi against 91.49Gi plus the stated 8.25Gi; a full compute queue at
+    // the reserves' measured peak needs 23 + 3.5 + 1.94 = 28.44 CPU.
     const rendered = renderedNodeBudget();
     expect(verifySlotViolations(rendered)).toEqual([]);
     // At 5 CPU four would fit; at 8, two.
