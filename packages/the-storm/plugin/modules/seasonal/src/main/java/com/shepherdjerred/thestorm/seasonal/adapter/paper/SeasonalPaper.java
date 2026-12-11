@@ -110,7 +110,8 @@ public final class SeasonalPaper implements Listener {
     context
         .lifecycle()
         .registerEventHandler(
-            LifecycleEvents.COMMANDS, event -> commands.register(event.registrar()));
+            LifecycleEvents.COMMANDS,
+            event -> commands.register(context.commands(event.registrar())));
     live.onChange(running -> {
       if (running) {
         paper.resume();

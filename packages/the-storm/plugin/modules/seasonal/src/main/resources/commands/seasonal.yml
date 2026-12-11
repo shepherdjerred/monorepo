@@ -1,0 +1,14 @@
+# The seasonal broadcast subcommand is reserved for the server console.
+commands:
+  - name: seasonal
+    category: progression
+    page: progression
+    audience: player
+    summary: "See seasonal events, your progress, and the next event."
+    usage:
+      - syntax: "/seasonal"
+        does: "See the calendar and your progress in active events."
+      - syntax: "/seasonal top <activity>"
+        does: "Show the leaderboard for an active hunt, goal, or contest."
+      - syntax: "/seasonal deliver"
+        does: "Hand in the stack you are holding to an active event that accepts it."

@@ -4,6 +4,7 @@ import static com.mojang.brigadier.arguments.StringArgumentType.getString;
 import static com.mojang.brigadier.arguments.StringArgumentType.word;
 
 import com.mojang.brigadier.Command;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalStore;
 import com.shepherdjerred.thestorm.seasonal.domain.Activity;
@@ -50,7 +51,7 @@ final class SeasonalCommands {
     this.refresh = refresh;
   }
 
-  void register(Commands commands) {
+  void register(CommandRegistrar commands) {
     commands.register(
         Commands.literal("seasonal")
             .executes(ctx -> overview(ctx.getSource().getSender()))
@@ -94,8 +95,7 @@ final class SeasonalCommands {
                                             ctx.getSource().getSender(),
                                             getString(ctx, "event"),
                                             getString(ctx, "moment"))))))
-            .build(),
-        "Seasonal events, your progress and their leaderboards");
+            .build());
   }
 
   private static boolean console(CommandSender sender) {
