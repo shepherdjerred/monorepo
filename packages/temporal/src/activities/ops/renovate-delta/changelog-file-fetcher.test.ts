@@ -1,10 +1,11 @@
 import type { Fetch } from "@shepherdjerred/ops-clients/http.ts";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
   extractChangelogWindow,
   fetchChangelogFileEvidence,
   parseGithubBlobUrl,
 } from "./changelog-file-fetcher.ts";
+import { fetchCandidateChangelogEvidence } from "./changelog-fetcher.ts";
 import type { ResolvedRenovateCandidate } from "./version-resolver.ts";
 
 const FIXED_NOW = new Date("2026-12-07T20:00:00.000Z");
@@ -53,6 +54,164 @@ function makeCandidate(
     ...overrides,
   };
 }
+
+const ROUTER_REPO = "https://github.com/remix-run/react-router";
+const ROUTER_VERSIONS = ["8.5.0", "8.5.1", "8.5.2", "8.5.3"];
+const routerCandidate = makeCandidate({
+  packageName: "react-router",
+  sourceUrl: ROUTER_REPO,
+  targetVersion: "8.5.3",
+  pinnedVersion: "8.4.0",
+  effectiveFromVersion: "8.4.0",
+});
+
+function routerRelease(version: string, body: string) {
+  const tagName = `react-router@${version}`;
+  return {
+    tagName,
+    name: tagName,
+    body,
+    url: `${ROUTER_REPO}/releases/tag/${tagName}`,
+    prerelease: false,
+    publishedAt: FIXED_NOW.toISOString(),
+  };
+}
+
+function routerAnchor(version: string) {
+  return `#v${version.replaceAll(".", "")}`;
+}
+
+describe("linked GitHub release notes", () => {
+  test("summarizes all four tagged React Router changelog sections with exact citations", async () => {
+    const rawRepoFile = vi.fn(async ({ ref }: { ref?: string }) => {
+      const version = ref?.split("@").at(-1);
+      if (version === undefined) throw new Error("Expected an exact tag");
+      return [
+        "```md",
+        `## v${version}`,
+        "Fenced example rather than release notes.",
+        "```",
+        `## v${version}`,
+        "### Fixes",
+        `- Version ${version} fixed navigation.`,
+        "Additional upstream release notes. ".repeat(300),
+        "## v8.4.0",
+        "Baseline details outside the requested range.",
+      ].join("\n");
+    });
+    const compareCommits = vi.fn(async () => {
+      throw new Error("All release notes were resolved");
+    });
+    const evidence = await fetchCandidateChangelogEvidence({
+      candidate: routerCandidate,
+      github: {
+        releasesBetweenWithCoverage: async () => ({
+          releases: ROUTER_VERSIONS.map((version) =>
+            routerRelease(
+              version,
+              `[Changelog](${ROUTER_REPO}/blob/main/CHANGELOG.md${routerAnchor(version)})`,
+            ),
+          ),
+          complete: true,
+        }),
+        rawRepoFile,
+        compareCommits,
+      },
+      fetchImpl: async () => new Response(null, { status: 404 }),
+      enableOfficialNotesDiscovery: false,
+      now: FIXED_NOW,
+    });
+    expect(evidence).toMatchObject({
+      complete: true,
+      evidenceSource: "github-releases",
+      intermediateReleaseCount: 4,
+      reason: "notes-found",
+    });
+    expect(compareCommits).not.toHaveBeenCalled();
+    expect(rawRepoFile).toHaveBeenCalledTimes(4);
+    for (const version of ROUTER_VERSIONS) {
+      const url = `${ROUTER_REPO}/blob/refs/tags/react-router%40${version}/CHANGELOG.md${routerAnchor(version)}`;
+      expect(evidence.text).toContain(`Version ${version} fixed navigation.`);
+      expect(evidence.releaseUrls).toContain(url);
+      expect(evidence.bestLinks).toContainEqual({
+        kind: "changelog",
+        label: `react-router@${version} changelog`,
+        url,
+      });
+      expect(rawRepoFile).toHaveBeenCalledWith({
+        owner: "remix-run",
+        name: "react-router",
+        ref: `refs/tags/react-router@${version}`,
+        path: "CHANGELOG.md",
+        maxBytes: 512 * 1024,
+      });
+    }
+    expect(evidence.text).not.toMatch(/Fenced example|Baseline details/u);
+    expect(evidence.text.length).toBeLessThanOrEqual(24_000);
+  });
+
+  test("uses the exact comparison when pointers have no matching same-repo section", async () => {
+    const compareUrl = `${ROUTER_REPO}/compare/react-router@8.4.0...react-router@8.5.3`;
+    const compareCommits = vi.fn(async () => ({
+      htmlUrl: compareUrl,
+      aheadBy: 1,
+      commits: [
+        {
+          sha: "a".repeat(40),
+          headline: "Fix navigation fallback",
+          committedAt: FIXED_NOW.toISOString(),
+        },
+      ],
+    }));
+    const rawRepoFile = vi.fn(async ({ ref }: { ref?: string }) =>
+      ref === "refs/tags/react-router@8.5.3"
+        ? "## v8.5.2\nOld patch details"
+        : undefined,
+    );
+    const evidence = await fetchCandidateChangelogEvidence({
+      candidate: routerCandidate,
+      github: {
+        releasesBetweenWithCoverage: async () => ({
+          releases: [
+            routerRelease("8.5.1", "Fix narrow browser edge case"),
+            routerRelease(
+              "8.5.2",
+              "https://github.com/other/repo/blob/main/CHANGELOG.md#v852",
+            ),
+            routerRelease(
+              "8.5.3",
+              `${ROUTER_REPO}/blob/refs/heads/main/CHANGELOG.md#v853`,
+            ),
+          ],
+          complete: true,
+        }),
+        matchingTags: async () => ["react-router@8.4.0", "react-router@8.5.3"],
+        compareCommits,
+        rawRepoFile,
+      },
+      fetchImpl: async () => new Response(null, { status: 404 }),
+      enableOfficialNotesDiscovery: false,
+      now: FIXED_NOW,
+    });
+    expect(evidence).toMatchObject({
+      compareUrl,
+      complete: true,
+      evidenceSource: "github-tags",
+    });
+    expect(evidence.text).toContain("Fix navigation fallback");
+    expect(evidence.text).toContain("Fix narrow browser edge case");
+    expect(evidence.text).not.toMatch(/Old patch details|other\/repo/u);
+    expect(rawRepoFile.mock.calls.flat()).not.toContainEqual(
+      expect.objectContaining({ ref: "refs/tags/react-router@8.5.2" }),
+    );
+    expect(compareCommits).toHaveBeenCalledWith({
+      owner: "remix-run",
+      name: "react-router",
+      base: "react-router@8.4.0",
+      head: "react-router@8.5.3",
+    });
+  });
+});
 
 describe("parseGithubBlobUrl", () => {
   test("parses github.com blob and raw.githubusercontent.com URLs", () => {

@@ -11,6 +11,7 @@ import type {
   RenovateLink,
 } from "@shepherdjerred/ops-model/facets.ts";
 import { graphemePrefix } from "@shepherdjerred/text";
+import { resolveReleaseBodies } from "./linked-release-notes.ts";
 import type { UpstreamRepoIdentity } from "./registry-resolver.ts";
 import {
   compareSemver,
@@ -137,15 +138,18 @@ async function tryCompareCommits(input: {
 type ReleaseExtraction = {
   readonly evidence: GithubEvidenceSlice | undefined;
   readonly links: RenovateLink[];
+  readonly unresolvedReferences?: readonly string[];
   readonly failureReason?: RenovateEnrichmentReason;
 };
 
-function extractReleasesWindow(
-  history: GitHubReleaseHistory,
-  candidate: ResolvedRenovateCandidate,
-  directTarget: GitHubReleaseNote | undefined,
-  repo: UpstreamRepoIdentity,
-): ReleaseExtraction {
+async function extractReleasesWindow(input: {
+  readonly history: GitHubReleaseHistory;
+  readonly candidate: ResolvedRenovateCandidate;
+  readonly directTarget: GitHubReleaseNote | undefined;
+  readonly repo: UpstreamRepoIdentity;
+  readonly github: ChangelogClient;
+}): Promise<ReleaseExtraction> {
+  const { history, candidate, directTarget, repo, github } = input;
   const { effectiveFromVersion, targetVersion } = candidate;
   const combined =
     directTarget === undefined ||
@@ -175,7 +179,8 @@ function extractReleasesWindow(
           effectiveReleaseVersion(right, targetVersion),
         ) ?? 0,
     );
-  const withNotes = inWindow.filter((release) => release.body.trim() !== "");
+  const { withNotes, changelogs, unresolvedReferences } =
+    await resolveReleaseBodies(inWindow, github, repo, targetVersion);
   if (withNotes.length === 0) {
     const failureReason: RenovateEnrichmentReason =
       inWindow.length > 0
@@ -183,9 +188,14 @@ function extractReleasesWindow(
         : history.releases.length === 0
           ? "no-github-releases"
           : "tag-format-unmatched";
-    return { evidence: undefined, links: [], failureReason };
+    return {
+      evidence: undefined,
+      links: [],
+      unresolvedReferences,
+      failureReason,
+    };
   }
-  const { text, truncated } = buildNewestFirstNotes(
+  const { text, truncated, includedReleaseCount } = buildNewestFirstNotes(
     withNotes,
     MAX_EVIDENCE_CHARS,
   );
@@ -203,7 +213,7 @@ function extractReleasesWindow(
         ) ?? Infinity) <= 0,
     );
   const complete =
-    targetIncluded && lowerCovered && withNotes.length === inWindow.length;
+    targetIncluded && lowerCovered && includedReleaseCount === inWindow.length;
   const reason: RenovateEnrichmentReason = complete
     ? "notes-found"
     : truncated
@@ -211,17 +221,34 @@ function extractReleasesWindow(
       : withNotes.length < inWindow.length
         ? "notes-empty"
         : "tag-format-unmatched";
-  const newestNotes = [...withNotes].toReversed();
-  const links: RenovateLink[] = newestNotes.slice(0, 2).flatMap((release) => {
-    const safe = sanitizeHttpsUrl(release.url);
-    if (safe === undefined) return [];
-    const effVer = effectiveReleaseVersion(release, targetVersion);
-    const label =
-      effVer === release.tagName
-        ? `${release.tagName} release`
-        : `${release.tagName} (${effVer}) release`;
-    return [{ kind: "release", label, url: safe }];
+  const newestNotes = withNotes.toReversed();
+  const links: RenovateLink[] = newestNotes.flatMap((release) => {
+    const source = changelogs.get(release.tagName);
+    return source === undefined
+      ? []
+      : [
+          {
+            kind: "changelog",
+            label: `${release.tagName} changelog`,
+            url: source.href,
+          },
+        ];
   });
+  const inlineNotes = newestNotes.filter(
+    (release) => !changelogs.has(release.tagName),
+  );
+  links.push(
+    ...inlineNotes.slice(0, 2).flatMap((release): RenovateLink[] => {
+      const safe = sanitizeHttpsUrl(release.url);
+      if (safe === undefined) return [];
+      const effVer = effectiveReleaseVersion(release, targetVersion);
+      const label =
+        effVer === release.tagName
+          ? `${release.tagName} release`
+          : `${release.tagName} (${effVer}) release`;
+      return [{ kind: "release", label, url: safe }];
+    }),
+  );
   if (withNotes.length > 2) {
     links.push({
       kind: "changelog",
@@ -234,12 +261,20 @@ function extractReleasesWindow(
       evidenceSource: "github-releases",
       text,
       compareUrl: undefined,
-      releaseUrls: sanitizeHttpsUrls(withNotes.map((release) => release.url)),
+      releaseUrls: sanitizeHttpsUrls(
+        withNotes.flatMap((release) => {
+          const source = changelogs.get(release.tagName);
+          return source === undefined
+            ? [release.url]
+            : [release.url, source.href];
+        }),
+      ),
       intermediateReleaseCount: inWindow.length,
       complete,
       reason,
     },
     links,
+    unresolvedReferences,
   };
 }
 
@@ -255,7 +290,12 @@ async function tryDirectTargetRelease(input: {
     input.candidate,
   );
   if (
-    scoped.some((r) => sameVersion(r.tagName, input.candidate.targetVersion))
+    scoped.some((release) =>
+      sameVersion(
+        effectiveReleaseVersion(release, input.candidate.targetVersion),
+        input.candidate.targetVersion,
+      ),
+    )
   ) {
     return undefined;
   }
@@ -318,12 +358,13 @@ export async function fetchGithubReleasesStep(input: {
       candidate: input.candidate,
       history,
     });
-    const extracted = extractReleasesWindow(
+    const extracted = await extractReleasesWindow({
       history,
-      input.candidate,
+      candidate: input.candidate,
       directTarget,
-      input.repo,
-    );
+      repo: input.repo,
+      github: input.github,
+    });
     const salvage =
       history.failedAtPage === undefined
         ? ""
@@ -415,9 +456,9 @@ export async function fetchGithubCompareStep(input: {
     compare.comparison.commits.length === compare.comparison.aheadBy &&
     compare.comparison.aheadBy <= MAX_COMMITS &&
     raw.length <= MAX_EVIDENCE_CHARS;
-  const source: RenovateEvidenceSource =
-    input.releases?.evidenceSource ??
-    (compare.usedDiscovered ? "github-tags" : "github-compare");
+  const source: RenovateEvidenceSource = compare.usedDiscovered
+    ? "github-tags"
+    : "github-compare";
   input.attempts.push({
     source,
     ...(compareUrl === undefined ? {} : { url: compareUrl }),

@@ -354,7 +354,114 @@ describe("Range deduplication and web research stage", () => {
       },
     });
   });
+});
 
+describe("Legacy enrichment during cache refresh", () => {
+  test("keeps a v1 range visible until that range gets new evidence", async () => {
+    const { store } = inMemoryStore();
+    const snapshot = RenovateRankingSnapshotSchema.parse({
+      baseSha: "a".repeat(40),
+      scannedAt: NOW.toISOString(),
+      coverage: "complete",
+      warnings: [],
+      candidates: [candidate("group", [target("pkg", "package.json")], true)],
+    });
+    // Key already written by v1 for the fixture's exact package, pin and range.
+    const legacyKey =
+      "99752b2f8f1b4320c8713b087604b37ee845b4e67b50a9cb3db0ad9fcbe9f55d";
+    const legacy = {
+      key: legacyKey,
+      checkedAt: "2026-11-20T22:30:00.000Z",
+      summary: {
+        packageName: "pkg",
+        state: "complete" as const,
+        delta: {
+          cacheKey: legacyKey,
+          generatedAt: "2026-11-20T22:30:00.000Z",
+          pinnedVersion: "1.1.0",
+          effectiveFromVersion: "1.2.0",
+          targetVersion: "1.3.0",
+          runningVersion: null,
+          versionsBehindCount: 1,
+          summary: "Release page links to changelog.",
+          impactLevel: "low" as const,
+          breakingChanges: [],
+          highlights: [],
+          repoRelevance: "Used by the parser.",
+          evidenceSource: "github-releases" as const,
+          releaseUrls: ["https://github.com/acme/pkg/releases/tag/v1.3.0"],
+        },
+      },
+    };
+    await store.putItem(legacy);
+    await store.putLatestIndex({
+      baseSha: snapshot.baseSha,
+      scannedAt: snapshot.scannedAt,
+      updatedAt: legacy.checkedAt,
+      byCandidate: { group: [legacy] },
+    });
+    const inputs = {
+      store,
+      isFlagEnabled: async () => true,
+      readRanking: async () => snapshot,
+      loadManifests: async () => EMPTY_REPO_MANIFESTS,
+      loadClusterSnapshot: async () => EMPTY_CLUSTER_SNAPSHOT,
+      now: () => NOW,
+      enableWebResearch: false,
+      fetchImpl: async () => new Response(null, { status: 404 }),
+      github: {
+        releasesBetweenWithCoverage: async () => ({
+          complete: true,
+          releases: [
+            {
+              tagName: "v1.3.0",
+              name: "Release",
+              body: "Improves parser throughput.",
+              url: "https://github.com/acme/pkg/releases/tag/v1.3.0",
+              prerelease: false,
+              publishedAt: NOW.toISOString(),
+            },
+          ],
+        }),
+        compareCommits: async () => {
+          throw new Error("Complete evidence should avoid comparisons");
+        },
+      },
+      generateLlmText: async () =>
+        JSON.stringify({
+          summary: "Improves parser throughput.",
+          impactLevel: "low",
+          breakingChanges: [],
+          highlights: [],
+          repoRelevance: "Used by the parser.",
+        }),
+    };
+    await expect(
+      runRenovateDeltaEnrichmentPipeline({ ...inputs, maxMissesPerRun: 0 }),
+    ).resolves.toMatchObject({
+      synthesizedCount: 0,
+      deferredMisses: 1,
+      cacheHits: 0,
+    });
+    const deferred = await readLatestRenovateEnrichment(snapshot, store);
+    expect(deferred["group"]?.[0]?.delta).toEqual(legacy.summary.delta);
+
+    await expect(
+      runRenovateDeltaEnrichmentPipeline({ ...inputs, maxMissesPerRun: 1 }),
+    ).resolves.toMatchObject({
+      synthesizedCount: 1,
+      deferredMisses: 0,
+      cacheHits: 0,
+    });
+    const refreshed = await readLatestRenovateEnrichment(snapshot, store);
+    expect(refreshed["group"]?.[0]?.delta?.summary).toBe(
+      "Improves parser throughput.",
+    );
+    expect(refreshed["group"]?.[0]?.delta?.cacheKey).not.toBe(legacyKey);
+  });
+});
+
+describe("Digest-only updates", () => {
   test("an OCI digest-only change does not reuse the tag's release notes", async () => {
     const evidence = await fetchCandidateChangelogEvidence({
       candidate: {

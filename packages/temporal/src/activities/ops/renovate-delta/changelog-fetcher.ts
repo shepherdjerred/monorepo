@@ -199,7 +199,7 @@ async function tryChangelogFileStep(input: {
   if (found === undefined) return current;
   input.attempts.push(...found.attempts);
   input.links.push({ kind: "changelog", label: found.label, url: found.url });
-  if (current?.evidenceSource === "github-releases" && current.complete) {
+  if (current?.complete === true && !found.complete) {
     return current;
   }
   const reason: RenovateEnrichmentReason = found.complete
@@ -281,6 +281,7 @@ async function applyOfficialNotesStep(input: {
   readonly candidate: ResolvedRenovateCandidate;
   readonly registry: ResolvedRegistryInfo;
   readonly evidence: GithubEvidenceSlice | undefined;
+  readonly unresolvedReferences: readonly string[];
   readonly fetchImpl: Fetch | undefined;
   readonly now: Date;
   readonly links: RenovateLink[];
@@ -291,7 +292,10 @@ async function applyOfficialNotesStep(input: {
 }> {
   const official = await discoverOfficialReleaseNotes({
     candidate: input.candidate,
-    releaseText: input.evidence?.text ?? "",
+    releaseText: [
+      input.evidence?.text ?? "",
+      ...input.unresolvedReferences,
+    ].join("\n\n"),
     ...(input.registry.homepageUrl === undefined
       ? {}
       : { homepageUrl: input.registry.homepageUrl }),
@@ -368,6 +372,7 @@ export async function fetchCandidateChangelogEvidence(input: {
   }
 
   let evidence: GithubEvidenceSlice | undefined;
+  let unresolvedReferences: readonly string[] = [];
   let failureReason: RenovateEnrichmentReason =
     registry.githubRepo === undefined
       ? "no-source-resolved"
@@ -384,6 +389,7 @@ export async function fetchCandidateChangelogEvidence(input: {
     });
     links.push(...releaseStep.links);
     evidence = releaseStep.evidence;
+    unresolvedReferences = releaseStep.unresolvedReferences ?? [];
     if (releaseStep.failureReason !== undefined) {
       failureReason = releaseStep.failureReason;
     }
@@ -419,6 +425,7 @@ export async function fetchCandidateChangelogEvidence(input: {
       candidate,
       registry,
       evidence,
+      unresolvedReferences,
       fetchImpl: input.fetchImpl,
       now,
       links,

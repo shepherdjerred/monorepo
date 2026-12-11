@@ -1,4 +1,5 @@
 import { Context } from "@temporalio/activity";
+import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
 import { GitHubClient } from "@shepherdjerred/ops-clients/github.ts";
 import type { Fetch } from "@shepherdjerred/ops-clients/http.ts";
 import type { RenovateRankingSnapshot } from "@shepherdjerred/ops-model/renovate-ranking.ts";
@@ -150,8 +151,7 @@ function wasAttempted(item: CachedEnrichment | undefined): number {
 function isWebResearchEnabled(deps: RenovateDeltaDependencies): boolean {
   if (deps.enableWebResearch !== undefined) return deps.enableWebResearch;
   if (deps.researchLlm !== undefined) return true;
-  const openAiKey = Bun.env["OPENAI_API_KEY"];
-  return openAiKey !== undefined && openAiKey.trim() !== "";
+  return providerCredentialsFromEnv().openai !== undefined;
 }
 
 async function runDeterministicStage(input: {
@@ -260,7 +260,7 @@ async function runResearchStage(input: {
 function indexByCandidate(
   ranges: readonly {
     readonly range: RankedReleaseRange;
-    readonly candidate: ResolvedRenovateCandidate;
+    readonly candidate: ReturnType<typeof resolveRankedReleaseRange>;
   }[],
   currentByKey: ReadonlyMap<string, CachedEnrichment>,
   priorByKey: ReadonlyMap<string, CachedEnrichment>,
@@ -268,8 +268,11 @@ function indexByCandidate(
 ): Record<string, CachedEnrichment[]> {
   const byCandidate: Record<string, CachedEnrichment[]> = {};
   for (const { range, candidate } of ranges) {
+    // Keep identical v1 ranges visible while the refresh budget catches up.
+    const legacy = priorByKey.get(candidate.legacyCacheKey);
     const item = currentByKey.get(candidate.cacheKey) ??
-      priorByKey.get(candidate.cacheKey) ?? {
+      priorByKey.get(candidate.cacheKey) ??
+      (legacy?.summary.state === "pending" ? undefined : legacy) ?? {
         key: candidate.cacheKey,
         checkedAt: updatedAt,
         summary: pendingSummary(candidate),

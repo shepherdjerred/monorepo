@@ -271,6 +271,7 @@ export function buildNewestFirstNotes(
 ): {
   readonly text: string;
   readonly truncated: boolean;
+  readonly includedReleaseCount: number;
 } {
   const rawSections = [...withNotes].toReversed().map((r) => {
     const title =
@@ -280,7 +281,13 @@ export function buildNewestFirstNotes(
     return `### ${title}\n${r.body.trim()}`;
   });
   const fullText = rawSections.join("\n\n");
-  if (fullText.length <= maxChars) return { text: fullText, truncated: false };
+  if (fullText.length <= maxChars) {
+    return {
+      text: fullText,
+      truncated: false,
+      includedReleaseCount: rawSections.length,
+    };
+  }
   const perReleaseCap = Math.max(
     1200,
     Math.floor((maxChars - rawSections.length * 40) / rawSections.length),
@@ -302,7 +309,11 @@ export function buildNewestFirstNotes(
     parts.push(trimmed);
     used += (parts.length === 1 ? 0 : 2) + trimmed.length;
   }
-  return { text: parts.join("\n\n"), truncated: true };
+  return {
+    text: parts.join("\n\n"),
+    truncated: true,
+    includedReleaseCount: parts.length,
+  };
 }
 
 export function hasDisallowedBuildMetadata(
