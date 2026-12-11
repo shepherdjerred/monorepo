@@ -202,10 +202,10 @@ async function tryChangelogFileStep(input: {
   if (current?.complete === true && !found.complete) {
     return current;
   }
-  const reason: RenovateEnrichmentReason = found.complete
-    ? "notes-found"
-    : found.truncated
-      ? "truncated"
+  const reason: RenovateEnrichmentReason = found.truncated
+    ? "truncated"
+    : found.complete
+      ? "notes-found"
       : "tag-format-unmatched";
   return {
     evidenceSource: "changelog-file",
@@ -273,7 +273,7 @@ function promoteOfficialEvidence(input: {
     ]),
     intermediateReleaseCount: current?.intermediateReleaseCount ?? 1,
     complete: true,
-    reason: "notes-found",
+    reason: current?.reason === "truncated" ? "truncated" : "notes-found",
   };
 }
 

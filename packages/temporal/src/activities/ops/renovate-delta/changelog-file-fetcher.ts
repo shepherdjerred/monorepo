@@ -83,7 +83,8 @@ export function parseGithubBlobUrl(
 
 /**
  * Extract markdown changelog sections in `(effectiveFromVersion, targetVersion]`
- * ordered newest-first so the target version is always preserved under `maxChars`.
+ * newest-first, prioritizing the target version within the evidence budget.
+ * Complete coverage requires a body excerpt from each matching version.
  */
 export function extractChangelogWindow(input: {
   readonly markdown: string;
@@ -99,7 +100,6 @@ export function extractChangelogWindow(input: {
   const inWindow = allSections
     .filter(
       (section) =>
-        section.lines.some((line) => line.trim() !== "") &&
         (allowPrerelease ||
           parseSemver(section.version)?.prerelease === undefined) &&
         isVersionInDeltaWindow({
@@ -110,20 +110,30 @@ export function extractChangelogWindow(input: {
     )
     .toSorted((left, right) => compareSemver(right.version, left.version) ?? 0);
 
-  const deduped: { readonly version: string; readonly block: string }[] = [];
+  const deduped: {
+    readonly version: string;
+    readonly block: string;
+    readonly bodyStart: number;
+  }[] = [];
+  const expectedVersions = new Set<string>();
   const seenVersions = new Set<string>();
   for (const section of inWindow) {
     const key = normalizeVersionString(section.version) ?? section.version;
+    expectedVersions.add(key);
     if (seenVersions.has(key)) continue;
+    const body = section.lines.join("\n").trim();
+    if (body === "") continue;
     seenVersions.add(key);
     deduped.push({
       version: section.version,
-      block: `${section.heading}\n${section.lines.join("\n").trim()}`,
+      block: `${section.heading}\n${body}`,
+      bodyStart: section.heading.length + 1,
     });
   }
   if (deduped.length === 0) return undefined;
 
   const packed = packSectionsWithinLimit(deduped, maxChars);
+  if (packed.matchedVersions.length === 0) return undefined;
   const hasTarget = packed.matchedVersions.some((ver) =>
     sameVersion(ver, input.targetVersion),
   );
@@ -139,7 +149,7 @@ export function extractChangelogWindow(input: {
     complete:
       hasTarget &&
       rangeCovered &&
-      packed.matchedVersions.length === deduped.length,
+      packed.matchedVersions.length === expectedVersions.size,
   };
 }
 

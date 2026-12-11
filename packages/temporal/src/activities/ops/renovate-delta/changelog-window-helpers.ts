@@ -43,11 +43,14 @@ export function parseGithubDotComBlob(
   if (kind !== "blob" || ref === undefined || ref === "") return undefined;
   const repo = splitOwnerRepo(`${owner ?? ""}/${name ?? ""}`);
   const path = decodeSegments(rest);
-  if (repo === undefined || path === undefined) return undefined;
+  const decodedRef = decodeSegments([ref]);
+  if (repo === undefined || path === undefined || decodedRef === undefined) {
+    return undefined;
+  }
   return {
     owner: repo.owner,
     name: repo.name,
-    ref: decodeURIComponent(ref),
+    ref: decodedRef,
     path,
   };
 }
@@ -64,12 +67,13 @@ export function parseRawGithubBlob(
     fifth !== undefined;
   const ref = isRefsPath ? fifth : third;
   const path = decodeSegments(isRefsPath ? rest : segments.slice(3));
-  return path === undefined
+  const decodedRef = decodeSegments([ref]);
+  return path === undefined || decodedRef === undefined
     ? undefined
     : {
         owner: repo.owner,
         name: repo.name,
-        ref: decodeURIComponent(ref),
+        ref: decodedRef,
         path,
       };
 }
@@ -159,7 +163,7 @@ export function sameVersion(left: string, right: string): boolean {
 }
 
 function packProportionalSections(
-  entries: readonly { readonly version: string; readonly block: string }[],
+  entries: readonly ChangelogBlock[],
   maxChars: number,
   perSectionCap: number,
 ): {
@@ -167,10 +171,8 @@ function packProportionalSections(
   readonly matchedVersions: string[];
   readonly truncated: boolean;
 } {
-  const targetCap = Math.min(
-    maxChars,
-    Math.max(2000, Math.floor(perSectionCap * 1.5)),
-  );
+  const olderSections = entries.length - 1;
+  const targetCap = maxChars - olderSections * (perSectionCap + 2);
   const parts: string[] = [];
   const matchedVersions: string[] = [];
   let used = 0;
@@ -178,10 +180,8 @@ function packProportionalSections(
     const remaining = maxChars - used - (parts.length === 0 ? 0 : 2);
     if (remaining < 120) break;
     const limit = Math.min(index === 0 ? targetCap : perSectionCap, remaining);
-    const piece =
-      entry.block.length <= limit
-        ? entry.block
-        : `${graphemePrefix(entry.block, limit - 1)}…`;
+    const piece = packSectionExcerpt(entry, limit);
+    if (piece === undefined) continue;
     parts.push(piece);
     matchedVersions.push(entry.version);
     used += (parts.length === 1 ? 0 : 2) + piece.length;
@@ -189,8 +189,25 @@ function packProportionalSections(
   return { text: parts.join("\n\n"), matchedVersions, truncated: true };
 }
 
+type ChangelogBlock = {
+  readonly version: string;
+  readonly block: string;
+  readonly bodyStart: number;
+};
+
+export function packSectionExcerpt(
+  entry: Pick<ChangelogBlock, "block" | "bodyStart">,
+  maxChars: number,
+): string | undefined {
+  if (entry.block.length <= maxChars) return entry.block;
+  if (maxChars <= entry.bodyStart + 1) return undefined;
+  const prefix = graphemePrefix(entry.block, maxChars - 1);
+  if (prefix.slice(entry.bodyStart).trim() === "") return undefined;
+  return `${prefix}…`;
+}
+
 export function packSectionsWithinLimit(
-  entries: readonly { readonly version: string; readonly block: string }[],
+  entries: readonly ChangelogBlock[],
   maxChars: number,
 ): {
   readonly text: string;
@@ -205,19 +222,17 @@ export function packSectionsWithinLimit(
       truncated: false,
     };
   }
-  const perSectionCap = Math.floor(
-    (maxChars - entries.length * 4) / entries.length,
-  );
+  const contentBudget = maxChars - (entries.length - 1) * 2;
+  const perSectionCap = Math.floor(contentBudget / (entries.length + 0.5));
   if (perSectionCap >= 200)
     return packProportionalSections(entries, maxChars, perSectionCap);
   let text = "";
   const matchedVersions: string[] = [];
   for (const entry of entries) {
     if (text === "") {
-      text =
-        entry.block.length > maxChars
-          ? graphemePrefix(entry.block, maxChars)
-          : entry.block;
+      const excerpt = packSectionExcerpt(entry, maxChars);
+      if (excerpt === undefined) continue;
+      text = excerpt;
       matchedVersions.push(entry.version);
       if (entry.block.length > maxChars) break;
       continue;

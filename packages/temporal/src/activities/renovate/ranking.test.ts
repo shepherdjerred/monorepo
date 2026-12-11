@@ -298,6 +298,44 @@ describe("Renovate lookup ranking", () => {
   });
 });
 
+test("keeps populated release evidence but marks a mixed range incomplete", () => {
+  const [target] = lookup([
+    dependency("library", { updates: [update("library")] }),
+  ]).targets;
+  if (target === undefined) throw new Error("expected lookup fixture");
+  const release = {
+    name: "Example",
+    prerelease: false,
+    publishedAt: null,
+  };
+  const url = "https://github.com/example/library/releases/tag/v2.0.0";
+  expect(
+    extractReleaseEvidence(
+      target,
+      [
+        {
+          ...release,
+          tagName: "v2.0.0",
+          body: "Breaking changes: changed the API.",
+          url,
+        },
+        {
+          ...release,
+          tagName: "v1.5.0",
+          body: "",
+          url: "https://github.com/example/library/releases/tag/v1.5.0",
+        },
+      ],
+      true,
+    ),
+  ).toEqual({
+    complete: false,
+    sourceStatus: "empty-notes",
+    breaking: true,
+    urls: [url],
+  });
+});
+
 describe("Renovate group evidence", () => {
   test("holds related candidates without discarding unrelated valid lookup results", () => {
     const inventory = lookup(

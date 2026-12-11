@@ -48,7 +48,7 @@ function isBlockedIpLiteral(hostname: string): boolean {
       lower === "::" ||
       lower.startsWith("fc") ||
       lower.startsWith("fd") ||
-      lower.startsWith("fe80") ||
+      /^fe[89ab][0-9a-f]:/u.test(lower) ||
       lower.startsWith("::ffff:")
     );
   }

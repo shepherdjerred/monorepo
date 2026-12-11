@@ -1,4 +1,4 @@
-import { graphemePrefix } from "@shepherdjerred/text";
+import { packSectionExcerpt } from "./changelog-window-helpers.ts";
 import {
   compareSemver,
   normalizeVersionString,
@@ -278,9 +278,10 @@ export function buildNewestFirstNotes(
       r.name !== "" && r.name !== r.tagName
         ? `${r.tagName} — ${r.name}`
         : r.tagName;
-    return `### ${title}\n${r.body.trim()}`;
+    const heading = `### ${title}\n`;
+    return { block: `${heading}${r.body.trim()}`, bodyStart: heading.length };
   });
-  const fullText = rawSections.join("\n\n");
+  const fullText = rawSections.map((section) => section.block).join("\n\n");
   if (fullText.length <= maxChars) {
     return {
       text: fullText,
@@ -302,10 +303,8 @@ export function buildNewestFirstNotes(
     const remaining = maxChars - used - (parts.length === 0 ? 0 : 2);
     if (remaining < 200) break;
     const limit = Math.min(index === 0 ? targetCap : perReleaseCap, remaining);
-    const trimmed =
-      section.length <= limit
-        ? section
-        : `${graphemePrefix(section, limit - 1)}…`;
+    const trimmed = packSectionExcerpt(section, limit);
+    if (trimmed === undefined) continue;
     parts.push(trimmed);
     used += (parts.length === 1 ? 0 : 2) + trimmed.length;
   }

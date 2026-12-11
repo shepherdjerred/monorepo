@@ -142,6 +142,16 @@ type ReleaseExtraction = {
   readonly failureReason?: RenovateEnrichmentReason;
 };
 
+function missingReleaseNotesReason(
+  historyCount: number,
+  windowCount: number,
+  truncated: boolean,
+): RenovateEnrichmentReason {
+  if (truncated) return "truncated";
+  if (windowCount > 0) return "notes-empty";
+  return historyCount === 0 ? "no-github-releases" : "tag-format-unmatched";
+}
+
 async function extractReleasesWindow(input: {
   readonly history: GitHubReleaseHistory;
   readonly candidate: ResolvedRenovateCandidate;
@@ -181,24 +191,22 @@ async function extractReleasesWindow(input: {
     );
   const { withNotes, changelogs, unresolvedReferences } =
     await resolveReleaseBodies(inWindow, github, repo, targetVersion);
-  if (withNotes.length === 0) {
-    const failureReason: RenovateEnrichmentReason =
-      inWindow.length > 0
-        ? "notes-empty"
-        : history.releases.length === 0
-          ? "no-github-releases"
-          : "tag-format-unmatched";
-    return {
-      evidence: undefined,
-      links: [],
-      unresolvedReferences,
-      failureReason,
-    };
-  }
   const { text, truncated, includedReleaseCount } = buildNewestFirstNotes(
     withNotes,
     MAX_EVIDENCE_CHARS,
   );
+  if (includedReleaseCount === 0) {
+    return {
+      evidence: undefined,
+      links: [],
+      unresolvedReferences,
+      failureReason: missingReleaseNotesReason(
+        history.releases.length,
+        inWindow.length,
+        truncated,
+      ),
+    };
+  }
   const targetIncluded = withNotes.some((release) =>
     sameVersion(effectiveReleaseVersion(release, targetVersion), targetVersion),
   );
@@ -214,10 +222,11 @@ async function extractReleasesWindow(input: {
     );
   const complete =
     targetIncluded && lowerCovered && includedReleaseCount === inWindow.length;
-  const reason: RenovateEnrichmentReason = complete
-    ? "notes-found"
-    : truncated
-      ? "truncated"
+  // Range coverage and evidence-budget clipping are independent.
+  const reason: RenovateEnrichmentReason = truncated
+    ? "truncated"
+    : complete
+      ? "notes-found"
       : withNotes.length < inWindow.length
         ? "notes-empty"
         : "tag-format-unmatched";
@@ -473,6 +482,9 @@ export async function fetchGithubCompareStep(input: {
     releaseUrls: input.releases?.releaseUrls ?? [],
     intermediateReleaseCount: input.releases?.intermediateReleaseCount,
     complete,
-    reason: complete ? "notes-found" : "truncated",
+    reason:
+      complete && input.releases?.reason !== "truncated"
+        ? "notes-found"
+        : "truncated",
   };
 }

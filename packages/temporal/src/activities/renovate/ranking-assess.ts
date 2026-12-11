@@ -83,7 +83,7 @@ export function extractReleaseEvidence(
       }),
   );
   const withNotes = matching.filter((release) => release.body.trim() !== "");
-  const emptyBodies = matching.length > 0 && withNotes.length === 0;
+  const emptyBodies = withNotes.length < matching.length;
   const lowerCovered =
     entry.target.currentVersion === null ||
     complete ||

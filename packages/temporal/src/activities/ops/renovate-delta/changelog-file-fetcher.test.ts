@@ -6,6 +6,7 @@ import {
   parseGithubBlobUrl,
 } from "./changelog-file-fetcher.ts";
 import { fetchCandidateChangelogEvidence } from "./changelog-fetcher.ts";
+import { fetchPublicHttpsText } from "./http-safety.ts";
 import type { ResolvedRenovateCandidate } from "./version-resolver.ts";
 
 const FIXED_NOW = new Date("2026-12-07T20:00:00.000Z");
@@ -125,7 +126,7 @@ describe("linked GitHub release notes", () => {
       complete: true,
       evidenceSource: "github-releases",
       intermediateReleaseCount: 4,
-      reason: "notes-found",
+      reason: "truncated",
     });
     expect(compareCommits).not.toHaveBeenCalled();
     expect(rawRepoFile).toHaveBeenCalledTimes(4);
@@ -246,6 +247,14 @@ describe("parseGithubBlobUrl", () => {
       ),
     ).toBeUndefined();
   });
+
+  test.each([
+    "https://github.com/encode/httpx/blob/%E0/CHANGELOG.md",
+    "https://raw.githubusercontent.com/encode/httpx/%E0/CHANGELOG.md",
+    "https://raw.githubusercontent.com/encode/httpx/refs/tags/%E0/CHANGELOG.md",
+  ])("treats a malformed encoded ref in %s as unusable", (target) => {
+    expect(parseGithubBlobUrl(target)).toBeUndefined();
+  });
 });
 
 describe("extractChangelogWindow", () => {
@@ -281,9 +290,109 @@ describe("extractChangelogWindow", () => {
     expect(result?.text).toContain("## [1.3.0]");
     expect(result?.text).toContain("Native HTTP/3 client support");
   });
+
+  test("keeps complete version coverage when every version has an excerpt", () => {
+    const result = extractChangelogWindow({
+      markdown: `## 1.3.0\nTarget details. ${"Extra target notes. ".repeat(80)}\n## 1.2.0\nIntermediate details. ${"Extra intermediate notes. ".repeat(80)}\n## 1.1.0\nBaseline.`,
+      effectiveFromVersion: "1.1.0",
+      targetVersion: "1.3.0",
+      maxChars: 800,
+    });
+
+    expect(result).toMatchObject({
+      matchedVersions: ["1.3.0", "1.2.0"],
+      complete: true,
+      truncated: true,
+    });
+    expect(result?.text).toContain("Target details.");
+    expect(result?.text).toContain("Intermediate details.");
+    expect(result?.text.length).toBeLessThanOrEqual(800);
+  });
+
+  test("does not count a heading whose body does not fit in the budget", () => {
+    const result = extractChangelogWindow({
+      markdown: `## 1.3.0\nTarget details.\n## 1.2.0 ${"Long heading. ".repeat(80)}\nIntermediate details.\n## 1.1.0\nBaseline.`,
+      effectiveFromVersion: "1.1.0",
+      targetVersion: "1.3.0",
+      maxChars: 800,
+    });
+
+    expect(result).toMatchObject({
+      matchedVersions: ["1.3.0"],
+      complete: false,
+      truncated: true,
+    });
+    expect(result?.text).toContain("Target details.");
+  });
+
+  test("keeps notes from populated sections and marks empty versions incomplete", () => {
+    const result = extractChangelogWindow({
+      markdown: "## 1.3.0\nTarget details.\n## 1.2.0\n\n## 1.1.0\nBaseline.",
+      effectiveFromVersion: "1.1.0",
+      targetVersion: "1.3.0",
+    });
+
+    expect(result).toMatchObject({
+      matchedVersions: ["1.3.0"],
+      complete: false,
+      truncated: false,
+    });
+    expect(result?.text).toContain("Target details.");
+  });
+});
+
+describe("public changelog fetches", () => {
+  test.each(["fe80", "fe90", "fea0", "febf"])(
+    "rejects link-local IPv6 block %s before sending a request",
+    async (prefix) => {
+      const fetchImpl = vi.fn(sampleMarkdownFetch);
+      const result = await fetchPublicHttpsText({
+        url: `https://[${prefix}::1]/CHANGELOG.md`,
+        fetchImpl,
+      });
+      expect(result.ok).toBe(false);
+      expect(fetchImpl).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("fetchChangelogFileEvidence", () => {
+  test("reports evidence-budget excerpts for a single oversized release", async () => {
+    const changelogUrl = "https://example.org/docs/changelog.md";
+    const evidence = await fetchCandidateChangelogEvidence({
+      candidate: makeCandidate({
+        packageName: "library",
+        ecosystem: "git-refs",
+        effectiveFromVersion: "1.2.0",
+        changelogUrl,
+      }),
+      github: {
+        releasesBetweenWithCoverage: async () => ({
+          releases: [],
+          complete: true,
+        }),
+        compareCommits: async () => {
+          throw new Error("No GitHub repo");
+        },
+      },
+      fetchImpl: async () =>
+        new Response(
+          `## 1.3.0\nTarget details. ${"More upstream change notes. ".repeat(900)}\n## 1.2.0\nBaseline.`,
+          { headers: { "content-type": "text/markdown" } },
+        ),
+      enableOfficialNotesDiscovery: false,
+      now: FIXED_NOW,
+    });
+    expect(evidence).toMatchObject({
+      evidenceSource: "changelog-file",
+      complete: true,
+      reason: "truncated",
+    });
+    expect(evidence.text).toContain("Target details.");
+    expect(evidence.text).toMatch(/…$/u);
+    expect(evidence.text.length).toBeLessThanOrEqual(24_000);
+  });
+
   test("tries changelogUrl via github.rawRepoFile first when it is a GitHub blob URL", async () => {
     const probed: string[] = [];
     const result = await fetchChangelogFileEvidence({
