@@ -49,7 +49,7 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
 FROM base AS deps
 COPY --parents bun.lock bunfig.toml patches/ ./
 COPY --from=manifests /closure/ ./
-RUN bun install --frozen-lockfile \
+RUN XDG_CACHE_HOME=/out/renovate-cache bun install --frozen-lockfile \
   --filter '@shepherdjerred/temporal' \
   --filter '@homelab/cdk8s' \
   --filter '@shepherdjerred/toolkit'
@@ -124,7 +124,10 @@ RUN cd packages/llm-models && bun run build
 RUN cd packages/glitter-context && bun run build
 RUN bun build packages/homelab/scripts/argocd/argocd.ts --target=bun --outfile=packages/temporal/dist/delivery-argocd.js
 # Media activities use the generated Prisma client, including on Node workers.
-RUN cd packages/media && bun run generate
+# Retain Prisma's versioned engine and checksum for the sealed verifier.
+RUN cd packages/media \
+    && XDG_CACHE_HOME=/out/renovate-cache bun run generate \
+    && test -n "$(find /out/renovate-cache/prisma -type f -name schema-engine.sha256 -print -quit)"
 # Compile the in-tree toolkit CLI into a single static binary. The
 # homelab-audit runbook + preflight shell out through toolkit workflows and
 # native CLI passthroughs (`alerts`, `bugsink`, `prom`, `loki`, `grafana`);
@@ -605,6 +608,7 @@ COPY --from=build /app/packages/media/generated packages/media/generated
 COPY --from=build /usr/local/bin/toolkit /usr/local/bin/toolkit
 COPY --from=media-regex-build /out/media-regex /opt/media-regex
 COPY --from=renovate-test-server /out/temporal-test-server /opt/renovate-test-server
+COPY --from=build /out/renovate-cache/prisma /opt/renovate-prisma-cache/prisma
 COPY .mise.toml /app/.mise.toml
 RUN ln -s /opt/media-regex/RegexOracle /usr/local/bin/RegexOracle
 

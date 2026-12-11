@@ -242,7 +242,7 @@ describe("Renovate native verification Job", () => {
     const expected = [
       { cpu: "2", memory: "2Gi" },
       { cpu: "50m", memory: "32Mi" },
-      { cpu: "2", memory: "4Gi" },
+      { cpu: "4", memory: "8Gi" },
     ];
     expect(containerResources.map((entry) => entry?.requests)).toEqual(
       expected,
@@ -266,6 +266,13 @@ describe("Renovate native verification Job", () => {
         seccompProfile: { type: "RuntimeDefault" },
         fsGroup: 1000,
       },
+      volumes: [
+        { name: "request" },
+        { name: "workspace", emptyDir: { sizeLimit: "16Gi" } },
+        { name: "git", emptyDir: { sizeLimit: "2Gi" } },
+        { name: "cache", emptyDir: { sizeLimit: "8Gi" } },
+        { name: "tmp", emptyDir: { sizeLimit: "128Mi" } },
+      ],
       initContainers: [
         {
           name: "fetch",
@@ -299,9 +306,14 @@ describe("Renovate native verification Job", () => {
               readOnly: true,
             },
             { name: "cache", mountPath: "/acquired-cache", readOnly: true },
+            { name: "tmp", mountPath: "/tmp" },
           ]),
         },
       ],
+    });
+    expect(pod?.initContainers?.[0]?.volumeMounts).not.toContainEqual({
+      name: "tmp",
+      mountPath: "/tmp",
     });
     expect(
       pod?.containers[0]?.securityContext?.capabilities?.add,

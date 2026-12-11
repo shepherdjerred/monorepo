@@ -159,7 +159,7 @@ export function bundleVerificationCommands(
       "test:extended",
       "--filter=...[HEAD]",
       "--continue",
-      ...(isolatedEnvironment ? ["--env-mode=loose"] : []),
+      ...(isolatedEnvironment ? ["--env-mode=loose", "--concurrency=1"] : []),
     ),
     ...[...lanes].flatMap((lane) =>
       nativeVerificationCommands(input, lane, targetsInLane(targets, lane)),
