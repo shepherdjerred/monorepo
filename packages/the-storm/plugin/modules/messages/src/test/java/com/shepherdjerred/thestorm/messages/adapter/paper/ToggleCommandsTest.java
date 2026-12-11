@@ -7,6 +7,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.CommandNode;
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
+import com.shepherdjerred.thestorm.core.commands.CommandAudience;
 import com.shepherdjerred.thestorm.messages.domain.AnnouncementPreferences;
 import com.shepherdjerred.thestorm.messages.domain.Channel;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -85,6 +87,23 @@ final class ToggleCommandsTest {
   }
 
   @Test
+  void toggleGamesMutesGameAnnouncements() throws CommandSyntaxException {
+    var dispatcher = dispatcher(Set.of(Channel.TIPS, Channel.GAMES));
+    var player = server.addPlayer();
+
+    dispatcher.execute("toggle-games", new TestCommandSource(player));
+    assertThat(plain(player.nextComponentMessage()))
+        .isEqualTo("[Games]: Game announcements are now off");
+    assertThat(preferences.read(player).hears(Channel.GAMES)).isFalse();
+    assertThat(preferences.read(player).hears(Channel.TIPS)).isTrue();
+
+    dispatcher.execute("toggle-games", new TestCommandSource(player));
+    assertThat(plain(player.nextComponentMessage()))
+        .isEqualTo("[Games]: Game announcements are now on");
+    assertThat(preferences.read(player).hears(Channel.GAMES)).isTrue();
+  }
+
+  @Test
   void registersOnlyAnnouncedChannels() {
     var commands = new ToggleCommands(preferences, Set.of(Channel.TIPS));
 
@@ -92,6 +111,14 @@ final class ToggleCommandsTest {
     assertThat(new ToggleCommands(preferences, Set.of(Channel.TIPS, Channel.ADS)).nodes())
         .extracting(CommandNode::getName)
         .containsExactly("toggle-tips", "toggle-ads");
+    assertThat(new ToggleCommands(preferences, Set.of(Channel.values())).nodes())
+        .extracting(CommandNode::getName)
+        .containsExactly("toggle-tips", "toggle-ads", "toggle-games");
+
+    var catalog = CatalogCommands.load(getClass().getClassLoader()).catalog();
+    var gameToggle = catalog.find("toggle-games").orElseThrow();
+    assertThat(gameToggle.audience()).isEqualTo(CommandAudience.PLAYER);
+    assertThat(gameToggle.page()).hasValue("chat-and-settings");
   }
 
   @Test

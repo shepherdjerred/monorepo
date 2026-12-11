@@ -14,9 +14,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Picks the arena transitions worth announcing outside the game: a lobby someone opens, a boss wave
- * that pays rewards, and a run's end with how far each fighter got. Runs an admin or a failure
- * stopped are not announced. Main thread only, like the stream it reads.
+ * Picks the arena transitions worth announcing outside the game: a lobby someone opens, a run
+ * starting, a boss wave that pays rewards, and a run's end with how far each fighter got. Runs an
+ * admin or a failure stopped are not announced. Main thread only, like the stream it reads.
  */
 public final class ArenaHeadlines {
 
@@ -34,6 +34,13 @@ public final class ArenaHeadlines {
       lobby(after)
           .ifPresent(
               member -> headlines.add(new Headline.LobbyOpened(setup.arenaName(), member.name())));
+    }
+    if (!before.phase().running() && after.phase().running()) {
+      headlines.add(
+          new Headline.Started(
+              setup.arenaId(),
+              setup.arenaName(),
+              after.fighters().stream().map(Member.Fighter::name).toList()));
     }
     for (var effect : notification.effects()) {
       effect(effect, after, run).ifPresent(headlines::add);
@@ -101,6 +108,20 @@ public final class ArenaHeadlines {
      * @param player who
      */
     record LobbyOpened(String arena, String player) implements Headline {}
+
+    /**
+     * A run began: the lobby's fighters went in.
+     *
+     * @param arenaId the arena
+     * @param arena the arena's name
+     * @param fighters who went in
+     */
+    record Started(String arenaId, String arena, List<String> fighters) implements Headline {
+
+      public Started {
+        fighters = List.copyOf(fighters);
+      }
+    }
 
     /**
      * A boss wave that pays rewards began.

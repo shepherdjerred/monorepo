@@ -75,12 +75,29 @@ final class ArenaHeadlinesTest {
     assertThat(seen)
         .containsExactly(
             new Headline.LobbyOpened("Test Arena", "Alice"),
+            new Headline.Started("test", "Test Arena", List.of("Alice")),
             new Headline.BossWave("Test Arena", 2, "The King"),
             new Headline.RunEnded(
                 "test",
                 "Test Arena",
                 "Ominous I",
                 List.of(new Headline.Fighter(ALICE, "Alice", 2))));
+  }
+
+  @Test
+  void announcesTheStartOnceWithEveryFighterWhenTheGatesOpen() {
+    arrive(ALICE, "Alice");
+    arrive(BOB, "Bob");
+    tick(1);
+    assertThat(seen).doesNotHaveAnyElementsOfTypes(Headline.Started.class);
+
+    tick(10);
+    tick(5);
+    tick(5);
+
+    assertThat(seen)
+        .filteredOn(Headline.Started.class::isInstance)
+        .containsExactly(new Headline.Started("test", "Test Arena", List.of("Alice", "Bob")));
   }
 
   @Test

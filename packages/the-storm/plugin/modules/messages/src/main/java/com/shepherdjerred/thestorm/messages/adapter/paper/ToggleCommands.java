@@ -16,8 +16,8 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 
 /**
- * {@code /toggle-tips} and {@code /toggle-ads}: mute or unmute an announcement channel. Only the
- * channels that are actually announced get a command.
+ * {@code /toggle-tips}, {@code /toggle-ads} and {@code /toggle-games}: mute or unmute an
+ * announcement channel. Only the channels that are actually announced get a command.
  */
 public final class ToggleCommands {
 
@@ -51,7 +51,7 @@ public final class ToggleCommands {
         .executes(context -> {
           if (context.getSource().getSender() instanceof Player player) {
             var hears = preferences.toggle(player, channel).hears(channel);
-            player.sendMessage(HouseStyle.info(label, state(label, hears)));
+            player.sendMessage(HouseStyle.info(label, state(subject(channel), hears)));
           }
           return Command.SINGLE_SUCCESS;
         })
@@ -63,11 +63,20 @@ public final class ToggleCommands {
     return switch (channel) {
       case TIPS -> "Tips";
       case ADS -> "Ads";
+      case GAMES -> "Games";
     };
   }
 
-  private static Component state(String label, boolean on) {
-    return Component.text(label + " are now ")
+  /** What the toggle reply says is on or off. */
+  private static String subject(Channel channel) {
+    return switch (channel) {
+      case TIPS, ADS -> label(channel);
+      case GAMES -> "Game announcements";
+    };
+  }
+
+  private static Component state(String subject, boolean on) {
+    return Component.text(subject + " are now ")
         .append(
             on
                 ? Component.text("on", NamedTextColor.GREEN)

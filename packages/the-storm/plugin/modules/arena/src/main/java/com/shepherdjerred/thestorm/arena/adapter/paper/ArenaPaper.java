@@ -20,11 +20,13 @@ import com.shepherdjerred.thestorm.core.snapshot.SnapshotStore;
 import com.shepherdjerred.thestorm.core.status.PublicGameDirectory;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
+import com.shepherdjerred.thestorm.messages.app.GameAnnouncements;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import org.bukkit.event.HandlerList;
@@ -69,6 +71,8 @@ public final class ArenaPaper {
    * @param leaderboard best waves
    * @param payer pays wave rewards
    * @param formatter formats crystal amounts
+   * @param announcements announces survival lobbies, starts and results in game, when the messages
+   *     module is on
    */
   public record App(
       SnapshotStore snapshots,
@@ -78,7 +82,8 @@ public final class ArenaPaper {
       MoneyFormatter formatter,
       SurvivalProgress survivalProgress,
       com.shepherdjerred.thestorm.arena.app.SurvivalGate survivalGate,
-      com.shepherdjerred.thestorm.arena.app.store.SettlementStore settlementStore) {}
+      com.shepherdjerred.thestorm.arena.app.store.SettlementStore settlementStore,
+      Optional<GameAnnouncements> announcements) {}
 
   /**
    * Starts every arena. Missing worlds and unknown content fail immediately; chest blocks are
@@ -195,7 +200,8 @@ public final class ArenaPaper {
                   content.waves(),
                   app.survivalProgress(),
                   app.leaderboard(),
-                  app.survivalGate())));
+                  app.survivalGate(),
+                  app.announcements())));
     }
     if (!problems.isEmpty()) {
       throw new IllegalStateException("Invalid arenas: " + String.join("; ", problems));

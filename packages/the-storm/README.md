@@ -1281,8 +1281,10 @@ Persistent XP still unlocks Engineer at 500, Alchemist at 1,500 and Beastmaster 
 A compact sidebar shows the round, teammates' carried emeralds, and the shared bank balance.
 Lobby rows show readiness. Class details and upgrade progress remain in the optional menus.
 Joining, changing class, leaving, or becoming unready cancels a countdown. Public lobby,
-start, boss-clear, and end announcements include clickable join or watch actions, limited
-to one of each kind per minute. Practice runs do not generate public invitations.
+start, boss-clear, and end announcements include clickable join or watch actions and go
+through the shared [game announcements](#game-announcements), so they reach only players the
+survival rollout admits, follow `/toggle-games`, and go out at most once per kind per
+minute. Practice runs do not generate public invitations.
 The compass stays in its reserved slot. WorldEdit compass navigation permissions are
 temporarily denied inside every protected arena footprint, including for operators;
 leaving the footprint restores the previous permission state.
@@ -1745,6 +1747,39 @@ until the ledger or database can be reconciled.
   as skips, so a skip proves nothing.
 - Dependencies are locked (`gradle.lockfile`) and checksum-verified
   (`gradle/verification-metadata.xml`).
+
+## Game announcements
+
+The `messages` module publishes the `GameAnnouncements` port (`messages.app`),
+which other modules call to announce minigames to the whole server:
+
+```java
+void announce(String game, Kind kind, Component message, Eligibility eligible);
+```
+
+Each announcement is sent as `[Games]: <message>` to online players (never
+Citizens NPCs) who have not muted the games channel with `/toggle-games` and
+whom `eligible` admits; a failed eligibility check counts as no. The pure
+`AnnouncementCadence` rule lets each `(game, kind)` pair through at most once
+per 60 seconds, so a lobby opening never holds back the same game's result.
+The `the-storm-game-announcements-enabled` flag (server-wide, evaluated per
+announcement through `ManagedGameplay` for the system actor) turns the whole
+feature off; a Flags outage keeps the production default, on.
+Eligibility and the flag are evaluated off the main thread and the message is
+delivered on it. `GameAnnouncements.line(text, label, command)` builds the usual
+`text · [label]` shape with a clickable button.
+
+| Game                         | Lobby opened             | Started                         | Finished                                |
+| ---------------------------- | ------------------------ | ------------------------------- | --------------------------------------- |
+| Search and Destroy (`rwf`)   | `[Join]` → `/rwf join`   | `[Watch & queue]` → `/rwf join` | `<team> won on <map>` · `[Join next]`   |
+| Mob Arena (`arena:<id>`)     | `[Join]` → `/arena join` | `[Watch]` → `/arena spec`       | `reached wave N` · `[Join next]`        |
+| Survival maps (`arena:<id>`) | `[Join]` → `/arena join` | `[Watch]` → `/arena spec`       | `[Join the next run]`; round milestones |
+
+Search and Destroy follows `MatchHeadlines` and only reaches players the `/rwf
+join` rollout (`JoinGate`) admits; during a live match `/rwf join` spectates and
+queues the player for the next one. The Mob Arena follows `ArenaHeadlines`
+(late joins are impossible, so a start offers watching). Survival maps announce
+from their runner and only reach players the survival rollout admits.
 
 ## Seasonal events
 
@@ -2398,7 +2433,9 @@ read from the flags), `/rwf admin start|stop|forcestop|skip`,
 `rwf_map_quarantine` table across restarts; `rwf.yml` stays the repository's record),
 `/rwf admin repair` (re-verifies the lobby and the current map between
 matches, re-pasting whatever differs), `/rwf admin loadtest <n>` (only when
-`loadtest.enabled`) and `/rwf admin showcase [count]`. Joining snapshots a player's belongings
+`loadtest.enabled`) and `/rwf admin showcase [count]`. Lobbies, starts and
+results with humans are announced server-wide with a `/rwf join` button (see
+[game announcements](#game-announcements)). Joining snapshots a player's belongings
 through the shared crash-safe snapshot machinery and restores them on leave,
 death, disconnect or the next login. A player may join again straight after a
 match; see the arena section for how the restore is confirmed.

@@ -12,7 +12,9 @@ Mob Arena challenges you and other players to survive waves of monsters with a c
 3. Fight through the waves. If you die, you become a spectator while the remaining players continue. Boss waves bring rewards, and later waves grow harder.
 4. Use `/arena leave` to leave. Your belongings are restored when you return.
 
-Use `/arena spec <arena>` to watch a game already in progress, or `/arena top <arena>` to see its best runs. The [Discord bridge](/discord/) also posts lobby openings and results.
+Use `/arena spec <arena>` to watch a game already in progress, or `/arena top <arena>` to see its best runs.
+
+When someone opens a lobby, a run starts, or a run ends, everyone online sees a `[Games]` line in chat with a button: **[Join]** for an open lobby or the next run, **[Watch]** for a run under way. Use `/toggle-games` to turn these off. The [Discord bridge](/discord/) also posts lobby openings and results.
 
 See [classes and waves](/games/mob-arena-classes-and-waves/) for what to expect during a run.
 

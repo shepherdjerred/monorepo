@@ -117,6 +117,15 @@ only answer a greeting or a remark in the lobby; they do not read your
 messages during the round, and each bot waits a while between lines so chat
 never floods.
 
+## In chat
+
+When someone opens an empty lobby, a match with players starts, or a match
+ends, everyone online sees a `[Games]` line in chat: the lobby, the map and
+player count, or the winning team. Its button runs `/rwf join`, which joins the
+lobby, or during a match lets you watch and queues you for the next one. Each
+kind of announcement appears at most once a minute. Use `/toggle-games` to turn
+them off.
+
 ## On Discord
 
 The server's Discord channel announces when someone opens an empty Search and

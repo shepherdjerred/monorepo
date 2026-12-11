@@ -18,6 +18,10 @@ import com.shepherdjerred.thestorm.core.status.PublicGameDirectory;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
+import com.shepherdjerred.thestorm.messages.adapter.paper.PaperGameAnnouncements;
+import com.shepherdjerred.thestorm.messages.adapter.paper.PreferenceStore;
+import com.shepherdjerred.thestorm.messages.app.GameAnnouncementRollout;
+import com.shepherdjerred.thestorm.messages.app.GameAnnouncements;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -111,6 +115,9 @@ public final class ArenaHarness implements AutoCloseable {
   final Services services = new Services();
   final FakeSavedPlayerData saved = new FakeSavedPlayerData();
 
+  /** Whether the messages module's real game announcements are provided, with the flag on. */
+  boolean announceGames;
+
   private ArenaHarness(ServerMock server, World world, StormDatabase database) {
     this.server = server;
     this.world = world;
@@ -146,21 +153,34 @@ public final class ArenaHarness implements AutoCloseable {
     services.provide(SavedPlayerData.class, saved);
     services.provide(SealedWorlds.class, new SealedWorlds());
     enabling =
-        plugin ->
-            new ArenaModule(context -> new ServerHooks(chunks))
-                .enable(
-                    new ModuleContext(
-                        plugin,
-                        plugin.getLifecycleManager(),
+        plugin -> {
+          if (announceGames) {
+            services.provide(
+                GameAnnouncements.class,
+                new PaperGameAnnouncements(
+                    new PaperGameAnnouncements.Audience(
+                        plugin.getServer(),
+                        new PreferenceStore(plugin),
                         new PaperScheduler(plugin),
-                        new DirectComputePool(),
-                        database,
-                        services,
-                        directory,
-                        clock,
-                        RandomGenerator.of("L64X128MixRandom"),
-                        plugin.getComponentLogger(),
-                        com.shepherdjerred.thestorm.core.analytics.ProductAnalytics.disabled()));
+                        clock),
+                    GameAnnouncementRollout.fixed(true),
+                    plugin.getComponentLogger()));
+          }
+          new ArenaModule(context -> new ServerHooks(chunks))
+              .enable(
+                  new ModuleContext(
+                      plugin,
+                      plugin.getLifecycleManager(),
+                      new PaperScheduler(plugin),
+                      new DirectComputePool(),
+                      database,
+                      services,
+                      directory,
+                      clock,
+                      RandomGenerator.of("L64X128MixRandom"),
+                      plugin.getComponentLogger(),
+                      com.shepherdjerred.thestorm.core.analytics.ProductAnalytics.disabled()));
+        };
     try {
       MockBukkit.loadWith(
           HarnessPlugin.class,

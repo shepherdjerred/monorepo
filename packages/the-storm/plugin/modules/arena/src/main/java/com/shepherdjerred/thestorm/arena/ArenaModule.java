@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.arena.adapter.db.JooqSnapshotStore;
 import com.shepherdjerred.thestorm.arena.adapter.db.JooqSurvivalProgress;
 import com.shepherdjerred.thestorm.arena.adapter.discord.ArenaDiscordPosts;
 import com.shepherdjerred.thestorm.arena.adapter.discord.ArenaTopCommand;
+import com.shepherdjerred.thestorm.arena.adapter.paper.ArenaAnnouncements;
 import com.shepherdjerred.thestorm.arena.adapter.paper.ArenaPaper;
 import com.shepherdjerred.thestorm.arena.adapter.paper.ChunkKeeper;
 import com.shepherdjerred.thestorm.arena.adapter.paper.ServerHooks;
@@ -29,6 +30,7 @@ import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
+import com.shepherdjerred.thestorm.messages.app.GameAnnouncements;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
@@ -40,7 +42,9 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Publishes {@link ArenaPresence} (who is in an arena), {@link ArenaRecords} (best waves),
  * {@link ArenaCatalog} (mob-arena ids) and {@link ArenaEvents} (game transitions). When the discord
- * module is on, lobbies, rewarding boss waves and finished runs are announced there.
+ * module is on, lobbies, rewarding boss waves and finished runs are announced there; when the
+ * messages module is on, lobbies, starts and finished runs are announced in game with join and
+ * watch buttons.
  */
 public final class ArenaModule implements StormModule {
 
@@ -48,6 +52,7 @@ public final class ArenaModule implements StormModule {
   private @Nullable ArenaPaper paper;
   private @Nullable FlagsSurvivalGate gate;
   private ArenaEvents.@Nullable Subscription discordPosts;
+  private ArenaEvents.@Nullable Subscription gameAnnouncements;
 
   /** Arena chunks are held through core's shared {@link ChunkTickets}. */
   public ArenaModule() {
@@ -102,7 +107,8 @@ public final class ArenaModule implements StormModule {
             context.services().require(MoneyFormatter.class),
             new JooqSurvivalProgress(database),
             rollout,
-            new com.shepherdjerred.thestorm.arena.adapter.db.JooqSettlementStore(database));
+            new com.shepherdjerred.thestorm.arena.adapter.db.JooqSettlementStore(database),
+            context.services().find(GameAnnouncements.class));
     var started =
         ArenaPaper.start(
             context,
@@ -142,6 +148,13 @@ public final class ArenaModule implements StormModule {
                     context.logger()))
             .map(posts -> started.events().subscribe(posts::accept))
             .orElse(null);
+    gameAnnouncements =
+        context
+            .services()
+            .find(GameAnnouncements.class)
+            .map(games -> new ArenaAnnouncements(games, context.logger()))
+            .map(announcer -> started.events().subscribe(announcer::accept))
+            .orElse(null);
     context
         .services()
         .find(DiscordRelay.class)
@@ -155,6 +168,10 @@ public final class ArenaModule implements StormModule {
     if (discordPosts != null) {
       discordPosts.close();
       discordPosts = null;
+    }
+    if (gameAnnouncements != null) {
+      gameAnnouncements.close();
+      gameAnnouncements = null;
     }
     if (paper != null) {
       paper.stop();

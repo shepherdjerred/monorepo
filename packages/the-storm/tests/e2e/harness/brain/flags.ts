@@ -44,6 +44,7 @@ export function expansionEvaluation(
         "the-storm-content-safety-enabled",
         "the-storm-async-chat-moderation-enabled",
         "the-storm-anticheat-corrections-enabled",
+        "the-storm-game-announcements-enabled",
         "the-storm-grave-labels-enabled",
         "the-storm-seasonal-events-enabled",
       ]),

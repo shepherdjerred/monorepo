@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.messages;
 
 import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
+import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.players.HostPresence;
@@ -16,6 +17,7 @@ import com.shepherdjerred.thestorm.messages.adapter.paper.ListCommand;
 import com.shepherdjerred.thestorm.messages.adapter.paper.MiniText;
 import com.shepherdjerred.thestorm.messages.adapter.paper.MotdCommand;
 import com.shepherdjerred.thestorm.messages.adapter.paper.MotdListener;
+import com.shepherdjerred.thestorm.messages.adapter.paper.PaperGameAnnouncements;
 import com.shepherdjerred.thestorm.messages.adapter.paper.PlayerPresentation;
 import com.shepherdjerred.thestorm.messages.adapter.paper.PreferenceStore;
 import com.shepherdjerred.thestorm.messages.adapter.paper.PublicQueryListener;
@@ -23,6 +25,8 @@ import com.shepherdjerred.thestorm.messages.adapter.paper.RegistryChecks;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ServerInfoCommands;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ServerLinkCommands;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ToggleCommands;
+import com.shepherdjerred.thestorm.messages.app.GameAnnouncementRollout;
+import com.shepherdjerred.thestorm.messages.app.GameAnnouncements;
 import com.shepherdjerred.thestorm.messages.config.MessagesConfig;
 import com.shepherdjerred.thestorm.messages.config.PublicQueryContract;
 import com.shepherdjerred.thestorm.messages.domain.Channel;
@@ -30,6 +34,7 @@ import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import org.bukkit.ServerLinks;
 import org.bukkit.event.Listener;
@@ -40,8 +45,14 @@ import org.jspecify.annotations.Nullable;
  * join MOTD and {@code /motd}, Pause-menu server links, tips and ads, the tab list, {@code
  * /plugins} and {@code /version}, and a blocklist for commands that reveal server internals.
  * Successor to stServerMessages.
+ *
+ * <p>Publishes {@link GameAnnouncements}, the server-wide minigame announcements rwf and arena
+ * make, so it is enabled before them.
  */
 public final class MessagesModule implements StormModule {
+
+  /** The actor for server-wide flag decisions. */
+  private static final UUID SYSTEM_ACTOR = new UUID(0L, 0L);
 
   private final List<Cancellable> announcers = new ArrayList<>();
   private final List<Runnable> subscriptions = new ArrayList<>();
@@ -133,7 +144,18 @@ public final class MessagesModule implements StormModule {
               audience));
     }
 
-    var announced = ads.messages().isEmpty() ? Set.of(Channel.TIPS) : Set.of(Channel.values());
+    context
+        .services()
+        .provide(
+            GameAnnouncements.class,
+            new PaperGameAnnouncements(
+                new PaperGameAnnouncements.Audience(
+                    context.plugin().getServer(), preferences, context.scheduler(), context.time()),
+                rollout(context),
+                context.logger()));
+
+    var announced =
+        ads.messages().isEmpty() ? Set.of(Channel.TIPS, Channel.GAMES) : Set.of(Channel.values());
     var toggles = new ToggleCommands(preferences, announced);
     var motdCommand = new MotdCommand(joinMotd);
     var listCommand = new ListCommand(context.plugin().getServer(), hostPresence);
@@ -154,6 +176,25 @@ public final class MessagesModule implements StormModule {
               linkCommands.register(registrar);
               serverInfo.register(registrar);
             });
+  }
+
+  /**
+   * The server-wide game announcement flag, read through the shared {@link ManagedGameplay} for the
+   * system actor without blocking. A provider outage keeps the declared default (on).
+   */
+  private static GameAnnouncementRollout rollout(ModuleContext context) {
+    var gameplay = context.services().require(ManagedGameplay.class);
+    return () ->
+        gameplay.enabledOrDefault(
+            ManagedGameplay.GAME_ANNOUNCEMENTS,
+            SYSTEM_ACTOR,
+            true,
+            failure ->
+                context
+                    .logger()
+                    .warn(
+                        "Flag provider unavailable for {}; retaining default true",
+                        ManagedGameplay.GAME_ANNOUNCEMENTS));
   }
 
   @Override
