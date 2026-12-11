@@ -15,7 +15,7 @@ The welcome screen offers a choice of biome (a type of landscape). Select **Expl
 
 ![The first page of The Storm's in-game welcome book, with early survival tips.](/screenshots/welcome-guide.webp)
 
-You can reopen this book at any time with `/guide`.
+Use `/guide` for the current welcome book. A starter book saved in your inventory can contain older instructions.
 
 ## 2. Choose your safety settings
 

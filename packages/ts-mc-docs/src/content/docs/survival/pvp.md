@@ -5,6 +5,8 @@ description: Understand PvP, combat tags, claims, and container locks.
 
 Spawn is PvP-free. Outside spawn, both players must use `/pvp on` before they can fight. Personal PvP starts off. You can change this setting once a week. During your first 12 hours of active play, Beginner's Luck prevents combat with survival NPCs, including roaming companions and characters outside Spawn. You can still talk, train, trade, and take quests. Ordinary mobs remain dangerous.
 
+Environmental hazards can still hurt you, including arrows fired by dispensers in the wilderness. The personal PvP setting covers attacks attributed to another player. Report traps and harassment to staff.
+
 Damage between players applies a 15-second combat tag. During the tag you cannot use travel commands, and disconnecting or timing out kills your character. Wait until combat ends before leaving the server.
 
 At night, a bed can help everyone in your overworld: half of the players need to sleep to skip the night. AFK players are excluded unless they are in bed. Bring a bed and supplies when exploring, and remember that ordinary mobs remain dangerous.
