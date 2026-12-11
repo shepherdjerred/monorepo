@@ -169,7 +169,15 @@ public final class QolPaper {
         new Banks(
             new Banks.Gear(
                 runtime, banks, app.banks(), config.bank(), app.protection(), context.services()));
-    var sorts = new SortBook(SortSwitches.defaults(config.sort().defaults()));
+    var sortDefaults = SortSwitches.defaults(config.sort().defaults());
+    var sorts = new SortBook(sortDefaults);
+    SortSettings.bind(
+        context
+            .services()
+            .require(com.shepherdjerred.thestorm.core.settings.SettingsRegistry.class),
+        sorts,
+        app.sorts(),
+        sortDefaults);
     var sortBehavior =
         new SortBehavior(
             new SortBehavior.Wiring(runtime, sorts, app.sorts(), config.sort(), sorting));

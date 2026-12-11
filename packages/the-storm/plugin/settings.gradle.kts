@@ -112,6 +112,7 @@ val modules =
         "advancements",
         "titles",
         "stats",
+        "settings",
     )
 
 include("core", "architecture", "dist")

@@ -45,7 +45,25 @@ final class OwnerNoticesListenerTest extends ShopsFixture {
             Runnable::run,
             plugin.getComponentLogger(),
             new ShopTexts(plugin.services.require(MoneyFormatter.class)));
-    var listener = new OwnerNoticesListener(server, store, replies, 3);
+    var listener =
+        new OwnerNoticesListener(
+            server,
+            store,
+            replies,
+            new OwnerNoticesListener.Notices(
+                new com.shepherdjerred.thestorm.shops.app.TradeNotices(
+                    new com.shepherdjerred.thestorm.shops.app.TradeNoticeStore() {
+                      @Override
+                      public CompletableFuture<java.util.Set<UUID>> quiet() {
+                        return CompletableFuture.completedFuture(java.util.Set.of());
+                      }
+
+                      @Override
+                      public CompletableFuture<Void> save(UUID owner, boolean notices) {
+                        return CompletableFuture.completedFuture(null);
+                      }
+                    }),
+                3));
     listener.onJoin(new PlayerJoinEvent(owner, Component.empty()));
     owner.disconnect();
 

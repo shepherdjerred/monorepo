@@ -1,10 +1,18 @@
 ---
 title: Chat and settings commands
-description: Choose channels and manage messages.
+description: Choose channels, manage messages, and change your settings.
 ---
 
 import CommandList from "../../../components/CommandList.astro";
 
 <CommandList page="chat-and-settings" />
+
+Open `/settings` to browse settings by category. Click a setting to change it,
+or right-click it to restore its default. `/settings <setting> [value]` shows
+or changes a value, and `/settings reset <setting>` restores its default.
+For example, `/settings towns.pvp off` disables personal PvP.
+
+Commands such as `/msgtoggle`, `/tptoggle`, `/shop toggle`, `/pvp`, and `/sort`
+change the same settings.
 
 See [chat and mail](/community/chat-and-mail/).

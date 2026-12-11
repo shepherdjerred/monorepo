@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -77,6 +78,10 @@ final class StarterCompass {
 
   boolean stowed(Player player) {
     return stowed.contains(player.getUniqueId());
+  }
+
+  boolean loaded(Player player) {
+    return known.contains(player.getUniqueId());
   }
 
   int remaining(Player player) {
@@ -259,9 +264,8 @@ final class StarterCompass {
    * event, so a second pass runs on the next tick.
    */
   void stow(Player player) {
-    var id = player.getUniqueId();
-    var first = stowed.add(id);
-    reconcile(player);
+    var first = !stowed(player);
+    logSave(player.getUniqueId(), setStowed(player, true));
     context
         .scheduler()
         .runOnMainThread(() -> {
@@ -269,7 +273,6 @@ final class StarterCompass {
         });
     if (!first) return;
     Say.info(player, Say.STORM, STOWED);
-    save(id, true);
   }
 
   /** {@code /travelcompass}: takes the compass back out. */
@@ -287,8 +290,7 @@ final class StarterCompass {
       Say.info(player, Say.STORM, "Your " + NAME + " has no trips left. /rtp still works.");
       return;
     }
-    if (stowed.remove(id)) save(id, false);
-    reconcile(player);
+    logSave(id, setStowed(player, false));
     if (Arrays.stream(player.getInventory().getStorageContents()).anyMatch(StarterCompass::marked)
         || marked(player.getItemOnCursor())) {
       Say.success(player, Say.STORM, "Your " + NAME + " is in your inventory.");
@@ -297,19 +299,23 @@ final class StarterCompass {
     }
   }
 
-  private void save(UUID id, boolean putAway) {
+  /** Applies the same choice from the item, command, or settings and returns its durable write. */
+  CompletableFuture<Void> setStowed(Player player, boolean putAway) {
+    var id = player.getUniqueId();
+    var changed = putAway ? stowed.add(id) : stowed.remove(id);
+    reconcile(player);
+    return changed
+        ? store.setStarterCompassStowed(id, putAway)
+        : CompletableFuture.completedFuture(null);
+  }
+
+  private void logSave(UUID id, CompletableFuture<Void> saved) {
     var _ =
-        store
-            .setStarterCompassStowed(id, putAway)
-            .whenCompleteAsync(
-                (ignored, failure) -> {
-                  if (failure != null) {
-                    context
-                        .logger()
-                        .error("Could not save whether {} put the compass away", id, failure);
-                  }
-                },
-                context.scheduler().mainThread());
+        saved.whenComplete((ignored, failure) -> {
+          if (failure != null) {
+            context.logger().error("Could not save whether {} put the compass away", id, failure);
+          }
+        });
   }
 
   void left(Player player) {

@@ -1,0 +1,455 @@
+{
+  "version": 1,
+  "categories": [
+    {
+      "id": "chat",
+      "label": "Chat",
+      "description": "Channels, private messages and who you hear.",
+      "icon": "minecraft:writable_book"
+    },
+    {
+      "id": "notifications",
+      "label": "Notifications",
+      "description": "Tips, ads, trade notices, teleport requests and Discord messages.",
+      "icon": "minecraft:bell"
+    },
+    {
+      "id": "gameplay",
+      "label": "Gameplay",
+      "description": "PvP, container locks and arena tips.",
+      "icon": "minecraft:iron_sword"
+    },
+    {
+      "id": "skills",
+      "label": "Skills",
+      "description": "How skills show progress and arm abilities.",
+      "icon": "minecraft:experience_bottle"
+    },
+    {
+      "id": "inventory",
+      "label": "Inventory",
+      "description": "Automatic sorting and sorting hotkeys.",
+      "icon": "minecraft:chest"
+    }
+  ],
+  "shortcuts": [
+    {
+      "module": "titles",
+      "command": "title",
+      "label": "Titles",
+      "description": "Choose the title shown beside your name.",
+      "icon": "minecraft:name_tag"
+    }
+  ],
+  "settings": [
+    {
+      "key": "chat.focus",
+      "module": "chat",
+      "category": "chat",
+      "type": "enum",
+      "values": [
+        { "id": "global", "label": "Global" },
+        { "id": "war", "label": "War" },
+        { "id": "town", "label": "Town" },
+        { "id": "staff", "label": "Staff" }
+      ],
+      "default": "global",
+      "label": "Talking in",
+      "description": "The channel your plain chat goes to.",
+      "web": false
+    },
+    {
+      "key": "chat.channel.global",
+      "module": "chat",
+      "category": "chat",
+      "type": "bool",
+      "default": true,
+      "label": "Global chat",
+      "description": "Receive messages in Global chat.",
+      "web": true
+    },
+    {
+      "key": "chat.channel.war",
+      "module": "chat",
+      "category": "chat",
+      "type": "bool",
+      "default": true,
+      "label": "War chat",
+      "description": "Receive messages in War chat.",
+      "web": true
+    },
+    {
+      "key": "chat.channel.town",
+      "module": "chat",
+      "category": "chat",
+      "type": "bool",
+      "default": true,
+      "label": "Town chat",
+      "description": "Receive messages in your town's chat.",
+      "web": true
+    },
+    {
+      "key": "chat.channel.team",
+      "module": "chat",
+      "category": "chat",
+      "type": "bool",
+      "default": true,
+      "label": "Team chat",
+      "description": "Receive your match team's chat.",
+      "web": true
+    },
+    {
+      "key": "chat.channel.dead",
+      "module": "chat",
+      "category": "chat",
+      "type": "bool",
+      "default": true,
+      "label": "Dead chat",
+      "description": "Receive chat from players out of a match.",
+      "web": true
+    },
+    {
+      "key": "chat.channel.staff",
+      "module": "chat",
+      "category": "chat",
+      "type": "bool",
+      "default": true,
+      "label": "Staff chat",
+      "description": "Receive messages in Staff chat.",
+      "permission": "thestorm.chat.staff",
+      "web": false
+    },
+    {
+      "key": "chat.messages",
+      "module": "chat",
+      "category": "chat",
+      "type": "bool",
+      "default": true,
+      "label": "Private messages",
+      "description": "Let other players send you private messages and letters.",
+      "permission": "thestorm.essentials.msgtoggle",
+      "web": true
+    },
+    {
+      "key": "chat.replies",
+      "module": "chat",
+      "category": "chat",
+      "type": "bool",
+      "default": true,
+      "label": "Replies",
+      "description": "Let players reply to your private messages with /r.",
+      "permission": "thestorm.essentials.rtoggle",
+      "web": true
+    },
+    {
+      "key": "chat.social_spy",
+      "module": "chat",
+      "category": "chat",
+      "type": "bool",
+      "default": false,
+      "label": "SocialSpy",
+      "description": "See other players' private messages.",
+      "permission": "thestorm.essentials.socialspy",
+      "web": false
+    },
+    {
+      "key": "messages.tips",
+      "module": "messages",
+      "category": "notifications",
+      "type": "bool",
+      "default": true,
+      "label": "Tips",
+      "description": "Show the server's rotating tips in chat.",
+      "web": false
+    },
+    {
+      "key": "messages.ads",
+      "module": "messages",
+      "category": "notifications",
+      "type": "bool",
+      "default": true,
+      "label": "Ads",
+      "description": "Show the server's rotating ads in chat.",
+      "web": false
+    },
+    {
+      "key": "messages.games",
+      "module": "messages",
+      "category": "notifications",
+      "type": "bool",
+      "default": true,
+      "label": "Game announcements",
+      "description": "Show invitations to join, watch, or queue for minigames.",
+      "web": false
+    },
+    {
+      "key": "shops.trade_notices",
+      "module": "shops",
+      "category": "notifications",
+      "type": "bool",
+      "default": true,
+      "label": "Shop trade notices",
+      "description": "Tell you when someone trades at your chest shop.",
+      "web": true
+    },
+    {
+      "key": "essentials.teleport_requests",
+      "module": "essentials",
+      "category": "notifications",
+      "type": "bool",
+      "default": true,
+      "label": "Teleport requests",
+      "description": "Let players send you /tpa and /tpahere requests.",
+      "permission": "thestorm.essentials.tpa",
+      "web": true
+    },
+    {
+      "key": "discord.dms",
+      "module": "discord",
+      "category": "notifications",
+      "type": "bool",
+      "default": false,
+      "label": "Discord messages",
+      "description": "Send your minigame results to you on Discord. Link your account with /discord first.",
+      "web": true
+    },
+    {
+      "key": "towns.pvp",
+      "module": "towns",
+      "category": "gameplay",
+      "type": "bool",
+      "default": false,
+      "label": "PvP",
+      "description": "Fight other players where PvP is allowed. You can change it once a week.",
+      "web": true
+    },
+    {
+      "key": "towns.lock.nolock",
+      "module": "towns",
+      "category": "gameplay",
+      "type": "bool",
+      "default": false,
+      "label": "Skip auto-locking",
+      "description": "Containers you place are not locked automatically.",
+      "web": true
+    },
+    {
+      "key": "towns.lock.drop_transfer",
+      "module": "towns",
+      "category": "gameplay",
+      "type": "bool",
+      "default": false,
+      "label": "Drop into containers",
+      "description": "Items you drop go into the locked container you are looking at.",
+      "web": true
+    },
+    {
+      "key": "towns.lock.quiet",
+      "module": "towns",
+      "category": "gameplay",
+      "type": "bool",
+      "default": false,
+      "label": "Quiet lock commands",
+      "description": "Lock commands that succeed stay quiet.",
+      "web": true
+    },
+    {
+      "key": "arena.survival_tips",
+      "module": "arena",
+      "category": "gameplay",
+      "type": "bool",
+      "default": true,
+      "label": "Survival arena tips",
+      "description": "Show first-time lessons in the survival arena.",
+      "web": true
+    },
+    {
+      "key": "skills.default_view",
+      "module": "skills",
+      "category": "skills",
+      "type": "enum",
+      "values": [
+        { "id": "gui", "label": "Menu" },
+        { "id": "chat", "label": "Chat" }
+      ],
+      "default": "gui",
+      "label": "/skills opens",
+      "description": "Whether /skills opens the menu or prints to chat.",
+      "web": true
+    },
+    {
+      "key": "skills.xp_action_bar",
+      "module": "skills",
+      "category": "skills",
+      "type": "bool",
+      "default": true,
+      "label": "XP on the action bar",
+      "description": "Show skill XP gains above your hotbar.",
+      "web": true
+    },
+    {
+      "key": "skills.boss_bar",
+      "module": "skills",
+      "category": "skills",
+      "type": "bool",
+      "default": true,
+      "label": "Ability boss bar",
+      "description": "Show a bar while an ability is active.",
+      "web": true
+    },
+    {
+      "key": "skills.sounds",
+      "module": "skills",
+      "category": "skills",
+      "type": "bool",
+      "default": true,
+      "label": "Skill sounds",
+      "description": "Play sounds for level-ups and abilities.",
+      "web": true
+    },
+    {
+      "key": "skills.chat_notifications",
+      "module": "skills",
+      "category": "skills",
+      "type": "bool",
+      "default": true,
+      "label": "Skill messages",
+      "description": "Show skill milestones and notifications in chat.",
+      "web": true
+    },
+    {
+      "key": "skills.enabled",
+      "module": "skills",
+      "category": "skills",
+      "type": "bool",
+      "default": true,
+      "label": "Skill abilities and effects",
+      "description": "Use skill abilities and passives and see personal skill notifications. You still earn XP with this off.",
+      "web": true
+    },
+    {
+      "key": "skills.ability_trigger",
+      "module": "skills",
+      "category": "skills",
+      "type": "enum",
+      "values": [
+        { "id": "right_click", "label": "Right-click" },
+        { "id": "sneak_right_click", "label": "Sneak + right-click" },
+        { "id": "disabled", "label": "Off" }
+      ],
+      "default": "right_click",
+      "label": "Ability trigger",
+      "description": "How you arm an active skill ability.",
+      "web": true
+    },
+    {
+      "key": "qol.sort.containers",
+      "module": "qol",
+      "category": "inventory",
+      "type": "bool",
+      "default": false,
+      "label": "Sort containers",
+      "description": "Sort chests and other containers when you open or close them.",
+      "permission": "thestorm.qol.sort",
+      "web": true
+    },
+    {
+      "key": "qol.sort.inventory",
+      "module": "qol",
+      "category": "inventory",
+      "type": "bool",
+      "default": false,
+      "label": "Sort your inventory",
+      "description": "Sort your inventory automatically, leaving the hotbar, armor and offhand.",
+      "permission": "thestorm.qol.sort",
+      "web": true
+    },
+    {
+      "key": "qol.sort.middle_click",
+      "module": "qol",
+      "category": "inventory",
+      "type": "bool",
+      "default": true,
+      "label": "Middle-click to sort",
+      "description": "Middle-click an empty slot to sort.",
+      "permission": "thestorm.qol.sort.middle",
+      "web": true
+    },
+    {
+      "key": "qol.sort.shift_click",
+      "module": "qol",
+      "category": "inventory",
+      "type": "bool",
+      "default": true,
+      "label": "Shift-click to sort",
+      "description": "Shift-click an empty slot to sort.",
+      "permission": "thestorm.qol.sort.shift",
+      "web": true
+    },
+    {
+      "key": "qol.sort.double_click",
+      "module": "qol",
+      "category": "inventory",
+      "type": "bool",
+      "default": true,
+      "label": "Double-click to sort",
+      "description": "Double-click an empty slot to sort.",
+      "permission": "thestorm.qol.sort.double",
+      "web": true
+    },
+    {
+      "key": "qol.sort.shift_right_click",
+      "module": "qol",
+      "category": "inventory",
+      "type": "bool",
+      "default": true,
+      "label": "Shift-right-click to sort",
+      "description": "Shift-right-click an empty slot to sort.",
+      "permission": "thestorm.qol.sort.shift-right",
+      "web": true
+    },
+    {
+      "key": "qol.sort.dump",
+      "module": "qol",
+      "category": "inventory",
+      "type": "bool",
+      "default": false,
+      "label": "Click outside to fill",
+      "description": "Left-click outside a container to put matching items in.",
+      "permission": "thestorm.qol.sort.dump",
+      "web": true
+    },
+    {
+      "key": "qol.sort.take",
+      "module": "qol",
+      "category": "inventory",
+      "type": "bool",
+      "default": false,
+      "label": "Click outside to take",
+      "description": "Right-click outside a container to take matching items out.",
+      "permission": "thestorm.qol.sort.take",
+      "web": true
+    },
+    {
+      "key": "qol.sort.left_click_block",
+      "module": "qol",
+      "category": "inventory",
+      "type": "bool",
+      "default": false,
+      "label": "Left-click containers to sort",
+      "description": "Left-click a container in the world to sort it.",
+      "permission": "thestorm.qol.sort.left-click",
+      "web": true
+    },
+    {
+      "key": "qol.travel_compass",
+      "module": "qol",
+      "category": "inventory",
+      "type": "bool",
+      "default": true,
+      "label": "Carry Travel Compass",
+      "description": "Keep the Travel Compass in your inventory while free trips remain.",
+      "web": false
+    }
+  ]
+}

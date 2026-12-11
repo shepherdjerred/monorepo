@@ -158,7 +158,7 @@ and the inert local Flags bootstrap required during plugin startup
 (`FLAGS_URL=http://127.0.0.1:9`, `FLAGS_DEPLOYMENT=minecraft/tsmc`). Rollout checks
 therefore fail closed without requiring credentials or a running Flags service,
 the repository-owned TheStorm and Citizens config with
-only the economy, mail, chat, tracks, skylands, towns, tickets, and creative
+only the economy, mail, chat, tracks, skylands, towns, tickets, settings, and creative
 modules on (skylands generates the `skylands` claim world towns requires; agent,
 discord and world need external services), and `TheStormMechanicsE2E.jar`, which runs the production
 mechanics module and builds its bridge and super-push fixtures at x 400-415.

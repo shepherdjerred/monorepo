@@ -105,7 +105,17 @@ public final class TpaDesk {
   /** {@code /tptoggle}: flips whether {@code player} receives requests; returns the new setting. */
   public boolean toggle(UUID player) {
     var accepting = !requests.isAccepting(player);
-    requests = requests.accepting(player, accepting);
+    setAccepting(player, accepting);
     return accepting;
+  }
+
+  /** Whether {@code player} receives requests. */
+  public boolean isAccepting(UUID player) {
+    return requests.isAccepting(player);
+  }
+
+  /** Sets whether {@code player} receives requests; turning them off drops theirs. */
+  public void setAccepting(UUID player, boolean accepting) {
+    requests = requests.accepting(player, accepting);
   }
 }

@@ -182,6 +182,9 @@ public final class TheStormPlugin extends JavaPlugin {
       enabled.add(module);
     }
     resets.complete(ModuleRegistry.ids(selected));
+    services
+        .require(com.shepherdjerred.thestorm.core.settings.SettingsRegistry.class)
+        .complete(ModuleRegistry.ids(selected));
     analyticsPaper.start(rollout);
     getComponentLogger().info("Enabled modules: {}", ModuleRegistry.ids(selected));
   }

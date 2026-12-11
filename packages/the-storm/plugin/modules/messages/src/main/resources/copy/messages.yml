@@ -1,0 +1,3 @@
+settings:
+  announcement_inactive: "The server is not showing {label} now."
+  announcement_online: "Join the server to change {label}."

@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import type { Bot } from "mineflayer";
 import { Vec3 } from "vec3";
 import { describe, expect } from "vitest";
 import { z } from "zod";
@@ -20,11 +21,29 @@ import {
   ListOutputSchema,
 } from "./harness/rcon-output.ts";
 import { serverLogs } from "#e2e/harness/external/files.ts";
+import type { ServerInfo } from "#e2e/harness/server.ts";
 
 const TimelineArgsSchema = z.tuple([z.literal("minecraft:day"), z.bigint()]);
 
 function blockArgs(block: Vec3): string {
   return `${block.x.toString()} ${block.y.toString()} ${block.z.toString()}`;
+}
+
+async function waitForNewcomers(server: ServerInfo, players: readonly Bot[]) {
+  // Mineflayer can spawn before Essentials completes the first-join teleport.
+  await waitUntil("newcomers placed and tracking chunks", async () => {
+    const logs = await serverLogs(server);
+    const lines = logs.split("\n");
+    return players.every(
+      (player) =>
+        player.blockAt(player.entity.position.floored()) !== null &&
+        lines.some(
+          (line) =>
+            line.includes(`player-teleport ${player.username} `) &&
+            line.endsWith("cause=PLUGIN cancelled=false"),
+        ),
+    );
+  });
 }
 
 describe("disposable Paper 26.3 server", () => {
@@ -57,6 +76,7 @@ describe("disposable Paper 26.3 server", () => {
   test("an older-protocol bot joins through ViaBackwards", async ({
     bot,
     rcon,
+    server,
   }) => {
     expect(bot.version).toBe(botVersion);
     expect(bot.protocolVersion).toBe(botProtocol);
@@ -66,13 +86,18 @@ describe("disposable Paper 26.3 server", () => {
     const list = ListOutputSchema.parse(await rcon.command("list"));
     expect(list.names).toContain(bot.username);
 
-    // Server-side and bot-observed position agree.
+    await waitForNewcomers(server, [bot]);
+    // Paper updates its position before the translated teleport reaches the bot.
     const pos = EntityPosOutputSchema.parse(
       await rcon.command(`data get entity ${bot.username} Pos`),
     );
-    expect(pos.x).toBeCloseTo(bot.entity.position.x, 1);
-    expect(pos.y).toBeCloseTo(bot.entity.position.y, 1);
-    expect(pos.z).toBeCloseTo(bot.entity.position.z, 1);
+    await expect
+      .poll(() => bot.entity.position)
+      .toMatchObject({
+        x: expect.closeTo(pos.x, 1),
+        y: expect.closeTo(pos.y, 1),
+        z: expect.closeTo(pos.z, 1),
+      });
   });
 
   test("a bot-issued command and RCON agree on the day timeline", async ({
@@ -242,16 +267,11 @@ describe("multi-player flows", () => {
     bot,
     secondBot,
     rcon,
+    server,
   }) => {
-    // Spawn precedes chunk delivery. Let Paper finish tracking both clients
-    // before moving them out of their initial chunks.
-    await waitUntil("both spawn chunks", () =>
-      [bot, secondBot].every(
-        (player) => player.blockAt(player.entity.position.floored()) !== null,
-      ),
-    );
-    await rcon.command(`tp ${bot.username} 400.5 -60 0.5`);
-    await rcon.command(`tp ${secondBot.username} 404.5 -60 0.5`);
+    await waitForNewcomers(server, [bot, secondBot]);
+    await rcon.command(`minecraft:tp ${bot.username} 400.5 -60 0.5`);
+    await rcon.command(`minecraft:tp ${secondBot.username} 404.5 -60 0.5`);
     await waitUntil(
       "bots teleported",
       () =>

@@ -1,0 +1,4 @@
+settings:
+  loading: "Chat is still loading."
+  not_enabled: "This feature is not enabled for you."
+  focus_online: "Join the server to change the channel you talk in."

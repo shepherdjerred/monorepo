@@ -35,14 +35,18 @@ public final class PreferenceStore {
 
   /** Flips {@code channel} for the player and returns the new preferences. */
   public AnnouncementPreferences toggle(Player player, Channel channel) {
-    var next = read(player).toggle(channel);
+    return set(player, channel, !read(player).hears(channel));
+  }
+
+  /** Makes the player hear {@code channel} or not, and returns the new preferences. */
+  public AnnouncementPreferences set(Player player, Channel channel, boolean hears) {
     var container = player.getPersistentDataContainer();
-    if (next.hears(channel)) {
+    if (hears) {
       container.remove(key(channel));
     } else {
       container.set(key(channel), PersistentDataType.BOOLEAN, true);
     }
-    return next;
+    return read(player);
   }
 
   private NamespacedKey key(Channel channel) {

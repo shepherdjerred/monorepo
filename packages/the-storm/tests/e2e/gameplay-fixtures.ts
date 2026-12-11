@@ -283,6 +283,7 @@ async function profileFixtures(
           "agent",
           "rwf",
           "reset",
+          "settings",
           ...(Bun.env["STORM_E2E_HISTORICAL_SHOPS"] === undefined
             ? []
             : ["shops"]),

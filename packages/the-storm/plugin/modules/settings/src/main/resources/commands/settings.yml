@@ -1,0 +1,16 @@
+commands:
+  - name: settings
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Browse and change your player settings."
+    usage:
+      - syntax: "/settings"
+        does: "Open the settings menu."
+      - syntax: "/settings <setting> [value]"
+        does: "Show or change a setting, for example /settings towns.pvp off."
+      - syntax: "/settings reset <setting>"
+        does: "Restore a setting to its default."
+    guide:
+      - "Click a setting to change it, or right-click to restore its default."
+      - "Existing commands such as /msgtoggle and /tptoggle change the same settings."

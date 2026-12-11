@@ -13,6 +13,7 @@ import static com.shepherdjerred.thestorm.essentials.adapter.db.generated.Tables
 import static com.shepherdjerred.thestorm.essentials.adapter.db.generated.Tables.ESSENTIALS_TELEPORT_COOLDOWNS;
 import static com.shepherdjerred.thestorm.essentials.adapter.db.generated.Tables.ESSENTIALS_TELEPORT_STATE;
 import static com.shepherdjerred.thestorm.essentials.adapter.db.generated.Tables.ESSENTIALS_TELEPORT_USES;
+import static com.shepherdjerred.thestorm.essentials.adapter.db.generated.Tables.ESSENTIALS_TPA_DECLINING;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import java.util.UUID;
@@ -32,6 +33,9 @@ public final class JooqPlayerReset {
     return database
         .write(dsl -> {
           dsl.deleteFrom(ESSENTIALS_HOMES).where(ESSENTIALS_HOMES.PLAYER.eq(id)).execute();
+          dsl.deleteFrom(ESSENTIALS_TPA_DECLINING)
+              .where(ESSENTIALS_TPA_DECLINING.PLAYER.eq(id))
+              .execute();
           dsl.deleteFrom(ESSENTIALS_BACK_HISTORY)
               .where(ESSENTIALS_BACK_HISTORY.PLAYER.eq(id))
               .execute();

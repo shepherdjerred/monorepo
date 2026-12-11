@@ -198,6 +198,12 @@ public final class TownsModule implements StormModule {
                     .thenAcceptAsync(pvp::load, context.scheduler().mainThread())
                     .thenCompose(ignored -> lockStore.loadModes())
                     .thenAcceptAsync(locks.modes()::load, context.scheduler().mainThread()));
+    com.shepherdjerred.thestorm.towns.adapter.paper.TownSettings.bind(
+        context
+            .services()
+            .require(com.shepherdjerred.thestorm.core.settings.SettingsRegistry.class),
+        pvp,
+        locks);
     settling.onSettled(locks::flushDeferred);
     var recoveryStore = new JooqRecoveryStore(context.database());
     // Schematic and item archive encoding is CPU work for core's bounded pool, which closes

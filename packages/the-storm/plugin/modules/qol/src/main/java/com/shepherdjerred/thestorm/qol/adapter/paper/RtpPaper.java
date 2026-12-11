@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.qol.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.protection.SettledLand;
+import com.shepherdjerred.thestorm.core.settings.SettingsRegistry;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
 import com.shepherdjerred.thestorm.essentials.app.TeleportTravel;
 import com.shepherdjerred.thestorm.qol.app.LandingMemory;
@@ -59,6 +60,8 @@ public final class RtpPaper {
     var hub = new TravelHub(context, travel, flow);
     var travelCompass = new TravelCompassCommand(compass);
     var plugin = context.plugin();
+    CompassSettings.bind(
+        context.services().require(SettingsRegistry.class), plugin.getServer(), compass);
     List<Listener> listeners =
         List.of(
             new JoinListener(store, dialog, context, compass),

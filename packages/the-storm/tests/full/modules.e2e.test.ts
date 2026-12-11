@@ -6,7 +6,7 @@ import { test } from "#e2e/fixtures.ts";
 import { serverLogs } from "#e2e/harness/external/files.ts";
 import { waitForMessage, waitUntil } from "#e2e/harness/bot.ts";
 
-/** The modules the shipped config enables: all 34 it registers. */
+/** The modules the shipped config enables: all 35 it registers. */
 const modules = [
   "advancements",
   "agent",
@@ -30,6 +30,7 @@ const modules = [
   "rwfbots",
   "safety",
   "seasonal",
+  "settings",
   "shards",
   "shops",
   "skills",
@@ -44,7 +45,7 @@ const modules = [
   "world",
 ].toSorted();
 
-const registeredModules = 34;
+const registeredModules = 35;
 
 const OwnedConfigSchema = z
   .object({ modules: z.record(z.string(), z.boolean()) })
@@ -68,7 +69,7 @@ function atVesper(entity: { type: string; position: Vec3 }): boolean {
 }
 
 describe("all modules together", () => {
-  test("boots all 34 shipped modules with the shipped content", async ({
+  test("boots all 35 shipped modules with the shipped content", async ({
     server,
     rcon,
   }) => {

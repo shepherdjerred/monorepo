@@ -95,6 +95,13 @@ public final class ChatModule implements StormModule {
     var identityCommands =
         new com.shepherdjerred.thestorm.chat.adapter.paper.IdentityCommands(context, identities);
     context.services().provide(ChatService.class, service);
+    com.shepherdjerred.thestorm.chat.adapter.paper.ChatSettings.bind(
+        context,
+        service,
+        identities,
+        context
+            .services()
+            .require(com.shepherdjerred.thestorm.core.settings.SettingsRegistry.class));
     var server = context.plugin().getServer();
     var output = new PaperChatOutput(context, service);
     var hub =

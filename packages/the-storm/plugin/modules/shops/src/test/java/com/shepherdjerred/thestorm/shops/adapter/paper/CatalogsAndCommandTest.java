@@ -129,14 +129,16 @@ final class CatalogsAndCommandTest extends ShopsFixture {
   }
 
   @Test
-  void itemInfoNamesAMaterialAndToggleMutesTradeMessages() {
+  void itemInfoNamesAMaterialAndToggleMutesTradeMessages() throws InterruptedException {
     var alice = player("Alice", 1);
 
     assertThat(server.dispatchCommand(alice, "iteminfo coal")).isTrue();
     assertThat(server.dispatchCommand(alice, "shop toggle")).isTrue();
+    var replies = awaitLine(alice, "Shop trade messages are off.");
     assertThat(server.dispatchCommand(alice, "iteminfo not-an-item")).isTrue();
+    replies.addAll(messages(alice));
 
-    assertThat(messages(alice))
+    assertThat(replies)
         .containsExactly(
             "[Shop]: coal stacks to 64.",
             "[Shop]: Shop trade messages are off.",

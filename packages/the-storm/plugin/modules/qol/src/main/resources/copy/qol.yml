@@ -1,0 +1,6 @@
+settings:
+  sorting_loading: "Sorting settings are still loading."
+  compass_online: "Join the server to change whether you carry your Travel Compass."
+  compass_loading: "Your Travel Compass is still loading."
+  compass_world: "Your Travel Compass does not work here."
+  compass_empty: "Your Travel Compass has no trips left. /rtp still works."

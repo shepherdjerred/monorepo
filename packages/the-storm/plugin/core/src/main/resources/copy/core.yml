@@ -1,0 +1,15 @@
+# Player-facing copy for the shared menus and dialogs in core.
+menu:
+  previous: "Previous page"
+  next: "Next page"
+  back: "Back"
+  page: "Page {page} of {pages}"
+dialog:
+  confirm: "Confirm"
+  cancel: "Cancel"
+settings:
+  toggle_on: "On"
+  toggle_off: "Off"
+  expected_toggle: "{label} is on or off."
+  expected_choice: "{label} is one of: {choices}."
+  expected_number: "{label} is a whole number from {min} to {max}."

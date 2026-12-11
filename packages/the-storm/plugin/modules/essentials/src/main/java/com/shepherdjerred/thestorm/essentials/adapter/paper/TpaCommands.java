@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.core.players.PlayerHandles;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.essentials.app.TpaDesk;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import com.shepherdjerred.thestorm.essentials.domain.place.DurationText;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportKind;
 import com.shepherdjerred.thestorm.essentials.domain.tpa.TpaError;
@@ -48,15 +49,17 @@ final class TpaCommands {
   private final com.shepherdjerred.thestorm.core.expansion.ManagedGameplay flags;
   private final Services services;
   private final StaffCommands staff;
+  private final com.shepherdjerred.thestorm.essentials.app.TpaToggles toggles;
 
   record Rollout(
       Duration timeout, com.shepherdjerred.thestorm.core.expansion.ManagedGameplay flags) {}
 
-  /**
-   * Rollout plus the services a named player is resolved from, and the staff tools whose {@code
-   * /tpacancel <player>} form hangs under the player command.
-   */
-  record Scope(Rollout rollout, Services services, StaffCommands staff) {}
+  /** Rollout, player lookup, staff cancellation, and saved request preferences. */
+  record Scope(
+      Rollout rollout,
+      Services services,
+      StaffCommands staff,
+      com.shepherdjerred.thestorm.essentials.app.TpaToggles toggles) {}
 
   TpaCommands(PaperRuntime runtime, TeleportFlow flow, TpaDesk desk, Scope scope) {
     this.runtime = runtime;
@@ -66,6 +69,7 @@ final class TpaCommands {
     this.flags = scope.rollout().flags();
     this.services = scope.services();
     this.staff = scope.staff();
+    this.toggles = scope.toggles();
   }
 
   private Optional<Player> named(String token) {
@@ -147,12 +151,24 @@ final class TpaCommands {
   }
 
   private void toggle(Player player) {
-    if (desk.toggle(player.getUniqueId())) {
-      Say.success(player, Say.TELEPORT, "Players can send you teleport requests again.");
-    } else {
-      Say.info(
-          player, Say.TELEPORT, "Teleport requests to you are now off. /tptoggle turns them on.");
-    }
+    var _ =
+        toggles
+            .toggle(player.getUniqueId())
+            .whenCompleteAsync(
+                (accepting, failure) -> {
+                  if (!player.isOnline()) {
+                    return;
+                  }
+                  if (failure != null) {
+                    Say.error(
+                        player, Say.TELEPORT, EssentialsCopy.settingsTeleportRequestsFailed());
+                  } else if (accepting) {
+                    Say.success(player, Say.TELEPORT, EssentialsCopy.settingsTeleportRequestsOn());
+                  } else {
+                    Say.info(player, Say.TELEPORT, EssentialsCopy.settingsTeleportRequestsOff());
+                  }
+                },
+                runtime.scheduler().mainThread());
   }
 
   private void send(Player requester, String targetName, TpaRequest.Direction direction) {
