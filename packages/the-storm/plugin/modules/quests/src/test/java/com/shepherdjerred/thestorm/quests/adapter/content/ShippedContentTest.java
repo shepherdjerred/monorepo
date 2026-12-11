@@ -96,7 +96,7 @@ final class ShippedContentTest {
           "rails-below",
           "the-bell-casting",
           "names-on-the-tide",
-          "winter_vigil",
+          "winter-vigil",
           "the-frost-falls-banner");
 
   /** The third two-quest chapter in each historical region. */
