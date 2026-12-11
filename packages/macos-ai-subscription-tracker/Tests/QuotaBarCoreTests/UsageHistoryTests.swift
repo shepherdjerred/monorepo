@@ -4,6 +4,21 @@ import XCTest
 @testable import QuotaBarCore
 
 final class UsageHistoryTests: XCTestCase {
+  func testRetainedAntigravityEpochResetIsNormalizedOnDecode() throws {
+    let sample = try UsageHistorySample(
+      provider: .codex, windowID: "weekly", label: "Weekly", kind: .weekly,
+      usedPercent: 25, resetAt: Date(timeIntervalSince1970: 0), recordedAt: .now)
+    let original = try JSONEncoder().encode(sample)
+    let json = try XCTUnwrap(String(data: original, encoding: .utf8))
+      .replacingOccurrences(of: "\"codex\"", with: "\"antigravity\"")
+    let decoded = try JSONDecoder().decode(UsageHistorySample.self, from: Data(json.utf8))
+    XCTAssertNil(decoded.resetAt)
+    XCTAssertEqual(decoded.usedPercent, 25)
+    XCTAssertEqual(
+      try JSONDecoder().decode(UsageHistorySample.self, from: original).resetAt,
+      Date(timeIntervalSince1970: 0))
+  }
+
   func testHistoryStoreRoundTripAndCorruptFile() throws {
     let root = try temporaryDirectory()
     defer { try? FileManager.default.removeItem(at: root) }

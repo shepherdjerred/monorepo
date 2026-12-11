@@ -144,7 +144,7 @@ public struct AntigravityProvider: UsageProvider {
         label: specification.label,
         kind: .modelScoped(model: specification.model),
         usedPercent: (1 - bucket.remainingFraction) * 100,
-        resetAt: resetAt,
+        resetAt: resetAt.timeIntervalSince1970 == 0 ? nil : resetAt,
         sourceTimestamp: now
       )
     }
