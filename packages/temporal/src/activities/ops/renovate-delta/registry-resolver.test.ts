@@ -29,9 +29,8 @@ function requestUrl(input: string | URL): string {
 
 const npmRouterFetch: Fetch = async (input) => {
   if (
-    requestUrl(input).startsWith(
-      "https://registry.npmjs.org/@tanstack%2Freact-router",
-    )
+    requestUrl(input) ===
+    "https://registry.npmjs.org/@tanstack%2Freact-router/1.120.0"
   ) {
     return Response.json({
       homepage: "https://tanstack.com/router",
@@ -68,27 +67,89 @@ const pypiAndCratesFetch: Fetch = async (input) => {
 };
 
 describe("registry-resolver package registries", () => {
-  test("captures npm repository.directory and registry link", async () => {
+  test.each([undefined, "https://github.com/tanstack/router"])(
+    "captures npm repository.directory and registry link with source URL %s",
+    async (sourceUrl) => {
+      const info = await resolveUpstreamRegistryInfo({
+        candidate: makeCandidate({
+          packageName: "@tanstack/react-router",
+          ecosystem: "npm",
+          targetVersion: "1.120.0",
+          sourceUrl,
+        }),
+        fetchImpl: npmRouterFetch,
+        now: FIXED_NOW,
+      });
+
+      expect(info.githubRepo?.owner.toLowerCase()).toBe("tanstack");
+      expect(info.githubRepo?.name).toBe("router");
+      expect(info.repoDirectory).toBe("packages/react-router");
+      expect(info.registryUrl).toBe(
+        "https://www.npmjs.com/package/@tanstack/react-router",
+      );
+      expect(info.bestLinks?.some((l) => l.kind === "repo")).toBe(true);
+      expect(
+        info.bestLinks?.some((l) => l.url.startsWith("https://www.npmjs.com/")),
+      ).toBe(false);
+      expect(info.attempts?.[0]?.outcome).toBe("hit");
+    },
+  );
+
+  test("retains an explicit npm source without a directory from a different repo", async () => {
     const info = await resolveUpstreamRegistryInfo({
       candidate: makeCandidate({
         packageName: "@tanstack/react-router",
         ecosystem: "npm",
         targetVersion: "1.120.0",
+        sourceUrl: "https://github.com/remix-run/react-router",
       }),
       fetchImpl: npmRouterFetch,
       now: FIXED_NOW,
     });
 
-    expect(info.githubRepo).toEqual({ owner: "TanStack", name: "router" });
-    expect(info.repoDirectory).toBe("packages/react-router");
-    expect(info.registryUrl).toBe(
-      "https://www.npmjs.com/package/@tanstack/react-router",
+    expect(info.githubRepo).toEqual({
+      owner: "remix-run",
+      name: "react-router",
+    });
+    expect(info.repoDirectory).toBeUndefined();
+  });
+
+  test("reads the PyPI changelog when the source repo is already known", async () => {
+    const info = await resolveUpstreamRegistryInfo({
+      candidate: makeCandidate({
+        packageName: "httpx",
+        ecosystem: "pypi",
+        sourceUrl: "https://github.com/encode/httpx",
+      }),
+      fetchImpl: pypiAndCratesFetch,
+      now: FIXED_NOW,
+    });
+
+    expect(info.githubRepo).toEqual({ owner: "encode", name: "httpx" });
+    expect(info.changelogUrl).toBe(
+      "https://github.com/encode/httpx/blob/master/CHANGELOG.md",
     );
-    expect(info.bestLinks?.some((l) => l.kind === "repo")).toBe(true);
-    expect(
-      info.bestLinks?.some((l) => l.url.startsWith("https://www.npmjs.com/")),
-    ).toBe(false);
-    expect(info.attempts?.[0]?.outcome).toBe("hit");
+    expect(info.homepageUrl).toBe("https://www.python-httpx.org/");
+    expect(info.bestLinks).toContainEqual({
+      kind: "changelog",
+      label: "Changelog",
+      url: info.changelogUrl,
+    });
+  });
+
+  test("does not reuse a declared changelog as the upstream homepage", async () => {
+    const info = await resolveUpstreamRegistryInfo({
+      candidate: makeCandidate({
+        packageName: "encode/httpx",
+        ecosystem: "github-tags",
+        changelogUrl:
+          "https://github.com/encode/httpx/blob/master/CHANGELOG.md",
+      }),
+      now: FIXED_NOW,
+    });
+
+    expect(info.githubRepo).toEqual({ owner: "encode", name: "httpx" });
+    expect(info.homepageUrl).toBeUndefined();
   });
 
   test("resolves Maven Central POM for bluemap-api and ignores ${...} placeholders", async () => {

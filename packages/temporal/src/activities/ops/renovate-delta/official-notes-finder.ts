@@ -273,7 +273,10 @@ async function verifyOfficialProbe(input: {
   }
   recordAttempt(input.attempts, input.checkedAt, {
     outcome: "hit",
-    detail: `Verified official ${input.probe.kind} page`,
+    detail:
+      input.probe.kind === "migration"
+        ? "Fetched linked migration guide"
+        : `Verified official ${input.probe.kind} page`,
     url: res.finalUrl,
   });
   const isMultiVersionPage = /\/(?:changelog|release)\/?$/iu.test(
@@ -345,7 +348,7 @@ export async function discoverOfficialReleaseNotes(input: {
       attempts,
     });
     if (verified === undefined) continue;
-    if (primaryLink === undefined) {
+    if (probe.kind !== "migration") {
       primaryLink = { ...verified.link, primary: true };
       articleText = verified.excerpt;
     } else if (!extraLinks.some((link) => link.url === verified.link.url)) {

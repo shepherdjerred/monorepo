@@ -110,18 +110,21 @@ export function parseRepoUrlToOwnerRepo(
 
 async function lookupNpmMetadata(
   ctx: LookupContext,
-  hasDirect: boolean,
 ): Promise<PartialRegistryResult> {
   const registryUrl = `https://www.npmjs.com/package/${ctx.packageName}`;
   addLink(ctx.links, "registry", "npm", registryUrl);
-  if (hasDirect) return { registryUrl };
   const encoded = ctx.packageName.startsWith("@")
     ? `@${encodeURIComponent(ctx.packageName.slice(1))}`
     : encodeURIComponent(ctx.packageName);
+  const targetVersion = normalizeVersionString(ctx.candidate.targetVersion);
+  const metadataPath =
+    targetVersion === null
+      ? encoded
+      : `${encoded}/${encodeURIComponent(targetVersion)}`;
   const doc = await fetchJsonWithAttempt(
     ctx,
     "npm-registry",
-    `https://registry.npmjs.org/${encoded}`,
+    `https://registry.npmjs.org/${metadataPath}`,
     NpmSchema,
   );
   if (doc === undefined) return { registryUrl };
@@ -168,14 +171,12 @@ async function lookupCratesMetadata(
 
 async function lookupPypiMetadata(
   ctx: LookupContext,
-  hasDirect: boolean,
 ): Promise<PartialRegistryResult> {
   if (ctx.packageName.includes("/") || ctx.packageName.startsWith("@"))
     return {};
   const encoded = encodeURIComponent(ctx.packageName);
   const registryUrl = `https://pypi.org/project/${encoded}/`;
   addLink(ctx.links, "registry", "PyPI", registryUrl);
-  if (hasDirect) return { registryUrl };
   const doc = await fetchJsonWithAttempt(
     ctx,
     "pypi",
@@ -282,6 +283,17 @@ const ECOSYSTEM_HANDLERS: Readonly<Record<string, EcosystemHandler>> = {
   bun: lookupNpmMetadata,
 };
 
+function sameGithubRepo(
+  left: UpstreamRepoIdentity,
+  right: UpstreamRepoIdentity | undefined,
+): boolean {
+  return (
+    right !== undefined &&
+    left.owner.toLowerCase() === right.owner.toLowerCase() &&
+    left.name.toLowerCase() === right.name.toLowerCase()
+  );
+}
+
 function buildResolvedInfo(
   githubRepo: UpstreamRepoIdentity | undefined,
   homepageUrl: string | undefined,
@@ -344,13 +356,7 @@ export async function resolveUpstreamRegistryInfo(input: {
     handler === undefined ? {} : await handler(ctx, directRepo !== undefined);
 
   let githubRepo = directRepo ?? eco.githubRepo;
-  let homepageUrl =
-    eco.homepageUrl ??
-    sanitizeHttpsUrl(
-      candidate.changelogUrl ??
-        candidate.sourceUrl ??
-        candidate.repoPin?.overrideUrl,
-    );
+  let homepageUrl = eco.homepageUrl ?? sanitizeHttpsUrl(candidate.sourceUrl);
 
   if (
     githubRepo !== undefined &&
@@ -366,6 +372,13 @@ export async function resolveUpstreamRegistryInfo(input: {
       githubRepo = canonical.repo;
       homepageUrl = canonical.homepage ?? homepageUrl;
     }
+  }
+  if (
+    eco.githubRepo !== undefined &&
+    !sameGithubRepo(eco.githubRepo, directRepo) &&
+    !sameGithubRepo(eco.githubRepo, githubRepo)
+  ) {
+    eco.repoDirectory = undefined;
   }
   return buildResolvedInfo(githubRepo, homepageUrl, eco, ctx);
 }

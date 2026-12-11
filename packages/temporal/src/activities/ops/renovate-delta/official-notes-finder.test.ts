@@ -207,4 +207,56 @@ describe("discoverOfficialReleaseNotes", () => {
     expect(result.articleText).toBeUndefined();
     expect(result.attempts.every((a) => a.outcome === "miss")).toBe(true);
   });
+
+  test("keeps a generic migration guide supplemental while verifying a later release post", async () => {
+    const migrationUrl =
+      "https://react.dev/blog/2024/04/25/react-19-upgrade-guide";
+    const releaseUrl = "https://react.dev/blog/2024/12/05/react-19";
+    const fetched: string[] = [];
+    const fakeFetch: Fetch = async (input) => {
+      const url = typeof input === "string" ? input : input.href;
+      fetched.push(url);
+      const content =
+        url === migrationUrl
+          ? "Back up your application and run the codemod before upgrading."
+          : "React 19.0.0 introduces Actions and simplifies async transitions.";
+      return new Response(content, {
+        headers: { "content-type": "text/plain" },
+      });
+    };
+    const candidate = makeCandidate({
+      packageName: "react",
+      lookupName: undefined,
+      targetVersion: "19.0.0",
+    });
+    const migration = `[Migration Guide](${migrationUrl})`;
+    const result = await discoverOfficialReleaseNotes({
+      candidate,
+      releaseText: `${migration}\n[Release blog](${releaseUrl})`,
+      homepageUrl: "https://react.dev",
+      fetchImpl: fakeFetch,
+      now: FIXED_NOW,
+    });
+
+    expect(fetched).toEqual([migrationUrl, releaseUrl]);
+    expect(result.primaryLink).toMatchObject({
+      kind: "announcement",
+      primary: true,
+      url: releaseUrl,
+    });
+    expect(result.articleText).toContain("React 19.0.0 introduces Actions");
+    expect(result.extraLinks).toEqual([
+      { kind: "migration", label: "Migration Guide", url: migrationUrl },
+    ]);
+
+    const onlyMigration = await discoverOfficialReleaseNotes({
+      candidate,
+      releaseText: migration,
+      fetchImpl: fakeFetch,
+      now: FIXED_NOW,
+    });
+    expect(onlyMigration.primaryLink).toBeUndefined();
+    expect(onlyMigration.articleText).toBeUndefined();
+    expect(onlyMigration.extraLinks).toEqual(result.extraLinks);
+  });
 });
