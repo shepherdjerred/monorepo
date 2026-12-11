@@ -152,8 +152,8 @@ final class AreaNoticesTest {
     assertThat(player.nextActionBar()).isNull();
 
     modes.write(player, AreaMessageMode.CHAT);
-    walk(bastion);
-    assertThat(chat()).containsExactly("[Land]: Entering Bastion (town)");
+    walk(aegis);
+    assertThat(chat()).containsExactly("[Land]: Entering Aegis (town)");
     assertThat(player.getPersistentDataContainer().get(KEY, PersistentDataType.STRING))
         .isEqualTo("chat");
   }

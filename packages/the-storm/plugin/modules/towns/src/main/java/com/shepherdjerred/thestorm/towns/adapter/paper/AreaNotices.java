@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
 import com.shepherdjerred.thestorm.towns.domain.area.Area;
+import com.shepherdjerred.thestorm.towns.domain.area.AreaMessageMode;
 import com.shepherdjerred.thestorm.towns.domain.area.AreaNotice;
 import com.shepherdjerred.thestorm.towns.domain.area.AreaThrottle;
 import com.shepherdjerred.thestorm.towns.domain.area.AreaTransition;
@@ -148,13 +149,19 @@ final class AreaNotices implements Listener {
     if (!announce || previous == null) {
       return;
     }
-    AreaTransition.between(previous, area)
-        .filter(notice -> throttle.shouldTell(id, previous, area, parts.time().millis()))
-        .ifPresent(notice -> show(player, notice));
+    var transition = AreaTransition.between(previous, area);
+    if (transition.isEmpty()) {
+      return;
+    }
+    var mode = parts.modes().read(player);
+    if (mode != AreaMessageMode.OFF
+        && throttle.shouldTell(id, previous, area, parts.time().millis())) {
+      show(player, transition.get(), mode);
+    }
   }
 
-  private void show(Player player, AreaNotice notice) {
-    switch (parts.modes().read(player)) {
+  private static void show(Player player, AreaNotice notice, AreaMessageMode mode) {
+    switch (mode) {
       case CHAT -> player.sendMessage(HouseStyle.info(LABEL, Component.text(notice.line())));
       case TITLE ->
           player.showTitle(
@@ -164,7 +171,7 @@ final class AreaNotices implements Listener {
                   TIMES));
       case ACTIONBAR -> player.sendActionBar(Component.text(notice.line(), HouseStyle.BRAND));
       case OFF -> {
-        // The player turned area messages off.
+        // No message to render.
       }
     }
   }
