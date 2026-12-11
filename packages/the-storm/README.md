@@ -380,15 +380,19 @@ through the online enforcement sweep. Jailed players retain communication
 commands while travel and item/world interactions are blocked.
 
 `/reset <player>` returns an online or offline account to its first-join state
-for new-user playtesting. It requires the default-false `thestorm.reset`
-permission, independent of the staff-tools rollout; grant it only to
-XiguaJerred with `lp user XiguaJerred permission set thestorm.reset true`.
-Repeat the identical command to confirm. The target is kicked while vanilla
-files, TheStorm state, mutable ownership and direct LuckPerms user data are
-erased. Login stays closed until the complete reset succeeds, and interrupted
-resets resume on startup. Product analytics and CoreProtect world history are
-retained; physical world edits are not rolled back. A self-reset also removes
-the executor's user-specific permission grant.
+for new-user playtesting. The console, players with the default-false
+`thestorm.reset` permission and the accounts in `reset.yml`'s `alwaysAllowed`
+list may run it, independent of the staff-tools rollout. `alwaysAllowed` holds
+XiguaJerred, so he keeps `/reset` after resetting himself even though a reset
+erases his LuckPerms user data; add testers there rather than granting the
+permission node. Online players are matched by exact name first, then any
+account that has joined before. Repeat the identical command to confirm. The
+target is kicked while vanilla files, TheStorm state, mutable ownership and
+direct LuckPerms user data are erased. Login stays closed until the complete
+reset succeeds, and interrupted resets resume on startup; until those stored
+markers load after startup, every login is refused. Product analytics and
+CoreProtect world history are retained; physical world edits are not rolled
+back.
 
 `/mail` lists reward deliveries and player letters separately. Existing reward
 claims remain `/mail claim <reward-id> <choice>`. Letters use

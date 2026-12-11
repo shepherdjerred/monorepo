@@ -8,6 +8,8 @@ import com.shepherdjerred.thestorm.core.expansion.ExpansionSettings;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.reset.app.PlayerResetService;
+import com.shepherdjerred.thestorm.reset.domain.ResetActor;
+import com.shepherdjerred.thestorm.reset.domain.ResetConfig;
 import io.papermc.paper.command.brigadier.Commands;
 import java.time.Instant;
 import java.util.HashMap;
@@ -19,7 +21,10 @@ import org.bukkit.entity.Player;
 import org.bukkit.permissions.Permission;
 import org.bukkit.permissions.PermissionDefault;
 
-/** The explicitly permission-gated, confirmed {@code /reset} command. */
+/**
+ * The confirmed {@code /reset} command, open to the console, holders of {@link #PERMISSION} and the
+ * accounts {@code reset.yml} always allows.
+ */
 public final class ResetCommands {
 
   public static final String PERMISSION = "thestorm.reset";
@@ -27,6 +32,7 @@ public final class ResetCommands {
   private record Pending(UUID target, String input, Instant expires) {}
 
   private final ModuleContext context;
+  private final ResetConfig config;
   private final PlayerResetService resets;
   private final PlayerDirectory players;
   private final ExpansionSettings settings;
@@ -34,8 +40,9 @@ public final class ResetCommands {
   private final Permission permission =
       new Permission(PERMISSION, "Reset a player to first-join state", PermissionDefault.FALSE);
 
-  public ResetCommands(ModuleContext context, PlayerResetService resets) {
+  public ResetCommands(ModuleContext context, ResetConfig config, PlayerResetService resets) {
     this.context = context;
+    this.config = config;
     this.resets = resets;
     players = context.services().require(PlayerDirectory.class);
     settings = context.services().require(ExpansionSettings.class);
@@ -45,7 +52,7 @@ public final class ResetCommands {
     context.plugin().getServer().getPluginManager().addPermission(permission);
     commands.register(
         literal("reset")
-            .requires(source -> allowed(source.getSender()))
+            .requires(source -> allowed(source.getSender(), config))
             .executes(command -> usage(command.getSource().getSender()))
             .then(
                 argument("player", word())
@@ -68,6 +75,11 @@ public final class ResetCommands {
   }
 
   private int invoke(CommandSender actor, String input) {
+    var online = context.plugin().getServer().getPlayerExact(input);
+    if (online != null) {
+      confirm(actor, input, online.getUniqueId());
+      return 1;
+    }
     var _ =
         players
             .byName(input)
@@ -89,7 +101,7 @@ public final class ResetCommands {
   }
 
   private void confirm(CommandSender actor, String input, UUID target) {
-    if (!allowed(actor)) {
+    if (!allowed(actor, config)) {
       actor.sendMessage(Component.text("You do not have permission for that action."));
       return;
     }
@@ -128,7 +140,14 @@ public final class ResetCommands {
                 context.scheduler().mainThread());
   }
 
-  private static boolean allowed(CommandSender actor) {
-    return !(actor instanceof Player) || actor.hasPermission(PERMISSION);
+  /**
+   * Brigadier evaluates this when it sends a player their command tree, so an always-allowed player
+   * sees {@code /reset} again after rejoining from a self-reset that erased their permissions.
+   */
+  static boolean allowed(CommandSender actor, ResetConfig config) {
+    return config.allows(
+        actor instanceof Player player
+            ? new ResetActor.Player(player.getUniqueId(), player.hasPermission(PERMISSION))
+            : new ResetActor.NonPlayer());
   }
 }

@@ -41,13 +41,6 @@ public final class JooqResetStore implements ResetStore {
   }
 
   @Override
-  public CompletableFuture<Boolean> isPending(UUID player) {
-    return database.read(dsl ->
-        dsl.fetchExists(
-            dsl.selectOne().from(RESET_PENDING).where(RESET_PENDING.PLAYER.eq(player.toString()))));
-  }
-
-  @Override
   public CompletableFuture<Void> finish(UUID player) {
     return database
         .write(dsl ->

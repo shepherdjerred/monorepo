@@ -2,7 +2,7 @@ package com.shepherdjerred.thestorm.reset.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.reset.app.PlayerResetService;
-import com.shepherdjerred.thestorm.reset.app.ResetStore;
+import com.shepherdjerred.thestorm.reset.domain.ResetConfig;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import org.jspecify.annotations.Nullable;
 
@@ -14,14 +14,14 @@ public final class ResetPaper {
   private ResetPaper() {}
 
   public static ResetPaper start(
-      ModuleContext context, ResetStore store, PlayerResetService resets) {
+      ModuleContext context, ResetConfig config, PlayerResetService resets) {
     var paper = new ResetPaper();
     context
         .plugin()
         .getServer()
         .getPluginManager()
-        .registerEvents(new ResetLoginGate(store, context), context.plugin());
-    var commands = new ResetCommands(context, resets);
+        .registerEvents(new ResetLoginGate(resets.pendingResets()), context.plugin());
+    var commands = new ResetCommands(context, config, resets);
     paper.commands = commands;
     context
         .lifecycle()

@@ -211,6 +211,7 @@ export async function stagePlugins(
     | "mechanicsE2eJar"
     | "mechanicsConfig"
     | "stargatesConfig"
+    | "resetConfig"
     | "fixturesJar"
     | "mapSourceChunks"
     | "learningModelDir"

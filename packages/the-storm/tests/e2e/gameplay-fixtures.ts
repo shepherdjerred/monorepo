@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { z } from "zod";
 import { stormModuleConfig } from "@shepherdjerred/mc-harness/sandbox/storm.ts";
@@ -164,6 +165,7 @@ export async function gameplayFixtures(
     | "mechanicsConfig"
     | "stargatesConfig"
     | "townsConfig"
+    | "resetConfig"
     | "rwf"
     | "rwfMap"
     | "rwfbotsConfig"
@@ -193,6 +195,7 @@ async function profileFixtures(
     | "mechanicsConfig"
     | "stargatesConfig"
     | "townsConfig"
+    | "resetConfig"
     | "rwf"
     | "survivalConfig"
     | "computeConfig"
@@ -291,6 +294,10 @@ async function profileFixtures(
             : []),
         ]),
         fixturesJar,
+        resetConfig: withAlwaysAllowed(
+          await Bun.file(path.join(content, "reset.yml")).text(),
+          offlineUuid(resetOwner),
+        ),
         rwf: { kits: [], ...rwfTestSettings, maps: suiteMaps },
         ...(Bun.env["STORM_E2E_HISTORICAL_MECHANICS"] === "1"
           ? {}
@@ -306,6 +313,34 @@ async function profileFixtures(
       };
     }
   }
+}
+
+/** The focused suite's bot that reset.yml always allows, with no permission grant. */
+export const resetOwner = "ResetOwner";
+
+/** The UUID an offline-mode server gives {@code name}, as Java's nameUUIDFromBytes derives it. */
+export function offlineUuid(name: string): string {
+  const hash = createHash("md5").update(`OfflinePlayer:${name}`).digest();
+  hash[6] = ((hash[6] ?? 0) & 0x0f) | 0x30;
+  hash[8] = ((hash[8] ?? 0) & 0x3f) | 0x80;
+  const hex = hash.toString("hex");
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    hex.slice(12, 16),
+    hex.slice(16, 20),
+    hex.slice(20),
+  ].join("-");
+}
+
+function withAlwaysAllowed(owned: string, uuid: string): string {
+  const overlaid = owned.replace(
+    /^alwaysAllowed: \[(.+)\]$/mu,
+    (_line, ids: string) => `alwaysAllowed: [${ids}, ${uuid}]`,
+  );
+  if (overlaid === owned)
+    throw new Error("The reset fixture could not find alwaysAllowed");
+  return overlaid;
 }
 
 async function capacityBotsConfig(packageRoot: string): Promise<string> {

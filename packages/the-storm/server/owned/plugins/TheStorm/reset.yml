@@ -1,0 +1,8 @@
+# The reset module (/reset). Owned by the repository; the plugin never writes
+# it. Every key is required.
+
+# Accounts that may always run /reset, with or without the thestorm.reset
+# permission. A reset erases the target's LuckPerms user data, so a self-reset
+# would otherwise remove the executor's own grant.
+# 455dad50-64e1-45ce-a45e-550b90c1d7b0 is XiguaJerred.
+alwaysAllowed: [455dad50-64e1-45ce-a45e-550b90c1d7b0]

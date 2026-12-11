@@ -12,7 +12,5 @@ public interface ResetStore {
 
   CompletableFuture<Set<UUID>> pending();
 
-  CompletableFuture<Boolean> isPending(UUID player);
-
   CompletableFuture<Void> finish(UUID player);
 }
