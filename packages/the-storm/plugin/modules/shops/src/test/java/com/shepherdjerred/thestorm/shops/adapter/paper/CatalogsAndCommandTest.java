@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.shops.adapter.paper;
 
+import static java.util.stream.Collectors.toUnmodifiableSet;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -18,6 +19,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -183,16 +185,21 @@ final class CatalogsAndCommandTest extends ShopsFixture {
     var source = CommandSourceStackMock.from(bob);
 
     var seasons = plugin.services.require(ActiveSeasons.class);
+    var eventIds =
+        CatalogDirectory.load(directory.resolve("shops"), ShopsPaper::isItem).stream()
+            .map(Catalog::season)
+            .flatMap(Optional::stream)
+            .collect(toUnmodifiableSet());
     var calendar =
         new ActiveSeasons.Calendar() {
           @Override
           public Set<String> eventIds() {
-            return Set.of("winter_vigil");
+            return eventIds;
           }
 
           @Override
           public boolean isActive(String eventId) {
-            return true;
+            return eventId.equals("winter_vigil");
           }
         };
     assertThat(dispatcher.execute("shop vigil-market", source)).isZero();
