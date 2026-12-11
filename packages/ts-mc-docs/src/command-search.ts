@@ -20,7 +20,8 @@ export interface RankedCommand<T extends SearchableCommand> {
   score: number;
 }
 
-const EXACT = 1000;
+// An exact alias must outscore a prefix match on a primary name.
+const EXACT = 1200;
 const PREFIX = 800;
 const SUBSTRING = 500;
 const WORD_START_BONUS = 150;
