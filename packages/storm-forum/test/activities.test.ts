@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type * as ActivityModule from "@temporalio/activity";
 import type * as ConfigModule from "#src/config.ts";
+import type * as ProcessModule from "#src/process.ts";
 
 const mocks = vi.hoisted(() => ({
   status: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
@@ -14,7 +15,10 @@ const mocks = vi.hoisted(() => ({
   ),
 }));
 vi.mock("#src/minecraft.ts", () => ({ updateMinecraftStatus: mocks.status }));
-vi.mock("#src/process.ts", () => ({ runPhp: mocks.php }));
+vi.mock("#src/process.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof ProcessModule>()),
+  runPhp: mocks.php,
+}));
 vi.mock("@temporalio/activity", async (importOriginal) => ({
   ...(await importOriginal<typeof ActivityModule>()),
   heartbeat: vi.fn(),
@@ -30,6 +34,7 @@ vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
   createFlagConfigSource: () => ({}),
 }));
 import { ApplicationFailure } from "@temporalio/activity";
+import { InvalidForumAnnouncementError } from "#src/process.ts";
 import {
   announceCommand,
   createMaintainStormForum,
@@ -94,6 +99,18 @@ describe("forum announcement command", () => {
 });
 
 describe("publishForumAnnouncement", () => {
+  it("marks native validation rejections non-retryable", async () => {
+    mocks.php.mockRejectedValueOnce(new InvalidForumAnnouncementError());
+    await expect(publishForumAnnouncement(announcement)).rejects.toMatchObject({
+      nonRetryable: true,
+      type: "InvalidForumAnnouncement",
+    });
+  });
+  it("keeps native infrastructure failures retryable", async () => {
+    const failure = new Error("Publication lock is held");
+    mocks.php.mockRejectedValueOnce(failure);
+    await expect(publishForumAnnouncement(announcement)).rejects.toBe(failure);
+  });
   it("returns the created or existing thread receipt", async () => {
     const receipt = {
       status: "existing",

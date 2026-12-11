@@ -14,7 +14,7 @@ import {
 } from "./contracts.ts";
 import { resolveTheme } from "@shepherdjerred/storm-theme";
 import { updateMinecraftStatus } from "./minecraft.ts";
-import { runPhp } from "./process.ts";
+import { InvalidForumAnnouncementError, runPhp } from "./process.ts";
 import { MAINTENANCE_MARKER } from "./maintenance.ts";
 export function createMaintainStormForum(stage: Stage) {
   const config = createForumConfig(
@@ -107,7 +107,18 @@ export async function publishForumAnnouncement(
   if (await Bun.file(MAINTENANCE_MARKER).exists()) {
     throw new Error("Forum maintenance is in progress; retry after release");
   }
-  const stdout = await runPhp(args, "/app/forum", 30_000, stdin);
+  let stdout: string;
+  try {
+    stdout = await runPhp(args, "/app/forum", 30_000, stdin);
+  } catch (error) {
+    if (error instanceof InvalidForumAnnouncementError) {
+      throw ApplicationFailure.nonRetryable(
+        error.message,
+        "InvalidForumAnnouncement",
+      );
+    }
+    throw error;
+  }
   const receipt = stdout.trim().split("\n").at(-1) ?? "";
   return ForumAnnouncementResultSchema.parse(JSON.parse(receipt));
 }

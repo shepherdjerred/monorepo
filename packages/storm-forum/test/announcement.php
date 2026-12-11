@@ -11,12 +11,16 @@ $run = static function (string $payload, array $options = []) use ($console): st
     fwrite($stream, $payload); rewind($stream);
     $input->setStream($stream);
     $output = new Symfony\Component\Console\Output\BufferedOutput();
-    if ($console->find('storm:announce')->run($input, $output) !== 0) { throw new RuntimeException('Announcement failed'); }
+    $code = $console->find('storm:announce')->run($input, $output);
+    if ($code === 65 && trim($output->fetch()) === 'Invalid forum announcement.') {
+        throw new DomainException('Invalid forum announcement.');
+    }
+    if ($code !== 0) { throw new RuntimeException('Announcement failed'); }
     stormConsoleCleanup();
     return $output->fetch();
 };
 $rejects = static function (string $payload, string $case) use ($run): void {
-    try { $run($payload, ['--publish' => true]); } catch (RuntimeException|JsonException) { return; }
+    try { $run($payload, ['--publish' => true]); } catch (DomainException) { return; }
     throw new RuntimeException('Accepted ' . $case);
 };
 $threads = static fn (): int => (int)$app->db()->fetchOne('SELECT COUNT(*) FROM xf_thread');
@@ -58,6 +62,7 @@ $rejects(json_encode(['key' => 'Bad Key'] + $event), 'a non-slug key');
 $rejects(json_encode(['key' => "line-break\n"] + $event), 'a key with a trailing newline');
 $rejects(json_encode(['key' => 'blank-title', 'title' => ' '] + $event), 'a blank title');
 $rejects(json_encode(['key' => 'string-author', 'authorId' => '1'] + $event), 'a non-integer author');
+$rejects(json_encode(['key' => 'missing-author', 'authorId' => PHP_INT_MAX] + $event), 'a missing native author');
 $rejects(json_encode($event + ['extra' => true]), 'an unknown field');
 $rejects('not json', 'malformed JSON');
 if ($threads() !== $before + 2) { throw new RuntimeException('Rejected announcements created threads'); }

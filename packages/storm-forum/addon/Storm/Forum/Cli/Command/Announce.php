@@ -28,13 +28,24 @@ final class Announce extends \XF\Cli\Command\AbstractCommand
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
+        try {
+            return $this->publish($input, $output);
+        } catch (InvalidAnnouncement|\JsonException $error) {
+            // Native validation can include private content. Automation receives only a stable code.
+            $output->writeln('Invalid forum announcement.');
+            return 65;
+        }
+    }
+
+    private function publish(InputInterface $input, OutputInterface $output): int
+    {
         $announcement = $this->readAnnouncement($input);
         $app = \XF::app();
         $author = $app->em()->find('XF:User', $announcement['authorId']);
         $map = $app->registry()->get('stormForumMap');
         $forum = $app->em()->find('XF:Forum', $map['node:' . $announcement['node']] ?? 0);
         if (!$author || !$author->is_admin || $author->user_state !== 'valid' || !$forum) {
-            throw new \RuntimeException('The editorial author must be a valid administrator and the node a managed forum.');
+            throw new InvalidAnnouncement('The editorial author must be a valid administrator and the node a managed forum.');
         }
         $json = (bool)$input->getOption('json');
         $report = static function (string $status, ?\XF\Entity\Thread $thread, string $text) use ($app, $output, $json): int {
@@ -46,7 +57,7 @@ final class Announce extends \XF\Cli\Command\AbstractCommand
         };
         return \XF::asVisitor($author, function () use ($app, $forum, $announcement, $input, $output, $json, $report): int {
             if (!$forum->canView() || !$forum->canCreateThread()) {
-                throw new \RuntimeException('The editorial author cannot publish in the target forum.');
+                throw new InvalidAnnouncement('The editorial author cannot publish in the target forum.');
             }
             $db = $app->db();
             // One lock for every key: the receipt registry is a single read-modify-write value.
@@ -59,14 +70,14 @@ final class Announce extends \XF\Cli\Command\AbstractCommand
                 if ($id !== null) {
                     $thread = $app->em()->find('XF:Thread', $id);
                     if (!$thread || $thread->node_id !== $forum->node_id || $thread->user_id !== $announcement['authorId']) {
-                        throw new \RuntimeException('The published announcement differs from its recorded target.');
+                        throw new InvalidAnnouncement('The published announcement differs from its recorded target.');
                     }
                     return $report('existing', $thread, 'Already published:');
                 }
                 $creator = $app->service('XF:Thread\Creator', $forum);
                 $creator->setContent($announcement['title'], $announcement['message']);
                 if (!$creator->validate($errors)) {
-                    throw new \RuntimeException('Native announcement validation failed: ' . implode('; ', $errors));
+                    throw new InvalidAnnouncement('Native announcement validation failed.');
                 }
                 if (!$input->getOption('publish')) {
                     if (!$json) {
@@ -96,7 +107,7 @@ final class Announce extends \XF\Cli\Command\AbstractCommand
     {
         $stream = ($input instanceof StreamableInputInterface ? $input->getStream() : null) ?? STDIN;
         if (stream_isatty($stream)) {
-            throw new \RuntimeException('Pipe the announcement JSON on stdin, for example < /opt/storm-forum/config/welcome-announcement.json.');
+            throw new InvalidAnnouncement('Pipe the announcement JSON on stdin, for example < /opt/storm-forum/config/welcome-announcement.json.');
         }
         $announcement = json_decode(stream_get_contents($stream), true, 512, JSON_THROW_ON_ERROR);
         $keys = is_array($announcement) ? array_keys($announcement) : [];
@@ -107,7 +118,7 @@ final class Announce extends \XF\Cli\Command\AbstractCommand
             || !is_string($announcement['node']) || !preg_match(self::SLUG, $announcement['node'])
             || !is_string($announcement['title']) || trim($announcement['title']) === ''
             || !is_string($announcement['message']) || trim($announcement['message']) === '') {
-            throw new \RuntimeException('The announcement must have exactly a positive authorId, slug key and node, and non-empty title and message.');
+            throw new InvalidAnnouncement('The announcement must have exactly a positive authorId, slug key and node, and non-empty title and message.');
         }
         return $announcement;
     }

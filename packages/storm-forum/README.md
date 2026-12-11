@@ -264,6 +264,10 @@ also validates the request at the activity boundary. Invalid requests fail as
 non-retryable `InvalidForumAnnouncement`; the activity retries while a release
 holds the maintenance fence. It returns `{ status: "created" | "existing",
 threadId, url }`, so Temporal retries never post twice.
+The native command exits with code 65 and sanitized text for deterministic
+request, author, permission, target, and content validation failures. The worker
+maps that code to the same non-retryable type. Lock and infrastructure failures
+remain retryable.
 
 Product behavior uses typed configuration and the managed `storm` feature flag
 namespace. Registration defaults closed. The season flag accepts `auto` or a

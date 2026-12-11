@@ -20,6 +20,9 @@ export async function runPhp(
     new Response(child.stderr).text(),
     child.exited,
   ]);
+  if (args[0] === "cmd.php" && args[1] === "storm:announce" && code === 65) {
+    throw new InvalidForumAnnouncementError();
+  }
   if (
     code !== 0 ||
     /An exception occurred:|Fatal error:|An unexpected error occurred|Command .* is not defined/.test(
@@ -32,4 +35,11 @@ export async function runPhp(
     );
   }
   return stdout;
+}
+/** The native announcement command rejected its request before publication. */
+export class InvalidForumAnnouncementError extends Error {
+  constructor() {
+    super("Native forum announcement validation rejected the request");
+    this.name = "InvalidForumAnnouncementError";
+  }
 }
