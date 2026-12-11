@@ -1,7 +1,7 @@
 /**
  * The Brim sync archive's age hybrid post-quantum public recipient
  * (ML-KEM-768 + X25519, `age1pq1…`). Public by design: every machine
- * encrypts to it, and only the `BRIM_SYNC_AGE_HYBRID_IDENTITY` credential
+ * encrypts to it, and only the `BRIM_SYNC_AGE_IDENTITY` credential
  * (1Password `brim-sync-age-identity`, field `hybrid-credential`) decrypts. Rotating the identity means
  * replacing this value and running `brim sync reencrypt`.
  */

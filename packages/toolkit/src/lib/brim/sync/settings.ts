@@ -41,7 +41,6 @@ export async function loadBrimSyncSettings(
 }
 
 export const IDENTITY_CREDENTIAL = "BRIM_SYNC_AGE_IDENTITY";
-const HYBRID_IDENTITY_CREDENTIAL = "BRIM_SYNC_AGE_HYBRID_IDENTITY";
 const ACCESS_KEY_CREDENTIAL = "BRIM_SYNC_S3_ACCESS_KEY_ID";
 const SECRET_KEY_CREDENTIAL = "BRIM_SYNC_S3_SECRET_ACCESS_KEY";
 
@@ -70,21 +69,15 @@ export async function brokeredS3Credentials(
 
 /**
  * The age identity file text from the credential broker; never logged. The
- * hybrid identity is required; the legacy X25519 one stays until `brim sync
- * reencrypt` has migrated every object.
+ * hybrid identity is required to open the migrated archive.
  */
 export async function resolveIdentityText(): Promise<string> {
-  await resolveCredentials([IDENTITY_CREDENTIAL, HYBRID_IDENTITY_CREDENTIAL]);
-  const lines = [HYBRID_IDENTITY_CREDENTIAL, IDENTITY_CREDENTIAL].map(
-    (name) => {
-      const value = Bun.env[name];
-      if (value === undefined || value.length === 0) {
-        throw new Error(`${name} resolved to an empty value.`);
-      }
-      return value.trim();
-    },
-  );
-  return lines.join("\n");
+  await resolveCredentials([IDENTITY_CREDENTIAL]);
+  const value = Bun.env[IDENTITY_CREDENTIAL];
+  if (value === undefined || value.trim().length === 0) {
+    throw new Error(`${IDENTITY_CREDENTIAL} resolved to an empty value.`);
+  }
+  return value.trim();
 }
 
 /**

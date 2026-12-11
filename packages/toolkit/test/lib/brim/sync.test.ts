@@ -472,20 +472,15 @@ describe("brim sync S3 credentials", () => {
     }
   });
 
-  test("the identity file joins the hybrid and legacy credentials, hybrid first", async () => {
-    const previous = {
-      legacy: Bun.env["BRIM_SYNC_AGE_IDENTITY"],
-      hybrid: Bun.env["BRIM_SYNC_AGE_HYBRID_IDENTITY"],
-    };
-    Bun.env["BRIM_SYNC_AGE_IDENTITY"] = "AGE-SECRET-KEY-1-LEGACY\n";
-    Bun.env["BRIM_SYNC_AGE_HYBRID_IDENTITY"] = "AGE-SECRET-KEY-PQ-1-HYBRID";
+  test("the identity resolver uses the hybrid credential alone", async () => {
+    const previous = Bun.env["BRIM_SYNC_AGE_IDENTITY"];
+    Bun.env["BRIM_SYNC_AGE_IDENTITY"] = "AGE-SECRET-KEY-PQ-1-HYBRID\n";
     try {
       await expect(resolveIdentityText()).resolves.toBe(
-        "AGE-SECRET-KEY-PQ-1-HYBRID\nAGE-SECRET-KEY-1-LEGACY",
+        "AGE-SECRET-KEY-PQ-1-HYBRID",
       );
     } finally {
-      Bun.env["BRIM_SYNC_AGE_IDENTITY"] = previous.legacy;
-      Bun.env["BRIM_SYNC_AGE_HYBRID_IDENTITY"] = previous.hybrid;
+      Bun.env["BRIM_SYNC_AGE_IDENTITY"] = previous;
     }
   });
 });
