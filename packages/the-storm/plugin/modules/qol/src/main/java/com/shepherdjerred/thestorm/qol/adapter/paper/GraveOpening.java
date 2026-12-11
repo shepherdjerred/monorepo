@@ -79,6 +79,7 @@ final class GraveOpening {
     var found = registry.get(id);
     if (found.isEmpty()) {
       // A leftover block whose grave is already gone.
+      labels.hide(id, block.getChunk());
       if (!protection.isPreserved(block.getLocation())) {
         GraveBlocks.clear(block, id, runtime.server().createBlockData(Material.AIR), changes);
       }

@@ -129,6 +129,20 @@ final class GraveLabels {
     }
   }
 
+  /** Removes an account's projections before its graves leave the registry. */
+  void hideOwner(UUID owner) {
+    registry.ownedBy(owner).forEach(this::hide);
+  }
+
+  /** Removes a leftover head's label even after its registry entry is gone. */
+  void hide(UUID id, Chunk chunk) {
+    var display = shown.remove(id);
+    if (display != null) display.remove();
+    for (var entity : chunk.getEntities()) {
+      if (graveOf(entity).filter(id::equals).isPresent()) entity.remove();
+    }
+  }
+
   /** Removes labels in {@code chunk} that no standing grave owns. */
   void reconcile(Chunk chunk) {
     recheck();
@@ -146,7 +160,8 @@ final class GraveLabels {
     for (var entity : entities) {
       graveOf(entity)
           .ifPresent(id -> {
-            if (!enabled || !entity.equals(shown.get(id))) {
+            if (!enabled || registry.get(id).isEmpty() || !entity.equals(shown.get(id))) {
+              shown.remove(id, entity);
               entity.remove();
             }
           });

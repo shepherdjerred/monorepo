@@ -396,6 +396,7 @@ final class GravesPaperTest {
   @Test
   void preservationDefersGraveExpiryAndItsItemProjection() {
     aliceDies();
+    harness.until(() -> labels().size() == 1);
     harness.land.preserved = location -> true;
     harness.clock.advance(Duration.ofDays(7));
     harness
@@ -405,6 +406,7 @@ final class GravesPaperTest {
     harness.server.getScheduler().performTicks(20);
 
     assertThat(GraveBlocks.idAt(graveBlock())).isPresent();
+    assertThat(plain(labels().getFirst())).endsWith("Breaking open");
     assertThat(harness.store.pendingDrops().join()).isEmpty();
     assertThat(harness.store.loadAll().join())
         .singleElement()
@@ -819,6 +821,53 @@ final class GravesPaperTest {
     assertThat(labels())
         .singleElement()
         .satisfies(label -> assertThat(GraveLabels.graveOf(label)).contains(id));
+  }
+
+  @Test
+  void anAccountResetHidesItsLabelsImmediately() {
+    var alice = aliceDies();
+    harness.until(() -> labels().size() == 1);
+
+    java.util.Objects.requireNonNull(harness.paper).resetGraveLabels(alice.getUniqueId());
+    harness.graves.reset(alice.getUniqueId());
+
+    assertThat(labels()).isEmpty();
+  }
+
+  @Test
+  void chunkReconciliationRemovesTrackedLabelsWhoseGravesAreGone() {
+    var alice = aliceDies();
+    harness.until(() -> labels().size() == 1);
+    harness.graves.reset(alice.getUniqueId());
+
+    loadGraveChunk();
+
+    assertThat(labels()).isEmpty();
+  }
+
+  @Test
+  void openingALeftoverHeadRemovesItsTrackedLabel() {
+    var alice = aliceDies();
+    harness.until(() -> labels().size() == 1);
+    harness.graves.reset(alice.getUniqueId());
+
+    rightClick(alice, graveBlock());
+
+    assertThat(graveBlock().getType()).isEqualTo(Material.AIR);
+    assertThat(labels()).isEmpty();
+  }
+
+  @Test
+  void anExistingHeadRestoresItsLabelWhenBuildingIsDenied() {
+    aliceDies();
+    harness.until(() -> labels().size() == 1);
+    labels().getFirst().remove();
+    harness.land.noBuilding = location -> true;
+
+    loadGraveChunk();
+
+    assertThat(labels()).hasSize(1);
+    assertThat(GraveBlocks.idAt(graveBlock())).isPresent();
   }
 
   @Test

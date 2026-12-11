@@ -281,6 +281,11 @@ public final class QolPaper {
     return banks;
   }
 
+  /** Removes the reset account's labels before its graves leave memory. */
+  public void resetGraveLabels(java.util.UUID player) {
+    labels.hideOwner(player);
+  }
+
   /** Account epochs revoke unloaded definitions; remove their active cache entries as well. */
   public void resetBanks(java.util.UUID player) {
     for (var bank : java.util.List.copyOf(banks.all())) {

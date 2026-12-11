@@ -74,6 +74,7 @@ public final class QolModule implements StormModule {
                     .reset(player)
                     .thenRunAsync(
                         () -> {
+                          installed.resetGraveLabels(player);
                           graves.reset(player);
                           installed.resetBanks(player);
                         },

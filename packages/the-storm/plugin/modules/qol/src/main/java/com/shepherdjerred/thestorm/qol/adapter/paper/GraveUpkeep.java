@@ -165,6 +165,7 @@ final class GraveUpkeep {
     if (!policy.isExpired(contents.grave(), runtime.time().instant())) {
       return false;
     }
+    labels.show(contents);
     if (expired.contains(id)) {
       if (clear(contents.grave())) maybeRemove(id);
       return true;
@@ -238,13 +239,13 @@ final class GraveUpkeep {
       return;
     }
     var block = found.orElseThrow();
+    if (GraveBlocks.idAt(block).filter(grave.id()::equals).isPresent()) {
+      labels.show(contents);
+      return;
+    }
     if (!protection
         .check(grave.owner(), ProtectedAction.AUTOMATIC_BUILD, block.getLocation())
         .isAllowed()) {
-      return;
-    }
-    if (GraveBlocks.idAt(block).filter(grave.id()::equals).isPresent()) {
-      labels.show(contents);
       return;
     }
     if (Blocks.cell(block) == GravePlacement.Cell.OPEN) {
@@ -310,6 +311,7 @@ final class GraveUpkeep {
 
   /** Breaks open an expired grave: its items drop where it stood, and its owner is told. */
   private void expire(Grave grave) {
+    registry.get(grave.id()).ifPresent(labels::show);
     if (!registry.tryLock(grave.id())) {
       return;
     }
