@@ -35,6 +35,10 @@ export function browserTestConfig(
   return {
     root: workspaceRoot,
     test: {
+      // Parallel Vitest processes must not share a numeric port on IPv4 and
+      // IPv6: Chromium can otherwise resolve localhost to the other server.
+      // Let the OS allocate a distinct loopback port for each process.
+      api: { host: "127.0.0.1", port: 0 },
       include: [...include],
       env: { TZ: "UTC" },
       reporters:
