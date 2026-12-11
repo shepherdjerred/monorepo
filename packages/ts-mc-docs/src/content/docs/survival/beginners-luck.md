@@ -19,7 +19,7 @@ Monsters are still dangerous, so bring food and a bed. Falling, lava, drowning, 
 
 ## Active hours
 
-Only time you spend playing counts. Being AFK (away from the keyboard) or offline pauses the clock, so you never lose protection while you are away. You become AFK after 15 minutes without moving or when you enter `/afk`. Time spent playing minigames does count.
+Only time you spend playing counts. Being AFK (away from the keyboard) or offline pauses the clock. The server marks you AFK after 15 minutes of inactivity. Looking around, chatting, interacting, or using a command counts as activity. You can also enter `/afk` to mark yourself away. Time spent playing minigames counts.
 
 ## How it winds down
 
