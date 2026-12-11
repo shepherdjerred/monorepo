@@ -277,6 +277,7 @@ final class StatsSignalListenerTest {
           var arenaJson = JSON.readTree(events.get(6).eventJson());
           assertThat(arenaJson.required("arenaId").asString()).isEqualTo("colosseum");
           assertThat(arenaJson.required("mode").asString()).isEqualTo("classic");
+          assertThat(arenaJson.required("ominousTier").asInt()).isZero();
           assertThat(arenaJson.required("wavesCleared").asInt()).isEqualTo(15);
           assertThat(arenaJson.required("victory").asBoolean()).isTrue();
 

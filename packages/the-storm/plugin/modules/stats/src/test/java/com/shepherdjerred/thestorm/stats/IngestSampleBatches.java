@@ -28,7 +28,20 @@ final class IngestSampleBatches {
         "11111111-2222-4333-8444-555555555555",
         "The Storm",
         AT,
-        List.of(),
+        List.of(
+            new StatsWire.ArenaRunCompletedEvent(
+                "arena_run_completed",
+                ALICE,
+                AT,
+                BOB,
+                "colosseum",
+                "classic",
+                AT,
+                AT,
+                15,
+                true,
+                0,
+                List.of())),
         List.of(player(ALICE, "Alice", true)),
         new StatsWire.ServerSnapshot(
             AT,

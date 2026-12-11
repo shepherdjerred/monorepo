@@ -240,7 +240,7 @@ final class IngestContractTest {
             ts,
             20,
             true,
-            null,
+            0,
             List.of(arenaPlayer));
     var shardUpgrade =
         new StatsWire.ShardUpgradeEvent(

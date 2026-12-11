@@ -257,7 +257,7 @@ public final class StatsSignalListener implements Listener, AutoCloseable {
             endedAt.toString(),
             Math.max(0, ended.furthest()),
             victory,
-            null,
+            0,
             players);
     service.recordEvent(eventId, endedAt, wire);
   }

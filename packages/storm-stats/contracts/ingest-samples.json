@@ -4,7 +4,22 @@
     "batchId": "11111111-2222-4333-8444-555555555555",
     "serverName": "The Storm",
     "sentAt": "2026-12-09T12:00:00Z",
-    "events": [],
+    "events": [
+      {
+        "type": "arena_run_completed",
+        "eventId": "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01",
+        "occurredAt": "2026-12-09T12:00:00Z",
+        "runId": "0a9b8c7d-6e5f-4a3b-9c2d-1e0f9a8b7c6d",
+        "arenaId": "colosseum",
+        "mode": "classic",
+        "startedAt": "2026-12-09T12:00:00Z",
+        "endedAt": "2026-12-09T12:00:00Z",
+        "wavesCleared": 15,
+        "victory": true,
+        "ominousTier": 0,
+        "players": []
+      }
+    ],
     "playerSnapshots": [
       {
         "playerUuid": "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01",

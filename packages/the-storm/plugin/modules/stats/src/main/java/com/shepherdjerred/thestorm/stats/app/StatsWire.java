@@ -185,7 +185,7 @@ public final class StatsWire {
       String endedAt,
       int wavesCleared,
       boolean victory,
-      @Nullable Integer ominousTier,
+      int ominousTier,
       List<ArenaRunPlayer> players)
       implements IngestEvent {
     public ArenaRunCompletedEvent {
