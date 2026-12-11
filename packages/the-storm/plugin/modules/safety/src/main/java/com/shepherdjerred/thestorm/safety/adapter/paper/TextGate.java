@@ -4,6 +4,7 @@ import static java.util.Collections.synchronizedMap;
 
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.safety.ApprovedChatEvent;
@@ -47,6 +48,7 @@ public final class TextGate implements Listener {
   private record InFlightCommand(ContentSubmission submission, String shown, boolean screened) {}
 
   private final ModuleContext context;
+  private final CatalogCommands commands;
   private final SafetyService safety;
   private final ManagedGameplay flags;
   private final java.util.function.Consumer<SignedMessage> deleteSignedMessage;
@@ -67,6 +69,7 @@ public final class TextGate implements Listener {
       ManagedGameplay flags,
       java.util.function.Consumer<SignedMessage> deleteSignedMessage) {
     this.context = context;
+    this.commands = context.services().require(CatalogCommands.class);
     this.safety = safety;
     this.flags = flags;
     this.deleteSignedMessage = deleteSignedMessage;
@@ -178,7 +181,7 @@ public final class TextGate implements Listener {
           "command-already-cancelled");
       return;
     }
-    if (!content.screen()) {
+    if (!content.screen() || commands.isHelpRequest(raw)) {
       observeUnscreenedCommand(player, raw, content, shown);
       return;
     }

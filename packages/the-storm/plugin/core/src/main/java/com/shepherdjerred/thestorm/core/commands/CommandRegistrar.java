@@ -29,8 +29,8 @@ public final class CommandRegistrar {
   public void register(LiteralCommandNode<CommandSourceStack> node) {
     var entry = entry(node.getLiteral());
     var withHelp = HelpNodes.attach(node, entry);
-    var _ = commands.register(withHelp, entry.summary(), entry.aliases());
-    catalog.record(entry.name(), withHelp);
+    var labels = commands.register(withHelp, entry.summary(), entry.aliases());
+    catalog.record(labels, withHelp);
   }
 
   /**
@@ -48,8 +48,8 @@ public final class CommandRegistrar {
         throw new CommandCatalogException(
             "/" + name + " built /" + node.getLiteral() + " for the label /" + label);
       var withHelp = HelpNodes.attach(node, entry);
-      var _ = commands.register(withHelp, entry.summary());
-      catalog.record(label, withHelp);
+      var labels = commands.register(withHelp, entry.summary());
+      catalog.record(labels, withHelp);
     }
   }
 

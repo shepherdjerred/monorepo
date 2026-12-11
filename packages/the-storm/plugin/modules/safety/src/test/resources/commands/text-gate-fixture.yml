@@ -1,0 +1,18 @@
+commands:
+  - name: ticket
+    aliases: [report]
+    category: start
+    page: help-and-tickets
+    audience: player
+    summary: "Open a ticket."
+    usage:
+      - syntax: "/ticket <description>"
+        does: "File a ticket."
+  - name: me
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Send a chat action."
+    usage:
+      - syntax: "/me <action>"
+        does: "Describe your action."

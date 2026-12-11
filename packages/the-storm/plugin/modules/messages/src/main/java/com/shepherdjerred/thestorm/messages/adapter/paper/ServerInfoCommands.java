@@ -56,8 +56,11 @@ public final class ServerInfoCommands {
   /** Every label The Storm answers here, for the blocklist's namespaced redirect. */
   public static Set<String> labels(CommandCatalog catalog) {
     return Stream.of(PLUGINS, VERSION)
-        .map(name -> catalog.find(name).orElseThrow(
-            () -> new IllegalStateException("Command catalog: no entry for /" + name)))
+        .map(name ->
+            catalog
+                .find(name)
+                .orElseThrow(
+                    () -> new IllegalStateException("Command catalog: no entry for /" + name)))
         .flatMap(entry -> entry.labels().stream())
         .collect(toUnmodifiableSet());
   }

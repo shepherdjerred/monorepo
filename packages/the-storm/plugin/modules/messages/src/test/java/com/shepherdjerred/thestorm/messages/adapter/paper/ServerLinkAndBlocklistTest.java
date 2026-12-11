@@ -70,8 +70,7 @@ final class ServerLinkAndBlocklistTest {
   void blocklistListenerRedirectsNamespacedStormCommandsAndBypassesStaff() {
     var catalog = CatalogCommands.load(getClass().getClassLoader()).catalog();
     var blocklist =
-        new CommandBlocklist(
-            Set.of(), Set.of("?", "help"), ServerInfoCommands.labels(catalog));
+        new CommandBlocklist(Set.of(), Set.of("?", "help"), ServerInfoCommands.labels(catalog));
     var listener =
         new CommandBlocklistListener(
             blocklist, "thestorm.messages.bypass-blocklist", Component.text("Denied"));
