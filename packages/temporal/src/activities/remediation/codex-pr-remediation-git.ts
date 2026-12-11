@@ -1,4 +1,4 @@
-import { chmod, mkdtemp, rm } from "node:fs/promises";
+import { chmod, chown, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { z } from "zod/v4";
@@ -104,7 +104,10 @@ export function isSafeRelativeRepoPath(path: string): boolean {
   return !segments.has("..") && !segments.has(".git");
 }
 
-export async function createScratchWorkspace(slug: string): Promise<{
+export async function createScratchWorkspace(
+  slug: string,
+  providerGid?: number,
+): Promise<{
   tempDir: string;
   repoDir: string;
   cleanup: () => Promise<void>;
@@ -112,7 +115,13 @@ export async function createScratchWorkspace(slug: string): Promise<{
   const tempDir = await mkdtemp(
     nodePath.join(tmpdir(), `temporal-remediation-${slug}-`),
   );
-  await chmod(tempDir, 0o711);
+  try {
+    if (providerGid !== undefined) await chown(tempDir, -1, providerGid);
+    await chmod(tempDir, providerGid === undefined ? 0o711 : 0o750);
+  } catch (error: unknown) {
+    await rm(tempDir, { recursive: true, force: true });
+    throw error;
+  }
   return {
     tempDir,
     repoDir: `${tempDir}/monorepo`,

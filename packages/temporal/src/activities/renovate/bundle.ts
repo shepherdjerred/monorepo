@@ -14,6 +14,7 @@ import {
   type GitCommandRunner,
 } from "#activities/scout/scout-season-refresh-git.ts";
 import { runCodexAgentTurn } from "#lib/agent-runner/codex.ts";
+import { providerSubprocessUid } from "#shared/agent/agent-subprocess-identity.ts";
 import {
   choicePrompt,
   MAX_OFFERED_CANDIDATES,
@@ -486,7 +487,14 @@ export async function proposeRenovateBundle(
   return withBundleActivity(deps, async (signal) => {
     const { bundle, result } = await prepareBundle(input, {
       signal,
-      deps,
+      deps: {
+        ...deps,
+        // Bubblewrap 0.12 opens bind-mount ancestors for reading. The Codex
+        // launcher uses the provider UID as its group and clears other groups.
+        createWorkspace:
+          deps.createWorkspace ??
+          ((slug) => createScratchWorkspace(slug, providerSubprocessUid())),
+      },
       prepare: inspectProposedRenovateBundle,
     });
     return { bundle, result };
