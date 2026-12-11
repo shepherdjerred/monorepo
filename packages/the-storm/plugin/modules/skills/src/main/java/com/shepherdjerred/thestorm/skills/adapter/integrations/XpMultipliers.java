@@ -36,10 +36,12 @@ public final class XpMultipliers implements SkillRuntime.XpMultiplier {
       Optional<BeginnerStatus> beginnerStatus,
       Optional<ArenaPresence> arenaPresence) {}
 
-  /** Total XP multiplier and each contributing factor (for tooltips and {@code /skills} UI). */
-  public record XpBreakdown(double total, Map<String, Double> factors) {
+  /** Total XP multiplier with additive bonuses and multiplicative factors for the skills UI. */
+  public record XpBreakdown(
+      double total, Map<String, Double> bonuses, Map<String, Double> multipliers) {
     public XpBreakdown {
-      factors = Collections.unmodifiableMap(new LinkedHashMap<>(factors));
+      bonuses = Collections.unmodifiableMap(new LinkedHashMap<>(bonuses));
+      multipliers = Collections.unmodifiableMap(new LinkedHashMap<>(multipliers));
     }
   }
 
@@ -71,47 +73,48 @@ public final class XpMultipliers implements SkillRuntime.XpMultiplier {
 
   /** Computes the exact multiplier and named contributing factors for one XP award. */
   public XpBreakdown breakdown(Player player, SkillRuntime.XpContext xpContext) {
-    var factors = new LinkedHashMap<String, Double>();
+    var bonuses = new LinkedHashMap<String, Double>();
     double additive = 1.0;
 
     double mobBonus = mobLevelBonus(xpContext);
     if (mobBonus > 0.0) {
       additive += mobBonus;
-      factors.put("mob_level", mobBonus);
+      bonuses.put("mob_level", mobBonus);
     }
 
     double wildBonus = wildernessBonus(player, xpContext);
     if (wildBonus > 0.0) {
       additive += wildBonus;
-      factors.put("wilderness", wildBonus);
+      bonuses.put("wilderness", wildBonus);
     }
 
     double trackBonus = trackSynergyBonus(player, xpContext.skill());
     if (trackBonus > 0.0) {
       additive += trackBonus;
-      factors.put("track_synergy", trackBonus);
+      bonuses.put("track_synergy", trackBonus);
     }
 
     double noviceBonus = beginnerBonus(player, xpContext.skill());
     if (noviceBonus > 0.0) {
       additive += noviceBonus;
-      factors.put("beginner", noviceBonus);
+      bonuses.put("beginner", noviceBonus);
     }
 
     double total = additive;
+    var multipliers = new LinkedHashMap<String, Double>();
     if (isInArena(player)) {
       double arenaFactor = config.arenaXpMultiplier();
       total *= arenaFactor;
-      factors.put("arena", arenaFactor);
+      multipliers.put("arena", arenaFactor);
     }
 
     var award = new XpBoosts.Award(player.getUniqueId(), xpContext.skill().id());
     for (var boost : boosts.applying(award).entrySet()) {
       total *= boost.getValue();
-      factors.put(boost.getKey(), boost.getValue());
+      multipliers.put(boost.getKey(), boost.getValue());
     }
 
-    return new XpBreakdown(total, factors);
+    return new XpBreakdown(total, bonuses, multipliers);
   }
 
   private double mobLevelBonus(SkillRuntime.XpContext xpContext) {
