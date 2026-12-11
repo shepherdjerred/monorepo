@@ -53,7 +53,7 @@ quests:
       accept: Bring coal, wool and bread. Edgar will help me keep a place warm.
       decline: The hearth can wait. The travellers cannot always.
       finish: There is food, a blanket and a fire ready for the next traveller.
-      summary: Carry Frost Falls' tradition of shelter into Spawn Town.
+      summary: Carry Frost Falls' tradition of shelter into Spawn.
       questions: []
     start: shelter
     stages:

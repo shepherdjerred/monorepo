@@ -171,7 +171,7 @@ export function createDefaultMarkerSets(mapId: string): MarkerSetSummary[] {
         {
           id: "town-spawn",
           setId: "towns",
-          label: "Spawn Town",
+          label: "Spawn",
           position: { x: 68, y: 69, z: 66 },
           listed: true,
         },

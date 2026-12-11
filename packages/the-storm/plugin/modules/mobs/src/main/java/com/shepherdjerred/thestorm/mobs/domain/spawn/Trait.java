@@ -14,6 +14,6 @@ public enum Trait {
   BABY,
   /** Spawned by the arena, which tags its mobs {@code thestorm:arena_entity}. */
   ARENA,
-  /** Inside an admin region such as the spawn town. */
+  /** Inside an admin region such as Spawn. */
   ADMIN_REGION
 }

@@ -1,8 +1,8 @@
 # Owned by the repository; the plugin never writes it.
-# The NPCs of Spawn Town. Every file in this folder has the same five
+# The NPCs of Spawn. Every file in this folder has the same five
 # sections (write {} for an empty one); ids are shared across files.
 #
-# Positions are measured in the existing Spawn Town buildings and market.
+# Positions are measured in the existing Spawn buildings and market.
 # Optional references are written as `none`, never left out.
 
 # Named spots schedules send NPCs to. `home` is reserved: it always means
@@ -459,7 +459,7 @@ npcs:
     trainer: none
   east-guard:
     name: Town Guard · East Watch
-    description: Patrols and defends Spawn Town
+    description: Patrols and defends Spawn
     skin: vanilla:wide/steve
     home:
       world: minecraft:overworld
@@ -476,7 +476,7 @@ npcs:
     trainer: none
   west-guard:
     name: Town Guard · West Watch
-    description: Patrols and defends Spawn Town
+    description: Patrols and defends Spawn
     skin: vanilla:wide/kai
     home:
       world: minecraft:overworld

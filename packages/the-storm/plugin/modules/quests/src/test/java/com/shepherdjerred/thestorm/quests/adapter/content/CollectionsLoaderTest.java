@@ -27,7 +27,7 @@ final class CollectionsLoaderTest {
       assertThat(collections.entries()).hasSize(20);
       assertThat(collections.entries().values())
           .extracting(entry -> entry.region())
-          .contains("Spawn Town", "Sewers", "Library", "Wilds");
+          .contains("Spawn", "Sewers", "Library", "Wilds");
       assertThat(collections.matching("IRON_INGOT"))
           .extracting(entry -> entry.id())
           .containsExactly("smiths-stock");

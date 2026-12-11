@@ -106,7 +106,7 @@ exclusions:
   levelledReasons: [NATURAL, JOCKEY, MOUNT, PATROL]
   babies: true
 
-# Admin regions such as the spawn town. policy is BLOCK_NATURAL (no natural
+# Admin regions such as Spawn. policy is BLOCK_NATURAL (no natural
 # monster spawns; others unlevelled), UNLEVELLED or LEVELLED. Each anchor is one
 # point inside a region, which must lie on protected land.
 adminRegions:

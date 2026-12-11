@@ -2,27 +2,27 @@ collections:
   town-harvest:
     name: Town Harvest
     material: WHEAT
-    region: Spawn Town
+    region: Spawn
     note: Grain still reaches the mill, even when the road does not.
   smiths-stock:
     name: Smith's Stock
     material: IRON_INGOT
-    region: Spawn Town
+    region: Spawn
     note: The town smith measures a safe season in iron, not days.
   copper-roof:
     name: Copper Roof
     material: COPPER_INGOT
-    region: Spawn Town
+    region: Spawn
     note: Weathered copper marks the roofs that have faced the storm longest.
   builders-plank:
     name: Builder's Plank
     material: OAK_PLANKS
-    region: Spawn Town
+    region: Spawn
     note: A spare plank means one more wall can be repaired before night.
   daily-loaf:
     name: Daily Loaf
     material: BREAD
-    region: Spawn Town
+    region: Spawn
     note: Someone kept the ovens warm after the caravans stopped.
   tunnel-remnant:
     name: Tunnel Remnant

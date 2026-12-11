@@ -62,7 +62,7 @@ quests:
       accept: Ask Martha and Marcus what they can promise, then bring me paper for their signatures.
       decline: I will keep the page open.
       finish: The mill has a proper record now. The next storm will have witnesses.
-      summary: Establish a new maintenance record for Spawn Town's windmill.
+      summary: Establish a new maintenance record for Spawn's windmill.
       questions: []
     start: witnesses
     stages:

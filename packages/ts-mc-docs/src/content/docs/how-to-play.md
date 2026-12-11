@@ -13,7 +13,7 @@ Enter `/rtp` to travel to a random wilderness location in Frontier, the main sur
 
 Play Minecraft as you normally would: mine, farm, fight, explore, and build. Those activities level up your **skills**. Enter `/skills` to see your progress, and claim milestone rewards in `/skills gifts`. See [skills](/progression/skills/).
 
-Take on **quests** along the way. Talk to townsfolk in Spawn Town, check the quest board for daily and weekly tasks, and follow your progress with `/quests`. Quests and skill gifts pay crystals, the server's currency. See [quests and NPCs](/adventures/quests-and-npcs/).
+Take on **quests** along the way. Talk to townsfolk at Spawn, check the quest board for daily and weekly tasks, and follow your progress with `/quests`. Quests and skill gifts pay crystals, the server's currency. See [quests and NPCs](/adventures/quests-and-npcs/).
 
 ## 3. Work on tracks and perks
 

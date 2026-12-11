@@ -115,7 +115,7 @@ final class QuestServiceTest {
     var content =
         new QuestContent(
             Catalog.of(List.of(SMITH, HUNT)).quests(),
-            Map.of("town", new Faction("town", "Spawn Town", List.of())),
+            Map.of("town", new Faction("town", "Spawn", List.of())),
             Map.of(),
             Map.of("mines", new Region("mines", "Mines", "minecraft:overworld", 0, 64, 0, 10)),
             Map.of("fanfare", "plays a fanfare"),
@@ -128,11 +128,7 @@ final class QuestServiceTest {
                 Map.of(
                     "old-iron",
                     new com.shepherdjerred.thestorm.quests.domain.content.Collections.Entry(
-                        "old-iron",
-                        "Old Iron",
-                        "IRON_INGOT",
-                        "Spawn Town",
-                        "The smith keeps count."))),
+                        "old-iron", "Old Iron", "IRON_INGOT", "Spawn", "The smith keeps count."))),
             config(),
             store,
             world,
@@ -169,7 +165,7 @@ final class QuestServiceTest {
         .filteredOn(line -> line.contains("Collection discovered"))
         .hasSize(1);
     assertThat(service.journal(ALICE).orElseThrow().body())
-        .contains("Collections: 1/1", "Spawn Town · Old Iron: The smith keeps count.");
+        .contains("Collections: 1/1", "Spawn · Old Iron: The smith keeps count.");
   }
 
   @Test
@@ -306,7 +302,7 @@ final class QuestServiceTest {
             "[Thomas]: Ahah!",
             "[Thomas]: finish smith",
             "[Quests]: Quest complete: Quest smith",
-            "[Quests]: +2 reputation with Spawn Town (2)",
+            "[Quests]: +2 reputation with Spawn (2)",
             "[Quests]: +1 quest point (1)",
             "[Quests]: +100 crystals",
             "[Quests]: You earned the title Smith.",

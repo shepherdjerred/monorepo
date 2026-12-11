@@ -62,7 +62,7 @@ quests:
       accept: Bring planks, bread and wool. Then let Martha know a load is ready for the town.
       decline: I will save room on the cart.
       finish: The cart has a return load, and Martha knows when to expect it.
-      summary: Stock Marcus's returning caravan for travellers and Spawn Town.
+      summary: Stock Marcus's returning caravan for travellers and Spawn.
       questions: []
     start: return-load
     stages:

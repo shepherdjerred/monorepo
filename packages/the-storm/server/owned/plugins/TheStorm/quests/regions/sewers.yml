@@ -18,7 +18,7 @@ quests:
       accept: Thin out the zombies and spiders first. Then bring iron bars for the grates.
       decline: I'll find another volunteer before the water rises.
       finish: The drains are running. Braxton has asked to inspect what washed out.
-      summary: Help the Watch reopen the drains beneath Spawn Town.
+      summary: Help the Watch reopen the drains beneath Spawn.
       questions: []
     start: creatures
     stages:

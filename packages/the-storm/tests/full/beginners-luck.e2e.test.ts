@@ -96,7 +96,7 @@ describe("beginner's luck on native Paper", () => {
       expect(await rcon.command(`data get entity ${citizen} Health`)).not.toBe(
         citizenHealth,
       );
-      // Dorran lives outside Spawn Town. Use a native client hit, then a lethal
+      // Dorran lives outside Spawn. Use a native client hit, then a lethal
       // projectile attributed to the same newcomer, with a veteran as the control.
       const foreman =
         '@e[nbt={BukkitValues:{"thestorm:npc":"dorran"}},limit=1]';

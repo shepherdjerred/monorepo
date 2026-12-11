@@ -72,7 +72,7 @@ profiles:
     barks:
       - "Easy now... something's nibbling the line."
       - "Calm water in the bay today."
-      - "Best fishing spot in all of Spawn Town."
+      - "Best fishing spot in all of Spawn."
   nora:
     effect: sea_spray
     barks:
@@ -137,7 +137,7 @@ profiles:
     effect: none
     barks:
       - "Dry oak splits clean when the air's crisp."
-      - "Good timber keeps Spawn Town warm all winter."
+      - "Good timber keeps Spawn warm all winter."
       - "Mind the falling branches out west."
   bryn:
     effect: none
@@ -165,7 +165,7 @@ gifts:
     material: COOKED_BEEF
     amount: 1
     spontaneous: false
-    message: "Here, try a sample off the smoking rack. Best cut in Spawn Town."
+    message: "Here, try a sample off the smoking rack. Best cut at Spawn."
     claimedMessage: "Come back tomorrow when the next batch is smoked."
   nat:
     actionId: npcs.gift.tavern_cider

@@ -89,7 +89,7 @@ describe("coordinate & unified search", () => {
       z: 99,
       hasExplicitY: false,
     });
-    expect(parseCoordinateQuery("Spawn Town")).toBeNull();
+    expect(parseCoordinateQuery("Spawn")).toBeNull();
   });
 
   test("searches coordinates, players, and markers cleanly", () => {
@@ -114,7 +114,7 @@ describe("coordinate & unified search", () => {
           {
             id: "t-1",
             setId: "towns",
-            label: "<b>Spawn Town</b>",
+            label: "<b>Spawn</b>",
             position: { x: 68, y: 69, z: 66 },
             listed: true,
           },
@@ -122,7 +122,7 @@ describe("coordinate & unified search", () => {
       },
     ];
 
-    expect(cleanMarkerLabel("<b>Spawn   Town</b>")).toBe("Spawn Town");
+    expect(cleanMarkerLabel("<b>South   Mines</b>")).toBe("South Mines");
 
     const coordHits = searchLiveMap({
       query: "-120, 450",
@@ -153,7 +153,7 @@ describe("coordinate & unified search", () => {
     expect(markerHits[0]).toMatchObject({
       kind: "marker",
       badge: "Town",
-      label: "Spawn Town",
+      label: "Spawn",
     });
   });
 });

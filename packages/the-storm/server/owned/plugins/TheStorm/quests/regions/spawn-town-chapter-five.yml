@@ -52,7 +52,7 @@ quests:
       accept: Craft bread from the harvest in the main world for the watch.
       decline: The watch will carry what it has tonight.
       finish: The first share of the new harvest feeds the people who guard it.
-      summary: Bake bread for the Spawn Town windmill watch.
+      summary: Bake bread for the Spawn windmill watch.
       questions: []
     start: bake
     stages:

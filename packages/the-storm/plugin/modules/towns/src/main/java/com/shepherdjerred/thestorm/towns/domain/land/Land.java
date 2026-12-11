@@ -37,7 +37,7 @@ public sealed interface Land {
     return this instanceof HeritageLand heritage ? heritage.underlying() : this;
   }
 
-  /** In Spawn Town and shop parcels, only explicitly public block services are usable. */
+  /** In Spawn and shop parcels, only explicitly public block services are usable. */
   default boolean restrictsPublicInteractions() {
     var underlying = underlyingLand();
     return (underlying instanceof ParcelLand(var parcel) && parcel.definition().kind().isShop())

@@ -53,9 +53,8 @@ export default [
   {
     schema: 1,
     name: "spawn-town",
-    alt: "The path by the windmill overlooks the preserved wheat fields and Spawn Town.",
-    caption:
-      "Explore the original roads, fields, and buildings around Spawn Town.",
+    alt: "The path by the windmill overlooks the preserved wheat fields and Spawn.",
+    caption: "Explore the original roads, fields, and buildings around Spawn.",
     annotations: [],
   },
   {

@@ -20,7 +20,7 @@ function step(
 ): NewPlayerJourneyStep {
   return {
     key,
-    label: key === "leftSpawn" ? "Left Spawn Town" : `Step ${key}`,
+    label: key === "leftSpawn" ? "Left Spawn" : `Step ${key}`,
     basis: key === "leftSpawn" ? "journeyTracking" : "cohort",
     reached: 4,
     eligible: 5,
@@ -127,8 +127,8 @@ describe("new player journey panel", () => {
     expect(html).toContain("8,572");
     expect(html).toContain("12,579");
     expect(html).toContain("Median Interactions");
-    // Left Spawn Town shows its own denominator and tracking start.
-    expect(html).toContain("Left Spawn Town");
+    // Left Spawn shows its own denominator and tracking start.
+    expect(html).toContain(">Left Spawn<");
     expect(html).toContain("Joined since tracking began Oct 8, 2026");
     expect(html).toContain("75%");
     expect(html).toContain("of 4");
@@ -146,7 +146,7 @@ describe("new player journey panel", () => {
     expect(journeyRows?.length).toBe(NEW_PLAYER_JOURNEY_STEP_KEYS.length);
   });
 
-  test("explains untracked Spawn Town departures and empty cohorts", () => {
+  test("explains untracked Spawn departures and empty cohorts", () => {
     const untracked = renderToStaticMarkup(
       <NewPlayerJourneyPanel
         journey={{

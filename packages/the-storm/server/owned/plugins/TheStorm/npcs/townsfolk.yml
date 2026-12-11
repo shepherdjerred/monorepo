@@ -290,7 +290,7 @@ dialogues:
           - label: Goodbye
             then: close
       plots:
-        text: Use /plot list to find a player shop plot along these avenues, then /plot rent <id> to claim it. Set up your chest shops and welcome buyers from across Spawn Town.
+        text: Use /plot list to find a player shop plot along these avenues, then /plot rent <id> to claim it. Set up your chest shops and welcome buyers from across Spawn.
         next: greet
         options: []
   cassian:
@@ -336,7 +336,7 @@ dialogues:
           - label: Goodbye
             then: close
       creative:
-        text: Run /creative to enter the Creative Plot World. Every builder can claim up to 2 spacious 80x80 plots to prototype freely, and return to Spawn Town anytime with /creative leave.
+        text: Run /creative to enter the Creative Plot World. Every builder can claim up to 2 spacious 80x80 plots to prototype freely. Use /creative leave to return to where you entered.
         next: greet
         options: []
       tools:

@@ -275,7 +275,7 @@ final class ViewsTest {
             "town",
             new Faction(
                 "town",
-                "Spawn Town",
+                "Spawn",
                 List.of(new Faction.Rank("Neighbour", 5), new Faction.Rank("Friend", 15))));
     var view =
         Journal.journal(
@@ -293,7 +293,7 @@ final class ViewsTest {
         .contains("• Bring 32 Iron Ingot to Thomas 0/32")
         .contains("✔ Kill 1 Zombie")
         .contains("Quest points: 3")
-        .contains("Spawn Town: 16 (Friend)");
+        .contains("Spawn: 16 (Friend)");
     var sidebar = Journal.sidebar(state, context.catalog(), LOOKUP, 8).orElseThrow();
     assertThat(sidebar.title()).isEqualTo("Quest smith");
     assertThat(sidebar.lines()).hasSize(2);

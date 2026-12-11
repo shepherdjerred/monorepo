@@ -7,7 +7,7 @@
 # Groups players earn reputation with. Two at launch; more as the town grows.
 factions:
   townsfolk:
-    name: Spawn Town
+    name: Spawn
     ranks:
       - { name: Neighbour, from: 5 }
       - { name: Friend of the Town, from: 15 }

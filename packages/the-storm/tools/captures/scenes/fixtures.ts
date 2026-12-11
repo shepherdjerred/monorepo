@@ -112,7 +112,7 @@ export async function camera(
   await context.action("clear-overlays");
 }
 
-/** The real riverside overlook faces spawn town instead of an empty staging pad. */
+/** The real riverside overlook faces Spawn instead of an empty staging pad. */
 export async function chatCamera(context: CaptureContext): Promise<void> {
   await camera(context, [0.5, 0, 0.5], [-63, 6, -66]);
 }

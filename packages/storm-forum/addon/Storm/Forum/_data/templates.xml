@@ -79,7 +79,7 @@
 </section>
 <section class="stormFeatures" aria-label="Explore The Storm">
   <a href="https://docs.ts-mc.net/getting-started/"><img src="{{ base_url('styles/storm/brand/windmill.jpg') }}" alt="The Storm's wooden windmill and wheat field, January 2015 archive" width="640" height="339" loading="lazy" /><h2>Make a home</h2><p>Find land, claim it with a town, and build something worth returning to.</p><p class="stormArchiveCaption">From the archive: windmill, January 2015.</p></a>
-  <a href="https://docs.ts-mc.net/survival/"><img src="{{ base_url('styles/storm/brand/spawn-town.jpg') }}" alt="The fountain and townsfolk in Spawn Town, January 2015 archive" width="640" height="339" loading="lazy" /><h2>Follow the storm</h2><p>Meet the townsfolk, earn crystals, and strengthen equipment with Storm Shards.</p><p class="stormArchiveCaption">From the archive: Spawn Town, January 2015.</p></a>
+  <a href="https://docs.ts-mc.net/survival/"><img src="{{ base_url('styles/storm/brand/spawn-town.jpg') }}" alt="The fountain and townsfolk in Spawn, January 2015 archive" width="640" height="339" loading="lazy" /><h2>Follow the storm</h2><p>Meet the townsfolk, earn crystals, and strengthen equipment with Storm Shards.</p><p class="stormArchiveCaption">From the archive: Spawn, January 2015.</p></a>
   <a href="https://docs.ts-mc.net/search-and-destroy/"><img src="{{ base_url('styles/storm/brand/mob-arena.jpg') }}" alt="The Storm's hedge-maze Mob Arena, October 2015 archive" width="640" height="360" loading="lazy" /><h2>Play together</h2><p>Take a break with cooperative arenas or a round of Search and Destroy.</p><p class="stormArchiveCaption">From the archive: Mob Arena, October 2015.</p></a>
 </section>
 <xf:foreach loop="$news" value="$thread">

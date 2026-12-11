@@ -31,7 +31,7 @@ const KNOWN_WORLDS: Readonly<Record<string, StormWorldMeta>> = {
     id: "world",
     group: "Survival",
     label: "2015 Map (/spawn)",
-    description: "Spawn Town & restored Main Map 1",
+    description: "Spawn & restored Main Map 1",
     order: 20,
   },
   map2: {

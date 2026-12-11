@@ -171,7 +171,7 @@ final class TownsConfigTest {
         "witherBufferChunks: 8|witherBufferChunks: 17",
         "denialCooldownMillis: 2000|denialCooldownMillis: -5",
         "from: {x: -4, z: -4}|from: {x: 5, z: -4}",
-        "id: spawn|id: Spawn Town",
+        "id: spawn|id: Spawn",
         "spawnRadiusBlocks: 32|spawnRadiusBlocks: 0",
         "profile: SAFE|profile: SAFISH",
         "to: {x: 3, z: 3}|to: {x: 300, z: 300}",

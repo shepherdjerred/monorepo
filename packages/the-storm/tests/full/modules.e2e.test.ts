@@ -223,7 +223,7 @@ describe("all modules together", () => {
     if (block === null) throw new Error("protected block is not loaded");
     const refused = waitForMessage(
       bot,
-      /Spawn Town|not allowed|cannot|can't/iu,
+      /Spawn is protected|not allowed|cannot|can't/iu,
     );
     await bot.dig(block, true);
     await refused;
