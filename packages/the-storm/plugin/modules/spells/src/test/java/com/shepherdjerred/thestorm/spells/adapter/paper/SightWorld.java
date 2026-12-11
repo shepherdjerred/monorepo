@@ -1,10 +1,13 @@
 package com.shepherdjerred.thestorm.spells.adapter.paper;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.util.Objects.requireNonNull;
 
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,6 +27,7 @@ import org.bukkit.event.entity.EntityRegainHealthEvent;
 import org.bukkit.util.BoundingBox;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
+import org.bukkit.util.VoxelShape;
 import org.jspecify.annotations.Nullable;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.attribute.AttributeInstanceMock;
@@ -234,10 +238,37 @@ final class SightWorld extends WorldMock {
     public boolean isPassable() {
       return !getType().isSolid();
     }
+
+    @Override
+    public VoxelShape getCollisionShape() {
+      var boxes =
+          isPassable() ? List.<BoundingBox>of() : List.of(new BoundingBox(0, 0, 0, 1, 1, 1));
+      return new VoxelShape() {
+        @Override
+        public Collection<BoundingBox> getBoundingBoxes() {
+          return boxes;
+        }
+
+        @Override
+        public boolean overlaps(BoundingBox body) {
+          return boxes.stream().anyMatch(box -> box.overlaps(body));
+        }
+      };
+    }
   }
 
   /** A player who aims, sees and heals through {@link SightWorld}. */
   static final class SeeingPlayer extends PlayerMock {
+
+    // Spells batch 5
+    /** Player attributes the server always has and MockBukkit leaves out, at vanilla defaults. */
+    private static final Map<Attribute, Double> PLAYER_DEFAULTS =
+        Map.of(
+            Attribute.JUMP_STRENGTH, 0.42,
+            Attribute.ENTITY_INTERACTION_RANGE, 3.0,
+            Attribute.BLOCK_INTERACTION_RANGE, 4.5,
+            Attribute.BLOCK_BREAK_SPEED, 1.0,
+            Attribute.ATTACK_DAMAGE, 1.0);
 
     SeeingPlayer(ServerMock server, String name) {
       super(server, name, UUID.nameUUIDFromBytes(name.getBytes(UTF_8)));
@@ -247,6 +278,9 @@ final class SightWorld extends WorldMock {
       attributes.put(
           Attribute.KNOCKBACK_RESISTANCE,
           new AttributeInstanceMock(Attribute.KNOCKBACK_RESISTANCE, 0.0));
+      // Spells batch 5: and its jump, reach, mining speed and fists, at their vanilla defaults.
+      PLAYER_DEFAULTS.forEach((attribute, value) ->
+          attributes.put(attribute, new AttributeInstanceMock(attribute, value)));
     }
 
     @Override
@@ -259,6 +293,20 @@ final class SightWorld extends WorldMock {
     @Override
     public boolean hasLineOfSight(Entity other) {
       return sees(this, other);
+    }
+
+    @Override
+    public BoundingBox getBoundingBox() {
+      var feet = getLocation();
+      var scale = requireNonNull(attributes.get(Attribute.SCALE)).getValue();
+      var extent = HALF_WIDTH * scale;
+      return new BoundingBox(
+          feet.getX() - extent,
+          feet.getY(),
+          feet.getZ() - extent,
+          feet.getX() + extent,
+          feet.getY() + HEIGHT * scale,
+          feet.getZ() + extent);
     }
 
     @Override

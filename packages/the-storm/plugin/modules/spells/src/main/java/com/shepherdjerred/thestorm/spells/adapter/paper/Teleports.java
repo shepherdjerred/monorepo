@@ -17,8 +17,11 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Tag;
 import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.util.BoundingBox;
 
 /**
  * Safe teleports. A spell teleports its caster only to a safe spot (solid ground, open room for
@@ -62,17 +65,21 @@ public final class Teleports {
       return Footing.HAZARD;
     }
     var block = world.getBlockAt(pos.x(), pos.y(), pos.z());
-    var type = block.getType();
-    if (HAZARDS.contains(type)
-        || Tag.FIRE.isTagged(type)
-        || Tag.CAMPFIRES.isTagged(type)
-        || block.isLiquid()) {
+    if (hazardous(block)) {
       return Footing.HAZARD;
     }
     if (block.isPassable()) {
       return Footing.OPEN;
     }
     return block.isSolid() ? Footing.SOLID : Footing.HAZARD;
+  }
+
+  private static boolean hazardous(Block block) {
+    var type = block.getType();
+    return HAZARDS.contains(type)
+        || Tag.FIRE.isTagged(type)
+        || Tag.CAMPFIRES.isTagged(type)
+        || block.isLiquid();
   }
 
   /** Starts asynchronous loads for the chunks a safe-spot search can inspect. */
@@ -114,6 +121,70 @@ public final class Teleports {
    */
   public Result<Location, CastProblem> arrival(Player caster, Location wanted, int radius) {
     return arrival(caster, wanted, radius, spot -> true);
+  }
+
+  /**
+   * Finds an arrival that fits this traveller's body, in land its entrant may enter. The entrant is
+   * the traveller for a player and the owner for a pet.
+   */
+  public Result<Location, CastProblem> sizedArrival(
+      Player entrant, LivingEntity traveller, Location wanted, int radius) {
+    return arrival(entrant, wanted, radius, spot -> canArrive(entrant, traveller, spot));
+  }
+
+  /** Checks a particular destination again before moving its traveller. */
+  public boolean canArrive(Player entrant, LivingEntity traveller, Location spot) {
+    var world = spot.getWorld();
+    var feet = new BlockPos(spot.getBlockX(), spot.getBlockY(), spot.getBlockZ());
+    if (!SafeSpots.isSafe(probe(world), feet)
+        || guard.denial(entrant, ProtectedAction.TELEPORT_INTO, spot).isPresent()) {
+      return false;
+    }
+    var body =
+        traveller
+            .getBoundingBox()
+            .shift(spot.toVector().subtract(traveller.getLocation().toVector()));
+    return clearBody(world, body)
+        && world
+            .getNearbyEntities(
+                body, other -> other instanceof LivingEntity && !other.equals(traveller))
+            .isEmpty();
+  }
+
+  /** True when the whole body misses terrain collision shapes and hazardous cells in this world. */
+  public static boolean clearBody(World world, BoundingBox body) {
+    var minX = Location.locToBlock(body.getMinX());
+    var minZ = Location.locToBlock(body.getMinZ());
+    var maxX = Location.locToBlock(Math.nextDown(body.getMaxX()));
+    var maxZ = Location.locToBlock(Math.nextDown(body.getMaxZ()));
+    if (body.getMinY() < world.getMinHeight() || body.getMaxY() > world.getMaxHeight()) {
+      return false;
+    }
+    for (var x = minX; x <= maxX; x++) {
+      for (var z = minZ; z <= maxZ; z++) {
+        if (!world.isChunkLoaded(x >> 4, z >> 4) || columnBlocked(world, body, x, z)) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  private static boolean columnBlocked(World world, BoundingBox body, int x, int z) {
+    var minY = Location.locToBlock(body.getMinY());
+    var maxY = Location.locToBlock(Math.nextDown(body.getMaxY()));
+    // A fence or wall can reach into the body from the cell below its feet.
+    for (var y = Math.max(world.getMinHeight(), minY - 1); y <= maxY; y++) {
+      var block = world.getBlockAt(x, y, z);
+      if (block.getType().isAir()) {
+        continue;
+      }
+      if ((y >= minY && hazardous(block))
+          || block.getCollisionShape().overlaps(body.clone().shift(-x, -y, -z))) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

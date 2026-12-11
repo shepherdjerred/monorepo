@@ -623,6 +623,33 @@ world and its creatures on its own.
   to host up to a limit (Plague); `SpellState.sanctuaries()` holds
   Sanctuary's PvP-free, monster-free zones.
 
+<!-- Spells batch 5 -->
+
+- **Freezing**: `MobControl.freeze` (`ControlKind.FROZEN`) turns a mob's AI
+  and gravity off, holds it still, and cancels damage it takes or deals; the
+  gravity change carries its own marker, so a mob a crash saved frozen thaws
+  when it loads. A frozen player is locked with transient movement, jump and
+  mining modifiers plus an immune, harmless buff. The void, `/kill` and the
+  world border reach through every spell shield (`Unblockable`).
+- **Binds** (`Toolbox.binds()`, ticked every server tick): `skies()` gives a
+  player rain of their own through `setPlayerWeather`, reset on expiry, quit,
+  death, world change and shutdown; `tethers()` yanks a chained creature back
+  past its leash as the caster's blow, so a claim or PvP breaks the chain;
+  `projectiles()` holds vanilla projectiles still and lets each fly on with
+  its own velocity, gravity and acceleration, never removing or copying one,
+  with a marker for crash recovery.
+- **Damage hooks**: `Buffs.Hook` also holds `Immune`, `Harmless`,
+  `LastStand` (one lethal hit leaves the holder at a set health), `Accrue`
+  (damage taken adds up and a share bursts back when the buff runs out) and
+  `Smite` (melee hits call lightning). `BuffHooksListener` applies them;
+  bursts and bolts land through `Harm` as magic damage that never feeds a
+  tally or another bolt.
+- **Temporary leaves**: `TemporaryBlocks.placeFoliage` places leaf blocks
+  (named in a settings record's `foliageBlocks()`) `persistent=true`, and the
+  revert recognises them after the server rewrote their distance or a
+  dispenser waterlogged them (`Foliage`). Every other temporary block still
+  passes the solid, inert block rules.
+
 ## Citizens NPCs
 
 Upstream Citizens owns player bodies, skins and navigation for every scripted

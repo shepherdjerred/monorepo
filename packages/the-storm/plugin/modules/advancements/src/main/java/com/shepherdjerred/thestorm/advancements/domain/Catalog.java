@@ -275,6 +275,41 @@ public final class Catalog {
     spell(out, "plague", new Copy("Toxic", "Cast Plague.", "minecraft:rotten_flesh"));
     spell(out, "earthguard", new Copy("Iron Defense", "Cast Earthguard.", "minecraft:iron_block"));
     spell(out, "skyfall", new Copy("Fly", "Cast Skyfall.", "minecraft:elytra"));
+    // Spells batch 5
+    spell(out, "tether", new Copy("Mean Look", "Cast Tether.", "minecraft:iron_chain"));
+    spell(out, "stasis", new Copy("Imprison", "Cast Stasis.", "minecraft:clock"));
+    spell(out, "phoenix", new Copy("Endure", "Cast Phoenix.", "minecraft:ghast_tear"));
+    spell(out, "meteor", new Copy("Meteor Beam", "Cast Meteor.", "minecraft:magma_block"));
+    spell(
+        out,
+        "seismic",
+        new Copy("Earthquake", "Cast Seismic Wave.", "minecraft:cracked_stone_bricks"));
+    spell(out, "tempest", new Copy("Wildbolt Storm", "Cast Tempest.", "minecraft:breeze_rod"));
+    spell(
+        out,
+        "eyeofstorm",
+        new Copy("Bleakwind Storm", "Cast Eye of the Storm.", "minecraft:heart_of_the_sea"));
+    spell(
+        out,
+        "singularity",
+        new Copy("Black Hole Eclipse", "Cast Singularity.", "minecraft:ender_eye"));
+    spell(out, "starfall", new Copy("Draco Meteor", "Cast Starfall.", "minecraft:nether_star"));
+    spell(out, "colossus", new Copy("Growth", "Cast Colossus.", "minecraft:anvil"));
+    spell(out, "maelstrom", new Copy("Hydro Vortex", "Cast Maelstrom.", "minecraft:conduit"));
+    spell(
+        out, "timestop", new Copy("Roar of Time", "Cast Time Stop.", "minecraft:recovery_compass"));
+    spell(out, "aegis", new Copy("King's Shield", "Cast Aegis.", "minecraft:shield"));
+    spell(out, "inferno", new Copy("Inferno", "Cast Inferno.", "minecraft:blaze_rod"));
+    spell(
+        out, "avalanche", new Copy("Avalanche", "Cast Avalanche.", "minecraft:powder_snow_bucket"));
+    spell(out, "yggdrasil", new Copy("Ingrain", "Cast Yggdrasil.", "minecraft:oak_sapling"));
+    spell(out, "wyrmfire", new Copy("Dragon Breath", "Cast Wyrmfire.", "minecraft:dragon_breath"));
+    spell(out, "exodus", new Copy("Fly", "Cast Exodus.", "minecraft:end_portal_frame"));
+    spell(
+        out,
+        "deathmark",
+        new Copy("Perish Song", "Cast Death Mark.", "minecraft:wither_skeleton_skull"));
+    spell(out, "stormlord", new Copy("Bolt Strike", "Cast Stormlord.", "minecraft:mace"));
 
     root(
         out,

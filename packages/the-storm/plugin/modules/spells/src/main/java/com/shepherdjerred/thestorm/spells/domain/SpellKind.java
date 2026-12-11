@@ -107,7 +107,28 @@ public enum SpellKind {
   SOULLINK(SpellSettings.SoulLink.class),
   PLAGUE(SpellSettings.Plague.class),
   EARTHGUARD(SpellSettings.Guardian.class),
-  SKYFALL(SpellSettings.Skyfall.class);
+  SKYFALL(SpellSettings.Skyfall.class),
+  // Spells batch 5
+  TETHER(SpellSettings.Tether.class),
+  STASIS(SpellSettings.Targeted.class),
+  PHOENIX(SpellSettings.Phoenix.class),
+  TEMPEST(SpellSettings.Tempest.class),
+  EYEOFSTORM(SpellSettings.Eye.class),
+  SINGULARITY(SpellSettings.Singularity.class),
+  STARFALL(SpellSettings.Starfall.class),
+  COLOSSUS(SpellSettings.Colossus.class),
+  MAELSTROM(SpellSettings.Maelstrom.class),
+  TIMESTOP(SpellSettings.Sway.class),
+  AEGIS(SpellSettings.Aegis.class),
+  INFERNO(SpellSettings.Inferno.class),
+  AVALANCHE(SpellSettings.Avalanche.class),
+  YGGDRASIL(SpellSettings.Yggdrasil.class),
+  WYRMFIRE(SpellSettings.Wyrmfire.class),
+  EXODUS(SpellSettings.Exodus.class),
+  DEATHMARK(SpellSettings.DeathMark.class),
+  STORMLORD(SpellSettings.Stormlord.class),
+  METEOR(SpellSettings.Meteor.class),
+  SEISMIC(SpellSettings.Seismic.class);
 
   private final Class<? extends SpellSettings> settingsType;
 

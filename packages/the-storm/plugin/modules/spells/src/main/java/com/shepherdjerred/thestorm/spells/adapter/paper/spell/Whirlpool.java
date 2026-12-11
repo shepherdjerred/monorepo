@@ -40,7 +40,7 @@ final class Whirlpool implements Spell {
   @Override
   public Result<Effect, CastProblem> prepare(Player caster) {
     return Sights.point(tools, caster, settings.range())
-        .flatMap(this::water)
+        .flatMap(point -> water(point, settings.radius()))
         .map(centre ->
             () -> {
               tools
@@ -59,10 +59,10 @@ final class Whirlpool implements Spell {
             });
   }
 
-  /** The water nearest {@code point}, within the whirlpool's radius. */
-  private Result<Location, CastProblem> water(Location point) {
+  /** The water nearest {@code point}, within {@code reach} (also Maelstrom's). */
+  static Result<Location, CastProblem> water(Location point, double reach) {
     var world = point.getWorld();
-    var radius = (int) Math.floor(settings.radius());
+    var radius = (int) Math.floor(reach);
     return Aim.blocks(world, Shapes.ball(Aim.pos(point.getBlock()), radius)).stream()
         .filter(block -> block.getType() == Material.WATER)
         .min(Comparator.comparingDouble(block -> block.getLocation().distanceSquared(point)))

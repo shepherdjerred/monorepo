@@ -90,6 +90,61 @@ public final class Buffs {
         }
       }
     }
+
+    // Spells batch 5
+
+    /** The holder takes no damage at all (Aegis, a frozen player in Stasis). */
+    record Immune() implements Hook {}
+
+    /** The holder's hits deal no damage (a frozen player in Stasis). */
+    record Harmless() implements Hook {}
+
+    /**
+     * Once, a hit that would kill the holder leaves them at {@code health} instead, burning for
+     * {@code fireTicks} with fire resistance for {@code fireResistanceTicks} (Phoenix). The buff is
+     * used up by the rescue.
+     */
+    record LastStand(double health, int fireTicks, int fireResistanceTicks) implements Hook {
+      public LastStand {
+        if (!(health > 0) || fireTicks < 0 || fireResistanceTicks < 0) {
+          throw new IllegalArgumentException("a last stand needs health to leave: " + health);
+        }
+      }
+    }
+
+    /**
+     * The damage the holder takes adds up in {@code tally}; when the buff runs out, {@code share}
+     * of the tally (at most {@code maxBurst}) lands on the holder again as its caster's blow (Death
+     * Mark).
+     */
+    record Accrue(double share, double maxBurst, double tally) implements Hook {
+      public Accrue {
+        if (!(share > 0 && share <= 1) || !(maxBurst > 0) || !(tally >= 0)) {
+          throw new IllegalArgumentException("an accrual needs a share in (0, 1]: " + share);
+        }
+      }
+
+      /** This accrual with {@code damage} more taken. */
+      public Accrue plus(double damage) {
+        return new Accrue(share, maxBurst, tally + damage);
+      }
+
+      /** What the burst deals. */
+      public double burst() {
+        return Math.min(maxBurst, share * tally);
+      }
+    }
+
+    /**
+     * The holder's melee hits call lightning down on their victim for {@code damage} (Stormlord).
+     */
+    record Smite(double damage) implements Hook {
+      public Smite {
+        if (!(damage > 0)) {
+          throw new IllegalArgumentException("a smite needs damage: " + damage);
+        }
+      }
+    }
   }
 
   /**
@@ -300,5 +355,108 @@ public final class Buffs {
         .filter(type::isInstance)
         .map(type::cast)
         .toList();
+  }
+
+  // Spells batch 5
+
+  /**
+   * A last stand that saves its holder from one hit.
+   *
+   * @param buff the buff the rescue uses up; {@link #spend} it once the hit is averted
+   * @param stand what the holder is left with
+   */
+  public record Rescue(Buff buff, Hook.LastStand stand) {}
+
+  /**
+   * What an accruing buff does when it runs out: {@code caster} hurts {@code target} for {@code
+   * damage}.
+   */
+  public record Burst(UUID caster, UUID target, String spell, double damage) {}
+
+  /** A lightning strike {@code caster}'s buff calls on the holder's melee victim. */
+  public record Bolt(UUID caster, String spell, double damage) {}
+
+  /** True while {@code holder} takes no damage. */
+  public boolean immune(UUID holder, Instant now) {
+    return !hooks(active(holder, now), Hook.Immune.class).isEmpty();
+  }
+
+  /** True while {@code attacker}'s hits deal no damage. */
+  public boolean harmless(UUID attacker, Instant now) {
+    return !hooks(active(attacker, now), Hook.Harmless.class).isEmpty();
+  }
+
+  /**
+   * The last stand that saves {@code holder} from a hit dealing {@code damage} (after armour and
+   * every other change) while they have {@code health} (with absorption) left, or empty when the
+   * hit is not lethal or no last stand runs. Nothing is used up until {@link #spend}.
+   */
+  public Optional<Rescue> lastStand(UUID holder, double damage, double health, Instant now) {
+    if (damage < health) {
+      return Optional.empty();
+    }
+    for (var buff : active(holder, now)) {
+      for (var hook : buff.hooks()) {
+        if (hook instanceof Hook.LastStand stand) {
+          return Optional.of(new Rescue(buff, stand));
+        }
+      }
+    }
+    return Optional.empty();
+  }
+
+  /** Removes {@code buff}, unless a later cast has already replaced it. */
+  public void spend(Buff buff) {
+    buffs.remove(new Key(buff.holder(), buff.spell()), buff);
+  }
+
+  /** Adds {@code damage} the holder took to every accruing buff they carry at {@code now}. */
+  public void accrue(UUID holder, double damage, Instant now) {
+    if (!(damage > 0)) {
+      return;
+    }
+    for (var buff : active(holder, now)) {
+      if (buff.hooks().stream().noneMatch(Hook.Accrue.class::isInstance)) {
+        continue;
+      }
+      var hooks =
+          buff.hooks().stream()
+              .map(hook -> hook instanceof Hook.Accrue accrue ? accrue.plus(damage) : hook)
+              .toList();
+      grant(new Buff(buff.holder(), buff.caster(), buff.spell(), hooks, buff.until()));
+    }
+  }
+
+  /**
+   * The bursts {@code ended} buffs owe: one for each accrual that took any damage. Pass only the
+   * buffs that ran out ({@link #expire}); a holder who died or left owes nothing. The burst lands
+   * after its buff is gone, so it never adds to a tally.
+   */
+  public static List<Burst> bursts(List<Buff> ended) {
+    var bursts = new ArrayList<Burst>();
+    for (var buff : ended) {
+      for (var hook : buff.hooks()) {
+        if (hook instanceof Hook.Accrue accrue && accrue.burst() > 0) {
+          bursts.add(new Burst(buff.caster(), buff.holder(), buff.spell(), accrue.burst()));
+        }
+      }
+    }
+    return bursts;
+  }
+
+  /**
+   * The lightning {@code attacker}'s buffs call on their melee victim. The adapter asks only for
+   * melee hits that are not reactions, and lands each bolt as magic damage, which never asks again.
+   */
+  public List<Bolt> smites(UUID attacker, Instant now) {
+    var bolts = new ArrayList<Bolt>();
+    for (var buff : active(attacker, now)) {
+      for (var hook : buff.hooks()) {
+        if (hook instanceof Hook.Smite(var damage)) {
+          bolts.add(new Bolt(buff.caster(), buff.spell(), damage));
+        }
+      }
+    }
+    return bolts;
   }
 }

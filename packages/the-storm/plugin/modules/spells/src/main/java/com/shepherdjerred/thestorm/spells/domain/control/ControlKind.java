@@ -10,7 +10,13 @@ public enum ControlKind {
   /** Fear: the mob runs away from the caster and may not pick a target. */
   FLEE,
   /** Charm: the mob attacks other hostile mobs and never targets its caster. */
-  CHARM;
+  CHARM,
+  // Spells batch 5
+  /**
+   * Stasis and Time Stop: the mob is held in place with its AI and gravity off; it may not target,
+   * attack or be hurt until the timer ends.
+   */
+  FROZEN;
 
   /**
    * True when a controlled mob may not take {@code isCaster ? its caster : another creature} as its
@@ -18,7 +24,7 @@ public enum ControlKind {
    */
   public boolean refusesTarget(boolean isCaster) {
     return switch (this) {
-      case CALM, FLEE -> true;
+      case CALM, FLEE, FROZEN -> true;
       case CHARM -> isCaster;
     };
   }
@@ -30,11 +36,21 @@ public enum ControlKind {
 
   /** True when a controlled creeper may not ignite. */
   public boolean stopsFuse() {
-    return this == CALM || this == FLEE;
+    return this == CALM || this == FLEE || this == FROZEN;
   }
 
   /** True when the control turns the mob's AI off, which a crash could leave persisted. */
   public boolean pausesAi() {
-    return this == CALM;
+    return this == CALM || this == FROZEN;
+  }
+
+  // Spells batch 5
+
+  /**
+   * True when the control also turns the mob's gravity off, holds it still and makes it immune to
+   * damage and harmless; the server saves the gravity change too, so it carries its own marker.
+   */
+  public boolean holdsStill() {
+    return this == FROZEN;
   }
 }

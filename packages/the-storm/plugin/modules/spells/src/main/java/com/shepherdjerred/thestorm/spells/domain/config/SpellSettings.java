@@ -877,4 +877,344 @@ public sealed interface SpellSettings {
       Checks.between("glideSeconds", glideSeconds, 1, 60);
     }
   }
+
+  // Spells batch 5
+
+  /**
+   * Leaf block names the spell places as temporary foliage, by field name. The adapter checks each
+   * is a leaf block; it is placed persistent, so it never decays (Yggdrasil's canopy).
+   */
+  default Map<String, String> foliageBlocks() {
+    return Map.of();
+  }
+
+  /**
+   * Tether: the creature in sight is chained where it stands for {@code durationSeconds}; past
+   * {@code leash} blocks it is yanked back at up to {@code strength} blocks per tick.
+   */
+  public record Tether(double range, int durationSeconds, double leash, double strength)
+      implements SpellSettings {
+    public Tether {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("durationSeconds", durationSeconds, 1, 30);
+      Checks.between("leash", leash, 1, 16);
+      Checks.between("strength", strength, 0.1, 2);
+    }
+  }
+
+  /**
+   * Phoenix: for {@code durationSeconds}, the next hit that would kill the caster leaves them at
+   * {@code health} instead, burning for {@code fireSeconds} with fire resistance for {@code
+   * fireResistanceSeconds}.
+   */
+  public record Phoenix(
+      int durationSeconds, double health, int fireSeconds, int fireResistanceSeconds)
+      implements SpellSettings {
+    public Phoenix {
+      Checks.between("durationSeconds", durationSeconds, 1, Checks.MAX_SECONDS);
+      Checks.between("health", health, 1, 20);
+      Checks.between("fireSeconds", fireSeconds, 0, 15);
+      Checks.between("fireResistanceSeconds", fireResistanceSeconds, 1, 60);
+    }
+  }
+
+  /**
+   * Tempest: a storm follows the caster for {@code durationSeconds}; every {@code everySeconds}
+   * lightning hits a hostile within {@code radius} for {@code damage}.
+   */
+  public record Tempest(double radius, int durationSeconds, int everySeconds, double damage)
+      implements SpellSettings {
+    public Tempest {
+      Checks.between("radius", radius, 1, 16);
+      Checks.between("durationSeconds", durationSeconds, 1, 60);
+      Checks.between("everySeconds", everySeconds, 1, 10);
+      Checks.between("damage", damage, 0.5, 20);
+    }
+  }
+
+  /**
+   * Eye of the Storm: for {@code durationSeconds}, allies within {@code radius} of where it was
+   * cast regenerate and resist damage at {@code amplifier}, while the gale hurts every other
+   * creature inside for {@code damage} and throws it outward at {@code push} blocks per tick.
+   */
+  public record Eye(double radius, int durationSeconds, int amplifier, double damage, double push)
+      implements SpellSettings {
+    public Eye {
+      Checks.between("radius", radius, 2, 16);
+      Checks.between("durationSeconds", durationSeconds, 1, 60);
+      Checks.between("amplifier", amplifier, 0, 2);
+      Checks.between("damage", damage, 0, 10);
+      Checks.between("push", push, 0.1, 3);
+    }
+  }
+
+  /**
+   * Singularity: a point where the caster looks pulls in everything within {@code radius} at {@code
+   * pull} blocks per tick for {@code durationSeconds}, crushing for up to {@code crush} a second
+   * near its centre, then implodes for up to {@code implosion} and throws everything out at {@code
+   * shockwave} blocks per tick.
+   */
+  public record Singularity(
+      double range,
+      double radius,
+      int durationSeconds,
+      double pull,
+      double crush,
+      double implosion,
+      double shockwave)
+      implements SpellSettings {
+    public Singularity {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("radius", radius, 2, 16);
+      Checks.between("durationSeconds", durationSeconds, 1, 15);
+      Checks.between("pull", pull, 0.05, 1);
+      Checks.between("crush", crush, 0, 10);
+      Checks.between("implosion", implosion, 0, 30);
+      Checks.between("shockwave", shockwave, 0, 3);
+    }
+  }
+
+  /**
+   * Starfall: {@code stars} stars fall one after another on random creatures the caster may harm
+   * within {@code radius} of where they look, each dealing {@code damage}.
+   */
+  public record Starfall(double range, double radius, int stars, double damage)
+      implements SpellSettings {
+    public Starfall {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("radius", radius, 2, 16);
+      Checks.between("stars", stars, 1, 24);
+      Checks.between("damage", damage, 0.5, 20);
+    }
+  }
+
+  /**
+   * Colossus: for {@code durationSeconds} the caster grows to {@code scale} times their size,
+   * reaches {@code reach} blocks further, hits for {@code damage} more and moves {@code slowdown}
+   * (a fraction) slower.
+   */
+  public record Colossus(
+      int durationSeconds, double scale, double reach, double damage, double slowdown)
+      implements SpellSettings {
+    public Colossus {
+      Checks.between("durationSeconds", durationSeconds, 1, 60);
+      Checks.between("scale", scale, 1.1, 3);
+      Checks.between("reach", reach, 0, 6);
+      Checks.between("damage", damage, 0, 20);
+      Checks.between("slowdown", slowdown, 0, 0.8);
+    }
+  }
+
+  /**
+   * Maelstrom: water near where the caster looks spins for {@code durationSeconds}, dragging every
+   * swimmer within {@code radius} around, in and under at {@code strength} blocks per tick, and
+   * each second hurting it for {@code damage} and draining {@code airTicks} of its air.
+   */
+  public record Maelstrom(
+      double range,
+      double radius,
+      int durationSeconds,
+      double strength,
+      double damage,
+      int airTicks)
+      implements SpellSettings {
+    public Maelstrom {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("radius", radius, 2, 16);
+      Checks.between("durationSeconds", durationSeconds, 1, 30);
+      Checks.between("strength", strength, 0.05, 2);
+      Checks.between("damage", damage, 0, 10);
+      Checks.between("airTicks", airTicks, 0, 300);
+    }
+  }
+
+  /**
+   * Aegis: the caster and allies within {@code radius} take no damage for {@code durationSeconds};
+   * the caster is slowed at {@code slownessAmplifier} meanwhile.
+   */
+  public record Aegis(double radius, int durationSeconds, int slownessAmplifier)
+      implements SpellSettings {
+    public Aegis {
+      Checks.between("radius", radius, 1, 16);
+      Checks.between("durationSeconds", durationSeconds, 1, 30);
+      Checks.between("slownessAmplifier", slownessAmplifier, 0, 4);
+    }
+  }
+
+  /**
+   * Inferno: a ring of temporary {@code material} at {@code radius} around the caster for {@code
+   * durationSeconds}; every creature crossing it burns for {@code fireSeconds}.
+   */
+  public record Inferno(int radius, int durationSeconds, int fireSeconds, String material)
+      implements SpellSettings {
+    public Inferno {
+      Checks.between("radius", radius, 2, 12);
+      Checks.between("durationSeconds", durationSeconds, 1, 60);
+      Checks.between("fireSeconds", fireSeconds, 1, 15);
+      Checks.upperName("material", material);
+    }
+
+    @Override
+    public Map<String, String> placedBlocks() {
+      return Map.of("material", material);
+    }
+  }
+
+  /**
+   * Avalanche: a wall of snow rolls {@code range} blocks out in front of the caster; each creature
+   * it buries takes {@code damage}, is slowed at {@code amplifier} for {@code slownessSeconds},
+   * freezes for {@code freezeSeconds} and is trapped in temporary {@code material} for {@code
+   * trapSeconds}.
+   */
+  public record Avalanche(
+      double range,
+      double damage,
+      int slownessSeconds,
+      int amplifier,
+      int freezeSeconds,
+      int trapSeconds,
+      String material)
+      implements SpellSettings {
+    public Avalanche {
+      Checks.between("range", range, 2, 24);
+      Checks.between("damage", damage, 0, 20);
+      Checks.between("slownessSeconds", slownessSeconds, 1, 30);
+      Checks.between("amplifier", amplifier, 0, 4);
+      Checks.between("freezeSeconds", freezeSeconds, 0, 30);
+      Checks.between("trapSeconds", trapSeconds, 1, 30);
+      Checks.passable("material", material);
+    }
+
+    @Override
+    public Map<String, String> passableBlocks() {
+      return Map.of("material", material);
+    }
+  }
+
+  /**
+   * Yggdrasil: a temporary tree of {@code log} and never-decaying {@code leaves} grows on the block
+   * in sight for {@code durationSeconds}, its trunk {@code trunkHeight} tall under a canopy of
+   * {@code canopyRadius}. Each second, allies within {@code shadeRadius} of its trunk regenerate at
+   * {@code amplifier} and other creatures there are rooted for {@code rootSeconds}.
+   */
+  public record Yggdrasil(
+      double range,
+      int durationSeconds,
+      int trunkHeight,
+      int canopyRadius,
+      double shadeRadius,
+      int amplifier,
+      int rootSeconds,
+      String log,
+      String leaves)
+      implements SpellSettings {
+    public Yggdrasil {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("durationSeconds", durationSeconds, 1, 60);
+      Checks.between("trunkHeight", trunkHeight, 3, 10);
+      Checks.between("canopyRadius", canopyRadius, 1, 4);
+      Checks.between("shadeRadius", shadeRadius, 1, 12);
+      Checks.between("amplifier", amplifier, 0, 2);
+      Checks.between("rootSeconds", rootSeconds, 1, 10);
+      Checks.upperName("log", log);
+      Checks.leaves("leaves", leaves);
+    }
+
+    @Override
+    public Map<String, String> placedBlocks() {
+      return Map.of("log", log);
+    }
+
+    @Override
+    public Map<String, String> foliageBlocks() {
+      return Map.of("leaves", leaves);
+    }
+  }
+
+  /**
+   * Wyrmfire: a cloud of dragon's breath {@code radius} wide fills the space in front of the
+   * caster, out to {@code range}, for {@code durationSeconds}, hurting every creature inside for
+   * {@code damage} a second.
+   */
+  public record Wyrmfire(double range, double radius, int durationSeconds, double damage)
+      implements SpellSettings {
+    public Wyrmfire {
+      Checks.between("range", range, 2, 16);
+      Checks.between("radius", radius, 1, 8);
+      Checks.between("durationSeconds", durationSeconds, 1, 30);
+      Checks.between("damage", damage, 0.5, 20);
+    }
+  }
+
+  /**
+   * Exodus: the caster and every ally within {@code radius} go to the caster's Mark, each landing
+   * on a safe spot within {@code searchRadius} of it.
+   */
+  public record Exodus(double radius, int searchRadius) implements SpellSettings {
+    public Exodus {
+      Checks.between("radius", radius, 1, 16);
+      Checks.between("searchRadius", searchRadius, 0, 8);
+    }
+  }
+
+  /**
+   * Death Mark: the creature in sight is marked for {@code durationSeconds}; then {@code share} of
+   * the damage it took meanwhile, at most {@code maxBurst}, lands on it again.
+   */
+  public record DeathMark(double range, int durationSeconds, double share, double maxBurst)
+      implements SpellSettings {
+    public DeathMark {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("durationSeconds", durationSeconds, 1, 30);
+      Checks.between("share", share, 0.05, 1);
+      Checks.between("maxBurst", maxBurst, 1, 60);
+    }
+  }
+
+  /**
+   * Stormlord: for {@code durationSeconds} the caster has speed at {@code speedAmplifier}, falls
+   * slowly, walks under their own rain, and each of their melee hits calls lightning for {@code
+   * boltDamage}; Storm Call is ready again at once.
+   */
+  public record Stormlord(int durationSeconds, int speedAmplifier, double boltDamage)
+      implements SpellSettings {
+    public Stormlord {
+      Checks.between("durationSeconds", durationSeconds, 1, 60);
+      Checks.between("speedAmplifier", speedAmplifier, 0, 3);
+      Checks.between("boltDamage", boltDamage, 0.5, 20);
+    }
+  }
+
+  /**
+   * Meteor: a ring marks where the caster looks; {@code telegraphSeconds} later a meteor lands
+   * there, dealing up to {@code damage} (less further out, to nothing past {@code radius}) and
+   * burning for {@code fireSeconds}.
+   */
+  public record Meteor(
+      double range, double radius, double damage, int fireSeconds, int telegraphSeconds)
+      implements SpellSettings {
+    public Meteor {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("radius", radius, 1, 10);
+      Checks.between("damage", damage, 0.5, 30);
+      Checks.between("fireSeconds", fireSeconds, 0, 15);
+      Checks.between("telegraphSeconds", telegraphSeconds, 1, 5);
+    }
+  }
+
+  /**
+   * Seismic Wave: {@code waves} shockwaves roll out from the caster to {@code radius}, each hurting
+   * the creatures it crosses for {@code damage} and throwing them up at {@code lift} and out at
+   * {@code push} blocks per tick.
+   */
+  public record Seismic(double radius, int waves, double damage, double lift, double push)
+      implements SpellSettings {
+    public Seismic {
+      Checks.between("radius", radius, 2, 16);
+      Checks.between("waves", waves, 1, 6);
+      Checks.between("damage", damage, 0, 20);
+      Checks.between("lift", lift, 0, 2);
+      Checks.between("push", push, 0, 3);
+    }
+  }
 }

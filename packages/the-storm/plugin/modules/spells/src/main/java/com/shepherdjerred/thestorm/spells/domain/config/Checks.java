@@ -55,4 +55,14 @@ final class Checks {
           field + " must be one of " + new TreeSet<>(PassableBlocks.allowed()) + ": " + value);
     }
   }
+
+  // Spells batch 5
+
+  /** A leaf block name, for temporary foliage; the adapter checks it is a real leaf block. */
+  static void leaves(String field, String value) {
+    upperName(field, value);
+    if (!value.endsWith("_LEAVES")) {
+      throw new IllegalArgumentException(field + " must be a leaf block: " + value);
+    }
+  }
 }

@@ -39,3 +39,14 @@ Behaviour MockBukkit cannot exercise. The e2e suite (`packages/the-storm/tests/e
 26. Sanctuary: two players inside cannot hit each other by hand, arrow or spell, and a creeper inside does not ignite.
 27. Rift: the caster and a town member cross both ways, a stranger does not, and a crossing into a claim the traveller may not enter is refused.
 28. Glacier, Vortex and Plague over a claim border: ice forms only where the caster may build and melts back on time, and the tornado and rot leave a PvP-off claim's players and animals alone.
+
+<!-- Spells batch 5 -->
+
+29. Stasis on a skeleton and a creeper: neither moves, shoots nor swells for its duration, a sword hit does nothing, and both resume afterwards. `kill -9` while one is frozen: after restart it loads with AI and gravity.
+30. Time Stop beside a skeleton firing: its arrows hang in the air, then fly on along their old path; a ghast's fireball does the same, and arrows stuck in a wall are untouched. `kill -9` while an arrow hangs: after restart it falls and flies.
+31. Tempest and Stormlord: only the caster sees rain, which stops when the spell ends, on quit, death and world change; lightning is visual only and sets no block alight. Stormlord's melee hits call one bolt each, and Storm Call's overlay clears at once.
+32. Phoenix: a fatal fall, lava or mob hit leaves the caster at four hearts, burning with fire resistance and no totem used; the next fatal hit kills. The void and `/kill` still kill.
+33. Aegis in a PvP fight: shielded allies take no damage from swords, arrows or lava for its duration; Death Mark bursts once for its share and never echoes again.
+34. Yggdrasil: the canopy never decays, a water bucket cannot waterlog it, it reverts on time after the server changed its leaves' distance, and `kill -9` while it stands leaves bare ground after restart. Inferno's magma and Avalanche's powder snow revert the same way.
+35. Exodus with a town member and a tamed wolf near the caster: all three arrive at the Mark; a member who may not enter the Mark's claim stays behind, and a Mark in a sealed world is refused.
+36. Colossus under a low roof is refused; in the open the caster grows, reaches and hits further, and is back to size after it ends or a `kill -9` and rejoin.

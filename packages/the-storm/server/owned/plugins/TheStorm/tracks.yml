@@ -100,6 +100,8 @@ tracks:
       - title: Archmage
         unlocks:
           - Cast tier V spells, the strongest storm magic.
+          # ---- Spells batch 5
+          - Headline ultimates include Time Stop, Exodus and Stormlord.
   governor:
     displayName: Governor
     color: "#4A7FD9"

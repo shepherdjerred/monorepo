@@ -149,7 +149,7 @@ final class BuffListener implements Listener {
   }
 
   /** A melee blow: struck in person by a creature, not shot, cast or thrown. */
-  private static boolean melee(EntityDamageEvent event) {
+  static boolean melee(EntityDamageEvent event) {
     var cause = event.getCause();
     return event instanceof EntityDamageByEntityEvent byEntity
         && (byEntity.getDamager() instanceof LivingEntity)

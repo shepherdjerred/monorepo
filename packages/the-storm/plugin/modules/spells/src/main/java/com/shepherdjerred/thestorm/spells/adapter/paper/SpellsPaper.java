@@ -106,6 +106,8 @@ public final class SpellsPaper {
                 summons,
                 () -> context.services().find(ArenaSessions.class),
                 say));
+    // Spells batch 5
+    var binds = new Spellbinds(lastingParts);
     var tools =
         new Toolbox(
             targets,
@@ -131,7 +133,9 @@ public final class SpellsPaper {
             lasting,
             // Spells batch 4
             summons,
-            flight);
+            flight,
+            // Spells batch 5
+            binds);
     var items = new SpellItems(context.plugin(), config);
     var flow =
         new CastFlow(
@@ -175,8 +179,12 @@ public final class SpellsPaper {
     plugins.registerEvents(flight, context.plugin());
     plugins.registerEvents(new DeflectListener(lastingParts), context.plugin());
     plugins.registerEvents(new SanctuaryListener(lastingParts, summons), context.plugin());
+    // Spells batch 5
+    binds.listeners().forEach(listener -> plugins.registerEvents(listener, context.plugin()));
+    plugins.registerEvents(new BuffHooksListener(lastingParts), context.plugin());
+    var bindsTicker = context.scheduler().repeatOnMainThread(SERVER_TICK, SERVER_TICK, binds::tick);
     load(store, tools, async);
-    return new SpellsPaper(tools, items, List.of(repeating, lastingTicker));
+    return new SpellsPaper(tools, items, List.of(repeating, lastingTicker, bindsTicker));
   }
 
   /** Reserves leftover blocks, then loads Marks and binds before casting opens. */
@@ -241,8 +249,9 @@ public final class SpellsPaper {
 
   /**
    * Stops the tickers, removes spell projectiles, restores controlled mobs, ends every lasting
-   * spell (removing its modifiers), lands everyone a spell holds aloft, removes every summon,
-   * reverts every temporary block and resets shifted skies.
+   * spell (removing its modifiers), lands everyone a spell holds aloft, removes every summon, lets
+   * held projectiles fly on, drops tethers, clears personal storms, reverts every temporary block
+   * and resets shifted skies.
    */
   public void stop() {
     tickers.forEach(Cancellable::cancel);
@@ -254,6 +263,8 @@ public final class SpellsPaper {
     // Spells batch 4
     tools.flight().endAll();
     tools.summons().removeAll();
+    // Spells batch 5
+    tools.binds().endAll();
     blocks.revertAll();
     for (var player : state.timeShifts().keys()) {
       var online = server.getPlayer(player);

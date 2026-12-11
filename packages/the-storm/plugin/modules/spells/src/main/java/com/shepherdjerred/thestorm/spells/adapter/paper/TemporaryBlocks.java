@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.core.world.BlockChanges;
 import com.shepherdjerred.thestorm.spells.app.SpellStore;
 import com.shepherdjerred.thestorm.spells.domain.temporary.BlockFacts;
 import com.shepherdjerred.thestorm.spells.domain.temporary.BlockKey;
+import com.shepherdjerred.thestorm.spells.domain.temporary.Foliage;
 import com.shepherdjerred.thestorm.spells.domain.temporary.PassableBlocks;
 import com.shepherdjerred.thestorm.spells.domain.temporary.Replaceability;
 import com.shepherdjerred.thestorm.spells.domain.temporary.RevertRule;
@@ -451,7 +452,10 @@ public final class TemporaryBlocks {
 
   private boolean revert(TemporaryBlock record, Block current) {
     var action =
-        RevertRule.decide(record, current.getBlockData().getAsString(), current.getType().isAir());
+        RevertRule.decide(
+            record,
+            Foliage.settle(record.placed(), current.getBlockData().getAsString()),
+            current.getType().isAir());
     if (action == RevertRule.Action.RESTORE) {
       if (protection.isPreserved(current.getLocation())) return false;
       changes.set(
@@ -503,5 +507,24 @@ public final class TemporaryBlocks {
       throw new IllegalArgumentException(placed.getMaterial() + " is not a passable block");
     }
     place(records(blocks, placed, duration), guard, Footprint.PASSABLE);
+  }
+
+  // Spells batch 5
+
+  /**
+   * {@link #place(List, BlockData, Duration, GuardedPlacement)} for leaves (Yggdrasil's canopy),
+   * the one block that is not inert: {@code leaves} must be placed {@code persistent=true}, so it
+   * never decays, and the revert takes it down even after the server has rewritten its distance or
+   * a dispenser has waterlogged it ({@link Foliage}). Otherwise exactly a solid temporary block:
+   * never where a creature stands, recorded first, reverted on time and after a crash.
+   *
+   * @throws IllegalArgumentException when {@code leaves} is not a persistent leaf block
+   */
+  public void placeFoliage(
+      List<Block> blocks, BlockData leaves, Duration duration, GuardedPlacement guard) {
+    if (!Foliage.persistentLeaves(leaves.getAsString())) {
+      throw new IllegalArgumentException(leaves.getAsString() + " is not a persistent leaf");
+    }
+    place(records(blocks, leaves, duration), guard, Footprint.SOLID);
   }
 }

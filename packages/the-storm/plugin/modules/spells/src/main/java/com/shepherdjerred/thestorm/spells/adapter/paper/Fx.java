@@ -78,4 +78,23 @@ public final class Fx {
       centre.getWorld().spawnParticle(particle, point, 1, 0, 0, 0, 0);
     }
   }
+
+  // Spells batch 5
+
+  /**
+   * A line of the spell's particles from {@code from} to {@code to}, one every half block, sent to
+   * players far beyond the usual particle range (a falling star seen across the valley). Use it for
+   * a few lines per cast at most.
+   */
+  public void beam(SpellKind kind, Location from, Location to) {
+    var particle = of(kind).particle();
+    var delta = to.toVector().subtract(from.toVector());
+    var steps = Math.max(1, (int) Math.ceil(delta.length() * 2));
+    var step = delta.multiply(1.0 / steps);
+    var point = from.clone();
+    for (var index = 0; index <= steps; index++) {
+      point.getWorld().spawnParticle(particle, point, 2, 0.05, 0.05, 0.05, 0, null, true);
+      point.add(step);
+    }
+  }
 }

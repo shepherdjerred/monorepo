@@ -109,3 +109,32 @@ Allies are you, members of your town and creatures you have tamed.
 Spell summons (copies, turrets, bees and golems) drop nothing and vanish when their time is up or you leave.
 
 See [Spells](/progression/spells/) for focus and scroll use.
+
+<!-- Spells batch 5 -->
+
+## Showpiece spells
+
+The strongest spells reach Spellcaster IV and V. Their effects are temporary, and none breaks blocks or starts fires.
+
+| Tier | ID            | Effect                                                                                          |
+| ---- | ------------- | ----------------------------------------------------------------------------------------------- |
+| II   | `tether`      | Chain a target where it stands; stray too far and it is yanked back.                            |
+| IV   | `stasis`      | Freeze a target in time: it cannot move, attack or be hurt.                                     |
+| IV   | `phoenix`     | Survive the next killing blow within ten minutes, left burning at four hearts.                  |
+| IV   | `meteor`      | Call a meteor onto a marked spot that damages and burns everything nearby.                      |
+| IV   | `seismic`     | Send three shockwaves outward that damage and toss targets.                                     |
+| V    | `tempest`     | A personal storm follows you and strikes nearby monsters with lightning.                        |
+| V    | `eyeofstorm`  | Heal and protect allies in a calm eye while gales throw others out.                             |
+| V    | `singularity` | Open a black hole that drags targets in, crushes them, then bursts.                             |
+| V    | `starfall`    | Rain falling stars on monsters around where you look.                                           |
+| V    | `colossus`    | Grow to twice your size, with more reach and damage but slower steps.                           |
+| V    | `maelstrom`   | Spin a huge whirlpool that drags swimmers under and batters them.                               |
+| V    | `timestop`    | Freeze nearby monsters and projectiles in mid-air; you and allies move freely.                  |
+| V    | `aegis`       | Make you and nearby allies immune to damage for a few seconds; you are slowed.                  |
+| V    | `inferno`     | Raise a ring of temporary magma and flame that burns whatever crosses it.                       |
+| V    | `avalanche`   | Roll a wall of snow ahead of you that damages, slows and traps in powder snow.                  |
+| V    | `yggdrasil`   | Grow a great temporary tree whose shade heals allies and roots enemies.                         |
+| V    | `wyrmfire`    | Breathe a cloud of dragon's breath that harms targets inside.                                   |
+| V    | `exodus`      | Teleport you and nearby allies to your Mark; refused in worlds closed to magic.                 |
+| V    | `deathmark`   | Mark a target; when the mark bursts it takes a share of the damage it took again.               |
+| V    | `stormlord`   | Become the storm: speed, slow falling, your own rain, lightning on every hit, Storm Call ready. |

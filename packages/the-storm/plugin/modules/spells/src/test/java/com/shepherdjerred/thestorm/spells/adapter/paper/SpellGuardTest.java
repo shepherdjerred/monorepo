@@ -14,6 +14,7 @@ import com.shepherdjerred.thestorm.spells.app.SpellScrolls;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
 import com.shepherdjerred.thestorm.spells.domain.Waypoint;
 import com.shepherdjerred.thestorm.spells.domain.cast.CastMode;
+import com.shepherdjerred.thestorm.spells.domain.cast.CooldownKey;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellSettings;
 import com.shepherdjerred.thestorm.tracks.app.Track;
 import java.time.Duration;
@@ -28,9 +29,11 @@ import java.util.random.RandomGenerator;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.attribute.Attribute;
 import org.bukkit.block.data.Ageable;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Snowball;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -161,7 +164,9 @@ final class SpellGuardTest {
                 state,
                 summons,
                 Optional::empty,
-                new Say(harness.config.label()))));
+                new Say(harness.config.label()))),
+        // Spells batch 5
+        new Spellbinds(parts));
   }
 
   /** What the server does for magic damage, which MockBukkit cannot deal from a source itself. */
@@ -305,6 +310,53 @@ final class SpellGuardTest {
         .isEqualTo(!REFUSED_IN_THE_SCENE.containsKey(kind));
   }
 
+  @EnumSource(
+      value = SpellKind.class,
+      names = {"INFERNO", "YGGDRASIL"})
+  @ParameterizedTest
+  void delayedConstructionRefundsWhenBuildAccessWasRevoked(SpellKind kind) {
+    var scene = scene(CLAIM);
+    var before = blocks(CLAIM);
+    harness.protection.residents.add(scene.caster().getUniqueId());
+    store.gate = new CompletableFuture<>();
+    assertThat(cast(scene, kind)).isTrue();
+    assertThat(harness.recordedChanges).isEmpty();
+
+    harness.protection.residents.remove(scene.caster().getUniqueId());
+    store.gate.complete(true);
+
+    assertThat(blocks(CLAIM)).isEqualTo(before);
+    assertThat(harness.recordedChanges).isEmpty();
+    assertThat(store.rows).isEmpty();
+    assertThat(
+            state
+                .cooldowns()
+                .remaining(
+                    new CooldownKey(scene.caster().getUniqueId(), kind.id()),
+                    harness.clock.instant()))
+        .isZero();
+  }
+
+  @Test
+  void colossusRefusesWhenItsGrowingBodyWouldIntersectAnAdjacentWall() {
+    var scene = scene(WILDERNESS);
+    var feet = scene.caster().getLocation().getBlock();
+    feet.getRelative(0, 0, 1).setType(Material.STONE);
+
+    assertThat(cast(scene, SpellKind.COLOSSUS)).isFalse();
+  }
+
+  @Test
+  void timeStopRefusesWhenOnlyTheCastersOwnShotCanBeSeen() {
+    var scene = scene(CLAIM);
+    var caster = scene.caster();
+    var projectile = world.spawn(caster.getEyeLocation(), Snowball.class);
+    projectile.setShooter(caster);
+
+    assertThat(cast(scene, SpellKind.TIMESTOP)).isFalse();
+    assertThat(projectile.hasGravity()).isTrue();
+  }
+
   @EnumSource(SpellKind.class)
   @ParameterizedTest
   void anOutsiderInAClaimChangesNoBlockAndHarmsNoPlayerOrAnimal(SpellKind kind) {
@@ -348,6 +400,43 @@ final class SpellGuardTest {
 
     var alternative = to.clone().add(0, 0, -2);
     alternative.clone().subtract(0, 1, 0).getBlock().setType(Material.STONE);
+    harness.clock.advance(Duration.ofMillis(250));
+    tools.lasting().tick();
+
+    assertThat(caster.getLocation()).isEqualTo(alternative);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void riftWaitsForRoomToFitTheCrossingPlayerAtEitherEnd(boolean returning) {
+    var scene = scene(WILDERNESS);
+    var caster = scene.caster();
+    var near = caster.getLocation();
+    var far = Waypoints.locate(harness.server, mark(WILDERNESS)).orElseThrow();
+    assertThat(cast(scene, SpellKind.RIFT)).isTrue();
+    var from = returning ? far : near;
+    var to = returning ? near : far;
+    caster.teleport(from);
+    Objects.requireNonNull(caster.getAttribute(Attribute.SCALE)).setBaseValue(2);
+
+    var settings = (SpellSettings.Rift) harness.config.spells().entry(SpellKind.RIFT).settings();
+    var radius = settings.searchRadius();
+    for (var dx = -radius; dx <= radius; dx++) {
+      for (var dz = -radius; dz <= radius; dz++) {
+        world.getBlockAt(to.getBlockX() + dx, FLOOR, to.getBlockZ() + dz).setType(Material.AIR);
+      }
+    }
+    to.getBlock().getRelative(0, -1, 0).setType(Material.STONE);
+    // The marked column is open but the grown player's body extends into the next column.
+    for (var up = 0; up <= radius; up++) {
+      to.getBlock().getRelative(1, up, 0).setType(Material.STONE);
+    }
+
+    tools.lasting().tick();
+    assertThat(caster.getLocation()).isEqualTo(from);
+
+    var alternative = to.clone().add(-2, 0, 0);
+    alternative.getBlock().getRelative(0, -1, 0).setType(Material.STONE);
     harness.clock.advance(Duration.ofMillis(250));
     tools.lasting().tick();
 
