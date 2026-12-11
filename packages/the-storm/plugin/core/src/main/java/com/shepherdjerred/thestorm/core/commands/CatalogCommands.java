@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * The merged command catalog, published as a service, and the record of which entries are
@@ -64,7 +65,18 @@ public final class CatalogCommands {
     return Optional.ofNullable(registered.get(label));
   }
 
-  void record(String label, LiteralCommandNode<CommandSourceStack> node) {
-    registered.put(label, node);
+  /** Whether Paper registered the plain label and its help literal is the entire argument. */
+  public boolean isHelpRequest(String input) {
+    var separator = input.indexOf(' ');
+    return input.startsWith("/")
+        && separator > 1
+        && HelpNodes.WORDS.contains(input.substring(separator + 1))
+        && registered.containsKey(input.substring(1, separator));
+  }
+
+  void record(Set<String> labels, LiteralCommandNode<CommandSourceStack> node) {
+    for (var label : labels) {
+      if (!label.contains(":")) registered.put(label, node);
+    }
   }
 }

@@ -109,19 +109,19 @@ final class ServerInfoCommandsTest {
   void everyPaperLabelIsItsOwnCommand() {
     var dispatcher = dispatcher(commands(new FakeVersions(Optional.empty(), Optional.empty())));
     var catalog = CatalogCommands.load(getClass().getClassLoader()).catalog();
-    var plain = dispatcher.getRoot().getChildren().stream()
-        .filter(node -> !node.getName().contains(":"))
-        .toList();
-    assertThat(plain).allSatisfy(node -> {
-      assertThat(node.getChild("help")).isNotNull();
-      assertThat(node.getChild("?")).isNotNull();
-    });
+    var plain =
+        dispatcher.getRoot().getChildren().stream()
+            .filter(node -> !node.getName().contains(":"))
+            .toList();
+    assertThat(plain)
+        .allSatisfy(node -> {
+          assertThat(node.getChild("help")).isNotNull();
+          assertThat(node.getChild("?")).isNotNull();
+        });
     var labels = ServerInfoCommands.labels(catalog);
     assertThat(labels)
         .containsExactlyInAnyOrder("plugins", "pl", "version", "ver", "about", "icanhasbukkit");
-    assertThat(plain)
-        .extracting(CommandNode::getName)
-        .containsExactlyInAnyOrderElementsOf(labels);
+    assertThat(plain).extracting(CommandNode::getName).containsExactlyInAnyOrderElementsOf(labels);
   }
 
   private ServerInfoCommands commands(ClientVersions versions) {
@@ -138,7 +138,8 @@ final class ServerInfoCommandsTest {
     paper.newDispatcher();
     paper.setCurrentContext(() ->
         new PluginDescriptionFile("MessagesTest", "1.0", ServerInfoCommandsTest.class.getName()));
-    commands.register(CatalogCommands.load(ServerInfoCommandsTest.class.getClassLoader()).on(paper));
+    commands.register(
+        CatalogCommands.load(ServerInfoCommandsTest.class.getClassLoader()).on(paper));
     return paper.getDispatcher();
   }
 

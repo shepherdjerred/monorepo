@@ -176,16 +176,18 @@ final class CommandRegistrarTest {
 
   @Test
   void helpIsAvailableWhenTheSiblingsFreeTextIsRestricted() throws CommandSyntaxException {
-    catalog.on(paper).register(
-        Commands.literal("ticket")
-            .then(
-                Commands.argument("text", StringArgumentType.greedyString())
-                    .requires(_ -> false)
-                    .executes(context -> {
-                      filed.add(StringArgumentType.getString(context, "text"));
-                      return 1;
-                    }))
-            .build());
+    catalog
+        .on(paper)
+        .register(
+            Commands.literal("ticket")
+                .then(
+                    Commands.argument("text", StringArgumentType.greedyString())
+                        .requires(_ -> false)
+                        .executes(context -> {
+                          filed.add(StringArgumentType.getString(context, "text"));
+                          return 1;
+                        }))
+                .build());
 
     assertThat(run("ticket help")).first().asString().startsWith("[Help]: /ticket");
     assertThat(run("ticket ?")).first().asString().startsWith("[Help]: /ticket");

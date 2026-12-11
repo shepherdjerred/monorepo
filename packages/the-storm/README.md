@@ -294,7 +294,9 @@ Modules register roots through `ModuleContext.commands(registrar)`, which takes
 the description and aliases from the catalog and adds `help` and `?`
 subcommands that print the entry. A root that takes free text (`/ticket`,
 chat channels, staff tools) answers help only when the whole text is `help` or
-`?`, so `/ticket help I'm stuck` still files a ticket. Labels that must replace
+`?`. The safety gate audits exact help calls on registered labels as read-only
+commands. Longer text follows the regular moderation path, so `/ticket help I'm stuck`
+still files a ticket. Labels that must replace
 a vanilla or other plugin command register each label separately with
 `registerEachLabel`. Startup fails when a registered root has no entry, when a
 label appears in two modules, or when a file breaks the schema. `/help` renders

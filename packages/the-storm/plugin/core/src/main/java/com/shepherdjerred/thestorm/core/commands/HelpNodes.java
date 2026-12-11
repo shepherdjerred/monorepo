@@ -43,16 +43,18 @@ final class HelpNodes {
     original.getRoot().addChild(node);
     for (var word : WORDS) {
       var help = LiteralArgumentBuilder.<CommandSourceStack>literal(word).executes(show);
-      text.ifPresent(argument -> help.then(
-          RequiredArgumentBuilder.<CommandSourceStack, String>argument(
-                  argument.getName(), StringArgumentType.greedyString())
-              .requires(argument.getRequirement())
-              .executes(context -> {
-                var nodes = context.getNodes();
-                var helpStart = nodes.get(nodes.size() - 2).getRange().getStart();
-                var originalInput = node.getLiteral() + " " + context.getInput().substring(helpStart);
-                return original.execute(originalInput, context.getSource());
-              })));
+      text.ifPresent(argument ->
+          help.then(
+              RequiredArgumentBuilder.<CommandSourceStack, String>argument(
+                      argument.getName(), StringArgumentType.greedyString())
+                  .requires(argument.getRequirement())
+                  .executes(context -> {
+                    var nodes = context.getNodes();
+                    var helpStart = nodes.get(nodes.size() - 2).getRange().getStart();
+                    var originalInput =
+                        node.getLiteral() + " " + context.getInput().substring(helpStart);
+                    return original.execute(originalInput, context.getSource());
+                  })));
       root.then(help);
     }
     return root.build();
@@ -75,5 +77,4 @@ final class HelpNodes {
     }
     return Optional.empty();
   }
-
 }
