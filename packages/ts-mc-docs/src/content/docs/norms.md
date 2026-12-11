@@ -23,7 +23,7 @@ These items apply specifically to the survival Minecraft server.
 - Unlocked containers are fair game where you have access. Locked containers are off-limits. Newly placed containers lock automatically; `/lock info` checks the container you look at.
 - Do not kill other players' animals, pets, or villagers.
 - No harassment, following, trapping, or spamming other players.
-- PvP is enabled by default outside protected spawn. `/pvp off` opts out; you can change your setting once a week.
+- Survival PvP starts off. Outside protected spawn, both players must opt in with `/pvp on` to fight. You can change your setting once a week.
 - No hacks or bug exploits.
 
 Your grave is protected for two hours. After that, other players can take its contents; `/graves` lists your graves. See [graves](/survival/graves/) for recovery details.

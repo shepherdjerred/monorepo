@@ -878,6 +878,13 @@ marker on every map of that world, redrawn whenever BlueMap starts. The first
 listed world, `frontier`, is the default random-teleport landing; `/worlds` and
 the main-spawn hub (`travel.yml`) reach every survival world.
 
+The survival overworlds share one Nether. When a player enters it from a
+configured survival overworld, their player data records that world. A Nether
+portal exit searches for or creates a portal in the recorded world using
+Paper's normal coordinate scaling. Travelling across the Nether still moves
+the exit, and the return world survives disconnects and restarts. Players
+already in the Nether with no recorded origin use Paper's main overworld.
+
 Towns separates land rights from container rights. Claims control building,
 while a lock controls opening a lockable container on claimed land. New
 containers lock for their placer and start shared with the placer's town or

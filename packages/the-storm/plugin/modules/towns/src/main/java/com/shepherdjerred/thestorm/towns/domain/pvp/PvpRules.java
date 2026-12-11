@@ -6,9 +6,8 @@ import java.time.Instant;
 import java.util.Optional;
 
 /**
- * The personal PvP switch. Everyone starts with PvP on. A player may turn it off (or back on), but
- * only once per cooldown, and never within a short while of a fight, so nobody flips it to escape
- * one; their first change is free of the cooldown but not of the fight rule.
+ * Personal PvP is off until a player opts in. The first change has no cooldown. Further changes
+ * observe the configured cooldown, and every change observes the combat lock.
  */
 public final class PvpRules {
 
@@ -24,7 +23,7 @@ public final class PvpRules {
 
   /** Whether a player with {@code setting} (empty if they never changed it) fights players. */
   public static boolean isOn(Optional<PvpSetting> setting) {
-    return setting.map(PvpSetting::on).orElse(true);
+    return setting.map(PvpSetting::on).orElse(false);
   }
 
   /**

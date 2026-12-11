@@ -13,9 +13,8 @@ import java.time.Duration;
 import org.bukkit.entity.Player;
 
 /**
- * {@code /pvp on|off|status}: each player's own PvP switch. Everyone starts with PvP on; a player
- * with it off cannot hurt other players or be hurt by them, anywhere. It may change once per
- * cooldown (a week on the live server).
+ * Controls a player's consent to survival PvP. The first opt-in is free, and subsequent changes
+ * observe the configured cooldown.
  */
 final class PvpCommands {
 
@@ -69,7 +68,7 @@ final class PvpCommands {
               Notices.success(
                   Notices.PVP,
                   on
-                      ? "Your PvP is on: you can fight other players where PvP is allowed."
+                      ? "Your PvP is on. You can fight other opted-in players where PvP is allowed."
                       : "Your PvP is off: no player can hurt you, and you can't hurt them."));
       case Result.Err<Change<PvpSetting>, PvpProblem>(var problem) ->
           player.sendMessage(Notices.error(Notices.PVP, Explanations.explain(problem, pvp.now())));

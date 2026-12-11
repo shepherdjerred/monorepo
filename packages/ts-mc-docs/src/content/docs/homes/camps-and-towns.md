@@ -17,7 +17,7 @@ The owner can invite someone with `/camp invite <player>`. The invited player jo
 
 For removing members and choosing who can use a chunk, see [Sharing a camp](/homes/sharing-a-camp/).
 
-Outsiders cannot build, open containers, or harm animals on camp land. New containers have their own locks. PvP is on by default. If no member comes online for 90 days, the camp and its claims are removed; blocks and locks remain. A warning appears during the last 14 days.
+Outsiders cannot build, open containers, or harm animals on camp land. New containers have their own locks. A new camp allows fights between players who have both opted in. If no member comes online for 90 days, the camp and its claims are removed; blocks and locks remain. A warning appears during the last 14 days.
 
 <div><storm-media data-manifest="/media/camp-overview/media.json"><figure><img alt="Your camp reports its members, claimed chunks, and activity window." src="/media/camp-overview/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Your camp reports its members, claimed chunks, and activity window.</figcaption></figure></storm-media></div>
 <p><a href="/media/camp-overview/annotated.webp" download>Download annotated image</a></p>

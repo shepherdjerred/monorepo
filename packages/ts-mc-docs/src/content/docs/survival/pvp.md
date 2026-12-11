@@ -3,7 +3,7 @@ title: PvP and safety
 description: Understand PvP, combat tags, claims, and container locks.
 ---
 
-Spawn is PvP-free. Outside Spawn, PvP is enabled by default. Use `/pvp off` to opt out. You can change this setting once a week. During your first 12 hours of active play, Beginner's Luck prevents combat with survival NPCs, including roaming companions and characters outside Spawn. You can still talk, train, trade, and take quests. Ordinary mobs remain dangerous.
+Spawn is PvP-free. Outside spawn, both players must use `/pvp on` before they can fight. Personal PvP starts off. You can change this setting once a week. During your first 12 hours of active play, Beginner's Luck prevents combat with survival NPCs, including roaming companions and characters outside Spawn. You can still talk, train, trade, and take quests. Ordinary mobs remain dangerous.
 
 Damage between players applies a 15-second combat tag. During the tag you cannot use travel commands, and disconnecting or timing out kills your character. Wait until combat ends before leaving the server.
 

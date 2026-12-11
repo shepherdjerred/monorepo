@@ -320,6 +320,8 @@ final class ProtectionListenersTest extends AegisServer {
   @Test
   void pvpIsOnInNewClaimsAndTheWildButOffInSpawnAndWhereATownTurnsItOff()
       throws InterruptedException {
+    optInToPvp(alice);
+    optInToPvp(bob);
     bob.teleport(new Location(world, 150, Y, Z));
     alice.teleport(new Location(world, 152, Y, Z));
     assertThat(hitAllowed(bob, alice)).isTrue();
@@ -340,8 +342,8 @@ final class ProtectionListenersTest extends AegisServer {
   void aSealedWorldHasNoPvpSwitchesClaimsOrLocks() throws InterruptedException {
     plugin.sealed.seal("arena");
     var arena = server.addSimpleWorld("arena");
-    server.dispatchCommand(bob, "pvp off");
-    awaitLine(bob, "Your PvP is off");
+    server.dispatchCommand(bob, "pvp status");
+    awaitLine(bob, "Your PvP is off.");
     alice.teleport(new Location(world, WILD_X - 5, Y, Z));
     bob.teleport(new Location(world, WILD_X - 6, Y, Z));
     assertThat(hitAllowed(alice, bob)).isFalse();

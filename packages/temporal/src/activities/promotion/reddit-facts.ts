@@ -10,8 +10,8 @@ The server uses custom plugins and does not offer arbitrary modpacks or strict v
 Land claims work for solo players and groups. The Storm uses its own plugin called Towns,
 not Towny. Players can claim land without joining or creating a town.
 The server rules prohibit griefing, and staff can roll it back.
-Spawn is PvP-free. PvP is enabled by default outside spawn and toggleable per player,
-so any player can turn PvP off for themselves.
+Spawn is PvP-free. Survival PvP starts off. Outside spawn,
+both players must opt in to fight.
 The server only accepts official Minecraft accounts. Cracked or offline-mode accounts cannot join.
 The dedicated server is hosted in US West.
 The owner is a software engineer and runs dedicated hardware the owner owns outright.

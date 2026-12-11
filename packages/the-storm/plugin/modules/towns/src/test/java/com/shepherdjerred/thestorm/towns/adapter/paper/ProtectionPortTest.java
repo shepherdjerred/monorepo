@@ -44,6 +44,8 @@ final class ProtectionPortTest extends AegisServer {
 
   @Test
   void playersFightOnlyWherePvpIsOnForBoth() throws InterruptedException {
+    optInToPvp(alice);
+    optInToPvp(bob);
     // New claims have PvP on; Aegis turns it off on both of its chunks.
     for (var x : new int[] {165, 180}) {
       alice.teleport(at(x, Z));

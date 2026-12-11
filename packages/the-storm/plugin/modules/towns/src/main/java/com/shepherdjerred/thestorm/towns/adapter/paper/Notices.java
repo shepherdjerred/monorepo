@@ -168,7 +168,8 @@ final class Notices {
           error(PROTECTION, region + " is protected; you can't " + verb(action) + " here.");
       case Denial.NoPvp() -> error(PVP, "PvP is off here.");
       case Denial.YourPvpIsOff() -> error(PVP, "Your PvP is off. Turn it on with /pvp on.");
-      case Denial.TheirPvpIsOff() -> error(PVP, "They have turned their PvP off.");
+      case Denial.TheirPvpIsOff() ->
+          error(PVP, "This player has PvP off. Ask them to use /pvp on if they want to fight.");
       case Denial.NotYourPet() -> error(PROTECTION, "That pet belongs to someone else.");
       case Denial.Locked() -> error(LOCKS, "That is locked.");
     };

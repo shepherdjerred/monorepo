@@ -97,7 +97,7 @@ final class EssentialsConfigTest {
     assertThat(config.kits().guide()).isSameAs(config.kits().starterKit().books().getFirst());
     assertThat(config.kits().guide().pages()).hasSize(4);
     assertThat(String.join("\n", config.kits().guide().pages()))
-        .contains("/guide", "compass", "/sethome", "/camp", "/claim", "/pvp off", "/graves")
+        .contains("/guide", "compass", "/sethome", "/camp", "/claim", "/pvp on", "/graves")
         .contains("/rtp", "/skills", "/quests", "/perks", "/creative", "/rwf join", "/arena");
     assertThat(config.kits().starterKit().items().getLast().amount()).isEqualTo(16);
     assertThat(config.spawn().yaw()).isEqualTo(90);

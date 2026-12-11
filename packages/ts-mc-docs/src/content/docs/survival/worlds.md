@@ -37,6 +37,8 @@ Round border, radius 3,000 blocks.
 
 ## The Nether
 
+The survival worlds share one Nether. When you enter from Frontier, your next Nether portal leads back to Frontier. Each player returns to the world they came from, even if two players use the same exit. Moving through the Nether can bring you to a different portal in that world.
+
 Round border, radius 5,000 blocks.
 
 ## The End

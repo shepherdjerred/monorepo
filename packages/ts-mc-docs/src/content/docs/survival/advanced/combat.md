@@ -7,7 +7,7 @@ Prepare for hostile mobs and player combat before leaving Spawn.
 
 ## PvP and combat tags
 
-Spawn is PvP-free. PvP is enabled by default outside Spawn; `/pvp off` opts out. You can change your setting once a week.
+Spawn is PvP-free. Outside spawn, both players must opt in with `/pvp on` to fight. You can change your setting once a week.
 
 Damage between players tags both for 15 seconds, including damage from pets, projectiles, TNT, and lingering potions. Teleports are blocked during the tag. Disconnecting or timing out while tagged kills your character; wait for the tag to end before leaving. Kicks and bans do not cause this death.
 

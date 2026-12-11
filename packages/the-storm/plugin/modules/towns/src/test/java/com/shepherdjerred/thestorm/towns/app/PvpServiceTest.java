@@ -17,7 +17,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 
-/** Players' own PvP switches: on by default, changed once a week, saved and undone on failure. */
+/** Players' own PvP switches: off by default, changed once a week, saved and undone on failure. */
 final class PvpServiceTest {
 
   private static final Instant START = Instant.parse("2026-09-25T12:00:00Z");
@@ -32,43 +32,46 @@ final class PvpServiceTest {
           new Clocks(clock, new SplittableRandom(1), Runnable::run, failure -> {}));
 
   @Test
-  void everyoneStartsWithPvpOnAndMayChangeItAtOnce() {
-    assertThat(pvp.pvpOn(OWNER)).isTrue();
+  void everyoneStartsWithPvpOffAndMayOptInAtOnce() {
+    assertThat(pvp.pvpOn(OWNER)).isFalse();
     assertThat(pvp.nextChange(OWNER)).isEmpty();
 
-    var change = pvp.set(OWNER, false);
+    var change = pvp.set(OWNER, true);
 
     assertThat(change.isOk()).isTrue();
     assertThat(pvp.pvpOn(OWNER)).isFalse();
-    assertThat(pvp.pvpOn(NOMAD)).isTrue();
+    assertThat(pvp.pvpOn(NOMAD)).isFalse();
     store.pending.complete(null);
-    assertThat(store.saved).containsEntry(OWNER, new PvpSetting(false, START));
+    assertThat(pvp.pvpOn(OWNER)).isTrue();
+    assertThat(store.saved).containsEntry(OWNER, new PvpSetting(true, START));
   }
 
   @Test
   void theNextChangeWaitsAWeek() {
-    var _ = pvp.set(OWNER, false);
+    var _ = pvp.set(OWNER, true);
     store.pending.complete(null);
 
     clock.advance(Duration.ofDays(6));
-    assertThat(pvp.set(OWNER, true))
+    assertThat(pvp.set(OWNER, false))
         .isEqualTo(Result.err(new PvpProblem.TooSoon(START.plus(Duration.ofDays(7)))));
     assertThat(pvp.nextChange(OWNER)).contains(START.plus(Duration.ofDays(7)));
 
     clock.advance(Duration.ofDays(1));
-    assertThat(pvp.set(OWNER, true).isOk()).isTrue();
+    assertThat(pvp.set(OWNER, false).isOk()).isTrue();
     assertThat(pvp.pvpOn(OWNER)).isFalse();
     store.pending.complete(null);
-    assertThat(pvp.pvpOn(OWNER)).isTrue();
+    assertThat(pvp.pvpOn(OWNER)).isFalse();
   }
 
   @Test
   void askingForTheCurrentSettingChangesNothing() {
-    assertThat(pvp.set(OWNER, true)).isEqualTo(Result.err(new PvpProblem.AlreadySet(true)));
+    assertThat(pvp.set(OWNER, false)).isEqualTo(Result.err(new PvpProblem.AlreadySet(false)));
   }
 
   @Test
   void aFailedSaveIsUndoneByReloading() {
+    store.saved.put(OWNER, new PvpSetting(true, START.minus(Duration.ofDays(8))));
+    pvp.load(store.saved);
     var change = pvp.set(OWNER, false);
 
     store.pending.completeExceptionally(new IllegalStateException("disk full"));
@@ -79,9 +82,9 @@ final class PvpServiceTest {
 
   @Test
   void aSwitchBeingSavedCannotChangeAgain() {
-    var _ = pvp.set(OWNER, false);
+    var _ = pvp.set(OWNER, true);
 
-    assertThat(pvp.set(OWNER, true)).isEqualTo(Result.err(new PvpProblem.Busy()));
+    assertThat(pvp.set(OWNER, false)).isEqualTo(Result.err(new PvpProblem.Busy()));
   }
 
   @Test
@@ -94,6 +97,8 @@ final class PvpServiceTest {
 
   @Test
   void bothCombatantsCannotEscapeTheFightByTogglingPvp() {
+    var on = new PvpSetting(true, START.minus(Duration.ofDays(8)));
+    pvp.load(Map.of(OWNER, on, NOMAD, on));
     pvp.recordFight(OWNER, NOMAD);
     var until = START.plusSeconds(30);
 
