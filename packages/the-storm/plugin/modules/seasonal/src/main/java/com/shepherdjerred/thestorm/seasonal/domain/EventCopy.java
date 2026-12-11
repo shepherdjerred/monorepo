@@ -4,7 +4,7 @@ import java.util.Locale;
 
 /**
  * Everything an event says about itself. In-game lines ({@code motd}, {@code tab}, {@code
- * joinBanner}, {@code broadcast}) are MiniMessage; Discord and forum text is plain Markdown.
+ * joinBanner}, {@code broadcast}) are MiniMessage. Discord uses Markdown and the forum uses BBCode.
  */
 public record EventCopy(
     String tagline,
@@ -65,7 +65,7 @@ public record EventCopy(
     }
   }
 
-  /** The forum post published when the event starts. */
+  /** The BBCode forum post published when the event starts. */
   public record Forum(String title, String body) {
     public Forum {
       requireText(title, "forum.title");

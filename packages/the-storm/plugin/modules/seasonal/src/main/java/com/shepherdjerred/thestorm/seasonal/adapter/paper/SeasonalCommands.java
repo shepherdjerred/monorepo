@@ -346,7 +346,11 @@ final class SeasonalCommands {
       return Command.SINGLE_SUCCESS;
     }
     if (!runtime.live().live()) {
-      SeasonalText.info(sender, LABEL, SeasonalCopy.commandPaused());
+      if (sender instanceof RemoteConsoleCommandSender) {
+        sender.sendMessage("SEASONAL_BROADCAST PAUSED " + eventId + " " + moment.key());
+      } else {
+        SeasonalText.info(sender, LABEL, SeasonalCopy.commandPaused());
+      }
       return Command.SINGLE_SUCCESS;
     }
     refresh.run();
@@ -357,7 +361,11 @@ final class SeasonalCommands {
         .broadcast(
             HouseStyle.info(
                 title, SeasonalText.mini(event.orElseThrow().copy().broadcast().text(moment))));
-    SeasonalText.success(sender, LABEL, SeasonalCopy.commandBroadcastSent(moment.key(), title));
+    if (sender instanceof RemoteConsoleCommandSender) {
+      sender.sendMessage("SEASONAL_BROADCAST SENT " + eventId + " " + moment.key());
+    } else {
+      SeasonalText.success(sender, LABEL, SeasonalCopy.commandBroadcastSent(moment.key(), title));
+    }
     return Command.SINGLE_SUCCESS;
   }
 }

@@ -4,7 +4,7 @@
 #
 # Each event names a storm-theme catalog theme (packages/storm-theme/catalog.json)
 # and carries its own copy: MiniMessage for in-game lines (tagline, motd, tab,
-# joinBanner, broadcast), plain Markdown for Discord and the forum.
+# joinBanner, broadcast), Markdown for Discord and BBCode for the forum.
 #
 # Activities (`type`):
 #   doors    authored spawn doors; schedule {type: daily, visitsPerDay: N} lets each
@@ -49,11 +49,13 @@ events:
         body: |
           The lanterns are lit and the doors around spawn are knocking back. Stormnight runs until October 31.
 
-          - **Trick or treat:** every one of the 11 marked doors around spawn gives you a treat (or a trick) once a day.
-          - **Lost jack-o'-lanterns:** 12 of them are hiding around town. Find 3, 6 and all 12 for rewards.
-          - **Candy drops:** zombies, skeletons, spiders and witches are carrying sweets. Tougher monsters carry more.
+          [LIST]
+          [*][B]Trick or treat:[/B] every one of the 11 marked doors around spawn gives you a treat (or a trick) once a day.
+          [*][B]Lost jack-o'-lanterns:[/B] 12 of them are hiding around town. Find 3, 6 and all 12 for rewards.
+          [*][B]Candy drops:[/B] zombies, skeletons, spiders and witches are carrying sweets. Tougher monsters carry more.
+          [/LIST]
 
-          Type `/seasonal` in game to see your progress. Happy haunting!
+          Type [B]/seasonal[/B] in game to see your progress. Happy haunting!
     activities:
       - type: doors
         id: trick_or_treat
@@ -170,7 +172,7 @@ events:
             amount: 4
   - id: winter_vigil
     title: Winter Vigil
-    theme: christmas
+    theme: winter
     firstDay: 12-24
     lastDay: 01-01
     copy:
@@ -181,7 +183,7 @@ events:
       broadcast:
         reminder: "<aqua>The Winter Vigil</aqua> <gray>begins in three days. Start saving your lanterns.</gray>"
         start: "<aqua>The Winter Vigil has begun!</aqua> <gray>The first advent door is open at spawn, 15 presents are hiding around town, and every lantern, candle and campfire you place helps light the Vigil. <white>/seasonal</white></gray>"
-        lastDay: "<aqua>Last day of the Winter Vigil!</aqua> <gray>Every advent door is open. Find the last presents and help the Vigil burn as bright as it can before the new year.</gray>"
+        lastDay: "<aqua>Last day of the Winter Vigil!</aqua> <gray>Every advent door is open. Find the last presents and help the Vigil burn as bright as it can before the event ends.</gray>"
       discord:
         reminder: "The Winter Vigil begins in three days on The Storm. Advent doors, hidden presents, and a server-wide goal to light the Vigil with 1,500 lanterns, candles and campfires. Join at ts-mc.net"
         start: "The Winter Vigil has begun! A new advent door opens at spawn every day until January 1, 15 presents are hiding around town, and every lantern, candle and campfire placed helps light the Vigil. Join at ts-mc.net"
@@ -191,11 +193,13 @@ events:
         body: |
           The longest nights of the year are here, so we keep the lights on together. The Winter Vigil runs until January 1.
 
-          - **Advent doors:** a new door opens at spawn every day. Each one holds a gift, once per player.
-          - **Lost presents:** 15 presents are hiding around town. Find 5, 10 and all 15 for rewards.
-          - **Light the Vigil:** every lantern, candle and campfire placed by anyone counts toward 1,500. Place at least 10 yourself and you share in every milestone the server reaches.
+          [LIST]
+          [*][B]Advent doors:[/B] a new door opens at spawn every day. Each one holds a gift, once per player.
+          [*][B]Lost presents:[/B] 15 presents are hiding around town. Find 5, 10 and all 15 for rewards.
+          [*][B]Light the Vigil:[/B] every lantern, candle and campfire placed by anyone counts toward 1,500. Place at least 10 yourself and you share in every milestone the server reaches.
+          [/LIST]
 
-          Type `/seasonal` in game to see your progress and `/seasonal top light_the_vigil` to see who is lighting the most. Warm wishes from all of us.
+          Type [B]/seasonal[/B] in game to see your progress and [B]/seasonal top light_the_vigil[/B] to see who is lighting the most. Warm wishes from all of us.
     activities:
       - type: doors
         id: advent
