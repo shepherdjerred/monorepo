@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.reset.app;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
@@ -37,6 +38,7 @@ final class PlayerResetServiceTest {
             new PlayerResetService.Timing(
                 new DirectScheduler(), InstantSource.fixed(Instant.EPOCH), message -> {}));
 
+    assertThat(service.resume()).succeedsWithin(Duration.ofSeconds(1));
     var first = service.reset(PLAYER);
     var second = service.reset(PLAYER);
 
@@ -54,7 +56,7 @@ final class PlayerResetServiceTest {
     var store = new MemoryStore(calls);
     var operations =
         new Operations(calls, CompletableFuture.completedFuture("done").thenAccept(ignored -> {}));
-    operations.failVanilla = true;
+    operations.failNextVanilla = true;
     var service =
         new PlayerResetService(
             store,
@@ -69,7 +71,6 @@ final class PlayerResetServiceTest {
     assertThat(store.finished).isEmpty();
     assertThat(service.pendingResets().admit(PLAYER)).isEqualTo(Admission.RESETTING);
 
-    operations.failVanilla = false;
     assertThat(service.reset(PLAYER)).succeedsWithin(Duration.ofSeconds(1));
     assertThat(store.pending).isEmpty();
     assertThat(service.pendingResets().admit(PLAYER)).isEqualTo(Admission.ALLOWED);
@@ -91,6 +92,8 @@ final class PlayerResetServiceTest {
     var gate = service.pendingResets();
 
     assertThat(gate.admit(OTHER)).isEqualTo(Admission.UNAVAILABLE);
+    assertThatThrownBy(() -> service.reset(OTHER)).isInstanceOf(IllegalStateException.class);
+    assertThat(store.pending).containsExactly(PLAYER);
 
     var resumed = service.resume();
 
@@ -102,22 +105,30 @@ final class PlayerResetServiceTest {
   }
 
   @Test
-  void resumeRunsEveryPendingReset() {
+  void aFailedResumeKeepsItsMarkerAndLetsTheNextResetFinish() {
     var calls = new ArrayList<String>();
     var store = new MemoryStore(calls);
     store.pending.add(PLAYER);
+    store.pending.add(OTHER);
+    var operations = new Operations(calls, CompletableFuture.completedFuture(null));
+    operations.failNextVanilla = true;
     var service =
         new PlayerResetService(
             store,
             registry(calls),
-            new Operations(
-                calls, CompletableFuture.completedFuture("done").thenAccept(ignored -> {})),
+            operations,
             new PlayerResetService.Timing(
                 new DirectScheduler(), InstantSource.system(), message -> {}));
 
-    assertThat(service.resume()).succeedsWithin(Duration.ofSeconds(1));
-    assertThat(store.pending).isEmpty();
-    assertThat(store.finished).containsExactly(PLAYER);
+    assertThat(service.resume()).failsWithin(Duration.ofSeconds(1));
+    assertThat(store.pending)
+        .singleElement()
+        .satisfies(player ->
+            assertThat(service.pendingResets().admit(player)).isEqualTo(Admission.RESETTING));
+    assertThat(store.finished)
+        .singleElement()
+        .satisfies(player ->
+            assertThat(service.pendingResets().admit(player)).isEqualTo(Admission.ALLOWED));
   }
 
   private static PlayerResetRegistry registry(List<String> calls) {
@@ -165,7 +176,7 @@ final class PlayerResetServiceTest {
   private static final class Operations implements ResetOperations {
     private final List<String> calls;
     private final CompletableFuture<Void> vanilla;
-    private boolean failVanilla;
+    private boolean failNextVanilla;
 
     private Operations(List<String> calls, CompletableFuture<Void> vanilla) {
       this.calls = calls;
@@ -180,7 +191,8 @@ final class PlayerResetServiceTest {
     @Override
     public CompletableFuture<Void> eraseVanilla(UUID player) {
       calls.add("vanilla");
-      if (failVanilla) {
+      if (failNextVanilla) {
+        failNextVanilla = false;
         return CompletableFuture.failedFuture(new IllegalStateException("delete failed"));
       }
       return vanilla.isDone() ? vanilla : vanilla.thenApply(ignored -> null);
