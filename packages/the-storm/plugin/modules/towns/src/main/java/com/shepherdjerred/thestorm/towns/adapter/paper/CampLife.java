@@ -85,14 +85,13 @@ final class CampLife implements Listener {
     var holding = state.townOf(player.getUniqueId());
     if (holding.isPresent() && holding.get().isCamp()) {
       var camp = holding.get();
-      if (CampClock.decide(camp, context.time().instant(), false, policy)
-          == CampClock.Action.WARN) {
+      var now = context.time().instant();
+      if (CampClock.decide(camp, now, false, policy) == CampClock.Action.WARN) {
         player.sendMessage(
             Notices.info(
-                "Your camp was close to being released. Logging in refreshed it. It stays while a"
-                    + " member is seen within "
-                    + policy.idleDays()
-                    + " days. /camp help explains the clock."));
+                "Your camp was close to being released. Logging in refreshed it. It is kept for "
+                    + CampText.kept(camp.seen(now), policy)
+                    + " after a member's last visit. /camp help explains the clock."));
       }
       towns.touchCamp(player.getUniqueId());
     }
@@ -133,15 +132,16 @@ final class CampLife implements Listener {
       var idle = CampClock.decide(town, now, false, policy);
       if (!online.isEmpty()) {
         if (idle == CampClock.Action.WARN) {
-          online.forEach(player ->
-              player.sendMessage(
-                  Notices.info(
-                      "Your camp will be released in "
-                          + policy.warnDays()
-                          + " days of nobody being online. Being here refreshed it.")));
+          var message =
+              "Your camp was close to being released. Being here refreshed it. It is kept for "
+                  + CampText.kept(town.seen(now), policy)
+                  + " after a member's last visit.";
+          online.forEach(player -> player.sendMessage(Notices.info(message)));
         }
         var last = town.lastActive().orElseGet(town::createdAt);
-        if (idle == CampClock.Action.WARN || last.isBefore(now.minus(REFRESH_EVERY))) {
+        if (idle == CampClock.Action.WARN
+            || last.isBefore(now.minus(REFRESH_EVERY))
+            || !town.seenOnDayOf(now)) {
           towns.touchCamp(online.getFirst().getUniqueId());
         }
       } else if (idle == CampClock.Action.LAPSE) {
@@ -153,8 +153,8 @@ final class CampLife implements Listener {
   private void lapse(Town town) {
     var message =
         "Your camp was released after "
-            + policy.idleDays()
-            + " days with nobody online. Its land is wilderness again. Locked containers stay"
+            + CampText.kept(town, policy)
+            + " with nobody online. Its land is wilderness again. Locked containers stay"
             + " locked.";
     var notices = new HashMap<UUID, String>();
     town.members()

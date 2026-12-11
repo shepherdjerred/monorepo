@@ -66,6 +66,7 @@ final class TownRulesTest {
                 0,
                 TownKind.TOWN,
                 Optional.empty(),
+                0,
                 false,
                 false))
         .isInstanceOf(IllegalArgumentException.class);
@@ -78,6 +79,7 @@ final class TownRulesTest {
                 0,
                 TownKind.TOWN,
                 Optional.empty(),
+                0,
                 false,
                 false))
         .isInstanceOf(IllegalArgumentException.class);

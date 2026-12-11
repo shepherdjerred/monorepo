@@ -41,7 +41,7 @@ A **camp** is a free group that can claim land for you and your friends. A claim
 
 Now build your shelter and place your starter bed inside. Placing a bed can sometimes create a camp automatically, but check `/claim info` rather than assuming it did. A shelter may cross a chunk boundary, so check each chunk it occupies and claim any additional land you need. See [camps and towns](/homes/camps-and-towns/) for expanding and inviting friends.
 
-If no camp member comes online for 90 days, the camp and its claims are removed; your blocks and locks remain. A warning appears during the last 14 days.
+A new camp is removed if no member comes online for seven days; your blocks and locks remain. Camps whose members play on more days are kept longer, up to 90 days. See [keeping a camp](/homes/camps-and-towns/#keep-a-camp).
 
 ## 5. Save a way back
 

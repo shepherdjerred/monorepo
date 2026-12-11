@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.towns.app.Change;
 import com.shepherdjerred.thestorm.towns.app.MembershipService;
 import com.shepherdjerred.thestorm.towns.app.TownService;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
+import com.shepherdjerred.thestorm.towns.domain.town.CampClock;
 import com.shepherdjerred.thestorm.towns.domain.town.CampPolicy;
 import com.shepherdjerred.thestorm.towns.domain.town.PlayerRef;
 import com.shepherdjerred.thestorm.towns.domain.town.Town;
@@ -158,8 +159,7 @@ final class CampCommands {
           Notices.info("You are in the town " + town.name() + ". Camps are the first home."));
       return;
     }
-    var lapse = town.lastActive().orElseGet(town::createdAt).plus(policy.idle());
-    var days = Duration.between(time.instant(), lapse).toDays();
+    var days = Duration.between(time.instant(), CampClock.lapsesAt(town, policy)).toDays();
     player.sendMessage(
         Notices.info(
             "Your camp has "
@@ -170,9 +170,15 @@ final class CampCommands {
                 + state.claimCount(town.id())
                 + "/"
                 + policy.chunks()
-                + " chunks. It stays while a member is seen. About "
-                + Math.max(0, days)
-                + " days remain. /camp help explains it."));
+                + " chunks. Active on "
+                + CampText.days(town.activeDays())
+                + ", so it is kept for "
+                + CampText.kept(town, policy)
+                + " after the last visit; about "
+                + CampText.days(Math.max(0, days))
+                + " remain."
+                + CampText.next(town, policy)
+                + " /camp help explains it."));
   }
 
   private void create(Player player) {

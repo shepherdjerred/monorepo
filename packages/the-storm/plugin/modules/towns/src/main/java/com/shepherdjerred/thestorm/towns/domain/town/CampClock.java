@@ -4,7 +4,8 @@ import java.time.Instant;
 
 /**
  * What a sweep should do with one camp. A member who is online refreshes the clock. Otherwise the
- * camp warns once inside the warning window, then lapses when the idle time has passed.
+ * camp warns once inside the warning window, then lapses when its protection has passed. A camp's
+ * protection grows with the days it has been active ({@link CampPolicy#idleFor}).
  */
 public final class CampClock {
 
@@ -33,11 +34,19 @@ public final class CampClock {
     if (anyoneOnline) {
       return Action.REFRESH;
     }
-    var lapseAt = camp.lastActive().orElseGet(camp::createdAt).plus(policy.idle());
+    var lapseAt = lapsesAt(camp, policy);
     if (!now.isBefore(lapseAt)) {
       return Action.LAPSE;
     }
     var warnAt = lapseAt.minus(policy.warn());
     return !now.isBefore(warnAt) && !camp.expiryWarned() ? Action.WARN : Action.NONE;
+  }
+
+  /**
+   * When {@code camp} lapses if nobody is seen again: its protection for the days it has been
+   * active, counted from when a member was last seen.
+   */
+  public static Instant lapsesAt(Town camp, CampPolicy policy) {
+    return camp.lastActive().orElseGet(camp::createdAt).plus(policy.idleFor(camp.activeDays()));
   }
 }
