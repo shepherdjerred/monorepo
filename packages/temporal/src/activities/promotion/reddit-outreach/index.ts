@@ -15,10 +15,13 @@ import {
   type RedditRequestPost,
 } from "#activities/promotion/reddit-discovery/model.ts";
 import {
+  claimRedditAuthor,
   claimRedditReply,
   finishRedditReply,
   hasRecentRedditReply,
+  readRedditAuthorContact,
   readRedditReplyRecord,
+  releaseRedditAuthor,
   reserveRedditReplyAllowance,
 } from "./ledger.ts";
 import { RedditAccountBusy, withRedditPromotionAccount } from "./ownership.ts";
@@ -82,6 +85,22 @@ export function assertFreshRedditRequest(
     throw new Error("Reddit request changed after relevance assessment");
 }
 
+const ALREADY_CONTACTED_AUTHOR = "Already replied to this Reddit user";
+
+/** Checked under the Reddit account lock, before reserving a new reply. */
+async function repeatedContact(
+  store: PromotionStore,
+  post: RedditRequestPost,
+  replyText: string,
+  now: Date,
+) {
+  if (await hasRecentRedditReply(store, post.subreddit, replyText, now))
+    return "This subreddit received or may have received the same outreach reply in the last 24 hours";
+  if ((await readRedditAuthorContact(store, post.author)) !== undefined)
+    return ALREADY_CONTACTED_AUTHOR;
+  return;
+}
+
 type ExecuteInput = {
   post: RedditRequestPost;
   replyText: string;
@@ -131,18 +150,13 @@ export async function executeRedditOutreachReply(
       input.store,
       input.occurrenceId,
       async () => {
-        if (
-          await hasRecentRedditReply(
-            input.store,
-            post.subreddit,
-            replyText,
-            now(),
-          )
-        )
-          return outcome(
-            "duplicate",
-            "This subreddit received or may have received the same outreach reply in the last 24 hours",
-          );
+        const repeated = await repeatedContact(
+          input.store,
+          post,
+          replyText,
+          now(),
+        );
+        if (repeated !== undefined) return outcome("duplicate", repeated);
         if (!(await rulesStillMatch()))
           return outcome(
             "deferred",
@@ -164,6 +178,21 @@ export async function executeRedditOutreachReply(
             "deferred",
             "Pacific daily Reddit reply limit reached",
           );
+        const authorClaim = {
+          postId: post.id,
+          occurrenceId: input.occurrenceId,
+        };
+        if (
+          !(await claimRedditAuthor(input.store, post.author, {
+            ...authorClaim,
+            claimedAt: now().toISOString(),
+          }))
+        ) {
+          await releaseAllowance();
+          return outcome("duplicate", ALREADY_CONTACTED_AUTHOR);
+        }
+        const releaseAuthor = () =>
+          releaseRedditAuthor(input.store, post.author, authorClaim, now());
         if (
           !(await claimRedditReply(input.store, input.occurrenceId, now(), {
             post,
@@ -171,6 +200,7 @@ export async function executeRedditOutreachReply(
             relevanceReason: input.relevanceReason,
           }))
         ) {
+          await releaseAuthor();
           await releaseAllowance();
           return outcome(
             "duplicate",
@@ -178,7 +208,8 @@ export async function executeRedditOutreachReply(
           );
         }
         const target = redditReplyTarget(post);
-        const releases = [releaseAllowance];
+        // Proven no-send releases every hold; uncertain or blocked keep them.
+        const releases = [releaseAuthor, releaseAllowance];
         const reservedDays = new Set([promotionSpendDay(reservedAt)]);
         let state = await updatePromotionState(
           input.store,

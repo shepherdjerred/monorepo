@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { z } from "zod/v4";
 import { promotionSpendDay } from "#activities/promotion/control/budget.ts";
 import type { PromotionStore } from "#activities/promotion/store.ts";
@@ -195,4 +196,91 @@ export async function reserveRedditReplyAllowance(
     };
   }
   throw new Error("Concurrent Reddit daily allowance update did not settle");
+}
+
+/** Reddit placeholders for accounts that cannot be identified as one person. */
+const UNIDENTIFIED_REDDIT_AUTHORS = new Set(["[deleted]", "[removed]"]);
+
+export function isContactableRedditAuthor(author: string): boolean {
+  const name = author.trim().toLowerCase();
+  return name !== "" && !UNIDENTIFIED_REDDIT_AUTHORS.has(name);
+}
+
+/** One contact per Reddit user, keyed by a hash so stored state never names them. */
+export function redditAuthorKey(author: string) {
+  if (!isContactableRedditAuthor(author))
+    throw new Error("Reddit outreach requires an identifiable post author");
+  const digest = createHash("sha256")
+    .update(author.trim().toLowerCase())
+    .digest("hex");
+  return `reddit-outreach/authors/${digest}.json`;
+}
+
+export const RedditAuthorContactSchema = z.strictObject({
+  postId: z.string().regex(/^[a-z0-9]+$/),
+  occurrenceId: z.string().min(1),
+  claimedAt: z.iso.datetime(),
+  /** Set only when the owning execution proved nothing was sent. */
+  releasedAt: z.iso.datetime().nullable(),
+});
+export type RedditAuthorContact = z.infer<typeof RedditAuthorContactSchema>;
+
+/** The held contact for this author, ignoring claims released after a proven no-send. */
+export async function readRedditAuthorContact(
+  store: PromotionStore,
+  author: string,
+) {
+  const current = await store.read(
+    redditAuthorKey(author),
+    RedditAuthorContactSchema,
+  );
+  return current?.value.releasedAt === null ? current.value : undefined;
+}
+
+/**
+ * Conditional creation is global across sweeps, retries and workers. A
+ * released claim may be taken again; any held claim wins.
+ */
+export async function claimRedditAuthor(
+  store: PromotionStore,
+  author: string,
+  claim: Pick<RedditAuthorContact, "postId" | "occurrenceId" | "claimedAt">,
+): Promise<boolean> {
+  const key = redditAuthorKey(author);
+  const record = RedditAuthorContactSchema.parse({
+    ...claim,
+    releasedAt: null,
+  });
+  const current = await store.read(key, RedditAuthorContactSchema);
+  if (current?.value.releasedAt === null) return false;
+  return await store.put(key, record, current?.etag);
+}
+
+/** Release only the claim this execution owns, after proving it sent nothing. */
+export async function releaseRedditAuthor(
+  store: PromotionStore,
+  author: string,
+  owner: Pick<RedditAuthorContact, "postId" | "occurrenceId">,
+  now: Date,
+) {
+  const key = redditAuthorKey(author);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const current = await store.read(key, RedditAuthorContactSchema);
+    if (
+      current === undefined ||
+      current.value.releasedAt !== null ||
+      current.value.postId !== owner.postId ||
+      current.value.occurrenceId !== owner.occurrenceId
+    )
+      throw new Error("Reddit author contact no longer owns its claim");
+    if (
+      await store.put(
+        key,
+        { ...current.value, releasedAt: now.toISOString() },
+        current.etag,
+      )
+    )
+      return;
+  }
+  throw new Error("Reddit author contact release did not settle");
 }

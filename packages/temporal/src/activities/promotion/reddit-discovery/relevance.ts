@@ -18,6 +18,14 @@ const REDDIT_LONG_DASH = /[–—]|--/;
 const MORE_SPECIFIC_SERVER_LOCATION =
   /\b(?:seattle|washington|pacific northwest|pnw)\b/i;
 const AGE_CLAIM = /\b(?:adults?|ages?|18\s*(?:\+|and up))(?!\w)/i;
+/** The Storm accepts no money, so copy may mention money only to deny it ("no p2w or donations"). */
+const MONEY_TERM = String.raw`(?:pay-to-win|p2w|donations?|(?:web)?stores?|paid(?:\s+\w+)?|purchases?|ranks?|perks?|cosmetics?)`;
+const NEGATED_MONEY = new RegExp(
+  String.raw`\b(?:no|not|nothing|never|without)\s+(?:[^\s.!?;,]+\s+){0,3}?${MONEY_TERM}(?:\s*(?:,|\bor\b|\band\b)+\s*(?:no\s+)?${MONEY_TERM})*\b`,
+  "gi",
+);
+const MONEY_CLAIM =
+  /\b(?:donat\w*|(?:web)?stores?|vip|purchas\w*|buy\w*|paid|pay\w*|p2w)\b|[$€£]/i;
 const SERVER_AFFILIATION =
   /\b(?:our (?:small )?(?:minecraft )?(?:server|community)|ours is|we(?:['’]re| are| run| have)|i (?:run|host))\b/i;
 const MAX_INVITE_COPY_LENGTH = 140;
@@ -45,7 +53,7 @@ const DetailSchema = z.enum([
   "land claims",
   "PvP toggle",
   "US West",
-  "free features",
+  "no money",
 ]);
 const DETAIL_FACTS = {
   "small community": "The Storm is a small Minecraft community",
@@ -60,7 +68,8 @@ const DETAIL_FACTS = {
   "PvP toggle":
     "PvP is enabled by default outside spawn and toggleable per player.",
   "US West": "The dedicated server is hosted in US West.",
-  "free features": "There are no paid features or cosmetics",
+  "no money":
+    "The Storm accepts no money at all: no store, no donations, no paid ranks, perks, or cosmetics, and nothing pay-to-win.",
 } satisfies Record<z.infer<typeof DetailSchema>, string>;
 
 const InviteSelectionSchema = z.strictObject({
@@ -201,7 +210,8 @@ function renderInvite(
   if (
     normalizedCopy.length > MAX_INVITE_COPY_LENGTH ||
     replySentenceCount(normalizedCopy) > 2 ||
-    AGE_CLAIM.test(normalizedCopy)
+    AGE_CLAIM.test(normalizedCopy) ||
+    MONEY_CLAIM.test(normalizedCopy.replaceAll(NEGATED_MONEY, ""))
   )
     return declined("Draft copy did not meet the required length or tone.");
   return guardRedditInviteDraft(

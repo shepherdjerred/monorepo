@@ -238,6 +238,8 @@ motd:
     bottom: "<gray>Find your first home. Your story starts here.</gray>"
   - top: "<#4DCCC4><bold>The Storm</bold></#4DCCC4> <dark_gray>//</dark_gray> <gray>Survival</gray>"
     bottom: "<gray>Found a town. Earn crystals. Don't dig straight down.</gray>"
+  - top: "<#4DCCC4><bold>The Storm</bold></#4DCCC4> <dark_gray>//</dark_gray> <gray>Survival</gray>"
+    bottom: "<gray>Free to play. No P2W, no store, no donations.</gray>"
 
 # Broadcast in chat instead of the vanilla join message when a human player
 # joins for the first time. MiniMessage with <player> replaced by the player's

@@ -21,10 +21,7 @@ import { qualifiesForRedditDraft } from "./reddit-discovery/decisions.ts";
 import { runIncrementalRedditDiscovery } from "./reddit-discovery/incremental.ts";
 import type { RedditRequestPost } from "./reddit-discovery/model.ts";
 import { screenRedditBatch } from "./reddit-discovery/screening.ts";
-import {
-  readRedditReplyRecord,
-  remainingRedditReplyAllowance,
-} from "./reddit-outreach/ledger.ts";
+import { remainingRedditReplyAllowance } from "./reddit-outreach/ledger.ts";
 import {
   createRedditOutreachBrowser,
   REDDIT_OUTREACH_ACCOUNT,
@@ -38,6 +35,7 @@ import {
   recordSweep,
   type SweepSummary,
 } from "./reddit-outreach/sweep-audit.ts";
+import { listingRejection } from "./reddit-outreach/sweep-listing.ts";
 import { publishCandidate } from "./reddit-outreach/sweep-publication.ts";
 import {
   recheckLoggedOutRedditAccount,
@@ -69,6 +67,8 @@ type SweepInput = {
 type SweepServices = SweepInput & {
   browser: ReturnType<typeof createRedditOutreachBrowser>;
   dataset: RedditDatasetArchive;
+  /** Lowercased authors drafted for this sweep, including preview drafts. */
+  draftedAuthors: Set<string>;
 };
 
 export type RedditOutreachSweepOptions = {
@@ -224,7 +224,12 @@ export async function runRedditOutreachSweep(input: SweepInput) {
         ),
     });
   }
-  const services = { ...input, browser, dataset };
+  const services = {
+    ...input,
+    browser,
+    dataset,
+    draftedAuthors: new Set<string>(),
+  };
   const rules = new Map<string, string>();
   const coverage = new Map<string, RedditOutreachCoverage>();
   const result = await runIncrementalRedditDiscovery<RedditFeedPost>({
@@ -286,26 +291,6 @@ function rotateCommunities(subreddits: readonly string[], now: number) {
   return [...subreddits.slice(offset), ...subreddits.slice(0, offset)];
 }
 
-function canScreen(post: RedditFeedPost) {
-  return (
-    !post.removed &&
-    !post.archived &&
-    !post.locked &&
-    !post.over18 &&
-    !post.sticky &&
-    post.author.toLowerCase() !== REDDIT_OUTREACH_ACCOUNT &&
-    post.author !== "[deleted]" &&
-    !/^advertising$/i.test(post.flair ?? "")
-  );
-}
-
-async function listingRejection(store: PromotionStore, post: RedditFeedPost) {
-  if (!canScreen(post)) return "listing-ineligible";
-  return (await readRedditReplyRecord(store, post.id)) === undefined
-    ? undefined
-    : "already-handled";
-}
-
 function threadRejection(
   post: RedditRequestPost,
   listing: RedditFeedPost,
@@ -363,7 +348,7 @@ async function processPage(
     replyLimit: number;
   },
 ): Promise<{ stopReason?: string }> {
-  const { summary, settings, signal, store, browser } = services;
+  const { summary, settings, signal, browser } = services;
   const posts = input.posts.toSorted(
     (a, b) => Number(seekerHint(b)) - Number(seekerHint(a)),
   );
@@ -373,11 +358,11 @@ async function processPage(
       return { stopReason: "reply-limit" };
     const audit = services.posts.get(post.id);
     if (audit === undefined) throw new Error("Missing Reddit post audit");
-    const skipReason = await listingRejection(store, post);
-    if (skipReason !== undefined) {
-      countReason(summary, skipReason);
+    const skip = await listingRejection(services, post);
+    if (skip !== undefined) {
+      countReason(summary, skip.reason);
       audit.result = "skipped";
-      audit.reason = skipReason;
+      audit.reason = skip.detail;
       await input.settle([post.id], "skipped");
       continue;
     }
@@ -464,6 +449,7 @@ async function assessThread(
     return "scored";
   }
   summary.metrics.draftsPrepared++;
+  services.draftedAuthors.add(post.author.toLowerCase());
   if (summary.preview) {
     audit.result = "draft-ready";
     summary.drafts.push({
