@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.mobs.domain.config.MobsConfig;
 import com.shepherdjerred.thestorm.mobs.domain.scaling.Stat;
 import java.util.Objects;
+import java.util.OptionalInt;
 import java.util.OptionalLong;
 import org.bukkit.Location;
 import org.bukkit.entity.Boss;
@@ -63,7 +64,8 @@ final class BeginnerLuckListener implements Listener {
   private boolean tooManyNearby(LivingEntity mob) {
     var radius = config.beginnerLuck().radius();
     for (var player : mob.getWorld().getNearbyPlayers(mob.getLocation(), radius)) {
-      if (!capped(player)) continue;
+      var cap = cap(player);
+      if (cap.isEmpty()) continue;
       var nearby = player.getNearbyEntities(radius, radius, radius);
       var count =
           nearby.stream()
@@ -72,7 +74,7 @@ final class BeginnerLuckListener implements Listener {
               .map(LivingEntity.class::cast)
               .filter(entity -> ordinary(entity) && levels.levelOf(entity).isPresent())
               .count();
-      if (count >= config.beginnerLuck().maxAggro()) return true;
+      if (count >= cap.getAsInt()) return true;
     }
     return false;
   }
@@ -86,15 +88,19 @@ final class BeginnerLuckListener implements Listener {
     reconcile(event.getEntity(), event.getTarget() instanceof Player player ? player : null);
   }
 
-  private boolean capped(Player player) {
+  /** The player's current mob cap, growing with the ramp; none once the allowance has ended. */
+  private OptionalInt cap(Player player) {
     var active = active(player);
-    return active.isPresent()
-        && active.getAsLong() < config.beginnerLuck().normalAfter().toMillis();
+    if (active.isEmpty() || active.getAsLong() >= config.beginnerLuck().normalAfter().toMillis())
+      return OptionalInt.empty();
+    return OptionalInt.of(config.beginnerLuck().maxAggro(active.getAsLong()));
   }
 
-  /** A new ordinary target is refused once this player already has maxAggro ordinary enemies. */
+  /** A new ordinary target is refused once this player already has their cap of enemies. */
   private boolean crowded(Entity entity, Player player) {
-    if (!(entity instanceof Mob mob) || !ordinary(mob) || !capped(player)) return false;
+    if (!(entity instanceof Mob mob) || !ordinary(mob)) return false;
+    var cap = cap(player);
+    if (cap.isEmpty()) return false;
     if (Objects.equals(mob.getTarget(), player)) return false;
     var radius = config.beginnerLuck().radius();
     var already = 0;
@@ -104,7 +110,7 @@ final class BeginnerLuckListener implements Listener {
           && ordinary(other)
           && Objects.equals(other.getTarget(), player)) already++;
     }
-    return already >= config.beginnerLuck().maxAggro();
+    return already >= cap.getAsInt();
   }
 
   @EventHandler

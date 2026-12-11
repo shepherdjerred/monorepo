@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
@@ -165,7 +166,51 @@ final class XpMultipliersTest {
   }
 
   private static BeginnerStatus.Status activeBeginner() {
+    return beginnerAt(Duration.ofMinutes(10), 0);
+  }
+
+  /** A beginner on a 1-hour calm, 4-hour allowance whose ramp has reached {@code progress}. */
+  private static BeginnerStatus.Status beginnerAt(Duration active, double progress) {
     return new BeginnerStatus.Status(
-        true, Duration.ofMinutes(10), Duration.ofHours(1), Duration.ofHours(4), 0.5);
+        true, active, Duration.ofHours(1), Duration.ofHours(4), 0.1, progress, 3);
+  }
+
+  @Test
+  void theBeginnerBonusTapersWithTheRampAndEndsWithTheAllowance() {
+    var alice = harness.playerIn(harness.server.getWorld("world"), "Alice");
+    var status = new AtomicReference<>(activeBeginner());
+    BeginnerStatus beginnerStatus =
+        new BeginnerStatus() {
+          @Override
+          public CompletableFuture<Status> status(UUID player) {
+            return CompletableFuture.completedFuture(status.get());
+          }
+
+          @Override
+          public Optional<Status> current(UUID player) {
+            return Optional.of(status.get());
+          }
+        };
+    var multipliers =
+        new XpMultipliers(
+            SkillsConfig.defaults().multipliers(),
+            harness.runtime,
+            new XpMultipliers.Ports(
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.of(beginnerStatus),
+                Optional.empty()));
+
+    assertThat(multipliers.preview(alice, Skill.MINING).factors()).containsEntry("beginner", 0.25);
+    status.set(beginnerAt(Duration.ofMinutes(150), 0.5));
+    assertThat(multipliers.preview(alice, Skill.MINING).factors().get("beginner"))
+        .isCloseTo(0.125, within(0.0001));
+    status.set(beginnerAt(Duration.ofMinutes(225), 0.84375));
+    assertThat(multipliers.preview(alice, Skill.MINING).factors().get("beginner"))
+        .isCloseTo(0.0390625, within(0.0001));
+    status.set(beginnerAt(Duration.ofHours(4), 1));
+    assertThat(multipliers.preview(alice, Skill.MINING).factors()).doesNotContainKey("beginner");
+    assertThat(multipliers.preview(alice, Skill.MINING).total()).isCloseTo(1.0, within(0.0001));
   }
 }

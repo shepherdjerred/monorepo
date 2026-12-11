@@ -121,7 +121,7 @@ final class NpcCombatTest {
         .thenReturn(
             Optional.of(
                 new BeginnerStatus.Status(
-                    false, Duration.ZERO, Duration.ofHours(6), Duration.ofHours(12), 1)));
+                    false, Duration.ZERO, Duration.ofHours(6), Duration.ofHours(12), 0.1, 0, 3)));
     var services = new Services();
     services.provide(BeginnerStatus.class, beginner);
     when(context.services()).thenReturn(services);
@@ -166,7 +166,13 @@ final class NpcCombatTest {
         .thenReturn(
             Optional.of(
                 new BeginnerStatus.Status(
-                    true, Duration.ofHours(11), Duration.ofHours(6), Duration.ofHours(12), 0.9)));
+                    true,
+                    Duration.ofHours(11),
+                    Duration.ofHours(6),
+                    Duration.ofHours(12),
+                    0.93,
+                    0.93,
+                    8)));
     combat.hit(civilian, victim, attacker, true);
     assertThat(combat.protectsBeginner(attacker)).isTrue();
     assertThat(combat.threat(guardDefinition, guard)).isEmpty();
@@ -222,7 +228,13 @@ final class NpcCombatTest {
         .thenReturn(
             Optional.of(
                 new BeginnerStatus.Status(
-                    true, Duration.ofHours(12), Duration.ofHours(6), Duration.ofHours(12), 1)));
+                    true,
+                    Duration.ofHours(12),
+                    Duration.ofHours(6),
+                    Duration.ofHours(12),
+                    1,
+                    1,
+                    8)));
     assertThat(combat.protectsBeginner(attacker)).isFalse();
     combat.hit(civilian, victim, attacker, true);
     assertThat(combat.threat(guardDefinition, guard)).contains(attacker);

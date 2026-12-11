@@ -48,6 +48,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.world.WorldMock;
 
 final class BeginnerLuckListenerTest {
@@ -59,6 +60,9 @@ final class BeginnerLuckListenerTest {
   BeginnerProtection protection;
   BeginnerLuckListener listener;
   AfkTracker afk;
+  ModuleContext context;
+  MobsConfig config;
+  BeginnerTimeStore store;
   final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-10-16T00:00:00Z"));
   final Map<UUID, Boolean> flags = new HashMap<>();
   final Set<UUID> unavailable = new HashSet<>();
@@ -88,7 +92,7 @@ final class BeginnerLuckListenerTest {
             () -> {},
             true,
             now::get));
-    var context =
+    context =
         new ModuleContext(
             plugin,
             plugin.getLifecycleManager(),
@@ -101,11 +105,11 @@ final class BeginnerLuckListenerTest {
             RandomGenerator.getDefault(),
             plugin.getComponentLogger(),
             ProductAnalytics.disabled());
-    var config = ConfigFiles.load(MobsPaperTest.SHIPPED, MobsConfig.class);
+    config = ConfigFiles.load(MobsPaperTest.SHIPPED, MobsConfig.class);
     levels =
         new LevelApplier(
             config.scaling(), config.levels().cap(), config.nameplate(), (mob, name) -> name.run());
-    BeginnerTimeStore store =
+    store =
         new BeginnerTimeStore() {
           @Override
           public CompletableFuture<Map<UUID, Long>> load() {
@@ -246,6 +250,110 @@ final class BeginnerLuckListenerTest {
     var refused = new EntityTargetLivingEntityEvent(fourth, player, TargetReason.CLOSEST_PLAYER);
     server.getPluginManager().callEvent(refused);
     assertThat(refused.isCancelled()).isTrue();
+  }
+
+  @Test
+  void theFightCapGrowsDuringTheRampAndLiftsWhenTheAllowanceEnds() {
+    var player = player("beginner", true);
+    now.updateAndGet(time -> time.plus(Duration.ofMinutes(450)));
+    for (var i = 0; i < 4; i++) {
+      var engaged = mob();
+      engaged.setTarget(player);
+      var joined = new EntityTargetLivingEntityEvent(engaged, player, TargetReason.CLOSEST_PLAYER);
+      server.getPluginManager().callEvent(joined);
+      assertThat(joined.isCancelled()).as("mob %d at 7.5 active hours", i + 1).isFalse();
+    }
+    var fifth = mob();
+    var refused = new EntityTargetLivingEntityEvent(fifth, player, TargetReason.CLOSEST_PLAYER);
+    server.getPluginManager().callEvent(refused);
+    assertThat(refused.isCancelled()).isTrue();
+
+    now.updateAndGet(time -> time.plus(Duration.ofMinutes(270)));
+    var unlimited = new EntityTargetLivingEntityEvent(fifth, player, TargetReason.CLOSEST_PLAYER);
+    server.getPluginManager().callEvent(unlimited);
+    assertThat(unlimited.isCancelled()).isFalse();
+  }
+
+  @Test
+  void aFourthNaturalSpawnIsAllowedOnceTheCapHasGrown() {
+    player("beginner", true);
+    now.updateAndGet(time -> time.plus(Duration.ofMinutes(450)));
+    for (var i = 0; i < 3; i++) mob();
+    var fourth = mob();
+    var allowed =
+        new org.bukkit.event.entity.CreatureSpawnEvent(
+            fourth, org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.NATURAL);
+    listener.onSpawn(allowed);
+    assertThat(allowed.isCancelled()).isFalse();
+
+    var fifth = mob();
+    var refused =
+        new org.bukkit.event.entity.CreatureSpawnEvent(
+            fifth, org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.NATURAL);
+    listener.onSpawn(refused);
+    assertThat(refused.isCancelled()).isTrue();
+  }
+
+  @Test
+  void aNewAllowanceIsWelcomedOnceAndWarnedBeforeItEnds() {
+    var player = (PlayerMock) player("Newcomer", true);
+    var id = player.getUniqueId();
+    assertThat(player.nextMessage())
+        .isEqualTo(
+            "Beginner's luck is on: wilderness mobs are much gentler for your first 12 active"
+                + " hours. /beginnersluck shows your progress.");
+    assertThat(player.nextMessage()).isNull();
+
+    protection.left(player);
+    now.updateAndGet(time -> time.plusSeconds(31));
+    var _ = protection.status(id);
+    server.getScheduler().performTicks(10);
+    assertThat(protection.current(id)).isPresent();
+    assertThat(player.nextMessage()).as("a reconnect is not welcomed twice").isNull();
+
+    var expected =
+        Map.of(
+            Duration.ofHours(6),
+            "Beginner's luck: difficulty now rises gradually until 12 active hours."
+                + " /beginnersluck shows your progress.",
+            Duration.ofHours(10),
+            "About 2 active hours of beginner's luck left — mobs are nearly back to normal.",
+            Duration.ofMinutes(690),
+            "Beginner's luck ends in about 30 active minutes, and survival NPCs will be able to"
+                + " fight you.",
+            Duration.ofHours(12),
+            "Your beginner's luck has ended. Wilderness combat is now at normal difficulty.");
+    var start = now.get();
+    for (var milestone : List.of(6L * 60, 10L * 60, 690L, 12L * 60)) {
+      var at = Duration.ofMinutes(milestone);
+      now.set(start.plus(at).minusSeconds(31));
+      afk.active(id);
+      server.getScheduler().performTicks(1);
+      assertThat(player.nextMessage()).as("just before %s", at).isNull();
+      now.set(start.plus(at));
+      afk.active(id);
+      server.getScheduler().performTicks(1);
+      assertThat(player.nextMessage()).as("at %s", at).isEqualTo(expected.get(at));
+      afk.active(id);
+      server.getScheduler().performTicks(1);
+      assertThat(player.nextMessage()).as("repeated at %s", at).isNull();
+    }
+  }
+
+  @Test
+  void aReturningPlayerPastTheFirstMinuteIsNotWelcomed() {
+    var id = UUID.randomUUID();
+    saved.put(id, Duration.ofMinutes(5).toMillis());
+    protection.stop();
+    protection = new BeginnerProtection(context, config.beginnerLuck(), store);
+    protection.start();
+    var player = new PlayerMock(server, "Returning", id);
+    server.addPlayer(player);
+    flags.put(id, true);
+    afk.joined(id);
+    server.getScheduler().performTicks(10);
+    assertThat(protection.current(id)).isPresent();
+    assertThat(player.nextMessage()).isNull();
   }
 
   @Test

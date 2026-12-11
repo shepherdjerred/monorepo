@@ -23,7 +23,7 @@ import org.bukkit.entity.Player;
  */
 public final class XpMultipliers implements SkillRuntime.XpMultiplier {
 
-  private static final int BEGINNER_MAX_SKILL_LEVEL = 50;
+  static final int BEGINNER_MAX_SKILL_LEVEL = 50;
 
   /** Optional upstream ports discovered from {@code context.services()}. */
   public record Ports(
@@ -155,14 +155,15 @@ public final class XpMultipliers implements SkillRuntime.XpMultiplier {
     if (runtime.level(id, skill) >= BEGINNER_MAX_SKILL_LEVEL) {
       return 0.0;
     }
-    boolean isBeginner =
+    // Full while beginner's luck is calm, tapering with the ramp to nothing when it ends.
+    double strength =
         ports
             .beginnerStatus()
             .orElseThrow()
             .current(id)
-            .map(BeginnerStatus.Status::protectsFromNpcs)
-            .orElse(false);
-    return isBeginner ? config.beginnerBonus() : 0.0;
+            .map(BeginnerStatus.Status::strength)
+            .orElse(0.0);
+    return config.beginnerBonus() * strength;
   }
 
   private boolean isInArena(Player player) {

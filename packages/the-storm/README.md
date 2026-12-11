@@ -1368,19 +1368,26 @@ The mobs module offers personal wilderness protection through the managed
 `the-storm-beginners-luck-enabled` flag. The fallback is off. The flag inventory
 declares it enabled in beta and production. Check the live ts-mc setting with
 `toolkit flags get minecraft/tsmc the-storm-beginners-luck-enabled`.
-`mobs.yml` defines six hours of near-peaceful combat followed by a gradual ramp
-to ordinary difficulty at twelve hours. Every account, including returning
+`mobs.yml` defines six hours of near-peaceful combat followed by a smoothstep
+ramp (`3t² − 2t³`, flat at both ends) to ordinary difficulty at twelve hours.
+Every account, including returning
 players, starts a fresh allowance on its first enabled session. The mobs-owned
 SQLite clock checkpoints active time through Essentials' activity/AFK feed;
 it excludes offline and AFK time, includes active minigame time, and survives
 reconnects, restarts and flag disable/re-enable. It never imports historical
-playtime or depends on analytics. `/beginnersluck` shows personal progress.
+playtime or depends on analytics. `/beginnersluck` shows the phase, current
+damage, mob cap, skill XP bonus (from the skills module's `BeginnerXpBonus`
+service) and active hours left. Players are greeted when a fresh allowance
+first loads (once per server run), and told when the ramp starts, at two hours
+and thirty minutes left, and when it ends; a heads-up that would fall inside
+the calm period is skipped.
 
-Up to three levelled hostile mobs can gather near a protected player; further
-natural spawns are refused and additional mobs cannot join that fight. For six
-active hours, mobs within 64 blocks of a protected player, and existing mobs
-engaging them, become actual level one; incoming hostile melee, projectile and
-explosion damage is reduced by 90%.
+Up to `maxAggro` (three) levelled hostile mobs can gather near a protected
+player; further natural spawns are refused and additional mobs cannot join that
+fight. The cap grows with the ramp to `finalMaxAggro` (eight) and lifts at
+twelve hours. For six active hours, mobs within 64 blocks of a protected
+player, and existing mobs engaging them, become actual level one; incoming
+hostile melee, projectile and explosion damage is reduced by 90%.
 From hours six to twelve, levels and incoming damage rise to normal. Overlapping
 beginners use the gentlest applicable level. Nearby veterans see and fight the
 same weaker mob, without receiving the beginner's personal damage reduction.
@@ -1397,7 +1404,11 @@ The NPC damage listener checks the cached `BeginnerStatus` before combat tags,
 offenses or companion death processing. Protection covers the full twelve
 active hours and the time spent waiting for a player’s status. An explicit
 disabled decision or an expired allowance restores ordinary NPC combat.
-Players can talk, train, and trade throughout their allowance.
+Players can talk, train, and trade throughout their allowance. The NPC truce
+stays binary at twelve hours, while the skills module's beginner XP bonus
+(`skills.yml` `beginnerBonus`, skills below level 50) scales with
+`BeginnerStatus.Status.strength()`: full while calm, tapering to zero at twelve
+hours.
 
 ## Command travel
 
