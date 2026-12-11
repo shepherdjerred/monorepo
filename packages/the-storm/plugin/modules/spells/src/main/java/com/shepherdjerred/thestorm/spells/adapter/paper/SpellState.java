@@ -4,6 +4,8 @@ import com.shepherdjerred.thestorm.spells.domain.Foci;
 import com.shepherdjerred.thestorm.spells.domain.Wards;
 import com.shepherdjerred.thestorm.spells.domain.cast.CooldownKey;
 import com.shepherdjerred.thestorm.spells.domain.cast.Timers;
+import com.shepherdjerred.thestorm.spells.domain.temporary.Wisps;
+import com.shepherdjerred.thestorm.spells.domain.trail.Trails;
 import java.util.UUID;
 
 /**
@@ -13,6 +15,12 @@ import java.util.UUID;
  */
 public final class SpellState {
 
+  /**
+   * Samples kept per player: 40 seconds at the ticker's four samples a second, more than Echo's
+   * longest reach of 30 seconds.
+   */
+  private static final int TRAIL_SAMPLES = 160;
+
   private final Timers<CooldownKey> cooldowns = new Timers<>();
   private final Timers<UUID> silences = new Timers<>();
   private final Timers<UUID> stealth = new Timers<>();
@@ -21,6 +29,9 @@ public final class SpellState {
   private final Wards wards = new Wards();
   private final Foci foci = new Foci();
   private boolean ready;
+  // Spells batch 2
+  private final Wisps wisps = new Wisps();
+  private final Trails trails = new Trails(TRAIL_SAMPLES);
 
   public Timers<CooldownKey> cooldowns() {
     return cooldowns;
@@ -61,5 +72,17 @@ public final class SpellState {
 
   void markReady() {
     ready = true;
+  }
+
+  // Spells batch 2
+
+  /** Lights following their casters (Glimmer). */
+  public Wisps wisps() {
+    return wisps;
+  }
+
+  /** Where each online player recently stood (Echo), sampled by the ticker. */
+  public Trails trails() {
+    return trails;
   }
 }

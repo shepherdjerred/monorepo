@@ -97,4 +97,49 @@ final class Aim {
   static BlockPos pos(Block block) {
     return new BlockPos(block.getX(), block.getY(), block.getZ());
   }
+
+  // Spells batch 2
+
+  /** The hostile monster in sight a spell may control; refuses naming a hostile monster. */
+  static Result<Mob, CastProblem> controllableHostile(Toolbox tools, Player caster, double range) {
+    var target =
+        tools.targets().hostileInSight(caster, range).filter(mob -> tools.mobs().controllable(mob));
+    if (target.isEmpty()) {
+      return Result.err(CastProblem.noTarget(SpellsCopy.targetHostileInSight()));
+    }
+    var mob = target.get();
+    return tools
+        .guard()
+        .harmDenial(caster, mob)
+        .<Result<Mob, CastProblem>>map(reason -> Result.err(new CastProblem.Protected(reason)))
+        .orElseGet(() -> Result.ok(mob));
+  }
+
+  /**
+   * The hostile monsters the caster can see around them that a spell may control, leaving out those
+   * on land where the caster may not build; refuses when there are none.
+   */
+  static Result<List<Mob>, CastProblem> controllableHostiles(
+      Toolbox tools, Player caster, double radius) {
+    return hostiles(tools, caster, radius, SpellsCopy.targetMonsterNearby())
+        .flatMap(mobs -> {
+          var controllable = mobs.stream().filter(mob -> tools.mobs().controllable(mob)).toList();
+          return controllable.isEmpty()
+              ? Result.err(CastProblem.noTarget(SpellsCopy.targetMonsterNearby()))
+              : Result.ok(controllable);
+        });
+  }
+
+  /**
+   * The blocks among {@code candidates} a passable temporary block (a cobweb, a light) may replace
+   * in {@code mode} and the caster may build on, creatures or not; refuses when there are none.
+   */
+  static Result<List<Block>, CastProblem> passable(
+      Toolbox tools, Player caster, List<Block> candidates, Replaceability.Mode mode) {
+    var eligible = tools.blocks().eligiblePassable(candidates, mode);
+    var screened = tools.guard().blocks(caster, ProtectedAction.BUILD, eligible);
+    return screened.isEmpty()
+        ? Result.err(CastProblem.nothingAllowed(screened, SpellsCopy.targetOpenSpace()))
+        : Result.ok(screened.allowed());
+  }
 }

@@ -131,4 +131,32 @@ public final class Targets {
         .map(Mob.class::cast)
         .toList();
   }
+
+  // Spells batch 2
+
+  /**
+   * The hostile monster {@code caster} looks at within {@code range}, looking past any other
+   * creature in the way, unless a block is in the way. Scripted NPCs are never hostiles here.
+   */
+  public Optional<Mob> hostileInSight(Player caster, double range) {
+    var eye = caster.getEyeLocation();
+    var hit =
+        caster
+            .getWorld()
+            .rayTrace(
+                eye,
+                eye.getDirection(),
+                range,
+                FluidCollisionMode.NEVER,
+                true,
+                0.3,
+                entity ->
+                    entity instanceof Enemy
+                        && entity instanceof Mob
+                        && affectable(caster, entity, Mode.EFFECT));
+    if (hit != null && hit.getHitEntity() instanceof Mob target) {
+      return Optional.of(target);
+    }
+    return Optional.empty();
+  }
 }

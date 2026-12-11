@@ -5,15 +5,19 @@ import com.shepherdjerred.thestorm.spells.domain.SpellKind;
 import com.shepherdjerred.thestorm.spells.domain.Wards;
 import com.shepherdjerred.thestorm.spells.domain.geometry.Knockback;
 import com.shepherdjerred.thestorm.spells.domain.geometry.Vec3;
+import com.shepherdjerred.thestorm.spells.domain.trail.Trails;
+import java.time.Instant;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Enemy;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Mob;
 import org.bukkit.util.Vector;
 
 /**
  * The spells module's heartbeat, a few times a second: reverts due temporary blocks, pushes
- * monsters out of wards, resets personal skies whose time is up and drops expired timers.
+ * monsters out of wards, resets personal skies whose time is up and drops expired timers; and moves
+ * spell projectiles, controlled mobs and following lights along and samples position trails.
  */
 final class SpellTicker {
 
@@ -41,6 +45,30 @@ final class SpellTicker {
     state.featherFall().expire(now);
     state.silences().expire(now);
     state.cooldowns().expire(now);
+    // Spells batch 2
+    tools.projectiles().tick();
+    tools.mobs().tick();
+    tools.lights().tick();
+    sampleTrails(now);
+  }
+
+  /** Adds every online player's position to their trail, for Echo. */
+  private void sampleTrails(Instant now) {
+    for (var player : tools.server().getOnlinePlayers()) {
+      Entity body = player;
+      var at = body.getLocation();
+      tools
+          .state()
+          .trails()
+          .record(
+              player.getUniqueId(),
+              new Trails.Sample(
+                  now,
+                  at.getWorld().getKey().asString(),
+                  new Vec3(at.getX(), at.getY(), at.getZ()),
+                  at.getYaw(),
+                  at.getPitch()));
+    }
   }
 
   /**

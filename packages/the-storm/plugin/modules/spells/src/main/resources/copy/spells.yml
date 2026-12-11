@@ -19,6 +19,9 @@ refusal:
   inventory_full: "Make room in your inventory first."
   sealed_world: "Magic does not work in this world."
   sealed_destination: "Your Mark lies in a world closed to magic."
+  # ---- Spells batch 2
+  too_weak: "You are too weak to give any health."
+  no_echo: "You have no echo to return to yet."
 
 compass:
   right_here: "right here"
@@ -103,3 +106,7 @@ target:
   place_in_sight: "place in sight"
   player_in_sight: "player in sight"
   weapon_to_knock_away: "weapon to knock away"
+  # ---- Spells batch 2
+  hostile_in_sight: "hostile monster in sight"
+  ripe_crop_nearby: "ripe crop nearby"
+  wounded_player_in_sight: "wounded player in sight"

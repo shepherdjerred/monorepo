@@ -204,6 +204,27 @@ public final class Catalog {
         out,
         "chainlightning",
         new Copy("Thunderbolt", "Cast Chain Lightning.", "minecraft:iron_chain"));
+    // Spells batch 2
+    spell(out, "glimmer", new Copy("Flash", "Cast Glimmer.", "minecraft:glow_ink_sac"));
+    spell(out, "snare", new Copy("Spider Web", "Cast Snare.", "minecraft:cobweb"));
+    spell(out, "pebble", new Copy("Rock Throw", "Cast Pebble.", "minecraft:flint"));
+    spell(out, "bubble", new Copy("Bubble", "Cast Air Bubble.", "minecraft:nautilus_shell"));
+    spell(out, "lullaby", new Copy("Sing", "Cast Lullaby.", "minecraft:note_block"));
+    spell(out, "enderpocket", new Copy("Stockpile", "Cast Ender Pocket.", "minecraft:ender_chest"));
+    spell(out, "ember", new Copy("Ember", "Cast Ember.", "minecraft:fire_charge"));
+    spell(out, "frostbolt", new Copy("Ice Shard", "Cast Frostbolt.", "minecraft:blue_ice"));
+    spell(out, "swap", new Copy("Ally Switch", "Cast Swap.", "minecraft:ender_eye"));
+    spell(out, "quake", new Copy("Magnitude", "Cast Quake.", "minecraft:mace"));
+    spell(out, "pillar", new Copy("Stone Edge", "Cast Pillar.", "minecraft:pointed_dripstone"));
+    spell(out, "charm", new Copy("Attract", "Cast Charm.", "minecraft:poppy"));
+    spell(out, "fear", new Copy("Scary Face", "Cast Fear.", "minecraft:skeleton_skull"));
+    spell(out, "rally", new Copy("Howl", "Cast Rally.", "minecraft:bell"));
+    spell(out, "transfuse", new Copy("Heal Pulse", "Cast Transfusion.", "minecraft:red_dye"));
+    spell(out, "harvest", new Copy("Harvest", "Cast Harvest.", "minecraft:golden_hoe"));
+    spell(out, "dome", new Copy("Safeguard", "Cast Dome.", "minecraft:glass"));
+    spell(out, "stairway", new Copy("Rock Climb", "Cast Stairway.", "minecraft:stone_stairs"));
+    spell(out, "echo", new Copy("Echoed Voice", "Cast Echo.", "minecraft:calibrated_sculk_sensor"));
+    spell(out, "levitate", new Copy("Telekinesis", "Cast Levitate.", "minecraft:feather"));
 
     root(
         out,

@@ -2,22 +2,27 @@ package com.shepherdjerred.thestorm.spells.adapter.paper.spell;
 
 import com.shepherdjerred.thestorm.core.world.BlockChanges;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.spells.adapter.paper.Allies;
 import com.shepherdjerred.thestorm.spells.adapter.paper.Fx;
 import com.shepherdjerred.thestorm.spells.adapter.paper.Guard;
 import com.shepherdjerred.thestorm.spells.adapter.paper.Harm;
+import com.shepherdjerred.thestorm.spells.adapter.paper.MobControl;
 import com.shepherdjerred.thestorm.spells.adapter.paper.Say;
+import com.shepherdjerred.thestorm.spells.adapter.paper.SpellProjectiles;
 import com.shepherdjerred.thestorm.spells.adapter.paper.SpellState;
 import com.shepherdjerred.thestorm.spells.adapter.paper.Targets;
 import com.shepherdjerred.thestorm.spells.adapter.paper.Teleports;
 import com.shepherdjerred.thestorm.spells.adapter.paper.TemporaryBlocks;
 import com.shepherdjerred.thestorm.spells.adapter.paper.Waypoints;
+import com.shepherdjerred.thestorm.spells.adapter.paper.WispLights;
 import java.time.InstantSource;
 import java.util.random.RandomGenerator;
 import org.bukkit.Server;
 
 /**
  * What spells share: targeting, the protection guard, safe teleports, temporary blocks, runtime
- * state, Marks, effects, the clock and randomness.
+ * state, Marks, effects, the clock and randomness; and spell projectiles, mob control, allies and
+ * following lights.
  */
 public record Toolbox(
     Targets targets,
@@ -33,4 +38,9 @@ public record Toolbox(
     InstantSource time,
     RandomGenerator random,
     SealedWorlds sealed,
-    BlockChanges changes) {}
+    BlockChanges changes,
+    // Spells batch 2
+    SpellProjectiles projectiles,
+    MobControl mobs,
+    Allies allies,
+    WispLights lights) {}

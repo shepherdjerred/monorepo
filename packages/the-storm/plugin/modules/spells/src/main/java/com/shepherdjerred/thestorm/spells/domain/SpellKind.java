@@ -44,7 +44,28 @@ public enum SpellKind {
   STORMCALL(SpellSettings.StormCall.class),
   WARD(SpellSettings.Ward.class),
   THUNDERCLAP(SpellSettings.Thunderclap.class),
-  CHAINLIGHTNING(SpellSettings.Chain.class);
+  CHAINLIGHTNING(SpellSettings.Chain.class),
+  // Spells batch 2
+  GLIMMER(SpellSettings.Glimmer.class),
+  SNARE(SpellSettings.Snare.class),
+  PEBBLE(SpellSettings.Pebble.class),
+  BUBBLE(SpellSettings.Allied.class),
+  LULLABY(SpellSettings.Sway.class),
+  ENDERPOCKET(SpellSettings.None.class),
+  EMBER(SpellSettings.Ember.class),
+  FROSTBOLT(SpellSettings.Frostbolt.class),
+  SWAP(SpellSettings.Range.class),
+  QUAKE(SpellSettings.Quake.class),
+  PILLAR(SpellSettings.Pillar.class),
+  CHARM(SpellSettings.Targeted.class),
+  FEAR(SpellSettings.Sway.class),
+  RALLY(SpellSettings.Allied.class),
+  TRANSFUSE(SpellSettings.Transfuse.class),
+  HARVEST(SpellSettings.Radius.class),
+  DOME(SpellSettings.Dome.class),
+  STAIRWAY(SpellSettings.Stairway.class),
+  ECHO(SpellSettings.Echo.class),
+  LEVITATE(SpellSettings.Afflict.class);
 
   private final Class<? extends SpellSettings> settingsType;
 

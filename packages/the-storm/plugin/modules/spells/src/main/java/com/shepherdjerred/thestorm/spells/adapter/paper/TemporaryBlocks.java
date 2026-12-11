@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.core.world.BlockChanges;
 import com.shepherdjerred.thestorm.spells.app.SpellStore;
 import com.shepherdjerred.thestorm.spells.domain.temporary.BlockFacts;
 import com.shepherdjerred.thestorm.spells.domain.temporary.BlockKey;
+import com.shepherdjerred.thestorm.spells.domain.temporary.PassableBlocks;
 import com.shepherdjerred.thestorm.spells.domain.temporary.Replaceability;
 import com.shepherdjerred.thestorm.spells.domain.temporary.RevertRule;
 import com.shepherdjerred.thestorm.spells.domain.temporary.TemporaryBlock;
@@ -123,11 +124,16 @@ public final class TemporaryBlocks {
    * entity (painting, item frame) in them.
    */
   public List<Block> eligible(List<Block> candidates, Replaceability.Mode mode) {
+    return eligible(candidates, mode, Footprint.SOLID);
+  }
+
+  private List<Block> eligible(
+      List<Block> candidates, Replaceability.Mode mode, Footprint footprint) {
     return candidates.stream()
         .filter(block -> !protection.isPreserved(block.getLocation()))
         .filter(block -> !holds(block))
         .filter(block -> Replaceability.canReplace(facts(block), mode))
-        .filter(TemporaryBlocks::unoccupied)
+        .filter(block -> footprint == Footprint.PASSABLE || unoccupied(block))
         .toList();
   }
 
@@ -185,14 +191,21 @@ public final class TemporaryBlocks {
   /** Places only if {@code stillValid} holds after the storage write, before changing the world. */
   public void place(
       List<Block> blocks, BlockData placed, Duration duration, GuardedPlacement guard) {
+    place(records(blocks, placed, duration), guard, Footprint.SOLID);
+  }
+
+  /** The records for turning {@code blocks} into {@code placed} for {@code duration}. */
+  private List<TemporaryBlock> records(List<Block> blocks, BlockData placed, Duration duration) {
     var revertAt = time.instant().plus(duration);
-    var records =
-        blocks.stream()
-            .filter(block -> !protection.isPreserved(block.getLocation()))
-            .map(block ->
-                new TemporaryBlock(
-                    key(block), block.getBlockData().getAsString(), placed.getAsString(), revertAt))
-            .toList();
+    return blocks.stream()
+        .filter(block -> !protection.isPreserved(block.getLocation()))
+        .map(block ->
+            new TemporaryBlock(
+                key(block), block.getBlockData().getAsString(), placed.getAsString(), revertAt))
+        .toList();
+  }
+
+  private void place(List<TemporaryBlock> records, GuardedPlacement guard, Footprint footprint) {
     var reserved = ledger.reserve(records);
     if (reserved.isEmpty()) {
       guard.completed().accept(false);
@@ -203,7 +216,9 @@ public final class TemporaryBlocks {
         "recording temporary blocks (none were placed)",
         saved -> {
           try {
-            guard.completed().accept(apply(reserved, saved, guard.stillValid().getAsBoolean()));
+            guard
+                .completed()
+                .accept(apply(reserved, saved, guard.stillValid().getAsBoolean(), footprint));
           } catch (RuntimeException failure) {
             async
                 .logger()
@@ -217,7 +232,11 @@ public final class TemporaryBlocks {
         });
   }
 
-  private boolean apply(List<TemporaryBlock> reserved, List<BlockKey> saved, boolean stillValid) {
+  private boolean apply(
+      List<TemporaryBlock> reserved,
+      List<BlockKey> saved,
+      boolean stillValid,
+      Footprint footprint) {
     var stored = new HashSet<>(saved);
     var unused = new ArrayList<BlockKey>();
     var applied = false;
@@ -225,7 +244,7 @@ public final class TemporaryBlocks {
       var key = record.key();
       var block =
           stillValid
-              ? blockAt(key).filter(found -> placeable(found, record))
+              ? blockAt(key).filter(found -> placeable(found, record, footprint))
               : Optional.<Block>empty();
       if (stored.contains(key) && block.isPresent()) {
         ChunkMarkers.put(block.get().getChunk(), record);
@@ -255,10 +274,10 @@ public final class TemporaryBlocks {
   }
 
   /** The block still shows the recorded original and nobody has moved into it. */
-  private boolean placeable(Block block, TemporaryBlock record) {
+  private boolean placeable(Block block, TemporaryBlock record, Footprint footprint) {
     return !protection.isPreserved(block.getLocation())
         && block.getBlockData().getAsString().equals(record.original())
-        && unoccupied(block);
+        && (footprint == Footprint.PASSABLE || unoccupied(block));
   }
 
   /**
@@ -445,5 +464,39 @@ public final class TemporaryBlocks {
   private @Nullable World world(BlockKey key) {
     var worldKey = NamespacedKey.fromString(key.world());
     return worldKey == null ? null : server.getWorld(worldKey);
+  }
+
+  // Spells batch 2
+
+  /** Whether a temporary block may share its block with a creature. */
+  private enum Footprint {
+    /** A solid block: never placed where a creature or hanging entity is. */
+    SOLID,
+    /** A {@link PassableBlocks} block (light, cobweb, powder snow): may overlap a creature. */
+    PASSABLE
+  }
+
+  /**
+   * {@link #eligible}, for a passable block: the same rules except that a creature may stand in the
+   * block (a cobweb at a creature's feet, a light at its caster's head). Hanging entities are still
+   * respected by {@link Replaceability}, which only allows empty or soft blocks.
+   */
+  public List<Block> eligiblePassable(List<Block> candidates, Replaceability.Mode mode) {
+    return eligible(candidates, mode, Footprint.PASSABLE);
+  }
+
+  /**
+   * {@link #place(List, BlockData, Duration, GuardedPlacement)} for a {@link PassableBlocks} block,
+   * which may go where a creature stands. Recording, crash recovery, reverting and the {@link
+   * TemporaryBlockGuard} protections are exactly those of solid temporary blocks.
+   *
+   * @throws IllegalArgumentException when {@code placed} is not on the passable allowlist
+   */
+  public void placePassable(
+      List<Block> blocks, BlockData placed, Duration duration, GuardedPlacement guard) {
+    if (!PassableBlocks.allows(placed.getMaterial().name())) {
+      throw new IllegalArgumentException(placed.getMaterial() + " is not a passable block");
+    }
+    place(records(blocks, placed, duration), guard, Footprint.PASSABLE);
   }
 }

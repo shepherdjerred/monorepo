@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.spells.adapter.paper;
 
 import com.shepherdjerred.thestorm.spells.domain.config.SpellSettings;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellsConfig;
+import com.shepherdjerred.thestorm.spells.domain.temporary.PassableBlocks;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
@@ -82,6 +83,8 @@ public final class PaperNames {
     var problems = new ArrayList<String>();
     new TreeMap<>(settings.placedBlocks())
         .forEach((field, name) -> problems.addAll(solidBlock(field, name)));
+    new TreeMap<>(settings.passableBlocks())
+        .forEach((field, name) -> problems.addAll(passableBlock(field, name)));
     new TreeMap<>(settings.soughtBlocks())
         .forEach((field, names) ->
             names.stream()
@@ -173,5 +176,24 @@ public final class PaperNames {
     return item(parsed.getKey().toUpperCase(Locale.ROOT)).isPresent()
         ? Optional.empty()
         : Optional.of("no vanilla item model " + key);
+  }
+
+  // Spells batch 2
+
+  private static List<String> passableBlock(String field, String name) {
+    return passable(name).isPresent()
+        ? List.of()
+        : List.of(field + ": " + name + " is not an allowed passable block without a block entity");
+  }
+
+  /**
+   * A non-solid block a temporary block may be ({@link PassableBlocks}): on the allowlist, a block
+   * this server knows, and without a block entity.
+   */
+  public static Optional<Material> passable(String name) {
+    return blockType(name)
+        .filter(type -> PassableBlocks.allows(name))
+        .filter(type -> !(type.createBlockData().createBlockState() instanceof TileState))
+        .flatMap(type -> material(name));
   }
 }

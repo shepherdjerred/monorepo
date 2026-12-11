@@ -38,5 +38,27 @@ Buy the matching Spellcaster level to bind a tier's spells. Cleanse, Blink and C
 | IV   | `ward`           | Create a temporary bubble that repels monsters.                         |
 | V    | `thunderclap`    | Damage and knock back nearby targets.                                   |
 | V    | `chainlightning` | Send lightning between nearby targets.                                  |
+| I    | `glimmer`        | A light follows you, so monsters cannot spawn near you.                 |
+| I    | `snare`          | Grow a temporary cobweb at a target's feet.                             |
+| I    | `pebble`         | Throw a stone that damages and knocks back; it breaks nothing.          |
+| I    | `bubble`         | Refill air and give water breathing to you and nearby allies.           |
+| I    | `lullaby`        | Nearby monsters drop their target and stand still until hit.            |
+| II   | `enderpocket`    | Open your ender chest anywhere.                                         |
+| II   | `ember`          | Throw a bolt of fire that burns a target; it never ignites blocks.      |
+| II   | `frostbolt`      | Throw a bolt of frost that slows a target and ices still water.         |
+| II   | `swap`           | Trade places with a target.                                             |
+| II   | `quake`          | Damage nearby targets and bounce them into the air.                     |
+| II   | `pillar`         | Raise a temporary stone pillar that launches whatever stands on it.     |
+| II   | `charm`          | Make a monster fight other monsters for you for a while.                |
+| II   | `fear`           | Make nearby monsters flee; creepers stop fusing.                        |
+| II   | `rally`          | Give you and nearby allies speed and strength.                          |
+| II   | `transfuse`      | Give some of your health to another player.                             |
+| II   | `harvest`        | Reap and replant nearby ripe crops into your inventory.                 |
+| II   | `dome`           | Shelter inside a temporary glass dome.                                  |
+| II   | `stairway`       | Raise temporary stone steps ahead of you.                               |
+| II   | `echo`           | Return to where you stood a few seconds ago.                            |
+| II   | `levitate`       | Make a target float upward briefly.                                     |
+
+Allies are you, members of your town and creatures you have tamed.
 
 See [Spells](/progression/spells/) for focus and scroll use.

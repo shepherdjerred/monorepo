@@ -59,6 +59,27 @@ public final class Spells {
     table.put(SpellKind.WARD, with(SpellSettings.Ward.class, Ward::new));
     table.put(SpellKind.THUNDERCLAP, with(SpellSettings.Thunderclap.class, Thunderclap::new));
     table.put(SpellKind.CHAINLIGHTNING, with(SpellSettings.Chain.class, ChainLightning::new));
+    // Spells batch 2
+    table.put(SpellKind.GLIMMER, with(SpellSettings.Glimmer.class, Glimmer::new));
+    table.put(SpellKind.SNARE, with(SpellSettings.Snare.class, Snare::new));
+    table.put(SpellKind.PEBBLE, with(SpellSettings.Pebble.class, Pebble::new));
+    table.put(SpellKind.BUBBLE, with(SpellSettings.Allied.class, Bubble::new));
+    table.put(SpellKind.LULLABY, with(SpellSettings.Sway.class, Lullaby::new));
+    table.put(SpellKind.ENDERPOCKET, plain(EnderPocket::new));
+    table.put(SpellKind.EMBER, with(SpellSettings.Ember.class, Ember::new));
+    table.put(SpellKind.FROSTBOLT, with(SpellSettings.Frostbolt.class, Frostbolt::new));
+    table.put(SpellKind.SWAP, with(SpellSettings.Range.class, Swap::new));
+    table.put(SpellKind.QUAKE, with(SpellSettings.Quake.class, Quake::new));
+    table.put(SpellKind.PILLAR, with(SpellSettings.Pillar.class, Pillar::new));
+    table.put(SpellKind.CHARM, with(SpellSettings.Targeted.class, Charm::new));
+    table.put(SpellKind.FEAR, with(SpellSettings.Sway.class, Fear::new));
+    table.put(SpellKind.RALLY, with(SpellSettings.Allied.class, Rally::new));
+    table.put(SpellKind.TRANSFUSE, with(SpellSettings.Transfuse.class, Transfuse::new));
+    table.put(SpellKind.HARVEST, with(SpellSettings.Radius.class, Harvest::new));
+    table.put(SpellKind.DOME, with(SpellSettings.Dome.class, Dome::new));
+    table.put(SpellKind.STAIRWAY, with(SpellSettings.Stairway.class, Stairway::new));
+    table.put(SpellKind.ECHO, with(SpellSettings.Echo.class, Echo::new));
+    table.put(SpellKind.LEVITATE, with(SpellSettings.Afflict.class, Levitate::new));
     return table;
   }
 

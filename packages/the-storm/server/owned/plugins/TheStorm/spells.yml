@@ -520,3 +520,329 @@ spells:
     fx: { particle: ELECTRIC_SPARK, sound: entity.lightning_bolt.impact }
     settings:
       { range: 24, jumpRange: 6, maxTargets: 5, damage: 8, falloff: 0.8 }
+
+  # ---- Spells batch 2
+  glimmer:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 5, GLOWSTONE_DUST: 1 }
+    cooldownSeconds: 60
+    cooldownGroup: glimmer
+    look:
+      name: "<light_purple>Glimmer"
+      lore:
+        [
+          "<gray>A wisp of light follows you;",
+          "<gray>nothing spawns in its glow.",
+        ]
+      model: minecraft:glow_ink_sac
+    fx: { particle: GLOW, sound: item.glow_ink_sac.use }
+    settings: { durationSeconds: 180, step: 4, lingerSeconds: 6 }
+
+  snare:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 10, STRING: 2 }
+    cooldownSeconds: 20
+    cooldownGroup: snare
+    look:
+      name: "<light_purple>Snare"
+      lore: ["<gray>A cobweb grows at the feet", "<gray>of what you look at."]
+      model: minecraft:cobweb
+    fx: { particle: ITEM_COBWEB, sound: entity.spider.step }
+    settings: { range: 16, durationSeconds: 4, material: COBWEB }
+
+  pebble:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 5, COBBLESTONE: 2 }
+    cooldownSeconds: 3
+    cooldownGroup: pebble
+    look:
+      name: "<light_purple>Pebble"
+      lore: ["<gray>Fling a stone. It stings,", "<gray>but breaks nothing."]
+      model: minecraft:flint
+    fx: { particle: POOF, sound: entity.snowball.throw }
+    settings: { speed: 1.6, damage: 2, knockback: 0.6 }
+
+  bubble:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 10, PRISMARINE_SHARD: 1 }
+    cooldownSeconds: 45
+    cooldownGroup: bubble
+    look:
+      name: "<light_purple>Air Bubble"
+      lore:
+        [
+          "<gray>Fresh air for you and your allies,",
+          "<gray>and breath under water.",
+        ]
+      model: minecraft:nautilus_shell
+    fx: { particle: BUBBLE_POP, sound: block.bubble_column.bubble_pop }
+    settings: { radius: 6, durationSeconds: 10, amplifier: 0 }
+
+  lullaby:
+    enabled: true
+    tier: 1
+    learned: false
+    reagents: { REDSTONE: 10, WHITE_WOOL: 1 }
+    cooldownSeconds: 60
+    cooldownGroup: lullaby
+    look:
+      name: "<light_purple>Lullaby"
+      lore:
+        [
+          "<gray>A soft tune lulls the monsters",
+          "<gray>around you to stillness.",
+        ]
+      model: minecraft:note_block
+    fx: { particle: NOTE, sound: block.note_block.harp }
+    settings: { radius: 8, durationSeconds: 5 }
+
+  enderpocket:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 10, ENDER_PEARL: 1 }
+    cooldownSeconds: 60
+    cooldownGroup: enderpocket
+    look:
+      name: "<light_purple>Ender Pocket"
+      lore: ["<gray>Open your ender chest,", "<gray>wherever you are."]
+      model: minecraft:ender_chest
+    fx: { particle: PORTAL, sound: block.ender_chest.open }
+    settings: {}
+
+  ember:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 10, BLAZE_POWDER: 1 }
+    cooldownSeconds: 6
+    cooldownGroup: ember
+    look:
+      name: "<light_purple>Ember"
+      lore:
+        [
+          "<gray>Hurl a bolt of fire. It burns",
+          "<gray>what it hits, never a block.",
+        ]
+      model: minecraft:fire_charge
+    fx: { particle: FLAME, sound: entity.blaze.shoot }
+    settings: { speed: 1.2, damage: 4, fireSeconds: 3 }
+
+  frostbolt:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 10, SNOWBALL: 4 }
+    cooldownSeconds: 6
+    cooldownGroup: frostbolt
+    look:
+      name: "<light_purple>Frostbolt"
+      lore:
+        [
+          "<gray>Hurl a bolt of frost that slows;",
+          "<gray>still water ices in its wake.",
+        ]
+      model: minecraft:blue_ice
+    fx: { particle: SNOWFLAKE, sound: entity.snow_golem.shoot }
+    settings:
+      {
+        speed: 1.6,
+        damage: 3,
+        slowSeconds: 3,
+        slowAmplifier: 2,
+        iceSeconds: 8,
+        iceMaterial: PACKED_ICE,
+      }
+
+  swap:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 10, ENDER_PEARL: 1 }
+    cooldownSeconds: 30
+    cooldownGroup: swap
+    look:
+      name: "<light_purple>Swap"
+      lore: ["<gray>Trade places with what", "<gray>you look at."]
+      model: minecraft:ender_eye
+    fx: { particle: REVERSE_PORTAL, sound: entity.enderman.teleport }
+    settings: { range: 24 }
+
+  quake:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 15, GLOWSTONE_DUST: 2 }
+    cooldownSeconds: 25
+    cooldownGroup: quake
+    look:
+      name: "<light_purple>Quake"
+      lore:
+        [
+          "<gray>Stamp the ground; all around",
+          "<gray>you is thrown into the air.",
+        ]
+      model: minecraft:mace
+    fx: { particle: DUST_PLUME, sound: item.mace.smash_ground }
+    settings: { radius: 5, damage: 4, lift: 0.8 }
+
+  pillar:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2, COBBLESTONE: 8 }
+    cooldownSeconds: 20
+    cooldownGroup: pillar
+    look:
+      name: "<light_purple>Pillar"
+      lore:
+        [
+          "<gray>A stone pillar erupts where you",
+          "<gray>look, throwing what stands there.",
+        ]
+      model: minecraft:pointed_dripstone
+    fx: { particle: POOF, sound: block.stone.break }
+    settings:
+      {
+        range: 24,
+        height: 4,
+        durationSeconds: 15,
+        launch: 1.1,
+        material: STONE,
+      }
+
+  charm:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2, GOLD_NUGGET: 4 }
+    cooldownSeconds: 60
+    cooldownGroup: charm
+    look:
+      name: "<light_purple>Charm"
+      lore: ["<gray>The monster you look at", "<gray>fights for you a while."]
+      model: minecraft:poppy
+    fx: { particle: HEART, sound: entity.allay.ambient_with_item }
+    settings: { range: 16, durationSeconds: 15 }
+
+  fear:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2, BONE: 2 }
+    cooldownSeconds: 45
+    cooldownGroup: fear
+    look:
+      name: "<light_purple>Fear"
+      lore: ["<gray>The monsters around you", "<gray>flee in terror."]
+      model: minecraft:skeleton_skull
+    fx: { particle: SMOKE, sound: entity.ghast.scream }
+    settings: { radius: 8, durationSeconds: 6 }
+
+  rally:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 15, GLOWSTONE_DUST: 2 }
+    cooldownSeconds: 90
+    cooldownGroup: rally
+    look:
+      name: "<light_purple>Rally"
+      lore: ["<gray>You and your allies", "<gray>grow swift and strong."]
+      model: minecraft:bell
+    fx: { particle: TOTEM_OF_UNDYING, sound: block.bell.resonate }
+    settings: { radius: 8, durationSeconds: 20, amplifier: 0 }
+
+  transfuse:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2 }
+    cooldownSeconds: 30
+    cooldownGroup: transfuse
+    look:
+      name: "<light_purple>Transfusion"
+      lore:
+        ["<gray>Give some of your health", "<gray>to the player you look at."]
+      model: minecraft:red_dye
+    fx: { particle: HEART, sound: block.respawn_anchor.charge }
+    settings: { range: 16, amount: 6, keep: 4 }
+
+  harvest:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 15, BONE_MEAL: 4 }
+    cooldownSeconds: 60
+    cooldownGroup: harvest
+    look:
+      name: "<light_purple>Harvest"
+      lore: ["<gray>Ripe crops around you are", "<gray>reaped and replanted."]
+      model: minecraft:golden_hoe
+    fx: { particle: HAPPY_VILLAGER, sound: item.crop.plant }
+    settings: { radius: 6 }
+
+  dome:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 20, GLOWSTONE_DUST: 2, GLASS: 8 }
+    cooldownSeconds: 120
+    cooldownGroup: dome
+    look:
+      name: "<light_purple>Dome"
+      lore: ["<gray>A glass dome shelters you", "<gray>for a little while."]
+      model: minecraft:glass
+    fx: { particle: END_ROD, sound: block.glass.place }
+    settings: { radius: 4, durationSeconds: 30, material: GLASS }
+
+  stairway:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 15, GLOWSTONE_DUST: 2, COBBLESTONE: 8 }
+    cooldownSeconds: 30
+    cooldownGroup: stairway
+    look:
+      name: "<light_purple>Stairway"
+      lore: ["<gray>Stone steps climb ahead", "<gray>of you for a while."]
+      model: minecraft:stone_stairs
+    fx: { particle: POOF, sound: block.stone.place }
+    settings: { steps: 8, durationSeconds: 45, material: STONE }
+
+  echo:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 15, GLOWSTONE_DUST: 4 }
+    cooldownSeconds: 60
+    cooldownGroup: echo
+    look:
+      name: "<light_purple>Echo"
+      lore: ["<gray>Snap back to where you", "<gray>stood a moment ago."]
+      model: minecraft:calibrated_sculk_sensor
+    fx: { particle: SCULK_CHARGE_POP, sound: block.amethyst_block.resonate }
+    settings: { secondsBack: 5, searchRadius: 2 }
+
+  levitate:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2, PHANTOM_MEMBRANE: 1 }
+    cooldownSeconds: 30
+    cooldownGroup: levitate
+    look:
+      name: "<light_purple>Levitate"
+      lore:
+        ["<gray>What you look at floats up;", "<gray>gravity does the rest."]
+      model: minecraft:feather
+    fx: { particle: WHITE_SMOKE, sound: entity.shulker.shoot }
+    settings: { range: 16, durationSeconds: 3, amplifier: 0 }

@@ -15,7 +15,10 @@ public final class Replaceability {
     /** Walls, tombs and platforms: air and soft plants. */
     OPEN_SPACE,
     /** Freeze: still water only. */
-    WATER
+    WATER,
+    // Spells batch 2
+    /** Lights: empty air only, so a light never hides a plant. */
+    AIR
   }
 
   public static boolean canReplace(BlockFacts facts, Mode mode) {
@@ -26,6 +29,7 @@ public final class Replaceability {
       case OPEN_SPACE ->
           facts.kind() == BlockFacts.Kind.AIR || facts.kind() == BlockFacts.Kind.SOFT;
       case WATER -> facts.kind() == BlockFacts.Kind.WATER_SOURCE;
+      case AIR -> facts.kind() == BlockFacts.Kind.AIR;
     };
   }
 }
