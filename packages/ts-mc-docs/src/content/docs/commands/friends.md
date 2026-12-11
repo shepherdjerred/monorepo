@@ -15,7 +15,7 @@ Friends are mutual: one player asks, and the other accepts. `/friends` works the
 | `/friend requests`                             | Show requests waiting for your answer and requests you sent.                         |
 | `/friend settings`                             | Show your friend settings.                                                           |
 | `/friend settings notify on`, `... notify off` | Turn messages about friends coming online or going offline on or off. They start on. |
-| `/friend settings tpa on`, `... tpa off`       | Accept friends' `/tpa` requests without being asked. This starts off.                |
+| `/friend settings tpa on`, `... tpa off`       | Save your preference for a future friend teleport feature. This starts off.          |
 
 You can send a request to a player who is offline, as long as they have played on The Storm before. Requests stay until they are answered. When you log in, any requests waiting for you are shown with clickable **[Accept]** and **[Deny]** buttons.
 
