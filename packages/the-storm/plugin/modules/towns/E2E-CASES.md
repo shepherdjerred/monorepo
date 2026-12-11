@@ -177,9 +177,10 @@ the events itself. These need a real server:
   never drops for that moment.
 - A player invited while offline hears about it when they next join
   (invitations are memory only; a restart withdraws them).
-- `/pvp off` then a spell or arrow from another player: no harm, through the
-  `Protection.checkHarm(PLAYER)` port too (the port finds the victim as the
-  player standing where the harm lands).
+- A new player takes no damage from another player’s melee, arrow, or spell. An attacker
+  sees that the target has PvP off and can opt in with `/pvp on`. Once both have opted in,
+  they can fight where the land permits PvP. The `Protection.checkHarm(PLAYER)` port
+  identifies the victim as the player standing where the harm lands.
 - After successful player damage, neither attacker nor victim can change their
   PvP switch for 30 seconds. Cancelled or zero-damage hits do not count.
 - `/town delete <name>` with crystals in the treasury: the owner's balance

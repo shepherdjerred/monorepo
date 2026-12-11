@@ -153,13 +153,16 @@ final class TownFlowsTest extends AegisServer {
   }
 
   @Test
-  void aPlayerWithPvpOffNeitherHitsNorIsHit() throws InterruptedException {
+  void bothPlayersMustOptInBeforeTheyCanFight() throws InterruptedException {
     alice.teleport(new Location(world, WILD_X - 5, Y, Z));
     bob.teleport(new Location(world, WILD_X - 6, Y, Z));
-    run(bob, "pvp off");
-    awaitLine(bob, "Your PvP is off");
+    assertThat(hitAllowed(alice, bob)).isFalse();
+    awaitLine(alice, "This player has PvP off. Ask them to use /pvp on if they want to fight.");
+    run(alice, "pvp on");
+    awaitLine(alice, "Your PvP is on.");
     assertThat(hitAllowed(alice, bob)).isFalse();
     assertThat(hitAllowed(bob, alice)).isFalse();
+    awaitLine(bob, "Your PvP is off. Turn it on with /pvp on.");
 
     var protection = plugin.services.require(Protection.class);
     assertThat(
@@ -168,9 +171,12 @@ final class TownFlowsTest extends AegisServer {
         .isInstanceOf(Decision.Denied.class);
 
     run(bob, "pvp on");
+    awaitLine(bob, "Your PvP is on.");
+    run(bob, "pvp off");
     awaitLine(bob, "You changed your PvP recently; you can change it again in 7 days.");
     run(bob, "pvp status");
-    awaitLine(bob, "Your PvP is off. You can change it again in 7 days.");
+    awaitLine(bob, "Your PvP is on. You can change it again in 7 days.");
+    assertThat(hitAllowed(alice, bob)).isTrue();
   }
 
   @Test

@@ -35,6 +35,8 @@ export default defineCaptureScene({
     await context.command(
       `minecraft:execute in minecraft:overworld run minecraft:tp ${helper.name} ${context.at(5.5, 1, 5.5).join(" ")} 180 0`,
     );
+    await context.playerCommand("pvp on", "PvP is");
+    await helper.command("pvp on", "PvP is");
     await context.playerCommand("pvp status", "Your PvP is on.");
     await helper.command("pvp status", "Your PvP is on.");
     await camera(context, [9.5, 0, 1.5], [5.5, 1.4, 5.5]);

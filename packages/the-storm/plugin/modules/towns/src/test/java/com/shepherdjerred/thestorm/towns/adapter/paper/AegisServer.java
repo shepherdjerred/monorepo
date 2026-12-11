@@ -83,6 +83,11 @@ abstract class AegisServer {
         new PluginDescriptionFile("TheStorm", "test", TownsTestPlugin.class.getName()));
   }
 
+  void optInToPvp(PlayerMock player) throws InterruptedException {
+    assertThat(server.dispatchCommand(player, "pvp on")).isTrue();
+    awaitLine(player, "Your PvP is on.");
+  }
+
   Block block(int x, int y, int z) {
     return world.getBlockAt(x, y, z);
   }

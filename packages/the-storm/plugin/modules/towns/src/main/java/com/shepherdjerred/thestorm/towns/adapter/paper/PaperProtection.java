@@ -222,15 +222,14 @@ final class PaperProtection implements Protection {
   private Verdict harmPlayer(Actor actor, Location attackerAt, Location victimAt) {
     var attackerLand = guard.land(attackerAt);
     var victimLand = guard.land(victimAt);
-    var verdict = engine().decideAttack(actor, attackerLand, victimLand);
+    var verdict = Verdict.allow();
     var point = victimAt.toVector();
     for (var player : Guard.world(victimAt).getPlayers()) {
       if (!player.getUniqueId().equals(actor.player()) && standsAt(player, point)) {
-        verdict =
-            verdict.and(engine().decidePvp(actor, player.getUniqueId(), attackerLand, victimLand));
+        verdict = verdict.and(engine().decideVictim(player.getUniqueId()));
       }
     }
-    return verdict;
+    return verdict.and(engine().decideAttack(actor, attackerLand, victimLand));
   }
 
   private static boolean standsAt(Player player, Vector point) {

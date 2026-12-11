@@ -13,6 +13,6 @@ Before building, check the chunk with `/claim info`. Build on your own land or a
 
 Leave other players' animals, pets, and villagers alone. Do not grief, harass, follow, or trap players. Unlocked containers are fair game where you have access, while locked containers are off-limits. Your own newly placed containers lock automatically; `/lock info` checks one you are looking at.
 
-PvP is enabled outside protected spawn unless you opt out with `/pvp off`. You can change that setting once a week. See [PvP and safety](/survival/pvp/) and [norms](/norms/) for the rules and what to do if something goes wrong.
+Survival PvP starts off. Outside protected spawn, both players can opt in with `/pvp on` to fight. You can change that setting once a week. See [PvP and safety](/survival/pvp/) and [norms](/norms/) for the rules and what to do if something goes wrong.
 
 Use chat to coordinate a visit or ask about a build. `/tpa <player>` sends a request to visit; the other player chooses whether to accept. See [travel](/survival/travel/) for more ways to meet up.

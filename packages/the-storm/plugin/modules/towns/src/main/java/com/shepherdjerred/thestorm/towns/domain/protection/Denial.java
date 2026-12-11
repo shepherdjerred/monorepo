@@ -14,10 +14,10 @@ public sealed interface Denial {
   /** PvP is off where the attacker or the victim stands. */
   record NoPvp() implements Denial {}
 
-  /** The attacker has switched their own PvP off. */
+  /** The attacker has PvP off. */
   record YourPvpIsOff() implements Denial {}
 
-  /** The player they attack has switched their PvP off. */
+  /** The player they attack has PvP off. */
   record TheirPvpIsOff() implements Denial {}
 
   /** The creature is someone else's tamed pet. */

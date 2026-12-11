@@ -66,7 +66,7 @@ const DETAIL_FACTS = {
     "The crystal economy, spawn quests, Storm Shard equipment upgrades, and arenas are optional.",
   "land claims": "Land claims work for solo players and groups.",
   "PvP toggle":
-    "PvP is enabled by default outside spawn and toggleable per player.",
+    "Survival PvP starts off. Outside spawn, both players must opt in to fight.",
   "US West": "The dedicated server is hosted in US West.",
   "no money":
     "The Storm accepts no money at all: no store, no donations, no paid ranks, perks, or cosmetics, and nothing pay-to-win.",

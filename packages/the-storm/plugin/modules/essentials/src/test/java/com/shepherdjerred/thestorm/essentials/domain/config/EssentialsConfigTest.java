@@ -97,7 +97,7 @@ final class EssentialsConfigTest {
     assertThat(config.kits().guide()).isSameAs(config.kits().starterKit().books().getFirst());
     assertThat(config.kits().guide().pages()).hasSize(4);
     assertThat(String.join("\n", config.kits().guide().pages()))
-        .contains("/guide", "compass", "/sethome", "/camp", "/claim", "/pvp off", "/graves")
+        .contains("/guide", "compass", "/sethome", "/camp", "/claim", "/pvp on", "/graves")
         .contains("/rtp", "/skills", "/quests", "/perks", "/creative", "/rwf join", "/arena");
     assertThat(config.kits().starterKit().items().getLast().amount()).isEqualTo(16);
     assertThat(config.spawn().yaw()).isEqualTo(90);
@@ -128,7 +128,7 @@ final class EssentialsConfigTest {
         .contains("unlocked chests are fair game", "locked containers are off-limits")
         .contains("animals, pets or villagers")
         .contains("no harassment", "following, trapping")
-        .contains("pvp is on", "spawn is pvp-free", "/pvp", "once a week")
+        .contains("pvp starts off", "spawn is pvp-free", "/pvp on", "once a week")
         .contains("no hacks or bug exploits")
         .contains("/war", "/channels", "ai provider");
   }

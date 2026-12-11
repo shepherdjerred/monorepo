@@ -65,8 +65,12 @@ public final class ProtectionEngine {
    * out of or into a safe zone. Bypass changes none of this.
    */
   public Verdict decidePvp(Actor attacker, UUID victim, Land attackerLand, Land victimLand) {
-    var theirs = pvp.pvpOn(victim) ? Verdict.allow() : new Verdict.Deny(new Denial.TheirPvpIsOff());
-    return decideAttack(attacker, attackerLand, victimLand).and(theirs);
+    return decideVictim(victim).and(decideAttack(attacker, attackerLand, victimLand));
+  }
+
+  /** Whether the target has opted into player combat. */
+  public Verdict decideVictim(UUID victim) {
+    return pvp.pvpOn(victim) ? Verdict.allow() : new Verdict.Deny(new Denial.TheirPvpIsOff());
   }
 
   /**

@@ -15,11 +15,11 @@ The welcome screen offers a choice of biome (a type of landscape). Select **Expl
 
 ![The first page of The Storm's in-game welcome book, with early survival tips.](/screenshots/welcome-guide.webp)
 
-You can reopen this book at any time with `/guide`.
+Use `/guide` for the current welcome book. A starter book saved in your inventory can contain older instructions.
 
 ## 2. Choose your safety settings
 
-Enter `/rules` and read the server rules. Player versus player combat (PvP) is disabled in Spawn but enabled outside it. If you do not want to fight other players, enter `/pvp off` before leaving. You can change this setting once a week. Monsters can still hurt you.
+Enter `/rules` and read the server rules. Player versus player combat (PvP) starts off. To fight outside Spawn, both players must enter `/pvp on`. You can change this setting once a week. Monsters can still hurt you.
 
 Do not damage other players' builds or take their things. Unlocked containers are fair game where you have access; locked containers are protected. See [PvP and safety](/survival/pvp/) and [the rules](/norms/) for details.
 

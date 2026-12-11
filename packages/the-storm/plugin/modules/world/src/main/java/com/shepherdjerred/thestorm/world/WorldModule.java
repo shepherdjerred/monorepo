@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.world.adapter.bluemap.BlueMapBorders;
 import com.shepherdjerred.thestorm.world.adapter.paper.AmbientBarks;
 import com.shepherdjerred.thestorm.world.adapter.paper.EmptyServerArrival;
+import com.shepherdjerred.thestorm.world.adapter.paper.NetherReturns;
 import com.shepherdjerred.thestorm.world.adapter.paper.WindmillMerchant;
 import com.shepherdjerred.thestorm.world.adapter.paper.WorldPaper;
 import com.shepherdjerred.thestorm.world.adapter.remote.FlagsMerchantGate;
@@ -37,6 +38,11 @@ public final class WorldModule implements StormModule {
         .plugin()
         .getServer()
         .getPluginManager()
+        .registerEvents(new NetherReturns(worlds), context.plugin());
+    context
+        .plugin()
+        .getServer()
+        .getPluginManager()
         .registerEvents(new EmptyServerArrival(context.plugin().getServer()), context.plugin());
     WorldPaper.circles(context.plugin().getServer(), config, context.scheduler().mainThread())
         .ifPresent(circles ->
@@ -56,7 +62,7 @@ public final class WorldModule implements StormModule {
     }
     var base = System.getenv("FLAGS_URL");
     var deployment = System.getenv("FLAGS_DEPLOYMENT");
-    // V2 drops the retired daily-digest tables; the module keeps no player state.
+    // The Nether return world lives in vanilla player data, which the account reset erases.
     context.database().migrate(id(), WorldModule.class.getClassLoader());
     context
         .services()

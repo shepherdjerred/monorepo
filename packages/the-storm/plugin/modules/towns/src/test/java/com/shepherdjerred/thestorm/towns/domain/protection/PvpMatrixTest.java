@@ -22,7 +22,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 /**
  * Every combination of the attacker's own PvP switch, the victim's own switch, and PvP on the
  * attacker's and victim's land: a fight happens only when all four allow it. The reason given names
- * the first thing in the way: the attacker's switch, then the land, then the victim's switch.
+ * the victim's switch first, then the attacker's switch, then the land.
  */
 final class PvpMatrixTest {
 
@@ -60,12 +60,12 @@ final class PvpMatrixTest {
             Actor.player(ATTACKER), attackerLand, new Victim.OtherPlayer(VICTIM), victimLand);
 
     assertThat(viaHarm).isEqualTo(verdict);
-    if (!attackerOn) {
+    if (!victimOn) {
+      assertThat(verdict).isEqualTo(new Verdict.Deny(new Denial.TheirPvpIsOff()));
+    } else if (!attackerOn) {
       assertThat(verdict).isEqualTo(new Verdict.Deny(new Denial.YourPvpIsOff()));
     } else if (!attackerLandOn || !victimLandOn) {
       assertThat(verdict).isEqualTo(new Verdict.Deny(new Denial.NoPvp()));
-    } else if (!victimOn) {
-      assertThat(verdict).isEqualTo(new Verdict.Deny(new Denial.TheirPvpIsOff()));
     } else {
       assertThat(verdict.isAllowed()).isTrue();
     }
