@@ -319,14 +319,16 @@ async function upsertPlanWithAutoRegister(
   try {
     await client.upsertPlan(upsertInput);
   } catch (error: unknown) {
-    const register = client.register;
-    const shouldRegister =
-      error instanceof AgentsRegistryError &&
-      error.trpcCode === "NOT_FOUND" &&
-      register !== undefined;
-    if (!shouldRegister) throw error;
+    if (
+      !(error instanceof AgentsRegistryError) ||
+      error.trpcCode !== "NOT_FOUND" ||
+      client.register === undefined
+    ) {
+      throw error;
+    }
     const harness = upsertInput.agentKey.split(":")[0] ?? "unknown";
-    await register({
+    await client.register({
+      createOnly: true,
       agent: {
         key: upsertInput.agentKey,
         kind: "agent",
