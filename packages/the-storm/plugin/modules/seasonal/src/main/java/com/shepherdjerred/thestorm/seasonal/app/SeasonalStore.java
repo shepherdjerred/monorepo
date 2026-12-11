@@ -1,0 +1,144 @@
+package com.shepherdjerred.thestorm.seasonal.app;
+
+import com.shepherdjerred.thestorm.seasonal.domain.Activity;
+import com.shepherdjerred.thestorm.seasonal.domain.ActivityRef;
+import com.shepherdjerred.thestorm.seasonal.domain.ContestRanking;
+import com.shepherdjerred.thestorm.seasonal.domain.DoorRules;
+import com.shepherdjerred.thestorm.seasonal.domain.DoorSchedule;
+import com.shepherdjerred.thestorm.seasonal.domain.GoalTier;
+import com.shepherdjerred.thestorm.seasonal.domain.HuntTier;
+import com.shepherdjerred.thestorm.seasonal.domain.Reward;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+
+/**
+ * Seasonal progress and reward claims. Every decision that could grant twice (a door visit, a hunt
+ * find, a goal tier, a contest result) is made and recorded in one write transaction, and each
+ * reward is recorded as a claim keyed by event, year, player and reward key, so a repeat is a
+ * no-op. Claims are delivered separately: {@link #takePending} hands over a player's undelivered
+ * claims once. Futures complete off the main thread.
+ */
+public interface SeasonalStore {
+
+  /** Records a door visit when the rules allow it, with its reward as a pending claim. */
+  CompletableFuture<DoorRules.Status> visitDoor(DoorVisit visit);
+
+  /** Records a hunt find; tiers it completes become pending claims. */
+  CompletableFuture<HuntFind> find(HuntVisit visit);
+
+  /**
+   * Adds tallies for goals and contests. For a goal, every contributor at or above its minimum gets
+   * a pending claim for every tier the total has reached.
+   */
+  CompletableFuture<List<TallyOutcome>> tally(List<TallyBatch> batches, Instant at);
+
+  /** Ranks a finished contest and records its prizes, once; later calls return not-settled-now. */
+  CompletableFuture<Settlement> settleContest(
+      ActivityRef ref, Activity.Contest contest, Instant at);
+
+  /** Marks the player's pending claims delivered and returns them. */
+  CompletableFuture<List<Claim>> takePending(UUID player, Instant at);
+
+  /** Returns claims {@link #takePending} handed over that could not be delivered after all. */
+  CompletableFuture<Void> release(UUID player, List<Claim> claims);
+
+  /** The player's progress in one activity. */
+  CompletableFuture<Progress> progress(UUID player, ActivityRef ref);
+
+  /** The goal's server-wide total. */
+  CompletableFuture<Long> total(ActivityRef ref);
+
+  /** The collectibles the player found in a hunt. */
+  CompletableFuture<Set<String>> finds(UUID player, ActivityRef ref);
+
+  /** The best players by finds (hunts) or tally (goals and contests). */
+  CompletableFuture<List<Leader>> leaders(ActivityRef ref, Board board, int limit);
+
+  /** Deletes the player's seasonal rows for an account reset. */
+  CompletableFuture<Void> reset(UUID player);
+
+  /** A door click to record, with the reward it pays if granted. */
+  record DoorVisit(
+      ActivityRef ref,
+      UUID player,
+      DoorSchedule schedule,
+      int door,
+      String period,
+      List<Reward> rewards,
+      Instant at) {
+    public DoorVisit {
+      rewards = List.copyOf(rewards);
+    }
+  }
+
+  /** A click on a hunt collectible, with the hunt's tiers. */
+  record HuntVisit(ActivityRef ref, UUID player, String itemId, List<HuntTier> tiers, Instant at) {
+    public HuntVisit {
+      tiers = List.copyOf(tiers);
+    }
+  }
+
+  /** A hunt find: whether it was new, the player's total and the tiers it completed. */
+  record HuntFind(boolean fresh, int finds, List<HuntTier> reached) {
+    public HuntFind {
+      reached = List.copyOf(reached);
+    }
+  }
+
+  /**
+   * Per-player tally changes for one activity. {@code goal} is set for a community goal, and empty
+   * for a contest, which only keeps scores until it is settled.
+   */
+  record TallyBatch(ActivityRef ref, Map<UUID, Long> deltas, Optional<Activity.Goal> goal) {
+    public TallyBatch {
+      deltas = Map.copyOf(deltas);
+    }
+  }
+
+  /** A goal's total before and after a batch, the tiers it crossed and who earned new claims. */
+  record TallyOutcome(
+      ActivityRef ref, long before, long after, List<GoalTier> crossed, Set<UUID> rewarded) {
+    public TallyOutcome {
+      crossed = List.copyOf(crossed);
+      rewarded = Set.copyOf(rewarded);
+    }
+  }
+
+  /** The prizes a settlement recorded, or {@code settledNow} false when it was already settled. */
+  record Settlement(boolean settledNow, List<ContestRanking.Award> awards) {
+    public Settlement {
+      awards = List.copyOf(awards);
+    }
+  }
+
+  /** An undelivered reward. */
+  record Claim(String eventId, int year, String rewardKey, List<Reward> rewards) {
+    public Claim {
+      rewards = List.copyOf(rewards);
+    }
+  }
+
+  /**
+   * One player's standing in one activity: doors visited per period, collectibles found, their
+   * tally, the activity's server-wide tally and their rank by tally (0 when unranked).
+   */
+  record Progress(Map<String, Set<Integer>> doors, int finds, long tally, long total, int rank) {
+    public Progress {
+      doors = Map.copyOf(doors);
+    }
+  }
+
+  /** What a leaderboard ranks by. */
+  enum Board {
+    FINDS,
+    TALLY
+  }
+
+  /** One leaderboard row. */
+  record Leader(UUID player, long value) {}
+}

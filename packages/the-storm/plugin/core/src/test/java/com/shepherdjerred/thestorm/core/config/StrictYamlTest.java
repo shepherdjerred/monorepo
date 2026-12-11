@@ -2,6 +2,8 @@ package com.shepherdjerred.thestorm.core.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.shepherdjerred.thestorm.core.result.Result;
 import java.util.List;
 import java.util.Map;
@@ -170,5 +172,62 @@ final class StrictYamlTest {
             Section.class,
             Reward.class);
     return result.fold(value -> List.<Problem>of(), errors -> errors).getFirst();
+  }
+
+  sealed interface Prize permits Coins, Item {}
+
+  record Coins(long amount) implements Prize {}
+
+  record Item(String material, int amount) implements Prize {
+    Item {
+      if (amount <= 0) {
+        throw new IllegalArgumentException("amount must be positive");
+      }
+    }
+  }
+
+  record Chest(List<Prize> prizes) {}
+
+  @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
+  @JsonSubTypes({
+    @JsonSubTypes.Type(value = Coins.class, name = "coins"),
+    @JsonSubTypes.Type(value = Item.class, name = "item")
+  })
+  interface PrizeMixIn {}
+
+  @Test
+  void mixInsDescribeSealedHierarchiesStrictly() {
+    Map<Class<?>, Class<?>> mixIns = Map.of(Prize.class, PrizeMixIn.class);
+    var yaml =
+        """
+        prizes:
+          - {type: coins, amount: 5}
+          - {type: item, material: COD, amount: 2}
+        """;
+
+    assertThat(StrictYaml.parse("chest.yml", yaml, Chest.class, mixIns))
+        .isEqualTo(Result.ok(new Chest(List.of(new Coins(5), new Item("COD", 2)))));
+    assertThat(
+            StrictYaml.parse("chest.yml", "prizes: [{type: gem, amount: 1}]", Chest.class, mixIns)
+                .isOk())
+        .isFalse();
+    assertThat(StrictYaml.parse("chest.yml", "prizes: [{amount: 1}]", Chest.class, mixIns).isOk())
+        .isFalse();
+    assertThat(
+            StrictYaml.parse(
+                    "chest.yml",
+                    "prizes: [{type: coins, amount: 1, extra: 2}]",
+                    Chest.class,
+                    mixIns)
+                .isOk())
+        .isFalse();
+    assertThat(
+            StrictYaml.parse(
+                    "chest.yml",
+                    "prizes: [{type: item, material: COD, amount: 0}]",
+                    Chest.class,
+                    mixIns)
+                .isOk())
+        .isFalse();
   }
 }

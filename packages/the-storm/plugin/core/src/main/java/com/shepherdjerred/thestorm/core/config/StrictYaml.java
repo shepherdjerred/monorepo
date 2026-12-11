@@ -4,6 +4,7 @@ import static java.util.stream.Collectors.joining;
 
 import com.shepherdjerred.thestorm.core.result.Result;
 import java.util.List;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.StreamReadFeature;
@@ -19,6 +20,10 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * enforce their own invariants in compact constructors; a thrown {@link IllegalArgumentException}
  * becomes a {@link Problem} at the offending path. The caller receives either a fully valid value
  * or every problem found, never a partial result.
+ *
+ * <p>Modules whose pure {@code domain} records form sealed hierarchies describe the YAML shape of
+ * those hierarchies with Jackson mix-ins from an adapter package, so the domain itself never
+ * depends on Jackson.
  */
 public final class StrictYaml {
 
@@ -51,6 +56,24 @@ public final class StrictYaml {
   public static <T> Result<T, List<Problem>> parse(String source, String yaml, Class<T> type) {
     try {
       return Result.ok(YAML.readValue(yaml, type));
+    } catch (JacksonException e) {
+      return Result.err(List.of(toProblem(source, e)));
+    }
+  }
+
+  /**
+   * Parses a YAML document into {@code type}, applying {@code mixIns} (target type to the mix-in
+   * carrying its Jackson annotations) on top of the same strict settings.
+   */
+  public static <T> Result<T, List<Problem>> parse(
+      String source, String yaml, Class<T> type, Map<Class<?>, Class<?>> mixIns) {
+    if (mixIns.isEmpty()) {
+      return parse(source, yaml, type);
+    }
+    var mapper = YAML.rebuild();
+    mixIns.forEach(mapper::addMixIn);
+    try {
+      return Result.ok(mapper.build().readValue(yaml, type));
     } catch (JacksonException e) {
       return Result.err(List.of(toProblem(source, e)));
     }

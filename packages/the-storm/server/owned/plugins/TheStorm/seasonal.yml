@@ -1,54 +1,332 @@
-# Annual events use the server's local date in this time zone. The first and
-# last days are inclusive, and a window may cross New Year.
+# Annual events. Dates use the server's local date in this time zone; first and
+# last days are inclusive, and a window may cross New Year (it then belongs to
+# the year it starts in). Every key is required and unknown keys fail.
+#
+# Each event names a storm-theme catalog theme (packages/storm-theme/catalog.json)
+# and carries its own copy: MiniMessage for in-game lines (tagline, motd, tab,
+# joinBanner, broadcast), Markdown for Discord and BBCode for the forum.
+#
+# Activities (`type`):
+#   doors    authored spawn doors; schedule {type: daily, visitsPerDay: N} lets each
+#            door be opened once a day, {type: advent} opens door i on day i (from 0)
+#            for one visit per event. Doors are lower halves relative to the
+#            preserved vanilla spawn (0,65,0); outcomes are weighted.
+#   hunt     collectibles floating at world block positions; tiers pay out at N finds.
+#   goal     a server-wide counter; every player who gave at least minContribution
+#            earns each tier reached. Shown as a boss bar while the event runs.
+#   contest  a ranked per-player score; prizes cover ranks from 1 and are paid after
+#            the event ends.
+#   drops    ordinary mobs killed by players may drop an item; levelled mobs add
+#            perLevel to the chance, up to maxChance.
+# Goal and contest `metric.source`: CROPS_HARVESTED, FISH_CAUGHT, HUNT_FINDS,
+# BLOCKS_PLACED {materials}, ITEMS_CRAFTED {materials}, MOBS_KILLED {mobs},
+# DELIVERED {materials} (handed in with /seasonal deliver).
+# Rewards (`type`): item {material, amount}, crystals {amount},
+# spellScroll {spell, amount}, shards {amount}.
 mainWorld: world
 timeZone: America/Los_Angeles
 events:
   - id: stormnight
     title: Stormnight
-    firstDay: 10-28
+    theme: halloween
+    firstDay: 10-25
     lastDay: 10-31
-    spawnRadius: 128
-    dailyDoors: 11
-    # Lower door halves, relative to the preserved vanilla spawn (0,65,0).
-    doors:
-      - { east: -7, up: 2, south: -52, material: OAK_DOOR }
-      - { east: -28, up: 7, south: -34, material: SPRUCE_DOOR }
-      - { east: -4, up: 2, south: -41, material: JUNGLE_DOOR }
-      - { east: -55, up: 4, south: -4, material: SPRUCE_DOOR }
-      - { east: -76, up: 4, south: 22, material: OAK_DOOR }
-      - { east: -49, up: 5, south: 24, material: SPRUCE_DOOR }
-      - { east: -8, up: -2, south: 43, material: SPRUCE_DOOR }
-      - { east: -38, up: 9, south: 49, material: SPRUCE_DOOR }
-      - { east: -8, up: 2, south: 65, material: SPRUCE_DOOR }
-      - { east: 18, up: -2, south: 7, material: SPRUCE_DOOR }
-      - { east: 69, up: 4, south: 66, material: SPRUCE_DOOR }
-    rewards:
-      - { kind: TRICK, material: ROTTEN_FLESH, amount: 3, weight: 25 }
-      - { kind: TRICK, material: POISONOUS_POTATO, amount: 1, weight: 10 }
-      - { kind: TREAT, material: BREAD, amount: 4, weight: 30 }
-      - { kind: TREAT, material: PUMPKIN_PIE, amount: 2, weight: 20 }
-      - { kind: TREAT, material: DIAMOND, amount: 1, weight: 10 }
-      - { kind: TREAT, material: MUSIC_DISC_13, amount: 1, weight: 4 }
-      - { kind: TREAT, material: BEACON, amount: 1, weight: 1 }
+    copy:
+      tagline: "<gold>The lanterns are lit and the doors are knocking back.</gold> <gray>Trick-or-treat around spawn, hunt the lost jack-o'-lanterns, and keep an eye on what the zombies drop.</gray>"
+      motd: "<gold>Stormnight is here!</gold> <gray>Trick-or-treat at spawn until Oct 31.</gray>"
+      tab: "<gold>Stormnight</gold> <dark_gray>//</dark_gray> <gray>knock on every door</gray>"
+      joinBanner: "<gold>Stormnight</gold> <gray>is on! Knock on the spawn doors for treats (and the odd trick), and find the 12 jack-o'-lanterns hiding around town. <white>/seasonal</white> shows your progress.</gray>"
+      broadcast:
+        reminder: "<gold>Stormnight</gold> <gray>starts in three days. Polish your knocking hand.</gray>"
+        start: "<gold>Stormnight has begun!</gold> <gray>Every spawn door has a treat (or a trick) for you once a day, and 12 jack-o'-lanterns are hiding around town. <white>/seasonal</white></gray>"
+        lastDay: "<gold>Last night of Stormnight!</gold> <gray>Knock on the doors and find the last jack-o'-lanterns before the candles go out.</gray>"
+      discord:
+        reminder: "Stormnight starts in three days on The Storm. Trick-or-treat around spawn, hunt for lost jack-o'-lanterns, and collect candy from the night's monsters. Join at ts-mc.net"
+        start: "Stormnight has begun! Every spawn door hides a treat (or a trick) once a day, 12 jack-o'-lanterns are hiding around town, and monsters are carrying candy until October 31. Join at ts-mc.net"
+        lastDay: "Tonight is the last night of Stormnight. Knock on the spawn doors one more time and find any jack-o'-lanterns you missed. Join at ts-mc.net"
+      forum:
+        title: "Stormnight is here"
+        body: |
+          The lanterns are lit and the doors around spawn are knocking back. Stormnight runs until October 31.
+
+          [LIST]
+          [*][B]Trick or treat:[/B] every one of the 11 marked doors around spawn gives you a treat (or a trick) once a day.
+          [*][B]Lost jack-o'-lanterns:[/B] 12 of them are hiding around town. Find 3, 6 and all 12 for rewards.
+          [*][B]Candy drops:[/B] zombies, skeletons, spiders and witches are carrying sweets. Tougher monsters carry more.
+          [/LIST]
+
+          Type [B]/seasonal[/B] in game to see your progress. Happy haunting!
+    activities:
+      - type: doors
+        id: trick_or_treat
+        name: Trick or Treat
+        schedule: { type: daily, visitsPerDay: 11 }
+        spawnRadius: 128
+        doors:
+          - { east: -7, up: 2, south: -52, material: OAK_DOOR }
+          - { east: -28, up: 7, south: -34, material: SPRUCE_DOOR }
+          - { east: -4, up: 2, south: -41, material: JUNGLE_DOOR }
+          - { east: -55, up: 4, south: -4, material: SPRUCE_DOOR }
+          - { east: -76, up: 4, south: 22, material: OAK_DOOR }
+          - { east: -49, up: 5, south: 24, material: SPRUCE_DOOR }
+          - { east: -8, up: -2, south: 43, material: SPRUCE_DOOR }
+          - { east: -38, up: 9, south: 49, material: SPRUCE_DOOR }
+          - { east: -8, up: 2, south: 65, material: SPRUCE_DOOR }
+          - { east: 18, up: -2, south: 7, material: SPRUCE_DOOR }
+          - { east: 69, up: 4, south: 66, material: SPRUCE_DOOR }
+        outcomes:
+          - {
+              kind: TRICK,
+              weight: 22,
+              reward: { type: item, material: ROTTEN_FLESH, amount: 3 },
+            }
+          - {
+              kind: TRICK,
+              weight: 8,
+              reward: { type: item, material: POISONOUS_POTATO, amount: 1 },
+            }
+          - {
+              kind: TREAT,
+              weight: 25,
+              reward: { type: item, material: PUMPKIN_PIE, amount: 2 },
+            }
+          - {
+              kind: TREAT,
+              weight: 15,
+              reward: { type: item, material: COOKIE, amount: 6 },
+            }
+          - { kind: TREAT, weight: 14, reward: { type: crystals, amount: 50 } }
+          - {
+              kind: TREAT,
+              weight: 8,
+              reward: { type: item, material: DIAMOND, amount: 1 },
+            }
+          - {
+              kind: TREAT,
+              weight: 4,
+              reward: { type: spellScroll, spell: haste, amount: 1 },
+            }
+          - {
+              kind: TREAT,
+              weight: 3,
+              reward: { type: item, material: MUSIC_DISC_13, amount: 1 },
+            }
+          - { kind: TREAT, weight: 2, reward: { type: shards, amount: 2 } }
+          - {
+              kind: TREAT,
+              weight: 1,
+              reward: { type: item, material: BEACON, amount: 1 },
+            }
+      - type: hunt
+        id: jack_o_lanterns
+        name: lost jack-o'-lanterns
+        display: { type: item, material: JACK_O_LANTERN }
+        items:
+          - { id: lantern_01, world: world, x: 8, y: 64, z: -30 }
+          - { id: lantern_02, world: world, x: -32, y: 64, z: -6 }
+          - { id: lantern_03, world: world, x: 49, y: 66, z: 9 }
+          - { id: lantern_04, world: world, x: -55, y: 69, z: 48 }
+          - { id: lantern_05, world: world, x: -17, y: 67, z: 78 }
+          - { id: lantern_06, world: world, x: 31, y: 65, z: 82 }
+          - { id: lantern_07, world: world, x: 87, y: 64, z: 2 }
+          - { id: lantern_08, world: world, x: 78, y: 66, z: -39 }
+          - { id: lantern_09, world: world, x: 34, y: 64, z: -81 }
+          - { id: lantern_10, world: world, x: -9, y: 64, z: -83 }
+          - { id: lantern_11, world: world, x: -51, y: 65, z: -71 }
+          - { id: lantern_12, world: world, x: -78, y: 70, z: -13 }
+        tiers:
+          - finds: 3
+            rewards:
+              - { type: item, material: PUMPKIN_PIE, amount: 4 }
+              - { type: crystals, amount: 100 }
+          - finds: 6
+            rewards:
+              - { type: crystals, amount: 300 }
+              - { type: spellScroll, spell: haste, amount: 2 }
+          - finds: 12
+            rewards:
+              - { type: crystals, amount: 1000 }
+              - { type: shards, amount: 3 }
+              - { type: item, material: CARVED_PUMPKIN, amount: 1 }
+      - type: drops
+        id: candy
+        name: Monster Candy
+        table:
+          - mobs: [ZOMBIE, HUSK, DROWNED, ZOMBIE_VILLAGER]
+            chance: 0.06
+            perLevel: 0.01
+            maxChance: 0.25
+            material: COOKIE
+            amount: 2
+          - mobs: [SKELETON, STRAY, SPIDER, CAVE_SPIDER]
+            chance: 0.05
+            perLevel: 0.01
+            maxChance: 0.2
+            material: PUMPKIN_PIE
+            amount: 1
+          - mobs: [WITCH]
+            chance: 0.25
+            perLevel: 0.02
+            maxChance: 0.5
+            material: SUGAR
+            amount: 4
   - id: winter_vigil
     title: Winter Vigil
+    theme: winter
     firstDay: 12-24
     lastDay: 01-01
-    spawnRadius: 128
-    dailyDoors: 7
-    # Lower door halves, relative to the preserved vanilla spawn (0,65,0).
-    doors:
-      - { east: -28, up: 7, south: -34, material: SPRUCE_DOOR }
-      - { east: -55, up: 4, south: -4, material: SPRUCE_DOOR }
-      - { east: -49, up: 5, south: 24, material: SPRUCE_DOOR }
-      - { east: -8, up: -2, south: 43, material: SPRUCE_DOOR }
-      - { east: -38, up: 9, south: 49, material: SPRUCE_DOOR }
-      - { east: -8, up: 2, south: 65, material: SPRUCE_DOOR }
-      - { east: 18, up: -2, south: 7, material: SPRUCE_DOOR }
-    rewards:
-      - { kind: TREAT, material: COOKIE, amount: 4, weight: 30 }
-      - { kind: TREAT, material: PUMPKIN_PIE, amount: 2, weight: 25 }
-      - { kind: TREAT, material: CAMPFIRE, amount: 1, weight: 18 }
-      - { kind: TREAT, material: LANTERN, amount: 2, weight: 15 }
-      - { kind: TREAT, material: EMERALD, amount: 1, weight: 10 }
-      - { kind: TREAT, material: DIAMOND, amount: 1, weight: 2 }
+    copy:
+      tagline: "<aqua>The longest nights are here, so we keep the lights on together.</aqua> <gray>Open a new advent door each day, find the lost presents, and help light the Vigil.</gray>"
+      motd: "<aqua>The Winter Vigil is here!</aqua> <gray>Light the Vigil with us until Jan 1.</gray>"
+      tab: "<aqua>Winter Vigil</aqua> <dark_gray>//</dark_gray> <gray>keep the lights on</gray>"
+      joinBanner: "<aqua>The Winter Vigil</aqua> <gray>is on! A new advent door opens at spawn every day, 15 presents are hiding around town, and every lantern, candle and campfire you place helps light the Vigil. <white>/seasonal</white> shows your progress.</gray>"
+      broadcast:
+        reminder: "<aqua>The Winter Vigil</aqua> <gray>begins in three days. Start saving your lanterns.</gray>"
+        start: "<aqua>The Winter Vigil has begun!</aqua> <gray>The first advent door is open at spawn, 15 presents are hiding around town, and every lantern, candle and campfire you place helps light the Vigil. <white>/seasonal</white></gray>"
+        lastDay: "<aqua>Last day of the Winter Vigil!</aqua> <gray>Every advent door is open. Find the last presents and help the Vigil burn as bright as it can before the event ends.</gray>"
+      discord:
+        reminder: "The Winter Vigil begins in three days on The Storm. Advent doors, hidden presents, and a server-wide goal to light the Vigil with 1,500 lanterns, candles and campfires. Join at ts-mc.net"
+        start: "The Winter Vigil has begun! A new advent door opens at spawn every day until January 1, 15 presents are hiding around town, and every lantern, candle and campfire placed helps light the Vigil. Join at ts-mc.net"
+        lastDay: "Today is the last day of the Winter Vigil. Every advent door is open, the last presents are waiting, and the Vigil needs its final lights. Join at ts-mc.net"
+      forum:
+        title: "The Winter Vigil has begun"
+        body: |
+          The longest nights of the year are here, so we keep the lights on together. The Winter Vigil runs until January 1.
+
+          [LIST]
+          [*][B]Advent doors:[/B] a new door opens at spawn every day. Each one holds a gift, once per player.
+          [*][B]Lost presents:[/B] 15 presents are hiding around town. Find 5, 10 and all 15 for rewards.
+          [*][B]Light the Vigil:[/B] every lantern, candle and campfire placed by anyone counts toward 1,500. Place at least 10 yourself and you share in every milestone the server reaches.
+          [/LIST]
+
+          Type [B]/seasonal[/B] in game to see your progress and [B]/seasonal top light_the_vigil[/B] to see who is lighting the most. Warm wishes from all of us.
+    activities:
+      - type: doors
+        id: advent
+        name: Advent Doors
+        schedule: { type: advent }
+        spawnRadius: 128
+        doors:
+          - { east: 18, up: -2, south: 7, material: SPRUCE_DOOR }
+          - { east: -28, up: 7, south: -34, material: SPRUCE_DOOR }
+          - { east: -7, up: 2, south: -52, material: OAK_DOOR }
+          - { east: -55, up: 4, south: -4, material: SPRUCE_DOOR }
+          - { east: -49, up: 5, south: 24, material: SPRUCE_DOOR }
+          - { east: -8, up: -2, south: 43, material: SPRUCE_DOOR }
+          - { east: -38, up: 9, south: 49, material: SPRUCE_DOOR }
+          - { east: -8, up: 2, south: 65, material: SPRUCE_DOOR }
+          - { east: 69, up: 4, south: 66, material: SPRUCE_DOOR }
+        outcomes:
+          - {
+              kind: TREAT,
+              weight: 24,
+              reward: { type: item, material: COOKIE, amount: 8 },
+            }
+          - {
+              kind: TREAT,
+              weight: 18,
+              reward: { type: item, material: PUMPKIN_PIE, amount: 3 },
+            }
+          - {
+              kind: TREAT,
+              weight: 15,
+              reward: { type: item, material: LANTERN, amount: 4 },
+            }
+          - {
+              kind: TREAT,
+              weight: 12,
+              reward: { type: item, material: CAMPFIRE, amount: 2 },
+            }
+          - { kind: TREAT, weight: 14, reward: { type: crystals, amount: 75 } }
+          - {
+              kind: TREAT,
+              weight: 8,
+              reward: { type: item, material: EMERALD, amount: 3 },
+            }
+          - {
+              kind: TREAT,
+              weight: 5,
+              reward: { type: spellScroll, spell: dawn, amount: 1 },
+            }
+          - {
+              kind: TREAT,
+              weight: 3,
+              reward: { type: item, material: DIAMOND, amount: 1 },
+            }
+          - { kind: TREAT, weight: 1, reward: { type: shards, amount: 2 } }
+      - type: hunt
+        id: presents
+        name: lost presents
+        display: { type: item, material: RED_SHULKER_BOX }
+        items:
+          - { id: present_01, world: world, x: 27, y: 64, z: 0 }
+          - { id: present_02, world: world, x: -18, y: 64, z: -25 }
+          - { id: present_03, world: world, x: 36, y: 64, z: -20 }
+          - { id: present_04, world: world, x: -37, y: 64, z: 25 }
+          - { id: present_05, world: world, x: -27, y: 64, z: 47 }
+          - { id: present_06, world: world, x: -24, y: 69, z: -47 }
+          - { id: present_07, world: world, x: -51, y: 69, z: -16 }
+          - { id: present_08, world: world, x: 2, y: 68, z: -57 }
+          - { id: present_09, world: world, x: -45, y: 68, z: -37 }
+          - { id: present_10, world: world, x: 30, y: 65, z: -51 }
+          - { id: present_11, world: world, x: -4, y: 64, z: 59 }
+          - { id: present_12, world: world, x: -58, y: 69, z: 15 }
+          - { id: present_13, world: world, x: 53, y: 64, z: -43 }
+          - { id: present_14, world: world, x: -68, y: 68, z: -33 }
+          - { id: present_15, world: world, x: -46, y: 69, z: 75 }
+        tiers:
+          - finds: 5
+            rewards:
+              - { type: item, material: COOKIE, amount: 16 }
+              - { type: crystals, amount: 150 }
+          - finds: 10
+            rewards:
+              - { type: crystals, amount: 400 }
+              - { type: spellScroll, spell: dawn, amount: 2 }
+          - finds: 15
+            rewards:
+              - { type: crystals, amount: 1000 }
+              - { type: shards, amount: 3 }
+              - { type: item, material: JUKEBOX, amount: 1 }
+      - type: goal
+        id: light_the_vigil
+        name: Light the Vigil
+        metric:
+          source: BLOCKS_PLACED
+          materials:
+            - LANTERN
+            - SOUL_LANTERN
+            - CAMPFIRE
+            - SOUL_CAMPFIRE
+            - CANDLE
+            - WHITE_CANDLE
+            - LIGHT_GRAY_CANDLE
+            - GRAY_CANDLE
+            - BLACK_CANDLE
+            - BROWN_CANDLE
+            - RED_CANDLE
+            - ORANGE_CANDLE
+            - YELLOW_CANDLE
+            - LIME_CANDLE
+            - GREEN_CANDLE
+            - CYAN_CANDLE
+            - LIGHT_BLUE_CANDLE
+            - BLUE_CANDLE
+            - PURPLE_CANDLE
+            - MAGENTA_CANDLE
+            - PINK_CANDLE
+        minContribution: 10
+        tiers:
+          - at: 250
+            rewards:
+              - { type: item, material: COOKIE, amount: 8 }
+              - { type: crystals, amount: 100 }
+          - at: 750
+            rewards:
+              - { type: crystals, amount: 250 }
+              - { type: shards, amount: 1 }
+          - at: 1500
+            rewards:
+              - { type: crystals, amount: 500 }
+              - { type: shards, amount: 2 }
+              - { type: spellScroll, spell: dawn, amount: 2 }

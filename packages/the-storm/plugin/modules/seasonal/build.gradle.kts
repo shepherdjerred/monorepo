@@ -1,7 +1,15 @@
-plugins { id("storm.module-conventions") }
+plugins { id("storm.jooq-conventions") }
 
-// Running events are named in the wake post through the discord module's relay port.
-dependencies { implementation(project(":discord")) }
+// Running events are named in the wake post through the discord module's relay port. Rewards pay
+// crystals through economy, scrolls through spells and shards through shards; drops read mob
+// levels from mobs when it is enabled.
+dependencies {
+  implementation(project(":discord"))
+  implementation(project(":economy"))
+  implementation(project(":spells"))
+  implementation(project(":shards"))
+  implementation(project(":mobs"))
+}
 
 tasks.test {
   inputs

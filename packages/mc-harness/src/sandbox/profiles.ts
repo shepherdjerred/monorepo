@@ -417,6 +417,8 @@ export function resolveProfile(
                   "mechanics",
                   "skills",
                   "spells",
+                  // Seasonal content pays Storm Shards, so its module needs shards.
+                  "shards",
                   "seasonal",
                   ...additional,
                   ...(mapSource.dimensions?.includes("minecraft:creative") ===

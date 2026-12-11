@@ -11,12 +11,7 @@ const config = z
     events: z.array(
       z.object({
         id: z.string(),
-        rewards: z.array(
-          z.object({
-            material: z.string(),
-            amount: z.number().int().positive(),
-          }),
-        ),
+        activities: z.array(z.looseObject({ type: z.string() })),
       }),
     ),
   })
@@ -31,8 +26,8 @@ const config = z
     ),
   );
 const event = config.events.find((candidate) => candidate.id === "stormnight");
-if (!event) throw new Error("Missing authored Stormnight rewards");
-const rewards = event.rewards;
+if (event?.activities.some((activity) => activity.type === "doors") !== true)
+  throw new Error("Missing authored Stormnight doors");
 async function aimDoor(context: CaptureContext) {
   const observed = [];
   // An open door's panel sits at the edge of its block, leaving the centre empty.
@@ -85,18 +80,8 @@ export default defineCaptureScene({
     await context.capture(presentation(shots, "stormnight-door"));
     await context.use();
     await context.feedback("Stormnight:");
-    await context.waitFor(
-      "configured trick-or-treat reward",
-      (s) =>
-        s.connected &&
-        rewards.some((reward) =>
-          s.inventory.some(
-            (item) =>
-              item.type === `minecraft:${reward.material.toLowerCase()}` &&
-              item.count === reward.amount,
-          ),
-        ),
-    );
+    // Every door outcome, item or not, is confirmed by its delivery line.
+    await context.feedback("You received");
     await context.teleport([64.5, 69, 66.5], 0, 0);
     await context.lookAt([-15, 73, 30]);
     await context.action("chat-open");
