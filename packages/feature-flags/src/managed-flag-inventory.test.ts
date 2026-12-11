@@ -648,6 +648,11 @@ describe("The Storm production gameplay rollout", () => {
     ["the-storm-rwf-candidate-visits-enabled", "the-storm"],
     ["the-storm-rwf-host-settings-enabled", "the-storm"],
     ["the-storm-rwf-recording-archive-enabled", "temporal"],
+    ["the-storm-grave-labels-enabled", "the-storm"],
+    ["the-storm-game-announcements-enabled", "the-storm"],
+    ["the-storm-seasonal-events-enabled", "the-storm"],
+    ["the-storm-seasonal-presence-enabled", "the-storm"],
+    ["the-storm-seasonal-announcements-enabled", "temporal"],
   ])(
     "enables %s in production while the fallback stays off",
     (key, namespace) => {

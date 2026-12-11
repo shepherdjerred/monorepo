@@ -3532,6 +3532,66 @@
       "thresholdRollouts": []
     },
     {
+      "key": "the-storm-grave-labels-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-qol",
+      "purpose": "Show a floating owner and loot-status label above player graves.",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "the-storm-game-announcements-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-messages",
+      "purpose": "Broadcast clickable server-wide announcements when Search and Destroy and mob arena games open, start, and end.",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "the-storm-seasonal-events-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-seasonal",
+      "purpose": "Kill switch for the seasonal event framework: activities, hunts, community goals, and event shops.",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "the-storm-seasonal-presence-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-seasonal",
+      "purpose": "Show the active season in the MOTD, tab list, and join banner.",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "the-storm-seasonal-announcements-enabled",
+      "owner": "the-storm",
+      "namespace": "temporal",
+      "source": "the-storm-seasonal-calendar",
+      "purpose": "Let the seasonal calendar schedule post event reminders, starts, and last days to Discord, the forum, and in game.",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "the-storm-survival-enabled",
       "owner": "the-storm",
       "namespace": "the-storm",
@@ -4744,6 +4804,46 @@
         },
         {
           "key": "the-storm-crier-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "the-storm-grave-labels-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "the-storm-game-announcements-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "the-storm-seasonal-events-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "the-storm-seasonal-presence-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "the-storm-seasonal-announcements-enabled",
           "type": "boolean",
           "default": true,
           "rollouts": [],
