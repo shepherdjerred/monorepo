@@ -17,6 +17,12 @@ Application CNAME records belong to the
 `ipv4.ddns.sjer.red` omits `AAAA` records so CNAME targets backed by IPv4-only
 router forwards never resolve over IPv6.
 
+IPv6 reconciliation reads Torvalds' LAN addresses and routes through the Talos
+API. It publishes a usable public address when one is unambiguous. It removes
+stale `AAAA` records when the node reports neither a public LAN address nor a
+default IPv6 route. Failed or ambiguous observations preserve existing records.
+IPv4 reconciliation proceeds independently.
+
 [`temporal-infra-worker`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/temporal/workers/worker.ts)
 projects only the `api_token` field from `Secret/temporal-ddns-api-token` in
 namespace `temporal` to `/run/secrets/ddns/api-token`

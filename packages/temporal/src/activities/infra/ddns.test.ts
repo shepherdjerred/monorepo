@@ -11,10 +11,23 @@ import {
   type TraceResponseStream,
 } from "./ddns-trace.ts";
 import {
-  reconcileDdnsWithDependencies,
+  reconcileDdnsWithDependencies as reconcileDdns,
   type CloudflareFetch,
+  type DdnsDependencies,
   type DdnsRecordType,
 } from "./ddns.ts";
+
+function reconcileDdnsWithDependencies(
+  deps: Omit<DdnsDependencies, "readIpv6"> &
+    Partial<Pick<DdnsDependencies, "readIpv6">>,
+) {
+  return reconcileDdns({
+    ...deps,
+    readIpv6:
+      deps.readIpv6 ??
+      (async () => parseCloudflareTraceIp(await deps.traceTransport(6), 6)),
+  });
+}
 
 type StoredDnsRecord = {
   id: string;
@@ -102,7 +115,7 @@ const MutationPayloadSchema = z.object({
 type MutationPayload = z.infer<typeof MutationPayloadSchema>;
 
 type RecordedMutation = {
-  method: "POST" | "PUT";
+  method: "POST" | "PUT" | "DELETE";
   url: string;
   body: MutationPayload;
 };
@@ -165,6 +178,21 @@ function createFakeCloudflare(initialRecords: readonly StoredDnsRecord[]) {
       records.set(created.id, created);
       return Promise.resolve(
         Response.json({ success: true, errors: [], result: created }),
+      );
+    }
+
+    if (
+      method === "DELETE" &&
+      parsed.pathname.startsWith("/client/v4/zones/zone-sjer-red/dns_records/")
+    ) {
+      const id = parsed.pathname.split("/").at(-1) ?? "";
+      const existing = records.get(id);
+      if (existing === undefined)
+        return Promise.resolve(new Response("not found", { status: 404 }));
+      mutations.push({ method: "DELETE", url, body: existing });
+      records.delete(id);
+      return Promise.resolve(
+        Response.json({ success: true, errors: [], result: { id } }),
       );
     }
 
@@ -345,6 +373,150 @@ describe("DDNS IPv6 fallback and failure safety", () => {
     temporalDdnsUpdatesTotal.reset();
   });
 
+  test("preserves the desired IPv6 record and removes stale duplicates", async () => {
+    const cf = createFakeCloudflare([
+      {
+        id: "v4",
+        type: "A",
+        name: "ddns.sjer.red",
+        content: "203.0.113.42",
+        proxied: false,
+        ttl: 300,
+      },
+      {
+        id: "old",
+        type: "AAAA",
+        name: "ddns.sjer.red",
+        content: "2001:db8::1",
+        proxied: false,
+        ttl: 300,
+      },
+      {
+        id: "current",
+        type: "AAAA",
+        name: "ddns.sjer.red",
+        content: "2001:db8::2",
+        proxied: false,
+        ttl: 300,
+      },
+      {
+        id: "v4only",
+        type: "A",
+        name: "ipv4.ddns.sjer.red",
+        content: "203.0.113.42",
+        proxied: false,
+        ttl: 300,
+      },
+    ]);
+    await reconcileDdnsWithDependencies({
+      readToken: () => Promise.resolve("token"),
+      traceTransport: () => Promise.resolve("ip=203.0.113.42\n"),
+      readIpv6: () => Promise.resolve("2001:db8::2"),
+      cloudflareFetch: cf.fetchImpl,
+      now: () => new Date("2026-11-25T02:10:00Z"),
+    });
+    expect(cf.records.has("current")).toBe(true);
+    expect(cf.records.has("old")).toBe(false);
+    expect(cf.mutations.map((m) => m.method)).toEqual(["DELETE"]);
+  });
+
+  test("withdraws stale AAAA records on confirmed node IPv6 loss", async () => {
+    const cf = createFakeCloudflare([
+      {
+        id: "v4",
+        type: "A",
+        name: "ddns.sjer.red",
+        content: "203.0.113.42",
+        proxied: false,
+        ttl: 300,
+      },
+      {
+        id: "v6a",
+        type: "AAAA",
+        name: "ddns.sjer.red",
+        content: "2001:db8::1",
+        proxied: false,
+        ttl: 300,
+      },
+      {
+        id: "v6b",
+        type: "AAAA",
+        name: "ddns.sjer.red",
+        content: "2001:db8::2",
+        proxied: false,
+        ttl: 300,
+      },
+      {
+        id: "v4only",
+        type: "A",
+        name: "ipv4.ddns.sjer.red",
+        content: "203.0.113.42",
+        proxied: false,
+        ttl: 300,
+      },
+    ]);
+    const deps = {
+      readToken: () => Promise.resolve("token"),
+      traceTransport: () => Promise.resolve("ip=203.0.113.42\n"),
+      readIpv6: () => Promise.resolve(null),
+      cloudflareFetch: cf.fetchImpl,
+      now: () => new Date("2026-11-25T02:10:00Z"),
+    };
+    await reconcileDdnsWithDependencies(deps);
+    expect(cf.records.has("v6a")).toBe(false);
+    expect(cf.records.has("v6b")).toBe(false);
+    expect(cf.mutations.map((m) => m.method)).toEqual(["DELETE", "DELETE"]);
+    await reconcileDdnsWithDependencies(deps);
+    expect(cf.mutations).toHaveLength(2);
+  });
+
+  test("updates IPv4 but preserves IPv6 when Talos cannot be read", async () => {
+    const cf = createFakeCloudflare([
+      {
+        id: "v4",
+        type: "A",
+        name: "ddns.sjer.red",
+        content: "203.0.113.1",
+        proxied: false,
+        ttl: 300,
+      },
+      {
+        id: "v6",
+        type: "AAAA",
+        name: "ddns.sjer.red",
+        content: "2001:db8::1",
+        proxied: false,
+        ttl: 300,
+      },
+      {
+        id: "v4only",
+        type: "A",
+        name: "ipv4.ddns.sjer.red",
+        content: "203.0.113.1",
+        proxied: false,
+        ttl: 300,
+      },
+    ]);
+    await expect(
+      reconcileDdnsWithDependencies({
+        readToken: () => Promise.resolve("token"),
+        traceTransport: () => Promise.resolve("ip=203.0.113.42\n"),
+        readIpv6: () => Promise.reject(new Error("Talos unavailable")),
+        cloudflareFetch: cf.fetchImpl,
+        now: () => new Date("2026-11-25T02:10:00Z"),
+      }),
+    ).rejects.toThrow("Talos unavailable");
+    expect(cf.records.get("v6")?.content).toBe("2001:db8::1");
+    expect(cf.records.get("v4")?.content).toBe("203.0.113.42");
+    expect(cf.records.get("v4only")?.content).toBe("203.0.113.42");
+  });
+});
+
+describe("DDNS trace transport failure safety", () => {
+  beforeEach(() => {
+    temporalDdnsLastSuccessTimestampSeconds.reset();
+    temporalDdnsUpdatesTotal.reset();
+  });
   test("updates record when proxied or ttl differs and tolerates ENETUNREACH on IPv6", async () => {
     const cf = createFakeCloudflare([
       {
@@ -373,23 +545,22 @@ describe("DDNS IPv6 fallback and failure safety", () => {
       },
     ]);
 
-    const result = await reconcileDdnsWithDependencies({
-      readToken: () => Promise.resolve("cf-secret-token-123"),
-      traceTransport: (family) => {
-        if (family === 6) {
-          throw Object.assign(
-            new Error("connect ENETUNREACH 2606:4700:4700::1111:443"),
-            { code: "ENETUNREACH" },
-          );
-        }
-        return Promise.resolve("ip=203.0.113.42\n");
-      },
-      cloudflareFetch: cf.fetchImpl,
-      now: () => new Date("2026-11-25T02:10:00.000Z"),
-    });
-
-    expect(result.ipv4).toBe("203.0.113.42");
-    expect(result.ipv6).toBeNull();
+    await expect(
+      reconcileDdnsWithDependencies({
+        readToken: () => Promise.resolve("cf-secret-token-123"),
+        traceTransport: (family) => {
+          if (family === 6) {
+            throw Object.assign(
+              new Error("connect ENETUNREACH 2606:4700:4700::1111:443"),
+              { code: "ENETUNREACH" },
+            );
+          }
+          return Promise.resolve("ip=203.0.113.42\n");
+        },
+        cloudflareFetch: cf.fetchImpl,
+        now: () => new Date("2026-11-25T02:10:00.000Z"),
+      }),
+    ).rejects.toThrow("ENETUNREACH");
     expect(cf.queries).toEqual(["A:ddns.sjer.red", "A:ipv4.ddns.sjer.red"]);
     expect(cf.records.get("rec-existing-aaaa")?.content).toBe("2001:db8::99");
     expect(cf.mutations).toHaveLength(2);
@@ -433,36 +604,36 @@ describe("DDNS IPv6 fallback and failure safety", () => {
       },
     ]);
 
-    const refusedResult = await reconcileDdnsWithDependencies({
-      readToken: () => Promise.resolve("cf-secret-token-123"),
-      traceTransport: (family) =>
-        family === 6
-          ? Promise.reject(
-              Object.assign(
-                new Error("connect ECONNREFUSED 2606:4700:4700::1111:443"),
-                { code: "ECONNREFUSED" },
-              ),
-            )
-          : Promise.resolve("ip=203.0.113.42\n"),
-      cloudflareFetch: cf.fetchImpl,
-      now: () => new Date("2026-11-26T02:10:00.000Z"),
-    });
-
-    expect(refusedResult.ipv4).toBe("203.0.113.42");
-    expect(refusedResult.ipv6).toBeNull();
+    await expect(
+      reconcileDdnsWithDependencies({
+        readToken: () => Promise.resolve("cf-secret-token-123"),
+        traceTransport: (family) =>
+          family === 6
+            ? Promise.reject(
+                Object.assign(
+                  new Error("connect ECONNREFUSED 2606:4700:4700::1111:443"),
+                  { code: "ECONNREFUSED" },
+                ),
+              )
+            : Promise.resolve("ip=203.0.113.42\n"),
+        cloudflareFetch: cf.fetchImpl,
+        now: () => new Date("2026-11-26T02:10:00.000Z"),
+      }),
+    ).rejects.toThrow("ECONNREFUSED");
     expect(cf.records.get("rec-existing-aaaa")?.content).toBe("2001:db8::abcd");
     expect(cf.mutations).toEqual([]);
 
-    const timeoutResult = await reconcileDdnsWithDependencies({
-      readToken: () => Promise.resolve("cf-secret-token-123"),
-      traceTransport: (family) =>
-        family === 6
-          ? Promise.reject(new Error("Cloudflare IPv6 trace timed out"))
-          : Promise.resolve("ip=203.0.113.42\n"),
-      cloudflareFetch: cf.fetchImpl,
-      now: () => new Date("2026-11-26T02:15:00.000Z"),
-    });
-    expect(timeoutResult.ipv6).toBeNull();
+    await expect(
+      reconcileDdnsWithDependencies({
+        readToken: () => Promise.resolve("cf-secret-token-123"),
+        traceTransport: (family) =>
+          family === 6
+            ? Promise.reject(new Error("Cloudflare IPv6 trace timed out"))
+            : Promise.resolve("ip=203.0.113.42\n"),
+        cloudflareFetch: cf.fetchImpl,
+        now: () => new Date("2026-11-26T02:15:00.000Z"),
+      }),
+    ).rejects.toThrow("timed out");
 
     await expect(
       reconcileDdnsWithDependencies({
