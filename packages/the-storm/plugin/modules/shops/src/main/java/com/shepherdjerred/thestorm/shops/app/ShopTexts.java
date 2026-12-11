@@ -47,16 +47,7 @@ public final class ShopTexts {
 
   /** "Bobert's Bakery is closed: ..." for a catalog whose seasonal event is not running. */
   public static String outOfSeason(String shopName, String event) {
-    return shopName + " is closed. It opens only during the " + seasonName(event) + " event.";
-  }
-
-  /** {@code winter_vigil} as {@code Winter Vigil}. */
-  static String seasonName(String event) {
-    var words = new ArrayList<String>();
-    for (var word : event.split("_")) {
-      words.add(word.isEmpty() ? word : Character.toUpperCase(word.charAt(0)) + word.substring(1));
-    }
-    return String.join(" ", words);
+    return shopName + " is closed. It opens only during the " + ItemNames.pretty(event) + " event.";
   }
 
   /** {@code 16 Coal}. */
