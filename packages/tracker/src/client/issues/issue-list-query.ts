@@ -51,6 +51,26 @@ async function everyIssue(input: IssueListInput): Promise<IssuePage> {
 /** The first page has no cursor; later ones carry the previous `nextCursor`. */
 const firstCursor = (): string | undefined => undefined;
 
+function visibleItems(
+  pages: readonly IssuePage[],
+  hidden: ReadonlySet<string>,
+  includeArchived: boolean,
+) {
+  const seen = new Set<string>();
+  return pages
+    .flatMap((page) => page.items)
+    .filter((issue) => {
+      if (
+        seen.has(issue.id) ||
+        hidden.has(issue.identifier) ||
+        (!includeArchived && issue.archivedAt !== null)
+      )
+        return false;
+      seen.add(issue.id);
+      return true;
+    });
+}
+
 /**
  * One `issues.list` query, a page at a time. Issues whose delete is waiting
  * to be undone are left out, as is an issue archived a moment ago in a list
@@ -81,20 +101,7 @@ export function useIssuePages(
   const includeArchived = input?.includeArchived === true;
   const items = useMemo(() => {
     // Rows can shift between pages while they load; show each issue once.
-    const seen = new Set<string>();
-    return (pages ?? [])
-      .flatMap((page) => page.items)
-      .filter((issue) => {
-        if (
-          seen.has(issue.id) ||
-          hidden.has(issue.identifier) ||
-          (!includeArchived && issue.archivedAt !== null)
-        ) {
-          return false;
-        }
-        seen.add(issue.id);
-        return true;
-      });
+    return visibleItems(pages ?? [], hidden, includeArchived);
   }, [pages, hidden, includeArchived]);
   const moreFailed = query.isFetchNextPageError;
   return {
@@ -112,6 +119,20 @@ export function useIssuePages(
     hasMore: query.hasNextPage,
     loadingMore: query.isFetchingNextPage,
     moreError: moreFailed ? query.error : null,
+    waitForItems: async () => {
+      if (input === undefined)
+        throw new Error("The issue list is not available");
+      const result = await query.refetch({
+        cancelRefetch: false,
+        throwOnError: true,
+      });
+      if (result.data === undefined) throw new Error("Issue list is missing");
+      return visibleItems(
+        result.data.pages,
+        hiddenIssues.get(),
+        includeArchived,
+      );
+    },
     loadMore: () => {
       void query.fetchNextPage({ cancelRefetch: false });
     },

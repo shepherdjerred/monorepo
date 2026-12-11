@@ -79,14 +79,50 @@ test("] on an issue page steps to the next issue and keeps the address's team", 
   if (first === undefined || second === undefined) {
     throw new Error("The AI team needs two issues");
   }
+  const listReady = Promise.withResolvers<boolean>();
+  const requestStarted = Promise.withResolvers<boolean>();
+  await page.route(/\/trpc\/[^?]*issues\.list/u, async (route) => {
+    requestStarted.resolve(true);
+    await listReady.promise;
+    await route.continue();
+  });
   await page.goto(`/issues/${first.identifier}?team=AI`);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
     first.identifier,
   );
+  await requestStarted.promise;
   await page.keyboard.press("]");
+  listReady.resolve(true);
   await expect(page).toHaveURL(
     new RegExp(`/issues/${second.identifier}\\?team=AI$`, "u"),
   );
+});
+
+test("a pending issue step does not navigate after leaving the issue", async ({
+  page,
+}) => {
+  const listReady = Promise.withResolvers<boolean>();
+  const requestStarted = Promise.withResolvers<boolean>();
+  await page.route(/\/trpc\/[^?]*issues\.list/u, async (route) => {
+    requestStarted.resolve(true);
+    await listReady.promise;
+    try {
+      await route.continue();
+    } catch {
+      // Leaving the page can cancel the held request.
+      return;
+    }
+  });
+  await page.goto("/issues/AI-1?team=AI");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("AI-1");
+  await requestStarted.promise;
+  await page.keyboard.press("]");
+  await page.goto("/settings");
+  listReady.resolve(true);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "Settings",
+  );
+  await expect(page).toHaveURL(/\/settings$/u);
 });
 
 // An IME's confirming Enter (Japanese, Chinese, Korean) must not act. Safari

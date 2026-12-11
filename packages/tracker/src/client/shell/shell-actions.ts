@@ -294,23 +294,41 @@ export function shellActions(shell: Shell): Record<string, () => boolean> {
     return true;
   };
   const property = (name: Property) => () => openProperty(name, shell);
+  const step = (delta: number, available: typeof items) => {
+    const index = available.findIndex((item) => item.identifier === openIssue);
+    if (index === -1) return;
+    const next = available[index + delta];
+    if (next === undefined) {
+      // Past the last loaded issue: page the next ones in for another press.
+      if (delta > 0 && shell.list.hasMore && !shell.list.loadingMore) {
+        shell.list.loadMore();
+      }
+      return;
+    }
+    if (peek.identifier === undefined) {
+      // The team and other keys of the address stay as they are.
+      navigate(`/issues/${next.identifier}`, { keepSearch: true });
+    } else {
+      peek.open(next.identifier);
+    }
+  };
   const adjacent = (delta: number) =>
     onIssue(() => {
-      const index = items.findIndex((item) => item.identifier === openIssue);
-      const next = items[index + delta];
-      if (next === undefined) {
-        // Past the last loaded issue: page the next ones in for another press.
-        if (delta > 0 && shell.list.hasMore && !shell.list.loadingMore) {
-          shell.list.loadMore();
-        }
+      if (!shell.list.loading && !shell.list.placeholder) {
+        step(delta, items);
         return;
       }
-      if (peek.identifier === undefined) {
-        // The team and other keys of the address stay as they are.
-        navigate(`/issues/${next.identifier}`, { keepSearch: true });
-      } else {
-        peek.open(next.identifier);
-      }
+      const address = location.href;
+      const finish = async () => {
+        try {
+          const available = await shell.list.waitForItems();
+          if (location.href === address) step(delta, available);
+        } catch {
+          if (location.href === address)
+            toast.error("Could not load issues for navigation");
+        }
+      };
+      void finish();
     });
   return {
     palette: () => {
