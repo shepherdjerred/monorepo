@@ -128,7 +128,7 @@ final class EssentialsConfigTest {
         .contains("unlocked chests are fair game", "locked containers are off-limits")
         .contains("animals, pets or villagers")
         .contains("no harassment", "following, trapping")
-        .contains("pvp is on", "spawn is pvp-free", "/pvp", "once a week")
+        .contains("pvp starts off", "spawn is pvp-free", "/pvp on", "once a week")
         .contains("no hacks or bug exploits")
         .contains("/war", "/channels", "ai provider");
   }
