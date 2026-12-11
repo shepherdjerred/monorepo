@@ -107,6 +107,7 @@ export const PARTIAL_WORKSPACE_SOURCE_INPUTS: Readonly<
       "packages/homelab/scripts/**/*.ts",
       "packages/homelab/src/application-release-contract.ts",
       "packages/homelab/src/delivery-*.ts",
+      "packages/homelab/src/renovate-verification-policy.ts",
       "packages/homelab/src/static-site-delivery-ownership.ts",
       "packages/homelab/src/minecraft-delivery-receipt.schema.json",
       "packages/homelab/src/cdk8s/scripts/delivery/worker-pool-template.ts",

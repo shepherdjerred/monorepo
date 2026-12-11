@@ -1,5 +1,8 @@
 import path from "node:path";
-import { spawnManagedProcessGroup } from "@shepherdjerred/script-kit/run-temporal-node.ts";
+import {
+  resolveVerifiedNode,
+  spawnManagedProcessGroup,
+} from "@shepherdjerred/script-kit/run-temporal-node.ts";
 import { prepareMstestConfiguration } from "./mstest-configuration.ts";
 import {
   applyDefaultEnvironment,
@@ -75,30 +78,23 @@ function parseArguments(cliArgs: readonly string[]) {
   return { requestedGroup, requestedTier: requestedTier ?? "ci" };
 }
 
-async function resolveMiseTool(
-  miseBinary: string,
-  tool: "node" | "dotnet",
-  label: string,
-  relativeBinary: readonly string[],
-): Promise<string> {
-  const result = Bun.spawnSync([miseBinary, "where", tool], {
+async function resolveMiseDotnet(miseBinary: string): Promise<string> {
+  const result = Bun.spawnSync([miseBinary, "where", "dotnet"], {
     cwd: repositoryRoot,
     stdout: "pipe",
     stderr: "inherit",
   });
   if (result.exitCode !== 0) {
     throw new Error(
-      `mise where ${tool} exited with status ${String(result.exitCode)}; run mise install.`,
+      `mise where dotnet exited with status ${String(result.exitCode)}; run mise install.`,
     );
   }
   const executable = path.join(
     new TextDecoder().decode(result.stdout).trim(),
-    ...relativeBinary,
+    process.platform === "win32" ? "dotnet.exe" : "dotnet",
   );
   if (!(await Bun.file(executable).exists())) {
-    throw new Error(
-      `mise resolved a ${label} installation without ${executable}.`,
-    );
+    throw new Error(`mise resolved a .NET installation without ${executable}.`);
   }
   return executable;
 }
@@ -118,9 +114,7 @@ async function dotnetStepCommand(
     process.platform === "win32" && (await Bun.file(wingetMise).exists())
       ? wingetMise
       : "mise";
-  const dotnetBin = await resolveMiseTool(mise, "dotnet", ".NET", [
-    process.platform === "win32" ? "dotnet.exe" : "dotnet",
-  ]);
+  const dotnetBin = await resolveMiseDotnet(mise);
   const covArgs = ctx.coverageEnabled
     ? dotnetCoverageArguments(step, ctx.rawCoverageDirectory, process.cwd())
     : [];
@@ -160,10 +154,10 @@ async function commandForStep(ctx: StepContext): Promise<string[]> {
     case "vitest": {
       const nodeBin =
         step.runtime === "node"
-          ? await resolveMiseTool("mise", "node", "Node", [
-              "bin",
-              process.platform === "win32" ? "node.exe" : "node",
-            ])
+          ? await resolveVerifiedNode(
+              repositoryRoot,
+              ctx.environment["CI_PREINSTALLED_NODE"],
+            )
           : undefined;
       const runtimeArgs = step.runtimeArgs ?? [];
       const prefix =

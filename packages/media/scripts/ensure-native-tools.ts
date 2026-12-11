@@ -1,4 +1,4 @@
-import { chmod, mkdir, rename, rm, symlink } from "node:fs/promises";
+import { chmod, mkdir, readFile, rename, rm, symlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
@@ -11,6 +11,52 @@ const generatedBinDir = path.join(
   "native-tools",
   "bin",
 );
+const regexOracleInputs = [
+  "scripts/regex-oracle/RegexOracle.csproj",
+  "scripts/regex-oracle/Program.cs",
+  "scripts/regex-oracle/ProtocolValidator.cs",
+  "src/migration/regex-protocol.schema.json",
+] as const;
+const subtitleBuildRequirements = "scripts/subtitle-build-requirements.txt";
+const subtitleRequirements = "scripts/subtitle-requirements.txt";
+const DotnetPinSchema = z.object({
+  tools: z.object({ dotnet: z.string().min(1) }),
+});
+
+export async function verifyImageNativeToolsInputs(
+  checkoutRoot: string,
+  imageRoot: string,
+): Promise<void> {
+  if (!path.isAbsolute(imageRoot)) {
+    throw new Error("MEDIA_NATIVE_TOOLS_IMAGE_ROOT must be an absolute path");
+  }
+  for (const input of [
+    ...regexOracleInputs,
+    subtitleBuildRequirements,
+    subtitleRequirements,
+  ]) {
+    const relativePath = path.join("packages", "media", input);
+    const [checkoutInput, imageInput] = await Promise.all([
+      readFile(path.join(checkoutRoot, relativePath)),
+      readFile(path.join(imageRoot, relativePath)),
+    ]);
+    if (!checkoutInput.equals(imageInput)) {
+      throw new Error(`Media native tool image input differs: ${relativePath}`);
+    }
+  }
+
+  const [checkoutMise, imageMise] = await Promise.all([
+    Bun.file(path.join(checkoutRoot, ".mise.toml")).text(),
+    Bun.file(path.join(imageRoot, ".mise.toml")).text(),
+  ]);
+  const checkoutDotnet = DotnetPinSchema.parse(Bun.TOML.parse(checkoutMise))
+    .tools.dotnet;
+  const imageDotnet = DotnetPinSchema.parse(Bun.TOML.parse(imageMise)).tools
+    .dotnet;
+  if (checkoutDotnet !== imageDotnet) {
+    throw new Error("Media native tool image .NET pin differs: .mise.toml");
+  }
+}
 
 function resolveCacheRoot(): string {
   const xdgCache = Bun.env["XDG_CACHE_HOME"]?.trim();
@@ -205,15 +251,9 @@ function verifyRegexOracle(executable: string): void {
 async function ensureRegexOracle(cacheRoot: string): Promise<string> {
   const rid = dotnetRuntimeIdentifier();
   const dotnet = await resolvePinnedDotnet();
-  const inputFiles = [
-    "scripts/regex-oracle/RegexOracle.csproj",
-    "scripts/regex-oracle/Program.cs",
-    "scripts/regex-oracle/ProtocolValidator.cs",
-    "src/migration/regex-protocol.schema.json",
-  ];
   const hasher = new Bun.CryptoHasher("sha256");
   hasher.update(`rid:${rid}\ndotnet:${dotnet.root}\n`);
-  for (const relativePath of inputFiles) {
+  for (const relativePath of regexOracleInputs) {
     hasher.update(`${relativePath}\n`);
     hasher.update(await Bun.file(path.join(mediaRoot, relativePath)).bytes());
     hasher.update("\n");
@@ -306,16 +346,8 @@ async function ensureSubtitleVenv(cacheRoot: string): Promise<{
   readonly ffsubsyncBin: string;
 }> {
   const uv = await resolveUvExecutable();
-  const buildReq = path.join(
-    mediaRoot,
-    "scripts",
-    "subtitle-build-requirements.txt",
-  );
-  const runtimeReq = path.join(
-    mediaRoot,
-    "scripts",
-    "subtitle-requirements.txt",
-  );
+  const buildReq = path.join(mediaRoot, subtitleBuildRequirements);
+  const runtimeReq = path.join(mediaRoot, subtitleRequirements);
   const hasher = new Bun.CryptoHasher("sha256");
   hasher.update(
     `v2\nplatform:${process.platform}-${process.arch}\npython:3.13\n`,
@@ -382,7 +414,45 @@ function shellSingleQuote(value: string): string {
   return `'${value.replaceAll("'", String.raw`'\''`)}'`;
 }
 
+async function linkVerifiedNativeTools(
+  regexBinary: string,
+  subtitles: { readonly venvPython: string; readonly ffsubsyncBin: string },
+): Promise<void> {
+  const analysisScript = path.join(
+    mediaRoot,
+    "scripts",
+    "subtitle-analysis.py",
+  );
+  if (!(await Bun.file(analysisScript).exists())) {
+    throw new Error(`Missing subtitle analysis script at ${analysisScript}`);
+  }
+  verifyRegexOracle(regexBinary);
+  verifySubtitleTools(subtitles.venvPython, subtitles.ffsubsyncBin);
+
+  await mkdir(generatedBinDir, { recursive: true });
+  const linkedRegex = path.join(generatedBinDir, "RegexOracle");
+  const linkedFfsubsync = path.join(generatedBinDir, "ffsubsync");
+  const linkedAnalysis = path.join(generatedBinDir, "media-subtitle-analysis");
+
+  await atomicSymlink(regexBinary, linkedRegex);
+  await atomicSymlink(subtitles.ffsubsyncBin, linkedFfsubsync);
+  await atomicExecutable(
+    `#!/bin/sh\nexec ${shellSingleQuote(subtitles.venvPython)} ${shellSingleQuote(analysisScript)} "$@"\n`,
+    linkedAnalysis,
+  );
+}
+
 export async function ensureMediaNativeTools(): Promise<void> {
+  const imageRoot = Bun.env["MEDIA_NATIVE_TOOLS_IMAGE_ROOT"];
+  if (imageRoot !== undefined) {
+    await verifyImageNativeToolsInputs(repositoryRoot, imageRoot);
+    await linkVerifiedNativeTools("/opt/media-regex/RegexOracle", {
+      venvPython: "/opt/media-subtitles/venv/bin/python",
+      ffsubsyncBin: "/opt/media-subtitles/venv/bin/ffsubsync",
+    });
+    return;
+  }
+
   const cacheRoot = resolveCacheRoot();
   await mkdir(cacheRoot, { recursive: true });
   const releaseLock = await acquireAdvisoryLock(path.join(cacheRoot, ".lock"));
@@ -391,31 +461,7 @@ export async function ensureMediaNativeTools(): Promise<void> {
       ensureRegexOracle(cacheRoot),
       ensureSubtitleVenv(cacheRoot),
     ]);
-    const analysisScript = path.join(
-      mediaRoot,
-      "scripts",
-      "subtitle-analysis.py",
-    );
-    if (!(await Bun.file(analysisScript).exists())) {
-      throw new Error(`Missing subtitle analysis script at ${analysisScript}`);
-    }
-    await mkdir(generatedBinDir, { recursive: true });
-    const linkedRegex = path.join(generatedBinDir, "RegexOracle");
-    const linkedFfsubsync = path.join(generatedBinDir, "ffsubsync");
-    const linkedAnalysis = path.join(
-      generatedBinDir,
-      "media-subtitle-analysis",
-    );
-
-    await atomicSymlink(regexBinary, linkedRegex);
-    await atomicSymlink(subtitles.ffsubsyncBin, linkedFfsubsync);
-    await atomicExecutable(
-      `#!/bin/sh\nexec ${shellSingleQuote(subtitles.venvPython)} ${shellSingleQuote(analysisScript)} "$@"\n`,
-      linkedAnalysis,
-    );
-
-    verifyRegexOracle(linkedRegex);
-    verifySubtitleTools(subtitles.venvPython, linkedFfsubsync);
+    await linkVerifiedNativeTools(regexBinary, subtitles);
   } finally {
     await releaseLock();
   }

@@ -47,6 +47,17 @@ export const PYTHON_BUNDLE_CHECKS = [
   ],
 ] as const;
 
+export function needsBundleRegistryAccess(args: readonly string[]): boolean {
+  const [tool, subcommand] = args;
+  return (
+    (tool === "bun" && subcommand === "install") ||
+    (tool === "cargo" && subcommand === "fetch") ||
+    (tool === "go" && subcommand === "mod") ||
+    (args.length === PYTHON_WHEEL_SYNC.length &&
+      PYTHON_WHEEL_SYNC.every((argument, index) => argument === args[index]))
+  );
+}
+
 export async function cleanIgnoredAgentArtifacts(input: {
   repoDir: string;
   tempDir: string;
@@ -70,20 +81,11 @@ export function sandboxBundleVerification(input: {
   commandRunner: GitCommandRunner;
 }): GitCommandRunner {
   return (args, options) => {
-    const tool = args[0];
-    const subcommand = args[1];
-    // Only registry fetch and locked installation need the external network.
-    const network =
-      (tool === "bun" && subcommand === "install") ||
-      (tool === "cargo" && subcommand === "fetch") ||
-      (tool === "go" && subcommand === "mod") ||
-      (args.length === PYTHON_WHEEL_SYNC.length &&
-        PYTHON_WHEEL_SYNC.every((argument, index) => argument === args[index]));
     return input.commandRunner(
       [
         "bwrap",
         "--unshare-all",
-        ...(network ? ["--share-net"] : []),
+        ...(needsBundleRegistryAccess(args) ? ["--share-net"] : []),
         "--die-with-parent",
         "--new-session",
         "--cap-drop",
