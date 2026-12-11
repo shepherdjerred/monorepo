@@ -42,3 +42,9 @@ Expand with `/claim`; owners and assistants can release land with `/unclaim`. To
 Use `/claim info` to inspect the chunk you stand in. [Claim settings](/homes/claim-settings/) explains how to change access and protection for each chunk.
 
 Claims and locks work together. Sharing land does not automatically give everyone access to a locked chest. See [Locks](/homes/locks/) to choose who can open it.
+
+## Knowing where you are
+
+When you walk onto a camp or town's land, chat tells you whose it is, such as `Entering Ashford (town)` or `Entering Alex's camp`. Walking off says `Leaving Ashford (town) · Wilderness`, and stepping from one town straight into another says `Leaving Ashford (town) · Entering Brookfield (town)`. Moving between chunks of the same camp or town says nothing. `/claim info` shows who owns the exact chunk you stand in.
+
+Choose where these messages appear with `/areamessages chat`, `/areamessages title`, `/areamessages actionbar`, or `/areamessages off`. Run `/areamessages` alone to see your current choice.

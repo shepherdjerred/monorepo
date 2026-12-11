@@ -21,7 +21,8 @@ description: Protect land and manage access.
 | `/lock mode persist`, `/lock mode nolock`, `/lock mode droptransfer`, `/lock mode quiet`                                          | Toggle your lock modes.                                                      |
 | `/cprivate`, `/cpublic`, `/cdonation`, `/cpassword <password>`, `/cpersist`, `/cinfo`, `/cremove`, `/cmodify`                     | LWC-style shortcuts to lock, toggle persist mode, inspect, or remove a lock. |
 | `/pvp`, `/pvp status`, `/pvp on`, `/pvp off`                                                                                      | Check or change your PvP preference.                                         |
+| `/areamessages`, `/areamessages chat`, `/areamessages title`, `/areamessages actionbar`, `/areamessages off`                      | Check or choose how entering and leaving Spawn, towns, and claims is shown.  |
 
 Look at the block when using lock commands. Claim and lock changes require the appropriate ownership or role.
 
-See [claim settings](/homes/claim-settings/), [managing locks](/homes/managing-locks/), and [PvP and safety](/survival/pvp/).
+See [knowing where you are](/homes/camps-and-towns/#knowing-where-you-are), [claim settings](/homes/claim-settings/), [managing locks](/homes/managing-locks/), and [PvP and safety](/survival/pvp/).

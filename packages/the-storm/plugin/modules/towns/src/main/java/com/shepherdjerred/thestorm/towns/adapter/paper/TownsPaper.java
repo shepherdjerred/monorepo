@@ -253,6 +253,7 @@ public final class TownsPaper {
                 services.require(com.shepherdjerred.thestorm.economy.app.Wallets.class),
                 context.logger()));
     var spawnComfort = new SpawnComfort(state, sealed, loaded.spawnSites());
+    var areaModes = new AreaMessageModes(new NamespacedKey(plugin, "area_messages"));
     List<Listener> listeners =
         List.of(
             new SpawnRegions(server, state, config),
@@ -274,6 +275,9 @@ public final class TownsPaper {
             new ArrivalListener(guard),
             new SpawnListener(guard),
             spawnComfort,
+            new AreaNotices(
+                new AreaNotices.Parts(
+                    state, loaded.spawnSites(), sealed, areaModes, context.time())),
             lockListener,
             new LockHeld(lockListener),
             new JoinListener(towns, levels, memberCommands, campLife),
@@ -302,6 +306,7 @@ public final class TownsPaper {
             new LockCommands.Parts(guard, kinds, placers, names, runtime));
     var pvpCommands = new PvpCommands(loaded.pvp(), runtime);
     var regionCommands = new RegionCommands(state);
+    var areaMessageCommands = new AreaMessageCommands(areaModes);
     context
         .lifecycle()
         .registerEventHandler(
@@ -323,6 +328,7 @@ public final class TownsPaper {
               lockCommands.register(event.registrar());
               pvpCommands.register(event.registrar());
               regionCommands.register(event.registrar());
+              areaMessageCommands.register(event.registrar());
               plotCommands.register(event.registrar());
             });
     return new Installed(

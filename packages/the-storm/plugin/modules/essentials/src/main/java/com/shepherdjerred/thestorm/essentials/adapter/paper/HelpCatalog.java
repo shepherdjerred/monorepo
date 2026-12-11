@@ -227,6 +227,11 @@ final class HelpCatalog {
                   entry(
                       "pvp", "pvp [on|off|status]", List.of(), "Toggle your survival PvP opt-in."),
                   entry(
+                      "areamessages",
+                      "areamessages [chat|title|actionbar|off]",
+                      List.of(),
+                      "Choose how entering Spawn, towns and claims is shown."),
+                  entry(
                       "plot",
                       "plot [list|rent|info|extend|unrent]",
                       List.of(),
