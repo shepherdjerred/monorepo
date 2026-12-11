@@ -533,6 +533,69 @@ final class SpellGuardTest {
     assertThat(harness.recordedChanges).isEmpty();
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void scaffoldRefusesAnAdjacentBlockThatOverlapsTheOffCentreLanding(boolean duringSave) {
+    var scene = scene(WILDERNESS);
+    var caster = scene.caster();
+    var start = caster.getLocation().add(0.4, 0, 0);
+    caster.teleport(start);
+    var kind = SpellKind.SCAFFOLD;
+    var entry = harness.config.spells().entry(kind);
+    var length = ((SpellSettings.TemporaryRun) entry.settings()).length();
+    var top = start.clone().add(0, length, 0);
+    var obstruction = top.getBlock().getRelative(1, 0, 0);
+    if (duringSave) {
+      store.gate = new CompletableFuture<>();
+      assertThat(cast(scene, kind)).isTrue();
+    }
+
+    obstruction.setType(Material.STONE);
+    if (duringSave) {
+      store.gate.complete(true);
+    } else {
+      assertThat(cast(scene, kind)).isFalse();
+    }
+
+    assertThat(caster.getLocation()).isEqualTo(start);
+    assertThat(harness.recordedChanges).isEmpty();
+    assertThat(store.rows).isEmpty();
+    var cost = entry.terms().cost();
+    var held = ReagentPlan.held(Reagents.stacks(caster.getInventory(), cost));
+    cost.amounts()
+        .forEach((material, amount) -> assertThat(held).containsEntry(material, amount * 2));
+    assertThat(
+            state
+                .cooldowns()
+                .remaining(
+                    new CooldownKey(caster.getUniqueId(), entry.terms().cooldownGroup()),
+                    harness.clock.instant()))
+        .isZero();
+
+    obstruction.setType(Material.AIR);
+    assertThat(cast(scene, kind)).isTrue();
+    assertThat(caster.getLocation()).isEqualTo(top);
+  }
+
+  @Test
+  void dashRefusesAnAdjacentLavaBlockThatTouchesTheLandingBody() {
+    var scene = sceneFor(SpellKind.DASH, WILDERNESS);
+    var caster = scene.caster();
+    var start = caster.getLocation().add(0, 0, 0.4);
+    caster.teleport(start);
+    var settings = (SpellSettings.Range) harness.config.spells().entry(SpellKind.DASH).settings();
+    var target = start.clone().subtract(settings.range(), 0, 0);
+    var hazard = target.getBlock().getRelative(0, 0, 1);
+    hazard.setType(Material.LAVA);
+
+    assertThat(cast(scene, SpellKind.DASH)).isFalse();
+    assertThat(caster.getLocation()).isEqualTo(start);
+
+    hazard.setType(Material.AIR);
+    assertThat(cast(scene, SpellKind.DASH)).isTrue();
+    assertThat(caster.getLocation().distance(target)).isLessThan(1.0e-6);
+  }
+
   @EnumSource(
       value = SpellKind.class,
       names = {"BRIDGE", "SCAFFOLD"})

@@ -60,6 +60,7 @@ final class Dash implements Spell {
         return false;
       }
     }
-    return true;
+    // A fluid next to the landing block can touch the body without a solid collision.
+    return Teleports.clearBody(start.getWorld(), body.shift(forward));
   }
 }

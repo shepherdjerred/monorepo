@@ -29,7 +29,7 @@ record Scaffold(SpellSettings.TemporaryRun settings, Toolbox tools) implements S
     var at = Magic.at(caster);
     var feet = Aim.pos(at.getBlock());
     var top = at.clone().add(0, settings.length(), 0);
-    if (!headroom(top)) {
+    if (!headroom(caster, top)) {
       return Result.err(CastProblem.noTarget(SpellsCopy.targetOpenSpace()));
     }
     var blocks =
@@ -85,13 +85,17 @@ record Scaffold(SpellSettings.TemporaryRun settings, Toolbox tools) implements S
   private boolean clearToLift(Player caster, Location start, Location top, List<Block> blocks) {
     return Aim.mayPlace(tools, caster, blocks)
         && Magic.at(caster).distanceSquared(start) < 0.25
-        && headroom(top)
+        && headroom(caster, top)
         && tools.guard().denial(caster, ProtectedAction.TELEPORT_INTO, top).isEmpty();
   }
 
-  private static boolean headroom(Location at) {
+  private static boolean headroom(Player caster, Location at) {
     var probe = Teleports.probe(at.getWorld());
     var feet = Aim.pos(at.getBlock());
-    return probe.at(feet) == Footing.OPEN && probe.at(feet.offset(0, 1, 0)) == Footing.OPEN;
+    if (probe.at(feet) != Footing.OPEN || probe.at(feet.offset(0, 1, 0)) != Footing.OPEN) {
+      return false;
+    }
+    var offset = at.toVector().subtract(Magic.at(caster).toVector());
+    return Teleports.clearBody(at.getWorld(), caster.getBoundingBox().shift(offset));
   }
 }
