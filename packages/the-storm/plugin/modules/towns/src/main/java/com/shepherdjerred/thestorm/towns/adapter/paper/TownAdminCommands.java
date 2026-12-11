@@ -8,6 +8,8 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import com.shepherdjerred.thestorm.core.commands.CommandHelp;
+import com.shepherdjerred.thestorm.core.commands.CommandUsage;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.towns.app.Change;
 import com.shepherdjerred.thestorm.towns.app.MembershipService;
@@ -46,6 +48,12 @@ final class TownAdminCommands {
   static final Duration CONFIRM_WINDOW = Duration.ofSeconds(30);
 
   private static final String TOWN = "town";
+  private static final List<CommandUsage> ADMIN_USAGE =
+      List.of(
+          new CommandUsage(
+              "/town admin assign <town> <player>", "Propose a historical town mayor."),
+          new CommandUsage(
+              "/town admin confirm", "Confirm the pending assignment within 30 seconds."));
 
   private final MembershipService members;
   private final TownsState state;
@@ -53,6 +61,7 @@ final class TownAdminCommands {
   private final TownCommands.Services runtime;
   private final InstantSource time;
   private final Map<String, Pending> confirming = new HashMap<>();
+  private final Map<String, Object> resolving = new HashMap<>();
 
   private record Pending(Instant until, String town, PlayerRef target) {}
 
@@ -70,6 +79,9 @@ final class TownAdminCommands {
     town.then(
         Commands.literal("admin")
             .requires(source -> source.getSender().hasPermission(RegionCommands.ADMIN_PERMISSION))
+            .executes(context -> help(context.getSource().getSender()))
+            .then(
+                Commands.literal("help").executes(context -> help(context.getSource().getSender())))
             .then(
                 Commands.literal("assign")
                     .then(
@@ -93,17 +105,28 @@ final class TownAdminCommands {
                     })));
   }
 
+  private static int help(CommandSender sender) {
+    ADMIN_USAGE.stream().map(CommandHelp::usageLine).forEach(sender::sendMessage);
+    return Command.SINGLE_SUCCESS;
+  }
+
   /** Checks the assignment and asks {@code sender} to confirm it. */
   void ask(CommandSender sender, String townName, String playerName) {
+    var senderKey = key(sender);
+    confirming.remove(senderKey);
+    var request = new Object();
+    resolving.put(senderKey, request);
     names.resolve(
         sender,
         playerName,
         target -> {
+          if (!resolving.remove(senderKey, request)) {
+            return;
+          }
           switch (members.checkHistoricalMayor(townName, target)) {
             case Result.Ok<Town, List<TownProblem>>(var town) -> {
               confirming.put(
-                  key(sender),
-                  new Pending(time.instant().plus(CONFIRM_WINDOW), town.name(), target));
+                  senderKey, new Pending(time.instant().plus(CONFIRM_WINDOW), town.name(), target));
               sender.sendMessage(
                   Notices.info(
                       "Make "
@@ -116,12 +139,15 @@ final class TownAdminCommands {
             }
             case Result.Err<Town, List<TownProblem>>(var problems) -> refuse(sender, problems);
           }
-        });
+        },
+        () -> resolving.remove(senderKey, request));
   }
 
   /** Assigns what {@code sender} last asked for, checking every rule again. */
   void confirm(CommandSender sender) {
-    var pending = confirming.remove(key(sender));
+    var senderKey = key(sender);
+    resolving.remove(senderKey);
+    var pending = confirming.remove(senderKey);
     if (pending == null || time.instant().isAfter(pending.until())) {
       sender.sendMessage(Notices.error("Nothing is waiting to be confirmed."));
       return;

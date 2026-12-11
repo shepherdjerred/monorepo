@@ -2,10 +2,14 @@ package com.shepherdjerred.thestorm.towns.adapter.paper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.core.players.KnownPlayer;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
@@ -44,6 +48,18 @@ final class HistoricalTownAssignTest extends AegisServer {
   }
 
   @Test
+  void adminHelpIsVisibleOnlyToStaff() throws InterruptedException {
+    server.dispatchCommand(bob, "town admin help");
+    assertThat(drain(bob)).noneMatch(line -> line.contains("/town admin assign"));
+
+    bob.addAttachment(plugin, RegionCommands.ADMIN_PERMISSION, true);
+    assertThat(server.dispatchCommand(bob, "town admin help")).isTrue();
+    var help = drain(bob);
+    assertThat(help).anyMatch(line -> line.contains("/town admin assign <town> <player>"));
+    assertThat(help).anyMatch(line -> line.contains("/town admin confirm"));
+  }
+
+  @Test
   void staffAssignAReturningMayorAfterConfirming() throws InterruptedException {
     var carol = new PlayerMock(server, "Carol", CAROL);
     server.addPlayer(carol);
@@ -68,6 +84,52 @@ final class HistoricalTownAssignTest extends AegisServer {
     assertThat(server.dispatchCommand(bob, "town info Old Hall")).isTrue();
     assertThat(awaitLine(bob, "1 members"))
         .noneMatch(line -> line.contains(TownCommands.RECLAIM_HINT));
+  }
+
+  @Test
+  void failedNewAssignmentCancelsThePreviousConfirmation() throws InterruptedException {
+    plugin.know(CAROL, "Carol");
+    bob.addAttachment(plugin, RegionCommands.ADMIN_PERMISSION, true);
+    assertThat(server.dispatchCommand(bob, "town admin assign Old_Hall Carol")).isTrue();
+    awaitLine(bob, "Run /town admin confirm within 30 seconds.");
+
+    assertThat(server.dispatchCommand(bob, "town admin assign Old_Hall Nobody")).isTrue();
+    awaitLine(bob, "Nobody called Nobody has played here.");
+    assertThat(server.dispatchCommand(bob, "town admin confirm")).isTrue();
+    awaitLine(bob, "Nothing is waiting to be confirmed.");
+  }
+
+  @Test
+  void olderLookupCannotRestoreAConfirmationAfterANewerRequest() throws InterruptedException {
+    var delayed = new CompletableFuture<Optional<KnownPlayer>>();
+    plugin.delayedNames.put("carol", delayed);
+    bob.addAttachment(plugin, RegionCommands.ADMIN_PERMISSION, true);
+
+    assertThat(server.dispatchCommand(bob, "town admin assign Old_Hall Carol")).isTrue();
+    assertThat(server.dispatchCommand(bob, "town admin assign Old_Hall Nobody")).isTrue();
+    awaitLine(bob, "Nobody called Nobody has played here.");
+    delayed.complete(Optional.of(new KnownPlayer(CAROL, "Carol", Instant.EPOCH)));
+    assertThat(drain(bob)).noneMatch(line -> line.contains("Run /town admin confirm"));
+    assertThat(server.dispatchCommand(bob, "town admin confirm")).isTrue();
+    awaitLine(bob, "Nothing is waiting to be confirmed.");
+  }
+
+  @Test
+  void aLateLookupFailureDoesNotCancelANewerAssignment() throws InterruptedException {
+    var first = new CompletableFuture<Optional<KnownPlayer>>();
+    var second = new CompletableFuture<Optional<KnownPlayer>>();
+    plugin.delayedNames.put("missing", first);
+    plugin.delayedNames.put("carol", second);
+    bob.addAttachment(plugin, RegionCommands.ADMIN_PERMISSION, true);
+
+    assertThat(server.dispatchCommand(bob, "town admin assign Old_Hall Missing")).isTrue();
+    assertThat(server.dispatchCommand(bob, "town admin assign Old_Hall Carol")).isTrue();
+    first.complete(Optional.empty());
+    awaitLine(bob, "Nobody called Missing has played here.");
+    second.complete(Optional.of(new KnownPlayer(CAROL, "Carol", Instant.EPOCH)));
+    awaitLine(bob, "Run /town admin confirm within 30 seconds.");
+    assertThat(server.dispatchCommand(bob, "town admin confirm")).isTrue();
+    awaitLine(bob, "Carol is now the mayor of Old_Hall.");
   }
 
   @Test

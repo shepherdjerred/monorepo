@@ -78,6 +78,8 @@ public class TownsTestPlugin extends JavaPlugin {
   /** Everyone who has "joined", by lowercase name. */
   final Map<String, KnownPlayer> known = new HashMap<>();
 
+  final Map<String, CompletableFuture<Optional<KnownPlayer>>> delayedNames = new HashMap<>();
+
   private @Nullable StormDatabase database;
 
   StormDatabase database() {
@@ -195,6 +197,10 @@ public class TownsTestPlugin extends JavaPlugin {
 
     @Override
     public CompletableFuture<Optional<KnownPlayer>> byName(String name) {
+      var delayed = delayedNames.get(name.toLowerCase(Locale.ROOT));
+      if (delayed != null) {
+        return delayed;
+      }
       return CompletableFuture.completedFuture(
           Optional.ofNullable(known.get(name.toLowerCase(Locale.ROOT))));
     }
