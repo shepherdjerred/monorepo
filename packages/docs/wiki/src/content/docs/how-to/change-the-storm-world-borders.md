@@ -11,6 +11,8 @@ Update [`world.yml`](packages/the-storm/server/owned/plugins/TheStorm/world.yml)
 and the matching [`BlueMap masks`](packages/the-storm/server/owned/plugins/BlueMap/maps/).
 World border sizes are **diameters**; BlueMap and Chunky use **radii**.
 Keep every center at `(0, 0)`.
+Players near a circle see a per-player vanilla border wall cornered on it, so the
+native square at the same diameter only bounds chunks and entities.
 
 For Creative, also update
 [`creative.yml`](packages/the-storm/server/owned/plugins/TheStorm/creative.yml).
@@ -100,7 +102,7 @@ The retirement marker must be complete before the candidate syncs its owned conf
 Run one Chunky task at a time through the harness with a reason:
 
 ```text
-chunky start frontier circle 0 0 7000
+chunky start frontier circle 0 0 8000
 chunky progress frontier
 ```
 

@@ -8,6 +8,8 @@
 sleepPercentage: 50
 # Border diameters. Every listed world has a circle centered at 0,0. The
 # native square uses the same diameter; the world module enforces the disc.
+# Near the circle each player sees a vanilla border wall cornered on it that
+# stops them at the edge; nobody is teleported for reaching it.
 # Existing saved terrain outside a circle is retained, including creative.
 borders:
   - { world: world, centerX: 0.0, centerZ: 0.0, size: 14000.0, shape: circle }
@@ -30,7 +32,7 @@ borders:
       world: frontier,
       centerX: 0.0,
       centerZ: 0.0,
-      size: 14000.0,
+      size: 16000.0,
       shape: circle,
     }
   - { world: skylands, centerX: 0.0, centerZ: 0.0, size: 6000.0, shape: circle }
