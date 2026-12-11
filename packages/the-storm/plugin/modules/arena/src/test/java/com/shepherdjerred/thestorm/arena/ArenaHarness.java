@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.arena.testing.FakeClock;
 import com.shepherdjerred.thestorm.arena.testing.FakeSavedPlayerData;
 import com.shepherdjerred.thestorm.arena.testing.FakeWallets;
 import com.shepherdjerred.thestorm.arena.testing.Samples;
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
@@ -137,6 +138,8 @@ public final class ArenaHarness implements AutoCloseable {
     services.provide(
         com.shepherdjerred.thestorm.core.world.BlockChanges.class,
         new com.shepherdjerred.thestorm.core.world.AuditedBlockChanges(_ -> {}));
+    services.provide(
+        CatalogCommands.class, CatalogCommands.load(ArenaHarness.class.getClassLoader()));
     services.provide(Wallets.class, wallets);
     services.provide(MoneyFormatter.class, wallets);
     services.provide(PublicGameDirectory.class, new PublicGameDirectory());

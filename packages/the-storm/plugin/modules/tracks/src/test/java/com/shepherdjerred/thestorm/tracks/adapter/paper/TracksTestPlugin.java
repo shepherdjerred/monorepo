@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.tracks.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.config.ConfigFiles;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
@@ -59,6 +60,8 @@ public class TracksTestPlugin extends JavaPlugin {
     var config = ConfigFiles.load(SHIPPED_CONFIG, TracksConfig.class);
     var scheduler = new PaperScheduler(this);
     var services = new Services();
+    services.provide(
+        CatalogCommands.class, CatalogCommands.load(TracksTestPlugin.class.getClassLoader()));
     services.provide(PlayerDirectory.class, players);
     services.provide(MoneyFormatter.class, new TestFormatter());
     var context =

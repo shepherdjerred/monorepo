@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.shops.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
@@ -117,6 +118,8 @@ public class ShopsTestPlugin extends JavaPlugin {
     }
     var database = StormDatabase.open(directory.resolve("t.db"));
     this.database = database;
+    services.provide(
+        CatalogCommands.class, CatalogCommands.load(ShopsTestPlugin.class.getClassLoader()));
     services.provide(Wallets.class, wallets);
     services.provide(
         com.shepherdjerred.thestorm.core.world.ChunkTickets.class,

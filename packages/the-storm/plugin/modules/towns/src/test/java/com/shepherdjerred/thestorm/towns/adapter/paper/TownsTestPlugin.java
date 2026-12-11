@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.towns.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.expansion.ExpansionSettings;
@@ -117,6 +118,8 @@ public class TownsTestPlugin extends JavaPlugin {
     }
     var database = StormDatabase.open(directory.resolve("t.db"));
     this.database = database;
+    services.provide(
+        CatalogCommands.class, CatalogCommands.load(TownsTestPlugin.class.getClassLoader()));
     services.provide(Wallets.class, wallets);
     services.provide(MoneyFormatter.class, new Formatter());
     services.provide(

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.mechanics.e2e;
 
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
@@ -56,6 +57,8 @@ public final class MechanicsE2EPlugin extends JavaPlugin implements Listener {
     var database = StormDatabase.open(getDataPath().resolve("mechanics-e2e.db"));
     this.database = database;
     var services = new Services();
+    services.provide(
+        CatalogCommands.class, CatalogCommands.load(CatalogCommands.class.getClassLoader()));
     services.provide(Protection.class, new OpenProtection(productionProtection()));
     services.provide(
         com.shepherdjerred.thestorm.core.world.LoadedBlockEntities.class,

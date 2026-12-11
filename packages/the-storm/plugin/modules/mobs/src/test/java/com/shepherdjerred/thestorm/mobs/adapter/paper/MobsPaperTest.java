@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.config.ConfigFiles;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
@@ -136,6 +137,8 @@ final class MobsPaperTest {
     database.migrate("mobs", MobsModule.class.getClassLoader());
     var services = new Services();
     services.provide(Protection.class, new SpawnRegion());
+    services.provide(
+        CatalogCommands.class, CatalogCommands.load(MobsPaperTest.class.getClassLoader()));
     services.provide(SealedWorlds.class, sealed);
     var afk =
         new com.shepherdjerred.thestorm.essentials.app.AfkTracker(

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.qol.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.config.ConfigFiles;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
@@ -210,6 +211,8 @@ final class QolHarness implements AutoCloseable {
     enabling =
         plugin -> {
           var services = new Services();
+          services.provide(
+              CatalogCommands.class, CatalogCommands.load(QolHarness.class.getClassLoader()));
           services.provide(
               com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry.class,
               new com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry(harness.epochs));
