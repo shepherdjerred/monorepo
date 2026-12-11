@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { AgentsRegistryClient } from "@shepherdjerred/agent-identity/client";
+import { AgentsClient } from "@shepherdjerred/toolkit/lib/agent/client.ts";
 import { createMemoryObjectStore } from "@shepherdjerred/toolkit/lib/brim/sync/object-store.ts";
 import {
   Decrypter,
@@ -212,6 +213,51 @@ describe("Agents server health, metrics, wire client, and auth", () => {
     expect(metrics).toContain(
       'brim_archive_last_success_timestamp_seconds{service="agents"}',
     );
+  });
+
+  it("leaves an active agent unchanged through create-only registration on the wire", async () => {
+    const repository = new InMemoryAgentsRepository();
+    const server = createAgentsServer({
+      repository,
+      tokens: TOKENS,
+      now: () => TEST_TIME,
+    });
+    const agent = {
+      key: "codex:wire-create-only",
+      kind: "agent" as const,
+      name: "Live",
+      metadata: {},
+    };
+    const first = await trpcMutate(
+      server.app,
+      "agents.register",
+      { agent, status: "active" },
+      TOKENS.service,
+    );
+    expect(first.status).toBe(200);
+    const client = new AgentsClient({
+      baseUrl: "http://agents.local",
+      token: TOKENS.service,
+      fetch: (input, init) => {
+        const url =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.href
+              : input.url;
+        return Promise.resolve(server.app.request(url, init));
+      },
+    });
+    const result = await client.register({
+      agent: { ...agent, name: "Historical" },
+      status: "ended",
+      createOnly: true,
+    });
+    expect(result).toMatchObject({
+      created: false,
+      snapshotRecorded: false,
+      agent: { name: "Live", status: "active" },
+    });
   });
 
   it("is wire-compatible with AgentsRegistryClient for all canonical push procedures", async () => {

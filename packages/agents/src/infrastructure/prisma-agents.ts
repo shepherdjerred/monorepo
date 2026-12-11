@@ -67,27 +67,17 @@ export async function upsertAgentInTx(
   readonly created: boolean;
   readonly snapshotRecorded: boolean;
 }> {
-  const existing = await tx.agent.findUnique({
+  let existing = await tx.agent.findUnique({
     where: { key: options.envelope.key },
   });
   const lastActivityAt = options.lastActivityAt ?? options.observedAt;
 
   if (existing === null) {
-    const createdRow = await tx.agent.create({
-      data: buildCreateAgentData({
-        envelope: options.envelope,
-        status: options.status ?? "active",
-        terminalState: options.terminalState ?? null,
-        observedAt: options.observedAt,
-        lastActivityAt,
-      }),
-    });
-    const snapshotRecorded = await recordSnapshotIfChangedInTx(tx, {
-      previous: null,
-      row: createdRow,
-      recordedAt: options.observedAt,
-    });
-    return { row: createdRow, created: true, snapshotRecorded };
+    // Another registration may insert after the read. Preserve that row and
+    // apply the ordinary refresh when this transaction loses the insert race.
+    const result = await createAgentIfAbsentInTx(tx, options);
+    if (result.created) return result;
+    existing = result.row;
   }
 
   const previous = materialFromRow(existing);
@@ -101,6 +91,46 @@ export async function upsertAgentInTx(
     recordedAt: options.observedAt,
   });
   return { row: updatedRow, created: false, snapshotRecorded };
+}
+
+export async function createAgentIfAbsentInTx(
+  tx: Tx,
+  options: {
+    readonly envelope: AgentEnvelope;
+    readonly status?: AgentStatus | undefined;
+    readonly terminalState?: string | undefined;
+    readonly observedAt: Date;
+    readonly lastActivityAt?: Date | undefined;
+  },
+): Promise<{
+  readonly row: PrismaAgentRow;
+  readonly created: boolean;
+  readonly snapshotRecorded: boolean;
+}> {
+  const result = await tx.agent.createMany({
+    data: [
+      buildCreateAgentData({
+        envelope: options.envelope,
+        status: options.status ?? "active",
+        terminalState: options.terminalState ?? null,
+        observedAt: options.observedAt,
+        lastActivityAt: options.lastActivityAt ?? options.observedAt,
+      }),
+    ],
+    skipDuplicates: true,
+  });
+  const row = await tx.agent.findUniqueOrThrow({
+    where: { key: options.envelope.key },
+  });
+  const created = result.count === 1;
+  const snapshotRecorded = created
+    ? await recordSnapshotIfChangedInTx(tx, {
+        previous: null,
+        row,
+        recordedAt: options.observedAt,
+      })
+    : false;
+  return { row, created, snapshotRecorded };
 }
 
 function resolveLinkUpdateFields(

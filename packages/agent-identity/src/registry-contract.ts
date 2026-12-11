@@ -160,6 +160,7 @@ export type ExtendedAgentLinkInput = z.infer<
 export const RegisterAgentExpandedInputSchema = RegisterAgentInputSchema.extend(
   {
     links: z.array(ExtendedAgentLinkInputSchema).max(200).optional(),
+    createOnly: z.boolean().optional(),
   },
 );
 export type RegisterAgentExpandedInput = z.input<
