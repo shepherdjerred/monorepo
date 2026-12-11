@@ -62,6 +62,7 @@ import type { MotionLightRoom } from "#shared/infra/motion-light.ts";
 import type { SleepAutomationInput } from "#shared/schemas.ts";
 import { runZfsMaintenanceWorkflow as _runZfsMaintenanceWorkflow } from "./homelab/zfs-maintenance.ts";
 import { runStormPlotReconciliationWorkflow as _runStormPlotReconciliationWorkflow } from "./homelab/storm-plots.ts";
+import * as seasonal from "./homelab/storm-seasonal-calendar.ts";
 import { runRwfRecordingArchiveWorkflow as archiveRwfRecordings } from "./homelab/rwf-recording-archive.ts";
 import { runBugsinkHousekeepingWorkflow as _runBugsinkHousekeepingWorkflow } from "./bugsink.ts";
 import { runScoutImageGcWorkflow as _runScoutImageGcWorkflow } from "./scout/scout-image-gc.ts";
@@ -242,6 +243,7 @@ export async function sleepAc(input?: SleepAutomationInput): Promise<void> {
 export const runZfsMaintenanceWorkflow = () => _runZfsMaintenanceWorkflow();
 export const runStormPlotReconciliationWorkflow = () =>
   _runStormPlotReconciliationWorkflow();
+export const stormSeasonalCalendar = seasonal.stormSeasonalCalendar;
 export const runRwfRecordingArchiveWorkflow = () => archiveRwfRecordings();
 export async function runBugsinkHousekeepingWorkflow(): Promise<void> {
   return _runBugsinkHousekeepingWorkflow();

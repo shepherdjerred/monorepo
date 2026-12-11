@@ -1545,6 +1545,33 @@ with its error class and fails the optional "Liveness verification (web
 search)" check without failing the Activity. Results recorded before the check
 existed carry no `livenessChecks` and render their original report.
 
+## The Storm seasonal calendar
+
+`the-storm-seasonal-calendar` runs `stormSeasonalCalendar` daily at 10:00
+Pacific. It reads the same `seasonal.yml` as Paper and plans a reminder three
+days before each event, a start notice, and a last-day notice. A season that
+ends in January keeps the occurrence year of its December start.
+
+Discord and in-game chat receive each notice. The `news` forum receives one
+thread at the start under the configured administrator account. Receipts
+include the Discord message ID, the forum thread URL, and the Minecraft
+console outcome. A sleeping Minecraft server stays asleep.
+
+To inspect the notices for a date, execute the Workflow with `dryRun` on the
+`monorepo-workflows` queue in the target environment. The result contains the
+planned copy and the occurrence year.
+
+```bash
+toolkit temporal --namespace prod workflow execute \
+  --type stormSeasonalCalendar --task-queue monorepo-workflows \
+  --input '{"dryRun":"2026-12-24"}'
+```
+
+The production Schedule starts paused until the Workflow, forum publication
+Activity, and Paper broadcast command are deployed and the dedicated Discord
+channel is verified. Publication also requires
+`the-storm-seasonal-announcements-enabled` in `temporal/prod`.
+
 ## The Storm promotion task
 
 ### Reddit request outreach
