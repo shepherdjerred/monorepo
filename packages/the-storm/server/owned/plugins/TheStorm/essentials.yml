@@ -109,41 +109,37 @@ kits:
             - |-
               <dark_aqua><b>The Storm</b></dark_aqua>
 
-              Pick a biome with your
-              compass. Gather wood
-              and build a shelter.
+              Pick a biome with your compass. Gather wood and build a shelter.
 
-              /sethome saves a home.
-              /home takes you back.
+              /sethome saves a home. /home takes you back.
 
               /bal: 500 starter crystals.
             - |-
               <dark_aqua><b>Protect your home</b></dark_aqua>
 
               Read /rules. No griefing.
+              A shelter can start a /camp. /claim protects a chunk. Governor I unlocks /camp charter for towns.
 
-              /camp is your first home.
-              A shelter can start one.
+              PvP is on outside spawn. /pvp off opts out.
+            - |-
+              <dark_aqua><b>How to play</b></dark_aqua>
 
-              /claim protects a chunk.
-              /camp help explains it.
-
-              Governor I can charter
-              a camp as a town.
-
-              PvP is on outside spawn.
-              /pvp off opts out.
+              1. /rtp to the wild.
+              2. Play survival: level /skills and do /quests.
+              3. Spend crystals on /perks tracks.
+              4. On the side:
+              /creative to build
+              /rwf join: Search and Destroy
+              /arena list: Mob Arena
             - |-
               <dark_aqua><b>Explore and help</b></dark_aqua>
 
-              /quests: your journal
               /graves: lost gear
               /ticket <message>: help
 
-              Guide:
-              <click:open_url:'https://docs.ts-mc.net/'>docs.ts-mc.net</click>
-              Discord (/discord):
-              <click:open_url:'https://discord.gg/JWwcwpfHhq'>discord.gg/JWwcwpfHhq</click>
+              Guide: <click:open_url:'https://docs.ts-mc.net/'>docs.ts-mc.net</click>
+
+              Discord (/discord): <click:open_url:'https://discord.gg/JWwcwpfHhq'>discord.gg/JWwcwpfHhq</click>
 
               /guide reopens this book.
 
