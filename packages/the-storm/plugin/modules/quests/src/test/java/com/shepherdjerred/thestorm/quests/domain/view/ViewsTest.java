@@ -10,9 +10,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.quests.app.DialogueBridge;
 import com.shepherdjerred.thestorm.quests.domain.config.QuestsConfig.Labels;
+import com.shepherdjerred.thestorm.quests.domain.content.Collections;
 import com.shepherdjerred.thestorm.quests.domain.engine.QuestEngine;
 import com.shepherdjerred.thestorm.quests.domain.engine.QuestEvent;
 import com.shepherdjerred.thestorm.quests.domain.model.Action.NpcMark;
+import com.shepherdjerred.thestorm.quests.domain.model.Condition;
 import com.shepherdjerred.thestorm.quests.domain.model.Faction;
 import com.shepherdjerred.thestorm.quests.domain.model.ItemMatch;
 import com.shepherdjerred.thestorm.quests.domain.model.Objective;
@@ -280,7 +282,7 @@ final class ViewsTest {
     var view =
         Journal.journal(
             state,
-            context.catalog(),
+            context,
             LOOKUP,
             new Journal.Content(
                 factions,
@@ -294,13 +296,11 @@ final class ViewsTest {
         .contains("✔ Kill 1 Zombie")
         .contains("Quest points: 3")
         .contains("Spawn: 16 (Friend)");
-    var sidebar = Journal.sidebar(state, context.catalog(), LOOKUP, 8).orElseThrow();
+    var sidebar = Journal.sidebar(state, context, LOOKUP, 8).orElseThrow();
     assertThat(sidebar.title()).isEqualTo("Quest smith");
     assertThat(sidebar.lines()).hasSize(2);
-    assertThat(Journal.sidebar(state.withTracked(Optional.empty()), context.catalog(), LOOKUP, 8))
-        .isEmpty();
-    assertThat(Journal.sidebar(state, context.catalog(), LOOKUP, 1).orElseThrow().lines())
-        .hasSize(1);
+    assertThat(Journal.sidebar(state.withTracked(Optional.empty()), context, LOOKUP, 8)).isEmpty();
+    assertThat(Journal.sidebar(state, context, LOOKUP, 1).orElseThrow().lines()).hasSize(1);
   }
 
   @Test
@@ -308,7 +308,7 @@ final class ViewsTest {
     var view =
         Journal.journal(
             empty(),
-            context(facts).catalog(),
+            context(facts),
             LOOKUP,
             new Journal.Content(
                 Map.of(),
@@ -322,7 +322,7 @@ final class ViewsTest {
   void rotatingBoardSlotsDoNotEnterTheAuthoredDiary() {
     var smith = deliverQuest("smith", "thomas");
     var board = deliverQuest("daily-1", "thomas");
-    var catalog = context(facts, smith, board).catalog();
+    var context = context(facts, smith, board);
     var finished =
         new com.shepherdjerred.thestorm.quests.domain.state.Completion(1, java.time.Instant.EPOCH);
     var state = empty().withCompletion("smith", finished).withCompletion("daily-1", finished);
@@ -330,7 +330,7 @@ final class ViewsTest {
     var view =
         Journal.journal(
             state,
-            catalog,
+            context,
             LOOKUP,
             new Journal.Content(
                 Map.of(),
@@ -338,6 +338,46 @@ final class ViewsTest {
                 Set.of("smith")));
 
     assertThat(view.body()).contains("Completed: 1", "Quest smith").doesNotContain("Quest daily-1");
+  }
+
+  @Test
+  void seasonalQuestsPauseAndDisappearFromPlayerViewsBetweenEvents() {
+    var gold = ItemMatch.of("GOLD_INGOT");
+    var quest =
+        quest("vigil-delivery")
+            .giver("thomas")
+            .requires(new Condition.SeasonActive("winter_vigil"))
+            .requires(new Condition.HasItem(gold, 1))
+            .stage(stage("s").objective(new Objective.Deliver("thomas", IRON, 4, Optional.empty())))
+            .build();
+    var context = context(facts.season("winter_vigil").give(gold, 1).give(IRON, 4), quest);
+    var state = accepted(empty(), quest.id(), context);
+    var npc = new Dialogues.Npc("thomas", "Thomas");
+    var content = new Journal.Content(Map.of(), new Collections(Map.of()), Set.of(quest.id()));
+
+    facts.take(gold, 1);
+    assertThat(Journal.journal(state, context, LOOKUP, content).active())
+        .containsExactly(quest.id());
+    assertThat(Markers.compute(state, context, Set.of("thomas")))
+        .containsEntry("thomas", NpcMark.TURN_IN);
+
+    facts.endSeason("winter_vigil");
+    assertThat(Journal.journal(state, context, LOOKUP, content).active()).isEmpty();
+    assertThat(Journal.sidebar(state, context, LOOKUP, 8)).isEmpty();
+    assertThat(Dialogues.forNpc(state, npc, context, LABELS)).isEmpty();
+    assertThat(Markers.compute(state, context, Set.of("thomas")))
+        .containsEntry("thomas", NpcMark.NONE);
+    assertThat(QuestEngine.turnIn(state, "thomas", Optional.of(quest.id()), context).state())
+        .isEqualTo(state);
+
+    facts.season("winter_vigil");
+    assertThat(Journal.sidebar(state, context, LOOKUP, 8)).isPresent();
+    assertThat(Dialogues.forNpc(state, npc, context, LABELS)).isPresent();
+    assertThat(
+            QuestEngine.turnIn(state, "thomas", Optional.of(quest.id()), context)
+                .state()
+                .active(quest.id()))
+        .isEmpty();
   }
 
   @Test

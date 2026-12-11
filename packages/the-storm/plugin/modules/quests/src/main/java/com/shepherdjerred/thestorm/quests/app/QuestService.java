@@ -413,7 +413,7 @@ public final class QuestService
     withContext(
         player,
         (state, context) -> {
-          if (state.active(quest).isEmpty()) {
+          if (state.active(quest).isEmpty() || !context.inSeason(quest)) {
             wiring.world().send(player, Notices.error("You don't have that quest."));
             return;
           }
@@ -470,15 +470,26 @@ public final class QuestService
       refresh(player);
       return Optional.empty();
     }
-    return Optional.of(
-        Journal.journal(
-            state,
-            catalog(state),
-            lookup,
-            new Journal.Content(
-                wiring.content().factions(),
-                wiring.collections(),
-                wiring.content().quests().keySet())));
+    return context(player, state)
+        .map(current ->
+            Journal.journal(
+                state,
+                current,
+                lookup,
+                new Journal.Content(
+                    wiring.content().factions(),
+                    wiring.collections(),
+                    wiring.content().quests().keySet())));
+  }
+
+  /** Active quest IDs offered in player command suggestions. */
+  public List<String> activeInSeason(UUID player) {
+    return state(player)
+        .flatMap(state -> context(player, state).map(current -> current.activeInSeason(state)))
+        .orElseGet(List::of)
+        .stream()
+        .map(quest -> quest.quest())
+        .toList();
   }
 
   /** Reveals authored collection entries after an eligible main-world pickup. */
@@ -1281,9 +1292,7 @@ public final class QuestService
     wiring.world().markers(player, Markers.compute(state, context, Markers.npcs(state, context)));
     wiring
         .world()
-        .sidebar(
-            player,
-            Journal.sidebar(state, context.catalog(), lookup, wiring.config().sidebarLines()));
+        .sidebar(player, Journal.sidebar(state, context, lookup, wiring.config().sidebarLines()));
   }
 
   static String refusal(Refusal refusal) {

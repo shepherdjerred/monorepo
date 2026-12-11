@@ -52,7 +52,7 @@ public final class Markers {
   }
 
   private static NpcMark mark(PlayerQuests state, Context context, String npc) {
-    for (var active : state.active().values()) {
+    for (var active : context.activeInSeason(state)) {
       if (ready(active, context, npc)) {
         return NpcMark.TURN_IN;
       }

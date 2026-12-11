@@ -40,7 +40,18 @@ public final class QuestEngine {
    * @param now the current instant
    * @param calendar days and weeks, for repeatable quests
    */
-  public record Context(Catalog catalog, Facts facts, Instant now, Calendar calendar) {}
+  public record Context(Catalog catalog, Facts facts, Instant now, Calendar calendar) {
+
+    /** Whether the quest can be shown and played at this point in the seasonal calendar. */
+    public boolean inSeason(String id) {
+      return Conditions.inSeason(catalog.require(id).requirements(), facts);
+    }
+
+    /** Active quests whose calendar conditions hold. Hidden quests stay in persistent state. */
+    public List<ActiveQuest> activeInSeason(PlayerQuests state) {
+      return state.active().values().stream().filter(quest -> inSeason(quest.quest())).toList();
+    }
+  }
 
   /** Whether a player can take a quest. */
   public enum Availability {
@@ -81,7 +92,9 @@ public final class QuestEngine {
   /** Whether {@code quest} can be taken now. */
   public static Availability availability(PlayerQuests state, Quest quest, Context context) {
     if (state.active(quest.id()).isPresent()) {
-      return Availability.ACTIVE;
+      return Conditions.inSeason(quest.requirements(), context.facts())
+          ? Availability.ACTIVE
+          : Availability.LOCKED;
     }
     if (!context
         .calendar()
@@ -95,7 +108,7 @@ public final class QuestEngine {
 
   /** Whether {@code event} would count for any of the player's active objectives. */
   public static boolean wants(PlayerQuests state, QuestEvent event, Context context) {
-    for (var active : state.active().values()) {
+    for (var active : context.activeInSeason(state)) {
       if (active.phase() != Phase.IN_PROGRESS) {
         continue;
       }
@@ -143,8 +156,8 @@ public final class QuestEngine {
   /** Counts {@code event} toward every active objective it matches. */
   public static Outcome handle(PlayerQuests state, QuestEvent event, Context context) {
     var engine = new QuestEngine(context, state);
-    for (var quest : List.copyOf(state.active().keySet())) {
-      engine.count(quest, event);
+    for (var quest : context.activeInSeason(state)) {
+      engine.count(quest.quest(), event);
     }
     return engine.outcome();
   }
@@ -158,7 +171,8 @@ public final class QuestEngine {
       PlayerQuests state, String npc, Optional<String> quest, Context context) {
     var engine = new QuestEngine(context, state);
     var taken = new HashMap<ItemMatch, Integer>();
-    for (var id : List.copyOf(state.active().keySet())) {
+    for (var active : context.activeInSeason(state)) {
+      var id = active.quest();
       if (quest.isEmpty() || quest.get().equals(id)) {
         engine.handIn(id, npc, taken);
       }
@@ -172,6 +186,9 @@ public final class QuestEngine {
     var active = state.active(quest);
     if (active.isEmpty()) {
       return Result.err(Refusal.NOT_ACTIVE);
+    }
+    if (!context.inSeason(quest)) {
+      return Result.err(Refusal.REQUIREMENTS_UNMET);
     }
     if (active.get().phase() != Phase.CHOOSING
         || !(stageOf(context.catalog(), active.get()).next() instanceof Stage.Next.Choice choice)) {
@@ -204,8 +221,8 @@ public final class QuestEngine {
    */
   public static Outcome refresh(PlayerQuests state, Context context) {
     var engine = new QuestEngine(context, state);
-    for (var quest : List.copyOf(state.active().keySet())) {
-      engine.recheck(quest);
+    for (var quest : context.activeInSeason(state)) {
+      engine.recheck(quest.quest());
     }
     return engine.outcome();
   }

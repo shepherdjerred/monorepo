@@ -87,7 +87,7 @@ public final class Dialogues {
    */
   private static List<Entry> entries(PlayerQuests state, String npc, Context context) {
     var entries = new ArrayList<Entry>();
-    for (var active : state.active().values()) {
+    for (var active : context.activeInSeason(state)) {
       var quest = context.catalog().require(active.quest());
       var stage = QuestEngine.stageOf(context.catalog(), active);
       if (active.phase() == Phase.IN_PROGRESS && handsInAt(stage, npc)) {
