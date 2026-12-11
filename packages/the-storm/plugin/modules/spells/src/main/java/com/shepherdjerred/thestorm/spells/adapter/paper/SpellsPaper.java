@@ -52,7 +52,8 @@ public final class SpellsPaper {
       ModuleContext context, SpellsConfig config, SpellStore store, Hooks hooks) {
     var problems = PaperNames.problems(config);
     if (!problems.isEmpty()) {
-      throw new IllegalStateException("Invalid spells.yml:\n" + String.join("\n", problems));
+      throw new IllegalStateException(
+          "Invalid spells.yml:\n%s".formatted(String.join("\n", problems)));
     }
     var server = context.plugin().getServer();
     var async = new Async(context.scheduler(), context.logger());
