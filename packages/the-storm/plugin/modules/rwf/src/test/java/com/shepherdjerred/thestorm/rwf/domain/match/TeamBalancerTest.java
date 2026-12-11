@@ -278,6 +278,30 @@ final class TeamBalancerTest {
   }
 
   @Test
+  void wholeGroupsAreKeptWhenBothGreedyPackingsWouldSplit() {
+    var p = players(18);
+    var seats = new ArrayList<TeamBalancer.Seat>();
+    var offset = 0;
+    for (var size : List.of(5, 3, 3, 3, 2, 2)) {
+      var members = p.subList(offset, offset + size);
+      for (var member : members) {
+        seats.add(seat(member, members.toArray(CombatantId[]::new)));
+      }
+      offset += size;
+    }
+    for (var seed = 0; seed < SEEDS; seed++) {
+      var assignment = deal(seats, TWO, seed);
+      var start = 0;
+      for (var size : List.of(5, 3, 3, 3, 2, 2)) {
+        assertThat(p.subList(start, start + size).stream().map(assignment::get).distinct())
+            .hasSize(1);
+        start += size;
+      }
+      assertThat(TeamBalancer.balanced(assignment, TWO)).isTrue();
+    }
+  }
+
+  @Test
   void aMapNeedsTeams() {
     assertThatThrownBy(() -> deal(List.of(seat(players(1).getFirst())), List.of(), 1))
         .isInstanceOf(IllegalArgumentException.class);

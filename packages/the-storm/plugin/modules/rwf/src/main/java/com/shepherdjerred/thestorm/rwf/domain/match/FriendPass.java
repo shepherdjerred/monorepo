@@ -77,6 +77,12 @@ final class FriendPass {
     Collections.rotate(order, random.nextInt(order.size()));
     var spread = new Run(order, false).plan(groups);
     var plan = spread.splits() == 0 ? spread : tighter(spread, new Run(order, true).plan(groups));
+    if (plan.splits() > 0) {
+      var whole = WholeFriends.pack(board, order, cap, groups.stream().map(Group::seats).toList());
+      if (whole.isPresent()) {
+        plan = new Plan(whole.orElseThrow(), 0);
+      }
+    }
     plan.placed()
         .forEach((id, team) -> {
           board.assignment().put(id, team);
