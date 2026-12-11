@@ -1,3 +1,4 @@
+import { State } from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { themeStore } from "#client/shell/theme.ts";
@@ -147,9 +148,7 @@ export function MermaidBlock({
       {...flashProps}
     >
       {state.status === "idle" ? (
-        <p className="ar-note" role="status">
-          Rendering diagram…
-        </p>
+        <State kind="loading">Rendering diagram…</State>
       ) : (
         <div ref={containerRef} />
       )}

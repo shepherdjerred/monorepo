@@ -1,3 +1,4 @@
+import { Chip } from "@shepherdjerred/console-ui";
 import { MessageCircleIcon, PanelRightCloseIcon } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 import { useWaiters } from "#client/data/queries.ts";
@@ -79,12 +80,12 @@ export function CommentsPanel({
     >
       <header className="ar-panel-head">
         <h2>Comments</h2>
-        <span className="ar-tag">{summary}</span>
+        <Chip>{summary}</Chip>
         <span className="ar-grow" />
         <button
           ref={toggleRef}
           type="button"
-          className="ar-icon-button"
+          className="ui-icon-btn"
           aria-expanded
           aria-controls={id}
           aria-keyshortcuts="Shift+C"

@@ -55,14 +55,15 @@
   height: 100%;
   overflow: hidden;
 }
-.ar-stage[data-commenting="true"],
-.ar-stage[data-commenting="true"] * {
-  cursor: var(--ar-comment-cursor);
+@layer ui.app {
+  .ar-stage[data-commenting="true"],
+  .ar-stage[data-commenting="true"] * {
+    cursor: var(--ar-comment-cursor) !important;
+  }
+  .ar-stage[data-commenting="true"] .ar-pin {
+    cursor: pointer !important;
+  }
 }
-.ar-stage[data-commenting="true"] .ar-pin {
-  cursor: pointer;
-}
-
 /*
  * Pins: constant size, never scaled with the content. A pin is lucide's
  * MessageCircle at 28 px; its box is shifted by the tail tip's position inline
@@ -87,23 +88,25 @@
   font-size: 11px;
   font-weight: 700;
   line-height: 1;
-  filter: drop-shadow(0 1px 2px color-mix(in srgb, black 40%, transparent));
+  filter: drop-shadow(var(--ui-shadow-menu));
   pointer-events: auto;
   cursor: pointer;
 }
-.ar-pin svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-.ar-pin path {
-  fill: var(--ar-pin);
-  stroke: var(--ui-panel);
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-  stroke-linecap: round;
+@layer ui.app {
+  .ar-pin svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .ar-pin path {
+    fill: var(--ar-pin);
+    stroke: var(--ui-panel);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
 }
 .ar-pin-n {
   position: relative;
@@ -113,13 +116,15 @@
 .ar-pin[data-approximate="true"] {
   color: var(--ar-pin);
 }
-.ar-pin[data-hollow="true"] path,
-.ar-pin[data-approximate="true"] path {
-  fill: var(--ui-panel);
-  stroke: var(--ar-pin);
-}
-.ar-pin[data-approximate="true"] path {
-  stroke-dasharray: 3 2;
+@layer ui.app {
+  .ar-pin[data-hollow="true"] path,
+  .ar-pin[data-approximate="true"] path {
+    fill: var(--ui-panel);
+    stroke: var(--ar-pin);
+  }
+  .ar-pin[data-approximate="true"] path {
+    stroke-dasharray: 3 2;
+  }
 }
 .ar-pin[data-resolved="true"] {
   opacity: 0.55;
@@ -129,8 +134,10 @@
   z-index: 2;
   filter: drop-shadow(0 0 3px var(--ar-pin));
 }
-.ar-pin[data-selected="true"] path {
-  stroke-width: 2.25;
+@layer ui.app {
+  .ar-pin[data-selected="true"] path {
+    stroke-width: 2.25;
+  }
 }
 .ar-pin-badge {
   display: inline-grid;
@@ -148,7 +155,6 @@
   box-shadow: inset 0 0 0 2px var(--ar-pin);
   color: var(--ar-pin);
 }
-
 .ar-popover {
   position: absolute;
   z-index: 30;
@@ -157,7 +163,7 @@
   border: 1px solid var(--ui-line);
   border-radius: 10px;
   background: var(--ui-panel);
-  box-shadow: 0 8px 28px color-mix(in srgb, black 25%, transparent);
+  box-shadow: var(--ui-shadow-menu);
 }
 @media (max-width: 640px) {
   .ar-popover {
@@ -168,7 +174,6 @@
     width: auto;
   }
 }
-
 /* ── Frames ──────────────────────────────────────────────────────────────── */
 .ar-frame-viewer {
   position: relative;
@@ -183,7 +188,8 @@
 .ar-frame-box {
   position: relative;
   overflow: hidden;
-  background: #fff;
+  background: Canvas;
+  color-scheme: light;
   box-shadow: 0 1px 0 var(--ui-line);
 }
 .ar-frame {
@@ -191,7 +197,8 @@
   top: 0;
   left: 0;
   border: 0;
-  background: #fff;
+  background: Canvas;
+  color-scheme: light;
   transform-origin: 0 0;
 }
 .ar-frame-box:not([data-active="true"]) .ar-frame {
@@ -212,25 +219,30 @@
   color: transparent;
   cursor: pointer;
 }
-.ar-frame-activate span,
-.ar-frame-activate svg {
-  opacity: 0;
-  transition: opacity 0.12s;
-}
-.ar-frame-activate:hover span,
-.ar-frame-activate:hover svg,
-.ar-frame-activate:focus-visible span,
-.ar-frame-activate:focus-visible svg {
-  opacity: 1;
+@layer ui.app {
+  .ar-frame-activate span,
+  .ar-frame-activate svg {
+    opacity: 0;
+    transition: opacity 0.12s;
+  }
+  .ar-frame-activate:hover span,
+  .ar-frame-activate:hover svg,
+  .ar-frame-activate:focus-visible span,
+  .ar-frame-activate:focus-visible svg {
+    opacity: 1;
+  }
 }
 .ar-frame-activate:hover,
 .ar-frame-activate:focus-visible {
-  background: color-mix(in srgb, black 42%, transparent);
-  color: #fff;
+  background: var(--ui-backdrop);
+  color: Canvas;
+  color-scheme: light;
 }
-.ar-frame-activate svg {
-  width: 20px;
-  height: 20px;
+@layer ui.app {
+  .ar-frame-activate svg {
+    width: 20px;
+    height: 20px;
+  }
 }
 .ar-exit-chip {
   position: absolute;
@@ -249,14 +261,16 @@
   font-weight: 600;
   cursor: pointer;
 }
-.ar-exit-chip svg {
-  width: 14px;
-  height: 14px;
-}
-.ar-exit-chip kbd {
-  border-color: color-mix(in srgb, var(--ui-panel) 35%, transparent);
-  background: transparent;
-  color: inherit;
+@layer ui.app {
+  .ar-exit-chip svg {
+    width: 14px;
+    height: 14px;
+  }
+  .ar-exit-chip kbd {
+    border-color: color-mix(in srgb, var(--ui-panel) 35%, transparent);
+    background: transparent;
+    color: inherit;
+  }
 }
 .ar-badge-approx {
   position: absolute;
@@ -270,7 +284,6 @@
   color: var(--ui-sev-warning-text);
   font-size: 12px;
 }
-
 /* ── PDF ─────────────────────────────────────────────────────────────────── */
 .ar-pdf {
   display: grid;
@@ -304,19 +317,21 @@
 }
 .ar-pdf-page {
   position: relative;
-  background: #fff;
-  box-shadow: 0 1px 6px color-mix(in srgb, black 22%, transparent);
+  background: Canvas;
+  color-scheme: light;
+  box-shadow: var(--ui-shadow-menu);
 }
-.ar-pdf-page canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
+@layer ui.app {
+  .ar-pdf-page canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
 }
 .ar-pdf-page .textLayer {
   position: absolute;
   inset: 0;
 }
-
 /* ── Image, video, cast, markdown, file ──────────────────────────────────── */
 .ar-image {
   position: relative;
@@ -327,11 +342,13 @@
   overflow: hidden;
   touch-action: none;
 }
-.ar-image img {
-  display: block;
-  max-width: 100%;
-  max-height: 100%;
-  user-select: none;
+@layer ui.app {
+  .ar-image img {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    user-select: none;
+  }
 }
 .ar-image[data-zoomed="true"] {
   cursor: grab;
@@ -349,7 +366,8 @@
   flex-direction: column;
   width: 100%;
   height: 100%;
-  background: #000;
+  background: CanvasText;
+  color-scheme: light;
 }
 .ar-video-el {
   flex: 1;
@@ -406,7 +424,6 @@
 .ar-cast-player {
   padding: 12px;
 }
-
 .ar-md-scroll {
   width: 100%;
   height: 100%;
@@ -419,65 +436,67 @@
   padding: 24px 20px 64px;
   line-height: 1.65;
 }
-.ar-md h1,
-.ar-md h2,
-.ar-md h3 {
-  margin: 1.4em 0 0.5em;
-  font-weight: 600;
-  line-height: 1.3;
-}
-.ar-md h1 {
-  font-size: 22px;
-}
-.ar-md h2 {
-  font-size: 18px;
-}
-.ar-md h3 {
-  font-size: 15px;
-}
-.ar-md p,
-.ar-md ul,
-.ar-md ol,
-.ar-md table,
-.ar-md pre {
-  margin: 0 0 1em;
-}
-.ar-md a {
-  color: var(--ui-accent);
-}
-.ar-md img {
-  max-width: 100%;
-  height: auto;
-}
-.ar-md code {
-  padding: 1px 4px;
-  border-radius: 4px;
-  background: var(--ui-head);
-  font-family: var(--ui-font-mono);
-  font-size: 0.9em;
-}
-.ar-md pre {
-  overflow: auto;
-  padding: 12px;
-  border: 1px solid var(--ui-line);
-  border-radius: 6px;
-  background: var(--ui-head);
-}
-.ar-md pre code {
-  padding: 0;
-  background: transparent;
-}
-.ar-md table {
-  border-collapse: collapse;
-}
-.ar-md th,
-.ar-md td {
-  padding: 6px 10px;
-  border: 1px solid var(--ui-line);
-}
-.ar-md th {
-  background: var(--ui-head);
-  text-align: left;
+@layer ui.app {
+  .ar-md h1,
+  .ar-md h2,
+  .ar-md h3 {
+    margin: 1.4em 0 0.5em;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .ar-md h1 {
+    font-size: 22px;
+  }
+  .ar-md h2 {
+    font-size: 18px;
+  }
+  .ar-md h3 {
+    font-size: 15px;
+  }
+  .ar-md p,
+  .ar-md ul,
+  .ar-md ol,
+  .ar-md table,
+  .ar-md pre {
+    margin: 0 0 1em;
+  }
+  .ar-md a {
+    color: var(--ui-accent);
+  }
+  .ar-md img {
+    max-width: 100%;
+    height: auto;
+  }
+  .ar-md code {
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: var(--ui-head);
+    font-family: var(--ui-font-mono);
+    font-size: 0.9em;
+  }
+  .ar-md pre {
+    overflow: auto;
+    padding: 12px;
+    border: 1px solid var(--ui-line);
+    border-radius: 6px;
+    background: var(--ui-head);
+  }
+  .ar-md pre code {
+    padding: 0;
+    background: transparent;
+  }
+  .ar-md table {
+    border-collapse: collapse;
+  }
+  .ar-md th,
+  .ar-md td {
+    padding: 6px 10px;
+    border: 1px solid var(--ui-line);
+  }
+  .ar-md th {
+    background: var(--ui-head);
+    text-align: left;
+  }
 }
 @layer ui.app {
   .ar-md-mermaid {
@@ -748,16 +767,18 @@
   border-radius: 10px;
   background: var(--ui-panel);
 }
-.ar-file-card svg {
-  width: 32px;
-  height: 32px;
-  color: var(--ui-muted);
-}
-.ar-file-card h2 {
-  font-size: 15px;
-  font-weight: 600;
-}
-.ar-file-card p {
-  color: var(--ui-muted);
-  font-size: 12.5px;
+@layer ui.app {
+  .ar-file-card svg {
+    width: 32px;
+    height: 32px;
+    color: var(--ui-muted);
+  }
+  .ar-file-card h2 {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .ar-file-card p {
+    color: var(--ui-muted);
+    font-size: 12.5px;
+  }
 }

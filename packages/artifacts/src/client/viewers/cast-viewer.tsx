@@ -1,3 +1,4 @@
+import { State } from "@shepherdjerred/console-ui";
 import "asciinema-player/dist/bundle/asciinema-player.css";
 import { create, type Player } from "asciinema-player";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -69,7 +70,7 @@ export function CastViewer({
   useAdapterRegistration(adapterRef, adapter, onViewChange);
 
   if (src === null)
-    return <p className="ar-note">This version’s files were deleted.</p>;
+    return <State kind="empty">This version’s files were deleted.</State>;
 
   return (
     <div className="ar-cast" data-mode={mode}>

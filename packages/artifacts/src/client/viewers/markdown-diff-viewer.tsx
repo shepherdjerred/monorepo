@@ -1,4 +1,4 @@
-import { Tabs } from "@shepherdjerred/console-ui";
+import { State, Tabs } from "@shepherdjerred/console-ui";
 import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -310,22 +310,18 @@ export function MarkdownDiffViewer({
 
   let body: React.JSX.Element;
   if (baseVersionQuery.isError) {
-    body = (
-      <p className="ar-note" role="alert">
-        {baseVersionQuery.error.message}
-      </p>
-    );
+    body = <State kind="error">{baseVersionQuery.error.message}</State>;
   } else if (baseMarkdown.status === "error") {
     body = (
-      <p className="ar-note" role="alert">
+      <State kind="error">
         {Loaded.messageOf(baseMarkdown.errors[0].error)}
-      </p>
+      </State>
     );
   } else if (currentMarkdown.status === "error") {
     body = (
-      <p className="ar-note" role="alert">
+      <State kind="error">
         {Loaded.messageOf(currentMarkdown.errors[0].error)}
-      </p>
+      </State>
     );
   } else if (
     diff === null ||
@@ -333,16 +329,12 @@ export function MarkdownDiffViewer({
     baseMarkdown.status === "loading" ||
     currentMarkdown.status === "loading"
   ) {
-    body = (
-      <p className="ar-note" role="status">
-        Loading diff…
-      </p>
-    );
+    body = <State kind="loading">Loading diff…</State>;
   } else if (diff.hunks.length === 0) {
     body = (
-      <p className="ar-note" role="status">
+      <State kind="empty">
         No differences between v{baseNumber} and v{shown.number}.
-      </p>
+      </State>
     );
   } else if (mode === "unified") {
     body = (

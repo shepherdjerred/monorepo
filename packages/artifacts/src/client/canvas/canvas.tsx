@@ -451,6 +451,9 @@ export function Canvas({
       ) : null}
       <RemoveDialog
         titles={removing}
+        frameId={
+          selectedFrames.length === 1 ? (selectedFrames[0]?.id ?? null) : null
+        }
         open={confirmRemove}
         onClose={() => {
           setConfirmRemove(false);

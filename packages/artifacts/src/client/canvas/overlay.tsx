@@ -1,3 +1,4 @@
+import { Chip } from "@shepherdjerred/console-ui";
 /**
  * The unscaled layer above the world: frame chips, the selection ring, the
  * Exit chip. Each item follows the camera through `useFollowCamera`, so
@@ -55,6 +56,9 @@ export function FrameChip({
       element.style.width = `${String(width)}px`;
       // A narrow chip keeps only its name; the tags and link return with room.
       element.dataset["compact"] = String(width < COMPACT_CHIP_WIDTH);
+      // A frame narrower than its chip would have the chip cover its
+      // neighbours; on a touch screen the chip then waits for keyboard focus.
+      element.dataset["tiny"] = String(rect.w * camera.s < MIN_CHIP_WIDTH);
       element.style.transform = `translate(${String(camera.x + rect.x * camera.s)}px, ${String(camera.y + rect.y * camera.s - CHIP_HEIGHT - CHIP_GAP)}px)`;
     },
     [rect.x, rect.y, rect.w],
@@ -96,20 +100,21 @@ export function FrameChip({
       >
         <span className="ar-cv-chip-title">{summary.title}</span>
       </button>
-      {summary.currentVersion === null ? null : (
-        <span className="ar-tag">{`v${String(summary.currentVersion.number)}`}</span>
-      )}
-      {summary.openThreadCount > 0 ? (
-        <span
-          className="ar-tag"
-          data-tone="amber"
-          title={`${String(summary.openThreadCount)} open`}
-        >
-          {summary.openThreadCount}
-        </span>
-      ) : null}
+      <span className="ar-cv-chip-tags">
+        {summary.currentVersion === null ? null : (
+          <Chip>{`v${String(summary.currentVersion.number)}`}</Chip>
+        )}
+        {summary.openThreadCount > 0 ? (
+          <Chip
+            severity="warning"
+            title={`${String(summary.openThreadCount)} open`}
+          >
+            {summary.openThreadCount}
+          </Chip>
+        ) : null}
+      </span>
       <Link
-        className="ar-icon-button"
+        className="ui-icon-btn ar-cv-chip-open"
         to={`/a/${summary.id}`}
         aria-label={`Open ${summary.title} full size`}
       >

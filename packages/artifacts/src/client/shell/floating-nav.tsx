@@ -1,6 +1,10 @@
 import { Menu } from "@base-ui/react/menu";
-import { AppSwitcher } from "@shepherdjerred/console-ui";
-import { ThemeButton } from "@shepherdjerred/console-ui/components/shell/phone-nav.tsx";
+import {
+  AppSwitcher,
+  IconButton,
+  THEME_ICON,
+  nextThemePreference,
+} from "@shepherdjerred/console-ui";
 import { KeyboardIcon, MoreHorizontalIcon } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router";
@@ -15,6 +19,23 @@ export type NavMenuItem = {
   readonly to?: string;
   readonly onSelect?: () => void;
 };
+
+/** The theme switch: names the current theme and the next. */
+function ThemeSwitch(): React.JSX.Element {
+  const preference = themeStore.useThemePreference();
+  const next = nextThemePreference(preference);
+  return (
+    <IconButton
+      className="ar-fnav-end"
+      icon={THEME_ICON[preference]}
+      label={`Theme: ${preference}. Switch to ${next}.`}
+      title={`Theme: ${preference}`}
+      onClick={() => {
+        themeStore.setThemePreference(next);
+      }}
+    />
+  );
+}
 
 /** The gap kept between the pill's bottom edge and the content below it. */
 const NAV_GAP = 8;
@@ -81,21 +102,17 @@ export function FloatingNav({
         <div className="ar-fnav-actions">{actions}</div>
       )}
       <span className="ar-fnav-sep ar-fnav-end" aria-hidden="true" />
-      <button
-        type="button"
-        className="ar-icon-button ar-fnav-end"
-        aria-label="Keyboard shortcuts"
+      <IconButton
+        className="ar-fnav-end"
+        icon={KeyboardIcon}
+        label="Keyboard shortcuts"
         aria-keyshortcuts="?"
         title="Keyboard shortcuts (?)"
         onClick={openShortcuts}
-      >
-        <KeyboardIcon aria-hidden="true" />
-      </button>
-      <span className="ar-fnav-end">
-        <ThemeButton store={themeStore} />
-      </span>
+      />
+      <ThemeSwitch />
       <Menu.Root>
-        <Menu.Trigger className="ar-icon-button ar-fnav-more" aria-label="More">
+        <Menu.Trigger className="ui-icon-btn ar-fnav-more" aria-label="More">
           <MoreHorizontalIcon aria-hidden="true" />
         </Menu.Trigger>
         <Menu.Portal>

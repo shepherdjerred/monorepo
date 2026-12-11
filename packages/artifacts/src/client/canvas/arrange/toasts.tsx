@@ -90,7 +90,7 @@ export function Toasts({
           </button>
           <button
             type="button"
-            className="ar-icon-button"
+            className="ui-icon-btn"
             aria-label="Dismiss"
             onClick={() => {
               onDismiss(toast.id);

@@ -1,3 +1,4 @@
+import { ButtonLink, State } from "@shepherdjerred/console-ui";
 import { DownloadIcon, FileIcon } from "lucide-react";
 import { formatBytes } from "#client/lib/format.ts";
 import { contentFileUrl, type ViewerProps } from "./types.ts";
@@ -26,17 +27,12 @@ export function FileViewer({
         </p>
       </div>
       {href === null ? (
-        <p className="ar-note">This version’s files were deleted.</p>
+        <State kind="empty">This version’s files were deleted.</State>
       ) : (
-        <a
-          className="ui-btn"
-          data-variant="primary"
-          href={href}
-          download={version.entryPath}
-        >
+        <ButtonLink variant="primary" href={href} download={version.entryPath}>
           <DownloadIcon aria-hidden="true" />
           Download
-        </a>
+        </ButtonLink>
       )}
     </div>
   );

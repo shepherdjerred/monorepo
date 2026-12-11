@@ -1,3 +1,5 @@
+import { USER_CONTENT } from "@shepherdjerred/console-ui/user-content.ts";
+import { State } from "@shepherdjerred/console-ui";
 import {
   ArtifactViewer,
   type ArtifactViewerProps,
@@ -56,11 +58,14 @@ export function FocusedStage({
 }): React.JSX.Element {
   const showHint = !showDiff && placement === null && review.commentMode;
   return (
-    <section className="ar-viewer-pane" ref={setPane} aria-label="Artifact">
+    <section
+      className="ar-viewer-pane"
+      ref={setPane}
+      aria-label="Artifact"
+      {...USER_CONTENT}
+    >
       {version === undefined ? (
-        <p className="ar-empty" role="status">
-          Loading version…
-        </p>
+        <State kind="loading">Loading version…</State>
       ) : showDiff ? (
         <MarkdownDiffViewer
           title={detail.title}

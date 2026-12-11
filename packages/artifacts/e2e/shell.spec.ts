@@ -217,16 +217,28 @@ test.describe("floating nav", () => {
   test("the canvas and the focused view have no shell bar, the inbox and outline keep it", async ({
     page,
   }) => {
+    // The workspace switcher is the shell's on the inbox and the outline, and
+    // the floating nav's on the full-bleed pages: never both, never neither.
+    const switcher = page.getByRole("button", { name: /switch app/u });
+    const navSwitcher = page
+      .getByTestId("floating-nav")
+      .getByRole("button", { name: /switch app/u });
     await page.goto("/b/concepts");
     await expect(page.getByTestId("floating-nav")).toBeVisible();
-    await expect(page.locator("header.ar-top")).toHaveCount(0);
+    await expect(switcher).toHaveCount(1);
+    await expect(navSwitcher).toHaveCount(1);
     await openFocused(page, seeded.demo.png.artifactId);
     await expect(page.getByTestId("floating-nav")).toBeVisible();
-    await expect(page.locator("header.ar-top")).toHaveCount(0);
+    await expect(switcher).toHaveCount(1);
+    await expect(navSwitcher).toHaveCount(1);
     await page.goto("/");
-    await expect(page.locator("header.ar-top")).toHaveCount(1);
+    await expect(switcher).toHaveCount(1);
+    await expect(navSwitcher).toHaveCount(0);
+    await expect(page.getByTestId("floating-nav")).toHaveCount(0);
     await page.goto("/b/concepts/outline");
-    await expect(page.locator("header.ar-top")).toHaveCount(1);
+    await expect(switcher).toHaveCount(1);
+    await expect(navSwitcher).toHaveCount(0);
+    await expect(page.getByTestId("floating-nav")).toHaveCount(0);
   });
 
   test("the canvas is full-bleed; the focused viewer starts below the pill", async ({

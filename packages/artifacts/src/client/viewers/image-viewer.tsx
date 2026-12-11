@@ -1,3 +1,4 @@
+import { Button, State } from "@shepherdjerred/console-ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   clamp,
@@ -101,7 +102,7 @@ export function ImageViewer({
   }, [mode]);
 
   if (src === null)
-    return <p className="ar-note">This version’s files were deleted.</p>;
+    return <State kind="empty">This version’s files were deleted.</State>;
 
   function pan(event: React.PointerEvent<HTMLDivElement>): void {
     if (viewRef.current.scale === 1 || event.buttons !== 1) return;
@@ -135,9 +136,7 @@ export function ImageViewer({
       />
       {mode === "focus" ? (
         <div className="ar-zoom-controls" role="group" aria-label="Zoom">
-          <button
-            type="button"
-            className="ui-btn"
+          <Button
             aria-label="Zoom in"
             onClick={() => {
               const rect = boxRef.current?.getBoundingClientRect();
@@ -150,10 +149,8 @@ export function ImageViewer({
             }}
           >
             +
-          </button>
-          <button
-            type="button"
-            className="ui-btn"
+          </Button>
+          <Button
             aria-label="Zoom out"
             onClick={() => {
               const rect = boxRef.current?.getBoundingClientRect();
@@ -166,16 +163,14 @@ export function ImageViewer({
             }}
           >
             −
-          </button>
-          <button
-            type="button"
-            className="ui-btn"
+          </Button>
+          <Button
             onClick={() => {
               setView(HOME);
             }}
           >
             Fit
-          </button>
+          </Button>
         </div>
       ) : null}
     </div>

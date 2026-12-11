@@ -1,6 +1,14 @@
-import { AppSwitcher } from "@shepherdjerred/console-ui";
-import { ThemeButton } from "@shepherdjerred/console-ui/components/shell/phone-nav.tsx";
-import { KeyboardIcon } from "lucide-react";
+import {
+  ButtonLink,
+  ConsoleShell,
+  HeaderBar,
+  IconButton,
+  SidebarGroup,
+  SidebarItem,
+  State,
+  type SidebarLinkProps,
+} from "@shepherdjerred/console-ui";
+import { InboxIcon, KeyboardIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, Route, Routes, useMatch } from "react-router";
 import { BoardPage } from "./pages/board.tsx";
@@ -15,22 +23,48 @@ import { themeStore } from "./shell/theme.ts";
 
 function NotFound(): React.JSX.Element {
   return (
-    <main className="ar-page" id="content" tabIndex={-1}>
+    <main id="content" tabIndex={-1}>
       <title>Not found · Artifacts</title>
-      <h1>Page not found</h1>
-      <p>
-        <Link to="/">Back to the inbox</Link>
-      </p>
+      <HeaderBar title="Page not found" />
+      <State
+        kind="empty"
+        action={
+          <ButtonLink render={<Link to="/" />}>Back to the inbox</ButtonLink>
+        }
+      >
+        There is nothing at this address.
+      </State>
     </main>
   );
+}
+
+function routerLink(close: (() => void) | undefined) {
+  return function renderLink({
+    href,
+    className,
+    "aria-current": ariaCurrent,
+    children,
+  }: SidebarLinkProps) {
+    return (
+      <Link
+        to={href}
+        className={className}
+        aria-current={ariaCurrent}
+        onClick={close}
+      >
+        {children}
+      </Link>
+    );
+  };
 }
 
 export function App(): React.JSX.Element {
   const [sheet, setSheet] = useState(false);
   const board = useMatch("/b/:slug");
   const focused = useMatch("/a/:artifactId");
+  const inbox = useMatch("/");
   // The canvas and the focused view are full-bleed: their own floating nav
-  // replaces the shell bar. The inbox and the outline keep the bar.
+  // replaces the shell. The inbox and the outline sit in the console shell.
   const fullBleed = board !== null || focused !== null;
   const shell = useMemo(
     () => ({
@@ -48,47 +82,78 @@ export function App(): React.JSX.Element {
       },
     },
   ]);
+  const openSheet = (): void => {
+    setSheet(true);
+  };
+  const routes = (
+    <Routes>
+      <Route path="/" element={<InboxPage />} />
+      <Route path="/a/:artifactId" element={<FocusedPage />} />
+      <Route path="/b/:slug" element={<BoardPage />} />
+      <Route path="/b/:slug/outline" element={<OutlinePage />} />
+      <Route path="*" element={<NotFound />} />
+    </Routes>
+  );
 
   return (
     <ShellContext value={shell}>
-      {board?.params.slug === undefined ? (
-        <a className="skip-link" href="#content">
-          Skip to content
-        </a>
+      {fullBleed ? (
+        <>
+          {board?.params.slug === undefined ? (
+            <a className="ui-skip-link" href="#content">
+              Skip to content
+            </a>
+          ) : (
+            <Link
+              className="ui-skip-link"
+              to={`/b/${board.params.slug}/outline`}
+            >
+              Review this board as a list
+            </Link>
+          )}
+          {routes}
+        </>
       ) : (
-        <Link className="skip-link" to={`/b/${board.params.slug}/outline`}>
-          Review this board as a list
-        </Link>
+        <ConsoleShell
+          app={CURRENT_APP}
+          apps={SWITCHER_APPS}
+          theme={themeStore}
+          skipLinkTarget="#content"
+          nav={(close) => (
+            <SidebarGroup label="Review">
+              <SidebarItem
+                href="/"
+                label="Inbox"
+                icon={InboxIcon}
+                current={inbox !== null}
+                renderLink={routerLink(close)}
+              />
+            </SidebarGroup>
+          )}
+          sidebarActions={
+            <IconButton
+              icon={KeyboardIcon}
+              label="Keyboard shortcuts"
+              aria-keyshortcuts="?"
+              title="Keyboard shortcuts (?)"
+              onClick={openSheet}
+            />
+          }
+          topBarActions={
+            <button
+              type="button"
+              className="ui-topbar-btn"
+              aria-label="Keyboard shortcuts"
+              aria-keyshortcuts="?"
+              onClick={openSheet}
+            >
+              <KeyboardIcon aria-hidden="true" />
+            </button>
+          }
+        >
+          {routes}
+        </ConsoleShell>
       )}
-      {fullBleed ? null : (
-        <header className="ar-top">
-          <AppSwitcher current={CURRENT_APP} apps={SWITCHER_APPS} />
-          <nav aria-label="Primary" className="ar-top-nav">
-            <Link to="/">Inbox</Link>
-          </nav>
-          <span className="ar-grow" />
-          <button
-            type="button"
-            className="ar-icon-button"
-            aria-label="Keyboard shortcuts"
-            aria-keyshortcuts="?"
-            title="Keyboard shortcuts (?)"
-            onClick={() => {
-              setSheet(true);
-            }}
-          >
-            <KeyboardIcon aria-hidden="true" />
-          </button>
-          <ThemeButton store={themeStore} />
-        </header>
-      )}
-      <Routes>
-        <Route path="/" element={<InboxPage />} />
-        <Route path="/a/:artifactId" element={<FocusedPage />} />
-        <Route path="/b/:slug" element={<BoardPage />} />
-        <Route path="/b/:slug/outline" element={<OutlinePage />} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
       <ShortcutSheet
         open={sheet}
         onClose={() => {

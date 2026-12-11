@@ -1,3 +1,4 @@
+import { State } from "@shepherdjerred/console-ui";
 import { LogOutIcon, PointerIcon } from "lucide-react";
 import {
   useCallback,
@@ -371,7 +372,7 @@ export function FrameViewer({
   }, [onActiveChange]);
 
   if (src === null)
-    return <p className="ar-note">This version’s files were deleted.</p>;
+    return <State kind="empty">This version’s files were deleted.</State>;
 
   const connected = doc !== null;
   const chrome = frameChrome(mode, active);

@@ -1,3 +1,5 @@
+import { pageType } from "@shepherdjerred/console-ui/page-type.ts";
+import { ButtonLink, HeaderBar, State } from "@shepherdjerred/console-ui";
 import { ListIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
@@ -76,18 +78,23 @@ export function BoardPage(): React.JSX.Element {
 
   if (board.isError)
     return (
-      <main className="ar-page" id="content" tabIndex={-1}>
-        <h1>Board not found</h1>
-        <p role="alert">{board.error.message}</p>
-        <Link to="/">Back to the inbox</Link>
+      <main id="content" tabIndex={-1}>
+        <HeaderBar title="Board not found" />
+        <State
+          kind="error"
+          action={
+            <ButtonLink render={<Link to="/" />}>Back to the inbox</ButtonLink>
+          }
+        >
+          {board.error.message}
+        </State>
       </main>
     );
   if (board.data === undefined)
     return (
-      <main className="ar-page" id="content" tabIndex={-1}>
-        <p className="ar-empty" role="status">
-          Loading…
-        </p>
+      <main id="content" tabIndex={-1}>
+        <HeaderBar title="Board" />
+        <State kind="loading">Loading…</State>
       </main>
     );
 
@@ -101,7 +108,12 @@ export function BoardPage(): React.JSX.Element {
     return <Navigate replace to={`/a/${launch.artifactId}`} />;
 
   return (
-    <main className="ar-board" id="content" tabIndex={-1}>
+    <main
+      className="ar-board"
+      id="content"
+      tabIndex={-1}
+      {...pageType("workspace")}
+    >
       <title>{`${board.data.board.title} · Artifacts`}</title>
       <Canvas
         key={slug}
@@ -116,7 +128,7 @@ export function BoardPage(): React.JSX.Element {
         lead={<h1 className="ar-fnav-title">{board.data.board.title}</h1>}
         actions={
           <Link
-            className="ar-icon-button"
+            className="ui-icon-btn"
             to={`/b/${slug}/outline`}
             aria-label="List view"
             title="List view"

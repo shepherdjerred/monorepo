@@ -27,6 +27,9 @@ test("the app sends the policy", async ({ request }) => {
 });
 
 test("no route or viewer violates it", async ({ page }) => {
+  // Twelve full page loads, each followed by a fixed 1.2s settle, plus the two
+  // lazy viewers: about 15s of waiting and 32s under load, over the 30s default.
+  test.setTimeout(90_000);
   await page.addInitScript(() => {
     const seen: string[] = [];
     Reflect.set(globalThis, "__violations", seen);

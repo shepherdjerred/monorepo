@@ -1,3 +1,4 @@
+import { State } from "@shepherdjerred/console-ui";
 import { useMemo, useRef, useState } from "react";
 import {
   contains,
@@ -68,7 +69,7 @@ export function VideoViewer({
   useAdapterRegistration(adapterRef, adapter, onViewChange);
 
   if (src === null)
-    return <p className="ar-note">This version’s files were deleted.</p>;
+    return <State kind="empty">This version’s files were deleted.</State>;
 
   return (
     <div className="ar-video" data-mode={mode}>

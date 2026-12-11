@@ -1,3 +1,4 @@
+import { State } from "@shepherdjerred/console-ui";
 import { noop } from "#client/lib/noop.ts";
 import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
 import { useCallback, useRef, useState } from "react";
@@ -26,11 +27,7 @@ async function loadCastViewer() {
   const module = await import("./cast-viewer.tsx");
   return { default: module.CastViewer };
 }
-const viewerLoading = () => (
-  <p className="ar-note" role="status">
-    Loading viewer…
-  </p>
-);
+const viewerLoading = () => <State kind="loading">Loading viewer…</State>;
 const PdfViewer = queryComponent(
   "artifacts:pdf-viewer",
   loadPdfViewer,

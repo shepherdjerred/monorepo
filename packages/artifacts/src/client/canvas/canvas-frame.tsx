@@ -1,3 +1,4 @@
+import { USER_CONTENT } from "@shepherdjerred/console-ui/user-content.ts";
 import { memo, useMemo } from "react";
 import type { Anchor } from "@shepherdjerred/artifacts/contract";
 import type { ArtifactDetail } from "#client/data/api.ts";
@@ -79,7 +80,11 @@ export const CanvasFrame = memo(function CanvasFrameView({
       {tier === "preview" && version !== null ? (
         // Previews are inert: a pointer never reaches the content. The reviewer
         // interacts with one frame at a time (double-click or Enter).
-        <div className="ar-cf-body" inert={!active && !commenting}>
+        <div
+          className="ar-cf-body"
+          inert={!active && !commenting}
+          {...USER_CONTENT}
+        >
           <ArtifactViewer
             artifact={{
               id: summary.id,

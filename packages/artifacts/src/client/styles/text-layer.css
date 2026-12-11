@@ -30,7 +30,7 @@
   user-select: text;
 }
 .textLayer > :not(.markedContent),
-.textLayer .markedContent span:not(.markedContent) {
+.textLayer .markedContent :where(span):not(.markedContent) {
   --font-height: 0;
   --scale-x: 1;
   --rotate: 0deg;
