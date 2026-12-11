@@ -2,7 +2,6 @@ import { generateValidatedObject } from "@shepherdjerred/llm-runtime";
 import type {
   RenovateCandidateEnrichment,
   RenovateEnrichmentReason,
-  RenovateEvidenceSource,
   RenovateHighlightCategory,
   RenovateLink,
   RenovateLinkKind,
@@ -24,8 +23,12 @@ function formatHighlightCategory(category: RenovateHighlightCategory): string {
   return category.charAt(0).toUpperCase() + category.slice(1);
 }
 
-function formatCompleteSourceBadge(source: RenovateEvidenceSource): string {
-  switch (source) {
+function formatSummarizedBadge(
+  delta: RenovateVersionDelta | undefined,
+): string {
+  if (delta?.evidenceComplete === undefined) return "Summarized";
+  if (!delta.evidenceComplete) return "Partial release evidence";
+  switch (delta.evidenceSource) {
     case "official-announcement":
       return "Complete · Official post";
     case "github-releases":
@@ -137,11 +140,7 @@ function sortBestLinks(
 function formatBadgeLabel(entry: RenovateCandidateEnrichment): string {
   const { state, delta } = entry;
   const reason = entry.reason ?? delta?.reason;
-  if (state === "complete") {
-    return delta === undefined
-      ? "Summarized"
-      : formatCompleteSourceBadge(delta.evidenceSource);
-  }
+  if (state === "complete") return formatSummarizedBadge(delta);
   if (reason === "fetch-failed") return "Fetch failed · retrying";
   if (reason === "research-deferred") return "Research queued";
   if (state === "unavailable" && reason === "digest-only") return "Digest-only";
@@ -160,6 +159,7 @@ function formatBadgeLabel(entry: RenovateCandidateEnrichment): string {
 
 function formatWhyLine(entry: RenovateCandidateEnrichment): string {
   const reason = entry.reason ?? entry.delta?.reason;
+  const delta = entry.delta;
   const fallbackSynthesis =
     entry.state === "partial" && entry.delta?.synthesisSucceeded === false;
   if (fallbackSynthesis) {
@@ -171,14 +171,17 @@ function formatWhyLine(entry: RenovateCandidateEnrichment): string {
       : undefined;
   if (reasonText !== undefined) return reasonText;
   if (entry.state === "complete") {
-    if (entry.delta?.evidenceComplete === false) {
+    if (delta?.evidenceComplete === undefined) {
+      return "Showing a saved summary. Release-note coverage is unverified.";
+    }
+    if (!delta.evidenceComplete) {
       return "Summarized available upstream release notes; intermediate versions may be omitted.";
     }
     if (
-      entry.delta?.evidenceSource === "github-compare" ||
-      entry.delta?.evidenceSource === "github-tags"
+      delta.evidenceSource === "github-compare" ||
+      delta.evidenceSource === "github-tags"
     ) {
-      return "Verified upstream commit comparison covering target version.";
+      return "Summarized upstream commits in the version range.";
     }
     return "Verified upstream release notes covering target version.";
   }

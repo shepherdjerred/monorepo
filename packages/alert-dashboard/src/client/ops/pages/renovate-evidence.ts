@@ -117,10 +117,11 @@ export function evidenceBadge(
   const reason = entry.reason ?? delta?.reason;
 
   if (state === "complete") {
-    const label =
-      delta === undefined
-        ? undefined
-        : COMPLETE_SOURCE_LABELS[delta.evidenceSource];
+    if (delta?.evidenceComplete === undefined) {
+      return { label: "Summarized", tone: "neutral" };
+    }
+    if (!delta.evidenceComplete) return FALLBACK_STATE_BADGES.partial;
+    const label = COMPLETE_SOURCE_LABELS[delta.evidenceSource];
     return { label: label ?? "Summarized", tone: "ok" };
   }
   if (reason === "fetch-failed") {
@@ -156,15 +157,19 @@ export function evidenceWhy(entry: RenovateCandidateEnrichment): string {
     return REASON_WHY["synthesis-failed"] ?? "Showing deterministic fallback.";
   }
   if (state === "complete") {
+    if (delta?.evidenceComplete === undefined) {
+      return "Showing a saved summary. Release-note coverage is unverified.";
+    }
+    if (!delta.evidenceComplete) {
+      return "Summarized available upstream release notes; intermediate versions may be omitted.";
+    }
     if (
-      delta?.evidenceSource === "github-compare" ||
-      delta?.evidenceSource === "github-tags"
+      delta.evidenceSource === "github-compare" ||
+      delta.evidenceSource === "github-tags"
     ) {
       return "Summarized upstream commits in the version range.";
     }
-    return delta?.evidenceComplete === false
-      ? "Summarized available upstream release notes; intermediate versions may be omitted."
-      : "Verified upstream release notes covering target version.";
+    return "Verified upstream release notes covering target version.";
   }
   if (state === "partial") {
     return "Partial upstream release evidence collected for this version range.";
@@ -179,7 +184,9 @@ export function classifyEnrichmentEntry(
   entry: RenovateCandidateEnrichment,
 ): EntryClassification {
   const reason = entry.reason ?? entry.delta?.reason;
-  if (entry.state === "complete") return "complete";
+  if (entry.state === "complete") {
+    return entry.delta?.evidenceComplete === true ? "complete" : "partial";
+  }
   if (reason === "digest-only") return "digest-only";
   if (entry.state === "unavailable" && reason === "verified-no-notes") {
     return "verified-none";
