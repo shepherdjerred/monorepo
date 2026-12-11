@@ -1,0 +1,793 @@
+# Environmental causes, exact damage sources, dimensions and falling blocks.
+pools:
+  "cause.fall":
+    plain:
+      - "{player} fell too far."
+      - "The landing killed {player}."
+      - "{player} did not survive the drop."
+      - "{player} fell to the ground below."
+      - "{player} died on impact."
+      - "{player} hit the ground at speed."
+      - "{player} fell to their ultimate demise"
+      - "{player} hit the ground too hard"
+      - "{player} perished from a brutal fall"
+    playful:
+      - "{player} ran out of down."
+      - "Gravity kept the appointment. So did {player}."
+      - "{player} found the floor the fast way."
+      - "{player}'s descent went smoothly right up to the very end."
+      - "Place one block under your feet, {player}. Earlier than that."
+      - "{player} succumbed to gravity"
+      - "{player} finally experienced terminal velocity"
+      - "{player} went skydiving, forgot the parachute"
+      - "We'll hold a moment of silence while we laugh at your falling death, {player}"
+      - "Attempting a high-wire stunt yet again, {player} slipped, and died"
+      - "{player} had a whoopsie-daisy!"
+      - "{player} was testing gravity. Yup, still works"
+    throwback:
+      - "{player} had the whole way down to think of a plan. The ground would like to hear plan B."
+      - "The bad news, {player}, is that the drop was fatal. The good news is that the measurement is complete."
+      - "Somehow tree tops are immune to gravity. {player} is not"
+      - "Nice going {player}, you've fallen. You're in a group that includes sand, and gravel - the losers of three"
+      - "We're here today to mourn the loss of {player}. They are survived by their Nyan Cat and Creeper statues"
+      - "Like everything in life, {player} chose the most average, unexciting, unadventurous death - falling. Whoopie"
+      - "Oh man that was a hard fall {player}! You ok? {player}? How many fingers dude? Um, dude? Oh sh."
+      - "Although {player}'s body lies on the ground somewhere, the question stands. Will it blend?"
+
+  "cause.drowning":
+    plain:
+      - "{player} ran out of air."
+      - "{player} never made it back up for air."
+      - "{player} drowned beneath the surface."
+      - "{player} couldn't breathe underwater."
+      - "{player}'s last bubble burst."
+      - "{player} drowned"
+    playful:
+      - "{player} owes the surface a visit."
+      - "{player}'s swimming lesson ended one breath early."
+      - "The bubbles said goodbye to {player}."
+      - "{player} inhaled a little too much scenery."
+      - "Fish do it all day. {player} tried it once."
+      - "{player} is swimming with the fishes"
+      - "{player} took a long walk off a short pier"
+    throwback:
+      - "We waited for {player} to come up and tell us what they found. It appears the answer is mostly water."
+      - "{player} would like a word with whoever drew those tiny bubbles. Preferably a word with some air in it."
+
+  "cause.fire":
+    plain:
+      - "The flames consumed {player}."
+      - "{player} died from burns."
+      - "The fire claimed {player}."
+      - "{player} burned away."
+      - "{player} didn't survive the flames."
+      - "{player} burned to death"
+    playful:
+      - "{player} came out decidedly well done."
+      - "{player}'s flame decal was real."
+      - "{player} gave off light right until the end."
+      - "Put out the player first. We'll discuss the recipe later, {player}."
+      - "{player} forgot how to stop, drop and roll"
+      - "{player} spontaneously combusted, or possibly walked into fire"
+      - "{player} became a human torch. Not a very long-lasting one either"
+      - "Taking themselves out of the gene pool for us, {player} burned to death. Good job!"
+    throwback:
+      - "Please take {player} off the list of renewable fuel sources. Somebody misunderstood the first half of that sentence."
+      - "Today's fire drill has been postponed. {player} mistook the rehearsal for the real thing, and so did the fire."
+      - "Not only did you burn up {player}, but you may have started a forest fire. Nice going"
+      - "You are not a replacement for coal, {player}. I'm not sure that even death can teach you that lesson"
+
+  "cause.lava":
+    plain:
+      - "{player} perished in lava."
+      - "{player} sank into molten rock."
+      - "{player} burned up in lava."
+      - "The lava consumed {player}."
+      - "{player} couldn't survive the molten flow."
+      - "{player} was killed by lava"
+    playful:
+      - "{player}'s lava review: too spicy."
+      - "{player} picked the orange swimming lane."
+      - "{player} is now a trace mineral."
+      - "{player} found the hot tub's single setting."
+      - "{player} went briefly incandescent."
+      - "The lava kept {player}'s deposit."
+      - "{player} became obsidian"
+      - "{player} took a bath in a lake of fire"
+      - "{player} died in lava. A moment of silence for anything that went in with them."
+      - "I told you not to dig straight down {player}. Now look what happened"
+      - "Then {player} said 'Take my picture in front of this pit of boiling, killer lava.'"
+    throwback:
+      - "The lava has written back, {player}. It says you're welcome to drop by anytime. Please stop taking that literally."
+      - "{player} would like the word 'lake' removed from the brochure. It did rather a lot of work there."
+      - "Look {player}, I'm sorry I boiled you to death. I just wanted a friend. No one likes me. - Your Best Buddy, Lava"
+
+  "cause.melee":
+    plain:
+      - "{player} died in close combat."
+      - "{player} fell to a direct hit."
+      - "{player} was struck down."
+      - "{player} was killed at close range."
+    playful:
+      - "{player} lost a very short argument."
+      - "Somebody got the last word in on {player}."
+      - "{player} finished second in the exchange."
+      - "{player} was killed by something that didn't stick around to take credit"
+      - "{player} was beaten to death. Nobody saw a thing"
+    throwback:
+      - "{player} would like the fight scored on enthusiasm. Unfortunately the judge has already counted the hearts."
+
+  "cause.projectile":
+    plain:
+      - "{player} was struck by a projectile."
+      - "{player} died from a ranged hit."
+      - "A projectile hit {player}."
+      - "{player} didn't survive the incoming shot."
+    playful:
+      - "{player} made contact with incoming mail."
+      - "{player} was on the receiving end of ballistics."
+      - "{player}'s dodge turned out to be a catch."
+    throwback:
+      - "We told {player} to keep an eye on incoming projectiles. For the record, that was a figure of speech."
+
+  "cause.explosion":
+    plain:
+      - "{player} died in a blast."
+      - "An explosion caught {player}."
+      - "{player} was caught in the blast radius."
+      - "The shock wave killed {player}."
+      - "{player} blew up"
+      - "{player} was blown up"
+    playful:
+      - "{player} found the loud end."
+      - "{player} was here. Now {player} is a much wider area."
+      - "{player} went from present to past in one bang."
+      - "{player} briefly occupied the entire chat radius."
+      - "{player} was blown to tiny bits"
+    throwback:
+      - "There's a moment after a blast when everybody stops and counts heads. We're going to need one fewer number for {player}."
+
+  "cause.magic":
+    plain:
+      - "Magic killed {player}."
+      - "{player} fell to magical damage."
+      - "{player} was overcome by magic."
+      - "The spell proved fatal for {player}."
+      - "Magic was the death of {player}."
+    playful:
+      - "{player} failed the practical portion of magic class."
+      - "{player} got a close reading of the fine runes."
+      - "The magic trick made {player} disappear."
+      - "Something magical took the last of {player}'s health. Suspicious stuff, magic."
+    throwback:
+      - "{player} asked if anyone in the audience knew how the trick worked. We'd like to hear from a second volunteer."
+
+  "cause.bad_respawn_point":
+    plain:
+      - "{player} died in a respawn point explosion."
+      - "Setting a spawn point ended in a blast for {player}."
+      - "{player} was caught in an exploding respawn point."
+    playful:
+      - "{player} tried to set spawn. Spawn set off {player}."
+      - "{player} discovered a rather abrupt checkout policy."
+      - "{player} booked a room with a blast radius."
+      - "{player} was killed by Intentional Game Design"
+    throwback:
+      - "Good evening, {player}. Your reservation was for one night. Our dimension appears to have interpreted that as a request for fireworks."
+
+  "cause.cactus":
+    plain:
+      - "{player} fell to cactus spines."
+      - "A cactus killed {player}."
+      - "{player} didn't survive the cactus prickles."
+      - "{player} was scratched to death by a cactus."
+      - "{player} was pricked to death"
+      - "{player} walked into a cactus"
+    playful:
+      - "{player} found all the needles without any hay."
+      - "The cactus declined a hug from {player}."
+      - "{player} lost a duel to a stationary plant."
+      - "{player} discovered the sharp side. It has four."
+      - "{player} died from a cactus. We know, that's lame"
+      - "{player} poked a cactus, but the cactus poked back"
+      - "{player} was stabbed to death.. by a cactus"
+    throwback:
+      - "The cactus would like everyone to know that it stood perfectly still for the entire encounter with {player}."
+
+  "cause.sweet_berry_bush":
+    plain:
+      - "{player} died in a sweet berry bush."
+      - "Berry thorns caught {player}."
+      - "{player} was scratched to death in the berries."
+      - "The brambles finished {player}."
+    playful:
+      - "The berries drew first blood from {player}."
+      - "{player} qualified as mulch."
+      - "{player} found the sour part of sweet berries."
+      - "{player} was poked to death by a berry bush. The berries were not worth it"
+      - "{player} went berry picking. The bush picked back"
+    throwback:
+      - "The recipe called for a handful of berries, {player}. It did not specify that the handful had to belong to the bush."
+
+  "cause.fly_into_wall":
+    plain:
+      - "{player} crashed while gliding."
+      - "{player} collided with terrain in flight."
+      - "{player} didn't survive a gliding collision."
+      - "{player} hit an obstacle at flight speed."
+      - "{player} experienced kinetic energy"
+    playful:
+      - "{player}'s flight became a wall inspection."
+      - "{player} ran out of sky."
+      - "The airspace occupied by {player} was also occupied by a wall."
+      - "{player} found the fastest possible way to stop gliding."
+      - "{player} found the wall. The wall found {player} first"
+      - "{player} flew into a wall. Elytra don't come with brakes"
+    throwback:
+      - "Our flight recorder captured {player} making excellent time. It also captured the very precise moment time stopped mattering."
+
+  "cause.hot_floor":
+    plain:
+      - "The ground burned {player}."
+      - "{player} died on a scorching surface."
+      - "The heat underfoot killed {player}."
+      - "{player} couldn't survive the burning ground."
+    playful:
+      - "{player} found a floor with opinions."
+      - "{player} set a personal record for hot feet."
+      - "{player}'s last step was served sizzling."
+      - "{player} discovered the floor was lava. Well, magma. Close enough"
+      - "{player} forgot to sneak across the magma blocks"
+    throwback:
+      - "{player} complained about the underfloor heating. Maintenance agrees that 'molten' is an unreasonable thermostat setting."
+
+  "cause.lightning":
+    plain:
+      - "Lightning struck {player} down."
+      - "{player} was killed by a lightning bolt."
+      - "A bolt from the sky killed {player}."
+      - "{player} didn't survive the strike."
+    playful:
+      - "{player} received a direct current event."
+      - "{player}'s weather report arrived in person."
+      - "{player} briefly lit up the map."
+      - "Lightning found a ground connection through {player}."
+      - "{player} was struck with a bolt of inspiration. Wait, never mind. Lightning"
+      - "Why is it always raining? Ask {player}. Oh wait, the lightning got them"
+    throwback:
+      - "Today's forecast called for scattered showers with a small chance of {player}. We sincerely regret the accuracy of the latter."
+
+  "cause.starvation":
+    plain:
+      - "{player} died of hunger."
+      - "Hunger claimed {player}."
+      - "{player} ran out of strength from hunger."
+      - "{player} went too long without food."
+      - "{player} starved to death"
+    playful:
+      - "{player} could really have used a potato."
+      - "{player}'s meal plan had a hole in it."
+      - "{player} discovered the difference between full pockets and a full stomach."
+      - "{player} starved to death. Because food is *so* hard to find"
+    throwback:
+      - "We've checked the emergency rations, {player}. It turns out that thinking about bread is nutritionally different from bread."
+
+  "cause.suffocation":
+    plain:
+      - "{player} suffocated inside a block."
+      - "{player} ran out of room to breathe."
+      - "{player} was trapped in solid terrain."
+      - "{player} died inside solid blocks."
+      - "{player} suffocated"
+    playful:
+      - "{player} shared coordinates with a block."
+      - "{player} ran afoul of solid geometry."
+      - "{player} discovered negative elbow room."
+      - "{player} tried to become one with the wall"
+    throwback:
+      - "There's a sign-up sheet for building space, {player}. The wall had already reserved that particular block."
+
+  "cause.cramming":
+    plain:
+      - "{player} died in a crush."
+      - "{player} was crushed in the crowd."
+      - "Crowding killed {player}."
+      - "{player} didn't survive the crush of bodies."
+    playful:
+      - "{player} found the occupancy limit."
+      - "Standing room sold out under {player}."
+      - "The crowd made {player} a little too welcome."
+      - "{player} was squished too much. Personal space is a thing"
+      - "{player} got hugged to death by a crowd"
+    throwback:
+      - "The fire marshal was going to count how many could fit, {player}. You didn't have to demonstrate the upper bound."
+
+  "cause.void":
+    plain:
+      - "{player} was lost to the void."
+      - "{player} fell out of the world."
+      - "The void claimed {player}."
+      - "{player} disappeared below the world."
+    playful:
+      - "{player} found the blank part of the map."
+      - "There was no 'downstairs' for {player}."
+      - "{player} kept falling past the scenery."
+      - "{player} went looking for the underside."
+      - "{player} ceased to exist. Thanks void!"
+      - "{player} passed the event horizon"
+    throwback:
+      - "If you can hear us down there, {player}, tap twice. Actually, first find something to tap on. We'll wait."
+
+  "cause.world_border":
+    plain:
+      - "{player} died beyond the world border."
+      - "The border claimed {player}."
+      - "{player} perished outside the playable world."
+      - "{player} didn't survive beyond the boundary."
+    playful:
+      - "{player} took 'outside the box' to heart."
+      - "{player} found the edge of the permit."
+      - "{player} discovered the terms of the border agreement."
+      - "{player} went where no player should go: past the world border"
+      - "{player} tried to leave The Storm. The Storm said no"
+    throwback:
+      - "The cartographer has an update for {player}. The line on the map was drawn at full scale and meant quite literally."
+
+  "cause.kill":
+    plain:
+      - "{player} died instantly."
+      - "{player}'s life ended abruptly."
+      - "{player} was killed outright."
+      - "{player} met an instant end."
+    playful:
+      - "{player} went straight to the respawn screen."
+      - "{player} skipped the damage animation."
+      - "{player} received the short version."
+      - "The end for {player}. Goodbye cruel world!"
+    throwback:
+      - "Ladies and gentlemen, {player} would ordinarily have time for a dramatic last line. Please supply one from memory."
+
+  "cause.wither":
+    plain:
+      - "{player} died from withering."
+      - "The wither effect consumed {player}."
+      - "{player} withered away."
+      - "{player} succumbed to the wither effect."
+    playful:
+      - "{player} watched those hearts fade to black."
+      - "{player}'s health quietly took its leave."
+      - "{player} found a debuff with staying power."
+      - "{player} withered away. Should have brought milk"
+    throwback:
+      - "The last line on {player}'s medical chart is somewhat hard to read. Somebody turned all the hearts black."
+
+  "cause.thorns":
+    plain:
+      - "Thorns returned a fatal hit to {player}."
+      - "{player} died to reflected damage."
+      - "A thorns enchantment killed {player}."
+      - "{player} was killed by a thorny defense."
+      - "{player} died to thorns"
+    playful:
+      - "{player}'s attack came with return postage."
+      - "{player} got their own hit back."
+      - "{player} hit the pointy side."
+      - "{player} hit something that hit back. Harder"
+    throwback:
+      - "We accept returns, {player}. The armor would like you to know it has already processed yours."
+
+  "cause.falling_block":
+    plain:
+      - "{player} was crushed by a falling block."
+      - "A block fell on {player}."
+      - "{player} died under falling debris."
+      - "Falling material struck {player}."
+      - "{player} died to a falling block"
+    playful:
+      - "{player} was under new management. Briefly."
+      - "{player} got a block delivery overhead."
+      - "{player} checked the wrong end of gravity."
+      - "{player} was flattened. Someone call the cartoon physics department"
+    throwback:
+      - "The block had every right to fall, {player}. The claims department is still trying to determine who authorized the landing."
+
+  "cause.stalactite":
+    plain:
+      - "Falling dripstone pierced {player}."
+      - "A stalactite fell on {player}."
+      - "{player} was hit by falling pointed dripstone."
+      - "{player} died under a falling cave spike."
+    playful:
+      - "{player} found a point in the ceiling's argument."
+      - "{player} caught the cave's loose tooth."
+      - "{player} was underneath the sharp end."
+      - "{player} was skewered by a falling stalactite. Look up, not just down"
+      - "The cave ceiling had one job, and {player} was it"
+    throwback:
+      - "If you forget which one hangs down, {player}, just remember the ceiling sent you this very pointed reminder."
+
+  "cause.stalagmite":
+    plain:
+      - "Pointed dripstone broke {player}'s fall."
+      - "{player} fell onto a stalagmite."
+      - "{player} was pierced by dripstone on landing."
+      - "{player} struck the tip of a stalagmite."
+    playful:
+      - "{player} picked the pointiest landing spot."
+      - "{player} got straight to the point below."
+      - "{player} found the cave floor uneven."
+      - "{player} landed on a stalagmite. Pointy side up, as always"
+      - "{player} was impaled on a stalagmite. The cave remains undefeated"
+    throwback:
+      - "{player} would like whoever puts down the landing mats to know that a stalagmite is quite far outside the agreed specification."
+
+  "cause.freeze":
+    plain:
+      - "{player} froze solid."
+      - "The cold killed {player}."
+      - "{player} succumbed to freezing."
+      - "{player} lost their last warmth."
+    playful:
+      - "{player} finished chilling out."
+      - "{player} achieved peak refrigeration."
+      - "{player} is available in the frozen aisle."
+      - "{player} froze to death. Powder snow looks soft, doesn't it?"
+      - "{player} became a popsicle. Leather boots, next time"
+      - "{player} chilled out. Permanently"
+    throwback:
+      - "The temperature reading came back for {player}. We're going to need a longer pencil and a little more room at the bottom of the chart."
+
+  "cause.sonic_boom":
+    plain:
+      - "{player} died in a sonic boom."
+      - "A sonic blast struck {player}."
+      - "{player} was killed by a sonic wave."
+      - "The boom tore through {player}."
+    playful:
+      - "{player} was within earshot. That was enough."
+      - "{player} heard the bass drop."
+      - "{player} discovered a lethal volume setting."
+      - "{player} was obliterated by a sonic boom. The Warden heard that"
+      - "{player} made a noise. Once"
+      - "The Warden would like {player} to keep it down. Forever"
+    throwback:
+      - "{player} asked for the music to be turned down. There seems to have been a slight delay getting the message through."
+
+  "cause.mace_smash":
+    plain:
+      - "{player} died under a mace smash."
+      - "A falling mace blow killed {player}."
+      - "{player} took a lethal smash attack."
+      - "{player} was crushed by a mace."
+      - "{player} was smashed flat by a mace"
+    playful:
+      - "{player} learned the weight of a heavy core."
+      - "{player} was the landing pad."
+      - "{player} got hit with the gravity-assisted edition."
+      - "{player} learned what a mace does with a long enough fall"
+    throwback:
+      - "The mace came with detailed operating instructions. {player} found the troubleshooting section stamped on the bottom."
+
+  "cause.wind_charge":
+    plain:
+      - "{player} died to a wind charge."
+      - "A wind charge struck {player}."
+      - "{player} didn't survive the burst of wind."
+      - "The wind blast killed {player}."
+    playful:
+      - "{player} was gone in a gust."
+      - "{player} found a breeze with a damage stat."
+      - "{player} was briefly the weather."
+      - "Gone with the wind: {player}"
+    throwback:
+      - "{player} remembers when a stiff breeze was an inconvenience for hats. The current patch appears to be considerably less forgiving."
+
+  "cause.dragon_breath":
+    plain:
+      - "{player} died in dragon breath."
+      - "The dragon's breath consumed {player}."
+      - "{player} was caught in the dragon's breath."
+      - "A cloud of dragon breath killed {player}."
+      - "{player} was roasted by dragon's breath"
+    playful:
+      - "{player} breathed in the purple stuff."
+      - "{player} discovered the mint shortage."
+      - "{player} found the dragon's breath memorable."
+      - "{player} breathed in the Ender Dragon's breath. Mints won't help"
+    throwback:
+      - "{player} tried to identify the purple cloud by smell. The science team recommends observing the next sample from a distance."
+
+  "cause.ender_pearl":
+    plain:
+      - "{player} died from an ender pearl teleport."
+      - "The pearl's landing killed {player}."
+      - "{player} didn't survive their pearl teleport."
+      - "An ender pearl cost {player} their last heart."
+    playful:
+      - "{player} paid the pearl fare in full."
+      - "{player} arrived in critical condition."
+      - "{player} fast-traveled a little too fast."
+      - "{player} threw an ender pearl and landed on their own funeral"
+      - "{player} teleported. Most of {player} arrived"
+    throwback:
+      - "Delivery confirmation for {player}. The pearl reached its destination, although the sender was in somewhat better condition at dispatch."
+
+  "cause.fireworks":
+    plain:
+      - "{player} was killed by fireworks."
+      - "A firework blast caught {player}."
+      - "{player} died in a firework explosion."
+      - "An exploding rocket struck {player}."
+    playful:
+      - "{player} was part of the display."
+      - "{player} got the front-row sparkles."
+      - "The fireworks went off to a silent review from {player}."
+      - "{player} went off with a bang"
+      - "{player} was the finale of the fireworks show"
+    throwback:
+      - "If you look closely at the grand finale, you can see the exact point at which {player} decided the seats were too close."
+
+  "cause.generic":
+    plain:
+      - "{player} died."
+      - "{player} was lost."
+      - "{player} didn't survive."
+      - "{player}'s health ran out."
+      - "{player} died to the unknown"
+    playful:
+      - "{player} has gone to respawn."
+      - "{player} left us with questions."
+      - "The obituary desk needs more details on {player}."
+      - "{player} died. We're honestly not sure how"
+    throwback:
+      - "We've left a blank on the death certificate for {player}. Anyone with a particularly convincing explanation should speak now."
+
+  "exact.arrow":
+    plain:
+      - "An arrow struck {player} down."
+      - "{player} was pierced by an arrow."
+      - "{player} didn't survive the arrow hit."
+      - "An arrow found its mark in {player}."
+      - "{player} was shot by an arrow"
+    playful:
+      - "{player} was a convenient backstop."
+      - "{player} caught the point before the shaft."
+      - "{player} stopped an arrow at considerable personal expense."
+      - "{player} caught something sharp. With their face"
+    throwback:
+      - "The arrow has been recovered for evidence. {player} requests that next time the investigating team recover it from a target block."
+
+  "exact.trident":
+    plain:
+      - "A thrown trident killed {player}."
+      - "{player} fell to a flying trident."
+      - "{player} took a fatal trident hit."
+      - "A trident struck {player} in flight."
+    playful:
+      - "{player} found the point, plus the other two."
+      - "{player} got three holes for the price of one."
+      - "The fork in the road hit {player}."
+    throwback:
+      - "{player} would like to clarify that 'catch the trident' was meant in the sporting sense. Please update the instructions accordingly."
+
+  "exact.fireball":
+    plain:
+      - "{player} died to a fireball."
+      - "A fireball struck {player}."
+      - "{player} was killed by a fiery projectile."
+      - "A fireball caught {player} in its path."
+    playful:
+      - "{player} caught the wrong kind of sun."
+      - "{player} faced a heat-seeking career change."
+      - "{player} failed the hot potato catch."
+    throwback:
+      - "The fireball was visible quite a long way off. In fairness to {player}, it got a lot more convincing as it got closer."
+
+  "exact.wither_skull":
+    plain:
+      - "A wither skull killed {player}."
+      - "{player} was struck by a flying wither skull."
+      - "A skull projectile took {player} down."
+      - "{player} fell to a wither skull hit."
+    playful:
+      - "{player} got a headful of bad news."
+      - "The skull met {player} head-on."
+      - "{player} was introduced to the business end of necromancy."
+    throwback:
+      - "The skull had no body to speak of. {player} is now willing to concede that this was a poor reason to dismiss it as harmless."
+
+  "exact.spit":
+    plain:
+      - "{player} died from a spit projectile."
+      - "{player} was struck down by spit."
+      - "Spit dealt the final hit to {player}."
+    playful:
+      - "{player} received an unusually wet farewell."
+      - "{player} got the least dignified projectile obituary."
+      - "{player} was in the splash zone."
+    throwback:
+      - "The obituary desk asked three times whether we had the correct cause for {player}. Yes. We wish the answer were more dignified."
+
+  "exact.falling_anvil":
+    plain:
+      - "A falling anvil killed {player}."
+      - "{player} was crushed beneath an anvil."
+      - "An anvil landed on {player}."
+      - "{player} died under the weight of an anvil."
+      - "An anvil fell squarely on {player}."
+    playful:
+      - "{player} heard the anvil ring firsthand."
+      - "{player}'s repair cost just went up."
+      - "{player} took the forge to go."
+      - "That anvil had {player} written under it."
+      - "{player} helped lower the anvil one block."
+      - "{player} looked up just in time to see an anvil. Classic"
+    throwback:
+      - "We do offer mobile anvil repair. {player} is requesting that future deliveries arrive horizontally and with a little more notice."
+
+  "exact.campfire":
+    plain:
+      - "{player} died on a campfire."
+      - "A campfire burned {player} to death."
+      - "{player} was killed by campfire heat."
+      - "{player} didn't survive the cooking fire."
+    playful:
+      - "{player} chose a seat too close to the coals."
+      - "The campfire recipe did not call for {player}."
+      - "{player} warmed up well past room temperature."
+      - "{player} was the least conventional item on the grill."
+    throwback:
+      - "{player} looked around the campfire for a suitable seat. Everybody would like to be very clear that the middle was never an option."
+
+  "exact.on_fire":
+    plain:
+      - "{player} died while still burning."
+      - "The lingering fire killed {player}."
+      - "{player} couldn't put the flames out in time."
+      - "{player}'s burns caught up with them."
+    playful:
+      - "{player} took the fire to go."
+      - "The flames followed {player} to the end."
+      - "{player} had an ongoing problem with combustion."
+      - "{player} didn't beat the burn timer."
+    throwback:
+      - "We asked {player} to leave the fire behind. Due to a misunderstanding, it appears the fire decided to come along anyway."
+
+  "exact.indirect_magic":
+    plain:
+      - "{player} died from indirect magic."
+      - "A magical effect struck down {player}."
+      - "{player} succumbed to a deadly magical effect."
+    playful:
+      - "{player} learned magic can work at a distance."
+      - "{player} was on the distribution list for a spell."
+      - "Magic forwarded a nasty effect to {player}."
+    throwback:
+      - "The potion department and the enchantment department are both reviewing {player}'s incident. Each suspects the other knows more than it admits."
+
+  "block.sand":
+    plain:
+      - "Falling sand crushed {player}."
+      - "{player} died under a falling sand block."
+      - "Sand fell onto {player}."
+      - "{player} was buried by descending sand."
+    playful:
+      - "{player} lost an argument with an hourglass."
+      - "The sand timer stopped on {player}."
+      - "{player} counted the grains from underneath."
+    throwback:
+      - "When we warned {player} about unstable sand we had hoped to discuss it from above. That part of the briefing now seems rather important."
+
+  "block.red_sand":
+    plain:
+      - "Red sand fell on {player}."
+      - "{player} was crushed by falling red sand."
+      - "A block of red sand struck {player} down."
+      - "{player} didn't survive the red sand falling."
+    playful:
+      - "{player} got a close look at the red sediment."
+      - "The red sand gave {player} very short notice."
+      - "{player} found the heavy side of colored sand."
+    throwback:
+      - "The surveyor can confirm that the sand which landed on {player} was red. We are retiring that method of identifying samples."
+
+  "block.gravel":
+    plain:
+      - "Falling gravel killed {player}."
+      - "{player} was crushed by loose gravel."
+      - "Gravel came down on {player}."
+      - "A falling gravel block struck {player}."
+    playful:
+      - "{player} got the whole gravel sample."
+      - "The gravel dropped something other than flint on {player}."
+      - "{player} was at the delivery end of a gravel chute."
+    throwback:
+      - "{player} asked about the chance of getting flint. The gravel provided a memorable illustration of a completely different probability."
+
+  "dimension.nether.fall":
+    plain:
+      - "{player} fell to their death in the Nether."
+      - "{player} didn't survive a drop in the Nether."
+      - "A fall ended {player}'s trip through the Nether."
+      - "The Nether floor broke {player}'s fall."
+    playful:
+      - "{player} took the express route down in the Nether."
+      - "Gravity works here too, {player}."
+      - "{player} forgot to budget for vertical Nether travel."
+    throwback:
+      - "Travel one block in the Nether and cover eight back home. {player} would like it noted that this deal sounds better horizontally."
+
+  "dimension.end.void":
+    plain:
+      - "{player} was lost to the void in the End."
+      - "{player} fell beneath the End islands."
+      - "The End's void swallowed {player}."
+      - "{player} vanished into the gap below the End."
+    playful:
+      - "{player} took the space between the islands personally."
+      - "{player} toured the underside of the End."
+      - "{player} found the End had no basement."
+    throwback:
+      - "If anybody finds an island below the End islands, do let {player} know. The first survey has been distinctly discouraging."
+
+  "dimension.nether.lava":
+    plain:
+      - "{player} died in Nether lava."
+      - "{player} sank into lava in the Nether."
+      - "The Nether's lava claimed {player}."
+      - "{player} didn't survive a dip in the Nether's lava."
+    playful:
+      - "{player} tried the Nether's local orange beverage."
+      - "{player} got the full Nether spa treatment."
+      - "{player} found the hot part of the hot dimension."
+    throwback:
+      - "The Nether does have excellent views of lava. {player} recommends the version where the lava remains part of the view."
+
+  "dimension.overworld.lightning":
+    plain:
+      - "{player} was struck dead by Overworld lightning."
+      - "Lightning killed {player} in the Overworld."
+      - "An Overworld bolt claimed {player}."
+    playful:
+      - "{player} got the local forecast secondhand from the sky."
+      - "The Overworld weather singled out {player}."
+      - "{player}'s weather vane briefly pointed straight down."
+    throwback:
+      - "{player} is no longer taking bets on how close the storm will pass. We have a precise answer and a very small margin of error."
+
+  "dimension.end.fall":
+    plain:
+      - "{player} hit the ground in the End."
+      - "{player} fell to their death on End terrain."
+      - "{player} died on impact in the End."
+    playful:
+      - "{player} found an End landing with a little too much island."
+      - "The End supplied {player} with a hard stop."
+      - "{player} hit the solid part of the End."
+    throwback:
+      - "Everybody worries about missing an island. {player} would like to submit what happens when you hit one as a separate concern."
+
+  "exact.sulfur_cube_hot":
+    plain:
+      - "{player} was burned by a hot sulfur cube."
+      - "A hot sulfur cube killed {player}."
+      - "{player} succumbed to heat from a sulfur cube."
+    playful:
+      - "{player} got the fresh-from-the-oven cube."
+      - "{player} encountered the wrong temperature of sulfur."
+      - "{player} found out a cube can be both bouncy and dangerously hot."
+    throwback:
+      - "The sign near the sulfur cube said to allow time for cooling. {player} suggests adding a timer for visitors with poor impulse control."
+
+  "dimension.nether.bad_respawn_point":
+    plain:
+      - "{player} was caught in a respawn blast in the Nether."
+      - "A respawn explosion killed {player} in the Nether."
+      - "{player} didn't survive setting off a Nether respawn blast."
+    playful:
+      - "{player} tried the Nether's explosive hospitality."
+      - "{player} picked a Nether room with a violent checkout."
+      - "{player}'s Nether spawn arrangements fell apart."
+      - "{player} tried to sleep in the wrong dimension. Beds don't work like that here"
+    throwback:
+      - "The Nether inn cannot guarantee a quiet night, {player}. That warning will be printed a little larger in the next edition of the brochure."

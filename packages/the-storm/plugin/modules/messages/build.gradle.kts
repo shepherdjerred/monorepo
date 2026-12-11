@@ -8,3 +8,9 @@ dependencies {
 tasks.processResources {
   from(rootProject.file("../public-status.json"))
 }
+
+tasks.test {
+  val owned = rootProject.file("../server/owned/plugins/TheStorm")
+  inputs.file(owned.resolve("messages.yml")).withPathSensitivity(PathSensitivity.RELATIVE)
+  inputs.dir(owned.resolve("deaths")).withPathSensitivity(PathSensitivity.RELATIVE)
+}

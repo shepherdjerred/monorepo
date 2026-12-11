@@ -1,21 +1,12 @@
 package com.shepherdjerred.thestorm.messages.config;
 
-import static com.fasterxml.jackson.annotation.JsonCreator.Mode.DELEGATING;
-
-import com.fasterxml.jackson.annotation.JsonCreator;
 import com.shepherdjerred.thestorm.messages.domain.CommandBlocklist;
-import com.shepherdjerred.thestorm.messages.domain.DeathCatalog;
-import com.shepherdjerred.thestorm.messages.domain.DeathCause;
 import com.shepherdjerred.thestorm.messages.domain.DeathSpamLimiter;
-import com.shepherdjerred.thestorm.messages.domain.TemplatePool;
 import java.net.URI;
 import java.time.Duration;
-import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -91,70 +82,8 @@ public record MessagesConfig(
         .toList();
   }
 
-  /** Death messages and their validated catalog. */
-  public static final class Deaths {
-
-    /** Raw YAML shape, converted to one validated catalog by {@link Deaths}. */
-    public record Raw(
-        Spam spam,
-        String unarmed,
-        Map<String, List<String>> causes,
-        MobDeaths mobs,
-        PlayerDeaths players) {}
-
-    private final Spam spam;
-    private final String unarmed;
-    private final Map<String, List<String>> causes;
-    private final MobDeaths mobs;
-    private final PlayerDeaths players;
-    private final DeathCatalog catalog;
-
-    /**
-     * @param raw the death-message fields from YAML
-     */
-    @JsonCreator(mode = DELEGATING)
-    public Deaths(Raw raw) {
-      requireText(raw.unarmed(), "deaths.unarmed");
-      this.spam = raw.spam();
-      this.unarmed = raw.unarmed();
-      this.causes = Map.copyOf(raw.causes());
-      this.mobs = raw.mobs();
-      this.players = raw.players();
-      this.catalog = catalog(this.causes, mobs, players);
-    }
-
-    public Spam spam() {
-      return spam;
-    }
-
-    public String unarmed() {
-      return unarmed;
-    }
-
-    public Map<String, List<String>> causes() {
-      return causes;
-    }
-
-    public MobDeaths mobs() {
-      return mobs;
-    }
-
-    public PlayerDeaths players() {
-      return players;
-    }
-
-    /** The validated catalog built when YAML was loaded. */
-    public DeathCatalog catalog() {
-      return catalog;
-    }
-
-    private static DeathCatalog catalog(
-        Map<String, List<String>> causes, MobDeaths mobs, PlayerDeaths players) {
-      var byCause = new EnumMap<DeathCause, TemplatePool>(DeathCause.class);
-      causes.forEach((key, lines) -> byCause.put(cause(key), TemplatePool.parse(lines)));
-      return new DeathCatalog(byCause, mobs.toDomain(), players.toDomain());
-    }
-  }
+  /** Broadcast controls for death messages. */
+  public record Deaths(Spam spam) {}
 
   /**
    * Death-spam limits: a player's deaths stop being broadcast after {@code maxDeaths} within {@code
@@ -173,82 +102,6 @@ public record MessagesConfig(
     /** A limiter that has seen no deaths. */
     public DeathSpamLimiter limiter() {
       return DeathSpamLimiter.of(maxDeaths, window);
-    }
-  }
-
-  /**
-   * Deaths to mobs.
-   *
-   * @param any the general list
-   * @param groups lists for particular mobs
-   */
-  public record MobDeaths(List<String> any, List<MobGroup> groups) {
-
-    public MobDeaths {
-      any = List.copyOf(any);
-      groups = List.copyOf(groups);
-    }
-
-    DeathCatalog.Mobs toDomain() {
-      return toDomain(any, groups);
-    }
-
-    private static DeathCatalog.Mobs toDomain(List<String> any, List<MobGroup> groups) {
-      var byType = new HashMap<String, TemplatePool>();
-      for (var group : groups) {
-        var pool = TemplatePool.parse(group.messages());
-        for (var type : group.types()) {
-          if (byType.put(type, pool) != null) {
-            throw new IllegalArgumentException("mob " + type + " is in more than one group");
-          }
-        }
-      }
-      return new DeathCatalog.Mobs(TemplatePool.parse(any), byType);
-    }
-  }
-
-  /**
-   * Messages shared by a group of related mobs, such as every kind of zombie.
-   *
-   * @param types entity type keys without namespace, such as {@code zombie_villager}
-   * @param messages the templates
-   */
-  public record MobGroup(List<String> types, List<String> messages) {
-
-    public MobGroup {
-      types = List.copyOf(types);
-      messages = List.copyOf(messages);
-      if (types.isEmpty()) {
-        throw new IllegalArgumentException("a mob group must name at least one type");
-      }
-      if (new HashSet<>(types).size() != types.size()) {
-        throw new IllegalArgumentException("a mob group lists a type twice: " + types);
-      }
-    }
-  }
-
-  /**
-   * Deaths to other players.
-   *
-   * @param any the general list
-   * @param byCause lists for particular causes, keyed like {@link Deaths#causes()}
-   */
-  public record PlayerDeaths(List<String> any, Map<String, List<String>> byCause) {
-
-    public PlayerDeaths {
-      any = List.copyOf(any);
-      byCause = Map.copyOf(byCause);
-    }
-
-    DeathCatalog.Players toDomain() {
-      return toDomain(any, byCause);
-    }
-
-    private static DeathCatalog.Players toDomain(
-        List<String> any, Map<String, List<String>> byCause) {
-      var pools = new EnumMap<DeathCause, TemplatePool>(DeathCause.class);
-      byCause.forEach((key, lines) -> pools.put(cause(key), TemplatePool.parse(lines)));
-      return new DeathCatalog.Players(TemplatePool.parse(any), pools);
     }
   }
 
@@ -407,11 +260,6 @@ public record MessagesConfig(
       return new CommandBlocklist(
           new HashSet<>(blocked), new HashSet<>(blockedNamespaced), ownLabels);
     }
-  }
-
-  private static DeathCause cause(String key) {
-    return DeathCause.fromKey(key)
-        .orElseThrow(() -> new IllegalArgumentException("unknown death cause: " + key));
   }
 
   private static void requireText(String text, String where) {

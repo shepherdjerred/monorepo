@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.messages.config;
 
 import static java.util.stream.Collectors.toUnmodifiableSet;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.shepherdjerred.thestorm.core.config.ConfigFiles;
@@ -9,9 +10,7 @@ import com.shepherdjerred.thestorm.core.config.Problem;
 import com.shepherdjerred.thestorm.core.config.StrictYaml;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.messages.adapter.paper.MiniText;
-import com.shepherdjerred.thestorm.messages.domain.DeathCause;
-import com.shepherdjerred.thestorm.messages.domain.Killer;
-import com.shepherdjerred.thestorm.messages.domain.Placeholder;
+import com.shepherdjerred.thestorm.messages.domain.DeathCatalog;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
@@ -21,9 +20,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
-import java.util.SplittableRandom;
 import java.util.stream.Stream;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -88,20 +85,22 @@ final class MessagesConfigTest {
 
   @Test
   void theShippedCatalogKeepsTheServersVoice() {
-    var catalog = shipped().deaths().catalog();
-    var players = catalog.poolFor(DeathCause.MELEE, new Killer.Player());
-    var lava = catalog.poolFor(DeathCause.LAVA, new Killer.None());
-
-    assertThat(players.templates())
-        .anySatisfy(template -> assertThat(template.source()).contains("Nope, Chuck Testa"));
-    assertThat(lava.templates())
-        .anySatisfy(
-            template -> assertThat(template.source()).contains("I told you not to dig straight"));
+    var lines =
+        shippedCatalog().pools().values().stream()
+            .flatMap(tones -> tones.pools().stream())
+            .flatMap(pool -> pool.templates().stream())
+            .map(template -> template.source())
+            .toList();
+    assertThat(lines)
+        .anyMatch(line -> line.contains("Nope, Chuck Testa"))
+        .anyMatch(line -> line.contains("I told you not to dig straight"))
+        .anyMatch(line -> line.contains("tree tops are immune to gravity"));
     assertThat(
-            catalog
-                .pick(DeathCause.FALL, new Killer.None(), new SplittableRandom(1))
-                .render(Map.of(Placeholder.PLAYER, "RiotShielder")))
-        .contains("RiotShielder");
+            lines.stream()
+                .map(line -> line.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", ""))
+                .distinct()
+                .count())
+        .isGreaterThanOrEqualTo(1200L);
   }
 
   @Test
@@ -111,10 +110,7 @@ final class MessagesConfigTest {
             .filter(Field::isEnumConstant)
             .map(field -> field.getName().toLowerCase(Locale.ROOT))
             .collect(toUnmodifiableSet());
-    var named =
-        shipped().deaths().mobs().groups().stream()
-            .flatMap(group -> group.types().stream())
-            .toList();
+    var named = shippedCatalog().mobTypes();
 
     assertThat(named).isNotEmpty();
     assertThat(vanilla).containsAll(named);
@@ -170,59 +166,28 @@ final class MessagesConfigTest {
   }
 
   @Test
-  void rejectsATagInADeathMessage() throws IOException {
-    var yaml = shippedYaml().replace("\"{player} drowned\"", "\"{player} <aqua>drowned</aqua>\"");
-
-    assertThat(problems(yaml))
-        .singleElement()
-        .satisfies(p -> assertThat(p.message()).contains("plain text"));
-  }
-
-  @Test
-  void rejectsAnUnknownCause() throws IOException {
-    var problems = problems(shippedYaml().replace("    melee:\n", "    contact:\n"));
-
-    assertThat(problems)
-        .singleElement()
-        .satisfies(p -> assertThat(p.message()).contains("contact"));
-  }
-
-  @Test
-  void rejectsAMissingCause() throws IOException {
-    var yaml = shippedYaml().replaceFirst("(?s)    generic:\n.*?\n\n", "\n");
-
-    assertThat(problems(yaml))
-        .singleElement()
-        .satisfies(p -> assertThat(p.message()).contains("missing causes: [generic]"));
-  }
-
-  @Test
-  void rejectsAKillerInACauseList() throws IOException {
-    var yaml =
-        shippedYaml()
-            .replace("\"{player} burned to death\"", "\"{player} was burned by {killer}\"");
-
-    assertThat(problems(yaml))
-        .singleElement()
-        .satisfies(p -> assertThat(p.message()).contains("cause fire cannot use {killer}"));
-  }
-
-  @Test
-  void rejectsAnUnknownPlaceholder() throws IOException {
-    var yaml = shippedYaml().replace("\"{player} drowned\"", "\"%victim% drowned {victim}\"");
-
-    assertThat(problems(yaml))
-        .singleElement()
-        .satisfies(p -> assertThat(p.message()).contains("unknown placeholder {victim}"));
-  }
-
-  @Test
-  void rejectsAMobInTwoGroups() throws IOException {
-    var yaml = shippedYaml().replace("types: [bee]", "types: [bee, creeper]");
-
-    assertThat(problems(yaml))
-        .singleElement()
-        .satisfies(p -> assertThat(p.message()).contains("creeper is in more than one group"));
+  void rejectsMarkupAndAnUnknownPlaceholderInCatalogYaml() {
+    var good =
+        """
+        pools:
+          cause.fall:
+            plain: ["{player} fell"]
+            playful: ["Gravity caught {player}"]
+            throwback: ["Goodbye, {player}"]
+        """;
+    for (var badLine : List.of("<aqua>{player} fell", "{victim} fell")) {
+      var yaml = good.replace("{player} fell", badLine);
+      var parsed = StrictYaml.parse("deaths/environment.yml", yaml, DeathCatalogConfig.class);
+      var config =
+          switch (parsed) {
+            case Result.Ok<DeathCatalogConfig, List<Problem>>(var value) -> value;
+            case Result.Err<DeathCatalogConfig, List<Problem>>(var problems) ->
+                throw new AssertionError(problems);
+          };
+      assertThatThrownBy(() -> DeathCatalogConfig.combine(List.of(config)))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining(badLine.contains("aqua") ? "plain text" : "unknown placeholder");
+    }
   }
 
   @Test
@@ -322,6 +287,13 @@ final class MessagesConfigTest {
   private static Stream<Component> flatten(Component root) {
     return Stream.concat(
         Stream.of(root), root.children().stream().flatMap(MessagesConfigTest::flatten));
+  }
+
+  private static DeathCatalog shippedCatalog() {
+    return DeathCatalogConfig.combine(
+        DeathCatalogConfig.FILES.stream()
+            .map(file -> ConfigFiles.load(SHIPPED.resolveSibling(file), DeathCatalogConfig.class))
+            .toList());
   }
 
   private static MessagesConfig shipped() {
