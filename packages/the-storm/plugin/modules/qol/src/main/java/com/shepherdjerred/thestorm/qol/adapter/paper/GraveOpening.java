@@ -49,6 +49,7 @@ final class GraveOpening {
   private final Protection protection;
   private final BlockChanges changes;
   private final GraveUpkeep upkeep;
+  private final GraveLabels labels;
   private final RandomGenerator random;
   private final Set<UUID> receiving = new HashSet<>();
   private final Set<UUID> recovering = new HashSet<>();
@@ -62,6 +63,7 @@ final class GraveOpening {
     this.protection = parts.protection();
     this.changes = parts.changes();
     this.upkeep = upkeep;
+    this.labels = parts.labels();
     this.random = random;
   }
 
@@ -77,6 +79,7 @@ final class GraveOpening {
     var found = registry.get(id);
     if (found.isEmpty()) {
       // A leftover block whose grave is already gone.
+      labels.hide(id, block.getChunk());
       if (!protection.isPreserved(block.getLocation())) {
         GraveBlocks.clear(block, id, runtime.server().createBlockData(Material.AIR), changes);
       }
@@ -89,6 +92,7 @@ final class GraveOpening {
       Say.info(player, Say.GRAVES, "This grave has expired and is breaking open.");
       return;
     }
+    labels.show(contents);
     switch (policy.access(grave, opener(player, grave), runtime.time().instant())) {
       case Access.Locked(var remaining) ->
           Say.error(
@@ -120,6 +124,7 @@ final class GraveOpening {
       Say.info(player, Say.GRAVES, "This grave has expired and is breaking open.");
       return;
     }
+    labels.show(contents);
     var state =
         switch (policy.status(grave, runtime.time().instant())) {
           case Status.Locked(var remaining) ->

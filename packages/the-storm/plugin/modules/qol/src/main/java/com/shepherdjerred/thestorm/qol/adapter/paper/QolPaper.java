@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.essentials.app.AfkStatus;
 import com.shepherdjerred.thestorm.essentials.app.TeleportGuards;
 import com.shepherdjerred.thestorm.qol.app.BankBook;
 import com.shepherdjerred.thestorm.qol.app.CombatTracker;
+import com.shepherdjerred.thestorm.qol.app.GraveLabelRollout;
 import com.shepherdjerred.thestorm.qol.app.GraveRegistry;
 import com.shepherdjerred.thestorm.qol.app.SortBook;
 import com.shepherdjerred.thestorm.qol.app.store.BankStore;
@@ -43,6 +44,7 @@ public final class QolPaper {
   private final SleepListener sleep;
   private final BankBook banks;
   private final SortBook sorts;
+  private final GraveLabels labels;
   private final ComponentLogger logger;
   private boolean stopped;
 
@@ -52,12 +54,14 @@ public final class QolPaper {
       SleepListener sleep,
       BankBook banks,
       SortBook sorts,
+      GraveLabels labels,
       ComponentLogger logger) {
     this.permissions = permissions;
     this.combat = combat;
     this.sleep = sleep;
     this.banks = banks;
     this.sorts = sorts;
+    this.labels = labels;
     this.logger = logger;
   }
 
@@ -73,6 +77,7 @@ public final class QolPaper {
    * @param sealed worlds the graves stay out of
    * @param banks deposit bank storage
    * @param sorts per-player sort switches
+   * @param labels whether graves show floating labels
    */
   public record App(
       GraveStore store,
@@ -83,7 +88,8 @@ public final class QolPaper {
       AfkStatus afk,
       SealedWorlds sealed,
       BankStore banks,
-      SortStore sorts) {}
+      SortStore sorts,
+      GraveLabelRollout labels) {}
 
   /** Categories plus the server calls used while the module is starting. */
   record Boot(CategoryCatalog categories, ServerHooks hooks) {}
@@ -104,6 +110,7 @@ public final class QolPaper {
     permissions.register(config.bank().groups().keySet());
 
     var policy = config.graves().policy();
+    var labels = new GraveLabels(runtime, app.graves(), policy, app.labels());
     var parts =
         new GraveParts(
             app.store(),
@@ -113,7 +120,8 @@ public final class QolPaper {
             app.protection(),
             hooks,
             app.sealed(),
-            context.services().require(BlockChanges.class));
+            context.services().require(BlockChanges.class),
+            labels);
     var safe = new LastSafeSpots();
     var upkeep = new GraveUpkeep(runtime, parts);
     var deaths = new GraveDeaths(runtime, parts, safe, context.random());
@@ -165,7 +173,8 @@ public final class QolPaper {
     var sortBehavior =
         new SortBehavior(
             new SortBehavior.Wiring(runtime, sorts, app.sorts(), config.sort(), sorting));
-    var paper = new QolPaper(permissions, app.combat(), sleep, banks, sorts, context.logger());
+    var paper =
+        new QolPaper(permissions, app.combat(), sleep, banks, sorts, labels, context.logger());
     if (server.getPluginManager().getPlugin("BlueMap") != null) {
       paper.tasks.add(
           com.shepherdjerred.thestorm.qol.adapter.bluemap.BlueMapGraves.start(
@@ -211,6 +220,7 @@ public final class QolPaper {
     paper.listeners.forEach(
         listener -> server.getPluginManager().registerEvents(listener, context.plugin()));
     sleep.start();
+    labels.start();
 
     var scheduler = context.scheduler();
     paper.tasks.addAll(
@@ -271,6 +281,11 @@ public final class QolPaper {
     return banks;
   }
 
+  /** Removes the reset account's labels before its graves leave memory. */
+  public void resetGraveLabels(java.util.UUID player) {
+    labels.hideOwner(player);
+  }
+
   /** Account epochs revoke unloaded definitions; remove their active cache entries as well. */
   public void resetBanks(java.util.UUID player) {
     for (var bank : java.util.List.copyOf(banks.all())) {
@@ -324,5 +339,6 @@ public final class QolPaper {
     permissions.unregister();
     combat.clearAll();
     sleep.stop();
+    labels.stop();
   }
 }

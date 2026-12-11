@@ -20,9 +20,9 @@ import org.bukkit.Chunk;
 import org.bukkit.entity.Player;
 
 /**
- * Keeps graves and their blocks in step with storage: loads them at start (or stops qol if it
- * cannot), puts back a missing grave block when its chunk loads, breaks open expired graves and
- * tells their owners, and removes emptied graves. Main thread only.
+ * Keeps graves, their blocks and their labels in step with storage: loads them at start (or stops
+ * qol if it cannot), puts back a missing grave block and its label when its chunk loads, breaks
+ * open expired graves and tells their owners, and removes emptied graves. Main thread only.
  */
 final class GraveUpkeep {
 
@@ -36,6 +36,7 @@ final class GraveUpkeep {
   private final GraveFace face;
   private final Protection protection;
   private final BlockChanges changes;
+  private final GraveLabels labels;
   private final Set<UUID> expired = new HashSet<>();
 
   GraveUpkeep(QolRuntime runtime, GraveParts parts) {
@@ -46,6 +47,7 @@ final class GraveUpkeep {
     this.face = parts.hooks().face();
     this.protection = parts.protection();
     this.changes = parts.changes();
+    this.labels = parts.labels();
   }
 
   /**
@@ -72,6 +74,7 @@ final class GraveUpkeep {
 
   private void restore(Loaded loadedState) {
     registry.load(loadedState.graves());
+    labels.sweep();
     expired.clear();
     loadedState.drops().stream()
         .filter(drop -> !drop.ownerOnly())
@@ -111,7 +114,7 @@ final class GraveUpkeep {
     }
   }
 
-  /** A chunk loaded: its graves get their blocks back if they lost them. */
+  /** A chunk loaded: its graves get their blocks and labels back if they lost them. */
   void chunkLoaded(Chunk chunk) {
     var world = chunk.getWorld().getName();
     for (var contents : registry.all()) {
@@ -129,10 +132,14 @@ final class GraveUpkeep {
         }
       }
     }
+    labels.reconcile(chunk);
     reconcile(chunk);
   }
 
-  /** A loaded chunk may cross its deadline without another chunk-load event. */
+  /**
+   * A loaded chunk may cross its deadline without another chunk-load event; graves near a moving
+   * player break open when due, and the others' labels catch up with the time.
+   */
   void expireNear(Player player) {
     var at = Blocks.at(player);
     for (var contents : registry.all()) {
@@ -141,7 +148,9 @@ final class GraveUpkeep {
           && Math.abs(pos.x() - at.getBlockX()) <= 8
           && Math.abs(pos.y() - at.getBlockY()) <= 8
           && Math.abs(pos.z() - at.getBlockZ()) <= 8) {
-        expireIfDue(contents.grave().id());
+        if (!expireIfDue(contents.grave().id())) {
+          labels.show(contents);
+        }
       }
     }
   }
@@ -156,6 +165,7 @@ final class GraveUpkeep {
     if (!policy.isExpired(contents.grave(), runtime.time().instant())) {
       return false;
     }
+    labels.show(contents);
     if (expired.contains(id)) {
       if (clear(contents.grave())) maybeRemove(id);
       return true;
@@ -229,16 +239,18 @@ final class GraveUpkeep {
       return;
     }
     var block = found.orElseThrow();
+    if (GraveBlocks.idAt(block).filter(grave.id()::equals).isPresent()) {
+      labels.show(contents);
+      return;
+    }
     if (!protection
         .check(grave.owner(), ProtectedAction.AUTOMATIC_BUILD, block.getLocation())
         .isAllowed()) {
       return;
     }
-    if (GraveBlocks.idAt(block).filter(grave.id()::equals).isPresent()) {
-      return;
-    }
     if (Blocks.cell(block) == GravePlacement.Cell.OPEN) {
       GraveBlocks.preparePlace(block, grave, face, changes).apply();
+      labels.show(contents);
       runtime
           .logger()
           .info("Put back the block of {}'s grave at {}", grave.ownerName(), grave.pos());
@@ -299,6 +311,7 @@ final class GraveUpkeep {
 
   /** Breaks open an expired grave: its items drop where it stood, and its owner is told. */
   private void expire(Grave grave) {
+    registry.get(grave.id()).ifPresent(labels::show);
     if (!registry.tryLock(grave.id())) {
       return;
     }
@@ -359,6 +372,7 @@ final class GraveUpkeep {
     if (protection.isPreserved(block.getLocation())) return false;
     GraveBlocks.clear(
         block, grave.id(), runtime.server().createBlockData(grave.replaced()), changes);
+    labels.hide(grave);
     return true;
   }
 
@@ -377,6 +391,8 @@ final class GraveUpkeep {
       registry.unlock(id);
       return;
     }
+    // An emptied grave has nothing left to label, even where preserved land keeps its head.
+    labels.hide(grave);
     // Clearing first is retryable if SQLite fails. Deleting first could strand a head in
     // an unloaded chunk with no durable grave row left to find it.
     if (!clear(grave)) {

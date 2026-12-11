@@ -17,6 +17,7 @@ import com.shepherdjerred.thestorm.qol.domain.grave.GravePolicy;
  * @param policy who may open a grave when, and when it expires
  * @param protection land protection: a grave goes where its owner may build
  * @param hooks server calls test servers cannot make
+ * @param labels the floating labels above grave heads
  */
 record GraveParts(
     GraveStore store,
@@ -26,4 +27,5 @@ record GraveParts(
     Protection protection,
     ServerHooks hooks,
     SealedWorlds sealed,
-    BlockChanges changes) {}
+    BlockChanges changes,
+    GraveLabels labels) {}
