@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiPredicate;
 import org.junit.jupiter.api.Test;
 
 final class PlotAccessTest {
@@ -50,6 +51,51 @@ final class PlotAccessTest {
     assertThat(change(true, STRANGER, Optional.empty())).isTrue();
     assertThat(PlotAccess.mayChange(false, Optional.empty(), Optional.of(PLOT), membership))
         .isFalse();
+  }
+
+  @Test
+  void aFriendOfTheOwnerBuildsUnlessTheOwnerOptedOutOrTheyAreDenied() {
+    var buddy = UUID.fromString("00000000-0000-0000-0000-000000000004");
+    var friends =
+        (BiPredicate<UUID, UUID>) (owner, other) -> OWNER.equals(owner) && buddy.equals(other);
+
+    var open = trust(Map.of(), true, friends);
+    assertThat(PlotAccess.mayChange(false, Optional.of(buddy), Optional.of(PLOT), open)).isTrue();
+    assertThat(PlotAccess.mayChange(false, Optional.of(STRANGER), Optional.of(PLOT), open))
+        .isFalse();
+    assertThat(PlotAccess.mayChange(false, Optional.of(buddy), Optional.of(OTHER), open)).isFalse();
+
+    var denied = trust(Map.of(buddy, PlotRole.DENIED), true, friends);
+    assertThat(PlotAccess.mayChange(false, Optional.of(buddy), Optional.of(PLOT), denied))
+        .isFalse();
+
+    var optedOut = trust(Map.of(), false, friends);
+    assertThat(PlotAccess.mayChange(false, Optional.of(buddy), Optional.of(PLOT), optedOut))
+        .isFalse();
+  }
+
+  @Test
+  void friendshipIsNeverReadBackAsAStoredRole() {
+    var buddy = UUID.fromString("00000000-0000-0000-0000-000000000004");
+    var open = trust(Map.of(FRIEND, PlotRole.MEMBER), true, (owner, other) -> true);
+
+    assertThat(open.role(PLOT, buddy)).contains(PlotRole.TRUSTED);
+    assertThat(open.role(PLOT, FRIEND)).contains(PlotRole.MEMBER);
+    assertThat(open.access(PLOT)).containsOnlyKeys(FRIEND).doesNotContainKey(buddy);
+  }
+
+  @Test
+  void aFriendCannotBuildOnAPlotNobodyOwns() {
+    var open = trust(Map.of(), true, (owner, other) -> true);
+
+    assertThat(PlotAccess.mayChange(false, Optional.of(STRANGER), Optional.of(OTHER), open))
+        .isFalse();
+  }
+
+  private static FriendTrust trust(
+      Map<UUID, PlotRole> stored, boolean friendsTrusted, BiPredicate<UUID, UUID> friends) {
+    return new FriendTrust(
+        new StoredMembership(OWNER, List.of(PLOT), stored, friendsTrusted, List.of()), friends);
   }
 
   @Test

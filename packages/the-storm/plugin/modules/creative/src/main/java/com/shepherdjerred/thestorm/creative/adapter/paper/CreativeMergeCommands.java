@@ -97,7 +97,11 @@ final class CreativeMergeCommands {
     var next = new ArrayList<StoredClaim>();
     for (var member : rows) {
       next.add(
-          member.withAccess(claim.access()).withFlags(claim.flags()).withCluster(Optional.empty()));
+          member
+              .withAccess(claim.access())
+              .withFlags(claim.flags())
+              .withFriendsTrusted(claim.friendsTrusted())
+              .withCluster(Optional.empty()));
     }
     hooks.save().save(standing.player(), next, "Unlinked " + claim.id().text() + ".");
     return Command.SINGLE_SUCCESS;
@@ -152,7 +156,11 @@ final class CreativeMergeCommands {
     var rows = new ArrayList<StoredClaim>();
     for (var id : union) {
       var row = id.equals(standing.id()) ? standing : hooks.claimHere().apply(id);
-      rows.add(row.withAccess(standing.access()).withFlags(standing.flags()).withCluster(anchor));
+      rows.add(
+          row.withAccess(standing.access())
+              .withFlags(standing.flags())
+              .withFriendsTrusted(standing.friendsTrusted())
+              .withCluster(anchor));
     }
     return List.copyOf(rows);
   }

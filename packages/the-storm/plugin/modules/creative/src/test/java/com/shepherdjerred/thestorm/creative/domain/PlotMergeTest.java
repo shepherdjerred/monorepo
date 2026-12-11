@@ -3,6 +3,9 @@ package com.shepherdjerred.thestorm.creative.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.BiPredicate;
 import org.junit.jupiter.api.Test;
 
 final class PlotMergeTest {
@@ -25,6 +28,38 @@ final class PlotMergeTest {
     assertThat(PlotMerge.touches(List.of(origin), List.of(east))).isTrue();
     assertThat(PlotMerge.touches(List.of(origin), List.of(diagonal))).isFalse();
     assertThat(PlotMerge.touches(List.of(origin), List.of(origin))).isFalse();
+  }
+
+  @Test
+  void aFriendOfTheOwnerBuildsOnTheRoadBetweenMergedPlotsUnlessOptedOut() {
+    var owner = UUID.fromString("00000000-0000-0000-0000-000000000001");
+    var buddy = UUID.fromString("00000000-0000-0000-0000-000000000004");
+    var stranger = UUID.fromString("00000000-0000-0000-0000-000000000005");
+    var pair = List.of(origin, east);
+    var road = PlotMerge.road(grid, origin, east);
+    var at = new PlotMerge.Column(road.minX(), road.minZ());
+    BiPredicate<UUID, UUID> friends = (host, other) -> buddy.equals(other);
+
+    var open = trust(Map.of(), true, friends, pair);
+    assertThat(PlotMerge.buildsOnRoad(grid, at, buddy, open)).isTrue();
+    assertThat(PlotMerge.buildsOnRoad(grid, at, owner, open)).isTrue();
+    assertThat(PlotMerge.buildsOnRoad(grid, at, stranger, open)).isFalse();
+
+    var denied = trust(Map.of(buddy, PlotRole.DENIED), true, friends, pair);
+    assertThat(PlotMerge.buildsOnRoad(grid, at, buddy, denied)).isFalse();
+
+    var optedOut = trust(Map.of(), false, friends, pair);
+    assertThat(PlotMerge.buildsOnRoad(grid, at, buddy, optedOut)).isFalse();
+  }
+
+  private static FriendTrust trust(
+      Map<UUID, PlotRole> stored,
+      boolean friendsTrusted,
+      BiPredicate<UUID, UUID> friends,
+      List<PlotId> cluster) {
+    var owner = UUID.fromString("00000000-0000-0000-0000-000000000001");
+    return new FriendTrust(
+        new StoredMembership(owner, cluster, stored, friendsTrusted, List.of(cluster)), friends);
   }
 
   @Test

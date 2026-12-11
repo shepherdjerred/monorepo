@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.creative;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
+import com.shepherdjerred.thestorm.core.players.Friends;
 import com.shepherdjerred.thestorm.core.players.KnownPlayer;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
@@ -34,9 +35,11 @@ import com.shepherdjerred.thestorm.creative.app.CreativeStatsRead;
 import com.shepherdjerred.thestorm.creative.app.ReviewBook;
 import com.shepherdjerred.thestorm.creative.app.ReviewStore.Snapshot;
 import com.shepherdjerred.thestorm.creative.domain.CreativeConfig;
+import com.shepherdjerred.thestorm.creative.domain.FriendTrust;
 import com.shepherdjerred.thestorm.creative.domain.PlotFootprint;
 import com.shepherdjerred.thestorm.creative.domain.PlotId;
 import com.shepherdjerred.thestorm.creative.domain.PlotMarkers;
+import com.shepherdjerred.thestorm.creative.domain.PlotMembership;
 import com.shepherdjerred.thestorm.creative.domain.PlotTemplate;
 import com.shepherdjerred.thestorm.creative.domain.PlotView;
 import com.shepherdjerred.thestorm.creative.domain.StoredClaim;
@@ -148,6 +151,7 @@ public final class CreativeModule implements StormModule {
     var book = new ClaimBook(config.catalog());
     claims = book;
     var store = new JooqClaimStore(context.database());
+    PlotMembership trust = friendTrust(context, book);
     var reviews = new ReviewBook();
     var reviewStore = new JooqReviewStore(context.database());
     var reset =
@@ -183,10 +187,10 @@ public final class CreativeModule implements StormModule {
         .getServer()
         .getPluginManager()
         .registerEvents(
-            new PlotGuard(world.getName(), config.grid(), book, config.entityCap()),
+            new PlotGuard(world.getName(), config.grid(), trust, config.entityCap()),
             context.plugin());
     installMap(context, world);
-    installEdits(context, world, book, config);
+    installEdits(context, world, new Claims(book, trust), config);
     installAnticheat(context, world.getName());
     var commands =
         new CreativeCommands(
@@ -195,6 +199,7 @@ public final class CreativeModule implements StormModule {
                 new CreativePlots.Parts(
                     context,
                     book,
+                    trust,
                     store,
                     config,
                     world,
@@ -381,15 +386,36 @@ public final class CreativeModule implements StormModule {
     map = plots;
   }
 
+  /**
+   * The membership every build and edit check reads. With the friends module on, friends of a
+   * plot's owner count as trusted there; with it off, only stored roles count. The stored claims
+   * stay in {@code book}, so a friend is never written as a role.
+   */
+  private static PlotMembership friendTrust(ModuleContext context, ClaimBook book) {
+    var friends = context.services().find(Friends.class);
+    if (friends.isEmpty()) {
+      return book;
+    }
+    return new FriendTrust(book, friends.orElseThrow()::areFriends);
+  }
+
+  /** The stored claims, and the same claims read with friends of an owner counted as trusted. */
+  private record Claims(ClaimBook book, PlotMembership trust) {}
+
   private void installEdits(
-      ModuleContext context, org.bukkit.World world, ClaimBook book, CreativeConfig config) {
+      ModuleContext context, org.bukkit.World world, Claims claims, CreativeConfig config) {
     if (context.plugin().getServer().getPluginManager().getPlugin("WorldEdit") == null) {
       return;
     }
     var guard =
         new CreativeEdits(
             new CreativeEdits.Parts(
-                book, config.grid(), world.getName(), config.brushRadius(), context.scheduler()));
+                claims.book(),
+                claims.trust(),
+                config.grid(),
+                world.getName(),
+                config.brushRadius(),
+                context.scheduler()));
     guard.register(context.plugin());
     edits = guard;
   }

@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.plugin.PluginDescriptionFile;
 import org.junit.jupiter.api.AfterEach;
@@ -43,7 +44,7 @@ final class CreativeAccessTest {
         .getPluginManager()
         .registerEvents(
             new PlotGuard(
-                "creative", PlotGrid.recovered(), CreativeClaimCommandsPlugin.claims(), 200),
+                "creative", PlotGrid.recovered(), CreativeClaimCommandsPlugin.trust(), 200),
             plugin);
   }
 
@@ -95,6 +96,100 @@ final class CreativeAccessTest {
             new Location(world, home.x(), home.y(), home.z()));
     server.getPluginManager().callEvent(walking);
     assertThat(walking.isCancelled()).isTrue();
+  }
+
+  @Test
+  void aFriendOfTheOwnerBuildsWithoutBeingStoredAsARole() {
+    var owner = playerAt("Owner", 6, 80, 6);
+    var friend = playerAt("Buddy", 6, 80, 6);
+    var stranger = playerAt("Stranger", 6, 80, 6);
+    befriend(owner, friend);
+    assertThat(owner.performCommand("creative claim")).isTrue();
+    settle(owner);
+
+    assertThat(breaks(friend)).isTrue();
+    assertThat(breaks(stranger)).isFalse();
+    assertThat(CreativeClaimCommandsPlugin.claims().row(EAST).orElseThrow().access()).isEmpty();
+    assertThat(CreativeClaimCommandsPlugin.claims().access(EAST)).isEmpty();
+  }
+
+  @Test
+  void aDeniedFriendCannotBuild() {
+    var owner = playerAt("Owner", 6, 80, 6);
+    var friend = playerAt("Buddy", 6, 80, 6);
+    befriend(owner, friend);
+    assertThat(owner.performCommand("creative claim")).isTrue();
+    settle(owner);
+    assertThat(owner.performCommand("creative deny Buddy")).isTrue();
+    assertThat(settle(owner)).anyMatch(line -> line.contains("Denied Buddy on 1;1."));
+
+    assertThat(breaks(friend)).isFalse();
+  }
+
+  @Test
+  void anOwnerWhoTurnsFriendsOffKeepsThemOutAndCanTurnThemBackOn() {
+    var owner = playerAt("Owner", 6, 80, 6);
+    var friend = playerAt("Buddy", 6, 80, 6);
+    befriend(owner, friend);
+    assertThat(owner.performCommand("creative claim")).isTrue();
+    settle(owner);
+    assertThat(owner.performCommand("creative info")).isTrue();
+    assertThat(settle(owner))
+        .anyMatch(line -> line.contains("Friends of the owner can build here: yes."));
+
+    assertThat(owner.performCommand("creative friends off")).isTrue();
+    assertThat(settle(owner))
+        .anyMatch(line -> line.contains("Friends can no longer build on 1;1."));
+    assertThat(CreativeClaimCommandsPlugin.claims().row(EAST).orElseThrow().friendsTrusted())
+        .isFalse();
+    assertThat(breaks(friend)).isFalse();
+    assertThat(owner.performCommand("creative info")).isTrue();
+    assertThat(settle(owner))
+        .anyMatch(line -> line.contains("Friends of the owner can build here: no."));
+    assertThat(owner.performCommand("creative friends off")).isTrue();
+    assertThat(settle(owner))
+        .anyMatch(line -> line.contains("Friends already cannot build on 1;1."));
+
+    assertThat(owner.performCommand("creative friends on")).isTrue();
+    assertThat(settle(owner)).anyMatch(line -> line.contains("Friends can now build on 1;1."));
+    assertThat(breaks(friend)).isTrue();
+    assertThat(owner.performCommand("creative friends maybe")).isTrue();
+    assertThat(settle(owner)).anyMatch(line -> line.contains("Use on or off."));
+  }
+
+  @Test
+  void aFriendCannotGrantRolesOrChangeTheFriendsSetting() {
+    var owner = playerAt("Owner", 6, 80, 6);
+    var friend = playerAt("Buddy", 6, 80, 6);
+    var stranger = playerAt("Stranger", 6, 80, 6);
+    befriend(owner, friend);
+    assertThat(owner.performCommand("creative claim")).isTrue();
+    settle(owner);
+
+    assertThat(friend.performCommand("creative member Stranger")).isTrue();
+    assertThat(settle(friend)).anyMatch(line -> line.contains("You cannot change that role."));
+    assertThat(friend.performCommand("creative friends off")).isTrue();
+    assertThat(settle(friend))
+        .anyMatch(line -> line.contains("You do not own the plot you are standing on."));
+
+    var row = CreativeClaimCommandsPlugin.claims().row(EAST).orElseThrow();
+    assertThat(row.access()).isEmpty();
+    assertThat(row.friendsTrusted()).isTrue();
+    assertThat(breaks(stranger)).isFalse();
+  }
+
+  private static void befriend(PlayerMock owner, PlayerMock friend) {
+    CreativeClaimCommandsPlugin.friendship =
+        (host, other) -> host.equals(owner.getUniqueId()) && other.equals(friend.getUniqueId());
+  }
+
+  /** Whether the player may break a block on the plot, judged by the protection listener. */
+  private boolean breaks(PlayerMock player) {
+    var world = server.getWorld("creative");
+    assertThat(world).isNotNull();
+    var event = new BlockBreakEvent(world.getBlockAt(6, 64, 6), player);
+    server.getPluginManager().callEvent(event);
+    return !event.isCancelled();
   }
 
   private PlayerMock playerAt(String name, double x, double y, double z) {

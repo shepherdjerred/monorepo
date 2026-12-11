@@ -126,7 +126,8 @@ final class ClaimRulesTest {
                     Set.of(),
                     PlotSurface.DEFAULT,
                     Optional.empty(),
-                    false)));
+                    false,
+                    true)));
 
     assertThat(released.owner()).isEmpty();
     var moved =
@@ -145,6 +146,7 @@ final class ClaimRulesTest {
                     Set.of(),
                     PlotSurface.DEFAULT,
                     Optional.empty(),
+                    true,
                     true)));
     assertThat(moved.staffHeld()).isTrue();
     assertThat(moved.owner()).isEmpty();
@@ -158,7 +160,16 @@ final class ClaimRulesTest {
 
   private static PlotView view(PlotId id, Optional<UUID> owner, boolean staffHeld, boolean counts) {
     return new PlotView(
-        id, owner, "Harbor", "A dock", Map.of(), staffHeld, counts, Set.of(), PlotSurface.DEFAULT);
+        id,
+        owner,
+        "Harbor",
+        "A dock",
+        Map.of(),
+        staffHeld,
+        counts,
+        Set.of(),
+        PlotSurface.DEFAULT,
+        true);
   }
 
   private static ClaimRequest attempt(PlotView view, boolean staff, int counted, int cap) {

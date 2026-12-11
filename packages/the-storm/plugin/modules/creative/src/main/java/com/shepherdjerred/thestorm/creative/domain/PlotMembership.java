@@ -15,6 +15,22 @@ public interface PlotMembership {
   /** Members, trusted players, and denied players. The recovered signs recorded none. */
   Map<UUID, PlotRole> access(PlotId id);
 
+  /**
+   * Whether friends of the owner may build here. True until the owner turns it off with {@code
+   * /creative friends off}.
+   */
+  default boolean friendsTrusted(PlotId id) {
+    return true;
+  }
+
+  /**
+   * The role {@code actor} holds here for a build or edit check. By default only a stored role
+   * counts. {@link FriendTrust} adds friends of the owner. Never copy this into a stored row.
+   */
+  default Optional<PlotRole> role(PlotId id, UUID actor) {
+    return Optional.ofNullable(access(id).get(actor));
+  }
+
   /** Visitor flags that are on. Empty means every flag is off. */
   Set<PlotFlag> flags(PlotId id);
 

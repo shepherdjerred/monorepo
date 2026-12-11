@@ -25,6 +25,8 @@ commands:
         does: "Describe your plot."
       - syntax: "/creative flag <name> <value>"
         does: "Set a plot flag."
+      - syntax: "/creative friends <on|off>"
+        does: "Let your friends build on this plot, or stop them."
       - syntax: "/creative floor|wall|biome <name>"
         does: "Change the plot's floor, wall or biome."
       - syntax: "/creative member|unmember <player>"

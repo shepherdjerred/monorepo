@@ -36,6 +36,20 @@ final class EditDecisionTest {
   }
 
   @Test
+  void aResolvedRoleDecidesWhenThePlayerIsNotTheOwner() {
+    assertThat(EditDecision.mayEdit(OWNER, Optional.of(OWNER), Optional.empty())).isTrue();
+    assertThat(EditDecision.mayEdit(FRIEND, Optional.of(OWNER), Optional.of(PlotRole.TRUSTED)))
+        .isTrue();
+    assertThat(EditDecision.mayEdit(FRIEND, Optional.of(OWNER), Optional.of(PlotRole.MEMBER)))
+        .isTrue();
+    assertThat(EditDecision.mayEdit(FRIEND, Optional.of(OWNER), Optional.of(PlotRole.DENIED)))
+        .isFalse();
+    assertThat(EditDecision.mayEdit(FRIEND, Optional.of(OWNER), Optional.empty())).isFalse();
+    assertThat(EditDecision.mayEdit(FRIEND, Optional.empty(), Optional.of(PlotRole.TRUSTED)))
+        .isFalse();
+  }
+
+  @Test
   void aSelectionMustStayInsideOnePlotColumn() {
     assertThat(EditDecision.selectionFits(plot, new BlockBox(5, 64, 5, 86, 64, 86), -64, 319))
         .isTrue();

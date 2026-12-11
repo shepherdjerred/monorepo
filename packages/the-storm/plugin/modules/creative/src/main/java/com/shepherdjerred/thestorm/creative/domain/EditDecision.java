@@ -84,6 +84,17 @@ public final class EditDecision {
   }
 
   /**
+   * Whether {@code actor} may edit a plot owned by {@code owner} when they hold {@code role} there.
+   * The owner always may. A member or trusted player may. No role, or denied, may not.
+   */
+  public static boolean mayEdit(UUID actor, Optional<UUID> owner, Optional<PlotRole> role) {
+    if (owner.isEmpty()) {
+      return false;
+    }
+    return owner.orElseThrow().equals(actor) || PlotRole.builds(role);
+  }
+
+  /**
    * Whether every block of {@code selection} sits inside {@code plot} and the selection is no
    * larger than that plot's full-height column in a world whose blocks run {@code worldMinY}
    * through {@code worldMaxY}.

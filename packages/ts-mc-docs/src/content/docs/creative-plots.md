@@ -22,12 +22,15 @@ Manage a plot you own in the [creative world](/creative/).
 
 Visitors can use permitted interactions when the owner enables the relevant flag. Denied players cannot enter.
 
+Your [friends](/commands/friends/) can build on your plots without a role, as if they were trusted for building only. A friend cannot add, remove, trust, or deny anyone, and a role you set for a friend always wins, so a denied friend stays denied.
+
 Stand on a plot you own:
 
 - `/creative name <name>` sets a name of up to 32 characters. `/creative desc <description>` sets a description of up to 140 characters.
 - `/creative member <player>` lets that online player build. `/creative unmember <player>` removes them.
 - `/creative trust <player>` lets that online player build and add or remove members. `/creative untrust <player>` removes them.
 - `/creative deny <player>` stops that online player from entering the plot or being teleported into it. `/creative undeny <player>` allows them again. Only the owner can trust, deny, or change an existing role. A trusted player can add and remove members.
+- `/creative friends off` stops your friends building on that plot. `/creative friends on` lets them again. `/creative info` shows the current setting. It applies to every plot in a merge.
 - `/creative home` returns you to a plot you can already build on. `/creative home 2;1` goes to that plot when you own it, are a member, or are trusted there.
 - `/creative tp 2;1` visits that plot. A denied player cannot. Staff with `thestorm.creative.bypass` or `thestorm.creative.admin` still can.
 
