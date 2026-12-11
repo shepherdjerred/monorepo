@@ -82,14 +82,12 @@ public final class NpcsPaper {
     var plugin = context.plugin();
     var server = plugin.getServer();
     var keys = NpcKeys.of(plugin);
+    var seasons = context.services().require(ActiveSeasons.class);
+    // The seasonal calendar registers later and checks these events exist.
+    seasons.reference("npcs", parts.catalog().content().seasons());
     var world =
         new NpcWorld(
-            new NpcWorld.Parts(
-                server,
-                hooks.bodies(),
-                hooks.tickets(),
-                context.logger(),
-                context.services().require(ActiveSeasons.class)),
+            new NpcWorld.Parts(server, hooks.bodies(), hooks.tickets(), context.logger(), seasons),
             parts.catalog(),
             config,
             new PathFollower(config.movement(), context.random()));

@@ -34,12 +34,16 @@ public final class CatalogTrades {
   private final Limits limits;
 
   /**
+   * Limits that govern access to and purchases from a catalog.
+   *
    * @param maxLots the most trades one purchase may bundle
    * @param seasons which seasonal events are running, for seasonal catalogs
    */
   public record Limits(int maxLots, ActiveSeasons seasons) {}
 
   /**
+   * Creates the trading service for a validated catalog set.
+   *
    * @param catalogs the validated catalogs, in menu order
    * @param wiring the shared collaborators
    * @param usage today's counts per player, for the daily limits

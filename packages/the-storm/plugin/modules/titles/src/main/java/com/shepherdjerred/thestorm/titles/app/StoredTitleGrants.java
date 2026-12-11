@@ -17,6 +17,8 @@ public final class StoredTitleGrants implements TitleGrants {
   private final BiConsumer<UUID, TitleDefinition> newlyGranted;
 
   /**
+   * Creates a grant service for the configured title catalog.
+   *
    * @param newlyGranted told, off the main thread, about each grant that was new
    */
   public StoredTitleGrants(
