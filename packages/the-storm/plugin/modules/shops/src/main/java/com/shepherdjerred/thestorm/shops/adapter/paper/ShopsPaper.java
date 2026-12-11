@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.shops.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.protection.Protection;
+import com.shepherdjerred.thestorm.core.season.ActiveSeasons;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
 import com.shepherdjerred.thestorm.shops.adapter.content.HistoricalShopCatalog;
@@ -275,8 +276,11 @@ public final class ShopsPaper {
         .forEach(player ->
             Background.logFailure(
                 usage.preload(player.getUniqueId()), logger, "load catalog usage"));
+    var seasons = services.require(ActiveSeasons.class);
     var catalogTrades =
-        new CatalogTrades(state.catalogs(), wiring, usage, config.catalogs().maxLots());
+        new CatalogTrades(state.catalogs(), wiring, usage, config.catalogs().maxLots(), seasons);
+    // The seasonal calendar registers later and checks these events exist.
+    seasons.reference("shops", catalogTrades.seasons());
     var dialogs =
         new DialogServerShops(
             catalogTrades,

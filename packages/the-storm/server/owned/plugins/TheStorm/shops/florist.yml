@@ -7,6 +7,8 @@ name: Winston's Flowers
 greeting: >-
   Winston looks up from his pots. "Every town needs a little colour. Even this
   one."
+currency: CRYSTALS
+availability: always
 entries:
   - item: dandelion
     quantity: 4

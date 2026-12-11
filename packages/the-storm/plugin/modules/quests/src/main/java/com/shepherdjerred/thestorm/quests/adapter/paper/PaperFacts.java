@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.quests.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.season.ActiveSeasons;
 import com.shepherdjerred.thestorm.quests.domain.content.QuestContent;
 import com.shepherdjerred.thestorm.quests.domain.engine.Facts;
 import com.shepherdjerred.thestorm.quests.domain.engine.GameTime;
@@ -16,11 +17,13 @@ final class PaperFacts implements Facts {
   private final Player player;
   private final TrackLevels tracks;
   private final QuestContent content;
+  private final ActiveSeasons seasons;
 
-  PaperFacts(Player player, TrackLevels tracks, QuestContent content) {
+  PaperFacts(Player player, TrackLevels tracks, QuestContent content, ActiveSeasons seasons) {
     this.player = player;
     this.tracks = tracks;
     this.content = content;
+    this.seasons = seasons;
   }
 
   @Override
@@ -68,5 +71,10 @@ final class PaperFacts implements Facts {
   @Override
   public boolean hasPermission(String node) {
     return player.hasPermission(node);
+  }
+
+  @Override
+  public boolean seasonActive(String event) {
+    return seasons.isActive(event);
   }
 }

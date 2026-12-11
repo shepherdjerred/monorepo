@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.shepherdjerred.thestorm.core.config.Problem;
 import com.shepherdjerred.thestorm.core.config.StrictYaml;
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.shops.domain.price.ShopCurrency;
 import com.shepherdjerred.thestorm.shops.domain.price.ShopPrices;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -29,7 +30,9 @@ final class CatalogValidationTest {
   }
 
   private static CatalogFile file(String id, CatalogEntry... entries) {
-    return new CatalogFile(id + ".yml", new Catalog(id, "Name", "Hello.", List.of(entries)));
+    return new CatalogFile(
+        id + ".yml",
+        new Catalog(id, "Name", "Hello.", ShopCurrency.CRYSTALS, "always", List.of(entries)));
   }
 
   private static List<CatalogProblem> problems(CatalogFile... files) {
@@ -45,6 +48,8 @@ final class CatalogValidationTest {
         id: baker
         name: Bobert's Bakery
         greeting: Fresh bread!
+        currency: CRYSTALS
+        availability: always
         entries:
           - item: bread
             quantity: 8
@@ -79,6 +84,8 @@ final class CatalogValidationTest {
         id: baker
         name: Bakery
         greeting: Hi
+        currency: CRYSTALS
+        availability: always
         entries:
           - item: bread
             quantity: 8
@@ -96,6 +103,8 @@ final class CatalogValidationTest {
         id: baker
         name: Bakery
         greeting: Hi
+        currency: CRYSTALS
+        availability: always
         entries:
           - item: bread
             quantity: 8
@@ -138,13 +147,19 @@ final class CatalogValidationTest {
   @Test
   void catalogInvariants() {
     var entries = List.of(entry("coal", 1, 1L, null));
-    assertThatThrownBy(() -> new Catalog("Bad Id", "Name", "Hi", entries))
+    assertThatThrownBy(
+            () -> new Catalog("Bad Id", "Name", "Hi", ShopCurrency.CRYSTALS, "always", entries))
         .hasMessageContaining("id");
-    assertThatThrownBy(() -> new Catalog("-bad", "Name", "Hi", entries)).hasMessageContaining("id");
-    assertThatThrownBy(() -> new Catalog("ok", " ", "Hi", entries)).hasMessageContaining("name");
-    assertThatThrownBy(() -> new Catalog("ok", "Name", "", entries))
+    assertThatThrownBy(
+            () -> new Catalog("-bad", "Name", "Hi", ShopCurrency.CRYSTALS, "always", entries))
+        .hasMessageContaining("id");
+    assertThatThrownBy(() -> new Catalog("ok", " ", "Hi", ShopCurrency.CRYSTALS, "always", entries))
+        .hasMessageContaining("name");
+    assertThatThrownBy(
+            () -> new Catalog("ok", "Name", "", ShopCurrency.CRYSTALS, "always", entries))
         .hasMessageContaining("greeting");
-    assertThatThrownBy(() -> new Catalog("ok", "Name", "Hi", List.of()))
+    assertThatThrownBy(
+            () -> new Catalog("ok", "Name", "Hi", ShopCurrency.CRYSTALS, "always", List.of()))
         .hasMessageContaining("at least one entry");
   }
 
@@ -164,7 +179,14 @@ final class CatalogValidationTest {
   void fileNamesMatchIds() {
     var misnamed =
         new CatalogFile(
-            "baker.yml", new Catalog("bakery", "Name", "Hi", List.of(entry("bread", 1, 1L, null))));
+            "baker.yml",
+            new Catalog(
+                "bakery",
+                "Name",
+                "Hi",
+                ShopCurrency.CRYSTALS,
+                "always",
+                List.of(entry("bread", 1, 1L, null))));
 
     assertThat(problems(misnamed))
         .containsExactly(new CatalogProblem.FileNameMismatch("baker.yml", "bakery"));
@@ -175,7 +197,14 @@ final class CatalogValidationTest {
     var first = file("baker", entry("bread", 1, 1L, null));
     var second =
         new CatalogFile(
-            "copy.yml", new Catalog("baker", "Name", "Hi", List.of(entry("bread", 1, 1L, null))));
+            "copy.yml",
+            new Catalog(
+                "baker",
+                "Name",
+                "Hi",
+                ShopCurrency.CRYSTALS,
+                "always",
+                List.of(entry("bread", 1, 1L, null))));
 
     assertThat(problems(first, second))
         .contains(new CatalogProblem.DuplicateId("baker"))
@@ -216,6 +245,77 @@ final class CatalogValidationTest {
     var exchange = file("exchange", entry("iron_ingot", 1, null, 12L));
 
     assertThat(problems(blacksmith, exchange)).isEmpty();
+  }
+
+  @Test
+  void pricesInDifferentCurrenciesNeverConflict() {
+    var blacksmith = file("blacksmith", entry("iron_ingot", 8, 96L, 32L));
+    var vigil =
+        new CatalogFile(
+            "vigil.yml",
+            new Catalog(
+                "vigil",
+                "Vigil Market",
+                "Warm yourself.",
+                ShopCurrency.FESTIVAL_TOKENS,
+                "season:winter_vigil",
+                List.of(entry("iron_ingot", 1, null, 13L))));
+
+    assertThat(problems(blacksmith, vigil)).isEmpty();
+  }
+
+  @Test
+  void availabilityIsAlwaysOrASeasonAndCurrencyIsRequired() {
+    var always = file("baker", entry("bread", 1, 1L, null)).catalog();
+    assertThat(always.season()).isEmpty();
+    var seasonal =
+        new Catalog(
+            "vigil",
+            "Vigil",
+            "Hi",
+            ShopCurrency.FESTIVAL_TOKENS,
+            "season:winter_vigil",
+            List.of(entry("bread", 1, 1L, null)));
+    assertThat(seasonal.season()).contains("winter_vigil");
+    for (var bad : List.of("sometimes", "season:", "season:Winter Vigil", "winter_vigil", "")) {
+      assertThatThrownBy(() ->
+              new Catalog(
+                  "vigil",
+                  "Vigil",
+                  "Hi",
+                  ShopCurrency.CRYSTALS,
+                  bad,
+                  List.of(entry("bread", 1, 1L, null))))
+          .as(bad)
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("availability");
+    }
+
+    var yaml =
+        """
+        id: vigil
+        name: Vigil
+        greeting: Hi
+        currency: FESTIVAL_TOKENS
+        availability: season:winter_vigil
+        entries:
+          - item: bread
+            quantity: 1
+            buy: 3
+            sell: null
+            dailyLimit: null
+        """;
+    var parsed = StrictYaml.parse("vigil.yml", yaml, Catalog.class).fold(c -> c, this::fail);
+    assertThat(parsed.currency()).isEqualTo(ShopCurrency.FESTIVAL_TOKENS);
+    assertThat(parsed.season()).contains("winter_vigil");
+    for (var broken :
+        List.of(
+            yaml.replace("currency: FESTIVAL_TOKENS\n", ""),
+            yaml.replace("availability: season:winter_vigil\n", ""),
+            yaml.replace("FESTIVAL_TOKENS", "RWF_CREDITS"),
+            yaml.replace("FESTIVAL_TOKENS", "festival_tokens"))) {
+      assertThat(StrictYaml.parse("vigil.yml", broken, Catalog.class).isOk()).isFalse();
+    }
   }
 
   @Test

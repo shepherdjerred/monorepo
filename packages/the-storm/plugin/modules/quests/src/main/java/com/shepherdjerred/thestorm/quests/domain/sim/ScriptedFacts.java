@@ -10,8 +10,8 @@ import java.util.Set;
 
 /**
  * A scripted world for the simulator and tests: an inventory of item matches, track levels, a
- * clock, weather, the regions the player stands in and the permissions they hold. Mutable; {@link
- * #copy()} forks it for another branch.
+ * clock, weather, the regions the player stands in, the permissions they hold and the seasonal
+ * events running. Mutable; {@link #copy()} forks it for another branch.
  */
 public final class ScriptedFacts implements Facts {
 
@@ -19,6 +19,7 @@ public final class ScriptedFacts implements Facts {
   private final Map<String, Integer> tracks = new HashMap<>();
   private final Set<String> regions = new HashSet<>();
   private final Set<String> permissions = new HashSet<>();
+  private final Set<String> seasons = new HashSet<>();
   private int minute = 12 * 60;
   private Weather weather = Weather.CLEAR;
 
@@ -29,6 +30,7 @@ public final class ScriptedFacts implements Facts {
     copy.tracks.putAll(tracks);
     copy.regions.addAll(regions);
     copy.permissions.addAll(permissions);
+    copy.seasons.addAll(seasons);
     copy.minute = minute;
     copy.weather = weather;
     return copy;
@@ -72,6 +74,18 @@ public final class ScriptedFacts implements Facts {
 
   public ScriptedFacts permit(String node) {
     permissions.add(node);
+    return this;
+  }
+
+  /** Starts the seasonal event {@code event}. */
+  public ScriptedFacts season(String event) {
+    seasons.add(event);
+    return this;
+  }
+
+  /** Ends the seasonal event {@code event}. */
+  public ScriptedFacts endSeason(String event) {
+    seasons.remove(event);
     return this;
   }
 
@@ -124,5 +138,10 @@ public final class ScriptedFacts implements Facts {
   @Override
   public boolean hasPermission(String node) {
     return permissions.contains(node);
+  }
+
+  @Override
+  public boolean seasonActive(String event) {
+    return seasons.contains(event);
   }
 }

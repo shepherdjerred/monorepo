@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.shops.adapter.paper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.shepherdjerred.thestorm.core.season.ActiveSeasons;
 import com.shepherdjerred.thestorm.shops.adapter.content.CatalogDirectory;
 import com.shepherdjerred.thestorm.shops.app.ServerShops;
 import com.shepherdjerred.thestorm.shops.domain.catalog.Catalog;
@@ -56,6 +57,8 @@ final class CatalogsAndCommandTest extends ShopsFixture {
         id: bakery
         name: Bakery
         greeting: Hi
+        currency: CRYSTALS
+        availability: always
         entries:
           - item: unobtainium
             quantity: 1
@@ -95,6 +98,36 @@ final class CatalogsAndCommandTest extends ShopsFixture {
     assertThat(shops.catalogIds()).contains("reynolds-supplies", "braxtons-exchange");
     assertThatThrownBy(() -> shops.open(player("Bob", 0), "nowhere"))
         .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void anOutOfSeasonCatalogRefusesToOpenAndItsSeasonIsChecked() {
+    var shops = plugin.services.require(ServerShops.class);
+    var seasons = plugin.services.require(ActiveSeasons.class);
+    var bob = player("Bob", 0);
+    messages(bob);
+
+    shops.open(bob, "vigil-market");
+
+    assertThat(messages(bob))
+        .containsExactly(
+            "[Shop]: Vigil Market is closed. It opens only during the Winter Vigil event.");
+    assertThatThrownBy(() ->
+            seasons.register(
+                new ActiveSeasons.Calendar() {
+                  @Override
+                  public Set<String> eventIds() {
+                    return Set.of("heartstorm");
+                  }
+
+                  @Override
+                  public boolean isActive(String eventId) {
+                    return true;
+                  }
+                }))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("shops")
+        .hasMessageContaining("winter_vigil");
   }
 
   @Test

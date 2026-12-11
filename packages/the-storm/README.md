@@ -477,7 +477,11 @@ persistent skills: Mining, Woodcutting, Excavation, Herbalism, Fishing, Swords,
 Axes, Archery, Unarmed, Acrobatics and Repair. Each level is earned on a
 1–1000 scale; power level is the sum of those levels. `/skills` shows progress,
 `/skills <skill>` shows XP to the next level, and `/skills top` shows the
-power-level leaderboard. The state lives in the shared SQLite database;
+power-level leaderboard. Other modules add XP multipliers through the
+`XpBoosts` port (`skills.app`): each boost has a name, a factor up to 10 that
+multiplies the award after the built-in bonuses, and a predicate over the
+player and skill id; boosts stack by multiplying and show by name in the XP
+breakdown. Seasonal event XP boosts use it. The state lives in the shared SQLite database;
 historical mcMMO player data is archived rather than migrated. The activation
 resets plugin progression while preserving worlds, builds, and vanilla inventories.
 
@@ -1005,6 +1009,13 @@ XP. Dialogue, training, and quest interactions are unavailable while an NPC is
 dead or reacting to danger. `/npc list` reports deaths awaiting dawn. Reloading
 content does not reset deaths or grant fresh warnings.
 
+Every NPC states `activeWhen`: `always`, or `season:<event>` for an NPC that is
+in the world only while that seasonal event runs. The NPC world checks on its
+existing think interval (`animation.thinkIntervalTicks`) whether any seasonal
+NPC's event started or ended, and reconciles: the body and its quest markers
+appear or are removed, and a body loaded with its chunk out of season is
+removed. No separate timer runs.
+
 ## Quest content
 
 The `quests` module reads authored quests, board templates, regions, factions,
@@ -1013,6 +1024,16 @@ in `server/owned/plugins/TheStorm/quests.yml`. Content is validated against the
 loaded Minecraft registries and NPC directory when the module starts; invalid
 content stops startup with file and field errors. The objective, condition, and
 action syntax is defined by `quests/domain/content/Dsl.java`.
+
+Two pieces of quest content reach other modules. The `season <event>` condition
+holds while that seasonal event runs, answered by core's `ActiveSeasons` (see
+[Seasonal events](#seasonal-events)); event quests are ordinary quest content
+gated on it. The `title <id>` action gives the granted title `<id>` from
+`titles.yml` through the titles module's `TitleGrants`: the titles module
+installs it with `QuestHooks.awardTitlesWith`, and startup fails if quest
+content awards a title `titles.yml` does not grant. Servers with titles
+disabled still award the LuckPerms node (`thestorm.titles.<id>`). When titles
+is enabled, the player's first join imports those rewards.
 
 `server/owned/plugins/TheStorm/collections.yml` defines 20 regional field notes.
 The first eligible item pickup in the main world reveals each matching note,
@@ -1798,6 +1819,20 @@ with them. `/balance` lists every currency, `/pay` moves crystals,
 ledgered transfer with the server. Migration V4 rebuilt `economy_account`
 (keyed by kind, id and currency) and `economy_ledger` (with a currency
 column), copying every row, id and the ledger's id sequence as `crystals`.
+`festival_tokens` (`Festival Token`/`Festival Tokens`/`FT`) is the seasonal
+events' currency: players earn it from event activities, spend it in event
+shops, and keep it from one event to the next. Migration V5 rebuilt both
+tables again so the currency check accepts it, keeping every row and the
+ledger's id sequence.
+
+The NPC shop catalogs under `plugins/TheStorm/shops/` each state `currency`
+(`CRYSTALS` or `FESTIVAL_TOKENS`) and `availability` (`always`, or
+`season:<event>` for an event shop). `ServerShops.open` refuses an
+out-of-season catalog with a message naming its event, and its trades are
+refused while the event is not running. The no-arbitrage rule compares
+catalogs only within one currency. The trade log and refund failures record
+their currency (shops migration V8), and crystal market statistics count
+crystal trades only.
 
 The economy `Wallets` port supports a stable `KeyedTransfer` for compensating
 payments. It stores the operation key with the ledger row, returns the same
@@ -1933,6 +1968,24 @@ Stormnight (October 25–31) has daily trick-or-treat doors at the 11 existing
 spawn-town doors, a jack-o'-lantern hunt and candy drops, drawing on the 2015
 trick-or-treat hunt. The Winter Vigil (December 24–January 1) has nine advent
 doors, a present hunt and the "Light the Vigil" lantern goal.
+
+Content in other modules waits for a season through one shared port, core's
+`core.season.ActiveSeasons`, so none of them depends on the seasonal module:
+shop catalogs (`availability: season:<event>`), quests (`season <event>`) and
+NPCs (`activeWhen: season:<event>`). Each content module names the events its
+content uses (`reference`) when it loads or reloads; the seasonal module
+registers its calendar (`register`) while it enables, and registration fails if
+any referenced event is not in the calendar. References that arrive later are
+checked as they arrive. While no calendar is registered (the seasonal module is
+off), no season is active, so season-only content stays hidden and event shops
+stay closed.
+
+Seasonal and quest titles are `granted` titles declared in `titles.yml` (id,
+name, MiniMessage and hint). The titles module stores each grant in
+`titles_granted`, idempotently, and publishes `TitleGrants`
+(`grant(player, titleId, note)`, `granted(player)`); a granted title is unlocked
+for good. The titles module enables after quests and skills and before
+seasonal, which requires `TitleGrants` and skills' `XpBoosts`.
 
 - Code copied from GPL/LGPL plugins keeps its license header.
 

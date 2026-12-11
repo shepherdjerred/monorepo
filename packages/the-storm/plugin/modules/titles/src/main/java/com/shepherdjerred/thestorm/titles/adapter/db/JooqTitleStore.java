@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.titles.adapter.db;
 
 import static com.shepherdjerred.thestorm.titles.adapter.db.generated.Tables.TITLES_EQUIPPED;
+import static com.shepherdjerred.thestorm.titles.adapter.db.generated.Tables.TITLES_GRANTED;
 import static com.shepherdjerred.thestorm.titles.adapter.db.generated.Tables.TITLES_UNLOCKS;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
@@ -16,7 +17,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.jspecify.annotations.Nullable;
 
-/** jOOQ-backed persistence for each player's equipped title and unlock history. */
+/** jOOQ-backed persistence for each player's equipped title, unlock history and OG wording. */
 public final class JooqTitleStore implements TitleStore {
 
   private final StormDatabase database;
@@ -99,12 +100,52 @@ public final class JooqTitleStore implements TitleStore {
   }
 
   @Override
+  public CompletableFuture<Set<String>> granted(UUID playerId) {
+    var id = playerId.toString();
+    return database.read(dsl ->
+        Set.copyOf(
+            dsl.select(TITLES_GRANTED.TITLE_ID)
+                .from(TITLES_GRANTED)
+                .where(TITLES_GRANTED.PLAYER_ID.eq(id))
+                .fetch(TITLES_GRANTED.TITLE_ID)));
+  }
+
+  @Override
+  public CompletableFuture<Boolean> grant(
+      UUID playerId, String titleId, String note, TitleUnlock unlock) {
+    var id = playerId.toString();
+    var millis = unlock.unlockedAt().toEpochMilli();
+    return database.write(dsl -> {
+      var added =
+          dsl.insertInto(TITLES_GRANTED)
+                  .set(TITLES_GRANTED.PLAYER_ID, id)
+                  .set(TITLES_GRANTED.TITLE_ID, titleId)
+                  .set(TITLES_GRANTED.NOTE, note)
+                  .set(TITLES_GRANTED.GRANTED_AT, millis)
+                  .onConflictDoNothing()
+                  .execute()
+              > 0;
+      if (added) {
+        dsl.insertInto(TITLES_UNLOCKS)
+            .set(TITLES_UNLOCKS.PLAYER_ID, id)
+            .set(TITLES_UNLOCKS.TITLE_ID, titleId)
+            .set(TITLES_UNLOCKS.UNLOCKED_AT, millis)
+            .set(TITLES_UNLOCKS.BACKFILLED, unlock.backfilled())
+            .onConflictDoNothing()
+            .execute();
+      }
+      return added;
+    });
+  }
+
+  @Override
   public CompletableFuture<Void> reset(UUID playerId) {
     var id = playerId.toString();
     return database
         .write(dsl -> {
           dsl.deleteFrom(TITLES_EQUIPPED).where(TITLES_EQUIPPED.PLAYER_ID.eq(id)).execute();
           dsl.deleteFrom(TITLES_UNLOCKS).where(TITLES_UNLOCKS.PLAYER_ID.eq(id)).execute();
+          dsl.deleteFrom(TITLES_GRANTED).where(TITLES_GRANTED.PLAYER_ID.eq(id)).execute();
           return true;
         })
         .thenAccept(ignored -> {});

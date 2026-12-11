@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.core.players.PaperPlayerNames;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
+import com.shepherdjerred.thestorm.core.season.ActiveSeasons;
 import com.shepherdjerred.thestorm.npcs.app.NpcActions;
 import com.shepherdjerred.thestorm.npcs.app.NpcDialogs;
 import com.shepherdjerred.thestorm.npcs.app.NpcDirectory;
@@ -36,7 +37,8 @@ public final class QuestsPaper {
       NpcDialogs dialogs,
       NpcActions actions,
       NpcMarkers markers,
-      PlayerDirectory players) {}
+      PlayerDirectory players,
+      ActiveSeasons seasons) {}
 
   private final ModuleContext context;
   private final QuestsConfig config;
@@ -72,7 +74,8 @@ public final class QuestsPaper {
             sidebars,
             context.hud().actionBars(),
             config.mainWorld(),
-            Duration.ofSeconds(config.spawnedMobSeconds())));
+            Duration.ofSeconds(config.spawnedMobSeconds()),
+            ports.seasons()));
   }
 
   /** The journal as a dialog (runtime dialogs are not in MockBukkit). */

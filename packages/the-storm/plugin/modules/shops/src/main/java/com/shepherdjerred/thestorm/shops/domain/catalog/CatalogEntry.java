@@ -68,10 +68,9 @@ public record CatalogEntry(
     return new ShopPrices(buy.map(Price::of), sell.map(Price::of));
   }
 
-  private static void requirePrice(long crystals) {
-    if (crystals < 1 || crystals > Price.MAX) {
-      throw new IllegalArgumentException(
-          "prices must be 1.." + Price.MAX + " crystals: " + crystals);
+  private static void requirePrice(long price) {
+    if (price < 1 || price > Price.MAX) {
+      throw new IllegalArgumentException("prices must be 1.." + Price.MAX + ": " + price);
     }
   }
 }

@@ -11,7 +11,7 @@ public final class TitlesPaper {
   private TitlesPaper() {}
 
   public static TitleRuntime install(ModuleContext context, TitleStore store, TitlesConfig config) {
-    var runtime = new TitleRuntime(context, store, config.zone());
+    var runtime = new TitleRuntime(context, store, config);
     var menu = new TitleMenu(runtime);
     var menuListener = new TitleMenuListener(menu);
     var commands = new TitleCommands(runtime, menu);

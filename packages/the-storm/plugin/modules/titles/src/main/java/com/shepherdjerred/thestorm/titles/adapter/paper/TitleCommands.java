@@ -8,7 +8,6 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
-import com.shepherdjerred.thestorm.titles.domain.TitleCatalog;
 import com.shepherdjerred.thestorm.titles.domain.TitleProgressSnapshot;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.Locale;
@@ -107,8 +106,12 @@ final class TitleCommands {
         HouseStyle.info(
             "Titles",
             Component.text(
-                "Unlocked titles (" + unlocked.size() + "/" + TitleCatalog.all().size() + "):")));
-    for (var def : TitleCatalog.all()) {
+                "Unlocked titles ("
+                    + unlocked.size()
+                    + "/"
+                    + runtime.catalog().all().size()
+                    + "):")));
+    for (var def : runtime.catalog().all()) {
       if (!unlocked.contains(def.id())) {
         continue;
       }
@@ -138,7 +141,7 @@ final class TitleCommands {
 
   private CompletableFuture<Suggestions> suggestTitleIds(SuggestionsBuilder builder) {
     String remaining = builder.getRemaining().toLowerCase(Locale.ROOT);
-    for (var def : TitleCatalog.all()) {
+    for (var def : runtime.catalog().all()) {
       if (def.id().startsWith(remaining)) {
         builder.suggest(def.id());
       }

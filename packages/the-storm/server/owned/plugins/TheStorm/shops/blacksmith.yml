@@ -5,6 +5,8 @@ name: The Town Blacksmith
 greeting: >-
   John sets down his hammer. "Iron in, iron out. Bring me ore and I'll pay
   fair."
+currency: CRYSTALS
+availability: always
 entries:
   - item: iron_ingot
     quantity: 8

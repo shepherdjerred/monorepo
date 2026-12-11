@@ -213,6 +213,7 @@ public final class ContentCheck {
       case Condition.ReputationAtLeast(var faction, _) -> faction(faction);
       case Condition.InRegion(var region) -> region(region);
       case Condition.HasPermission(var node) -> permission(node);
+      case Condition.SeasonActive(var event) -> season(event);
       case Condition.Compare(var variable, _, _) -> read(variable);
       case Condition.Not(var inner) -> condition(inner);
       case Condition.PointsAtLeast _, Condition.TimeBetween _, Condition.WeatherIs _ -> {
@@ -456,6 +457,19 @@ public final class ContentCheck {
   private void permission(String node) {
     if (!node.matches("[a-z0-9_.-]+")) {
       problem("permission " + node + " must be lowercase words joined by dots");
+    }
+  }
+
+  /**
+   * The event's format only: whether the seasonal calendar defines it is checked when the seasonal
+   * module registers its calendar, which happens after quests load.
+   */
+  private void season(String event) {
+    if (!event.matches("[a-z][a-z0-9_]{0,31}")) {
+      problem(
+          "seasonal event "
+              + event
+              + " must begin with a lowercase letter and use up to 32 letters, digits or underscores");
     }
   }
 

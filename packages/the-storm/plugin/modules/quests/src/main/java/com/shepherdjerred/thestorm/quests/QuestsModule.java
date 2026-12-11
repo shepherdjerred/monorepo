@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
+import com.shepherdjerred.thestorm.core.season.ActiveSeasons;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
@@ -103,6 +104,9 @@ public final class QuestsModule implements StormModule {
         requireCollections(
             CollectionsLoader.load(context.dataDirectory(), rules.registry().items()));
     var ink = InkDialogue.load(context.dataDirectory(), content);
+    // The seasonal calendar registers later and checks these events exist.
+    var seasons = services.require(ActiveSeasons.class);
+    seasons.reference(id(), content.seasons());
     var paper =
         new QuestsPaper(
             context,
@@ -114,7 +118,8 @@ public final class QuestsModule implements StormModule {
                 services.require(NpcDialogs.class),
                 services.require(NpcActions.class),
                 services.require(NpcMarkers.class),
-                services.require(PlayerDirectory.class)));
+                services.require(PlayerDirectory.class),
+                seasons));
     var rewards =
         new WalletRewards(
             services.require(Wallets.class),

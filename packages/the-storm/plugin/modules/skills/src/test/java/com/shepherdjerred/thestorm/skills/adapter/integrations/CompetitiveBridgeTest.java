@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
 import com.shepherdjerred.thestorm.rwf.app.RwfCareers;
 import com.shepherdjerred.thestorm.rwf.app.store.MatchStats;
 import com.shepherdjerred.thestorm.skills.adapter.paper.SkillRuntime;
+import com.shepherdjerred.thestorm.skills.app.XpBoostRegistry;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.skills.domain.SkillsConfig;
 import java.nio.file.Path;
@@ -90,7 +91,8 @@ final class CompetitiveBridgeTest {
                 Optional.empty(),
                 Optional.empty(),
                 Optional.empty(),
-                Optional.of(presence)));
+                Optional.of(presence)),
+            new XpBoostRegistry());
     harness.runtime.addXpMultiplier(multipliers);
     new CompetitiveBridge(
         harness.runtime,

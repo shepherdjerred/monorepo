@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.npcs.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
+import com.shepherdjerred.thestorm.core.season.ActiveSeasons;
 import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.npcs.app.ActionRegistry;
 import com.shepherdjerred.thestorm.npcs.app.ContentSource;
@@ -83,7 +84,12 @@ public final class NpcsPaper {
     var keys = NpcKeys.of(plugin);
     var world =
         new NpcWorld(
-            new NpcWorld.Parts(server, hooks.bodies(), hooks.tickets(), context.logger()),
+            new NpcWorld.Parts(
+                server,
+                hooks.bodies(),
+                hooks.tickets(),
+                context.logger(),
+                context.services().require(ActiveSeasons.class)),
             parts.catalog(),
             config,
             new PathFollower(config.movement(), context.random()));

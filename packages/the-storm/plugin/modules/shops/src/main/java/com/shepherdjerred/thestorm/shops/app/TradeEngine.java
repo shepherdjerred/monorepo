@@ -80,7 +80,7 @@ public final class TradeEngine {
     }
     var due =
         deal.sameAccountAllowed() && payer.equals(deal.payee().account())
-            ? Money.crystals(deal.tax())
+            ? deal.taxMoney()
             : deal.price();
     if (due.isZero()) {
       return completedFuture(Optional.empty());
@@ -208,7 +208,7 @@ public final class TradeEngine {
     if (deal.tax() == 0) {
       return completedFuture(Result.ok(unmoved(deal)));
     }
-    var tax = Money.crystals(deal.tax());
+    var tax = deal.taxMoney();
     var taxReason = deal.reason() + ":tax";
     if (deal.net() == 0) {
       return move(new Payment(deal.payer().account(), TREASURY, tax, taxReason), trail);
@@ -227,12 +227,12 @@ public final class TradeEngine {
           new Payment(deal.payer().account(), deal.payee().account(), deal.price(), deal.reason()),
           trail);
     }
-    var tax = Money.crystals(deal.tax());
+    var tax = deal.taxMoney();
     var taxReason = deal.reason() + ":tax";
     if (deal.net() == 0) {
       return move(new Payment(deal.payer().account(), TREASURY, tax, taxReason), trail);
     }
-    var net = Money.crystals(deal.net());
+    var net = deal.netMoney();
     var split = new Split(deal, trail, tax, taxReason, net);
     return move(
             new Payment(deal.payer().account(), deal.payee().account(), net, deal.reason()), trail)
@@ -333,8 +333,7 @@ public final class TradeEngine {
     }
     var taxBack =
         ledger(() ->
-            wallets.transfer(
-                TREASURY, deal.payer().account(), Money.crystals(deal.tax()), reason + ":tax"));
+            wallets.transfer(TREASURY, deal.payer().account(), deal.taxMoney(), reason + ":tax"));
     note(taxBack, "refund", trail);
     return taxBack.handleAsync(
         (result, error) -> {

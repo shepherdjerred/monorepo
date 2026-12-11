@@ -4,6 +4,8 @@ import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
 import com.shepherdjerred.thestorm.mobs.app.BeginnerStatus;
 import com.shepherdjerred.thestorm.mobs.app.MobLevels;
 import com.shepherdjerred.thestorm.skills.adapter.paper.SkillRuntime;
+import com.shepherdjerred.thestorm.skills.app.XpBoostRegistry;
+import com.shepherdjerred.thestorm.skills.app.XpBoosts;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.skills.domain.SkillsConfig;
 import com.shepherdjerred.thestorm.towns.app.LandRead;
@@ -19,7 +21,8 @@ import org.bukkit.entity.Player;
 
 /**
  * Cross-module XP scaling combining mob level, wilderness, thematic track synergy, beginner
- * protection, and Mob Arena throttling, with a full breakdown for UI inspection.
+ * protection, Mob Arena throttling, and the {@link XpBoosts} other modules register, with a full
+ * breakdown for UI inspection.
  */
 public final class XpMultipliers implements SkillRuntime.XpMultiplier {
 
@@ -43,11 +46,17 @@ public final class XpMultipliers implements SkillRuntime.XpMultiplier {
   private final SkillsConfig.XpMultipliersConfig config;
   private final SkillRuntime runtime;
   private final Ports ports;
+  private final XpBoostRegistry boosts;
 
-  public XpMultipliers(SkillsConfig.XpMultipliersConfig config, SkillRuntime runtime, Ports ports) {
+  public XpMultipliers(
+      SkillsConfig.XpMultipliersConfig config,
+      SkillRuntime runtime,
+      Ports ports,
+      XpBoostRegistry boosts) {
     this.config = config;
     this.runtime = runtime;
     this.ports = ports;
+    this.boosts = boosts;
   }
 
   @Override
@@ -94,6 +103,12 @@ public final class XpMultipliers implements SkillRuntime.XpMultiplier {
       double arenaFactor = config.arenaXpMultiplier();
       total *= arenaFactor;
       factors.put("arena", arenaFactor);
+    }
+
+    var award = new XpBoosts.Award(player.getUniqueId(), xpContext.skill().id());
+    for (var boost : boosts.applying(award).entrySet()) {
+      total *= boost.getValue();
+      factors.put(boost.getKey(), boost.getValue());
     }
 
     return new XpBreakdown(total, factors);

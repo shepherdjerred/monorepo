@@ -11,29 +11,46 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-/** Static catalog of every unlockable chat title and pure unlock evaluation rules. */
+/** Built-in and configured chat titles and their pure unlock evaluation rules. */
 public final class TitleCatalog {
 
   public static final String DEFAULT_ID = "newcomer";
 
-  private static final List<TitleDefinition> ALL = buildCatalog();
-  private static final Map<String, TitleDefinition> BY_ID = indexById(ALL);
-  private static final Set<String> PERMISSION_NODES = permissionNodes(ALL);
-  private static final TitleDefinition DEFAULT_TITLE =
-      requireNonNull(BY_ID.get(DEFAULT_ID), "missing default title");
+  private static final List<TitleDefinition> BUILT_IN = buildCatalog();
 
-  private TitleCatalog() {}
+  private final List<TitleDefinition> all;
+  private final Map<String, TitleDefinition> byId;
+  private final Set<String> permissionNodes;
+  private final TitleDefinition defaultTitle;
 
-  public static List<TitleDefinition> all() {
-    return ALL;
+  private TitleCatalog(List<TitleDefinition> all) {
+    this.all = List.copyOf(all);
+    this.byId = indexById(this.all);
+    this.permissionNodes = permissionNodes(this.all);
+    this.defaultTitle = requireNonNull(byId.get(DEFAULT_ID), "missing default title");
   }
 
-  public static TitleDefinition defaultTitle() {
-    return DEFAULT_TITLE;
+  /** The built-in titles followed by configured quest and seasonal titles in menu order. */
+  public static TitleCatalog of(List<GrantedTitle> granted) {
+    var titles = new ArrayList<>(BUILT_IN);
+    granted.forEach(title -> titles.add(title.definition()));
+    return new TitleCatalog(titles);
   }
 
-  public static Optional<TitleDefinition> byId(String id) {
-    return Optional.ofNullable(BY_ID.get(id.toLowerCase(Locale.ROOT)));
+  public List<TitleDefinition> all() {
+    return all;
+  }
+
+  public TitleDefinition defaultTitle() {
+    return defaultTitle;
+  }
+
+  public Optional<TitleDefinition> byId(String id) {
+    return Optional.ofNullable(byId.get(id.toLowerCase(Locale.ROOT)));
+  }
+
+  public boolean grantable(String id) {
+    return byId(id).filter(found -> found.meta().source() == TitleSource.GRANTED).isPresent();
   }
 
   /**
@@ -56,6 +73,7 @@ public final class TitleCatalog {
       case QUEST -> snapshot.activity().completedQuests() >= meta.threshold();
       case ARENA -> snapshot.activity().bestArenaWave() >= meta.threshold();
       case PERMISSION -> snapshot.permissions().contains(meta.requirementKey());
+      case GRANTED -> snapshot.granted().contains(definition.id());
     };
   }
 
@@ -78,9 +96,9 @@ public final class TitleCatalog {
   }
 
   /** Every title id {@link #holds held} with {@code snapshot} and {@code recorded}. */
-  public static Set<String> heldIds(TitleProgressSnapshot snapshot, Set<String> recorded) {
+  public Set<String> heldIds(TitleProgressSnapshot snapshot, Set<String> recorded) {
     var held = new LinkedHashSet<String>();
-    for (var definition : ALL) {
+    for (var definition : all) {
       if (holds(definition, snapshot, recorded)) {
         held.add(definition.id());
       }
@@ -89,9 +107,9 @@ public final class TitleCatalog {
   }
 
   /** Returns the ordered set of all title ids unlocked by {@code snapshot}. */
-  public static Set<String> unlockedIds(TitleProgressSnapshot snapshot) {
+  public Set<String> unlockedIds(TitleProgressSnapshot snapshot) {
     var unlocked = new LinkedHashSet<String>();
-    for (var definition : ALL) {
+    for (var definition : all) {
       if (isUnlocked(definition, snapshot)) {
         unlocked.add(definition.id());
       }
@@ -99,12 +117,13 @@ public final class TitleCatalog {
     return Set.copyOf(unlocked);
   }
 
-  /** Titles {@code snapshot} unlocks that are not among {@code recorded}, in catalog order. */
-  public static List<TitleDefinition> newlyUnlocked(
-      TitleProgressSnapshot snapshot, Set<String> recorded) {
+  /** Newly held progression titles in catalog order. Grants record their own unlocks. */
+  public List<TitleDefinition> newlyUnlocked(TitleProgressSnapshot snapshot, Set<String> recorded) {
     var unlocked = new ArrayList<TitleDefinition>();
-    for (var definition : ALL) {
-      if (!recorded.contains(definition.id()) && isUnlocked(definition, snapshot)) {
+    for (var definition : all) {
+      if (definition.meta().source() != TitleSource.GRANTED
+          && !recorded.contains(definition.id())
+          && isUnlocked(definition, snapshot)) {
         unlocked.add(definition);
       }
     }
@@ -117,8 +136,7 @@ public final class TitleCatalog {
    * saved progress were already held, so they are recorded quietly as backfilled. Otherwise they
    * were just earned and are announced.
    */
-  public static UnlockPlan plan(
-      TitleProgressSnapshot snapshot, Set<String> recorded, boolean restoring) {
+  public UnlockPlan plan(TitleProgressSnapshot snapshot, Set<String> recorded, boolean restoring) {
     return new UnlockPlan(newlyUnlocked(snapshot, recorded), !restoring && !recorded.isEmpty());
   }
 
@@ -136,7 +154,7 @@ public final class TitleCatalog {
     var map = new LinkedHashMap<String, TitleDefinition>();
     for (var def : list) {
       if (map.put(def.id(), def) != null) {
-        throw new IllegalStateException("Duplicate title id: " + def.id());
+        throw new IllegalArgumentException("Duplicate title id: " + def.id());
       }
     }
     return Map.copyOf(map);
@@ -315,8 +333,8 @@ public final class TitleCatalog {
   }
 
   /** Permission nodes of every permission title, which a snapshot reads from the player. */
-  public static Set<String> permissionNodes() {
-    return PERMISSION_NODES;
+  public Set<String> permissionNodes() {
+    return permissionNodes;
   }
 
   private static void addPermissionTitles(List<TitleDefinition> titles) {

@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.shops.app;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.economy.app.CurrencyId;
 import com.shepherdjerred.thestorm.economy.app.Money;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.shops.domain.catalog.CatalogEntry;
@@ -114,5 +115,42 @@ final class ShopTextsTest {
     assertThat(ShopTexts.entryLabel(entry)).isEqualTo("16 Coal");
     assertThat(texts.entryPrices(entry)).isEqualTo("Buy 48 CR · Sell 16 CR");
     assertThat(texts.symbol(5)).isEqualTo("5 CR");
+  }
+
+  @Test
+  void tokenCatalogsWriteTheirOwnCurrency() {
+    MoneyFormatter both =
+        new MoneyFormatter() {
+          @Override
+          public String words(Money amount) {
+            var plural = amount.amount() != 1;
+            return amount.amount()
+                + switch (amount.currency()) {
+                  case FESTIVAL_TOKENS -> plural ? " Festival Tokens" : " Festival Token";
+                  default -> plural ? " crystals" : " crystal";
+                };
+          }
+
+          @Override
+          public String symbol(Money amount) {
+            return amount.amount()
+                + (amount.currency() == CurrencyId.FESTIVAL_TOKENS ? " FT" : " CR");
+          }
+        };
+    var tokens = new ShopTexts(both).in(CurrencyId.FESTIVAL_TOKENS);
+    var entry =
+        new CatalogEntry("coal", 16, Optional.of(48L), Optional.empty(), OptionalInt.empty());
+
+    assertThat(tokens.entryPrices(entry)).isEqualTo("Buy 48 FT");
+    assertThat(tokens.words(1)).isEqualTo("1 Festival Token");
+    assertThat(tokens.problem(new TradeProblem.CustomerCannotPay(3, 16), "Coal"))
+        .isEqualTo(
+            "Not enough Festival Tokens: that costs 16 Festival Tokens and you have 3 Festival"
+                + " Tokens.");
+    assertThat(tokens.refunded(new TradeProblem.OutOfStock(0, 16), "Coal"))
+        .endsWith("Your Festival Tokens were returned.");
+    assertThat(new ShopTexts(both).words(2)).isEqualTo("2 crystals");
+    assertThat(ShopTexts.outOfSeason("Vigil Market", "winter_vigil"))
+        .isEqualTo("Vigil Market is closed. It opens only during the Winter Vigil event.");
   }
 }

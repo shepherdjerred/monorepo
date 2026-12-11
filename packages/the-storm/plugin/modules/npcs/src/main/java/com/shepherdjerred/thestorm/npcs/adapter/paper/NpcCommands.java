@@ -182,6 +182,12 @@ final class NpcCommands {
   private void applyReload(CommandSender sender, Result<Content, List<ContentProblem>> result) {
     switch (result) {
       case Result.Ok<Content, List<ContentProblem>>(var content) -> {
+        var unknown = wiring.world().unknownSeasons(content);
+        if (!unknown.isEmpty()) {
+          sender.sendMessage(
+              error("NPCs name seasonal events that do not exist; kept the old NPCs: " + unknown));
+          return;
+        }
         wiring.catalog().replace(content);
         var report = wiring.world().reconcile();
         sender.sendMessage(success("Reloaded " + content.npcs().size() + " NPCs: " + report + "."));

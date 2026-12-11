@@ -14,7 +14,13 @@ public enum CurrencyId {
   CRYSTALS("crystals"),
 
   /** Red Warfare credits (RC), earned and spent only in Search and Destroy. */
-  RWF_CREDITS("rwf_credits");
+  RWF_CREDITS("rwf_credits"),
+
+  /**
+   * Festival Tokens (FT), earned from seasonal event activities and spent in event shops. They
+   * carry over from one event to the next.
+   */
+  FESTIVAL_TOKENS("festival_tokens");
 
   private final String key;
 

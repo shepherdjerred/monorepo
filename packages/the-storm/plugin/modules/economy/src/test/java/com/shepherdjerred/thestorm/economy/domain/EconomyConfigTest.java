@@ -18,8 +18,9 @@ final class EconomyConfigTest {
 
   private static final Currency CRYSTAL = new Currency("crystal", "crystals", "CR");
   private static final Currency CREDIT = new Currency("Credit", "Credits", "RC");
-  private static final Map<String, Currency> BOTH =
-      Map.of("crystals", CRYSTAL, "rwf_credits", CREDIT);
+  private static final Currency TOKEN = new Currency("Festival Token", "Festival Tokens", "FT");
+  private static final Map<String, Currency> ALL =
+      Map.of("crystals", CRYSTAL, "rwf_credits", CREDIT, "festival_tokens", TOKEN);
 
   private static final String VALID =
       """
@@ -32,6 +33,10 @@ final class EconomyConfigTest {
           singular: Credit
           plural: Credits
           symbol: RC
+        festival_tokens:
+          singular: Festival Token
+          plural: Festival Tokens
+          symbol: FT
       startingBalance: 500
       baltopSize: 10
       """;
@@ -39,10 +44,11 @@ final class EconomyConfigTest {
   @Test
   void theShippedFileParses() {
     var config = ConfigFiles.load(SHIPPED, EconomyConfig.class);
-    assertThat(config).isEqualTo(new EconomyConfig(BOTH, 500, 10));
+    assertThat(config).isEqualTo(new EconomyConfig(ALL, 500, 10));
     assertThat(config.startingCrystals()).isEqualTo(Money.crystals(500));
     assertThat(config.format().currency(CurrencyId.RWF_CREDITS)).isEqualTo(CREDIT);
     assertThat(config.format().symbol(Money.rwfCredits(3))).isEqualTo("3 RC");
+    assertThat(config.format().words(Money.festivalTokens(5))).isEqualTo("5 Festival Tokens");
   }
 
   @Test
@@ -75,7 +81,17 @@ final class EconomyConfigTest {
         .hasMessageContaining("rwf_credits");
     assertThatThrownBy(() ->
             new EconomyConfig(
-                Map.of("crystals", CRYSTAL, "rwf_credits", CREDIT, "shards", CRYSTAL), 500, 10))
+                Map.of(
+                    "crystals",
+                    CRYSTAL,
+                    "rwf_credits",
+                    CREDIT,
+                    "festival_tokens",
+                    TOKEN,
+                    "shards",
+                    CRYSTAL),
+                500,
+                10))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("shards");
   }
@@ -88,16 +104,16 @@ final class EconomyConfigTest {
 
   @Test
   void aZeroStartingBalanceIsAllowed() {
-    assertThat(new EconomyConfig(BOTH, 0, 10).startingCrystals()).isEqualTo(Money.crystals(0));
+    assertThat(new EconomyConfig(ALL, 0, 10).startingCrystals()).isEqualTo(Money.crystals(0));
   }
 
   @Test
   void baltopSizeIsBounded() {
-    assertThatThrownBy(() -> new EconomyConfig(BOTH, 500, 0))
+    assertThatThrownBy(() -> new EconomyConfig(ALL, 500, 0))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> new EconomyConfig(BOTH, 500, EconomyConfig.MAX_BALTOP_SIZE + 1))
+    assertThatThrownBy(() -> new EconomyConfig(ALL, 500, EconomyConfig.MAX_BALTOP_SIZE + 1))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThat(new EconomyConfig(BOTH, 500, EconomyConfig.MAX_BALTOP_SIZE).baltopSize())
+    assertThat(new EconomyConfig(ALL, 500, EconomyConfig.MAX_BALTOP_SIZE).baltopSize())
         .isEqualTo(EconomyConfig.MAX_BALTOP_SIZE);
   }
 

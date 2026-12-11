@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.shops.app;
 
+import com.shepherdjerred.thestorm.economy.app.CurrencyId;
 import com.shepherdjerred.thestorm.economy.app.Money;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.shops.domain.catalog.CatalogEntry;
@@ -11,13 +12,51 @@ import com.shepherdjerred.thestorm.shops.domain.trade.TradeRecord;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The words shops say, with prices written the economy's way. */
+/**
+ * The words shops say, with prices written the economy's way in one currency: crystals for chest
+ * and admin shops, or a catalog's own currency through {@link #in}.
+ */
 public final class ShopTexts {
 
-  private final MoneyFormatter crystals;
+  private final MoneyFormatter formatter;
+  private final CurrencyId currency;
 
-  public ShopTexts(MoneyFormatter crystals) {
-    this.crystals = crystals;
+  /** Texts with prices in crystals. */
+  public ShopTexts(MoneyFormatter formatter) {
+    this(formatter, CurrencyId.CRYSTALS);
+  }
+
+  private ShopTexts(MoneyFormatter formatter, CurrencyId currency) {
+    this.formatter = formatter;
+    this.currency = currency;
+  }
+
+  /** The same texts with prices in {@code other}. */
+  public ShopTexts in(CurrencyId other) {
+    return other == currency ? this : new ShopTexts(formatter, other);
+  }
+
+  /**
+   * The currency's plural name ("crystals", "Festival Tokens"): how the economy writes zero of it,
+   * without the number.
+   */
+  private String currencyName() {
+    var zero = formatter.words(Money.zero(currency));
+    return zero.substring(zero.indexOf(' ') + 1);
+  }
+
+  /** "Bobert's Bakery is closed: ..." for a catalog whose seasonal event is not running. */
+  public static String outOfSeason(String shopName, String event) {
+    return shopName + " is closed. It opens only during the " + seasonName(event) + " event.";
+  }
+
+  /** {@code winter_vigil} as {@code Winter Vigil}. */
+  static String seasonName(String event) {
+    var words = new ArrayList<String>();
+    for (var word : event.split("_")) {
+      words.add(word.isEmpty() ? word : Character.toUpperCase(word.charAt(0)) + word.substring(1));
+    }
+    return String.join(" ", words);
   }
 
   /** {@code 16 Coal}. */
@@ -26,11 +65,11 @@ public final class ShopTexts {
   }
 
   public String words(long amount) {
-    return crystals.words(Money.crystals(amount));
+    return formatter.words(Money.of(currency, amount));
   }
 
   public String symbol(long amount) {
-    return crystals.symbol(Money.crystals(amount));
+    return formatter.symbol(Money.of(currency, amount));
   }
 
   /** To the customer after a completed trade. */
@@ -116,7 +155,9 @@ public final class ShopTexts {
       case TradeProblem.ShopFull(var space, var needed) ->
           "The shop has room for " + space + " more " + itemName + ", not " + needed + ".";
       case TradeProblem.CustomerCannotPay(var balance, var required) ->
-          "Not enough crystals: that costs "
+          "Not enough "
+              + currencyName()
+              + ": that costs "
               + words(required)
               + " and you have "
               + words(balance)
@@ -137,7 +178,7 @@ public final class ShopTexts {
 
   /** To the customer when a paid trade was undone. */
   public String refunded(TradeProblem problem, String itemName) {
-    return problem(problem, itemName) + " Your crystals were returned.";
+    return problem(problem, itemName) + " Your " + currencyName() + " were returned.";
   }
 
   /** To the customer when a paid trade was undone but the refund failed. */

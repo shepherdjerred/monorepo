@@ -113,6 +113,22 @@ public class ShopsTestPlugin extends JavaPlugin {
     try (var files = Files.list(OWNED.resolve("shops"))) {
       Files.createDirectories(catalogs);
       files.forEach(file -> copy(file, catalogs.resolve(file.getFileName())));
+      // A test-only event shop: paid in Festival Tokens, open only during winter_vigil.
+      Files.writeString(
+          catalogs.resolve("vigil-market.yml"),
+          """
+          id: vigil-market
+          name: Vigil Market
+          greeting: Warm yourself by the lanterns.
+          currency: FESTIVAL_TOKENS
+          availability: season:winter_vigil
+          entries:
+            - item: lantern
+              quantity: 1
+              buy: 5
+              sell: null
+              dailyLimit: null
+          """);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }

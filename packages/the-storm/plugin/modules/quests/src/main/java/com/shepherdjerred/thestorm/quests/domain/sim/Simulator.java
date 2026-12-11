@@ -355,6 +355,10 @@ public final class Simulator {
         facts.permit(node);
         yield state;
       }
+      case Condition.SeasonActive(var event) -> {
+        facts.season(event);
+        yield state;
+      }
       case Condition.Compare(var variable, var comparison, var value) ->
           state.withVariable(variable, satisfying(comparison, value));
       case Condition.Not _ -> state;

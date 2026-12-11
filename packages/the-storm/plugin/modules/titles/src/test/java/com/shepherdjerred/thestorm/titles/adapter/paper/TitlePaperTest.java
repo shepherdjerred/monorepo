@@ -24,8 +24,9 @@ import com.shepherdjerred.thestorm.skills.app.SkillSignals;
 import com.shepherdjerred.thestorm.skills.domain.Experience;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.titles.adapter.db.JooqTitleStore;
-import com.shepherdjerred.thestorm.titles.domain.TitleCatalog;
+import com.shepherdjerred.thestorm.titles.domain.GrantedTitle;
 import com.shepherdjerred.thestorm.titles.domain.TitleUnlock;
+import com.shepherdjerred.thestorm.titles.domain.TitlesConfig;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
@@ -78,6 +79,16 @@ final class TitlePaperTest {
   private static final Instant LATER_DAY = Instant.parse("2026-04-02T18:00:00Z");
   private static final int TICKS_PER_HOUR = 20 * 3600;
 
+  private static final TitlesConfig CONFIG =
+      new TitlesConfig(
+          ZONE.getId(),
+          List.of(
+              new GrantedTitle(
+                  "city-guard",
+                  "City Guard",
+                  "<blue>City Guard</blue>",
+                  "Complete Ready for Battle")));
+
   @TempDir Path tempDir;
 
   private ServerMock server;
@@ -127,7 +138,7 @@ final class TitlePaperTest {
             ProductAnalytics.disabled());
 
     store = new JooqTitleStore(database);
-    runtime = new TitleRuntime(context, store, ZONE, player -> 0);
+    runtime = new TitleRuntime(context, store, CONFIG, player -> 0);
     menu = new TitleMenu(runtime);
     commands = new TitleCommands(runtime, menu);
     runtime.install();
@@ -139,6 +150,47 @@ final class TitlePaperTest {
     runtime.stop();
     database.close();
     MockBukkit.unmock();
+  }
+
+  @Test
+  void aGrantedTitleIsEquippableAndOnlyAnnouncedOnce() throws Exception {
+    var player = join("Gwen");
+    var id = player.getUniqueId();
+    now.set(LATER_DAY);
+
+    assertThat(
+            runtime
+                .grants()
+                .grant(id, "city-guard", "quest:ready-for-battle")
+                .get(5, TimeUnit.SECONDS))
+        .isTrue();
+    assertThat(runtime.grants().grant(id, "city-guard", "retry").get(5, TimeUnit.SECONDS))
+        .isFalse();
+    until(() -> runtime.unlockOf(id, "city-guard").isPresent());
+    settle();
+    assertThat(runtime.unlockOf(id, "city-guard")).hasValue(new TitleUnlock(LATER_DAY, false));
+    var message = requireNonNull(player.nextComponentMessage());
+    assertThat(PLAIN.serialize(message)).contains("City Guard", "[Equip]");
+    assertThat(containsRunCommand(message, "/title set city-guard")).isTrue();
+    assertThat(messages(player)).isEmpty();
+
+    commands.set(player, "city-guard");
+    until(() -> shownPrefix(player).equals("City Guard"));
+    assertThat(hoverText(registeredPrefix.get().prefix(id))).contains("Earned Apr 2, 2026");
+  }
+
+  @Test
+  void oldLuckPermsTitlesAreImportedQuietlyOnJoin() throws Exception {
+    var holder = new PlayerMock(server, "Hal");
+    holder.addAttachment(plugin, "thestorm.titles.city-guard", true);
+    server.addPlayer(holder);
+    var id = holder.getUniqueId();
+    until(() -> runtime.unlockOf(id, "city-guard").isPresent());
+    settle();
+
+    assertThat(runtime.grants().granted(id).get(5, TimeUnit.SECONDS)).containsExactly("city-guard");
+    assertThat(runtime.unlockOf(id, "city-guard")).hasValue(new TitleUnlock(FIRST_DAY, true));
+    assertThat(messages(holder)).isEmpty();
   }
 
   @Test
@@ -386,7 +438,7 @@ final class TitlePaperTest {
 
   @Test
   void aGradientTitleKeepsEveryHoverLine() {
-    var ascendant = TitleCatalog.byId("ascendant").orElseThrow();
+    var ascendant = runtime.catalog().byId("ascendant").orElseThrow();
     var prefix =
         new TitleText(ZONE)
             .prefix(ascendant, java.util.Optional.of(new TitleUnlock(LATER_DAY, true)));
@@ -440,10 +492,10 @@ final class TitlePaperTest {
     var notices = new UnlockNotices(new TitleText(ZONE));
     var titles =
         List.of(
-            TitleCatalog.byId("mining_apprentice").orElseThrow(),
-            TitleCatalog.byId("mining_journeyman").orElseThrow(),
-            TitleCatalog.byId("mining_expert").orElseThrow(),
-            TitleCatalog.byId("veteran").orElseThrow());
+            runtime.catalog().byId("mining_apprentice").orElseThrow(),
+            runtime.catalog().byId("mining_journeyman").orElseThrow(),
+            runtime.catalog().byId("mining_expert").orElseThrow(),
+            runtime.catalog().byId("veteran").orElseThrow());
 
     var several = notices.screen(titles);
     assertThat(PLAIN.serialize(several.title())).isEqualTo("4 titles unlocked");
@@ -562,6 +614,16 @@ final class TitlePaperTest {
     public OptionalInt counted(UUID player) {
       var count = counts.get(player);
       return count == null ? OptionalInt.empty() : OptionalInt.of(count);
+    }
+
+    @Override
+    public boolean hasQuest(String id) {
+      throw new AssertionError("Titles use quest standings");
+    }
+
+    @Override
+    public Subscription onCompletion(Consumer<Completed> listener) {
+      throw new AssertionError("Titles subscribe to quest standings");
     }
   }
 

@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.schedule.PaperScheduler;
+import com.shepherdjerred.thestorm.core.season.ActiveSeasons;
 import com.shepherdjerred.thestorm.npcs.adapter.content.ContentLoader;
 import com.shepherdjerred.thestorm.npcs.app.ActionRegistry;
 import com.shepherdjerred.thestorm.npcs.app.ContentSource;
@@ -67,6 +68,7 @@ public class NpcsTestPlugin extends JavaPlugin {
   @Nullable TestBodies bodies;
   @Nullable ActionRegistry actions;
   private @Nullable StormDatabase database;
+  @Nullable ActiveSeasons seasons;
   private NpcsPaper.@Nullable Installed installed;
 
   /** A screen shown to a player. */
@@ -94,6 +96,7 @@ public class NpcsTestPlugin extends JavaPlugin {
             RandomGenerator.getDefault(),
             getComponentLogger(),
             com.shepherdjerred.thestorm.core.analytics.ProductAnalytics.disabled());
+    seasons = context.services().require(ActiveSeasons.class);
     var content = load(data);
     var catalog = new NpcCatalog(content);
     var ambience = loadAmbience(data, content);

@@ -42,7 +42,8 @@ final class NpcDefinitionTest {
         base.roles(),
         base.schedule(),
         base.dialogue(),
-        base.trainer());
+        base.trainer(),
+        Optional.empty());
   }
 
   @Test
@@ -85,7 +86,8 @@ final class NpcDefinitionTest {
             Set.of("banker"),
             Optional.of("day"),
             Optional.of("talk"),
-            Optional.of("mechanic"));
+            Optional.of("mechanic"),
+            Optional.empty());
     assertThat(moved.fingerprint()).isEqualTo(base.fingerprint());
   }
 
@@ -104,7 +106,8 @@ final class NpcDefinitionTest {
             Set.of("guard"),
             base.schedule(),
             base.dialogue(),
-            base.trainer());
+            base.trainer(),
+            Optional.empty());
     assertThat(guard.fingerprint()).isNotEqualTo(base.fingerprint());
   }
 
