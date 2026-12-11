@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.world.ChunkTickets;
@@ -63,21 +64,7 @@ final class TravelHubMvTest {
   @Test
   void registersWorldsAliasesAndMultiverseCompatibilityCommands() throws Exception {
     var fixture = fixture();
-    var captured = new HashMap<String, LiteralCommandNode<CommandSourceStack>>();
-    var registrar = mock(Commands.class);
-
-    doAnswer(
-            invocation -> {
-              LiteralCommandNode<CommandSourceStack> node = invocation.getArgument(0);
-              captured.put(node.getName(), node);
-              return Set.of(node.getName());
-            })
-        .when(registrar)
-        .register(any(), eq("Open the world travel menu or travel straight to a world."));
-
-    fixture.hub.register(
-        com.shepherdjerred.thestorm.core.commands.CatalogCommands.load(getClass().getClassLoader())
-            .on(registrar));
+    var captured = registerCommands(fixture.hub);
 
     // Every label is its own command, so each can replace another plugin's command.
     assertThat(captured.keySet())
@@ -123,18 +110,7 @@ final class TravelHubMvTest {
   @Test
   void travelOutOfASealedWorldNamesItsExitWhenItHasOne() throws Exception {
     var fixture = fixture();
-    var captured = new HashMap<String, LiteralCommandNode<CommandSourceStack>>();
-    var registrar = mock(Commands.class);
-    doAnswer(
-            invocation -> {
-              LiteralCommandNode<CommandSourceStack> node = invocation.getArgument(0);
-              captured.put(node.getName(), node);
-              return Set.of(node.getName());
-            })
-        .when(registrar)
-        .register(any(), eq("Travel to another world"), eq(List.of("travel", "worldlist")));
-    fixture.hub.register(registrar);
-    var dispatcher = dispatcher(captured);
+    var dispatcher = dispatcher(registerCommands(fixture.hub));
 
     var creative = mock(World.class);
     when(creative.getName()).thenReturn("creative");
@@ -226,6 +202,22 @@ final class TravelHubMvTest {
     var dialog = mock(Dialog.class);
     var hub = new TravelHub(context, config, flow, dialog);
     return new Fixture(hub, flow, server, commandMap, dialog, sealed, exits);
+  }
+
+  private static Map<String, LiteralCommandNode<CommandSourceStack>> registerCommands(
+      TravelHub hub) {
+    var captured = new HashMap<String, LiteralCommandNode<CommandSourceStack>>();
+    var registrar = mock(Commands.class);
+    doAnswer(
+            invocation -> {
+              LiteralCommandNode<CommandSourceStack> node = invocation.getArgument(0);
+              captured.put(node.getName(), node);
+              return Set.of(node.getName());
+            })
+        .when(registrar)
+        .register(any(), eq("Open the world travel menu or travel straight to a world."));
+    hub.register(CatalogCommands.load(TravelHubMvTest.class.getClassLoader()).on(registrar));
+    return captured;
   }
 
   private static CommandDispatcher<CommandSourceStack> dispatcher(
