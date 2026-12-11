@@ -16,7 +16,10 @@ import {
   type RenovateBundleResult,
   type VerifiedRenovateBundle,
 } from "./bundle.ts";
-import { readOptionalBundleEnrichment } from "./bundle-enrichment.ts";
+import {
+  boundedProposalInput,
+  readOptionalBundleEnrichment,
+} from "./bundle-enrichment.ts";
 import { verifiedPinTable } from "./bundle-pins.ts";
 import { isSafeBundlePath } from "./bundle-policy.ts";
 import { withRenovatePublicationCheckout } from "./bundle-publication-checkout.ts";
@@ -24,7 +27,7 @@ import {
   type WithPublicationCheckout,
   publishVerifiedBundle,
   verifyCommittedBundle,
-} from "./dispatch-publisher.ts";
+} from "./dispatch/publisher.ts";
 import {
   candidatesForDispatch,
   createDispatchSave,
@@ -245,19 +248,19 @@ type ReadyDispatch = Extract<
 async function bundleInput(
   { snapshot, candidates, github }: ReadyDispatch,
   deps: DispatchDependencies,
+  transport: "in-process" | "activity",
 ): Promise<RenovateBundleInput> {
   const reservedPaths = (await github?.openWorkPaths()) ?? new Set<string>();
-  const enrichmentByCandidate = await readOptionalBundleEnrichment(
-    snapshot,
-    log,
-    deps.readEnrichment,
-  );
-  return {
+  const input = {
     candidates,
     reservedPaths: [...reservedPaths],
     rankedBaseSha: snapshot.baseSha,
-    enrichmentByCandidate,
   };
+  const readEnrichment = () =>
+    readOptionalBundleEnrichment(snapshot, log, deps.readEnrichment);
+  return transport === "activity"
+    ? await boundedProposalInput(input, readEnrichment)
+    : { ...input, enrichmentByCandidate: await readEnrichment() };
 }
 
 function publicationCallback(
@@ -310,7 +313,7 @@ export async function dispatchRenovateBundle(
   const admission = await admitDispatch(preview, services);
   if (admission.outcome !== "ready") return admission;
   const result = await services.execute(
-    await bundleInput(admission, deps),
+    await bundleInput(admission, deps, "in-process"),
     publicationCallback(
       admission,
       services,
@@ -327,7 +330,7 @@ export async function prepareIsolatedRenovateDispatch(
   const preview = DispatchInputSchema.parse(request).preview === true;
   const admission = await admitDispatch(preview, dispatchServices(deps));
   if (admission.outcome !== "ready") return admission;
-  const input = await bundleInput(admission, deps);
+  const input = await bundleInput(admission, deps, "activity");
   await admission.save();
   return { outcome: "ready" as const, input };
 }

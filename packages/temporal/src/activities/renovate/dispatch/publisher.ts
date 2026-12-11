@@ -6,12 +6,15 @@ import {
 import type {
   RenovateBundlePublication,
   VerifiedRenovateBundle,
-} from "./bundle.ts";
-import type { withRenovatePublicationCheckout } from "./bundle-publication-checkout.ts";
-import { BUNDLE_DIFF_OPTIONS } from "./bundle-verify.ts";
-import { observePullRequest } from "./dispatch-state.ts";
-import { MAIN_BRANCH, type RenovateGitHub } from "./publication.ts";
-import type { DispatchRecord } from "./store.ts";
+} from "#activities/renovate/bundle.ts";
+import type { withRenovatePublicationCheckout } from "#activities/renovate/bundle-publication-checkout.ts";
+import { BUNDLE_DIFF_OPTIONS } from "#activities/renovate/bundle-verify.ts";
+import { observePullRequest } from "#activities/renovate/dispatch-state.ts";
+import {
+  MAIN_BRANCH,
+  type RenovateGitHub,
+} from "#activities/renovate/publication.ts";
+import type { DispatchRecord } from "#activities/renovate/store.ts";
 
 const mainChangedReason =
   "Main changed during verification. The bundle will be reverified.";

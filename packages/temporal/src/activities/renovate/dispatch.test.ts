@@ -451,6 +451,94 @@ describe("Renovate dispatch", () => {
   });
 });
 
+describe("Renovate dispatch proposal input", () => {
+  test("bounds only the isolated handoff and keeps all candidates and reserved paths", async () => {
+    const high = candidate("alpha", { urgency: "high" });
+    const lower = Array.from({ length: 13 }, (_, index) =>
+      candidate(`candidate-${String(index).padStart(2, "0")}`),
+    );
+    const last = candidate("omega", { urgency: "low" });
+    const { deps, github } = fixture([last, ...lower, high]);
+    const reservedPaths = [
+      "packages/open-pr/package.json",
+      "packages/open-pr/bun.lock",
+    ];
+    vi.spyOn(github, "openWorkPaths").mockResolvedValue(new Set(reservedPaths));
+    const small = { packageName: last.name, state: "complete" } as const;
+    const enrichment = {
+      [high.id]: [
+        { packageName: "é".repeat(70_000), state: "complete" } as const,
+      ],
+      [last.id]: [small],
+    };
+    const readEnrichment = vi.fn(() => Promise.resolve(enrichment));
+    const candidates = [high, ...lower, last];
+
+    await expect(
+      prepareIsolatedRenovateDispatch({}, { ...deps, readEnrichment }),
+    ).resolves.toEqual({
+      outcome: "ready",
+      input: {
+        candidates,
+        reservedPaths,
+        rankedBaseSha: MAIN,
+        enrichmentByCandidate: { [last.id]: [small] },
+      },
+    });
+    expect(deps.openPr).not.toHaveBeenCalled();
+    const execute = executor();
+    await dispatchRenovateBundle(
+      { preview: true },
+      { ...deps, execute, readEnrichment },
+    );
+    expect(execute.mock.calls[0]?.[0]).toEqual({
+      candidates,
+      reservedPaths: [],
+      rankedBaseSha: MAIN,
+      enrichmentByCandidate: enrichment,
+    });
+  });
+
+  test("continues isolated preview when release-note storage fails", async () => {
+    const update = candidate("alpha");
+    const { deps } = fixture([update]);
+    const readEnrichment = vi.fn().mockRejectedValue(new Error("S3 timeout"));
+    await expect(
+      prepareIsolatedRenovateDispatch(
+        { preview: true },
+        { ...deps, readEnrichment },
+      ),
+    ).resolves.toEqual({
+      outcome: "ready",
+      input: {
+        candidates: [update],
+        reservedPaths: [],
+        rankedBaseSha: MAIN,
+        enrichmentByCandidate: {},
+      },
+    });
+    expect(deps.github).not.toHaveBeenCalled();
+  });
+
+  test("fails before reading evidence when required reserved paths exhaust the Temporal budget", async () => {
+    const { deps, github } = fixture([candidate("alpha")]);
+    const directory = "nested-namespace/".repeat(60);
+    const reservedPaths = new Set(
+      Array.from(
+        { length: 2100 },
+        (_, index) => `packages/${String(index)}/${directory}package.json`,
+      ),
+    );
+    vi.spyOn(github, "openWorkPaths").mockResolvedValue(reservedPaths);
+    const readEnrichment = vi.fn();
+    await expect(
+      prepareIsolatedRenovateDispatch({}, { ...deps, readEnrichment }),
+    ).rejects.toThrow("Temporal payload budget");
+    expect(readEnrichment).not.toHaveBeenCalled();
+    expect(deps.openPr).not.toHaveBeenCalled();
+  });
+});
+
 describe("Isolated Renovate dispatch", () => {
   test("keeps preview read-only and omits the patch from its result", async () => {
     const update = candidate("alpha");
