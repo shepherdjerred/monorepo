@@ -1,0 +1,26 @@
+commands:
+  - name: friend
+    aliases: [friends]
+    category: social
+    page: friends
+    audience: player
+    summary: "Add friends, answer requests, and change friend settings."
+    usage:
+      - syntax: "/friend [list]"
+        does: "List your friends and see who is online."
+      - syntax: "/friend add <player>"
+        does: "Send a friend request, or accept one this player already sent you."
+      - syntax: "/friend accept <player>"
+        does: "Accept a friend request."
+      - syntax: "/friend deny <player>"
+        does: "Turn down a friend request."
+      - syntax: "/friend remove <player>"
+        does: "Remove a friend or take back a request you sent."
+      - syntax: "/friend requests"
+        does: "Show incoming and outgoing requests."
+      - syntax: "/friend settings"
+        does: "Show your friend settings."
+      - syntax: "/friend settings notify <on|off>"
+        does: "Toggle notices when friends come online or go offline. Notices start on."
+      - syntax: "/friend settings tpa <on|off>"
+        does: "Save your preference for a future friend teleport feature. This starts off."

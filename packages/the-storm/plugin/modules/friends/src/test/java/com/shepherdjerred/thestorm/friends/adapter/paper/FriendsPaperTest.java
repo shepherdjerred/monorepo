@@ -34,6 +34,20 @@ final class FriendsPaperTest {
   }
 
   @Test
+  void theFriendsAliasShowsCatalogHelpAndStillListsFriends() {
+    var alice = harness.join("Alice");
+    messages(alice);
+
+    alice.performCommand("friends ?");
+    assertThat(messages(alice))
+        .anyMatch(line -> line.contains("/friend settings notify <on|off>"))
+        .anyMatch(line -> line.contains("https://docs.ts-mc.net/commands/friends/"));
+
+    alice.performCommand("friends");
+    assertThat(messages(alice)).anyMatch(line -> line.contains("You have no friends yet."));
+  }
+
+  @Test
   void aRequestAndItsAcceptMakeFriendsAndTellBoth() {
     var alice = harness.join("Alice");
     var bob = harness.join("Bob");
