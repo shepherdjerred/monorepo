@@ -119,22 +119,25 @@ final class Yggdrasil implements Spell {
                 logs,
                 log.createBlockData(),
                 lasts,
-                saved -> {
-                  if (!saved) {
-                    failed.run();
-                    return;
-                  }
-                  if (!canopy.isEmpty()) {
-                    tools
-                        .blocks()
-                        .placeFoliage(
-                            canopy,
-                            leaves.createBlockData(data -> ((Leaves) data).setPersistent(true)),
-                            lasts,
-                            new TemporaryBlocks.GuardedPlacement(caster::isOnline, placed -> {}));
-                  }
-                  commit.run();
-                });
+                new TemporaryBlocks.GuardedPlacement(
+                    () -> Aim.mayPlace(tools, caster, logs),
+                    saved -> {
+                      if (!saved) {
+                        failed.run();
+                        return;
+                      }
+                      if (!canopy.isEmpty()) {
+                        tools
+                            .blocks()
+                            .placeFoliage(
+                                canopy,
+                                leaves.createBlockData(data -> ((Leaves) data).setPersistent(true)),
+                                lasts,
+                                new TemporaryBlocks.GuardedPlacement(
+                                    () -> Aim.mayPlace(tools, caster, canopy), placed -> {}));
+                      }
+                      commit.run();
+                    }));
       }
 
       @Override

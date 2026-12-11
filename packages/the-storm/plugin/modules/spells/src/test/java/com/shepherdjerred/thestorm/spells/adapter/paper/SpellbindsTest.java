@@ -11,11 +11,14 @@ import java.util.Set;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.WeatherType;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Snowball;
 import org.bukkit.entity.Zombie;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
@@ -272,5 +275,25 @@ final class SpellbindsTest {
         .callEvent(new EntitiesLoadEvent(arrow.getLocation().getChunk(), List.<Entity>of(arrow)));
 
     assertFlying(arrow);
+  }
+
+  @Test
+  void aHeldProjectileFliesOnWhenItsCasterDies() {
+    var arrow = arrow(other, -12);
+    assertThat(binds.projectiles().hold(caster, arrow, HELD)).isTrue();
+    harness
+        .server
+        .getPluginManager()
+        .callEvent(
+            new PlayerDeathEvent(
+                caster,
+                DamageSource.builder(DamageType.GENERIC).build(),
+                List.of(),
+                0,
+                Component.empty(),
+                true));
+
+    assertFlying(arrow);
+    assertThat(binds.projectiles().holds(arrow)).isFalse();
   }
 }

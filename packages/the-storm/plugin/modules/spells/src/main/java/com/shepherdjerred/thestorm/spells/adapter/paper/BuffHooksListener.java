@@ -3,12 +3,15 @@ package com.shepherdjerred.thestorm.spells.adapter.paper;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
 import com.shepherdjerred.thestorm.spells.domain.lasting.Buffs;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityShootBowEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
@@ -51,6 +54,25 @@ final class BuffHooksListener implements Listener {
     if (immune || harmless) {
       event.setCancelled(true);
     }
+  }
+
+  @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+  void onShoot(EntityShootBowEvent event) {
+    if (cannotAttack(event.getEntity())) {
+      event.setCancelled(true);
+    }
+  }
+
+  @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+  void onLaunch(ProjectileLaunchEvent event) {
+    if (event.getEntity().getShooter() instanceof Entity shooter && cannotAttack(shooter)) {
+      event.setCancelled(true);
+    }
+  }
+
+  private boolean cannotAttack(Entity shooter) {
+    return !parts.sealed().isSealed(shooter.getWorld())
+        && buffs().harmless(shooter.getUniqueId(), parts.time().instant());
   }
 
   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

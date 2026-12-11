@@ -130,7 +130,8 @@ final class Avalanche implements Spell {
               trap.allowed(),
               snow.createBlockData(),
               Duration.ofSeconds(settings.trapSeconds()),
-              new TemporaryBlocks.GuardedPlacement(() -> true, placed -> {}));
+              new TemporaryBlocks.GuardedPlacement(
+                  () -> Aim.mayPlace(tools, caster, trap.allowed()), placed -> {}));
     }
   }
 

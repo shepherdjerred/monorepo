@@ -88,6 +88,20 @@ final class Aim {
         : Result.ok(screened.allowed());
   }
 
+  /** A delayed construction may apply only while the caster may still build its footprint. */
+  static boolean mayPlace(Toolbox tools, Player caster, List<Block> footprint) {
+    return caster.isOnline()
+        && !caster.isDead()
+        && !tools.sealed().isSealed(caster.getWorld())
+        && footprint.stream()
+            .allMatch(block ->
+                block.getWorld().equals(caster.getWorld())
+                    && tools
+                        .guard()
+                        .denial(caster, ProtectedAction.BUILD, block.getLocation())
+                        .isEmpty());
+  }
+
   /** The world's blocks at {@code positions}. */
   static List<Block> blocks(World world, List<BlockPos> positions) {
     return positions.stream().map(pos -> world.getBlockAt(pos.x(), pos.y(), pos.z())).toList();

@@ -51,6 +51,8 @@ final class TimeStop implements Spell {
     var feet = Magic.at(caster);
     var projectiles =
         feet.getWorld().getNearbyEntitiesByType(Projectile.class, feet, radius).stream()
+            .filter(projectile -> projectile.getLocation().distanceSquared(feet) <= radius * radius)
+            .filter(projectile -> tools.binds().projectiles().canHold(caster, projectile))
             .limit(MAX_PROJECTILES)
             .toList();
     if (screened.allowed().isEmpty() && projectiles.isEmpty()) {

@@ -14,6 +14,7 @@ import com.shepherdjerred.thestorm.spells.app.SpellScrolls;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
 import com.shepherdjerred.thestorm.spells.domain.Waypoint;
 import com.shepherdjerred.thestorm.spells.domain.cast.CastMode;
+import com.shepherdjerred.thestorm.spells.domain.cast.CooldownKey;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellSettings;
 import com.shepherdjerred.thestorm.tracks.app.Track;
 import java.time.Duration;
@@ -31,6 +32,7 @@ import org.bukkit.Material;
 import org.bukkit.block.data.Ageable;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Snowball;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -305,6 +307,53 @@ final class SpellGuardTest {
     assertThat(wentOff[0])
         .as("%s went off (refused: %s)", kind, heard(scene.caster()))
         .isEqualTo(!REFUSED_IN_THE_SCENE.containsKey(kind));
+  }
+
+  @EnumSource(
+      value = SpellKind.class,
+      names = {"INFERNO", "YGGDRASIL"})
+  @ParameterizedTest
+  void delayedConstructionRefundsWhenBuildAccessWasRevoked(SpellKind kind) {
+    var scene = scene(CLAIM);
+    var before = blocks(CLAIM);
+    harness.protection.residents.add(scene.caster().getUniqueId());
+    store.gate = new CompletableFuture<>();
+    assertThat(cast(scene, kind)).isTrue();
+    assertThat(harness.recordedChanges).isEmpty();
+
+    harness.protection.residents.remove(scene.caster().getUniqueId());
+    store.gate.complete(true);
+
+    assertThat(blocks(CLAIM)).isEqualTo(before);
+    assertThat(harness.recordedChanges).isEmpty();
+    assertThat(store.rows).isEmpty();
+    assertThat(
+            state
+                .cooldowns()
+                .remaining(
+                    new CooldownKey(scene.caster().getUniqueId(), kind.id()),
+                    harness.clock.instant()))
+        .isZero();
+  }
+
+  @Test
+  void colossusRefusesWhenItsGrowingBodyWouldIntersectAnAdjacentWall() {
+    var scene = scene(WILDERNESS);
+    var feet = scene.caster().getLocation().getBlock();
+    feet.getRelative(0, 0, 1).setType(Material.STONE);
+
+    assertThat(cast(scene, SpellKind.COLOSSUS)).isFalse();
+  }
+
+  @Test
+  void timeStopRefusesWhenOnlyTheCastersOwnShotCanBeSeen() {
+    var scene = scene(CLAIM);
+    var caster = scene.caster();
+    var projectile = world.spawn(caster.getEyeLocation(), Snowball.class);
+    projectile.setShooter(caster);
+
+    assertThat(cast(scene, SpellKind.TIMESTOP)).isFalse();
+    assertThat(projectile.hasGravity()).isTrue();
   }
 
   @EnumSource(SpellKind.class)

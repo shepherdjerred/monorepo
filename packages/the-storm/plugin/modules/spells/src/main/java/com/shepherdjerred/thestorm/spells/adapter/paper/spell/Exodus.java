@@ -6,7 +6,6 @@ import com.shepherdjerred.thestorm.spells.adapter.paper.Waypoints;
 import com.shepherdjerred.thestorm.spells.domain.Refusal;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellSettings;
-import java.util.ArrayList;
 import java.util.List;
 import org.bukkit.Location;
 import org.bukkit.entity.LivingEntity;
@@ -21,9 +20,6 @@ import org.bukkit.event.player.PlayerTeleportEvent;
  * leaves; the caster's own teleport decides the cast, and allies follow once it has gone.
  */
 final class Exodus implements Spell {
-
-  /** One traveller and where they land. */
-  private record Passage(LivingEntity traveller, Location destination) {}
 
   private final SpellSettings.Exodus settings;
   private final Toolbox tools;
@@ -57,27 +53,13 @@ final class Exodus implements Spell {
     }
     return tools
         .teleports()
-        .arrival(caster, wanted, settings.searchRadius())
-        .map(destination -> exodus(caster, destination, allies(caster, wanted)));
+        .sizedArrival(caster, caster, wanted, settings.searchRadius())
+        .map(destination ->
+            exodus(caster, wanted, destination, tools.allies().around(caster, settings.radius())));
   }
 
-  /** Every ally but the caster with the spot they may land on; allies with none stay behind. */
-  private List<Passage> allies(Player caster, Location wanted) {
-    var passages = new ArrayList<Passage>();
-    for (var ally : tools.allies().around(caster, settings.radius())) {
-      if (ally.equals(caster)) {
-        continue;
-      }
-      var entrant = ally instanceof Player player ? player : caster;
-      if (tools.teleports().arrival(entrant, wanted, settings.searchRadius())
-          instanceof Result.Ok<Location, CastProblem>(var destination)) {
-        passages.add(new Passage(ally, destination));
-      }
-    }
-    return passages;
-  }
-
-  private Effect exodus(Player caster, Location destination, List<Passage> allies) {
+  private Effect exodus(
+      Player caster, Location wanted, Location destination, List<LivingEntity> allies) {
     var from = Magic.at(caster);
     return new Effect() {
       @Override
@@ -87,7 +69,8 @@ final class Exodus implements Spell {
           failed.run();
           return;
         }
-        if (Teleports.teleport(caster, destination)) {
+        if (tools.teleports().canArrive(caster, caster, destination)
+            && Teleports.teleport(caster, destination)) {
           commit.run();
         } else {
           failed.run();
@@ -98,18 +81,29 @@ final class Exodus implements Spell {
       public void apply() {
         tools.fx().cast(kind(), from);
         tools.fx().ring(kind(), from, settings.radius());
-        for (var passage : allies) {
-          var traveller = passage.traveller();
-          var leaving = traveller.getLocation();
-          if (traveller.isValid()
-              && !traveller.isDead()
-              && carry(traveller, passage.destination())) {
-            tools.fx().burst(kind(), leaving.add(0, 1, 0), 20, 0.4);
-          }
+        for (var traveller : allies) {
+          bringAlly(caster, traveller, from, wanted);
         }
         tools.fx().cast(kind(), destination);
       }
     };
+  }
+
+  private void bringAlly(Player caster, LivingEntity traveller, Location origin, Location wanted) {
+    var leaving = traveller.getLocation();
+    if (traveller.equals(caster)
+        || !leaving.getWorld().equals(origin.getWorld())
+        || leaving.distanceSquared(origin) > settings.radius() * settings.radius()
+        || !tools.allies().includes(caster, traveller)
+        || tools.sealed().isSealed(wanted)) {
+      return;
+    }
+    var entrant = traveller instanceof Player player ? player : caster;
+    if (tools.teleports().sizedArrival(entrant, traveller, wanted, settings.searchRadius())
+            instanceof Result.Ok<Location, CastProblem>(var arrival)
+        && carry(traveller, arrival)) {
+      tools.fx().burst(kind(), leaving.add(0, 1, 0), 20, 0.4);
+    }
   }
 
   private static boolean carry(LivingEntity traveller, Location destination) {

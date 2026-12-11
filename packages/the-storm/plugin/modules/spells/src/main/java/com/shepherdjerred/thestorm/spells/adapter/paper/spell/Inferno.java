@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.spells.adapter.paper.Auras;
 import com.shepherdjerred.thestorm.spells.adapter.paper.Harm;
 import com.shepherdjerred.thestorm.spells.adapter.paper.PaperNames;
 import com.shepherdjerred.thestorm.spells.adapter.paper.Targets;
+import com.shepherdjerred.thestorm.spells.adapter.paper.TemporaryBlocks;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellSettings;
 import com.shepherdjerred.thestorm.spells.domain.geometry.Rings;
@@ -69,7 +70,9 @@ final class Inferno implements Spell {
                 blocks,
                 material.createBlockData(),
                 lasts,
-                saved -> (saved ? commit : failed).run());
+                new TemporaryBlocks.GuardedPlacement(
+                    () -> Aim.mayPlace(tools, caster, blocks),
+                    saved -> (saved ? commit : failed).run()));
       }
 
       @Override

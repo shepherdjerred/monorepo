@@ -10,13 +10,19 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Snowball;
 import org.bukkit.entity.Zombie;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityShootBowEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffectType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -118,6 +124,41 @@ final class BuffHooksListenerTest {
     assertThat(bob.getHealth()).isEqualTo(20.0);
 
     assertThat(listener.settled()).isTrue();
+  }
+
+  @Test
+  void aFrozenPlayerCannotLaunchNewProjectilesAndOlderShotsStillLand() {
+    var projectile = world.spawn(alice.getLocation(), Snowball.class);
+    projectile.setShooter(alice);
+    var beforeFreeze = new ProjectileLaunchEvent(projectile);
+    harness.server.getPluginManager().callEvent(beforeFreeze);
+    assertThat(beforeFreeze.isCancelled()).isFalse();
+
+    grant(alice, bob.getUniqueId(), "stasis", new Buffs.Hook.Harmless());
+    var attempted = world.spawn(alice.getLocation(), Snowball.class);
+    attempted.setShooter(alice);
+    var launch = new ProjectileLaunchEvent(attempted);
+    var releaseBow =
+        new EntityShootBowEvent(
+            alice,
+            ItemStack.of(Material.BOW),
+            ItemStack.of(Material.ARROW),
+            attempted,
+            EquipmentSlot.HAND,
+            1,
+            true);
+    harness.server.getPluginManager().callEvent(launch);
+    harness.server.getPluginManager().callEvent(releaseBow);
+
+    assertThat(launch.isCancelled()).isTrue();
+    assertThat(releaseBow.isCancelled()).isTrue();
+    var oldShot =
+        DamageSource.builder(DamageType.ARROW)
+            .withCausingEntity(alice)
+            .withDirectEntity(projectile)
+            .build();
+    assertThat(bob.simulateDamage(2, oldShot).isCancelled()).isFalse();
+    assertThat(bob.getHealth()).isEqualTo(18);
   }
 
   @Test

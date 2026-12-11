@@ -16,6 +16,7 @@ import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.event.world.EntitiesUnloadEvent;
@@ -50,7 +51,7 @@ public final class HeldProjectiles implements Listener {
    * (changing nothing) when it may not be held.
    */
   public boolean hold(Player caster, Projectile projectile, Duration lasts) {
-    if (!holdable(caster, projectile)) {
+    if (!canHold(caster, projectile)) {
       return false;
     }
     var flight =
@@ -79,7 +80,8 @@ public final class HeldProjectiles implements Listener {
     return suspensions.holds(projectile.getUniqueId());
   }
 
-  private boolean holdable(Player caster, Projectile projectile) {
+  /** Whether a projectile can be suspended as part of this cast. */
+  public boolean canHold(Player caster, Projectile projectile) {
     if (!projectile.isValid()
         || !projectile.isPersistent()
         || projectile instanceof FishHook
@@ -172,6 +174,11 @@ public final class HeldProjectiles implements Listener {
   @EventHandler(priority = EventPriority.MONITOR)
   void onQuit(PlayerQuitEvent event) {
     suspensions.releaseCaster(event.getPlayer().getUniqueId()).forEach(this::release);
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR)
+  void onDeath(PlayerDeathEvent event) {
+    suspensions.releaseCaster(event.getEntity().getUniqueId()).forEach(this::release);
   }
 
   private static Vec3 vec(Vector vector) {

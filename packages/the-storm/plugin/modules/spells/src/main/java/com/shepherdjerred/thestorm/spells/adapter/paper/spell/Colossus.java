@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.spells.adapter.paper.spell;
 
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.spells.adapter.paper.AttributeTimers;
+import com.shepherdjerred.thestorm.spells.adapter.paper.Teleports;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
 import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellSettings;
@@ -10,6 +11,7 @@ import java.util.List;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Player;
+import org.bukkit.util.BoundingBox;
 
 /**
  * Colossus (V): the caster grows to a giant for a while: bigger, reaching further and hitting
@@ -20,6 +22,8 @@ final class Colossus implements Spell {
 
   /** A standing player's height, in blocks, before scaling. */
   private static final double BODY_HEIGHT = 1.8;
+
+  private static final double HALF_BODY_WIDTH = 0.3;
 
   private final SpellSettings.Colossus settings;
   private final Toolbox tools;
@@ -73,13 +77,17 @@ final class Colossus implements Spell {
 
   /** True when nothing solid stands where the grown caster's body would be. */
   private boolean roomToGrow(Player caster) {
-    var feet = Magic.at(caster).getBlock();
-    var height = (int) Math.ceil(BODY_HEIGHT * settings.scale());
-    for (var up = 0; up < height; up++) {
-      if (!feet.getRelative(0, up, 0).isPassable()) {
-        return false;
-      }
-    }
-    return true;
+    var feet = Magic.at(caster);
+    var scale = settings.scale();
+    var reach = HALF_BODY_WIDTH * scale;
+    var body =
+        new BoundingBox(
+            feet.getX() - reach,
+            feet.getY(),
+            feet.getZ() - reach,
+            feet.getX() + reach,
+            feet.getY() + BODY_HEIGHT * scale,
+            feet.getZ() + reach);
+    return Teleports.clearBody(feet.getWorld(), body);
   }
 }

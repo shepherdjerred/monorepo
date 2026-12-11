@@ -1,10 +1,13 @@
 package com.shepherdjerred.thestorm.spells.adapter.paper;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.util.Objects.requireNonNull;
 
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,6 +27,7 @@ import org.bukkit.event.entity.EntityRegainHealthEvent;
 import org.bukkit.util.BoundingBox;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
+import org.bukkit.util.VoxelShape;
 import org.jspecify.annotations.Nullable;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.attribute.AttributeInstanceMock;
@@ -234,6 +238,23 @@ final class SightWorld extends WorldMock {
     public boolean isPassable() {
       return !getType().isSolid();
     }
+
+    @Override
+    public VoxelShape getCollisionShape() {
+      var boxes =
+          isPassable() ? List.<BoundingBox>of() : List.of(new BoundingBox(0, 0, 0, 1, 1, 1));
+      return new VoxelShape() {
+        @Override
+        public Collection<BoundingBox> getBoundingBoxes() {
+          return boxes;
+        }
+
+        @Override
+        public boolean overlaps(BoundingBox body) {
+          return boxes.stream().anyMatch(box -> box.overlaps(body));
+        }
+      };
+    }
   }
 
   /** A player who aims, sees and heals through {@link SightWorld}. */
@@ -272,6 +293,20 @@ final class SightWorld extends WorldMock {
     @Override
     public boolean hasLineOfSight(Entity other) {
       return sees(this, other);
+    }
+
+    @Override
+    public BoundingBox getBoundingBox() {
+      var feet = getLocation();
+      var scale = requireNonNull(attributes.get(Attribute.SCALE)).getValue();
+      var extent = HALF_WIDTH * scale;
+      return new BoundingBox(
+          feet.getX() - extent,
+          feet.getY(),
+          feet.getZ() - extent,
+          feet.getX() + extent,
+          feet.getY() + HEIGHT * scale,
+          feet.getZ() + extent);
     }
 
     @Override
