@@ -8,6 +8,8 @@ import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
+import com.shepherdjerred.thestorm.core.players.KnownPlayer;
+import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.schedule.PaperScheduler;
 import com.shepherdjerred.thestorm.creative.adapter.bundle.BundledTemplate;
 import com.shepherdjerred.thestorm.creative.adapter.export.SchematicFiles;
@@ -28,6 +30,7 @@ import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -53,6 +56,9 @@ public class CreativeClaimCommandsPlugin extends JavaPlugin {
 
   /** The next save fails and the player must stay where they are. */
   static boolean failSave;
+
+  /** Last-known names the player directory answers with; ids missing here have never joined. */
+  static final Map<UUID, String> KNOWN = new java.util.concurrent.ConcurrentHashMap<>();
 
   /** Catalog rows for one test. Read once when the plugin enables, then cleared. */
   static List<RecoveredPlot> catalog = List.of();
@@ -98,6 +104,8 @@ public class CreativeClaimCommandsPlugin extends JavaPlugin {
     claims = book;
     var reviews = new ReviewBook();
     reviews.replace(List.of(), List.of());
+    var services = new Services();
+    services.provide(PlayerDirectory.class, new MemoryDirectory());
     var plots =
         new CreativePlots(
             new CreativePlots.Parts(
@@ -107,7 +115,7 @@ public class CreativeClaimCommandsPlugin extends JavaPlugin {
                     new PaperScheduler(this),
                     new DirectComputePool(),
                     database,
-                    new Services(),
+                    services,
                     directory,
                     InstantSource.system(),
                     RandomGenerator.getDefault(),
@@ -138,6 +146,25 @@ public class CreativeClaimCommandsPlugin extends JavaPlugin {
     claims = null;
     if (database != null) {
       database.close();
+    }
+  }
+
+  private static final class MemoryDirectory implements PlayerDirectory {
+
+    @Override
+    public CompletableFuture<Optional<KnownPlayer>> byName(String name) {
+      return CompletableFuture.completedFuture(
+          KNOWN.entrySet().stream()
+              .filter(entry -> entry.getValue().equalsIgnoreCase(name))
+              .findFirst()
+              .map(entry -> new KnownPlayer(entry.getKey(), entry.getValue(), Instant.EPOCH)));
+    }
+
+    @Override
+    public CompletableFuture<Optional<KnownPlayer>> byId(UUID uuid) {
+      return CompletableFuture.completedFuture(
+          Optional.ofNullable(KNOWN.get(uuid))
+              .map(name -> new KnownPlayer(uuid, name, Instant.EPOCH)));
     }
   }
 

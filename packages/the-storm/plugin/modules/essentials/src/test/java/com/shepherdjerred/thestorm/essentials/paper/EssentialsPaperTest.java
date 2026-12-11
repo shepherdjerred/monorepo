@@ -208,6 +208,35 @@ final class EssentialsPaperTest {
     harness.until(() -> !log(absent).isEmpty());
   }
 
+  @Test
+  void theBanListNamesOfflinePlayersAndNeverShowsAnId() {
+    harness = PaperHarness.start(directory, new FakeWallets());
+    var moderator = harness.server.addPlayer("Moderator");
+    moderator.setOp(true);
+    var known = UUID.fromString("00000000-0000-0000-0000-0000000000aa");
+    var stranger = UUID.fromString("00000000-0000-0000-0000-0000000000bb");
+    harness.players.recordJoin(known, "Griefer", java.time.Instant.EPOCH).join();
+    var console = harness.server.getConsoleSender();
+    harness.server.dispatchCommand(console, "ban " + known + " griefing");
+    harness.server.dispatchCommand(console, "ban " + stranger + " spam");
+    harness.until(() -> !log(known).isEmpty() && !log(stranger).isEmpty());
+    messages(moderator);
+
+    moderator.performCommand("banlist");
+
+    var observed = new ArrayList<String>();
+    harness.until(() -> {
+      observed.addAll(messages(moderator));
+      return observed.stream()
+          .anyMatch(m -> m.contains("Unknown player (permanent") && m.contains("spam"));
+    });
+    assertThat(observed).anyMatch(m -> m.contains("Griefer (permanent") && m.contains("griefing"));
+    assertThat(observed)
+        .anyMatch(m -> m.contains("Unknown player (permanent") && m.contains("spam"));
+    assertThat(observed)
+        .noneMatch(m -> m.contains(known.toString()) || m.contains(stranger.toString()));
+  }
+
   /** Wallets whose ledger is down: every transfer fails. */
   static final class BrokenWallets extends FakeWallets {
     final AtomicInteger attempts = new AtomicInteger();

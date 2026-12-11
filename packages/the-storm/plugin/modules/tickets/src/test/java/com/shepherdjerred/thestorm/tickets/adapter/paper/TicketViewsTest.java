@@ -2,12 +2,14 @@ package com.shepherdjerred.thestorm.tickets.adapter.paper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.tickets.app.TicketService;
 import com.shepherdjerred.thestorm.tickets.domain.Ticket;
 import com.shepherdjerred.thestorm.tickets.domain.TicketCategory;
 import com.shepherdjerred.thestorm.tickets.domain.TicketComment;
 import com.shepherdjerred.thestorm.tickets.domain.TicketLocation;
 import com.shepherdjerred.thestorm.tickets.domain.TicketPriority;
 import com.shepherdjerred.thestorm.tickets.domain.TicketStatus;
+import com.shepherdjerred.thestorm.tickets.domain.Triage;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -81,5 +83,25 @@ final class TicketViewsTest {
     var shown = text(TicketViews.detail(ticket(), comments, names(), true));
 
     assertThat(shown).contains("staff note");
+  }
+
+  @Test
+  void olderAgentTextIsRedactedWhenRendered() {
+    var worked =
+        ticket()
+            .withTriage(
+                new Triage(
+                    TicketPriority.URGENT, List.of(), "Evidence: " + ALICE, "Looking into it", AT),
+                AT);
+    var comments =
+        List.of(
+            new TicketComment(1, ALICE, false, "A player typed " + BOB, AT),
+            new TicketComment(2, TicketService.SYSTEM_REPORTER, false, "Checked " + ALICE, AT));
+
+    var shown = text(TicketViews.detail(worked, comments, names(), true));
+
+    assertThat(shown)
+        .contains("Evidence: Unknown player", "Checked Unknown player", "A player typed " + BOB)
+        .doesNotContain(ALICE.toString());
   }
 }

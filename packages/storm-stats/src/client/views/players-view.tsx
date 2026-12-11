@@ -388,7 +388,7 @@ function PlayersFilterBar({
 function activeFilterLabels(query: PlayersRouteQuery): readonly string[] {
   const labels: string[] = [];
   if (query.q.length > 0) {
-    labels.push(`Name or UUID “${query.q}”`);
+    labels.push("Player search");
   }
   if (query.group !== "all") {
     labels.push(`Activity group: ${activityGroupLabel(query.group)}`);

@@ -1,9 +1,11 @@
 package com.shepherdjerred.thestorm.discord.app;
 
+import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.economy.app.CurrencyId;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.economy.app.PlayerLeaderboard;
+import com.shepherdjerred.thestorm.economy.app.RankedPlayer;
 import com.shepherdjerred.thestorm.towns.app.TownRead;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -18,6 +20,7 @@ public final class DiscordReadCommands {
   private final MoneyFormatter formatter;
   private final TownRead towns;
   private final Scheduler scheduler;
+  private final PlayerNames names;
   private final DiscordRelay relay;
   private final Logger logger;
 
@@ -26,13 +29,15 @@ public final class DiscordReadCommands {
       PlayerLeaderboard leaderboard,
       MoneyFormatter formatter,
       TownRead towns,
-      Scheduler scheduler) {}
+      Scheduler scheduler,
+      PlayerNames names) {}
 
   public DiscordReadCommands(Ports ports, DiscordRelay relay, Logger logger) {
     this.leaderboard = ports.leaderboard();
     this.formatter = ports.formatter();
     this.towns = ports.towns();
     this.scheduler = ports.scheduler();
+    this.names = ports.names();
     this.relay = relay;
     this.logger = logger;
   }
@@ -46,6 +51,7 @@ public final class DiscordReadCommands {
     var _ =
         leaderboard
             .leaderboard(CurrencyId.CRYSTALS, PAGE_SIZE)
+            .thenCompose(ranked -> RankedPlayer.named(ranked, names))
             .whenComplete((ranked, failure) -> {
               if (relay.isStopping()) {
                 reply.accept(relay.stopMessage());

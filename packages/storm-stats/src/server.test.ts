@@ -242,6 +242,13 @@ describe("multi-port Bun.serve lifecycle & SPA serving", () => {
         "<title>some-player · Player Stats | The Storm</title>",
       );
 
+      const playerIdRes = await fetch(
+        `${pubBase}/player/57040000-0000-4000-8000-000000000002`,
+      );
+      expect(await playerIdRes.text()).toContain(
+        "<title>Unknown player · Player Stats | The Storm</title>",
+      );
+
       const markupNameRes = await fetch(`${pubBase}/player/%3Cb%3E%26co`);
       expect(await markupNameRes.text()).toContain(
         "<title>&lt;b&gt;&amp;co · Player Stats | The Storm</title>",

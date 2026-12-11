@@ -13,6 +13,7 @@ import type {
   RenderSettings,
   ViewMode,
 } from "#src/engine/bluemap-contract.ts";
+import { resolvePlayerName } from "#src/engine/player-name.ts";
 
 const INTERNAL_MARKER_SETS = new Set(["bm-popup-set"]);
 
@@ -184,7 +185,7 @@ function readOnlinePlayer(
 ): OnlinePlayer {
   const data = marker.data;
   const uuid = data?.playerUuid ?? marker.playerUuid ?? marker.id ?? key;
-  const name = data?.name ?? marker.name ?? marker.label ?? uuid;
+  const name = resolvePlayerName([data?.name, marker.name, marker.label], uuid);
   const foreign = data?.foreign ?? marker.foreign ?? false;
   const defaultHead = `./maps/${encodeURIComponent(mapSegment)}/assets/playerheads/${encodeURIComponent(uuid)}.png`;
   return {
@@ -249,9 +250,10 @@ export function readFollowedPlayer(app: BlueMapApp): {
     return { uuid: null, name: null };
   }
   const data = followed.data;
+  const uuid = data?.playerUuid ?? followed.playerUuid ?? followed.id ?? null;
   return {
-    uuid: data?.playerUuid ?? followed.playerUuid ?? followed.id ?? null,
-    name: data?.name ?? followed.name ?? followed.label ?? null,
+    uuid,
+    name: resolvePlayerName([data?.name, followed.name, followed.label], uuid),
   };
 }
 

@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.tickets.adapter.paper;
 
 import static java.time.format.DateTimeFormatter.ofPattern;
 
+import com.shepherdjerred.thestorm.tickets.app.TicketSnapshots;
 import com.shepherdjerred.thestorm.tickets.domain.Ticket;
 import com.shepherdjerred.thestorm.tickets.domain.TicketComment;
 import java.time.ZoneOffset;
@@ -78,7 +79,11 @@ final class TicketViews {
           .triage()
           .ifPresent(triage ->
               lines.add(
-                  Component.text("Triage [" + triage.priority().id() + "]: " + triage.evidence())));
+                  Component.text(
+                      "Triage ["
+                          + triage.priority().id()
+                          + "]: "
+                          + TicketSnapshots.from(triage).evidence())));
     }
     for (var comment : comments) {
       if (comment.staffOnly() && !staff) {
@@ -89,7 +94,7 @@ final class TicketViews {
               names.apply(comment.author())
                   + (comment.staffOnly() ? " (staff)" : "")
                   + ": "
-                  + comment.body()));
+                  + TicketSnapshots.from(comment).body()));
     }
     return Component.join(JoinConfiguration.newlines(), lines);
   }

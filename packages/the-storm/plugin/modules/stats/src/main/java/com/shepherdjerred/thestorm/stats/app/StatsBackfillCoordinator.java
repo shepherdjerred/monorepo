@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.stats.app;
 
+import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.creative.app.CreativeStatsRead;
 import com.shepherdjerred.thestorm.mechanics.app.StargateStatsRead;
 import com.shepherdjerred.thestorm.rwf.app.store.RwfAnalyticsRead;
@@ -597,12 +598,13 @@ public final class StatsBackfillCoordinator {
     return Map.copyOf(map);
   }
 
+  /** The recorded name, else {@link PlayerNames#UNKNOWN}: the stats site never shows an id. */
   private static String resolveName(UUID uuid, Map<UUID, String> names) {
     var known = names.get(uuid);
     if (known != null && !known.isBlank()) {
       return CombatClassifier.boundName(known);
     }
-    return "Player-" + uuid.toString().substring(0, 8);
+    return PlayerNames.UNKNOWN;
   }
 
   private static String sha256(String input) {

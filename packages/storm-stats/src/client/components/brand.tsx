@@ -12,7 +12,14 @@ import {
   formatDecimal,
   formatPlatform,
 } from "@shepherdjerred/storm-stats/client/format.ts";
-import { playerProfilePath } from "@shepherdjerred/storm-stats/client/router.ts";
+import {
+  playerProfilePath,
+  playerProfilePathFor,
+} from "@shepherdjerred/storm-stats/client/router.ts";
+import {
+  displayPlayerName,
+  knownPlayerName,
+} from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { SpaLink } from "./spa-link.tsx";
@@ -80,16 +87,6 @@ export function PlayerAvatar({
   );
 }
 
-function distinctNickname(
-  nickname: string | null | undefined,
-  name: string,
-): string | null {
-  if (nickname === null || nickname === undefined || nickname === name) {
-    return null;
-  }
-  return nickname.length > 0 ? nickname : null;
-}
-
 export function PlayerIdentityLink({
   uuid,
   name,
@@ -104,12 +101,21 @@ export function PlayerIdentityLink({
   readonly online?: boolean | undefined;
 }) {
   const seed = uuid ?? name;
-  const shownNickname = distinctNickname(nickname, name);
-  return (
-    <SpaLink href={playerProfilePath(name)} className="player-chip">
+  const shownName = displayPlayerName(name, uuid);
+  const knownNickname = knownPlayerName(nickname, uuid);
+  const shownNickname = knownNickname === shownName ? null : knownNickname;
+  let href: string | null = null;
+  if (uuid !== null && uuid !== undefined) {
+    href = playerProfilePathFor(name, uuid);
+  } else {
+    const known = knownPlayerName(name);
+    href = known === null ? null : playerProfilePath(known);
+  }
+  const content = (
+    <>
       <PlayerAvatar seed={seed} skinHash={skinHash} />
       <span>
-        <span>{name}</span>
+        <span>{shownName}</span>
         {shownNickname === null ? null : (
           <span className="panel-subtitle"> ({shownNickname})</span>
         )}
@@ -117,6 +123,13 @@ export function PlayerIdentityLink({
       {online === true ? (
         <span className="pill pill-regular">Online</span>
       ) : null}
+    </>
+  );
+  return href === null ? (
+    <span className="player-chip">{content}</span>
+  ) : (
+    <SpaLink href={href} className="player-chip">
+      {content}
     </SpaLink>
   );
 }

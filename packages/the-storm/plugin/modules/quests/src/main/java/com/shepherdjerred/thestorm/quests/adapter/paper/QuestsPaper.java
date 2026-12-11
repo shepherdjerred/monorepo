@@ -2,6 +2,8 @@ package com.shepherdjerred.thestorm.quests.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
+import com.shepherdjerred.thestorm.core.players.Nicknames;
+import com.shepherdjerred.thestorm.core.players.PaperPlayerNames;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
@@ -97,7 +99,11 @@ public final class QuestsPaper {
                       .interaction(
                           player.getUniqueId(), ProductAnalytics.Action.QUEST_JOURNAL_OPENED);
                 },
-                ports.players(),
+                new PaperPlayerNames(
+                    context.plugin().getServer(),
+                    ports.players(),
+                    () -> context.services().find(Nicknames.class),
+                    context.scheduler().mainThread()),
                 context.scheduler().mainThread(),
                 context.logger(),
                 config.mainWorld()));

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.agent.app;
 
+import com.shepherdjerred.thestorm.core.players.PlayerIdText;
 import java.util.Optional;
 
 /**
@@ -34,5 +35,7 @@ public record ClassifyVerdict(
     if (costMicros < 0) {
       throw new IllegalArgumentException("costMicros must not be negative");
     }
+    label = PlayerIdText.redact(label);
+    reasoning = PlayerIdText.redact(reasoning);
   }
 }

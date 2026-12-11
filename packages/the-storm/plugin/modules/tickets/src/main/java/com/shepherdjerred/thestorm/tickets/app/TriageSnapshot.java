@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.tickets.app;
 
+import com.shepherdjerred.thestorm.core.players.PlayerIdText;
 import java.time.Instant;
 import java.util.List;
 
@@ -13,4 +14,9 @@ import java.util.List;
  * @param at when the triage ran
  */
 public record TriageSnapshot(
-    String priorityId, List<Long> duplicateIds, String evidence, String draftReply, Instant at) {}
+    String priorityId, List<Long> duplicateIds, String evidence, String draftReply, Instant at) {
+  public TriageSnapshot {
+    evidence = PlayerIdText.redact(evidence);
+    draftReply = PlayerIdText.redact(draftReply);
+  }
+}

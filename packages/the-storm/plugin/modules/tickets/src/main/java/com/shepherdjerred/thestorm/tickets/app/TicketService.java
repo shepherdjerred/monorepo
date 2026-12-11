@@ -35,6 +35,9 @@ public final class TicketService {
   public static final UUID SYSTEM_REPORTER =
       UUID.nameUUIDFromBytes("thestorm:agent".getBytes(StandardCharsets.UTF_8));
 
+  /** How {@link #SYSTEM_REPORTER} reads on every surface; it is the server, not a player. */
+  public static final String SYSTEM_REPORTER_NAME = "The Storm";
+
   /** The longest agent comment or resolution note kept; callers clip longer text. */
   public static final int MAX_AGENT_COMMENT = TicketComment.MAX_BODY_LENGTH;
 

@@ -34,6 +34,7 @@ final class CreativePlayerTest {
     server.addSimpleWorld("creative");
     CreativeClaimCommandsPlugin.directory = directory;
     CreativeClaimCommandsPlugin.failSave = false;
+    CreativeClaimCommandsPlugin.KNOWN.clear();
     MockBukkit.loadWith(
         CreativeClaimCommandsPlugin.class,
         new PluginDescriptionFile("TheStorm", "test", CreativeClaimCommandsPlugin.class.getName()));
@@ -120,8 +121,34 @@ final class CreativePlayerTest {
     assertThat(settle(owner)).noneMatch(line -> line.contains("A quiet dock"));
   }
 
+  @Test
+  void infoNamesAnOfflineOwnerAndNeverShowsTheirId() {
+    var owner = playerAt(6, 80, 6);
+    assertThat(owner.performCommand("creative claim")).isTrue();
+    settle(owner);
+    var ownerId = owner.getUniqueId();
+    owner.disconnect();
+    var visitor = playerAt("Visitor", 6, 80, 6);
+
+    CreativeClaimCommandsPlugin.KNOWN.put(ownerId, "Builder");
+    assertThat(visitor.performCommand("creative info")).isTrue();
+    var known = settle(visitor);
+    assertThat(known).anyMatch(line -> line.contains("1;1 owner Builder"));
+    assertThat(known).noneMatch(line -> line.contains(ownerId.toString()));
+
+    CreativeClaimCommandsPlugin.KNOWN.clear();
+    assertThat(visitor.performCommand("creative info")).isTrue();
+    var unknown = settle(visitor);
+    assertThat(unknown).anyMatch(line -> line.contains("1;1 owner Unknown player"));
+    assertThat(unknown).noneMatch(line -> line.contains(ownerId.toString()));
+  }
+
   private PlayerMock playerAt(double x, double y, double z) {
-    var player = server.addPlayer("Owner");
+    return playerAt("Owner", x, y, z);
+  }
+
+  private PlayerMock playerAt(String name, double x, double y, double z) {
+    var player = server.addPlayer(name);
     var world = server.getWorld("creative");
     assertThat(world).isNotNull();
     assertThat(player.teleport(new Location(world, x, y, z))).isTrue();

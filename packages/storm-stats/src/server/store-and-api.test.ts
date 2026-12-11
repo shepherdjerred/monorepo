@@ -28,6 +28,7 @@ import {
   StaffPlayerOverlayResponseSchema,
   StaffQueryResponseSchema,
 } from "@shepherdjerred/storm-stats/shared/staff-contract.ts";
+import { UNKNOWN_PLAYER_NAME } from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import { seedDemoData } from "@shepherdjerred/storm-stats/seed-demo.ts";
 import { createIngestApp, createPublicApp, createStaffApp } from "./app.ts";
 import { StormStatsStore } from "./store.ts";
@@ -1383,6 +1384,71 @@ test("hygiene: skips v2-UUID Citizens NPC ingest, purges legacy NPC rows on open
     expect(
       staffBounces.byCategory.find((c) => c.category === "config_drop")?.count,
     ).toBe(1);
+  } finally {
+    store.close();
+  }
+});
+
+test("a nameless combat event keeps a player's name and names a new player Unknown player", async () => {
+  const store = StormStatsStore.open(":memory:");
+  try {
+    const namedUuid = "5a5a5a5a-5a5a-4000-8000-000000000001";
+    const namelessUuid = "5a5a5a5a-5a5a-4000-8000-000000000002";
+    store.ingestBatch({
+      schemaVersion: 3,
+      batchId: "5b5b5b5b-5b5b-4000-8000-000000000001",
+      serverName: "The Storm",
+      sentAt: "2026-11-22T12:05:00Z",
+      events: [
+        {
+          type: "session_started",
+          eventId: "5c5c5c5c-5c5c-4000-8000-000000000001",
+          occurredAt: "2026-11-22T12:00:00Z",
+          sessionId: "5d5d5d5d-5d5d-4000-8000-000000000001",
+          playerUuid: namedUuid,
+          playerName: "Chrono",
+          firstSeenAt: "2026-11-22T12:00:00Z",
+          platform: "java",
+          clientVersion: "26.3",
+          clientBrand: "vanilla",
+          joinAddress: "ts-mc.net",
+          countryCode: null,
+          countryName: null,
+        },
+        {
+          type: "combat_event",
+          eventId: "5c5c5c5c-5c5c-4000-8000-000000000002",
+          occurredAt: "2026-11-22T12:01:00Z",
+          sessionId: null,
+          combatKind: "pvp",
+          killerUuid: namelessUuid,
+          killerName: null,
+          victimUuid: namedUuid,
+          victimName: null,
+          mobType: null,
+          weapon: "IRON_SWORD",
+          world: "frontier",
+          mobLevel: null,
+        },
+      ],
+      playerSnapshots: [],
+      serverSnapshot: null,
+      domainSnapshots: null,
+    });
+    const publicApp = createPublicApp({
+      store,
+      publicEnabled: async () => true,
+      now: () => FIXED_NOW,
+      skinTextures: createTestSkinTextures(store),
+    });
+    const named = PlayerProfileResponseSchema.parse(
+      await requestJson(publicApp, `/api/v1/players/${namedUuid}`),
+    );
+    expect(named.player.name).toBe("Chrono");
+    const nameless = PlayerProfileResponseSchema.parse(
+      await requestJson(publicApp, `/api/v1/players/${namelessUuid}`),
+    );
+    expect(nameless.player.name).toBe(UNKNOWN_PLAYER_NAME);
   } finally {
     store.close();
   }

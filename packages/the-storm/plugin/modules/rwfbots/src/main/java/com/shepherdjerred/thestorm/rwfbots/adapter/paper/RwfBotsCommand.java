@@ -4,6 +4,7 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
+import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.rwfbots.app.Governor;
 import com.shepherdjerred.thestorm.rwfbots.app.LoadTelemetry;
@@ -277,7 +278,7 @@ public final class RwfBotsCommand {
                     String.format(
                         Locale.ROOT,
                         "  %s holds %s (%s) at %.0f %.0f %.0f, lane %d",
-                        names.getOrDefault(held.getKey(), held.getKey().toString()),
+                        holderName(held.getKey(), names),
                         slot.key(),
                         slot.role().name().toLowerCase(Locale.ROOT),
                         slot.pos().x(),
@@ -291,6 +292,26 @@ public final class RwfBotsCommand {
       info(sender, "drawing slots (rings) and routes (trails) for 10 s");
     }
     return OK;
+  }
+
+  /**
+   * The bot's personality name, else the name of the entity the session maps {@code id} to. Never
+   * an id: a combatant nothing can name reads as {@link PlayerNames#UNKNOWN}.
+   */
+  private String holderName(CombatantId id, Map<CombatantId, String> names) {
+    var known = names.get(id);
+    if (known != null) {
+      return known;
+    }
+    return roster
+        .session()
+        .flatMap(session -> session.ids().uuid(id))
+        .flatMap(uuid ->
+            roster
+                .bot(uuid)
+                .map(BotBody::name)
+                .or(() -> roster.anyEntity(uuid).map(Player::getName)))
+        .orElse(PlayerNames.UNKNOWN);
   }
 
   private int bot(Audience to, String name) {

@@ -2,14 +2,21 @@ package com.shepherdjerred.thestorm.towns.adapter.paper;
 
 import static com.mojang.brigadier.arguments.StringArgumentType.getString;
 import static com.mojang.brigadier.arguments.StringArgumentType.word;
+import static java.util.Objects.requireNonNull;
+import static java.util.stream.Collectors.toUnmodifiableSet;
 
 import com.mojang.brigadier.Command;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
+import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.towns.app.PlotRentals;
+import com.shepherdjerred.thestorm.towns.domain.parcel.Lease;
+import com.shepherdjerred.thestorm.towns.domain.parcel.ParcelDefinition;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
@@ -22,6 +29,7 @@ final class PlotCommands {
   private final PlotRentals rentals;
   private final PackedShops packed;
   private final PlotResetting resetting;
+  private final PlayerNames names;
   private final LinkedHashMap<UUID, String> operations = new LinkedHashMap<>();
 
   PlotCommands(PlotParts parts, PlotRentals rentals, PackedShops packed, PlotResetting resetting) {
@@ -29,6 +37,7 @@ final class PlotCommands {
     this.rentals = rentals;
     this.packed = packed;
     this.resetting = resetting;
+    this.names = PlayerNames.from(parts.context());
   }
 
   void register(CommandRegistrar commands) {
@@ -125,32 +134,63 @@ final class PlotCommands {
   }
 
   private int list(CommandSender sender) {
-    for (var def : parts.parcels().definitions()) {
-      var lease = parts.parcels().lease(def.id());
-      var owners =
-          lease
-              .map(value -> value.owner().toString())
-              .orElseGet(() -> def.owners().isEmpty() ? "unowned" : def.owners().toString());
+    var plots =
+        parts.parcels().definitions().stream()
+            .map(def -> new ListedPlot(def, parts.parcels().lease(def.id())))
+            .toList();
+    var owners =
+        plots.stream().flatMap(plot -> plot.owners().stream()).collect(toUnmodifiableSet());
+    var _ =
+        names
+            .displayNames(owners)
+            .whenCompleteAsync(
+                (found, failure) -> {
+                  if (failure != null) {
+                    failed(sender, failure);
+                    return;
+                  }
+                  for (var plot : plots) {
+                    var ownerNames =
+                        plot.owners().stream()
+                            .map(id -> requireNonNull(found.get(id)))
+                            .sorted()
+                            .toList();
+                    showPlot(
+                        sender,
+                        plot,
+                        ownerNames.isEmpty() ? "unowned" : String.join(", ", ownerNames));
+                  }
+                },
+                parts.context().scheduler().mainThread());
+    return Command.SINGLE_SUCCESS;
+  }
+
+  private record ListedPlot(ParcelDefinition definition, Optional<Lease> lease) {
+    Set<UUID> owners() {
+      return lease.map(value -> Set.of(value.owner())).orElseGet(definition::owners);
+    }
+  }
+
+  private static void showPlot(CommandSender sender, ListedPlot plot, String owners) {
+    var def = plot.definition();
+    sender.sendMessage(
+        Notices.info(
+            Notices.PROTECTION,
+            def.id() + " — " + def.name() + " (" + def.kind() + "): " + owners));
+    sender.sendMessage(Notices.info(Notices.PROTECTION, "Bounds: " + def.area()));
+    sender.sendMessage(Notices.info(Notices.PROTECTION, def.provenance()));
+    if (def.weeklyRent() > 0) {
       sender.sendMessage(
           Notices.info(
               Notices.PROTECTION,
-              def.id() + " — " + def.name() + " (" + def.kind() + "): " + owners));
-      sender.sendMessage(Notices.info(Notices.PROTECTION, "Bounds: " + def.area()));
-      sender.sendMessage(Notices.info(Notices.PROTECTION, def.provenance()));
-      if (def.weeklyRent() > 0) {
-        sender.sendMessage(
-            Notices.info(
-                Notices.PROTECTION,
-                "Rent: "
-                    + def.weeklyRent()
-                    + " CR/week, manual renewal. "
-                    + lease
-                        .map(value ->
-                            "Paid through " + value.paidThrough() + "; seven-day grace follows.")
-                        .orElseGet(() -> "Use /plot rent " + def.id() + ".")));
-      }
+              "Rent: "
+                  + def.weeklyRent()
+                  + " CR/week, manual renewal. "
+                  + plot.lease()
+                      .map(value ->
+                          "Paid through " + value.paidThrough() + "; seven-day grace follows.")
+                      .orElseGet(() -> "Use /plot rent " + def.id() + ".")));
     }
-    return Command.SINGLE_SUCCESS;
   }
 
   private int pay(Player player, String id, boolean renew) {

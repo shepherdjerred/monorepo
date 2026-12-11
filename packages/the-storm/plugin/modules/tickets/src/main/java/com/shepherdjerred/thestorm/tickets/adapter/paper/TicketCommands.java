@@ -7,8 +7,7 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
-import com.shepherdjerred.thestorm.core.players.KnownPlayer;
-import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
+import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.tickets.app.TicketConfig;
 import com.shepherdjerred.thestorm.tickets.app.TicketService;
@@ -26,11 +25,9 @@ import com.shepherdjerred.thestorm.tickets.domain.TicketStatus;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -53,12 +50,12 @@ public final class TicketCommands {
   private static final String FILTER = "filter";
 
   private final TicketService tickets;
-  private final PlayerDirectory players;
+  private final PlayerNames players;
   private final TicketConfig config;
   private final TicketRuntime runtime;
 
   public TicketCommands(
-      TicketService tickets, PlayerDirectory players, TicketConfig config, TicketRuntime runtime) {
+      TicketService tickets, PlayerNames players, TicketConfig config, TicketRuntime runtime) {
     this.tickets = tickets;
     this.players = players;
     this.config = config;
@@ -364,23 +361,8 @@ public final class TicketCommands {
   }
 
   private CompletableFuture<Function<UUID, String>> names(Set<UUID> ids) {
-    CompletableFuture<Map<UUID, String>> resolved =
-        CompletableFuture.completedFuture(new HashMap<>());
-    for (var id : ids) {
-      CompletableFuture<String> lookup =
-          players
-              .byId(id)
-              .thenApply(found -> found.map(KnownPlayer::lastName).orElseGet(() -> shortId(id)));
-      resolved =
-          resolved.thenCombine(
-              lookup,
-              (map, name) -> {
-                map.put(id, name);
-                return map;
-              });
-    }
-    return resolved.thenApply(
-        map -> (Function<UUID, String>) id -> map.getOrDefault(id, shortId(id)));
+    var people = ids.stream().filter(id -> !TicketNames.isSystem(id)).toList();
+    return players.accountNames(people).thenApply(TicketNames::of);
   }
 
   private void tellReporter(Ticket ticket, String message) {
@@ -406,10 +388,6 @@ public final class TicketCommands {
       return Optional.of(player.getUniqueId());
     }
     return Optional.empty();
-  }
-
-  private static String shortId(UUID id) {
-    return id.toString().substring(0, 8);
   }
 
   private CompletableFuture<Suggestions> suggestActions(

@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.plugin.PluginDescriptionFile;
@@ -329,6 +330,41 @@ final class EconomyCommandsTest {
     assertThat(lines)
         .contains(
             "[Wallet]: Most crystals:", "[Wallet]: #1 Bob 600 CR", "[Wallet]: #2 Alice 400 CR");
+  }
+
+  @Test
+  void baltopNamesAccountsTheLedgerNeverSawAndNeverShowsAnId() throws Exception {
+    var alice = join("Alice");
+    var ghost = UUID.randomUUID();
+    var stranger = UUID.randomUUID();
+    plugin.players().recordJoin(ghost, "Ghost", Instant.EPOCH).get(10, TimeUnit.SECONDS);
+    var wallets = plugin.services.require(Wallets.class);
+    grant(wallets, ghost, 900);
+    grant(wallets, stranger, 700);
+
+    assertThat(server.dispatchCommand(alice, "baltop")).isTrue();
+
+    var lines = awaitLine(alice, "#3");
+    assertThat(lines)
+        .contains(
+            "[Wallet]: #1 Ghost 900 CR",
+            "[Wallet]: #2 Unknown player 700 CR",
+            "[Wallet]: #3 Alice 500 CR");
+    assertThat(lines)
+        .noneMatch(line -> line.contains(ghost.toString()) || line.contains(stranger.toString()));
+  }
+
+  private static void grant(Wallets wallets, UUID player, long amount) throws Exception {
+    assertThat(
+            wallets
+                .transfer(
+                    new AccountId.Server(),
+                    new AccountId.Player(player),
+                    Money.crystals(amount),
+                    "test grant")
+                .get(10, TimeUnit.SECONDS)
+                .isOk())
+        .isTrue();
   }
 
   @Test

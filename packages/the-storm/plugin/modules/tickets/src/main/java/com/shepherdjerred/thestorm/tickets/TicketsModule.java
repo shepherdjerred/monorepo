@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.tickets;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
+import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
 import com.shepherdjerred.thestorm.tickets.adapter.db.JooqTicketStore;
 import com.shepherdjerred.thestorm.tickets.adapter.discord.TicketDiscordCommand;
@@ -46,7 +47,7 @@ public final class TicketsModule implements StormModule {
     posts(context, players).ifPresent(service::addListener);
     var runtime =
         new TicketRuntime(context.plugin().getServer(), context.scheduler(), context.logger());
-    var commands = new TicketCommands(service, players, config, runtime);
+    var commands = new TicketCommands(service, PlayerNames.from(context), config, runtime);
     context.services().provide(TicketService.class, service);
     context
         .services()

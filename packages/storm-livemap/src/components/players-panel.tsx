@@ -5,6 +5,7 @@ import type {
   OnlinePlayer,
   RememberedIdentity,
 } from "#src/engine/bluemap-contract.ts";
+import { UNKNOWN_PLAYER_NAME } from "#src/engine/player-name.ts";
 import { getStormWorldMeta } from "#src/worlds/storm-worlds.ts";
 
 export type PlayersPanelProps = {
@@ -72,11 +73,13 @@ export function PlayersPanel({
         <div className="lm-empty-note">No players online right now.</div>
       ) : (
         players.map((player) => {
+          const named = player.name !== UNKNOWN_PLAYER_NAME;
           const isMe =
             detectedPlayerUuid === player.uuid ||
             rememberedIdentity?.uuid === player.uuid ||
-            rememberedIdentity?.name.toLowerCase() ===
-              player.name.toLowerCase();
+            (named &&
+              rememberedIdentity?.name.toLowerCase() ===
+                player.name.toLowerCase());
           const isFollowing = followingPlayerUuid === player.uuid;
           const worldId = player.mapId ?? activeMapId;
           const worldLabel =
@@ -102,7 +105,7 @@ export function PlayersPanel({
                 </div>
               </div>
               <div className="lm-row-actions">
-                {isMe ? null : (
+                {isMe || !named ? null : (
                   <button
                     type="button"
                     className="lm-mini-btn"
@@ -134,7 +137,7 @@ export function PlayersPanel({
                 </button>
                 <a
                   className="lm-mini-btn"
-                  href={`https://stats.ts-mc.net/players/${encodeURIComponent(player.uuid)}`}
+                  href={`https://stats.ts-mc.net/player/${encodeURIComponent(player.uuid)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={`View ${player.name} on Storm Stats`}
