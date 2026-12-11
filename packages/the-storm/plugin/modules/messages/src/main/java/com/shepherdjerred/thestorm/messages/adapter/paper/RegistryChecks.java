@@ -40,7 +40,7 @@ public final class RegistryChecks {
             .sorted()
             .toList();
     if (!unknown.isEmpty()) {
-      throw new IllegalStateException("messages.yml names unknown mob types " + unknown);
+      throw new IllegalStateException("death catalog names unknown mob types " + unknown);
     }
   }
 }

@@ -1,0 +1,727 @@
+# Mob attacks, including specific combinations of attacker and killing blow.
+pools:
+  "mob.any":
+    plain:
+      - "{killer} killed {player}."
+      - "{player} fell to {killer}."
+      - "{player} couldn't fend off {killer}."
+      - "{killer} dealt the final blow to {player}."
+      - "{player} lost a fight with {killer}."
+      - "{player} was ravaged by {killer}"
+      - "{player} died after encountering a fierce {killer}"
+      - "{player} was killed by {killer}"
+      - "{player} was slain during an attack by {killer}."
+    playful:
+      - "{killer} got the better of {player}."
+      - "{player} made a poor impression on {killer}."
+      - "{player}'s field guide needs a new entry for {killer}."
+      - "{killer} has concluded the encounter with {player}."
+      - "It was a horrible death for {player} - ravaged by {killer}"
+      - "Dinner time for {killer}. Cooked pork for the main course, {player} for dessert"
+      - "{player} went off into the woods alone and shall never return. Until they respawn"
+      - "We have unconfirmed reports that {killer} attacked {player}."
+      - "Dear {player}, good luck finding your stuff. - {killer}"
+    throwback:
+      - "The nature walk was going very nicely until {killer} took a personal interest in {player}. Refund requests are open at spawn."
+      - "While hunting, {player} was unaware that {killer} was hunting them. Rest in pieces"
+      - "Look {player}, I'm sorry I killed you. I just wanted a friend. No one likes me. - Your Best Buddy, {killer}"
+
+  "mob.skeleton":
+    plain:
+      - "{player} fell to a skeleton."
+      - "A skeleton brought down {player}."
+      - "{killer} put an end to {player}."
+    playful:
+      - "{player} lost to a pile of loose bones."
+      - "{killer} rattled {player} for the last time."
+      - "{player} met a skeleton with a surprisingly steady hand."
+      - "All bones and no nerves. Tough opponent, {player}."
+    throwback:
+      - "For somebody with no muscles, {killer} put in a fine performance. {player} would like a ruling from the anatomy department."
+
+  "mob.skeleton.arrow":
+    plain:
+      - "A skeleton shot {player}."
+      - "{player} died to a skeleton's arrow."
+      - "{player} couldn't escape the skeleton's shot."
+      - "{killer} hit {player} with a fatal arrow."
+    playful:
+      - "{player} was the target dummy today."
+      - "{player} heard the bowstring one tick too late."
+      - "The skeleton lined up {player}. The arrow did the rest."
+      - "That's one for the skeleton archery club, {player}."
+      - "The arrow had {player} written all over it."
+    throwback:
+      - "We reviewed the shot, {player}. The skeleton's form was excellent. Your part as the target was unfortunately quite convincing too."
+      - "{killer} didn't even need eyes to line that one up. {player} has requested that nobody mention this again."
+
+  "mob.stray":
+    plain:
+      - "{player} fell to a stray."
+      - "A stray killed {player}."
+      - "{killer} finished off {player} in combat."
+    playful:
+      - "{player} met the cold shoulder of the skeleton family."
+      - "The stray was dressed for the occasion. {player} was laid out for it."
+      - "{player} got a frosty reception from {killer}."
+    throwback:
+      - "The stray's ragged cloak does look rather sad, {player}. Evidently that was not an invitation to offer it a warm hug."
+
+  "mob.stray.arrow":
+    plain:
+      - "{player} was shot by a stray."
+      - "A stray's arrow brought {player} down."
+      - "{killer} struck {player} with an arrow."
+      - "{player} died under the stray's bow."
+    playful:
+      - "{player} drew the short straw at the stray shoot."
+      - "{killer} sent {player} a chilly little postcard."
+      - "{player} got the sharp end of a cold snap."
+    throwback:
+      - "A stray is the perfect target for sympathy, {player}. The fact that you were the actual target complicated things considerably."
+
+  "mob.bogged":
+    plain:
+      - "{player} was killed by a bogged."
+      - "{player} fell in combat with a bogged."
+    playful:
+      - "{player} found the bones under the mushrooms."
+      - "{killer} filed {player} under compost."
+      - "{player} met a mushroom picker’s worst customer."
+    throwback:
+      - "{player} was trying to decide whether {killer} belonged in the field guide under fungi or undead. File this one under obituaries."
+
+  "mob.bogged.arrow":
+    plain:
+      - "A bogged shot {player}."
+      - "{player} fell to a bogged's arrow."
+      - "The shot from {killer} killed {player}."
+    playful:
+      - "{player} learned what grows at the sharp end of the swamp."
+      - "{player} couldn't dodge the bogged's swamp delivery."
+      - "The mushrooms on {killer} were just a distraction, {player}."
+    throwback:
+      - "{killer} would like its arrow back, {player}. The mushrooms can stay. It's very particular about what counts as renewable."
+
+  "mob.zombie":
+    plain:
+      - "{player} was slain by a zombie."
+      - "A zombie took {player} down."
+      - "{killer} caught up with {player}."
+      - "{player} didn't survive the zombie attack."
+    playful:
+      - "{player} lost to somebody already dead."
+      - "{player} let a zombie get within hugging distance."
+      - "{player}'s zombie impression just got much better."
+      - "{killer} had its arms out for {player}."
+      - "{player} was the brains of this operation."
+    throwback:
+      - "The zombie has been practicing that same walk for years, {player}. It's a little embarrassing that it still works this well."
+      - "{player} watched {killer} shuffle closer and closer. There really was an entire film genre devoted to what happens next."
+      - "Having not seen the plethora of zombie movies, {player} was amazingly unaware of how to escape"
+      - "Poor {player} - that zombie only wanted a hug! That's why his arms were stretched out"
+
+  "mob.zombie_villager":
+    plain:
+      - "{player} was killed by a zombie villager."
+      - "{killer} struck {player} down in a zombie villager attack."
+      - "An infected villager claimed {player}."
+      - "{player} died fighting a zombie villager."
+    playful:
+      - "{player} got the wrong kind of village welcome."
+      - "{killer} isn't accepting emeralds today, {player}."
+      - "{player}'s trade offer expired."
+    throwback:
+      - "Good news, {player}. We've identified the profession of the villager who attacked you. At present it's full-time zombie."
+
+  "mob.husk":
+    plain:
+      - "A husk killed {player}."
+      - "{killer} took {player} down with a husk attack."
+      - "{player} didn't survive the husk."
+    playful:
+      - "{player} met the dry-aged variety of zombie."
+      - "{killer} left {player} out to dry."
+      - "{player} underestimated the walking jerky."
+    throwback:
+      - "All that time in the sun had exactly the opposite effect on {killer} that {player} was hoping for."
+
+  "mob.drowned":
+    plain:
+      - "{player} fell to a drowned."
+      - "{player} didn't survive an attack by a drowned."
+      - "{killer} ended {player}'s fight with the drowned."
+    playful:
+      - "{player} met a zombie that took swimming lessons."
+      - "{killer} was already drowned. {player} still lost."
+      - "{player} encountered undead flotsam."
+    throwback:
+      - "{player} had a perfectly sound theory about zombies and deep water. {killer} was delighted to contribute a counterexample."
+
+  "mob.drowned.trident":
+    plain:
+      - "{player} was speared by a drowned's trident."
+      - "{killer} threw a trident into {player}."
+      - "A trident from a drowned struck {player} down."
+      - "{player} took a fatal trident hit from {killer}."
+    playful:
+      - "{player} found three reasons to avoid the drowned."
+      - "{killer} forked over a trident to {player}."
+      - "That was the business end of the trident, {player}."
+      - "The catch of the day was {player}."
+    throwback:
+      - "{player} thought {killer} was surrendering its rare drop. Technically the trident did leave its hand; the rest was a misunderstanding."
+
+  "mob.creeper":
+    plain:
+      - "A creeper blew up {player}."
+      - "{player} was killed in a creeper explosion."
+      - "{killer} detonated beside {player}."
+      - "{player} was caught in a creeper's blast."
+      - "A creeper took {player} with it."
+    playful:
+      - "{player} heard the fuse and stayed for the chorus."
+      - "{killer} hissed a short goodbye to {player}."
+      - "{player} found the world's least cuddly shrub."
+      - "{player} gave the creeper room. It wanted more."
+      - "{player} stood within complimentary demolition range."
+      - "{player} was creeper bombed"
+      - "{player} hugged a creeper"
+      - "Sorry you died {player}, a creeper's gonna creep!"
+      - "{player} was testing a new creeper-proof suit. It didn't work"
+    throwback:
+      - "We're still trying to interview the creeper about {player}. Inconveniently, the only other witness also exploded."
+      - "The last thing {player} heard sounded like a leaky air hose. The maintenance team reports that every hose is accounted for."
+      - "{player} was not involved in any explosion, nor are we able to confirm the existence of the 'creeper'. Move along"
+      - "Due to the laws of physics, the sound of a creeper explosion only reached {player} after they died from it"
+      - "Hell hath no fury like a creeper scorned. We drink to thy untimely end, lord {player}"
+      - "I'm sorry {player}, that's the only birthday gift Creepers know how to give. :("
+
+  "mob.spider":
+    plain:
+      - "A spider killed {player}."
+      - "{player} was brought down by a spider."
+      - "{killer} caught {player} with a spider attack."
+    playful:
+      - "{player} counted the legs and ran out of hearts."
+      - "{player}'s spider problem is now somebody else's."
+      - "Eight feet proved a few too many for {player}."
+      - "{killer} was much bigger up close, {player}."
+    throwback:
+      - "The agreed procedure for spiders was a cup and a sheet of paper. {player} is requesting a bucket and a considerably larger sheet."
+
+  "mob.cave_spider":
+    plain:
+      - "{player} was slain by a cave spider."
+      - "A cave spider brought {player} down."
+    playful:
+      - "{player} underestimated the smaller spider."
+      - "{killer} had eight very persuasive arguments for {player}."
+      - "{player} found the compact model even worse."
+    throwback:
+      - "{player} says the gap was too small for a normal spider. We agree, and unfortunately so did the cave spider."
+
+  "mob.enderman":
+    plain:
+      - "An enderman killed {player}."
+      - "{killer} struck {player} down in close combat."
+      - "{player} was overcome by an enderman."
+    playful:
+      - "{player}'s personal space briefly contained an enderman."
+      - "{player} discovered that long arms have good reach."
+      - "The tall one has requested a moment of silence for {player}."
+      - "{player} blinked. {killer} was closer."
+      - "{player} looked {killer} in the eye. Rookie mistake"
+      - "Somewhere, {killer} is holding a grass block and {player}'s stuff"
+    throwback:
+      - "If anybody sees a tall figure rearranging the scenery near {player}, please allow it to finish. It handles interruptions very poorly."
+
+  "mob.warden":
+    plain:
+      - "{player} fell to a warden's attack."
+      - "A warden struck {player} down."
+      - "{player} didn't survive close contact with the warden."
+    playful:
+      - "{player} heard the heartbeat finish first."
+      - "{killer} took {player}'s complaint under advisement."
+      - "{player} was well within warden reach."
+      - "{player} discovered that whispering doesn't help at this range."
+      - "{player} woke {killer}. It was not a morning person"
+    throwback:
+      - "According to {player}, a warden's sense of hearing is impressive. Those standing any closer tend to notice its arms first."
+      - "{player} tiptoed through the Deep Dark. Not quietly enough"
+
+  "mob.phantom":
+    plain:
+      - "A phantom killed {player}."
+      - "{player} fell to a phantom's attack."
+      - "{killer} swooped down on {player}."
+      - "{player} was struck down by a phantom."
+    playful:
+      - "{player} got a wake-up call from {killer}."
+      - "{killer} flew straight through {player}'s bedtime plans."
+      - "{player}'s sleep debt came with wings."
+      - "{player} got tucked in by air mail."
+      - "{player} was carried off by {killer}. Should have slept"
+      - "Three nights without sleep and {player} is phantom food. Beds exist for a reason"
+    throwback:
+      - "Please join us in a moment of rest for {player}. {killer} would quite like everyone else to remain awake."
+
+  "mob.bee":
+    plain:
+      - "A bee killed {player}."
+      - "{player} died from a bee sting."
+      - "{player} was lost to the sting."
+    playful:
+      - "{player} got the point of beekeeping."
+      - "{player}'s buzz review was unfavorable."
+      - "{killer} left {player} with a pointed note."
+      - "{player} was stung to death. Leave the hives alone"
+      - "{player} took the honey. The bees took everything else"
+    throwback:
+      - "The hive insists that {player} was informed of its visitor policy. The only notice we could find was a buzzing noise."
+
+  "mob.rabbit":
+    plain:
+      - "A rabbit killed {player}."
+      - "{killer} struck {player} down in a rabbit attack."
+    playful:
+      - "{player} met the sharp end of fluffy."
+      - "{player} failed the bunny inspection."
+      - "The rabbit barely came up to {player}'s knees. Apparently that was enough."
+      - "{player} said it was just a harmless little bunny. It was not"
+    throwback:
+      - "Would the individual who described {killer} as adorable please come and explain the adjective to {player}'s next of kin?"
+      - "{player} was slain by the Rabbit of Caerbannog. Should have brought the Holy Hand Grenade"
+
+  "mob.witch":
+    plain:
+      - "{player} fell to a witch."
+      - "A witch defeated {player}."
+      - "{player} didn't survive the encounter with {killer}."
+    playful:
+      - "{player} received a second opinion from the witch."
+      - "{killer}'s bedside manner needs work, {player}."
+      - "{player} made an involuntary house call."
+    throwback:
+      - "{player} should have been suspicious when the witch offered a consultation and did all the cackling before the examination."
+
+  "mob.pillager":
+    plain:
+      - "A pillager killed {player}."
+      - "{player} fell fighting a pillager."
+      - "{killer} overcame {player} in combat."
+    playful:
+      - "{player} failed the pillager's toll inspection."
+      - "The pillager issued {player} a final warning."
+      - "{killer} looked cross. {player} found out how cross."
+    throwback:
+      - "We'd like to reassure {player} that the pillager's application for village security was rejected well before this incident."
+
+  "mob.pillager.arrow":
+    plain:
+      - "A pillager shot {player}."
+      - "{player} was killed by a pillager's bolt."
+      - "{killer} hit {player} with a crossbow shot."
+      - "A bolt from a pillager struck {player} down."
+    playful:
+      - "{player} found the bolt that fit."
+      - "The pillager had one loaded argument for {player}."
+      - "{killer}'s crossbow clicked. {player} didn't."
+    throwback:
+      - "The pillager took an impressively long time to reload. {player} would like everyone to focus on that part of the story."
+
+  "mob.vindicator":
+    plain:
+      - "{player} died fighting a vindicator."
+      - "A vindicator struck {player} down."
+    playful:
+      - "{killer} gave {player} a very definite answer."
+      - "{player} was on the wrong side of vindication."
+      - "Nobody vindicated {player}."
+    throwback:
+      - "{player} would like it entered into the minutes that {killer} was deeply unreasonable, even by illager standards."
+
+  "mob.evoker":
+    plain:
+      - "{player} was killed by an evoker."
+      - "An evoker's attack killed {player}."
+      - "{killer} brought down {player} in an evoker attack."
+    playful:
+      - "{player} attended the evoker's closing act."
+      - "{player} was evoked out of existence."
+      - "{killer} gave {player} the deluxe floor show."
+    throwback:
+      - "{player} asked why the evoker kept waving its arms. There might have been time to run during the demonstration."
+
+  "mob.vex":
+    plain:
+      - "A vex killed {player}."
+      - "{killer} flew in and struck {player} down."
+    playful:
+      - "{player} found the tiny flying sword department."
+      - "{player} was more than a little vexed."
+      - "Walls were a comfort to {player} right up until {killer} arrived."
+    throwback:
+      - "The good news, {player}, is that this vex was absolutely tiny. Most of the available space appears to have gone into the sword."
+
+  "mob.ravager":
+    plain:
+      - "{player} was killed by a ravager."
+      - "A ravager struck {player} down."
+      - "{killer} overwhelmed {player}."
+      - "{player} fell to a ravager's attack."
+    playful:
+      - "{player} stood where a ravager needed to be."
+      - "The ravager voted to move {player}."
+      - "{player} was the small end of a size comparison."
+    throwback:
+      - "{player} would like the bestiary revised. The entry that reads 'large' is technically accurate but somewhat lacking in urgency."
+
+  "mob.blaze":
+    plain:
+      - "A blaze killed {player}."
+      - "{killer} ended {player}'s encounter with a blaze."
+    playful:
+      - "{player} met a chandelier with a grudge."
+      - "{player} got the warmest of welcomes from {killer}."
+      - "Blaze rods are easier to collect after the blaze is done with them, {player}."
+    throwback:
+      - "{player} thought the spinning rods were decorative. The blaze demonstration included an extensive section on practical applications."
+
+  "mob.ghast":
+    plain:
+      - "A ghast killed {player}."
+      - "{player} fell to an attack by a ghast."
+      - "{killer} struck down {player} in a ghast attack."
+    playful:
+      - "The ghast cried. {player} had the better reason."
+      - "{player} sympathized with the ghast a little too closely."
+      - "{killer} sent {player} a tearful farewell."
+    throwback:
+      - "The ghast appears genuinely upset about {player}. If anybody speaks ghast, please explain that another shot won't make things better."
+
+  "mob.magma_cube":
+    plain:
+      - "A magma cube killed {player}."
+      - "{killer} landed a fatal hit on {player}."
+    playful:
+      - "{player} found the spring in hot springs."
+      - "{killer} bounced {player} off the guest list."
+      - "{player} got a warm reception from a series of squares."
+    throwback:
+      - "{player} called {killer} a stack of pancakes. The kitchen denies all involvement and requests the return of its fire blanket."
+
+  "mob.slime":
+    plain:
+      - "A slime killed {player}."
+      - "{player} didn't survive the slime attack."
+      - "{killer} bounced into {player} for the last time."
+    playful:
+      - "{player} lost to a very mobile cube."
+      - "The jelly disagreed with {player}."
+      - "A little give in the corners didn't help {player}."
+    throwback:
+      - "We measured how far the slime could bounce. {player}, who kindly volunteered as the measuring stick, is currently unavailable."
+
+  "mob.silverfish":
+    plain:
+      - "A silverfish killed {player}."
+      - "{killer} brought {player} down with a bite."
+    playful:
+      - "{player} found a bug in the masonry."
+      - "{player} lost a fight to loose change with legs."
+      - "The stonework filed a grievance against {player}."
+    throwback:
+      - "Whoever told {player} that stone bricks were pest-proof has been invited back to the site to conduct a more thorough inspection."
+
+  "mob.endermite":
+    plain:
+      - "An endermite killed {player}."
+      - "{player} fell to an endermite."
+      - "{killer} struck down {player} despite its size."
+    playful:
+      - "{player} never expected to meet the pearl's tenant."
+      - "{killer} is small enough to fit in {player}'s obituary margin."
+      - "{player} lost to the portable edition of the End."
+    throwback:
+      - "The bestiary didn't leave much space for the endermite. {player} would like the editor to reconsider its placement and font size."
+
+  "mob.guardian":
+    plain:
+      - "A guardian killed {player}."
+      - "{player} fell to the guardian's attack."
+    playful:
+      - "{player} got the guardian's undivided attention."
+      - "{killer} had exactly one eye on {player}."
+      - "The monument security system flagged {player}."
+    throwback:
+      - "{killer} is said to have excellent focus. For peer review, the research team got as far as pointing it toward {player}."
+
+  "mob.elder_guardian":
+    plain:
+      - "An elder guardian killed {player}."
+      - "{killer} defeated {player} in the encounter."
+    playful:
+      - "{player} got a meeting with senior management."
+      - "{killer} gave {player} the elder treatment."
+      - "{player} met the monument's resident expert."
+    throwback:
+      - "{player} asked to speak to the guardian in charge. Consider this confirmation that the escalation process works."
+
+  "mob.piglin":
+    plain:
+      - "A piglin killed {player}."
+      - "{killer} brought down {player} in a piglin attack."
+    playful:
+      - "{player}'s deal with {killer} fell through."
+      - "The piglin closed the market on {player}."
+      - "{player} met the business end of bartering."
+    throwback:
+      - "We had planned to ask {killer} what {player} did wrong. The piglin is currently charging an unreasonable amount for interviews."
+
+  "mob.piglin_brute":
+    plain:
+      - "A piglin brute killed {player}."
+      - "{player} didn't survive the brute's attack."
+    playful:
+      - "{player} met the bastion's bouncer."
+      - "{killer} made a brute-force case against {player}."
+      - "The piglin brute showed {player} the exit."
+    throwback:
+      - "The brute did not care to see {player}'s paperwork. To date, its primary qualification for the job appears to be the word 'brute'."
+
+  "mob.zombified_piglin":
+    plain:
+      - "A zombified piglin killed {player}."
+      - "{player} fell to a zombified piglin."
+      - "{killer} struck {player} down in undead combat."
+    playful:
+      - "The zombified piglin was in no mood, {player}."
+      - "{killer} gave {player} a grievance from beyond the grave."
+      - "{player} met the least accommodating undead trader."
+    throwback:
+      - "{player} is reminded that the piglin being dead changes remarkably little about its ability to file a complaint in person."
+
+  "mob.hoglin":
+    plain:
+      - "A hoglin killed {player}."
+      - "{player} was struck down by a hoglin."
+      - "{killer} won its fight with {player}."
+    playful:
+      - "{player} met the tusks before the rest of the hoglin."
+      - "{killer} got the point across to {player}."
+      - "{player} found the bacon aisle heavily guarded."
+    throwback:
+      - "{player} wants the field guide to say how big the tusks are. Unfortunately we can't find anyone to hold the tape measure."
+
+  "mob.zoglin":
+    plain:
+      - "A zoglin killed {player}."
+      - "{killer} ended the fight with {player}."
+    playful:
+      - "The zoglin hasn't mellowed with age, {player}."
+      - "{player} found one hoglin problem that got worse after death."
+      - "{killer} was all tusks and extremely little patience, {player}."
+    throwback:
+      - "The vet was unable to take a pulse on the zoglin. {player} now understands that this is an especially poor test of whether it can still charge."
+
+  "mob.wither_skeleton":
+    plain:
+      - "A wither skeleton killed {player}."
+      - "{killer} struck {player} down in a wither skeleton attack."
+      - "{player} fell in combat with a wither skeleton."
+    playful:
+      - "{player} met a rather taller pile of bones."
+      - "{killer} rattled off the last of {player}'s hearts."
+      - "{player} found more skeleton than anticipated."
+    throwback:
+      - "{player} measured the wither skeleton at well over two blocks. A doorway would have been a much safer way of making that observation."
+
+  "mob.wither":
+    plain:
+      - "The Wither killed {player}."
+      - "{player} fell to the Wither's attack."
+      - "{killer} overcame {player} in battle."
+      - "{player} died to a wither"
+    playful:
+      - "{player} attracted the attention of three heads."
+      - "The Wither reached a unanimous decision about {player}."
+      - "{killer} had eyes to spare for {player}."
+    throwback:
+      - "We couldn't get the three heads to agree on who deserves the credit. What happened to {player} is the one point of consensus."
+
+  "mob.ender_dragon":
+    plain:
+      - "The Ender Dragon killed {player}."
+      - "A dragon attack brought down {player}."
+    playful:
+      - "The dragon concluded {player}'s visit."
+      - "{player} made a small dent in the dragon's schedule."
+      - "{killer} had a clear view of {player} from up there."
+    throwback:
+      - "Visitors keep asking when the Ender Dragon show begins. According to {player}, you really want to know when it ends."
+
+  "mob.shulker":
+    plain:
+      - "A shulker killed {player}."
+      - "{killer} ended {player}'s battle with a shulker."
+    playful:
+      - "{player} should have left the lid closed."
+      - "The box took a personal interest in {player}."
+      - "{killer} was less storage and more trouble, {player}."
+    throwback:
+      - "We advertised a mystery box. {player} discovered that the mystery is why anyone would open a second one."
+
+  "mob.breeze":
+    plain:
+      - "A breeze killed {player}."
+      - "{player} was defeated in combat with a breeze."
+    playful:
+      - "{player} met the trial chamber's ventilation system."
+      - "{killer} breezed through {player}'s defenses."
+      - "{player} drew the short draft."
+    throwback:
+      - "The wind tends to pick up indoors only in unusual circumstances. {player} has volunteered a very specific exception."
+
+  "mob.iron_golem":
+    plain:
+      - "An iron golem killed {player}."
+      - "The golem's blow struck {player} down."
+      - "{killer} overpowered {player} with an iron fist."
+    playful:
+      - "{player} met the neighborhood watch."
+      - "The iron golem put its foot down on the matter of {player}."
+      - "{killer} gave {player} the heavy-handed treatment."
+    throwback:
+      - "{player} is welcome to appeal the decision of village security. For future reference, the big iron fellow also hears the appeals."
+
+  "mob.wolf":
+    plain:
+      - "A wolf killed {player}."
+      - "{killer} brought down {player} with a wolf attack."
+    playful:
+      - "{player} was on the wrong side of the good dog debate."
+      - "{killer} gave {player} a poor sniff test."
+      - "{player} found a set of teeth behind the friendly face."
+    throwback:
+      - "Several residents can be heard insisting that {killer} is usually lovely. {player} is collecting second opinions at spawn."
+
+  "mob.polar_bear":
+    plain:
+      - "A polar bear killed {player}."
+      - "{player} was struck down by a polar bear."
+      - "{killer} overwhelmed {player} with a polar bear attack."
+    playful:
+      - "{player} got the full bear experience."
+      - "The polar bear marked {player} down as a disturbance."
+      - "{killer} had the upper paw on {player}."
+    throwback:
+      - "{player} would like to point out that the polar bear looks much smaller in the illustrations. The illustrator drew it at a safe distance."
+
+  "mob.goat":
+    plain:
+      - "A goat killed {player}."
+      - "{player} was struck down by a goat's charge."
+    playful:
+      - "{player} got the point of the horns."
+      - "{killer} had a head start on {player}."
+      - "{player} was a stationary target for alpine livestock."
+    throwback:
+      - "The goat carried on about its business as if nothing had happened. {player} believes the whole mountain saw that."
+
+  "mob.llama":
+    plain:
+      - "A llama killed {player}."
+      - "{killer} defeated {player} in a llama attack."
+    playful:
+      - "{player} received feedback from the caravan."
+      - "{killer} was less interested in trade than {player} had hoped."
+      - "{player} and the llama had a brief disagreement."
+    throwback:
+      - "The caravan was delayed while we collected a statement from {player}. The llama has provided a sample instead."
+
+  "mob.ghast.fireball":
+    plain:
+      - "{player} was hit by a ghast's fireball."
+      - "{killer} launched the fireball that killed {player}."
+      - "A ghast fireball struck {player} down."
+      - "{player} didn't survive the fireball from {killer}."
+    playful:
+      - "{player} missed the return volley against {killer}."
+      - "{killer} sent {player} a very large ember."
+      - "{player} was in the ghast's line of fire."
+    throwback:
+      - "{player} asked for something to send back to {killer}. The ghast obliged, but the return window turned out to be awfully short."
+
+  "mob.blaze.fireball":
+    plain:
+      - "A blaze fireball brought down {player}."
+      - "{killer} fired the shot that burned through {player}."
+    playful:
+      - "{player} found a gap in the volley. Then another fireball found {player}."
+      - "{killer} made a hot delivery straight to {player}."
+      - "{player} didn't clear the blaze's firing lane."
+    throwback:
+      - "The blaze was kind enough to announce the start of firing practice. {player} is still disputing the decision to hold it in their direction."
+
+  "mob.shulker.mob_projectile":
+    plain:
+      - "A shulker bullet killed {player}."
+      - "{player} was struck by a bullet from {killer}."
+      - "{killer} landed a shulker bullet on {player}."
+    playful:
+      - "{player}'s parcel from {killer} took the scenic route."
+      - "{player} learned what comes out of a box with no hinges."
+      - "The last corner didn't shake that bullet, {player}."
+    throwback:
+      - "The shulker bullet had no obvious reason to follow {player} around. They've asked the End City post office to look up its forwarding address."
+
+  "mob.wither.wither_skull":
+    plain:
+      - "{player} was slain by a skull from the Wither."
+      - "{killer} fired a wither skull that killed {player}."
+      - "A skull launched by the Wither struck {player}."
+    playful:
+      - "{player} found the loose head in {killer}'s attack."
+      - "{killer} put its heads together over {player}."
+      - "The Wither's idea of a headshot was unfortunate for {player}."
+    throwback:
+      - "The log shows a flying head and an extremely surprised {player}. No, the Wither doesn't appear to be running out of either heads or ammunition."
+
+  "mob.breeze.wind_charge":
+    plain:
+      - "A breeze's wind charge killed {player}."
+      - "{player} was struck down by a wind charge from {killer}."
+    playful:
+      - "{player} got swept up in {killer}'s big moment."
+      - "The breeze sent a special gust for {player}."
+      - "{killer} blasted straight through {player}'s windbreaker."
+      - "{player} was blown away by a Breeze. Literally"
+      - "{player} got caught in the wind. The Breeze thinks it's hilarious"
+    throwback:
+      - "{player} asked how the trial chamber stayed so well ventilated. {killer} provided a hands-on demonstration that has been removed from the tour."
+
+  "mob.warden.sonic_boom":
+    plain:
+      - "{killer} killed {player} with a sonic boom."
+      - "{player} was hit by a warden's sonic blast."
+      - "The sonic wave from {killer} brought down {player}."
+      - "{player} didn't survive the warden's sonic attack."
+    playful:
+      - "{killer} gave {player} the loud version."
+      - "{player} felt the warden's answer in every block."
+      - "The sound engineer would like {killer} to ease up on {player}."
+    throwback:
+      - "If you heard what happened to {player}, you're standing about the right distance from {killer}. Any closer and you might have felt it as well."
+
+  "mob.creaking":
+    plain:
+      - "A creaking killed {player}."
+      - "{killer} struck {player} down with a creaking attack."
+    playful:
+      - "{player} heard the timber move."
+      - "{player} got a reminder to keep an eye on the trees."
+      - "{killer} introduced {player} to the ambulatory branch office."
+    throwback:
+      - "The forest officer has received {player}'s report of a tree following them around. Normally this would take quite a bit more explaining."
