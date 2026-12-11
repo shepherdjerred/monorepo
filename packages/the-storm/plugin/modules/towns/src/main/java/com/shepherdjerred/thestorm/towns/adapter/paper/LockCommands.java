@@ -84,8 +84,7 @@ final class LockCommands {
   }
 
   void register(Commands commands) {
-    commands.register(
-        lockCommand(), "Locks the container you look at, or manages its lock", List.of("lwc"));
+    commands.register(lockCommand(), "Locks the container you look at, or manages its lock");
     commands.register(
         Commands.literal("unlock").executes(context -> onTarget(context, this::unlock)).build(),
         "Removes your lock from the container you look at",

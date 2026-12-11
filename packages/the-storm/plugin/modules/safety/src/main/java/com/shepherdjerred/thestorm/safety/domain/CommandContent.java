@@ -195,7 +195,6 @@ public record CommandContent(String surface, String text, boolean screen, boolea
           "abandonclaim",
           "unclaimchunk",
           "lock",
-          "lwc",
           "unlock",
           "cunlock",
           "cprivate",

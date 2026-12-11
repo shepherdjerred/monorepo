@@ -231,8 +231,8 @@ mkdir -p "$fixture/data"
 cp -R "$fixture/$old/." "$fixture/data/"
 cp "$fixture/packages/homelab/src/cdk8s/src/misc/discordsrv-config.yml" \
   "$fixture/data/plugins/DiscordSRV/config.yml"
-# A jar placed by hand, as mcMMO and LWCX were.
-echo hand-placed >"$fixture/data/plugins/LWCX-2.2.9.jar"
+# A retired jar placed by hand, outside the image.
+echo hand-placed >"$fixture/data/plugins/HandPlaced-1.0.jar"
 new_volume
 docker run --rm --user 1000:3000 --group-add 2000 \
   --mount "type=volume,src=$volume,dst=/data,volume-nocopy" \
@@ -241,7 +241,7 @@ docker run --rm --user 1000:3000 --group-add 2000 \
 boot legacy
 
 for stale in plugins/Essentials/spawn.yml plugins/Chunky/tasks/world.properties \
-  plugins/LWCX-2.2.9.jar; do
+  plugins/HandPlaced-1.0.jar; do
   on_volume test ! -e "/data/$stale" || fail "legacy: stale $stale is still there"
 done
 on_volume grep -qxF plugins/Essentials/spawn.yml /data/.the-storm-removed ||
