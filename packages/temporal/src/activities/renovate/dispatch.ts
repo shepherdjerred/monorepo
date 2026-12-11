@@ -70,7 +70,8 @@ const IsolatedDispatchAttemptSchema = z.strictObject({
       patch: z.string().min(1),
       diffSha256: z.string().regex(/^[a-f0-9]{64}$/u),
       changedFiles: uniqueStrings.refine(
-        (files) => files.length > 0 && files.every(isSafeBundlePath),
+        (files) =>
+          files.length > 0 && files.every((file) => isSafeBundlePath(file)),
       ),
       pins: z.string().min(1),
       receipt: RenovateVerificationReceiptSchema,
@@ -269,9 +270,7 @@ function publicationCallback(
   }: ReturnType<typeof dispatchServices>,
   previewReason: string,
 ) {
-  return (
-    bundle: VerifiedRenovateBundle,
-  ): Promise<RenovateBundlePublication> =>
+  return (bundle: VerifiedRenovateBundle): Promise<RenovateBundlePublication> =>
     github === undefined
       ? Promise.resolve({ status: "queued", reason: previewReason })
       : publishVerifiedBundle(
