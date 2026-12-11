@@ -14,6 +14,7 @@ import com.shepherdjerred.thestorm.npcs.domain.content.ContentFile.SkinEntry;
 import com.shepherdjerred.thestorm.npcs.domain.content.ContentFile.SlotEntry;
 import com.shepherdjerred.thestorm.npcs.domain.content.ContentFile.SpotEntry;
 import com.shepherdjerred.thestorm.npcs.domain.geo.ChunkKey;
+import com.shepherdjerred.thestorm.npcs.domain.npc.Mount;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcPose;
 import com.shepherdjerred.thestorm.npcs.domain.npc.Skin;
 import com.shepherdjerred.thestorm.npcs.domain.schedule.Activity;
@@ -40,6 +41,7 @@ final class ContentCompilerTest {
         skin,
         at(0.5, 0.5),
         "standing",
+        "none",
         List.of("trainer"),
         schedule,
         dialogue,
@@ -220,6 +222,7 @@ final class ContentCompilerTest {
             "vanilla:wide/herobrine",
             new SpotEntry("minecraft:the_end", 0, 64, 0, 0, 0),
             "dancing",
+            "dragon:red",
             List.of("trainer", "trainer", "Bad"),
             "missing",
             "missing",
@@ -232,6 +235,7 @@ final class ContentCompilerTest {
                 + Skin.Vanilla.NAMES,
             "npcs/f0.yml at npcs.x.home: world minecraft:the_end is not loaded; loaded worlds: [minecraft:overworld, minecraft:the_nether]",
             "npcs/f0.yml at npcs.x.pose: pose must be one of [standing, sneaking, sleeping, swimming, fall_flying]",
+            "npcs/f0.yml at npcs.x.mount: mount must be none, horse:<color>/<style>/<armor> or boat:<wood>: dragon:red",
             "npcs/f0.yml at npcs.x.roles: role trainer is listed twice",
             "npcs/f0.yml at npcs.x.roles: role Bad: " + Ids.RULE,
             "npcs/f0.yml at npcs.x.schedule: schedule missing is not defined; write none for no schedule",
@@ -390,6 +394,87 @@ final class ContentCompilerTest {
         .isEqualTo(Result.ok(new OptionEffect.RunAction("quests.accept")));
     assertThat(DialogueCompiler.effect("action:").isOk()).isFalse();
     assertThat(DialogueCompiler.effect("Close").isOk()).isFalse();
+  }
+
+  @Test
+  void compilesMountedNpcsAndRejectsInvalidMountCombinations() {
+    var patrol =
+        new ScheduleEntry("none", List.of(new SlotEntry("00:00", "00:00", "patrol home market")));
+    var rider =
+        new NpcEntry(
+            "Outrider",
+            "Patrols",
+            "none",
+            at(0.5, 0.5),
+            "standing",
+            "horse:chestnut/white/iron",
+            List.of("guard"),
+            "patrol",
+            "none",
+            "none");
+    var boater =
+        new NpcEntry(
+            "Ferry",
+            "Rows",
+            "none",
+            at(5.5, 5.5),
+            "standing",
+            "boat:spruce",
+            List.of("dock"),
+            "none",
+            "none",
+            "none");
+    var compiled =
+        ok(
+            new ContentFile(
+                Map.of("market", at(10.5, 10.5)),
+                Map.of(),
+                Map.of("patrol", patrol),
+                Map.of(),
+                Map.of("rider", rider, "boater", boater)));
+    assertThat(compiled.npc("rider").orElseThrow().mount())
+        .isEqualTo(
+            new Mount.Horse(
+                Mount.Horse.Color.CHESTNUT, Mount.Horse.Style.WHITE, Mount.Horse.Armor.IRON));
+    assertThat(compiled.npc("boater").orElseThrow().mount())
+        .isEqualTo(new Mount.Boat(Mount.Boat.Wood.SPRUCE));
+
+    var sneakingRider =
+        new NpcEntry(
+            "Sneak",
+            "",
+            "none",
+            at(0.5, 0.5),
+            "sneaking",
+            "horse:brown/none/none",
+            List.of(),
+            "day",
+            "none",
+            "none");
+    var scheduledBoater =
+        new NpcEntry(
+            "Drift",
+            "",
+            "none",
+            at(2.5, 2.5),
+            "standing",
+            "boat:oak",
+            List.of(),
+            "patrol",
+            "none",
+            "none");
+    assertThat(
+            problems(
+                new ContentFile(
+                    Map.of("market", at(10.5, 10.5), "inn", at(-20.5, 3.5)),
+                    Map.of(),
+                    Map.of("day", DAY, "patrol", patrol),
+                    Map.of(),
+                    Map.of("sneak", sneakingRider, "drift", scheduledBoater))))
+        .containsExactlyInAnyOrder(
+            "npcs/f0.yml at npcs.sneak.pose: mounted NPCs must use pose standing, not sneaking",
+            "npcs/f0.yml at npcs.sneak.schedule: mounted NPC cannot use schedule day containing a sleep activity",
+            "npcs/f0.yml at npcs.drift.schedule: boat-mounted NPCs must use schedule none");
   }
 
   @Test

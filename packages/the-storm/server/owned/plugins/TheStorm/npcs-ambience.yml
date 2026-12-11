@@ -1,0 +1,257 @@
+# Owned by the repository; the plugin never writes it.
+# Ambient particle profiles, flavor barks, daily gift actions, and nearby
+# NPC-to-NPC banter across Spawn Town.
+
+particleRadius: 16.0
+chatterRadius: 12.0
+banterRadius: 7.0
+giftProximityRadius: 5.0
+playerQuietSeconds: 25
+barkCooldownMinSeconds: 120
+barkCooldownMaxSeconds: 240
+banterCooldownMinSeconds: 180
+banterCooldownMaxSeconds: 300
+
+profiles:
+  malachi:
+    effect: oven_smoke
+    barks:
+      - "Fresh loaves coming off the hearth!"
+      - "Crust's turning golden — smell that?"
+      - "Save room for tonight's honey rolls!"
+  thomas:
+    effect: forge_sparks
+    barks:
+      - "Good iron rings true on the anvil."
+      - "Mind the hot slag by the trough."
+      - "Keep the bellows steady — almost tempered."
+  lynn:
+    effect: arcane_runes
+    barks:
+      - "The storm hums louder before sundown."
+      - "Listen closely and the wind answers back."
+      - "Every rune holds a memory of lightning."
+  walter:
+    effect: arcane_runes
+    barks:
+      - "Quiet, quiet — I'm balancing a ward."
+      - "Now where did I set that inkwell?"
+      - "Patience separates study from scorched eyebrows."
+  vesper:
+    effect: arcane_runes
+    barks:
+      - "Rare trims, fresh off the storm winds!"
+      - "You won't find these discs anywhere else in town."
+      - "Step closer — every curio has a story."
+  orion:
+    effect: arcane_runes
+    barks:
+      - "Sketch it in /creative before you lay a stone!"
+      - "Eighty by eighty — plenty of room for grand roofs."
+      - "Measure twice in Creative, build once in survival."
+  iovita:
+    effect: brewing_wisps
+    barks:
+      - "Don't breathe too deep over the cauldron."
+      - "Two sprigs of mint, one pinch of ash..."
+      - "Keep walking if you value your eyebrows."
+  leight:
+    effect: brewing_wisps
+    barks:
+      - "Just one more catalyst and iron turns to gold!"
+      - "Almost had the glint that time..."
+      - "True alchemy takes a steady hand and deeper pockets."
+  corvin:
+    effect: sea_spray
+    barks:
+      - "Tide's turning — check the mooring lines!"
+      - "Good haul off the north shoals this morning."
+      - "Salt air keeps the piers honest."
+  finn:
+    effect: sea_spray
+    barks:
+      - "Easy now... something's nibbling the line."
+      - "Calm water in the bay today."
+      - "Best fishing spot in all of Spawn Town."
+  nora:
+    effect: sea_spray
+    barks:
+      - "Steady current under the east bridge."
+      - "Keep your cargo dry and your oars level."
+      - "River's running clear down toward the bay."
+  martha:
+    effect: harvest_motes
+    barks:
+      - "Wheat's standing tall across the terrace!"
+      - "Good sun and fair rain make a full granary."
+      - "Another fine morning on the ridge."
+  hale:
+    effect: harvest_motes
+    barks:
+      - "Best harvest rows we've cut all season."
+      - "Sharpen the scythe and keep the sheaves neat."
+      - "Can't wait for a mug at Nat's tonight."
+  cassian:
+    effect: arena_glint
+    barks:
+      - "Seventy-two waves await in the Colosseum!"
+      - "Test your squad in Search & Destroy with /rwf!"
+      - "Step up to Ominous V if you dare!"
+  shop-outrider:
+    effect: hoof_dust
+    barks:
+      - "North and east shop avenues all clear."
+      - "Easy, boy — watch the cobbles by the bridge."
+      - "Perimeter's quiet around the Shop District."
+  west-outrider:
+    effect: hoof_dust
+    barks:
+      - "West road's clear from the hall to the tavern bend."
+      - "Steady pace along the south ridge."
+      - "Nothing stirring past the western timber."
+  east-outrider:
+    effect: hoof_dust
+    barks:
+      - "Twin causeway clear out to the Colosseum!"
+      - "Holding the line between East Watch and the shops."
+      - "No trouble on the river bridges today."
+  nat:
+    effect: oven_smoke
+    barks:
+      - "Come on in out of the wind — cider's warm!"
+      - "Hearth's lit and the stools are open."
+      - "Always room for one more at the bar."
+  pip:
+    effect: none
+    barks:
+      - "Make way — Shop District notices coming through!"
+      - "Faster than the outriders on foot!"
+      - "Plaza to the bridges and back before dusk!"
+  mira:
+    effect: none
+    barks:
+      - "Open parcels ready along the north avenue!"
+      - "Run /plot list to see the shop plots in the district."
+      - "Nothing livens up town like a bustling player shop."
+  rowan:
+    effect: none
+    barks:
+      - "Dry oak splits clean when the air's crisp."
+      - "Good timber keeps Spawn Town warm all winter."
+      - "Mind the falling branches out west."
+  bryn:
+    effect: none
+    barks:
+      - "Timber's stacked and seasoned by the bakery path."
+      - "One more cord before evening!"
+      - "Axe is sharp and the breeze is cool."
+  cole:
+    effect: none
+    barks:
+      - "Heavy haul up from Dorran's tunnels today."
+      - "Mind the cart tracks on the mine slope!"
+      - "Iron and coal keep the whole town running."
+
+gifts:
+  malachi:
+    actionId: npcs.gift.bakery_bread
+    material: BREAD
+    amount: 1
+    spontaneous: true
+    message: "Fresh out of the oven — take a warm loaf on the house!"
+    claimedMessage: "Save some appetite for tomorrow's bake!"
+  bram:
+    actionId: npcs.gift.butcher_beef
+    material: COOKED_BEEF
+    amount: 1
+    spontaneous: false
+    message: "Here, try a sample off the smoking rack. Best cut in Spawn Town."
+    claimedMessage: "Come back tomorrow when the next batch is smoked."
+  nat:
+    actionId: npcs.gift.tavern_cider
+    material: HONEY_BOTTLE
+    amount: 1
+    spontaneous: false
+    message: "Warm spiced cider, on the house — good for the damp weather."
+    claimedMessage: "One free mug a day, friend — don't push your luck!"
+  martha:
+    actionId: npcs.gift.farm_seeds
+    material: WHEAT_SEEDS
+    amount: 4
+    spontaneous: true
+    message: "Spare seed from the morning threshing — plant 'em well!"
+    claimedMessage: "That's all I can spare until tomorrow's harvest."
+  corvin:
+    actionId: npcs.gift.harbor_catch
+    material: COD
+    amount: 1
+    spontaneous: false
+    message: "Fresh off the morning line. Don't tell Oswin's wife!"
+    claimedMessage: "The boats haven't brought in another haul yet — check back tomorrow."
+  finn:
+    actionId: npcs.gift.bay_catch
+    material: COD
+    amount: 1
+    spontaneous: false
+    message: "Pulled this one right out of the bay. Catch!"
+    claimedMessage: "Nothing else biting right now — come back tomorrow!"
+  rowan:
+    actionId: npcs.gift.woodsman_kindling
+    material: STICK
+    amount: 4
+    spontaneous: false
+    message: "Dry oak kindling — lights on the first spark."
+    claimedMessage: "Need to split more tomorrow before I can spare another bundle."
+  pip:
+    actionId: npcs.gift.runner_cookie
+    material: COOKIE
+    amount: 1
+    spontaneous: true
+    message: "Grabbed an extra from Malachi's counter on my run — catch!"
+    claimedMessage: "Ate the rest of my snacks on the bridge — catch me tomorrow!"
+
+banter:
+  - first: nat
+    second: malachi
+    firstLine: "Long day at the ovens, Malachi?"
+    secondLine: "Every loaf sold before sundown. Pour me a cider!"
+  - first: thomas
+    second: bram
+    firstLine: "Still got the smoking rack going, Bram?"
+    secondLine: "Shut it down an hour ago. Nothing beats a quiet evening here."
+  - first: corvin
+    second: rowan
+    firstLine: "Still hauling oak out of the west woods?"
+    secondLine: "Aye, and you're still smelling like low tide, Corvin."
+  - first: martha
+    second: hale
+    firstLine: "The east rows look tall this week, Hale."
+    secondLine: "Best yield we've seen all season. Earned our rest tonight."
+  - first: nat
+    second: stanley
+    firstLine: "Cheer up, Stanley. Want another mug?"
+    secondLine: "Always, Nat. At least it's warm in here."
+  - first: market-guard
+    second: stan
+    firstLine: "Quiet day around the stalls, Stan?"
+    secondLine: "Steady trade. Keeps the crystals moving."
+  - first: market-guard
+    second: vesper
+    firstLine: "Anything unusual in those crates today, Vesper?"
+    secondLine: "Only if you count ancient trims and music discs, officer."
+  - first: east-outrider
+    second: east-guard
+    firstLine: "Twin bridges are clear all the way to the Colosseum."
+    secondLine: "Good to hear. Watch the turn by the Shop Bridge."
+  - first: east-outrider
+    second: pip
+    firstLine: "Slow down, Pip — you'll outrun my horse!"
+    secondLine: "Can't stop! Shop District notices wait for no one!"
+  - first: west-outrider
+    second: west-guard
+    firstLine: "South Tavern bend is all quiet tonight."
+    secondLine: "All clear by the Engineer's Hall too. Ride safe."
+  - first: shop-outrider
+    second: mira
+    firstLine: "All clear along the north and east avenues, Mira."
+    secondLine: "Appreciate the rounds! Keeps the shop owners happy."

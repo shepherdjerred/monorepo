@@ -37,6 +37,35 @@ public interface NpcBodies {
 
   void stop(LivingEntity entity);
 
+  /**
+   * Teleports {@code entity} (and its live companion mount, if riding one) to {@code destination}.
+   */
+  boolean teleport(LivingEntity entity, Location destination);
+
+  /** Returns the vehicle's location when mounted on a companion horse/boat, else the rider's. */
+  Location feet(LivingEntity entity);
+
+  /**
+   * Whether {@code entity} has reached {@code destination}: horizontal <= 0.9 and |dy| <= 1.0 when
+   * mounted, or 3D distance <= 0.2 when on foot.
+   */
+  boolean hasArrived(LivingEntity entity, Location destination);
+
+  /** Returns the rider NPC id if {@code entity} is a companion mount. */
+  Optional<String> riderOf(Entity entity);
+
+  /** Despawns and destroys any companion mount owned by {@code npcId}. */
+  void cleanupMount(String npcId);
+
+  /** Whether {@code entity} rides its live companion mount. */
+  boolean mounted(LivingEntity entity);
+
+  /** Disables automatic mounting after a real dismount. Returns false during a mounted teleport. */
+  boolean pauseRemount(LivingEntity entity);
+
+  /** Gives {@code entity} its {@code definition}'s companion mount again, where it stands. */
+  void remount(LivingEntity entity, NpcDefinition definition);
+
   void face(LivingEntity entity, Location destination);
 
   void pose(LivingEntity entity, NpcPose pose);

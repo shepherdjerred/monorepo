@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
+import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.economy.app.Money;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.npcs.adapter.content.ContentLoader;
@@ -19,17 +20,25 @@ import com.shepherdjerred.thestorm.npcs.app.NpcDirectory;
 import com.shepherdjerred.thestorm.npcs.app.NpcMarkers;
 import com.shepherdjerred.thestorm.npcs.app.Trainer;
 import com.shepherdjerred.thestorm.npcs.app.TrainerWording;
+import com.shepherdjerred.thestorm.npcs.domain.ambient.AmbienceCompiler;
+import com.shepherdjerred.thestorm.npcs.domain.ambient.AmbienceConfig;
+import com.shepherdjerred.thestorm.npcs.domain.ambient.AmbienceFile;
 import com.shepherdjerred.thestorm.npcs.domain.config.NpcsConfig;
 import com.shepherdjerred.thestorm.npcs.domain.content.Content;
 import com.shepherdjerred.thestorm.npcs.domain.content.ContentProblem;
 import com.shepherdjerred.thestorm.npcs.domain.content.ContentRules;
+import com.shepherdjerred.thestorm.shops.app.ServerShops;
 import com.shepherdjerred.thestorm.tracks.app.Track;
 import com.shepherdjerred.thestorm.tracks.app.TrackLevels;
 import com.shepherdjerred.thestorm.tracks.app.TrackPurchases;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Collectors;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Location;
 import org.bukkit.Server;
 import org.jspecify.annotations.Nullable;
 
@@ -55,6 +64,9 @@ public final class NpcsModule implements StormModule {
     var server = context.plugin().getServer();
     var dataDirectory = context.dataDirectory();
     var content = requireValid(ContentLoader.load(dataDirectory, rules(server)));
+    var ambienceFile = context.loadConfig("npcs-ambience.yml", AmbienceFile.class);
+    var ambience =
+        requireValidAmbience(AmbienceCompiler.compile("npcs-ambience.yml", ambienceFile, content));
     var catalog = new NpcCatalog(content);
     var dialogues = new DialogueRegistry();
     var actions = new ActionRegistry();
@@ -76,8 +88,13 @@ public final class NpcsModule implements StormModule {
                 trainer,
                 () -> source(dataDirectory, rules(server)),
                 context.compute().executor(),
-                new JooqNpcStateStore(context.database())),
+                new JooqNpcStateStore(context.database()),
+                ambience),
             NpcsPaper.Hooks.paper(context, config));
+    context
+        .services()
+        .find(ServerShops.class)
+        .ifPresent(shops -> registerShopActions(shops, actions, installed.locations()));
     running = installed.shutdown();
     context
         .services()
@@ -119,12 +136,42 @@ public final class NpcsModule implements StormModule {
     return () -> ContentLoader.load(dataDirectory, rules);
   }
 
+  static void registerShopActions(
+      ServerShops shops, ActionRegistry actions, Function<String, Optional<Location>> locations) {
+    for (var catalogId : shops.catalogIds()) {
+      var actionId = "shops." + catalogId.replace('-', '_');
+      actions.register(
+          actionId,
+          (player, npc) ->
+              locations
+                  .apply(npc.id())
+                  .ifPresentOrElse(
+                      shopkeeper -> shops.open(player, catalogId, shopkeeper),
+                      () ->
+                          player.sendMessage(
+                              HouseStyle.info(
+                                  npc.name(),
+                                  Component.text("I've stepped away from my stall.")))));
+    }
+  }
+
   private static Content requireValid(Result<Content, List<ContentProblem>> loaded) {
     return switch (loaded) {
       case Result.Ok<Content, List<ContentProblem>>(var content) -> content;
       case Result.Err<Content, List<ContentProblem>>(var problems) ->
           throw new IllegalStateException(
               "Invalid NPC content:\n"
+                  + String.join("\n", problems.stream().map(ContentProblem::toString).toList()));
+    };
+  }
+
+  private static AmbienceConfig requireValidAmbience(
+      Result<AmbienceConfig, List<ContentProblem>> compiled) {
+    return switch (compiled) {
+      case Result.Ok<AmbienceConfig, List<ContentProblem>>(var config) -> config;
+      case Result.Err<AmbienceConfig, List<ContentProblem>>(var problems) ->
+          throw new IllegalStateException(
+              "Invalid NPC ambience:\n"
                   + String.join("\n", problems.stream().map(ContentProblem::toString).toList()));
     };
   }

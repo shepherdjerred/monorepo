@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.e2e;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -23,6 +24,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  * modules and needs only their fixtures (and must not move the main world's spawn into the air).
  */
 public final class StormFixtures extends JavaPlugin implements Listener {
+  private static final int WANDER_FLOOR_RADIUS = 7;
 
   /** A flat world with no terrain at all: the rwf maps bring their own. */
   private static final String VOID_PRESET =
@@ -217,11 +219,18 @@ public final class StormFixtures extends JavaPlugin implements Listener {
   }
 
   private void npcFixtures() {
-    for (var name : List.of("spawn", "quest-givers", "watch")) {
-      var npcs = yaml("npcs/" + name + ".yml");
+    var files = new File(content, "npcs").list((folder, file) -> file.endsWith(".yml"));
+    if (files == null || files.length == 0) {
+      throw new IllegalStateException("Missing fixture source " + new File(content, "npcs"));
+    }
+    for (var name : Arrays.stream(files).sorted().toList()) {
+      var npcs = yaml("npcs/" + name);
       var homes = section(npcs, "npcs");
       for (var id : homes.getKeys(false)) {
-        stand(section(homes, id + ".home"));
+        var home = section(homes, id + ".home");
+        // Day schedules wander up to six blocks from home; the void must not swallow them.
+        floor(home.getDouble("x"), home.getDouble("y"), home.getDouble("z"), WANDER_FLOOR_RADIUS);
+        stand(home);
       }
       var places = section(npcs, "places");
       for (var id : places.getKeys(false)) {
@@ -442,6 +451,21 @@ public final class StormFixtures extends JavaPlugin implements Listener {
 
   private static ConfigurationSection section(ConfigurationSection parent, String key) {
     return Objects.requireNonNull(parent.getConfigurationSection(key), key);
+  }
+
+  private void floor(double x, double y, double z, int radius) {
+    var bx = (int) Math.floor(x);
+    var below = (int) Math.floor(y) - 1;
+    var bz = (int) Math.floor(z);
+    for (var dx = -radius; dx <= radius; dx++) {
+      for (var dz = -radius; dz <= radius; dz++) {
+        world.getChunkAt((bx + dx) >> 4, (bz + dz) >> 4).setForceLoaded(true);
+        var ground = world.getBlockAt(bx + dx, below, bz + dz);
+        if (ground.getType().isAir()) {
+          ground.setType(Material.STONE, false);
+        }
+      }
+    }
   }
 
   private void stand(ConfigurationSection point) {

@@ -351,6 +351,7 @@ final class NpcCombat {
     return entity.isValid()
         && !entity.isDead()
         && world.npcOf(entity).isEmpty()
+        && !world.isMount(entity)
         && !world.isNavigator(entity)
         && (!(entity instanceof Player player) || player.getGameMode() != GameMode.SPECTATOR);
   }

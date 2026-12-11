@@ -18,3 +18,17 @@ npc:
     # NPCs stay out of Bukkit's online-player list unless an NPC's
     # REMOVE_FROM_PLAYERLIST metadata says otherwise.
     remove-from-list: true
+  hologram:
+    # Must be declared explicitly because itzg overwrites config.yml on every
+    # boot. When absent on boot, Citizens 2.0.44 leaves
+    # DEFAULT_HOLOGRAM_RENDERER_SETTINGS as an ImmutableMap rather than a
+    # ConfigurationSection; Setting.asSection() then returns an empty section,
+    # wiping TextDisplayRenderer's default CENTER billboard to null and leaving
+    # long (>16 char) NPC nameplates fixed to one cardinal direction.
+    default-renderer: display
+    default-renderer-settings:
+      seeThrough: false
+      shadowed: false
+      billboard: CENTER
+      interpolationDelay: 0
+      interpolationDuration: 0

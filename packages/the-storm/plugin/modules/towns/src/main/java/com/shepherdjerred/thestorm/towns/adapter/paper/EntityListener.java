@@ -113,6 +113,8 @@ final class EntityListener implements Listener {
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
   void onVehicleEnter(VehicleEnterEvent event) {
     var entered = event.getEntered();
+    // A scripted NPC boards its own companion boat; it is not a player borrowing one.
+    if (CombatListener.isStormScriptedNpc(entered)) return;
     if (entered instanceof Player player) {
       rideOrLead(event, player, event.getVehicle());
     } else if (!mayCarry(event.getVehicle(), entered)) {
@@ -123,6 +125,8 @@ final class EntityListener implements Listener {
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
   void onMount(EntityMountEvent event) {
     var rider = event.getEntity();
+    // A scripted NPC mounts its own companion horse; it is not a player borrowing one.
+    if (CombatListener.isStormScriptedNpc(rider)) return;
     if (rider instanceof Player player) {
       if (!(event.getMount() instanceof Vehicle)) {
         rideOrLead(event, player, event.getMount());

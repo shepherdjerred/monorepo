@@ -13,6 +13,7 @@ import java.util.Set;
  * @param skin its look
  * @param home where it spawns and returns to
  * @param pose the pose it holds while standing still
+ * @param mount what it rides, or {@link Mount.None}
  * @param roles free-form role tags, such as {@code trainer} or {@code banker}
  * @param schedule the id of its daily schedule; empty to stand at home all day
  * @param dialogue the id of its dialogue; empty for none
@@ -25,6 +26,7 @@ public record NpcDefinition(
     Skin skin,
     Spot home,
     NpcPose pose,
+    Mount mount,
     Set<String> roles,
     Optional<String> schedule,
     Optional<String> dialogue,
@@ -35,8 +37,9 @@ public record NpcDefinition(
   }
 
   /**
-   * A fingerprint of everything applied to the entity itself (name, description, skin, pose and
-   * guard equipment), so a changed definition can be told from an unchanged one after a restart.
+   * A fingerprint of everything applied to the entity itself (name, description, skin, pose, mount
+   * and guard equipment), so a changed definition can be told from an unchanged one after a
+   * restart.
    */
   public String fingerprint() {
     var canonical =
@@ -46,6 +49,7 @@ public record NpcDefinition(
             description,
             skin.describe(),
             pose.id(),
+            mount.describe(),
             Boolean.toString(roles.contains("guard")));
     return Integer.toHexString(canonical.hashCode());
   }

@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.npcs.e2e;
 import com.shepherdjerred.thestorm.npcs.domain.geo.Rotation;
 import com.shepherdjerred.thestorm.npcs.domain.geo.Spot;
 import com.shepherdjerred.thestorm.npcs.domain.geo.Vec3;
+import com.shepherdjerred.thestorm.npcs.domain.npc.Mount;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcDefinition;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcPose;
 import com.shepherdjerred.thestorm.npcs.domain.npc.Skin;
@@ -41,6 +42,7 @@ public final class NpcAdmissionE2EPlugin extends JavaPlugin {
               skin: none
               home: { world: "%s", x: %s, y: 68.0, z: -94.5, yaw: 90.0, pitch: 0.0 }
               pose: standing
+              mount: none
               roles: []
               schedule: none
               dialogue: none
@@ -81,6 +83,7 @@ public final class NpcAdmissionE2EPlugin extends JavaPlugin {
         new Skin.Default(),
         new Spot(world.getKey().asString(), new Vec3(x, 68, -94.5), new Rotation(90, 0)),
         NpcPose.STANDING,
+        new Mount.None(),
         Set.of(),
         Optional.empty(),
         Optional.empty(),

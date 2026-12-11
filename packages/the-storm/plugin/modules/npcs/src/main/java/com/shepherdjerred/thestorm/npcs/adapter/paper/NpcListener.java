@@ -6,15 +6,18 @@ import com.shepherdjerred.thestorm.npcs.app.MarkerService;
 import com.shepherdjerred.thestorm.npcs.app.NpcInteractEvent;
 import com.shepherdjerred.thestorm.npcs.app.NpcRef;
 import com.shepherdjerred.thestorm.npcs.app.NpcTalk;
+import com.shepherdjerred.thestorm.npcs.domain.npc.NpcDefinition;
 import net.citizensnpcs.api.event.NPCRightClickEvent;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityDismountEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
@@ -36,11 +39,12 @@ final class NpcListener implements Listener {
     this.events = events;
   }
 
-  /** Right-clicking an NPC fires {@link NpcInteractEvent}, then opens its dialogue. */
+  /** Right-clicking an NPC (or its companion mount) fires {@link NpcInteractEvent} and dialogue. */
   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
   void onInteract(PlayerInteractEntityEvent event) {
-    if (event.getRightClicked().hasMetadata("NPC")) return;
-    var npc = world.npcOf(event.getRightClicked());
+    var clicked = event.getRightClicked();
+    if (clicked.hasMetadata("NPC")) return;
+    var npc = targetNpc(clicked);
     if (npc.isEmpty()) {
       return;
     }
@@ -49,18 +53,31 @@ final class NpcListener implements Listener {
     if (event.getHand() != EquipmentSlot.HAND) {
       return;
     }
-    interact(event.getPlayer(), event.getRightClicked());
+    interact(event.getPlayer(), npc.get());
+  }
+
+  /** Prevents vanilla mounting or horse-inventory opening on Citizens companion mounts. */
+  @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+  void onCitizensMountInteract(PlayerInteractEntityEvent event) {
+    var clicked = event.getRightClicked();
+    if (clicked.hasMetadata("NPC") && world.isMount(clicked)) {
+      event.setCancelled(true);
+    }
   }
 
   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
   void onCitizensInteract(NPCRightClickEvent event) {
-    if (world.npcOf(event.getNPC().getEntity()).isEmpty()) return;
+    var npc = targetNpc(event.getNPC().getEntity());
+    if (npc.isEmpty()) return;
     event.setCancelled(true);
-    interact(event.getClicker(), event.getNPC().getEntity());
+    interact(event.getClicker(), npc.get());
   }
 
-  private void interact(Player player, Entity entity) {
-    var npc = world.npcOf(entity).orElseThrow();
+  private java.util.Optional<NpcDefinition> targetNpc(Entity entity) {
+    return world.npcOf(entity).or(() -> world.riderOf(entity));
+  }
+
+  private void interact(Player player, NpcDefinition npc) {
     if (!world.available(npc.id())) {
       player.sendMessage(HouseStyle.info(npc.name(), Component.text("I can't talk right now.")));
       return;
@@ -75,7 +92,8 @@ final class NpcListener implements Listener {
   /** Briefly protect saved entities while their combat state loads. */
   @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
   void onLoadingDamage(EntityDamageEvent event) {
-    if (!world.ready() && world.npcOf(event.getEntity()).isPresent()) {
+    if (!world.ready()
+        && (world.npcOf(event.getEntity()).isPresent() || world.isMount(event.getEntity()))) {
       // A saved NPC must not die before its durable absence can be recorded.
       event.setCancelled(true);
     }
@@ -87,28 +105,45 @@ final class NpcListener implements Listener {
     if (!world.ready() || event.getFinalDamage() <= 0) {
       return;
     }
+    var direct = world.npcOf(event.getEntity());
+    if (direct.isPresent()) {
+      CombatSource.attacker(event)
+          .ifPresent(attacker -> {
+            var victim = (LivingEntity) event.getEntity();
+            world
+                .combat()
+                .hit(direct.get(), victim, attacker, event.getFinalDamage() >= victim.getHealth());
+          });
+      return;
+    }
     world
-        .npcOf(event.getEntity())
-        .ifPresent(npc ->
-            CombatSource.attacker(event)
-                .ifPresent(attacker -> {
-                  var victim = (org.bukkit.entity.LivingEntity) event.getEntity();
-                  world
-                      .combat()
-                      .hit(npc, victim, attacker, event.getFinalDamage() >= victim.getHealth());
-                }));
+        .riderOf(event.getEntity())
+        .ifPresent(riderNpc ->
+            world
+                .entity(riderNpc.id())
+                .filter(LivingEntity::isValid)
+                .ifPresent(riderEntity ->
+                    CombatSource.attacker(event)
+                        .ifPresent(attacker ->
+                            world.combat().hit(riderNpc, riderEntity, attacker, false))));
   }
 
   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
   void onDeathDrops(EntityDeathEvent event) {
-    if (world.npcOf(event.getEntity()).isPresent()) {
+    if (world.npcOf(event.getEntity()).isPresent() || world.isMount(event.getEntity())) {
       event.getDrops().clear();
       event.setDroppedExp(0);
     }
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  void onDismount(EntityDismountEvent event) {
+    world.mountDismounted(event.getEntity(), event.getDismounted());
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   void onDeath(EntityDeathEvent event) {
+    world.mountDied(event.getEntity());
     world
         .npcOf(event.getEntity())
         .ifPresent(npc -> {
@@ -133,5 +168,6 @@ final class NpcListener implements Listener {
     if (!com.shepherdjerred.thestorm.core.players.Humans.isHuman(event.getPlayer())) return;
     talk.forget(event.getPlayer());
     markers.forget(event.getPlayer());
+    world.forgetPlayer(event.getPlayer().getUniqueId());
   }
 }

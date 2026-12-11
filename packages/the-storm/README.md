@@ -690,13 +690,35 @@ from blocking one another's buttons. Use fresh output directories for reruns.
 ## NPCs and the town watch
 
 The NPC module reads strict content from `server/owned/plugins/TheStorm/npcs/`
-and combat settings from `npcs.yml`. Spawn has eight guards: the captain and
-east, west, market, tavern, windmill, north, and southeast watches. The captain
-stays at his post and the other guards patrol short local routes. Named NPCs
-have distinct stations at least four blocks apart. Martha stands at the edge of
-the windmill field, Winston beside the railway, and Walter in the upstairs
-library. Overhead NPC names use a single plain-white, player-style nameplate;
-roles and descriptions remain in dialogue and metadata instead.
+and combat settings from `npcs.yml`. Spawn Town has 58 NPCs. Each stands at a
+station matched to its trade or quest, at least five blocks from any other,
+outside every player shop parcel, and only Anna greets players in the Welcome
+Plaza. Fourteen are guards: the captain stays at his post, ten foot watches
+patrol multi-stop beats, and three outriders ride armored horses around the
+Shop District, the west perimeter, and the east causeway. Two boatmen sit in
+anchored boats on the harbor bay and the central river. Workers keep daily
+schedules, and ten of them gather at Nat's Tavern in the evening before heading
+back around 22:30. Overhead NPC names use a single plain-white, camera-facing
+nameplate; roles and descriptions remain in dialogue and metadata instead.
+
+Each NPC sets `mount` to `none`, `horse:<color>/<style>/<armor>`, or
+`boat:<wood>`. A mounted NPC stands, never sleeps, and a boatman has no
+schedule. The mount is a separate Citizens NPC that follows its rider's route.
+Right-clicking it opens the rider's dialogue, and players cannot ride it or open
+its inventory. Town protection lets an entity tagged `storm_scripted_npc` board
+any horse or boat, because players never carry that tag. Horses take damage
+like their riders and drop nothing; a rider whose horse falls goes on foot for
+the rest of the day and remounts at the next dawn.
+
+Shopkeeper dialogue buttons run `action:shops.<catalog>`, with dashes written
+as underscores, and open that `ServerShops` catalog at the shopkeeper. If the
+shopkeeper's body is gone, the button refuses instead.
+`server/owned/plugins/TheStorm/npcs-ambience.yml` adds light ambient life:
+profession particles shown within 16 blocks, flavor barks and two-line banter
+within 12 blocks with a 25-second per-player quiet window, and eight daily gifts.
+Each gift drops a small owned item once per player per world day, either from
+its dialogue button (`action:npcs.gift.<name>`) or when a player lingers
+nearby.
 
 All NPCs can take damage and die, including from projectiles, damaging spells,
 and the environment. Non-damaging spells cannot freeze, push, trap, or otherwise

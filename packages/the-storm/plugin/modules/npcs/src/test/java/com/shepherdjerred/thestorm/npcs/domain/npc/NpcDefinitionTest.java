@@ -23,6 +23,22 @@ final class NpcDefinitionTest {
         skin,
         base.home(),
         pose,
+        base.mount(),
+        base.roles(),
+        base.schedule(),
+        base.dialogue(),
+        base.trainer());
+  }
+
+  private static NpcDefinition withMount(NpcDefinition base, Mount mount) {
+    return new NpcDefinition(
+        base.id(),
+        base.name(),
+        base.description(),
+        base.skin(),
+        base.home(),
+        base.pose(),
+        mount,
         base.roles(),
         base.schedule(),
         base.dialogue(),
@@ -41,6 +57,17 @@ final class NpcDefinitionTest {
         .isNotEqualTo(base.fingerprint());
     assertThat(with(base, base.name(), base.skin(), NpcPose.SNEAKING).fingerprint())
         .isNotEqualTo(base.fingerprint());
+    assertThat(
+            withMount(
+                    base,
+                    new Mount.Horse(
+                        Mount.Horse.Color.CHESTNUT,
+                        Mount.Horse.Style.WHITE,
+                        Mount.Horse.Armor.IRON))
+                .fingerprint())
+        .isNotEqualTo(base.fingerprint());
+    assertThat(withMount(base, new Mount.Boat(Mount.Boat.Wood.OAK)).fingerprint())
+        .isNotEqualTo(base.fingerprint());
   }
 
   @Test
@@ -54,6 +81,7 @@ final class NpcDefinitionTest {
             base.skin(),
             spot(100, 70, 100),
             base.pose(),
+            base.mount(),
             Set.of("banker"),
             Optional.of("day"),
             Optional.of("talk"),
@@ -72,6 +100,7 @@ final class NpcDefinitionTest {
             base.skin(),
             base.home(),
             base.pose(),
+            base.mount(),
             Set.of("guard"),
             base.schedule(),
             base.dialogue(),

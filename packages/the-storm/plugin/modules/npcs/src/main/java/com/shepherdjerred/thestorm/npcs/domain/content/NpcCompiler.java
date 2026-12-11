@@ -1,14 +1,17 @@
 package com.shepherdjerred.thestorm.npcs.domain.content;
 
+import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.npcs.app.dialogue.DialogueGraph;
 import com.shepherdjerred.thestorm.npcs.app.dialogue.DialogueGraph.OptionEffect;
 import com.shepherdjerred.thestorm.npcs.domain.brain.NpcBrain;
 import com.shepherdjerred.thestorm.npcs.domain.content.ContentCompiler.Located;
 import com.shepherdjerred.thestorm.npcs.domain.content.ContentFile.NpcEntry;
 import com.shepherdjerred.thestorm.npcs.domain.geo.Spot;
+import com.shepherdjerred.thestorm.npcs.domain.npc.Mount;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcDefinition;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcPose;
 import com.shepherdjerred.thestorm.npcs.domain.npc.Skin;
+import com.shepherdjerred.thestorm.npcs.domain.schedule.Activity;
 import com.shepherdjerred.thestorm.npcs.domain.schedule.Schedule;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
@@ -75,17 +78,19 @@ final class NpcCompiler {
           "pose",
           "pose must be one of " + Arrays.stream(NpcPose.values()).map(NpcPose::id).toList());
     }
+    var mount = mount(entry.mount());
     var roles = roles(entry);
     var schedule = reference(entry.schedule(), "schedule", references.scheduleIds());
     var dialogue = reference(entry.dialogue(), "dialogue", references.dialogueIds());
     var trainer = trainer(entry.trainer());
-    if (failed || skin.isEmpty() || home.isEmpty() || pose.isEmpty()) {
+    if (failed || skin.isEmpty() || home.isEmpty() || pose.isEmpty() || mount.isEmpty()) {
       return Optional.empty();
     }
     dialogue
         .map(references.dialogues()::get)
         .ifPresent(graph -> checkTrainerDialogue(graph, trainer));
     schedule.map(references.schedules()::get).ifPresent(plan -> checkSameWorld(plan, home.get()));
+    checkMountConstraints(mount.get(), pose.get(), schedule);
     if (failed) {
       return Optional.empty();
     }
@@ -97,10 +102,42 @@ final class NpcCompiler {
             skin.get(),
             home.get(),
             pose.get(),
+            mount.get(),
             roles,
             schedule,
             dialogue,
             trainer));
+  }
+
+  private Optional<Mount> mount(String value) {
+    return switch (Mount.parse(value)) {
+      case Result.Ok<Mount, String>(var parsed) -> Optional.of(parsed);
+      case Result.Err<Mount, String>(var message) -> {
+        fail("mount", message);
+        yield Optional.empty();
+      }
+    };
+  }
+
+  private void checkMountConstraints(Mount mount, NpcPose pose, Optional<String> schedule) {
+    if (mount instanceof Mount.None) {
+      return;
+    }
+    if (pose != NpcPose.STANDING) {
+      fail("pose", "mounted NPCs must use pose standing, not " + pose.id());
+    }
+    if (mount instanceof Mount.Boat && schedule.isPresent()) {
+      fail("schedule", "boat-mounted NPCs must use schedule none");
+      return;
+    }
+    schedule
+        .map(references.schedules()::get)
+        .filter(plan ->
+            plan.slots().stream().anyMatch(slot -> slot.activity() instanceof Activity.Sleep))
+        .ifPresent(plan ->
+            fail(
+                "schedule",
+                "mounted NPC cannot use schedule " + plan.id() + " containing a sleep activity"));
   }
 
   private void text(String value, String path, int max, boolean mayBeBlank) {

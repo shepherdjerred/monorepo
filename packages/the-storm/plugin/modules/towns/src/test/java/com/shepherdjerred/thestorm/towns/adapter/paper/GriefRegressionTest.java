@@ -17,6 +17,7 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityInteractEvent;
+import org.bukkit.event.entity.EntityMountEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerPortalEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
@@ -217,6 +218,17 @@ final class GriefRegressionTest extends AegisServer {
 
     assertThat(call(new VehicleEnterEvent(wildPig, cow)).isCancelled()).isTrue();
     assertThat(call(new VehicleEnterEvent(townPig, cow)).isCancelled()).isFalse();
+  }
+
+  @Test
+  void onlyScriptedNpcsRideCompanionMountsOnSomeoneElsesLand() {
+    var horse = (Vehicle) world.spawnEntity(new Location(world, CLAIM_X, Y, Z), EntityType.HORSE);
+    var outrider = server.addPlayer("Outrider");
+    outrider.addScoreboardTag("storm_scripted_npc");
+
+    assertThat(call(new VehicleEnterEvent(horse, bob)).isCancelled()).isTrue();
+    assertThat(call(new VehicleEnterEvent(horse, outrider)).isCancelled()).isFalse();
+    assertThat(call(new EntityMountEvent(outrider, horse)).isCancelled()).isFalse();
   }
 
   // P1-10: withers.

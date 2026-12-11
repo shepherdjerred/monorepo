@@ -171,6 +171,8 @@ describe("NPC combat on Paper with all modules", () => {
     await warning;
     expect(await health(rcon, npc("market-guard"))).toBeLessThan(before);
     expect(bot.health).toBe(20);
+    // Stage the lethal hit in the market so the nearest free guard is the sentry on this floor.
+    await rcon.command(`minecraft:tp ${npc("darren")} -36.5 64 4.5`);
     const defended = waitForMessage(bot, /The Watch will defend us/u);
     await rcon.command(
       `damage ${npc("darren")} 100 minecraft:player_attack by ${bot.username}`,
@@ -244,10 +246,10 @@ describe("NPC combat on Paper with all modules", () => {
     await rcon.command("kill @e[tag=npc-hostile]");
     await rcon.command("kill @e[tag=npc-peaceful]");
     await eventually(
-      "Stan returns to the market after the last player leaves",
+      "Stan returns to his stall after the last player leaves",
       async () => {
         const atMarket = await rcon.command(
-          `execute as ${npc("stan")} positioned -35.5 64 0.5 if entity @s[distance=..1]`,
+          `execute as ${npc("stan")} positioned -12.5 63 -3.5 if entity @s[distance=..1]`,
         );
         return atMarket.includes("Test passed");
       },
@@ -263,13 +265,14 @@ describe("NPC spell targeting on Paper", () => {
     rcon,
   }) => {
     await nextDay(rcon);
-    await rcon.command(`minecraft:tp ${npc("stan")} -35.5 64 0.5`);
-    await rcon.command(`minecraft:tp ${bot.username} -35.5 64 -2.5`);
+    // Cast at Stan's own stall: away from home he walks back out of sight.
+    await rcon.command(`minecraft:tp ${npc("stan")} -12.5 63 -3.5`);
+    await rcon.command(`minecraft:tp ${bot.username} -12.5 63 -6.5`);
     await waitUntil(
       "spellcaster arrival",
-      () => bot.entity.position.distanceTo(new Vec3(-35.5, 64, -2.5)) < 0.3,
+      () => bot.entity.position.distanceTo(new Vec3(-12.5, 63, -6.5)) < 0.3,
     );
-    await bot.lookAt(new Vec3(-35.5, 65.2, 0.5), true);
+    await bot.lookAt(new Vec3(-12.5, 64.2, -3.5), true);
     const before = await health(rcon, npc("stan"));
     const frozenBefore = await rcon.command(
       `data get entity ${npc("stan")} TicksFrozen`,

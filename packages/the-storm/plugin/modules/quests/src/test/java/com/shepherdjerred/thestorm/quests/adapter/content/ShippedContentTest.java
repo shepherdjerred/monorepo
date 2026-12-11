@@ -198,6 +198,10 @@ final class ShippedContentTest {
           "the-guestbook",
           "the-travellers-pack");
 
+  /** Spawn Town side quests from its stall merchants, harbor, market steward and arena herald. */
+  static final List<String> LIVING_SPAWN =
+      List.of("the-morning-bake", "tide-and-timber", "a-tour-of-the-market", "trial-by-steel");
+
   /** The eighth two-quest chapter in each historical region. */
   static final List<String> CHAPTER_EIGHT =
       List.of(
@@ -233,7 +237,7 @@ final class ShippedContentTest {
 
   @Test
   void theShippedContentPassesTheLinter() {
-    assertThat(content.quests()).hasSize(152);
+    assertThat(content.quests()).hasSize(156);
     assertThat(content.quests().keySet())
         .containsExactlyInAnyOrderElementsOf(
             Stream.of(
@@ -246,7 +250,8 @@ final class ShippedContentTest {
                     CHAPTER_FIVE.stream(),
                     CHAPTER_SIX.stream(),
                     CHAPTER_SEVEN.stream(),
-                    CHAPTER_EIGHT.stream())
+                    CHAPTER_EIGHT.stream(),
+                    LIVING_SPAWN.stream())
                 .flatMap(stream -> stream)
                 .toList());
     assertThat(content.factions()).containsOnlyKeys("townsfolk", "storm-watch");

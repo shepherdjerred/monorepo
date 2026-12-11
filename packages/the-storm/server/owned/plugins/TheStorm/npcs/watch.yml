@@ -1,72 +1,382 @@
-# Owned by the repository. Short local watches keep the busy parts of spawn covered.
+# Owned by the repository. Multi-waypoint foot watches and mounted cavalry
+# outriders keep Spawn Town's plazas, avenues, docks, and perimeter roads safe.
 places:
-  market-watch-turn:
+  # Market watch loop
+  market-nw:
     world: minecraft:overworld
-    x: -32.5
-    y: 64
-    z: 4.5
+    x: -10.5
+    y: 63
+    z: -8.5
+    yaw: -90.0
+    pitch: 0.0
+  market-ne:
+    world: minecraft:overworld
+    x: 10.5
+    y: 63
+    z: -8.5
+    yaw: 0.0
+    pitch: 0.0
+  market-se:
+    world: minecraft:overworld
+    x: 10.5
+    y: 63
+    z: 6.5
+    yaw: 90.0
+    pitch: 0.0
+  # North bridge watch beat
+  north-south:
+    world: minecraft:overworld
+    x: -1.5
+    y: 66
+    z: -37.5
     yaw: 180.0
     pitch: 0.0
-  tavern-watch-turn:
+  north-bridge-s:
+    world: minecraft:overworld
+    x: 0.5
+    y: 70
+    z: -75.5
+    yaw: 180.0
+    pitch: 0.0
+  north-bridge-mid:
+    world: minecraft:overworld
+    x: 0.5
+    y: 71
+    z: -94.5
+    yaw: 0.0
+    pitch: 0.0
+  # Tavern road watch beat
+  tavern-mid:
+    world: minecraft:overworld
+    x: -3.5
+    y: 66
+    z: 58.5
+    yaw: 180.0
+    pitch: 0.0
+  tavern-butcher:
+    world: minecraft:overworld
+    x: -3.5
+    y: 63
+    z: 44.5
+    yaw: 0.0
+    pitch: 0.0
+  tavern-south:
     world: minecraft:overworld
     x: -1.5
     y: 67
-    z: 74.5
+    z: 84.5
     yaw: 180.0
     pitch: 0.0
-  windmill-watch-turn:
+  # Southeast watch beat
+  se-plaza-edge:
     world: minecraft:overworld
-    x: 74.5
+    x: 20.5
+    y: 63
+    z: 34.5
+    yaw: -45.0
+    pitch: 0.0
+  se-windmill-approach:
+    world: minecraft:overworld
+    x: 49.5
+    y: 64
+    z: 59.5
+    yaw: 135.0
+    pitch: 0.0
+  # Windmill watch beat
+  windmill-west:
+    world: minecraft:overworld
+    x: 54.5
+    y: 65
+    z: 62.5
+    yaw: -90.0
+    pitch: 0.0
+  windmill-east:
+    world: minecraft:overworld
+    x: 72.5
+    y: 68
+    z: 60.5
+    yaw: 90.0
+    pitch: 0.0
+  # South gate watch beat
+  gate-road-south:
+    world: minecraft:overworld
+    x: 19.5
     y: 69
-    z: 66.5
+    z: 94.5
     yaw: 180.0
     pitch: 0.0
-  north-watch-turn:
+  gate-road-west:
     world: minecraft:overworld
-    x: -1.5
+    x: 4.5
     y: 67
-    z: -52.5
-    yaw: 180.0
+    z: 85.5
+    yaw: -90.0
     pitch: 0.0
-  southeast-watch-turn:
+  # North market watch beat
+  shop-ave-far-n:
     world: minecraft:overworld
-    x: 76.5
-    y: 64
-    z: 57.5
+    x: 95.5
+    y: 69
+    z: -170.5
+    yaw: 0.0
+    pitch: 0.0
+  shop-ave-south:
+    world: minecraft:overworld
+    x: 95.5
+    y: 67
+    z: -133.5
     yaw: 180.0
     pitch: 0.0
+  # Harbor watch beat
+  harbor-east:
+    world: minecraft:overworld
+    x: -16.5
+    y: 69
+    z: -60.5
+    yaw: 90.0
+    pitch: 0.0
+  harbor-west:
+    world: minecraft:overworld
+    x: -56.5
+    y: 67
+    z: -58.5
+    yaw: -90.0
+    pitch: 0.0
+  # Shop perimeter cavalry circuit
+  shop-n-mid:
+    world: minecraft:overworld
+    x: 118.5
+    y: 67
+    z: -133.5
+    yaw: -90.0
+    pitch: 0.0
+  shop-ne:
+    world: minecraft:overworld
+    x: 148.5
+    y: 67
+    z: -133.5
+    yaw: 0.0
+    pitch: 0.0
+  shop-e-mid1:
+    world: minecraft:overworld
+    x: 148.5
+    y: 67
+    z: -103.5
+    yaw: 0.0
+    pitch: 0.0
+  shop-e-mid2:
+    world: minecraft:overworld
+    x: 148.5
+    y: 65
+    z: -73.5
+    yaw: 0.0
+    pitch: 0.0
+  shop-se:
+    world: minecraft:overworld
+    x: 147.5
+    y: 65
+    z: -55.5
+    yaw: 90.0
+    pitch: 0.0
+  shop-s-mid:
+    world: minecraft:overworld
+    x: 115.5
+    y: 65
+    z: -54.5
+    yaw: 90.0
+    pitch: 0.0
+  shop-s-jct:
+    world: minecraft:overworld
+    x: 85.5
+    y: 66
+    z: -55.5
+    yaw: 180.0
+    pitch: 0.0
+  shop-c-s:
+    world: minecraft:overworld
+    x: 85.5
+    y: 63
+    z: -82.5
+    yaw: 180.0
+    pitch: 0.0
+  shop-c-n:
+    world: minecraft:overworld
+    x: 85.5
+    y: 65
+    z: -108.5
+    yaw: 180.0
+    pitch: 0.0
+  shop-nw-1:
+    world: minecraft:overworld
+    x: 52.5
+    y: 63
+    z: -133.5
+    yaw: 90.0
+    pitch: 0.0
+  shop-nw-2:
+    world: minecraft:overworld
+    x: 20.5
+    y: 64
+    z: -133.5
+    yaw: 90.0
+    pitch: 0.0
+  shop-nw-bridge:
+    world: minecraft:overworld
+    x: 0.5
+    y: 64
+    z: -133.5
+    yaw: -90.0
+    pitch: 0.0
+  # West perimeter cavalry circuit
+  wp-north:
+    world: minecraft:overworld
+    x: -60.5
+    y: 69
+    z: 0.5
+    yaw: 0.0
+    pitch: 0.0
+  wp-mid-s:
+    world: minecraft:overworld
+    x: -60.5
+    y: 69
+    z: 52.5
+    yaw: 0.0
+    pitch: 0.0
+  wp-sw-bend:
+    world: minecraft:overworld
+    x: -58.5
+    y: 71
+    z: 76.5
+    yaw: -45.0
+    pitch: 0.0
+  wp-s-west:
+    world: minecraft:overworld
+    x: -46.5
+    y: 70
+    z: 85.5
+    yaw: -90.0
+    pitch: 0.0
+  wp-s-mid:
+    world: minecraft:overworld
+    x: -22.5
+    y: 68
+    z: 86.5
+    yaw: -90.0
+    pitch: 0.0
+  wp-s-east:
+    world: minecraft:overworld
+    x: 4.5
+    y: 67
+    z: 85.5
+    yaw: 90.0
+    pitch: 0.0
+  # East causeway cavalry circuit
+  ec-bridge-mid:
+    world: minecraft:overworld
+    x: 110.5
+    y: 63
+    z: 8.5
+    yaw: -90.0
+    pitch: 0.0
+  ec-colosseum-end:
+    world: minecraft:overworld
+    x: 136.5
+    y: 64
+    z: 8.5
+    yaw: 90.0
+    pitch: 0.0
+  ec-shop-bridge:
+    world: minecraft:overworld
+    x: 85.5
+    y: 68
+    z: -14.5
+    yaw: 180.0
+    pitch: 0.0
+  ec-shop-south:
+    world: minecraft:overworld
+    x: 85.5
+    y: 65
+    z: -36.5
+    yaw: 0.0
+    pitch: 0.0
+  ec-watch-west:
+    world: minecraft:overworld
+    x: 56.5
+    y: 68
+    z: 10.5
+    yaw: -90.0
+    pitch: 0.0
+
 skins: {}
+
 schedules:
   market-watch:
     shelter: none
     slots:
       - from: "00:00"
         to: "00:00"
-        activity: patrol home market-watch-turn
+        activity: patrol home market-nw market-ne market-se
   tavern-watch:
     shelter: none
     slots:
       - from: "00:00"
         to: "00:00"
-        activity: patrol home tavern-watch-turn
+        activity: patrol home tavern-mid tavern-butcher tavern-mid home tavern-south
   windmill-watch:
     shelter: none
     slots:
       - from: "00:00"
         to: "00:00"
-        activity: patrol home windmill-watch-turn
+        activity: patrol home windmill-west home windmill-east
   north-watch:
     shelter: none
     slots:
       - from: "00:00"
         to: "00:00"
-        activity: patrol home north-watch-turn
+        activity: patrol home north-south home north-bridge-s north-bridge-mid north-bridge-s
   southeast-watch:
     shelter: none
     slots:
       - from: "00:00"
         to: "00:00"
-        activity: patrol home southeast-watch-turn
+        activity: patrol home se-plaza-edge home se-windmill-approach
+  gate-watch:
+    shelter: none
+    slots:
+      - from: "00:00"
+        to: "00:00"
+        activity: patrol home gate-road-south home gate-road-west
+  shop-watch:
+    shelter: none
+    slots:
+      - from: "00:00"
+        to: "00:00"
+        activity: patrol home shop-ave-far-n home shop-ave-south
+  harbor-watch:
+    shelter: none
+    slots:
+      - from: "00:00"
+        to: "00:00"
+        activity: patrol home harbor-east home harbor-west
+  shop-perimeter:
+    shelter: none
+    slots:
+      - from: "00:00"
+        to: "00:00"
+        activity: patrol home shop-n-mid shop-ne shop-e-mid1 shop-e-mid2 shop-se shop-s-mid shop-s-jct shop-c-s shop-c-n home shop-nw-1 shop-nw-2 shop-nw-bridge shop-nw-2 shop-nw-1
+  west-perimeter:
+    shelter: none
+    slots:
+      - from: "00:00"
+        to: "00:00"
+        activity: patrol home wp-north home wp-mid-s wp-sw-bend wp-s-west wp-s-mid wp-s-east wp-s-mid wp-s-west wp-sw-bend wp-mid-s
+  east-causeway:
+    shelter: none
+    slots:
+      - from: "00:00"
+        to: "00:00"
+        activity: patrol home ec-bridge-mid ec-colosseum-end ec-bridge-mid home ec-shop-bridge ec-shop-south ec-shop-bridge home ec-watch-west
+
 dialogues:
   town-watch:
     title: Town Watch
@@ -78,6 +388,17 @@ dialogues:
         options:
           - label: Stay safe
             then: close
+  cavalry-watch:
+    title: Town Outrider
+    start: greet
+    nodes:
+      greet:
+        text: The outer roads and bridges are clear on our circuit. Ride safe and tell the Watch if you spot trouble beyond the walls.
+        next: none
+        options:
+          - label: Safe riding
+            then: close
+
 npcs:
   market-guard:
     name: Town Guard · Market Watch
@@ -85,12 +406,13 @@ npcs:
     skin: vanilla:wide/efe
     home:
       world: minecraft:overworld
-      x: -34.5
-      y: 64
-      z: 4.5
-      yaw: 0.0
+      x: -10.5
+      y: 63
+      z: 6.5
+      yaw: 180.0
       pitch: 0.0
     pose: standing
+    mount: none
     roles: [guard]
     schedule: market-watch
     dialogue: town-watch
@@ -103,10 +425,11 @@ npcs:
       world: minecraft:overworld
       x: -3.5
       y: 67
-      z: 72.5
+      z: 73.5
       yaw: 0.0
       pitch: 0.0
     pose: standing
+    mount: none
     roles: [guard]
     schedule: tavern-watch
     dialogue: town-watch
@@ -117,12 +440,13 @@ npcs:
     skin: vanilla:wide/zuri
     home:
       world: minecraft:overworld
-      x: 75.5
+      x: 65.5
       y: 69
-      z: 67.5
+      z: 66.5
       yaw: 90.0
       pitch: 0.0
     pose: standing
+    mount: none
     roles: [guard]
     schedule: windmill-watch
     dialogue: town-watch
@@ -133,12 +457,13 @@ npcs:
     skin: vanilla:wide/noor
     home:
       world: minecraft:overworld
-      x: -2.5
+      x: -1.5
       y: 67
-      z: -48.5
+      z: -54.5
       yaw: 0.0
       pitch: 0.0
     pose: standing
+    mount: none
     roles: [guard]
     schedule: north-watch
     dialogue: town-watch
@@ -149,13 +474,116 @@ npcs:
     skin: vanilla:wide/makena
     home:
       world: minecraft:overworld
-      x: 76.5
-      y: 64
-      z: 59.5
-      yaw: 0.0
+      x: 34.5
+      y: 63
+      z: 47.5
+      yaw: -45.0
       pitch: 0.0
     pose: standing
+    mount: none
     roles: [guard]
     schedule: southeast-watch
     dialogue: town-watch
+    trainer: none
+  gate-guard:
+    name: Town Guard · Gate Watch
+    description: Defends the south gate and Welcome Plaza approach
+    skin: vanilla:wide/ari
+    home:
+      world: minecraft:overworld
+      x: 16.5
+      y: 67
+      z: 86.5
+      yaw: 0.0
+      pitch: 0.0
+    pose: standing
+    mount: none
+    roles: [guard]
+    schedule: gate-watch
+    dialogue: town-watch
+    trainer: none
+  shop-guard:
+    name: Town Guard · North Market Watch
+    description: Patrols the player shop avenues north of the bridge
+    skin: vanilla:slim/alex
+    home:
+      world: minecraft:overworld
+      x: 95.5
+      y: 67
+      z: -147.5
+      yaw: 180.0
+      pitch: 0.0
+    pose: standing
+    mount: none
+    roles: [guard]
+    schedule: shop-watch
+    dialogue: town-watch
+    trainer: none
+  harbor-guard:
+    name: Town Guard · Harbor Watch
+    description: Keeps watch along the northern docks and piers
+    skin: vanilla:wide/kai
+    home:
+      world: minecraft:overworld
+      x: -27.5
+      y: 70
+      z: -58.5
+      yaw: 90.0
+      pitch: 0.0
+    pose: standing
+    mount: none
+    roles: [guard]
+    schedule: harbor-watch
+    dialogue: town-watch
+    trainer: none
+  shop-outrider:
+    name: Town Outrider · Shop Perimeter
+    description: Rides the outer avenues around the Shop District
+    skin: vanilla:wide/steve
+    home:
+      world: minecraft:overworld
+      x: 85.5
+      y: 66
+      z: -132.5
+      yaw: -90.0
+      pitch: 0.0
+    pose: standing
+    mount: horse:chestnut/white/iron
+    roles: [guard]
+    schedule: shop-perimeter
+    dialogue: cavalry-watch
+    trainer: none
+  west-outrider:
+    name: Town Outrider · West Perimeter
+    description: Rides the western road and southern tavern bend
+    skin: vanilla:wide/noor
+    home:
+      world: minecraft:overworld
+      x: -59.5
+      y: 69
+      z: 25.5
+      yaw: 0.0
+      pitch: 0.0
+    pose: standing
+    mount: horse:dark_brown/white_dots/iron
+    roles: [guard]
+    schedule: west-perimeter
+    dialogue: cavalry-watch
+    trainer: none
+  east-outrider:
+    name: Town Outrider · East Causeway
+    description: Rides between the Colosseum, Shop Bridge, and East Watch
+    skin: vanilla:wide/makena
+    home:
+      world: minecraft:overworld
+      x: 85.5
+      y: 65
+      z: 6.5
+      yaw: -90.0
+      pitch: 0.0
+    pose: standing
+    mount: horse:black/none/gold
+    roles: [guard]
+    schedule: east-causeway
+    dialogue: cavalry-watch
     trainer: none

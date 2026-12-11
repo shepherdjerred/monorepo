@@ -5,10 +5,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shepherdjerred.thestorm.core.config.ConfigFiles;
 import com.shepherdjerred.thestorm.npcs.app.dialogue.DialogueGraph.OptionEffect;
+import com.shepherdjerred.thestorm.npcs.domain.ambient.AmbienceCompiler;
+import com.shepherdjerred.thestorm.npcs.domain.ambient.AmbienceConfig;
+import com.shepherdjerred.thestorm.npcs.domain.ambient.AmbienceFile;
 import com.shepherdjerred.thestorm.npcs.domain.config.NpcsConfig;
 import com.shepherdjerred.thestorm.npcs.domain.content.Content;
 import com.shepherdjerred.thestorm.npcs.domain.content.ContentProblem;
 import com.shepherdjerred.thestorm.npcs.domain.content.ContentRules;
+import com.shepherdjerred.thestorm.npcs.domain.geo.Spot;
 import com.shepherdjerred.thestorm.npcs.domain.movement.MovementSettings;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcDefinition;
 import com.shepherdjerred.thestorm.tracks.app.Track;
@@ -16,10 +20,14 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -27,6 +35,9 @@ import org.junit.jupiter.api.io.TempDir;
 final class ShippedContentTest {
 
   static final Path OWNED = Path.of("../../../server/owned/plugins/TheStorm");
+
+  /** How far from Anna's greeting spot counts as the Welcome Plaza, which keeps one greeter. */
+  private static final double WELCOME_PLAZA_RADIUS = 25.0;
 
   static final ContentRules RULES =
       new ContentRules(
@@ -69,7 +80,7 @@ final class ShippedContentTest {
             "west-guard");
     assertThat(content.chunks()).isNotEmpty();
     assertThat(content.npcs().values().stream().filter(npc -> npc.roles().contains("guard")))
-        .hasSize(8);
+        .hasSize(14);
     for (var id : List.of("east-guard", "west-guard")) {
       var guard = content.npc(id).orElseThrow();
       assertThat(guard.roles()).contains("guard");
@@ -85,9 +96,18 @@ final class ShippedContentTest {
       for (var second : npcs.subList(i + 1, npcs.size())) {
         assertThat(first.home().position().distance(second.home().position()))
             .as("spacing between %s and %s", first.id(), second.id())
-            .isGreaterThanOrEqualTo(4.0);
+            .isGreaterThanOrEqualTo(5.0);
       }
     }
+  }
+
+  @Test
+  void citizensNameHologramsFaceTheCamera() throws IOException {
+    var citizensConfig = Files.readString(OWNED.resolve("../Citizens/config.yml"));
+    assertThat(citizensConfig)
+        .contains("default-renderer: display")
+        .contains("default-renderer-settings:")
+        .contains("billboard: CENTER");
   }
 
   @Test
@@ -125,6 +145,107 @@ final class ShippedContentTest {
     var greet = content.dialogue(braxton).orElseThrow().nodes().get("greet");
     assertThat(java.util.Objects.requireNonNull(greet).text()).contains("/shop braxtons-exchange");
     assertThat(braxton.trainer()).isEmpty();
+  }
+
+  @Test
+  void noNpcStandsOrWalksInsideAPlayerShopParcel() {
+    var parcels =
+        YamlConfiguration.loadConfiguration(OWNED.resolve("parcels.yml").toFile())
+            .getMapList("parcels");
+    assertThat(parcels).isNotEmpty();
+    var content = shipped();
+    var spots = new LinkedHashMap<String, Spot>();
+    content.npcs().values().forEach(npc -> spots.put("home of " + npc.id(), npc.home()));
+    content.places().forEach((id, spot) -> spots.put("place " + id, spot));
+    for (var parcel : parcels) {
+      var area = (Map<?, ?>) Objects.requireNonNull(parcel.get("area"));
+      // parcels.yml names Bukkit worlds; the server's main world "world" is minecraft:overworld.
+      if (!"world".equals(area.get("world"))) {
+        continue;
+      }
+      var from = (Map<?, ?>) Objects.requireNonNull(area.get("from"));
+      var to = (Map<?, ?>) Objects.requireNonNull(area.get("to"));
+      spots.forEach((label, spot) -> {
+        var blockX = (int) Math.floor(spot.position().x());
+        var blockZ = (int) Math.floor(spot.position().z());
+        assertThat(
+                "minecraft:overworld".equals(spot.world())
+                    && between(blockX, from.get("x"), to.get("x"))
+                    && between(blockZ, from.get("z"), to.get("z")))
+            .as("%s inside parcel %s", label, parcel.get("id"))
+            .isFalse();
+      });
+    }
+  }
+
+  @Test
+  void annaIsTheOnlyNpcInTheWelcomePlaza() {
+    var content = shipped();
+    var plaza = content.npc("anna").orElseThrow().home().position();
+    assertThat(
+            content.npcs().values().stream()
+                .filter(npc -> npc.home().position().distance(plaza) < WELCOME_PLAZA_RADIUS)
+                .map(NpcDefinition::id))
+        .containsExactly("anna");
+  }
+
+  @Test
+  void theShippedAmbienceMatchesTheShippedNpcsAndDialogues() {
+    var content = shipped();
+    var file = ConfigFiles.load(OWNED.resolve("npcs-ambience.yml"), AmbienceFile.class);
+    var ambience =
+        AmbienceCompiler.compile("npcs-ambience.yml", file, content)
+            .fold(
+                config -> config,
+                problems -> {
+                  throw new AssertionError(problems.toString());
+                });
+    var giftActions =
+        ambience.gifts().values().stream()
+            .map(AmbienceConfig.Gift::actionId)
+            .collect(Collectors.toUnmodifiableSet());
+    var actions =
+        content.dialogues().values().stream()
+            .flatMap(graph -> graph.nodes().values().stream())
+            .flatMap(node -> node.options().stream())
+            .map(option -> option.effect())
+            .filter(OptionEffect.RunAction.class::isInstance)
+            .map(effect -> ((OptionEffect.RunAction) effect).action())
+            .collect(Collectors.toUnmodifiableSet());
+    assertThat(actions).containsAll(giftActions);
+    assertThat(actions.stream().filter(action -> action.startsWith("npcs.gift.")))
+        .allMatch(giftActions::contains);
+  }
+
+  @Test
+  void everyShopButtonOpensAShippedCatalog() throws IOException {
+    Set<String> catalogs;
+    try (var files = Files.list(OWNED.resolve("shops"))) {
+      catalogs =
+          files
+              .map(file -> file.getFileName().toString())
+              .filter(name -> name.endsWith(".yml"))
+              .map(name -> "shops." + name.replace(".yml", "").replace('-', '_'))
+              .collect(Collectors.toUnmodifiableSet());
+    }
+    var shopActions =
+        shipped().dialogues().values().stream()
+            .flatMap(graph -> graph.nodes().values().stream())
+            .flatMap(node -> node.options().stream())
+            .map(option -> option.effect())
+            .filter(OptionEffect.RunAction.class::isInstance)
+            .map(effect -> ((OptionEffect.RunAction) effect).action())
+            .filter(action -> action.startsWith("shops."))
+            .collect(Collectors.toUnmodifiableSet());
+    assertThat(shopActions)
+        .contains("shops.storm_curiosities", "shops.travellers_outfitter")
+        .allMatch(catalogs::contains);
+  }
+
+  private static boolean between(int value, @Nullable Object first, @Nullable Object second) {
+    var a = ((Number) Objects.requireNonNull(first)).intValue();
+    var b = ((Number) Objects.requireNonNull(second)).intValue();
+    return Math.min(a, b) <= value && value <= Math.max(a, b);
   }
 
   @Test
