@@ -19,6 +19,7 @@ import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.economy.app.Receipt;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
 import com.shepherdjerred.thestorm.quests.app.QuestHooks;
+import com.shepherdjerred.thestorm.quests.app.TitleAwards;
 import com.shepherdjerred.thestorm.skills.app.SkillLevelUp;
 import com.shepherdjerred.thestorm.skills.app.SkillProgress;
 import com.shepherdjerred.thestorm.skills.domain.Experience;
@@ -76,6 +77,11 @@ final class QuestAndEconomyBridgeTest {
           @Override
           public void onAction(String hook, CustomAction action) {
             actions.put(hook, action);
+          }
+
+          @Override
+          public void awardTitlesWith(TitleAwards awards) {
+            throw new AssertionError("the skills bridge must not install quest title awards");
           }
         };
 

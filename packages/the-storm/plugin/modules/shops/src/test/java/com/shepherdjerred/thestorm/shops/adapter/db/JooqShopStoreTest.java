@@ -259,8 +259,8 @@ final class JooqShopStoreTest {
                 .write(dsl ->
                     dsl.execute(
                         "insert into shops_refund_failure (payer_kind, payer_id,"
-                            + " payee_kind, payee_id, amount, reason, at, held_item)"
-                            + " values ('player', 'a', 'player', 'b', 1, 'r', 0, 'coal')"))
+                            + " payee_kind, payee_id, currency, amount, reason, at, held_item)"
+                            + " values ('player', 'a', 'player', 'b', 'crystals', 1, 'r', 0, 'coal')"))
                 .get())
         .isInstanceOf(ExecutionException.class)
         .hasMessageContaining("CHECK");
@@ -288,8 +288,8 @@ final class JooqShopStoreTest {
                 .write(dsl ->
                     dsl.execute(
                         "insert into shops_refund_failure (payer_kind, payer_id,"
-                            + " payee_kind, payee_id, amount, reason, at)"
-                            + " values ('player', 'a', 'player', 'b', 0, 'r', 0)"))
+                            + " payee_kind, payee_id, currency, amount, reason, at)"
+                            + " values ('player', 'a', 'player', 'b', 'crystals', 0, 'r', 0)"))
                 .get())
         .isInstanceOf(ExecutionException.class)
         .hasMessageContaining("CHECK");

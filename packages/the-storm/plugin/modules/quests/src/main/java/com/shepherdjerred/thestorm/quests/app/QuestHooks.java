@@ -22,8 +22,8 @@ public interface QuestHooks {
   /**
    * Installs who gives the titles {@code title ID} actions award. Every title id the loaded quest
    * content awards must {@linkplain TitleAwards#exists exist}; otherwise this throws, naming them,
-   * so a typo fails startup. Until it is installed (the titles module is off), a title action fails
-   * and is logged. Installing twice is a wiring bug.
+   * so a typo fails startup. When the titles module is disabled, title actions still write the
+   * LuckPerms grant. Installing twice is a wiring bug.
    *
    * @throws IllegalArgumentException if quest content awards a title {@code awards} does not know
    */
