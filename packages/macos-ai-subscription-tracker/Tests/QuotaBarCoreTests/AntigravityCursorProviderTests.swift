@@ -4,6 +4,15 @@ import XCTest
 @testable import QuotaBarCore
 
 final class AntigravityCursorProviderTests: XCTestCase {
+  func testAntigravityUnixEpochResetMeansNoResetTime() throws {
+    let source = try XCTUnwrap(String(data: fixture("antigravity-success"), encoding: .utf8))
+    let data = Data(
+      source.replacingOccurrences(of: "2026-08-30T22:00:00Z", with: "1970-01-01T00:00:00Z").utf8)
+    let snapshot = try AntigravityProvider.parse(data: data, now: date("2026-08-30T20:00:00Z"))
+    XCTAssertNil(snapshot.windows[0].resetAt)
+    XCTAssertNotNil(snapshot.windows[1].resetAt)
+  }
+
   func testAntigravityParsesExactPoolsInDisplayOrder() throws {
     let now = date("2026-08-30T20:00:00Z")
     let snapshot = try AntigravityProvider.parse(data: fixture("antigravity-success"), now: now)

@@ -34,7 +34,9 @@ public struct UsageHistorySample: Identifiable, Equatable, Codable, Sendable {
     self.label = label
     self.kind = kind
     self.usedPercent = usedPercent
-    self.resetAt = resetAt
+    // Antigravity has historically used the Unix epoch to mean no reset time.
+    // Normalize retained samples as they decode as well as new observations.
+    self.resetAt = provider == .antigravity && resetAt?.timeIntervalSince1970 == 0 ? nil : resetAt
     self.recordedAt = recordedAt
   }
 
