@@ -4,7 +4,7 @@ commands:
     category: progression
     page: progression
     audience: player
-    summary: "Check your newcomer mob protection and how long it lasts."
+    summary: "Check your beginner's luck phase and remaining active playtime."
     usage:
       - syntax: "/beginnersluck"
-        does: "Show your beginner protection and remaining hours."
+        does: "Show your current mob protection, skill XP bonus, and time left."
