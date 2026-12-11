@@ -193,7 +193,7 @@ function buildFoundResearchEvidence(input: {
       job.current.summary.delta?.versionsBehindCount ??
       1,
     complete: true,
-    reason: "notes-found",
+    reason: job.evidence?.reason === "truncated" ? "truncated" : "notes-found",
     bestLinks: mergedLinks,
     attempts: mergedAttempts,
     noisyEvidence: false,
