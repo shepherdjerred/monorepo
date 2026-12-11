@@ -72,6 +72,22 @@ foreach ($shim in $shims) {
 
     if (-not $sourceExe) { continue }
 
+    # Codex resolves its code-mode host beside the selected executable.
+    if ($shim.TargetName -eq 'codex.exe') {
+        $sourceHost = Join-Path $sourceExe.DirectoryName 'codex-code-mode-host.exe'
+        if (-not (Test-Path $sourceHost -PathType Leaf)) {
+            throw "Codex package is missing its code-mode host: $sourceHost"
+        }
+        $targetHost = Join-Path $localBin 'codex-code-mode-host.exe'
+        if (-not (Test-Path $targetHost -PathType Leaf) -or
+            (Get-FileSha256 $sourceHost) -ne (Get-FileSha256 $targetHost)) {
+            $oldHost = "$targetHost.$PID.old"
+            if (Test-Path $targetHost) { Move-Item $targetHost $oldHost -Force }
+            Copy-Item $sourceHost $targetHost -Force
+            if (Test-Path $oldHost) { Remove-Item $oldHost -Force -ErrorAction SilentlyContinue }
+        }
+    }
+
     $targetExe = Join-Path $localBin $shim.TargetName
     # Clean up any leftover .old files from earlier atomic swaps when unlocked.
     Get-ChildItem -Path $localBin -File -Filter "$($shim.TargetName).*.old" -ErrorAction SilentlyContinue |

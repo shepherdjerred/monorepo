@@ -70,7 +70,8 @@ non-reparse binaries of portable WinGet CLIs (`chezmoi.exe`, `claude.exe`,
 (idempotent, only copying via an atomic swap when the SHA-256 changes). That
 avoids WinGet's 0-byte NTFS symlink failing with `No application is associated`
 when invoked from non-interactive `hc exec -- pwsh -NoProfile -Command '...'`
-sessions.
+sessions. It also mirrors Codex's matching `codex-code-mode-host.exe` beside
+`codex.exe`, where Codex looks for its command runner.
 
 noctty, Cursor and VS Code open fish by default. The fish credential exports
 are a copy of the shared fish config; update both when they change.
