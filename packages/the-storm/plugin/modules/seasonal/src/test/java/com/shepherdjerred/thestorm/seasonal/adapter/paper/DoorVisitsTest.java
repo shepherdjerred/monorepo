@@ -175,10 +175,11 @@ final class DoorVisitsTest {
             main,
             time,
             RandomGenerator.getDefault(),
-            logger);
+            logger,
+            new com.shepherdjerred.thestorm.core.world.SealedWorlds());
     var giver =
         new RewardGiver(
-            new RewardGiver.Ports(Optional.empty(), Optional.empty(), Optional.empty()), logger);
+            new RewardGiver.Ports(Optional.empty(), Optional.empty(), Optional.empty()));
     return new DoorVisits(runtime, new Deliveries(runtime, giver));
   }
 
@@ -216,7 +217,7 @@ final class DoorVisitsTest {
   }
 
   /** A main thread the test drives: futures queue their callbacks until {@link #drain}. */
-  private static final class MainThread implements Scheduler, Executor {
+  static final class MainThread implements Scheduler, Executor {
     private final ConcurrentLinkedQueue<Runnable> queue = new ConcurrentLinkedQueue<>();
 
     @Override

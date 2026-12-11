@@ -306,6 +306,10 @@ final class SeasonalCommands {
       SeasonalText.info(sender, LABEL, SeasonalCopy.commandPaused());
       return Command.SINGLE_SUCCESS;
     }
+    if (!runtime.eligible(player)) {
+      SeasonalText.error(player, LABEL, SeasonalCopy.deliverSurvivalOnly());
+      return Command.SINGLE_SUCCESS;
+    }
     var held = player.getInventory().getItemInMainHand();
     var material = held.getType();
     var targets =

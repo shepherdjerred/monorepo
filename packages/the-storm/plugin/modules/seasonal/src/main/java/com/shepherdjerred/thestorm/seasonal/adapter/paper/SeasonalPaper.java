@@ -20,7 +20,10 @@ import java.util.function.Supplier;
 import org.bukkit.Material;
 import org.bukkit.entity.EntityType;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerGameModeChangeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.jspecify.annotations.Nullable;
@@ -67,13 +70,13 @@ public final class SeasonalPaper implements Listener {
       SeasonalStore store,
       @Nullable Supplier<CompletableFuture<Boolean>> evaluate) {
     var services = context.services();
+    var sealed = services.require(SealedWorlds.class);
     var giver =
         new RewardGiver(
             new RewardGiver.Ports(
                 services.find(Wallets.class),
                 services.find(SpellScrolls.class),
-                services.find(StormShards.class)),
-            context.logger());
+                services.find(StormShards.class)));
     var server = context.plugin().getServer();
     validate(config, giver, world -> server.getWorld(world) != null);
     var mainThread = context.scheduler().mainThread();
@@ -89,12 +92,13 @@ public final class SeasonalPaper implements Listener {
             context.scheduler(),
             context.time(),
             context.random(),
-            context.logger());
+            context.logger(),
+            sealed);
     var deliveries = new Deliveries(runtime, giver);
     var bars = new GoalBars(runtime);
     var contributions = new Contributions(runtime, bars, deliveries);
     var hunts = new HuntDisplays(runtime, contributions, deliveries);
-    var kills = new OrdinaryKills(services.require(SealedWorlds.class));
+    var kills = new OrdinaryKills(sealed);
     var metrics = new MetricSignals(runtime, contributions, kills);
     var contests = new ContestResults(runtime, deliveries);
     var paper =
@@ -154,6 +158,17 @@ public final class SeasonalPaper implements Listener {
   @EventHandler
   public void onQuit(PlayerQuitEvent event) {
     hunts.forget(event.getPlayer());
+  }
+
+  /** Inventory restores finish after world and mode events return to their caller. */
+  @EventHandler(priority = EventPriority.MONITOR)
+  public void onWorldChange(PlayerChangedWorldEvent event) {
+    deliveries.afterRestore(event.getPlayer());
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  public void onModeChange(PlayerGameModeChangeEvent event) {
+    deliveries.afterRestore(event.getPlayer());
   }
 
   /** Brings displays, bars and contest results up to today (the date may have changed). */

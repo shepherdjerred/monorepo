@@ -3,7 +3,9 @@ package com.shepherdjerred.thestorm.seasonal.adapter.paper;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalStore;
 import com.shepherdjerred.thestorm.seasonal.domain.SeasonEvent;
 import com.shepherdjerred.thestorm.seasonal.domain.SeasonalCopy;
+import java.time.Duration;
 import java.util.List;
+import java.util.UUID;
 import org.bukkit.entity.Player;
 
 /**
@@ -22,6 +24,9 @@ final class Deliveries {
 
   /** Gives {@code player} every reward waiting for them. Main thread. */
   void deliver(Player player) {
+    if (!player.isOnline() || !runtime.eligible(player)) {
+      return;
+    }
     var id = player.getUniqueId();
     var store = runtime.store();
     var _ =
@@ -38,22 +43,88 @@ final class Deliveries {
                   if (claims.isEmpty()) {
                     return;
                   }
-                  if (!player.isOnline()) {
-                    var _ = store.release(id, claims);
+                  var online = runtime.plugin().getServer().getPlayer(id);
+                  if (online == null || !runtime.eligible(online)) {
+                    release(id, claims, true);
                     return;
                   }
-                  give(player, claims);
+                  give(id, claims);
                 },
                 runtime.scheduler().mainThread());
   }
 
-  private void give(Player player, List<SeasonalStore.Claim> claims) {
+  private void give(UUID id, List<SeasonalStore.Claim> claims) {
     for (var claim : claims) {
-      giver.give(player, claim);
-      var label =
-          runtime.config().event(claim.eventId()).map(SeasonEvent::title).orElseGet(claim::eventId);
-      SeasonalText.success(
-          player, label, SeasonalCopy.rewardReceived(SeasonalText.describe(claim.rewards())));
+      var _ =
+          giver
+              .payCrystals(id, claim)
+              .whenCompleteAsync(
+                  (refusal, failure) -> {
+                    var player = runtime.plugin().getServer().getPlayer(id);
+                    if (failure != null
+                        || refusal.isPresent()
+                        || player == null
+                        || !runtime.eligible(player)) {
+                      release(id, List.of(claim), failure == null && refusal.isEmpty());
+                      if (failure != null) {
+                        runtime
+                            .logger()
+                            .error(
+                                "Seasonal reward {} will retry on the next delivery",
+                                claim.rewardKey(),
+                                failure);
+                      } else if (refusal.isPresent()) {
+                        runtime
+                            .logger()
+                            .warn(
+                                "Seasonal reward {} was refused and remains pending: {}",
+                                claim.rewardKey(),
+                                refusal.orElseThrow());
+                      }
+                      return;
+                    }
+                    giver.give(player, claim);
+                    var label =
+                        runtime
+                            .config()
+                            .event(claim.eventId())
+                            .map(SeasonEvent::title)
+                            .orElseGet(claim::eventId);
+                    SeasonalText.success(
+                        player,
+                        label,
+                        SeasonalCopy.rewardReceived(SeasonalText.describe(claim.rewards())));
+                  },
+                  runtime.scheduler().mainThread());
     }
+  }
+
+  private void release(UUID player, List<SeasonalStore.Claim> claims, boolean retryRestored) {
+    var _ =
+        runtime
+            .store()
+            .release(player, claims)
+            .whenCompleteAsync(
+                (ignored, failure) -> {
+                  if (failure != null) {
+                    runtime
+                        .logger()
+                        .error(
+                            "Seasonal rewards for {} could not be returned to pending",
+                            player,
+                            failure);
+                    return;
+                  }
+                  var online = runtime.plugin().getServer().getPlayer(player);
+                  if (retryRestored && online != null) {
+                    deliver(online);
+                  }
+                },
+                runtime.scheduler().mainThread());
+  }
+
+  /** Retries pending rewards after a world or game-mode transition has restored its inventory. */
+  void afterRestore(Player player) {
+    runtime.scheduler().runOnMainThreadLater(Duration.ofMillis(50), () -> deliver(player));
   }
 }

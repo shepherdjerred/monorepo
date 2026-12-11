@@ -38,7 +38,9 @@ final class MetricSignals implements Listener {
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   public void onPlace(BlockPlaceEvent event) {
     var signal = new Signal.BlockPlaced(event.getBlockPlaced().getType().name());
-    if (!runtime.live().live() || !contributions.counts(signal)) {
+    if (!runtime.live().live()
+        || !runtime.eligible(event.getPlayer())
+        || !contributions.counts(signal)) {
       return;
     }
     var player = event.getPlayer().getUniqueId();
@@ -57,7 +59,9 @@ final class MetricSignals implements Listener {
     if (placer != null) {
       contributions.record(placer, new Signal.BlockUnplaced(material));
     }
-    if (block.getBlockData() instanceof Ageable crop && crop.getAge() == crop.getMaximumAge()) {
+    if (runtime.eligible(event.getPlayer())
+        && block.getBlockData() instanceof Ageable crop
+        && crop.getAge() == crop.getMaximumAge()) {
       contributions.record(event.getPlayer().getUniqueId(), new Signal.CropHarvested(material));
     }
   }
@@ -65,6 +69,7 @@ final class MetricSignals implements Listener {
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   public void onFish(PlayerFishEvent event) {
     if (!runtime.live().live()
+        || !runtime.eligible(event.getPlayer())
         || event.getState() != PlayerFishEvent.State.CAUGHT_FISH
         || !(event.getCaught() instanceof Item caught)) {
       return;
@@ -78,6 +83,7 @@ final class MetricSignals implements Listener {
   public void onCraft(PlayerStatisticIncrementEvent event) {
     var material = event.getMaterial();
     if (!runtime.live().live()
+        || !runtime.eligible(event.getPlayer())
         || event.getStatistic() != Statistic.CRAFT_ITEM
         || material == null) {
       return;

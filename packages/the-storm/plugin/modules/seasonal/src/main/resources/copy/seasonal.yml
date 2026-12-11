@@ -27,6 +27,7 @@ reward:
   shard: "{amount} Storm Shard"
   shards: "{amount} Storm Shards"
 deliver:
+  survival_only: "Return to survival before contributing to a seasonal event."
   nothing: "Hold something a running event is collecting, then try again."
   delivered: "Delivered {amount} {item} to {goal}. Thank you!"
 command:

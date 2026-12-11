@@ -1668,14 +1668,18 @@ Goals and contests count one metric: crops harvested, fish caught, hunt finds,
 blocks placed, items crafted or mobs killed (each optionally limited to named
 materials or mobs), or items handed in with `/seasonal deliver`. A counted
 block broken again in the same session takes its placement back. Rewards are
-items, crystals, spell scrolls or Storm Shards.
+items, crystals, spell scrolls or Storm Shards. Contributions require survival
+mode outside sealed creative and minigame worlds.
 
 Progress lives in SQLite (`db/migration/seasonal`): door visits, hunt finds,
 per-player tallies (a goal's total is their sum), contest settlements and
 reward claims. Every grant is a claim keyed by event, year, player and reward,
 recorded in the same write transaction that decided it, so a repeat is a no-op.
-Claims hold their encoded rewards and are delivered when the player is online;
-crystals are paid with a transfer keyed by the claim. Door visits moved from
+Claims hold their encoded rewards and wait for an online survival inventory.
+Keyed crystal transfers complete before physical rewards and receipt messages.
+A failed payment leaves the claim pending for its next delivery, and a return
+from a temporary inventory retries deferred rewards after the restore finishes.
+Door visits moved from
 player persistent data (`thestorm:seasonal_<event>`); those per-day keys are no
 longer read.
 

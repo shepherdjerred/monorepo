@@ -229,6 +229,9 @@ final class HuntDisplays implements Listener {
   }
 
   private void find(Player player, Spot spot) {
+    if (!runtime.eligible(player)) {
+      return;
+    }
     var flight = player.getUniqueId() + "/" + spot.tag();
     if (!inFlight.add(flight)) {
       return;

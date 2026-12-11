@@ -16,8 +16,8 @@ import com.shepherdjerred.thestorm.spells.app.SpellScrolls;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
-import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -33,11 +33,9 @@ final class RewardGiver {
       Optional<Wallets> wallets, Optional<SpellScrolls> scrolls, Optional<StormShards> shards) {}
 
   private final Ports ports;
-  private final ComponentLogger logger;
 
-  RewardGiver(Ports ports, ComponentLogger logger) {
+  RewardGiver(Ports ports) {
     this.ports = ports;
-    this.logger = logger;
   }
 
   /** Fails at enable when content names an unknown item or a reward whose module is off. */
@@ -88,22 +86,39 @@ final class RewardGiver {
     }
   }
 
-  /** Gives one claim's rewards to {@code player}. */
+  /** Gives physical rewards after all keyed crystal transfers have completed. Main thread. */
   void give(Player player, SeasonalStore.Claim claim) {
-    var rewards = claim.rewards();
-    for (var index = 0; index < rewards.size(); index++) {
-      switch (rewards.get(index)) {
+    for (var reward : claim.rewards()) {
+      switch (reward) {
         case Reward.Item(var material, var amount) ->
             hand(player, new ItemStack(PaperNames.item(material), amount));
         case Reward.SpellScroll(var spell, var amount) ->
             hand(player, ports.scrolls().orElseThrow().scroll(spell, amount).orElseThrow());
         case Reward.Shards(var amount) -> hand(player, ports.shards().orElseThrow().create(amount));
-        case Reward.Crystals(var amount) -> pay(player.getUniqueId(), claim, index, amount);
+        case Reward.Crystals _ -> {}
       }
     }
   }
 
-  private void pay(UUID player, SeasonalStore.Claim claim, int index, long amount) {
+  /** Pays all retry-safe rewards before any inventory side effects occur. */
+  CompletableFuture<Optional<EconomyError>> payCrystals(UUID player, SeasonalStore.Claim claim) {
+    var paid = CompletableFuture.completedFuture(Optional.<EconomyError>empty());
+    var rewards = claim.rewards();
+    for (var index = 0; index < rewards.size(); index++) {
+      if (rewards.get(index) instanceof Reward.Crystals(var amount)) {
+        var rewardIndex = index;
+        paid =
+            paid.thenCompose(error ->
+                error.isPresent()
+                    ? CompletableFuture.completedFuture(error)
+                    : pay(player, claim, rewardIndex, amount));
+      }
+    }
+    return paid;
+  }
+
+  private CompletableFuture<Optional<EconomyError>> pay(
+      UUID player, SeasonalStore.Claim claim, int index, long amount) {
     var key =
         UUID.nameUUIDFromBytes(
             ("seasonal:"
@@ -117,28 +132,20 @@ final class RewardGiver {
                     + ":"
                     + index)
                 .getBytes(StandardCharsets.UTF_8));
-    var _ =
-        ports
-            .wallets()
-            .orElseThrow()
-            .transferOnce(
-                new KeyedTransfer(
-                    key,
-                    new AccountId.Server(),
-                    new AccountId.Player(player),
-                    Money.crystals(amount),
-                    "seasonal " + claim.eventId() + " " + claim.rewardKey()))
-            .whenComplete((result, failure) -> {
-              if (failure != null) {
-                logger.error("Seasonal crystal reward {} failed", claim.rewardKey(), failure);
-                return;
-              }
-              switch (result) {
-                case Result.Ok<Receipt, EconomyError> _ -> {}
-                case Result.Err<Receipt, EconomyError>(var error) ->
-                    logger.error(
-                        "Seasonal crystal reward {} was refused: {}", claim.rewardKey(), error);
-              }
+    return ports
+        .wallets()
+        .orElseThrow()
+        .transferOnce(
+            new KeyedTransfer(
+                key,
+                new AccountId.Server(),
+                new AccountId.Player(player),
+                Money.crystals(amount),
+                "seasonal " + claim.eventId() + " " + claim.rewardKey()))
+        .thenApply(result ->
+            switch (result) {
+              case Result.Ok<Receipt, EconomyError> _ -> Optional.<EconomyError>empty();
+              case Result.Err<Receipt, EconomyError>(var error) -> Optional.of(error);
             });
   }
 

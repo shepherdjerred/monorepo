@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
+import org.bukkit.GameMode;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -34,6 +35,8 @@ final class OrdinaryKills {
   Optional<Player> killer(LivingEntity victim) {
     var killer = victim.getKiller();
     if (killer == null
+        || killer.getGameMode() != GameMode.SURVIVAL
+        || sealed.isSealed(killer.getWorld())
         || victim instanceof Player
         || sealed.isSealed(victim.getWorld().getName())
         || victim.getPersistentDataContainer().has(ARENA_ENTITY)

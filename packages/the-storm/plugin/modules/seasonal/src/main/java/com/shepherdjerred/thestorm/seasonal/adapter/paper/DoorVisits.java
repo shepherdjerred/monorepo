@@ -61,7 +61,8 @@ final class DoorVisits implements Listener {
       return;
     }
     var player = interaction.getPlayer();
-    if (!player.getWorld().getName().equals(runtime.config().mainWorld())) {
+    if (!runtime.eligible(player)
+        || !player.getWorld().getName().equals(runtime.config().mainWorld())) {
       return;
     }
     var lower = door.getHalf() == Bisected.Half.TOP ? block.getRelative(0, -1, 0) : block;

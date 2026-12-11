@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.seasonal.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
+import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalCalendar;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalStore;
 import com.shepherdjerred.thestorm.seasonal.domain.Activity;
@@ -11,6 +12,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.random.RandomGenerator;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
+import org.bukkit.GameMode;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
 /** What every seasonal adapter shares. Main thread unless a method says otherwise. */
@@ -23,7 +26,13 @@ record SeasonalRuntime(
     Scheduler scheduler,
     InstantSource time,
     RandomGenerator random,
-    ComponentLogger logger) {
+    ComponentLogger logger,
+    SealedWorlds sealed) {
+
+  /** Only the player's ordinary survival body may contribute or receive inventory rewards. */
+  boolean eligible(Player player) {
+    return player.getGameMode() == GameMode.SURVIVAL && !sealed.isSealed(player.getWorld());
+  }
 
   LocalDate today() {
     return calendar.today();
