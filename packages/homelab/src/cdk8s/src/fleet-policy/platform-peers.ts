@@ -27,16 +27,16 @@ function tcpPort(port: number): FleetPolicyPort {
 
 /**
  * Egress rules that name the API server's port and an address other than the
- * one it advertises, as `<namespace>/<policy> -> <cidr>:<port>`.
+ * ones it can advertise, as `<namespace>/<policy> -> <cidr>:<port>`.
  *
  * A pod reaches the API server through the `kubernetes` Service, and
  * NetworkPolicy sees the connection after DNAT: to the control-plane node's
- * InternalIP, which here is its Tailscale address. A rule that names the
- * node's LAN address admits nothing. Rules without an address, or open to
+ * host-network address. Either declared control-plane address may be chosen
+ * after a restart. Rules without an address, or open to
  * every address, are not meant for the API server alone and are skipped.
  */
 export function apiServerRulesOffEndpoint(fleet: Fleet): string[] {
-  const { cidr, port } = KUBERNETES_API_ENDPOINT;
+  const { cidrs, port } = KUBERNETES_API_ENDPOINT;
   return fleet.networkPolicies.flatMap((policy) =>
     policy.egress
       .filter(
@@ -46,7 +46,11 @@ export function apiServerRulesOffEndpoint(fleet: Fleet): string[] {
       )
       .flatMap((rule) => rule.peers ?? [])
       .flatMap((peer) => (peer.ipBlock === undefined ? [] : [peer.ipBlock]))
-      .filter((block) => !EVERY_ADDRESS.has(block.cidr) && block.cidr !== cidr)
+      .filter(
+        (block) =>
+          !EVERY_ADDRESS.has(block.cidr) &&
+          !cidrs.some((cidr) => cidr === block.cidr),
+      )
       .map(
         (block) =>
           `${policy.namespace}/${policy.name} -> ${block.cidr}:${String(port)}`,
@@ -90,8 +94,8 @@ function postgresClusters(
  * Whether an Egress rule reaches the API server: it opens the API server's
  * port to every address or to the one the API server advertises.
  */
-function reachesApiServer(rule: FleetPolicyRule): boolean {
-  const { cidr, port } = KUBERNETES_API_ENDPOINT;
+function reachesApiServer(rule: FleetPolicyRule, cidr: string): boolean {
+  const { port } = KUBERNETES_API_ENDPOINT;
   return (
     portsCover(rule.ports, tcpPort(port), NO_NAMED_PORTS) &&
     (rule.peers === undefined ||
@@ -102,6 +106,30 @@ function reachesApiServer(rule: FleetPolicyRule): boolean {
           !(ipBlock.except ?? []).includes(cidr),
       ))
   );
+}
+
+/** Policies granting a specific API endpoint must cover either advertised address. */
+export function apiServerRulesMissingEndpoint(fleet: Fleet): string[] {
+  const { cidrs, port } = KUBERNETES_API_ENDPOINT;
+  return fleet.networkPolicies.flatMap((policy) => {
+    const namesEndpoint = policy.egress.some(
+      (rule) =>
+        portsCover(rule.ports, tcpPort(port), NO_NAMED_PORTS) &&
+        (rule.peers?.some(({ ipBlock }) =>
+          cidrs.some((cidr) => cidr === ipBlock?.cidr),
+        ) ??
+          false),
+    );
+    if (!namesEndpoint) return [];
+    return cidrs
+      .filter(
+        (cidr) => !policy.egress.some((rule) => reachesApiServer(rule, cidr)),
+      )
+      .map(
+        (cidr) =>
+          `${policy.namespace}/${policy.name} missing ${cidr}:${String(port)}`,
+      );
+  });
 }
 
 /**
@@ -117,8 +145,10 @@ export function postgresClustersWithoutApiServer(fleet: Fleet): string[] {
       const policies = policiesSelecting(fleet, "Egress", pods);
       return (
         policies.length > 0 &&
-        !policies.some((policy) =>
-          policy.egress.some((rule) => reachesApiServer(rule)),
+        !KUBERNETES_API_ENDPOINT.cidrs.every((cidr) =>
+          policies.some((policy) =>
+            policy.egress.some((rule) => reachesApiServer(rule, cidr)),
+          ),
         )
       );
     })

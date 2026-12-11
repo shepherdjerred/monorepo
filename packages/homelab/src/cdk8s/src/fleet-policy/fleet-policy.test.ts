@@ -19,6 +19,7 @@ import {
 } from "./configured-endpoints.ts";
 import {
   apiServerRulesOffEndpoint,
+  apiServerRulesMissingEndpoint,
   postgresClustersClosedToOperator,
   postgresClustersWithoutApiServer,
 } from "./platform-peers.ts";
@@ -108,6 +109,11 @@ const RULES: readonly {
   {
     name: "every address rule for the API server names the endpoint it advertises",
     violations: apiServerRulesOffEndpoint,
+    allowlist: NO_DEBT,
+  },
+  {
+    name: "every specific API-server grant covers both possible advertised addresses",
+    violations: apiServerRulesMissingEndpoint,
     allowlist: NO_DEBT,
   },
   {

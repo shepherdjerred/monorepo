@@ -4,7 +4,10 @@ import {
   FLAGS_MANAGEMENT_ENDPOINT,
   OTLP_GATEWAY_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
-import { PROD_NODE_INTERNAL_IP } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
+import {
+  PROD_NODE_INTERNAL_IP,
+  PROD_NODE_LAN_IP,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
 import { CI_NODE_INTERNAL_IP } from "homelab/src/node-addresses.ts";
 import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/cluster-label.ts";
 
@@ -255,9 +258,9 @@ export function publicWebEgressRule() {
   return { to: [publicAddressPeer()], ports: [tcp(443), tcp(80)] };
 }
 
-/** The address and port the `kubernetes` Service's Endpoints advertise. */
+/** The two control-plane addresses the `kubernetes` Service can advertise. */
 export const KUBERNETES_API_ENDPOINT = {
-  cidr: `${PROD_NODE_INTERNAL_IP}/32`,
+  cidrs: [`${PROD_NODE_INTERNAL_IP}/32`, `${PROD_NODE_LAN_IP}/32`],
   port: 6443,
 } as const;
 
@@ -266,13 +269,13 @@ export const KUBERNETES_API_ENDPOINT = {
  * Service looks after DNAT.
  *
  * NetworkPolicy is evaluated against the translated destination, which is the
- * address the API server advertises in the `kubernetes` Endpoints: the
- * control-plane node's InternalIP. Here that is the node's Tailscale address,
- * not its LAN address, so the rule takes it from the node registry.
+ * address the API server advertises in the `kubernetes` Endpoints. The
+ * host-network API server can advertise either of torvalds' node addresses
+ * across restarts, so allow both exact addresses from the node registry.
  */
 export function kubernetesApiEgressRule() {
   return {
-    to: [{ ipBlock: { cidr: KUBERNETES_API_ENDPOINT.cidr } }],
+    to: KUBERNETES_API_ENDPOINT.cidrs.map((cidr) => ({ ipBlock: { cidr } })),
     ports: [tcp(KUBERNETES_API_ENDPOINT.port)],
   };
 }

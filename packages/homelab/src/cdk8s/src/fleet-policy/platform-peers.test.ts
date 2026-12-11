@@ -1,9 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { PROD_NODE_INTERNAL_IP } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
+import {
+  PROD_NODE_INTERNAL_IP,
+  PROD_NODE_LAN_IP,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
 import type { FleetNetworkPolicy, FleetPolicyRule } from "./fleet.ts";
 import { fleetOf, namespacePeer, policy, tcpPort } from "./fleet-fixtures.ts";
 import {
   apiServerRulesOffEndpoint,
+  apiServerRulesMissingEndpoint,
   postgresClustersClosedToOperator,
   postgresClustersWithoutApiServer,
 } from "./platform-peers.ts";
@@ -47,13 +51,14 @@ function violations(networkPolicies: readonly FleetNetworkPolicy[]) {
 }
 
 describe("apiServerRulesOffEndpoint", () => {
-  test("the node's InternalIP is the endpoint the API server advertises", () => {
+  test("both declared control-plane addresses can be advertised", () => {
     expect(apiViolations(to(`${PROD_NODE_INTERNAL_IP}/32`, 6443))).toEqual([]);
+    expect(apiViolations(to(`${PROD_NODE_LAN_IP}/32`, 6443))).toEqual([]);
   });
 
-  test("the node's LAN address is not", () => {
-    expect(apiViolations(to("192.168.1.81/32", 6443))).toEqual([
-      "delivery/api-egress -> 192.168.1.81/32:6443",
+  test("another address is rejected", () => {
+    expect(apiViolations(to("192.168.1.82/32", 6443))).toEqual([
+      "delivery/api-egress -> 192.168.1.82/32:6443",
     ]);
   });
 
@@ -66,6 +71,24 @@ describe("apiServerRulesOffEndpoint", () => {
   ] as const)("a rule for %s is not an API server rule", (_, rule) => {
     expect(apiViolations({ ports: undefined, ...rule })).toEqual([]);
   });
+});
+
+test("specific API grants must include both possible endpoints", () => {
+  const one = policy("delivery", "api", {
+    egress: [to(`${PROD_NODE_INTERNAL_IP}/32`, 6443)],
+  });
+  expect(
+    apiServerRulesMissingEndpoint(fleetOf({ networkPolicies: [one] })),
+  ).toEqual([`delivery/api-egress missing ${PROD_NODE_LAN_IP}/32:6443`]);
+  const both = policy("delivery", "api", {
+    egress: [
+      to(`${PROD_NODE_INTERNAL_IP}/32`, 6443),
+      to(`${PROD_NODE_LAN_IP}/32`, 6443),
+    ],
+  });
+  expect(
+    apiServerRulesMissingEndpoint(fleetOf({ networkPolicies: [both] })),
+  ).toEqual([]);
 });
 
 describe("postgresClustersClosedToOperator", () => {
@@ -140,7 +163,16 @@ describe("postgresClustersWithoutApiServer", () => {
   });
 
   test.each([
-    ["the advertised endpoint", to(`${PROD_NODE_INTERNAL_IP}/32`, 6443)],
+    [
+      "both advertised endpoints",
+      {
+        peers: [
+          { ipBlock: { cidr: `${PROD_NODE_INTERNAL_IP}/32` } },
+          { ipBlock: { cidr: `${PROD_NODE_LAN_IP}/32` } },
+        ],
+        ports: [tcpPort(6443)],
+      },
+    ],
     ["every address", to("0.0.0.0/0", 6443)],
     ["any peer", { peers: undefined, ports: [tcpPort(6443)] }],
   ] as const)("a rule opening %s on 6443 passes", (_, rule) => {
@@ -153,7 +185,11 @@ describe("postgresClustersWithoutApiServer", () => {
   });
 
   test.each([
-    ["the node's LAN address", to("192.168.1.81/32", 6443)],
+    ["only the node's LAN address", to(`${PROD_NODE_LAN_IP}/32`, 6443)],
+    [
+      "only the node's Tailscale address",
+      to(`${PROD_NODE_INTERNAL_IP}/32`, 6443),
+    ],
     ["another port", to(`${PROD_NODE_INTERNAL_IP}/32`, 443)],
   ] as const)("a rule opening %s does not", (_, rule) => {
     expect(

@@ -269,9 +269,9 @@ describe("createGolinkChart policies and validation", () => {
         },
       ]),
     });
-    expect(JSON.stringify(appPolicy?.["spec"])).toContain(
-      KUBERNETES_API_ENDPOINT.cidr,
-    );
+    for (const cidr of KUBERNETES_API_ENDPOINT.cidrs) {
+      expect(JSON.stringify(appPolicy?.["spec"])).toContain(cidr);
+    }
 
     const dbPolicy = rendered
       .of("NetworkPolicy")

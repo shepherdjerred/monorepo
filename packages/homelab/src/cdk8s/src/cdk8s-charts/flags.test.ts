@@ -176,7 +176,9 @@ test("an activated service scopes network policy ingress and egress", () => {
           ],
         },
         {
-          to: [{ ipBlock: { cidr: KUBERNETES_API_ENDPOINT.cidr } }],
+          to: KUBERNETES_API_ENDPOINT.cidrs.map((cidr) => ({
+            ipBlock: { cidr },
+          })),
           ports: [{ port: KUBERNETES_API_ENDPOINT.port, protocol: "TCP" }],
         },
       ],
