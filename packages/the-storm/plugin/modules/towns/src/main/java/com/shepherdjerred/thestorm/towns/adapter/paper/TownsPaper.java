@@ -222,11 +222,12 @@ public final class TownsPaper {
         });
     var kinds = new BlockKinds();
     var placers = new Placers(new NamespacedKey(plugin, "placed_by"));
+    var lockFriends = new LockFriends(services);
     var locks =
         new LockGuard(
             new LockGuard.Parts(
                 loaded.locks().book(),
-                new LockAccess(state),
+                new LockAccess(state, lockFriends),
                 kinds,
                 notices,
                 state,
@@ -280,6 +281,8 @@ public final class TownsPaper {
                     state, loaded.spawnSites(), sealed, areaModes, context.time())),
             lockListener,
             new LockHeld(lockListener),
+            new LockSettingsListener(
+                loaded.locks(), lockFriends, context.scheduler(), new LookedAtLock(locks)),
             new JoinListener(towns, levels, memberCommands, campLife),
             campLife);
     for (var listener : listeners) {
@@ -303,7 +306,7 @@ public final class TownsPaper {
             loaded.locks(),
             locks,
             services.require(com.shepherdjerred.thestorm.economy.app.Wallets.class),
-            new LockCommands.Parts(guard, kinds, placers, names, runtime));
+            new LockCommands.Parts(guard, kinds, placers, names, runtime, lockFriends));
     var pvpCommands = new PvpCommands(loaded.pvp(), runtime);
     var regionCommands = new RegionCommands(state);
     var areaMessageCommands = new AreaMessageCommands(areaModes);

@@ -5,6 +5,7 @@ import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWN
 import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_LEASE_PAYMENTS;
 import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_LOCK;
 import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_LOCK_HISTORICAL_OWNER;
+import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_LOCK_MODE;
 import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_LOCK_TRUST;
 import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_MEMBER;
 import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_PENDING_PAYOUT;
@@ -48,6 +49,7 @@ public final class JooqPlayerReset {
               .where(TOWNS_LOCK_HISTORICAL_OWNER.PLAYER_ID.eq(id))
               .execute();
           dsl.deleteFrom(TOWNS_LOCK).where(TOWNS_LOCK.OWNER_ID.eq(id)).execute();
+          dsl.deleteFrom(TOWNS_LOCK_MODE).where(TOWNS_LOCK_MODE.PLAYER_ID.eq(id)).execute();
           dsl.deleteFrom(TOWNS_PVP).where(TOWNS_PVP.PLAYER_ID.eq(id)).execute();
           dsl.deleteFrom(TOWNS_LEASE_PAYMENTS)
               .where(TOWNS_LEASE_PAYMENTS.OWNER_ID.eq(id))

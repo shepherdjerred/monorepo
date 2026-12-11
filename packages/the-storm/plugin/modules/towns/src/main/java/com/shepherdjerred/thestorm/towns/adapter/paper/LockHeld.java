@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.towns.adapter.paper;
 
 import com.shepherdjerred.thestorm.towns.domain.land.BlockPos;
+import com.shepherdjerred.thestorm.towns.domain.lock.LockModes;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockType;
 import io.papermc.paper.event.player.PlayerItemFrameChangeEvent;
 import org.bukkit.entity.ArmorStand;
@@ -207,7 +208,7 @@ final class LockHeld implements Listener {
   }
 
   private void autoLockEntity(Player player, Entity entity) {
-    if (host.locks().isSealed(entity.getWorld()) || !host.willLock(player)) {
+    if (host.locks().isSealed(entity.getWorld()) || !host.willLock(player, LockModes.Kind.ENTITY)) {
       return;
     }
     var block = entity.getLocation().getBlock();

@@ -139,6 +139,24 @@ the events itself. These need a real server:
   `/lock share off` / `/lock share on` change it. A player with no town still
   gets shared locks, so their camp or town opens them once they join one, and
   joining tells them how many of their locks it can now open.
+- Friends (needs the friends module and a real mutual `/friend add`): a friend
+  opens a new lock, moves items in it and uses it, but cannot break it or
+  `/unlock` it; `/lock friends off` keeps them out, `/lock friends on` lets
+  them in again; removing the friendship shuts them out at once; an explicit
+  `/lock trust` still wins. With the friends module switched off nobody gains
+  access by friendship. `/lock info` says whether friends may open it.
+- `/lock settings` opens a 27-slot menu. Clicking a switch toggles it and
+  redraws the menu; items cannot be taken out, dragged in, or shift-clicked
+  from the player's inventory. The info item shows the friend count and points
+  to `/friend`. With `doors` off a placed door, trapdoor or gate stays
+  unlocked while a barrel still locks; likewise `containers` and `frames`
+  (item frames and armor stands); `autolock` off stops all three, and
+  `/lock mode nolock` toggles the same switch. `town` and `friends` choose
+  who new locks open for, and `persist` still overrides them. Clicking persist
+  while looking at a lock copies it (MockBukkit lacks
+  `LivingEntity#getTargetEntity`, so this needs a real server). The first
+  auto-lock sends one clickable "Click to change what auto-locks:
+  /lock settings" line and never again; a kind switched off does not use it up.
 - On a claim only its owner can use (sole member of the camp or town, nobody
   trusted on the claim, switches and building not public), redstone fires the
   owner's locked dispenser, dropper or crafter without `/lock redstone on`,

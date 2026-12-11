@@ -11,6 +11,7 @@ import com.shepherdjerred.thestorm.towns.domain.land.BlockPos;
 import com.shepherdjerred.thestorm.towns.domain.lock.Lock;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockAccess;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockAttempt;
+import com.shepherdjerred.thestorm.towns.domain.lock.LockModes;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockProblem;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockType;
 import com.shepherdjerred.thestorm.towns.domain.town.TownRules;
@@ -142,9 +143,10 @@ final class LockListener implements Listener {
     openAndClose(block);
   }
 
-  boolean willLock(Player player) {
+  /** True when placing a block or entity of {@code kind} locks it for {@code player}. */
+  boolean willLock(Player player, LockModes.Kind kind) {
     return service.policy().autoLockOnPlace()
-        && !service.modes().get(player.getUniqueId()).nolock();
+        && service.modes().get(player.getUniqueId()).autoLocks(kind);
   }
 
   /**
@@ -299,7 +301,7 @@ final class LockListener implements Listener {
     if (!kinds.registersOnPlace(type)) {
       return;
     }
-    if (!willLock(player)) {
+    if (!willLock(player, kinds.lockKind(type))) {
       return;
     }
     if (service.isSettling()) {
@@ -361,7 +363,8 @@ final class LockListener implements Listener {
     if (extendDoorHalf(event.getPlayer(), block, position)) {
       return;
     }
-    if (!kinds.registersOnPlace(block.getType()) || !willLock(event.getPlayer())) {
+    if (!kinds.registersOnPlace(block.getType())
+        || !willLock(event.getPlayer(), kinds.lockKind(block.getType()))) {
       return;
     }
     autoLockPlaced(event.getPlayer(), block, position);
@@ -444,6 +447,7 @@ final class LockListener implements Listener {
                   }
                   LockFee.charge(
                       new LockFee.Bill(wallets, scheduler, service, player), change.value());
+                  tellPlacementTip(player, change.value());
                 });
       }
       case Result.Err<Change<Lock>, List<LockProblem>>(var problems) -> {
@@ -458,6 +462,15 @@ final class LockListener implements Listener {
         revokeUnstoredPlacement(player, block, position, problemNames(problems));
       }
     }
+  }
+
+  /** The first time a placement locks, says what it did and where to change it. */
+  private void tellPlacementTip(Player player, Lock lock) {
+    if (service.modes().get(player.getUniqueId()).placementTipShown()) {
+      return;
+    }
+    player.sendMessage(PlacementTip.message(lock.options()));
+    service.markPlacementTipShown(player.getUniqueId());
   }
 
   private static String problemNames(List<LockProblem> problems) {

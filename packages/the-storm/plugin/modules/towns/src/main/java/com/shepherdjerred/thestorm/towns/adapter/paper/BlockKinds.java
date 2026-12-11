@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.towns.adapter.paper;
 
+import com.shepherdjerred.thestorm.towns.domain.lock.LockModes;
 import com.shepherdjerred.thestorm.towns.domain.protection.Act;
 import com.shepherdjerred.thestorm.towns.domain.protection.Action;
 import com.shepherdjerred.thestorm.towns.domain.protection.Subject;
@@ -256,6 +257,11 @@ final class BlockKinds {
   /** True for blocks {@code /lock} protects: containers, doors, trapdoors, gates and signs. */
   boolean isLockable(Material type) {
     return lockable.contains(type);
+  }
+
+  /** Which auto-lock switch governs a placed block of {@code type}: doors, gates or containers. */
+  LockModes.Kind lockKind(Material type) {
+    return opensWithRedstone(type) ? LockModes.Kind.DOOR : LockModes.Kind.CONTAINER;
   }
 
   /**

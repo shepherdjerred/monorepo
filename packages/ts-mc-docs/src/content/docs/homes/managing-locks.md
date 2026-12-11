@@ -7,7 +7,7 @@ Look at a locked block or object to inspect or change its access. Land rules sti
 
 ## Share a lock
 
-Use `/lock info` to inspect its owner, access, and options. `/lock trust <player>` allows use, while `/lock trust <player> manage` also allows management and breaking. `/lock untrust <player>` removes the grant. New locks are shared with the owner's town or camp, so its members can use them; town sharing never lets them break a lock. The owner can use `/lock share off` to keep a lock to themselves and the players they trust, and `/lock share on` to share it again.
+Use `/lock info` to inspect its owner, access, and options. `/lock trust <player>` allows use, while `/lock trust <player> manage` also allows management and breaking. `/lock untrust <player>` removes the grant. New locks are shared with the owner's town or camp and with the owner's [friends](/commands/friends/), so those players can use them; neither kind of sharing lets anyone break a lock. The owner can use `/lock share off` to stop their town or camp opening a lock and `/lock friends off` to stop their friends opening it, and `/lock share on` and `/lock friends on` to share it again. `/lock info` shows both. A friend's access is checked each time they use a lock, so removing a friend takes it away at once; an explicit `/lock trust` is never replaced by friendship.
 
 ![Lock information shows the demonstration container's owner, trusted players, and access options.](/screenshots/lock-info.webp)
 
@@ -52,17 +52,28 @@ To open a password lock, interact with it and type the password in chat when pro
 
 </details>
 
-## Change your lock modes
+## Change your lock settings
 
-Each command toggles its mode and stays in effect until toggled again:
+`/lock settings` opens a menu of switches; click one to turn it on or off. Each setting stays in effect until you change it. You can also set each one by name with `/lock settings <setting> on` or `/lock settings <setting> off`:
 
-- `/lock mode nolock` stops new containers from locking automatically.
-- `/lock mode persist` copies the targeted lock's type, options, and access to subsequent locks.
-- `/lock mode droptransfer` puts dropped items into the container you are looking at.
-- `/lock mode quiet` hides successful lock command messages.
+| Setting        | What it does                                                                 |
+| -------------- | ---------------------------------------------------------------------------- |
+| `autolock`     | Master switch: with it off, nothing you place locks automatically.           |
+| `containers`   | Lock containers you place.                                                   |
+| `doors`        | Lock doors, trapdoors, and fence gates you place.                            |
+| `frames`       | Lock item frames and armor stands you place.                                 |
+| `town`         | New locks open for your town or camp mates.                                  |
+| `friends`      | New locks open for your friends.                                             |
+| `persist`      | Copy the lock you look at (type, options, and access) onto subsequent locks. |
+| `quiet`        | Hide successful lock command messages.                                       |
+| `droptransfer` | Put dropped items into the container you are looking at.                     |
+
+Everything starts on except `persist`, `quiet`, and `droptransfer`. The `town` and `friends` settings only choose how a new lock starts; change an existing lock with `/lock share` and `/lock friends`. With `persist` on, a new lock copies the lock you chose instead. The menu also shows how many friends you have; manage them with [`/friend`](/commands/friends/).
+
+The older `/lock mode <setting>` commands still work and toggle the same settings. `/lock mode nolock` is the same as turning `autolock` off.
 
 See [Locks](/homes/locks/) for the basics and the lock limit.
 
 ## If someone cannot open a container
 
-First check `/claim info` at the container: the player needs access to the land. Then look at the container and use `/lock info`: the owner can grant access, turn town sharing back on, or change the lock type. Town and camp mates can open a lock while it is shared with the town, but being trusted on a claim does not open the locks on it. If a hopper cannot move items, check the transfer flags on both containers.
+First check `/claim info` at the container: the player needs access to the land. Then look at the container and use `/lock info`: the owner can grant access, turn town or friend sharing back on, or change the lock type. Town and camp mates can open a lock while it is shared with the town, and friends can while it is shared with friends, but being trusted on a claim does not open the locks on it. If a hopper cannot move items, check the transfer flags on both containers.

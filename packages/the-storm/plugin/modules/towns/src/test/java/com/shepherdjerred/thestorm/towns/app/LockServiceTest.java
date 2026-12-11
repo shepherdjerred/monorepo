@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.towns.app;
 
 import static com.shepherdjerred.thestorm.towns.domain.Fixtures.NOMAD;
 import static com.shepherdjerred.thestorm.towns.domain.Fixtures.OWNER;
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.result.Result;
@@ -77,9 +78,37 @@ final class LockServiceTest {
             locks.lock(
                 OWNER, List.of(RIGHT), MINE, new LockService.Requested(LockType.DONATION, "")));
 
-    assertThat(plain.options()).isEqualTo(Lock.Options.TOWN_SHARED);
+    assertThat(plain.options()).isEqualTo(Lock.Options.TOWN_AND_FRIENDS);
     assertThat(donation.options().sharedWithTown()).isTrue();
+    assertThat(donation.options().sharedWithFriends()).isTrue();
     assertThat(donation.options().type()).isEqualTo(LockType.DONATION);
+  }
+
+  @Test
+  void aNewLockStartsAsItsOwnersPreferencesSay() {
+    locks.setMode(OWNER, LockModes.Mode.DEFAULT_TOWN, false, Optional.empty());
+    var friendsOnly = ok(locks.lock(OWNER, List.of(LEFT), MINE));
+    store.succeed();
+    locks.setMode(OWNER, LockModes.Mode.DEFAULT_FRIENDS, false, Optional.empty());
+    var neither = ok(locks.lock(OWNER, List.of(RIGHT), MINE));
+    locks.setMode(NOMAD, LockModes.Mode.DEFAULT_TOWN, false, Optional.empty());
+
+    assertThat(friendsOnly.options().sharedWithTown()).isFalse();
+    assertThat(friendsOnly.options().sharedWithFriends()).isTrue();
+    assertThat(neither.options()).isEqualTo(Lock.Options.NONE);
+    assertThat(requireNonNull(store.savedModes.get(OWNER)).startingOptions())
+        .isEqualTo(Lock.Options.NONE);
+    assertThat(locks.modes().get(NOMAD).startingOptions().sharedWithFriends()).isTrue();
+  }
+
+  @Test
+  void theSettingsTipIsRememberedAndSaved() {
+    assertThat(locks.modes().get(OWNER).placementTipShown()).isFalse();
+
+    locks.markPlacementTipShown(OWNER);
+
+    assertThat(locks.modes().get(OWNER).placementTipShown()).isTrue();
+    assertThat(requireNonNull(store.savedModes.get(OWNER)).placementTipShown()).isTrue();
   }
 
   @Test
@@ -259,6 +288,7 @@ final class LockServiceTest {
   private static final class FakeLocksStore implements LocksStore {
 
     final Map<UUID, Lock> saved = new LinkedHashMap<>();
+    final Map<UUID, LockModes> savedModes = new LinkedHashMap<>();
     private final List<Runnable> applies = new ArrayList<>();
     private final List<CompletableFuture<Void>> writes = new ArrayList<>();
 
@@ -299,14 +329,13 @@ final class LockServiceTest {
     }
 
     @Override
-    public CompletableFuture<Map<UUID, com.shepherdjerred.thestorm.towns.domain.lock.LockModes>>
-        loadModes() {
+    public CompletableFuture<Map<UUID, LockModes>> loadModes() {
       return CompletableFuture.completedFuture(Map.of());
     }
 
     @Override
-    public CompletableFuture<Void> saveMode(
-        UUID player, com.shepherdjerred.thestorm.towns.domain.lock.LockModes modes) {
+    public CompletableFuture<Void> saveMode(UUID player, LockModes modes) {
+      savedModes.put(player, modes);
       return CompletableFuture.completedFuture(null);
     }
   }

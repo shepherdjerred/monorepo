@@ -91,6 +91,7 @@ public record Lock(
    * What a lock's owner allows beyond the players they trust.
    *
    * @param sharedWithTown the owner's town mates may open it (never break it)
+   * @param sharedWithFriends the owner's friends may open it (never break it)
    * @param redstone redstone may make it dispense or craft, so anyone who can power it can make it
    *     give up its items
    * @param type how people who are not trusted may use it
@@ -103,6 +104,7 @@ public record Lock(
    */
   public record Options(
       boolean sharedWithTown,
+      boolean sharedWithFriends,
       boolean redstone,
       LockType type,
       String password,
@@ -117,10 +119,14 @@ public record Lock(
     /** What a new lock allows unless its owner asks otherwise: their town or camp may open it. */
     public static final Options TOWN_SHARED = NONE.withShared(true);
 
+    /** What a new lock allows by default: their town or camp and their friends may open it. */
+    public static final Options TOWN_AND_FRIENDS = TOWN_SHARED.withFriends(true);
+
     /** A private lock with no extra flags. Existing callers keep this shape. */
     public Options(boolean sharedWithTown, boolean redstone) {
       this(
           sharedWithTown,
+          false,
           redstone,
           LockType.PRIVATE,
           "",
@@ -146,16 +152,32 @@ public record Lock(
     }
 
     public Options withShared(boolean shared) {
-      return new Options(shared, redstone, type, password, flags, groups, towns, lastUsed);
+      return new Options(
+          shared, sharedWithFriends, redstone, type, password, flags, groups, towns, lastUsed);
+    }
+
+    public Options withFriends(boolean shared) {
+      return new Options(
+          sharedWithTown, shared, redstone, type, password, flags, groups, towns, lastUsed);
     }
 
     public Options withRedstone(boolean allowed) {
-      return new Options(sharedWithTown, allowed, type, password, flags, groups, towns, lastUsed);
+      return new Options(
+          sharedWithTown,
+          sharedWithFriends,
+          allowed,
+          type,
+          password,
+          flags,
+          groups,
+          towns,
+          lastUsed);
     }
 
     public Options withType(LockType next, String word) {
       return new Options(
           sharedWithTown,
+          sharedWithFriends,
           redstone,
           next,
           next == LockType.PASSWORD ? word : "",
@@ -166,20 +188,48 @@ public record Lock(
     }
 
     public Options withFlags(Flags next) {
-      return new Options(sharedWithTown, redstone, type, password, next, groups, towns, lastUsed);
+      return new Options(
+          sharedWithTown,
+          sharedWithFriends,
+          redstone,
+          type,
+          password,
+          next,
+          groups,
+          towns,
+          lastUsed);
     }
 
     public Options withGroups(Set<String> next) {
-      return new Options(sharedWithTown, redstone, type, password, flags, next, towns, lastUsed);
+      return new Options(
+          sharedWithTown,
+          sharedWithFriends,
+          redstone,
+          type,
+          password,
+          flags,
+          next,
+          towns,
+          lastUsed);
     }
 
     public Options withTowns(Set<UUID> next) {
-      return new Options(sharedWithTown, redstone, type, password, flags, groups, next, lastUsed);
+      return new Options(
+          sharedWithTown,
+          sharedWithFriends,
+          redstone,
+          type,
+          password,
+          flags,
+          groups,
+          next,
+          lastUsed);
     }
 
     /** The same allowances, marked opened at {@code when}. */
     public Options touched(Instant when) {
-      return new Options(sharedWithTown, redstone, type, password, flags, groups, towns, when);
+      return new Options(
+          sharedWithTown, sharedWithFriends, redstone, type, password, flags, groups, towns, when);
     }
 
     /** The same allowances on a new lock, which nobody has opened. */

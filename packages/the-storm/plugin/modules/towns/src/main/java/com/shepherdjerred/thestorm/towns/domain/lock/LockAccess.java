@@ -11,9 +11,9 @@ import java.util.UUID;
  * Who may open, break and unlock a locked container, and whether items may move in or out of one.
  *
  * <ul>
- *   <li>open: its owner, the players they trust, their town mates when the owner shares it with the
- *       town, the managers of the claim it stands on when the owner is not a member of that town,
- *       and staff with bypass;
+ *   <li>open: its owner, the players they trust, the owner's friends when the owner shares it with
+ *       friends, their town mates when the owner shares it with the town, the managers of the claim
+ *       it stands on when the owner is not a member of that town, and staff with bypass;
  *   <li>break: its owner, players trusted to manage it, those claim managers, and staff; sharing
  *       with the town never lets anyone break it;
  *   <li>unlock: its owner, those claim managers, and staff;
@@ -26,6 +26,17 @@ import java.util.UUID;
 public final class LockAccess {
 
   private final Towns towns;
+  private final Friends friends;
+
+  /** Friendships as locks need them: asked each time a check runs, never stored on the lock. */
+  @FunctionalInterface
+  public interface Friends {
+
+    /** Nobody is anyone's friend, as when the friends module is switched off. */
+    Friends NONE = (a, b) -> false;
+
+    boolean areFriends(UUID a, UUID b);
+  }
 
   /** Towns as locks need them. */
   public interface Towns {
@@ -50,6 +61,8 @@ public final class LockAccess {
   public enum Right {
     OWNER,
     TRUSTED,
+    /** A friend of the owner, on a lock shared with friends; opens, never breaks. */
+    FRIEND,
     TOWN,
     LAND_MANAGER,
     BYPASS,
@@ -83,7 +96,12 @@ public final class LockAccess {
   }
 
   public LockAccess(Towns towns) {
+    this(towns, Friends.NONE);
+  }
+
+  public LockAccess(Towns towns, Friends friends) {
     this.towns = towns;
+    this.friends = friends;
   }
 
   /**
@@ -107,6 +125,9 @@ public final class LockAccess {
     }
     if (lock.trusted().containsKey(player)) {
       return Optional.of(Right.TRUSTED);
+    }
+    if (lock.options().sharedWithFriends() && friendOfOwner(lock, player)) {
+      return Optional.of(Right.FRIEND);
     }
     if (lock.options().sharedWithTown()
         && sameTown(lock.owner(), player)
@@ -181,6 +202,10 @@ public final class LockAccess {
       return Optional.of(Right.LAND_MANAGER);
     }
     return bypass ? Optional.of(Right.BYPASS) : Optional.empty();
+  }
+
+  private boolean friendOfOwner(Lock lock, UUID player) {
+    return lock.owners().stream().anyMatch(owner -> friends.areFriends(owner, player));
   }
 
   private boolean sameTown(UUID owner, UUID player) {
