@@ -1,4 +1,5 @@
-import { access } from "node:fs/promises";
+import { access, stat } from "node:fs/promises";
+import path from "node:path";
 import { describe, expect, test, vi } from "vitest";
 import {
   isRenovateUpdateEligible,
@@ -570,6 +571,40 @@ describe("Renovate proposal canary input", () => {
     expect(proposalReads.readEnrichment).toHaveBeenCalledTimes(previousReads);
   });
 });
+
+test.skipIf(process.platform === "win32")(
+  "gives the isolated proposal broker read access to a worker-owned checkout parent",
+  async () => {
+    const workerUid = process.getuid?.();
+    const providerGid = workerUid === 0 ? 1001 : process.getgid?.();
+    if (workerUid === undefined || providerGid === undefined)
+      throw new Error("The proposal broker requires Unix ownership");
+    vi.stubEnv("AGENT_PROVIDER_UID", String(providerGid));
+    try {
+      const { deps } = sandboxRepo();
+      let parent: string | undefined;
+      const { result } = await proposeRenovateBundle(
+        { candidates: [candidate()] },
+        {
+          ...deps,
+          runBundleTurn: async ({ repoDir }) => {
+            parent = path.dirname(repoDir);
+            const directory = await stat(parent);
+            expect(directory.uid).toBe(workerUid);
+            expect(directory.gid).toBe(providerGid);
+            expect(directory.mode & 0o777).toBe(0o750);
+            return await editPins(repoDir, ["first"]);
+          },
+        },
+      );
+      expect(result.candidateIds).toEqual(["first"]);
+      if (parent === undefined) throw new Error("Missing proposal workspace");
+      await expect(access(parent)).rejects.toMatchObject({ code: "ENOENT" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  },
+);
 
 describe("Renovate bundle executor", () => {
   test("checks the exact staged proposal before offline verification with a read-only Git index", async ({
