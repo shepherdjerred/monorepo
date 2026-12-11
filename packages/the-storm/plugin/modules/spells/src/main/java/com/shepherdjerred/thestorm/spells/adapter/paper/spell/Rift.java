@@ -1,6 +1,5 @@
 package com.shepherdjerred.thestorm.spells.adapter.paper.spell;
 
-import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.spells.adapter.paper.Auras;
 import com.shepherdjerred.thestorm.spells.adapter.paper.Teleports;
@@ -19,7 +18,7 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 /**
  * Rift (IV): a shimmering two-way rift opens between where the caster stands and their Mark for a
  * while. The caster and their allies (town members and their own pets) who step into either end
- * come out at the other; a player crosses only into land they may enter. Someone who just crossed
+ * come out at the other if their body fits and they may enter the land. Someone who just crossed
  * must step out of the rift before crossing back. Refused without a Mark, with a Mark in another
  * world, and (like every spell) in a sealed world or toward a sealed Mark; it closes when its
  * caster leaves, dies or is silenced.
@@ -106,22 +105,16 @@ final class Rift implements Spell {
         continue;
       }
       var who = traveller instanceof Player player ? player : caster;
-      if (!(tools
-              .teleports()
-              .arrival(
-                  who,
-                  to,
-                  settings.searchRadius(),
-                  spot -> tools.guard().denial(who, ProtectedAction.TELEPORT_INTO, spot).isEmpty())
+      if (!(tools.teleports().sizedArrival(who, traveller, to, settings.searchRadius())
           instanceof Result.Ok(var landing))) {
         continue;
       }
-      crossed.add(traveller.getUniqueId());
       var moved =
           traveller instanceof Player player
               ? Teleports.teleport(player, landing)
               : traveller.teleport(landing, PlayerTeleportEvent.TeleportCause.PLUGIN);
       if (moved) {
+        crossed.add(traveller.getUniqueId());
         tools.fx().burst(kind(), landing.clone().add(0, 1, 0), 16, 0.4);
         tools.fx().sound(kind(), landing);
       }

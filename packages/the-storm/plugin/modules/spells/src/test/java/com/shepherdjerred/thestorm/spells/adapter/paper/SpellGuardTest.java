@@ -29,6 +29,7 @@ import java.util.random.RandomGenerator;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.attribute.Attribute;
 import org.bukkit.block.data.Ageable;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -399,6 +400,43 @@ final class SpellGuardTest {
 
     var alternative = to.clone().add(0, 0, -2);
     alternative.clone().subtract(0, 1, 0).getBlock().setType(Material.STONE);
+    harness.clock.advance(Duration.ofMillis(250));
+    tools.lasting().tick();
+
+    assertThat(caster.getLocation()).isEqualTo(alternative);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void riftWaitsForRoomToFitTheCrossingPlayerAtEitherEnd(boolean returning) {
+    var scene = scene(WILDERNESS);
+    var caster = scene.caster();
+    var near = caster.getLocation();
+    var far = Waypoints.locate(harness.server, mark(WILDERNESS)).orElseThrow();
+    assertThat(cast(scene, SpellKind.RIFT)).isTrue();
+    var from = returning ? far : near;
+    var to = returning ? near : far;
+    caster.teleport(from);
+    Objects.requireNonNull(caster.getAttribute(Attribute.SCALE)).setBaseValue(2);
+
+    var settings = (SpellSettings.Rift) harness.config.spells().entry(SpellKind.RIFT).settings();
+    var radius = settings.searchRadius();
+    for (var dx = -radius; dx <= radius; dx++) {
+      for (var dz = -radius; dz <= radius; dz++) {
+        world.getBlockAt(to.getBlockX() + dx, FLOOR, to.getBlockZ() + dz).setType(Material.AIR);
+      }
+    }
+    to.getBlock().getRelative(0, -1, 0).setType(Material.STONE);
+    // The marked column is open but the grown player's body extends into the next column.
+    for (var up = 0; up <= radius; up++) {
+      to.getBlock().getRelative(1, up, 0).setType(Material.STONE);
+    }
+
+    tools.lasting().tick();
+    assertThat(caster.getLocation()).isEqualTo(from);
+
+    var alternative = to.clone().add(-2, 0, 0);
+    alternative.getBlock().getRelative(0, -1, 0).setType(Material.STONE);
     harness.clock.advance(Duration.ofMillis(250));
     tools.lasting().tick();
 
