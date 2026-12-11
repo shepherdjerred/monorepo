@@ -46,6 +46,16 @@ const npmRouterFetch: Fetch = async (input) => {
 
 const pypiAndCratesFetch: Fetch = async (input) => {
   const url = requestUrl(input);
+  if (url === "https://pypi.org/pypi/pydantic/2.12.5/json") {
+    return Response.json({
+      info: {
+        project_urls: {
+          Source: "https://github.com/pydantic/pydantic",
+          Changelog: "https://docs.pydantic.dev/latest/changelog/",
+        },
+      },
+    });
+  }
   if (url === "https://pypi.org/pypi/httpx/json") {
     return Response.json({
       info: {
@@ -114,22 +124,22 @@ describe("registry-resolver package registries", () => {
     expect(info.repoDirectory).toBeUndefined();
   });
 
-  test("reads the PyPI changelog when the source repo is already known", async () => {
+  test("reads the exact PyPI version's changelog when the source repo is already known", async () => {
     const info = await resolveUpstreamRegistryInfo({
       candidate: makeCandidate({
-        packageName: "httpx",
+        packageName: "pydantic",
         ecosystem: "pypi",
-        sourceUrl: "https://github.com/encode/httpx",
+        sourceUrl: "https://github.com/pydantic/pydantic",
+        targetVersion: "v2.12.5",
       }),
       fetchImpl: pypiAndCratesFetch,
       now: FIXED_NOW,
     });
 
-    expect(info.githubRepo).toEqual({ owner: "encode", name: "httpx" });
+    expect(info.githubRepo).toEqual({ owner: "pydantic", name: "pydantic" });
     expect(info.changelogUrl).toBe(
-      "https://github.com/encode/httpx/blob/master/CHANGELOG.md",
+      "https://docs.pydantic.dev/latest/changelog/",
     );
-    expect(info.homepageUrl).toBe("https://www.python-httpx.org/");
     expect(info.bestLinks).toContainEqual({
       kind: "changelog",
       label: "Changelog",
@@ -393,9 +403,13 @@ describe("registry-resolver GitHub canonicalization, OCI & Go", () => {
     ).toBe(true);
   });
 
-  test("extracts PyPI changelog URL and crates.io + docs.rs links", async () => {
+  test("uses the PyPI project endpoint without a fixed version and retains crates.io links", async () => {
     const pypi = await resolveUpstreamRegistryInfo({
-      candidate: makeCandidate({ packageName: "httpx", ecosystem: "pypi" }),
+      candidate: makeCandidate({
+        packageName: "httpx",
+        ecosystem: "pypi",
+        targetVersion: "latest",
+      }),
       fetchImpl: pypiAndCratesFetch,
       now: FIXED_NOW,
     });

@@ -177,10 +177,13 @@ async function lookupPypiMetadata(
   const encoded = encodeURIComponent(ctx.packageName);
   const registryUrl = `https://pypi.org/project/${encoded}/`;
   addLink(ctx.links, "registry", "PyPI", registryUrl);
+  const targetVersion = normalizeVersionString(ctx.candidate.targetVersion);
+  const versionPath =
+    targetVersion === null ? "" : `/${encodeURIComponent(targetVersion)}`;
   const doc = await fetchJsonWithAttempt(
     ctx,
     "pypi",
-    `https://pypi.org/pypi/${encoded}/json`,
+    `https://pypi.org/pypi/${encoded}${versionPath}/json`,
     PypiSchema,
   );
   if (doc === undefined) return { registryUrl };

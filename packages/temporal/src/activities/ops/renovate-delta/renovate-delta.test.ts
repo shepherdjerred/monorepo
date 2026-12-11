@@ -83,7 +83,7 @@ const registryFakeFetch: Fetch = async (input) => {
       },
     });
   }
-  if (url.startsWith("https://pypi.org/pypi/ruff/json")) {
+  if (url === "https://pypi.org/pypi/ruff/0.14.0/json") {
     return Response.json({
       info: {
         summary: "Fast Python linter",
@@ -277,6 +277,7 @@ describe("Multi-registry cumulative changelog & compare diff fetcher", () => {
         ...baseCandidate,
         packageName: "ruff",
         ecosystem: "python",
+        targetVersion: "0.14.0",
       },
       fetchImpl: registryFakeFetch,
     });
