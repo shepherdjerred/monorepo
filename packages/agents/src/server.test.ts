@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { AgentsRegistryClient } from "@shepherdjerred/agent-identity/client";
+import { AgentsClient } from "@shepherdjerred/toolkit/lib/agent/client.ts";
 import { createMemoryObjectStore } from "@shepherdjerred/toolkit/lib/brim/sync/object-store.ts";
 import {
   Decrypter,
@@ -223,7 +224,7 @@ describe("Agents server health, metrics, wire client, and auth", () => {
     });
     const agent = {
       key: "codex:wire-create-only",
-      kind: "agent",
+      kind: "agent" as const,
       name: "Live",
       metadata: {},
     };
@@ -234,18 +235,25 @@ describe("Agents server health, metrics, wire client, and auth", () => {
       TOKENS.service,
     );
     expect(first.status).toBe(200);
-    const result = await trpcMutate(
-      server.app,
-      "agents.register",
-      {
-        agent: { ...agent, name: "Historical" },
-        status: "ended",
-        createOnly: true,
+    const client = new AgentsClient({
+      baseUrl: "http://agents.local",
+      token: TOKENS.service,
+      fetch: (input, init) => {
+        const url =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.href
+              : input.url;
+        return Promise.resolve(server.app.request(url, init));
       },
-      TOKENS.service,
-    );
-    expect(result.status).toBe(200);
-    expect(RegisterAgentOutputSchema.parse(result.data)).toMatchObject({
+    });
+    const result = await client.register({
+      agent: { ...agent, name: "Historical" },
+      status: "ended",
+      createOnly: true,
+    });
+    expect(result).toMatchObject({
       created: false,
       snapshotRecorded: false,
       agent: { name: "Live", status: "active" },

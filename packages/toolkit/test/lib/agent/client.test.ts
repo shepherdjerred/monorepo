@@ -244,6 +244,22 @@ function createFixtureClient(): {
 }
 
 describe("AgentsClient", () => {
+  test("sends create-only registration without extended links", async () => {
+    const { client, calls } = createFixtureClient();
+    await client.register({
+      agent: {
+        key: SAMPLE_AGENT.key,
+        kind: "agent",
+        name: "codex",
+        metadata: {},
+      },
+      status: "ended",
+      createOnly: true,
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.body).toMatchObject({ createOnly: true, status: "ended" });
+  });
+
   test("executes all mutation procedures with auth headers", async () => {
     const { client, calls } = createFixtureClient();
     const envelope = {

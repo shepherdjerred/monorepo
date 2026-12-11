@@ -133,7 +133,7 @@ export class AgentsClient {
       input.links?.some(
         (link) => link.status !== undefined || link.viaLinkId !== undefined,
       ) === true;
-    if (!hasExtended) {
+    if (!hasExtended && input.createOnly === undefined) {
       const data = await this.registry.registerAgent(input, {
         ...options,
         bestEffort: false,
