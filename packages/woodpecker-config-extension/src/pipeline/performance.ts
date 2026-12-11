@@ -12,6 +12,14 @@ export const WORKSPACE_GOLDEN = {
   claim: "woodpecker-workspace-golden",
   path: "/woodpecker/golden",
 };
+/**
+ * The RAM pool's golden claim, which Temporal creates on the live pool. Only
+ * the RAM golden seed mounts it, copying the NVMe golden into it.
+ */
+export const WORKSPACE_GOLDEN_RAM = {
+  claim: "woodpecker-workspace-golden-ram",
+  path: "/woodpecker/golden-ram",
+};
 export const SEED_CONTROL = {
   claim: "woodpecker-source-control",
   path: "/woodpecker/source-control",

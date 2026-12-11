@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CI_MISSING_PVC_POD_AGE_SECONDS,
+  CI_RAM_WORKSPACE_STORAGE_CLASS,
   CI_WORKSPACE_LEAK_AGE_SECONDS,
   CI_WORKSPACE_STORAGE_CLASS,
   planCiWorkspaceReap,
@@ -44,6 +45,9 @@ function claim(
     ...overrides,
   };
 }
+
+const ram = (overrides: Partial<ReaperClaim> & { name: string }) =>
+  claim({ storageClassName: CI_RAM_WORKSPACE_STORAGE_CLASS, ...overrides });
 
 /** A creation time this many minutes before OLD. */
 function at(minutes: number): Date {
@@ -110,6 +114,35 @@ describe("planCiWorkspaceReap", () => {
       NOW,
     );
     expect(names(plan.claims)).toEqual(["wp-old-0-default"]);
+  });
+
+  it("reaps leaked RAM pool workspace claims under the same age and mount rules", () => {
+    expect(CI_RAM_WORKSPACE_STORAGE_CLASS).toBe("ci-workspace-ram");
+    const plan = planCiWorkspaceReap(
+      [
+        pod({
+          name: "wp-running",
+          phase: "Running",
+          claimNames: ["wp-ram-mounted-0-default"],
+        }),
+        pod({ name: "wp-old-failed", claimNames: ["wp-ram-freed-0-default"] }),
+      ],
+      [
+        ram({ name: "wp-ram-old-0-default", createdAt: at(2) }),
+        ram({ name: "wp-ram-freed-0-default", createdAt: at(1) }),
+        ram({ name: "wp-ram-young-0-default", createdAt: YOUNG }),
+        ram({ name: "wp-ram-mounted-0-default" }),
+        ram({ name: "wp-ram-terminating-0-default", deleting: true }),
+        // The RAM golden claim is Temporal's, not a workflow's.
+        ram({ name: "woodpecker-workspace-golden-ram" }),
+      ],
+      NOW,
+    );
+    expect(names(plan.claims)).toEqual([
+      "wp-ram-old-0-default",
+      "wp-ram-freed-0-default",
+    ]);
+    expect(plan.mountedClaims).toEqual(["wp-ram-mounted-0-default"]);
   });
 
   it("keeps a claim mounted by any pod this run does not delete", () => {

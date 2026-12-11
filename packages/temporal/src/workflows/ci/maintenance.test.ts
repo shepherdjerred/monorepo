@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import { runWorkflowWithActivityWorker } from "#workflows/test-support.ts";
+import { serveIdleRamPoolTrim } from "./maintenance-test-support.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import type {
   MaintenanceObservation,
@@ -35,6 +36,8 @@ test.each(["receipt", "absent"])(
         },
       ],
     };
+    // Every tick ends with the RAM pool trim check on the infra queue.
+    const stopTrim = await serveIdleRamPoolTrim(environment);
     try {
       await runWorkflowWithActivityWorker(environment, {
         workflowPath,
@@ -159,6 +162,7 @@ test.each(["receipt", "absent"])(
         },
       });
     } finally {
+      await stopTrim();
       await environment.teardown();
     }
   },
@@ -187,6 +191,7 @@ test("auto-retries pre-work cancellations and records blockedAt when started wor
       },
     ],
   };
+  const stopTrim = await serveIdleRamPoolTrim(environment);
   try {
     await runWorkflowWithActivityWorker(environment, {
       workflowPath,
@@ -282,6 +287,7 @@ test("auto-retries pre-work cancellations and records blockedAt when started wor
       },
     });
   } finally {
+    await stopTrim();
     await environment.teardown();
   }
 }, 60_000);

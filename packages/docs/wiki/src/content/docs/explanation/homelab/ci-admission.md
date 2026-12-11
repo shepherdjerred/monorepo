@@ -436,12 +436,16 @@ What the pool holds is measured on the tmpfs, not in ZFS. ZFS's used space
 leaves out freed blocks that autotrim has not yet punched back out of the
 vdev: it skips extents under 32 KiB, which interleaved small files such as
 `node_modules` leave behind, and it batches the rest over minutes. An explicit
-`zpool trim` returns most of that, but not the smallest extents: in a test on
-liskov, small-file churn left 0.69 times the live data resident after a full
-trim. Those pages stay until ZFS reuses the space or a reboot recreates the
-pool, so routing judges the pool full on the tmpfs's used bytes. Any excess lands on CI, never on
-the pool: kubelet evicts pods that exceed their requests, and the pool's pod
-uses almost nothing against its own.
+`zpool trim` returns most of that, which the CI maintenance coordinator in
+Temporal runs on evidence rather than on a timer. The route publisher reports
+both the tmpfs's resident bytes and ZFS's allocated bytes, and each
+coordinator tick trims once the gap between them reaches 2 GiB above the
+residual the previous trim left. Even a trim leaves a residual, the smallest
+extents: in a test on liskov, small-file churn left 0.69 times the live data
+resident after a full trim. Those pages stay until ZFS reuses the space or a
+reboot recreates the pool, so routing judges the pool full on the tmpfs's used
+bytes. Any excess lands on CI, never on the pool: kubelet evicts pods that
+exceed their requests, and the pool's pod uses almost nothing against its own.
 
 Turning RAM workspaces off is a routing switch, not a capacity rollback. With
 the flag off, new workspaces go back to NVMe, but the 13Gi carve, the pool and
@@ -475,6 +479,8 @@ four states to the `ci-workspace-route` ConfigMap:
   blocks autotrim has not returned, which still hold memory, so a pool can
   look roomy while liskov carries more than the pool reserved.
 - `seeding`: the pool has no golden workspace yet, as after every reboot.
+  It lasts until the pool's golden is seeded (see
+  [the RAM pool seeds its own golden workspace](#the-ram-pool-seeds-its-own-golden-workspace)).
 - `absent`: the pool is missing, not ONLINE, or its status is stale.
 
 A single admission policy routes each claim from that ConfigMap, so no ordering
@@ -508,8 +514,14 @@ Routing to NVMe because the pool is `full` is expected, not an incident: at
 the measured mix about 15% of claims find the pool full (12% to 36% across the
 sizing model's range). So the two kinds of degradation are watched
 differently. `CIRamWorkspaceUnavailable` fires when claims go to NVMe for 15
-minutes because the pool is `absent`, still `seeding`, or no route was
-published: an outage or a reseed that is not finishing. The `full` share is
+minutes because the pool is `absent` or no route was published, or because it
+is `seeding` with no seed under way. Every reboot starts with a seed: the
+coordinator recreates the RAM golden claim on the new pool, copies the NVMe
+golden into it and snapshots it, which takes longer than 15 minutes. So a
+`seeding` claim counts only when that claim is older than liskov's boot. A seed
+that has started but then stalls or fails is reported by the coordinator's own
+stream alerts, and its expected failures (a reboot mid-seed, a pool briefly
+full) retry automatically, up to six times, before the stream blocks. The `full` share is
 recorded as `ci_workspace:ram_route_share:ratio6h` and drawn beside the CI pool
 writer budgets; `CIRamPoolUndersized` records a capacity finding in the Alerts
 ledger, without email, only when more than 36% of at least 20 claims in 6
@@ -526,7 +538,8 @@ that retained volumes would grow the CI pool with every build. That is the
 disk-full failure the July freezes began with.
 
 A claim that outlives any possible workflow means Woodpecker failed to delete
-it. The `ci-workspace-reaper` Temporal Schedule deletes such claims, and the
+it. The `ci-workspace-reaper` Temporal Schedule deletes such claims, on the
+`ci-workspace` class and on the RAM pool's `ci-workspace-ram` alike, and the
 terminal step pods left with them, every 15 minutes. The
 `WoodpeckerWorkspaceClaimLeaked` alert fires only when a leak survives two
 hours past that age, which means the reaper is paused or failing.
@@ -565,6 +578,46 @@ clones only when the recorded size matches.
 A snapshot that still has clones cannot be destroyed, so superseded snapshots
 linger until their workspaces are deleted.
 
+## The RAM pool seeds its own golden workspace
+
+ZFS clones only within a pool, so RAM workspaces cannot clone the NVMe golden.
+The RAM pool gets its own golden claim, `woodpecker-workspace-golden-ram`, and
+its own Temporal maintenance kind, `workspace-golden-ram`. Its pipeline does not
+install anything: it syncs the published NVMe golden checkout into the RAM
+claim in place, so a RAM workspace starts from exactly the tree an NVMe
+workspace does. A missing NVMe golden fails the seed instead of producing an
+empty one, and the seed mounts the NVMe golden read-only: an admission policy
+makes its mounts read-only and the CI pod guard refuses the step otherwise.
+
+Syncing in place, rather than building a copy beside the live tree and
+swapping it in, is what lets the 12Gi claim hold its history. The claim's
+quota counts its snapshots. A snapshot of a tree synced in place shares every
+unchanged block with the live tree and holds only what the next reseed
+rewrote. A swapped-in copy shares nothing with the snapshot of the tree it
+replaced, so each reseed briefly needed about twice the tree.
+
+The kind's fingerprint is the selected NVMe snapshot plus the RAM pool's GUID.
+The RAM golden is therefore seeded again exactly when it goes stale: after every
+NVMe golden refresh, and after every reboot, which recreates the pool with a
+new GUID and an empty dataset. It is a separate kind, not a step of the NVMe
+refresh, so a RAM failure blocks only itself. A failed seed leaves RAM
+workspaces on the previous RAM golden, or degraded to NVMe after a reboot, and
+the NVMe golden refreshing as before.
+
+Temporal, not ArgoCD, owns the RAM golden claim. After a reboot the old claim
+still exists but its dataset is gone with the old pool, and nothing declarative
+can tell the two apart. Temporal records the pool GUID on the claim when it
+creates it, and before each seed it deletes a claim from an earlier pool and
+creates a new one on the live pool. Its snapshot is selected in the
+`ci-workspace-golden-ram` ConfigMap together with that GUID, and the route
+publisher reports `ready` only while the GUID is the live pool's. As on NVMe,
+the selected RAM snapshot and its predecessor are kept, and so is any older
+one that a Pending or Bound claim still names as its source. A claim admitted
+just before a reseed swaps the selection is provisioned from the snapshot it
+was given; deleting that snapshot first would leave the claim, and its
+workflow, hanging. A superseded snapshot still lingers until its clones are
+deleted.
+
 ## What is watched
 
 Prometheus scrapes Kueue's controller through a ServiceMonitor in
@@ -597,6 +650,12 @@ kubelet eviction, whatever the queue says.
   `resources/woodpecker/workspace-route.ts`
 - Golden refresh and snapshot:
   `packages/temporal/src/activities/maintenance/ci-workspace-golden.ts`
+- RAM golden claim, seed candidate, and snapshot:
+  `packages/temporal/src/activities/maintenance/ci-workspace-golden-ram.ts`,
+  copied by `ci/scripts/publish-workspace-golden-ram.ts`
+- RAM pool trim decision and activity:
+  `packages/temporal/src/shared/ci-ram-pool-trim.ts` and
+  `packages/temporal/src/activities/maintenance/ci-ram-pool-trim.ts`
 - Per-step resource tiers:
   `packages/woodpecker-config-extension/src/pipeline/tiers.ts`
 - Main burst coalescing:

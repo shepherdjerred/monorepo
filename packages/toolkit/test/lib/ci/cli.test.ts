@@ -142,6 +142,7 @@ test("scorecard and maintenance retry help is credential-free and listed", async
   expect(retry.code, retry.error).toBe(0);
   expect(retry.output).toContain("toolkit ci maintenance retry <kind>");
   expect(retry.output).toContain("workspace-golden");
+  expect(retry.output).toContain("workspace-golden-ram");
   expect(`${scorecard.error}${retry.error}`).not.toContain(
     "via service-account",
   );

@@ -52,6 +52,7 @@ const admissionPolicies: readonly [
   ["pvc-backup-excluded.sjer.red", "Mutating"],
   ["pvc-backup-policy.sjer.red", "Validating"],
   ["woodpecker-workspace-seeds.sjer.red", "Mutating"],
+  ["woodpecker-workspace-golden-ram-reader.sjer.red", "Mutating"],
   ["woodpecker-ci-pod-guard.sjer.red", "Validating"],
   ["woodpecker-ram-scratch.sjer.red", "Mutating"],
   ["woodpecker-ram-scratch-verify-extended.sjer.red", "Mutating"],
