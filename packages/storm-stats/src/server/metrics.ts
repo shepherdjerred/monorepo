@@ -47,6 +47,9 @@ export function classifyMetricRoute(pathname: string): string {
   if (/^\/api\/v1\/players\/[^/]+$/u.test(pathname)) {
     return "/api/v1/players/:id";
   }
+  if (/^\/api\/v1\/heads\/[^/]+$/u.test(pathname)) {
+    return "/api/v1/heads/:file";
+  }
   if (/^\/api\/v1\/minigames\/rwf\/matches\/[^/]+$/u.test(pathname)) {
     return "/api/v1/minigames/rwf/matches/:id";
   }

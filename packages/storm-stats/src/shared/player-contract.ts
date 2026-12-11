@@ -12,6 +12,7 @@ import {
   PlayerHomeKindSchema,
   PlayerUuidSchema,
   SessionSummarySchema,
+  SkinHashFieldSchema,
   UuidSchema,
   WorldBucketSchema,
   WorldShareSchema,
@@ -21,12 +22,19 @@ import {
   AdvancementNamespaceSchema,
   AdvancementTabSchema,
   ArenaRunModeSchema,
-  CreativePlotSchema,
+  CreativePlotSnapshotSchema,
   PlayerArenaDetailSchema,
   PlayerRwfDetailSchema,
   PlayerVanillaStatsSchema,
   ShardOutcomeSchema,
 } from "./ingest-domain-schemas.ts";
+
+/** A claimed Creative plot as the site serves it: the snapshot plus the owner's skin. */
+export const CreativePlotViewSchema = z.strictObject({
+  ...CreativePlotSnapshotSchema.shape,
+  ownerSkinHash: SkinHashFieldSchema,
+});
+export type CreativePlotView = z.infer<typeof CreativePlotViewSchema>;
 
 export const PlayerCombatSummarySchema = z.strictObject({
   pvpKills: NonNegIntSchema,
@@ -69,6 +77,7 @@ export const AdvancementFeedItemSchema = z.strictObject({
   occurredAt: IsoTimestampSchema,
   playerUuid: PlayerUuidSchema,
   playerName: z.string(),
+  skinHash: SkinHashFieldSchema,
   advancementKey: z.string(),
   namespace: AdvancementNamespaceSchema,
   tab: AdvancementTabSchema,
@@ -81,6 +90,7 @@ export const ShardUpgradeFeedItemSchema = z.strictObject({
   occurredAt: IsoTimestampSchema,
   playerUuid: PlayerUuidSchema,
   playerName: z.string(),
+  skinHash: SkinHashFieldSchema,
   itemMaterial: z.string(),
   fromTier: NonNegIntSchema,
   toTier: NonNegIntSchema,
@@ -124,7 +134,7 @@ export const PlayerEconomyCardSchema = z.strictObject({
   stargateCount: NonNegIntSchema,
   merchantTrades: NonNegIntSchema,
   merchantRevenue: NonNegIntSchema,
-  creativePlots: z.array(CreativePlotSchema),
+  creativePlots: z.array(CreativePlotViewSchema),
 });
 export type PlayerEconomyCard = z.infer<typeof PlayerEconomyCardSchema>;
 
@@ -185,6 +195,7 @@ export type PlayerCalendarDay = z.infer<typeof PlayerCalendarDaySchema>;
 export const PlayerProfileIdentitySchema = z.strictObject({
   uuid: PlayerUuidSchema,
   name: z.string(),
+  skinHash: SkinHashFieldSchema,
   nickname: z.string().nullable(),
   online: z.boolean(),
   currentWorld: WorldBucketSchema.nullable(),

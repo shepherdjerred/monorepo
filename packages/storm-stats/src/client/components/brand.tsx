@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import type {
   ActivityGroup,
@@ -16,13 +17,43 @@ import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { SpaLink } from "./spa-link.tsx";
 
+type SkinHeadStyle = CSSProperties & { readonly "--skin": string };
+
+/**
+ * Same-origin URL of a skin PNG (the CSP only allows `img-src 'self' data:`).
+ * The path avoids words like avatar or track that content blockers match.
+ */
+export function skinHeadUrl(skinHash: string): string {
+  return `/api/v1/heads/${skinHash}.png`;
+}
+
+/**
+ * A player's head: their real skin when the server knows one (`skinHash`),
+ * otherwise the generated avatar for the seed. A null hash means no custom
+ * skin is known, which is a normal state, not an error.
+ */
 export function PlayerAvatar({
   seed,
+  skinHash = null,
   large = false,
 }: {
   readonly seed: string;
+  readonly skinHash?: string | null | undefined;
   readonly large?: boolean;
 }) {
+  if (skinHash !== null) {
+    const style: SkinHeadStyle = {
+      "--skin": `url("${skinHeadUrl(skinHash)}")`,
+    };
+    return (
+      <span
+        aria-hidden="true"
+        data-skin-hash={skinHash}
+        className={large ? "mc-head mc-head-lg" : "mc-head"}
+        style={style}
+      />
+    );
+  }
   const descriptor = buildAvatarDescriptor(seed);
   return (
     <svg
@@ -62,11 +93,13 @@ function distinctNickname(
 export function PlayerIdentityLink({
   uuid,
   name,
+  skinHash,
   nickname,
   online,
 }: {
   readonly uuid?: string | null | undefined;
   readonly name: string;
+  readonly skinHash?: string | null | undefined;
   readonly nickname?: string | null | undefined;
   readonly online?: boolean | undefined;
 }) {
@@ -74,7 +107,7 @@ export function PlayerIdentityLink({
   const shownNickname = distinctNickname(nickname, name);
   return (
     <SpaLink href={playerProfilePath(name)} className="player-chip">
-      <PlayerAvatar seed={seed} />
+      <PlayerAvatar seed={seed} skinHash={skinHash} />
       <span>
         <span>{name}</span>
         {shownNickname === null ? null : (
@@ -91,13 +124,15 @@ export function PlayerIdentityLink({
 export function PlayerRowHeader({
   uuid,
   name,
+  skinHash,
 }: {
   readonly uuid?: string | null | undefined;
   readonly name: string;
+  readonly skinHash?: string | null | undefined;
 }) {
   return (
     <th scope="row">
-      <PlayerIdentityLink uuid={uuid} name={name} />
+      <PlayerIdentityLink uuid={uuid} name={name} skinHash={skinHash} />
     </th>
   );
 }

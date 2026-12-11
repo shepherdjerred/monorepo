@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { createIngestApp, createPublicApp } from "./app.ts";
+import { createTestSkinTextures } from "./test-harness.ts";
 import {
   LiveMapPresenceCache,
   computeLiveMapIpHash,
@@ -198,6 +199,7 @@ test("Hono ingest PUT /api/v1/livemap-presence and public /api/v1/livemap/locate
     });
     const publicApp = createPublicApp({
       store,
+      skinTextures: createTestSkinTextures(store),
       publicEnabled: async () => true,
       liveMapPresence,
       liveMapHmacSecret: TEST_TOKEN,
@@ -359,6 +361,7 @@ test("Hono ingest PUT /api/v1/livemap-presence and public /api/v1/livemap/locate
     // Public app without liveMapPresence configured returns empty cleanly
     const unconfiguredPublicApp = createPublicApp({
       store,
+      skinTextures: createTestSkinTextures(store),
       publicEnabled: async () => true,
     });
     const unconfiguredRes = await unconfiguredPublicApp.request(

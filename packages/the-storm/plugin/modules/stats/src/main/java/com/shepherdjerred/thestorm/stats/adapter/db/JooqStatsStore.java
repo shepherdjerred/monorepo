@@ -5,6 +5,7 @@ import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STAT
 import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_PLAYER;
 import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_PLAYER_JOURNEY;
 import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_PLAYER_MILESTONES;
+import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_PLAYER_SKIN;
 import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_SPELL_COUNTS;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
@@ -379,6 +380,77 @@ public final class JooqStatsStore implements StatsStore {
   }
 
   @Override
+  public CompletableFuture<Skin> readSkin(UUID player) {
+    return database.read(dsl -> {
+      var row =
+          dsl.select(STATS_PLAYER_SKIN.TEXTURE_HASH, STATS_PLAYER_SKIN.SKIN_LOOKUP_ATTEMPTED_MS)
+              .from(STATS_PLAYER_SKIN)
+              .where(STATS_PLAYER_SKIN.PLAYER_UUID.eq(player.toString()))
+              .fetchOne();
+      return row == null ? Skin.UNKNOWN : skinOf(row.value1(), row.value2());
+    });
+  }
+
+  @Override
+  public CompletableFuture<Map<UUID, Skin>> readSkins() {
+    return database.read(dsl -> {
+      var skins = new LinkedHashMap<UUID, Skin>();
+      var rows =
+          dsl.select(
+                  STATS_PLAYER_SKIN.PLAYER_UUID,
+                  STATS_PLAYER_SKIN.TEXTURE_HASH,
+                  STATS_PLAYER_SKIN.SKIN_LOOKUP_ATTEMPTED_MS)
+              .from(STATS_PLAYER_SKIN)
+              .fetch();
+      for (var row : rows) {
+        tryParseUuid(row.value1())
+            .ifPresent(uuid -> skins.put(uuid, skinOf(row.value2(), row.value3())));
+      }
+      return Map.copyOf(skins);
+    });
+  }
+
+  @Override
+  public CompletableFuture<Void> recordSkinTextureHash(UUID player, @Nullable String textureHash) {
+    return database
+        .write(dsl ->
+            dsl.insertInto(STATS_PLAYER_SKIN)
+                .columns(STATS_PLAYER_SKIN.PLAYER_UUID, STATS_PLAYER_SKIN.TEXTURE_HASH)
+                .values(player.toString(), textureHash)
+                .onConflict(STATS_PLAYER_SKIN.PLAYER_UUID)
+                .doUpdate()
+                .set(STATS_PLAYER_SKIN.TEXTURE_HASH, textureHash)
+                .execute())
+        .thenAccept(done -> {});
+  }
+
+  @Override
+  public CompletableFuture<Void> recordSkinLookup(
+      UUID player, @Nullable String textureHash, Instant attemptedAt) {
+    var attemptedMs = attemptedAt.toEpochMilli();
+    return database
+        .write(dsl ->
+            dsl.insertInto(STATS_PLAYER_SKIN)
+                .columns(
+                    STATS_PLAYER_SKIN.PLAYER_UUID,
+                    STATS_PLAYER_SKIN.TEXTURE_HASH,
+                    STATS_PLAYER_SKIN.SKIN_LOOKUP_ATTEMPTED_MS)
+                .values(player.toString(), textureHash, attemptedMs)
+                .onConflict(STATS_PLAYER_SKIN.PLAYER_UUID)
+                .doUpdate()
+                .set(
+                    STATS_PLAYER_SKIN.TEXTURE_HASH,
+                    DSL.coalesce(DSL.val(textureHash), STATS_PLAYER_SKIN.TEXTURE_HASH))
+                .set(STATS_PLAYER_SKIN.SKIN_LOOKUP_ATTEMPTED_MS, attemptedMs)
+                .execute())
+        .thenAccept(done -> {});
+  }
+
+  private static Skin skinOf(@Nullable String textureHash, @Nullable Long attemptedMs) {
+    return new Skin(textureHash, attemptedMs == null ? null : Instant.ofEpochMilli(attemptedMs));
+  }
+
+  @Override
   public CompletableFuture<Void> resetPlayer(UUID playerUuid) {
     var id = playerUuid.toString();
     return database
@@ -391,6 +463,7 @@ public final class JooqStatsStore implements StatsStore {
           dsl.deleteFrom(STATS_PLAYER_JOURNEY)
               .where(STATS_PLAYER_JOURNEY.PLAYER_UUID.eq(id))
               .execute();
+          dsl.deleteFrom(STATS_PLAYER_SKIN).where(STATS_PLAYER_SKIN.PLAYER_UUID.eq(id)).execute();
           dsl.deleteFrom(STATS_PLAYER).where(STATS_PLAYER.PLAYER_UUID.eq(id)).execute();
           return true;
         })

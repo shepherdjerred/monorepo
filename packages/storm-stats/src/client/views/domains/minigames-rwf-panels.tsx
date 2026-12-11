@@ -261,7 +261,11 @@ export function RwfTabPanel({
             <tbody>
               {leaderSort.sortedRows.map((row) => (
                 <tr key={row.uuid}>
-                  <PlayerRowHeader uuid={row.uuid} name={row.name} />
+                  <PlayerRowHeader
+                    uuid={row.uuid}
+                    name={row.name}
+                    skinHash={row.skinHash}
+                  />
                   <td data-label="Matches" className="num-col">
                     {formatInt(row.matches)}
                   </td>

@@ -170,7 +170,11 @@ export function ArenaTabPanel({
             <tbody>
               {colosseumSort.sortedRows.map((row) => (
                 <tr key={`${row.arena}-${row.uuid}`}>
-                  <PlayerRowHeader uuid={row.uuid} name={row.name} />
+                  <PlayerRowHeader
+                    uuid={row.uuid}
+                    name={row.name}
+                    skinHash={row.skinHash}
+                  />
                   <td data-label="Arena">{formatArenaLabel(row.arena)}</td>
                   <td data-label="Best Wave" className="num-col">
                     <strong>Wave {formatInt(row.bestWave)}</strong>
@@ -309,7 +313,11 @@ export function ArenaTabPanel({
               <tbody>
                 {survivalSort.sortedRows.map((row) => (
                   <tr key={`${row.arenaId}-${row.uuid}`}>
-                    <PlayerRowHeader uuid={row.uuid} name={row.name} />
+                    <PlayerRowHeader
+                      uuid={row.uuid}
+                      name={row.name}
+                      skinHash={row.skinHash}
+                    />
                     <td data-label="Arena">{formatArenaLabel(row.arenaId)}</td>
                     <td data-label="Runs" className="num-col">
                       {formatInt(row.runs)}

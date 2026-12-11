@@ -8,6 +8,7 @@ import {
   PercentSchema,
   PlayerHomeKindSchema,
   PlayerUuidSchema,
+  SkinHashFieldSchema,
   UuidSchema,
   WorldBucketSchema,
 } from "./contract.ts";
@@ -26,8 +27,10 @@ export const CombatFeedRowSchema = z.strictObject({
   combatKind: CombatKindSchema,
   killerUuid: PlayerUuidSchema.nullable(),
   killerName: z.string().nullable(),
+  killerSkinHash: SkinHashFieldSchema,
   victimUuid: PlayerUuidSchema.nullable(),
   victimName: z.string().nullable(),
+  victimSkinHash: SkinHashFieldSchema,
   mobType: z.string().nullable(),
   weapon: z.string(),
   world: WorldBucketSchema,
@@ -38,6 +41,7 @@ export type CombatFeedRow = z.infer<typeof CombatFeedRowSchema>;
 export const PvpLeaderRowSchema = z.strictObject({
   uuid: PlayerUuidSchema,
   name: z.string(),
+  skinHash: SkinHashFieldSchema,
   kills: NonNegIntSchema,
   deaths: NonNegIntSchema,
   kdr: NonNegFloatSchema,
@@ -56,6 +60,7 @@ export type MobCombatRow = z.infer<typeof MobCombatRowSchema>;
 export const HighestMobKillRowSchema = z.strictObject({
   uuid: PlayerUuidSchema,
   name: z.string(),
+  skinHash: SkinHashFieldSchema,
   highestMobLevel: NonNegIntSchema,
   mobKills: NonNegIntSchema,
 });
@@ -64,6 +69,7 @@ export type HighestMobKillRow = z.infer<typeof HighestMobKillRowSchema>;
 export const BossSlayerRowSchema = z.strictObject({
   uuid: PlayerUuidSchema,
   name: z.string(),
+  skinHash: SkinHashFieldSchema,
   enderDragon: NonNegIntSchema,
   wither: NonNegIntSchema,
   warden: NonNegIntSchema,
@@ -75,6 +81,7 @@ export type BossSlayerRow = z.infer<typeof BossSlayerRowSchema>;
 export const SurvivalStreakRowSchema = z.strictObject({
   uuid: PlayerUuidSchema,
   name: z.string(),
+  skinHash: SkinHashFieldSchema,
   timeSinceDeathTicks: NonNegIntSchema,
   hoursSurvived: NonNegFloatSchema,
 });
@@ -106,6 +113,7 @@ export const GameplayOverviewResponseSchema = z.strictObject({
     z.strictObject({
       uuid: PlayerUuidSchema,
       name: z.string(),
+      skinHash: SkinHashFieldSchema,
       crystals: NonNegIntSchema,
       townName: z.string().nullable(),
       townKind: PlayerHomeKindSchema.nullable(),
@@ -116,6 +124,7 @@ export const GameplayOverviewResponseSchema = z.strictObject({
     z.strictObject({
       uuid: PlayerUuidSchema,
       name: z.string(),
+      skinHash: SkinHashFieldSchema,
       powerLevel: NonNegIntSchema,
       topSkill: z.string().nullable(),
       topSkillLevel: NonNegIntSchema,
@@ -125,6 +134,7 @@ export const GameplayOverviewResponseSchema = z.strictObject({
     z.strictObject({
       uuid: PlayerUuidSchema,
       name: z.string(),
+      skinHash: SkinHashFieldSchema,
       matches: NonNegIntSchema,
       wins: NonNegIntSchema,
       losses: NonNegIntSchema,
@@ -137,6 +147,7 @@ export const GameplayOverviewResponseSchema = z.strictObject({
       arena: z.string(),
       uuid: PlayerUuidSchema,
       name: z.string(),
+      skinHash: SkinHashFieldSchema,
       bestWave: NonNegIntSchema,
     }),
   ),
@@ -144,6 +155,7 @@ export const GameplayOverviewResponseSchema = z.strictObject({
     z.strictObject({
       uuid: PlayerUuidSchema,
       name: z.string(),
+      skinHash: SkinHashFieldSchema,
       questsCompleted: NonNegIntSchema,
       powerLevel: NonNegIntSchema,
     }),

@@ -165,7 +165,11 @@ export function AdvancementsTabPanel({
               <tbody>
                 {sortedRows.map((row) => (
                   <tr key={row.uuid}>
-                    <PlayerRowHeader uuid={row.uuid} name={row.name} />
+                    <PlayerRowHeader
+                      uuid={row.uuid}
+                      name={row.name}
+                      skinHash={row.skinHash}
+                    />
                     <td data-label="Storm" className="num-col">
                       {formatInt(row.stormCount)}
                     </td>
@@ -207,6 +211,7 @@ export function AdvancementsTabPanel({
                     <PlayerRowHeader
                       uuid={item.playerUuid}
                       name={item.playerName}
+                      skinHash={item.skinHash}
                     />
                     <td data-label="Advancement">
                       <strong>{item.title}</strong>
@@ -331,7 +336,11 @@ export function SkillsAndTracksTabPanel({
             <tbody>
               {skillSort.sortedRows.map((row) => (
                 <tr key={row.uuid}>
-                  <PlayerRowHeader uuid={row.uuid} name={row.name} />
+                  <PlayerRowHeader
+                    uuid={row.uuid}
+                    name={row.name}
+                    skinHash={row.skinHash}
+                  />
                   <td data-label="Level" className="num-col">
                     <strong>{formatInt(row.level)}</strong>
                   </td>
@@ -444,7 +453,11 @@ export function SkillsAndTracksTabPanel({
               <tbody>
                 {masterSort.sortedRows.map((row) => (
                   <tr key={row.uuid}>
-                    <PlayerRowHeader uuid={row.uuid} name={row.name} />
+                    <PlayerRowHeader
+                      uuid={row.uuid}
+                      name={row.name}
+                      skinHash={row.skinHash}
+                    />
                     <td data-label="Primary Track">
                       {row.primaryTrack === null ? (
                         "—"

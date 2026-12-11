@@ -111,6 +111,7 @@ export type PlayerRow = {
   readonly last_country_name: string | null;
   readonly last_join_address: string | null;
   readonly bounces_count: number;
+  readonly skin_texture_hash: string | null;
 };
 
 export type SessionRow = {
@@ -220,7 +221,8 @@ CREATE TABLE IF NOT EXISTS players (
   last_country_code TEXT,
   last_country_name TEXT,
   last_join_address TEXT,
-  bounces_count INTEGER NOT NULL DEFAULT 0
+  bounces_count INTEGER NOT NULL DEFAULT 0,
+  skin_texture_hash TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_players_name_lower ON players(name_lower);
@@ -366,6 +368,14 @@ INSERT OR IGNORE INTO server_state (
   id, server_name, max_players, online_players_json, peak_online_all_time, towns_json
 ) VALUES (1, 'The Storm', 64, '[]', 0, '[]');
 
+-- Mojang skin PNGs, fetched once per texture hash on first request and served
+-- same-origin by the head route (hashes are content-addressed, never change).
+CREATE TABLE IF NOT EXISTS skin_textures (
+  hash TEXT PRIMARY KEY,
+  png BLOB NOT NULL,
+  fetched_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS online_peaks (
   pacific_day TEXT PRIMARY KEY,
   peak_online INTEGER NOT NULL DEFAULT 0
@@ -404,6 +414,9 @@ function migratePlayerGameplayColumns(db: Database): void {
 }
 
 function migrateV3Columns(db: Database): void {
+  if (!columnNamesFor(db, "players").has("skin_texture_hash")) {
+    db.run("ALTER TABLE players ADD COLUMN skin_texture_hash TEXT;");
+  }
   const combatCols = columnNamesFor(db, "combat_events");
   if (!combatCols.has("mob_level")) {
     db.run("ALTER TABLE combat_events ADD COLUMN mob_level INTEGER;");

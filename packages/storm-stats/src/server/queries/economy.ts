@@ -1,14 +1,17 @@
 import type { Database } from "bun:sqlite";
+import type { CreativePlotView } from "@shepherdjerred/storm-stats/shared/player-contract.ts";
+import { loadSkinHashLookup, type SkinHashLookup } from "./skin-hashes.ts";
 import {
   TownKindSchema,
-  type CreativePlotSnapshot,
   type EconomyFlowSnapshot,
-  type ShopMarketSnapshot,
   type StargateNetworkSnapshot,
   type TownKind,
   type TownSummarySnapshot,
 } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
-import type { EconomyOverviewResponse } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
+import type {
+  EconomyOverviewResponse,
+  ShopMarketView,
+} from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
 import {
   loadServerState,
   parsePlayerHomeKind,
@@ -66,7 +69,10 @@ export function loadTownsDirectory(db: Database): TownSummarySnapshot[] {
   );
 }
 
-export function mapCreativePlotRow(r: CreativePlotRow): CreativePlotSnapshot {
+export function mapCreativePlotRow(
+  r: CreativePlotRow,
+  skinHashOf: SkinHashLookup,
+): CreativePlotView {
   return {
     plotX: r.plot_x,
     plotZ: r.plot_z,
@@ -80,13 +86,15 @@ export function mapCreativePlotRow(r: CreativePlotRow): CreativePlotSnapshot {
     avgRating: r.avg_rating,
     ratingCount: r.rating_count,
     trustedCount: r.trusted_count,
+    ownerSkinHash: skinHashOf(r.owner_uuid),
   };
 }
 
 function loadShopMarket(
   db: Database,
   fallbackActiveShops: number,
-): ShopMarketSnapshot {
+  skinHashOf: SkinHashLookup,
+): ShopMarketView {
   const row = db
     .query<
       {
@@ -121,7 +129,10 @@ function loadShopMarket(
     totalTrades: row.total_trades,
     totalVolume: row.total_volume,
     topItems: parseShopItemsJson(row.top_items_json),
-    topMerchants: parseShopMerchantsJson(row.top_merchants_json),
+    topMerchants: parseShopMerchantsJson(row.top_merchants_json).map((m) => ({
+      ...m,
+      skinHash: skinHashOf(m.uuid),
+    })),
   };
 }
 
@@ -130,6 +141,7 @@ export function queryEconomyOverview(
   nowIso: string,
 ): EconomyOverviewResponse {
   const { row: state } = loadServerState(db);
+  const skinHashOf = loadSkinHashLookup(db);
   const storedEcon = parseStoredEconomyJson(state.economy_json);
   const towns = loadTownsDirectory(db);
 
@@ -144,7 +156,11 @@ export function queryEconomyOverview(
   const sumRwfCredits = gameplayRows.reduce((acc, r) => acc + r.rwf_credits, 0);
   const sumTownTreasury = towns.reduce((acc, t) => acc + t.treasury, 0);
 
-  const shopMarket = loadShopMarket(db, storedEcon?.activeChestShops ?? 0);
+  const shopMarket = loadShopMarket(
+    db,
+    storedEcon?.activeChestShops ?? 0,
+    skinHashOf,
+  );
 
   const dailyFlows = db
     .query<EconomyFlowSnapshot, []>(
@@ -165,6 +181,7 @@ export function queryEconomyOverview(
     .map((r) => ({
       uuid: r.player_uuid,
       name: r.player_name,
+      skinHash: skinHashOf(r.player_uuid),
       crystals: r.crystals,
       rwfCredits: r.rwf_credits,
       townName: r.town_name,
@@ -192,7 +209,7 @@ export function queryEconomyOverview(
        ORDER BY COALESCE(avg_rating, 0) DESC, rating_count DESC, plot_x ASC, plot_z ASC`,
     )
     .all();
-  const creativePlots = plotRows.map((r) => mapCreativePlotRow(r));
+  const creativePlots = plotRows.map((r) => mapCreativePlotRow(r, skinHashOf));
 
   const totalTowns = towns.filter((t) => t.kind === "town").length;
   const campsInDirectory = towns.filter((t) => t.kind === "camp").length;

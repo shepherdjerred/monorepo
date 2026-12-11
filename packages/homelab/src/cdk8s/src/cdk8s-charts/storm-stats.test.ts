@@ -2,12 +2,24 @@ import { beforeEach, expect, test } from "vitest";
 import { App } from "cdk8s";
 import { z } from "zod";
 import { createStormStatsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/storm-stats.ts";
+import { MOJANG_TEXTURES_CIDR } from "@shepherdjerred/homelab/cdk8s/src/misc/mojang-textures.ts";
 import { resetProbeRegistry } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/probe-registry.ts";
 
 const ManifestSchema = z.looseObject({
   kind: z.string(),
   metadata: z.looseObject({ name: z.string().optional() }).optional(),
   spec: z.record(z.string(), z.unknown()).optional(),
+});
+
+const EgressSchema = z.object({
+  spec: z.object({
+    egress: z.array(
+      z.looseObject({
+        to: z.array(z.looseObject({})),
+        ports: z.array(z.looseObject({})),
+      }),
+    ),
+  }),
 });
 
 beforeEach(resetProbeRegistry);
@@ -177,4 +189,14 @@ test("an activated service renders its multi-port workload, PVC, and network pol
       ],
     },
   });
+
+  // Egress is DNS, flags, and HTTPS to Mojang's texture block only: the head
+  // route fetches skin PNGs once per hash and nothing else leaves the pod.
+  const egress = EgressSchema.parse(netpol).spec.egress;
+  expect(egress).toHaveLength(3);
+  expect(egress[2]).toEqual({
+    to: [{ ipBlock: { cidr: MOJANG_TEXTURES_CIDR } }],
+    ports: [{ port: 443, protocol: "TCP" }],
+  });
+  expect(MOJANG_TEXTURES_CIDR).toBe("150.171.110.0/24");
 });

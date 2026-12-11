@@ -7,6 +7,7 @@ import {
   type RwfMapSnapshot,
 } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
 import { loadServerState } from "@shepherdjerred/storm-stats/server/player-activity.ts";
+import { loadSkinHashLookup, type SkinHashLookup } from "./skin-hashes.ts";
 import {
   parseNumberRecordJson,
   type PlayerGameplayRow,
@@ -141,11 +142,13 @@ const ZERO_RWF_DETAIL: Omit<PlayerRwfDetailRow, "player_uuid" | "captured_at"> =
 function toRwfLeaderRow(
   g: PlayerGameplayRow,
   detail: PlayerRwfDetailRow | undefined,
+  skinHashOf: SkinHashLookup,
 ): MinigamesOverviewResponse["rwfLeaders"][number] {
   const d = detail ?? ZERO_RWF_DETAIL;
   return {
     uuid: g.player_uuid,
     name: g.player_name,
+    skinHash: skinHashOf(g.player_uuid),
     matches: g.rwf_matches,
     wins: g.rwf_wins,
     losses: g.rwf_losses,
@@ -184,9 +187,10 @@ function queryRwfSection(
     .all();
   const detailByUuid = new Map(rwfDetailRows.map((r) => [r.player_uuid, r]));
 
+  const skinHashOf = loadSkinHashLookup(db);
   const rwfPlayers = gameplayRows.filter((r) => r.rwf_matches > 0);
   const rwfLeaders = rwfPlayers
-    .map((g) => toRwfLeaderRow(g, detailByUuid.get(g.player_uuid)))
+    .map((g) => toRwfLeaderRow(g, detailByUuid.get(g.player_uuid), skinHashOf))
     .sort(
       (a, b) =>
         b.wins - a.wins ||
@@ -281,6 +285,7 @@ function queryArenaSection(
     .all();
   const detailByUuid = new Map(arenaDetails.map((r) => [r.player_uuid, r]));
 
+  const skinHashOf = loadSkinHashLookup(db);
   const arenaLeaders: MinigamesOverviewResponse["arenaLeaders"] = [];
   let maxWaveFromPlayers = 0;
 
@@ -294,6 +299,7 @@ function queryArenaSection(
           arena,
           uuid: g.player_uuid,
           name: g.player_name,
+          skinHash: skinHashOf(g.player_uuid),
           bestWave,
           runs: detail?.runs ?? 0,
           victories: detail?.victories ?? 0,
@@ -404,6 +410,7 @@ function queryArenaSection(
       arenaId: r.arena_id,
       uuid: r.player_uuid,
       name: r.name,
+      skinHash: skinHashOf(r.player_uuid),
       runs: r.runs,
       xp: r.xp,
       bestEvent: r.best_event,

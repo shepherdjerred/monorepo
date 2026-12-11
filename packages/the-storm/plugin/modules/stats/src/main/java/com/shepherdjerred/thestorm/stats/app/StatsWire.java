@@ -366,6 +366,11 @@ public final class StatsWire {
    */
   public record PlayerJourney(@Nullable String leftSpawnAt) {}
 
+  /**
+   * One player's gameplay snapshot. {@code skinTextureHash} is the last path segment of the
+   * player's Mojang skin texture URL (lowercase hex); null means no custom skin is known (default
+   * skin, profile not resolved, or a Bedrock player without a skin).
+   */
   public record PlayerGameplaySnapshot(
       String playerUuid,
       String playerName,
@@ -397,7 +402,8 @@ public final class StatsWire {
       @Nullable PlayerWorldExtrasSnapshot worldExtras,
       @Nullable PlayerResources resources,
       @Nullable PlayerJourney journey,
-      @Nullable String firstPlayedAt) {
+      @Nullable String firstPlayedAt,
+      @Nullable String skinTextureHash) {
     public PlayerGameplaySnapshot {
       skills = Map.copyOf(skills);
       tracks = tracks == null ? null : Map.copyOf(tracks);

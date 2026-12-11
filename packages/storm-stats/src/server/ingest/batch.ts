@@ -238,9 +238,17 @@ function applyPlayerSnapshot(db: Database, snap: PlayerGameplaySnapshot): void {
   db.query(
     `UPDATE players
      SET nickname = ?,
-         primary_group = ?
+         primary_group = ?,
+         skin_texture_hash = COALESCE(?, skin_texture_hash)
      WHERE uuid = ?`,
-  ).run(snap.nickname, snap.primaryGroup, snap.playerUuid);
+  ).run(
+    snap.nickname,
+    snap.primaryGroup,
+    // Only a non-null hash updates: absent (old plugin build) and null (no
+    // custom skin known right now) must not erase a hash we already know.
+    snap.skinTextureHash ?? null,
+    snap.playerUuid,
+  );
   const tracksJson =
     snap.tracks === null
       ? (existing?.tracks_json ?? "{}")

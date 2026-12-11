@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import {
   ServerOverviewResponseSchema,
-  type OnlinePlayerSummary,
+  type OnlinePlayerView,
   type ServerHealthLatest,
   type ServerOverviewHighlights,
   type ServerOverviewResponse,
@@ -398,7 +398,7 @@ function OnlineRosterPanel({
 }: {
   readonly onlineNow: number;
   readonly maxPlayers: number;
-  readonly players: readonly OnlinePlayerSummary[];
+  readonly players: readonly OnlinePlayerView[];
   readonly referenceNowMs: number;
 }) {
   return (
@@ -430,7 +430,7 @@ function OnlineRosterPanel({
                 className="online-player-card"
               >
                 <div className="session-summary-primary">
-                  <PlayerAvatar seed={player.uuid} />
+                  <PlayerAvatar seed={player.uuid} skinHash={player.skinHash} />
                   <div>
                     <div>
                       <strong>{player.name}</strong>

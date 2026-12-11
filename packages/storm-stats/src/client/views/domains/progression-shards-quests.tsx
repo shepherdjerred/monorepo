@@ -167,6 +167,7 @@ export function ShardsAndSpellsTabPanel({
                   <PlayerRowHeader
                     uuid={item.playerUuid}
                     name={item.playerName}
+                    skinHash={item.skinHash}
                   />
                   <td data-label="Item">
                     {formatTitleIdentifier(item.itemMaterial)}
@@ -283,7 +284,11 @@ export function ShardsAndSpellsTabPanel({
               <tbody>
                 {castersSort.sortedRows.map((row) => (
                   <tr key={row.uuid}>
-                    <PlayerRowHeader uuid={row.uuid} name={row.name} />
+                    <PlayerRowHeader
+                      uuid={row.uuid}
+                      name={row.name}
+                      skinHash={row.skinHash}
+                    />
                     <td data-label="Total Casts" className="num-col">
                       <strong>{formatInt(row.spellCastsTotal)}</strong>
                     </td>
@@ -335,7 +340,11 @@ function VanillaMilestoneCard({
           <tbody>
             {entries.map((entry) => (
               <tr key={entry.uuid}>
-                <PlayerRowHeader uuid={entry.uuid} name={entry.name} />
+                <PlayerRowHeader
+                  uuid={entry.uuid}
+                  name={entry.name}
+                  skinHash={entry.skinHash}
+                />
                 <td data-label={metricLabel} className="num-col">
                   <strong>{formatValue(entry.value)}</strong>
                 </td>
@@ -415,7 +424,11 @@ export function QuestsAndVanillaTabPanel({
             <tbody>
               {questSort.sortedRows.map((row) => (
                 <tr key={row.uuid}>
-                  <PlayerRowHeader uuid={row.uuid} name={row.name} />
+                  <PlayerRowHeader
+                    uuid={row.uuid}
+                    name={row.name}
+                    skinHash={row.skinHash}
+                  />
                   <td data-label="Quest Points" className="num-col">
                     <strong>{formatInt(row.questPoints)}</strong>
                   </td>

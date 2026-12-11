@@ -212,7 +212,7 @@ function PlayerIdentityHeader({
     <div className="panel">
       <div className="profile-header-row">
         <div className="profile-identity-main">
-          <PlayerAvatar seed={player.uuid} large />
+          <PlayerAvatar seed={player.uuid} skinHash={player.skinHash} large />
           <div>
             <div className="profile-name-row">
               <h1 id="page-heading" tabIndex={-1}>

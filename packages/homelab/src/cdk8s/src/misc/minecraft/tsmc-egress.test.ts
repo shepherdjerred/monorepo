@@ -2,10 +2,10 @@ import { Testing } from "cdk8s";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { MatchLabelsSelectorSchema } from "@shepherdjerred/homelab/cdk8s/src/testing/pod-template-schema.ts";
+import { MOJANG_TEXTURES_CIDR } from "@shepherdjerred/homelab/cdk8s/src/misc/mojang-textures.ts";
 import {
   COREPROTECT_ADDRESSES,
   createMinecraftTsmcEgress,
-  MOJANG_TEXTURES_CIDR,
 } from "./tsmc-egress.ts";
 
 const Port = z.object({ port: z.number(), protocol: z.string() });

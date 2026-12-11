@@ -184,6 +184,7 @@ function BouncesContent({ data }: { readonly data: StaffBouncesResponse }) {
                     <PlayerIdentityLink
                       uuid={row.playerUuid}
                       name={row.playerName}
+                      skinHash={row.skinHash}
                     />
                   </td>
                   <td data-label="Category">

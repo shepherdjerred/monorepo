@@ -10,6 +10,7 @@ import {
   PlatformSchema,
   PlayerDirectoryRowSchema,
   PlayerUuidSchema,
+  SkinHashFieldSchema,
   UuidSchema,
 } from "./contract.ts";
 
@@ -67,6 +68,7 @@ export const StaffBouncesResponseSchema = z.strictObject({
       occurredAt: IsoTimestampSchema,
       playerUuid: PlayerUuidSchema.nullable(),
       playerName: z.string(),
+      skinHash: SkinHashFieldSchema,
       category: BounceCategorySchema,
       reason: z.string(),
       joinAddress: z.string().nullable(),

@@ -6,27 +6,30 @@ import {
   PercentSchema,
   PlayerHomeKindSchema,
   PlayerUuidSchema,
+  SkinHashFieldSchema,
 } from "./contract.ts";
 import {
   ArenaRunModeSchema,
-  CreativePlotSnapshotSchema,
   EconomyFlowSnapshotSchema,
   RwfBotSnapshotSchema,
   RwfMapSnapshotSchema,
   RwfMatchPlayerSchema,
   ServerHealthSnapshotSchema,
   ShopMarketSnapshotSchema,
+  ShopMerchantSnapshotSchema,
   StargateNetworkSnapshotSchema,
   TownSummarySnapshotSchema,
 } from "./ingest-domain-schemas.ts";
 import {
   AdvancementFeedItemSchema,
+  CreativePlotViewSchema,
   ShardUpgradeFeedItemSchema,
 } from "./player-contract.ts";
 
 export const VanillaLeaderEntrySchema = z.strictObject({
   uuid: PlayerUuidSchema,
   name: z.string(),
+  skinHash: SkinHashFieldSchema,
   value: NonNegFloatSchema,
 });
 export type VanillaLeaderEntry = z.infer<typeof VanillaLeaderEntrySchema>;
@@ -53,6 +56,7 @@ export const ProgressionOverviewResponseSchema = z.strictObject({
     z.strictObject({
       uuid: PlayerUuidSchema,
       name: z.string(),
+      skinHash: SkinHashFieldSchema,
       stormCount: NonNegIntSchema,
       vanillaCount: NonNegIntSchema,
       totalCount: NonNegIntSchema,
@@ -65,6 +69,7 @@ export const ProgressionOverviewResponseSchema = z.strictObject({
       z.strictObject({
         uuid: PlayerUuidSchema,
         name: z.string(),
+        skinHash: SkinHashFieldSchema,
         level: NonNegIntSchema,
         xp: NonNegIntSchema,
       }),
@@ -82,6 +87,7 @@ export const ProgressionOverviewResponseSchema = z.strictObject({
     z.strictObject({
       uuid: PlayerUuidSchema,
       name: z.string(),
+      skinHash: SkinHashFieldSchema,
       primaryTrack: z.string().nullable(),
       totalTrackLevels: NonNegIntSchema,
       tracks: z.record(z.string(), NonNegIntSchema),
@@ -107,6 +113,7 @@ export const ProgressionOverviewResponseSchema = z.strictObject({
     z.strictObject({
       uuid: PlayerUuidSchema,
       name: z.string(),
+      skinHash: SkinHashFieldSchema,
       spellCastsTotal: NonNegIntSchema,
       spellsUnlocked: NonNegIntSchema,
       spellFociCount: NonNegIntSchema,
@@ -116,6 +123,7 @@ export const ProgressionOverviewResponseSchema = z.strictObject({
     z.strictObject({
       uuid: PlayerUuidSchema,
       name: z.string(),
+      skinHash: SkinHashFieldSchema,
       questsCompleted: NonNegIntSchema,
       questPoints: NonNegIntSchema,
       collectionsCount: NonNegIntSchema,
@@ -135,6 +143,19 @@ export type ProgressionOverviewResponse = z.infer<
   typeof ProgressionOverviewResponseSchema
 >;
 
+/** A shop merchant as the site serves it: the snapshot plus their skin. */
+export const ShopMerchantViewSchema = z.strictObject({
+  ...ShopMerchantSnapshotSchema.shape,
+  skinHash: SkinHashFieldSchema,
+});
+export type ShopMerchantView = z.infer<typeof ShopMerchantViewSchema>;
+
+export const ShopMarketViewSchema = z.strictObject({
+  ...ShopMarketSnapshotSchema.shape,
+  topMerchants: z.array(ShopMerchantViewSchema).max(100),
+});
+export type ShopMarketView = z.infer<typeof ShopMarketViewSchema>;
+
 export const EconomyOverviewResponseSchema = z.strictObject({
   generatedAt: IsoTimestampSchema,
   supply: z.strictObject({
@@ -152,16 +173,17 @@ export const EconomyOverviewResponseSchema = z.strictObject({
     z.strictObject({
       uuid: PlayerUuidSchema,
       name: z.string(),
+      skinHash: SkinHashFieldSchema,
       crystals: NonNegIntSchema,
       rwfCredits: NonNegIntSchema,
       townName: z.string().nullable(),
       townKind: PlayerHomeKindSchema.nullable(),
     }),
   ),
-  shopMarket: ShopMarketSnapshotSchema,
+  shopMarket: ShopMarketViewSchema,
   towns: z.array(TownSummarySnapshotSchema),
   stargateNetworks: z.array(StargateNetworkSnapshotSchema),
-  creativePlots: z.array(CreativePlotSnapshotSchema),
+  creativePlots: z.array(CreativePlotViewSchema),
 });
 export type EconomyOverviewResponse = z.infer<
   typeof EconomyOverviewResponseSchema
@@ -181,6 +203,7 @@ export const MinigamesOverviewResponseSchema = z.strictObject({
     z.strictObject({
       uuid: PlayerUuidSchema,
       name: z.string(),
+      skinHash: SkinHashFieldSchema,
       matches: NonNegIntSchema,
       wins: NonNegIntSchema,
       losses: NonNegIntSchema,
@@ -242,6 +265,7 @@ export const MinigamesOverviewResponseSchema = z.strictObject({
       arena: z.string(),
       uuid: PlayerUuidSchema,
       name: z.string(),
+      skinHash: SkinHashFieldSchema,
       bestWave: NonNegIntSchema,
       runs: NonNegIntSchema,
       victories: NonNegIntSchema,
@@ -267,6 +291,7 @@ export const MinigamesOverviewResponseSchema = z.strictObject({
       arenaId: z.string(),
       uuid: PlayerUuidSchema,
       name: z.string(),
+      skinHash: SkinHashFieldSchema,
       runs: NonNegIntSchema,
       xp: NonNegIntSchema,
       bestEvent: z.string().nullable(),
@@ -276,6 +301,13 @@ export const MinigamesOverviewResponseSchema = z.strictObject({
 export type MinigamesOverviewResponse = z.infer<
   typeof MinigamesOverviewResponseSchema
 >;
+
+/** A match participant as the site serves it (null uuid = bot, no skin). */
+export const RwfMatchPlayerViewSchema = z.strictObject({
+  ...RwfMatchPlayerSchema.shape,
+  skinHash: SkinHashFieldSchema,
+});
+export type RwfMatchPlayerView = z.infer<typeof RwfMatchPlayerViewSchema>;
 
 export const RwfMatchDetailResponseSchema = z.strictObject({
   generatedAt: IsoTimestampSchema,
@@ -288,7 +320,7 @@ export const RwfMatchDetailResponseSchema = z.strictObject({
   endReason: z.string(),
   humansCount: NonNegIntSchema,
   botsCount: NonNegIntSchema,
-  players: z.array(RwfMatchPlayerSchema),
+  players: z.array(RwfMatchPlayerViewSchema),
 });
 export type RwfMatchDetailResponse = z.infer<
   typeof RwfMatchDetailResponseSchema

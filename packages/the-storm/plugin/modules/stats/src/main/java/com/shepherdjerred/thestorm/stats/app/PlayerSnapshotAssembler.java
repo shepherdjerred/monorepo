@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -84,7 +85,8 @@ public final class PlayerSnapshotAssembler {
       int equippedStormTier,
       StatsWire.@Nullable PlayerVanillaStatsSnapshot vanillaStats,
       StatsWire.@Nullable PlayerResources resources,
-      VanillaPlayerData.@Nullable AdvancementCounts advancements) {}
+      VanillaPlayerData.@Nullable AdvancementCounts advancements,
+      @Nullable String skinTextureHash) {}
 
   public record OfflineContext(
       Instant capturedAt, Set<UUID> discordLinkedPlayers, Map<UUID, TownAffiliation> ownerTowns) {
@@ -99,7 +101,11 @@ public final class PlayerSnapshotAssembler {
     var uuid = base.playerUuid();
     var coreFuture = readCoreProgress(uuid, base.capturedAt(), null);
     var detailFuture = readDetailSlices(uuid, false);
-    return coreFuture.thenCombine(detailFuture, (core, detail) -> buildOnline(base, core, detail));
+    return coreFuture
+        .thenCombine(detailFuture, OnlineProgress::new)
+        .thenCompose(progress ->
+            rememberObservedSkin(uuid, base.skinTextureHash(), progress.detail().skin())
+                .thenApply(stored -> buildOnline(base, progress.core(), progress.detail())));
   }
 
   /** Assembles a complete v3 snapshot for an offline player from stored tables and JSON files. */
@@ -156,12 +162,15 @@ public final class PlayerSnapshotAssembler {
             : CompletableFuture.completedFuture(VanillaPlayerData.SavedPlayerData.EMPTY);
     var journeyFuture = readJourney(playerUuid);
     var firstPlayedFuture = readFirstPlayed(playerUuid);
+    var skinFuture = readSkin(playerUuid);
     return arenaFuture
         .thenCombine(rwfFuture, ArenaAndRwf::new)
         .thenCombine(
             worldExtrasFuture
                 .thenCombine(vanillaFuture, WorldAndVanilla::new)
-                .thenCombine(journeyFuture, WorldVanillaJourney::new),
+                .thenCombine(
+                    journeyFuture.thenCombine(skinFuture, JourneyAndSkin::new),
+                    WorldVanillaJourney::new),
             ArenaRwfWorldVanillaJourney::new)
         .thenCombine(
             firstPlayedFuture,
@@ -171,13 +180,36 @@ public final class PlayerSnapshotAssembler {
                     arwvj.ar().rwf(),
                     arwvj.wvj().wv().worldExtras(),
                     arwvj.wvj().wv().vanilla(),
-                    arwvj.wvj().journey(),
-                    firstPlayed));
+                    arwvj.wvj().journeyAndSkin().journey(),
+                    firstPlayed,
+                    arwvj.wvj().journeyAndSkin().skin()));
   }
 
   private CompletableFuture<Optional<Instant>> readFirstPlayed(UUID playerUuid) {
     return safe(
         firstPlayedRead.firstPlayed(playerUuid), Optional.empty(), "first-join time", playerUuid);
+  }
+
+  private CompletableFuture<StatsStore.Skin> readSkin(UUID playerUuid) {
+    return safe(statsStore.readSkin(playerUuid), StatsStore.Skin.UNKNOWN, "skin", playerUuid);
+  }
+
+  /**
+   * Persists the skin a live profile reports when it differs from the stored one, so offline
+   * snapshots keep it. A failed write is logged and does not fail the snapshot.
+   */
+  private CompletableFuture<Void> rememberObservedSkin(
+      UUID playerUuid, @Nullable String observed, StatsStore.Skin stored) {
+    if (Objects.equals(observed, stored.textureHash())) {
+      return CompletableFuture.completedFuture(null);
+    }
+    return statsStore
+        .recordSkinTextureHash(playerUuid, observed)
+        .exceptionally(failure -> {
+          logger.warn(
+              "Could not store skin texture hash for {}: {}", playerUuid, failure.getMessage());
+          return null;
+        });
   }
 
   private CompletableFuture<Optional<StatsWire.PlayerJourney>> readJourney(UUID playerUuid) {
@@ -493,7 +525,8 @@ public final class PlayerSnapshotAssembler {
             base.equippedStormTier(),
             base.vanillaStats(),
             base.resources(),
-            advancements);
+            advancements,
+            base.skinTextureHash());
     return assembleSnapshot(parts, core, detail);
   }
 
@@ -515,7 +548,8 @@ public final class PlayerSnapshotAssembler {
             0,
             detail.vanilla().vanillaStats(),
             detail.vanilla().resources(),
-            detail.vanilla().advancements());
+            detail.vanilla().advancements(),
+            detail.skin().textureHash());
     return assembleSnapshot(parts, core, detail);
   }
 
@@ -581,7 +615,8 @@ public final class PlayerSnapshotAssembler {
         worldExtras,
         args.resources(),
         detail.journey().orElse(null),
-        detail.firstPlayed().map(Instant::toString).orElse(null));
+        detail.firstPlayed().map(Instant::toString).orElse(null),
+        args.skinTextureHash());
   }
 
   private static StatsWire.PlayerProgressionSnapshot buildProgression(
@@ -777,8 +812,11 @@ public final class PlayerSnapshotAssembler {
   private record WorldAndVanilla(
       WorldExtrasBundle worldExtras, VanillaPlayerData.SavedPlayerData vanilla) {}
 
-  private record WorldVanillaJourney(
-      WorldAndVanilla wv, Optional<StatsWire.PlayerJourney> journey) {}
+  private record OnlineProgress(CoreProgress core, DetailSlices detail) {}
+
+  private record JourneyAndSkin(Optional<StatsWire.PlayerJourney> journey, StatsStore.Skin skin) {}
+
+  private record WorldVanillaJourney(WorldAndVanilla wv, JourneyAndSkin journeyAndSkin) {}
 
   private record ArenaRwfWorldVanillaJourney(ArenaAndRwf ar, WorldVanillaJourney wvj) {}
 
@@ -788,7 +826,8 @@ public final class PlayerSnapshotAssembler {
       WorldExtrasBundle worldExtras,
       VanillaPlayerData.SavedPlayerData vanilla,
       Optional<StatsWire.PlayerJourney> journey,
-      Optional<Instant> firstPlayed) {}
+      Optional<Instant> firstPlayed,
+      StatsStore.Skin skin) {}
 
   private record OfflineTarget(
       UUID playerUuid, String playerName, Instant capturedAt, TownAffiliation affiliation) {}
@@ -805,5 +844,6 @@ public final class PlayerSnapshotAssembler {
       int equippedStormTier,
       StatsWire.@Nullable PlayerVanillaStatsSnapshot vanillaStats,
       StatsWire.@Nullable PlayerResources resources,
-      VanillaPlayerData.AdvancementCounts advancements) {}
+      VanillaPlayerData.AdvancementCounts advancements,
+      @Nullable String skinTextureHash) {}
 }

@@ -17,6 +17,7 @@ import { ingestBatchInTransaction } from "./ingest/batch.ts";
 import { buildNewPlayerJourney } from "./queries/new-player-journey.ts";
 import { initializeSchema } from "./schema.ts";
 import { StormStatsStore } from "./store.ts";
+import { basePlayerSnapshot } from "./test-harness.ts";
 
 const TODAY_PACIFIC = "2026-11-22";
 const NOW_ISO = "2026-11-22T20:00:00.000Z";
@@ -77,42 +78,6 @@ const ZERO_EXTRAS = {
   stargateCount: 0,
 };
 
-function baseSnapshot(
-  playerUuid: string,
-  capturedAt: string,
-): PlayerGameplaySnapshot {
-  return {
-    playerUuid,
-    playerName: `P${playerUuid.slice(-4)}`,
-    capturedAt,
-    nickname: null,
-    primaryGroup: "default",
-    crystals: 0,
-    rwfCredits: 0,
-    townName: null,
-    townKind: null,
-    townRole: null,
-    townClaims: 0,
-    powerLevel: 0,
-    topSkill: null,
-    topSkillLevel: 0,
-    skills: {},
-    tracks: null,
-    questsCompleted: null,
-    arenaBestWaves: {},
-    rwfMatches: 0,
-    rwfWins: 0,
-    rwfLosses: 0,
-    rwfKills: 0,
-    rwfDeaths: 0,
-    progression: null,
-    rwfDetail: null,
-    arenaDetail: null,
-    vanillaStats: null,
-    worldExtras: null,
-  };
-}
-
 function sessionStarted(playerUuid: string, firstSeenAt: string) {
   return {
     type: "session_started" as const,
@@ -155,7 +120,7 @@ function stepOf(window: NewPlayerJourneyWindow | undefined, key: string) {
 
 describe("player snapshot journey fields", () => {
   test("accepts snapshots with, without, and with null resources/journey", () => {
-    const snap = baseSnapshot(nextUuid("aaaaaaaa"), NOW_ISO);
+    const snap = basePlayerSnapshot(nextUuid("aaaaaaaa"), NOW_ISO);
     expect(PlayerGameplaySnapshotSchema.safeParse(snap).success).toBe(true);
     expect(
       PlayerGameplaySnapshotSchema.safeParse({
@@ -174,7 +139,7 @@ describe("player snapshot journey fields", () => {
   });
 
   test("rejects malformed resources and journey objects", () => {
-    const snap = baseSnapshot(nextUuid("aaaaaaaa"), NOW_ISO);
+    const snap = basePlayerSnapshot(nextUuid("aaaaaaaa"), NOW_ISO);
     const bad: unknown[] = [
       { ...snap, resources: { ...ZERO_RESOURCES, diamonds: -1 } },
       { ...snap, resources: { ...ZERO_RESOURCES, coal: 1.5 } },
@@ -222,7 +187,7 @@ describe("journey storage", () => {
         [sessionStarted(uuid, "2026-11-01T10:00:00.000Z")],
         [
           {
-            ...baseSnapshot(uuid, "2026-11-10T00:00:00.000Z"),
+            ...basePlayerSnapshot(uuid, "2026-11-10T00:00:00.000Z"),
             journey: { leftSpawnAt: null },
           },
         ],
@@ -239,7 +204,7 @@ describe("journey storage", () => {
         [],
         [
           {
-            ...baseSnapshot(uuid, "2026-11-12T00:00:00.000Z"),
+            ...basePlayerSnapshot(uuid, "2026-11-12T00:00:00.000Z"),
             journey: { leftSpawnAt: "2026-11-11T09:00:00.000Z" },
           },
         ],
@@ -257,7 +222,7 @@ describe("journey storage", () => {
         [],
         [
           {
-            ...baseSnapshot(uuid, "2026-11-14T00:00:00.000Z"),
+            ...basePlayerSnapshot(uuid, "2026-11-14T00:00:00.000Z"),
             journey: { leftSpawnAt: null },
           },
         ],
@@ -269,7 +234,7 @@ describe("journey storage", () => {
         [],
         [
           {
-            ...baseSnapshot(uuid, "2026-11-15T00:00:00.000Z"),
+            ...basePlayerSnapshot(uuid, "2026-11-15T00:00:00.000Z"),
             journey: { leftSpawnAt: "2026-11-14T00:00:00.000Z" },
           },
         ],
@@ -278,7 +243,7 @@ describe("journey storage", () => {
     // Absent keys (older plugin build) leave the journey untouched.
     ingestBatchInTransaction(
       db,
-      batch([], [baseSnapshot(uuid, "2026-11-16T00:00:00.000Z")]),
+      batch([], [basePlayerSnapshot(uuid, "2026-11-16T00:00:00.000Z")]),
     );
     expect(journeyRow(uuid)).toEqual({
       tracked_since: "2026-11-10T00:00:00.000Z",
@@ -292,7 +257,7 @@ describe("journey storage", () => {
         [],
         [
           {
-            ...baseSnapshot(uuid, "2026-11-05T00:00:00.000Z"),
+            ...basePlayerSnapshot(uuid, "2026-11-05T00:00:00.000Z"),
             journey: { leftSpawnAt: "2026-11-04T00:00:00.000Z" },
           },
         ],
@@ -312,7 +277,7 @@ describe("journey storage", () => {
         [sessionStarted(uuid, "2026-11-01T10:00:00.000Z")],
         [
           {
-            ...baseSnapshot(uuid, "2026-11-10T00:00:00.000Z"),
+            ...basePlayerSnapshot(uuid, "2026-11-10T00:00:00.000Z"),
             resources: { ...ZERO_RESOURCES, logs: 10 },
           },
         ],
@@ -324,7 +289,7 @@ describe("journey storage", () => {
         [],
         [
           {
-            ...baseSnapshot(uuid, "2026-11-09T00:00:00.000Z"),
+            ...basePlayerSnapshot(uuid, "2026-11-09T00:00:00.000Z"),
             resources: { ...ZERO_RESOURCES, logs: 3 },
           },
         ],
@@ -332,7 +297,7 @@ describe("journey storage", () => {
     );
     ingestBatchInTransaction(
       db,
-      batch([], [baseSnapshot(uuid, "2026-11-11T00:00:00.000Z")]),
+      batch([], [basePlayerSnapshot(uuid, "2026-11-11T00:00:00.000Z")]),
     );
     const row = db
       .query<{ logs: number; captured_at: string }, [string]>(
@@ -374,7 +339,7 @@ describe("buildNewPlayerJourney", () => {
         ],
         [
           {
-            ...baseSnapshot(recentTracked, "2026-11-21T00:00:00.000Z"),
+            ...basePlayerSnapshot(recentTracked, "2026-11-21T00:00:00.000Z"),
             townName: "Altaria",
             townKind: "town",
             townRole: "member",
@@ -394,12 +359,12 @@ describe("buildNewPlayerJourney", () => {
             journey: { leftSpawnAt: "2026-11-20T19:00:00.000Z" },
           },
           {
-            ...baseSnapshot(recentStayed, "2026-11-22T00:00:00.000Z"),
+            ...basePlayerSnapshot(recentStayed, "2026-11-22T00:00:00.000Z"),
             vanillaStats: { ...ZERO_VANILLA, blocksMined: 2 },
             journey: { leftSpawnAt: null },
           },
           {
-            ...baseSnapshot(olderUntracked, "2026-11-22T00:00:00.000Z"),
+            ...basePlayerSnapshot(olderUntracked, "2026-11-22T00:00:00.000Z"),
             vanillaStats: {
               ...ZERO_VANILLA,
               blocksMined: 500,
@@ -409,7 +374,7 @@ describe("buildNewPlayerJourney", () => {
             journey: { leftSpawnAt: "2026-11-21T00:00:00.000Z" },
           },
           {
-            ...baseSnapshot(bot, "2026-11-22T00:00:00.000Z"),
+            ...basePlayerSnapshot(bot, "2026-11-22T00:00:00.000Z"),
             vanillaStats: { ...ZERO_VANILLA, blocksMined: 9999 },
             journey: { leftSpawnAt: "2026-11-21T19:00:00.000Z" },
           },
@@ -501,7 +466,7 @@ describe("buildNewPlayerJourney", () => {
       db,
       batch(
         [sessionStarted(uuid, "2026-11-20T18:00:00.000Z")],
-        [baseSnapshot(uuid, "2026-11-21T00:00:00.000Z")],
+        [basePlayerSnapshot(uuid, "2026-11-21T00:00:00.000Z")],
       ),
     );
     const journey = buildNewPlayerJourney(db, TODAY_PACIFIC);

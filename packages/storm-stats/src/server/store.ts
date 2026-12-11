@@ -111,6 +111,34 @@ export class StormStatsStore {
     return loadServerState(this.#db).row.server_name;
   }
 
+  getSkinTexture(hash: string): Uint8Array | null {
+    return (
+      this.#db
+        .query<{ png: Uint8Array }, [string]>(
+          "SELECT png FROM skin_textures WHERE hash = ?",
+        )
+        .get(hash)?.png ?? null
+    );
+  }
+
+  putSkinTexture(hash: string, png: Uint8Array, fetchedAtIso: string): void {
+    this.#db
+      .query(
+        "INSERT OR REPLACE INTO skin_textures (hash, png, fetched_at) VALUES (?, ?, ?)",
+      )
+      .run(hash, png, fetchedAtIso);
+  }
+
+  isSkinHashReferenced(hash: string): boolean {
+    return (
+      this.#db
+        .query<{ found: number }, [string]>(
+          "SELECT 1 AS found FROM players WHERE skin_texture_hash = ? LIMIT 1",
+        )
+        .get(hash) !== null
+    );
+  }
+
   ingestBatch(batch: IngestBatch): IngestBatchAck {
     return ingestBatchInTransaction(this.#db, batch);
   }

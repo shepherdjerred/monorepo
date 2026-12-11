@@ -9,6 +9,7 @@ import {
   udp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { ANALYTICS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import { MOJANG_TEXTURES_CIDR } from "@shepherdjerred/homelab/cdk8s/src/misc/mojang-textures.ts";
 import { BRAIN_PORT } from "@shepherdjerred/homelab/cdk8s/src/resources/storm-brain/index.ts";
 import { STORM_STATS_INGEST_PORT } from "@shepherdjerred/homelab/cdk8s/src/resources/storm-stats/index.ts";
 
@@ -36,26 +37,6 @@ export const COREPROTECT_ADDRESSES = [
   "104.21.72.32/32",
   "172.67.174.103/32",
 ] as const;
-
-/**
- * The Azure Front Door block that serves `textures.minecraft.net`. On each
- * join, BlueMap (`skin-download: true`) fetches the player's skin from the
- * plain-HTTP texture URL in the Mojang profile and draws it as the LiveMap
- * marker. Front Door moves the name between addresses in this /24; between
- * 2026-11-25 and 2026-11-28 it resolved to .145, .148 and .149. The range is
- * shared: other Mojang hosts and other Front Door customers sit behind it too,
- * so this rule opens port 80 to more than the texture host.
- *
- * Microsoft can move the name to another block at any time. To refresh it,
- * run `dig +short A textures.minecraft.net` a few times and replace this
- * value with the block that holds the answers. A stale block shows up first
- * as an egress denial from `minecraft-tsmc-0` to an `external` address on
- * port 80 in `bun run netpol:check minecraft-tsmc`, seconds after a player
- * joins. BlueMap then logs a failed skin download, writes no new
- * `playerheads/<uuid>.png`, and LiveMap shows the default head for that
- * player.
- */
-export const MOJANG_TEXTURES_CIDR = "150.171.110.0/24";
 
 /**
  * Where The Storm's game server connects, sized from 63 hours of the

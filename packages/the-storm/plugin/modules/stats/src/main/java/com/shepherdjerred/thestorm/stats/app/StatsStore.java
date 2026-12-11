@@ -35,6 +35,17 @@ public interface StatsStore {
    */
   record Journey(@Nullable Instant leftSpawnAt) {}
 
+  /**
+   * What is stored about a player's Mojang skin.
+   *
+   * @param textureHash last known skin texture hash, or null when no custom skin is known
+   * @param lookupAttemptedAt when a Mojang session server lookup last ran for the player, or null
+   */
+  record Skin(@Nullable String textureHash, @Nullable Instant lookupAttemptedAt) {
+
+    public static final Skin UNKNOWN = new Skin(null, null);
+  }
+
   CompletableFuture<Void> save(StatsWrite write);
 
   CompletableFuture<Integer> recoverInterrupted(Instant recoveredAt, Supplier<UUID> eventIds);
@@ -69,6 +80,25 @@ public interface StatsStore {
 
   /** The stored journey, or empty when this server has never tracked {@code player}. */
   CompletableFuture<Optional<Journey>> readJourney(UUID player);
+
+  /** The stored skin of {@code player}; {@link Skin#UNKNOWN} when nothing is stored. */
+  CompletableFuture<Skin> readSkin(UUID player);
+
+  /** The stored skin of every player that has one. */
+  CompletableFuture<Map<UUID, Skin>> readSkins();
+
+  /**
+   * Stores the skin texture hash observed from a live profile (null: no custom skin); a lookup
+   * attempt already stored is kept.
+   */
+  CompletableFuture<Void> recordSkinTextureHash(UUID player, @Nullable String textureHash);
+
+  /**
+   * Stores the outcome of a session server lookup. A null hash keeps the stored one, so a lookup
+   * that finds no custom skin never erases a hash a live profile reported.
+   */
+  CompletableFuture<Void> recordSkinLookup(
+      UUID player, @Nullable String textureHash, Instant attemptedAt);
 
   CompletableFuture<Void> resetPlayer(UUID playerUuid);
 }

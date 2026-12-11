@@ -52,7 +52,13 @@ function renderMobName(
 
 function renderAttacker(row: CombatFeedRow) {
   if (row.killerName !== null) {
-    return <PlayerIdentityLink uuid={row.killerUuid} name={row.killerName} />;
+    return (
+      <PlayerIdentityLink
+        uuid={row.killerUuid}
+        name={row.killerName}
+        skinHash={row.killerSkinHash}
+      />
+    );
   }
   if (row.mobType !== null) {
     return renderMobName(row.mobType, row.mobLevel, true);
@@ -62,7 +68,13 @@ function renderAttacker(row: CombatFeedRow) {
 
 function renderVictim(row: CombatFeedRow) {
   if (row.victimName !== null) {
-    return <PlayerIdentityLink uuid={row.victimUuid} name={row.victimName} />;
+    return (
+      <PlayerIdentityLink
+        uuid={row.victimUuid}
+        name={row.victimName}
+        skinHash={row.victimSkinHash}
+      />
+    );
   }
   return row.mobType === null ? (
     <span className="panel-subtitle">—</span>

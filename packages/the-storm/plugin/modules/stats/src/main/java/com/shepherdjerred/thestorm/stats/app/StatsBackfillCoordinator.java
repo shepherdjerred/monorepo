@@ -27,6 +27,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import tools.jackson.databind.json.JsonMapper;
@@ -50,6 +51,8 @@ public final class StatsBackfillCoordinator {
   private final StatsAnalyticsPorts ports;
   private final PlayerSnapshotAssembler assembler;
   private final VanillaPlayerData vanillaData;
+  private final SkinBackfill skins;
+  private final Supplier<Set<UUID>> onlinePlayers;
   private final InstantSource time;
   private final Logger logger;
 
@@ -63,11 +66,27 @@ public final class StatsBackfillCoordinator {
       StatsService service,
       StatsAnalyticsPorts ports,
       PlayerSnapshotAssembler assembler,
-      VanillaPlayerData vanillaData) {}
+      VanillaPlayerData vanillaData,
+      SkinBackfill skins,
+      Supplier<Set<UUID>> onlinePlayers) {}
 
   public record BackfillResult(
-      int playersEvaluated, int playersBuffered, int chunksProcessed, int rwfMatchesQueued) {
-    public static final BackfillResult SKIPPED = new BackfillResult(0, 0, 0, 0);
+      int playersEvaluated,
+      int playersBuffered,
+      int chunksProcessed,
+      int rwfMatchesQueued,
+      SkinBackfill.Outcome skins) {
+    public static final BackfillResult SKIPPED =
+        new BackfillResult(0, 0, 0, 0, SkinBackfill.Outcome.NONE);
+
+    BackfillResult withSkins(SkinBackfill.Outcome outcome, int rebuffered) {
+      return new BackfillResult(
+          playersEvaluated,
+          playersBuffered + rebuffered,
+          chunksProcessed,
+          rwfMatchesQueued,
+          outcome);
+    }
   }
 
   public StatsBackfillCoordinator(Dependencies deps, InstantSource time, Logger logger) {
@@ -75,6 +94,8 @@ public final class StatsBackfillCoordinator {
     this.ports = deps.ports();
     this.assembler = deps.assembler();
     this.vanillaData = deps.vanillaData();
+    this.skins = deps.skins();
+    this.onlinePlayers = deps.onlinePlayers();
     this.time = time;
     this.logger = logger;
   }
@@ -189,11 +210,15 @@ public final class StatsBackfillCoordinator {
       return CompletableFuture.completedFuture(BackfillResult.SKIPPED);
     }
     var capturedAt = Instant.ofEpochMilli(time.instant().toEpochMilli());
+    // Read on the calling (main) thread; the rest of the cycle runs off it.
+    var online = Set.copyOf(onlinePlayers.get());
     var rwfFuture = backfillRecentRwfMatchesOnce();
     var discoveryFuture = discoverPlayersAndContext(capturedAt);
     return rwfFuture
         .thenCombine(discoveryFuture, RwfAndDiscovery::new)
-        .thenCompose(rd -> processPlayerChunks(rd.discovery(), rd.rwfQueued()))
+        .thenCompose(rd ->
+            processPlayerChunks(rd.discovery(), rd.rwfQueued())
+                .thenCompose(result -> learnSkins(rd.discovery(), online, result)))
         .whenComplete((result, failure) -> {
           backfillRunning.set(false);
           if (failure != null) {
@@ -207,6 +232,47 @@ public final class StatsBackfillCoordinator {
                 result.chunksProcessed(),
                 result.rwfMatchesQueued());
           }
+        });
+  }
+
+  /**
+   * Learns the skin of offline players with none stored, then re-snapshots the ones learned so the
+   * hash reaches the site now rather than at the next cycle.
+   */
+  private CompletableFuture<BackfillResult> learnSkins(
+      BackfillDiscovery discovery, Set<UUID> online, BackfillResult result) {
+    if (stopped.get()) {
+      return CompletableFuture.completedFuture(result);
+    }
+    return skins
+        .run(discovery.orderedUuids(), online)
+        .thenCompose(outcome -> {
+          var learned = outcome.learned();
+          var snapshots =
+              learned.stream()
+                  .map(uuid ->
+                      assembler
+                          .assembleOffline(
+                              uuid, resolveName(uuid, discovery.names()), discovery.context())
+                          .exceptionally(failure -> {
+                            logger.warn(
+                                "Could not assemble offline stats snapshot for {}: {}",
+                                uuid,
+                                failure.getMessage());
+                            return null;
+                          }))
+                  .toList();
+          return CompletableFuture.allOf(snapshots.toArray(CompletableFuture[]::new))
+              .thenApply(ignored -> {
+                int rebuffered = 0;
+                for (var future : snapshots) {
+                  var snapshot = future.getNow(null);
+                  if (snapshot != null && !stopped.get() && bufferIfChanged(snapshot)) {
+                    rebuffered++;
+                  }
+                }
+                return result.withSkins(outcome, rebuffered);
+              });
         });
   }
 
@@ -294,7 +360,8 @@ public final class StatsBackfillCoordinator {
       BackfillDiscovery discovery, int rwfQueued) {
     var uuids = discovery.orderedUuids();
     if (uuids.isEmpty() || stopped.get()) {
-      return CompletableFuture.completedFuture(new BackfillResult(0, 0, 0, rwfQueued));
+      return CompletableFuture.completedFuture(
+          new BackfillResult(0, 0, 0, rwfQueued, SkinBackfill.Outcome.NONE));
     }
     var chunks = partition(uuids, CHUNK_SIZE);
     var state = new ChunkAccumulator(rwfQueued);
@@ -388,7 +455,8 @@ public final class StatsBackfillCoordinator {
             s.worldExtras(),
             s.resources(),
             s.journey(),
-            s.firstPlayedAt());
+            s.firstPlayedAt(),
+            s.skinTextureHash());
     return sha256(JSON.writeValueAsString(normalized));
   }
 
@@ -593,7 +661,8 @@ public final class StatsBackfillCoordinator {
     }
 
     private BackfillResult toResult() {
-      return new BackfillResult(evaluated, buffered, chunksProcessed, rwfMatchesQueued);
+      return new BackfillResult(
+          evaluated, buffered, chunksProcessed, rwfMatchesQueued, SkinBackfill.Outcome.NONE);
     }
   }
 }

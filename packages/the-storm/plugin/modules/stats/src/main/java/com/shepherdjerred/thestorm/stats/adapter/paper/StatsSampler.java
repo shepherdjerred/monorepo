@@ -425,7 +425,8 @@ public final class StatsSampler {
         stateReader.highestEquippedStormTier(player),
         stateReader.vanillaStats(player),
         stateReader.resources(player),
-        stateReader.advancementCounts(player));
+        stateReader.advancementCounts(player),
+        stateReader.skinTextureHash(player));
   }
 
   private static PlayerSnapshotAssembler.LiveCapture withCapturedAt(
@@ -442,7 +443,8 @@ public final class StatsSampler {
         base.equippedStormTier(),
         base.vanillaStats(),
         base.resources(),
-        base.advancements());
+        base.advancements(),
+        base.skinTextureHash());
   }
 
   private PlayerSnapshotAssembler.TownAffiliation resolvePlayerAffiliation(

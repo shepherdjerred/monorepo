@@ -12,6 +12,7 @@ import type {
 } from "@shepherdjerred/storm-stats/shared/gameplay-contract.ts";
 import { loadTownsDirectory } from "./economy.ts";
 import { toCombatFeedRow, type RawCombatRow } from "./players.ts";
+import { loadSkinHashLookup } from "./skin-hashes.ts";
 import {
   parseNumberRecordJson,
   type PlayerGameplayRow,
@@ -46,10 +47,12 @@ function queryHighestMobKills(db: Database): HighestMobKillRow[] {
     )
     .all();
 
+  const skinHashOf = loadSkinHashLookup(db);
   return rows
     .map((r) => ({
       uuid: r.uuid,
       name: r.name,
+      skinHash: skinHashOf(r.uuid),
       highestMobLevel: Math.max(r.prog_max ?? 0, r.event_max ?? 0),
       mobKills: r.mob_kills,
     }))
@@ -72,6 +75,7 @@ function queryBossSlayers(db: Database): BossSlayerRow[] {
     )
     .all();
 
+  const skinHashOf = loadSkinHashLookup(db);
   const out: BossSlayerRow[] = [];
   for (const r of rows) {
     const map = parseNumberRecordJson(r.bosses_slain_json);
@@ -84,6 +88,7 @@ function queryBossSlayers(db: Database): BossSlayerRow[] {
       out.push({
         uuid: r.uuid,
         name: r.name,
+        skinHash: skinHashOf(r.uuid),
         enderDragon,
         wither,
         warden,
@@ -114,9 +119,11 @@ function querySurvivalStreaks(db: Database): SurvivalStreakRow[] {
     )
     .all();
 
+  const skinHashOf = loadSkinHashLookup(db);
   return rows.map((r) => ({
     uuid: r.uuid,
     name: r.name,
+    skinHash: skinHashOf(r.uuid),
     timeSinceDeathTicks: r.time_since_death_ticks,
     hoursSurvived: round2(r.time_since_death_ticks / TICKS_PER_HOUR),
   }));
@@ -257,9 +264,11 @@ export function queryPvpOverview(
     )
     .all();
 
+  const skinHashOf = loadSkinHashLookup(db);
   const topWarriors: PvpLeaderRow[] = warriorRows.map((r) => ({
     uuid: r.uuid,
     name: r.name,
+    skinHash: skinHashOf(r.uuid),
     kills: r.pvp_kills,
     deaths: r.pvp_deaths,
     kdr: computeKdr(r.pvp_kills, r.pvp_deaths),
@@ -291,7 +300,7 @@ export function queryPvpOverview(
     topWarriors,
     topWeapons,
     mobBreakdown,
-    recentKills: recentRows.map((row) => toCombatFeedRow(row)),
+    recentKills: recentRows.map((row) => toCombatFeedRow(row, skinHashOf)),
     highestMobKills: queryHighestMobKills(db),
     bossSlayers: queryBossSlayers(db),
     survivalStreaks: querySurvivalStreaks(db),
@@ -306,6 +315,7 @@ export function queryGameplayOverview(
     .query<PlayerGameplayRow, []>("SELECT * FROM player_gameplay")
     .all();
 
+  const skinHashOf = loadSkinHashLookup(db);
   const economyTop: GameplayOverviewResponse["economyTop"] = [...gameplayRows]
     .sort(
       (a, b) =>
@@ -315,6 +325,7 @@ export function queryGameplayOverview(
     .map((r) => ({
       uuid: r.player_uuid,
       name: r.player_name,
+      skinHash: skinHashOf(r.player_uuid),
       crystals: r.crystals,
       townName: r.town_name,
       townKind:
@@ -363,6 +374,7 @@ export function queryGameplayOverview(
     .map((r) => ({
       uuid: r.player_uuid,
       name: r.player_name,
+      skinHash: skinHashOf(r.player_uuid),
       powerLevel: r.power_level,
       topSkill: r.top_skill,
       topSkillLevel: r.top_skill_level,
@@ -381,6 +393,7 @@ export function queryGameplayOverview(
     .map((r) => ({
       uuid: r.player_uuid,
       name: r.player_name,
+      skinHash: skinHashOf(r.player_uuid),
       matches: r.rwf_matches,
       wins: r.rwf_wins,
       losses: r.rwf_losses,
@@ -392,6 +405,7 @@ export function queryGameplayOverview(
     arena: string;
     uuid: string;
     name: string;
+    skinHash: string | null;
     bestWave: number;
   }[] = [];
   for (const r of gameplayRows) {
@@ -402,6 +416,7 @@ export function queryGameplayOverview(
           arena,
           uuid: r.player_uuid,
           name: r.player_name,
+          skinHash: skinHashOf(r.player_uuid),
           bestWave,
         });
       }
@@ -426,6 +441,7 @@ export function queryGameplayOverview(
     .map((r) => ({
       uuid: r.player_uuid,
       name: r.player_name,
+      skinHash: skinHashOf(r.player_uuid),
       questsCompleted: r.quests_completed,
       powerLevel: r.power_level,
     }));

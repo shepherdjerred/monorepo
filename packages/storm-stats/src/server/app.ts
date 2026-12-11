@@ -12,6 +12,7 @@ import {
 } from "./app-query-parsers.ts";
 import { MAX_INGEST_BODY_BYTES, verifyBearerToken } from "./config.ts";
 import { readBoundedBodyText } from "./http-body.ts";
+import type { SkinTextureService } from "./skin-textures.ts";
 import type { LiveMapPresenceCache } from "./livemap-presence.ts";
 import {
   registerLiveMapLocateRoutes,
@@ -31,9 +32,11 @@ import {
 import type { StormStatsStore } from "./store.ts";
 
 const MAX_LOGGED_INGEST_ISSUES = 20;
+const SKIN_HEAD_FILE_PATTERN = /^([0-9a-f]{16,64})\.png$/u;
 
 export type ReadAppDependencies = {
   readonly store: StormStatsStore;
+  readonly skinTextures: SkinTextureService;
   readonly publicEnabled: () => Promise<boolean>;
   readonly metrics?: StormStatsMetrics;
   readonly clientRoot?: string;
@@ -187,6 +190,27 @@ function registerV1ReadRoutes(
     return match === null
       ? c.json({ error: "Match not found" }, 404)
       : c.json(match, 200);
+  });
+
+  // Same-origin skin PNGs: the CSP only allows `img-src 'self' data:`, and
+  // the neutral path avoids the avatar/track/ad words content blockers match.
+  app.get("/api/v1/heads/:file", async (c) => {
+    const hash = SKIN_HEAD_FILE_PATTERN.exec(c.req.param("file"))?.[1];
+    if (hash === undefined) {
+      return c.json({ error: "Invalid skin hash" }, 400);
+    }
+    const outcome = await deps.skinTextures.get(hash);
+    if (outcome.kind === "not_found") {
+      return c.json({ error: "Skin not found" }, 404);
+    }
+    if (outcome.kind === "unavailable") {
+      return c.json({ error: "Skin temporarily unavailable" }, 502);
+    }
+    return c.body(new Uint8Array(outcome.bytes), 200, {
+      "Content-Type": "image/png",
+      "Cache-Control": "public, max-age=31536000, immutable",
+      "X-Content-Type-Options": "nosniff",
+    });
   });
 
   app.get("/api/v1/server-health", (c) => {

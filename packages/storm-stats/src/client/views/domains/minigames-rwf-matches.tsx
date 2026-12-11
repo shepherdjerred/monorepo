@@ -144,6 +144,7 @@ function MatchScoreboardTable({
                       <PlayerIdentityLink
                         uuid={player.uuid}
                         name={player.name}
+                        skinHash={player.skinHash}
                       />
                     )}
                   </th>

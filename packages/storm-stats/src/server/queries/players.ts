@@ -27,6 +27,7 @@ import {
   toSessionSummaries,
 } from "@shepherdjerred/storm-stats/server/player-activity.ts";
 import { buildPlayerCalendar365d } from "./activity.ts";
+import { loadSkinHashLookup, type SkinHashLookup } from "./skin-hashes.ts";
 import {
   buildPlayerEconomyCard,
   buildPlayerMinigamesCard,
@@ -243,7 +244,10 @@ export type RawCombatRow = {
   readonly mob_level: number | null;
 };
 
-export function toCombatFeedRow(row: RawCombatRow): CombatFeedRow {
+export function toCombatFeedRow(
+  row: RawCombatRow,
+  skinHashOf: SkinHashLookup,
+): CombatFeedRow {
   const kindParsed = CombatKindSchema.safeParse(row.combat_kind);
   const worldParsed = WorldBucketSchema.safeParse(row.world);
   return {
@@ -252,8 +256,10 @@ export function toCombatFeedRow(row: RawCombatRow): CombatFeedRow {
     combatKind: kindParsed.success ? kindParsed.data : "pvp",
     killerUuid: row.killer_uuid,
     killerName: row.killer_name,
+    killerSkinHash: skinHashOf(row.killer_uuid),
     victimUuid: row.victim_uuid,
     victimName: row.victim_name,
+    victimSkinHash: skinHashOf(row.victim_uuid),
     mobType: row.mob_type,
     weapon: row.weapon,
     world: worldParsed.success ? worldParsed.data : "world",
@@ -295,6 +301,7 @@ function buildPlayerCombatSummary(
     )
     .all(player.uuid, player.uuid);
 
+  const skinHashOf = loadSkinHashLookup(db);
   const eventMaxMobLevel =
     db
       .query<{ max_level: number | null }, [string]>(
@@ -316,7 +323,7 @@ function buildPlayerCombatSummary(
       eventMaxMobLevel,
     ),
     favoriteWeapons,
-    recentCombat: recentRows.map((row) => toCombatFeedRow(row)),
+    recentCombat: recentRows.map((row) => toCombatFeedRow(row, skinHashOf)),
   };
 }
 
@@ -398,6 +405,7 @@ export function queryPlayerProfile(
     player: {
       uuid: player.uuid,
       name: player.name,
+      skinHash: player.skin_texture_hash,
       nickname: player.nickname,
       online: onlineEntry !== undefined,
       currentWorld: onlineEntry?.world ?? null,

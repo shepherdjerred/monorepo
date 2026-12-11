@@ -1,6 +1,9 @@
 import type { Database } from "bun:sqlite";
-import type { RwfMatchDetailResponse } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
-import type { RwfMatchPlayer } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
+import type {
+  RwfMatchDetailResponse,
+  RwfMatchPlayerView,
+} from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
+import { loadSkinHashLookup } from "./skin-hashes.ts";
 
 export function queryRwfMatchDetail(
   db: Database,
@@ -68,9 +71,11 @@ export function queryRwfMatchDetail(
     )
     .all(matchId);
 
-  const players: RwfMatchPlayer[] = playerRows.map((p) => ({
+  const skinHashOf = loadSkinHashLookup(db);
+  const players: RwfMatchPlayerView[] = playerRows.map((p) => ({
     uuid: p.player_uuid,
     name: p.player_name,
+    skinHash: skinHashOf(p.player_uuid),
     team: p.team,
     kit: p.kit,
     outcome: p.outcome,

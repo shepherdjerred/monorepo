@@ -16,6 +16,7 @@ import {
   PlatformSchema,
   PlayerHomeKindSchema,
   PlayerUuidSchema,
+  SkinTextureHashSchema,
   UuidSchema,
   WorldBucketSchema,
 } from "./contract.ts";
@@ -223,6 +224,10 @@ export const PlayerGameplaySnapshotSchema = z.strictObject({
   // players who never had a recorded session, so this, not capturedAt, is
   // their first-seen time.
   firstPlayedAt: IsoTimestampSchema.nullable().optional(),
+  // Same rolling-deploy rule: absent = not reported by this plugin build.
+  // null = no custom skin known (the site shows its generated avatar). Only a
+  // non-null hash is stored; absent or null never clears a known hash.
+  skinTextureHash: SkinTextureHashSchema.nullable().optional(),
 });
 export type PlayerGameplaySnapshot = z.infer<
   typeof PlayerGameplaySnapshotSchema

@@ -255,7 +255,8 @@
     "worldExtras",
     "resources",
     "journey",
-    "firstPlayedAt"
+    "firstPlayedAt",
+    "skinTextureHash"
   ],
   "playerProgressionFields": [
     "skillXp",

@@ -17,6 +17,7 @@ import {
 } from "@shepherdjerred/storm-stats/server/player-activity.ts";
 import { loadLatestServerHealthSummary } from "./server-health.ts";
 import { buildModeShares, buildWorldShares } from "./shares.ts";
+import { loadSkinHashLookup } from "./skin-hashes.ts";
 import type { SessionRow } from "@shepherdjerred/storm-stats/server/schema.ts";
 import { parseStoredEconomyJson } from "@shepherdjerred/storm-stats/server/schema-domains.ts";
 import {
@@ -376,6 +377,7 @@ export function queryServerOverview(
   nowIso: string,
 ): ServerOverviewResponse {
   const { row: state, onlinePlayers } = loadServerState(db, nowIso);
+  const skinHashOf = loadSkinHashLookup(db);
   const todayPacific = toPacificDay(nowIso);
   const activityScores = loadAllPlayerActivityScores(db, nowIso);
   const playerbaseGroups = summarizePlayerbaseGroups(
@@ -396,7 +398,10 @@ export function queryServerOverview(
     lastIngestAt: state.last_ingest_at,
     onlineNow: onlinePlayers.length,
     maxPlayers: state.max_players,
-    onlinePlayers,
+    onlinePlayers: onlinePlayers.map((p) => ({
+      ...p,
+      skinHash: skinHashOf(p.uuid),
+    })),
     kpis: buildOverviewKpis(db, nowIso, todayPacific, {
       peak: state.peak_online_all_time,
       peakAt: state.peak_online_at,

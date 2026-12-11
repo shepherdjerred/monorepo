@@ -13,6 +13,8 @@ import org.jspecify.annotations.Nullable;
 final class IngestSampleBatches {
 
   private static final String AT = "2026-12-09T12:00:00Z";
+  private static final String SKIN_TEXTURE_HASH =
+      "1a4af718455d4aab528e7a61f86fa25e6a369d1768dcb13f7df319a713eb810b";
   private static final String ALICE = "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01";
   private static final String BOB = "0a9b8c7d-6e5f-4a3b-9c2d-1e0f9a8b7c6d";
 
@@ -190,14 +192,15 @@ final class IngestSampleBatches {
         new StatsWire.PlayerWorldExtrasSnapshot(2, 3, 2, 1, 1, 2, 1, 1),
         new StatsWire.PlayerResources(40L, 120L, 3L, 800L, 2L, 90L, 60L, 45L, 1L, 5L, 12L, 2_400L),
         new StatsWire.PlayerJourney(populated ? AT : null),
-        populated ? "2025-10-01T08:00:00Z" : null);
+        populated ? "2025-10-01T08:00:00Z" : null,
+        populated ? SKIN_TEXTURE_HASH : null);
   }
 
   /** A player with only the required fields: every nullable section and value is null. */
   private static StatsWire.PlayerGameplaySnapshot bare(String uuid, String name) {
     return new StatsWire.PlayerGameplaySnapshot(
         uuid, name, AT, null, "default", 0L, 0L, null, null, null, 0, 0, null, 0, Map.of(), null,
-        null, Map.of(), 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null);
+        null, Map.of(), 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null);
   }
 
   private static StatsWire.PlayerProgressionSnapshot progression(boolean populated) {
