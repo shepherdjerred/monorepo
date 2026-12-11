@@ -41,7 +41,7 @@ final class AuxiliaryArchiveTest {
 
   @Test
   void validVersionOneMigratesWithoutInventingHistoricalOwnership() {
-    var ordinary = Lock.of(UUID.randomUUID(), OWNER, Set.of(CHEST));
+    var ordinary = Lock.of(UUID.randomUUID(), OWNER, Set.of(CHEST), Lock.Options.NONE);
     var legacy =
         new AuxiliaryArchive.LegacyLock(
             ordinary.id(), OWNER, ordinary.blocks(), ordinary.trusted(), ordinary.options());

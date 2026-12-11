@@ -7,7 +7,7 @@ Look at a locked block or object to inspect or change its access. Land rules sti
 
 ## Share a lock
 
-Use `/lock info` to inspect its owner, access, and options. `/lock trust <player>` allows use, while `/lock trust <player> manage` also allows management and breaking. `/lock untrust <player>` removes the grant. The owner can use `/lock share on` to let town members use the lock, and `/lock share off` to stop sharing; town sharing does not let them break it.
+Use `/lock info` to inspect its owner, access, and options. `/lock trust <player>` allows use, while `/lock trust <player> manage` also allows management and breaking. `/lock untrust <player>` removes the grant. New locks are shared with the owner's town or camp, so its members can use them; town sharing never lets them break a lock. The owner can use `/lock share off` to keep a lock to themselves and the players they trust, and `/lock share on` to share it again.
 
 ![Lock information shows the demonstration container's owner, trusted players, and access options.](/screenshots/lock-info.webp)
 
@@ -65,4 +65,4 @@ See [Locks](/homes/locks/) for the basics and the lock limit.
 
 ## If someone cannot open a container
 
-First check `/claim info` at the container: the player needs access to the land. Then look at the container and use `/lock info`: the owner can grant access or change the lock type. Sharing a claim does not automatically share its locks. If a hopper cannot move items, check the transfer flags on both containers.
+First check `/claim info` at the container: the player needs access to the land. Then look at the container and use `/lock info`: the owner can grant access, turn town sharing back on, or change the lock type. Town and camp mates can open a lock while it is shared with the town, but being trusted on a claim does not open the locks on it. If a hopper cannot move items, check the transfer flags on both containers.

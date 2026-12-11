@@ -93,7 +93,10 @@ public final class LockService {
     public static final Requested PRIVATE = new Requested(LockType.PRIVATE, "");
   }
 
-  /** Locks the container made of {@code blocks} for {@code player}, as a private lock. */
+  /**
+   * Locks the container made of {@code blocks} for {@code player}, as a private lock their town or
+   * camp mates may open.
+   */
   public Result<Change<Lock>, List<LockProblem>> lock(
       UUID player, List<BlockPos> blocks, LockAttempt.Standing standing) {
     return lock(player, blocks, standing, Requested.PRIVATE);
@@ -113,7 +116,10 @@ public final class LockService {
     if (type == LockType.PASSWORD && password.isBlank()) {
       return Result.err(List.of(new LockProblem.PasswordMissing()));
     }
-    var attempt = new LockAttempt(player, blocks, standing, TownRules.newId(clocks.random()));
+    // Every new lock starts open to its owner's town or camp mates; a persist template overrides.
+    var attempt =
+        new LockAttempt(
+            player, blocks, standing, TownRules.newId(clocks.random()), Lock.Options.TOWN_SHARED);
     return LockRules.lock(attempt, book, policy)
         .map(lock -> {
           var typed =

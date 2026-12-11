@@ -79,9 +79,12 @@ public record Lock(
     return Set.copyOf(result);
   }
 
-  /** A new lock of {@code owner}'s on {@code blocks}, trusting nobody and allowing nothing else. */
-  public static Lock of(UUID id, UUID owner, Set<BlockPos> blocks) {
-    return new Lock(id, owner, blocks, Map.of(), Options.NONE, Lock.Restoration.NONE);
+  /**
+   * A new ordinary lock of {@code owner}'s on {@code blocks}, trusting nobody and starting with
+   * {@code options}. Pass {@link Options#NONE} for one that allows nothing beyond its owner.
+   */
+  public static Lock of(UUID id, UUID owner, Set<BlockPos> blocks, Options options) {
+    return new Lock(id, owner, blocks, Map.of(), options.unused(), Lock.Restoration.NONE);
   }
 
   /**
@@ -108,7 +111,11 @@ public record Lock(
       Set<UUID> towns,
       Instant lastUsed) {
 
+    /** Nothing beyond the owner and the players they trust: not shared, redstone blocked. */
     public static final Options NONE = new Options(false, false);
+
+    /** What a new lock allows unless its owner asks otherwise: their town or camp may open it. */
+    public static final Options TOWN_SHARED = NONE.withShared(true);
 
     /** A private lock with no extra flags. Existing callers keep this shape. */
     public Options(boolean sharedWithTown, boolean redstone) {

@@ -12,6 +12,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.towns.domain.Fixtures;
 import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimLimits;
+import com.shepherdjerred.thestorm.towns.domain.land.BlockPos;
+import com.shepherdjerred.thestorm.towns.domain.lock.Lock;
 import com.shepherdjerred.thestorm.towns.domain.region.RegionIndex;
 import com.shepherdjerred.thestorm.towns.domain.town.MembershipPolicy;
 import com.shepherdjerred.thestorm.towns.domain.town.PlayerRef;
@@ -26,6 +28,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -116,6 +119,58 @@ final class MembershipServiceTest {
     assertThat(state.townOf(NOMAD)).contains(joined);
     assertThat(store.snapshot().towns()).contains(joined);
     assertThat(members.invitationsFor(NOMAD)).isEmpty();
+  }
+
+  @Test
+  void aSavedJoinTellsTheHookHowManyOfThePlayersLocksTheTownMayNowOpen() {
+    var book = new LockBook();
+    book.put(nomadLock(0, Lock.Options.TOWN_SHARED));
+    book.put(nomadLock(1, Lock.Options.TOWN_SHARED));
+    book.put(nomadLock(2, Lock.Options.NONE));
+    var told = new ArrayList<String>();
+    var joining =
+        new MembershipService(
+            settling,
+            new MembershipPolicy(60, 30),
+            new MembershipService.Hooks(
+                player -> OptionalInt.empty(),
+                ClaimLimits.flat(10),
+                MembershipService.Departures.NONE,
+                () -> false,
+                (town, player) ->
+                    told.add(town + " " + player + " " + book.sharedWithTown(player))));
+    ok(joining.invite(OWNER, NOMAD_REF));
+
+    ok(joining.accept(NOMAD, "aegis"));
+    assertThat(told).isEmpty();
+    store.succeed();
+
+    assertThat(told).containsExactly("Aegis " + NOMAD + " 2");
+  }
+
+  @Test
+  void aFailedJoinTellsTheHookNothing() {
+    var told = new ArrayList<UUID>();
+    var joining =
+        new MembershipService(
+            settling,
+            new MembershipPolicy(60, 30),
+            new MembershipService.Hooks(
+                player -> OptionalInt.empty(),
+                ClaimLimits.flat(10),
+                MembershipService.Departures.NONE,
+                () -> false,
+                (town, player) -> told.add(player)));
+    ok(joining.invite(OWNER, NOMAD_REF));
+
+    ok(joining.accept(NOMAD, "Aegis"));
+    store.fail();
+
+    assertThat(told).isEmpty();
+  }
+
+  private static Lock nomadLock(int x, Lock.Options options) {
+    return Lock.of(UUID.randomUUID(), NOMAD, Set.of(new BlockPos("world", x, 64, 0)), options);
   }
 
   @Test

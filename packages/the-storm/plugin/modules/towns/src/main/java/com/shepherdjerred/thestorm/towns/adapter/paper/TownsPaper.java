@@ -19,10 +19,12 @@ import com.shepherdjerred.thestorm.towns.app.RecoveryStore;
 import com.shepherdjerred.thestorm.towns.app.Settling;
 import com.shepherdjerred.thestorm.towns.app.TownMilestones;
 import com.shepherdjerred.thestorm.towns.app.TownService;
+import com.shepherdjerred.thestorm.towns.app.TownsState;
 import com.shepherdjerred.thestorm.towns.app.Treasury;
 import com.shepherdjerred.thestorm.towns.domain.TownsConfig;
 import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimLimits;
 import com.shepherdjerred.thestorm.towns.domain.claiming.Claiming;
+import com.shepherdjerred.thestorm.towns.domain.lock.JoinShareNotice;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockAccess;
 import com.shepherdjerred.thestorm.towns.domain.parcel.ParcelsConfig;
 import com.shepherdjerred.thestorm.towns.domain.parcel.PlotRecovery;
@@ -88,6 +90,7 @@ public final class TownsPaper {
             config.claims(),
             ClaimLimits.holding(config.claims().limits(), config.camps().chunks()));
     var towns = new TownService(loaded.settling(), claiming, levels);
+    var sharedLocks = sharedLocksNotice(server, state, loaded.locks());
     var members =
         new MembershipService(
             loaded.settling(),
@@ -100,7 +103,10 @@ public final class TownsPaper {
                   loaded.locks().applyCommittedHandover(lockIds, player, owner);
                 },
                 loaded.locks()::isSettling,
-                towns::memberJoined),
+                (town, player) -> {
+                  towns.memberJoined(town, player);
+                  sharedLocks.joined(town, player);
+                }),
             config.camps().members());
     var treasury = new Treasury(towns, members, services.require(Wallets.class));
     var _ =
@@ -345,6 +351,26 @@ public final class TownsPaper {
 
   public static void requireWorlds(Server server, TownsConfig config) {
     requireWorlds(server, config, new ParcelsConfig(List.of()));
+  }
+
+  /**
+   * Tells a player, if online, how many of their locks the town or camp they just joined may now
+   * open. Says nothing when none are shared. Main thread, once the join is saved.
+   */
+  private static MembershipService.Joins sharedLocksNotice(
+      Server server, TownsState state, LockService locks) {
+    return (town, player) -> {
+      var online = server.getPlayer(player);
+      if (online == null) {
+        return;
+      }
+      var joined =
+          state
+              .named(town)
+              .orElseThrow(() -> new IllegalStateException("a saved join names no town: " + town));
+      JoinShareNotice.text(locks.book().sharedWithTown(player), joined.isCamp())
+          .ifPresent(text -> online.sendMessage(Notices.info(Notices.LOCKS, text)));
+    };
   }
 
   private static void reservePlacements(Plots plots, PackedShops packed) {

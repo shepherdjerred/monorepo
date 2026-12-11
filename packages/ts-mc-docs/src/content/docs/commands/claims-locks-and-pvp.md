@@ -11,7 +11,7 @@ description: Protect land and manage access.
 | `/claim flag <flag> <true\|false>`                                                                                                | Change a claim setting.                                                      |
 | `/lock` (`/lwc`), `/unlock` (`/cunlock`), `/lock info`                                                                            | Lock, unlock, or inspect a container or door.                                |
 | `/lock trust <player>`, `/lock trust <player> manage`, `/lock untrust <player>`                                                   | Grant use or management access, or remove access.                            |
-| `/lock share on`, `/lock share off`                                                                                               | Change claim sharing for a lock.                                             |
+| `/lock share on`, `/lock share off`                                                                                               | Let town or camp mates open a lock (on for new locks), or stop.              |
 | `/lock redstone on`, `/lock redstone off`                                                                                         | Allow or block redstone access.                                              |
 | `/lock private`, `/lock public`, `/lock donation`, `/lock supply`, `/lock display`, `/lock password <password>`                   | Set the lock type.                                                           |
 | `/lock hopper on`, `/lock hopper off`                                                                                             | Allow or block hopper transfers.                                             |

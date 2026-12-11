@@ -103,7 +103,8 @@ final class LockListenersTest extends AegisServer {
   }
 
   private static Lock lock(UUID owner, int x, int y, int z) {
-    return Lock.of(UUID.randomUUID(), owner, Set.of(new BlockPos("world", x, y, z)));
+    return Lock.of(
+        UUID.randomUUID(), owner, Set.of(new BlockPos("world", x, y, z)), Lock.Options.NONE);
   }
 
   @BeforeEach

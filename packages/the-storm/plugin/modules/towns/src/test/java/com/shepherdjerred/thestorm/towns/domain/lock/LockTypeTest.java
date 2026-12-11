@@ -37,7 +37,7 @@ final class LockTypeTest {
 
   @Test
   void strangersUseAPublicLockAndCannotUseAPrivateOne() {
-    var priv = Lock.of(ID, OWNER, Set.of(CHEST));
+    var priv = Lock.of(ID, OWNER, Set.of(CHEST), Lock.Options.NONE);
     var open = priv.withType(LockType.PUBLIC, "");
 
     assertThat(access.open(priv, NOMAD, false, Optional.empty())).isEmpty();
@@ -48,7 +48,8 @@ final class LockTypeTest {
 
   @Test
   void aPasswordLastsOnlyForSomeoneWhoKnowsIt() {
-    var lock = Lock.of(ID, OWNER, Set.of(CHEST)).withType(LockType.PASSWORD, "gate");
+    var lock =
+        Lock.of(ID, OWNER, Set.of(CHEST), Lock.Options.NONE).withType(LockType.PASSWORD, "gate");
 
     assertThat(access.open(lock, NOMAD, false, Optional.empty())).isEmpty();
     assertThat(
@@ -60,7 +61,8 @@ final class LockTypeTest {
 
   @Test
   void donationSupplyAndDisplayLimitStrangers() {
-    var donation = Lock.of(ID, OWNER, Set.of(CHEST)).withType(LockType.DONATION, "");
+    var donation =
+        Lock.of(ID, OWNER, Set.of(CHEST), Lock.Options.NONE).withType(LockType.DONATION, "");
     var supply = donation.withType(LockType.SUPPLY, "");
     var display = donation.withType(LockType.DISPLAY, "");
 
@@ -76,7 +78,7 @@ final class LockTypeTest {
 
   @Test
   void onlyTheOwnerChangesTypeAndAPasswordNeedsAWord() {
-    var found = Lock.of(ID, OWNER, Set.of(CHEST));
+    var found = Lock.of(ID, OWNER, Set.of(CHEST), Lock.Options.NONE);
     var lock = Optional.of(found);
 
     assertThat(LockRules.type(OWNER, lock, LockType.DONATION, ""))
@@ -101,7 +103,7 @@ final class LockTypeTest {
   @Test
   void flagsStayWithTheLockWhenSharingChanges() {
     var lock =
-        Lock.of(ID, OWNER, Set.of(CHEST))
+        Lock.of(ID, OWNER, Set.of(CHEST), Lock.Options.NONE)
             .withType(LockType.SUPPLY, "")
             .withFlag(LockFlag.HOPPER_OUT, true);
 
@@ -119,7 +121,8 @@ final class LockTypeTest {
   @Test
   void anAdminEditsTheListButCannotBreakOrUnlock() {
     var admin = UUID.fromString("00000000-0000-4000-8000-0000000000aa");
-    var lock = Lock.of(ID, OWNER, Set.of(CHEST)).withTrust(admin, LockGrant.ADMIN);
+    var lock =
+        Lock.of(ID, OWNER, Set.of(CHEST), Lock.Options.NONE).withTrust(admin, LockGrant.ADMIN);
 
     assertThat(access.open(lock, admin, false, Optional.empty()))
         .contains(LockAccess.Right.TRUSTED);
@@ -153,10 +156,14 @@ final class LockTypeTest {
               }
             });
     var grouped =
-        Lock.of(ID, OWNER, Set.of(CHEST))
-            .withOptions(Lock.of(ID, OWNER, Set.of(CHEST)).options().withGroups(Set.of("friends")));
+        Lock.of(ID, OWNER, Set.of(CHEST), Lock.Options.NONE)
+            .withOptions(
+                Lock.of(ID, OWNER, Set.of(CHEST), Lock.Options.NONE)
+                    .options()
+                    .withGroups(Set.of("friends")));
     var townLock =
-        Lock.of(ID, OWNER, Set.of(CHEST)).withOptions(grouped.options().withTowns(Set.of(town)));
+        Lock.of(ID, OWNER, Set.of(CHEST), Lock.Options.NONE)
+            .withOptions(grouped.options().withTowns(Set.of(town)));
 
     assertThat(
             access.open(
@@ -169,7 +176,7 @@ final class LockTypeTest {
 
   @Test
   void expiryAndPurgeSkipExemptLocks() {
-    var old = Lock.of(ID, OWNER, Set.of(CHEST));
+    var old = Lock.of(ID, OWNER, Set.of(CHEST), Lock.Options.NONE);
     var kept = old.withFlag(LockFlag.EXEMPT, true);
     var now = Instant.parse("2026-01-31T00:00:00Z");
 

@@ -118,7 +118,9 @@ final class HistoricalLockTest {
     book.put(restored);
     assertThat(book.countOf(OWNER)).isZero();
     assertThat(book.countOf(MEMBER)).isZero();
-    var ordinary = Lock.of(UUID.randomUUID(), OWNER, Set.of(new BlockPos("world", 0, 64, 0)));
+    var ordinary =
+        Lock.of(
+            UUID.randomUUID(), OWNER, Set.of(new BlockPos("world", 0, 64, 0)), Lock.Options.NONE);
     book.put(ordinary);
     book.put(restored.withTrust(NOMAD, LockGrant.USE));
     assertThat(book.countOf(OWNER)).isEqualTo(1);
@@ -127,7 +129,8 @@ final class HistoricalLockTest {
             OWNER,
             List.of(new BlockPos("world", 1, 64, 0)),
             new LockAttempt.Standing(OWNER, true, LockAttempt.Ground.OPEN, false),
-            UUID.randomUUID());
+            UUID.randomUUID(),
+            Lock.Options.TOWN_SHARED);
     assertThat(LockRules.lock(attempt, book, new LockPolicy(1, true)).isOk()).isFalse();
     book.remove(restored.id());
     assertThat(book.countOf(OWNER)).isEqualTo(1);

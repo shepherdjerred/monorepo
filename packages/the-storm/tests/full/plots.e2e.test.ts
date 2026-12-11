@@ -223,7 +223,7 @@ describe("protected shop recovery", () => {
     ).toBe("chest");
     const locked = waitForMessage(
       bot,
-      /Locked as private\. You can grant use or manage access with \/lock trust\./u,
+      /Locked as private\. Your town or camp mates can open it but not break it; \/lock share off keeps it to you\. Grant more access with \/lock trust\./u,
     );
     bot.chat("/lock");
     await locked;

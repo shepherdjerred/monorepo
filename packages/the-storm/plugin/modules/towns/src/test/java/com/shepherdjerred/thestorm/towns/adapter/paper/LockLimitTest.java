@@ -41,7 +41,12 @@ final class LockLimitTest extends AegisServer {
     try {
       database.migrate("towns", LockLimitTest.class.getClassLoader());
       new JooqLocksStore(database)
-          .save(Lock.of(UUID.randomUUID(), CAROL, Set.of(new BlockPos("world", CHEST_X, Y, Z))))
+          .save(
+              Lock.of(
+                  UUID.randomUUID(),
+                  CAROL,
+                  Set.of(new BlockPos("world", CHEST_X, Y, Z)),
+                  Lock.Options.NONE))
           .get(10, TimeUnit.SECONDS);
     } catch (Exception e) {
       throw new IllegalStateException(e);
