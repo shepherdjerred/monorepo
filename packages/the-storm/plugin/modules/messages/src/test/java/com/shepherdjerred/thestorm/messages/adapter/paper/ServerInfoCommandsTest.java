@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.tree.CommandNode;
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.messages.config.MessagesConfig;
 import com.shepherdjerred.thestorm.messages.domain.VersionRanges;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -14,11 +16,13 @@ import java.util.Optional;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.plugin.PluginDescriptionFile;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.command.brigadier.PaperCommandsMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 final class ServerInfoCommandsTest {
@@ -103,8 +107,21 @@ final class ServerInfoCommandsTest {
 
   @Test
   void everyPaperLabelIsItsOwnCommand() {
-    assertThat(ServerInfoCommands.labels())
-        .containsExactly("plugins", "pl", "version", "ver", "about", "icanhasbukkit");
+    var dispatcher = dispatcher(commands(new FakeVersions(Optional.empty(), Optional.empty())));
+    var catalog = CatalogCommands.load(getClass().getClassLoader()).catalog();
+    var plain =
+        dispatcher.getRoot().getChildren().stream()
+            .filter(node -> !node.getName().contains(":"))
+            .toList();
+    assertThat(plain)
+        .allSatisfy(node -> {
+          assertThat(node.getChild("help")).isNotNull();
+          assertThat(node.getChild("?")).isNotNull();
+        });
+    var labels = ServerInfoCommands.labels(catalog);
+    assertThat(labels)
+        .containsExactlyInAnyOrder("plugins", "pl", "version", "ver", "about", "icanhasbukkit");
+    assertThat(plain).extracting(CommandNode::getName).containsExactlyInAnyOrderElementsOf(labels);
   }
 
   private ServerInfoCommands commands(ClientVersions versions) {
@@ -113,14 +130,17 @@ final class ServerInfoCommandsTest {
 
   private static void run(String label, ServerInfoCommands commands, PlayerMock player)
       throws CommandSyntaxException {
-    var dispatcher = new CommandDispatcher<CommandSourceStack>();
-    for (var plugins : ServerInfoCommands.PLUGIN_LABELS) {
-      dispatcher.getRoot().addChild(commands.pluginsNode(plugins));
-    }
-    for (var version : ServerInfoCommands.VERSION_LABELS) {
-      dispatcher.getRoot().addChild(commands.versionNode(version));
-    }
-    dispatcher.execute(label, new TestCommandSource(player));
+    dispatcher(commands).execute(label, new TestCommandSource(player));
+  }
+
+  private static CommandDispatcher<CommandSourceStack> dispatcher(ServerInfoCommands commands) {
+    var paper = new PaperCommandsMock();
+    paper.newDispatcher();
+    paper.setCurrentContext(() ->
+        new PluginDescriptionFile("MessagesTest", "1.0", ServerInfoCommandsTest.class.getName()));
+    commands.register(
+        CatalogCommands.load(ServerInfoCommandsTest.class.getClassLoader()).on(paper));
+    return paper.getDispatcher();
   }
 
   private static List<String> lines(PlayerMock player) {

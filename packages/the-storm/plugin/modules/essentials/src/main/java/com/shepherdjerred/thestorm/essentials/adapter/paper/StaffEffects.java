@@ -54,7 +54,7 @@ final class StaffEffects {
           request.say("Block broken.");
         });
     tools.add(
-        "burn <player> [seconds]",
+        "burn",
         request -> {
           var player = tools.player(request.actor(), request.word(0));
           request.others(player);
@@ -62,7 +62,7 @@ final class StaffEffects {
           request.say("Fire applied.");
         });
     tools.add(
-        "ext [player]",
+        "ext",
         request -> {
           var player = request.target(0);
           request.others(player);

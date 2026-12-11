@@ -407,7 +407,8 @@ public final class RwfPaper {
     module
         .lifecycle()
         .registerEventHandler(
-            LifecycleEvents.COMMANDS, event -> commands.register(event.registrar()));
+            LifecycleEvents.COMMANDS,
+            event -> commands.register(module.commands(event.registrar())));
     var permissions = new RwfPermissions(context.server().getPluginManager());
     permissions.register();
     var publicGames = module.services().require(PublicGameDirectory.class);

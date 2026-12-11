@@ -5,8 +5,8 @@ import static com.mojang.brigadier.arguments.StringArgumentType.word;
 import static io.papermc.paper.command.brigadier.Commands.argument;
 import static io.papermc.paper.command.brigadier.Commands.literal;
 
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.players.Humans;
-import io.papermc.paper.command.brigadier.Commands;
 import io.papermc.paper.event.connection.PlayerConnectionValidateLoginEvent;
 import java.util.Optional;
 import net.kyori.adventure.text.Component;
@@ -27,7 +27,7 @@ final class MaintenanceCommands implements Listener {
     this.runtime = runtime;
   }
 
-  void register(Commands commands) {
+  void register(CommandRegistrar commands) {
     var command =
         literal("storm-maintenance")
             .requires(source ->
@@ -47,7 +47,7 @@ final class MaintenanceCommands implements Listener {
                         return change(context.getSource().getSender(), action, requested);
                       })));
     }
-    commands.register(command.build(), "Console-only empty-server maintenance admission");
+    commands.register(command.build());
   }
 
   private int change(CommandSender sender, String action, String requested) {

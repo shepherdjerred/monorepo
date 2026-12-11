@@ -4,6 +4,7 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.discord.app.Links;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
@@ -40,8 +41,8 @@ public final class LinkCommands {
   }
 
   /** Registers {@code /discord}. */
-  public void register(Commands commands) {
-    commands.register(discord(), "Get The Storm's Discord invite or link your account");
+  public void register(CommandRegistrar commands) {
+    commands.register(discord());
   }
 
   private LiteralCommandNode<CommandSourceStack> discord() {

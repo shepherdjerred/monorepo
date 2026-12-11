@@ -104,7 +104,8 @@ public final class MobsPaper {
         .lifecycle()
         .registerEventHandler(
             LifecycleEvents.COMMANDS,
-            event -> BeginnerCommands.register(context, beginner, event.registrar()));
+            event ->
+                BeginnerCommands.register(context, beginner, context.commands(event.registrar())));
     beginnerListener.refreshLoaded();
     beginner.start();
     return new MobsPaper(listeners, levels, beginner, beginnerListener);

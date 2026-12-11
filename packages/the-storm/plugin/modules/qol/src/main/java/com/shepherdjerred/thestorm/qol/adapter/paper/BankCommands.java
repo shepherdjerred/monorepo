@@ -7,6 +7,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.Arrays;
@@ -32,7 +33,7 @@ final class BankCommands {
     this.banks = banks;
   }
 
-  void register(Commands commands) {
+  void register(CommandRegistrar commands) {
     var access =
         Commands.literal("access")
             .then(
@@ -86,7 +87,7 @@ final class BankCommands {
             .then(Commands.literal("check").executes(context -> player(context, banks::check)))
             .then(Commands.literal("reload").executes(context -> player(context, banks::reload)))
             .then(access);
-    commands.register(root.build(), "Deposit banks", List.of("mondo"));
+    commands.register(root.build());
   }
 
   private static CompletableFuture<Suggestions> suggestOnline(

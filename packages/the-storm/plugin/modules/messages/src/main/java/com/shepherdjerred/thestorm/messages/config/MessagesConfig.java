@@ -271,7 +271,8 @@ public record MessagesConfig(
    *
    * @param label the display label (MiniMessage)
    * @param url the {@code http} or {@code https} destination URL
-   * @param commands primary command followed by aliases (empty if another module owns the command)
+   * @param commands the command catalog entries (names in commands/messages.yml) that print this
+   *     link; their aliases come from the catalog (empty if another module owns the command)
    */
   public record ServerLink(String label, String url, List<String> commands) {
 

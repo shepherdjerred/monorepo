@@ -93,7 +93,8 @@ public final class FriendsModule implements StormModule {
     context
         .lifecycle()
         .registerEventHandler(
-            LifecycleEvents.COMMANDS, event -> commands.register(event.registrar()));
+            LifecycleEvents.COMMANDS,
+            event -> commands.register(context.commands(event.registrar())));
   }
 
   private static <T> T await(CompletableFuture<T> load) {

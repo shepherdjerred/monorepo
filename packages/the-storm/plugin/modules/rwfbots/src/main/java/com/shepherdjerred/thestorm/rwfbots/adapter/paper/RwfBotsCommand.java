@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.rwfbots.adapter.paper;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.rwfbots.app.Governor;
 import com.shepherdjerred.thestorm.rwfbots.app.LoadTelemetry;
@@ -71,8 +72,8 @@ public final class RwfBotsCommand {
     this.bonds = parts.bonds();
   }
 
-  public void register(Commands commands) {
-    commands.register(tree(), "Search and Destroy bot diagnostics: /rwfbots debug");
+  public void register(CommandRegistrar commands) {
+    commands.register(tree());
   }
 
   public void registerPermission(PluginManager manager) {

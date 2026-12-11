@@ -1,0 +1,10 @@
+# Command catalog for the mobs module: beginner's luck status.
+commands:
+  - name: beginnersluck
+    category: progression
+    page: progression
+    audience: player
+    summary: "Check your beginner's luck phase and remaining active playtime."
+    usage:
+      - syntax: "/beginnersluck"
+        does: "Show your current mob protection, skill XP bonus, and time left."

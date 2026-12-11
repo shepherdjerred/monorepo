@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.safety.adapter.paper;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
@@ -16,6 +17,7 @@ import com.shepherdjerred.thestorm.safety.adapter.db.JooqEvidenceStore;
 import com.shepherdjerred.thestorm.safety.app.SafetyConfig;
 import com.shepherdjerred.thestorm.safety.app.SafetyService;
 import io.papermc.paper.chat.ChatRenderer;
+import io.papermc.paper.command.brigadier.Commands;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -47,6 +49,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.command.brigadier.PaperCommandsMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 final class TextGateTest {
@@ -59,6 +62,7 @@ final class TextGateTest {
   private ServerMock server;
   private Plugin plugin;
   private StormDatabase database;
+  private CatalogCommands commands;
   private JooqEvidenceStore store;
   private final AtomicBoolean asyncFlag = new AtomicBoolean(true);
   private final AtomicBoolean safetyFlag = new AtomicBoolean(true);
@@ -88,6 +92,9 @@ final class TextGateTest {
                         ? asyncFlag.get()
                         : safetyFlag.get()),
             () -> {});
+    commands = CatalogCommands.load(getClass().getClassLoader());
+    var services = new Services();
+    services.provide(CatalogCommands.class, commands);
     var context =
         new ModuleContext(
             plugin,
@@ -95,7 +102,7 @@ final class TextGateTest {
             new PaperScheduler(plugin),
             new DirectComputePool(),
             database,
-            new Services(),
+            services,
             directory,
             InstantSource.fixed(NOW),
             RandomGenerator.getDefault(),
@@ -364,6 +371,39 @@ final class TextGateTest {
       assertThat(gated.isCancelled())
           .as("expected persistent surface to remain pre-gated: %s", persistent)
           .isTrue();
+    }
+  }
+
+  @Test
+  void exactRegisteredHelpIsAuditedWithoutScreening() {
+    asyncFlag.set(false);
+    var paper = new PaperCommandsMock();
+    paper.setCurrentContext(plugin);
+    paper.newDispatcher();
+    var registration = commands.on(paper);
+    registration.register(Commands.literal("ticket").build());
+    registration.register(Commands.literal("me").build());
+
+    var alice = server.addPlayer("Alice");
+    for (var help : List.of("/ticket help", "/report ?", "/me ?")) {
+      var event = new PlayerCommandPreprocessEvent(alice, help);
+      server.getPluginManager().callEvent(event);
+      assertThat(event.isCancelled()).as(help).isFalse();
+    }
+    flush();
+    assertThat(classifierCalls.get()).isZero();
+    assertThat(store.search("Alice", "ticket help", 10).join()).contains("/ticket help");
+
+    for (var prose :
+        List.of(
+            "/ticket help I'm stuck",
+            "/ticket HELP",
+            "/other:ticket help",
+            "/me ? anyone",
+            "/unknown-plugin help")) {
+      var event = new PlayerCommandPreprocessEvent(alice, prose);
+      server.getPluginManager().callEvent(event);
+      assertThat(event.isCancelled()).as(prose).isTrue();
     }
   }
 

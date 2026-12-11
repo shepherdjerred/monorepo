@@ -103,7 +103,8 @@ public final class SpellsPaper {
     context
         .lifecycle()
         .registerEventHandler(
-            LifecycleEvents.COMMANDS, event -> command.register(event.registrar()));
+            LifecycleEvents.COMMANDS,
+            event -> command.register(context.commands(event.registrar())));
     var ticker = new SpellTicker(tools);
     var repeating = context.scheduler().repeatOnMainThread(TICK, TICK, ticker::tick);
     load(store, tools, async);

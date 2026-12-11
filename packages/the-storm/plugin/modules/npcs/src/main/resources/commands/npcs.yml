@@ -1,0 +1,15 @@
+# Command catalog for the npcs module: staff NPC tools.
+commands:
+  - name: stormnpc
+    category: staff
+    audience: staff
+    summary: "List, find and reload Storm NPCs, or get a placement snippet."
+    usage:
+      - syntax: "/stormnpc list"
+        does: "List every NPC."
+      - syntax: "/stormnpc tp <npc>"
+        does: "Teleport to an NPC."
+      - syntax: "/stormnpc here <id>"
+        does: "Get a config snippet that homes an NPC where you stand."
+      - syntax: "/stormnpc reload"
+        does: "Reload NPC content files."

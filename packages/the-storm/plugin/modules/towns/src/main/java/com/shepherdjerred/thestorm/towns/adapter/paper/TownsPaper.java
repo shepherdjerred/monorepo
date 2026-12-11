@@ -312,7 +312,7 @@ public final class TownsPaper {
         .registerEventHandler(
             LifecycleEvents.COMMANDS,
             event -> {
-              townCommands.register(event.registrar());
+              townCommands.register(context.commands(event.registrar()));
               new CampCommands(
                       new CampCommands.Parts(
                           towns,
@@ -324,12 +324,12 @@ public final class TownsPaper {
                           config.camps(),
                           context.time(),
                           campLife))
-                  .register(event.registrar());
-              lockCommands.register(event.registrar());
-              pvpCommands.register(event.registrar());
-              regionCommands.register(event.registrar());
-              areaMessageCommands.register(event.registrar());
-              plotCommands.register(event.registrar());
+                  .register(context.commands(event.registrar()));
+              lockCommands.register(context.commands(event.registrar()));
+              pvpCommands.register(context.commands(event.registrar()));
+              regionCommands.register(context.commands(event.registrar()));
+              areaMessageCommands.register(context.commands(event.registrar()));
+              plotCommands.register(context.commands(event.registrar()));
             });
     return new Installed(
         new PaperProtection(server, guard, locks, new PaperProtection.Rendering(kinds, notices)),

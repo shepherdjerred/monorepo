@@ -1,0 +1,35 @@
+# The /help categories, in /help order. Every module's commands/<module>.yml
+# names one of these ids as each command's category. `page` is the
+# docs.ts-mc.net/commands/<page>/ topic the category links to; only staff has none.
+categories:
+  - id: start
+    title: "Getting Started & Info"
+    summary: "Guide, rules, server links, live map & tickets"
+    page: help-and-tickets
+  - id: travel
+    title: "Travel & Worlds"
+    summary: "Worlds, random teleport, homes, warps & TPA"
+    page: travel
+  - id: land
+    title: "Camps, Towns, Claims & Locks"
+    summary: "Land protection, containers, PvP & market plots"
+    page: camps-and-towns
+  - id: economy
+    title: "Economy, Shops, Sorting & Banks"
+    summary: "Crystals, trading, chest sorting, banks & trash"
+    page: crystals-and-shops
+  - id: games
+    title: "Minigames & Creative"
+    summary: "Mob Arena, Search and Destroy & Creative plots"
+    page: games
+  - id: progression
+    title: "Quests, Skills, Spells & Perks"
+    summary: "Quests, skills, spells, tracks, titles & graves"
+    page: progression
+  - id: social
+    title: "Chat, Mail & Utilities"
+    summary: "Messages, channels, mail, online players & coords"
+    page: chat-and-settings
+  - id: staff
+    title: "Staff & Moderation"
+    summary: "Moderation and server tools"

@@ -6,12 +6,11 @@ import static io.papermc.paper.command.brigadier.Commands.literal;
 
 import com.shepherdjerred.thestorm.chat.app.IdentityService;
 import com.shepherdjerred.thestorm.chat.domain.Identity;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
-import io.papermc.paper.command.brigadier.Commands;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
@@ -50,7 +49,7 @@ public final class IdentityCommands implements Listener {
     }
   }
 
-  public void register(Commands commands) {
+  public void register(CommandRegistrar commands) {
     permissions();
     commands.register(
         literal("nick")
@@ -69,9 +68,7 @@ public final class IdentityCommands implements Listener {
                           () -> nickname(player, command.getArgument("arguments", String.class)));
                       return 1;
                     }))
-            .build(),
-        "Set your plain-text nickname: /nick <name|off>",
-        List.of("nickname"));
+            .build());
     registerToggle(commands, "msgtoggle", Identity::toggleMessages, ManagedGameplay.IDENTITY);
     registerToggle(commands, "rtoggle", Identity::toggleReplies, ManagedGameplay.IDENTITY);
     registerToggle(commands, "socialspy", Identity::toggleSpy, ManagedGameplay.STAFF);
@@ -90,9 +87,7 @@ public final class IdentityCommands implements Listener {
                       gated(sender, ManagedGameplay.IDENTITY, () -> realName(sender, name));
                       return 1;
                     }))
-            .build(),
-        "Find the real username behind a nickname",
-        List.of("rn"));
+            .build());
   }
 
   private void realName(Player sender, String name) {
@@ -124,7 +119,7 @@ public final class IdentityCommands implements Listener {
   }
 
   private void registerToggle(
-      Commands commands, String name, UnaryOperator<Identity> toggle, String gate) {
+      CommandRegistrar commands, String name, UnaryOperator<Identity> toggle, String gate) {
     var permission = "thestorm.essentials." + name;
     commands.register(
         literal(name)
@@ -137,8 +132,7 @@ public final class IdentityCommands implements Listener {
               gated(player, gate, () -> update(player, player.getUniqueId(), toggle, name));
               return 1;
             })
-            .build(),
-        "Toggle " + name);
+            .build());
   }
 
   private void nickname(Player actor, String arguments) {

@@ -8,6 +8,7 @@ import com.destroystokyo.paper.event.player.PlayerConnectionCloseEvent;
 import com.shepherdjerred.thestorm.arena.app.ArenaCatalog;
 import com.shepherdjerred.thestorm.arena.app.ArenaRecords;
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.ComputePool;
 import com.shepherdjerred.thestorm.core.compute.ComputeSettings;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
@@ -136,7 +137,7 @@ final class StatsPaperTest {
     Files.copy(SHIPPED_STATS_YML, dataDir.resolve("stats.yml"));
 
     database = StormDatabase.open(dataDir.resolve("the-storm.db"));
-    services = new Services();
+    services = commandServices();
     provideFakeSiblingPorts(services);
     now = new AtomicReference<>(Instant.parse("2026-11-22T18:00:00Z"));
     module = new StatsModule(ignored -> Optional.empty());
@@ -169,6 +170,13 @@ final class StatsPaperTest {
     module.disable();
     database.close();
     MockBukkit.unmock();
+  }
+
+  private static Services commandServices() {
+    var services = new Services();
+    services.provide(
+        CatalogCommands.class, CatalogCommands.load(StatsPaperTest.class.getClassLoader()));
+    return services;
   }
 
   @Test
@@ -832,7 +840,7 @@ final class StatsPaperTest {
     try (var asyncDb = StormDatabase.open(dataDir.resolve("async-stats.db"));
         var pool =
             PlatformComputePool.open(harnessPlugin.getComponentLogger(), new ComputeSettings(1))) {
-      var asyncServices = new Services();
+      var asyncServices = commandServices();
       enabling =
           loaded -> {
             LifecycleEventManager<Plugin> lifecycle = loaded.getLifecycleManager();
@@ -910,7 +918,7 @@ final class StatsPaperTest {
                     new PaperScheduler(loaded),
                     deferredPool,
                     deferredDb,
-                    new Services(),
+                    commandServices(),
                     dataDir,
                     now::get,
                     new SplittableRandom(9L),

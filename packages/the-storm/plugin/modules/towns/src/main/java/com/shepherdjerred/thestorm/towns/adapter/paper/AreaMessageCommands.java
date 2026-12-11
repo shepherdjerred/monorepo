@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.towns.adapter.paper;
 
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.towns.domain.area.AreaMessageMode;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -22,8 +23,8 @@ final class AreaMessageCommands {
     this.modes = modes;
   }
 
-  void register(Commands commands) {
-    commands.register(root(), "Chooses how entering and leaving Spawn, towns and claims is shown");
+  void register(CommandRegistrar commands) {
+    commands.register(root());
   }
 
   LiteralCommandNode<CommandSourceStack> root() {

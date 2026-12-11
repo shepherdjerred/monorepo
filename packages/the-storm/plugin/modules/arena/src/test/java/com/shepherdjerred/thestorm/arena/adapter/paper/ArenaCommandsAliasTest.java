@@ -33,10 +33,12 @@ final class ArenaCommandsAliasTest {
   void registersMobArenaRootAliasesAndSubcommandShorthands() {
     var registrar = mock(Commands.class);
 
-    commands.register(registrar);
+    commands.register(
+        com.shepherdjerred.thestorm.core.commands.CatalogCommands.load(getClass().getClassLoader())
+            .on(registrar));
 
     verify(registrar)
-        .register(any(), eq("Mob Arena: /arena join <arena>"), eq(List.of("ma", "mobarena")));
+        .register(any(), eq("Join, play or spectate Mob Arena."), eq(List.of("ma", "mobarena")));
 
     var children = commands.tree().getChildren().stream().map(node -> node.getName()).toList();
     assertThat(children)

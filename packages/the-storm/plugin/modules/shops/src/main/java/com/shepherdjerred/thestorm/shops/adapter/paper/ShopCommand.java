@@ -7,6 +7,7 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.shops.app.ServerShops;
 import com.shepherdjerred.thestorm.shops.app.ShopRegistry;
 import com.shepherdjerred.thestorm.shops.domain.shop.ShopLimits;
@@ -15,7 +16,6 @@ import com.shepherdjerred.thestorm.shops.domain.shop.SignShop;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.Arrays;
-import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import org.bukkit.FluidCollisionMode;
@@ -61,21 +61,13 @@ final class ShopCommand {
     this.access = wiring.access();
   }
 
-  void register(Commands commands) {
-    commands.register(
-        node(),
-        "Shows your chest shops, or opens an NPC shop (admins)",
-        List.of("shops", "chestshop"));
-    commands.register(
-        itemInfoCommand(),
-        "Describes the item you hold, or a named material",
-        List.of("ii", "itemdb"));
+  void register(CommandRegistrar commands) {
+    commands.register(node());
+    commands.register(itemInfoCommand());
     commands.register(
         Commands.literal("shopinfo")
             .executes(context -> info(context.getSource().getSender()))
-            .build(),
-        "Describes the shop sign you are looking at",
-        List.of());
+            .build());
   }
 
   private LiteralCommandNode<CommandSourceStack> node() {

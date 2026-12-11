@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.essentials.testing;
 
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
@@ -78,6 +79,8 @@ public final class PaperHarness implements AutoCloseable {
     var database = StormDatabase.open(directory.resolve("t.db"));
     var harness = new PaperHarness(server, database);
     var services = harness.services;
+    services.provide(
+        CatalogCommands.class, CatalogCommands.load(PaperHarness.class.getClassLoader()));
     services.provide(Wallets.class, wallets);
     services.provide(Protection.class, new AllowAllProtection());
     services.provide(

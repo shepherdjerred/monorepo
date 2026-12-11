@@ -1,0 +1,46 @@
+# Command catalog for the rwf module: Red Warfare Search and Destroy.
+commands:
+  - name: rwf
+    aliases: [snd, sd, searchanddestroy, redwarfare]
+    category: games
+    page: games
+    audience: player
+    summary: "Play, spectate and track Search and Destroy."
+    usage:
+      - syntax: "/rwf"
+        does: "Show Search and Destroy commands."
+      - syntax: "/rwf join|leave"
+        does: "Join or leave Search and Destroy. Also: j, l."
+      - syntax: "/rwf kits|kit <name>|buy <kit>"
+        does: "Browse, choose or buy kits."
+      - syntax: "/rwf rotation|time|credits|who"
+        does: "Check the rotation, match time, your credits or who is playing."
+      - syntax: "/rwf vote [map]"
+        does: "Show the ballot, or vote for the next map."
+      - syntax: "/rwf maps|visit <map>|return"
+        does: "Browse the ballot, visit a candidate map, or return."
+      - syntax: "/rwf spectate [next|previous]"
+        does: "Spectate and switch players. Also: spec, s."
+      - syntax: "/rwf goto <player>"
+        does: "Follow a player while spectating."
+      - syntax: "/rwf teamchat"
+        does: "Toggle team chat. Also: tc."
+      - syntax: "/rwf killstreaks [<first> <second> <third>]"
+        does: "Open the killstreak picker, or pick three rewards."
+      - syntax: "/rwf bonds [bot]"
+        does: "Show your bonds with bots."
+      - syntax: "/rwf recording"
+        does: "Check match recording status."
+      - syntax: "/rwf size|options|settings"
+        does: "Check match size, open match options, or view current and next settings."
+      - syntax: "/rwf stats [player]|top [stat]|history"
+        does: "View stats, leaderboards or match history."
+
+  - name: suicide
+    category: games
+    page: games
+    audience: player
+    summary: "Give up your life in an active Search and Destroy match."
+    usage:
+      - syntax: "/suicide"
+        does: "Give up your life in the current match."

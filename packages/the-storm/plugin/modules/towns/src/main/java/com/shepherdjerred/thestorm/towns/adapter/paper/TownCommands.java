@@ -12,6 +12,7 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.towns.app.Change;
@@ -133,13 +134,10 @@ final class TownCommands {
     this.parts = parts;
   }
 
-  void register(Commands commands) {
-    commands.register(
-        town(), "Founds, runs, shows or deletes your town", List.of("towns", "towny"));
-    commands.register(
-        claim(), "Claims the chunk you stand in for your town", List.of("claimchunk"));
-    commands.register(
-        unclaim(), "Gives up the chunk you stand in", List.of("abandonclaim", "unclaimchunk"));
+  void register(CommandRegistrar commands) {
+    commands.register(town());
+    commands.register(claim());
+    commands.register(unclaim());
   }
 
   private LiteralCommandNode<CommandSourceStack> town() {

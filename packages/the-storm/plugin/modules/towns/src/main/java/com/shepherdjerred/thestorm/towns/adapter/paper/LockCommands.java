@@ -8,6 +8,7 @@ import static java.util.stream.Collectors.joining;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
 import com.shepherdjerred.thestorm.towns.app.Change;
@@ -83,31 +84,25 @@ final class LockCommands {
     this.parts = parts;
   }
 
-  void register(Commands commands) {
+  void register(CommandRegistrar commands) {
+    commands.register(lockCommand());
     commands.register(
-        lockCommand(), "Locks the container you look at, or manages its lock", List.of("lwc"));
-    commands.register(
-        Commands.literal("unlock").executes(context -> onTarget(context, this::unlock)).build(),
-        "Removes your lock from the container you look at",
-        List.of("cunlock"));
+        Commands.literal("unlock").executes(context -> onTarget(context, this::unlock)).build());
     commands.register(
         Commands.literal("cprivate")
             .executes(context ->
                 onTarget(context, (player, block) -> typed(player, block, LockType.PRIVATE, "")))
-            .build(),
-        "Locks the container you look at as private");
+            .build());
     commands.register(
         Commands.literal("cpublic")
             .executes(context ->
                 onTarget(context, (player, block) -> typed(player, block, LockType.PUBLIC, "")))
-            .build(),
-        "Locks the container you look at as public");
+            .build());
     commands.register(
         Commands.literal("cdonation")
             .executes(context ->
                 onTarget(context, (player, block) -> typed(player, block, LockType.DONATION, "")))
-            .build(),
-        "Locks the container you look at as a donation box");
+            .build());
     commands.register(
         Commands.literal("cpassword")
             .then(
@@ -121,24 +116,19 @@ final class LockCommands {
                                     block,
                                     LockType.PASSWORD,
                                     getString(context, "password")))))
-            .build(),
-        "Locks the container you look at with a password");
+            .build());
     commands.register(
         Commands.literal("cpersist")
             .executes(context ->
                 TownCommands.asPlayer(
                     context, player -> toggleMode(player, LockModes.Mode.PERSIST)))
-            .build(),
-        "Toggles lock persist mode");
+            .build());
     commands.register(
-        Commands.literal("cinfo").executes(context -> onTarget(context, this::info)).build(),
-        "Shows the lock on the container you look at");
+        Commands.literal("cinfo").executes(context -> onTarget(context, this::info)).build());
     commands.register(
-        Commands.literal("cremove").executes(context -> onTarget(context, this::unlock)).build(),
-        "Removes your lock from the container you look at");
+        Commands.literal("cremove").executes(context -> onTarget(context, this::unlock)).build());
     commands.register(
-        Commands.literal("cmodify").executes(context -> onTarget(context, this::info)).build(),
-        "Shows the lock you look at; change its type with /lock");
+        Commands.literal("cmodify").executes(context -> onTarget(context, this::info)).build());
   }
 
   private LiteralCommandNode<CommandSourceStack> lockCommand() {

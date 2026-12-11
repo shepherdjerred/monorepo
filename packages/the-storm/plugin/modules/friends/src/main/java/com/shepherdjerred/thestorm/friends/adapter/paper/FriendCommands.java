@@ -8,6 +8,7 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.players.PlayerHandles;
 import com.shepherdjerred.thestorm.core.players.PlayerNameSuggestions;
@@ -19,7 +20,6 @@ import com.shepherdjerred.thestorm.friends.domain.FriendChange;
 import com.shepherdjerred.thestorm.friends.domain.FriendProblem;
 import com.shepherdjerred.thestorm.friends.domain.FriendsCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
-import io.papermc.paper.command.brigadier.Commands;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -64,8 +64,8 @@ public final class FriendCommands {
   }
 
   /** Registers {@code /friend} with its {@code /friends} alias. */
-  public void register(Commands commands) {
-    commands.register(root("friend").build(), FriendsCopy.commandDescription(), List.of("friends"));
+  public void register(CommandRegistrar commands) {
+    commands.register(root("friend").build());
   }
 
   LiteralArgumentBuilder<CommandSourceStack> root(String label) {

@@ -24,18 +24,17 @@ final class StaffTravel {
   void register() {
     tools.permission("teleport.override");
     for (var name : List.of("tp", "tpo"))
-      tools.add(name + " <player> [destination]", request -> toPlayer(request, "tpo".equals(name)));
+      tools.add(name, request -> toPlayer(request, "tpo".equals(name)));
     for (var name : List.of("tphere", "tpohere"))
       tools.add(
-          name + " <player>",
-          "tphere".equals(name) ? List.of("s") : List.of(),
+          name,
           request -> {
             var target = tools.player(request.actor(), request.word(0));
             request.others(target);
             tools.teleport(
                 request, target, Positions.current(request.self()), "tpohere".equals(name));
           });
-    tools.add("tppos <x> <y> <z> [world]", this::coordinates);
+    tools.add("tppos", this::coordinates);
     tools.add(
         "tpall",
         request -> {
@@ -44,9 +43,9 @@ final class StaffTravel {
             if (!player.equals(request.actor()))
               tools.teleport(request, player, destination, false);
         });
-    tools.add("tpoffline <username>", this::offline);
+    tools.add("tpoffline", this::offline);
     tools.add(
-        "world <name>",
+        "world",
         request -> {
           var world = tools.context.plugin().getServer().getWorld(request.word(0));
           if (world == null) throw new IllegalArgumentException("World is not loaded.");
@@ -103,9 +102,9 @@ final class StaffTravel {
   }
 
   private void places() {
-    tools.add("renamehome <old> <new>", this::renameHome);
+    tools.add("renamehome", this::renameHome);
     tools.add(
-        "warpinfo <name>",
+        "warpinfo",
         request -> {
           var name = name(request.word(0));
           tools.complete(

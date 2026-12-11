@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.safety.adapter.paper;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.safety.ContentSubmission;
 import com.shepherdjerred.thestorm.safety.app.EvidenceStore;
@@ -22,7 +23,7 @@ public final class EvidenceCommands {
     this.store = store;
   }
 
-  public void register(Commands registrar) {
+  public void register(CommandRegistrar registrar) {
     registrar.register(
         Commands.literal("safety")
             .requires(source -> source.getSender().hasPermission("thestorm.safety.evidence"))
@@ -42,8 +43,7 @@ public final class EvidenceCommands {
                                             command.getSource().getSender(),
                                             StringArgumentType.getString(command, "player"),
                                             StringArgumentType.getString(command, "text"))))))
-            .build(),
-        "Search the permanent private evidence archive");
+            .build());
   }
 
   private int search(CommandSender sender, String player, String text) {

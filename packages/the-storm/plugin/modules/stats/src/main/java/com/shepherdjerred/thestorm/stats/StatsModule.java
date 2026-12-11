@@ -129,7 +129,8 @@ public final class StatsModule implements StormModule {
     context
         .lifecycle()
         .registerEventHandler(
-            LifecycleEvents.COMMANDS, event -> command.register(event.registrar()));
+            LifecycleEvents.COMMANDS,
+            event -> command.register(context.commands(event.registrar())));
 
     var bootstrap = new Bootstrap(context, config, endpoint, service);
     var _ =

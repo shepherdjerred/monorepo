@@ -39,7 +39,8 @@ public final class MailModule implements StormModule {
     context
         .lifecycle()
         .registerEventHandler(
-            LifecycleEvents.COMMANDS, event -> commands.register(event.registrar()));
+            LifecycleEvents.COMMANDS,
+            event -> commands.register(context.commands(event.registrar())));
   }
 
   private static com.shepherdjerred.thestorm.mail.adapter.paper.MailCapture.Fixture

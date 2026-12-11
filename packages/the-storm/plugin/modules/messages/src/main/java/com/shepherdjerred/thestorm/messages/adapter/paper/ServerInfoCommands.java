@@ -1,7 +1,11 @@
 package com.shepherdjerred.thestorm.messages.adapter.paper;
 
+import static java.util.stream.Collectors.toUnmodifiableSet;
+
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.shepherdjerred.thestorm.core.commands.CommandCatalog;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.messages.config.MessagesConfig;
 import com.shepherdjerred.thestorm.messages.domain.PluginRoster;
@@ -11,6 +15,7 @@ import io.papermc.paper.command.brigadier.Commands;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Stream;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
@@ -27,13 +32,8 @@ import org.bukkit.plugin.Plugin;
  */
 public final class ServerInfoCommands {
 
-  /** Labels answered by {@code /plugins}; each replaces the Paper command of the same name. */
-  public static final List<String> PLUGIN_LABELS = List.of("plugins", "pl");
-
-  /** Labels answered by {@code /version}; each replaces the Paper command of the same name. */
-  public static final List<String> VERSION_LABELS =
-      List.of("version", "ver", "about", "icanhasbukkit");
-
+  private static final String PLUGINS = "plugins";
+  private static final String VERSION = "version";
   private static final String LABEL = "The Storm";
   private static final Component SEPARATOR = Component.text(" · ", NamedTextColor.DARK_GRAY);
 
@@ -54,25 +54,27 @@ public final class ServerInfoCommands {
   }
 
   /** Every label The Storm answers here, for the blocklist's namespaced redirect. */
-  public static List<String> labels() {
-    return Stream.concat(PLUGIN_LABELS.stream(), VERSION_LABELS.stream()).toList();
+  public static Set<String> labels(CommandCatalog catalog) {
+    return Stream.of(PLUGINS, VERSION)
+        .map(name ->
+            catalog
+                .find(name)
+                .orElseThrow(
+                    () -> new IllegalStateException("Command catalog: no entry for /" + name)))
+        .flatMap(entry -> entry.labels().stream())
+        .collect(toUnmodifiableSet());
   }
 
   /**
    * Registers each label as its own command: Paper lets a label replace a built-in command, not an
    * alias.
    */
-  public void register(Commands registrar) {
-    for (var label : PLUGIN_LABELS) {
-      registrar.register(pluginsNode(label), "List the server's plugins");
-    }
-    for (var label : VERSION_LABELS) {
-      registrar.register(versionNode(label), "Show the Minecraft versions that can join");
-    }
+  public void register(CommandRegistrar registrar) {
+    registrar.registerEachLabel(PLUGINS, this::pluginsNode);
+    registrar.registerEachLabel(VERSION, this::versionNode);
   }
 
-  /** The {@code /plugins} node under {@code label}, for testing and registration. */
-  public LiteralCommandNode<CommandSourceStack> pluginsNode(String label) {
+  private LiteralCommandNode<CommandSourceStack> pluginsNode(String label) {
     return Commands.literal(label)
         .executes(context -> {
           send(context.getSource().getSender(), pluginLines());
@@ -81,8 +83,7 @@ public final class ServerInfoCommands {
         .build();
   }
 
-  /** The {@code /version} node under {@code label}, for testing and registration. */
-  public LiteralCommandNode<CommandSourceStack> versionNode(String label) {
+  private LiteralCommandNode<CommandSourceStack> versionNode(String label) {
     return Commands.literal(label)
         .executes(context -> {
           send(context.getSource().getSender(), versionLines());

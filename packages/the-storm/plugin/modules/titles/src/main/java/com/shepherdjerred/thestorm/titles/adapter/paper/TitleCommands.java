@@ -6,11 +6,11 @@ import static com.mojang.brigadier.arguments.StringArgumentType.word;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.titles.domain.TitleCatalog;
 import com.shepherdjerred.thestorm.titles.domain.TitleProgressSnapshot;
 import io.papermc.paper.command.brigadier.Commands;
-import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
@@ -31,7 +31,7 @@ final class TitleCommands {
     this.menu = menu;
   }
 
-  void register(Commands commands) {
+  void register(CommandRegistrar commands) {
     commands.register(
         Commands.literal("title")
             .executes(ctx -> openMenu(ctx.getSource().getSender()))
@@ -44,9 +44,7 @@ final class TitleCommands {
                             .suggests((_, builder) -> suggestTitleIds(builder))
                             .executes(
                                 ctx -> set(ctx.getSource().getSender(), getString(ctx, "id")))))
-            .build(),
-        "Browse, equip, or clear your chat title",
-        List.of("titles"));
+            .build());
   }
 
   int openMenu(CommandSender sender) {

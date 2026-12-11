@@ -1,0 +1,17 @@
+# Command catalog for the rwfbots module: Search and Destroy bot diagnostics.
+commands:
+  - name: rwfbots
+    category: staff
+    audience: staff
+    summary: "Inspect Search and Destroy bot performance, load and learning."
+    usage:
+      - syntax: "/rwfbots debug"
+        does: "Show the bot governor and think-time overview."
+      - syntax: "/rwfbots debug load [reset]"
+        does: "Show, or show and reset, load telemetry."
+      - syntax: "/rwfbots debug slots|bonds|learning"
+        does: "Show bot slots, bonds or learning state."
+      - syntax: "/rwfbots debug <bot>"
+        does: "Inspect one live bot."
+      - syntax: "/rwfbots debug reset"
+        does: "Reset load telemetry."

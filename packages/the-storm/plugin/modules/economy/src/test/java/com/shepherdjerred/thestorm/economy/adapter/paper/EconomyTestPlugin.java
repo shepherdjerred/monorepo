@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.economy.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
@@ -49,6 +50,8 @@ public class EconomyTestPlugin extends JavaPlugin {
     this.database = database;
     database.migrate("core", SqlPlayerDirectory.class.getClassLoader());
     players = new SqlPlayerDirectory(database);
+    services.provide(
+        CatalogCommands.class, CatalogCommands.load(EconomyTestPlugin.class.getClassLoader()));
     services.provide(PlayerDirectory.class, players);
     var context =
         new ModuleContext(

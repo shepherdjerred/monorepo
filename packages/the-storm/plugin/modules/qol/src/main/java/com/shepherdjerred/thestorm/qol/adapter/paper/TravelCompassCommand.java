@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.qol.adapter.paper;
 
 import com.mojang.brigadier.Command;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import io.papermc.paper.command.brigadier.Commands;
 import org.bukkit.entity.Player;
 
@@ -14,7 +15,7 @@ final class TravelCompassCommand {
     this.compass = compass;
   }
 
-  void register(Commands commands) {
+  void register(CommandRegistrar commands) {
     commands.register(
         Commands.literal(NAME)
             .executes(context -> {
@@ -28,7 +29,6 @@ final class TravelCompassCommand {
               }
               return Command.SINGLE_SUCCESS;
             })
-            .build(),
-        "Get your Travel Compass back after putting it away");
+            .build());
   }
 }

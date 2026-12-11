@@ -156,7 +156,8 @@ public final class DiscordModule implements StormModule {
     context
         .lifecycle()
         .registerEventHandler(
-            LifecycleEvents.COMMANDS, event -> linkCommands.register(event.registrar()));
+            LifecycleEvents.COMMANDS,
+            event -> linkCommands.register(context.commands(event.registrar())));
     var settings = context.services().require(ExpansionSettings.class);
     var gameplay = context.services().require(ManagedGameplay.class);
     relay.addCommand(

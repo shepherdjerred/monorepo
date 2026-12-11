@@ -37,8 +37,8 @@ public final class HistoricalShopOperations {
         .registerEventHandler(
             LifecycleEvents.COMMANDS,
             event ->
-                event
-                    .registrar()
+                context
+                    .commands(event.registrar())
                     .register(
                         Commands.literal("shoprestore")
                             .requires(source -> mayRestore(source.getSender()))
@@ -48,8 +48,7 @@ public final class HistoricalShopOperations {
                                 Commands.literal("apply")
                                     .executes(command ->
                                         operations.prepare(command.getSource().getSender(), true)))
-                            .build(),
-                        "Previews or applies the reviewed legacy shop conversion"));
+                            .build()));
   }
 
   static boolean mayRestore(CommandSender sender) {

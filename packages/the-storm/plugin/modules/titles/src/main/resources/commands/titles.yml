@@ -1,0 +1,17 @@
+# Command catalog for the titles module: chat prefix titles.
+commands:
+  - name: title
+    aliases: [titles]
+    category: progression
+    page: progression
+    audience: player
+    summary: "Browse, equip or clear your chat title."
+    usage:
+      - syntax: "/title"
+        does: "Open the Titles menu."
+      - syntax: "/title list"
+        does: "List your unlocked titles with the dates you earned them."
+      - syntax: "/title set <id>"
+        does: "Equip a title."
+      - syntax: "/title clear"
+        does: "Remove your title."

@@ -4,11 +4,11 @@ import static com.mojang.brigadier.arguments.StringArgumentType.word;
 import static io.papermc.paper.command.brigadier.Commands.argument;
 import static io.papermc.paper.command.brigadier.Commands.literal;
 
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.expansion.ExpansionSettings;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.reset.app.PlayerResetService;
-import io.papermc.paper.command.brigadier.Commands;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
@@ -41,7 +41,7 @@ public final class ResetCommands {
     settings = context.services().require(ExpansionSettings.class);
   }
 
-  public void register(Commands commands) {
+  public void register(CommandRegistrar commands) {
     context.plugin().getServer().getPluginManager().addPermission(permission);
     commands.register(
         literal("reset")
@@ -53,8 +53,7 @@ public final class ResetCommands {
                         invoke(
                             command.getSource().getSender(),
                             command.getArgument("player", String.class))))
-            .build(),
-        "Reset a player to first-join state");
+            .build());
   }
 
   public void stop() {

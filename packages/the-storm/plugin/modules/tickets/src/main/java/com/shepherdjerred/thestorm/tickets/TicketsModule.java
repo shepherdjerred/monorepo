@@ -57,7 +57,8 @@ public final class TicketsModule implements StormModule {
     context
         .lifecycle()
         .registerEventHandler(
-            LifecycleEvents.COMMANDS, event -> commands.register(event.registrar()));
+            LifecycleEvents.COMMANDS,
+            event -> commands.register(context.commands(event.registrar())));
   }
 
   private Optional<Consumer<TicketEvent>> posts(ModuleContext context, PlayerDirectory players) {

@@ -1,9 +1,6 @@
 # Player-facing copy for the friends module.
 label: "Friends"
 
-command:
-  description: "Add friends, answer friend requests and change friend settings"
-
 button:
   accept: "[Accept]"
   deny: "[Deny]"

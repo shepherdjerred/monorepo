@@ -166,10 +166,10 @@ public final class ChatModule implements StormModule {
         .registerEventHandler(
             LifecycleEvents.COMMANDS,
             event -> {
-              chatCommands.register(event.registrar());
-              privateCommands.register(event.registrar());
-              muteCommands.register(event.registrar());
-              identityCommands.register(event.registrar());
+              chatCommands.register(context.commands(event.registrar()));
+              privateCommands.register(context.commands(event.registrar()));
+              muteCommands.register(context.commands(event.registrar()));
+              identityCommands.register(context.commands(event.registrar()));
             });
     var _ =
         service

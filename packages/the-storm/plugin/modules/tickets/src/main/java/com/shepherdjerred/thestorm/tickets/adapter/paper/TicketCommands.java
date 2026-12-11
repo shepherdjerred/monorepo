@@ -6,6 +6,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.players.KnownPlayer;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.result.Result;
@@ -65,10 +66,9 @@ public final class TicketCommands {
   }
 
   /** Registers {@code /ticket} and {@code /tickets}. */
-  public void register(Commands commands) {
-    commands.register(
-        ticket(), "File and work player report tickets", List.of("report", "modreq", "helpop"));
-    commands.register(tickets(), "List report tickets");
+  public void register(CommandRegistrar commands) {
+    commands.register(ticket());
+    commands.register(tickets());
   }
 
   private LiteralCommandNode<CommandSourceStack> ticket() {

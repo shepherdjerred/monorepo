@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.towns.adapter.paper;
 
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.towns.app.Change;
 import com.shepherdjerred.thestorm.towns.app.PvpService;
@@ -26,8 +27,8 @@ final class PvpCommands {
     this.runtime = runtime;
   }
 
-  void register(Commands commands) {
-    commands.register(root(), "Turns your own PvP on or off, or shows it");
+  void register(CommandRegistrar commands) {
+    commands.register(root());
   }
 
   private LiteralCommandNode<CommandSourceStack> root() {

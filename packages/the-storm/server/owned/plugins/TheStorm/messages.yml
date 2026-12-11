@@ -253,19 +253,20 @@ joinMotd:
   - "<gray>Discord:</gray> <hover:show_text:'<gray>Join The Storm Discord</gray>'><click:open_url:'https://discord.gg/TvTCcWnYUT'><#4DCCC4><underlined>https://discord.gg/TvTCcWnYUT</underlined></#4DCCC4></click></hover>"
 
 # Pause-menu Server Links (Java 1.21+) and in-game link commands (/links,
-# /website, /wiki, /map). Each entry has a label, an http(s) URL, and the
-# primary + alias command labels to register (empty when another module owns
-# the command, such as /stats and /discord).
+# /website, /wiki). Each entry has a label, an http(s) URL, and the command
+# catalog entries (commands/messages.yml in the plugin) that print it; their
+# aliases come from the catalog. Empty when another module owns the command,
+# such as /map (qol), /stats and /discord.
 serverLinks:
   - label: "Website"
     url: "https://ts-mc.net/"
-    commands: [website, site, web]
+    commands: [website]
   - label: "Docs"
     url: "https://docs.ts-mc.net/"
-    commands: [wiki, docs]
+    commands: [wiki]
   - label: "LiveMap"
     url: "https://bluemap.ts-mc.net/"
-    commands: [map, livemap, bluemap, dynmap]
+    commands: []
   - label: "Stats"
     url: "https://stats.ts-mc.net/"
     commands: []

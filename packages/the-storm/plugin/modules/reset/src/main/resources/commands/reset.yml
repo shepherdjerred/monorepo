@@ -1,0 +1,9 @@
+# Command catalog for the reset module: the confirmed player reset.
+commands:
+  - name: reset
+    category: staff
+    audience: staff
+    summary: "Reset a player to first-join state."
+    usage:
+      - syntax: "/reset <player>"
+        does: "Reset a player; repeat within the window to confirm."

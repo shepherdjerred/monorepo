@@ -8,8 +8,11 @@ import com.shepherdjerred.thestorm.chat.domain.ChatDenial;
 import com.shepherdjerred.thestorm.chat.domain.ChatFormat;
 import com.shepherdjerred.thestorm.chat.domain.MiniMessageText;
 import com.shepherdjerred.thestorm.chat.domain.ProfileError;
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
+import com.shepherdjerred.thestorm.core.commands.CommandCatalog;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -19,6 +22,14 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /** Proves the domain's escaping against the real MiniMessage parser. */
 final class RenderingTest {
+
+  private static final CommandCatalog CATALOG =
+      CatalogCommands.load(RenderingTest.class.getClassLoader()).catalog();
+
+  /** Every label of a channel's command, from the chat command catalog. */
+  private static List<String> labels(ChannelKey channel) {
+    return CATALOG.find(ChatCommands.label(channel)).orElseThrow().labels();
+  }
 
   private static String plain(Component component) {
     return PlainTextComponentSerializer.plainText().serialize(component);
@@ -81,11 +92,10 @@ final class RenderingTest {
   void channelCommandsAreDistinct() {
     assertThat(Arrays.stream(ChannelKey.values()).map(ChatCommands::label))
         .containsExactly("g", "war", "sc", "tc", "t", "dead");
-    assertThat(ChatCommands.labels(ChannelKey.GLOBAL)).containsExactly("g", "global");
-    assertThat(ChatCommands.labels(ChannelKey.WAR)).containsExactly("war", "wc");
-    assertThat(ChatCommands.labels(ChannelKey.STAFF))
-        .containsExactly("sc", "staffchat", "ac", "adminchat");
-    assertThat(ChatCommands.labels(ChannelKey.TOWN)).containsExactly("tc", "townchat");
+    assertThat(labels(ChannelKey.GLOBAL)).containsExactly("g", "global");
+    assertThat(labels(ChannelKey.WAR)).containsExactly("war", "wc");
+    assertThat(labels(ChannelKey.STAFF)).containsExactly("sc", "staffchat", "ac", "adminchat");
+    assertThat(labels(ChannelKey.TOWN)).containsExactly("tc", "townchat");
   }
 
   @Test
@@ -100,12 +110,12 @@ final class RenderingTest {
 
   @Test
   void whisperOwnsSlashW() {
-    var channelLabels =
-        Arrays.stream(ChannelKey.values()).flatMap(key -> ChatCommands.labels(key).stream());
+    var channelLabels = Arrays.stream(ChannelKey.values()).flatMap(key -> labels(key).stream());
+    var messageLabels = CATALOG.find(PrivateCommands.MESSAGE_COMMAND).orElseThrow().labels();
 
-    assertThat(PrivateCommands.MESSAGE_LABELS)
+    assertThat(messageLabels)
         .containsExactly("msg", "tell", "whisper", "w", "m", "pm", "dm", "message");
-    assertThat(channelLabels).doesNotContainAnyElementsOf(PrivateCommands.MESSAGE_LABELS);
+    assertThat(channelLabels).doesNotContainAnyElementsOf(messageLabels);
   }
 
   @Test

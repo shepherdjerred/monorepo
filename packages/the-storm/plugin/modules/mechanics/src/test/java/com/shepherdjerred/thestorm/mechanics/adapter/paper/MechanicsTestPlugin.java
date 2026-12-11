@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
@@ -81,6 +82,8 @@ public class MechanicsTestPlugin extends JavaPlugin {
             return (a.getBlockX() < 0) == (b.getBlockX() < 0);
           }
         };
+    services.provide(
+        CatalogCommands.class, CatalogCommands.load(MechanicsTestPlugin.class.getClassLoader()));
     services.provide(Protection.class, protection);
     services.provide(
         com.shepherdjerred.thestorm.core.world.LoadedBlockEntities.class,

@@ -1,0 +1,68 @@
+# Command catalog for the arena module: Mob Arena, survival arena maps and their staff provisioning tools.
+commands:
+  - name: arena
+    aliases: [ma, mobarena]
+    category: games
+    page: games
+    audience: player
+    summary: "Join, play or spectate Mob Arena."
+    usage:
+      - syntax: "/arena"
+        does: "Show arena usage."
+      - syntax: "/arena list"
+        does: "List the arenas. Also: arenas."
+      - syntax: "/arena join [arena]"
+        does: "Join an arena; defaults to colosseum. Also: j."
+      - syntax: "/arena class <class>"
+        does: "Choose your class. Also: c, kit."
+      - syntax: "/arena ready"
+        does: "Ready up for the next round. Also: r."
+      - syntax: "/arena leave"
+        does: "Leave the arena. Also: l."
+      - syntax: "/arena spec [arena]"
+        does: "Spectate an arena; defaults to colosseum. Also: s, spectate."
+      - syntax: "/arena top [arena]"
+        does: "View an arena leaderboard; defaults to colosseum. Also: lb, leaderboard."
+
+  - name: survival
+    category: games
+    page: games
+    audience: player
+    summary: "Survival arena guide, classes, upgrades, abilities and tips."
+    usage:
+      - syntax: "/survival guide"
+        does: "Open the survival arena guide."
+      - syntax: "/survival classes|upgrades"
+        does: "Open the class or upgrade menu."
+      - syntax: "/survival ability"
+        does: "Use your class ability."
+      - syntax: "/survival status"
+        does: "Check the round, your XP and emeralds."
+      - syntax: "/survival tips on|off|reset"
+        does: "Change or reset survival tips."
+      - syntax: "/survival give <player> <item> <amount>"
+        does: "Give items to another player."
+
+  - name: settlement
+    category: staff
+    audience: staff
+    summary: "Preview, provision or restore the Settlement survival map footprint."
+    usage:
+      - syntax: "/settlement preview"
+        does: "Preview the footprint and get a token."
+      - syntax: "/settlement apply <token>"
+        does: "Provision the previewed footprint."
+      - syntax: "/settlement restore <token>"
+        does: "Restore the footprint snapshot."
+
+  - name: rustworks
+    category: staff
+    audience: staff
+    summary: "Preview, provision or restore the Rustworks survival map footprint."
+    usage:
+      - syntax: "/rustworks preview"
+        does: "Preview the footprint and get a token."
+      - syntax: "/rustworks apply <token>"
+        does: "Provision the previewed footprint."
+      - syntax: "/rustworks restore <token>"
+        does: "Restore the footprint snapshot."
