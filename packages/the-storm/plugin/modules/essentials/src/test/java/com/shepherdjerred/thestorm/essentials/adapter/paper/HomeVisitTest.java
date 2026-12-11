@@ -28,6 +28,7 @@ import com.shepherdjerred.thestorm.essentials.testing.PaperHarness;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.kyori.adventure.text.Component;
@@ -202,6 +203,46 @@ final class HomeVisitTest {
 
     assertThat(moves).hasValue(0);
     assertThat(balance()).isEqualTo(100);
+    assertThat(visits.consumePluginTeleport(alice.getUniqueId())).isFalse();
+  }
+
+  @Test
+  void unsharingAfterChargeCancelsTheVisitAndRefunds() {
+    var checks = new AtomicInteger();
+    var finalCheck = new CompletableFuture<Boolean>();
+    flow.start(
+        Ticket.visiting(
+            alice,
+            Destination.fixed(bob.getLocation(), "Bob's home base"),
+            new HomeVisit(
+                friends::get,
+                () -> checks.incrementAndGet() == 1 ? completedFuture(true) : finalCheck)));
+
+    harness.until(() -> checks.get() == 2 && balance() == 75);
+    finalCheck.complete(false);
+    harness.until(() -> balance() == 100 && !flow.isBusy(alice.getUniqueId()));
+
+    assertThat(moves).hasValue(0);
+    assertThat(visits.consumePluginTeleport(alice.getUniqueId())).isFalse();
+  }
+
+  @Test
+  void failedFinalShareCheckRefundsTheVisit() {
+    var checks = new AtomicInteger();
+    var finalCheck = new CompletableFuture<Boolean>();
+    flow.start(
+        Ticket.visiting(
+            alice,
+            Destination.fixed(bob.getLocation(), "Bob's home base"),
+            new HomeVisit(
+                friends::get,
+                () -> checks.incrementAndGet() == 1 ? completedFuture(true) : finalCheck)));
+
+    harness.until(() -> checks.get() == 2 && balance() == 75);
+    finalCheck.completeExceptionally(new IllegalStateException("storage unavailable"));
+    harness.until(() -> balance() == 100 && !flow.isBusy(alice.getUniqueId()));
+
+    assertThat(moves).hasValue(0);
     assertThat(visits.consumePluginTeleport(alice.getUniqueId())).isFalse();
   }
 

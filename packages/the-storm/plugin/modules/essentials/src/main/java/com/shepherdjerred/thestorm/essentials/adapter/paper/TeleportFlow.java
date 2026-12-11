@@ -590,6 +590,27 @@ final class TeleportFlow implements TeleportTravel {
   }
 
   private void deliver(Ticket ticket, @Nullable Charge payment, Location safe) {
+    var visit = ticket.visit();
+    if (visit.isPresent()) {
+      try {
+        runtime.onMain(
+            visit.orElseThrow().stillShared().get(),
+            "rechecking a shared home before arrival",
+            stillShared -> {
+              if (stillShared) deliverChecked(ticket, payment, safe);
+              else cancel(ticket, payment, "that home is no longer shared");
+            },
+            failure -> cancel(ticket, payment, "the shared home could not be checked"));
+      } catch (RuntimeException error) {
+        runtime.report("rechecking a shared home before arrival", error);
+        cancel(ticket, payment, "the shared home could not be checked");
+      }
+      return;
+    }
+    deliverChecked(ticket, payment, safe);
+  }
+
+  private void deliverChecked(Ticket ticket, @Nullable Charge payment, Location safe) {
     if (!active(ticket) || !bothOnline(ticket)) {
       abort(ticket, payment, "a player left");
       return;
