@@ -90,7 +90,7 @@ is private operational staging, never a repository or public PR asset.
 
 ## Plugin and configuration ownership
 
-`owned/plugins/TheStorm/config.yml` registers and enables all 32 Storm modules,
+`owned/plugins/TheStorm/config.yml` registers and enables all 34 Storm modules,
 including `creative`, `rwf`, `rwfbots`, and `stats`. The creative world is the recovered
 2016 plot map. Keep its Multiverse `auto-load` setting false: Multiverse enables
 before TheStorm and cannot obtain its generator then. TheStorm opens existing
