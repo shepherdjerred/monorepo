@@ -2179,11 +2179,12 @@ Updates needing manually coordinated assets, checksums, or companion changes
 remain visible as reminders and are excluded from automated bundles. This
 includes XenForo, Storm plugins, the migration regex oracle, Glitter Boys,
 and the explicitly identified toolchain and renderer dependencies.
-Needed, aged updates estimated at XS, S, or M qualify. An isolated Codex turn
-groups compatible candidates and prepares the upgrade. The repo worker verifies
-the exact pins, changed paths, lockfiles, and affected checks before publishing.
-Publication applies the verified patch to a fresh checkout and checks that the
-resulting commit matches the verified patch before pushing the branch.
+Needed, aged updates estimated at XS, S, or M qualify. The repo worker checks
+admission, and the isolated Codex worker groups compatible candidates and prepares
+the upgrade. A credentialless Job verifies the exact pins, changed paths,
+lockfiles, and affected checks. Before publishing, the repo worker checks
+admission again, applies the verified patch to a fresh checkout, and checks the
+resulting commit against the verification receipt.
 Each GitHub write is journaled in `renovate-ranking/v1/dispatch.json`. The next
 bundle can proceed after the exact head has a Woodpecker receipt. Open work
 reserves its changed paths and lockfiles until it merges or closes. A native or
