@@ -152,6 +152,11 @@ final class CampRenamesTest {
       public CompletableFuture<Void> saveClaim(Claim claim) {
         throw new UnsupportedOperationException();
       }
+
+      @Override
+      public CompletableFuture<Void> saveClaims(List<Claim> claims) {
+        throw new UnsupportedOperationException();
+      }
     };
   }
 }

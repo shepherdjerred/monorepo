@@ -58,4 +58,7 @@ public interface TownsStore {
 
   /** Replaces a stored claim's flags and trusted players with {@code claim}'s. */
   CompletableFuture<Void> saveClaim(Claim claim);
+
+  /** Replaces all claims in one transaction. */
+  CompletableFuture<Void> saveClaims(List<Claim> claims);
 }

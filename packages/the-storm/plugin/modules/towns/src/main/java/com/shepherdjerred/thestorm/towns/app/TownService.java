@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.towns.app;
 
+import static java.util.stream.Collectors.toUnmodifiableSet;
+
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimAttempt;
 import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimProblem;
@@ -306,10 +308,25 @@ public final class TownService {
         }
       }
     }
-    var saves = changes.stream().map(updated -> replace(updated, !on).saved()).toList();
+    if (changes.isEmpty()) {
+      return Result.ok(new Change<>(0, CompletableFuture.completedFuture(null)));
+    }
+    var write = settling.store().saveClaims(changes);
+    if (!on) {
+      changes.forEach(state()::replaceClaim);
+    }
+    var chunks = changes.stream().map(Claim::chunk).collect(toUnmodifiableSet());
     return Result.ok(
-        new Change<>(
-            changes.size(), CompletableFuture.allOf(saves.toArray(new CompletableFuture<?>[0]))));
+        settling.persist(
+            changes.size(),
+            write,
+            Settling.Busy.of(town.get(), chunks),
+            () -> {
+              if (on) {
+                changes.forEach(state()::replaceClaim);
+              }
+              settling.events().landChanged(town.get().id());
+            }));
   }
 
   /** Trusts {@code target} (when {@code on}) on the claim at {@code chunk}, or stops trusting. */

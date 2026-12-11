@@ -261,6 +261,21 @@ final class JooqTownsStoreTest {
   }
 
   @Test
+  void savingClaimsRollsBackTheBatchWhenAClaimIsMissing() throws Exception {
+    await(store.createTown(Fixtures.townA()));
+    await(store.addClaim(claim(TOWN_A, 0, 0), CLAIMED));
+
+    assertThatThrownBy(() ->
+            await(
+                store.saveClaims(
+                    List.of(
+                        claim(TOWN_A, 0, 0, ClaimFlag.FRIENDS),
+                        claim(TOWN_A, 1, 0, ClaimFlag.FRIENDS)))))
+        .isInstanceOf(ExecutionException.class);
+    assertThat(load().claims()).containsExactly(claim(TOWN_A, 0, 0));
+  }
+
+  @Test
   void savingFlagsReplacesThem() throws Exception {
     await(store.createTown(Fixtures.townA()));
     await(store.addClaim(claim(TOWN_A, 0, 0, ClaimFlag.PVP), CLAIMED));

@@ -206,6 +206,25 @@ final class TownServiceTest {
   }
 
   @Test
+  void friendsEverywhereKeepsTownBusyAndRollsBackAllClaimsOnFailure() {
+    ok(service.claim(OWNER, chunk(1, 0)));
+    store.succeedAll();
+
+    var saved = saved(service.setFlagEverywhere(OWNER, ClaimFlag.FRIENDS, true));
+    assertThat(store.pending()).isEqualTo(1);
+    assertThat(service.setFlag(OWNER, chunk(0, 0), ClaimFlag.PVP, true))
+        .isEqualTo(Result.err(List.of(new ClaimProblem.Busy())));
+    assertThat(state.claimAt(chunk(0, 0)).orElseThrow().flags().has(ClaimFlag.FRIENDS)).isFalse();
+    assertThat(state.claimAt(chunk(1, 0)).orElseThrow().flags().has(ClaimFlag.FRIENDS)).isFalse();
+
+    store.fail();
+    assertThat(saved).isCompletedExceptionally();
+    assertThat(state.claimAt(chunk(0, 0)).orElseThrow().flags().has(ClaimFlag.FRIENDS)).isFalse();
+    assertThat(state.claimAt(chunk(1, 0)).orElseThrow().flags().has(ClaimFlag.FRIENDS)).isFalse();
+    assertThat(service.isSettling()).isFalse();
+  }
+
+  @Test
   void savedFoundingsAndClaimsAreMilestonesButUndoneOnesAreNot() {
     var milestones = new ArrayList<TownMilestones.Milestone>();
     var _ = service.milestones().subscribe(milestones::add);
