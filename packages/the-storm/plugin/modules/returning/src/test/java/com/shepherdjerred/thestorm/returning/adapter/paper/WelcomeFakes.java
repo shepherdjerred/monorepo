@@ -29,6 +29,11 @@ final class WelcomeFakes {
     }
 
     @Override
+    public CompletableFuture<Result<Delivery, String>> sendMany(List<Letter> letters, Limits limits) {
+      throw new AssertionError("the welcome posts, it never sends");
+    }
+
+    @Override
     public CompletableFuture<Result<UUID, String>> post(Letter letter, Limits limits) {
       var refused = refusal.get();
       if (refused.isPresent()) {
