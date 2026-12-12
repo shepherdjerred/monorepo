@@ -1,15 +1,51 @@
-import { describe, expect, test } from "vitest";
-import { QUALITY_RATCHET_EXCLUDED_DIRECTORIES } from "./quality-ratchet.ts";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { expect, test } from "vitest";
+import {
+  grepSuppressions,
+  QUALITY_RATCHET_EXCLUDED_DIRECTORIES,
+  suppressionPath,
+} from "./quality-ratchet.ts";
 
-describe("quality ratchet search scope", () => {
-  test("excludes generated dependency and build output directories", () => {
-    expect(QUALITY_RATCHET_EXCLUDED_DIRECTORIES).toEqual([
-      "node_modules",
-      "dist",
-      "archive",
-      "discord-video-stream",
-      "target",
-      "storybook-static",
+test("scans source and excludes only Scout's generated Storybook site", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "quality-ratchet-"));
+  try {
+    for (const file of [
+      "packages/scout-for-lol/storybook-site/generated.js",
+      "packages/scout-for-lol/storybook-static/generated.js",
+      "packages/scout-for-lol/node_modules/lib/generated.js",
+      "packages/scout-for-lol/src/source.js",
+      "packages/other/storybook-site/source.js",
+    ]) {
+      await mkdir(path.dirname(path.join(root, file)), { recursive: true });
+      await writeFile(path.join(root, file), "// eslint-disable-next-line\n");
+    }
+    const matches = await grepSuppressions(
+      {
+        key: "eslint-disable",
+        pattern: "eslint-disable",
+        searchPaths: ["packages/"],
+        includes: ["*.js"],
+        excludeDirs: QUALITY_RATCHET_EXCLUDED_DIRECTORIES,
+        excludePathPatterns: [],
+      },
+      root,
+    );
+    expect([...matches.keys()].sort()).toEqual([
+      "packages/other/storybook-site/source.js",
+      "packages/scout-for-lol/src/source.js",
     ]);
-  });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("normalizes Windows paths without mistaking the drive colon for the line number", () => {
+  expect(
+    suppressionPath(String.raw`packages\scout-for-lol\src\file.ts:17:match`),
+  ).toBe("packages/scout-for-lol/src/file.ts");
+  expect(suppressionPath(String.raw`C:\work\file.ts:4:match`)).toBe(
+    "C:/work/file.ts",
+  );
 });
