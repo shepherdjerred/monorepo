@@ -218,6 +218,8 @@ export function spawnRequest(
     provider: string;
     machine?: string | null | undefined;
     branch?: string | undefined;
+    /** Provider CLI args for the lease's model tier/effort. */
+    agentArgs?: readonly string[] | undefined;
   },
   repo: RepoLocation,
   hubUrl: string | null,
@@ -236,7 +238,7 @@ export function spawnRequest(
     repoMain: repo.repoMain,
     repoTop: repo.repoTop,
     root: repo.root,
-    agentArgs: [],
+    agentArgs: dispatch.agentArgs ?? [],
     safe: false,
     launcher: process.platform === "win32" ? "profile" : "brim",
     argv: null,

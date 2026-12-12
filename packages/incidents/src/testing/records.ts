@@ -24,6 +24,8 @@ export const SETTINGS: IncidentsSettings = {
   dispatchLeaseSeconds: 600,
   takeoverSpawnEnabled: true,
   takeoverProvider: "auto",
+  takeoverModelTier: "flagship",
+  takeoverEffort: "high",
 };
 
 export function actor(

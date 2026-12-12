@@ -1,8 +1,17 @@
 import path from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import type { ActorInput } from "@shepherdjerred/incidents/contract";
+import type {
+  ActorInput,
+  IncidentEvent,
+} from "@shepherdjerred/incidents/contract";
 import type { IncidentStream } from "#lib/incidents/stream.ts";
-import { waitForIncident, type WaitResult } from "#lib/incidents/wait.ts";
+import {
+  DISPATCH_RETRY_BASE_MS,
+  dispatchGate,
+  MAX_AUTO_DISPATCH_ATTEMPTS,
+  waitForIncident,
+  type WaitResult,
+} from "#lib/incidents/wait.ts";
 import {
   agentActor,
   fakeSpawns,
@@ -38,6 +47,21 @@ const settle = { timeout: 5000, interval: 10 };
 // the default 5s test timeout equals `settle` and fires before it can report.
 vi.setConfig({ testTimeout: 30_000 });
 
+const gateEvent = (
+  type: IncidentEvent["type"],
+  createdAt: string,
+  data: Record<string, unknown> | null = null,
+): IncidentEvent => ({
+  id: `${type}-${createdAt}`,
+  seq: 1,
+  type,
+  actor: null,
+  body: null,
+  data,
+  createdAt,
+});
+const gateIso = (ms: number) => new Date(ms).toISOString();
+
 async function timelineOf(hub: TestHub, ref: string) {
   const detail = await hub.api.byRef(ref);
   return detail.timeline;
@@ -64,6 +88,13 @@ async function waitForRedispatch(
     expect(hub.scheduler.pending()).toBeGreaterThanOrEqual(2);
   }, settle);
   hub.scheduler.advance(leaseMs);
+  await vi.waitFor(() => {
+    expect(
+      hub.logs.some((line) => line.includes("auto-dispatch cooling down")),
+    ).toBe(true);
+  }, settle);
+  expect(spawns.calls).toHaveLength(1);
+  hub.scheduler.advance(DISPATCH_RETRY_BASE_MS);
   await vi.waitFor(() => {
     expect(spawns.calls).toHaveLength(2);
   }, settle);
@@ -294,6 +325,20 @@ describe("toolkit incident wait takeover", () => {
 
     hub.scheduler.advance(GRACE_MS);
     await vi.waitFor(async () => {
+      expect(spawns.calls).toHaveLength(1);
+      expect(await commandStateOf(hub, id)).toBe("none");
+    }, settle);
+    // The failure released the lease, but auto-dispatch cools down instead
+    // of every waiter racing to respawn on the release frame.
+    await vi.waitFor(() => {
+      expect(
+        hub.logs.some((line) => line.includes("auto-dispatch cooling down")),
+      ).toBe(true);
+    }, settle);
+    expect(spawns.calls).toHaveLength(1);
+
+    hub.scheduler.advance(DISPATCH_RETRY_BASE_MS);
+    await vi.waitFor(async () => {
       expect(spawns.calls).toHaveLength(2);
       expect(await commandStateOf(hub, id)).toBe("dispatching");
     }, settle);
@@ -355,6 +400,138 @@ describe("toolkit incident wait takeover", () => {
 
     hub.scheduler.advance(3_600_000);
     await expect(waiting).resolves.toMatchObject({ outcome: "timeout" });
+  });
+});
+
+describe("toolkit incident wait dispatch budget", () => {
+  test("repeated failed spawns exhaust the auto-dispatch budget and stop", async () => {
+    const hub = await newHub();
+    const incident = await hub.declare({ systems: ["storage"] });
+    const id = incident.identifier;
+    const spawns = fakeSpawns(
+      Array.from({ length: 6 }, () => ({
+        ok: false,
+        error: "herdr-app is not running",
+      })),
+    );
+    // Each waiter whose own spawn fails leaves later dispatches to others,
+    // so the budget is spent across four independent waiters.
+    const budgetWaiters = ["a", "b", "c", "d"].map((name) =>
+      startWaiter(hub, agentActor(name), spawns.spawnerFor(name), {
+        ref: id,
+        timeoutMs: 7_200_000,
+      }),
+    );
+    await vi.waitFor(async () => {
+      expect(await affectedKeys(hub, id)).toHaveLength(4);
+    }, settle);
+
+    hub.scheduler.advance(GRACE_MS);
+    await vi.waitFor(() => {
+      expect(spawns.calls).toHaveLength(1);
+    }, settle);
+    hub.scheduler.advance(DISPATCH_RETRY_BASE_MS);
+    await vi.waitFor(() => {
+      expect(spawns.calls).toHaveLength(2);
+    }, settle);
+    await vi.waitFor(() => {
+      expect(
+        hub.logs.some((line) => line.includes("cooling down after 2")),
+      ).toBe(true);
+    }, settle);
+    hub.scheduler.advance(DISPATCH_RETRY_BASE_MS * 2);
+    await vi.waitFor(() => {
+      expect(spawns.calls).toHaveLength(MAX_AUTO_DISPATCH_ATTEMPTS);
+    }, settle);
+    await vi.waitFor(() => {
+      expect(
+        hub.logs.some((line) => line.includes("auto-dispatch stopped")),
+      ).toBe(true);
+    }, settle);
+
+    // No fourth session is spawned, however long the incident stays open.
+    hub.scheduler.advance(DISPATCH_RETRY_BASE_MS * 16);
+    await Bun.sleep(200);
+    expect(spawns.calls).toHaveLength(MAX_AUTO_DISPATCH_ATTEMPTS);
+    expect(new Set(spawns.calls.map((call) => call.waiter)).size).toBe(
+      MAX_AUTO_DISPATCH_ATTEMPTS,
+    );
+
+    hub.scheduler.advance(7_200_000);
+    await expect(Promise.all(budgetWaiters)).resolves.toEqual(
+      expect.arrayContaining([expect.objectContaining({ outcome: "timeout" })]),
+    );
+  }, 15_000);
+});
+
+describe("dispatchGate", () => {
+  const at = gateEvent;
+  const iso = gateIso;
+  const t0 = Date.parse("2026-11-25T12:00:00.000Z");
+
+  test("no dispatches yet is ready; a claim resets the budget", () => {
+    expect(dispatchGate([], t0)).toEqual({ kind: "ready", attempts: 0 });
+    const timeline = [
+      at("dispatched", iso(t0)),
+      at("dispatch-expired", iso(t0 + 600_000)),
+      at("dispatched", iso(t0 + 660_000)),
+      at("claimed", iso(t0 + 700_000)),
+    ];
+    expect(dispatchGate(timeline, t0 + 700_000)).toEqual({
+      kind: "ready",
+      attempts: 0,
+    });
+  });
+
+  test("an unclaimed dispatch cools down with doubling backoff", () => {
+    const failed = [
+      at("dispatched", iso(t0)),
+      at("released", iso(t0 + 1000), { dispatch: true }),
+    ];
+    expect(dispatchGate(failed, t0 + 1000)).toEqual({
+      kind: "cooldown",
+      attempts: 1,
+      nextAttemptAt: t0 + 1000 + DISPATCH_RETRY_BASE_MS,
+    });
+    expect(dispatchGate(failed, t0 + 1000 + DISPATCH_RETRY_BASE_MS)).toEqual({
+      kind: "ready",
+      attempts: 1,
+    });
+    // A commander release (no dispatch flag) does not end a dispatch.
+    const commanderRelease = [
+      at("dispatched", iso(t0)),
+      at("released", iso(t0 + 1000)),
+    ];
+    expect(dispatchGate(commanderRelease, t0 + 1000)).toEqual({
+      kind: "ready",
+      attempts: 1,
+    });
+  });
+
+  test("cools down after a lease expires before its expiry event is persisted", () => {
+    const deadline = t0 + 600_000;
+    const timeline = [
+      at("dispatched", iso(t0), { leaseExpiresAt: iso(deadline) }),
+    ];
+    expect(dispatchGate(timeline, deadline)).toEqual({
+      kind: "cooldown",
+      attempts: 1,
+      nextAttemptAt: deadline + DISPATCH_RETRY_BASE_MS,
+    });
+  });
+
+  test("the budget is exhausted at the attempt cap", () => {
+    const timeline = Array.from(
+      { length: MAX_AUTO_DISPATCH_ATTEMPTS },
+      (_, i) => [
+        at("dispatched", iso(t0 + i * 900_000)),
+        at("dispatch-expired", iso(t0 + i * 900_000 + 600_000)),
+      ],
+    ).flat();
+    expect(dispatchGate(timeline, t0 + 10_000_000)).toEqual({
+      kind: "exhausted",
+      attempts: MAX_AUTO_DISPATCH_ATTEMPTS,
+    });
   });
 });
 

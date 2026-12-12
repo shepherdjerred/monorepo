@@ -27,6 +27,8 @@ export const DEFAULT_TEST_SETTINGS: IncidentsTestSettings = {
   dispatchLeaseSeconds: 600,
   takeoverSpawnEnabled: true,
   takeoverProvider: "claude-code",
+  takeoverModelTier: "flagship",
+  takeoverEffort: "high",
 };
 
 export type IncidentsHub = {
