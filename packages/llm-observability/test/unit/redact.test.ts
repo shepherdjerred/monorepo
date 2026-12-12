@@ -270,3 +270,68 @@ test("redactSecrets masks inviteCode keys and Discord invite URLs", () => {
   expect(redacted.appInviteUrl).toBe("[REDACTED]");
   expect(redacted.list[0]?.url).toBe("[REDACTED]");
 });
+
+test("redactSecrets fails closed at MAX_WALK_DEPTH on deeply nested objects without leaking deep secrets", () => {
+  const deepSecret = ["deep", "nested", "secret", "value"].join("-");
+  let current: Record<string, unknown> = {
+    note: `Bearer ${deepSecret}`,
+    token: deepSecret,
+  };
+  for (let i = 0; i < 80; i += 1) {
+    current = { child: current };
+  }
+
+  const redacted = redactSecrets(current, [deepSecret]);
+  const serialized = JSON.stringify(redacted);
+  expect(serialized).not.toContain(deepSecret);
+  expect(serialized).toContain("[REDACTED]");
+
+  // Walk down 64 levels to confirm the depth cap itself returned "[REDACTED]".
+  let cursor: unknown = redacted;
+  for (let i = 0; i < 64; i += 1) {
+    expect(cursor).toBeTypeOf("object");
+    expect(cursor).not.toBeNull();
+    cursor = z.object({ child: z.unknown() }).parse(cursor).child;
+  }
+  expect(cursor).toBe("[REDACTED]");
+});
+
+test("redactSecrets handles cyclic structures and shared DAG references safely", () => {
+  const secret = ["cyclic", "secret", "token"].join("-");
+  const cyclic: Record<string, unknown> = {
+    safe: "hello",
+    api_key: secret,
+  };
+  cyclic["self"] = cyclic;
+
+  const CyclicSchema = z.object({
+    safe: z.string(),
+    api_key: z.string(),
+    self: z.string(),
+  });
+  const redactedCyclic = CyclicSchema.parse(redactSecrets(cyclic));
+  expect(redactedCyclic.safe).toBe("hello");
+  expect(redactedCyclic.api_key).toBe("[REDACTED]");
+  expect(redactedCyclic.self).toBe("[REDACTED]");
+  expect(JSON.stringify(redactedCyclic)).not.toContain(secret);
+
+  const cyclicArr: unknown[] = ["ok", `Bearer ${secret}`];
+  cyclicArr.push(cyclicArr);
+  const redactedArr = z.array(z.string()).parse(redactSecrets(cyclicArr));
+  expect(redactedArr).toEqual(["ok", "Bearer [REDACTED]", "[REDACTED]"]);
+
+  const shared = { note: "shared-ok", token: secret };
+  const dag = { first: shared, second: shared };
+  const DagBranchSchema = z.object({ note: z.string(), token: z.string() });
+  const redactedDag = z
+    .object({ first: DagBranchSchema, second: DagBranchSchema })
+    .parse(redactSecrets(dag));
+  expect(redactedDag.first).toEqual({
+    note: "shared-ok",
+    token: "[REDACTED]",
+  });
+  expect(redactedDag.second).toEqual({
+    note: "shared-ok",
+    token: "[REDACTED]",
+  });
+});

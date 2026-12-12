@@ -353,10 +353,15 @@ export function v1Routes(deps: V1Dependencies): Hono {
     if (!body.ok) {
       return body.response;
     }
-    const hasWrites = body.data.commands.length > 0;
-    const auth = authorizeRestRequest(c, store, hasWrites ? "write" : "read");
+    const auth = authorizeRestRequest(c, store, "read");
     if (!auth.ok) {
       return auth.response;
+    }
+    if (body.data.commands.length > 0) {
+      const writeDenied = requireScope(c, "write");
+      if (writeDenied !== null) {
+        return writeDenied;
+      }
     }
     const canProvision = getRequestPrincipal(c).scopes.includes("write");
     const baseAudit = auth.store.getAuditContext();

@@ -113,6 +113,9 @@ function createFakeStore(initialFeeds: readonly StoredFeed[] = []) {
     },
     updateUserFeed: () => ({ ok: false, kind: "not-found", message: "unused" }),
     deleteUserFeed: () => ({ ok: false, kind: "not-found", message: "unused" }),
+    syncReaderCredentialFingerprint: () => {
+      /* noop */
+    },
     createReaderSession: (input) => {
       sessions.set(input.tokenSha256, { username: input.username });
     },

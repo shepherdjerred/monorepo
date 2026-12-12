@@ -19,6 +19,7 @@ import {
   deleteUserCategoryInDb,
   deleteUserFeedInDb,
   renameUserCategoryInDb,
+  syncReaderCredentialFingerprintInDb,
   updateUserFeedInDb,
   upsertImportedUserFeedInDb,
   upsertRawEntryInDb,
@@ -376,6 +377,10 @@ export class FeedsStore implements SyncFeedsRepository {
 
   deleteUserFeed(id: number): { readonly ok: true } | StoreMutationFailure {
     return deleteUserFeedInDb(this.db, id);
+  }
+
+  syncReaderCredentialFingerprint(fingerprint: string): void {
+    syncReaderCredentialFingerprintInDb(this.db, fingerprint);
   }
 
   createReaderSession(input: {

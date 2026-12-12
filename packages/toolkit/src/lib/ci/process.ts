@@ -4,6 +4,22 @@ import type { z } from "zod";
 import { GUI_DELEGATED_ENVIRONMENT } from "#lib/credential-gui-bridge.ts";
 import { lookupExecutable } from "#lib/passthrough.ts";
 
+export function requireTrustedExecutable(
+  executable: string,
+  env?: Readonly<Record<string, string | undefined>>,
+): string {
+  if (path.isAbsolute(executable)) {
+    return executable;
+  }
+  const resolved = lookupExecutable(executable, env?.["PATH"], env?.["HOME"]);
+  if (resolved === null) {
+    throw new Error(
+      `toolkit: required executable not found on trusted PATH: ${executable}`,
+    );
+  }
+  return resolved;
+}
+
 /** Capture subprocesses without inheriting secret-bearing stdout. */
 export async function capture(
   args: readonly string[],
@@ -11,7 +27,12 @@ export async function capture(
   env?: Readonly<Record<string, string | undefined>>,
 ): Promise<string> {
   signal?.throwIfAborted();
-  const child = Bun.spawn([...args], {
+  const [executable, ...rest] = args;
+  if (executable === undefined || executable.length === 0) {
+    throw new Error("toolkit: capture requires a non-empty command");
+  }
+  const resolved = requireTrustedExecutable(executable, env);
+  const child = Bun.spawn([resolved, ...rest], {
     ...(env === undefined ? {} : { env: { ...env } }),
     stdin: "ignore",
     stdout: "pipe",
@@ -30,7 +51,7 @@ export async function capture(
     signal?.throwIfAborted();
     if (code !== 0) {
       throw new Error(
-        `${args[0] ?? "Command"} failed (${String(code)}): ${stderr.trim()}`,
+        `${executable} failed (${String(code)}): ${stderr.trim()}`,
       );
     }
     return stdout;
@@ -108,7 +129,10 @@ export async function tryGithubToken(
   if (supplied !== undefined && supplied.length > 0) {
     return supplied;
   }
-  const gh = lookupExecutable("gh", env["PATH"]) ?? "gh";
+  const gh = lookupExecutable("gh", env["PATH"], env["HOME"]);
+  if (gh === null) {
+    return null;
+  }
   try {
     const raw = await capture(
       [gh, "auth", "token"],

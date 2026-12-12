@@ -10,6 +10,7 @@ import {
   type ReaderCredentialsConfig,
 } from "./server/app.ts";
 import { authFromEnv } from "./server/auth.ts";
+import { deriveReaderCredentialFingerprint } from "./server/greader-ids.ts";
 import { createFeedsMetrics, type FeedsMetrics } from "./server/metrics.ts";
 import {
   createFeedsPoller,
@@ -186,6 +187,14 @@ export async function startServer(
   const store = asyncFeedsRepository(FeedsStore.open(databasePath));
   try {
     const reconciled = await store.reconcileCatalog();
+    if (reader !== undefined) {
+      await store.syncReaderCredentialFingerprint(
+        deriveReaderCredentialFingerprint(
+          reader.readerUser,
+          reader.readerPassword,
+        ),
+      );
+    }
     console.warn(
       JSON.stringify({
         message: "feeds catalog reconciled",

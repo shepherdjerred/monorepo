@@ -6,8 +6,8 @@ $ErrorActionPreference = 'Stop'
 # exits on the sync lock. Build the binary from the monorepo checkout first:
 #   cd ~/Git/monorepo/packages/toolkit; bun run install:local
 $name = 'BrimSyncPush'
-$brim = Join-Path '{{ .chezmoi.homeDir }}' '.local\bin\brim.exe'
-$logDir = Join-Path '{{ .chezmoi.homeDir }}' '.toolkit\brim-sync\logs'
+$brim = Join-Path '{{ .chezmoi.homeDir | replace "'" "''" }}' '.local\bin\brim.exe'
+$logDir = Join-Path '{{ .chezmoi.homeDir | replace "'" "''" }}' '.toolkit\brim-sync\logs'
 $log = Join-Path $logDir 'task.log'
 $pwsh = (Get-Command pwsh).Source
 
@@ -17,7 +17,9 @@ if (-not (Test-Path $brim)) {
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 
 # The log holds only the most recent run.
-$command = "& '$brim' sync push *> '$log'; exit `$LASTEXITCODE"
+$brimPs = $brim.Replace("'", "''")
+$logPs = $log.Replace("'", "''")
+$command = "& '$brimPs' sync push *> '$logPs'; exit `$LASTEXITCODE"
 $action = New-ScheduledTaskAction -Execute 'conhost.exe' `
     -Argument "--headless `"$pwsh`" -NoProfile -Command `"$command`""
 # A repetition on a logon trigger only starts at the next logon, so the

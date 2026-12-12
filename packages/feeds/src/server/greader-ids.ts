@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { XMLParser } from "fast-xml-parser";
 import { z } from "zod";
 import type {
@@ -32,6 +32,38 @@ const OPML_PARSER = new XMLParser({
   parseAttributeValue: false,
   trimValues: true,
 });
+
+export const POSITIVE_INT_PATTERN = /^[1-9]\d*$/u;
+export const NON_NEGATIVE_INT_PATTERN = /^\d+$/u;
+
+export function matchesIfNoneMatch(
+  header: string | undefined,
+  etag: string,
+): boolean {
+  if (header === undefined) {
+    return false;
+  }
+  const trimmed = header.trim();
+  if (trimmed === "*") {
+    return true;
+  }
+  const unquoted = etag.replaceAll(/^"|"$/gu, "");
+  return trimmed
+    .split(",")
+    .map((token) => token.trim().replace(/^W\//u, ""))
+    .some((candidate) => candidate === etag || candidate === unquoted);
+}
+
+export function parseOptionalInt(
+  raw: string | null,
+  pattern: RegExp,
+): number | undefined {
+  if (raw === null || !pattern.test(raw)) {
+    return undefined;
+  }
+  const n = Number(raw);
+  return Number.isSafeInteger(n) ? n : undefined;
+}
 
 export function toLongItemId(id: number): string {
   const hex = BigInt.asUintN(64, BigInt(id)).toString(16).padStart(16, "0");
@@ -340,4 +372,54 @@ export async function importOpmlXml(
     }
   }
   return true;
+}
+
+export function sha256Buffer(value: string): Buffer {
+  return createHash("sha256").update(value).digest();
+}
+
+function deriveReaderCredentialKey(user: string, password: string): Buffer {
+  return createHash("sha256")
+    .update(
+      `feeds:reader-session:v1:${String(Buffer.byteLength(user))}:${user}:${String(Buffer.byteLength(password))}:${password}`,
+    )
+    .digest();
+}
+
+export function deriveReaderCredentialFingerprint(
+  user: string,
+  password: string,
+): string {
+  return createHash("sha256")
+    .update("feeds:reader-credential-fingerprint:v1:")
+    .update(deriveReaderCredentialKey(user, password))
+    .digest("hex");
+}
+
+export function createReaderSessionTokenHasher(
+  user: string,
+  password: string,
+): (rawToken: string) => string {
+  const credentialKey = deriveReaderCredentialKey(user, password);
+  return (rawToken: string): string =>
+    createHmac("sha256", credentialKey).update(rawToken).digest("hex");
+}
+
+export function createCredentialSyncOnce(
+  store: FeedsRepository,
+  fingerprint: string,
+): () => Promise<void> {
+  let inflight: Promise<void> | undefined;
+  const runSync = async (): Promise<void> => {
+    try {
+      await store.syncReaderCredentialFingerprint(fingerprint);
+    } catch (error) {
+      inflight = undefined;
+      throw error;
+    }
+  };
+  return async () => {
+    inflight ??= runSync();
+    await inflight;
+  };
 }

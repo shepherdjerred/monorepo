@@ -19,7 +19,7 @@ import { redactSecrets } from "./redact.ts";
  * archive ref. Adding a new key here is enough to support a new SDK convention
  * without touching wrappers.
  */
-const BODY_ATTR_KEYS = [
+export const BODY_ATTR_KEYS = [
   // OTel GenAI semconv
   "gen_ai.input.messages",
   "gen_ai.output.messages",
@@ -149,7 +149,13 @@ export class LlmArchiveSpanProcessor implements SpanProcessor {
         this.logger.warn("llm-observability: span processing crashed", {
           error: error instanceof Error ? error.message : String(error),
         });
-        this.inner.onEnd(span);
+        this.inner.onEnd(
+          copySpanWithAttributes(span, {
+            ...stripBodyAttributes(span.attributes),
+            "llm.archive.status": "failed",
+            "llm.archive.error": "span processing failed",
+          }),
+        );
       }
     } finally {
       if (tracker.promise !== undefined) {
@@ -225,6 +231,17 @@ function hasLlmBodyAttributes(span: ReadableSpan): boolean {
     if (span.attributes[key] !== undefined) return true;
   }
   return false;
+}
+
+function stripBodyAttributes(
+  attrs: Readonly<Record<string, AttributeValue | undefined>>,
+): Record<string, AttributeValue> {
+  const result: Record<string, AttributeValue> = {};
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value === undefined || BODY_ATTR_SET.has(key)) continue;
+    result[key] = value;
+  }
+  return result;
 }
 
 /**
