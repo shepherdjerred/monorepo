@@ -79,17 +79,26 @@ export async function approvedDiscordCopy(
   const shortText = await Bun.file(
     new URL("short-descriptions.txt", root),
   ).text();
+  const invite = resolveTargetDiscordInvite(target);
   const full = renderDirectoryCopy(fullText.trim(), target);
-  if (!full.includes(resolveTargetDiscordInvite(target)))
+  if (!full.includes(invite))
     throw new Error(
       `Rendered Discord copy for ${target.id} is missing its surface invite`,
     );
+  const joinDetails = [
+    "Java Edition: ts-mc.net",
+    "Bedrock Edition: mc.ts-mc.net (port 19132)",
+    "Joining instructions, including consoles: https://docs.ts-mc.net/join/",
+    `Discord: ${invite}`,
+  ].join("\n");
   const short = shortText
     .trim()
     .split(/\n\s*\n/)
-    .map((block) => block.split("\n").slice(1).join("\n").trim());
-  if (full === "" || short.includes(""))
-    throw new Error("Approved copy is empty");
+    .map((block) => {
+      const copy = block.split("\n").slice(1).join("\n").trim();
+      if (copy === "") throw new Error("Approved Discord copy is empty");
+      return `${copy}\n\n${joinDetails}`;
+    });
   return [full, ...short];
 }
 

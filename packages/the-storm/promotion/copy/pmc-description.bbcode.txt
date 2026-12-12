@@ -15,9 +15,10 @@ The Storm accepts no money at all: no store, no donations, no paid ranks, perks,
 
 We're rebuilding from a quiet starting point and looking for our first regular players. If you like getting involved early, we'd love to see what you build.
 
-[B]Connect[/B]
-Java: [B]ts-mc.net[/B]
-Bedrock address: [B]mc.ts-mc.net:19132[/B]
+[B]How to join The Storm[/B]
+In [B]Minecraft: Java Edition[/B], choose Multiplayer → Add Server. Name it The Storm, enter [B]ts-mc.net[/B] as the server address, choose Done, then select The Storm and choose Join Server. If the address does not connect, try [B]mc.ts-mc.net:25565[/B].
+In [B]Bedrock Edition[/B] on Windows, phones, and tablets, choose Play → Servers → Add Server. Name it The Storm, enter [B]mc.ts-mc.net[/B] as the server address, leave the port at [B]19132[/B], and choose Add and play.
+Console players can follow the [URL=https://docs.ts-mc.net/join/]device-specific instructions[/URL].
 
 Check the website for supported versions and current status.
 
