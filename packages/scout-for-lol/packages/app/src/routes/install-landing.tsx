@@ -85,8 +85,18 @@ export function InstallLanding() {
     })();
   }, [guildId, state, session.isSuccess, session.data]);
 
-  const copy = installLandingCopy(result);
-  const continueTo = installContinueTarget(result);
+  // Session failures and signed-out responses are settled outcomes, not an
+  // install still in progress. Keep the completion effect eligible to run if
+  // the session later recovers; only the presentation falls back here.
+  const sessionUnavailable =
+    session.isError || (session.isSuccess && session.data.user === null);
+  const displayResult =
+    result ??
+    (sessionUnavailable
+      ? { outcome: "invalid" as const, guildId: null }
+      : null);
+  const copy = installLandingCopy(displayResult);
+  const continueTo = installContinueTarget(displayResult);
 
   return (
     <div className="mx-auto max-w-md space-y-4 px-4 py-12">
