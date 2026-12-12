@@ -37,7 +37,9 @@ function Get-ActiveLines {
             if ($null -ne $delimiter) {
                 $end = $line.IndexOf($delimiter, $i, [StringComparison]::Ordinal)
                 if ($end -lt 0) { break }
-                if ($delimiter -eq '"""' -and $end -gt 0 -and $line[$end - 1] -eq '\') {
+                $slashes = 0
+                for ($j = $end - 1; $j -ge 0 -and $line[$j] -eq '\'; $j--) { $slashes++ }
+                if ($delimiter -eq '"""' -and ($slashes % 2) -eq 1) {
                     $i = $end + 3
                     continue
                 }
@@ -103,7 +105,8 @@ function Find-TomlSectionBounds {
         return @{ Start = 0; End = $end; Exists = $true }
     }
 
-    $headerPattern = '^\s*\[' + [regex]::Escape($Section) + '\]\s*(#.*)?$'
+    $name = [regex]::Escape($Section)
+    $headerPattern = '^\s*\[\s*(?:' + $name + '|"' + $name + '"|''' + $name + ''')\s*\]\s*(#.*)?$'
     $start = -1
     $end = $Lines.Count
     for ($i = 0; $i -lt $Lines.Count; $i++) {
@@ -141,15 +144,28 @@ function Set-TomlKey {
         return $true
     }
 
-    $keyPattern = '^(\s*)' + [regex]::Escape($Key) + '\s*=(.*)$'
+    $name = [regex]::Escape($Key)
+    $keyPattern = '^(\s*)(?:' + $name + '|"' + $name + '"|''' + $name + ''')\s*=(.*)$'
     $active = Get-ActiveLines -Lines $Lines
     for ($i = $bounds.Start; $i -lt $bounds.End; $i++) {
         if ($active[$i] -and $Lines[$i] -match $keyPattern) {
-            $currentVal = Strip-TomlInlineComment -ValueStr $Matches[2]
-            if ($currentVal -eq $Value) {
+            $indent = $Matches[1]
+            $valueText = $Matches[2]
+            $last = $i
+            while ($true) {
+                try { $current = Read-Toml -Text ("value = " + $valueText); break }
+                catch {
+                    $last++
+                    if ($last -ge $bounds.End) { throw 'modify-toml: could not locate complete value' }
+                    $valueText += "`n" + $Lines[$last]
+                }
+            }
+            $desired = Read-Toml -Text ("value = " + $Value)
+            if ([System.Text.Json.Nodes.JsonNode]::DeepEquals($current['value'], $desired['value'])) {
                 return $false
             }
-            $Lines[$i] = "$($Matches[1])$assignment"
+            $Lines[$i] = "$indent$assignment"
+            if ($last -gt $i) { $Lines.RemoveRange($i + 1, $last - $i) }
             return $true
         }
     }
@@ -175,7 +191,8 @@ function Remove-TomlKey {
     )
     $bounds = Find-TomlSectionBounds -Lines $Lines -Section $Section
     if (-not $bounds.Exists) { return $false }
-    $keyPattern = '^\s*' + [regex]::Escape($Key) + '\s*='
+    $name = [regex]::Escape($Key)
+    $keyPattern = '^\s*(?:' + $name + '|"' + $name + '"|''' + $name + ''')\s*='
     $changed = $false
     $active = Get-ActiveLines -Lines $Lines
     for ($i = $bounds.End - 1; $i -ge $bounds.Start; $i--) {

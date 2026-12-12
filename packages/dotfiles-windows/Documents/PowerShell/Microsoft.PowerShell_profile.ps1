@@ -25,23 +25,35 @@ function Get-AgentSafeFlags {
     param([string]$Name, [object[]]$Arguments)
     $expectMode = $false
     $hasMode = $false
+    $expectConfig = $false
     foreach ($item in $Arguments) {
         $arg = [string]$item
+        if ($expectConfig) {
+            if ($arg -cmatch 'approval_policy|sandbox_mode') { throw "$arg conflicts with AGENT_SAFE Codex settings" }
+            $expectConfig = $false
+            continue
+        }
         if ($expectMode) {
             if ($arg -cnotin @('default', 'manual', 'plan', 'auto', 'dontAsk', 'acceptEdits')) { throw "Unsafe permission mode for AGENT_SAFE: $arg" }
             $expectMode = $false
             continue
         }
-        if ($arg -clike '--dangerously-*' -or $arg -cin @('--always-approve', '--yolo', '--force') -or $arg -cmatch '^--(always-approve|yolo|force)=') { throw "$arg conflicts with AGENT_SAFE" }
+        if ($arg -ceq '--') { break }
+        if ($arg -clike '--dangerously-*' -or $arg -cin @('--always-approve', '--yolo', '--force', '--disable-sandbox') -or $arg -cmatch '^--(always-approve|yolo|force|disable-sandbox)=') { throw "$arg conflicts with AGENT_SAFE" }
+        if ($Name -ceq 'kimi' -and ($arg -cin @('--auto', '-y') -or $arg -clike '--auto=*')) { throw "$arg conflicts with AGENT_SAFE" }
         if ($arg -ceq '--permission-mode') { $hasMode = $true; $expectMode = $true; continue }
         if ($arg -clike '--permission-mode=*') {
             $hasMode = $true
             if ($arg.Substring('--permission-mode='.Length) -cnotin @('default', 'manual', 'plan', 'auto', 'dontAsk', 'acceptEdits')) { throw 'Unsafe permission mode for AGENT_SAFE' }
         }
         if ($Name -ceq 'agy' -and ($arg -ceq '--settings' -or $arg -clike '--settings=*' -or $arg -clike '--sandbox=*')) { throw "$arg conflicts with AGENT_SAFE session settings" }
-        if ($Name -ceq 'codex' -and ($arg -cin @('-a', '--ask-for-approval', '-s', '--sandbox') -or $arg -clike '--ask-for-approval=*' -or $arg -clike '--sandbox=*' -or $arg -cmatch 'approval_policy|sandbox_mode')) { throw "$arg conflicts with AGENT_SAFE Codex settings" }
+        if ($Name -ceq 'codex') {
+            if ($arg -cin @('-c', '--config')) { $expectConfig = $true; continue }
+            if ($arg -cin @('-a', '--ask-for-approval', '-s', '--sandbox') -or $arg -clike '--ask-for-approval=*' -or $arg -clike '--sandbox=*' -or ($arg -cmatch '^(-c|--config=).*(approval_policy|sandbox_mode)')) { throw "$arg conflicts with AGENT_SAFE Codex settings" }
+        }
     }
     if ($expectMode) { throw 'Missing permission mode' }
+    if ($expectConfig) { throw 'Missing Codex config value' }
     switch ($Name) {
         'agy' { return @('--settings', '{"toolPermission":"request-review","enableTerminalSandbox":true,"allowNonWorkspaceAccess":false}') }
         { $_ -in @('claude', 'grok') } { if (-not $hasMode) { return @('--permission-mode', 'default') } }

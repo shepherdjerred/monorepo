@@ -246,7 +246,15 @@ if [ "${AGENT_SAFE:-}" = 1 ]; then
   # Explicit Claude/Grok plan and auto modes remain supported for Herdr.
   expect_mode=0
   has_mode=0
+  expect_config=0
   for arg in "$@"; do
+    if [ "$expect_config" = 1 ]; then
+      case "$arg" in
+        *approval_policy*|*sandbox_mode*) echo "agent-exec: $arg conflicts with AGENT_SAFE's Codex settings" >&2; exit 2 ;;
+      esac
+      expect_config=0
+      continue
+    fi
     if [ "$expect_mode" = 1 ]; then
       case "$arg" in
         default|manual|plan|auto|dontAsk|acceptEdits) ;;
@@ -256,7 +264,8 @@ if [ "${AGENT_SAFE:-}" = 1 ]; then
       continue
     fi
     case "$arg" in
-      --dangerously-*|--always-approve|--always-approve=*|--yolo|--yolo=*|--force|--force=*)
+      --) break ;;
+      --dangerously-*|--always-approve|--always-approve=*|--yolo|--yolo=*|--force|--force=*|--disable-sandbox|--disable-sandbox=*)
         echo "agent-exec: $arg conflicts with AGENT_SAFE" >&2; exit 2 ;;
       --permission-mode)
         has_mode=1; expect_mode=1 ;;
@@ -268,14 +277,21 @@ if [ "${AGENT_SAFE:-}" = 1 ]; then
         esac ;;
     esac
     case "$name:$arg" in
+      kimi:--auto|kimi:--auto=*|kimi:-y)
+        echo "agent-exec: $arg conflicts with AGENT_SAFE" >&2; exit 2 ;;
       agy:--settings|agy:--settings=*|agy:--sandbox=*)
         echo "agent-exec: $arg conflicts with AGENT_SAFE's session settings" >&2; exit 2 ;;
-      codex:-a|codex:--ask-for-approval|codex:--ask-for-approval=*|codex:-s|codex:--sandbox|codex:--sandbox=*|codex:*approval_policy*|codex:*sandbox_mode*)
+      codex:-c|codex:--config) expect_config=1 ;;
+      codex:-a|codex:--ask-for-approval|codex:--ask-for-approval=*|codex:-s|codex:--sandbox|codex:--sandbox=*|codex:-c*approval_policy*|codex:-c*sandbox_mode*|codex:--config=*approval_policy*|codex:--config=*sandbox_mode*)
         echo "agent-exec: $arg conflicts with AGENT_SAFE's Codex settings" >&2; exit 2 ;;
     esac
   done
   if [ "$expect_mode" = 1 ]; then
     echo "agent-exec: missing permission mode" >&2
+    exit 2
+  fi
+  if [ "$expect_config" = 1 ]; then
+    echo "agent-exec: missing Codex config value" >&2
     exit 2
   fi
   case "$name" in

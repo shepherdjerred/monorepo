@@ -162,6 +162,61 @@ describe("agent preference modify scripts", () => {
     });
   });
 
+  test("TOML updates quoted keys in spaced and quoted headers without losing siblings", async () => {
+    const input = `telemetry = false\n[ "ui" ]\n"theme" = "AUTO"\nextra = "keep"\n[ keys ]\n'vim' = "all"\n`;
+    const result = await runModify("toml", tomlPolicy, input);
+    expect(result.status, result.error).toBe(0);
+    expect(Bun.TOML.parse(result.output)).toEqual({
+      telemetry: false,
+      ui: { theme: "auto", extra: "keep" },
+      keys: { vim: "all" },
+    });
+    const again = await runModify("toml", tomlPolicy, result.output);
+    expect(again.status, again.error).toBe(0);
+    expect(again.output).toBe(result.output);
+  });
+
+  test("TOML replaces a whole managed multiline array and preserves unrelated keys", async () => {
+    const policy = {
+      topLevel: {},
+      sections: { tui: { status_line: '["new", "line"]' } },
+      remove: [],
+    };
+    const input = `[tui]\n"status_line" = [\n  "old", # retained input\n  "line",\n]\nother = "keep"\n`;
+    const result = await runModify("toml", policy, input);
+    expect(result.status, result.error).toBe(0);
+    expect(Bun.TOML.parse(result.output)).toEqual({
+      tui: { status_line: ["new", "line"], other: "keep" },
+    });
+    const again = await runModify("toml", policy, result.output);
+    expect(again.output).toBe(result.output);
+  });
+
+  test("TOML recognizes a multiline delimiter after an even number of backslashes", async () => {
+    const input =
+      'prompt = """text\\\\"""\n[ui]\ntheme = "dark"\nextra = "keep"\n';
+    const result = await runModify("toml", tomlPolicy, input);
+    expect(result.status, result.error).toBe(0);
+    expect(Bun.TOML.parse(result.output)).toMatchObject({
+      ui: { theme: "auto", extra: "keep" },
+    });
+  });
+  test.skipIf(windows)(
+    "TOML updates inline tables without changing nested siblings",
+    async () => {
+      const input = `telemetry = false\nui = { theme = "dark", extra = { items = ["a,b", "c"] }, vim_mode = true }\n`;
+      const result = await runModify("toml", tomlPolicy, input);
+      expect(result.status, result.error).toBe(0);
+      expect(Bun.TOML.parse(result.output)).toEqual({
+        telemetry: false,
+        ui: { theme: "auto", extra: { items: ["a,b", "c"] } },
+        keys: { vim: "all" },
+      });
+      const again = await runModify("toml", tomlPolicy, result.output);
+      expect(again.status, again.error).toBe(0);
+      expect(again.output).toBe(result.output);
+    },
+  );
   test("TOML rejects corruption instead of modifying an invalid config", async () => {
     const result = await runModify("toml", tomlPolicy, "not valid toml\n");
     expect(result.status).not.toBe(0);
