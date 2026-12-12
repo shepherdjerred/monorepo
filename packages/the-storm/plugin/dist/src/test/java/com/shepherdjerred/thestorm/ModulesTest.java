@@ -41,6 +41,7 @@ final class ModulesTest {
           "qol",
           "quests",
           "reset",
+          "returning",
           "rwf",
           "rwfbots",
           "safety",
@@ -85,7 +86,7 @@ final class ModulesTest {
     var config = ConfigFiles.load(SHIPPED_CONFIG, PluginConfig.class);
     var registered = ModuleRegistry.ids(Modules.all());
 
-    assertThat(registered).hasSize(35);
+    assertThat(registered).hasSize(36);
     assertThat(config.modules().keySet()).containsExactlyInAnyOrderElementsOf(registered);
     assertThat(
             config.modules().entrySet().stream()

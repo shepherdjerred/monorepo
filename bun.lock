@@ -2965,6 +2965,7 @@
         "@typescript/native": "npm:typescript@7.0.2",
         "minecraft-data": "3.119.0",
         "mineflayer": "4.39.0",
+        "prismarine-nbt": "2.8.0",
         "typescript": "^6.0.3",
         "vec3": "^0.1.7",
         "vitest": "5.1.2",

@@ -113,6 +113,7 @@ val modules =
         "titles",
         "stats",
         "settings",
+        "returning",
     )
 
 include("core", "architecture", "dist")
