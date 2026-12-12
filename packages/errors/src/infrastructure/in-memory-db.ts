@@ -54,6 +54,7 @@ export function createInMemoryErrorsRepository(
 ): ErrorsRepository {
   const urls = resolveUrlConfig(options);
   const isHealthy = options?.healthy ?? (() => true);
+  let quarantinedProjectIds = new Set<number>();
   const store: InMemoryStore = {
     urls,
     projects: new Map(),
@@ -70,10 +71,19 @@ export function createInMemoryErrorsRepository(
     ping: () => Promise.resolve(isHealthy()),
     close: () => Promise.resolve(),
 
-    seedCanonicalProjects: (seeds = CANONICAL_PROJECTS) =>
-      Promise.resolve(seedInMemoryCanonicalProjects(store, seeds)),
+    seedCanonicalProjects: (seeds = CANONICAL_PROJECTS) => {
+      const result = seedInMemoryCanonicalProjects(store, seeds);
+      quarantinedProjectIds = new Set(result.conflicts.map((seed) => seed.id));
+      options?.onCanonicalProjectConflicts?.(result.conflicts);
+      return Promise.resolve(result.inserted);
+    },
 
-    ingestEvent: (input) => Promise.resolve(ingestInMemoryEvent(store, input)),
+    ingestEvent: (input) =>
+      Promise.resolve(
+        quarantinedProjectIds.has(input.projectId)
+          ? { status: "unauthorized" }
+          : ingestInMemoryEvent(store, input),
+      ),
 
     getOverview: (viewer) => {
       const now = urls.now();
@@ -137,6 +147,7 @@ export function createInMemoryErrorsRepository(
     },
 
     getProjectAuth: (projectId) => {
+      if (quarantinedProjectIds.has(projectId)) return Promise.resolve(null);
       const project = store.projects.get(projectId);
       if (project === undefined) {
         return Promise.resolve(null);

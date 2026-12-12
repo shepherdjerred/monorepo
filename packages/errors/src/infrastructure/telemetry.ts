@@ -49,6 +49,7 @@ export type ErrorsMetrics = {
   readonly metricsSnapshotRefreshErrorsTotal: Counter;
   readonly metricsSnapshotStale: Gauge;
   readonly outboxPending: Gauge;
+  readonly canonicalProjectConflicts: Gauge;
   readonly refreshFromSnapshot: (snapshot: MetricsSnapshot) => void;
 };
 
@@ -103,8 +104,14 @@ export function createErrorsMetrics(
     help: "Number of unsent notification outbox messages",
     registers: [register],
   });
+  const canonicalProjectConflicts = new Gauge({
+    name: "errors_canonical_project_conflicts",
+    help: "Canonical project IDs quarantined because their stored identity conflicts",
+    registers: [register],
+  });
 
   outboxPending.set(0);
+  canonicalProjectConflicts.set(0);
   metricsSnapshotStale.set(0);
 
   return {
@@ -116,6 +123,7 @@ export function createErrorsMetrics(
     metricsSnapshotRefreshErrorsTotal,
     metricsSnapshotStale,
     outboxPending,
+    canonicalProjectConflicts,
     refreshFromSnapshot: (snapshot) => {
       bugsinkIssuesUnresolved.reset();
       bugsinkProjectDigestedEvents.reset();

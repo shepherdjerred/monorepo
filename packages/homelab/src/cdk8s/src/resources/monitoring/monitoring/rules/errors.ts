@@ -8,6 +8,19 @@ export function getErrorsRuleGroups(): PrometheusRuleSpecGroups[] {
       name: "errors-health",
       rules: [
         {
+          alert: "ErrorsCanonicalProjectConflict",
+          annotations: {
+            summary: "Errors canonical project identities conflict",
+            description:
+              "One or more Errors project IDs are quarantined to prevent misrouted events. Check errors_canonical_projects_quarantined in the Errors logs and reconcile the conflicting identity before restarting Errors.",
+          },
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            "errors_canonical_project_conflicts > 0",
+          ),
+          for: "1m",
+          labels: { severity: "critical" },
+        },
+        {
           alert: "ErrorsDown",
           annotations: {
             summary: "Errors service is down",
