@@ -75,7 +75,7 @@ final class Mannequins {
 
   /** Applies everything the definition says about the entity itself. */
   void dress(Mannequin mannequin, NpcDefinition npc) {
-    mannequin.customName(Component.text(npc.name(), NamedTextColor.WHITE));
+    mannequin.customName(Component.text(npc.nameplateName(), NamedTextColor.WHITE));
     mannequin.setCustomNameVisible(true);
     mannequin.setDescription(Component.empty());
     mannequin.setImmovable(true);

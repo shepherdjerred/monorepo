@@ -8,8 +8,8 @@ import java.util.Set;
  * One NPC, as validated from content.
  *
  * @param id the stable content id
- * @param name the name above its head; Bedrock shows only this, so it carries the key information
- * @param description the line under the name on Java
+ * @param name the authored name, optionally followed by a title after a middle dot
+ * @param description the NPC's description in the content
  * @param skin its look
  * @param home where it spawns and returns to
  * @param pose the pose it holds while standing still
@@ -36,6 +36,12 @@ public record NpcDefinition(
     roles = Set.copyOf(roles);
   }
 
+  /** The name shown above the NPC on Java and Bedrock. */
+  public String nameplateName() {
+    var titleStart = name.indexOf(" · ");
+    return titleStart < 0 ? name : name.substring(0, titleStart);
+  }
+
   /**
    * A fingerprint of everything applied to the entity itself (name, description, skin, pose, mount
    * and guard equipment), so a changed definition can be told from an unchanged one after a
@@ -45,7 +51,7 @@ public record NpcDefinition(
     var canonical =
         String.join(
             "\u0000",
-            name,
+            nameplateName(),
             description,
             skin.describe(),
             pose.id(),

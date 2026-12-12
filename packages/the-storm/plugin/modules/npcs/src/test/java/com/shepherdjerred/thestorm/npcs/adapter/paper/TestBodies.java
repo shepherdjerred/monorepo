@@ -93,8 +93,9 @@ final class TestBodies implements NpcBodies {
   }
 
   @Override
-  public void dress(LivingEntity entity, NpcDefinition definition) {
+  public LivingEntity dress(LivingEntity entity, NpcDefinition definition) {
     mannequins.dress((Mannequin) entity, definition);
+    return entity;
   }
 
   @Override
