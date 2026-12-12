@@ -366,7 +366,8 @@ public final class MilestoneCatalog {
             1000,
             CelebrationTier.SERVER,
             new RewardPayout(
-                20L, List.of(RewardItem.material("experience_bottle", 8), RewardItem.discoveryBook()))),
+                20L,
+                List.of(RewardItem.material("experience_bottle", 8), RewardItem.discoveryBook()))),
         powerEntry(
             2500,
             CelebrationTier.SERVER,
