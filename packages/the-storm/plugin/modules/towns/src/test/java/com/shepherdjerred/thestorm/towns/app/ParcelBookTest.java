@@ -58,7 +58,7 @@ final class ParcelBookTest {
     assertThat(mapOne.stream().filter(parcel -> parcel.kind() != ParcelKind.RENTAL_SHOP))
         .hasSize(31);
     assertThat(mapOne.stream().filter(parcel -> parcel.kind() == ParcelKind.RENTAL_SHOP))
-        .hasSize(6)
+        .hasSize(12)
         .allSatisfy(parcel -> {
           assertThat(parcel.id()).startsWith("north-market-");
           assertThat(parcel.buildableArea()).isEqualTo(110);
