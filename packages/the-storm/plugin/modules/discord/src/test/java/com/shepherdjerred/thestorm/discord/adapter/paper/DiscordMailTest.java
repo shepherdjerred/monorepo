@@ -67,6 +67,12 @@ final class DiscordMailTest {
           }
 
           @Override
+          public CompletableFuture<Result<Delivery, String>> sendMany(
+              List<Letter> letters, Limits limits) {
+            throw new UnsupportedOperationException();
+          }
+
+          @Override
           public CompletableFuture<List<Letter>> inbox(UUID recipient) {
             throw new UnsupportedOperationException();
           }
@@ -94,6 +100,11 @@ final class DiscordMailTest {
             return attempt.text().contains("rude")
                 ? Result.err("That letter breaks the chat rules.")
                 : Result.ok(attempt.text());
+          }
+
+          @Override
+          public Result<BatchVerdict, String> letterToMany(BatchAttempt attempt) {
+            throw new UnsupportedOperationException();
           }
 
           @Override

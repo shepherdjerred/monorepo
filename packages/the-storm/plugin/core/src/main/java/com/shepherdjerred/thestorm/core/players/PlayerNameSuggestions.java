@@ -21,14 +21,14 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 /**
- * Player-name completion that lists the viewer's online friends first, then everyone else online,
- * then (when the command accepts offline recipients) their offline friends. Every online player is
+ * Player-name completion that lists the viewer's online friends first, then their offline friends
+ * (when the command accepts offline recipients), then everyone else online. Every online player is
  * filtered through {@link PlayerVisibility#visibleTo}, so vanished staff are never suggested to
  * players who cannot see them; a hidden friend is suggested only as an offline friend, exactly as
  * if they had logged out. The viewer is never suggested. Main thread only.
  *
- * <p>Brigadier sorts suggestions alphabetically when a builder builds them; {@link #suggest}
- * returns them in this order instead, and the client keeps it.
+ * <p>Brigadier sorts suggestions alphabetically when a builder builds them; {@link #suggest} sends
+ * them in this order instead. Clients may re-sort them.
  */
 public final class PlayerNameSuggestions {
 
@@ -36,7 +36,7 @@ public final class PlayerNameSuggestions {
   public enum Scope {
     /** Players who are online and visible to the viewer. */
     ONLINE,
-    /** As {@link #ONLINE}, followed by the viewer's friends who are offline (or hidden). */
+    /** Also include friends who are offline (or hidden) before other online players. */
     ONLINE_AND_OFFLINE_FRIENDS
   }
 
@@ -45,14 +45,22 @@ public final class PlayerNameSuggestions {
 
   private final Server server;
   private final Optional<Friends> friends;
+  private final Optional<PlayerDirectory> directory;
 
   /**
    * @param friends the friends port, or empty when the friends module is off (completion then lists
    *     visible online players only)
    */
   public PlayerNameSuggestions(Server server, Optional<Friends> friends) {
+    this(server, friends, Optional.empty());
+  }
+
+  /** Verifies offline friend names against the same directory used to address letters. */
+  public PlayerNameSuggestions(
+      Server server, Optional<Friends> friends, Optional<PlayerDirectory> directory) {
     this.server = server;
     this.friends = friends;
+    this.directory = directory;
   }
 
   /** The names {@code viewer} may complete, in display order, that start with {@code prefix}. */
@@ -65,15 +73,32 @@ public final class PlayerNameSuggestions {
       CommandSender viewer, SuggestionsBuilder builder, Scope scope) {
     var range = StringRange.between(builder.getStart(), builder.getInput().length());
     var suggestions = new ArrayList<Suggestion>();
-    for (var candidate : candidates(viewer, builder.getRemaining(), scope)) {
-      suggestions.add(
-          switch (candidate.kind()) {
-            case ONLINE_FRIEND -> new Suggestion(range, candidate.name(), FRIEND);
-            case ONLINE -> new Suggestion(range, candidate.name());
-            case OFFLINE_FRIEND -> new Suggestion(range, candidate.name(), OFFLINE_FRIEND);
-          });
-    }
-    return CompletableFuture.completedFuture(new Suggestions(range, suggestions));
+    var candidates = candidates(viewer, builder.getRemaining(), scope);
+    var checked = candidates.stream().map(this::resolvesToFriend).toList();
+    return CompletableFuture.allOf(checked.toArray(CompletableFuture[]::new))
+        .thenApply(ignored -> {
+          for (var i = 0; i < candidates.size(); i++) {
+            var candidate = candidates.get(i);
+            if (!checked.get(i).join()) continue;
+            suggestions.add(
+                switch (candidate.kind()) {
+                  case ONLINE_FRIEND -> new Suggestion(range, candidate.name(), FRIEND);
+                  case ONLINE -> new Suggestion(range, candidate.name());
+                  case OFFLINE_FRIEND -> new Suggestion(range, candidate.name(), OFFLINE_FRIEND);
+                });
+          }
+          return new Suggestions(range, suggestions);
+        });
+  }
+
+  private CompletableFuture<Boolean> resolvesToFriend(Candidate candidate) {
+    if (candidate.kind() != Kind.OFFLINE_FRIEND || directory.isEmpty())
+      return CompletableFuture.completedFuture(true);
+    return directory
+        .orElseThrow()
+        .byName(candidate.name())
+        .thenApply(player ->
+            player.map(KnownPlayer::uuid).filter(candidate.id().orElseThrow()::equals).isPresent());
   }
 
   /** A Brigadier provider over {@link #suggest} for the command's sender. */
@@ -87,7 +112,7 @@ public final class PlayerNameSuggestions {
     OFFLINE_FRIEND
   }
 
-  private record Candidate(String name, Kind kind) {}
+  private record Candidate(String name, Kind kind, Optional<UUID> id) {}
 
   private List<Candidate> candidates(CommandSender viewer, String prefix, Scope scope) {
     var typed = prefix.toLowerCase(Locale.ROOT);
@@ -106,10 +131,10 @@ public final class PlayerNameSuggestions {
     }
     var result = new ArrayList<Candidate>();
     add(result, onlineFriends, Kind.ONLINE_FRIEND);
-    add(result, others, Kind.ONLINE);
     if (scope == Scope.ONLINE_AND_OFFLINE_FRIENDS) {
-      add(result, offlineFriends(friendIds, shown, typed), Kind.OFFLINE_FRIEND);
+      result.addAll(offlineFriends(friendIds, shown, typed));
     }
+    add(result, others, Kind.ONLINE);
     return result;
   }
 
@@ -130,22 +155,25 @@ public final class PlayerNameSuggestions {
     return name.toLowerCase(Locale.ROOT).startsWith(typedLowerCase);
   }
 
-  private List<String> offlineFriends(Set<UUID> friendIds, Set<UUID> shown, String typed) {
-    var names = new ArrayList<String>();
+  private List<Candidate> offlineFriends(Set<UUID> friendIds, Set<UUID> shown, String typed) {
+    var names = new ArrayList<Candidate>();
     for (var friend : friendIds) {
       if (!shown.contains(friend)) {
         friends
             .flatMap(port -> port.knownName(friend))
             .filter(name -> startsWith(name, typed))
-            .ifPresent(names::add);
+            .ifPresent(
+                name -> names.add(new Candidate(name, Kind.OFFLINE_FRIEND, Optional.of(friend))));
       }
     }
-    return names;
+    return names.stream()
+        .sorted(Comparator.comparing(candidate -> candidate.name().toLowerCase(Locale.ROOT)))
+        .toList();
   }
 
   private static void add(List<Candidate> into, List<String> names, Kind kind) {
     names.stream()
         .sorted(Comparator.comparing((String name) -> name.toLowerCase(Locale.ROOT)))
-        .forEach(name -> into.add(new Candidate(name, kind)));
+        .forEach(name -> into.add(new Candidate(name, kind, Optional.empty())));
   }
 }

@@ -7,10 +7,12 @@ import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.mail.adapter.db.generated.tables.records.MailLettersRecord;
 import com.shepherdjerred.thestorm.mail.app.Letters;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import org.jooq.DSLContext;
 
 /** Capacity and sender throttle checks share the insertion's writer transaction. */
 public final class JooqLetters implements Letters {
@@ -28,36 +30,79 @@ public final class JooqLetters implements Letters {
     if (letter.sender().equals(letter.recipient()))
       return CompletableFuture.completedFuture(Result.err("You cannot mail yourself."));
     return database.write(dsl -> {
-      var last =
-          dsl.select(MAIL_LETTERS.SENT_AT)
-              .from(MAIL_LETTERS)
-              .where(MAIL_LETTERS.SENDER.eq(letter.sender().toString()))
-              .orderBy(MAIL_LETTERS.SENT_AT.desc())
-              .limit(1)
-              .fetchOne(MAIL_LETTERS.SENT_AT);
-      if (last != null
-          && letter
-              .sentAt()
-              .isBefore(Instant.ofEpochMilli(last).plusSeconds(limits.intervalSeconds())))
-        return Result.err("Wait " + limits.intervalSeconds() + " seconds between letters.");
-      if (dsl.fetchCount(
-              MAIL_LETTERS,
-              MAIL_LETTERS
-                  .RECIPIENT
-                  .eq(letter.recipient().toString())
-                  .and(MAIL_LETTERS.DELETED.eq(0)))
-          >= limits.inboxLimit()) return Result.err("That mailbox is full.");
-      dsl.insertInto(MAIL_LETTERS)
-          .set(MAIL_LETTERS.ID, letter.id().toString())
-          .set(MAIL_LETTERS.SENDER, letter.sender().toString())
-          .set(MAIL_LETTERS.SENDER_NAME, letter.senderName())
-          .set(MAIL_LETTERS.RECIPIENT, letter.recipient().toString())
-          .set(MAIL_LETTERS.TEXT, letter.text())
-          .set(MAIL_LETTERS.SENT_AT, letter.sentAt().toEpochMilli())
-          .set(MAIL_LETTERS.DELETED, 0)
-          .execute();
+      var tooSoon = intervalError(dsl, letter, limits);
+      if (tooSoon.isPresent()) return Result.err(tooSoon.orElseThrow());
+      if (full(dsl, letter.recipient(), limits)) return Result.err("That mailbox is full.");
+      insert(dsl, letter);
       return Result.ok(letter.id());
     });
+  }
+
+  @Override
+  public CompletableFuture<Result<Delivery, String>> sendMany(List<Letter> letters, Limits limits) {
+    var first = letters.getFirst();
+    if (letters.stream()
+        .anyMatch(letter ->
+            !letter.sender().equals(first.sender())
+                || letter.sender().equals(letter.recipient())
+                || !letter.text().equals(first.text())))
+      throw new IllegalArgumentException("a batch is one text from one sender to other players");
+    if (letters.stream().map(Letter::recipient).distinct().count() != letters.size())
+      throw new IllegalArgumentException("a batch has one letter per recipient");
+    if (first.text().isBlank()
+        || first.text().codePointCount(0, first.text().length()) > limits.maxLength())
+      return CompletableFuture.completedFuture(Result.err("The letter is empty or too long."));
+    return database.write(dsl -> {
+      var tooSoon = intervalError(dsl, first, limits);
+      if (tooSoon.isPresent()) return Result.err(tooSoon.orElseThrow());
+      var delivered = new ArrayList<UUID>();
+      var mailboxFull = new ArrayList<UUID>();
+      for (var letter : letters) {
+        if (full(dsl, letter.recipient(), limits)) {
+          mailboxFull.add(letter.recipient());
+        } else {
+          insert(dsl, letter);
+          delivered.add(letter.recipient());
+        }
+      }
+      return Result.ok(new Delivery(delivered, mailboxFull));
+    });
+  }
+
+  /** The refusal when the sender wrote within the interval; empty when they may send. */
+  private static Optional<String> intervalError(DSLContext dsl, Letter letter, Limits limits) {
+    var last =
+        dsl.select(MAIL_LETTERS.SENT_AT)
+            .from(MAIL_LETTERS)
+            .where(MAIL_LETTERS.SENDER.eq(letter.sender().toString()))
+            .orderBy(MAIL_LETTERS.SENT_AT.desc())
+            .limit(1)
+            .fetchOne(MAIL_LETTERS.SENT_AT);
+    return last != null
+            && letter
+                .sentAt()
+                .isBefore(Instant.ofEpochMilli(last).plusSeconds(limits.intervalSeconds()))
+        ? Optional.of("Wait " + limits.intervalSeconds() + " seconds between letters.")
+        : Optional.empty();
+  }
+
+  private static boolean full(DSLContext dsl, UUID recipient, Limits limits) {
+    return dsl.fetchCount(
+            MAIL_LETTERS,
+            MAIL_LETTERS.RECIPIENT.eq(recipient.toString()).and(MAIL_LETTERS.DELETED.eq(0)))
+        >= limits.inboxLimit();
+  }
+
+  private static void insert(DSLContext dsl, Letter letter) {
+    dsl.insertInto(MAIL_LETTERS)
+        .set(MAIL_LETTERS.ID, letter.id().toString())
+        .set(MAIL_LETTERS.SENDER, letter.sender().toString())
+        .set(MAIL_LETTERS.SENDER_NAME, letter.senderName())
+        .set(MAIL_LETTERS.RECIPIENT, letter.recipient().toString())
+        .set(MAIL_LETTERS.TEXT, letter.text())
+        .set(MAIL_LETTERS.SENT_AT, letter.sentAt().toEpochMilli())
+        .set(MAIL_LETTERS.DELETED, 0)
+        .execute();
   }
 
   @Override

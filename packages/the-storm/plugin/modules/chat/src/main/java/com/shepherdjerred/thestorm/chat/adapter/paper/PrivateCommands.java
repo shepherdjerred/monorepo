@@ -11,12 +11,13 @@ import com.shepherdjerred.thestorm.chat.domain.ChatDenial;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.players.HostPresence;
 import com.shepherdjerred.thestorm.core.players.PlayerHandles;
+import com.shepherdjerred.thestorm.core.players.PlayerNameSuggestions;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.safety.ContentPublication;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.List;
-import java.util.Locale;
+import java.util.Optional;
 import org.bukkit.Server;
 import org.bukkit.entity.Player;
 
@@ -37,17 +38,24 @@ public final class PrivateCommands {
   private final PaperChatOutput output;
   private final Server server;
   private final HostPresence hostPresence;
+  private final RecipientSuggestions recipients;
 
   public PrivateCommands(ChatService service, PaperChatOutput output, Server server) {
-    this(service, output, server, new HostPresence());
+    this(
+        service,
+        output,
+        server,
+        new RecipientSuggestions(
+            server, new HostPresence(), new PlayerNameSuggestions(server, Optional.empty())));
   }
 
   public PrivateCommands(
-      ChatService service, PaperChatOutput output, Server server, HostPresence hostPresence) {
+      ChatService service, PaperChatOutput output, Server server, RecipientSuggestions recipients) {
     this.service = service;
     this.output = output;
     this.server = server;
-    this.hostPresence = hostPresence;
+    this.hostPresence = recipients.hosts();
+    this.recipients = recipients;
   }
 
   /** Registers {@code /msg}, its other labels, and {@code /r}. */
@@ -62,20 +70,8 @@ public final class PrivateCommands {
         .requires(source -> service.ready() && source.getSender() instanceof Player)
         .then(
             Commands.argument(PLAYER, StringArgumentType.word())
-                .suggests((context, builder) -> {
-                  var prefix = builder.getRemaining().toLowerCase(Locale.ROOT);
-                  for (var player : server.getOnlinePlayers()) {
-                    if (player.getName().toLowerCase(Locale.ROOT).startsWith(prefix)) {
-                      builder.suggest(player.getName());
-                    }
-                  }
-                  hostPresence
-                      .active()
-                      .filter(host -> server.getPlayer(host.uuid()) == null)
-                      .filter(host -> host.name().toLowerCase(Locale.ROOT).startsWith(prefix))
-                      .ifPresent(host -> builder.suggest(host.name()));
-                  return builder.buildFuture();
-                })
+                .suggests((context, builder) ->
+                    recipients.suggest(context.getSource().getSender(), builder))
                 .then(
                     Commands.argument(MESSAGE, StringArgumentType.greedyString())
                         .executes(context -> {

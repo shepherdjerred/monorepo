@@ -80,6 +80,142 @@ final class ChatServiceTest {
     assertThat(service.letter(attempt).isOk()).isFalse();
   }
 
+  private static final java.util.UUID DAVE =
+      java.util.UUID.fromString("00000000-0000-0000-0000-00000000000d");
+
+  private static MessagingPolicy.BatchAttempt batch(
+      String text, MessagingPolicy.Addressee... addressees) {
+    return new MessagingPolicy.BatchAttempt(
+        new MessagingPolicy.Author(ALICE, "Alice", false, false), text, 2000, List.of(addressees));
+  }
+
+  private static MessagingPolicy.Addressee addressee(java.util.UUID id) {
+    return new MessagingPolicy.Addressee(id, true);
+  }
+
+  private static MessagingPolicy.BatchVerdict verdict(
+      Result<MessagingPolicy.BatchVerdict, String> result) {
+    return switch (result) {
+      case Result.Ok<MessagingPolicy.BatchVerdict, String>(var verdict) -> verdict;
+      case Result.Err<MessagingPolicy.BatchVerdict, String>(var error) ->
+          throw new AssertionError("expected a verdict but got: " + error);
+    };
+  }
+
+  private static String refusal(Result<MessagingPolicy.BatchVerdict, String> result) {
+    return switch (result) {
+      case Result.Ok<MessagingPolicy.BatchVerdict, String>(var verdict) ->
+          throw new AssertionError("expected a refusal but got: " + verdict);
+      case Result.Err<MessagingPolicy.BatchVerdict, String>(var error) -> error;
+    };
+  }
+
+  @Test
+  void aBatchChecksIgnoresAndPreferencesPerRecipientAndTheSenderRulesOnce() {
+    service.load().join();
+    service.ignore(BOB, new ChatProfile.IgnoreTarget(ALICE, "Alice", false));
+    service.storedIdentities(id ->
+        id.equals(DAVE)
+            ? com.shepherdjerred.thestorm.chat.domain.Identity.fresh().toggleMessages()
+            : com.shepherdjerred.thestorm.chat.domain.Identity.fresh());
+    var text = "hello everyone";
+
+    var first =
+        verdict(
+            service.letterToMany(
+                batch(text, addressee(BOB), addressee(CAROL), addressee(DAVE), addressee(ALICE))));
+
+    assertThat(first.text()).isEqualTo(text);
+    assertThat(first.deliverable()).containsExactly(CAROL);
+    assertThat(first.refused()).containsExactly(BOB, DAVE);
+    // One acceptance records one repeat window for the sender, however many recipients there are.
+    assertThat(refusal(service.letterToMany(batch(text, addressee(CAROL)))))
+        .contains("before repeating that letter");
+  }
+
+  @Test
+  void aBatchToSeveralRecipientsIsNotRejectedAsARepeatOfItself() {
+    service.load().join();
+    var verdict =
+        verdict(service.letterToMany(batch("same text", addressee(BOB), addressee(CAROL))));
+
+    assertThat(verdict.deliverable()).containsExactly(BOB, CAROL);
+    assertThat(verdict.refused()).isEmpty();
+  }
+
+  @Test
+  void aBatchIsStoppedOnceByMuteBlankAndLengthRules() {
+    service.load().join();
+    assertThat(refusal(service.letterToMany(batch("   ", addressee(BOB), addressee(CAROL)))))
+        .isEqualTo("Write some text for your letter.");
+    assertThat(
+            refusal(
+                service.letterToMany(
+                    new MessagingPolicy.BatchAttempt(
+                        new MessagingPolicy.Author(ALICE, "Alice", false, false),
+                        "😀".repeat(11),
+                        10,
+                        List.of(addressee(BOB))))))
+        .isEqualTo("Your letter is longer than 10 characters.");
+    service.mute(ALICE, Duration.ofMinutes(5), "spam", "Carol");
+    assertThat(refusal(service.letterToMany(batch("hi", addressee(BOB), addressee(CAROL)))))
+        .contains("You are muted");
+  }
+
+  @Test
+  void pendingSingleLetterCompletionCannotOverwriteANewerBatchAcceptance() {
+    service.load().join();
+    var completion = new java.util.concurrent.CompletableFuture<Void>();
+    assertThat(
+            service
+                .letter(
+                    new MessagingPolicy.Attempt(
+                        ALICE,
+                        "Alice",
+                        false,
+                        false,
+                        BOB,
+                        "single A",
+                        new MessagingPolicy.LetterPolicy(2000, true)))
+                .isOk())
+        .isTrue();
+    var notified = completion.thenRun(() -> service.letterDelivered(ALICE, "single A"));
+    verdict(service.letterToMany(batch("batch B", addressee(CAROL))));
+    completion.complete(null);
+    notified.join();
+    assertThat(refusal(service.letterToMany(batch("batch B", addressee(CAROL)))))
+        .contains("before repeating");
+  }
+
+  @Test
+  void anUndeliverableBatchStillValidatesItsAuthorWithoutRecordingText() {
+    service.load().join();
+    service.ignore(BOB, new ChatProfile.IgnoreTarget(ALICE, "Alice", false));
+    assertThat(refusal(service.letterToMany(batch("   ", addressee(BOB)))))
+        .contains("Write some text");
+    service.mute(ALICE, Duration.ofMinutes(5), "spam", "Carol");
+    assertThat(refusal(service.letterToMany(batch("hello", addressee(BOB)))))
+        .contains("You are muted");
+    service.unmute(ALICE);
+    verdict(service.letterToMany(batch("hello", addressee(CAROL))));
+    assertThat(refusal(service.letterToMany(batch("hello", addressee(BOB)))))
+        .contains("before repeating");
+  }
+
+  @Test
+  void aBatchNobodyCanReceiveDoesNotSpendTheSendersRepeatWindow() {
+    service.load().join();
+    service.ignore(BOB, new ChatProfile.IgnoreTarget(ALICE, "Alice", false));
+
+    var nobody = verdict(service.letterToMany(batch("anyone there", addressee(BOB))));
+    assertThat(nobody.deliverable()).isEmpty();
+    assertThat(nobody.refused()).containsExactly(BOB);
+
+    service.unignore(BOB, ALICE);
+    assertThat(verdict(service.letterToMany(batch("anyone there", addressee(BOB)))).deliverable())
+        .containsExactly(BOB);
+  }
+
   @Test
   void offlineMailPreferenceIsAppliedOnlyWhenIdentityRolloutIsEnabled() {
     service.load().join();

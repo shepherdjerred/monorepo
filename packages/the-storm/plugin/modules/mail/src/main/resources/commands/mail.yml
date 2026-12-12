@@ -11,6 +11,8 @@ commands:
         does: "Open your inbox and reward deliveries."
       - syntax: "/mail send <player> <text>"
         does: "Send a letter, even to an offline player."
+      - syntax: "/mail friends <text>"
+        does: "Send the same letter to all of your friends."
       - syntax: "/mail read <id>"
         does: "Read a letter."
       - syntax: "/mail reply <id> <text>"

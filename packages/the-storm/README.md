@@ -738,10 +738,10 @@ Other modules read core's `Friends` port (`core.players.Friends`) with
 `services().find(Friends.class)`: the module can be switched off, and then no
 friend-based access applies. Friendship is evaluated when a check runs, never
 copied into another module's stored roles, and never grants management powers.
-`core.players.PlayerNameSuggestions` completes player names with online friends
-first, then other visible online players, then (for commands that accept
-offline players) offline friends, filtering everyone through
-`PlayerVisibility.visibleTo`.
+`core.players.PlayerNameSuggestions` sends player names with online friends
+first, then offline friends when the command accepts them, then other visible
+online players. Online players are filtered through `PlayerVisibility.visibleTo`.
+Clients may re-sort the suggestions.
 
 ## Player settings
 

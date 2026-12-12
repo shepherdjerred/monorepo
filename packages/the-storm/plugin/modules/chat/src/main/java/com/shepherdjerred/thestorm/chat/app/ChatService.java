@@ -119,8 +119,47 @@ public final class ChatService {
             && !storedIdentities.apply(attempt.recipient()).messages())
         || profile(attempt.recipient()).ignores(attempt.sender()))
       return Result.err("That player cannot receive this letter.");
-    var sender =
-        new Speaker(attempt.sender(), attempt.realName(), attempt.staff(), attempt.bypass());
+    return accept(
+        new Speaker(attempt.sender(), attempt.realName(), attempt.staff(), attempt.bypass()),
+        attempt.text());
+  }
+
+  /**
+   * Checks a letter to several players: the mute, blank and repeat rules run once for the author
+   * and the text, while ignores and identity preferences are checked for each addressee. Nothing is
+   * recorded as the author's last message unless somebody can receive the letter.
+   */
+  public Result<MessagingPolicy.BatchVerdict, String> letterToMany(
+      MessagingPolicy.BatchAttempt attempt) {
+    if (!ready) return Result.err("Chat state is loading.");
+    var author = attempt.author();
+    if (attempt.text().codePointCount(0, attempt.text().length()) > attempt.maxLength())
+      return Result.err("Your letter is longer than " + attempt.maxLength() + " characters.");
+    var deliverable = new java.util.ArrayList<UUID>();
+    var refused = new java.util.ArrayList<UUID>();
+    for (var addressee : attempt.addressees()) {
+      if (addressee.id().equals(author.id())) continue;
+      (canReceive(author.id(), addressee) ? deliverable : refused).add(addressee.id());
+    }
+    var speaker = new Speaker(author.id(), author.realName(), author.staff(), author.bypass());
+    return switch (accept(speaker, attempt.text(), !deliverable.isEmpty())) {
+      case Result.Err<String, String>(var error) -> Result.err(error);
+      case Result.Ok<String, String>(var text) ->
+          Result.ok(new MessagingPolicy.BatchVerdict(text, deliverable, refused));
+    };
+  }
+
+  private boolean canReceive(UUID sender, MessagingPolicy.Addressee addressee) {
+    return !(addressee.identityEnabled() && !storedIdentities.apply(addressee.id()).messages())
+        && !profile(addressee.id()).ignores(sender);
+  }
+
+  /** Runs the sender's mute, blank and repeat rules once and, when they pass, records the text. */
+  private Result<String, String> accept(Speaker sender, String text) {
+    return accept(sender, text, true);
+  }
+
+  private Result<String, String> accept(Speaker sender, String text, boolean record) {
     var rules =
         new MessageValidator(
             List.of(
@@ -136,12 +175,11 @@ public final class ChatService {
         (id, previous) -> {
           var checked =
               rules.validate(
-                  new ChatAttempt(sender, attempt.text(), now),
-                  new ChatFacts(mutes.get(id), previous));
+                  new ChatAttempt(sender, text, now), new ChatFacts(mutes.get(id), previous));
           return switch (checked) {
             case Result.Ok<AcceptedMessage, List<ChatDenial>>(var accepted) -> {
               outcome.set(Result.ok(accepted.text()));
-              yield RecentMessage.of(accepted.text(), now);
+              yield record ? RecentMessage.of(accepted.text(), now) : previous;
             }
             case Result.Err<AcceptedMessage, List<ChatDenial>>(var denials) -> {
               outcome.set(Result.err(letterDenial(denials.getFirst())));
@@ -167,7 +205,11 @@ public final class ChatService {
   }
 
   public void letterDelivered(UUID sender, String text) {
-    recent.put(sender, RecentMessage.of(text, time.instant()));
+    var delivered = RecentMessage.of(text, time.instant());
+    recent.computeIfPresent(
+        sender,
+        (id, previous) ->
+            previous.normalized().equals(delivered.normalized()) ? delivered : previous);
   }
 
   /** The channel a new player talks in. */

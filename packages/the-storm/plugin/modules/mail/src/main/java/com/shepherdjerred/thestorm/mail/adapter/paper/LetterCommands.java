@@ -10,7 +10,9 @@ import com.shepherdjerred.thestorm.chat.app.MessagingPolicy;
 import com.shepherdjerred.thestorm.core.expansion.ExpansionSettings;
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
+import com.shepherdjerred.thestorm.core.players.Friends;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
+import com.shepherdjerred.thestorm.core.players.PlayerNameSuggestions;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.mail.app.Letters;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -29,6 +31,8 @@ public final class LetterCommands {
   private final ModuleContext context;
   private final Letters letters;
   private final Letters.Limits limits;
+  private final MainThreadCallbacks callbacks;
+  private final FriendLetters friendLetters;
 
   public LetterCommands(ModuleContext context, Letters letters) {
     this.context = context;
@@ -37,6 +41,8 @@ public final class LetterCommands {
     limits =
         new Letters.Limits(
             settings.letterLength(), settings.letterIntervalSeconds(), settings.inboxLimit());
+    callbacks = new MainThreadCallbacks(context);
+    friendLetters = new FriendLetters(context, letters, limits, callbacks);
   }
 
   public void decorate(LiteralArgumentBuilder<CommandSourceStack> root) {
@@ -44,15 +50,12 @@ public final class LetterCommands {
         literal("send")
             .then(
                 argument("player", word())
-                    .suggests((command, builder) -> {
-                      var prefix = builder.getRemainingLowerCase();
-                      context.plugin().getServer().getOnlinePlayers().stream()
-                          .map(Player::getName)
-                          .filter(
-                              name -> name.toLowerCase(java.util.Locale.ROOT).startsWith(prefix))
-                          .forEach(builder::suggest);
-                      return builder.buildFuture();
-                    })
+                    .suggests(
+                        new PlayerNameSuggestions(
+                                context.plugin().getServer(),
+                                context.services().find(Friends.class),
+                                Optional.of(context.services().require(PlayerDirectory.class)))
+                            .provider(PlayerNameSuggestions.Scope.ONLINE_AND_OFFLINE_FRIENDS))
                     .then(
                         argument("text", greedyString())
                             .executes(command -> {
@@ -66,6 +69,18 @@ public final class LetterCommands {
                                           command.getArgument("text", String.class)));
                               return 1;
                             }))));
+    root.then(
+        literal("friends")
+            .then(
+                argument("text", greedyString())
+                    .executes(command -> {
+                      var actor = (Player) command.getSource().getSender();
+                      gated(
+                          actor,
+                          () ->
+                              friendLetters.send(actor, command.getArgument("text", String.class)));
+                      return 1;
+                    })));
     for (var action : java.util.List.of("read", "delete", "reply")) {
       var node =
           literal(action)
@@ -302,28 +317,10 @@ public final class LetterCommands {
   }
 
   private <T> void complete(Player actor, CompletableFuture<T> future, Consumer<T> success) {
-    committed(
-        actor,
-        future,
-        value -> {
-          if (actor.isOnline()) success.accept(value);
-        });
+    callbacks.complete(actor, future, success);
   }
 
   private <T> void committed(Player actor, CompletableFuture<T> future, Consumer<T> success) {
-    var _ =
-        future.whenCompleteAsync(
-            (value, failure) -> {
-              if (failure != null) {
-                context
-                    .logger()
-                    .error("Letter operation failed for {}", actor.getUniqueId(), failure);
-                if (actor.isOnline())
-                  actor.sendMessage(Component.text("Could not complete that letter request."));
-                return;
-              }
-              success.accept(value);
-            },
-            context.scheduler().mainThread());
+    callbacks.committed(actor, future, success);
   }
 }

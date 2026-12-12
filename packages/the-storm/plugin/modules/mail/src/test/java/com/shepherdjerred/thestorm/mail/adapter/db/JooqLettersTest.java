@@ -1,8 +1,10 @@
 package com.shepherdjerred.thestorm.mail.adapter.db;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.mail.app.Letters;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -86,6 +88,136 @@ final class JooqLettersTest {
       assertThat(await(letters.send(letter(sender, owner, NOW, "😀".repeat(2000)), LIMITS)).isOk())
           .isTrue();
     }
+  }
+
+  private List<Letters.Letter> batch(UUID sender, Instant time, String text, UUID... recipients) {
+    return java.util.Arrays.stream(recipients)
+        .map(recipient -> letter(sender, recipient, time, text))
+        .toList();
+  }
+
+  @Test
+  void aBatchSpendsTheSendIntervalOnceAndWritesOneLetterPerRecipient() throws Exception {
+    try (var db = StormDatabase.open(directory.resolve("mail.db"))) {
+      db.migrate("mail", getClass().getClassLoader());
+      var letters = new JooqLetters(db);
+      var sender = UUID.randomUUID();
+      var first = UUID.randomUUID();
+      var second = UUID.randomUUID();
+      var third = UUID.randomUUID();
+
+      var sent =
+          await(letters.sendMany(batch(sender, NOW, "Hi all", first, second, third), LIMITS));
+
+      assertThat(sent.isOk()).isTrue();
+      var delivery = delivery(sent);
+      assertThat(delivery.delivered()).containsExactly(first, second, third);
+      assertThat(delivery.mailboxFull()).isEmpty();
+      assertThat(await(letters.inbox(second)))
+          .extracting(Letters.Letter::text)
+          .containsExactly("Hi all");
+      // The whole batch was one letter as far as the throttle goes, so the next one waits.
+      var tooSoon =
+          await(letters.sendMany(batch(sender, NOW.plusSeconds(9), "Again", first), LIMITS));
+      assertThat(tooSoon.isOk()).isFalse();
+      assertThat(await(letters.inbox(first))).hasSize(1);
+      var later = UUID.randomUUID();
+      assertThat(
+              delivery(
+                      await(
+                          letters.sendMany(
+                              batch(sender, NOW.plusSeconds(10), "Later", later), LIMITS)))
+                  .delivered())
+          .containsExactly(later);
+    }
+  }
+
+  @Test
+  void aBatchSkipsFullMailboxesAndStillWritesTheRest() throws Exception {
+    try (var db = StormDatabase.open(directory.resolve("mail.db"))) {
+      db.migrate("mail", getClass().getClassLoader());
+      var letters = new JooqLetters(db);
+      var sender = UUID.randomUUID();
+      var full = UUID.randomUUID();
+      var roomy = UUID.randomUUID();
+      assertThat(
+              await(letters.send(letter(UUID.randomUUID(), full, NOW, "Already here"), LIMITS))
+                  .isOk())
+          .isTrue();
+
+      var sent = await(letters.sendMany(batch(sender, NOW, "Hello", full, roomy), LIMITS));
+
+      var delivery = delivery(sent);
+      assertThat(delivery.delivered()).containsExactly(roomy);
+      assertThat(delivery.mailboxFull()).containsExactly(full);
+      assertThat(await(letters.inbox(full)))
+          .extracting(Letters.Letter::text)
+          .containsExactly("Already here");
+      assertThat(await(letters.inbox(roomy)))
+          .extracting(Letters.Letter::text)
+          .containsExactly("Hello");
+    }
+  }
+
+  @Test
+  void aBatchWithEveryMailboxFullIsStillAnOutcomeNotAnError() throws Exception {
+    try (var db = StormDatabase.open(directory.resolve("mail.db"))) {
+      db.migrate("mail", getClass().getClassLoader());
+      var letters = new JooqLetters(db);
+      var full = UUID.randomUUID();
+      assertThat(
+              await(letters.send(letter(UUID.randomUUID(), full, NOW, "Already here"), LIMITS))
+                  .isOk())
+          .isTrue();
+
+      var sent = await(letters.sendMany(batch(UUID.randomUUID(), NOW, "Hello", full), LIMITS));
+
+      var delivery = delivery(sent);
+      assertThat(delivery.delivered()).isEmpty();
+      assertThat(delivery.mailboxFull()).containsExactly(full);
+    }
+  }
+
+  @Test
+  void aBatchRefusesBlankAndOverlongTextWithoutWritingAnything() throws Exception {
+    try (var db = StormDatabase.open(directory.resolve("mail.db"))) {
+      db.migrate("mail", getClass().getClassLoader());
+      var letters = new JooqLetters(db);
+      var sender = UUID.randomUUID();
+      var recipient = UUID.randomUUID();
+
+      assertThat(await(letters.sendMany(batch(sender, NOW, "  ", recipient), LIMITS)).isOk())
+          .isFalse();
+      assertThat(
+              await(letters.sendMany(batch(sender, NOW, "😀".repeat(2001), recipient), LIMITS))
+                  .isOk())
+          .isFalse();
+      assertThat(await(letters.inbox(recipient))).isEmpty();
+    }
+  }
+
+  @Test
+  void aBatchMustBeOneTextFromOneSenderWithOneLetterPerOtherRecipient() throws Exception {
+    try (var db = StormDatabase.open(directory.resolve("mail.db"))) {
+      db.migrate("mail", getClass().getClassLoader());
+      var letters = new JooqLetters(db);
+      var sender = UUID.randomUUID();
+      var recipient = UUID.randomUUID();
+
+      assertThatThrownBy(() -> letters.sendMany(batch(sender, NOW, "Hi", sender), LIMITS))
+          .isInstanceOf(IllegalArgumentException.class);
+      assertThatThrownBy(
+              () -> letters.sendMany(batch(sender, NOW, "Hi", recipient, recipient), LIMITS))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+  }
+
+  private static Letters.Delivery delivery(Result<Letters.Delivery, String> result) {
+    return switch (result) {
+      case Result.Ok<Letters.Delivery, String>(var delivery) -> delivery;
+      case Result.Err<Letters.Delivery, String>(var error) ->
+          throw new AssertionError("expected a delivery but got: " + error);
+    };
   }
 
   private static <T> T await(CompletableFuture<T> future) throws Exception {
