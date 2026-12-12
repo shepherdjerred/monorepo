@@ -108,15 +108,13 @@ public final class CitizensBodies implements NpcBodies, Listener {
   public LivingEntity spawn(NpcDefinition definition) {
     var npc =
         owned(definition.id())
-            .orElseGet(() -> registry().createNPC(EntityType.PLAYER, definition.name()));
+            .orElseGet(() -> registry().createNPC(EntityType.PLAYER, definition.nameplateName()));
     npc.data().setPersistent(OWNER, definition.id());
     configure(npc, definition);
     if (!npc.isSpawned() && !npc.spawn(location(definition))) {
       throw new IllegalStateException("Citizens could not spawn " + definition.id());
     }
-    var entity = body(npc);
-    dress(entity, definition);
-    return entity;
+    return dress(body(npc), definition);
   }
 
   private Optional<NPC> owned(String id) {
@@ -140,7 +138,7 @@ public final class CitizensBodies implements NpcBodies, Listener {
   }
 
   private void configure(NPC npc, NpcDefinition definition) {
-    npc.setName(definition.name());
+    npc.setName(definition.nameplateName());
     npc.setProtected(false);
     npc.data().setPersistent(NPC.Metadata.REMOVE_FROM_PLAYERLIST, true);
     npc.data().setPersistent(NPC.Metadata.REMOVE_FROM_TABLIST, true);
@@ -172,11 +170,17 @@ public final class CitizensBodies implements NpcBodies, Listener {
   }
 
   @Override
-  public void dress(LivingEntity entity, NpcDefinition definition) {
-    var npc = require(entity);
+  public LivingEntity dress(LivingEntity previous, NpcDefinition definition) {
+    var npc = require(previous);
+    var health = previous.getHealth();
     configure(npc, definition);
+    // Citizens can respawn a player NPC to change the name in its game profile.
+    var entity = body(npc);
+    if (entity.getEntityId() != previous.getEntityId()) {
+      entity.setHealth(health);
+    }
     entity.getPersistentDataContainer().set(keys.npc(), PersistentDataType.STRING, definition.id());
-    entity.customName(Component.text(definition.name(), NamedTextColor.WHITE));
+    entity.customName(Component.text(definition.nameplateName(), NamedTextColor.WHITE));
     entity.setCustomNameVisible(true);
     var equipment = entity.getEquipment();
     if (equipment == null) throw new IllegalStateException("NPC lacks equipment");
@@ -187,6 +191,7 @@ public final class CitizensBodies implements NpcBodies, Listener {
     pose(entity, definition.pose());
     syncMount(npc, definition, location(definition));
     npc.data().setPersistent(FINGERPRINT, definition.fingerprint());
+    return entity;
   }
 
   private void syncMount(NPC riderNpc, NpcDefinition definition, Location at) {

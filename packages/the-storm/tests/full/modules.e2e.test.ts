@@ -182,7 +182,7 @@ describe("all modules together", () => {
       await rcon.command(
         "data get entity @e[tag=thestorm_npc_martha,limit=1] CustomName",
       ),
-    ).toContain('"Martha · Farmer"');
+    ).toContain('"Martha"');
     // The windmill guard walks its surface beat between y=65 and y=69, never underground.
     const guardY = Number(
       /\[[-\d.]+d, ([-\d.]+)d,/u.exec(

@@ -49,6 +49,8 @@ final class NpcDefinitionTest {
   void theFingerprintFollowsWhatTheEntityShows() {
     var base = npc("stan");
     assertThat(npc("stan").fingerprint()).isEqualTo(base.fingerprint());
+    assertThat(with(base, base.name() + " · Shopkeeper", base.skin(), base.pose()).fingerprint())
+        .isEqualTo(base.fingerprint());
     assertThat(with(base, "Stanley", base.skin(), base.pose()).fingerprint())
         .isNotEqualTo(base.fingerprint());
     assertThat(
