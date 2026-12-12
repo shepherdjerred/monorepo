@@ -87,14 +87,39 @@ function Invoke-AgentCli {
         GROK_TELEMETRY_TRACE_UPLOAD = '0'; KIMI_DISABLE_TELEMETRY = '1'
     }
     $flags = @(if ($env:AGENT_SAFE -ne '1') { $Bypass })
+    $terminal = $env:HC_TERMINAL_ID
+    $hc = if ($terminal -and -not $env:HERDR_AGENT_USAGE_PROVIDER -and -not [Console]::IsInputRedirected -and -not [Console]::IsOutputRedirected) {
+        Get-Command hc -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    }
+    if ($env:HERDR_AGENT_USAGE_PROVIDER) {
+        $set['AGENT_LAUNCH_ID'] = $null
+        $set['HERDR_AGENT_USAGE_PROVIDER'] = $null
+    }
+    if ($hc) {
+        $set['AGENT_LAUNCH_ID'] = [guid]::NewGuid().ToString()
+        $set['HERDR_AGENT_USAGE_PROVIDER'] = switch ($Name) {
+            'claude' { 'claude-code' }
+            'agy' { 'antigravity' }
+            'cursor-agent' { 'cursor' }
+            default { $Name }
+        }
+    }
     $saved = @{}
     foreach ($key in @($script:AgentScrubbed) + @($set.Keys)) {
         $saved[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
         [Environment]::SetEnvironmentVariable($key, $set[$key], 'Process')
     }
     try {
+        if ($hc) {
+            try { & $hc.Source label $terminal "sj.usage.launch=$env:AGENT_LAUNCH_ID" 'sj.usage.pid=' "sj.usage.provider=$env:HERDR_AGENT_USAGE_PROVIDER" *> $null } catch { }
+        }
         & $exe @flags @safeFlags @Extra @Arguments
     } finally {
+        $agentExitCode = $LASTEXITCODE
+        if ($hc) {
+            try { & $hc.Source label $terminal 'sj.usage.launch=' 'sj.usage.pid=' 'sj.usage.provider=' *> $null } catch { }
+            $global:LASTEXITCODE = $agentExitCode
+        }
         foreach ($key in $saved.Keys) {
             [Environment]::SetEnvironmentVariable($key, $saved[$key], 'Process')
         }

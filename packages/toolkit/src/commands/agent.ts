@@ -35,6 +35,7 @@ import {
   handlePlanSubcommand,
   handleShowSubcommand,
   handleTranscriptSubcommand,
+  handleUsageSubcommand,
   handleWhoamiSubcommand,
 } from "./agent-cli.ts";
 import { handleResumeReportSubcommand } from "./agent-resume-report.ts";
@@ -458,6 +459,7 @@ const SUBCOMMAND_DISPATCH: Readonly<
   daemon: handleDaemonSubcommand,
   "identity-hook": handleIdentityHookSubcommand,
   "resume-report": handleResumeReportSubcommand,
+  usage: handleUsageSubcommand,
   backfill: handleBackfillSubcommand,
   reach: (args) => handleReachOrSend("reach", args),
   send: (args) => handleReachOrSend("send", args),

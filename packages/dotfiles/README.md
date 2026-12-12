@@ -99,6 +99,22 @@ The values come from the active session, so changes made with `/model` or
 - Kimi Code uses its native model, thinking effort, and context indicators.
 - The Muse Code HUD enables model, effort, cost, and context.
 
+### Herdr agent usage
+
+Open **Usage** beside **Files** and **Changes** to see each agent’s model,
+effort, context usage, and estimated cost. Expand an agent for the metric source
+and any shared account limits. A cost marked **API equivalent** estimates what
+the reported tokens would cost at API rates. The details indicate when the
+provider’s estimate covers only the current process.
+
+Herdr reads usage through the installed `toolkit` on each agent’s machine.
+After updating toolkit and dotfiles there, start a new managed agent session
+to pick up the launch binding and status-line settings. In Codex, use `/hooks`
+to trust the managed identity hook. Model and effort can be marked **At launch**
+until the client reports them. If the active session or quota account is
+ambiguous, Usage leaves that data unavailable. The bottom bar still shows
+the accounts Brim monitors.
+
 ## New worktree dialog
 
 The Herdr `my-worktree` mod's New dialog takes the agent's first message

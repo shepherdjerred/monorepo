@@ -1,0 +1,3 @@
+{{- $sessionHook := dict "type" "command" "command" "toolkit agent identity-hook codex --local-only" "timeout" 3 -}}
+{{- $set := dict "hooks" (dict "SessionStart" (list (dict "hooks" (list $sessionHook)))) -}}
+{{- template "modify-json.ps1.tmpl" (dict "set" $set "remove" (list)) -}}

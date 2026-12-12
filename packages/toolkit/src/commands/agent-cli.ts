@@ -56,6 +56,7 @@ Commands:
                                          Resolve target and render full agent profile card
   transcript <TARGET> [--tail N] [--json]
                                          Fetch session transcript turns
+  usage [LOCAL_TERMINAL...] [--json]      Read per-session usage for live Herdr terminals on this host
   plan <TARGET> [--json]                 Fetch preserved plan markdown
   reach <TARGET> [--to KEY|ADDR] [--json]
                                          Resolve target (packages/agents, fallback Tracker) & probe hc
@@ -65,7 +66,7 @@ Commands:
   link ls [TARGET] [--json]              List links for current or target agent
   daemon install|uninstall|status|run [--once] [--interval-sec 20] [--json]
                                          Manage the com.jerred.agent-reporter host daemon
-  identity-hook <claude-code|cursor|codex> [--event start|end]
+  identity-hook <claude-code|cursor|codex> [--event start|end] [--local-only]
                                          Native harness identity hook (JSON on stdin)
   resume-report --pid PID --name WRAPPER [-- AGENT_ARGS...]
                                          Keep hc's OSC 7577 resume record current for a running
@@ -109,6 +110,23 @@ export async function handleWhoamiSubcommand(args: string[]): Promise<void> {
   });
   const agent = await detectCurrentAgent(values);
   console.log(values.json ? JSON.stringify(agent) : formatWhoami(agent));
+}
+
+export async function handleUsageSubcommand(args: string[]): Promise<void> {
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: { json: { type: "boolean", default: false } },
+  });
+  const { readAgentUsage } = await import("#lib/agent/usage.ts");
+  const result = await readAgentUsage(positionals);
+  console.log(
+    JSON.stringify(
+      result,
+      (key, value: unknown) => (key === "sessionId" ? undefined : value),
+      values.json ? undefined : 2,
+    ),
+  );
 }
 
 export async function handleListSubcommand(args: string[]): Promise<void> {
@@ -400,6 +418,7 @@ export async function handleIdentityHookSubcommand(
     options: {
       event: { type: "string", default: "start" },
       "agents-url": { type: "string" },
+      "local-only": { type: "boolean", default: false },
     },
   });
   const harness = required(
@@ -414,6 +433,13 @@ export async function handleIdentityHookSubcommand(
   const rawStdin = await Bun.stdin.text();
   const stdinText = rawStdin.trim();
   const payload: unknown = stdinText.length === 0 ? {} : JSON.parse(stdinText);
+  if (values["local-only"]) {
+    const { runLocalUsageHook } =
+      await import("#lib/agent/usage-identity-hook.ts");
+    await runLocalUsageHook(harness, payload, Bun.env, { event });
+    console.log("{}");
+    return;
+  }
   const client = await createAgentsClient({
     baseUrl: values["agents-url"],
     timeoutMs: 2000,

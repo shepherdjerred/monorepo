@@ -50,6 +50,8 @@ export const LocalSessionRecordSchema = z.looseObject({
   harnessVersion: z.string().optional(),
   model: z.string().optional(),
   effort: z.string().optional(),
+  modelSource: z.literal("live").optional(),
+  effortSource: z.literal("live").optional(),
   sessionFile: z.string().optional(),
   cwd: z.string().optional(),
   worktree: z.string().optional(),
@@ -174,6 +176,30 @@ export async function removeLocalSessionRecord(
     `${sanitizeStateFileKey(fileKey)}.json`,
   );
   await rm(filePath, { force: true });
+}
+
+export async function readLocalSessionRecord(
+  sessionsDir: string,
+  fileKey: string,
+): Promise<LocalSessionRecord | undefined> {
+  return readLocalJson(
+    path.join(sessionsDir, `${sanitizeStateFileKey(fileKey)}.json`),
+    LocalSessionRecordSchema,
+  );
+}
+
+export async function readLocalJson<T>(
+  filePath: string,
+  schema: z.ZodType<T>,
+): Promise<T | undefined> {
+  try {
+    const value: unknown = JSON.parse(await Bun.file(filePath).text());
+    const parsed = schema.safeParse(value);
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    // Local producers may have disappeared or may still be replacing a file.
+    return undefined;
+  }
 }
 
 export async function readRegisteredPlans(

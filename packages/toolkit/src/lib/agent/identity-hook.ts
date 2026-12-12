@@ -14,7 +14,7 @@ import {
   type LocalSessionRecord,
 } from "./state.ts";
 
-const SessionSchema = z
+export const SessionSchema = z
   .string()
   .min(1)
   .max(500)
@@ -48,8 +48,8 @@ const CursorEndSchema = z.looseObject({
 const CodexHookSchema = z.looseObject({
   session_id: SessionSchema.optional(),
   thread_id: SessionSchema.optional(),
-  rollout_path: z.string().optional(),
-  transcript_path: z.string().optional(),
+  rollout_path: z.string().nullish(),
+  transcript_path: z.string().nullish(),
   model: z.string().optional(),
   effort: z.string().optional(),
   cwd: z.string().optional(),
@@ -117,7 +117,7 @@ export function codexIdentityExports(input: unknown): string {
   if (sessionId === undefined) {
     throw new Error("Codex identity hook requires thread_id or session_id");
   }
-  const rollout = event.rollout_path ?? event.transcript_path;
+  const rollout = event.rollout_path ?? event.transcript_path ?? undefined;
   return [
     "export TRACKER_ACTOR_HARNESS='codex'",
     `export CODEX_THREAD_ID=${shellQuote(sessionId)}`,
@@ -135,7 +135,7 @@ export function codexIdentityExports(input: unknown): string {
     .join("");
 }
 
-type ParsedHookSession = {
+export type ParsedHookSession = {
   readonly harness: SupportedHarness;
   readonly sessionId: string;
   readonly sessionFile: string | undefined;
@@ -145,7 +145,7 @@ type ParsedHookSession = {
   readonly reason: string | undefined;
 };
 
-function parseStartSession(
+export function parseStartSession(
   harness: SupportedHarness,
   input: unknown,
   env: Readonly<Record<string, string | undefined>>,
@@ -184,8 +184,8 @@ function parseStartSession(
     harness,
     sessionId,
     sessionFile:
-      nonEmpty(parsed.rollout_path) ??
-      nonEmpty(parsed.transcript_path) ??
+      nonEmpty(parsed.rollout_path ?? undefined) ??
+      nonEmpty(parsed.transcript_path ?? undefined) ??
       nonEmpty(env["CODEX_ROLLOUT_PATH"]),
     model: nonEmpty(parsed.model) ?? nonEmpty(env["AGENT_MODEL"]),
     effort: nonEmpty(parsed.effort) ?? detectEffort(env),
@@ -274,7 +274,7 @@ function compactRecord(
   return result;
 }
 
-function buildStateRecord(
+export function buildStateRecord(
   session: ParsedHookSession,
   env: Readonly<Record<string, string | undefined>>,
   host: string,

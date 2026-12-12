@@ -38,6 +38,28 @@ set -g __agent_scrubbed {ANTHROPIC,OPENAI,CODEX,GEMINI,GOOGLE,XAI,GROK,MOONSHOT,
   OP_SERVICE_ACCOUNT_TOKEN BUGSINK_TOKEN DISCORD_USER_TOKEN DISCORD_BOT_TOKEN \
   ARGOCD_AUTH_TOKEN WOODPECKER_TOKEN CF_API_TOKEN CLOUDFLARE_API_TOKEN
 
+function __agent_with_herdr_usage --argument-names provider
+  set -e argv[1]
+  set -l launch
+  if test -n "$HC_TERMINAL_ID"; and test -z "$HERDR_AGENT_USAGE_PROVIDER"; and isatty stdin; and isatty stdout; and command -q hc; and command -q bun
+    set launch (command bun -e 'console.log(crypto.randomUUID())')
+  end
+  if test -z "$launch"
+    if test -n "$HERDR_AGENT_USAGE_PROVIDER"
+      AGENT_LAUNCH_ID= HERDR_AGENT_USAGE_PROVIDER= $argv
+      return $status
+    end
+    $argv
+    return $status
+  end
+
+  command hc label "$HC_TERMINAL_ID" "sj.usage.launch=$launch" sj.usage.pid= "sj.usage.provider=$provider" >/dev/null 2>&1
+  AGENT_LAUNCH_ID=$launch HERDR_AGENT_USAGE_PROVIDER=$provider $argv
+  set -l result $status
+  command hc label "$HC_TERMINAL_ID" sj.usage.launch= sj.usage.pid= sj.usage.provider= >/dev/null 2>&1
+  return $result
+end
+
 function __agent_exec
   set -l name $argv[1]
   set -l bypass
@@ -127,7 +149,12 @@ function __agent_exec
     set -a unset -u $var
   end
   set -l executable (command -s $name)
-  env $unset EDITOR=true VISUAL=true GIT_EDITOR=true PAGER=cat GIT_PAGER=cat \
+  set -l provider $name
+  switch $name
+    case claude; set provider claude-code
+    case agy; set provider antigravity
+  end
+  __agent_with_herdr_usage $provider env $unset EDITOR=true VISUAL=true GIT_EDITOR=true PAGER=cat GIT_PAGER=cat \
     ASTRO_DEV_BACKGROUND=0 ASTRO_PREVIEW_BACKGROUND=0 \
     CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 GROK_MEMORY=0 DO_NOT_TRACK=1 \
     DISABLE_TELEMETRY=1 DISABLE_ERROR_REPORTING=1 CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1 \
@@ -170,7 +197,7 @@ function cursor-agent --description 'Cursor agent CLI'
     for var in $__agent_scrubbed
         set -a unset -u $var
     end
-    env $unset EDITOR=true VISUAL=true GIT_EDITOR=true PAGER=cat GIT_PAGER=cat \
+    __agent_with_herdr_usage cursor env $unset EDITOR=true VISUAL=true GIT_EDITOR=true PAGER=cat GIT_PAGER=cat \
         ASTRO_DEV_BACKGROUND=0 ASTRO_PREVIEW_BACKGROUND=0 \
         CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 GROK_MEMORY=0 \
         "$best/node.exe" "$best/index.js" $bypass $argv

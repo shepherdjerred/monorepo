@@ -1,0 +1,5 @@
+{{- $command := "toolkit agent identity-hook cursor --local-only" -}}
+{{- $start := list (dict "command" $command) -}}
+{{- $end := list (dict "command" (printf "%s --event end" $command)) -}}
+{{- $set := dict "version" 1 "hooks" (dict "sessionStart" $start "beforeSubmitPrompt" $start "sessionEnd" $end) -}}
+{{- template "modify-json.ps1.tmpl" (dict "set" $set "remove" (list)) -}}

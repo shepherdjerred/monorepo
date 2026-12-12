@@ -2,14 +2,16 @@ import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import { defaultCommandRunner } from "#lib/tend/process-probe.ts";
+import type { CommandExecOptions } from "#lib/tend/types.ts";
 
 /** Injectable process runner so reach/send logic is testable without a live core. */
 export type AgentCommandRunner = (
   args: readonly string[],
+  options?: CommandExecOptions,
 ) => Promise<{ exitCode: number; stdout: string; stderr: string }>;
 
 /** Default runner: resolves `hc` from ~/.local/bin when PATH misses it, then delegates to tend's shared runner. */
-export const defaultAgentRunner: AgentCommandRunner = (args) => {
+export const defaultAgentRunner: AgentCommandRunner = (args, options) => {
   const [bin, ...rest] = args;
   if (bin === undefined)
     return Promise.resolve({
@@ -23,8 +25,64 @@ export const defaultAgentRunner: AgentCommandRunner = (args) => {
         Bun.which("hc") ??
         bin)
       : bin;
-  return defaultCommandRunner([executable, ...rest], { timeoutMs: 30_000 });
+  return defaultCommandRunner([executable, ...rest], {
+    timeoutMs: 30_000,
+    ...options,
+  });
 };
+
+const TerminalFactsSchema = z.object({
+  address: z.string(),
+  argv: z.array(z.string()),
+  created_ms: z.number(),
+  cwd: z.string().nullish(),
+  state: z.string(),
+  pid: z.number().nullish(),
+  labels: z.record(z.string(), z.string()).nullish(),
+  status: z.object({ app: z.string().nullish() }).nullish(),
+  foreground: z
+    .object({
+      argv: z.array(z.string()).nullish(),
+      name: z.string(),
+      pid: z.number(),
+      cwd: z.string().nullish(),
+    })
+    .nullish(),
+});
+
+export type HerdrTerminalFacts = z.infer<typeof TerminalFactsSchema>;
+
+const TerminalListReplySchema = z.object({
+  id: z.literal(1),
+  result: z.object({ terminals: z.array(TerminalFactsSchema) }),
+});
+
+/** The CLI list abbreviates argv and labels. terminal.list delivers both in one round trip. */
+export async function listTerminalFacts(
+  run: AgentCommandRunner = defaultAgentRunner,
+): Promise<HerdrTerminalFacts[]> {
+  const request = {
+    jsonrpc: "2.0",
+    id: 1,
+    method: "terminal.list",
+    params: {},
+  };
+  const result = await run(["hc", "connect"], {
+    stdin: `${JSON.stringify(request)}\n`,
+    timeoutMs: 3000,
+  });
+  if (result.exitCode !== 0) {
+    throw new Error(
+      `Herdr terminal discovery exited ${String(result.exitCode)}`,
+    );
+  }
+  try {
+    const reply = TerminalListReplySchema.parse(JSON.parse(result.stdout));
+    return reply.result.terminals;
+  } catch {
+    throw new Error("Herdr terminal discovery returned an invalid reply");
+  }
+}
 
 const TerminalSchema = z.looseObject({
   address: z.string(),

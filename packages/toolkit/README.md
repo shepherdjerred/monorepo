@@ -755,6 +755,7 @@ without a token).
 
 ```bash
 toolkit agent whoami --json
+toolkit agent usage --json t7 t9
 toolkit agent ls --active --machine karpathy --harness codex --limit 25 --json
 toolkit agent discover "agent registry" --active --json
 toolkit agent show AI-42 --transcript --plans --json
@@ -781,6 +782,11 @@ toolkit agent backfill --dry-run --limit 200 --json
 - **`whoami`** prints the detected canonical agent key, machine, harness and
   version, model, effort, session file, Herdr address/space/tab, and git
   worktree/branch.
+- **`usage`** reports model and effort, context use, estimated USD cost, and
+  provider quota windows for the requested live Herdr terminals on this host.
+  Omit the IDs to inspect all local agent terminals. The command reads local
+  state and outputs display fields. Quota windows apply to provider accounts.
+  API-equivalent estimates use the model catalog.
 - **`ls` / `discover` / `show` / `transcript` / `plan`** query `packages/agents`
   for live and historical agents, cross-entity discovery hits, full profile
   cards, Brim-archived session transcripts, and encrypted preserved plan

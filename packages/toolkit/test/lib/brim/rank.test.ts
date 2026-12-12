@@ -343,6 +343,47 @@ describe("rankSnapshots", () => {
     );
     expect(result.unavailable.map((entry) => entry.provider)).toEqual(["kimi"]);
     expect(result.unavailable[0]?.reason).toContain("stale");
+    expect(result.unavailable[0]?.quotaWindows).toBeUndefined();
+  });
+
+  it("keeps every quota window and reset for a current account hit by a short limit", () => {
+    const result = rankSnapshots(
+      [
+        {
+          ...snapshot("codex", [
+            hoursWin("5-hour", { rolling: {} }, 100, 2),
+            win("Weekly", { weekly: {} }, 40, 3),
+            win("Shared usage", { providerDefined: {} }, 28, null),
+          ]),
+          accountLabel: "primary",
+        },
+      ],
+      { nowMs: NOW_MS },
+    );
+    expect(result.unavailable[0]).toMatchObject({
+      provider: "codex",
+      accountLabel: "primary",
+      quotaWindows: [
+        {
+          id: "5-hour",
+          label: "5-hour",
+          usedPercent: 100,
+          resetsAt: NOW_MS + 2 * 3_600_000,
+        },
+        {
+          id: "Weekly",
+          label: "Weekly",
+          usedPercent: 40,
+          resetsAt: NOW_MS + 3 * 86_400_000,
+        },
+        {
+          id: "Shared usage",
+          label: "Shared usage",
+          usedPercent: 28,
+          resetsAt: null,
+        },
+      ],
+    });
   });
 
   it("marks snapshots with no usable usage window unavailable", () => {
