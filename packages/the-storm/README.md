@@ -510,6 +510,23 @@ The prefix carries a hover card with the title's requirement and unlock date
 dates use; it is required. An equipped title the player no longer holds shows
 as Newcomer without changing the stored choice.
 
+Permission titles are held while the player has their node. The module
+registers each node with default `false`, so operator status alone never grants
+one, and rechecks an online player when LuckPerms recalculates their
+permissions (`UserDataRecalculateEvent`): a grant is announced and a removal
+drops the equipped prefix at once.
+
+| Permission              | Default | Title                      |
+| ----------------------- | ------- | -------------------------- |
+| `thestorm.titles.staff` | false   | Staff ("Storm staff" hint) |
+
+Give staff the title through a LuckPerms group:
+
+```text
+lp group staff permission set thestorm.titles.staff true
+lp user <name> parent add staff
+```
+
 ## Spells
 
 The `spells` module's spells are items: a reusable focus bound with

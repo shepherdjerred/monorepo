@@ -116,6 +116,7 @@ final class TitleCatalogTest {
             new TitleProgressSnapshot.SkillSnapshot(Map.of(), 0),
             Map.of(),
             activity(0, 0, 0, 0),
+            Set.of(),
             Set.of(TitleSource.QUEST));
     var adventurer = TitleCatalog.byId("adventurer").orElseThrow();
     var traveler = TitleCatalog.byId("traveler").orElseThrow();
@@ -133,13 +134,42 @@ final class TitleCatalogTest {
         .containsExactlyInAnyOrder("newcomer", "adventurer");
   }
 
+  @Test
+  void staffIsHeldOnlyWithItsPermissionNode() {
+    var staff = TitleCatalog.byId("staff").orElseThrow();
+    assertThat(staff.meta().source()).isEqualTo(TitleSource.PERMISSION);
+    assertThat(staff.meta().requirementKey()).isEqualTo("thestorm.titles.staff");
+    assertThat(TitleCatalog.permissionNodes()).containsExactly("thestorm.titles.staff");
+
+    var without = TitleProgressSnapshot.empty();
+    var with =
+        new TitleProgressSnapshot(
+            new TitleProgressSnapshot.SkillSnapshot(Map.of(), 0),
+            Map.of(),
+            activity(0, 0, 0, 0),
+            Set.of("thestorm.titles.staff"),
+            Set.of());
+    assertThat(TitleCatalog.isUnlocked(staff, without)).isFalse();
+    assertThat(TitleCatalog.stillHeld(staff, without)).isFalse();
+    assertThat(TitleCatalog.isUnlocked(staff, with)).isTrue();
+    assertThat(TitleCatalog.newlyUnlocked(with, Set.of("newcomer")))
+        .extracting(TitleDefinition::id)
+        .containsExactly("staff");
+    // A recorded unlock does not keep it once the node is gone.
+    assertThat(TitleCatalog.holds(staff, without, Set.of("staff"))).isFalse();
+  }
+
   private static TitleProgressSnapshot snapshot(
       Map<String, Integer> skills,
       int power,
       Map<String, Integer> tracks,
       TitleProgressSnapshot.ActivitySnapshot activity) {
     return new TitleProgressSnapshot(
-        new TitleProgressSnapshot.SkillSnapshot(skills, power), tracks, activity, Set.of());
+        new TitleProgressSnapshot.SkillSnapshot(skills, power),
+        tracks,
+        activity,
+        Set.of(),
+        Set.of());
   }
 
   private static TitleProgressSnapshot.ActivitySnapshot activity(

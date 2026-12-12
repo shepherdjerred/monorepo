@@ -81,6 +81,7 @@ final class TitlePaperTest {
   @TempDir Path tempDir;
 
   private ServerMock server;
+  private org.bukkit.plugin.Plugin plugin;
   private StormDatabase database;
   private AtomicReference<PrefixProvider> registeredPrefix;
   private AtomicReference<Instant> now;
@@ -95,7 +96,7 @@ final class TitlePaperTest {
   @BeforeEach
   void setUp() {
     server = MockBukkit.mock();
-    var plugin = MockBukkit.createMockPlugin("TheStorm");
+    plugin = MockBukkit.createMockPlugin("TheStorm");
     database = StormDatabase.open(tempDir.resolve("titles-paper.db"));
     database.migrate("titles", getClass().getClassLoader());
     var services = new Services();
@@ -393,6 +394,45 @@ final class TitlePaperTest {
     assertThat(PLAIN.serialize(MINI.deserialize(prefix))).isEqualTo("Ascendant");
     assertThat(hoverText(prefix))
         .isEqualTo("Ascendant\nReach Power Level 20,000\nEarned before Apr 2, 2026");
+  }
+
+  @Test
+  void operatorStatusAloneDoesNotGrantTheStaffTitle() {
+    var player = join("Kit");
+    player.setOp(true);
+
+    assertThat(player.hasPermission("thestorm.titles.staff")).isFalse();
+    runtime.recheck(player.getUniqueId());
+    settle();
+    assertThat(runtime.unlockOf(player.getUniqueId(), "staff")).isEmpty();
+  }
+
+  @Test
+  void grantingTheStaffNodeAnnouncesItAndRevokingItDropsThePrefix() throws Exception {
+    var player = join("Lee");
+    var id = player.getUniqueId();
+
+    var grant = player.addAttachment(plugin, "thestorm.titles.staff", true);
+    runtime.recheck(id);
+    until(() -> runtime.unlockOf(id, "staff").isPresent());
+    settle();
+    var unlocks =
+        messages(player).stream().filter(line -> line.contains("Unlocked title")).toList();
+    assertThat(unlocks).singleElement().satisfies(line -> assertThat(line).contains("Staff"));
+    assertThat(runtime.unlockOf(id, "staff").orElseThrow().backfilled()).isFalse();
+
+    commands.set(player, "staff");
+    until(() -> shownPrefix(player).equals("Staff"));
+    assertThat(hoverText(registeredPrefix.get().prefix(id))).contains("Storm staff");
+
+    player.removeAttachment(grant);
+    runtime.recheck(id);
+    until(() -> shownPrefix(player).equals("Newcomer"));
+    assertThat(store.equipped(id).get(5, TimeUnit.SECONDS)).contains("staff");
+
+    commands.set(player, "staff");
+    settle();
+    assertThat(shownPrefix(player)).isEqualTo("Newcomer");
   }
 
   @Test

@@ -16,6 +16,7 @@ Titles unlock automatically when you reach milestones across server progression 
 - **Advancements**: Complete 10, 50, and 100 advancements.
 - **Quests**: Complete 5 and 20 [quests](/adventures/quests-and-npcs/).
 - **Mob Arena**: Reach waves 10 and 50 in [Mob Arena](/games/mob-arena/).
+- **Staff**: Storm staff hold the **Staff** title while they are on the team. It goes back to Newcomer in chat if they step down.
 
 When you earn a title while playing, the name appears on screen with a chime, and a chat message lists it with an **[Equip]** button you can click to wear it straight away. Only you see this. Earning several titles at once shows how many you unlocked.
 
