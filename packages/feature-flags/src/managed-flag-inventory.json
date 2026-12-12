@@ -3766,11 +3766,35 @@
       "thresholdRollouts": []
     },
     {
+      "key": "the-storm-snd-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-snd",
+      "purpose": "Gates /snd join for Red Warfare Search and Destroy",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "the-storm-rwf-enabled",
       "owner": "the-storm",
       "namespace": "the-storm",
       "source": "the-storm-rwf",
-      "purpose": "Gates /rwf join for Red Warfare Search and Destroy",
+      "purpose": "Gates /snd join for Red Warfare Search and Destroy",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "the-storm-snd-kits-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-snd-kits",
+      "purpose": "Offers the full Red Warfare kit list, the credit kit shop and the weekly free rotation",
       "type": "boolean",
       "default": false,
       "rollouts": [],
@@ -3790,11 +3814,35 @@
       "thresholdRollouts": []
     },
     {
+      "key": "the-storm-snd-killstreaks-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-snd-killstreaks",
+      "purpose": "Awards Red Warfare killstreak rewards: tracking compass, wolves, supply crate, iron golem and napalm",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "the-storm-rwf-killstreaks-enabled",
       "owner": "the-storm",
       "namespace": "the-storm",
       "source": "the-storm-rwf-killstreaks",
       "purpose": "Awards Red Warfare killstreak rewards: tracking compass, wolves, supply crate, iron golem and napalm",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "the-storm-sndbots-chat-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-sndbots-chat",
+      "purpose": "Lets Search and Destroy bots speak their personality lines in the rwf world",
       "type": "boolean",
       "default": false,
       "rollouts": [],
@@ -3812,6 +3860,27 @@
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
+    },
+    {
+      "key": "the-storm-sndbots-learning-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-sndbots-learning",
+      "purpose": "Gates accepted Trooper combat movement and attack timing once per Red Warfare match",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": [],
+      "defaultOffExceptions": [
+        {
+          "environment": "prod",
+          "reason": "No accepted learned Trooper model has passed the bounded pilot gates.",
+          "issue": "AI-287",
+          "enableWhen": "The frozen model passes genuine demonstrations, win-rate, blind preference, parity, regression and load gates.",
+          "reviewBy": "2026-12-07"
+        }
+      ]
     },
     {
       "key": "the-storm-rwfbots-learning-enabled",
@@ -3835,6 +3904,18 @@
       ]
     },
     {
+      "key": "the-storm-sndbots-bonding-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-sndbots-bonding",
+      "purpose": "Enables persistent bot-player bonding memory, relationship progression, and bonding-aware chat in Red Warfare",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "the-storm-rwfbots-bonding-enabled",
       "owner": "the-storm",
       "namespace": "the-storm",
@@ -3847,11 +3928,35 @@
       "thresholdRollouts": []
     },
     {
+      "key": "the-storm-snd-candidate-visits-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-snd-candidate-visits",
+      "purpose": "Independent flying candidate map visits with an extended voting opportunity",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "the-storm-rwf-candidate-visits-enabled",
       "owner": "the-storm",
       "namespace": "the-storm",
       "source": "the-storm-rwf-candidate-visits",
       "purpose": "Independent flying candidate map visits with an extended voting opportunity",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "the-storm-snd-host-settings-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-snd-host-settings",
+      "purpose": "First-player lobby host controls bot population and difficulty for Red Warfare rounds",
       "type": "boolean",
       "default": false,
       "rollouts": [],
@@ -3871,11 +3976,35 @@
       "thresholdRollouts": []
     },
     {
+      "key": "the-storm-snd-match-flow-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-snd-match-flow",
+      "purpose": "Red Warfare map vote, preview over the chosen map and freeze at the spawns",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "the-storm-rwf-match-flow-enabled",
       "owner": "the-storm",
       "namespace": "the-storm",
       "source": "the-storm-rwf-match-flow",
       "purpose": "Red Warfare map vote, preview over the chosen map and freeze at the spawns",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "the-storm-snd-carry-over-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-snd-carry-over",
+      "purpose": "Keeps Red Warfare humans in for the next match when one ends on its own",
       "type": "boolean",
       "default": false,
       "rollouts": [],
@@ -3895,11 +4024,35 @@
       "thresholdRollouts": []
     },
     {
+      "key": "the-storm-snd-death-feed-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-snd-death-feed",
+      "purpose": "Red Warfare death messages, assists, stolen kills, killer health and tab-list kills",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "the-storm-rwf-death-feed-enabled",
       "owner": "the-storm",
       "namespace": "the-storm",
       "source": "the-storm-rwf-death-feed",
       "purpose": "Red Warfare death messages, assists, stolen kills, killer health and tab-list kills",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "the-storm-snd-team-chat-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-snd-team-chat",
+      "purpose": "Red Warfare team chat, dead chat and the auto team chat toggle",
       "type": "boolean",
       "default": false,
       "rollouts": [],
@@ -3919,11 +4072,35 @@
       "thresholdRollouts": []
     },
     {
+      "key": "the-storm-snd-spectator-tools-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-snd-spectator-tools",
+      "purpose": "Red Warfare spectator compass, player menu, follow and killer view for the dead",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "the-storm-rwf-spectator-tools-enabled",
       "owner": "the-storm",
       "namespace": "the-storm",
       "source": "the-storm-rwf-spectator-tools",
       "purpose": "Red Warfare spectator compass, player menu, follow and killer view for the dead",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "the-storm-snd-bomb-effects-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-snd-bomb-effects",
+      "purpose": "Red Warfare bomb sounds at map volume, smoke, explosion particle and hologram bars",
       "type": "boolean",
       "default": false,
       "rollouts": [],
@@ -3943,11 +4120,23 @@
       "thresholdRollouts": []
     },
     {
+      "key": "the-storm-snd-stats-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-snd-stats",
+      "purpose": "Red Warfare /snd stats, top and history commands and the lobby leaderboard",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "the-storm-rwf-stats-enabled",
       "owner": "the-storm",
       "namespace": "the-storm",
       "source": "the-storm-rwf-stats",
-      "purpose": "Red Warfare /rwf stats, top and history commands and the lobby leaderboard",
+      "purpose": "Red Warfare /snd stats, top and history commands and the lobby leaderboard",
       "type": "boolean",
       "default": false,
       "rollouts": [],
@@ -4855,7 +5044,23 @@
           "thresholdRollouts": []
         },
         {
+          "key": "the-storm-snd-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
           "key": "the-storm-rwf-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "the-storm-sndbots-chat-enabled",
           "type": "boolean",
           "default": true,
           "rollouts": [],
@@ -4871,7 +5076,23 @@
           "thresholdRollouts": []
         },
         {
+          "key": "the-storm-snd-kits-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
           "key": "the-storm-rwf-kits-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "the-storm-snd-killstreaks-enabled",
           "type": "boolean",
           "default": true,
           "rollouts": [],
@@ -4887,7 +5108,23 @@
           "thresholdRollouts": []
         },
         {
+          "key": "the-storm-snd-match-flow-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
           "key": "the-storm-rwf-match-flow-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "the-storm-snd-carry-over-enabled",
           "type": "boolean",
           "default": true,
           "rollouts": [],
@@ -4903,7 +5140,23 @@
           "thresholdRollouts": []
         },
         {
+          "key": "the-storm-snd-death-feed-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
           "key": "the-storm-rwf-death-feed-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "the-storm-snd-team-chat-enabled",
           "type": "boolean",
           "default": true,
           "rollouts": [],
@@ -4919,6 +5172,14 @@
           "thresholdRollouts": []
         },
         {
+          "key": "the-storm-snd-spectator-tools-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
           "key": "the-storm-rwf-spectator-tools-enabled",
           "type": "boolean",
           "default": true,
@@ -4927,7 +5188,23 @@
           "thresholdRollouts": []
         },
         {
+          "key": "the-storm-snd-bomb-effects-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
           "key": "the-storm-rwf-bomb-effects-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "the-storm-snd-stats-enabled",
           "type": "boolean",
           "default": true,
           "rollouts": [],
@@ -5014,7 +5291,23 @@
           "thresholdRollouts": []
         },
         {
+          "key": "the-storm-snd-candidate-visits-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
           "key": "the-storm-rwf-candidate-visits-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "the-storm-snd-host-settings-enabled",
           "type": "boolean",
           "default": true,
           "rollouts": [],
