@@ -14,7 +14,7 @@ import { codeReviewConfig } from "./code-review.ts";
 const source = useMockedFlagSource();
 
 describe("code-review dynamic configuration", () => {
-  it("defaults enabled to true with 3:1 CodeRabbit/Codex SWRR weights", async () => {
+  it("defaults enabled to true with the finish-rate SWRR weights", async () => {
     expect(await codeReviewConfig()).toEqual({
       enabled: true,
       settings: DEFAULT_CODE_REVIEW_SETTINGS,

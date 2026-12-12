@@ -4100,7 +4100,7 @@
       "source": "code",
       "purpose": "JSON configuration for Temporal PR code review Smooth Weighted Round-Robin weights and provider cooldown/timeout bounds.",
       "type": "variant",
-      "default": "{\"weights\":{\"coderabbit\":3,\"codex\":1,\"cubic\":1,\"codeant\":1,\"qodo\":1,\"greptile\":1},\"quotaCooldownSeconds\":3600,\"timeoutCooldownSeconds\":900,\"requestRetrySeconds\":720,\"providerTimeoutSeconds\":1500}",
+      "default": "{\"weights\":{\"coderabbit\":4,\"codex\":10,\"cubic\":2,\"codeant\":1,\"qodo\":1,\"greptile\":10},\"quotaCooldownSeconds\":3600,\"timeoutCooldownSeconds\":900,\"requestRetrySeconds\":720,\"providerTimeoutSeconds\":1500}",
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
@@ -5309,7 +5309,7 @@
         {
           "key": "temporal-code-review-settings",
           "type": "variant",
-          "default": "{\"weights\":{\"coderabbit\":3,\"codex\":1,\"cubic\":1,\"codeant\":1,\"qodo\":1,\"greptile\":1},\"quotaCooldownSeconds\":3600,\"timeoutCooldownSeconds\":900,\"requestRetrySeconds\":720,\"providerTimeoutSeconds\":1500}",
+          "default": "{\"weights\":{\"coderabbit\":4,\"codex\":10,\"cubic\":2,\"codeant\":1,\"qodo\":1,\"greptile\":10},\"quotaCooldownSeconds\":3600,\"timeoutCooldownSeconds\":900,\"requestRetrySeconds\":720,\"providerTimeoutSeconds\":1500}",
           "rollouts": [],
           "rules": [],
           "thresholdRollouts": []

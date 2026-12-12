@@ -188,7 +188,7 @@ function buildCoordinatorBridgeActivities(
 }
 
 describe("PR code-review assignment and quota failover", () => {
-  test("happy path: assigns highest-weight provider (coderabbit), requests review, posts success, and replays cleanly", async () => {
+  test("happy path: assigns the first max-weight provider (codex), requests review, posts success, and replays cleanly", async () => {
     const environment = getEnvironment();
     const statuses: PostCodeReviewCommitStatusInput[] = [];
     const triggerCalls: TriggerAndObserveProviderInput[] = [];
@@ -219,13 +219,13 @@ describe("PR code-review assignment and quota failover", () => {
 
           expect(triggerCalls).toHaveLength(1);
           expect(triggerCalls[0]).toMatchObject({
-            providerId: "coderabbit",
+            providerId: "codex",
             attempt: 1,
             shouldRequest: true,
           });
           expect(statuses.map((s) => s.state)).toEqual(["pending", "success"]);
           expect(statuses[0]?.description).toBe(
-            "Waiting for CodeRabbit code review",
+            "Waiting for Codex code review",
           );
           expect(statuses[1]).toMatchObject({
             state: "success",
@@ -274,11 +274,11 @@ describe("PR code-review assignment and quota failover", () => {
           await executePrReview(workflowClient, 102);
 
           expect(triedProviders).toEqual([
-            "coderabbit",
             "codex",
             "greptile",
-            "qodo",
+            "coderabbit",
             "cubic",
+            "qodo",
             "codeant",
           ]);
           expect(statuses.map((s) => s.state)).toEqual([
@@ -303,7 +303,7 @@ describe("PR code-review assignment and quota failover", () => {
     });
   }, 60_000);
 
-  test("cooldown persistence: cooled-down CodeRabbit is skipped until its quota window passes", async () => {
+  test("cooldown persistence: cooled-down Codex is skipped until its quota window passes", async () => {
     const environment = getEnvironment();
     const observedByPr = new Map<number, ProviderId[]>();
 
@@ -313,7 +313,7 @@ describe("PR code-review assignment and quota failover", () => {
       activities: buildCoordinatorBridgeActivities(environment, {
         triggerAndObserveProvider: async (call) => {
           recordObservedProvider(observedByPr, call);
-          return call.providerId === "coderabbit"
+          return call.providerId === "codex"
             ? usageLimitedObservation()
             : reviewedObservation();
         },
@@ -324,7 +324,7 @@ describe("PR code-review assignment and quota failover", () => {
           await executePrReview(workflowClient, 201);
           await executePrReview(workflowClient, 202);
 
-          expect(observedByPr.get(201)).toEqual(["coderabbit", "codex"]);
+          expect(observedByPr.get(201)).toEqual(["codex", "greptile"]);
           expect(observedByPr.get(202)).toEqual(["greptile"]);
 
           await environment.sleep("61m");
@@ -332,10 +332,10 @@ describe("PR code-review assignment and quota failover", () => {
           await executePrReview(workflowClient, 204);
           await executePrReview(workflowClient, 205);
           await executePrReview(workflowClient, 206);
-          expect(observedByPr.get(203)).toEqual(["qodo"]);
-          expect(observedByPr.get(204)).toEqual(["cubic"]);
-          expect(observedByPr.get(205)).toEqual(["codeant"]);
-          expect(observedByPr.get(206)).toEqual(["coderabbit", "codex"]);
+          expect(observedByPr.get(203)).toEqual(["coderabbit"]);
+          expect(observedByPr.get(204)).toEqual(["greptile"]);
+          expect(observedByPr.get(205)).toEqual(["codex", "cubic"]);
+          expect(observedByPr.get(206)).toEqual(["greptile"]);
         } finally {
           await terminateCoordinatorIfRunning(environment);
         }
@@ -597,9 +597,7 @@ describe("PR code-review first-round P0/P1 veto retention", () => {
           await handle.signal("recheckReview");
           await completed;
 
-          expect(checkedProviders.every((id) => id === "coderabbit")).toBe(
-            true,
-          );
+          expect(checkedProviders.every((id) => id === "codex")).toBe(true);
           expect(statuses.at(-1)).toMatchObject({
             state: "success",
             reason: "threads-resolved",
@@ -661,11 +659,9 @@ describe("codeReviewCoordinatorWorkflow continueAsNew", () => {
 
           const afterFollowupDesc = await latestHandle.describe();
           expect(afterFollowupDesc.runId).toBe(continuedRunId);
-          expect(coordinatorObserved.get(420)).toEqual(["coderabbit"]);
-          expect([
-            ...(coordinatorObserved.get(421) ?? []),
-            ...(coordinatorObserved.get(422) ?? []),
-          ]).toContain("codex");
+          expect(coordinatorObserved.get(420)).toEqual(["codex"]);
+          expect(coordinatorObserved.get(421)).toEqual(["greptile"]);
+          expect(coordinatorObserved.get(422)).toEqual(["coderabbit"]);
         } finally {
           await terminateCoordinatorIfRunning(environment);
         }
