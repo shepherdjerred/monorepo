@@ -12,7 +12,7 @@
       ],
       "navigation": "sidebar-detail-inspector",
       "editing": "commit-fields-on-submit-or-blur",
-      "priority": "neutral-checkbox-with-configured-trailing-indicator"
+      "priority": "circular-priority-tinted-checkbox"
     },
     "mobile": {
       "platforms": ["ios", "android"],

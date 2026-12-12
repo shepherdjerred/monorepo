@@ -286,6 +286,11 @@ describe("coverage-ratchet project inclusion and diff line mapping", () => {
         "packages/tasknotes-windows/src/TaskNotes.Windows.Host/TaskNotes.Windows.Host.csproj",
       ),
     ).toBeUndefined();
+    expect(
+      componentForSource(
+        "packages/tasknotes-windows/src/TaskNotes.Windows.Host/Generated/FacetDesignTokens.cs",
+      ),
+    ).toBeUndefined();
     expect([
       ...changedLines(
         "+++ b/packages/tasknotes-windows/src/TaskNotes.Windows.Host/Foo.cs\n@@ -1,0 +4,2 @@\n",

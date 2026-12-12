@@ -1,19 +1,67 @@
 import SwiftUI
+import TaskNotesKit
+import UIKit
 import WidgetKit
 
+private func widgetAdaptiveColor(
+    light: FacetDesignTokens.RGBColor,
+    dark: FacetDesignTokens.RGBColor
+) -> Color {
+    Color(
+        uiColor: UIColor { @Sendable traits in
+            let rgb = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: rgb.alpha)
+        })
+}
+
+private let widgetBrandColor = widgetAdaptiveColor(
+    light: FacetDesignTokens.light.brand,
+    dark: FacetDesignTokens.dark.brand
+)
+
+private let widgetOverdueColor = widgetAdaptiveColor(
+    light: FacetDesignTokens.light.dueDate.overdue,
+    dark: FacetDesignTokens.dark.dueDate.overdue
+)
+
+private let widgetSuccessColor = widgetAdaptiveColor(
+    light: FacetDesignTokens.light.semantic.success,
+    dark: FacetDesignTokens.dark.semantic.success
+)
+
+private let widgetP1Color = widgetAdaptiveColor(
+    light: FacetDesignTokens.light.priority.p1,
+    dark: FacetDesignTokens.dark.priority.p1
+)
+
+private let widgetP2Color = widgetAdaptiveColor(
+    light: FacetDesignTokens.light.priority.p2,
+    dark: FacetDesignTokens.dark.priority.p2
+)
+
+private let widgetP3Color = widgetAdaptiveColor(
+    light: FacetDesignTokens.light.priority.p3,
+    dark: FacetDesignTokens.dark.priority.p3
+)
+
+private let widgetP4Color = widgetAdaptiveColor(
+    light: FacetDesignTokens.light.priority.p4,
+    dark: FacetDesignTokens.dark.priority.p4
+)
+
 private let widgetPriorityColors: [String: Color] = [
-    "P1": .red,
-    "P2": .orange,
-    "P3": .blue,
-    "P4": .secondary,
-    "highest": .red,
-    "high": .orange,
-    "medium": .blue,
-    "low": .secondary,
+    "P1": widgetP1Color,
+    "P2": widgetP2Color,
+    "P3": widgetP3Color,
+    "P4": widgetP4Color,
+    "highest": widgetP1Color,
+    "high": widgetP2Color,
+    "medium": widgetP3Color,
+    "low": widgetP4Color,
 ]
 
 private func priorityColor(_ priority: String) -> Color {
-    widgetPriorityColors[priority] ?? .secondary
+    widgetPriorityColors[priority] ?? widgetP4Color
 }
 
 private struct SmallWidgetView: View {
@@ -24,7 +72,7 @@ private struct SmallWidgetView: View {
             HStack {
                 Image(systemName: "checkmark.circle")
                     .font(.title2)
-                    .foregroundStyle(.indigo)
+                    .foregroundStyle(widgetBrandColor)
                 Spacer()
             }
 
@@ -33,11 +81,11 @@ private struct SmallWidgetView: View {
             if data.stats.overdue > 0 {
                 HStack(spacing: 4) {
                     Image(systemName: "exclamationmark.circle.fill")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(widgetOverdueColor)
                         .font(.caption)
                     Text("\(data.stats.overdue) overdue")
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(widgetOverdueColor)
                 }
             }
 
@@ -59,7 +107,9 @@ private struct TaskRowView: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: task.completed ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(task.completed ? .green : priorityColor(task.priority))
+                .foregroundStyle(
+                    task.completed ? widgetBrandColor : priorityColor(task.priority)
+                )
                 .font(.body)
 
             VStack(alignment: .leading, spacing: 1) {
@@ -72,7 +122,7 @@ private struct TaskRowView: View {
                 if showProject, let project = task.project {
                     Text(project)
                         .font(.caption2)
-                        .foregroundStyle(.indigo)
+                        .foregroundStyle(widgetBrandColor)
                 }
             }
 
@@ -81,7 +131,7 @@ private struct TaskRowView: View {
             if let dateLabel = task.dateLabel ?? task.due {
                 Text(dateLabel)
                     .font(.caption2)
-                    .foregroundStyle(dateLabel == "Overdue" ? .red : .secondary)
+                    .foregroundStyle(dateLabel == "Overdue" ? widgetOverdueColor : .secondary)
             }
         }
     }
@@ -132,7 +182,7 @@ private struct LargeWidgetView: View {
                 if data.stats.overdue > 0 {
                     Text("\(data.stats.overdue) overdue")
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(widgetOverdueColor)
                 }
                 Text("\(data.stats.today) today")
                     .font(.caption)
@@ -147,7 +197,7 @@ private struct LargeWidgetView: View {
                     VStack(spacing: 8) {
                         Image(systemName: "checkmark.circle")
                             .font(.largeTitle)
-                            .foregroundStyle(.green)
+                            .foregroundStyle(widgetSuccessColor)
                         Text("All caught up!")
                             .foregroundStyle(.secondary)
                     }

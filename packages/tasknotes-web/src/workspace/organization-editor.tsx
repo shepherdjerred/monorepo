@@ -8,6 +8,7 @@ import type {
 import { useState } from "react";
 import type { CivilDay } from "./civil-day.ts";
 import { parseSavedFilter } from "./saved-filter.ts";
+import { PALETTE_SWATCHES } from "./swatches.ts";
 import type { WorkspaceData } from "#sync/sync.ts";
 import type { CommandHandler } from "./workspace-commands.ts";
 import { activeProjects, inactiveProjectIds } from "./workspace.ts";
@@ -18,20 +19,7 @@ export type Entity =
   | { kind: "filter"; value?: Filter }
   | { kind: "section"; projectId: string; value?: Section };
 
-const colorSwatches = [
-  "charcoal",
-  "berry_red",
-  "red",
-  "orange",
-  "yellow",
-  "green",
-  "teal",
-  "blue",
-  "grape",
-  "magenta",
-  "salmon",
-  "grey",
-];
+const colorSwatchNames = new Set(PALETTE_SWATCHES.map((swatch) => swatch.name));
 
 function sourceColor(entity: Entity): string {
   return entity.kind === "section" ? "" : (entity.value?.color ?? "grey");
@@ -257,12 +245,12 @@ export function EntityEditor({
                 setColor(event.target.value);
               }}
             >
-              {colorSwatches.includes(color) ? null : (
+              {colorSwatchNames.has(color) ? null : (
                 <option value={color}>Current color</option>
               )}
-              {colorSwatches.map((swatch) => (
-                <option key={swatch} value={swatch}>
-                  {swatch.replaceAll("_", " ")}
+              {PALETTE_SWATCHES.map((swatch) => (
+                <option key={swatch.name} value={swatch.name}>
+                  {swatch.label}
                 </option>
               ))}
             </select>

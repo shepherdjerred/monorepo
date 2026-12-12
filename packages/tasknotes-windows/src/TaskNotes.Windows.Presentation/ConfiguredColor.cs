@@ -17,6 +17,8 @@ public sealed record ConfiguredColor(byte Red, byte Green, byte Blue, byte Alpha
         string text = raw.Trim();
         if (Names.TryGetValue(text, out var named))
             text = named;
+        else if (FacetDesignTokens.FindSwatch(text) is { } swatch)
+            return FromRgb(swatch.Color);
         if (
             !text.StartsWith('#')
             || text.Length is not (4 or 5 or 7 or 9)
@@ -31,6 +33,15 @@ public sealed record ConfiguredColor(byte Red, byte Green, byte Blue, byte Alpha
         byte Part(int offset) =>
             byte.Parse(hex.AsSpan(offset, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
         return new(Part(0), Part(2), Part(4), Part(6));
+    }
+
+    /// <summary>Converts a Studio Moss sRGB token into a portable <see cref="ConfiguredColor"/>.</summary>
+    public static ConfiguredColor FromRgb(FacetRgbColor color, double opacity = 1.0)
+    {
+        ArgumentNullException.ThrowIfNull(color);
+        double clamped = Math.Clamp(opacity, 0.0, 1.0);
+        byte alpha = (byte)Math.Round(color.Alpha * clamped);
+        return new(color.Red, color.Green, color.Blue, alpha);
     }
 
     /// <summary>Per-choice diagnostic; absence of a configured color needs no warning.</summary>

@@ -177,8 +177,7 @@ extension FacetStore {
     public func undoLast() {
         guard let undone = localStore.undoLast() else { return }
         completionRows = completionRows.filter { $0.value.receipt != undone.id }
-        undoToastMessage = nil
-        undoDismissTask?.cancel()
+        clearUndoToastState()
         feedback.trigger(.undone)
         scheduleAutoSync()
     }
@@ -189,23 +188,82 @@ extension FacetStore {
     }
 
     public func dismissUndoToast() {
-        undoToastMessage = nil
-        undoDismissTask?.cancel()
+        clearUndoToastState()
+    }
+
+    public func setUndoToastHovered(_ hovered: Bool) {
+        guard undoToastHovered != hovered else { return }
+        undoToastHovered = hovered
+        updateUndoCountdownPauseState()
+    }
+
+    public func setUndoToastVoiceOverRunning(_ running: Bool) {
+        guard undoToastVoiceOverActive != running else { return }
+        undoToastVoiceOverActive = running
+        updateUndoCountdownPauseState()
     }
 
     internal func presentUndoToast(_ message: String) {
         toastReceiptID = localStore.latestUndoEntry?.id
         undoToastMessage = message
         undoDismissTask?.cancel()
-        let durationMs: UInt64 = 6_000
-        undoDismissTask = _Concurrency.Task { @MainActor in
+        undoDismissTask = nil
+        undoCountdownRemaining = undoToastDuration
+        undoCountdownStartedAt = nil
+        startUndoCountdownIfNeeded()
+    }
+
+    private func clearUndoToastState() {
+        undoToastMessage = nil
+        undoDismissTask?.cancel()
+        undoDismissTask = nil
+        undoCountdownRemaining = .zero
+        undoCountdownStartedAt = nil
+        undoToastHovered = false
+    }
+
+    private func updateUndoCountdownPauseState() {
+        guard undoToastMessage != nil else {
+            undoDismissTask?.cancel()
+            undoDismissTask = nil
+            undoCountdownStartedAt = nil
+            return
+        }
+        if isUndoToastCountdownPaused {
+            pauseUndoCountdown()
+        } else {
+            startUndoCountdownIfNeeded()
+        }
+    }
+
+    private func pauseUndoCountdown() {
+        if let started = undoCountdownStartedAt {
+            let elapsed = started.duration(to: .now)
+            undoCountdownRemaining =
+                undoCountdownRemaining > elapsed ? undoCountdownRemaining - elapsed : .zero
+            undoCountdownStartedAt = nil
+        }
+        undoDismissTask?.cancel()
+        undoDismissTask = nil
+    }
+
+    private func startUndoCountdownIfNeeded() {
+        guard undoToastMessage != nil, !isUndoToastCountdownPaused, undoDismissTask == nil else {
+            return
+        }
+        guard undoCountdownRemaining > .zero else {
+            clearUndoToastState()
+            return
+        }
+        let remaining = undoCountdownRemaining
+        undoCountdownStartedAt = .now
+        undoDismissTask = _Concurrency.Task { @MainActor [weak self] in
             do {
-                try await _Concurrency.Task.sleep(for: .milliseconds(durationMs))
-                if !_Concurrency.Task.isCancelled {
-                    undoToastMessage = nil
-                }
+                try await _Concurrency.Task.sleep(for: remaining)
+                guard let self, !_Concurrency.Task.isCancelled else { return }
+                self.clearUndoToastState()
             } catch {
-                // Cancelled by newer toast or explicit dismissal.
+                // Cancelled by pause, newer toast, or explicit dismissal.
             }
         }
     }

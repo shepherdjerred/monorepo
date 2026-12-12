@@ -23,6 +23,7 @@ import {
 } from "./routes.ts";
 import { TaskEditorLoader } from "./task-editor-loader.tsx";
 import { reportAction } from "./ui-action.ts";
+import { UndoSnackbar } from "./undo-snackbar.tsx";
 import { useCapture } from "./workspace-capture.tsx";
 import { DecisionDialog } from "./workspace-dialog.tsx";
 import { stableTaskKey, useWorkspaceLocation } from "./workspace-location.ts";
@@ -154,6 +155,7 @@ function Workspace(props: WorkspaceProps) {
     onCommand,
     toggle,
     undo,
+    dismissUndo,
     performUndo,
     mutationError,
     dismissError,
@@ -371,24 +373,9 @@ function Workspace(props: WorkspaceProps) {
             onCommand={onCommand}
           />
         )}
-        statusAction={
-          undo === null ? null : (
-            <div className="undo-bar" role="status">
-              {undo.label}
-              <button
-                type="button"
-                className="text-button"
-                onClick={() => {
-                  void performUndo();
-                }}
-              >
-                Undo
-              </button>
-            </div>
-          )
-        }
         capture={captureDialog}
       />
+      <UndoSnackbar undo={undo} onUndo={performUndo} onDismiss={dismissUndo} />
       {selected === null && route.taskId !== null ? (
         <div className="missing-task" role="status">
           This task is unavailable.

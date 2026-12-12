@@ -9,15 +9,23 @@ semantic colors, system contrast modes and scalable text. A configured task
 status or priority remains an open value; its label, color and weight come from
 the vault configuration rather than a platform enum.
 
+`palette.json` defines the compiled **Studio Moss** brand palette, warm light
+and dark web surface tokens, priority colors, 5-tier due-date colors, gem
+artwork values, and canonical project/label swatches. `bun run --cwd
+packages/facet-protocol generate` compiles `palette.json` and `tokens.json`
+into CSS custom properties (`tasknotes-web`), pure-Foundation Swift
+(`TaskNotesKit`), and portable C# (`TaskNotes.Windows.Host`).
+
 `color-policy.json` defines CSS RGB/RGBA hexadecimal forms and the exact standard
 named-color vocabulary. Eight-digit values are RGBA on every platform. Unsupported
 color strings stay in metadata and produce a per-choice diagnostic with native
 neutral decoration; they do not remove task access or silently change the value.
 
 `presentation.schema.json` is the strict source contract. Its root validates
-tokens, and named definitions `tokens` and `colorPolicy` validate the respective
-documents. Platform consumers validate bundled copies before decoding native
-types. Required fields, exact values and unexpected fields are all checked.
+tokens, and named definitions `tokens`, `palette`, and `colorPolicy` validate
+the respective documents. Platform consumers validate bundled copies before
+decoding native types. Required fields, exact values and unexpected fields are
+all checked.
 
 `feedback.json` defines receipt-owned feedback events, delivery suppression,
 native interaction cues and preference migration. `feedback.schema.json` validates

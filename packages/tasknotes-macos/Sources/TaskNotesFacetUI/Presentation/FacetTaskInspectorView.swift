@@ -4,6 +4,7 @@ import TaskNotesKit
 
 internal struct FacetTaskInspectorView: View {
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
     let task: Task
     let store: FacetStore
     var onClose: (() -> Void)?
@@ -18,7 +19,20 @@ internal struct FacetTaskInspectorView: View {
     @State var showingLabels = false
     @State var showingSchedule = false
     #if os(iOS)
-        private static let previewHeight = PresentationDetent.fraction(0.68)
+        private static var previewHeight: PresentationDetent {
+            let fraction = FacetNativeStyle.tokens.mobile.detailDetents.first ?? 0.75
+            return fraction >= 1.0 ? .large : .fraction(fraction)
+        }
+
+        private static var sheetDetents: Set<PresentationDetent> {
+            Set(
+                FacetNativeStyle.tokens.mobile.detailDetents.map { fraction in
+                    fraction >= 1.0
+                        ? PresentationDetent.large : PresentationDetent.fraction(fraction)
+                }
+            )
+        }
+
         @State private var detailHeight = Self.previewHeight
     #endif
 
@@ -81,7 +95,7 @@ internal struct FacetTaskInspectorView: View {
         #if os(iOS)
             .background(Color(.systemGroupedBackground))
             .presentationDetents(
-                dynamicTypeSize.isAccessibilitySize ? [.large] : [Self.previewHeight, .large],
+                dynamicTypeSize.isAccessibilitySize ? [.large] : Self.sheetDetents,
                 selection: $detailHeight
             )
             .presentationDragIndicator(.visible)
@@ -187,21 +201,23 @@ internal struct FacetTaskInspectorView: View {
 
 extension FacetTaskInspectorView {
     fileprivate var headerSection: some View {
-        HStack(alignment: .top, spacing: 10) {
+        let isChecked =
+            store.completionRow(for: task.id).map { !$0.previous.completed } ?? task.completed
+        return HStack(alignment: .top, spacing: 10) {
             Button {
-                store.toggleTaskCompletion(task)
+                store.toggleTaskCompletion(task, animateListRemoval: !reducedMotion)
             } label: {
-                Image(systemName: task.completed ? "checkmark.circle.fill" : "circle")
-                    .font(.title2)
-                    .foregroundStyle(
-                        task.completed ? .green : FacetNativeStyle.priorityColor(task.priority)
-                    )
+                FacetPriorityCheckboxView(priority: task.priority, isChecked: isChecked, size: 22)
             }
             .buttonStyle(.plain)
+            .padding(.top, 3)
             #if os(iOS)
                 .frame(minWidth: 44, minHeight: 44)
             #endif
-            .accessibilityLabel(task.completed ? "Reopen task" : "Complete task")
+            .accessibilityLabel(isChecked ? "Reopen task" : "Complete task")
+            .accessibilityValue(
+                task.priority != .p4 ? FacetNativeStyle.priorityFullTitle(task.priority) : ""
+            )
 
             TextField("Task title", text: $titleDraft, axis: .vertical)
                 .font(.title2.bold())

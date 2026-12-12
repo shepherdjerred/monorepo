@@ -9,13 +9,15 @@ public sealed record FeedbackDelivery(string Event, string? Sound);
 /// <summary>Strict shared feedback policy and scene-local, at-most-once physical delivery.</summary>
 public sealed class FeedbackPolicy
 {
+    /// <summary>Maximum concurrent polyphonic voices permitted per feedback cue.</summary>
+    public const int MaxConcurrentVoices = 3;
+
     private readonly JsonElement _policy;
     private readonly JsonElement _palette;
     private readonly HashSet<(string Engine, string Profile, string Mutation)> _consumed = [];
+    private readonly Dictionary<string, List<long>> _activeVoices = new(StringComparer.Ordinal);
     private readonly object _gate = new();
     private readonly TimeProvider _time;
-    private long? _lastAttempt;
-    private TimeSpan _lastDuration;
 
     /// <summary>Reject drift, unknown values and incomplete shared contracts.</summary>
     public FeedbackPolicy(string policy, string palette, string schema, TimeProvider? time = null)
@@ -83,25 +85,28 @@ public sealed class FeedbackPolicy
         }
     }
 
-    /// <summary>Claim the physical duration immediately before playback, never on a producer thread.</summary>
+    /// <summary>Claim one polyphonic voice slot for <paramref name="cue"/> immediately before playback, never on a producer thread.</summary>
     public bool TryBeginPlayback(string cue)
     {
         lock (_gate)
         {
-            long now = _time.GetTimestamp();
-            if (
-                _lastAttempt is long previous
-                && _time.GetElapsedTime(previous, now) < _lastDuration
-            )
-                return false;
-            _lastAttempt = now;
-            _lastDuration = TimeSpan.FromMilliseconds(
+            TimeSpan duration = TimeSpan.FromMilliseconds(
                 _palette
                     .GetProperty("cues")
                     .GetProperty(cue)
                     .GetProperty("milliseconds")
                     .GetDouble()
             );
+            long now = _time.GetTimestamp();
+            if (!_activeVoices.TryGetValue(cue, out List<long>? voices))
+            {
+                voices = [];
+                _activeVoices[cue] = voices;
+            }
+            voices.RemoveAll(started => _time.GetElapsedTime(started, now) >= duration);
+            if (voices.Count >= MaxConcurrentVoices)
+                return false;
+            voices.Add(now);
             return true;
         }
     }

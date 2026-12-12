@@ -238,6 +238,7 @@ internal struct FacetTaskGroupSectionView: View {
     let onPresentModal: (FacetPresentedEntityModal) -> Void
 
     @State private var expanded = true
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -257,15 +258,20 @@ internal struct FacetTaskGroupSectionView: View {
             } else if expanded {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     ForEach(group.tasks) { task in
-                        FacetTaskRowView(
-                            task: task,
-                            store: store,
-                            showProjectBadge: showProjectBadge,
-                            isSelected: store.selectedTaskId == task.id,
-                            onSelect: { onSelectTask(task) }
+                        VStack(spacing: 0) {
+                            FacetTaskRowView(
+                                task: task,
+                                store: store,
+                                showProjectBadge: showProjectBadge,
+                                isSelected: store.selectedTaskId == task.id,
+                                onSelect: { onSelectTask(task) }
+                            )
+                            .draggable(task.id)
+                            Divider()
+                        }
+                        .transition(
+                            FacetSlideFadeTransition(edge: .top, reducedMotion: reducedMotion)
                         )
-                        .draggable(task.id)
-                        Divider()
                     }
                 }
             }

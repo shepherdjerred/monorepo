@@ -12,6 +12,7 @@ internal struct FacetTaskListView: View {
     @FocusState private var composingInline: Bool
     @State private var inlineComposeText = ""
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @FocusState private var keyboardFocus: FacetTaskFocusTarget?
     @AccessibilityFocusState private var accessibilityFocus: FacetTaskFocusTarget?
 
@@ -174,6 +175,12 @@ extension FacetTaskListView {
             .contentMargins(.bottom, FacetNativeStyle.mobileListBottomMargin, for: .scrollContent)
             .accessibilityIdentifier(AccessibilityIdentifier.TaskList.list)
         #else
+            desktopFlatList(spec)
+        #endif
+    }
+
+    #if os(macOS)
+        private func desktopFlatList(_ spec: FacetFlatListSpec) -> some View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     listHeadingRow(
@@ -187,14 +194,20 @@ extension FacetTaskListView {
                     } else {
                         LazyVStack(alignment: .leading, spacing: 2) {
                             ForEach(spec.tasks) { task in
-                                FacetTaskRowView(
-                                    task: task,
-                                    store: store,
-                                    showProjectBadge: spec.showProjectBadge,
-                                    isSelected: store.selectedTaskId == task.id,
-                                    onSelect: { onSelectTask(task) }
+                                VStack(spacing: 0) {
+                                    FacetTaskRowView(
+                                        task: task,
+                                        store: store,
+                                        showProjectBadge: spec.showProjectBadge,
+                                        isSelected: store.selectedTaskId == task.id,
+                                        onSelect: { onSelectTask(task) }
+                                    )
+                                    Divider()
+                                }
+                                .transition(
+                                    FacetSlideFadeTransition(
+                                        edge: .top, reducedMotion: reducedMotion)
                                 )
-                                Divider()
                             }
                         }
                     }
@@ -205,8 +218,8 @@ extension FacetTaskListView {
                 .padding(20)
             }
             .accessibilityIdentifier(AccessibilityIdentifier.TaskList.list)
-        #endif
-    }
+        }
+    #endif
 
     #if os(iOS)
         private func mobileRows(_ tasks: [Task], badges: Bool) -> some View {

@@ -32,10 +32,10 @@ public sealed partial class FacetSyncStore
 
     private static readonly WorkflowChoice[] DefaultPriorityChoices =
     [
-        new("p1", "Priority 1") { Color = "#D1453B" },
-        new("p2", "Priority 2") { Color = "#EB8909" },
-        new("p3", "Priority 3") { Color = "#246FE0" },
-        new("p4", "Priority 4"),
+        new("p1", "Priority 1") { Color = FacetDesignTokens.Light.Priority.P1.Hex },
+        new("p2", "Priority 2") { Color = FacetDesignTokens.Light.Priority.P2.Hex },
+        new("p3", "Priority 3") { Color = FacetDesignTokens.Light.Priority.P3.Hex },
+        new("p4", "Priority 4") { Color = FacetDesignTokens.Light.Priority.P4.Hex },
     ];
 
     private static readonly string[] DefaultRelationshipTypes =

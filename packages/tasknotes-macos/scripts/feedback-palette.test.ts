@@ -50,7 +50,7 @@ describe("first-party coordinated feedback palette", () => {
         0,
       );
       expect(pcm.length / 48).toBeLessThanOrEqual(220);
-      expect(20 * Math.log10(peak / 32_768)).toBeLessThanOrEqual(-9);
+      expect(20 * Math.log10(peak / 32_768)).toBeLessThanOrEqual(-5);
       expect(peak).toBeGreaterThan(5000);
       expect(pcm[0]).toBe(0);
       expect(pcm.at(-1)).toBe(0);

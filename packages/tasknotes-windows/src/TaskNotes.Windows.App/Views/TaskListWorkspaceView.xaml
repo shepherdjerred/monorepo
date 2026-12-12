@@ -11,6 +11,108 @@
             x:Name="GroupedTasks"
             IsSourceGrouped="True"
             Source="{x:Bind ViewModel.TaskGroups, Mode=OneWay}" />
+        <Style x:Key="FacetCircularCheckBoxStyle" TargetType="CheckBox">
+            <Setter Property="MinWidth" Value="{StaticResource FacetHitTarget}" />
+            <Setter Property="MinHeight" Value="{StaticResource FacetHitTarget}" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="UseSystemFocusVisuals" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid
+                            x:Name="RootGrid"
+                            MinWidth="{StaticResource FacetHitTarget}"
+                            MinHeight="{StaticResource FacetHitTarget}"
+                            Background="Transparent">
+                            <Border
+                                x:Name="CircleRing"
+                                Width="18"
+                                Height="18"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="2"
+                                CornerRadius="9" />
+                            <Border
+                                x:Name="CheckedFill"
+                                Width="18"
+                                Height="18"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Background="{TemplateBinding BorderBrush}"
+                                CornerRadius="9"
+                                Opacity="0" />
+                            <FontIcon
+                                x:Name="HoverCheckGlyph"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                FontSize="11"
+                                FontWeight="Bold"
+                                Foreground="{TemplateBinding BorderBrush}"
+                                Glyph="&#xE73E;"
+                                Opacity="0" />
+                            <FontIcon
+                                x:Name="CheckedGlyph"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                FontSize="11"
+                                FontWeight="Bold"
+                                Foreground="{ThemeResource FacetCheckInkBrush}"
+                                Glyph="&#xE73E;"
+                                Opacity="0" />
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CombinedStates">
+                                    <VisualState x:Name="UncheckedNormal" />
+                                    <VisualState x:Name="UncheckedPointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="HoverCheckGlyph.Opacity" Value="0.65" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="UncheckedPressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="HoverCheckGlyph.Opacity" Value="0.85" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="UncheckedDisabled">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootGrid.Opacity" Value="0.45" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedNormal">
+                                        <VisualState.Setters>
+                                            <Setter Target="CheckedFill.Opacity" Value="1" />
+                                            <Setter Target="CheckedGlyph.Opacity" Value="1" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedPointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="CheckedFill.Opacity" Value="1" />
+                                            <Setter Target="CheckedGlyph.Opacity" Value="1" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedPressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="CheckedFill.Opacity" Value="1" />
+                                            <Setter Target="CheckedGlyph.Opacity" Value="1" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedDisabled">
+                                        <VisualState.Setters>
+                                            <Setter Target="CheckedFill.Opacity" Value="1" />
+                                            <Setter Target="CheckedGlyph.Opacity" Value="1" />
+                                            <Setter Target="RootGrid.Opacity" Value="0.45" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
     <Grid x:Name="WorkspaceGrid" ColumnSpacing="16">
         <Grid.ColumnDefinitions>
@@ -219,26 +321,6 @@
                     Text="Loading cached tasks…"
                     TextWrapping="Wrap" />
             </InfoBar>
-            <InfoBar
-                x:Name="SavedBar"
-                Title="Saved"
-                IsClosable="False"
-                IsOpen="False"
-                Severity="Informational">
-                <InfoBar.ActionButton>
-                    <Button
-                        x:Name="SavedUndoButton"
-                        AutomationProperties.Name="Undo this saved change"
-                        Click="Undo_Click"
-                        Content="Undo"
-                        Visibility="Collapsed" />
-                </InfoBar.ActionButton>
-                <TextBlock
-                    x:Name="SavedText"
-                    AutomationProperties.AutomationId="TaskNotes.SavedWarnings"
-                    AutomationProperties.LiveSetting="Polite"
-                    TextWrapping="Wrap" />
-            </InfoBar>
         </StackPanel>
         <Grid Grid.Row="3">
             <StackPanel
@@ -290,8 +372,8 @@
                     <DataTemplate x:DataType="presentation:TaskRowPresentation">
                         <Grid
                             Padding="{StaticResource FacetRowPadding}"
-                            AutomationProperties.AutomationId="{x:Bind Task.AutomationId}"
-                            AutomationProperties.Name="{x:Bind AccessibleLabel}"
+                            AutomationProperties.AutomationId="{x:Bind Task.AutomationId, Mode=OneWay}"
+                            AutomationProperties.Name="{x:Bind AccessibleLabel, Mode=OneWay}"
                             ColumnSpacing="8"
                             GotFocus="Row_GotFocus"
                             LostFocus="Row_LostFocus"
@@ -309,53 +391,62 @@
                             </Grid.ColumnDefinitions>
                             <CheckBox
                                 MinWidth="{StaticResource FacetHitTarget}"
+                                MinHeight="{StaticResource FacetHitTarget}"
                                 Padding="0"
                                 VerticalAlignment="Center"
-                                AutomationProperties.Name="{x:Bind AccessibleLabel}"
+                                AutomationProperties.Name="{x:Bind AccessibleLabel, Mode=OneWay}"
+                                Background="{x:Bind Task, Mode=OneWay, Converter={StaticResource ConfiguredColorConverter}, ConverterParameter=tint}"
+                                BorderBrush="{x:Bind Task, Mode=OneWay, Converter={StaticResource ConfiguredColorConverter}}"
                                 Click="Completion_Click"
-                                IsChecked="{x:Bind Task.IsCompleted}"
-                                Tag="{x:Bind Task}" />
+                                IsChecked="{x:Bind IsCompleted, Mode=OneWay}"
+                                RenderTransformOrigin="0.5,0.5"
+                                Style="{StaticResource FacetCircularCheckBoxStyle}"
+                                Tag="{x:Bind Task, Mode=OneWay}">
+                                <CheckBox.RenderTransform>
+                                    <ScaleTransform ScaleX="1" ScaleY="1" />
+                                </CheckBox.RenderTransform>
+                            </CheckBox>
                             <TextBlock
                                 Grid.Column="1"
                                 VerticalAlignment="Center"
                                 FontSize="{StaticResource FacetBodySize}"
-                                Text="{x:Bind Task.Title}"
+                                Text="{x:Bind Task.Title, Mode=OneWay}"
                                 TextTrimming="CharacterEllipsis"
-                                ToolTipService.ToolTip="{x:Bind Task.Title}" />
+                                ToolTipService.ToolTip="{x:Bind Task.Title, Mode=OneWay}" />
                             <TextBlock
                                 Grid.Column="2"
                                 VerticalAlignment="Center"
                                 FontSize="{StaticResource FacetCaptionSize}"
                                 Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                Text="{x:Bind Metadata}"
+                                Text="{x:Bind Metadata, Mode=OneWay}"
                                 TextTrimming="CharacterEllipsis" />
                             <TextBlock
                                 Grid.Column="3"
                                 VerticalAlignment="Center"
                                 FontSize="{StaticResource FacetCaptionSize}"
-                                Foreground="{Binding Task.PriorityColor, Converter={StaticResource ConfiguredColorConverter}}"
-                                Text="{x:Bind Priority}"
+                                Foreground="{x:Bind Task, Mode=OneWay, Converter={StaticResource ConfiguredColorConverter}}"
+                                Text="{x:Bind Priority, Mode=OneWay}"
                                 TextTrimming="CharacterEllipsis"
-                                ToolTipService.ToolTip="{x:Bind ColorWarning}" />
+                                ToolTipService.ToolTip="{x:Bind ColorWarning, Mode=OneWay}" />
                             <TextBlock
                                 Grid.Column="4"
                                 VerticalAlignment="Center"
-                                Text="{x:Bind RecurrenceMark}"
+                                Text="{x:Bind RecurrenceMark, Mode=OneWay}"
                                 ToolTipService.ToolTip="Repeats" />
                             <TextBlock
                                 Grid.Column="5"
                                 VerticalAlignment="Center"
                                 FontSize="{StaticResource FacetCaptionSize}"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Text="{x:Bind Task.PendingLabel}" />
+                                Text="{x:Bind Task.PendingLabel, Mode=OneWay}" />
                             <TextBlock
                                 Grid.Column="6"
                                 VerticalAlignment="Center"
                                 FontSize="{StaticResource FacetCaptionSize}"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Text="{x:Bind Date}"
+                                Foreground="{x:Bind DueTone, Mode=OneWay, Converter={StaticResource DueToneBrushConverter}}"
+                                Text="{x:Bind Date, Mode=OneWay}"
                                 TextTrimming="CharacterEllipsis"
-                                ToolTipService.ToolTip="{x:Bind DateDescription}" />
+                                ToolTipService.ToolTip="{x:Bind DateDescription, Mode=OneWay}" />
                             <StackPanel
                                 x:Name="RowActions"
                                 Grid.Column="7"
@@ -368,7 +459,7 @@
                                     Padding="0"
                                     AutomationProperties.Name="Schedule task"
                                     Click="ScheduleTask_Click"
-                                    Tag="{x:Bind Task}"
+                                    Tag="{x:Bind Task, Mode=OneWay}"
                                     ToolTipService.ToolTip="Schedule">
                                     <SymbolIcon Symbol="Calendar" />
                                 </Button>
@@ -378,7 +469,7 @@
                                     Padding="0"
                                     AutomationProperties.Name="Delete task"
                                     Click="DeleteTask_Click"
-                                    Tag="{x:Bind Task}"
+                                    Tag="{x:Bind Task, Mode=OneWay}"
                                     ToolTipService.ToolTip="Delete">
                                     <SymbolIcon Symbol="Delete" />
                                 </Button>
@@ -387,20 +478,20 @@
                                 <MenuFlyout>
                                     <MenuFlyoutItem
                                         Click="EditTask_Click"
-                                        Tag="{x:Bind Task}"
+                                        Tag="{x:Bind Task, Mode=OneWay}"
                                         Text="Open inspector" />
                                     <MenuFlyoutItem
                                         Click="ScheduleTask_Click"
-                                        Tag="{x:Bind Task}"
+                                        Tag="{x:Bind Task, Mode=OneWay}"
                                         Text="Schedule…" />
                                     <MenuFlyoutItem
                                         Click="MoveStatus_Click"
-                                        Tag="{x:Bind Task}"
+                                        Tag="{x:Bind Task, Mode=OneWay}"
                                         Text="Move to status…" />
                                     <MenuFlyoutSeparator />
                                     <MenuFlyoutItem
                                         Click="DeleteTask_Click"
-                                        Tag="{x:Bind Task}"
+                                        Tag="{x:Bind Task, Mode=OneWay}"
                                         Text="Delete" />
                                 </MenuFlyout>
                             </Grid.ContextFlyout>
@@ -424,8 +515,54 @@
                 AutomationProperties.Name="Add task"
                 Click="InlineAdd_Click"
                 Content="Add"
-                IsEnabled="{x:Bind QuickAddViewModel.CanSubmit, Mode=OneWay}" />
+                IsEnabled="{x:Bind QuickAddViewModel.CanSubmit, Mode=OneWay}"
+                Style="{StaticResource AccentButtonStyle}" />
         </Grid>
+        <Border
+            x:Name="SavedSnackbarContainer"
+            Grid.Row="0"
+            Grid.RowSpan="5"
+            Grid.Column="0"
+            MaxWidth="420"
+            Margin="16"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Bottom"
+            Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource SurfaceStrokeColorFlyoutBrush}"
+            BorderThickness="1"
+            Canvas.ZIndex="10"
+            CornerRadius="{StaticResource FacetMediumRadius}"
+            Opacity="0"
+            Translation="0,0,32"
+            Visibility="Collapsed">
+            <Border.Shadow>
+                <ThemeShadow />
+            </Border.Shadow>
+            <Border.RenderTransform>
+                <TranslateTransform x:Name="SavedSnackbarTransform" Y="12" />
+            </Border.RenderTransform>
+            <InfoBar
+                x:Name="SavedBar"
+                Title="Saved"
+                BorderThickness="0"
+                IsClosable="False"
+                IsOpen="False"
+                Severity="Informational">
+                <InfoBar.ActionButton>
+                    <Button
+                        x:Name="SavedUndoButton"
+                        AutomationProperties.Name="Undo this saved change"
+                        Click="Undo_Click"
+                        Content="Undo"
+                        Visibility="Collapsed" />
+                </InfoBar.ActionButton>
+                <TextBlock
+                    x:Name="SavedText"
+                    AutomationProperties.AutomationId="TaskNotes.SavedWarnings"
+                    AutomationProperties.LiveSetting="Polite"
+                    TextWrapping="Wrap" />
+            </InfoBar>
+        </Border>
         <views:TaskEditorView
             x:Name="InspectorPane"
             Grid.RowSpan="5"

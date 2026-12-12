@@ -1,9 +1,13 @@
 import type { SyncCommand, Task } from "@shepherdjerred/facet-protocol";
-import completionSound from "@shepherdjerred/facet-protocol/presentation/audio/complete.wav?url";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { workspaceEngine } from "#sync/workspace-engine.ts";
+import {
+  cueForCommand,
+  feedbackAudio,
+  type FeedbackAudioPlayer,
+} from "./feedback-audio.ts";
 import { actionError, reportAction } from "./ui-action.ts";
 import { inverseFor, type UndoAction } from "./undo.ts";
-import { workspaceEngine } from "#sync/workspace-engine.ts";
 
 export type MutationEngine = Pick<
   typeof workspaceEngine,
@@ -26,10 +30,18 @@ export async function executeWorkspaceCommand(input: {
   options?: { tempId?: string } | undefined;
   onError: (message: string) => void;
   onSuccess?: () => void;
+  sound?: boolean | undefined;
+  audio?: FeedbackAudioPlayer | undefined;
 }): Promise<boolean> {
   try {
     await input.engine.enqueue(input.command, input.options);
     input.onSuccess?.();
+    if (input.sound === true) {
+      const cue = cueForCommand(input.command);
+      if (cue !== null) {
+        void (input.audio ?? feedbackAudio).play(cue);
+      }
+    }
     return true;
   } catch (error) {
     input.onError(formatMutationError(error));
@@ -41,12 +53,21 @@ export function useWorkspaceMutations(
   tasks: readonly Task[],
   sound: boolean,
   engine: MutationEngine = workspaceEngine,
+  audio: FeedbackAudioPlayer = feedbackAudio,
 ) {
   const [undo, setUndo] = useState<UndoAction | null>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (sound) void audio.preload();
+  }, [audio, sound]);
+
   const dismissError = useCallback(() => {
     setMutationError(null);
+  }, []);
+
+  const dismissUndo = useCallback(() => {
+    setUndo(null);
   }, []);
 
   const reportError = useCallback((message: string) => {
@@ -66,12 +87,11 @@ export function useWorkspaceMutations(
       onSuccess: () => {
         setMutationError(null);
       },
+      sound,
+      audio,
     });
     if (!accepted) return false;
     if (inverse !== null) setUndo(inverse);
-    if (sound && command.type === "TaskComplete") {
-      void reportAction(() => new Audio(completionSound).play());
-    }
     return true;
   }
 
@@ -84,6 +104,7 @@ export function useWorkspaceMutations(
         );
         setMutationError(null);
         setUndo(null);
+        if (sound) void audio.play("reverse");
       },
       (message) => {
         setMutationError(message);
@@ -106,6 +127,7 @@ export function useWorkspaceMutations(
     onCommand,
     toggle,
     undo,
+    dismissUndo,
     performUndo,
     mutationError,
     dismissError,
