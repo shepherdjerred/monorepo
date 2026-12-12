@@ -370,6 +370,122 @@ final class MembershipServiceTest {
     assertThat(members.invitationsFor(NOMAD)).isEmpty();
   }
 
+  private static final UUID OLD_HALL = UUID.fromString("00000000-0000-4000-8000-0000000000aa");
+
+  /** Adds Old_Hall, held in historical custody, and optionally Nomad's camp, to the towns. */
+  private void seedHistorical(boolean nomadHasCamp) {
+    store.seed(Town.historical(OLD_HALL, "Old_Hall", Fixtures.FOUNDED));
+    if (nomadHasCamp) {
+      store.seed(
+          Town.camp(
+              UUID.fromString("00000000-0000-4000-8000-0000000000ac"),
+              "Nomad",
+              Fixtures.FOUNDED,
+              NOMAD));
+    }
+    state.reload(store.snapshot());
+  }
+
+  @Test
+  void staffMakeAReturningPlayerTheMayorOfAHistoricalTown() {
+    seedHistorical(false);
+    online.put(NOMAD, 2);
+
+    var checked = ok(members.checkHistoricalMayor("old_hall", NOMAD_REF));
+    assertThat(checked.historicalCustody()).isTrue();
+    assertThat(store.pending()).isZero();
+
+    var assigned = ok(members.assignHistoricalMayor("Old_Hall", NOMAD_REF)).value();
+    assertThat(state.town(OLD_HALL).orElseThrow().historicalCustody()).isTrue();
+    store.succeed();
+
+    assertThat(assigned.historicalCustody()).isFalse();
+    assertThat(assigned.members()).containsExactly(Map.entry(NOMAD, TownRole.OWNER));
+    assertThat(assigned.governorLevel()).isEqualTo(2);
+    assertThat(state.townOf(NOMAD)).contains(assigned);
+    assertThat(store.snapshot().towns()).contains(assigned);
+    assertThat(redrawn).containsExactly(OLD_HALL);
+  }
+
+  @Test
+  void anOfflineMayorStartsAtGovernorZero() {
+    seedHistorical(false);
+
+    var assigned = ok(members.assignHistoricalMayor("Old_Hall", NOMAD_REF)).value();
+    store.succeed();
+
+    assertThat(assigned.owner()).isEqualTo(NOMAD);
+    assertThat(assigned.governorLevel()).isZero();
+  }
+
+  @Test
+  void anUnknownTownCannotBeAssigned() {
+    seedHistorical(false);
+
+    assertThat(problems(members.checkHistoricalMayor("Nowhere", NOMAD_REF)))
+        .containsExactly(new TownProblem.NoSuchTown("Nowhere"));
+    assertThat(problems(members.assignHistoricalMayor("Nowhere", NOMAD_REF)))
+        .containsExactly(new TownProblem.NoSuchTown("Nowhere"));
+  }
+
+  @Test
+  void aTownWithAMayorIsNotInCustody() {
+    seedHistorical(false);
+
+    assertThat(problems(members.checkHistoricalMayor("Aegis", NOMAD_REF)))
+        .containsExactly(new TownProblem.NotHistorical("Aegis"));
+    assertThat(problems(members.assignHistoricalMayor("Aegis", NOMAD_REF)))
+        .containsExactly(new TownProblem.NotHistorical("Aegis"));
+    assertThat(state.townOf(NOMAD)).isEmpty();
+  }
+
+  @Test
+  void aPlayerInAnotherTownCannotTakeAHistoricalTown() {
+    seedHistorical(false);
+
+    assertThat(problems(members.assignHistoricalMayor("Old_Hall", MEMBER_REF)))
+        .containsExactly(new TownProblem.TargetInTown("Member"));
+    assertThat(state.town(OLD_HALL).orElseThrow().historicalCustody()).isTrue();
+  }
+
+  @Test
+  void aPlayerWithACampMustDeleteItFirst() {
+    seedHistorical(true);
+
+    assertThat(problems(members.checkHistoricalMayor("Old_Hall", NOMAD_REF)))
+        .containsExactly(new TownProblem.TargetInCamp("Nomad"));
+    assertThat(problems(members.assignHistoricalMayor("Old_Hall", NOMAD_REF)))
+        .containsExactly(new TownProblem.TargetInCamp("Nomad"));
+  }
+
+  @Test
+  void aSecondAssignmentWaitsForTheFirstToSave() {
+    seedHistorical(false);
+    var other = new PlayerRef(UUID.fromString("00000000-0000-4000-8000-0000000000ab"), "Other");
+
+    ok(members.assignHistoricalMayor("Old_Hall", NOMAD_REF));
+
+    assertThat(problems(members.assignHistoricalMayor("Old_Hall", other)))
+        .containsExactly(new TownProblem.Busy());
+    assertThat(problems(members.assignHistoricalMayor("Old_Hall", NOMAD_REF)))
+        .containsExactly(new TownProblem.Busy());
+    store.succeed();
+    assertThat(problems(members.assignHistoricalMayor("Old_Hall", other)))
+        .containsExactly(new TownProblem.NotHistorical("Old_Hall"));
+  }
+
+  @Test
+  void aFailedAssignmentLeavesTheTownInCustody() {
+    seedHistorical(false);
+
+    ok(members.assignHistoricalMayor("Old_Hall", NOMAD_REF));
+    store.fail();
+
+    assertThat(state.town(OLD_HALL).orElseThrow().historicalCustody()).isTrue();
+    assertThat(state.townOf(NOMAD)).isEmpty();
+    assertThat(redrawn).doesNotContain(OLD_HALL);
+  }
+
   /** A clock the test moves forward. */
   static final class MutableClock implements InstantSource {
 

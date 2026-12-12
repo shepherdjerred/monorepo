@@ -1,0 +1,29 @@
+schemaVersion: 2
+archives:
+  - id: main-map1-2015-07-09
+    sha256: 89fc7865604b5ab9ecf3030c90a192f8f9c963083cc77135949c953ae6b645fa
+    world: world
+    spawnSite: spawn
+sites:
+  - id: spawn
+    name: Test Heritage Spawn
+    kind: SERVER
+    activeTownName: ""
+    world: world
+    profile: SAFE
+    protectedChunks: [{ x: 62500, z: 62500 }]
+    protectedAreas: []
+    editingChunks: []
+    editors: []
+    provenance: Isolated fixture outside ordinary towns test locations.
+  - id: old-hall
+    name: Old Hall
+    kind: HERITAGE
+    activeTownName: Old_Hall
+    world: world
+    profile: SAFE
+    protectedChunks: [{ x: 62600, z: 62600 }]
+    protectedAreas: []
+    editingChunks: [{ x: 62600, z: 62600 }]
+    editors: [{ player: 00000000-0000-4000-8000-0000000000c0, name: Carol }]
+    provenance: Historical town fixture held in staff custody.

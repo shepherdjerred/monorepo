@@ -11,7 +11,8 @@ import java.util.UUID;
  * <ul>
  *   <li>the owner renames, hands over and deletes the town, and promotes and demotes members;
  *   <li>assistants (and the owner) invite players and kick those ranked below them;
- *   <li>members may leave; the owner cannot, and must hand the town over or delete it.
+ *   <li>members may leave; the owner cannot, and must hand the town over or delete it;
+ *   <li>staff give a town held in historical custody its first mayor.
  * </ul>
  */
 public final class Membership {
@@ -139,6 +140,27 @@ public final class Membership {
     return ownerOf(actor, towns)
         .flatMap(Membership::townsOnly)
         .flatMap(town -> memberOf(town, actor, target));
+  }
+
+  /**
+   * {@code town}, held in historical staff custody, with {@code target} as its mayor and only
+   * member at Governor {@code level}. A player belongs to one town or camp at a time, so the target
+   * must belong to neither. Staff verify the target's claim before asking; this rule only keeps the
+   * town and membership invariants.
+   */
+  public static Result<Town, List<TownProblem>> assignHistorical(
+      Town town, PlayerRef target, int level, TownDirectory towns) {
+    if (!town.historicalCustody()) {
+      return err(new TownProblem.NotHistorical(town.name()));
+    }
+    var current = towns.townOf(target.id());
+    if (current.isPresent()) {
+      return err(
+          current.get().isCamp()
+              ? new TownProblem.TargetInCamp(target.name())
+              : new TownProblem.TargetInTown(target.name()));
+    }
+    return Result.ok(town.transferredTo(target.id(), level));
   }
 
   /**

@@ -95,7 +95,9 @@ final class ExplanationsTest {
             new TownProblem.NotYourself(),
             new TownProblem.AlreadyRanked("Bob", TownRole.ASSISTANT),
             new TownProblem.TargetInTown("Bob"),
-            new TownProblem.NoPendingTransfer());
+            new TownProblem.NoPendingTransfer(),
+            new TownProblem.TargetInCamp("Bob"),
+            new TownProblem.NotHistorical("Aegis"));
     for (var problem : problems) {
       assertThat(Explanations.explain(problem)).as("%s", problem).isNotBlank().endsWith(".");
     }

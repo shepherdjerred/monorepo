@@ -97,11 +97,28 @@ public final class TownListings implements TownRead {
   }
 
   private String displayName(com.shepherdjerred.thestorm.towns.domain.heritage.HeritageSite site) {
+    return displayName(state, site);
+  }
+
+  /** A site's directory name: its own, unless its town has been renamed since import. */
+  static String displayName(
+      TownsState state, com.shepherdjerred.thestorm.towns.domain.heritage.HeritageSite site) {
     return site.activeTownId()
         .flatMap(state::town)
         .filter(town -> !town.name().equalsIgnoreCase(site.activeTownName()))
         .map(com.shepherdjerred.thestorm.towns.domain.town.Town::name)
         .orElseGet(site::name);
+  }
+
+  /**
+   * Whether the directory entry {@code name} is a town held in historical staff custody, with no
+   * mayor yet, which a returning player can ask staff to reclaim.
+   */
+  public boolean awaitsMayor(String name) {
+    return state.heritage().sites().stream()
+        .filter(site -> displayName(site).equalsIgnoreCase(name))
+        .flatMap(site -> site.activeTownId().flatMap(state::town).stream())
+        .anyMatch(com.shepherdjerred.thestorm.towns.domain.town.Town::historicalCustody);
   }
 
   /** Name completion covers the entire directory, including entries after the first page. */

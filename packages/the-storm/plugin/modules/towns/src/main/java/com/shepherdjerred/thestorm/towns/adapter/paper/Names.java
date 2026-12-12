@@ -41,6 +41,11 @@ final class Names {
    * {@code sender} when nobody by that name has ever joined.
    */
   void resolve(CommandSender sender, String name, Consumer<PlayerRef> then) {
+    resolve(sender, name, then, () -> {});
+  }
+
+  /** As {@link #resolve(CommandSender, String, Consumer)}, notifying {@code failed} on refusal. */
+  void resolve(CommandSender sender, String name, Consumer<PlayerRef> then, Runnable failed) {
     var online = server.getPlayerExact(name);
     if (online != null) {
       then.accept(new PlayerRef(online.getUniqueId(), online.getName()));
@@ -52,14 +57,17 @@ final class Names {
             .whenCompleteAsync(
                 (found, failure) -> {
                   if (failure != null || found == null) {
+                    failed.run();
                     sender.sendMessage(Notices.error("Could not look up " + name + "; try again."));
                     return;
                   }
                   found.ifPresentOrElse(
                       player -> then.accept(new PlayerRef(player.uuid(), player.lastName())),
-                      () ->
-                          sender.sendMessage(
-                              Notices.error("Nobody called " + name + " has played here.")));
+                      () -> {
+                        failed.run();
+                        sender.sendMessage(
+                            Notices.error("Nobody called " + name + " has played here."));
+                      });
                 },
                 scheduler.mainThread());
   }

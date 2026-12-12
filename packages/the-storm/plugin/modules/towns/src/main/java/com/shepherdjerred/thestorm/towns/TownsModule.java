@@ -20,6 +20,8 @@ import com.shepherdjerred.thestorm.towns.adapter.paper.TownsPaper;
 import com.shepherdjerred.thestorm.towns.adapter.remote.FlagsRentalGate;
 import com.shepherdjerred.thestorm.towns.app.CampRenames;
 import com.shepherdjerred.thestorm.towns.app.Clocks;
+import com.shepherdjerred.thestorm.towns.app.HeritageRead;
+import com.shepherdjerred.thestorm.towns.app.HeritageTowns;
 import com.shepherdjerred.thestorm.towns.app.LockBook;
 import com.shepherdjerred.thestorm.towns.app.LockService;
 import com.shepherdjerred.thestorm.towns.app.MapSync;
@@ -241,6 +243,7 @@ public final class TownsModule implements StormModule {
     context.services().provide(Protection.class, installed.protection());
     context.services().provide(SettledLand.class, installed.settled());
     context.services().provide(TownRead.class, new TownListings(state));
+    context.services().provide(HeritageRead.class, new HeritageTowns(state));
     context
         .services()
         .provide(

@@ -45,14 +45,18 @@ import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.bukkit.entity.Player;
 
 /**
- * {@code /town create|delete|rename|info|list} (with the membership and treasury subcommands of
- * {@link MemberCommands} and {@link TreasuryCommands}), {@code /claim}, {@code /claim
- * info|show|flag|trust|untrust|auto} and {@code /unclaim}. Changes apply at once; the player hears
- * back once they are saved, or that they were undone if saving failed.
+ * {@code /town create|delete|rename|info|list} (with the membership, treasury and staff subcommands
+ * of {@link MemberCommands}, {@link TreasuryCommands} and {@link TownAdminCommands}), {@code
+ * /claim}, {@code /claim info|show|flag|trust|untrust|auto} and {@code /unclaim}. Changes apply at
+ * once; the player hears back once they are saved, or that they were undone if saving failed.
  */
 final class TownCommands {
 
   static final String NAME = "name";
+
+  /** Shown under a historical town's custody line, where returning players look for their town. */
+  static final String RECLAIM_HINT = "Played here before 2026? Open a /ticket to reclaim it.";
+
   static final String PLAYER = "player";
   private static final String FLAG = "flag";
   private static final String VALUE = "value";
@@ -126,6 +130,7 @@ final class TownCommands {
    * @param runtime reports saves
    * @param autoClaim when building in a bordering chunk claims it
    * @param borders draws claim borders for players who ask, and after a claim changes
+   * @param admin staff subcommands
    */
   record Parts(
       MemberCommands members,
@@ -134,7 +139,8 @@ final class TownCommands {
       GovernorLevels levels,
       Services runtime,
       AutoClaim autoClaim,
-      ClaimBorderView borders) {}
+      ClaimBorderView borders,
+      TownAdminCommands admin) {}
 
   TownCommands(TownService towns, TownsState state, Parts parts) {
     this.towns = towns;
@@ -170,6 +176,7 @@ final class TownCommands {
     }
     parts.members().attach(town);
     parts.treasuryCommands().attach(town);
+    parts.admin().attach(town);
     town.then(
         Commands.literal("list")
             .executes(context -> showDirectory(context, 1))
@@ -233,7 +240,8 @@ final class TownCommands {
 
   private int showDirectoryInfo(CommandContext<CommandSourceStack> context, String name) {
     var sender = context.getSource().getSender();
-    new TownListings(state)
+    var listings = new TownListings(state);
+    listings
         .info(name)
         .ifPresentOrElse(
             town -> {
@@ -247,6 +255,9 @@ final class TownCommands {
                           + town.protectedChunks()
                           + " permanently protected chunks"));
               sender.sendMessage(Notices.info(town.custody()));
+              if (listings.awaitsMayor(town.name())) {
+                sender.sendMessage(Notices.info(RECLAIM_HINT));
+              }
               sender.sendMessage(Notices.info(town.boundaries()));
             },
             () ->
