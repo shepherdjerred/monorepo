@@ -293,13 +293,20 @@ public final class SkillRuntime implements Listener {
             .whenCompleteAsync(
                 (saved, failure) -> {
                   if (failure == null && context.plugin().getServer().getPlayer(playerId) != null) {
-                    onlinePreferences.put(playerId, saved);
+                    applyPreferences(playerId, saved);
                   }
                 },
                 context.scheduler().mainThread());
     preferenceWrites.put(playerId, write);
     var _ = write.whenComplete((saved, failure) -> preferenceWrites.remove(playerId, write));
     return write;
+  }
+
+  private void applyPreferences(UUID playerId, SkillPreferences preferences) {
+    onlinePreferences.put(playerId, preferences);
+    if (!preferences.skillsEnabled() || !preferences.actionBarXp()) {
+      hud.clearXp(playerId);
+    }
   }
 
   /** Awards skill XP after survival, sealed-world, activity-guard, and multiplier checks. */
@@ -457,7 +464,7 @@ public final class SkillRuntime implements Listener {
                         .error(
                             "Could not load skill preferences for {}", player.getName(), failure);
                   } else if (player.isOnline() && prefs != null) {
-                    onlinePreferences.put(id, prefs);
+                    applyPreferences(id, prefs);
                   }
                 },
                 context.scheduler().mainThread());

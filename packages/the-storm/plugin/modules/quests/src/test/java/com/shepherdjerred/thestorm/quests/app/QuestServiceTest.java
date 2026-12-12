@@ -367,6 +367,29 @@ final class QuestServiceTest {
   }
 
   @Test
+  void untrackingConfirmsOnlyAfterTheStateWriteSucceeds() {
+    join(ALICE);
+    service.accept(ALICE, "smith", "thomas");
+    assertThat(state(ALICE).tracked()).contains("smith");
+
+    var failed = new CompletableFuture<Void>();
+    store.deferredSave = Optional.of(failed);
+    service.untrack(ALICE);
+    assertThat(world.said(ALICE)).noneMatch(line -> line.contains("Stopped tracking"));
+    failed.completeExceptionally(new IllegalStateException("disk unavailable"));
+    assertThat(state(ALICE).tracked()).contains("smith");
+    assertThat(world.said(ALICE)).noneMatch(line -> line.contains("Stopped tracking"));
+
+    var successful = new CompletableFuture<Void>();
+    store.deferredSave = Optional.of(successful);
+    service.untrack(ALICE);
+    assertThat(world.said(ALICE)).noneMatch(line -> line.contains("Stopped tracking"));
+    successful.complete(null);
+    assertThat(state(ALICE).tracked()).isEmpty();
+    assertThat(world.said(ALICE)).anyMatch(line -> line.contains("Stopped tracking"));
+  }
+
+  @Test
   void operationsDuringASaveUseTheCommittedState() {
     join(ALICE);
     var deferred = new CompletableFuture<Void>();

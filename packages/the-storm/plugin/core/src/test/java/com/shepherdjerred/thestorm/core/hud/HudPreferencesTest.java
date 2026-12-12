@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.core.hud;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.settings.SettingsRegistry;
@@ -9,6 +10,7 @@ import com.shepherdjerred.thestorm.core.settings.domain.SettingValue;
 import java.nio.file.Path;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletionException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -51,6 +53,31 @@ final class HudPreferencesTest {
       preferences.load().join();
       assertThat(preferences.enabled(player, HudPreferences.Key.COMBAT_BAR)).isTrue();
       assertThat(preferences.enabled(other, HudPreferences.Key.SOUNDS)).isFalse();
+    }
+  }
+
+  @Test
+  void aLaterRequestReloadsPreferencesAfterAnInitialDatabaseFailure() {
+    var player = UUID.randomUUID();
+    try (var database = StormDatabase.open(directory.resolve("recovered.db"))) {
+      var preferences = new HudPreferences(database, Runnable::run, ignored -> {});
+      assertThatThrownBy(() -> preferences.load().join()).isInstanceOf(CompletionException.class);
+
+      database.migrate("core", HudPreferencesTest.class.getClassLoader());
+      database
+          .write(dsl ->
+              dsl.execute(
+                  "insert into core_hidden_hud (player, preference) values (?, ?)",
+                  player.toString(),
+                  "SOUNDS"))
+          .join();
+
+      var registry = registry(preferences);
+      assertThat(registry.get(player, "settings.hud.sounds").join())
+          .isEqualTo(new SettingState.Available(SettingValue.of(false)));
+      preferences.reset(player).join();
+      assertThat(registry.get(player, "settings.hud.sounds").join())
+          .isEqualTo(new SettingState.Available(SettingValue.of(true)));
     }
   }
 

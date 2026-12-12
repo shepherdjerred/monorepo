@@ -54,8 +54,12 @@ public final class SkillHud {
     actionBars.show(player, Source.ABILITY, message, hold);
   }
 
-  public void clear(UUID playerId) {
+  public void clearXp(UUID playerId) {
     actionBars.clear(playerId, Source.SKILL_XP);
+  }
+
+  public void clear(UUID playerId) {
+    clearXp(playerId);
     actionBars.clear(playerId, Source.ABILITY);
   }
 }

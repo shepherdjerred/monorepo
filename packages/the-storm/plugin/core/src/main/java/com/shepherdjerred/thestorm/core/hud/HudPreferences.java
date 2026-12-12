@@ -19,6 +19,7 @@ import java.util.function.Supplier;
 import org.jooq.Field;
 import org.jooq.Record;
 import org.jooq.Table;
+import org.jspecify.annotations.Nullable;
 
 final class HudPreferences {
   enum Key {
@@ -39,8 +40,8 @@ final class HudPreferences {
   private final StormDatabase database;
   private final Executor mainThread;
   private final Consumer<UUID> refresh;
-  private final Map<UUID, EnumSet<Key>> hidden = new HashMap<>();
-  private CompletableFuture<Void> loaded = CompletableFuture.completedFuture(null);
+  private Map<UUID, EnumSet<Key>> hidden = new HashMap<>();
+  private @Nullable CompletableFuture<Void> loaded;
   private CompletableFuture<Void> writes = CompletableFuture.completedFuture(null);
 
   HudPreferences(StormDatabase database, Executor mainThread, Consumer<UUID> refresh) {
@@ -50,20 +51,25 @@ final class HudPreferences {
   }
 
   CompletableFuture<Void> load() {
-    loaded =
+    var pending = loaded;
+    if (pending != null && !pending.isCompletedExceptionally()) return pending;
+    var next =
         database
             .read(dsl -> dsl.select(PLAYER, KEY).from(HIDDEN).fetch())
             .thenAcceptAsync(
                 rows -> {
+                  var restored = new HashMap<UUID, EnumSet<Key>>();
                   for (var row : rows) {
                     var id = UUID.fromString(row.value1());
                     var key = Key.valueOf(row.value2());
-                    hidden.computeIfAbsent(id, ignored -> EnumSet.noneOf(Key.class)).add(key);
+                    restored.computeIfAbsent(id, ignored -> EnumSet.noneOf(Key.class)).add(key);
                   }
+                  hidden = restored;
                   hidden.keySet().forEach(refresh);
                 },
                 mainThread);
-    return loaded;
+    loaded = next;
+    return next;
   }
 
   boolean enabled(UUID player, Key key) {
@@ -142,6 +148,8 @@ final class HudPreferences {
   }
 
   private CompletableFuture<Void> afterWrites() {
-    return writes.handle((ignored, failure) -> (Void) null).thenCompose(ignored -> loaded);
+    return writes
+        .handle((ignored, failure) -> (Void) null)
+        .thenComposeAsync(ignored -> load(), mainThread);
   }
 }

@@ -14,22 +14,28 @@ import org.bukkit.entity.Player;
 final class SurvivalHud {
   private static final Duration CONTEXT_HOLD = Duration.ofMillis(400);
 
+  record Hint(long sequence, Instant expires) {}
+
   private final SurvivalRunner runner;
   private final SurvivalSidebar sidebar;
   private final BossBar rounds;
-  private final Map<UUID, Instant> hints = new HashMap<>();
-  private final Map<UUID, String> messages = new HashMap<>();
-
-  String message(Player player) {
-    return messages.getOrDefault(player.getUniqueId(), "");
-  }
+  private final Map<UUID, Hint> hints = new HashMap<>();
+  private long nextHint;
 
   boolean busy(Player player) {
-    return runner
-        .context()
-        .time()
-        .instant()
-        .isBefore(hints.getOrDefault(player.getUniqueId(), Instant.MIN));
+    var hint = hints.get(player.getUniqueId());
+    return hint != null && runner.context().time().instant().isBefore(hint.expires());
+  }
+
+  boolean ownsHint(UUID player, Hint hint) {
+    return hint.equals(hints.get(player));
+  }
+
+  void clearHint(UUID player, Hint hint) {
+    if (ownsHint(player, hint)) {
+      hints.remove(player);
+      runner.context().hud().actionBars().clear(player, Source.ARENA_HINT);
+    }
   }
 
   private final Map<UUID, org.bukkit.entity.TextDisplay> downed = new HashMap<>();
@@ -45,14 +51,15 @@ final class SurvivalHud {
             BossBar.Overlay.PROGRESS);
   }
 
-  void hint(Player player, String message, int seconds) {
-    messages.put(player.getUniqueId(), message);
-    hints.put(player.getUniqueId(), runner.context().time().instant().plusSeconds(seconds));
+  Hint hint(Player player, String message, int seconds) {
+    var hint = new Hint(nextHint++, runner.context().time().instant().plusSeconds(seconds));
+    hints.put(player.getUniqueId(), hint);
     runner
         .context()
         .hud()
         .actionBars()
         .show(player, Source.ARENA_HINT, Component.text(message), Duration.ofSeconds(seconds));
+    return hint;
   }
 
   void context(Player player, String message) {
@@ -111,7 +118,7 @@ final class SurvivalHud {
                     + " · DOWNED "
                     + left
                     + "s\nHold sneak within 3 blocks · keep line of sight"));
-        if (!runner.context().time().instant().isBefore(hints.getOrDefault(id, Instant.MIN)))
+        if (!busy(player))
           hint(player, "DOWNED " + left + "s · Teammate: hold sneak within 3 blocks", 1);
       } else {
         removeLabel(id);
@@ -142,7 +149,6 @@ final class SurvivalHud {
     hud.actionBars().clear(player.getUniqueId(), Source.ARENA);
     hud.actionBars().clear(player.getUniqueId(), Source.ARENA_HINT);
     hints.remove(player.getUniqueId());
-    messages.remove(player.getUniqueId());
     removeLabel(player.getUniqueId());
   }
 }

@@ -439,10 +439,18 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
 
   private void stopTracking(UUID player, PlayerQuests state, Catalog catalog, String quest) {
     var next = state.withTracked(Optional.empty());
-    commit(player, state, Outcome.unchanged(next), catalog);
-    wiring
-        .world()
-        .send(player, Notices.info("Stopped tracking " + Journal.name(catalog, quest) + "."));
+    commit(
+        player,
+        state,
+        new Save(
+            Outcome.unchanged(next),
+            catalog,
+            () ->
+                wiring
+                    .world()
+                    .send(
+                        player,
+                        Notices.info("Stopped tracking " + Journal.name(catalog, quest) + "."))));
   }
 
   /** The journal for {@code player}. */
