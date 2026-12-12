@@ -74,6 +74,10 @@ public class TownsTestPlugin extends JavaPlugin {
 
   private @Nullable StormDatabase database;
 
+  StormDatabase database() {
+    return Objects.requireNonNull(database, "database");
+  }
+
   /** Records {@code name} as having joined, for the player directory. */
   void know(UUID id, String name) {
     known.put(name.toLowerCase(Locale.ROOT), new KnownPlayer(id, name, Instant.EPOCH));

@@ -2,7 +2,6 @@ package com.shepherdjerred.thestorm.towns.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.result.Result;
-import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.towns.app.Change;
 import com.shepherdjerred.thestorm.towns.app.TownService;
@@ -24,6 +23,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Claims a chunk bordering a player's camp or town once they have placed enough solid blocks in it.
@@ -37,9 +37,8 @@ final class AutoClaimListener implements Listener {
   private final AutoClaim rule;
   private final SealedWorlds sealed;
   private final Set<String> worlds;
-  private final Scheduler scheduler;
+  private final TownCommands.Services runtime;
   private final Map<UUID, Site> sites = new HashMap<>();
-  private final Map<UUID, ChunkPos> refused = new HashMap<>();
 
   record Parts(
       TownService towns,
@@ -47,7 +46,7 @@ final class AutoClaimListener implements Listener {
       AutoClaim rule,
       SealedWorlds sealed,
       Set<String> worlds,
-      Scheduler scheduler) {}
+      TownCommands.Services runtime) {}
 
   AutoClaimListener(Parts parts) {
     this.towns = parts.towns();
@@ -55,81 +54,83 @@ final class AutoClaimListener implements Listener {
     this.rule = parts.rule();
     this.sealed = parts.sealed();
     this.worlds = Set.copyOf(parts.worlds());
-    this.scheduler = parts.scheduler();
+    this.runtime = parts.runtime();
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   void onPlace(BlockPlaceEvent event) {
     var player = event.getPlayer();
-    if (!Humans.isHuman(player) || !event.getBlockPlaced().getType().isSolid()) {
+    var block = event.getBlockPlaced();
+    if (!Humans.isHuman(player) || !block.getType().isSolid()) {
       return;
     }
-    var holding = state.townOf(player.getUniqueId());
-    var block = event.getBlockPlaced();
+    var id = player.getUniqueId();
+    var holding = state.townOf(id);
     if (holding.isEmpty()
         || sealed.isSealed(block.getWorld())
         || !worlds.contains(block.getWorld().getName())) {
       return;
     }
     var chunk = ChunkPos.ofBlock(block.getWorld().getName(), block.getX(), block.getZ());
-    if (chunk.equals(refused.get(player.getUniqueId()))) {
-      return;
-    }
-    var site = sites.get(player.getUniqueId());
+    var site = sites.get(id);
     if (site == null || !site.chunk.equals(chunk)) {
       site = new Site(chunk);
-      sites.put(player.getUniqueId(), site);
+      sites.put(id, site);
     }
     site.placed++;
     if (site.claiming || !rule.shouldClaim(holding.get(), chunk, site.placed, state)) {
       return;
     }
-    site.claiming = true;
-    claim(player, holding.get(), chunk);
+    claim(player, holding.get(), site);
   }
 
   @EventHandler(priority = EventPriority.MONITOR)
   void onQuit(PlayerQuitEvent event) {
     sites.remove(event.getPlayer().getUniqueId());
-    refused.remove(event.getPlayer().getUniqueId());
   }
 
-  private void claim(Player player, Town holding, ChunkPos chunk) {
-    var id = player.getUniqueId();
-    switch (towns.claim(id, chunk)) {
+  private void claim(Player player, Town holding, Site site) {
+    switch (towns.claim(player.getUniqueId(), site.chunk)) {
       case Result.Ok<Change<Claim>, List<ClaimProblem>>(var change) -> {
+        site.claiming = true;
         var _ =
             change
                 .saved()
                 .whenCompleteAsync(
-                    (ok, failure) -> {
-                      sites.remove(id);
-                      if (failure != null || !player.isOnline()) {
-                        return;
-                      }
-                      player.sendMessage(
-                          Notices.success(
-                              "Claimed this chunk for "
-                                  + holding.name()
-                                  + " as you built. /unclaim undoes it; /claim auto off turns this"
-                                  + " off."));
-                    },
-                    scheduler.mainThread());
+                    (ok, failure) -> finishClaim(player, holding, site, failure),
+                    runtime.scheduler().mainThread());
       }
       case Result.Err<Change<Claim>, List<ClaimProblem>>(var problems) -> {
-        sites.remove(id);
         var problem = problems.getFirst();
-        if (problem instanceof ClaimProblem.Busy) {
+        if (problem instanceof ClaimProblem.Busy
+            || problem instanceof ClaimProblem.CannotManageClaims
+            || problem.equals(site.announcedRefusal)) {
           return;
         }
-        refused.put(id, chunk);
-        if (!(problem instanceof ClaimProblem.CannotManageClaims)) {
-          player.sendMessage(
-              Notices.error(
-                  "This chunk was not claimed automatically: "
-                      + Explanations.explain(problem, this::townName)));
-        }
+        site.announcedRefusal = problem;
+        player.sendMessage(
+            Notices.error(
+                "This chunk was not claimed automatically: "
+                    + Explanations.explain(problem, this::townName)));
       }
+    }
+  }
+
+  private void finishClaim(Player player, Town holding, Site site, @Nullable Throwable failure) {
+    if (failure == null) {
+      sites.remove(player.getUniqueId(), site);
+    } else {
+      site.claiming = false;
+      runtime.logger().error("Saving an automatic claim failed", failure);
+    }
+    if (player.isOnline()) {
+      player.sendMessage(
+          failure == null
+              ? Notices.success(
+                  "Claimed this chunk for "
+                      + holding.name()
+                      + " as you built. /unclaim undoes it; /claim auto off turns this off.")
+              : Notices.error("That could not be saved, so it was undone. Try again."));
     }
   }
 
@@ -144,6 +145,7 @@ final class AutoClaimListener implements Listener {
     private final ChunkPos chunk;
     private int placed;
     private boolean claiming;
+    private @Nullable ClaimProblem announcedRefusal;
 
     private Site(ChunkPos chunk) {
       this.chunk = chunk;

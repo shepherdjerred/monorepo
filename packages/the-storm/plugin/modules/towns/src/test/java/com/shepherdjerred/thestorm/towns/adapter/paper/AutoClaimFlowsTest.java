@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.towns.adapter.paper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.concurrent.TimeUnit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.event.block.BlockPlaceEvent;
@@ -25,14 +26,18 @@ final class AutoClaimFlowsTest extends AegisServer {
 
   /** {@code player} places {@code count} stone blocks in a column in chunk (9, 10). */
   private void build(PlayerMock player, int count) {
+    build(player, BUILD_X, Z, count);
+  }
+
+  private void build(PlayerMock player, int x, int z, int count) {
     for (var i = 0; i < count; i++) {
-      var placed = block(BUILD_X, Y + i, Z);
+      var placed = block(x, Y + i, z);
       placed.setType(Material.STONE);
       call(
           new BlockPlaceEvent(
               placed,
               placed.getState(),
-              block(BUILD_X, Y + i - 1, Z),
+              block(x, Y + i - 1, z),
               new ItemStack(Material.STONE),
               player,
               true,
@@ -41,7 +46,12 @@ final class AutoClaimFlowsTest extends AegisServer {
   }
 
   private java.util.List<String> describeBuildChunk(PlayerMock player) throws InterruptedException {
-    player.teleport(new Location(world, BUILD_X, Y, Z));
+    return describeBuildChunk(player, BUILD_X, Z);
+  }
+
+  private java.util.List<String> describeBuildChunk(PlayerMock player, int x, int z)
+      throws InterruptedException {
+    player.teleport(new Location(world, x, Y, z));
     run(player, "claim info");
     return awaitLine(player, "This ");
   }
@@ -82,8 +92,7 @@ final class AutoClaimFlowsTest extends AegisServer {
   }
 
   @Test
-  void aPlainMemberNeitherClaimsNorTogglesAndHearsNothingWhileBuilding()
-      throws InterruptedException {
+  void aPlainMemberBuildsSilentlyAndCanClaimAfterPromotion() throws InterruptedException {
     run(alice, "town invite Bob");
     awaitLine(bob, "Alice invited you to Aegis.");
     run(bob, "town accept Aegis");
@@ -97,5 +106,69 @@ final class AutoClaimFlowsTest extends AegisServer {
     assertThat(describeBuildChunk(bob))
         .noneMatch(line -> line.contains("not claimed automatically"))
         .anyMatch(line -> line.contains("This is wilderness"));
+
+    run(alice, "town promote Bob");
+    awaitLine(alice, "Bob is now an assistant.");
+    build(bob, BUILD_X + 1, Z, 1);
+
+    awaitLine(bob, CLAIMED);
+    assertThat(describeBuildChunk(bob)).anyMatch(line -> line.contains("belongs to Aegis."));
+  }
+
+  @Test
+  void completingAClaimKeepsPlacementsInTheNextChunk() throws InterruptedException {
+    // A second wilderness chunk north of Aegis, also adjacent to its own land.
+    var northX = 165;
+    var northZ = 150;
+    build(alice, 8);
+    build(alice, northX, northZ, 7);
+    awaitLine(alice, CLAIMED);
+
+    build(alice, northX + 1, northZ, 1);
+
+    awaitLine(alice, CLAIMED);
+    assertThat(describeBuildChunk(alice, northX, northZ))
+        .anyMatch(line -> line.contains("belongs to Aegis."));
+  }
+
+  @Test
+  void aBusyTownKeepsEnoughPlacementsToRetryOnTheNextBlock() throws InterruptedException {
+    // The setting update occupies the town until its save callback runs on a later tick.
+    run(alice, "claim auto on");
+    build(alice, 8);
+    assertThat(awaitLine(alice, "Auto-claim is now on for Aegis."))
+        .noneMatch(line -> line.contains(CLAIMED));
+
+    build(alice, BUILD_X + 1, Z, 1);
+
+    awaitLine(alice, CLAIMED);
+    assertThat(describeBuildChunk(alice)).anyMatch(line -> line.contains("belongs to Aegis."));
+  }
+
+  @Test
+  void aFailedWriteReportsTheRollbackAndLetsTheNextPlacementRetry() throws Exception {
+    plugin
+        .database()
+        .write(dsl ->
+            dsl.execute(
+                """
+                CREATE TRIGGER reject_auto_claim BEFORE INSERT ON towns_claim
+                BEGIN SELECT RAISE(ABORT, 'auto-claim write unavailable'); END
+                """))
+        .get(5, TimeUnit.SECONDS);
+    build(alice, 8);
+
+    assertThat(awaitLine(alice, "That could not be saved, so it was undone. Try again."))
+        .noneMatch(line -> line.contains(CLAIMED));
+    assertThat(describeBuildChunk(alice)).anyMatch(line -> line.contains("This is wilderness"));
+
+    plugin
+        .database()
+        .write(dsl -> dsl.execute("DROP TRIGGER reject_auto_claim"))
+        .get(5, TimeUnit.SECONDS);
+    build(alice, BUILD_X + 1, Z, 1);
+
+    awaitLine(alice, CLAIMED);
+    assertThat(describeBuildChunk(alice)).anyMatch(line -> line.contains("belongs to Aegis."));
   }
 }

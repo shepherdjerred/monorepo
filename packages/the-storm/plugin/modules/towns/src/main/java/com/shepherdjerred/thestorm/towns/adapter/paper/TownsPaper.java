@@ -293,7 +293,7 @@ public final class TownsPaper {
                     config.claims().autoClaim(),
                     sealed,
                     config.claims().worlds(),
-                    context.scheduler())));
+                    runtime)));
     for (var listener : listeners) {
       server.getPluginManager().registerEvents(listener, plugin);
     }
