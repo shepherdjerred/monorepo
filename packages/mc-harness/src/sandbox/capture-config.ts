@@ -125,10 +125,30 @@ export function captureConfig(source: string, entry: Entry): string {
       return Bun.YAML.stringify({ ...parsed, parcels: [] });
     case "towns": {
       const claims = z.record(z.string(), z.unknown()).parse(parsed["claims"]);
+      const regions = z
+        .array(z.looseObject({ id: z.string() }))
+        .parse(parsed["regions"]);
+      const spawnRegions = regions.filter((region) => region.id === "spawn");
+      if (spawnRegions.length !== 1)
+        throw new Error("Capture towns requires exactly one spawn region");
+      const spawnRegion = spawnRegions[0];
+      if (spawnRegion === undefined)
+        throw new Error("Missing capture spawn region");
+      // Keep the required Spawn Town identity without protecting the capture
+      // bench or importing production holdings onto unrelated terrain.
+      const remote = { x: 29_000_000, y: 0, z: 29_000_000 };
       return Bun.YAML.stringify({
         ...parsed,
         claims: { ...claims, worlds: ["world", "skylands"] },
-        regions: [],
+        regions: [
+          {
+            ...spawnRegion,
+            areas: {
+              chunks: [],
+              cuboids: [{ world: "world", from: remote, to: remote }],
+            },
+          },
+        ],
       });
     }
     case "heritage":
