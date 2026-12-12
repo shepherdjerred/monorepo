@@ -375,8 +375,10 @@ for a normal launch. The reporter exits when the agent does, and does nothing
 for one-shot launches (`-p`, `codex exec`), kimi, or Windows, where hc cannot
 resume.
 
-The conversation comes from the identity hooks for Claude Code, Codex, and
-Cursor (matched on `AGENT_LAUNCH_ID`). Antigravity (`history.jsonl`), Grok
+The conversation comes from the identity hooks for Claude Code and Cursor
+(matched on `AGENT_LAUNCH_ID`). Codex uses its hook record when the live
+`~/.codex/config.toml` runs `toolkit agent identity-hook codex`, and its
+`state_5.sqlite` thread table otherwise. Antigravity (`history.jsonl`), Grok
 (`~/.grok/sessions`, root sessions only), and Muse (`session-index.db`) have no
 hook, and two agents can share a working directory, so "the newest conversation
 here" could be the other agent's. They claim a conversation only when it is the
@@ -386,11 +388,14 @@ and the last record stands, so a terminal never reopens another agent's chat; a
 second agent started in the same directory within seconds of the first, or a
 `/new` inside one, is the case that goes unreported.
 
-Check a terminal with `hc get <t>`, or read `resume.words` for its address in
-`~/.local/state/herdr-core/default/terminals.json`: it holds the registered argv
+Check a terminal by reading `resume.words` for its address in
+`~/.local/state/herdr-core/default/terminals.json` (`hc get` does not show it): it holds the registered argv
 and cwd once the reporter has resolved the conversation, usually within five
 seconds of launch. The reporter logs each change to
 `~/.local/state/agent-resume/<terminal>.log`. A restored terminal that is
 empty (`words: {}`) while an agent runs in it means no report arrived. The
 feature needs `hc` 0.1.23 or newer on every machine, because older cores
-ignore OSC 7577.
+ignore OSC 7577. A terminal also needs the `OSC7577_TOKEN` its shell receives
+when the core creates or recovers it, so a terminal that an older core created
+stays unable to register until a 0.1.23 core next recovers it (or it is
+recreated); `agent-exec` then starts no reporter.

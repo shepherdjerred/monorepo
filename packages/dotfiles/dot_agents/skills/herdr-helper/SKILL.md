@@ -57,7 +57,8 @@ same directory. There is no hosted mod API reference.
 `hc` relaunches a kept terminal's program only if it registered an OSC 7577
 resume command. `agent-exec` starts `toolkit agent resume-report` beside each
 interactive agent for that, so a restored terminal that is a bare shell while
-`hc get <t>` shows empty `resume.words` means no report arrived. Details and
+its `resume.words` in `~/.local/state/herdr-core/default/terminals.json` is
+empty means no report arrived. Details and
 checks: the dotfiles README, "Agents resume after a reboot".
 
 ## Where our config lives

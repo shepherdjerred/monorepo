@@ -9,6 +9,7 @@ import {
   explicitSessionId,
   isInteractiveLaunch,
   resolveAgy,
+  resolveCodex,
   resolveFromIdentityRecord,
   resolveGrok,
   resolveMuse,
@@ -160,6 +161,14 @@ describe("explicitSessionId", () => {
     expect(explicitSessionId("muse", ["resume", "abc-1"])).toBe("abc-1");
   });
 
+  test("finds the resume verb behind the wrapper's default flags", () => {
+    const flags = ["--no-daemon", "-c", 'tui.theme="catppuccin-mocha"'];
+    expect(explicitSessionId("codex", [...flags, "resume", "abc-1"])).toBe(
+      "abc-1",
+    );
+    expect(explicitSessionId("codex", [...flags])).toBeNull();
+  });
+
   test("ignores flags, prompts, and other harness shapes", () => {
     expect(explicitSessionId("codex", ["resume", "--last"])).toBeNull();
     expect(explicitSessionId("claude", ["--resume"])).toBeNull();
@@ -286,6 +295,47 @@ describe("session resolvers", () => {
     expect(await resolveMuse(ctxFor(home, "/w", { explicitId: "mine" }))).toBe(
       "mine",
     );
+  });
+
+  test("codex claims its own root thread without the identity hook", async () => {
+    const home = await tempHome();
+    const file = path.join(home, ".codex/state_5.sqlite");
+    await mkdir(path.dirname(file), { recursive: true });
+    const db = new Database(file);
+    db.run(
+      "CREATE TABLE threads (id TEXT, cwd TEXT, source TEXT, archived INTEGER, created_at_ms INTEGER)",
+    );
+    const insert = db.prepare("INSERT INTO threads VALUES (?, ?, ?, ?, ?)");
+    const subagent = '{"subagent":{"thread_spawn":{}}}';
+    insert.run("older", "/w", "cli", 0, START_MS - 60_000);
+    insert.run("mine", "/w", "cli", 0, START_MS + 1000);
+    insert.run("sub", "/w", subagent, 0, START_MS + 2000);
+    insert.run("gone", "/w", "cli", 1, START_MS + 2000);
+    insert.run("elsewhere", "/x", "cli", 0, START_MS + 2000);
+    expect(await resolveCodex(ctxFor(home, "/w"))).toBe("mine");
+    expect(await resolveCodex(ctxFor(home, "/none"))).toBeNull();
+    expect(await resolveCodex(ctxFor("/nonexistent", "/w"))).toBeNull();
+    insert.run("another", "/w", "cli", 0, START_MS + 3000);
+    db.close();
+    expect(await resolveCodex(ctxFor(home, "/w"))).toBeNull();
+    expect(await resolveCodex(ctxFor(home, "/w", { explicitId: "mine" }))).toBe(
+      "mine",
+    );
+  });
+
+  test("codex prefers the identity hook's record when it exists", async () => {
+    const home = await tempHome();
+    await writeJson(
+      path.join(home, ".local/state/agent-reporter/sessions/t9.json"),
+      {
+        agentKey: "codex:from-hook",
+        harness: "codex",
+        sessionId: "from-hook",
+        launchId: "L1",
+      },
+    );
+    const env = { HC_TERMINAL_ID: "t9", AGENT_LAUNCH_ID: "L1" };
+    expect(await resolveCodex(ctxFor(home, "/w", { env }))).toBe("from-hook");
   });
 });
 
