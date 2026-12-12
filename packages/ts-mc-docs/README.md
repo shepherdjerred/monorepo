@@ -32,6 +32,11 @@ every player command by `/help` category, with an in-page fuzzy search that
 reads and writes `?q=` (in-game `/help <command>` links there). Staff commands
 never appear on the site. Change command text in the catalog, not here.
 
+The event calendar at `/calendar/` uses the dates and activities in The Storm's
+`server/owned/plugins/TheStorm/seasonal.yml`. The site generation step writes
+the public calendar data to `.cache/seasonal-calendar.json`. Calendar changes
+rebuild the site, and the page displays dates in Pacific time.
+
 The `world_downloads.md` filename is intentionally underscore-delimited:
 it preserves the old MkDocs URL (`/world_downloads/`).
 

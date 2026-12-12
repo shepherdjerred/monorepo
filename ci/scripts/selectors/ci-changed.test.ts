@@ -284,6 +284,9 @@ test("release lanes include their complete imported helper closure", () => {
   expect(selectorPathsForLane("site-ts-mc-docs")).toContain(
     "packages/storm-theme",
   );
+  expect(selectorPathsForLane("site-ts-mc-docs")).toContain(
+    "packages/the-storm/server/owned/plugins/TheStorm/seasonal.yml",
+  );
   expect(lanePaths["helm"]).toContain(
     "packages/homelab/scripts/helm/helm-release-core.ts",
   );

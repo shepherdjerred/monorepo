@@ -1,0 +1,632 @@
+---
+import { themeCatalog } from "@shepherdjerred/storm-theme";
+import {
+  formatSeasonalDates,
+  type SeasonalEvent,
+} from "../seasonal-calendar.ts";
+import { loadSeasonalCalendar } from "../seasonal-calendar-data.ts";
+
+const events = loadSeasonalCalendar();
+const weekdays = [
+  ["Sun", "Sunday"],
+  ["Mon", "Monday"],
+  ["Tue", "Tuesday"],
+  ["Wed", "Wednesday"],
+  ["Thu", "Thursday"],
+  ["Fri", "Friday"],
+  ["Sat", "Saturday"],
+] as const;
+
+function artwork(event: SeasonalEvent) {
+  if (event.id === "stormnight") {
+    return {
+      src: "/media/stormnight-door/original.webp",
+      alt: "A Stormnight door decorated with pumpkins at Spawn",
+    };
+  }
+  const theme = themeCatalog.themes.find(({ id }) => id === event.theme);
+  const scenery =
+    theme === undefined ? undefined : themeCatalog.scenery[theme.scenery];
+  if (scenery === undefined)
+    throw new Error(`Missing scenery for ${event.title}`);
+  return { src: `/storm/${scenery.mobile}`, alt: "" };
+}
+
+const cards = events.map((event) => ({ event, image: artwork(event) }));
+---
+
+<storm-seasonal-calendar
+  class="event-calendar"
+  data-events={JSON.stringify(events)}
+>
+  <div class="event-calendar__month" data-month-view hidden>
+    <nav class="event-calendar__controls" aria-label="Calendar months">
+      <button type="button" data-previous aria-label="Previous month">
+        <span aria-hidden="true">‹</span> <span>Previous</span>
+      </button>
+      <h2 data-month-title aria-live="polite" aria-atomic="true"></h2>
+      <button type="button" data-next aria-label="Next month">
+        <span>Next</span> <span aria-hidden="true">›</span>
+      </button>
+    </nav>
+
+    <table
+      class="event-calendar__grid"
+      aria-labelledby="calendar-month-details"
+    >
+      <caption
+        id="calendar-month-details"
+        class="event-calendar__visually-hidden"
+        data-caption
+      >
+        Calendar dates in Pacific time
+      </caption>
+      <thead>
+        <tr>
+          {weekdays.map(([short, full]) => (
+            <th scope="col" abbr={full}>
+              {short}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {Array.from({ length: 6 }, () => (
+          <tr>
+            {weekdays.map(() => (
+              <td data-day-cell>
+                <time class="event-calendar__plain-day" data-plain-day></time>
+                <a class="event-calendar__event-day" data-event-day hidden>
+                  <time data-event-date></time>{" "}
+                  <span
+                    class="event-calendar__tile-title"
+                    data-tile-title
+                  ></span>
+                </a>
+                <span
+                  class="event-calendar__visually-hidden"
+                  data-date-detail
+                ></span>
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+
+    <div class="event-calendar__tools">
+      <p>Dates follow Pacific time.</p>
+      <button type="button" data-today>
+        Today
+      </button>
+    </div>
+
+    <ul class="event-calendar__cards" aria-label="Events this month" data-cards>
+      {cards.map(({ event, image }) => (
+        <li data-event-card={event.id} hidden>
+          <article
+            class="event-calendar__card"
+            id={`event-${event.id}`}
+            tabindex="-1"
+          >
+            <img
+              src={image.src}
+              alt={image.alt}
+              width="480"
+              height="270"
+              loading="lazy"
+              decoding="async"
+            />
+            <div class="event-calendar__card-copy">
+              <p class="event-calendar__card-date">
+                {formatSeasonalDates(event)}
+              </p>
+              <h3>{event.title}</h3>
+              <p>{event.tagline}</p>
+              <ul aria-label={`${event.title} activities`}>
+                {event.activities.map((activity) => (
+                  <li>{activity}</li>
+                ))}
+              </ul>
+              <p>
+                Join The Storm and use <code>/seasonal</code> while the event is
+                active.
+              </p>
+            </div>
+          </article>
+        </li>
+      ))}
+    </ul>
+    <p data-empty hidden>
+      No seasonal events this month.
+    </p>
+  </div>
+
+  <details class="event-calendar__agenda" open data-agenda>
+    <summary>Annual schedule</summary>
+    <ol aria-label="All seasonal events in Pacific time">
+      {events.map((event) => (
+        <li>
+          <h2>{event.title}</h2>
+          <p>
+            {formatSeasonalDates(event)} · {event.activities.join(", ")}
+          </p>
+        </li>
+      ))}
+    </ol>
+  </details>
+</storm-seasonal-calendar>
+
+<script>
+  import {
+    calendarDays,
+    calendarMonthEvents,
+    calendarMonthKey,
+    formatCalendarMonth,
+    pacificCalendarDay,
+    readCalendarMonth,
+    shiftCalendarMonth,
+    type CalendarDay,
+    type CalendarMonth,
+    type SeasonalEvent,
+  } from "../seasonal-calendar.ts";
+
+  const dayLabel = new Intl.DateTimeFormat("en-US", {
+    dateStyle: "full",
+    timeZone: "UTC",
+  });
+
+  function setDay(
+    cell: HTMLTableCellElement,
+    day: CalendarDay,
+    today: string,
+    startsTile: boolean,
+  ) {
+    const plain = cell.querySelector<HTMLTimeElement>("[data-plain-day]");
+    const link = cell.querySelector<HTMLAnchorElement>("[data-event-day]");
+    const date = cell.querySelector<HTMLTimeElement>("[data-event-date]");
+    const title = cell.querySelector<HTMLElement>("[data-tile-title]");
+    const detail = cell.querySelector<HTMLElement>("[data-date-detail]");
+    if (
+      plain === null ||
+      link === null ||
+      date === null ||
+      title === null ||
+      detail === null
+    ) {
+      throw new Error("The seasonal calendar is missing its date markup");
+    }
+    const event = day.inMonth ? day.event : undefined;
+    cell.toggleAttribute("data-adjacent", !day.inMonth);
+    cell.toggleAttribute("data-has-event", event !== undefined);
+    cell.toggleAttribute("data-is-today", day.date === today);
+    plain.textContent = String(day.day);
+    plain.dateTime = day.date;
+    plain.hidden = event !== undefined;
+    if (day.date === today) plain.setAttribute("aria-current", "date");
+    else plain.removeAttribute("aria-current");
+
+    link.hidden = event === undefined;
+    if (event !== undefined) {
+      date.dateTime = day.date;
+      date.textContent = String(day.day);
+      link.href = `#event-${event.id}`;
+      detail.id = `calendar-date-${day.date}`;
+      detail.textContent = dayLabel.format(new Date(day.date));
+      link.setAttribute("aria-describedby", detail.id);
+      if (day.date === today) link.setAttribute("aria-current", "date");
+      else link.removeAttribute("aria-current");
+      title.textContent = event.title;
+      title.classList.toggle("event-calendar__visually-hidden", !startsTile);
+    } else {
+      detail.textContent = "";
+    }
+  }
+
+  function currentMonth(): CalendarMonth {
+    const month = readCalendarMonth(pacificCalendarDay(new Date()).slice(0, 7));
+    if (month === undefined)
+      throw new Error("Could not read the current Pacific month");
+    return month;
+  }
+
+  class StormSeasonalCalendar extends HTMLElement {
+    #connection: AbortController | undefined;
+
+    connectedCallback() {
+      if (this.#connection !== undefined) return;
+      const source = this.dataset["events"];
+      const view = this.querySelector<HTMLElement>("[data-month-view]");
+      const title = this.querySelector<HTMLElement>("[data-month-title]");
+      const caption = this.querySelector<HTMLElement>("[data-caption]");
+      const previous = this.querySelector<HTMLButtonElement>("[data-previous]");
+      const next = this.querySelector<HTMLButtonElement>("[data-next]");
+      const today = this.querySelector<HTMLButtonElement>("[data-today]");
+      const cardsList = this.querySelector<HTMLElement>("[data-cards]");
+      const empty = this.querySelector<HTMLElement>("[data-empty]");
+      const agenda = this.querySelector<HTMLDetailsElement>("[data-agenda]");
+      if (
+        source === undefined ||
+        view === null ||
+        title === null ||
+        caption === null ||
+        previous === null ||
+        next === null ||
+        today === null ||
+        cardsList === null ||
+        empty === null ||
+        agenda === null
+      ) {
+        throw new Error(
+          "The seasonal calendar is missing its controls or event data",
+        );
+      }
+
+      const events = JSON.parse(source) as SeasonalEvent[];
+      const cells = Array.from(
+        this.querySelectorAll<HTMLTableCellElement>("[data-day-cell]"),
+      );
+      const rows = this.querySelectorAll<HTMLTableRowElement>("tbody tr");
+      const cards = new Map(
+        Array.from(
+          cardsList.querySelectorAll<HTMLElement>("[data-event-card]"),
+          (card) => [card.dataset["eventCard"], card],
+        ),
+      );
+      const connection = new AbortController();
+      this.#connection = connection;
+      const { signal } = connection;
+
+      function monthFromLocation() {
+        return (
+          readCalendarMonth(
+            new URLSearchParams(location.search).get("month"),
+          ) ?? currentMonth()
+        );
+      }
+
+      let month = monthFromLocation();
+      const render = () => {
+        const label = formatCalendarMonth(month);
+        title.textContent = label;
+        caption.textContent = `${label} · Pacific time`;
+        const days = calendarDays(month, events);
+        const pacificToday = pacificCalendarDay(new Date());
+        rows.forEach((row, index) => {
+          row.hidden = index * 7 >= days.length;
+        });
+        for (const [index, day] of days.entries()) {
+          const cell = cells[index];
+          if (cell === undefined)
+            throw new Error("The seasonal calendar needs six weeks of cells");
+          const before = days[index - 1];
+          const startsTile =
+            index % 7 === 0 ||
+            before?.inMonth !== true ||
+            before.event?.id !== day.event?.id;
+          setDay(cell, day, pacificToday, startsTile);
+        }
+        const monthEvents = calendarMonthEvents(month, events);
+        const visibleIds = new Set(monthEvents.map(({ id }) => id));
+        cards.forEach((card, id) => {
+          card.hidden = id === undefined || !visibleIds.has(id);
+        });
+
+        let nextCard = cardsList.firstElementChild;
+        for (const { id } of monthEvents) {
+          const card = cards.get(id);
+          if (card === undefined)
+            throw new Error(`Missing event card for ${id}`);
+          if (card === nextCard) nextCard = nextCard.nextElementSibling;
+          else cardsList.insertBefore(card, nextCard);
+        }
+        empty.hidden = monthEvents.length > 0;
+      };
+
+      const showMonth = (newMonth: CalendarMonth) => {
+        month = newMonth;
+        const url = new URL(location.href);
+        url.searchParams.set("month", calendarMonthKey(newMonth));
+        url.hash = "";
+        if (url.href !== location.href) history.pushState(null, "", url);
+        render();
+      };
+
+      previous.addEventListener(
+        "click",
+        () => showMonth(shiftCalendarMonth(month, -1)),
+        { signal },
+      );
+      next.addEventListener(
+        "click",
+        () => showMonth(shiftCalendarMonth(month, 1)),
+        { signal },
+      );
+      today.addEventListener("click", () => showMonth(currentMonth()), {
+        signal,
+      });
+      window.addEventListener(
+        "popstate",
+        () => {
+          month = monthFromLocation();
+          render();
+        },
+        { signal },
+      );
+
+      render();
+      view.hidden = false;
+      agenda.open = false;
+    }
+
+    disconnectedCallback() {
+      this.#connection?.abort();
+      this.#connection = undefined;
+    }
+  }
+
+  customElements.define("storm-seasonal-calendar", StormSeasonalCalendar);
+</script>
+
+<style>
+  .event-calendar {
+    --calendar-line: var(--storm-border-color, #6f817a);
+    --calendar-band: var(--storm-content-alt-bg, #dee9df);
+    --calendar-tile: var(--storm-content-highlight-bg, #e0eee4);
+    display: block;
+  }
+
+  .event-calendar [hidden] {
+    display: none;
+  }
+
+  .event-calendar :is(.event-calendar__controls, .event-calendar__tools) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .event-calendar__controls {
+    padding: 0.65rem;
+    border: 1px solid var(--calendar-line);
+    border-radius: var(--storm-border-radius, 4px)
+      var(--storm-border-radius, 4px) 0 0;
+    background: var(--calendar-band);
+  }
+
+  .event-calendar .event-calendar__controls h2 {
+    margin: 0;
+    font-size: clamp(0.95rem, 4vw, 1.3rem);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .event-calendar button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35em;
+    min-block-size: 2.35rem;
+    min-inline-size: 2.35rem;
+    margin: 0;
+    padding-inline: 0.65rem;
+    border: 1px solid var(--calendar-line);
+    border-radius: var(--storm-border-radius, 4px);
+    background: var(--storm-content-bg);
+    color: var(--storm-link-color);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .event-calendar button:hover {
+    background: var(--calendar-tile);
+  }
+
+  .event-calendar button:focus-visible,
+  .event-calendar a:focus-visible,
+  .event-calendar summary:focus-visible,
+  .event-calendar article:focus-visible {
+    outline: 2px solid var(--storm-focus-color);
+    outline-offset: -2px;
+  }
+
+  .event-calendar .event-calendar__grid {
+    display: table;
+    table-layout: fixed;
+    inline-size: 100%;
+    margin: 0;
+    border-collapse: collapse;
+  }
+
+  .event-calendar .event-calendar__grid :is(th, td) {
+    inline-size: calc(100% / 7);
+    border: 1px solid var(--calendar-line);
+    padding: 0;
+    vertical-align: top;
+  }
+
+  .event-calendar .event-calendar__grid th {
+    padding-block: 0.4rem;
+    background: var(--calendar-band);
+    text-align: center;
+  }
+
+  .event-calendar .event-calendar__grid td {
+    background: var(--storm-content-bg);
+  }
+
+  .event-calendar .event-calendar__grid [data-adjacent] {
+    background: var(--calendar-band);
+    color: var(--storm-text-color-dimmed);
+  }
+
+  .event-calendar .event-calendar__grid [data-has-event] {
+    background: var(--calendar-tile);
+  }
+
+  .event-calendar .event-calendar__grid [data-is-today] {
+    box-shadow: inset 0 0 0 2px var(--storm-focus-color);
+  }
+
+  .event-calendar__plain-day,
+  .event-calendar__event-day {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-block-size: clamp(3rem, 8vw, 5rem);
+    padding: 0.35rem 0.5rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .event-calendar [data-is-today] time {
+    font-weight: 700;
+  }
+
+  .event-calendar .event-calendar__event-day {
+    border-block-start: 3px solid var(--storm-link-color);
+    color: var(--storm-text-color);
+    text-decoration: none;
+  }
+
+  .event-calendar .event-calendar__event-day:hover {
+    color: var(--storm-link-hover-color);
+    text-decoration: underline;
+  }
+
+  .event-calendar__tile-title {
+    margin-block-start: 0.35rem;
+    font-size: 0.8em;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+  }
+
+  .event-calendar__tools {
+    margin-block: 0.65rem 1rem;
+  }
+
+  .event-calendar__tools p {
+    margin: 0;
+  }
+
+  .event-calendar .event-calendar__cards,
+  .event-calendar .event-calendar__agenda ol {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  .event-calendar__card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    overflow: hidden;
+    border: 1px solid var(--calendar-line);
+    border-radius: var(--storm-border-radius, 4px);
+    background: var(--calendar-band);
+    scroll-margin-block-start: calc(var(--storm-nav-height, 0px) + 1rem);
+  }
+
+  .event-calendar .event-calendar__card img {
+    inline-size: 100%;
+    block-size: 100%;
+    min-block-size: 10rem;
+    object-fit: cover;
+  }
+
+  .event-calendar__card-copy {
+    padding: 1rem;
+  }
+
+  .event-calendar .event-calendar__card-copy :is(p, h3, ul),
+  .event-calendar .event-calendar__agenda :is(p, h2) {
+    margin: 0;
+  }
+
+  .event-calendar .event-calendar__card-copy h3 {
+    margin-block-end: 0.35rem;
+    font-size: 1.3rem;
+  }
+
+  .event-calendar__card-date {
+    font-weight: 650;
+  }
+
+  .event-calendar .event-calendar__card-copy ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-block: 0.65rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  .event-calendar .event-calendar__card-copy li {
+    margin: 0;
+    padding: 0.2rem 0.55rem;
+    border: 1px solid var(--calendar-line);
+    border-radius: var(--storm-border-radius, 4px);
+    background: var(--storm-content-bg);
+  }
+
+  .event-calendar__agenda summary {
+    cursor: pointer;
+    font-weight: 700;
+    padding-block: 0.3rem;
+  }
+
+  .event-calendar .event-calendar__agenda li {
+    padding: 0.65rem;
+    border: 1px solid var(--calendar-line);
+    border-radius: var(--storm-border-radius, 4px);
+  }
+
+  .event-calendar .event-calendar__agenda h2 {
+    font-size: 1rem;
+  }
+
+  .event-calendar__visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  @media (max-width: 680px) {
+    .event-calendar__controls button > span:not([aria-hidden]) {
+      display: none;
+    }
+
+    .event-calendar__plain-day,
+    .event-calendar__event-day {
+      min-block-size: 2.65rem;
+      padding-inline: 0.3rem;
+    }
+
+    .event-calendar__tile-title {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .event-calendar__card {
+      grid-template-columns: 1fr;
+    }
+
+    .event-calendar .event-calendar__card img {
+      block-size: auto;
+      min-block-size: 0;
+      aspect-ratio: 3 / 1;
+    }
+  }
+</style>
