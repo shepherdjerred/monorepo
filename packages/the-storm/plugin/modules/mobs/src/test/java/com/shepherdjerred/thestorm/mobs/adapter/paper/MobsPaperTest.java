@@ -27,6 +27,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.InstantSource;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -34,9 +35,11 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Statistic;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
@@ -45,9 +48,11 @@ import org.bukkit.entity.Drowned;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Slime;
 import org.bukkit.entity.Zombie;
+import org.bukkit.entity.ZombieVillager;
 import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityTransformEvent;
+import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.PluginDescriptionFile;
@@ -68,6 +73,7 @@ import org.mockbukkit.mockbukkit.world.WorldMock;
 final class MobsPaperTest {
 
   static final Path SHIPPED = Path.of("../../../server/owned/plugins/TheStorm/mobs.yml");
+  private static final long HOUR = 60L * 60 * 1_000;
 
   private static Consumer<JavaPlugin> enabling = plugin -> {};
 
@@ -80,7 +86,12 @@ final class MobsPaperTest {
   }
 
   /** A spawn region at |x|, |z| <= 16 in "world"; everything else is wilderness. */
-  static final class SpawnRegion implements Protection {
+  static final class SpawnRegion
+      implements Protection, com.shepherdjerred.thestorm.core.protection.HostileMobProtection {
+    @Override
+    public boolean allowsHostileMobHarm(org.bukkit.Location location) {
+      return !SpawnRegion.inside(location);
+    }
 
     static boolean inside(Location location) {
       return location.getWorld().getName().equals("world")
@@ -118,6 +129,7 @@ final class MobsPaperTest {
   private @Nullable MobsPaper started;
   final FixedRandom random = FixedRandom.highest();
   final SealedWorlds sealed = new SealedWorlds();
+  final Map<UUID, Long> playtime = new HashMap<>();
   int lootRolls;
 
   /** The mob's loot table, as a test double: one rotten flesh per roll. */
@@ -137,6 +149,8 @@ final class MobsPaperTest {
     database.migrate("mobs", MobsModule.class.getClassLoader());
     var services = new Services();
     services.provide(Protection.class, new SpawnRegion());
+    services.provide(
+        com.shepherdjerred.thestorm.core.protection.HostileMobProtection.class, new SpawnRegion());
     services.provide(
         CatalogCommands.class, CatalogCommands.load(MobsPaperTest.class.getClassLoader()));
     services.provide(SealedWorlds.class, sealed);
@@ -171,7 +185,8 @@ final class MobsPaperTest {
                   context,
                   config,
                   () -> services.require(Protection.class),
-                  new MobsPaper.Hooks(loot, (mob, name) -> name.run()));
+                  new MobsPaper.Hooks(
+                      loot, (mob, name) -> name.run(), id -> playtime.getOrDefault(id, 0L)));
         };
     MockBukkit.loadWith(
         HarnessPlugin.class,
@@ -214,17 +229,80 @@ final class MobsPaperTest {
 
   @Test
   void aNaturalZombieFarFromSpawnIsLevelledWithKeyedModifiersAndANameplate() {
+    playerAt(at(3000), 100 * HOUR);
     var zombie = world.spawn(at(3000), Zombie.class, SpawnReason.NATURAL);
 
-    // Band 2500 rolls its highest, 15; at y 5 depth adds floor(57/5 * 0.05 * 15) = 8.
-    assertThat(levels.levelOf(zombie)).hasValue(23);
+    // Band 2500 rolls 12; at y 5 the shallower depth curve adds 3.
+    assertThat(levels.levelOf(zombie)).hasValue(15);
     var health = present(zombie.getAttribute(Attribute.MAX_HEALTH));
     var modifier = present(health.getModifier(MobKeys.modifier(Stat.MAX_HEALTH)));
-    assertThat(modifier.getAmount()).isCloseTo(1.1 * 22 / 49, within(1e-9));
+    assertThat(modifier.getAmount()).isCloseTo(0.8 * 14 / 99, within(1e-9));
     assertThat(zombie.getHealth()).isEqualTo(health.getValue());
     var name = present(zombie.customName());
-    assertThat(plain(name)).startsWith("Lv 23 ");
+    assertThat(plain(name)).startsWith("Lv 15 ");
     assertThat(zombie.isCustomNameVisible()).isFalse();
+  }
+
+  private Player playerAt(Location at, long activeMillis) {
+    var player = server.addPlayer();
+    player.teleport(at);
+    playtime.put(player.getUniqueId(), activeMillis);
+    return player;
+  }
+
+  @Test
+  void theLeastExperiencedNearbyPlayerSetsTheCeilingUntilBothReach100Hours() {
+    var site = new Location(world, 11_000, -60, 0);
+    playerAt(site, 100 * HOUR);
+    var newcomer = playerAt(site.clone().add(0, 0, 96), 10 * HOUR);
+    playerAt(site.clone().add(0, 0, 150), 0);
+    playerAt(site.clone().add(100, 0, 100), 0);
+    playerAt(site, 0).setGameMode(GameMode.SPECTATOR);
+    playerAt(site, 0).setAffectsSpawning(false);
+
+    assertThat(levels.levelOf(world.spawn(site, Zombie.class, SpawnReason.NATURAL))).hasValue(10);
+    playtime.put(newcomer.getUniqueId(), 100 * HOUR - 1);
+    assertThat(levels.levelOf(world.spawn(site, Zombie.class, SpawnReason.NATURAL))).hasValue(99);
+    playtime.put(newcomer.getUniqueId(), 100 * HOUR);
+    assertThat(levels.levelOf(world.spawn(site, Zombie.class, SpawnReason.NATURAL))).hasValue(100);
+  }
+
+  @Test
+  void aSpawnWithoutPlayersStartsAtLevelOne() {
+    assertThat(levels.levelOf(world.spawn(at(40_000), Zombie.class, SpawnReason.NATURAL)))
+        .hasValue(1);
+  }
+
+  @Test
+  void loadingSavedMobsRefreshesOldModifiersWithoutHealingOrRenaming() {
+    playerAt(at(3000), 100 * HOUR);
+    var zombie = world.spawn(at(3000), Zombie.class, SpawnReason.NATURAL);
+    var health = present(zombie.getAttribute(Attribute.MAX_HEALTH));
+    var key = MobKeys.modifier(Stat.MAX_HEALTH);
+    var modifier = present(health.getModifier(key));
+    health.removeModifier(key);
+    health.addModifier(
+        new org.bukkit.attribute.AttributeModifier(
+            key, 1.1 * 14 / 49, modifier.getOperation(), modifier.getSlotGroup()));
+    zombie.setHealth(7);
+    zombie.customName(Component.text("Gerald"));
+
+    server
+        .getPluginManager()
+        .callEvent(new EntitiesLoadEvent(world.getChunkAt(at(3000)), List.of(zombie)));
+
+    assertThat(levels.levelOf(zombie)).hasValue(15);
+    assertThat(present(health.getModifier(key)).getAmount()).isCloseTo(0.8 * 14 / 99, within(1e-9));
+    assertThat(zombie.getHealth()).isEqualTo(7);
+    assertThat(zombie.customName()).isEqualTo(Component.text("Gerald"));
+  }
+
+  @Test
+  void connectedTimeDoesNotRaiseTheActivePlayCeiling() {
+    var site = new Location(world, 11_000, -60, 0);
+    playerAt(site, 0).setStatistic(Statistic.PLAY_ONE_MINUTE, 100 * 60 * 60 * 20);
+
+    assertThat(levels.levelOf(world.spawn(site, Zombie.class, SpawnReason.NATURAL))).hasValue(1);
   }
 
   @Test
@@ -265,6 +343,7 @@ final class MobsPaperTest {
 
   @Test
   void strippingPutsAMobBackToVanilla() {
+    playerAt(at(3000), 100 * HOUR);
     var zombie = world.spawn(at(3000), Zombie.class, SpawnReason.NATURAL);
 
     levels.strip(zombie);
@@ -296,11 +375,13 @@ final class MobsPaperTest {
     assertThat(plain(name)).isEqualTo("Gerald");
   }
 
-  /** A level-50 zombie: far out and deep, with the lowest roll so every fraction rounds up. */
+  /** A level-100 zombie, with the lowest reward roll so every fraction rounds up. */
   Zombie capped() {
+    var site = new Location(world, 40_000, -60, 0);
+    playerAt(site, 100 * HOUR);
     random.moveTo(0.1);
-    var zombie = world.spawn(at(40_000), Zombie.class, SpawnReason.NATURAL);
-    assertThat(levels.levelOf(zombie)).hasValue(50);
+    var zombie = world.spawn(site, Zombie.class, SpawnReason.NATURAL);
+    assertThat(levels.levelOf(zombie)).hasValue(100);
     return zombie;
   }
 
@@ -413,11 +494,12 @@ final class MobsPaperTest {
 
   @Test
   void aConvertedMobKeepsItsLevelUnderItsOwnName() {
+    playerAt(at(3000), 100 * HOUR);
     var zombie = world.spawn(at(3000), Zombie.class, SpawnReason.NATURAL);
     var drowned = world.spawn(at(3000), Drowned.class, SpawnReason.DROWNED);
     // Conversion copies the zombie's name and data onto the drowned.
     drowned.customName(zombie.customName());
-    drowned.getPersistentDataContainer().set(MobKeys.LEVEL, PersistentDataType.INTEGER, 23);
+    drowned.getPersistentDataContainer().set(MobKeys.LEVEL, PersistentDataType.INTEGER, 15);
 
     server
         .getPluginManager()
@@ -425,17 +507,18 @@ final class MobsPaperTest {
             new EntityTransformEvent(
                 zombie, List.of(drowned), EntityTransformEvent.TransformReason.DROWNED));
 
-    assertThat(levels.levelOf(drowned)).hasValue(23);
-    assertThat(drowned.customName()).isEqualTo(((LevelApplier) levels).nameplate(drowned, 23));
+    assertThat(levels.levelOf(drowned)).hasValue(15);
+    assertThat(drowned.customName()).isEqualTo(((LevelApplier) levels).nameplate(drowned, 15));
     assertThat(drowned.customName()).isNotEqualTo(zombie.customName());
   }
 
   @Test
   void splitSlimesDropTheirInheritedLevel() {
+    playerAt(at(3000), 100 * HOUR);
     var zombie = world.spawn(at(3000), Zombie.class, SpawnReason.NATURAL);
     var slime = world.spawn(at(3000), Slime.class, SpawnReason.SLIME_SPLIT);
     slime.customName(zombie.customName());
-    slime.getPersistentDataContainer().set(MobKeys.LEVEL, PersistentDataType.INTEGER, 23);
+    slime.getPersistentDataContainer().set(MobKeys.LEVEL, PersistentDataType.INTEGER, 15);
 
     server
         .getPluginManager()
@@ -448,7 +531,26 @@ final class MobsPaperTest {
   }
 
   @Test
+  void aConversionToAnExcludedTypeClearsTheInheritedLevel() {
+    playerAt(at(3000), 100 * HOUR);
+    var zombie = world.spawn(at(3000), Zombie.class, SpawnReason.NATURAL);
+    var converted = world.spawn(at(3000), ZombieVillager.class, SpawnReason.CUSTOM);
+    converted.customName(zombie.customName());
+    converted.getPersistentDataContainer().set(MobKeys.LEVEL, PersistentDataType.INTEGER, 15);
+
+    server
+        .getPluginManager()
+        .callEvent(
+            new EntityTransformEvent(
+                zombie, List.of(converted), EntityTransformEvent.TransformReason.INFECTION));
+
+    assertThat(levels.levelOf(converted)).isEmpty();
+    assertThat(converted.customName()).isNull();
+  }
+
+  @Test
   void levelsSurviveAsModifiersNotBaseValues() {
+    playerAt(at(3000), 100 * HOUR);
     var zombie = world.spawn(at(3000), Zombie.class, SpawnReason.NATURAL);
     var health = present(zombie.getAttribute(Attribute.MAX_HEALTH));
 

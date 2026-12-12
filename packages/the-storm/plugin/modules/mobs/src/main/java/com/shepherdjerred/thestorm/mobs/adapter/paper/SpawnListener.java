@@ -1,5 +1,8 @@
 package com.shepherdjerred.thestorm.mobs.adapter.paper;
 
+import static java.util.Objects.requireNonNull;
+
+import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.mobs.domain.level.LevelCalculator;
 import com.shepherdjerred.thestorm.mobs.domain.level.SpawnSite;
@@ -9,7 +12,10 @@ import com.shepherdjerred.thestorm.mobs.domain.spawn.SpawnVerdict;
 import com.shepherdjerred.thestorm.mobs.domain.spawn.Trait;
 import io.papermc.paper.world.MoonPhase;
 import java.util.EnumSet;
+import java.util.UUID;
+import java.util.function.ToLongFunction;
 import java.util.random.RandomGenerator;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.entity.Ageable;
 import org.bukkit.entity.Boss;
@@ -24,12 +30,16 @@ import org.bukkit.event.entity.CreatureSpawnEvent;
 /** Levels hostile mobs as they spawn, and stops natural spawns in admin regions if configured. */
 final class SpawnListener implements Listener {
 
+  // Natural spawns can be driven by players up to 128 blocks away.
+  private static final double SPAWN_PLAYER_RADIUS = 128;
+
   private final SpawnPolicy policy;
   private final LevelCalculator calculator;
   private final LevelApplier applier;
   private final AdminRegionIndex regions;
   private final RandomGenerator random;
   private final SealedWorlds sealed;
+  private final ToLongFunction<UUID> activeMillis;
 
   SpawnListener(
       Rules rules, LevelApplier applier, AdminRegionIndex regions, RandomGenerator random) {
@@ -39,16 +49,22 @@ final class SpawnListener implements Listener {
     this.applier = applier;
     this.regions = regions;
     this.random = random;
+    this.activeMillis = rules.activeMillis();
   }
 
   /**
-   * The pure rules the listener applies.
+   * The rules the listener applies.
    *
    * @param policy which mobs are levelled
    * @param calculator what level they get
    * @param sealed worlds no mob is levelled or blocked in
+   * @param activeMillis the cached progression time for each player
    */
-  record Rules(SpawnPolicy policy, LevelCalculator calculator, SealedWorlds sealed) {}
+  record Rules(
+      SpawnPolicy policy,
+      LevelCalculator calculator,
+      SealedWorlds sealed,
+      ToLongFunction<UUID> activeMillis) {}
 
   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
   void onSpawn(CreatureSpawnEvent event) {
@@ -68,8 +84,29 @@ final class SpawnListener implements Listener {
       case SpawnVerdict.Level() ->
           calculator
               .level(site(location), random)
-              .ifPresent(levelled -> applier.apply(mob, levelled.level()));
+              .ifPresent(
+                  levelled -> applier.apply(mob, Math.min(levelled.level(), ceiling(location))));
     }
+  }
+
+  private int ceiling(Location location) {
+    var leastPlaytime =
+        location
+            .getWorld()
+            .getNearbyPlayers(
+                location,
+                SPAWN_PLAYER_RADIUS,
+                player ->
+                    player.getGameMode() != GameMode.SPECTATOR
+                        && player.getAffectsSpawning()
+                        && Humans.isHuman(player)
+                        && requireNonNull(player.getLocation()).distanceSquared(location)
+                            <= SPAWN_PLAYER_RADIUS * SPAWN_PLAYER_RADIUS)
+            .stream()
+            .mapToLong(player -> activeMillis.applyAsLong(player.getUniqueId()))
+            .min()
+            .orElse(0);
+    return calculator.capForPlaytime(leastPlaytime);
   }
 
   private EnumSet<Trait> traits(LivingEntity mob, Location location) {

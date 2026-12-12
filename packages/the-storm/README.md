@@ -1634,6 +1634,24 @@ until the player frees inventory space.
 
 ## Conventions
 
+## Wilderness mob progression
+
+Distance from spawn, depth and the moon set the potential level of natural
+hostile spawns in survival worlds. The least playtime among players within
+128 blocks who can drive spawning sets the actual ceiling. It grows from
+level 1 to level 100 over 100 active hours. The mobs module counts activity
+through Essentials and pauses the clock during AFK and offline time. On first
+startup it seeds the clock from the larger of each player's locally saved
+Stats and Beginner's Luck active totals. Reaching 100 active hours makes
+level 100 possible in the hardest areas,
+including deep caves in the outer reaches of Map2 and the far Nether.
+
+Health, damage, speed and armor grow gradually with level. Eligible mob types
+gain a distinct move at level 25 and a second at level 50. Both use the
+effective level after Beginner's Luck. Special moves require five seconds of
+engagement and share an eight-second local cooldown across nearby mobs.
+Level-50 moves mark their direction or landing area before resolving.
+
 ## Beginner's luck
 
 The mobs module offers personal wilderness protection through the managed

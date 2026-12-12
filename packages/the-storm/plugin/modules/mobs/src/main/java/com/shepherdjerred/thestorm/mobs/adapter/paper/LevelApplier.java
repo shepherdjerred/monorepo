@@ -63,6 +63,11 @@ final class LevelApplier implements MobLevels {
     if (levelOf(mob).orElseThrow() != level) setLevel(mob, level, false);
   }
 
+  /** Reapply the current rules to modifiers saved with this mob. */
+  void refresh(LivingEntity mob, int level) {
+    setLevel(mob, level, false);
+  }
+
   int naturalLevel(LivingEntity mob) {
     var saved =
         mob.getPersistentDataContainer().get(MobKeys.NATURAL_LEVEL, PersistentDataType.INTEGER);
