@@ -35,6 +35,7 @@ import type { AugmentNameCatalog } from "#src/data-dragon/augment-names-schema.t
 import { analyzePatch, fetchOfficialPatchNotes } from "./patch-analysis.ts";
 import { archiveThenAnalyze } from "./patch-notes-archive.ts";
 import { writePatchChanges } from "./generate-patch-changes.ts";
+import { classifySplashFacing } from "./classify-splash-facing.ts";
 import {
   PatchChangesetHistorySchema,
   type PatchChangeset,
@@ -1688,6 +1689,7 @@ async function main(): Promise<void> {
         discoveries,
       );
       await $`cd ${MONOREPO_ROOT} && bun run --cwd packages/scout-for-lol/packages/data generate:asset-manifest --write`;
+      await classifySplashFacing();
       return;
     }
     // --ability-facts-only regenerates just assets/ability-facts/ from the
@@ -1830,6 +1832,9 @@ async function main(): Promise<void> {
     );
     await $`cd ${MONOREPO_ROOT} && bun run --cwd packages/scout-for-lol/packages/data generate:asset-manifest --write`;
     await $`cd ${MONOREPO_ROOT} && bun run --cwd packages/scout-for-lol/packages/data generate:game-facts`;
+    // New or changed splashes get a facing entry; a model failure fails the
+    // refresh rather than leaving the metadata stale.
+    await classifySplashFacing();
 
     const totalImages =
       spellImagesCount +

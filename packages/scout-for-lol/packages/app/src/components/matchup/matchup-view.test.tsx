@@ -66,6 +66,14 @@ describe("MatchupView", () => {
     expect(words).toContain("Mid lane");
   });
 
+  test("mirrors the art that faces away so the two champions face each other", () => {
+    // Ahri's splash faces left, so on the left side it is flipped to look
+    // right; Syndra's also faces left, which is already toward the middle.
+    const html = view();
+    expect(html).toMatch(/data-side="start" data-mirrored="true"/);
+    expect(html).toMatch(/data-side="end" data-mirrored="false"/);
+  });
+
   test("the pressed side is the viewer's, the other is the same matchup from there", () => {
     const html = view();
     expect(html).toContain('aria-pressed="true"');
