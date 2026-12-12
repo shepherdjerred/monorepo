@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.npcs.app.Trainer;
 import com.shepherdjerred.thestorm.npcs.domain.ambient.AmbienceConfig;
 import com.shepherdjerred.thestorm.npcs.domain.config.NpcsConfig;
 import com.shepherdjerred.thestorm.npcs.domain.movement.PathFollower;
+import com.shepherdjerred.thestorm.npcs.domain.work.ProfessionFile;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.time.Duration;
 import java.util.Optional;
@@ -30,6 +31,7 @@ import org.bukkit.Location;
 public final class NpcsPaper {
 
   private static final Duration TICK = Duration.ofMillis(50);
+  private static final Duration PET_TICK = Duration.ofMillis(500);
 
   private NpcsPaper() {}
 
@@ -48,7 +50,8 @@ public final class NpcsPaper {
       Supplier<ContentSource> source,
       Executor reader,
       NpcStateStore state,
-      AmbienceConfig ambience) {}
+      AmbienceConfig ambience,
+      Optional<ProfessionFile> professions) {}
 
   /**
    * The Paper services that are swapped out in tests, where MockBukkit does not implement them.
@@ -110,10 +113,19 @@ public final class NpcsPaper {
     var ambience = new NpcAmbience(parts.ambience(), world, parts.catalog(), context.random());
     ambience.registerGiftActions(parts.actions());
     world.attachAmbience(ambience);
+    var professions =
+        parts.professions().map(file -> new NpcProfessions(context, parts.catalog(), file));
+    professions.ifPresent(work -> {
+      work.initialize();
+      world.attachProfessions(work);
+    });
     hooks.bodies().start(world::reconcileWhenReady);
     server
         .getPluginManager()
         .registerEvents(new NpcListener(world, talk, markers, server.getPluginManager()), plugin);
+    var pets = new NpcPets(plugin, parts.catalog(), world);
+    server.getPluginManager().registerEvents(pets, plugin);
+    var petTicker = context.scheduler().repeatOnMainThread(PET_TICK, PET_TICK, pets::tick);
     var ticker =
         context
             .scheduler()
@@ -121,6 +133,7 @@ public final class NpcsPaper {
                 TICK,
                 TICK,
                 () -> {
+                  professions.ifPresent(NpcProfessions::tick);
                   if (hooks.bodies().ready()) world.tick();
                 });
     var commands =
@@ -143,6 +156,8 @@ public final class NpcsPaper {
         markers,
         () -> {
           ticker.cancel();
+          petTicker.cancel();
+          pets.shutdown();
           world.shutdown();
         },
         combat::reset,

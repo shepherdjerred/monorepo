@@ -15,9 +15,8 @@ import java.util.random.RandomGenerator;
  *
  * <p>An NPC first asks the navigator for a path ({@link Phase.Planning}), then steps along its
  * waypoints at {@link MovementSettings#speed()} ({@link Phase.Following}), then rests ({@link
- * Phase.Resting}). It never gets lost for long: a navigator that finds no path, a path that keeps
- * ending short, or a step that makes no progress can end an authored routine with a teleport to its
- * destination. Wandering, fleeing and pursuit instead stop and retry without teleporting.
+ * Phase.Resting}). A missing, short, or stalled path gets a bounded number of retries. When those
+ * run out the NPC pauses where it is, then goes on to the next patrol stop or retries its activity.
  *
  * <p>Randomness (wander points and pauses) comes from the injected generator, so a seeded one
  * replays exactly.
@@ -30,14 +29,24 @@ public final class PathFollower {
   /** Turns smaller than this, in degrees, are not worth sending. */
   static final float MIN_TURN = 2;
 
-  private static final double PROGRESS_EPSILON = 1.0e-3;
+  private static final double PROGRESS_EPSILON = 0.05;
 
   private final MovementSettings settings;
   private final RandomGenerator random;
+  private final boolean guard;
 
   public PathFollower(MovementSettings settings, RandomGenerator random) {
+    this(settings, random, false);
+  }
+
+  private PathFollower(MovementSettings settings, RandomGenerator random, boolean guard) {
     this.settings = settings;
     this.random = random;
+    this.guard = guard;
+  }
+
+  public PathFollower forWatch() {
+    return new PathFollower(settings, random, true);
   }
 
   /** Where an NPC stands and which way it faces. */
@@ -60,7 +69,28 @@ public final class PathFollower {
 
   /** Starts {@code intent} from {@code at}. */
   public Tick start(Intent intent, At at, long now) {
-    return depart(intent, 0, at, now);
+    return depart(intent, closestStop(intent, at.position()), at, now);
+  }
+
+  /** Continues the same leg after the adapter stopped navigation for an interruption. */
+  public Tick resume(Walker walker, Intent intent, At at, long now) {
+    return walker.intent().equals(intent)
+        ? depart(intent, walker.stop(), at, now)
+        : start(intent, at, now);
+  }
+
+  private static int closestStop(Intent intent, Vec3 position) {
+    if (!(intent instanceof Intent.Patrol(var route))) {
+      return 0;
+    }
+    var closest = 0;
+    for (var stop = 1; stop < route.size(); stop++) {
+      if (position.distance(route.get(stop).position())
+          < position.distance(route.get(closest).position())) {
+        closest = stop;
+      }
+    }
+    return closest;
   }
 
   /** Switches to {@code intent} if it differs from the current one; otherwise changes nothing. */
@@ -72,7 +102,7 @@ public final class PathFollower {
         walker.pathTarget().isPresent()
             ? List.<Move>of(new Move.ReleaseNavigator())
             : List.<Move>of();
-    return depart(intent, 0, at, now).after(release);
+    return start(intent, at, now).after(release);
   }
 
   /**
@@ -88,6 +118,8 @@ public final class PathFollower {
   public Tick tick(Walker walker, Observation seen) {
     return switch (walker.phase()) {
       case Phase.Resting(var until) -> rest(walker, until, seen);
+      case Phase.Blocked(var until) ->
+          seen.tick() >= until ? nextLeg(walker, seen) : new Tick(walker, List.of());
       case Phase.Planning planning -> plan(walker, planning, seen);
       case Phase.Following following -> follow(walker, following, seen);
     };
@@ -95,11 +127,7 @@ public final class PathFollower {
 
   private Tick rest(Walker walker, long until, Observation seen) {
     if (seen.tick() >= until) {
-      var stop =
-          walker.intent() instanceof Intent.Patrol(var route)
-              ? (walker.stop() + 1) % route.size()
-              : 0;
-      return depart(walker.intent(), stop, new At(seen.position(), seen.facing()), seen.tick());
+      return nextLeg(walker, seen);
     }
     if (walker.intent() instanceof Intent.Sleep) {
       return new Tick(walker, List.of());
@@ -114,23 +142,27 @@ public final class PathFollower {
     return new Tick(walker, List.of(new Move.Face(wanted)));
   }
 
+  private Tick nextLeg(Walker walker, Observation seen) {
+    var stop =
+        walker.intent() instanceof Intent.Patrol(var route)
+            ? (walker.stop() + 1) % route.size()
+            : 0;
+    return depart(walker.intent(), stop, new At(seen.position(), seen.facing()), seen.tick());
+  }
+
   private Tick plan(Walker walker, Phase.Planning planning, Observation seen) {
     var path = seen.path().filter(found -> !found.waypoints().isEmpty());
     if (path.isPresent()) {
       var waypoints = path.get().waypoints();
       var following =
           new Phase.Following(
-              planning.target(),
-              waypoints,
-              0,
-              seen.position().distance(waypoints.getFirst()),
-              seen.tick(),
-              planning.replans());
+              planning.target(), waypoints, 0, seen.position(), seen.tick(), planning.replans());
       return follow(new Walker(walker.intent(), walker.stop(), following), following, seen)
           .after(List.of(new Move.ReleaseNavigator()));
     }
     if (planning.attempts() + 1 >= settings.pathAttempts()) {
-      return giveUp(walker, planning.target(), seen).after(List.of(new Move.ReleaseNavigator()));
+      return retry(walker, planning.target(), planning.replans(), seen)
+          .after(List.of(new Move.ReleaseNavigator()));
     }
     var waiting =
         new Phase.Planning(planning.target(), planning.attempts() + 1, planning.replans());
@@ -144,16 +176,17 @@ public final class PathFollower {
     if (distance <= settings.speed()) {
       return reachWaypoint(walker, following, seen, new Move.Step(waypoint, facing));
     }
-    var progressed = distance < following.best() - PROGRESS_EPSILON;
+    var progressed = seen.position().distance(following.lastProgress()) >= PROGRESS_EPSILON;
     if (!progressed && seen.tick() - following.progressAt() >= settings.stuckTicks()) {
-      return giveUp(walker, following.target(), seen);
+      return retry(walker, following.target(), following.replans(), seen)
+          .after(List.of(new Move.ReleaseNavigator()));
     }
     var next =
         new Phase.Following(
             following.target(),
             following.waypoints(),
             following.next(),
-            progressed ? distance : following.best(),
+            progressed ? seen.position() : following.lastProgress(),
             progressed ? seen.tick() : following.progressAt(),
             following.replans());
     var step = new Move.Step(seen.position().towards(waypoint, settings.speed()), facing);
@@ -169,7 +202,7 @@ public final class PathFollower {
               following.target(),
               following.waypoints(),
               reached,
-              step.to().distance(following.waypoints().get(reached)),
+              step.to(),
               seen.tick(),
               following.replans());
       return new Tick(new Walker(walker.intent(), walker.stop(), next), List.of(step));
@@ -178,27 +211,23 @@ public final class PathFollower {
       return arrive(walker.intent(), walker.stop(), step.facing(), seen.tick())
           .after(List.of(step));
     }
-    if (following.replans() >= settings.maxReplans()) {
-      return giveUp(walker, following.target(), seen).after(List.of(step));
-    }
-    var replanning = new Phase.Planning(following.target(), 0, following.replans() + 1);
-    return new Tick(new Walker(walker.intent(), walker.stop(), replanning), List.of(step));
+    return retry(walker, following.target(), following.replans(), seen).after(List.of(step));
   }
 
-  /**
-   * Stops walking. Content places are known to be standable, so the NPC teleports there; a random
-   * wander point may be inside a wall, so a wandering NPC instead rests where it is and picks
-   * another point later.
-   */
-  private Tick giveUp(Walker walker, Vec3 target, Observation seen) {
-    if (walker.intent() instanceof Intent.Wander
-        || walker.intent() instanceof Intent.Pursue
-        || walker.intent() instanceof Intent.Flee) {
-      return arrive(walker.intent(), walker.stop(), seen.facing(), seen.tick());
+  private Tick retry(Walker walker, Vec3 target, int replans, Observation seen) {
+    if (replans < settings.maxReplans()) {
+      var replanning = new Phase.Planning(target, 0, replans + 1);
+      return new Tick(new Walker(walker.intent(), walker.stop(), replanning), List.of());
     }
-    var facing = Rotation.heading(seen.position(), target, seen.facing());
-    return arrive(walker.intent(), walker.stop(), facing, seen.tick())
-        .after(List.of(new Move.Teleport(target, facing)));
+    var pause =
+        switch (walker.intent()) {
+          case Intent.Pursue _, Intent.Flee _ -> 1;
+          default -> Math.max(1, dwell(walker.intent()));
+        };
+    var blocked = new Phase.Blocked(seen.tick() + pause);
+    return new Tick(
+        new Walker(walker.intent(), walker.stop(), blocked),
+        List.of(new Move.Settle(seen.facing(), NpcPose.STANDING)));
   }
 
   private Tick depart(Intent intent, int stop, At at, long now) {
@@ -215,7 +244,7 @@ public final class PathFollower {
     var until =
         switch (intent) {
           case Intent.Stand _, Intent.Sleep _ -> Long.MAX_VALUE;
-          case Intent.Wander _, Intent.Patrol _ -> now + dwell();
+          case Intent.Wander _, Intent.Patrol _ -> now + dwell(intent);
           case Intent.Pursue _, Intent.Flee _ -> now + 1;
         };
     return new Tick(
@@ -223,9 +252,12 @@ public final class PathFollower {
         List.of(new Move.Settle(restFacing(intent, facing), NpcBrain.restingPose(intent))));
   }
 
-  private long dwell() {
-    return settings.dwellMinTicks()
-        + (long) random.nextInt(settings.dwellMaxTicks() - settings.dwellMinTicks() + 1);
+  private long dwell(Intent intent) {
+    if (guard && intent instanceof Intent.Patrol) {
+      return random.nextLong(
+          settings.guardPatrolDwellMinTicks(), (long) settings.guardPatrolDwellMaxTicks() + 1);
+    }
+    return random.nextLong(settings.dwellMinTicks(), (long) settings.dwellMaxTicks() + 1);
   }
 
   private Vec3 destination(Intent intent, int stop) {

@@ -10,9 +10,6 @@ public sealed interface Move {
   /** Walk one step: move to {@code to}, facing {@code facing}. */
   record Step(Vec3 to, Rotation facing) implements Move {}
 
-  /** Jump straight to {@code to}: the NPC is stuck or the navigator found no way. */
-  record Teleport(Vec3 to, Rotation facing) implements Move {}
-
   /** Hold {@code pose} facing {@code facing}, on arriving or setting off. */
   record Settle(Rotation facing, NpcPose pose) implements Move {}
 

@@ -943,13 +943,14 @@ The NPC module reads strict content from `server/owned/plugins/TheStorm/npcs/`
 and combat settings from `npcs.yml`. Spawn Town has 58 NPCs. Each stands at a
 station matched to its trade or quest, at least five blocks from any other,
 outside every player shop parcel, and only Anna greets players in the Welcome
-Plaza. Fourteen are guards: the captain stays at his post, ten foot watches
-patrol multi-stop beats, and three outriders ride armored horses around the
-Shop District, the west perimeter, and the east causeway. Two boatmen sit in
-anchored boats on the harbor bay and the central river. Workers keep daily
-schedules, and ten of them gather at Nat's Tavern in the evening before heading
-back around 22:30. Overhead NPC names use a single plain-white, camera-facing
-nameplate; roles and descriptions remain in dialogue and metadata instead.
+Plaza. The captain stays at his post. Ten foot watches and three mounted
+outriders follow different day and night patrols, with one-to-three-second
+pauses at stops. When a leg stays blocked after replanning, the guard continues
+with the next stop. Two boatmen sit in anchored boats on the harbor bay and the
+central river. Pip spends the morning in the cabin off the north road, and
+Rowan spends the afternoon in the old engineer's workshop. Townsfolk still
+gather at Nat's Tavern in the evening. NPCs use plain white, camera-facing
+nameplates.
 
 Each NPC sets `mount` to `none`, `horse:<color>/<style>/<armor>`, or
 `boat:<wood>`. A mounted NPC stands, never sleeps, and a boatman has no
@@ -960,15 +961,35 @@ any horse or boat, because players never carry that tag. Horses take damage
 like their riders and drop nothing; a rider whose horse falls goes on foot for
 the rest of the day and remounts at the next dawn.
 
+`npcs-presentation.yml` defines cosmetic outfits and pets. Watch uniforms and
+worker tools use equipment slots without adding combat attributes or drops.
+Nat's cat stays at the tavern. Rowan's dog follows him during the day and rests
+near his home in the evening.
+
 Shopkeeper dialogue buttons run `action:shops.<catalog>`, with dashes written
 as underscores, and open that `ServerShops` catalog at the shopkeeper. If the
 shopkeeper's body is gone, the button refuses instead.
 `server/owned/plugins/TheStorm/npcs-ambience.yml` adds light ambient life:
 profession particles shown within 16 blocks, flavor barks and two-line banter
-within 12 blocks with a 25-second per-player quiet window, and eight daily gifts.
-Each gift drops a small owned item once per player per world day, either from
-its dialogue button (`action:npcs.gift.<name>`) or when a player lingers
-nearby.
+within 12 blocks, and eight daily gifts. Barks, whole banter exchanges, and
+spontaneous gift offers share a 60-second quiet window per player. The quiet
+window begins after the reply in a banter exchange. Players can still use a
+gift's dialogue button (`action:npcs.gift.<name>`) at any time. Each gift drops
+a small owned item once per player per world day.
+
+`npcs-professions.yml` is loaded at startup and lists the exact checked work
+sites. During their shifts, Hale harvests wheat, Bryn fells a spruce, and Cole
+mines coal when players are near. The work changes those blocks once per world
+day and yields no collectible items, XP, quest progress, or shop stock. Exact
+before and after block states are saved in the affected chunk. At the next
+Minecraft dawn, or the next load of an overdue chunk, the plugin restores
+matching blocks. It retries occupied cells when they clear and preserves
+unexpected edits.
+
+Disabling `the-storm-npc-professions-enabled` in `minecraft/tsmc` stops new
+work and starts restoring eligible cells immediately. Check the work sites
+after their chunks load and resolve any logged conflicts before removing the
+plugin version that reads their recovery records.
 
 All NPCs can take damage and die, including from projectiles, damaging spells,
 and the environment. Non-damaging spells cannot freeze, push, trap, or otherwise

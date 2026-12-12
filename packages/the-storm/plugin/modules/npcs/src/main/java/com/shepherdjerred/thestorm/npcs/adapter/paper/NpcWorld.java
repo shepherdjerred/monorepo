@@ -52,6 +52,9 @@ final class NpcWorld {
     NpcDefinition npc;
     LivingEntity entity;
     @Nullable Walker walker;
+    @Nullable Spot workStation;
+    @Nullable Vec3 navigationTarget;
+    boolean movementPaused;
     boolean returningToDuty;
     long lastAttackTick = Long.MIN_VALUE;
 
@@ -88,6 +91,7 @@ final class NpcWorld {
   private final NpcCatalog catalog;
   private final NpcsConfig config;
   private final PathFollower follower;
+  private final PathFollower watchFollower;
   private final Map<String, Live> live = new HashMap<>();
   private @Nullable MarkerEntities displays;
   private @Nullable MarkerService markers;
@@ -95,6 +99,7 @@ final class NpcWorld {
   private Consumer<String> closeConversations = npc -> {};
   private @Nullable NpcCombat combat;
   private @Nullable NpcAmbience ambience;
+  private @Nullable NpcProfessions professions;
   private final MountWatch mounts = new MountWatch();
   private long tick;
   private boolean reconciled;
@@ -104,6 +109,7 @@ final class NpcWorld {
     this.catalog = catalog;
     this.config = config;
     this.follower = follower;
+    watchFollower = follower.forWatch();
   }
 
   /** Connects the quest markers, whose displays need NPC locations from this world. */
@@ -124,6 +130,10 @@ final class NpcWorld {
 
   void attachAmbience(NpcAmbience npcAmbience) {
     ambience = npcAmbience;
+  }
+
+  void attachProfessions(NpcProfessions work) {
+    professions = work;
   }
 
   void forgetPlayer(UUID playerId) {
@@ -152,8 +162,8 @@ final class NpcWorld {
     var entry = live.get(npc);
     if (entry != null) {
       entry.walker = null;
+      if (entry.entity.isValid()) stopMovement(entry);
     }
-    if (entry != null && entry.entity.isValid()) parts.bodies().stop(entry.entity);
     closeConversations.accept(npc);
   }
 
@@ -248,6 +258,7 @@ final class NpcWorld {
 
   private void recordDismount(Live entry, Entity mount) {
     if (entry.entity.isValid() && parts.bodies().pauseRemount(entry.entity)) {
+      pauseMovement(entry);
       mounts.dismounted(entry.npc.id(), AmbientDirector.worldDay(mount.getWorld().getFullTime()));
     }
   }
@@ -348,6 +359,7 @@ final class NpcWorld {
       }
       var day = AmbientDirector.worldDay(entry.entity.getWorld().getFullTime());
       if (mounts.shouldRemount(id, parts.bodies().mounted(entry.entity), day)) {
+        pauseMovement(entry);
         parts.bodies().remount(entry.entity, entry.npc);
       }
     }
@@ -420,6 +432,8 @@ final class NpcWorld {
       entry.npc = npc;
       entry.entity = entity;
       entry.walker = null;
+      entry.navigationTarget = null;
+      entry.movementPaused = false;
       parts.bodies().stop(entity);
     }
     if (displays != null && markers != null) {
@@ -460,45 +474,61 @@ final class NpcWorld {
     var threat = combat().threat(entry.npc, entry.entity);
     if (threat.isPresent()) entry.returningToDuty = true;
     if (nearest.isEmpty() && threat.isEmpty()) {
-      parts.bodies().stop(entry.entity);
+      pauseMovement(entry);
       if (entry.returningToDuty) resumeOffscreen(entry, feet);
       return;
     }
     var position = Mannequins.position(feet);
     var facing = Mannequins.facing(feet);
-    if (entry.npc.roles().contains("guard")) {
-      threat.ifPresent(enemy -> repel(entry, feet, enemy));
-    }
+    threat
+        .filter(enemy -> entry.npc.roles().contains("guard"))
+        .ifPresent(enemy -> repel(entry, feet, enemy));
     if (!entry.entity.isValid()) return;
-    if (threat.isPresent()) closeConversations.accept(entry.npc.id());
+    threat.ifPresent(_ -> closeConversations.accept(entry.npc.id()));
     var listener = listener(entry.npc, feet);
     if (shouldAttend(listener, threat)) {
       attend(entry, new PathFollower.At(position, facing), listener.orElseThrow());
       return;
     }
-    var walker = entry.walker;
-    if (shouldReconsider(walker, thinkingNow(entry.npc), threat.isPresent())) {
-      var decided = decide(entry, walker, feet, threat);
-      walker = decided.walker();
+    var workChanged = refreshWorkStation(entry, feet, threat.isPresent());
+    var movement = entry.npc.roles().contains("guard") ? watchFollower : follower;
+    if (shouldReconsider(
+        entry.walker,
+        workChanged || entry.movementPaused || thinkingNow(entry.npc),
+        threat.isPresent())) {
+      var decided = decide(entry, feet, threat, movement);
+      entry.walker = decided.walker();
       apply(entry, decided.moves());
     }
-    var activeWalker = Objects.requireNonNull(walker, "guard decision supplies a walker");
+    var activeWalker = Objects.requireNonNull(entry.walker, "NPC decision supplies a walker");
     // The intent walker owns dwell/arrival/recovery; Citizens owns the actual route and movement.
     var targetOpt = activeWalker.pathTarget();
     var observedPosition = observedPosition(entry, position, facing, targetOpt);
     var path = targetOpt.map(target -> new Observation.Path(List.of(target), true));
     var watcher =
         nearest
+            .filter(player -> entry.workStation == null)
             .filter(player -> feetOf(player).distance(feet) <= config.animation().lookRadius())
             .map(player -> Mannequins.position(player.getEyeLocation()));
     var ticked =
-        follower.tick(activeWalker, new Observation(tick, observedPosition, facing, path, watcher));
+        movement.tick(activeWalker, new Observation(tick, observedPosition, facing, path, watcher));
     entry.walker = ticked.walker();
     apply(entry, ticked.moves());
-    if (entry.returningToDuty && threat.isEmpty() && !ticked.walker().moving()) {
+    if (entry.returningToDuty
+        && threat.isEmpty()
+        && ticked.walker().phase() instanceof Walker.Phase.Resting) {
       entry.returningToDuty = false;
     }
     if (displays != null) displays.follow(entry.npc.id(), entry.entity.getLocation());
+  }
+
+  private boolean refreshWorkStation(Live entry, Location feet, boolean threatened) {
+    var previous = entry.workStation;
+    entry.workStation =
+        professions == null || threatened
+            ? null
+            : professions.work(entry.npc.id(), entry.entity, feet, tick).orElse(null);
+    return !Objects.equals(previous, entry.workStation);
   }
 
   private Vec3 observedPosition(
@@ -531,6 +561,7 @@ final class NpcWorld {
         };
     if (moveTo(entry, station.position(), station.rotation())) {
       entry.walker = null;
+      entry.movementPaused = false;
       entry.returningToDuty = false;
       parts.bodies().pose(entry.entity, NpcBrain.restingPose(duty));
     }
@@ -553,17 +584,19 @@ final class NpcWorld {
         .min(Comparator.comparingDouble(player -> feetOf(player).distanceSquared(feet)));
   }
 
-  /**
-   * Stops and faces {@code player} while they talk. A walk in progress is dropped, and planned
-   * afresh from here once the conversation ends, so waiting never counts as being stuck.
-   */
+  /** Stops and faces {@code player} while they talk. */
   private void attend(Live entry, PathFollower.At at, Player player) {
-    var walker = entry.walker;
-    if (walker != null && walker.moving()) {
-      parts.bodies().stop(entry.entity);
-      entry.walker = null;
-    }
+    pauseMovement(entry);
     apply(entry, PathFollower.face(at, Mannequins.position(player.getEyeLocation())));
+  }
+
+  /** Keep the current stop and plan from the NPC's actual feet when movement resumes. */
+  private void pauseMovement(Live entry) {
+    var walker = entry.walker;
+    if (!entry.movementPaused && walker != null && walker.moving()) {
+      stopMovement(entry);
+      entry.movementPaused = true;
+    }
   }
 
   private boolean thinkingNow(NpcDefinition npc) {
@@ -572,16 +605,24 @@ final class NpcWorld {
   }
 
   private PathFollower.Tick decide(
-      Live entry, @Nullable Walker walker, Location feet, Optional<LivingEntity> threat) {
+      Live entry, Location feet, Optional<LivingEntity> threat, PathFollower movement) {
     var npc = entry.npc;
+    var walker = entry.walker;
     var at = new PathFollower.At(Mannequins.position(feet), Mannequins.facing(feet));
-    var intent = routine(npc, feet, threat);
+    var station = entry.workStation;
+    var intent =
+        station == null ? routine(npc, feet, threat) : new Intent.Stand(station, npc.pose());
     if (entry.returningToDuty && intent instanceof Intent.Wander(var center, var _)) {
       intent = new Intent.Stand(center, npc.pose());
     }
-    return walker == null
-        ? follower.start(intent, at, tick)
-        : follower.retarget(walker, intent, at, tick);
+    var paused = entry.movementPaused;
+    entry.movementPaused = false;
+    if (walker == null) {
+      return movement.start(intent, at, tick);
+    }
+    return paused
+        ? movement.resume(walker, intent, at, tick)
+        : movement.retarget(walker, intent, at, tick);
   }
 
   private Intent routine(NpcDefinition npc, Location feet, Optional<LivingEntity> threat) {
@@ -635,22 +676,35 @@ final class NpcWorld {
     var entity = entry.entity;
     for (var move : moves) {
       switch (move) {
-        case Move.Step(var to, var facing) -> {
+        case Move.Step(var _, var facing) -> {
           var walker = Objects.requireNonNull(entry.walker, "movement has a walker");
-          var target = walker.pathTarget().orElse(to);
-          parts.bodies().navigate(entity, Mannequins.location(entity.getWorld(), target, facing));
+          walker.pathTarget().ifPresent(target -> startNavigation(entry, target, facing));
         }
-        case Move.Teleport(var to, var facing) -> moveTo(entry, to, facing);
         case Move.Settle(var facing, var pose) -> {
           if (entry.walker != null && !entry.walker.moving()) {
-            parts.bodies().stop(entity);
+            stopMovement(entry);
           }
           entity.setRotation(facing.yaw(), facing.pitch());
           parts.bodies().pose(entity, pose);
         }
         case Move.Face(var facing) -> entity.setRotation(facing.yaw(), facing.pitch());
-        case Move.ReleaseNavigator() -> parts.bodies().stop(entity);
+        case Move.ReleaseNavigator() -> stopMovement(entry);
       }
+    }
+  }
+
+  private void startNavigation(Live entry, Vec3 target, Rotation facing) {
+    if (!target.equals(entry.navigationTarget)) {
+      entry.navigationTarget = target;
+      var entity = entry.entity;
+      parts.bodies().navigate(entity, Mannequins.location(entity.getWorld(), target, facing));
+    }
+  }
+
+  private void stopMovement(Live entry) {
+    if (entry.navigationTarget != null) {
+      entry.navigationTarget = null;
+      parts.bodies().stop(entry.entity);
     }
   }
 

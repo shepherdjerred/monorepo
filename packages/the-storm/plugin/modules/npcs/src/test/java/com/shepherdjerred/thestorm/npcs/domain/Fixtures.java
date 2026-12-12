@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.npcs.domain.geo.Spot;
 import com.shepherdjerred.thestorm.npcs.domain.geo.Vec3;
 import com.shepherdjerred.thestorm.npcs.domain.movement.MovementSettings;
 import com.shepherdjerred.thestorm.npcs.domain.npc.Mount;
+import com.shepherdjerred.thestorm.npcs.domain.npc.NpcAppearance;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcDefinition;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcPose;
 import com.shepherdjerred.thestorm.npcs.domain.npc.Skin;
@@ -23,7 +24,8 @@ public final class Fixtures {
   public static final String WORLD = "minecraft:overworld";
 
   /** Movement with round numbers: 0.2 b/t, arrive within 0.3, stuck after 10 ticks. */
-  public static final MovementSettings MOVEMENT = new MovementSettings(0.2, 0.3, 10, 5, 2, 20, 40);
+  public static final MovementSettings MOVEMENT =
+      new MovementSettings(0.2, 0.3, 10, 5, 2, 20, 40, 5, 10);
 
   private Fixtures() {}
 
@@ -51,7 +53,8 @@ public final class Fixtures {
         Set.of("role"),
         schedule,
         Optional.empty(),
-        Optional.empty());
+        Optional.empty(),
+        NpcAppearance.EMPTY);
   }
 
   /** A node with options. */

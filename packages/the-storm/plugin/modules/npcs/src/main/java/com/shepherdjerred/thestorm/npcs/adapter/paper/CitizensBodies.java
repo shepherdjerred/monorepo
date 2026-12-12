@@ -22,6 +22,7 @@ import net.citizensnpcs.trait.SkinTrait;
 import net.citizensnpcs.trait.SleepTrait;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -45,11 +46,14 @@ public final class CitizensBodies implements NpcBodies, Listener {
   private static final String MOUNT_TYPE = "thestorm-mount-type";
   private static final String FINGERPRINT = "thestorm-fingerprint";
   private static final String HOME = "thestorm-home";
+  private static final String COMPLETED_FOOT_PATH = "thestorm-completed-foot-path";
   private static final double FOOT_DISTANCE_MARGIN = 0.15;
   private static final double HORSE_DISTANCE_MARGIN = 0.6;
   private static final double MOUNTED_ARRIVE_HORIZONTAL = 0.9;
   private static final double MOUNTED_ARRIVE_VERTICAL = 1.0;
   private static final double FOOT_ARRIVE_DISTANCE = 0.2;
+  private static final double COMPLETED_FOOT_HORIZONTAL = 1.5;
+  private static final double COMPLETED_FOOT_VERTICAL = 0.5;
 
   private final Server server;
   private final NpcKeys keys;
@@ -180,8 +184,7 @@ public final class CitizensBodies implements NpcBodies, Listener {
     entity.setCustomNameVisible(true);
     var equipment = entity.getEquipment();
     if (equipment == null) throw new IllegalStateException("NPC lacks equipment");
-    equipment.setItemInMainHand(
-        new ItemStack(definition.roles().contains("guard") ? Material.IRON_SWORD : Material.AIR));
+    NpcEquipment.apply(equipment, definition);
     entity.addScoreboardTag("storm_scripted_npc");
     entity.addScoreboardTag("thestorm_npc_" + definition.id());
     pose(entity, definition.pose());
@@ -413,21 +416,31 @@ public final class CitizensBodies implements NpcBodies, Listener {
   @Override
   public void navigate(LivingEntity entity, Location destination) {
     var targetNpc = liveMountedHorse(entity).orElseGet(() -> require(entity));
-    var current = targetNpc.getNavigator().getTargetAsLocation();
-    if (targetNpc.getNavigator().isNavigating()
-        && current != null
-        && current.getWorld().equals(destination.getWorld())
-        && current.distanceSquared(destination) < 0.0001) return;
-    if (Objects.equals(targetNpc.getEntity(), entity)) {
+    var navigator = targetNpc.getNavigator();
+    var current = navigator.getTargetAsLocation();
+    if (navigator.isNavigating() && sameDestination(current, destination)) return;
+    var onFoot = Objects.equals(targetNpc.getEntity(), entity);
+    if (onFoot) {
+      targetNpc.data().remove(COMPLETED_FOOT_PATH);
       targetNpc.getOrAddTrait(SleepTrait.class).setSleeping(null);
     }
-    targetNpc.getNavigator().setTarget(destination);
+    // The walker's retry budget owns stuck recovery for both riders and foot traffic.
+    navigator.getDefaultParameters().stuckAction(null).destinationTeleportMargin(-1);
+    navigator.setTarget(destination);
+    if (onFoot && navigator.isNavigating()) {
+      navigator
+          .getLocalParameters()
+          .addSingleUseCallback(reason -> {
+            if (reason == null) targetNpc.data().set(COMPLETED_FOOT_PATH, destination);
+          });
+    }
   }
 
   @Override
   public void stop(LivingEntity entity) {
     var rider = require(entity);
     rider.getNavigator().cancelNavigation();
+    rider.data().remove(COMPLETED_FOOT_PATH);
     String id = rider.data().get(OWNER);
     if (id != null) {
       mountOwned(id).ifPresent(mount -> mount.getNavigator().cancelNavigation());
@@ -478,7 +491,30 @@ public final class CitizensBodies implements NpcBodies, Listener {
       return dx * dx + dz * dz <= MOUNTED_ARRIVE_HORIZONTAL * MOUNTED_ARRIVE_HORIZONTAL
           && dy <= MOUNTED_ARRIVE_VERTICAL;
     }
-    return dx * dx + dy * dy + dz * dz <= FOOT_ARRIVE_DISTANCE * FOOT_ARRIVE_DISTANCE;
+    return footArrival(at, destination, require(entity).data().get(COMPLETED_FOOT_PATH));
+  }
+
+  static boolean footArrival(Location at, Location destination, @Nullable Location completed) {
+    var offset = destination.toVector().subtract(at.toVector());
+    if (offset.lengthSquared() <= FOOT_ARRIVE_DISTANCE * FOOT_ARRIVE_DISTANCE) {
+      return true;
+    }
+    if (!sameDestination(completed, destination)
+        || Math.abs(offset.getY()) > COMPLETED_FOOT_VERTICAL
+        || offset.getX() * offset.getX() + offset.getZ() * offset.getZ()
+            > COMPLETED_FOOT_HORIZONTAL * COMPLETED_FOOT_HORIZONTAL) {
+      return false;
+    }
+    var start = at.clone().add(0, 0.5, 0);
+    return at.getWorld()
+            .rayTraceBlocks(start, offset, offset.length(), FluidCollisionMode.NEVER, true)
+        == null;
+  }
+
+  private static boolean sameDestination(@Nullable Location previous, Location destination) {
+    return previous != null
+        && previous.getWorld().equals(destination.getWorld())
+        && previous.distanceSquared(destination) < 0.0001;
   }
 
   @Override

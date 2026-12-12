@@ -29,7 +29,8 @@ public final class ContentLoader {
   /** Reads and validates the content under {@code dataDirectory}. */
   public static Result<Content, List<ContentProblem>> load(Path dataDirectory, ContentRules rules) {
     return read(dataDirectory.resolve(DIRECTORY))
-        .flatMap(files -> ContentCompiler.compile(files, rules));
+        .flatMap(files -> ContentCompiler.compile(files, rules))
+        .flatMap(content -> AppearanceLoader.load(dataDirectory, content));
   }
 
   static Result<List<Sourced>, List<ContentProblem>> read(Path directory) {

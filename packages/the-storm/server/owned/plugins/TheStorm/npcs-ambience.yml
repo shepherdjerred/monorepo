@@ -6,7 +6,7 @@ particleRadius: 16.0
 chatterRadius: 12.0
 banterRadius: 7.0
 giftProximityRadius: 5.0
-playerQuietSeconds: 25
+playerQuietSeconds: 60
 barkCooldownMinSeconds: 120
 barkCooldownMaxSeconds: 240
 banterCooldownMinSeconds: 180
