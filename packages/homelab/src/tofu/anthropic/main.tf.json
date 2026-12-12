@@ -22,6 +22,10 @@
       "description": "Imported Anthropic API key IDs and their existing 1Password rotation units",
       "value": "${{ for name, key in anthropic_api_key.managed : name => { api_key_id = key.id, vault_item_id = var.anthropic_api_keys[name].vault_item_id, vault_field = var.anthropic_api_keys[name].vault_field, vault_json_path = try(var.anthropic_api_keys[name].vault_json_path, null) } if var.anthropic_api_keys[name].status != \"archived\" }}"
     },
+    "anthropic_spend_limit_ids": {
+      "description": "Anthropic organization and workspace spend limit IDs",
+      "value": "${merge({ for name, limit in anthropic_spend_limit.organization_managed : \"organization:${name}\" => limit.id }, { for name, limit in anthropic_spend_limit.workspace_managed : \"workspace:${name}\" => limit.id })}"
+    },
     "anthropic_workspace_ids": {
       "description": "Anthropic workspace IDs",
       "value": "${{ for name, workspace in anthropic_workspace.managed : name => workspace.id }}"
@@ -41,6 +45,23 @@
         "lifecycle": { "prevent_destroy": true },
         "name": "${each.value.name}",
         "status": "${each.value.status}"
+      }
+    },
+    "anthropic_spend_limit": {
+      "organization_managed": {
+        "amount": "${each.value.amount}",
+        "for_each": "${var.anthropic_organization_spend_limits}",
+        "period": "${each.value.period}",
+        "scope": { "type": "organization" }
+      },
+      "workspace_managed": {
+        "amount": "${each.value.amount}",
+        "for_each": "${var.anthropic_workspace_spend_limits}",
+        "period": "${each.value.period}",
+        "scope": {
+          "type": "workspace",
+          "workspace_id": "${anthropic_workspace.managed[each.value.workspace_key].id}"
+        }
       }
     },
     "anthropic_workspace": {
@@ -106,10 +127,32 @@
         }
       ]
     },
+    "anthropic_organization_spend_limits": {
+      "default": {},
+      "description": "Anthropic Console organization monthly spend limits (amount in USD cents)",
+      "type": "map(object({ amount = string, period = optional(string, \"monthly\") }))",
+      "validation": [
+        {
+          "condition": "${alltrue([for limit in values(var.anthropic_organization_spend_limits) : can(regex(\"^[0-9]+$\", limit.amount)) && limit.period == \"monthly\"])}",
+          "error_message": "Organization spend limits require a non-negative integer cent string amount and monthly period."
+        }
+      ]
+    },
     "anthropic_workspace_members": {
       "default": {},
       "description": "Anthropic workspace membership and roles",
       "type": "map(object({ workspace_key = string, user_id = string, workspace_role = string }))"
+    },
+    "anthropic_workspace_spend_limits": {
+      "default": {},
+      "description": "Anthropic Console workspace monthly spend limits (amount in USD cents)",
+      "type": "map(object({ workspace_key = string, amount = string, period = optional(string, \"monthly\") }))",
+      "validation": [
+        {
+          "condition": "${alltrue([for limit in values(var.anthropic_workspace_spend_limits) : can(regex(\"^[0-9]+$\", limit.amount)) && limit.period == \"monthly\"])}",
+          "error_message": "Workspace spend limits require a non-negative integer cent string amount and monthly period."
+        }
+      ]
     },
     "anthropic_workspaces": {
       "default": {},

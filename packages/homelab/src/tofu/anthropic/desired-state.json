@@ -15,5 +15,18 @@
       "vault_field": "ANTHROPIC_API_KEY"
     }
   },
-  "anthropic_workspace_members": {}
+  "anthropic_workspace_members": {},
+  "anthropic_organization_spend_limits": {
+    "monthly": {
+      "period": "monthly",
+      "amount": "10000"
+    }
+  },
+  "anthropic_workspace_spend_limits": {
+    "hermes-monthly": {
+      "workspace_key": "hermes",
+      "period": "monthly",
+      "amount": "2500"
+    }
+  }
 }

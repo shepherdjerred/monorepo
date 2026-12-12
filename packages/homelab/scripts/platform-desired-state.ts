@@ -168,40 +168,74 @@ const openAiDesiredState = z.strictObject({
   openai_project_rate_limits: resourceMap(openAiProjectRateLimit),
 });
 
-const anthropicDesiredState = z.strictObject({
-  $schema: schemaReference,
-  platform: z.literal("anthropic"),
-  anthropic_workspaces: resourceMap(
-    z.strictObject({
-      name: nonEmptyString,
-      workspace_id: optionalNonEmptyString,
-    }),
-  ),
-  anthropic_api_keys: resourceMap(
-    z.discriminatedUnion("status", [
+const anthropicCentAmount = z
+  .string()
+  .regex(
+    /^\d+$/u,
+    "Anthropic spend limit amount must be a non-negative integer cent string",
+  );
+
+const anthropicDesiredState = z
+  .strictObject({
+    $schema: schemaReference,
+    platform: z.literal("anthropic"),
+    anthropic_workspaces: resourceMap(
       z.strictObject({
-        api_key_id: nonEmptyString,
         name: nonEmptyString,
-        status: z.enum(["active", "inactive"]),
-        vault_item_id: nonEmptyString,
-        vault_field: nonEmptyString,
-        vault_json_path: optionalNonEmptyString,
+        workspace_id: optionalNonEmptyString,
       }),
+    ),
+    anthropic_api_keys: resourceMap(
+      z.discriminatedUnion("status", [
+        z.strictObject({
+          api_key_id: nonEmptyString,
+          name: nonEmptyString,
+          status: z.enum(["active", "inactive"]),
+          vault_item_id: nonEmptyString,
+          vault_field: nonEmptyString,
+          vault_json_path: optionalNonEmptyString,
+        }),
+        z.strictObject({
+          api_key_id: nonEmptyString,
+          name: nonEmptyString,
+          status: z.literal("archived"),
+        }),
+      ]),
+    ),
+    anthropic_workspace_members: resourceMap(
       z.strictObject({
-        api_key_id: nonEmptyString,
-        name: nonEmptyString,
-        status: z.literal("archived"),
+        workspace_key: nonEmptyString,
+        user_id: nonEmptyString,
+        workspace_role: nonEmptyString,
       }),
-    ]),
-  ),
-  anthropic_workspace_members: resourceMap(
-    z.strictObject({
-      workspace_key: nonEmptyString,
-      user_id: nonEmptyString,
-      workspace_role: nonEmptyString,
-    }),
-  ),
-});
+    ),
+    anthropic_organization_spend_limits: resourceMap(
+      z.strictObject({
+        amount: anthropicCentAmount,
+        period: z.literal("monthly").default("monthly"),
+      }),
+    ).default({}),
+    anthropic_workspace_spend_limits: resourceMap(
+      z.strictObject({
+        workspace_key: nonEmptyString,
+        amount: anthropicCentAmount,
+        period: z.literal("monthly").default("monthly"),
+      }),
+    ).default({}),
+  })
+  .superRefine((state, ctx) => {
+    for (const [key, limit] of Object.entries(
+      state.anthropic_workspace_spend_limits,
+    )) {
+      if (!Object.hasOwn(state.anthropic_workspaces, limit.workspace_key)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["anthropic_workspace_spend_limits", key, "workspace_key"],
+          message: `Unknown Anthropic workspace key "${limit.workspace_key}"`,
+        });
+      }
+    }
+  });
 
 const DISCORD_BOTS = [
   "starlight-beta",

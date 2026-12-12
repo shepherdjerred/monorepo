@@ -124,6 +124,12 @@
         },
         "anthropic_workspace_members": {
           "$ref": "#/$defs/anthropicWorkspaceMemberMap"
+        },
+        "anthropic_organization_spend_limits": {
+          "$ref": "#/$defs/anthropicOrganizationSpendLimitMap"
+        },
+        "anthropic_workspace_spend_limits": {
+          "$ref": "#/$defs/anthropicWorkspaceSpendLimitMap"
         }
       }
     },
@@ -943,6 +949,56 @@
           "workspace_role": {
             "type": "string",
             "minLength": 1
+          }
+        }
+      }
+    },
+    "anthropicOrganizationSpendLimitMap": {
+      "type": "object",
+      "propertyNames": {
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["amount"],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Monthly spend limit in USD cents (e.g. \"10000\" for $100.00)"
+          },
+          "period": {
+            "type": "string",
+            "const": "monthly",
+            "default": "monthly"
+          }
+        }
+      }
+    },
+    "anthropicWorkspaceSpendLimitMap": {
+      "type": "object",
+      "propertyNames": {
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["workspace_key", "amount"],
+        "properties": {
+          "workspace_key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Monthly spend limit in USD cents (e.g. \"2500\" for $25.00)"
+          },
+          "period": {
+            "type": "string",
+            "const": "monthly",
+            "default": "monthly"
           }
         }
       }
