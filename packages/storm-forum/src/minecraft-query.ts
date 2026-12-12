@@ -48,7 +48,7 @@ export const PublicPlayersSchema = z
 export const PublicGameStatusSchema = z
   .object({
     id: z.string().min(1).max(64),
-    kind: z.enum(["ARENA", "RWF"]),
+    kind: z.enum(["ARENA", "RWF", "SND"]),
     name: z.string().min(1).max(64),
     phase: z.enum(["WAITING", "STARTING", "RUNNING"]),
     progress: z.string().max(32).optional(),
