@@ -56,7 +56,15 @@
     "rwf_match_completed",
     "arena_run_completed",
     "shard_upgrade",
-    "advancement_unlocked"
+    "advancement_unlocked",
+    "staff_evidence",
+    "staff_moderation",
+    "staff_safety_reset",
+    "staff_mining",
+    "staff_evidence_chunk",
+    "staff_moderation_chunk",
+    "staff_moderation_reset",
+    "staff_mining_reset"
   ],
   "batchFields": [
     "schemaVersion",
@@ -179,6 +187,97 @@
       "outcome",
       "shardsSpent",
       "world"
+    ],
+    "staff_evidence": [
+      "type",
+      "eventId",
+      "occurredAt",
+      "sourceSequence",
+      "playerUuid",
+      "playerName",
+      "source",
+      "surface",
+      "audience",
+      "text",
+      "outcome",
+      "details",
+      "objectRef"
+    ],
+    "staff_moderation": [
+      "type",
+      "eventId",
+      "occurredAt",
+      "sourceSequence",
+      "playerUuid",
+      "source",
+      "action",
+      "actorUuid",
+      "actorName",
+      "reason",
+      "expiresAt"
+    ],
+    "staff_safety_reset": [
+      "type",
+      "eventId",
+      "occurredAt",
+      "sourceSequence",
+      "playerUuid"
+    ],
+    "staff_mining": [
+      "type",
+      "eventId",
+      "occurredAt",
+      "sourceSequence",
+      "playerUuid",
+      "playerName",
+      "world",
+      "windowStart",
+      "diamondOre",
+      "otherBlocks",
+      "activeMs",
+      "placedOreExcluded"
+    ],
+    "staff_evidence_chunk": [
+      "type",
+      "eventId",
+      "occurredAt",
+      "sourceSequence",
+      "evidenceId",
+      "playerUuid",
+      "chunkIndex",
+      "chunkCount",
+      "data"
+    ],
+    "staff_moderation_chunk": [
+      "type",
+      "eventId",
+      "occurredAt",
+      "sourceSequence",
+      "recordId",
+      "playerUuid",
+      "source",
+      "actorUuid",
+      "actorName",
+      "action",
+      "expiresAt",
+      "chunkIndex",
+      "chunkCount",
+      "data"
+    ],
+    "staff_moderation_reset": [
+      "type",
+      "eventId",
+      "occurredAt",
+      "sourceSequence",
+      "playerUuid",
+      "source"
+    ],
+    "staff_mining_reset": [
+      "type",
+      "eventId",
+      "occurredAt",
+      "sourceSequence",
+      "playerUuid"
     ],
     "advancement_unlocked": [
       "type",

@@ -1,4 +1,5 @@
 <?php
+require '/opt/storm-forum/test/staff-stats.php';
 require_once '/opt/storm-forum/addon/Storm/Forum/Service/MinecraftStatus.php';
 use Storm\Forum\Service\MinecraftStatus;
 $check = static function (bool $condition, string $message): void { if (!$condition) { throw new RuntimeException($message); } };

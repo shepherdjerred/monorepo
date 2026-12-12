@@ -451,7 +451,7 @@ public final class JooqStatsStore implements StatsStore {
   }
 
   @Override
-  public CompletableFuture<Void> resetPlayer(UUID playerUuid) {
+  public CompletableFuture<Void> resetPlayer(UUID playerUuid, Instant at) {
     var id = playerUuid.toString();
     return database
         .write(dsl -> {
@@ -465,6 +465,11 @@ public final class JooqStatsStore implements StatsStore {
               .execute();
           dsl.deleteFrom(STATS_PLAYER_SKIN).where(STATS_PLAYER_SKIN.PLAYER_UUID.eq(id)).execute();
           dsl.deleteFrom(STATS_PLAYER).where(STATS_PLAYER.PLAYER_UUID.eq(id)).execute();
+          dsl.execute("DELETE FROM stats_mining_sample WHERE player_uuid = ?", id);
+          dsl.execute(
+              "INSERT INTO stats_mining_reset (player, at_ms, source_sequence) VALUES (?, ?, COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'stats_mining_sample'), 0))",
+              id,
+              at.toEpochMilli());
           return true;
         })
         .thenAccept(done -> {});
@@ -592,6 +597,12 @@ public final class JooqStatsStore implements StatsStore {
               STATS_OUTBOX.SEQ.in(
                   dsl.select(STATS_OUTBOX.SEQ)
                       .from(STATS_OUTBOX)
+                      // Staff journal checkpoints cannot be rewound after an outbox trim.
+                      // Retain those events until the receiving service acknowledges them.
+                      .where(
+                          DSL.condition(
+                              "json_extract({0}, '$.type') NOT IN ('staff_evidence', 'staff_moderation', 'staff_safety_reset', 'staff_mining', 'staff_evidence_chunk', 'staff_moderation_chunk', 'staff_moderation_reset', 'staff_mining_reset')",
+                              STATS_OUTBOX.EVENT_JSON))
                       .orderBy(STATS_OUTBOX.SEQ.asc())
                       .limit(excess)))
           .execute();

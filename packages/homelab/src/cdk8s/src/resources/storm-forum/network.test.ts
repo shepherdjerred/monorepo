@@ -76,5 +76,21 @@ test.each(["beta", "prod"] as const)(
       ports: [{ port: 25, protocol: "TCP" }],
     });
     expect(JSON.stringify(policy)).not.toContain("postal");
+    const statsRule = {
+      to: [
+        {
+          namespaceSelector: {
+            matchLabels: { "kubernetes.io/metadata.name": "storm-stats" },
+          },
+          podSelector: { matchLabels: { app: "storm-stats" } },
+        },
+      ],
+      ports: [{ port: 7421, protocol: "TCP" }],
+    };
+    if (stage === "prod") {
+      expect(policy.spec.egress).toContainEqual(statsRule);
+    } else {
+      expect(policy.spec.egress).not.toContainEqual(statsRule);
+    }
   },
 );

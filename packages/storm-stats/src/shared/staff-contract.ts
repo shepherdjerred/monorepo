@@ -1,5 +1,9 @@
 import { z } from "zod";
 import {
+  StaffEvidenceEventSchema,
+  StaffModerationEventSchema,
+} from "./ingest-events.ts";
+import {
   BounceCategorySchema,
   EndReasonSchema,
   IsoTimestampSchema,
@@ -13,6 +17,51 @@ import {
   SkinHashFieldSchema,
   UuidSchema,
 } from "./contract.ts";
+
+export const StaffRecordSchema = z.discriminatedUnion("type", [
+  StaffEvidenceEventSchema,
+  StaffModerationEventSchema,
+]);
+export const StaffModerationResponseSchema = z.strictObject({
+  player: z
+    .strictObject({ uuid: PlayerUuidSchema, name: z.string() })
+    .nullable(),
+  records: z.array(
+    z.strictObject({
+      event: StaffRecordSchema,
+      playerName: z.string().nullable(),
+      chunkCount: NonNegIntSchema.nullable(),
+    }),
+  ),
+  brands: z.array(
+    z.strictObject({
+      brand: z.string(),
+      version: z.string(),
+      platform: z.string(),
+    }),
+  ),
+  lifetimeMining: z
+    .strictObject({ blocksMined: NonNegIntSchema, oresMined: NonNegIntSchema })
+    .nullable(),
+  mining: z
+    .strictObject({
+      diamondOre: NonNegIntSchema,
+      otherBlocks: NonNegIntSchema,
+      activeMs: NonNegIntSchema,
+      placedOreExcluded: NonNegIntSchema,
+      samples: NonNegIntSchema,
+    })
+    .nullable(),
+  standing: z
+    .strictObject({
+      banned: z.boolean().nullable(),
+      muted: z.boolean().nullable(),
+    })
+    .nullable(),
+});
+export type StaffModerationResponse = z.infer<
+  typeof StaffModerationResponseSchema
+>;
 
 export const StaffNetworkResponseSchema = z.strictObject({
   generatedAt: IsoTimestampSchema,

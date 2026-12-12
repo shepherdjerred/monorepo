@@ -3,6 +3,7 @@ plugins { id("storm.jooq-conventions") }
 val libs = the<VersionCatalogsExtension>().named("libs")
 
 dependencies {
+  implementation(project(":chat"))
   implementation(project(":economy"))
   implementation(project(":towns"))
   implementation(project(":skills"))

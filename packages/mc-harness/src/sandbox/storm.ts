@@ -72,6 +72,7 @@ export const STORM_DEV_MODULES = [
 export const STORM_DEV_WITH_CREATIVE = [
   ...STORM_DEV_MODULES,
   "creative",
+  "stats",
 ] as const;
 
 /**

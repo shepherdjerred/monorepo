@@ -124,6 +124,18 @@ because the voters are not recoverable. Posts display only native reactions.
 The public `/admin.php` uses XenForo authentication and required administrator
 TFA; installer, source, internal data and CLI paths remain blocked by nginx.
 
+The Stats moderation console obtains the current XenForo visitor from
+`/storm-stats/viewer` and reads evidence through the fixed
+`/storm-stats/overview`, `/storm-stats/player`, and `/storm-stats/evidence` routes. Each evidence request
+requires the native `general.stormViewStaffStats` permission, granted to the
+managed administrator and moderator groups. The forum web pod alone can reach
+the Stats staff listener; the proxy sends no visitor cookies or user-supplied
+upstream URL, permits GET only, and does not cache evidence. To revoke one
+account, set its XenForo permission to Never; managed group grants are
+reconciled on release. Evidence access requires a production forum session;
+the beta forum cannot reach production Stats. The verified production owner
+(`jerred`, user ID 1) is placed in the existing administrator group if needed.
+
 `storm:history` imports the reviewed `config/history.json` corpus with native
 profile-only identities keyed by forum era and original member ID, original post names and
 dates, recovered avatars, formatting, and native attachments. Profiles have

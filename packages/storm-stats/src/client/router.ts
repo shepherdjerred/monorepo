@@ -83,6 +83,7 @@ export type AppRoute =
   | { readonly kind: "economy"; readonly tab: string }
   | { readonly kind: "minigames"; readonly tab: string }
   | { readonly kind: "server"; readonly window: ServerHealthWindow }
+  | { readonly kind: "moderation" }
   | { readonly kind: "staff-network" }
   | { readonly kind: "staff-bounces" }
   | { readonly kind: "staff-query"; readonly filters: StaffQueryFilters }
@@ -215,6 +216,7 @@ export function parseRoute(pathname: string, search = ""): AppRoute {
     case "pvp":
     case "staff-network":
     case "staff-bounces":
+    case "moderation":
     case "not-found":
       return matched;
   }
@@ -334,6 +336,8 @@ export function buildRouteHref(route: AppRoute): string {
       return "/activity";
     case "pvp":
       return "/pvp";
+    case "moderation":
+      return "/moderation";
     case "staff-network":
       return "/staff/network";
     case "staff-bounces":

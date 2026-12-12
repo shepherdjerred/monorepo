@@ -171,6 +171,113 @@ export const AdvancementUnlockedEventSchema = z.strictObject({
   title: z.string().min(1).max(120),
 });
 
+export const StaffEvidenceEventSchema = z.strictObject({
+  type: z.literal("staff_evidence"),
+  sourceSequence: z.number().int().positive(),
+  eventId: UuidSchema,
+  occurredAt: IsoTimestampSchema,
+  playerUuid: PlayerUuidSchema,
+  playerName: BoundedNameSchema,
+  source: z.enum(["safety", "grim"]),
+  surface: z.string(),
+  audience: z.string(),
+  text: z.string(),
+  outcome: z.string(),
+  details: z.string(),
+  objectRef: z.string(),
+});
+
+export const StaffModerationEventSchema = z.strictObject({
+  type: z.literal("staff_moderation"),
+  sourceSequence: z.number().int().positive(),
+  eventId: UuidSchema,
+  occurredAt: IsoTimestampSchema,
+  playerUuid: PlayerUuidSchema,
+  action: z.string(),
+  actorName: z.string(),
+  actorUuid: PlayerUuidSchema.nullable(),
+  source: z.enum(["essentials", "chat"]),
+  reason: z.string(),
+  expiresAt: IsoTimestampSchema.nullable(),
+});
+
+export const StaffModerationResetEventSchema = z.strictObject({
+  type: z.literal("staff_moderation_reset"),
+  eventId: UuidSchema,
+  occurredAt: IsoTimestampSchema,
+  playerUuid: PlayerUuidSchema,
+  source: z.enum(["essentials", "chat"]),
+  sourceSequence: NonNegIntSchema,
+});
+
+export const StaffSafetyResetEventSchema = z.strictObject({
+  type: z.literal("staff_safety_reset"),
+  sourceSequence: NonNegIntSchema,
+  eventId: UuidSchema,
+  occurredAt: IsoTimestampSchema,
+  playerUuid: PlayerUuidSchema,
+});
+
+export const StaffMiningEventSchema = z.strictObject({
+  type: z.literal("staff_mining"),
+  sourceSequence: z.number().int().positive(),
+  eventId: UuidSchema,
+  occurredAt: IsoTimestampSchema,
+  playerUuid: PlayerUuidSchema,
+  playerName: BoundedNameSchema,
+  world: z.string().min(1).max(128),
+  windowStart: IsoTimestampSchema,
+  diamondOre: NonNegIntSchema,
+  otherBlocks: NonNegIntSchema,
+  activeMs: NonNegativeMsSchema,
+  placedOreExcluded: NonNegIntSchema,
+});
+
+export const StaffMiningResetEventSchema = z.strictObject({
+  type: z.literal("staff_mining_reset"),
+  eventId: UuidSchema,
+  occurredAt: IsoTimestampSchema,
+  playerUuid: PlayerUuidSchema,
+  sourceSequence: NonNegIntSchema,
+});
+
+export const StaffEvidenceChunkEventSchema = z.strictObject({
+  type: z.literal("staff_evidence_chunk"),
+  sourceSequence: z.number().int().positive(),
+  eventId: UuidSchema,
+  occurredAt: IsoTimestampSchema,
+  evidenceId: UuidSchema,
+  playerUuid: PlayerUuidSchema,
+  chunkIndex: z.number().int().min(0),
+  chunkCount: z.number().int().min(1),
+  data: z
+    .string()
+    .min(1)
+    .max(16_384)
+    .regex(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u),
+});
+
+export const StaffModerationChunkEventSchema = z.strictObject({
+  type: z.literal("staff_moderation_chunk"),
+  eventId: UuidSchema,
+  occurredAt: IsoTimestampSchema,
+  sourceSequence: z.number().int().positive(),
+  recordId: UuidSchema,
+  playerUuid: PlayerUuidSchema,
+  source: z.enum(["essentials", "chat"]),
+  actorUuid: PlayerUuidSchema.nullable(),
+  actorName: z.string(),
+  action: z.string(),
+  expiresAt: IsoTimestampSchema.nullable(),
+  chunkIndex: z.number().int().min(0),
+  chunkCount: z.number().int().min(1),
+  data: z
+    .string()
+    .min(1)
+    .max(16_384)
+    .regex(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u),
+});
+
 export const IngestEventSchema = z.discriminatedUnion("type", [
   SessionStartedEventSchema,
   SessionIntervalEventSchema,
@@ -181,6 +288,14 @@ export const IngestEventSchema = z.discriminatedUnion("type", [
   ArenaRunCompletedEventSchema,
   ShardUpgradeEventSchema,
   AdvancementUnlockedEventSchema,
+  StaffEvidenceEventSchema,
+  StaffModerationEventSchema,
+  StaffModerationResetEventSchema,
+  StaffSafetyResetEventSchema,
+  StaffMiningEventSchema,
+  StaffMiningResetEventSchema,
+  StaffEvidenceChunkEventSchema,
+  StaffModerationChunkEventSchema,
 ]);
 export type IngestEvent = z.infer<typeof IngestEventSchema>;
 

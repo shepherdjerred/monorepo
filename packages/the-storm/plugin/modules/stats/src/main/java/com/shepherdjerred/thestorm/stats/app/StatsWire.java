@@ -40,13 +40,112 @@ public final class StatsWire {
           SessionEndedEvent,
           SessionIntervalEvent,
           SessionStartedEvent,
-          ShardUpgradeEvent {
+          ShardUpgradeEvent,
+          StaffEvidenceEvent,
+          StaffModerationEvent,
+          StaffSafetyResetEvent,
+          StaffMiningEvent,
+          StaffEvidenceChunkEvent,
+          StaffModerationChunkEvent,
+          StaffModerationResetEvent,
+          StaffMiningResetEvent {
     String type();
 
     String eventId();
 
     String occurredAt();
   }
+
+  public record StaffEvidenceEvent(
+      String type,
+      String eventId,
+      String occurredAt,
+      long sourceSequence,
+      String playerUuid,
+      String playerName,
+      String source,
+      String surface,
+      String audience,
+      String text,
+      String outcome,
+      String details,
+      String objectRef)
+      implements IngestEvent {}
+
+  public record StaffModerationEvent(
+      String type,
+      String eventId,
+      String occurredAt,
+      long sourceSequence,
+      String playerUuid,
+      String source,
+      String action,
+      @Nullable String actorUuid,
+      String actorName,
+      String reason,
+      @Nullable String expiresAt)
+      implements IngestEvent {}
+
+  public record StaffModerationResetEvent(
+      String type,
+      String eventId,
+      String occurredAt,
+      long sourceSequence,
+      String playerUuid,
+      String source)
+      implements IngestEvent {}
+
+  public record StaffMiningResetEvent(
+      String type, String eventId, String occurredAt, long sourceSequence, String playerUuid)
+      implements IngestEvent {}
+
+  public record StaffSafetyResetEvent(
+      String type, String eventId, String occurredAt, long sourceSequence, String playerUuid)
+      implements IngestEvent {}
+
+  public record StaffMiningEvent(
+      String type,
+      String eventId,
+      String occurredAt,
+      long sourceSequence,
+      String playerUuid,
+      String playerName,
+      String world,
+      String windowStart,
+      int diamondOre,
+      int otherBlocks,
+      long activeMs,
+      int placedOreExcluded)
+      implements IngestEvent {}
+
+  public record StaffEvidenceChunkEvent(
+      String type,
+      String eventId,
+      String occurredAt,
+      long sourceSequence,
+      String evidenceId,
+      String playerUuid,
+      int chunkIndex,
+      int chunkCount,
+      String data)
+      implements IngestEvent {}
+
+  public record StaffModerationChunkEvent(
+      String type,
+      String eventId,
+      String occurredAt,
+      long sourceSequence,
+      String recordId,
+      String playerUuid,
+      String source,
+      @Nullable String actorUuid,
+      String actorName,
+      String action,
+      @Nullable String expiresAt,
+      int chunkIndex,
+      int chunkCount,
+      String data)
+      implements IngestEvent {}
 
   public record SessionStartedEvent(
       String type,

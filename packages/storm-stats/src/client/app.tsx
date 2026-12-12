@@ -28,6 +28,7 @@ import {
   buildBreadcrumbTrail,
   PUBLIC_SECTIONS,
   STAFF_SECTIONS,
+  MODERATION_SECTION,
   type SectionLink,
 } from "./sections.ts";
 import { ActivityView } from "./views/activity-view.tsx";
@@ -42,6 +43,7 @@ import { PvpView } from "./views/pvp-view.tsx";
 import { StaffBouncesView } from "./views/staff-bounces-view.tsx";
 import { StaffNetworkView } from "./views/staff-network-view.tsx";
 import { StaffQueryView } from "./views/staff-query-view.tsx";
+import { ModerationView, useForumViewer } from "./views/moderation-view.tsx";
 import {
   PageHeader,
   PageHeaderSlotContext,
@@ -85,11 +87,16 @@ function StormShell({
   closeDrawer,
 }: AppProps) {
   const route = useRoute();
+  const forumViewer = useForumViewer();
   const viewerQuery = useApiQuery("/api/v1/viewer", ViewerInfoSchema, "viewer");
 
   const viewer =
     viewerQuery.state.status === "done" ? viewerQuery.state.data : undefined;
   const publicBlocked = viewer?.role === "public" && !viewer.publicEnabled;
+  const canViewModeration =
+    forumViewer.data?.canView === true &&
+    !forumViewer.isFetching &&
+    !forumViewer.isError;
 
   const overviewQuick = useApiQuery(
     viewer === undefined || publicBlocked ? null : "/api/v1/overview",
@@ -101,7 +108,7 @@ function StormShell({
   useDrawerSections(
     drawerSections,
     route,
-    viewer?.role === "staff",
+    { isStaff: viewer?.role === "staff", canViewModeration },
     closeDrawer,
   );
 
@@ -112,6 +119,7 @@ function StormShell({
         <SectionNav
           route={route}
           isStaff={viewer?.role === "staff"}
+          canViewModeration={canViewModeration}
           liveOverview={Loaded.getOrElse(overviewQuick.state, undefined)}
         />,
       )}
@@ -161,10 +169,12 @@ function SectionLinks({
 function SectionNav({
   route,
   isStaff,
+  canViewModeration,
   liveOverview,
 }: {
   readonly route: AppRoute;
   readonly isStaff: boolean;
+  readonly canViewModeration: boolean;
   readonly liveOverview: ServerOverviewResponse | undefined;
 }) {
   const isOnline = liveOverview !== undefined && liveOverview.onlineNow > 0;
@@ -214,6 +224,9 @@ function SectionNav({
         className="section-nav-scroll"
       >
         <SectionLinks links={PUBLIC_SECTIONS} route={route} />
+        {canViewModeration ? (
+          <SectionLinks links={[MODERATION_SECTION]} route={route} />
+        ) : null}
         {isStaff ? (
           <div className="section-nav-staff">
             <span className="staff-badge">
@@ -284,6 +297,8 @@ function ActiveRouteView({
       );
     case "pvp":
       return <PvpView />;
+    case "moderation":
+      return <ModerationView />;
     case "progression":
       return (
         <ProgressionView

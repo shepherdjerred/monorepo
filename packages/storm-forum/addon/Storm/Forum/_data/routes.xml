@@ -3,4 +3,5 @@
   <route route_type="public" route_prefix="storm-status" controller="Storm\Forum:Status"/>
   <route route_type="public" route_prefix="storm-home" controller="Storm\Forum:Portal" context="stormHome"/>
   <route route_type="public" route_prefix="storm-theme" controller="Storm\Forum:Theme"/>
+  <route route_type="public" route_prefix="storm-stats" controller="Storm\Forum:Stats"/>
 </routes>

@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.stats.adapter.db.JooqStatsStore;
+import com.shepherdjerred.thestorm.stats.adapter.db.StaffEvidenceExporter;
 import com.shepherdjerred.thestorm.stats.adapter.files.VanillaPlayerDataReader;
 import com.shepherdjerred.thestorm.stats.adapter.grim.ConnectionFunnelListener;
 import com.shepherdjerred.thestorm.stats.adapter.http.HttpLiveMapPresencePublisher;
@@ -14,6 +15,7 @@ import com.shepherdjerred.thestorm.stats.adapter.http.HttpStatsTransport;
 import com.shepherdjerred.thestorm.stats.adapter.http.MojangSkinResolver;
 import com.shepherdjerred.thestorm.stats.adapter.http.StatsEndpoint;
 import com.shepherdjerred.thestorm.stats.adapter.network.LiveMapPresence;
+import com.shepherdjerred.thestorm.stats.adapter.paper.MiningSignals;
 import com.shepherdjerred.thestorm.stats.adapter.paper.PaperFirstPlayedRead;
 import com.shepherdjerred.thestorm.stats.adapter.paper.PlayerStateReader;
 import com.shepherdjerred.thestorm.stats.adapter.paper.ServerHealthSampler;
@@ -155,6 +157,9 @@ public final class StatsModule implements StormModule {
       current.healthTask().cancel();
       current.domainTask().cancel();
       current.backfillTask().cancel();
+      current.staffExportTask().cancel();
+      current.miningTask().cancel();
+      current.mining().flush();
       current.flushTask().cancel();
       current.presenceTask().cancel();
       current.presenceClose().run();
@@ -165,6 +170,7 @@ public final class StatsModule implements StormModule {
       HandlerList.unregisterAll(current.sessionListener());
       HandlerList.unregisterAll(current.combatListener());
       HandlerList.unregisterAll(current.signalListener());
+      HandlerList.unregisterAll(current.mining());
     }
     if (service != null) {
       service.close();
@@ -246,9 +252,18 @@ public final class StatsModule implements StormModule {
                 context.logger(),
                 !packetFunnelEnabled));
     var combatListener = new StatsCombatListener(service, stateReader);
+    var mining =
+        new MiningSignals(
+            new MiningSignals.Dependencies(
+                context.database(),
+                stateReader,
+                context.time(),
+                () -> randomUuid(context),
+                context.logger()));
     server.getPluginManager().registerEvents(sessionListener, context.plugin());
     server.getPluginManager().registerEvents(combatListener, context.plugin());
     server.getPluginManager().registerEvents(signalListener, context.plugin());
+    server.getPluginManager().registerEvents(mining, context.plugin());
 
     Runnable afkUnsubscribe =
         ports
@@ -294,11 +309,51 @@ public final class StatsModule implements StormModule {
                   var _ = backfill.runBackfill();
                 });
     var flushTask = scheduleFlushTask(bootstrap);
+    var miningTask =
+        context
+            .scheduler()
+            .repeatOnMainThread(Duration.ofSeconds(10), Duration.ofSeconds(10), mining::flush);
+    var staffExporter =
+        new StaffEvidenceExporter(
+            context.database(),
+            new StaffEvidenceExporter.Sources(
+                context
+                    .services()
+                    .find(com.shepherdjerred.thestorm.core.safety.ContentSafety.class)
+                    .isPresent(),
+                context
+                    .services()
+                    .find(com.shepherdjerred.thestorm.chat.app.ChatService.class)
+                    .isPresent(),
+                context
+                    .services()
+                    .find(com.shepherdjerred.thestorm.essentials.app.ModerationService.class)
+                    .isPresent()));
+    var staffExportTask =
+        context
+            .scheduler()
+            .repeatOnMainThread(
+                Duration.ofSeconds(30),
+                Duration.ofSeconds(10),
+                () -> {
+                  var _ =
+                      service
+                          .supportsStaffEvidence()
+                          .thenCompose(supported ->
+                              supported
+                                  ? staffExporter.copyPage()
+                                  : CompletableFuture.completedFuture(0))
+                          .exceptionally(failure -> {
+                            context.logger().error("Could not export staff evidence", failure);
+                            return 0;
+                          });
+                });
     var departures = startSpawnDepartures(context, ports, stateReader, service);
     return new Running(
         sessionListener,
         combatListener,
         signalListener,
+        mining,
         backfill,
         afkUnsubscribe,
         funnelUnsubscribe,
@@ -306,6 +361,8 @@ public final class StatsModule implements StormModule {
         healthTask,
         domainTask,
         backfillTask,
+        staffExportTask,
+        miningTask,
         flushTask,
         presence.task(),
         presence.close(),
@@ -475,6 +532,7 @@ public final class StatsModule implements StormModule {
       StatsSessionListener sessionListener,
       StatsCombatListener combatListener,
       StatsSignalListener signalListener,
+      MiningSignals mining,
       StatsBackfillCoordinator backfill,
       Runnable afkUnsubscribe,
       Runnable funnelUnsubscribe,
@@ -482,6 +540,8 @@ public final class StatsModule implements StormModule {
       Cancellable healthTask,
       Cancellable domainTask,
       Cancellable backfillTask,
+      Cancellable staffExportTask,
+      Cancellable miningTask,
       Cancellable flushTask,
       Cancellable presenceTask,
       Runnable presenceClose,

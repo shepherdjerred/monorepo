@@ -7,11 +7,12 @@ import { isPlainPrimaryClick } from "@shepherdjerred/storm-stats/client/componen
 import {
   PUBLIC_SECTIONS,
   STAFF_SECTIONS,
+  MODERATION_SECTION,
   type SectionLink,
 } from "@shepherdjerred/storm-stats/client/sections.ts";
 
 const SECTIONS_BY_ID = new Map<string, SectionLink>(
-  [...PUBLIC_SECTIONS, ...STAFF_SECTIONS].map((section) => [
+  [...PUBLIC_SECTIONS, ...STAFF_SECTIONS, MODERATION_SECTION].map((section) => [
     section.id,
     section,
   ]),
@@ -44,7 +45,10 @@ function sectionAnchor(section: SectionLink): HTMLAnchorElement {
 export function useDrawerSections(
   list: HTMLElement | null,
   route: AppRoute,
-  isStaff: boolean,
+  {
+    isStaff,
+    canViewModeration,
+  }: { readonly isStaff: boolean; readonly canViewModeration: boolean },
   onNavigate: () => void,
 ): void {
   useEffect(() => {
@@ -61,6 +65,15 @@ export function useDrawerSections(
   }, [list, isStaff]);
 
   useEffect(() => {
+    if (list === null || !canViewModeration) return;
+    const link = sectionAnchor(MODERATION_SECTION);
+    list.append(link);
+    return () => {
+      link.remove();
+    };
+  }, [list, canViewModeration]);
+
+  useEffect(() => {
     if (list === null) {
       return;
     }
@@ -73,7 +86,7 @@ export function useDrawerSections(
         link.removeAttribute("aria-current");
       }
     }
-  }, [list, route, isStaff]);
+  }, [list, route, isStaff, canViewModeration]);
 
   useEffect(() => {
     if (list === null) {

@@ -63,6 +63,27 @@ $author = $makeUser('LocalAuthor');
 $other = $makeUser('LocalOther');
 $staff = $app->em()->find('XF:User', 1);
 $guest = $app->repository('XF:User')->getGuestUser();
+$check(!$guest->hasPermission('general', 'stormViewStaffStats'), 'Guest has staff stats permission');
+$check(!$author->hasPermission('general', 'stormViewStaffStats'), 'Member has staff stats permission');
+$check($staff->hasPermission('general', 'stormViewStaffStats'), 'Staff lacks staff stats permission');
+$check(\Storm\Forum\Service\StaffStats::playerPath('XiguaJerred') === '/api/staff/players/XiguaJerred/moderation', 'Staff player route differs');
+$check(\Storm\Forum\Service\StaffStats::playerPath('../raw') === null, 'Staff player route accepts path traversal');
+$check(\Storm\Forum\Service\StaffStats::playerPath('00112233-4455-6677-8899-aabbccddeeff') !== null, 'Staff player route rejects UUID');
+$check(\Storm\Forum\Service\StaffStats::playerPath('00112233-4455-6677-8899-aabbccddeezz') === null, 'Staff player route accepts invalid UUID');
+$statsRequest = new XF\Http\Request(new XF\InputFilterer(), [], [], [], ['REQUEST_METHOD'=>'GET', 'HTTP_HOST'=>'ts-mc.net', 'HTTP_ORIGIN'=>'https://stats.ts-mc.net', 'REQUEST_URI'=>'/storm-stats/overview']);
+$statsController = $app->controller(Storm\Forum\Pub\Controller\Stats::class, $statsRequest);
+foreach ([$guest, $author] as $visitor) {
+    $viewer = XF::asVisitor($visitor, fn() => $statsController->actionViewer());
+    $check(!$viewer->getParam('data')['canView'], 'Non-staff viewer was granted stats access');
+    $denied = XF::asVisitor($visitor, fn() => $statsController->actionOverview());
+    $check($denied->getResponseCode() === 403, 'Non-staff request was not forbidden');
+}
+$viewer = XF::asVisitor($staff, fn() => $statsController->actionViewer());
+$check($viewer->getParam('data')['canView'] && $viewer->getParam('data')['viewer']['id'] === $staff->user_id, 'Staff viewer lost native identity or permission');
+$deniedPath = false;
+try { \Storm\Forum\Service\StaffStats::fetch('/api/staff/players/x/raw'); }
+catch (InvalidArgumentException $e) { $deniedPath = true; }
+$check($deniedPath, 'Stats proxy forwarded an unapproved route');
 $forum = $app->em()->find('XF:Forum', $map['node:reports']);
 $thread = XF::asVisitor($author, function () use ($app, $forum) {
     $creator = $app->service('XF:Thread\Creator', $forum);

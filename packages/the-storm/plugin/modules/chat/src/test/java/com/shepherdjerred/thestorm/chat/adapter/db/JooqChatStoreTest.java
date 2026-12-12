@@ -36,7 +36,11 @@ final class JooqChatStoreTest {
   void open() {
     database = StormDatabase.open(directory.resolve("t.db"));
     database.migrate("chat", JooqChatStoreTest.class.getClassLoader());
-    store = new JooqChatStore(database, failures::add);
+    store =
+        new JooqChatStore(
+            database,
+            failures::add,
+            java.time.InstantSource.fixed(java.time.Instant.parse("2026-01-01T00:00:00Z")));
   }
 
   @AfterEach
