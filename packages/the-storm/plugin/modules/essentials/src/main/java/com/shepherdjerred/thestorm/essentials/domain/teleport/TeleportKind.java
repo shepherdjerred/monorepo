@@ -2,7 +2,7 @@ package com.shepherdjerred.thestorm.essentials.domain.teleport;
 
 import java.util.Locale;
 
-/** The kinds of paid teleport. Each has its own base cost, cooldown and usage multiplier. */
+/** The kinds of paid teleport. Each has its own base cost and cooldown. */
 public enum TeleportKind {
   SPAWN,
   HOME,

@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.shops.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.shops.domain.price.ShopPriceRebalance;
 import com.shepherdjerred.thestorm.shops.domain.shop.BlockPos;
 import com.shepherdjerred.thestorm.shops.domain.shop.ItemFingerprint;
 import com.shepherdjerred.thestorm.shops.domain.shop.ShopOwner;
@@ -8,14 +9,17 @@ import com.shepherdjerred.thestorm.shops.domain.shop.SignShop;
 import com.shepherdjerred.thestorm.shops.domain.sign.ItemNames;
 import com.shepherdjerred.thestorm.shops.domain.sign.ShopSignDraft;
 import com.shepherdjerred.thestorm.shops.domain.sign.ShopSignParser;
+import com.shepherdjerred.thestorm.shops.domain.sign.SignLayout;
 import com.shepherdjerred.thestorm.shops.domain.sign.SignLines;
 import com.shepherdjerred.thestorm.shops.domain.sign.SignProblem;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import net.kyori.adventure.text.Component;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Sign;
+import org.bukkit.block.sign.Side;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 
@@ -31,6 +35,8 @@ final class WorldShopData {
   private final NamespacedKey created;
   private final NamespacedKey sequence;
   private final NamespacedKey remoteContainer;
+  private final NamespacedKey priceEpoch;
+  private Optional<Instant> appliedAt = Optional.empty();
   private final ShopSignParser parser = new ShopSignParser(999_999_999, "Admin Shop");
   private final ItemTemplates templates = new ItemTemplates();
 
@@ -45,6 +51,52 @@ final class WorldShopData {
     created = new NamespacedKey(plugin, "shop_created");
     sequence = new NamespacedKey(plugin, "shop_sequence");
     remoteContainer = new NamespacedKey(plugin, "shop_remote_container");
+    priceEpoch = new NamespacedKey(plugin, "shop_price_epoch");
+  }
+
+  void activatePriceCutover(Optional<Instant> cutover) {
+    appliedAt = cutover;
+  }
+
+  Optional<Instant> priceCutover() {
+    return appliedAt;
+  }
+
+  SignShop convertLegacyPrices(SignShop shop) {
+    return appliedAt.isPresent() ? ShopPriceRebalance.convert(shop) : shop;
+  }
+
+  SignShop reconcilePrices(Sign sign, SignShop shop) {
+    if (shop.isAdmin()) return shop;
+    var data = sign.getPersistentDataContainer();
+    if (data.has(priceEpoch)) {
+      var saved = data.get(priceEpoch, PersistentDataType.LONG);
+      if (appliedAt.map(Instant::toEpochMilli).filter(epoch -> epoch.equals(saved)).isEmpty()) {
+        throw new IllegalStateException("shop " + shop.id() + " has an invalid price epoch");
+      }
+      return shop;
+    }
+    if (appliedAt.isEmpty()) return shop;
+    var converted = ShopPriceRebalance.convert(shop);
+    writePriceLine(sign, converted);
+    stampCurrentPrices(sign, converted);
+    if (!sign.update(false, false)) {
+      throw new IllegalStateException("shop " + shop.id() + " changed during price conversion");
+    }
+    return converted;
+  }
+
+  void stampCurrentPrices(Sign sign, SignShop shop) {
+    if (!shop.isAdmin()) {
+      appliedAt.ifPresent(epoch ->
+          sign.getPersistentDataContainer()
+              .set(priceEpoch, PersistentDataType.LONG, epoch.toEpochMilli()));
+    }
+  }
+
+  static void writePriceLine(Sign sign, SignShop shop) {
+    sign.getSide(Side.FRONT)
+        .line(SignLines.PRICES, Component.text(SignLayout.priceLine(shop.prices())));
   }
 
   long lastId(org.bukkit.World world) {

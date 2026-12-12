@@ -119,20 +119,19 @@ final class RewardRulesTest {
 
   @Test
   void vaultMilestonesAreLookedUpByWave() {
-    var table = new LootTable(1, List.of(new LootEntry(1, item("DIAMOND"))));
     var vault =
-        new VaultSettings(
-            "UTC", List.of(new VaultMilestone(10, table), new VaultMilestone(20, table)));
+        new VaultSettings("UTC", List.of(new VaultMilestone(10, 5), new VaultMilestone(20, 10)));
 
     assertThat(vault.at(10)).isPresent();
     assertThat(vault.at(15)).isEmpty();
     assertThatThrownBy(() ->
             new VaultSettings(
-                "UTC", List.of(new VaultMilestone(10, table), new VaultMilestone(10, table))))
+                "UTC", List.of(new VaultMilestone(10, 5), new VaultMilestone(10, 10))))
         .hasMessageContaining("two milestones");
     assertThatThrownBy(() -> new VaultSettings("Mars/Olympus", List.of()))
         .hasMessageContaining("time zone");
-    assertThatThrownBy(() -> new VaultMilestone(0, table)).hasMessageContaining("wave");
+    assertThatThrownBy(() -> new VaultMilestone(0, 5)).hasMessageContaining("wave");
+    assertThatThrownBy(() -> new VaultMilestone(10, 0)).hasMessageContaining("bonus");
   }
 
   @Test

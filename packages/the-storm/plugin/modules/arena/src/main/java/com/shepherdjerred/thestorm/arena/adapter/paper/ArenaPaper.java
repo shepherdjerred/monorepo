@@ -137,8 +137,6 @@ public final class ArenaPaper {
             app.payer(),
             app.formatter(),
             app.leaderboard(),
-            app.rewards(),
-            settings.rewards().vault(),
             events);
     var problems = new ArrayList<String>();
     var runners = new ArrayList<ArenaRunner>();
@@ -336,7 +334,7 @@ public final class ArenaPaper {
         names);
   }
 
-  /** Every item the arena can hand out: kits, upgrades, loot chests and vaults. */
+  /** Every temporary item the arena can hand out: kits, upgrades, and loot chests. */
   private static List<ItemSpec> specs(ArenaBundle content) {
     var specs = new ArrayList<ItemSpec>();
     for (var arenaClass : content.classes().classes().values()) {
@@ -345,9 +343,6 @@ public final class ArenaPaper {
       specs.addAll(arenaClass.upgrade());
     }
     content.settings().lootChests().entries().stream().map(LootEntry::item).forEach(specs::add);
-    for (var milestone : content.settings().rewards().vault().milestones()) {
-      milestone.loot().entries().stream().map(LootEntry::item).forEach(specs::add);
-    }
     return specs;
   }
 

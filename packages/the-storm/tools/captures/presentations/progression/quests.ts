@@ -40,7 +40,7 @@ export default [
   {
     schema: 1,
     name: "quest-completion-reward",
-    alt: "Completing Thomas's actual material deliveries pays 750 crystals and updates the wallet.",
+    alt: "Completing Thomas's material deliveries adds the crystal reward to the wallet.",
     caption: "Finish every delivery to receive the quest's reward.",
     annotations: [],
   },

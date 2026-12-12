@@ -4,50 +4,50 @@ id: baker
 name: Bobert's Bakery
 greeting: >-
   The smell of fresh bread fills the room. Bobert dusts the flour off his
-  hands. "Wheat, eggs, sugar: I'll take all you can carry."
+  hands. "Bring me some wheat, eggs or sugar for the next batch."
 entries:
   - item: bread
     quantity: 8
-    buy: 24
+    buy: 32
     sell: null
     dailyLimit: null
   - item: cookie
     quantity: 16
-    buy: 24
+    buy: 34
     sell: null
     dailyLimit: null
   - item: pumpkin_pie
     quantity: 4
-    buy: 24
+    buy: 36
     sell: null
     dailyLimit: null
   - item: cake
     quantity: 1
-    buy: 30
+    buy: 50
     sell: null
     dailyLimit: null
   - item: wheat
     quantity: 16
     buy: null
-    sell: 12
-    dailyLimit: 640
+    sell: 6
+    dailyLimit: 32
   - item: egg
     quantity: 16
     buy: null
-    sell: 12
-    dailyLimit: 256
+    sell: 3
+    dailyLimit: 16
   - item: sugar
     quantity: 16
     buy: null
-    sell: 8
-    dailyLimit: 256
+    sell: 4
+    dailyLimit: 16
   - item: cocoa_beans
     quantity: 8
     buy: null
-    sell: 8
-    dailyLimit: 256
+    sell: 5
+    dailyLimit: 8
   - item: pumpkin
     quantity: 4
     buy: null
-    sell: 6
-    dailyLimit: 256
+    sell: 4
+    dailyLimit: 4

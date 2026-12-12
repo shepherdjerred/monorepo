@@ -22,6 +22,7 @@ import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportPrice;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportPricer;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportPrices;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportPricing;
+import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportRamp;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportUsage;
 import com.shepherdjerred.thestorm.essentials.testing.AllowAllProtection;
 import com.shepherdjerred.thestorm.essentials.testing.FakeWallets;
@@ -132,7 +133,9 @@ final class BedRespawnTest {
     return new TeleportPayments(
         new TeleportPricer(
             new TeleportPricing(
-                new TeleportPrices(price, price, price, price, price, price), Duration.ofDays(7))),
+                new TeleportPrices(price, price, price, price, price, price),
+                Duration.ofDays(7),
+                new TeleportRamp(Duration.ofMinutes(20), 10, 50))),
         new TeleportPayments.Stores(new EmptyUsage(), new EmptyAttempts()),
         new FakeWallets(),
         time);
@@ -201,7 +204,7 @@ final class BedRespawnTest {
 
   private static final class EmptyUsage implements TeleportUsageStore {
     @Override
-    public CompletableFuture<Optional<TeleportUsage>> find(UUID player) {
+    public CompletableFuture<Optional<TeleportUsage>> find(UUID player, int paidHistoryLimit) {
       return CompletableFuture.completedFuture(Optional.empty());
     }
 

@@ -147,7 +147,7 @@ final class PlotFixtures {
 
   private CompletableFuture<Void> stockShop(TheStormPlugin storm, org.bukkit.entity.Player player) {
     var world = java.util.Objects.requireNonNull(plugin.getServer().getWorld("world"));
-    var block = world.getBlockAt(65, 69, -182);
+    var block = world.getBlockAt(65, 69, -222);
     block.setBlockData(
         org.bukkit.Bukkit.createBlockData("minecraft:oak_wall_sign[facing=south]"), false);
     var template =
@@ -158,10 +158,10 @@ final class PlotFixtures {
         new com.shepherdjerred.thestorm.shops.domain.shop.SignShop(
             900001,
             new com.shepherdjerred.thestorm.shops.domain.shop.BlockPos(
-                world.getUID(), 65, 69, -182),
+                world.getUID(), 65, 69, -222),
             java.util.Optional.of(
                 new com.shepherdjerred.thestorm.shops.domain.shop.BlockPos(
-                    world.getUID(), 65, 69, -183)),
+                    world.getUID(), 65, 69, -223)),
             new com.shepherdjerred.thestorm.shops.domain.shop.ShopOwner.Player(
                 player.getUniqueId(), player.getName()),
             2,

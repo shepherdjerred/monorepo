@@ -1,11 +1,12 @@
 # Reynold's Supplies: the general store at spawn. In 2015 Reynold sold 16 coal
-# for 128 crystals on purpose, to cap player prices; while the server is small
-# the prices are kinder.
+# for 128 crystals on purpose, to cap player prices. NPC asks price the
+# convenience of buying on demand and leave room for player shops.
 #
 # Every entry states buy, sell and dailyLimit; write null for "not offered" or
 # "no limit". buy is what a player pays per trade, sell what a player is paid.
 # A sell price is never above the buy price, and no catalog pays more per item
-# than another charges.
+# than another charges. Keep server bids limited and check reversible recipes
+# (such as hay blocks into wheat) when changing offers.
 id: reynolds-supplies
 name: Reynold's Supplies
 greeting: >-
@@ -14,56 +15,56 @@ greeting: >-
 entries:
   - item: coal
     quantity: 16
-    buy: 48
-    sell: 16
-    dailyLimit: 512
+    buy: 80
+    sell: 12
+    dailyLimit: 16
   - item: torch
     quantity: 16
-    buy: 24
+    buy: 32
     sell: null
     dailyLimit: null
   - item: oak_log
     quantity: 16
-    buy: 40
-    sell: 12
-    dailyLimit: 512
+    buy: 64
+    sell: 8
+    dailyLimit: 32
   - item: cobblestone
     quantity: 64
-    buy: 32
+    buy: 48
     sell: null
     dailyLimit: null
   - item: glass
     quantity: 16
-    buy: 32
+    buy: 48
     sell: null
     dailyLimit: null
   - item: string
     quantity: 8
-    buy: 24
-    sell: 8
-    dailyLimit: 256
+    buy: 36
+    sell: 4
+    dailyLimit: 8
   - item: leather
     quantity: 4
-    buy: 32
-    sell: 12
-    dailyLimit: 128
+    buy: 48
+    sell: 5
+    dailyLimit: 8
   - item: ladder
     quantity: 8
-    buy: 16
+    buy: 24
     sell: null
     dailyLimit: null
   - item: chest
     quantity: 1
-    buy: 12
+    buy: 20
     sell: null
     dailyLimit: null
   - item: lantern
     quantity: 1
-    buy: 20
+    buy: 28
     sell: null
     dailyLimit: null
   - item: lead
     quantity: 1
-    buy: 30
+    buy: 45
     sell: null
     dailyLimit: null

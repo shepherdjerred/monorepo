@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportPrice;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportPricer;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportPrices;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportPricing;
+import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportRamp;
 import com.shepherdjerred.thestorm.essentials.testing.AllowAllProtection;
 import com.shepherdjerred.thestorm.essentials.testing.FakeWallets;
 import com.shepherdjerred.thestorm.essentials.testing.PaperHarness;
@@ -59,7 +60,9 @@ final class TeleportFlowArrivalTest {
     var price = new TeleportPrice(25, Duration.ZERO);
     var pricing =
         new TeleportPricing(
-            new TeleportPrices(price, price, price, price, price, price), Duration.ofDays(7));
+            new TeleportPrices(price, price, price, price, price, price),
+            Duration.ofDays(7),
+            new TeleportRamp(Duration.ofMinutes(20), 10, 50));
     var payments =
         new TeleportPayments(
             new TeleportPricer(pricing),

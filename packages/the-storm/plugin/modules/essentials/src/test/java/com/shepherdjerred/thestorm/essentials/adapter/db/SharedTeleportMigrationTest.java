@@ -51,11 +51,13 @@ final class SharedTeleportMigrationTest {
       apply(database, "V4__shared_teleport_usage.sql");
       apply(database, "V5__staff.sql");
       apply(database, "V6__flat_teleport_cooldowns.sql");
+      apply(database, "V9__paid_teleport_arrivals.sql");
 
-      var usage = new JooqTeleportUsageStore(database).find(player).join().orElseThrow();
+      var usage = new JooqTeleportUsageStore(database).find(player, 5).join().orElseThrow();
       for (var kind : TeleportKind.values()) {
         assertThat(usage.until(kind)).isEqualTo(t0.plusSeconds(120));
       }
+      assertThat(usage.paidArrivals()).isEmpty();
       assertThat(attempts.pending().join()).containsExactly(pending);
       var rtp = new TeleportAttempt(UUID.randomUUID(), player, TeleportKind.RTP, 25);
       attempts.insert(rtp).join();

@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.shops.domain.shop.DoubleChests;
 import com.shepherdjerred.thestorm.shops.domain.shop.Facing;
 import com.shepherdjerred.thestorm.shops.domain.shop.SignShop;
 import com.shepherdjerred.thestorm.shops.domain.sign.SignLines;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -68,6 +69,18 @@ public final class ShopBlocks {
 
   boolean legacyOwner(com.shepherdjerred.thestorm.shops.domain.shop.ShopOwner owner) {
     return worldData.legacyOwner(owner);
+  }
+
+  void activatePriceCutover(Optional<Instant> cutover) {
+    worldData.activatePriceCutover(cutover);
+  }
+
+  Optional<Instant> priceCutover() {
+    return worldData.priceCutover();
+  }
+
+  SignShop convertLegacyPrices(SignShop shop) {
+    return worldData.convertLegacyPrices(shop);
   }
 
   void discovery(Consumer<Block> discover, Consumer<SignShop> index) {
@@ -230,7 +243,7 @@ public final class ShopBlocks {
 
   /** Reconstructs the current shop from its world identity, visible text and connected chest. */
   public Optional<SignShop> shopAtSign(Block block) {
-    if (!loaded(block)) return Optional.empty();
+    if (!registry.isReady() || !loaded(block)) return Optional.empty();
     if (!(block.getState(false) instanceof Sign sign)) {
       registry.atSign(pos(block)).ifPresent(shop -> registry.evict(shop.id()));
       return Optional.empty();
@@ -256,7 +269,7 @@ public final class ShopBlocks {
       if (registry.isReady() && !worldData.identified(sign)) discover.accept(block);
       return registry.atSign(pos(block));
     }
-    var current = found.orElseThrow();
+    var current = worldData.reconcilePrices(sign, found.orElseThrow());
     var collision = registry.byId(current.id());
     if (collision.isPresent() && !collision.orElseThrow().sign().equals(current.sign())) {
       current =
@@ -293,19 +306,27 @@ public final class ShopBlocks {
     var savedId = sign.getPersistentDataContainer().get(shopIdKey, PersistentDataType.LONG);
     var identity = new NamespacedKey(shopIdKey.getNamespace(), "shop_owner_kind");
     // Upgrade a stamped legacy sign only before its owner's first account reset.
-    if (previous.isEmpty() || savedId == null || sign.getPersistentDataContainer().has(identity))
-      return;
+    if (previous.isEmpty() || sign.getPersistentDataContainer().has(identity)) return;
     var shop = previous.orElseThrow();
-    var expectedOwner = shop.lines("Admin Shop").owner();
+    var expected = shop.lines("Admin Shop");
+    // A freshly authored sign's text can be visible a tick before its identity is stamped.
+    var newlyAuthored =
+        savedId == null
+            && !shop.isAdmin()
+            && priceCutover().filter(cutover -> !shop.createdAt().isBefore(cutover)).isPresent()
+            && lines.equals(expected);
     var legacyHistoric =
         shop.owner()
                 instanceof com.shepherdjerred.thestorm.shops.domain.shop.ShopOwner.Admin(var finite)
             && finite
             && lines.owner().equals("Staff custody");
-    if (!legacyOwner(shop.owner())
-        || shop.id() != savedId
-        || (!lines.owner().equals(expectedOwner) && !legacyHistoric)) return;
+    if (!newlyAuthored
+        && (savedId == null
+            || !legacyOwner(shop.owner())
+            || shop.id() != savedId
+            || (!lines.owner().equals(expected.owner()) && !legacyHistoric))) return;
     worldData.write(sign, shop, lines.owner());
+    if (newlyAuthored) worldData.stampCurrentPrices(sign, shop);
     if (!sign.update(false, false))
       throw new IllegalStateException("shop sign changed during identity upgrade");
   }
@@ -339,26 +360,36 @@ public final class ShopBlocks {
     if (!(block.getState(false) instanceof Sign)) {
       return false;
     }
-    return write(block, shop, Optional.empty());
+    return write(block, shop, ignored -> {});
   }
 
   /** Rewrites a shop sign's lines and stamps it. */
   public void rewrite(Block block, SignShop shop, SignLines lines) {
-    if (!write(block, shop, Optional.of(lines))) {
+    if (!write(
+        block,
+        shop,
+        sign -> {
+          var front = sign.getSide(Side.FRONT);
+          for (var index = 0; index < lines.lines().size(); index++) {
+            front.line(index, Component.text(lines.lines().get(index)));
+          }
+        })) {
       throw new IllegalStateException("could not update shop sign " + shop.id());
     }
   }
 
-  private boolean write(Block block, SignShop shop, Optional<SignLines> lines) {
+  /** In a pasted preimage only the price line and shop metadata need to change. */
+  void restorePrices(Block block, SignShop shop) {
+    if (!write(block, shop, sign -> WorldShopData.writePriceLine(sign, shop))) {
+      throw new IllegalStateException("could not restore shop sign " + shop.id());
+    }
+  }
+
+  private boolean write(Block block, SignShop shop, Consumer<Sign> edit) {
     if (!(block.getState() instanceof Sign sign)) {
       throw new IllegalStateException("shop " + shop.id() + " has no sign at " + pos(block));
     }
-    lines.ifPresent(text -> {
-      var front = sign.getSide(Side.FRONT);
-      for (var index = 0; index < text.lines().size(); index++) {
-        front.line(index, Component.text(text.lines().get(index)));
-      }
-    });
+    edit.accept(sign);
     var data = sign.getPersistentDataContainer();
     data.set(shopIdKey, PersistentDataType.LONG, shop.id());
     shop.item()
@@ -366,6 +397,7 @@ public final class ShopBlocks {
             item -> data.set(itemKey, PersistentDataType.STRING, item.template()),
             () -> data.remove(itemKey));
     worldData.write(sign, shop, lines(sign).owner());
+    worldData.stampCurrentPrices(sign, shop);
     return sign.update();
   }
 

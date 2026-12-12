@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.skills.domain;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -115,6 +116,7 @@ public final class MilestoneCatalog {
   private static final Map<String, MilestoneReward> BY_KEY;
   private static final Map<Skill, List<SkillEntry>> BY_SKILL;
   private static final List<PowerEntry> POWER_ENTRIES;
+  private static final Map<String, MilestoneReward> LEGACY_BY_KEY = legacyCatalog();
 
   static {
     var all = new ArrayList<MilestoneReward>();
@@ -138,6 +140,123 @@ public final class MilestoneCatalog {
   }
 
   private MilestoneCatalog() {}
+
+  /** The item bundle and converted cash for a gift awarded before the cutover. */
+  public static Optional<MilestoneReward> forClaim(
+      MilestoneClaim claim, Optional<Instant> cutover) {
+    if (cutover.filter(claim.awardedAt()::isBefore).isEmpty()) {
+      return byKey(claim.milestoneKey());
+    }
+    return Optional.ofNullable(LEGACY_BY_KEY.get(claim.milestoneKey()));
+  }
+
+  // Saved claims lack an item schedule version, so keep both versions of the discovery rewards.
+  private static Map<String, MilestoneReward> legacyCatalog() {
+    var rewards = new LinkedHashMap<String, MilestoneReward>();
+    for (var skill : Skill.values()) {
+      for (var entry : legacySkillEntries(skill)) {
+        rewards.put(entry.reward().key(), entry.reward());
+      }
+    }
+    for (var entry : legacyPowerEntries()) {
+      rewards.put(entry.reward().key(), entry.reward());
+    }
+    return Map.copyOf(rewards);
+  }
+
+  private static List<SkillEntry> legacySkillEntries(Skill skill) {
+    String themeItem = themedMaterial(skill);
+    return List.of(
+        skillEntry(
+            skill,
+            50,
+            CelebrationTier.PERSONAL,
+            new RewardPayout(100L, List.of(RewardItem.material(themeItem, 8)))),
+        skillEntry(
+            skill,
+            100,
+            CelebrationTier.PERSONAL,
+            new RewardPayout(
+                200L, List.of(RewardItem.material(themeItem, 16), RewardItem.spellScrolls(1)))),
+        skillEntry(
+            skill,
+            250,
+            CelebrationTier.SERVER,
+            new RewardPayout(
+                600L,
+                List.of(
+                    RewardItem.material("diamond", 4),
+                    RewardItem.spellScrolls(1),
+                    RewardItem.discoveryBook()))),
+        skillEntry(
+            skill,
+            500,
+            CelebrationTier.SERVER,
+            new RewardPayout(
+                1600L, List.of(RewardItem.stormShards(1), RewardItem.spellScrolls(1)))),
+        skillEntry(
+            skill,
+            750,
+            CelebrationTier.SERVER,
+            new RewardPayout(
+                4000L, List.of(RewardItem.stormShards(2), RewardItem.spellScrolls(2)))),
+        skillEntry(
+            skill,
+            1000,
+            CelebrationTier.GRANDMASTER,
+            new RewardPayout(
+                10000L,
+                List.of(
+                    RewardItem.stormShards(5),
+                    RewardItem.spellScrolls(3),
+                    RewardItem.material("netherite_ingot", 1)))));
+  }
+
+  private static List<PowerEntry> legacyPowerEntries() {
+    return List.of(
+        powerEntry(
+            500,
+            CelebrationTier.PERSONAL,
+            new RewardPayout(400L, List.of(RewardItem.spellScrolls(1)))),
+        powerEntry(
+            1000,
+            CelebrationTier.SERVER,
+            new RewardPayout(
+                1000L,
+                List.of(
+                    RewardItem.stormShards(1),
+                    RewardItem.spellScrolls(1),
+                    RewardItem.discoveryBook()))),
+        powerEntry(
+            2500,
+            CelebrationTier.SERVER,
+            new RewardPayout(
+                2000L, List.of(RewardItem.stormShards(2), RewardItem.spellScrolls(2)))),
+        powerEntry(
+            5000,
+            CelebrationTier.SERVER,
+            new RewardPayout(
+                5000L, List.of(RewardItem.stormShards(3), RewardItem.spellScrolls(2)))),
+        powerEntry(
+            10000,
+            CelebrationTier.SERVER,
+            new RewardPayout(
+                10000L, List.of(RewardItem.stormShards(5), RewardItem.spellScrolls(3)))),
+        powerEntry(
+            15000,
+            CelebrationTier.GRANDMASTER,
+            new RewardPayout(
+                20000L, List.of(RewardItem.stormShards(8), RewardItem.spellScrolls(4)))),
+        powerEntry(
+            20000,
+            CelebrationTier.GRANDMASTER,
+            new RewardPayout(
+                40000L,
+                List.of(
+                    RewardItem.stormShards(15),
+                    RewardItem.spellScrolls(5),
+                    RewardItem.material("netherite_ingot", 4)))));
+  }
 
   /** Every defined skill and power-level milestone reward. */
   public static List<MilestoneReward> all() {
@@ -199,41 +318,34 @@ public final class MilestoneCatalog {
             skill,
             50,
             CelebrationTier.PERSONAL,
-            new RewardPayout(250L, List.of(RewardItem.material(themeItem, 8)))),
+            new RewardPayout(0L, List.of(RewardItem.material(themeItem, 8)))),
         skillEntry(
             skill,
             100,
             CelebrationTier.PERSONAL,
-            new RewardPayout(
-                500L, List.of(RewardItem.material(themeItem, 16), RewardItem.spellScrolls(1)))),
+            new RewardPayout(0L, List.of(RewardItem.material("experience_bottle", 8)))),
         skillEntry(
             skill,
             250,
             CelebrationTier.SERVER,
-            new RewardPayout(
-                1500L, List.of(RewardItem.material("diamond", 4), RewardItem.discoveryBook()))),
+            new RewardPayout(10L, List.of(RewardItem.discoveryBook()))),
         skillEntry(
             skill,
             500,
             CelebrationTier.SERVER,
             new RewardPayout(
-                4000L, List.of(RewardItem.stormShards(1), RewardItem.spellScrolls(1)))),
+                20L,
+                List.of(RewardItem.stormShards(1), RewardItem.material("experience_bottle", 12)))),
         skillEntry(
             skill,
             750,
             CelebrationTier.SERVER,
-            new RewardPayout(
-                10000L, List.of(RewardItem.stormShards(2), RewardItem.spellScrolls(2)))),
+            new RewardPayout(40L, List.of(RewardItem.stormShards(1), RewardItem.spellScrolls(1)))),
         skillEntry(
             skill,
             1000,
             CelebrationTier.GRANDMASTER,
-            new RewardPayout(
-                25000L,
-                List.of(
-                    RewardItem.stormShards(5),
-                    RewardItem.spellScrolls(3),
-                    RewardItem.material("netherite_ingot", 1)))));
+            new RewardPayout(75L, List.of(RewardItem.stormShards(2), RewardItem.spellScrolls(2)))));
   }
 
   private static SkillEntry skillEntry(
@@ -249,41 +361,42 @@ public final class MilestoneCatalog {
         powerEntry(
             500,
             CelebrationTier.PERSONAL,
-            new RewardPayout(1000L, List.of(RewardItem.spellScrolls(1)))),
+            new RewardPayout(10L, List.of(RewardItem.material("experience_bottle", 4)))),
         powerEntry(
             1000,
             CelebrationTier.SERVER,
             new RewardPayout(
-                2500L, List.of(RewardItem.stormShards(1), RewardItem.discoveryBook()))),
+                20L, List.of(RewardItem.material("experience_bottle", 8), RewardItem.discoveryBook()))),
         powerEntry(
             2500,
             CelebrationTier.SERVER,
             new RewardPayout(
-                5000L, List.of(RewardItem.stormShards(2), RewardItem.spellScrolls(2)))),
+                40L,
+                List.of(RewardItem.stormShards(1), RewardItem.material("experience_bottle", 12)))),
         powerEntry(
             5000,
             CelebrationTier.SERVER,
             new RewardPayout(
-                12500L, List.of(RewardItem.stormShards(3), RewardItem.spellScrolls(2)))),
+                75L,
+                List.of(RewardItem.stormShards(1), RewardItem.material("experience_bottle", 16)))),
         powerEntry(
             10000,
             CelebrationTier.SERVER,
             new RewardPayout(
-                25000L, List.of(RewardItem.stormShards(5), RewardItem.spellScrolls(3)))),
+                125L,
+                List.of(RewardItem.stormShards(2), RewardItem.material("experience_bottle", 24)))),
         powerEntry(
             15000,
             CelebrationTier.GRANDMASTER,
             new RewardPayout(
-                50000L, List.of(RewardItem.stormShards(8), RewardItem.spellScrolls(4)))),
+                175L,
+                List.of(RewardItem.stormShards(3), RewardItem.material("experience_bottle", 32)))),
         powerEntry(
             20000,
             CelebrationTier.GRANDMASTER,
             new RewardPayout(
-                100000L,
-                List.of(
-                    RewardItem.stormShards(15),
-                    RewardItem.spellScrolls(5),
-                    RewardItem.material("netherite_ingot", 4)))));
+                250L,
+                List.of(RewardItem.stormShards(4), RewardItem.material("experience_bottle", 48)))));
   }
 
   private static PowerEntry powerEntry(int powerLevel, CelebrationTier tier, RewardPayout payout) {

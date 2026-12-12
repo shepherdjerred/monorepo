@@ -160,19 +160,19 @@ final class ShippedContentTest {
   void aSoloFullClearEarnsExactlyTheCapOnTheFirstTier() {
     var rewards = content.settings().rewards();
 
-    assertThat(rewards.capPerGame(content.settings().tier(1))).isEqualTo(750);
+    assertThat(rewards.capPerGame(content.settings().tier(1))).isEqualTo(90);
     assertThat(rewards.firstWave()).isEqualTo(30);
-    assertThat(fullClear(1)).isEqualTo(750);
+    assertThat(fullClear(1)).isEqualTo(90);
   }
 
   @Test
   void harderTiersRaiseTheCapAndAFullClearReachesIt() {
     var rewards = content.settings().rewards();
 
-    assertThat(fullClear(2)).isEqualTo(900);
-    assertThat(fullClear(3)).isEqualTo(1050);
-    assertThat(fullClear(4)).isEqualTo(1200);
-    assertThat(fullClear(5)).isEqualTo(1500);
+    assertThat(fullClear(2)).isEqualTo(108);
+    assertThat(fullClear(3)).isEqualTo(126);
+    assertThat(fullClear(4)).isEqualTo(144);
+    assertThat(fullClear(5)).isEqualTo(180);
     for (var tier = 1; tier <= content.settings().tiers().size(); tier++) {
       var chosen = content.settings().tier(tier);
       assertThat(fullClear(tier)).as("tier %d", tier).isEqualTo(rewards.capPerGame(chosen));
@@ -250,10 +250,10 @@ final class ShippedContentTest {
   }
 
   @Test
-  void vaultMilestonesIncludeEveryBossWave() {
-    var milestones =
-        content.settings().rewards().vault().milestones().stream().map(m -> m.wave()).toList();
+  void theDailyBonusesPayThirtyCrystalsAcrossFourMilestones() {
+    var milestones = content.settings().rewards().vault().milestones();
 
-    assertThat(milestones).contains(10, 20, 30, 40, 50, 60, 70, 72);
+    assertThat(milestones).extracting(m -> m.wave()).containsExactly(10, 20, 50, 72);
+    assertThat(milestones).extracting(m -> m.crystals()).containsExactly(5L, 5L, 10L, 10L);
   }
 }

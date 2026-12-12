@@ -12,7 +12,7 @@ Use a teleport request when you and another player want to meet.
 <div><storm-media data-manifest="/media/incoming-teleport-request/media.json"><figure><img alt="MapleFox requests a visit and the recipient sees Accept and Deny actions." src="/media/incoming-teleport-request/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>A teleport request arrives with actions to accept or deny the visit.</figcaption></figure></storm-media></div>
 <p><a href="/media/incoming-teleport-request/annotated.webp" download>Download annotated image</a></p>
 
-The requester pays for either direction after a successful trip. Requests have a ten-second sending interval. A combat tag or destination permissions can prevent travel; check [travel costs and timing](/survival/advanced/travel/) before trying again.
+The requester sees the fare after the recipient accepts and pays for either direction after a successful trip. The trip counts toward the requester's surcharge. Requests have a ten-second sending interval. A combat tag or destination permissions can prevent travel. See [travel costs and timing](/survival/advanced/travel/).
 
 Use `/tpacancel` to withdraw the requests you sent; each recipient is told. A player who [ignores](/community/chat-and-mail/) you never receives your requests.
 

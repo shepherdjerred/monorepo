@@ -58,7 +58,7 @@ final class EconomyCommandsTest {
   private void awaitGrant(PlayerMock player) throws Exception {
     var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
     while (System.nanoTime() < deadline) {
-      if (balance(player).equals(Money.crystals(500))) return;
+      if (balance(player).equals(Money.crystals(100))) return;
       Thread.sleep(20);
     }
     throw new AssertionError("starting balance was not granted");
@@ -138,7 +138,7 @@ final class EconomyCommandsTest {
     alice.reconnect();
 
     assertThat(settle(alice)).noneMatch(line -> line.contains("Welcome!"));
-    assertThat(balance(alice)).isEqualTo(Money.crystals(500));
+    assertThat(balance(alice)).isEqualTo(Money.crystals(100));
   }
 
   @Test
@@ -153,7 +153,7 @@ final class EconomyCommandsTest {
     alice.disconnect();
     alice.reconnect();
     assertThat(settle(alice)).noneMatch(line -> line.contains("Welcome!"));
-    assertThat(balance(alice)).isEqualTo(Money.crystals(500));
+    assertThat(balance(alice)).isEqualTo(Money.crystals(100));
   }
 
   @Test
@@ -161,10 +161,10 @@ final class EconomyCommandsTest {
     var alice = join("Alice");
 
     assertThat(server.dispatchCommand(alice, "bal")).isTrue();
-    assertThat(awaitLine(alice, "Balance:")).contains("[Wallet]: Balance: 500 crystals, 0 Credits");
+    assertThat(awaitLine(alice, "Balance:")).contains("[Wallet]: Balance: 100 crystals, 0 Credits");
 
     assertThat(server.dispatchCommand(alice, "money")).isTrue();
-    assertThat(awaitLine(alice, "Balance:")).contains("[Wallet]: Balance: 500 crystals, 0 Credits");
+    assertThat(awaitLine(alice, "Balance:")).contains("[Wallet]: Balance: 100 crystals, 0 Credits");
   }
 
   @Test
@@ -177,7 +177,7 @@ final class EconomyCommandsTest {
 
     assertThat(server.dispatchCommand(admin, "balance bob")).isTrue();
 
-    assertThat(awaitLine(admin, "Bob has")).contains("[Wallet]: Bob has 500 crystals, 3 Credits.");
+    assertThat(awaitLine(admin, "Bob has")).contains("[Wallet]: Bob has 100 crystals, 3 Credits.");
   }
 
   @Test
@@ -185,12 +185,12 @@ final class EconomyCommandsTest {
     var alice = join("Alice");
     var bob = join("Bob");
 
-    assertThat(server.dispatchCommand(alice, "pay bob 120")).isTrue();
+    assertThat(server.dispatchCommand(alice, "pay bob 20")).isTrue();
 
-    assertThat(awaitLine(alice, "You paid")).contains("[Wallet]: You paid Bob 120 crystals.");
-    assertThat(awaitLine(bob, "paid you")).contains("[Wallet]: Alice paid you 120 crystals.");
-    assertThat(balance(alice)).isEqualTo(Money.crystals(380));
-    assertThat(balance(bob)).isEqualTo(Money.crystals(620));
+    assertThat(awaitLine(alice, "You paid")).contains("[Wallet]: You paid Bob 20 crystals.");
+    assertThat(awaitLine(bob, "paid you")).contains("[Wallet]: Alice paid you 20 crystals.");
+    assertThat(balance(alice)).isEqualTo(Money.crystals(80));
+    assertThat(balance(bob)).isEqualTo(Money.crystals(120));
   }
 
   @Test
@@ -202,11 +202,11 @@ final class EconomyCommandsTest {
         (recipient, sender) ->
             recipient.equals(bob.getUniqueId()) && sender.equals(alice.getUniqueId()));
 
-    assertThat(server.dispatchCommand(alice, "pay bob 120")).isTrue();
+    assertThat(server.dispatchCommand(alice, "pay bob 20")).isTrue();
 
-    assertThat(awaitLine(alice, "You paid")).contains("[Wallet]: You paid Bob 120 crystals.");
+    assertThat(awaitLine(alice, "You paid")).contains("[Wallet]: You paid Bob 20 crystals.");
     assertThat(settle(bob)).noneMatch(line -> line.contains("paid you"));
-    assertThat(balance(bob)).isEqualTo(Money.crystals(620));
+    assertThat(balance(bob)).isEqualTo(Money.crystals(120));
   }
 
   @Test
@@ -218,7 +218,7 @@ final class EconomyCommandsTest {
     assertThat(server.dispatchCommand(alice, "pay BOB 5")).isTrue();
 
     assertThat(awaitLine(alice, "You paid")).contains("[Wallet]: You paid Bob 5 crystals.");
-    assertThat(balance(bob)).isEqualTo(Money.crystals(505));
+    assertThat(balance(bob)).isEqualTo(Money.crystals(105));
   }
 
   @Test
@@ -229,7 +229,7 @@ final class EconomyCommandsTest {
 
     assertThat(awaitLine(alice, "Nobody named"))
         .contains("[Wallet]: Nobody named Nobody has played on The Storm.");
-    assertThat(balance(alice)).isEqualTo(Money.crystals(500));
+    assertThat(balance(alice)).isEqualTo(Money.crystals(100));
   }
 
   @Test
@@ -237,11 +237,11 @@ final class EconomyCommandsTest {
     var alice = join("Alice");
     join("Bob");
 
-    assertThat(server.dispatchCommand(alice, "pay Bob 501")).isTrue();
+    assertThat(server.dispatchCommand(alice, "pay Bob 101")).isTrue();
 
     assertThat(awaitLine(alice, "Not enough"))
         .contains(
-            "[Wallet]: Not enough crystals: that needs 501 crystals but the balance is 500"
+            "[Wallet]: Not enough crystals: that needs 101 crystals but the balance is 100"
                 + " crystals.");
   }
 
@@ -253,7 +253,7 @@ final class EconomyCommandsTest {
     server.dispatchCommand(alice, "eco give Bob 100");
 
     assertThat(settle(bob)).isEmpty();
-    assertThat(balance(bob)).isEqualTo(Money.crystals(500));
+    assertThat(balance(bob)).isEqualTo(Money.crystals(100));
   }
 
   @Test
@@ -299,7 +299,7 @@ final class EconomyCommandsTest {
     awaitLine(admin, "Gave Bob 5 crystals.");
 
     assertThat(balance(bob, CurrencyId.RWF_CREDITS)).isEqualTo(Money.rwfCredits(1));
-    assertThat(balance(bob)).isEqualTo(Money.crystals(505));
+    assertThat(balance(bob)).isEqualTo(Money.crystals(105));
   }
 
   @Test
@@ -314,14 +314,14 @@ final class EconomyCommandsTest {
             "[Wallet]: There is no currency called shards. Use one of: crystals, rwf_credits.");
     assertThat(server.dispatchCommand(admin, "baltop shards")).isTrue();
     awaitLine(admin, "There is no currency called shards.");
-    assertThat(balance(bob)).isEqualTo(Money.crystals(500));
+    assertThat(balance(bob)).isEqualTo(Money.crystals(100));
   }
 
   @Test
   void baltopListsNamesRichestFirst() throws Exception {
     var alice = join("Alice");
     join("Bob");
-    server.dispatchCommand(alice, "pay Bob 100");
+    server.dispatchCommand(alice, "pay Bob 50");
     awaitLine(alice, "You paid");
 
     assertThat(server.dispatchCommand(alice, "baltop")).isTrue();
@@ -329,7 +329,7 @@ final class EconomyCommandsTest {
     var lines = awaitLine(alice, "#2");
     assertThat(lines)
         .contains(
-            "[Wallet]: Most crystals:", "[Wallet]: #1 Bob 600 CR", "[Wallet]: #2 Alice 400 CR");
+            "[Wallet]: Most crystals:", "[Wallet]: #1 Bob 150 CR", "[Wallet]: #2 Alice 50 CR");
   }
 
   @Test
@@ -349,7 +349,7 @@ final class EconomyCommandsTest {
         .contains(
             "[Wallet]: #1 Ghost 900 CR",
             "[Wallet]: #2 Unknown player 700 CR",
-            "[Wallet]: #3 Alice 500 CR");
+            "[Wallet]: #3 Alice 100 CR");
     assertThat(lines)
         .noneMatch(line -> line.contains(ghost.toString()) || line.contains(stranger.toString()));
   }

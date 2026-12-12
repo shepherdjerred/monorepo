@@ -26,6 +26,6 @@ Choose Shopkeeper to trade, Mechanic to build interactive structures, Spellcaste
 
 Compare levels in the [track reference](/progression/track-levels/) before buying.
 
-The base prices for levels I–V are 1,000, 2,500, 5,000, 10,000 and 20,000 crystals. The first track uses those prices; tracks started second through fourth cost 1.5, 2 and 3 times the base respectively. Check `/perks` for your actual next price and any purchase restrictions.
+The base prices for levels I–V are 200, 400, 1,000, 2,000 and 4,000 crystals. Later tracks cost 1.5, 2 or 3 times the base, in the order you start them. Check `/perks` for your next price and any purchase restrictions.
 
 For practical unlocks, see [mechanisms](/progression/mechanisms/), [spells](/progression/spells/), and [Stargates](/progression/stargates/). The track description shown in game is a summary; the mechanism and spell guides list their configured levels.

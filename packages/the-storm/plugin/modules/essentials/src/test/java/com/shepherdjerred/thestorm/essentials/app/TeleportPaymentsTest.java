@@ -16,6 +16,7 @@ import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportPrice;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportPricer;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportPrices;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportPricing;
+import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportRamp;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportUsage;
 import com.shepherdjerred.thestorm.essentials.testing.FakeClock;
 import com.shepherdjerred.thestorm.essentials.testing.FakeWallets;
@@ -45,16 +46,25 @@ final class TeleportPaymentsTest {
     }
 
     @Override
-    public CompletableFuture<Optional<TeleportUsage>> find(UUID player) {
-      return completedFuture(Optional.ofNullable(usage.get(player)));
+    public CompletableFuture<Optional<TeleportUsage>> find(UUID player, int paidHistoryLimit) {
+      return completedFuture(
+          Optional.ofNullable(usage.get(player))
+              .map(found ->
+                  new TeleportUsage(
+                      found.cooldownUntil(),
+                      found.paidArrivals().stream().limit(paidHistoryLimit).toList())));
     }
 
     @Override
     public CompletableFuture<Void> confirm(Confirmation confirmation) {
       if (confirmed.add(confirmation.operation())) {
-        var current = usage.getOrDefault(confirmation.player(), TeleportUsage.EMPTY);
-        usage.put(
-            confirmation.player(), current.with(confirmation.kind(), confirmation.cooldownUntil()));
+        var current =
+            usage
+                .getOrDefault(confirmation.player(), TeleportUsage.EMPTY)
+                .with(confirmation.kind(), confirmation.cooldownUntil());
+        var arrivals = new ArrayList<>(current.paidArrivals());
+        confirmation.paidArrival().ifPresent(arrivals::addFirst);
+        usage.put(confirmation.player(), new TeleportUsage(current.cooldownUntil(), arrivals));
       }
       return attempts.delete(confirmation.operation());
     }
@@ -102,7 +112,8 @@ final class TeleportPaymentsTest {
             price,
             price,
             price),
-        Duration.ofDays(7));
+        Duration.ofDays(7),
+        new TeleportRamp(Duration.ofMinutes(20), 10, 50));
   }
 
   Result<Quote, TeleportRefusal> charge(TeleportKind kind, Exemptions exemptions) {
@@ -111,7 +122,14 @@ final class TeleportPaymentsTest {
 
   Result<TeleportPayments.Charge, TeleportRefusal> charged(
       TeleportKind kind, Exemptions exemptions) {
-    return payments.charge(PLAYER, kind, exemptions).join();
+    return payments
+        .quote(PLAYER, kind, exemptions)
+        .thenCompose(quoted ->
+            quoted.fold(
+                quote -> payments.charge(PLAYER, quote),
+                refusal ->
+                    completedFuture(Result.<TeleportPayments.Charge, TeleportRefusal>err(refusal))))
+        .join();
   }
 
   /** A teleport that went through: charged, then confirmed on arrival. */
@@ -189,15 +207,16 @@ final class TeleportPaymentsTest {
   }
 
   @Test
-  void laterTeleportsKeepTheFlatPrice() {
+  void repeatPaymentsRiseToTheCapAndResetAfterABreak() {
     wallets.deposit(WALLET, 500);
-    for (var i = 0; i < 4; i++) {
+    for (var price : List.of(25L, 35L, 45L, 55L, 65L, 75L, 75L)) {
       assertThat(pay(TeleportKind.HOME, Exemptions.NONE).map(Quote::cost))
-          .isEqualTo(Result.ok(25L));
+          .isEqualTo(Result.ok(price));
       clock.advance(Duration.ofMinutes(1));
     }
+    clock.advance(Duration.ofMinutes(19));
     assertThat(pay(TeleportKind.HOME, Exemptions.NONE).map(Quote::cost)).isEqualTo(Result.ok(25L));
-    assertThat(wallets.balanceOf(WALLET)).isEqualTo(375);
+    assertThat(wallets.balanceOf(WALLET)).isEqualTo(100);
   }
 
   @Test
@@ -233,8 +252,8 @@ final class TeleportPaymentsTest {
     wallets.deposit(WALLET, 100);
     pay(TeleportKind.HOME, Exemptions.NONE);
 
-    assertThat(pay(TeleportKind.WARP, Exemptions.NONE).map(Quote::cost)).isEqualTo(Result.ok(25L));
-    assertThat(wallets.balanceOf(WALLET)).isEqualTo(50);
+    assertThat(pay(TeleportKind.WARP, Exemptions.NONE).map(Quote::cost)).isEqualTo(Result.ok(35L));
+    assertThat(wallets.balanceOf(WALLET)).isEqualTo(40);
   }
 
   @Test

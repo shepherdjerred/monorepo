@@ -39,7 +39,7 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 500
+      - crystals 40
       - points 1
       - reputation townsfolk 1
 
@@ -72,7 +72,7 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 750
+      - crystals 55
       - points 2
       - reputation townsfolk 1
 
@@ -115,7 +115,7 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 300
+      - crystals 15
       - points 1
       - reputation townsfolk 1
 
@@ -149,6 +149,6 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 900
+      - crystals 60
       - points 2
       - reputation storm-watch 1

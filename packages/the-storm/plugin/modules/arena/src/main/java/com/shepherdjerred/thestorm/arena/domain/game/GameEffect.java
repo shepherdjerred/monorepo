@@ -2,6 +2,8 @@ package com.shepherdjerred.thestorm.arena.domain.game;
 
 import com.shepherdjerred.thestorm.arena.domain.wave.BossOrder;
 import com.shepherdjerred.thestorm.arena.domain.wave.SpawnUnit;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -128,12 +130,16 @@ public sealed interface GameEffect {
   record PayReward(UUID player, long crystals, int wave) implements GameEffect {}
 
   /**
-   * Open the milestone vault for a fighter, if they have not opened it today.
+   * Pay a fighter's daily crystal bonus if they have not claimed the milestone today.
    *
    * @param player the player
    * @param wave the milestone wave
+   * @param crystals the flat bonus
+   * @param day the reward day
+   * @param at when the wave was cleared
    */
-  record ClaimVault(UUID player, int wave) implements GameEffect {}
+  record ClaimDailyBonus(UUID player, int wave, long crystals, LocalDate day, Instant at)
+      implements GameEffect {}
 
   /**
    * Record how far a player got, keeping their best.

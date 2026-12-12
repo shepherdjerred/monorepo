@@ -113,7 +113,7 @@ public final class Samples {
   /** From wave 2, 100 per boss wave, capped at 150 a game; a vault at wave 2. */
   public static RewardSettings rewards() {
     return new RewardSettings(
-        2, 100, 150, new VaultSettings("UTC", List.of(new VaultMilestone(2, loot()))));
+        2, 100, 150, new VaultSettings("UTC", List.of(new VaultMilestone(2, 5))));
   }
 
   public static WaveTiming timing() {

@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.shops.app;
 
 import com.shepherdjerred.thestorm.shops.domain.price.Price;
+import com.shepherdjerred.thestorm.shops.domain.price.ShopPriceRebalance;
 import com.shepherdjerred.thestorm.shops.domain.price.ShopPrices;
 import com.shepherdjerred.thestorm.shops.domain.shop.BlockPos;
 import com.shepherdjerred.thestorm.shops.domain.shop.ItemFingerprint;
@@ -23,9 +24,17 @@ public final class ShopArchive {
   private ShopArchive() {}
 
   public static byte[] encode(List<SignShop> shops) {
+    return encode(shops, Optional.empty());
+  }
+
+  /** Tags snapshots written with prices in the rebased currency. */
+  public static byte[] encode(List<SignShop> shops, Optional<Instant> appliedAt) {
     var bytes = new ByteArrayOutputStream();
     try (var out = new DataOutputStream(bytes)) {
-      out.writeInt(3);
+      out.writeInt(appliedAt.isPresent() ? 4 : 3);
+      if (appliedAt.isPresent()) {
+        out.writeLong(appliedAt.orElseThrow().toEpochMilli());
+      }
       out.writeInt(shops.size());
       for (var shop : shops) {
         out.writeLong(shop.id());
@@ -72,18 +81,22 @@ public final class ShopArchive {
   }
 
   public static List<SignShop> decode(byte[] bytes) {
+    return decode(bytes, Optional.empty());
+  }
+
+  /** Reads older preimages in the active currency, keeping their archived bytes unchanged. */
+  public static List<SignShop> decode(byte[] bytes, Optional<Instant> appliedAt) {
     try (var in = new DataInputStream(new ByteArrayInputStream(bytes))) {
-      var version = in.readInt();
-      if (version != 1 && version != 2 && version != 3) {
-        throw new IllegalStateException("unknown shop definition archive version");
-      }
+      var version = readVersion(in, appliedAt);
+      var convert = version < 4 && appliedAt.isPresent();
       var count = in.readInt();
       if (count < 0 || count > 5000) {
         throw new IllegalStateException("invalid archived shop count");
       }
       var shops = new ArrayList<SignShop>(count);
       for (var i = 0; i < count; i++) {
-        shops.add(version == 1 ? readShopV1(in) : readShop(in));
+        var shop = version == 1 ? readShopV1(in) : readShop(in);
+        shops.add(convert ? ShopPriceRebalance.convert(shop) : shop);
       }
       if (in.available() != 0) {
         throw new IllegalStateException("shop definition archive has trailing data");
@@ -92,6 +105,22 @@ public final class ShopArchive {
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  private static int readVersion(DataInputStream in, Optional<Instant> appliedAt)
+      throws IOException {
+    var version = in.readInt();
+    if (version < 1 || version > 4) {
+      throw new IllegalStateException("unknown shop definition archive version");
+    }
+    if (version == 4) {
+      var archiveEpoch = Instant.ofEpochMilli(in.readLong());
+      if (appliedAt.filter(archiveEpoch::equals).isEmpty()) {
+        throw new IllegalStateException(
+            "shop archive does not match the crystal rebalance receipt");
+      }
+    }
+    return version;
   }
 
   private static SignShop readShopV1(DataInputStream in) throws IOException {

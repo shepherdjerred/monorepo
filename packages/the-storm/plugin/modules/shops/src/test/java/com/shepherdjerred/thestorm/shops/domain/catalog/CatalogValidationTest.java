@@ -227,6 +227,25 @@ final class CatalogValidationTest {
   }
 
   @Test
+  void catalogsCannotOfferDiamondsOrTheirDirectSources() {
+    var sources = List.of("diamond", "diamond_block", "diamond_ore", "deepslate_diamond_ore");
+    var offers =
+        sources.stream().map(item -> entry(item, 1, 100L, null)).toArray(CatalogEntry[]::new);
+    var catalog = file("smith", offers);
+
+    var problems =
+        CatalogValidator.standard(sources::contains)
+            .validate(List.of(catalog))
+            .fold(catalogs -> List.<CatalogProblem>of(), errors -> errors);
+
+    assertThat(problems)
+        .containsExactlyElementsOf(
+            sources.stream()
+                .map(item -> new CatalogProblem.PlayerTradeOnly("smith", item))
+                .toList());
+  }
+
+  @Test
   void problemsDescribeThemselves() {
     assertThat(new CatalogProblem.Arbitrage("coal", "a", "b").describe())
         .isEqualTo(

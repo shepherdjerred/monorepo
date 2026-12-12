@@ -45,9 +45,9 @@ describe("shared player travel on native Paper", () => {
     expect(bot.inventory.items().some((item) => item.name === "compass")).toBe(
       true,
     );
-    await command(bot, "/balance", /500.*crystals/iu);
+    await command(bot, "/balance", /100.*crystals/iu);
     await command(bot, "/home", /Teleported to home/u);
-    await command(bot, "/balance", /475.*crystals/iu);
+    await command(bot, "/balance", /75.*crystals/iu);
     await command(bot, "/rtp frontier", /You can teleport again/u);
   }, 75_000);
 
@@ -59,34 +59,36 @@ describe("shared player travel on native Paper", () => {
     const first = waitForMessage(bot, /Teleported to/u);
     secondBot.chat(`/tpaccept ${bot.username}`);
     await first;
-    await command(bot, "/tpinfo home", /25 crystals/u);
+    await command(bot, "/tpinfo home", /35 crystals/u);
     await command(secondBot, "/tpinfo home", /25 crystals/u);
-    await command(bot, "/balance", /475.*crystals/iu);
-    await command(secondBot, "/balance", /500.*crystals/iu);
+    await command(bot, "/balance", /75.*crystals/iu);
+    await command(secondBot, "/balance", /100.*crystals/iu);
     // Exercise the configured real cooldown; no privileged travel exemption.
     await bot.waitForTicks(1220);
     await command(bot, `/tpahere ${secondBot.username}`, /Request sent/u);
     const second = waitForMessage(secondBot, /request completed/u);
+    const payerQuote = waitForMessage(bot, /Tpa: 35 crystals/u);
     secondBot.chat(`/tpaccept ${bot.username}`);
-    await second;
-    await command(bot, "/balance", /450.*crystals/iu);
-    await command(secondBot, "/balance", /500.*crystals/iu);
-    await command(bot, "/tpinfo home", /25 crystals/u);
+    await Promise.all([second, payerQuote]);
+    await command(bot, "/balance", /40.*crystals/iu);
+    await command(secondBot, "/balance", /100.*crystals/iu);
+    await command(bot, "/tpinfo home", /45 crystals/u);
+    await command(bot, "/tpinfo home", /Your surcharge resets in/u);
     await command(secondBot, "/tpinfo home", /25 crystals/u);
   }, 100_000);
 
-  test("help and unanswered requests leave prices, cooldown and allowance unchanged", async ({
+  test("help and denied requests leave prices and cooldowns unchanged", async ({
     bot,
     secondBot,
   }) => {
-    await command(bot, "/tpinfo", /its own price and cooldown/u);
+    await command(bot, "/tpinfo", /its own base price and cooldown/u);
     await command(bot, "/tpinfo tpa", /25 crystals/u);
     await command(bot, `/tpa ${secondBot.username}`, /Request sent/u);
     await command(bot, "/tpinfo home", /25 crystals, 1m, ready/u);
-    await command(bot, "/balance", /500.*crystals/iu);
+    await command(bot, "/balance", /100.*crystals/iu);
     await command(secondBot, "/tpdeny", /Request denied/u);
     await command(bot, "/tpinfo home", /25 crystals, 1m, ready/u);
     await command(bot, "/spawn", /Teleported to spawn/u);
-    await command(bot, "/balance", /490.*crystals/iu);
+    await command(bot, "/balance", /90.*crystals/iu);
   });
 });

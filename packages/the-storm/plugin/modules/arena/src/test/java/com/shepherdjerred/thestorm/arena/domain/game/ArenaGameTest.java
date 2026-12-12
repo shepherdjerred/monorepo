@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shepherdjerred.thestorm.arena.domain.game.GameEffect.Announce;
 import com.shepherdjerred.thestorm.arena.domain.game.GameEffect.CaptureSnapshot;
-import com.shepherdjerred.thestorm.arena.domain.game.GameEffect.ClaimVault;
+import com.shepherdjerred.thestorm.arena.domain.game.GameEffect.ClaimDailyBonus;
 import com.shepherdjerred.thestorm.arena.domain.game.GameEffect.EnterLobby;
 import com.shepherdjerred.thestorm.arena.domain.game.GameEffect.EnterSpectator;
 import com.shepherdjerred.thestorm.arena.domain.game.GameEffect.Equip;
@@ -47,6 +47,7 @@ import com.shepherdjerred.thestorm.arena.domain.game.Phase.Intermission;
 import com.shepherdjerred.thestorm.arena.domain.game.Phase.Lobby;
 import com.shepherdjerred.thestorm.arena.domain.wave.Tier;
 import com.shepherdjerred.thestorm.arena.testing.Samples;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -562,8 +563,10 @@ final class ArenaGameTest {
 
       assertThat(only(effects, PayReward.class))
           .containsExactly(new PayReward(ALICE, 100, 2), new PayReward(BOB, 100, 2));
-      assertThat(only(effects, ClaimVault.class))
-          .containsExactly(new ClaimVault(ALICE, 2), new ClaimVault(BOB, 2));
+      assertThat(only(effects, ClaimDailyBonus.class))
+          .containsExactly(
+              new ClaimDailyBonus(ALICE, 2, 5, LocalDate.of(2026, 9, 25), play.now),
+              new ClaimDailyBonus(BOB, 2, 5, LocalDate.of(2026, 9, 25), play.now));
     }
 
     @Test
@@ -599,8 +602,10 @@ final class ArenaGameTest {
       hard.tick(5, 0);
       hard.tick(1, 0);
       hard.tick(5, 0);
-      assertThat(only(hard.tick(1, 0), PayReward.class))
-          .containsExactly(new PayReward(ALICE, 200, 2));
+      var boss = hard.tick(1, 0);
+      assertThat(only(boss, PayReward.class)).containsExactly(new PayReward(ALICE, 200, 2));
+      assertThat(only(boss, ClaimDailyBonus.class))
+          .containsExactly(new ClaimDailyBonus(ALICE, 2, 5, LocalDate.of(2026, 9, 25), hard.now));
       hard.tick(5, 0);
       hard.tick(1, 0);
       hard.tick(5, 0);

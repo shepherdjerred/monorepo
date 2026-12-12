@@ -1,7 +1,7 @@
 # Braxton the banker buys emeralds and village trade goods, so the villager
-# economy and the crystal economy connect. He sells nothing, and his daily
-# limits keep trading halls from printing crystals. See reynolds-supplies.yml
-# for the entry format.
+# economy and the crystal economy connect. Uncraft emerald blocks before
+# trading so the same emerald allowance applies to all of them.
+# See reynolds-supplies.yml for the entry format.
 id: braxtons-exchange
 name: Braxton's Exchange
 greeting: >-
@@ -11,40 +11,35 @@ entries:
   - item: emerald
     quantity: 1
     buy: null
-    sell: 12
-    dailyLimit: 128
-  - item: emerald_block
-    quantity: 1
-    buy: null
-    sell: 108
-    dailyLimit: 14
+    sell: 2
+    dailyLimit: 8
   - item: experience_bottle
     quantity: 4
     buy: null
-    sell: 20
-    dailyLimit: 64
+    sell: 5
+    dailyLimit: 4
   - item: ender_pearl
     quantity: 4
     buy: null
-    sell: 24
-    dailyLimit: 64
+    sell: 8
+    dailyLimit: 4
   - item: bookshelf
     quantity: 1
     buy: null
-    sell: 20
-    dailyLimit: 16
+    sell: 5
+    dailyLimit: 1
   - item: bell
     quantity: 1
     buy: null
-    sell: 150
-    dailyLimit: 2
+    sell: 30
+    dailyLimit: 1
   - item: name_tag
     quantity: 1
     buy: null
-    sell: 40
-    dailyLimit: 8
+    sell: 12
+    dailyLimit: 1
   - item: saddle
     quantity: 1
     buy: null
-    sell: 30
-    dailyLimit: 8
+    sell: 10
+    dailyLimit: 1

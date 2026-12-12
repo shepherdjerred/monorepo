@@ -12,6 +12,7 @@ import com.shepherdjerred.thestorm.core.protection.HarmTarget;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.schedule.PaperScheduler;
+import com.shepherdjerred.thestorm.economy.app.CrystalRebalance;
 import com.shepherdjerred.thestorm.economy.app.Money;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
@@ -121,6 +122,8 @@ public class ShopsTestPlugin extends JavaPlugin {
     services.provide(
         CatalogCommands.class, CatalogCommands.load(ShopsTestPlugin.class.getClassLoader()));
     services.provide(Wallets.class, wallets);
+    services.provide(
+        CrystalRebalance.class, () -> CompletableFuture.completedFuture(Optional.empty()));
     services.provide(
         com.shepherdjerred.thestorm.core.world.ChunkTickets.class,
         new com.shepherdjerred.thestorm.core.world.ChunkTickets(this));

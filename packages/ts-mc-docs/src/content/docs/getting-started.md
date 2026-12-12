@@ -15,7 +15,7 @@ To use a command, open chat with **T** or your device’s chat button. Type the 
 
 Use `/docs` to find [field guides](/field-guides/) and pick up books by topic.
 
-Your starter kit comes once. `/kit` lists what’s in it, and `/bal` shows your 500 starter crystals.
+Your starter kit comes once. `/kit` lists what’s in it, and `/bal` shows your 100 starter crystals.
 
 ## 2. Choose your safety settings
 

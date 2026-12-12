@@ -11,9 +11,22 @@ mainWorld: world
 
 # The content linter refuses a quest that can pay more crystals than
 # allowance + crystalsPerMinute x its estimatedMinutes, along its richest path.
+# These one-time material allowances account for goods the player hands over.
 budget:
-  crystalsPerMinute: 25
-  allowance: 100
+  crystalsPerMinute: 2
+  allowance: 30
+  materialAllowances:
+    a-blacksmiths-task: 505
+    an-enchanting-errand: 1700
+    from-ingots-to-rails: 100
+    nurturing-growth: 125
+    a-wizards-study: 200
+    insomnia: 135
+    troubles-brewing: 220
+    cades-cheese-fetish: 105
+    a-cold-winter: 165
+    alchemy-and-metallurgy: 145
+    for-science: 330
 
 # Players this close to a kill or pickup who have the same objective active
 # get the credit too. Everything is soloable; this only helps groups.
