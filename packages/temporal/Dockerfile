@@ -78,6 +78,7 @@ COPY --parents \
   scripts/lib \
   packages/media \
   packages/the-storm/server/owned/plugins/TheStorm/plot-reconcile.json \
+  packages/the-storm/server/owned/plugins/TheStorm/fountain-reconcile.json \
   packages/the-storm/server/owned/plugins/TheStorm/rwf-archive.json \
   packages/homelab/src/domain-registry.ts \
   packages/homelab/src/domain-registry.json \
@@ -568,6 +569,7 @@ COPY --parents \
   packages/homelab/scripts/canonical-json.ts \
   packages/media \
   packages/the-storm/server/owned/plugins/TheStorm/plot-reconcile.json \
+  packages/the-storm/server/owned/plugins/TheStorm/fountain-reconcile.json \
   packages/the-storm/server/owned/plugins/TheStorm/rwf-archive.json \
   packages/homelab/src/domain-registry.ts \
   packages/homelab/src/domain-registry.json \

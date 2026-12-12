@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.seasonal.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
+import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
 import com.shepherdjerred.thestorm.mobs.app.MobLevels;
@@ -8,6 +9,8 @@ import com.shepherdjerred.thestorm.seasonal.app.ConfiguredCalendar;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalCalendar;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalStore;
 import com.shepherdjerred.thestorm.seasonal.domain.Activity;
+import com.shepherdjerred.thestorm.seasonal.domain.FountainLayout;
+import com.shepherdjerred.thestorm.seasonal.domain.FountainProtocol;
 import com.shepherdjerred.thestorm.seasonal.domain.Metric;
 import com.shepherdjerred.thestorm.seasonal.domain.SeasonEvent;
 import com.shepherdjerred.thestorm.seasonal.domain.SeasonalConfig;
@@ -35,6 +38,10 @@ import org.jspecify.annotations.Nullable;
  */
 public final class SeasonalPaper implements Listener {
 
+  /** Validated, repository-owned seasonal content passed to the server adapter. */
+  public record Content(
+      SeasonalConfig config, FountainLayout fountain, FountainProtocol protocol) {}
+
   private final SeasonalRuntime runtime;
   private final Deliveries deliveries;
   private final GoalBars bars;
@@ -42,6 +49,7 @@ public final class SeasonalPaper implements Listener {
   private final HuntDisplays hunts;
   private final MetricSignals metrics;
   private final ContestResults contests;
+  private final WinterVigilFountain fountain;
 
   private SeasonalPaper(
       SeasonalRuntime runtime,
@@ -50,7 +58,8 @@ public final class SeasonalPaper implements Listener {
       Contributions contributions,
       HuntDisplays hunts,
       MetricSignals metrics,
-      ContestResults contests) {
+      ContestResults contests,
+      WinterVigilFountain fountain) {
     this.runtime = runtime;
     this.deliveries = deliveries;
     this.bars = bars;
@@ -58,6 +67,7 @@ public final class SeasonalPaper implements Listener {
     this.hunts = hunts;
     this.metrics = metrics;
     this.contests = contests;
+    this.fountain = fountain;
   }
 
   /**
@@ -66,9 +76,11 @@ public final class SeasonalPaper implements Listener {
    */
   public static SeasonalPaper start(
       ModuleContext context,
-      SeasonalConfig config,
+      Content content,
       SeasonalStore store,
       @Nullable Supplier<CompletableFuture<Boolean>> evaluate) {
+    var config = content.config();
+    var layout = content.fountain();
     var services = context.services();
     var sealed = services.require(SealedWorlds.class);
     var giver =
@@ -101,8 +113,20 @@ public final class SeasonalPaper implements Listener {
     var kills = new OrdinaryKills(sealed);
     var metrics = new MetricSignals(runtime, contributions, kills);
     var contests = new ContestResults(runtime, deliveries);
+    var fountainWorld = server.getWorld(layout.world());
+    if (fountainWorld == null || !layout.world().equals(config.mainWorld())) {
+      throw new IllegalArgumentException(
+          "the Winter Vigil fountain must be in the seasonal main world");
+    }
+    var fountain =
+        new WinterVigilFountain(
+            runtime,
+            new FountainWorld(context.plugin(), fountainWorld, layout),
+            content.protocol(),
+            services.require(ChunkTickets.class));
     var paper =
-        new SeasonalPaper(runtime, deliveries, bars, contributions, hunts, metrics, contests);
+        new SeasonalPaper(
+            runtime, deliveries, bars, contributions, hunts, metrics, contests, fountain);
     var events = server.getPluginManager();
     events.registerEvents(paper, context.plugin());
     events.registerEvents(new DoorVisits(runtime, deliveries), context.plugin());
@@ -110,13 +134,14 @@ public final class SeasonalPaper implements Listener {
     events.registerEvents(metrics, context.plugin());
     events.registerEvents(
         new MobDrops(runtime, kills, services.find(MobLevels.class)), context.plugin());
-    var commands = new SeasonalCommands(runtime, contributions, paper::catchUp);
+    var commands = new SeasonalCommands(runtime, contributions, paper::catchUp, fountain::receipt);
     context
         .lifecycle()
         .registerEventHandler(
             LifecycleEvents.COMMANDS,
             event -> commands.register(context.commands(event.registrar())));
     live.onChange(running -> {
+      fountain.reconcile();
       if (running) {
         paper.resume();
       } else {
@@ -127,6 +152,7 @@ public final class SeasonalPaper implements Listener {
       context.logger().info("Seasonal events are paused: no flags evaluation configuration");
     }
     live.refresh();
+    fountain.reconcile();
     return paper;
   }
 
@@ -135,8 +161,9 @@ public final class SeasonalPaper implements Listener {
     return runtime.calendar();
   }
 
-  /** Saves pending contributions and removes everything this module put in the world. */
+  /** Flushes progress and ephemeral displays. The seasonal fountain state persists across stops. */
   public void stop() {
+    fountain.stop();
     contributions.flush();
     hunts.clear();
     bars.clear();
@@ -146,6 +173,7 @@ public final class SeasonalPaper implements Listener {
   @EventHandler
   public void onJoin(PlayerJoinEvent event) {
     runtime.live().refresh();
+    fountain.reconcile();
     if (!runtime.live().live()) {
       return;
     }

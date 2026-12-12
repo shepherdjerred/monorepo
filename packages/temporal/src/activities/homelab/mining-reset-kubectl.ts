@@ -19,6 +19,42 @@ export type Command = (
   input?: string,
 ) => Promise<CommandResult>;
 
+export async function stormServerReady(command: Command): Promise<boolean> {
+  const server = StatefulSetReplicas.parse(
+    JSON.parse(
+      await run(command, [
+        "--request-timeout=15s",
+        "-n",
+        "minecraft-tsmc",
+        "get",
+        "statefulset",
+        "minecraft-tsmc",
+        "-o",
+        "json",
+      ]),
+    ),
+  );
+  return server.spec.replicas > 0 && (server.status?.readyReplicas ?? 0) > 0;
+}
+
+export function stormRcon(
+  command: Command,
+  instruction: string,
+): Promise<string> {
+  return run(command, [
+    "--request-timeout=15s",
+    "-n",
+    "minecraft-tsmc",
+    "exec",
+    "minecraft-tsmc-0",
+    "-c",
+    "minecraft-tsmc",
+    "--",
+    "rcon-cli",
+    instruction,
+  ]);
+}
+
 export async function kubectl(
   args: readonly string[],
   input?: string,

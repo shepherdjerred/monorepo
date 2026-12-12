@@ -32,6 +32,7 @@ final class LiveSwitch implements SeasonalSwitch {
   private final List<Consumer<Boolean>> changes = new ArrayList<>();
   private @Nullable Instant evaluatedAt;
   private boolean evaluating;
+  private boolean resolved;
 
   LiveSwitch(
       @Nullable Supplier<CompletableFuture<Boolean>> evaluate,
@@ -49,7 +50,11 @@ final class LiveSwitch implements SeasonalSwitch {
     return live.get();
   }
 
-  /** Runs {@code change} on the main thread whenever the answer flips. */
+  boolean resolved() {
+    return resolved;
+  }
+
+  /** Runs {@code change} on the main thread for the first answer or a later change. */
   void onChange(Consumer<Boolean> change) {
     changes.add(change);
   }
@@ -80,9 +85,12 @@ final class LiveSwitch implements SeasonalSwitch {
                 mainThread);
   }
 
-  /** Sets the answer directly; changes notify listeners. Main thread. */
+  /** Sets the answer directly and notifies listeners when it first resolves or changes. */
   void set(boolean enabled) {
-    if (live.getAndSet(enabled) != enabled) {
+    var changed = live.getAndSet(enabled) != enabled;
+    var firstAnswer = !resolved;
+    resolved = true;
+    if (changed || firstAnswer) {
       logger.info("Seasonal events are now {}", enabled ? "running" : "paused");
       changes.forEach(change -> change.accept(enabled));
     }

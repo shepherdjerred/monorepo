@@ -228,7 +228,7 @@ final class SurvivalRewardsTest {
     var deliveryRuntime = runtime(new Metric.Delivered(Set.of("ICE")));
     var donations =
         new Contributions(deliveryRuntime, new GoalBars(deliveryRuntime, bossBars), deliveries);
-    var commands = new SeasonalCommands(deliveryRuntime, donations, () -> {});
+    var commands = new SeasonalCommands(deliveryRuntime, donations, () -> {}, () -> "");
     player.getInventory().setItemInMainHand(new ItemStack(Material.ICE, 4));
     player.setGameMode(GameMode.CREATIVE);
     commands.deliver(player);

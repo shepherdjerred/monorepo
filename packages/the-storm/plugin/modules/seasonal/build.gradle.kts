@@ -13,7 +13,11 @@ dependencies {
 
 tasks.test {
   inputs
-      .file(layout.projectDirectory.file("../../../server/owned/plugins/TheStorm/seasonal.yml"))
+      .files(
+          listOf("seasonal.yml", "winter-vigil-fountain.json", "fountain-reconcile.json").map {
+            layout.projectDirectory.file("../../../server/owned/plugins/TheStorm/$it")
+          },
+      )
       .withPathSensitivity(PathSensitivity.RELATIVE)
       .withPropertyName("ownedSeasonalContent")
 }
