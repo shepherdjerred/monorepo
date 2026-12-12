@@ -34,7 +34,13 @@ import {
 } from "./upgrade-environment.ts";
 import type { ForumRelease, ForumStage } from "./release-schema.ts";
 import { forumTemplateInputs } from "./delivery-inputs.ts";
-import { FLAGS_EVALUATION_URL } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
+import { flagsEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
+
+/** The Flags document a forum stage reads (see `UndeclaredFlagDocument`). */
+const FORUM_FLAG_DOCUMENTS = {
+  prod: "storm/prod",
+  beta: "storm/beta",
+} as const satisfies Record<ForumRelease["stage"], string>;
 
 // Requests follow each container's measured p95 working set (7d,
 // 2026-10-31): php 112Mi, activities 135Mi, nginx 4Mi.
@@ -306,12 +312,9 @@ export function createStormForumChart(
                   value: TEMPORAL_CLUSTER_ADDRESS,
                 },
                 { name: "TEMPORAL_NAMESPACE", value: "prod" },
-                { name: "FEATURE_FLAGS_MODE", value: "flags" },
-                { name: "FLAGS_DEPLOYMENT", value: `storm/${release.stage}` },
-                {
-                  name: "FLAGS_URL",
-                  value: FLAGS_EVALUATION_URL,
-                },
+                ...flagsEnvVars({
+                  deployment: FORUM_FLAG_DOCUMENTS[release.stage],
+                }),
               ],
             },
           ],

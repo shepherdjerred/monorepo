@@ -2,6 +2,7 @@ import { EnvValue, type ISecret } from "cdk8s-plus-31";
 import type { Construct } from "constructs";
 import type { flagDeployments } from "@shepherdjerred/feature-flags/deployments.ts";
 import { consumedBucket, platformModel } from "homelab/src/platform-model.ts";
+import type { EnvVar } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import type { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { OTLP_GATEWAY_BASE_URL } from "@shepherdjerred/homelab/cdk8s/src/misc/otlp.ts";
@@ -45,18 +46,46 @@ export const FLAGS_MANAGEMENT_URL = FLAGS_MANAGEMENT_ENDPOINT.url;
 export type FlagDeploymentId = (typeof flagDeployments)[number]["id"];
 
 /**
+ * A document a workload names that no Flags deployment declares, so Flags
+ * does not serve it: Storm forum's beta stage reads `storm/beta`. Such a
+ * workload's provider stays `PROVIDER_NOT_READY` and it runs on its code
+ * defaults. Declaring the deployment in `@shepherdjerred/feature-flags`
+ * removes the entry.
+ */
+export type UndeclaredFlagDocument = "storm/beta";
+
+/**
  * Bootstrap for the first-party Flags client: `FEATURE_FLAGS_MODE=flags`
- * followed by the deployment document id and evaluation URL. These cannot come
+ * followed by the deployment document id, evaluation URL and snapshot
+ * transport (`trpc`: the `evaluation.snapshot` procedure). These cannot come
  * from a flag.
  */
 export function flagsEnv(props: {
-  deployment: FlagDeploymentId;
+  deployment: FlagDeploymentId | UndeclaredFlagDocument;
 }): Record<string, EnvValue> {
   return {
     FEATURE_FLAGS_MODE: EnvValue.fromValue("flags"),
     FLAGS_DEPLOYMENT: EnvValue.fromValue(props.deployment),
     FLAGS_URL: EnvValue.fromValue(FLAGS_EVALUATION_URL),
+    FLAGS_TRANSPORT: EnvValue.fromValue("trpc"),
   };
+}
+
+/**
+ * `flagsEnv` as raw container `env` entries, for workloads that build their
+ * Pods from the generated Kubernetes imports instead of cdk8s-plus (Storm
+ * forum).
+ */
+export function flagsEnvVars(props: {
+  deployment: FlagDeploymentId | UndeclaredFlagDocument;
+}): EnvVar[] {
+  return Object.entries(flagsEnv(props)).map(([name, value]) => {
+    const literal: unknown = value.value;
+    if (typeof literal !== "string") {
+      throw new TypeError(`flagsEnv ${name} is not a literal value`);
+    }
+    return { name, value: literal };
+  });
 }
 
 /**

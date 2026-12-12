@@ -200,6 +200,8 @@ spec:
               value: alert-dashboard/prod
             - name: FLAGS_URL
               value: http://flags.flags.svc.cluster.local:7361
+            - name: FLAGS_TRANSPORT
+              value: trpc
             - name: MAIL_API_URL
               value: http://mail.mail.svc.cluster.local:7371
             - name: ALERT_DASHBOARD_WEBHOOK_TOKEN

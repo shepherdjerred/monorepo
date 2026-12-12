@@ -72,6 +72,7 @@ describe("central Temporal Workflow boundary", () => {
         "ENVIRONMENT",
         "FEATURE_FLAGS_MODE",
         "FLAGS_DEPLOYMENT",
+        "FLAGS_TRANSPORT",
         "FLAGS_URL",
         "OTLP_ENDPOINT",
         "TELEMETRY_ENABLED",
