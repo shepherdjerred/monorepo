@@ -56,6 +56,84 @@ function staffEvidenceFixture(now: string, uuid: string) {
   };
 }
 
+test("current standing expires and resets cannot be undone by delayed snapshots", () => {
+  const now = new Date();
+  const timestamp = now.toISOString();
+  const uuid = "00000000-0000-4000-8000-000000000123";
+  const other = "00000000-0000-4000-8000-000000000124";
+  const { store } = openSeededTestApps(now);
+  const snapshot = {
+    type: "staff_standing" as const,
+    eventId: crypto.randomUUID(),
+    occurredAt: timestamp,
+    playerUuid: uuid,
+    sourceSequence: 1,
+    banned: true,
+    banExpiresAt: new Date(now.getTime() - 60_000).toISOString(),
+    muted: null,
+    muteExpiresAt: null,
+  };
+  try {
+    ingestEvidenceFixture(store, timestamp, uuid, [snapshot]);
+    expect(store.getModeration(uuid)?.standing).toEqual({
+      banned: false,
+      muted: null,
+      capturedAt: timestamp,
+    });
+    ingestEvidenceFixture(store, timestamp, other, [
+      {
+        type: "staff_standing_reset",
+        eventId: crypto.randomUUID(),
+        occurredAt: timestamp,
+        playerUuid: other,
+        sourceSequence: 1,
+      },
+    ]);
+    ingestEvidenceFixture(store, timestamp, uuid, [
+      { ...snapshot, eventId: crypto.randomUUID() },
+    ]);
+    expect(store.getModeration(uuid)?.standing).toEqual({
+      banned: null,
+      muted: null,
+      capturedAt: null,
+    });
+    ingestEvidenceFixture(store, timestamp, uuid, [
+      {
+        ...snapshot,
+        eventId: crypto.randomUUID(),
+        sourceSequence: 2,
+        banned: true,
+        banExpiresAt: null,
+        muted: false,
+      },
+    ]);
+    ingestEvidenceFixture(store, timestamp, uuid, [
+      { ...snapshot, eventId: crypto.randomUUID(), sourceSequence: 1 },
+    ]);
+    expect(store.getModeration(uuid)?.standing).toEqual({
+      banned: true,
+      muted: false,
+      capturedAt: timestamp,
+    });
+    const stale = new Date(now.getTime() - 31 * 60_000).toISOString();
+    ingestEvidenceFixture(store, timestamp, uuid, [
+      {
+        ...snapshot,
+        eventId: crypto.randomUUID(),
+        sourceSequence: 3,
+        occurredAt: stale,
+      },
+    ]);
+    expect(store.getModeration(uuid)?.standing).toEqual({
+      banned: null,
+      muted: null,
+      capturedAt: stale,
+    });
+  } finally {
+    store.close();
+  }
+});
+
 test("staff evidence is idempotent, ordered and unavailable on the public API", async () => {
   const now = "2026-11-22T20:00:00.000Z";
   const uuid = "00000000-0000-4000-8000-000000000123";
@@ -203,7 +281,8 @@ test("chunked evidence and moderation respect source-specific resets", () => {
     });
     expect(store.getModeration(uuid)?.standing).toEqual({
       banned: null,
-      muted: true,
+      muted: null,
+      capturedAt: null,
     });
     const largeEvidence = {
       ...evidence,

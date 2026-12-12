@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.stats.adapter.db.JooqStatsStore;
 import com.shepherdjerred.thestorm.stats.adapter.db.StaffEvidenceExporter;
+import com.shepherdjerred.thestorm.stats.adapter.db.StaffStandingExporter;
 import com.shepherdjerred.thestorm.stats.adapter.files.VanillaPlayerDataReader;
 import com.shepherdjerred.thestorm.stats.adapter.grim.ConnectionFunnelListener;
 import com.shepherdjerred.thestorm.stats.adapter.http.HttpLiveMapPresencePublisher;
@@ -345,6 +346,14 @@ public final class StatsModule implements StormModule {
                     .services()
                     .find(com.shepherdjerred.thestorm.essentials.app.ModerationService.class)
                     .isPresent()));
+    var standingExporter =
+        new StaffStandingExporter(
+            context.database(),
+            context
+                .services()
+                .find(com.shepherdjerred.thestorm.essentials.app.ModerationService.class),
+            context.services().find(com.shepherdjerred.thestorm.chat.app.ChatService.class),
+            context.time());
     var staffExportTask =
         context
             .scheduler()
@@ -355,10 +364,18 @@ public final class StatsModule implements StormModule {
                   var _ =
                       service
                           .supportsStaffEvidence()
-                          .thenCompose(supported ->
-                              supported
-                                  ? staffExporter.copyPage()
-                                  : CompletableFuture.completedFuture(0))
+                          .thenCombine(
+                              service.supportsStaffStanding(),
+                              (evidence, standing) -> new boolean[] {evidence, standing})
+                          .thenCompose(supported -> {
+                            if (!supported[0]) return CompletableFuture.completedFuture(0);
+                            return staffExporter
+                                .copyPage(supported[1])
+                                .thenCompose(copied ->
+                                    supported[1]
+                                        ? standingExporter.copyPage()
+                                        : CompletableFuture.completedFuture(copied));
+                          })
                           .exceptionally(failure -> {
                             context.logger().error("Could not export staff evidence", failure);
                             return 0;

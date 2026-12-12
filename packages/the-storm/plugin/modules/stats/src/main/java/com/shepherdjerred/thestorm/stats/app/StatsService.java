@@ -224,6 +224,12 @@ public final class StatsService implements AutoCloseable {
         : transport.supportsStaffEvidence();
   }
 
+  public CompletableFuture<Boolean> supportsStaffStanding() {
+    return stopped || transport == null
+        ? CompletableFuture.completedFuture(false)
+        : transport.supportsStaffStanding();
+  }
+
   public void recordSpellCast(UUID playerUuid, String spellId) {
     if (stopped) {
       return;

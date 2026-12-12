@@ -64,7 +64,9 @@
     "staff_evidence_chunk",
     "staff_moderation_chunk",
     "staff_moderation_reset",
-    "staff_mining_reset"
+    "staff_mining_reset",
+    "staff_standing",
+    "staff_standing_reset"
   ],
   "batchFields": [
     "schemaVersion",
@@ -273,6 +275,24 @@
       "source"
     ],
     "staff_mining_reset": [
+      "type",
+      "eventId",
+      "occurredAt",
+      "sourceSequence",
+      "playerUuid"
+    ],
+    "staff_standing": [
+      "type",
+      "eventId",
+      "occurredAt",
+      "sourceSequence",
+      "playerUuid",
+      "banned",
+      "banExpiresAt",
+      "muted",
+      "muteExpiresAt"
+    ],
+    "staff_standing_reset": [
       "type",
       "eventId",
       "occurredAt",

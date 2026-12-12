@@ -11,6 +11,8 @@ import type {
   StaffMiningResetEventSchema,
   StaffEvidenceChunkEventSchema,
   StaffModerationChunkEventSchema,
+  StaffStandingEventSchema,
+  StaffStandingResetEventSchema,
 } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
 
 type StaffEvent = z.infer<
@@ -22,6 +24,8 @@ type StaffEvent = z.infer<
   | typeof StaffMiningResetEventSchema
   | typeof StaffEvidenceChunkEventSchema
   | typeof StaffModerationChunkEventSchema
+  | typeof StaffStandingEventSchema
+  | typeof StaffStandingResetEventSchema
 >;
 
 function wasReset(
@@ -293,8 +297,48 @@ function applySafetyReset(
   ).run(event.playerUuid, event.sourceSequence);
 }
 
+function applyStandingEvent(
+  db: Database,
+  event: Extract<
+    StaffEvent,
+    { type: "staff_standing" | "staff_standing_reset" }
+  >,
+): void {
+  if (event.type === "staff_standing_reset") {
+    db.query(`INSERT INTO staff_standing_watermark (id, source_sequence) VALUES (1, ?)
+      ON CONFLICT(id) DO UPDATE SET source_sequence = MAX(source_sequence, excluded.source_sequence)`).run(
+      event.sourceSequence,
+    );
+    db.query("DELETE FROM staff_standing WHERE source_sequence <= ?").run(
+      event.sourceSequence,
+    );
+  } else {
+    const watermark = db
+      .query<{ source_sequence: number }, []>(
+        "SELECT source_sequence FROM staff_standing_watermark WHERE id = 1",
+      )
+      .get();
+    if (watermark !== null && event.sourceSequence <= watermark.source_sequence)
+      return;
+    db.query(`INSERT INTO staff_standing (player_uuid, source_sequence, occurred_at, payload_json)
+      VALUES (?, ?, ?, ?) ON CONFLICT(player_uuid) DO UPDATE SET
+      source_sequence = excluded.source_sequence, occurred_at = excluded.occurred_at,
+      payload_json = excluded.payload_json WHERE excluded.source_sequence > staff_standing.source_sequence`).run(
+      event.playerUuid,
+      event.sourceSequence,
+      event.occurredAt,
+      JSON.stringify(event),
+    );
+  }
+}
+
 export function applyStaffEvent(db: Database, event: StaffEvent): void {
-  if (event.type === "staff_evidence_chunk") {
+  if (
+    event.type === "staff_standing" ||
+    event.type === "staff_standing_reset"
+  ) {
+    applyStandingEvent(db, event);
+  } else if (event.type === "staff_evidence_chunk") {
     applyChunk(db, event);
   } else if (event.type === "staff_moderation_chunk") {
     applyModerationChunk(db, event);

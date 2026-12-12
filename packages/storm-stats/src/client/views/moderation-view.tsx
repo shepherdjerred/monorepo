@@ -350,11 +350,13 @@ function PlayerDetails({ data }: { readonly data: StaffModerationResponse }) {
       )}
       {data.standing === null ? null : (
         <section className="panel">
-          <h2>Last recorded moderation status</h2>
+          <h2>Current moderation status</h2>
           <p>
-            Ban: {inferredStatus(data.standing.banned)}. Mute:{" "}
-            {inferredStatus(data.standing.muted)}. This is inferred from
-            retained history and may differ from current server state.
+            Ban: {standingStatus(data.standing.banned)}. Mute:{" "}
+            {standingStatus(data.standing.muted)}.{" "}
+            {data.standing.capturedAt === null
+              ? "No current server snapshot is available."
+              : `Last reported ${formatDateTime(data.standing.capturedAt)}; unavailable or stale sources are shown as unknown.`}
           </p>
         </section>
       )}
@@ -362,11 +364,9 @@ function PlayerDetails({ data }: { readonly data: StaffModerationResponse }) {
   );
 }
 
-function inferredStatus(value: boolean | null): string {
+function standingStatus(value: boolean | null): string {
   if (value === null) return "Unknown";
-  return value
-    ? "Last recorded action suggests active"
-    : "Last recorded action suggests inactive";
+  return value ? "Active" : "Inactive";
 }
 
 function MiningDetails({ data }: { readonly data: StaffModerationResponse }) {

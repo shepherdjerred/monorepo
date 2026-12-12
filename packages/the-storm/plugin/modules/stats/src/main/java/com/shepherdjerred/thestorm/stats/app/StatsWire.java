@@ -48,6 +48,8 @@ public final class StatsWire {
           StaffEvidenceChunkEvent,
           StaffModerationChunkEvent,
           StaffModerationResetEvent,
+          StaffStandingEvent,
+          StaffStandingResetEvent,
           StaffMiningResetEvent {
     String type();
 
@@ -93,6 +95,22 @@ public final class StatsWire {
       long sourceSequence,
       String playerUuid,
       String source)
+      implements IngestEvent {}
+
+  public record StaffStandingEvent(
+      String type,
+      String eventId,
+      String occurredAt,
+      long sourceSequence,
+      String playerUuid,
+      @Nullable Boolean banned,
+      @Nullable String banExpiresAt,
+      @Nullable Boolean muted,
+      @Nullable String muteExpiresAt)
+      implements IngestEvent {}
+
+  public record StaffStandingResetEvent(
+      String type, String eventId, String occurredAt, long sourceSequence, String playerUuid)
       implements IngestEvent {}
 
   public record StaffMiningResetEvent(

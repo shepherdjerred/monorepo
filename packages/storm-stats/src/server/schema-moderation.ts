@@ -33,6 +33,16 @@ export function initializeModerationSchema(db: Database): void {
   );
   CREATE INDEX IF NOT EXISTS staff_mining_player_time ON staff_mining(player_uuid, occurred_at DESC);
   CREATE TABLE IF NOT EXISTS staff_mining_resets (player_uuid TEXT PRIMARY KEY, source_sequence INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS staff_standing (
+    player_uuid TEXT PRIMARY KEY,
+    source_sequence INTEGER NOT NULL,
+    occurred_at TEXT NOT NULL,
+    payload_json TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS staff_standing_watermark (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    source_sequence INTEGER NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS staff_evidence_chunks (
     evidence_id TEXT NOT NULL,
     player_uuid TEXT NOT NULL,
