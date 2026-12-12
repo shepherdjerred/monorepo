@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.towns.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.protection.Decision;
 import com.shepherdjerred.thestorm.core.protection.HarmTarget;
+import com.shepherdjerred.thestorm.core.protection.HostileMobProtection;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.towns.domain.land.Land;
@@ -25,7 +26,7 @@ import org.bukkit.util.Vector;
  * An offline player never has bypass. Main thread only, like the state it reads: a call from
  * another thread is a bug in the caller and throws.
  */
-final class PaperProtection implements Protection {
+final class PaperProtection implements Protection, HostileMobProtection {
 
   /** How far past a player's box a harm aimed at them still counts as aimed at them. */
   private static final double VICTIM_SLACK = 0.1;
@@ -234,6 +235,12 @@ final class PaperProtection implements Protection {
 
   private static boolean standsAt(Player player, Vector point) {
     return player.getBoundingBox().expand(VICTIM_SLACK).contains(point);
+  }
+
+  @Override
+  public boolean allowsHostileMobHarm(Location victimAt) {
+    requireMainThread();
+    return !guard.land(victimAt).preventsPlayerDamage();
   }
 
   @Override

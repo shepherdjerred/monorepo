@@ -3,11 +3,15 @@ package com.shepherdjerred.thestorm.mobs.adapter.paper;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.mobs.domain.scaling.Rewards;
 import com.shepherdjerred.thestorm.mobs.domain.scaling.Stat;
+import com.shepherdjerred.thestorm.mobs.domain.spawn.Exclusions;
 import java.util.random.RandomGenerator;
+import org.bukkit.entity.Ageable;
+import org.bukkit.entity.Boss;
 import org.bukkit.entity.Creeper;
 import org.bukkit.entity.Enemy;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Projectile;
+import org.bukkit.entity.Tameable;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -22,15 +26,18 @@ import org.bukkit.event.entity.EntityTransformEvent;
  */
 final class StrengthListener implements Listener {
 
+  record Rules(SealedWorlds sealed, Exclusions exclusions) {}
+
   private final LevelApplier levels;
   private final ExtraLoot loot;
   private final RandomGenerator random;
   private final SealedWorlds sealed;
+  private final Exclusions exclusions;
 
-  StrengthListener(
-      LevelApplier levels, ExtraLoot loot, RandomGenerator random, SealedWorlds sealed) {
+  StrengthListener(LevelApplier levels, ExtraLoot loot, RandomGenerator random, Rules rules) {
     this.levels = levels;
-    this.sealed = sealed;
+    this.sealed = rules.sealed();
+    this.exclusions = rules.exclusions();
     this.loot = loot;
     this.random = random;
   }
@@ -113,11 +120,21 @@ final class StrengthListener implements Listener {
     for (var converted : event.getTransformedEntities()) {
       if (converted instanceof LivingEntity mob) {
         levels.clear(mob, inherited);
-        if (keepLevel && mob instanceof Enemy) {
+        if (keepLevel && eligibleConversion(mob)) {
           levels.apply(mob, level.getAsInt());
           levels.copyDifficulty(original, mob);
         }
       }
     }
+  }
+
+  private boolean eligibleConversion(LivingEntity mob) {
+    return mob instanceof Enemy
+        && !(mob instanceof Boss)
+        && mob.customName() == null
+        && !(mob instanceof Tameable tameable && tameable.isTamed())
+        && !(exclusions.babies() && mob instanceof Ageable ageable && !ageable.isAdult())
+        && !mob.getPersistentDataContainer().has(MobKeys.ARENA_ENTITY)
+        && !exclusions.types().contains(LevelApplier.typeKey(mob));
   }
 }

@@ -241,6 +241,12 @@ public final class TownsModule implements StormModule {
             SpawnTown.class,
             com.shepherdjerred.thestorm.towns.adapter.paper.SpawnTownRegion.of(config.regions()));
     context.services().provide(Protection.class, installed.protection());
+    context
+        .services()
+        .provide(
+            com.shepherdjerred.thestorm.core.protection.HostileMobProtection.class,
+            (com.shepherdjerred.thestorm.core.protection.HostileMobProtection)
+                installed.protection());
     context.services().provide(SettledLand.class, installed.settled());
     context.services().provide(TownRead.class, new TownListings(state));
     context.services().provide(HeritageRead.class, new HeritageTowns(state));

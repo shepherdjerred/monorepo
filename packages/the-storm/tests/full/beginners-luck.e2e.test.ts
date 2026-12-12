@@ -22,6 +22,8 @@ const Probe = z.object({
   normalBlast: z.number(),
 });
 
+const Particle = z.object({ particle: z.object({ type: z.string() }) });
+
 describe("beginner's luck on native Paper", () => {
   test("a fresh active allowance lowers real mob levels and native damage, retaining aggression", async ({
     bot,
@@ -188,3 +190,91 @@ describe("beginner's luck on native Paper", () => {
     }
   }, 90_000);
 });
+
+const MoveScenarios = [
+  { species: "stray", count: 3, x: 3200, move: "pack frost patch" },
+  { species: "zombie", count: 1, x: 3232, move: "shove arc" },
+  { species: "drowned", count: 1, x: 3264, move: "tidal wake" },
+  { species: "creeper", count: 1, x: 3296, move: "fuse feint" },
+] as const;
+
+for (const { species, count, x, move } of MoveScenarios) {
+  test(`a level-50 ${move} warns after ordinary combat and leaves room to dodge`, async ({
+    bot,
+    rcon,
+  }) => {
+    const frontier = "execute in minecraft:frontier run";
+    const fixture = `storm-fixture-mob-pack ${bot.username}`;
+    const region = `${(x - 6).toString()} -6 ${(x + 12).toString()} 6`;
+    await rcon.command(`${frontier} forceload add ${region}`);
+    let sparks = 0;
+    let rawParticles = 0;
+    const seenParticles = new Set<string>();
+    const onParticle = (packet: unknown) => {
+      rawParticles++;
+      const parsed = Particle.safeParse(packet);
+      if (!parsed.success) return;
+      const kind = parsed.data.particle.type;
+      seenParticles.add(kind);
+      if (kind === "electric_spark" || kind === "minecraft:electric_spark")
+        sparks++;
+    };
+    try {
+      await waitUntil("combat test chunks loaded", async () => {
+        const loaded = await rcon.command(
+          `execute in minecraft:frontier if loaded ${x.toString()} 64 0`,
+        );
+        return loaded.includes("Test passed");
+      });
+      await rcon.command(
+        `${frontier} fill ${(x - 6).toString()} 64 -6 ${(x + 12).toString()} 64 6 minecraft:stone`,
+      );
+      await rcon.command(
+        `${frontier} fill ${(x - 6).toString()} 65 -6 ${(x + 12).toString()} 70 6 minecraft:air`,
+      );
+      if (species === "drowned") {
+        await rcon.command(
+          `${frontier} fill ${(x - 1).toString()} 65 -2 ${(x + 4).toString()} 66 2 minecraft:water`,
+        );
+      }
+      await rcon.command(
+        `${frontier} minecraft:tp ${bot.username} ${(x + 0.5).toString()} 65 0.5`,
+      );
+      await waitUntil(
+        "combat test player arrived",
+        () => Math.abs(bot.entity.position.x - (x + 0.5)) < 0.5,
+      );
+      await bot.waitForTicks(20);
+      bot._client.on("world_particles", onParticle);
+      expect(
+        await rcon.command(`${fixture} spawn ${count.toString()} ${species}`),
+      ).toContain("engaged");
+      await bot.waitForTicks(55);
+      expect(sparks).toBe(0);
+      await rcon.command(`${fixture} exchange`);
+      try {
+        await waitUntil(`${move} warning appears`, () => sparks > 0);
+      } catch (error) {
+        const mobs = await rcon.command(`${fixture} diagnose`);
+        throw new Error(
+          `${rawParticles.toString()} particles [${[...seenParticles].join(", ")}]\n${mobs}`,
+          {
+            cause: error,
+          },
+        );
+      }
+      expect(await rcon.command(`${fixture} inspect`)).toContain("clear");
+      await rcon.command(
+        `${frontier} minecraft:tp ${bot.username} ${(x - 4.5).toString()} 65 0.5`,
+      );
+      await bot.waitForTicks(35);
+      expect(await rcon.command(`${fixture} inspect`)).toContain("clear");
+      if (species === "stray" || species === "creeper") expect(sparks).toBe(25);
+      if (species === "zombie") expect(sparks).toBe(13);
+    } finally {
+      bot._client.off("world_particles", onParticle);
+      await rcon.command(`${fixture} cleanup`);
+      await rcon.command(`${frontier} forceload remove ${region}`);
+    }
+  }, 30_000);
+}

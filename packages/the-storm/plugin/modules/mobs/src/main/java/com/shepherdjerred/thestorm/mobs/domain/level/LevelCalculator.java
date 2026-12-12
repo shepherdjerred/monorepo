@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.mobs.domain.level;
 
+import java.time.Duration;
 import java.util.Optional;
 import java.util.random.RandomGenerator;
 
@@ -8,6 +9,8 @@ import java.util.random.RandomGenerator;
  * underground, plus the moon's levels at night, kept between 1 and the cap.
  */
 public final class LevelCalculator {
+
+  private static final long MILLIS_TO_FULL_DIFFICULTY = Duration.ofHours(100).toMillis();
 
   private final LevelRules rules;
 
@@ -32,5 +35,11 @@ public final class LevelCalculator {
   /** The level cap. */
   public int cap() {
     return rules.cap();
+  }
+
+  /** The level ceiling for a player's recorded active playtime. */
+  public int capForPlaytime(long activeMillis) {
+    var millis = Math.clamp(activeMillis, 0, MILLIS_TO_FULL_DIFFICULTY);
+    return 1 + (int) (millis * (cap() - 1) / MILLIS_TO_FULL_DIFFICULTY);
   }
 }

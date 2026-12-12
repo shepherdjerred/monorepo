@@ -16,8 +16,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
+import java.util.function.ToLongFunction;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.event.HandlerList;
@@ -27,22 +29,28 @@ import org.bukkit.event.entity.CreatureSpawnEvent;
 /** Wires the mobs module into Paper. */
 public final class MobsPaper {
 
-  record Hooks(ExtraLoot loot, BiConsumer<LivingEntity, Runnable> namedMobPersistence) {}
+  record Hooks(
+      ExtraLoot loot,
+      BiConsumer<LivingEntity, Runnable> namedMobPersistence,
+      ToLongFunction<UUID> activeMillis) {}
 
   private final List<Listener> listeners;
   private final LevelApplier levels;
   private final BeginnerProtection beginner;
   private final BeginnerLuckListener beginnerListener;
+  private final MobCombatMechanics combat;
 
   private MobsPaper(
       List<Listener> listeners,
       LevelApplier levels,
       BeginnerProtection beginner,
-      BeginnerLuckListener beginnerListener) {
+      BeginnerLuckListener beginnerListener,
+      MobCombatMechanics combat) {
     this.listeners = List.copyOf(listeners);
     this.levels = levels;
     this.beginner = beginner;
     this.beginnerListener = beginnerListener;
+    this.combat = combat;
   }
 
   /**
@@ -51,16 +59,16 @@ public final class MobsPaper {
    * when admin regions are configured.
    */
   public static MobsPaper start(
-      ModuleContext context, MobsConfig config, Supplier<Protection> protection) {
-    return start(context, config, protection, ExtraLoot.lootTables(context.random()));
-  }
-
-  /**
-   * {@link #start(ModuleContext, MobsConfig, Supplier)} with extra drops rolled by {@code loot}.
-   */
-  static MobsPaper start(
-      ModuleContext context, MobsConfig config, Supplier<Protection> protection, ExtraLoot loot) {
-    return start(context, config, protection, new Hooks(loot, LevelApplier::preserveDespawn));
+      ModuleContext context,
+      MobsConfig config,
+      Supplier<Protection> protection,
+      ToLongFunction<UUID> activeMillis) {
+    return start(
+        context,
+        config,
+        protection,
+        new Hooks(
+            ExtraLoot.lootTables(context.random()), LevelApplier::preserveDespawn, activeMillis));
   }
 
   static MobsPaper start(
@@ -83,11 +91,25 @@ public final class MobsPaper {
         new SpawnListener.Rules(
             new SpawnPolicy(config.exclusions(), config.adminRegions().policy()),
             new LevelCalculator(config.levels()),
-            sealed);
+            sealed,
+            hooks.activeMillis());
     var beginner =
         new BeginnerProtection(
             context, config.beginnerLuck(), new JooqBeginnerTimeStore(context.database()));
     var beginnerListener = new BeginnerLuckListener(context, config, levels, beginner);
+    var combat =
+        new MobCombatMechanics(
+            context,
+            levels,
+            sealed,
+            new MobCombatMechanics.CombatProtection(
+                () ->
+                    context
+                        .services()
+                        .require(
+                            com.shepherdjerred.thestorm.core.protection.HostileMobProtection.class),
+                beginner,
+                config.beginnerLuck()));
     beginner.observeChanges(id -> {
       var player = server.getPlayer(id);
       if (player != null) beginnerListener.nearby(player.getLocation());
@@ -95,8 +117,13 @@ public final class MobsPaper {
     List<Listener> listeners =
         List.of(
             new SpawnListener(rules, levels, regions, context.random()),
-            new StrengthListener(levels, hooks.loot(), context.random(), sealed),
+            new StrengthListener(
+                levels,
+                hooks.loot(),
+                context.random(),
+                new StrengthListener.Rules(sealed, config.exclusions())),
             beginnerListener,
+            combat,
             new NpcDamageGuard(sealed, beginner::protectsFromNpcs));
     listeners.forEach(
         listener -> server.getPluginManager().registerEvents(listener, context.plugin()));
@@ -108,7 +135,8 @@ public final class MobsPaper {
                 BeginnerCommands.register(context, beginner, context.commands(event.registrar())));
     beginnerListener.refreshLoaded();
     beginner.start();
-    return new MobsPaper(listeners, levels, beginner, beginnerListener);
+    combat.start();
+    return new MobsPaper(listeners, levels, beginner, beginnerListener, combat);
   }
 
   /** The port other modules use. */
@@ -117,6 +145,7 @@ public final class MobsPaper {
   }
 
   public void stop() {
+    combat.stop();
     beginner.stop();
     beginnerListener.refreshLoaded();
     listeners.forEach(HandlerList::unregisterAll);

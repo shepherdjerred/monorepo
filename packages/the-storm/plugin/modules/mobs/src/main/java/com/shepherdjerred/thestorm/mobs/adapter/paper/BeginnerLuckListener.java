@@ -115,7 +115,7 @@ final class BeginnerLuckListener implements Listener {
 
   @EventHandler
   void onLoad(EntitiesLoadEvent event) {
-    event.getEntities().forEach(this::reconcile);
+    event.getEntities().forEach(entity -> reconcile(entity, null, true));
   }
 
   @EventHandler(priority = EventPriority.MONITOR)
@@ -204,10 +204,15 @@ final class BeginnerLuckListener implements Listener {
         .plugin()
         .getServer()
         .getWorlds()
-        .forEach(world -> world.getLivingEntities().forEach(this::reconcile));
+        .forEach(
+            world -> world.getLivingEntities().forEach(entity -> reconcile(entity, null, true)));
   }
 
   private void reconcile(Entity entity, @Nullable Player engaged) {
+    reconcile(entity, engaged, false);
+  }
+
+  private void reconcile(Entity entity, @Nullable Player engaged, boolean refresh) {
     if (!(entity instanceof LivingEntity mob) || !ordinary(mob) || levels.levelOf(mob).isEmpty())
       return;
     var natural = levels.naturalLevel(mob);
@@ -223,7 +228,11 @@ final class BeginnerLuckListener implements Listener {
       if (active.isPresent())
         level = Math.min(level, config.beginnerLuck().effectiveLevel(natural, active.getAsLong()));
     }
-    levels.adjust(mob, level);
+    if (refresh) {
+      levels.refresh(mob, level);
+    } else {
+      levels.adjust(mob, level);
+    }
   }
 
   void nearby(@Nullable Location at) {

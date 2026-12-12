@@ -44,19 +44,19 @@ final class MobsConfigTest {
   }
 
   @Test
-  void theShippedFileParsesWithThe2023Balance() throws IOException {
+  void theShippedFileParsesWithTheGentlerLevel100Balance() throws IOException {
     var config = parsed(shipped());
 
     assertThat(config.beginnerLuck().maxAggro()).isEqualTo(3);
     assertThat(config.beginnerLuck().finalMaxAggro()).isEqualTo(8);
-    assertThat(config.levels().cap()).isEqualTo(50);
-    assertThat(config.levels().depth().multiplier()).isEqualTo(0.05);
+    assertThat(config.levels().cap()).isEqualTo(100);
+    assertThat(config.levels().depth().multiplier()).isEqualTo(0.025);
     assertThat(config.levels().depth().period()).isEqualTo(5);
     assertThat(config.levels().depth().transitionY()).isEqualTo(62);
     assertThat(config.levels().world("world")).isPresent();
     assertThat(config.levels().world("world_the_end")).isEmpty();
-    assertThat(config.scaling().atCap(Stat.MAX_HEALTH, "zombie")).isEqualTo(1.1);
-    assertThat(config.scaling().atCap(Stat.ATTACK_DAMAGE, "zombie")).isEqualTo(1.1);
+    assertThat(config.scaling().atCap(Stat.MAX_HEALTH, "zombie")).isEqualTo(0.8);
+    assertThat(config.scaling().atCap(Stat.ATTACK_DAMAGE, "zombie")).isEqualTo(0.6);
     assertThat(config.scaling().atCap(Stat.MAX_HEALTH, "enderman")).isZero();
     assertThat(config.exclusions().levelledReasons())
         .containsExactlyInAnyOrder("NATURAL", "JOCKEY", "MOUNT", "PATROL");
@@ -89,14 +89,14 @@ final class MobsConfigTest {
             problems(
                 shipped().replace("initialDamageMultiplier: 0.1", "initialDamageMultiplier: 0")))
         .isEmpty();
-    assertThat(problems(shipped().replace("cap: 50", "cap: 1")))
+    assertThat(problems(shipped().replace("cap: 100", "cap: 1")))
         .anySatisfy(problem -> assertThat(problem.toString()).contains("cap"));
-    assertThat(problems(shipped().replace("    MAX_HEALTH: 1.1\n", "")))
+    assertThat(problems(shipped().replace("    MAX_HEALTH: 0.8\n", "")))
         .anySatisfy(problem -> assertThat(problem.toString()).contains("MAX_HEALTH"));
     assertThat(problems(shipped().replace("policy: BLOCK_NATURAL", "policy: SOMETIMES")))
         .isNotEmpty();
     assertThat(problems(shipped().replace("\"#22E76B\"", "green"))).isNotEmpty();
-    assertThat(problems(shipped().replace("{ from: 30, color", "{ from: 60, color")))
+    assertThat(problems(shipped().replace("{ from: 30, color", "{ from: 101, color")))
         .anySatisfy(problem -> assertThat(problem.toString()).contains("above the level cap"));
   }
 

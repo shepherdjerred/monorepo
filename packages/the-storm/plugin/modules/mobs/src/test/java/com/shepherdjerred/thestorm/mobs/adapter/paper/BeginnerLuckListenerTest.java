@@ -133,7 +133,11 @@ final class BeginnerLuckListenerTest {
     server
         .getPluginManager()
         .registerEvents(
-            new StrengthListener(levels, (mob, killer) -> List.of(), context.random(), sealed),
+            new StrengthListener(
+                levels,
+                (mob, killer) -> List.of(),
+                context.random(),
+                new StrengthListener.Rules(sealed, config.exclusions())),
             plugin);
     server.getPluginManager().registerEvents(listener, plugin);
     protection.start();
@@ -205,6 +209,27 @@ final class BeginnerLuckListenerTest {
     var mob = world.spawn(new Location(world, 3001, 5, 0), Zombie.class);
     levels.apply(mob, 50);
     return mob;
+  }
+
+  @Test
+  void specialEffectsRespectLandAndEachPlayersBeginnerProtection() {
+    var beginner = player("beginner", true);
+    var veteran = player("veteran", false);
+    var mob = mob();
+    var landAllows = new java.util.concurrent.atomic.AtomicBoolean(false);
+    var combat =
+        new MobCombatMechanics(
+            context,
+            levels,
+            sealed,
+            new MobCombatMechanics.CombatProtection(
+                () -> _ -> landAllows.get(), protection, config.beginnerLuck()));
+
+    assertThat(combat.claimEffect(mob, veteran, 50)).isFalse();
+    landAllows.set(true);
+    assertThat(combat.claimEffect(mob, beginner, 50)).isFalse();
+    assertThat(combat.claimEffect(mob, veteran, 50)).isTrue();
+    assertThat(combat.claimEffect(mob, veteran, 50)).isFalse();
   }
 
   EntityDamageByEntityEvent hit(LivingEntity mob, Player player, double damage) {
@@ -361,7 +386,9 @@ final class BeginnerLuckListenerTest {
     var beginner = player("beginner", true);
     var veteran = player("veteran", false);
     var mob = mob();
-    assertThat(hit(mob, beginner, 21).getDamage()).isCloseTo(1, within(0.000001));
+    var damageBeforeLevelCorrection = 10 * (1 + levels.bonus(mob, Stat.ATTACK_DAMAGE));
+    assertThat(hit(mob, beginner, damageBeforeLevelCorrection).getDamage())
+        .isCloseTo(1, within(0.000001));
     assertThat(levels.levelOf(mob)).hasValue(1);
     assertThat(hit(mob, veteran, 10).getDamage()).isEqualTo(10);
     assertThat(levels.levelOf(mob)).hasValue(1);

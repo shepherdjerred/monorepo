@@ -7,7 +7,7 @@ import java.util.Optional;
 /**
  * Everything that decides a mob's level.
  *
- * @param cap the highest level; the 2023 revival capped at 50
+ * @param cap the highest level
  * @param distanceBands the rings around the world spawn, the first starting at 0 and each further
  *     out than the last
  * @param worlds the worlds that level mobs, by world name
