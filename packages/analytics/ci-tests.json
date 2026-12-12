@@ -12,6 +12,7 @@
         "src/infrastructure/posthog-catchup-export.test.ts",
         "src/infrastructure/posthog-catchup-fetch.test.ts",
         "src/infrastructure/posthog-catchup-cli.test.ts",
+        "src/infrastructure/posthog-catchup-controlled.test.ts",
         "src/server",
         "src/client",
         "src/architecture-boundaries.test.ts",

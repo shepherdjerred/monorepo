@@ -109,3 +109,13 @@ those bounds before treating its counts as complete. The preflight does not
 prove that late-arriving events have stopped or that current identities and
 historical person properties match. No production import is provided by this
 command.
+
+To create an unfiltered events export and compare it in the same process, replace
+`--run-id "$POSTHOG_EXPORT_RUN_ID"` with `--create`. This creates a billable
+PostHog export, prints its run ID, waits up to 15 minutes for completion, and then
+performs the same read-only comparison. `requestControlled: true` records that
+this process sent the unfiltered request; PostHog's status still does not attest
+its original scope, so `scopeVerified` remains `false`. If creation fails or its
+outcome is uncertain, inspect PostHog before retrying: a run may already exist.
+The comparison does not establish that the source has stopped receiving late
+events or authorize any database writes.
