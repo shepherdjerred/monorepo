@@ -1566,6 +1566,11 @@ least two seconds and stops when it fills the remaining allowance of ten
 replies per sweep and twenty-five per Pacific calendar day. Further conversations
 remain manual.
 
+Read-only outreach retries the same URL at most once when PinchTab rejects it
+before navigation with its exact unresolved-host error. Both attempts retain
+the account owner, cancellation, two-second spacing, and page-open budget.
+Policy blocks, challenges, and rate limits still stop the read.
+
 OpenAI Decisions scores the match against community rules and the approved facts
 in `src/activities/promotion/reddit-facts.ts`. A candidate needs a fit score
 of at least 0.60, an explicit request for a server, support for every
@@ -1761,10 +1766,13 @@ oldest day those batches still cover.
 `the-storm-weekly-news` runs Tuesday at 09:00 Pacific. It pins the public
 monorepo main revision, checks the complete prior eight-day commit window,
 and uses the promotion model and spend ledger to identify player-facing
-changes. The private draft records the supporting commit IDs. Draft language
+changes. The private draft records supporting commit IDs in its evidence
+fields. Draft validation rejects those IDs in player-facing copy. Draft language
 describes work in progress when Git is the only release evidence. A successful
 scan with no qualifying change creates no draft. Failed scans retry against
 the same pinned cycle on subsequent days and use the three-day failure policy.
+Schedule reconciliation clears the original rollout pause and preserves
+operator holds.
 
 Review drafts through the daily promotion report or the operator-authorized
 Hub API via Toolkit:
