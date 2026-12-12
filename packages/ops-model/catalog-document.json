@@ -3054,10 +3054,10 @@
       "id": "minecraft/tsmc",
       "role": "durable",
       "approvalPolicy": "none",
-      "automatic": true,
+      "automatic": false,
       "promotionSourceEnvironmentId": "minecraft/sandbox",
       "recipeRevisionId": "minecraft-tsmc/11",
-      "configurationRevisionId": "minecraft-tsmc/14"
+      "configurationRevisionId": "minecraft-tsmc/15"
     },
     {
       "id": "mc-router/prod",
