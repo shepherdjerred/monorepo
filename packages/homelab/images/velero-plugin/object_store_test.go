@@ -20,6 +20,30 @@ func ageStoreFixture(t *testing.T) *AgeObjectStore {
 	return &AgeObjectStore{Log: streamLogger(), conn: conn}
 }
 
+func TestReportedObjectStorePreservesEncryptedRoundTrip(t *testing.T) {
+	store := &reportedObjectStore{AgeObjectStore: ageStoreFixture(t)}
+	if _, err := store.CreateSignedURL("velero", "sealed", time.Minute); err == nil {
+		t.Fatal("reported store allowed a signed URL for encrypted content")
+	}
+	if err := store.PutObject("velero", "private-key", strings.NewReader("private-content")); err != nil {
+		t.Fatal(err)
+	}
+	reader, err := store.GetObject("velero", "private-key")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := reader.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "private-content" {
+		t.Fatal("plaintext changed")
+	}
+}
+
 func TestAgeObjectStoreRoundTripsOnlyCiphertext(t *testing.T) {
 	store := ageStoreFixture(t)
 	secret := []byte(`{"kind":"Secret","data":{"password":"cGxhaW50ZXh0"}}`)
