@@ -2107,6 +2107,30 @@
       "thresholdRollouts": []
     },
     {
+      "key": "alert-dashboard-incidents-takeover-model-tier",
+      "owner": "alert-dashboard",
+      "namespace": "alert-dashboard",
+      "source": "incidents",
+      "purpose": "Model tier a spawned commander session launches with; the dispatcher maps the tier to each provider's flagship model. Returned with each dispatch lease.",
+      "type": "variant",
+      "default": "flagship",
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "alert-dashboard-incidents-takeover-effort",
+      "owner": "alert-dashboard",
+      "namespace": "alert-dashboard",
+      "source": "incidents",
+      "purpose": "Reasoning effort a spawned commander session launches with, passed to the provider CLI by the dispatcher. Returned with each dispatch lease.",
+      "type": "variant",
+      "default": "high",
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "temporal-email-recipient",
       "owner": "temporal",
       "namespace": "temporal",
