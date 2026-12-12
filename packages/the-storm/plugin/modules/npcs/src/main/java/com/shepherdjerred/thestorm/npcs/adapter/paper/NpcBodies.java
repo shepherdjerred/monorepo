@@ -22,7 +22,8 @@ public interface NpcBodies {
 
   LivingEntity spawn(NpcDefinition definition);
 
-  void dress(LivingEntity entity, NpcDefinition definition);
+  /** Applies the definition and returns the active body, which may change on rename. */
+  LivingEntity dress(LivingEntity entity, NpcDefinition definition);
 
   Optional<Spawned> read(Entity entity);
 

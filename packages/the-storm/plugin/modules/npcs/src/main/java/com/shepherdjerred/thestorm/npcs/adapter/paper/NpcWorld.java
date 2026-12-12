@@ -292,8 +292,7 @@ final class NpcWorld {
     }
     for (var assigned : plan.update()) {
       var entity = requireFound(found, assigned.entity());
-      parts.bodies().dress(entity, assigned.definition());
-      track(assigned.definition(), entity);
+      track(assigned.definition(), parts.bodies().dress(entity, assigned.definition()));
     }
     for (var definition : plan.spawn()) {
       track(definition, parts.bodies().spawn(definition));
@@ -394,10 +393,12 @@ final class NpcWorld {
       parts.logger().info("Removed DUPLICATE NPC entity {} ({})", spawned.npc(), spawned.entity());
       return;
     }
-    if (!spawned.fingerprint().equals(definition.get().fingerprint())) {
-      parts.bodies().dress(entity, definition.get());
-    }
-    track(definition.get(), entity);
+    var npc = definition.get();
+    var body =
+        spawned.fingerprint().equals(npc.fingerprint())
+            ? entity
+            : parts.bodies().dress(entity, npc);
+    track(npc, body);
   }
 
   private void track(NpcDefinition npc, LivingEntity entity) {

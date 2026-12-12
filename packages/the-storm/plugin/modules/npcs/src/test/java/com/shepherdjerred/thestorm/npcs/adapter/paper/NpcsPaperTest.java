@@ -161,12 +161,12 @@ final class NpcsPaperTest {
 
   @Test
   void enableSpawnsAndDressesEveryNpc() throws IOException {
-    writeContent(
-        npc("nat", "Nat · Tavern", 0.5, "hello") + npc("stan", "Stan · Shop", 3.5, "none"));
+    writeContent(npc("nat", "Nat · Tavern", 0.5, "hello") + npc("stan", "Stan", 3.5, "none"));
     enable();
     assertThat(mannequins()).hasSize(2);
     var nat = mannequin("nat");
-    assertThat(plain(Objects.requireNonNull(nat.customName()))).isEqualTo("Nat · Tavern");
+    assertThat(plain(Objects.requireNonNull(nat.customName()))).isEqualTo("Nat");
+    assertThat(plain(Objects.requireNonNull(mannequin("stan").customName()))).isEqualTo("Stan");
     assertThat(nat.isCustomNameVisible()).isTrue();
     assertThat(plain(Objects.requireNonNull(nat.getDescription()))).isEmpty();
     assertThat(nat.isImmovable()).isTrue();
@@ -175,6 +175,29 @@ final class NpcsPaperTest {
     assertThat(nat.getPose()).isEqualTo(Pose.SNEAKING);
     assertThat(nat.getLocation().getX()).isEqualTo(0.5);
     assertThat(plugin().tickets).isNotEmpty();
+  }
+
+  @Test
+  void enableUpdatesTheNametagOnASavedNpcInPlace() throws IOException {
+    var titledName = "Nat · Tavern";
+    var saved = spawnTagged("nat", 0.5);
+    saved.customName(Component.text(titledName));
+    // Before name-only nametags, the fingerprint included the full authored label.
+    var savedDefinition =
+        String.join("\u0000", titledName, "Test", "none", "sneaking", "none", "false");
+    saved
+        .getPersistentDataContainer()
+        .set(
+            new NamespacedKey("thestorm", "npc_fingerprint"),
+            PersistentDataType.STRING,
+            Integer.toHexString(savedDefinition.hashCode()));
+    writeContent(npc("nat", titledName, 0.5, "hello"));
+
+    enable();
+
+    var nat = mannequin("nat");
+    assertThat(nat.getUniqueId()).isEqualTo(saved.getUniqueId());
+    assertThat(plain(Objects.requireNonNull(nat.customName()))).isEqualTo("Nat");
   }
 
   @Test
