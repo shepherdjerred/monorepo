@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.economy.app.Money;
 import com.shepherdjerred.thestorm.shops.app.HeldItems;
 import com.shepherdjerred.thestorm.shops.app.RefundFailure;
 import com.shepherdjerred.thestorm.shops.app.ShopStore;
+import com.shepherdjerred.thestorm.shops.domain.price.ShopCurrency;
 import com.shepherdjerred.thestorm.shops.domain.price.ShopPrices;
 import com.shepherdjerred.thestorm.shops.domain.shop.BlockPos;
 import com.shepherdjerred.thestorm.shops.domain.shop.ItemFingerprint;
@@ -205,7 +206,11 @@ final class JooqShopStoreTest {
     var chest = trade(new TradeSite.Chest(5, owner), BOB, Direction.BUY, NOW);
     store.recordTrade(chest, false).get();
     store.recordTrade(trade(new TradeSite.Admin(6), BOB, Direction.BUY, NOW), true).get();
-    store.recordTrade(trade(new TradeSite.Catalog("baker"), BOB, Direction.SELL, NOW), true).get();
+    store
+        .recordTrade(
+            trade(new TradeSite.Catalog("baker", ShopCurrency.CRYSTALS), BOB, Direction.SELL, NOW),
+            true)
+        .get();
 
     assertThat(
             store.listUnnotified(owner).get().stream().map(ShopStore.PendingTrade::trade).toList())
@@ -214,7 +219,7 @@ final class JooqShopStoreTest {
 
   @Test
   void catalogUsageCountsTodaysTradesPerItemAndDirection() throws Exception {
-    var baker = new TradeSite.Catalog("baker");
+    var baker = new TradeSite.Catalog("baker", ShopCurrency.CRYSTALS);
     var dayStart = Instant.parse("2026-09-25T00:00:00Z");
     store.recordTrade(trade(baker, BOB, Direction.SELL, dayStart), true).get();
     store.recordTrade(trade(baker, BOB, Direction.SELL, NOW), true).get();
@@ -222,7 +227,10 @@ final class JooqShopStoreTest {
     store.recordTrade(trade(baker, BOB, Direction.BUY, NOW), true).get();
     store.recordTrade(trade(baker, ALICE, Direction.SELL, NOW), true).get();
     store
-        .recordTrade(trade(new TradeSite.Catalog("florist"), BOB, Direction.SELL, NOW), true)
+        .recordTrade(
+            trade(
+                new TradeSite.Catalog("florist", ShopCurrency.CRYSTALS), BOB, Direction.SELL, NOW),
+            true)
         .get();
 
     assertThat(store.catalogUsageSince(BOB, dayStart).get())
@@ -251,8 +259,8 @@ final class JooqShopStoreTest {
                 .write(dsl ->
                     dsl.execute(
                         "insert into shops_refund_failure (payer_kind, payer_id,"
-                            + " payee_kind, payee_id, amount, reason, at, held_item)"
-                            + " values ('player', 'a', 'player', 'b', 1, 'r', 0, 'coal')"))
+                            + " payee_kind, payee_id, currency, amount, reason, at, held_item)"
+                            + " values ('player', 'a', 'player', 'b', 'crystals', 1, 'r', 0, 'coal')"))
                 .get())
         .isInstanceOf(ExecutionException.class)
         .hasMessageContaining("CHECK");
@@ -280,8 +288,8 @@ final class JooqShopStoreTest {
                 .write(dsl ->
                     dsl.execute(
                         "insert into shops_refund_failure (payer_kind, payer_id,"
-                            + " payee_kind, payee_id, amount, reason, at)"
-                            + " values ('player', 'a', 'player', 'b', 0, 'r', 0)"))
+                            + " payee_kind, payee_id, currency, amount, reason, at)"
+                            + " values ('player', 'a', 'player', 'b', 'crystals', 0, 'r', 0)"))
                 .get())
         .isInstanceOf(ExecutionException.class)
         .hasMessageContaining("CHECK");

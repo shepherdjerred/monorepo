@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.quests.domain.view;
 import com.shepherdjerred.thestorm.quests.domain.content.Collections;
 import com.shepherdjerred.thestorm.quests.domain.engine.Catalog;
 import com.shepherdjerred.thestorm.quests.domain.engine.QuestEngine;
+import com.shepherdjerred.thestorm.quests.domain.engine.QuestEngine.Context;
 import com.shepherdjerred.thestorm.quests.domain.model.Faction;
 import com.shepherdjerred.thestorm.quests.domain.model.Quest;
 import com.shepherdjerred.thestorm.quests.domain.state.ActiveQuest;
@@ -47,13 +48,15 @@ public final class Journal {
 
   /** The journal for {@code state}. */
   public static View journal(
-      PlayerQuests state, Catalog catalog, Describe.Lookup lookup, Content content) {
+      PlayerQuests state, Context context, Describe.Lookup lookup, Content content) {
     var text = new StringBuilder();
     var active = new ArrayList<String>();
-    if (state.active().isEmpty()) {
+    var visible = context.activeInSeason(state);
+    var catalog = context.catalog();
+    if (visible.isEmpty()) {
       text.append("You have no quests. Look for NPCs with a ! above their heads.\n");
     }
-    for (var quest : state.active().values()) {
+    for (var quest : visible) {
       var definition = catalog.require(quest.quest());
       active.add(definition.id());
       var tracked = state.tracked().filter(definition.id()::equals).isPresent();
@@ -80,6 +83,7 @@ public final class Journal {
     var completedQuests =
         state.completions().entrySet().stream()
             .filter(entry -> content.authoredQuestIds().contains(entry.getKey()))
+            .filter(entry -> context.inSeason(entry.getKey()))
             .sorted(
                 Map.Entry
                     .<String, com.shepherdjerred.thestorm.quests.domain.state.Completion>
@@ -145,11 +149,13 @@ public final class Journal {
 
   /** The sidebar for the tracked quest, if one is tracked and active. */
   public static Optional<Sidebar> sidebar(
-      PlayerQuests state, Catalog catalog, Describe.Lookup lookup, int maxLines) {
-    var tracked = state.tracked().flatMap(state::active);
+      PlayerQuests state, Context context, Describe.Lookup lookup, int maxLines) {
+    var tracked =
+        state.tracked().flatMap(state::active).filter(quest -> context.inSeason(quest.quest()));
     if (tracked.isEmpty()) {
       return Optional.empty();
     }
+    var catalog = context.catalog();
     var quest = catalog.require(tracked.get().quest());
     var lines = new ArrayList<String>();
     if (tracked.get().phase() == Phase.CHOOSING) {

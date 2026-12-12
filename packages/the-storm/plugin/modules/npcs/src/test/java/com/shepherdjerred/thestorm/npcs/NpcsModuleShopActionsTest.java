@@ -44,6 +44,11 @@ final class NpcsModuleShopActionsTest {
     public Set<String> catalogIds() {
       return Set.of("storm-curiosities", "baker");
     }
+
+    @Override
+    public Set<String> openSeasonalCatalogIds() {
+      return Set.of();
+    }
   }
 
   @Test

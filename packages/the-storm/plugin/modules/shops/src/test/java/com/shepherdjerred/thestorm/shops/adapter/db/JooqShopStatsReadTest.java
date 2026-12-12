@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.shops.app.ShopStatsRead.MarketItemRow;
 import com.shepherdjerred.thestorm.shops.app.ShopStatsRead.MarketPulse;
 import com.shepherdjerred.thestorm.shops.app.ShopStatsRead.MerchantRow;
+import com.shepherdjerred.thestorm.shops.domain.price.ShopCurrency;
 import com.shepherdjerred.thestorm.shops.domain.price.ShopPrices;
 import com.shepherdjerred.thestorm.shops.domain.shop.BlockPos;
 import com.shepherdjerred.thestorm.shops.domain.shop.ItemFingerprint;
@@ -159,7 +160,7 @@ final class JooqShopStatsReadTest {
     await(
         store.recordTrade(
             new TradeRecord(
-                new TradeSite.Catalog("baker"),
+                new TradeSite.Catalog("baker", ShopCurrency.CRYSTALS),
                 CAROL,
                 "Carol",
                 Direction.BUY,

@@ -10,5 +10,7 @@ public enum TitleSource {
   ADVANCEMENT,
   QUEST,
   ARENA,
-  PERMISSION
+  PERMISSION,
+  /** Given to a player by a quest reward or a seasonal event. */
+  GRANTED
 }

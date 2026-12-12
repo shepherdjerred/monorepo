@@ -7,6 +7,7 @@ import static org.jooq.impl.DSL.sum;
 import static org.jooq.impl.DSL.when;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.economy.app.CurrencyId;
 import com.shepherdjerred.thestorm.shops.app.ShopStatsRead;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -18,8 +19,13 @@ import java.util.concurrent.CompletableFuture;
 import org.jooq.DSLContext;
 import org.jspecify.annotations.Nullable;
 
-/** SQLite analytics queries over the shops and trade log tables. */
+/**
+ * SQLite analytics queries over the shops and trade log tables. Market totals count crystal trades
+ * only; Festival Token catalog trades are not part of the crystal market.
+ */
 public final class JooqShopStatsRead implements ShopStatsRead {
+
+  private static final String CRYSTALS = CurrencyId.CRYSTALS.key();
 
   private static final String PLAYER = "player";
   private static final String TOWN = "town";
@@ -84,7 +90,7 @@ public final class JooqShopStatsRead implements ShopStatsRead {
     var row =
         dsl.select(count(), sum(SHOPS_TRADE.PRICE))
             .from(SHOPS_TRADE)
-            .where(SHOPS_TRADE.AT.ge(sinceMillis))
+            .where(SHOPS_TRADE.AT.ge(sinceMillis), SHOPS_TRADE.CURRENCY.eq(CRYSTALS))
             .fetchSingle();
     return new TradeTotals(row.value1(), toLong(row.value2()));
   }
@@ -98,7 +104,7 @@ public final class JooqShopStatsRead implements ShopStatsRead {
     return dsl.select(
             SHOPS_TRADE.ITEM_MATERIAL, tradeCount, quantitySum, volumeSum, buySum, sellSum)
         .from(SHOPS_TRADE)
-        .where(SHOPS_TRADE.AT.ge(sinceMillis))
+        .where(SHOPS_TRADE.AT.ge(sinceMillis), SHOPS_TRADE.CURRENCY.eq(CRYSTALS))
         .groupBy(SHOPS_TRADE.ITEM_MATERIAL)
         .orderBy(volumeSum.desc(), tradeCount.desc(), SHOPS_TRADE.ITEM_MATERIAL.asc())
         .limit(limit)

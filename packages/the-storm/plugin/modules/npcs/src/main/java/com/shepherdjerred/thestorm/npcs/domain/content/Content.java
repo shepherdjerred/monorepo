@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 
 /** All NPC content, validated: every reference resolves. */
 public record Content(
@@ -39,6 +40,13 @@ public record Content(
   /** The NPCs sorted by id. */
   public List<NpcDefinition> sortedNpcs() {
     return npcs.values().stream().sorted(Comparator.comparing(NpcDefinition::id)).toList();
+  }
+
+  /** Every seasonal event an NPC waits for. */
+  public Set<String> seasons() {
+    var events = new TreeSet<String>();
+    npcs.values().forEach(npc -> npc.season().ifPresent(events::add));
+    return events;
   }
 
   public Optional<NpcDefinition> npc(String id) {

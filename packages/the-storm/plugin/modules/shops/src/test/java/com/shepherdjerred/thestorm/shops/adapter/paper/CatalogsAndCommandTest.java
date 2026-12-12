@@ -1,16 +1,33 @@
 package com.shepherdjerred.thestorm.shops.adapter.paper;
 
+import static java.util.stream.Collectors.toUnmodifiableSet;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.mojang.brigadier.CommandDispatcher;
+import com.shepherdjerred.thestorm.core.season.ActiveSeasons;
+import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.shops.adapter.content.CatalogDirectory;
+import com.shepherdjerred.thestorm.shops.adapter.db.JooqShopStore;
+import com.shepherdjerred.thestorm.shops.adapter.db.JooqTradeNoticeStore;
 import com.shepherdjerred.thestorm.shops.app.ServerShops;
+import com.shepherdjerred.thestorm.shops.app.ShopTexts;
+import com.shepherdjerred.thestorm.shops.app.TradeNotices;
 import com.shepherdjerred.thestorm.shops.domain.catalog.Catalog;
+import com.shepherdjerred.thestorm.shops.domain.shop.ShopLimits;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
+import org.mockbukkit.mockbukkit.command.CommandSourceStackMock;
 
 /** The shipped catalogs against the game's item registry, the published port, and /shop. */
 final class CatalogsAndCommandTest extends ShopsFixture {
@@ -56,6 +73,8 @@ final class CatalogsAndCommandTest extends ShopsFixture {
         id: bakery
         name: Bakery
         greeting: Hi
+        currency: CRYSTALS
+        availability: always
         entries:
           - item: unobtainium
             quantity: 1
@@ -98,6 +117,36 @@ final class CatalogsAndCommandTest extends ShopsFixture {
   }
 
   @Test
+  void anOutOfSeasonCatalogRefusesToOpenAndItsSeasonIsChecked() {
+    var shops = plugin.services.require(ServerShops.class);
+    var seasons = plugin.services.require(ActiveSeasons.class);
+    var bob = player("Bob", 0);
+    messages(bob);
+
+    shops.open(bob, "vigil-market");
+
+    assertThat(messages(bob))
+        .containsExactly(
+            "[Shop]: Vigil Market is closed. It opens only during the Winter Vigil event.");
+    assertThatThrownBy(() ->
+            seasons.register(
+                new ActiveSeasons.Calendar() {
+                  @Override
+                  public Set<String> eventIds() {
+                    return Set.of("heartstorm");
+                  }
+
+                  @Override
+                  public boolean isActive(String eventId) {
+                    return true;
+                  }
+                }))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("shops")
+        .hasMessageContaining("winter_vigil");
+  }
+
+  @Test
   void shopShowsYourShopsAgainstYourLimit() {
     var alice = player("Alice", 2);
     shop(alice, chest(0), "", "1", "B 5", "coal");
@@ -114,7 +163,7 @@ final class CatalogsAndCommandTest extends ShopsFixture {
   }
 
   @Test
-  void onlyAdminsOpenCatalogsByCommand() {
+  void onlyAdminsOpenRegularCatalogsByCommand() {
     var root = admin("Root");
     var bob = player("Bob", 0);
 
@@ -125,7 +174,105 @@ final class CatalogsAndCommandTest extends ShopsFixture {
         .singleElement()
         .asString()
         .startsWith("[Shop]: No shop called nowhere. Shops: baker, blacksmith,");
-    assertThat(messages(bob)).noneMatch(line -> line.startsWith("[Shop]:"));
+    assertThat(messages(bob)).containsExactly("[Shop]: No seasonal shop called baker is open.");
+  }
+
+  @Test
+  void aPlayerCanOpenASeasonalCatalogByCommandOnlyWhileItIsActive() throws Exception {
+    var bob = player("Bob", 0);
+    assertThat(bob.hasPermission(ShopsPermissions.OPEN_CATALOG)).isFalse();
+    var actual = (ReadyServerShops) plugin.services.require(ServerShops.class);
+    var shops = new RecordingCatalogs(actual, new ArrayList<>());
+    var dispatcher = catalogDispatcher(shops);
+    var source = CommandSourceStackMock.from(bob);
+
+    var seasons = plugin.services.require(ActiveSeasons.class);
+    var eventIds =
+        CatalogDirectory.load(directory.resolve("shops"), ShopsPaper::isItem).stream()
+            .map(Catalog::season)
+            .flatMap(Optional::stream)
+            .collect(toUnmodifiableSet());
+    var calendar =
+        new ActiveSeasons.Calendar() {
+          @Override
+          public Set<String> eventIds() {
+            return eventIds;
+          }
+
+          @Override
+          public boolean isActive(String eventId) {
+            return eventId.equals("winter_vigil");
+          }
+        };
+    assertThat(dispatcher.execute("shop vigil-market", source)).isZero();
+    assertThat(shops.opened()).isEmpty();
+
+    seasons.register(calendar);
+    assertThat(dispatcher.execute("shop vigil-market", source)).isEqualTo(1);
+    assertThat(dispatcher.execute("shop baker", source)).isZero();
+
+    seasons.unregister(calendar);
+    assertThat(dispatcher.execute("shop vigil-market", source)).isZero();
+    assertThat(shops.opened()).containsExactly("vigil-market");
+  }
+
+  private CommandDispatcher<CommandSourceStack> catalogDispatcher(RecordingCatalogs shops) {
+    var registry = shops.delegate().registry();
+    var database = plugin.context().database();
+    var notices =
+        new OwnerNoticesListener(
+            server,
+            new JooqShopStore(database),
+            new Replies(
+                server,
+                Runnable::run,
+                plugin.getComponentLogger(),
+                new ShopTexts(plugin.services.require(MoneyFormatter.class))),
+            new OwnerNoticesListener.Notices(
+                new TradeNotices(new JooqTradeNoticeStore(database)), 3));
+    var command =
+        new ShopCommand(
+            new ShopCommand.Wiring(
+                shops,
+                registry,
+                new ShopLimits(Map.of(1, 5, 2, 10, 3, 15, 4, 20, 5, 25)),
+                notices,
+                new ShopBlocks(plugin, registry, Set.of(Material.CHEST)),
+                "Admin Shop",
+                new ShopAccess()));
+    var dispatcher = new CommandDispatcher<CommandSourceStack>();
+    dispatcher.getRoot().addChild(command.node());
+    return dispatcher;
+  }
+
+  /** Records command opens while the real catalog checks dates and readiness. */
+  private record RecordingCatalogs(ReadyServerShops delegate, List<String> opened)
+      implements ServerShops {
+
+    @Override
+    public void open(Player player, String id, Location shopkeeper) {
+      throw new AssertionError("the command should open the catalog at the player's location");
+    }
+
+    @Override
+    public void open(Player player, String id) {
+      opened.add(id);
+    }
+
+    @Override
+    public boolean has(String id) {
+      return delegate.has(id);
+    }
+
+    @Override
+    public Set<String> catalogIds() {
+      return delegate.catalogIds();
+    }
+
+    @Override
+    public Set<String> openSeasonalCatalogIds() {
+      return delegate.openSeasonalCatalogIds();
+    }
   }
 
   @Test

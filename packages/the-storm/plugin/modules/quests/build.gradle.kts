@@ -16,7 +16,7 @@ dependencies {
   // Ink dialogue is compiled from repository-owned source at module enable.
   implementation(libs.findLibrary("ink-runtime").get())
   implementation(libs.findLibrary("ink-compiler").get())
-  // LuckPerms is on the server; permission, title and spell rewards are LuckPerms nodes.
+  // LuckPerms is on the server; permission and spell rewards are LuckPerms nodes.
   compileOnly(libs.findLibrary("luckperms-api").get())
 }
 

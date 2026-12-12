@@ -18,6 +18,8 @@ import java.util.Set;
  * @param schedule the id of its daily schedule; empty to stand at home all day
  * @param dialogue the id of its dialogue; empty for none
  * @param trainer the track id it trains; empty for none
+ * @param season the seasonal event it waits for: the NPC is in the world only while that event
+ *     runs; empty to be there always
  */
 public record NpcDefinition(
     String id,
@@ -30,7 +32,8 @@ public record NpcDefinition(
     Set<String> roles,
     Optional<String> schedule,
     Optional<String> dialogue,
-    Optional<String> trainer) {
+    Optional<String> trainer,
+    Optional<String> season) {
 
   public NpcDefinition {
     roles = Set.copyOf(roles);

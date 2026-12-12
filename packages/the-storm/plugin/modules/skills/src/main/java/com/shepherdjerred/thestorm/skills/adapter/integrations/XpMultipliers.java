@@ -4,6 +4,8 @@ import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
 import com.shepherdjerred.thestorm.mobs.app.BeginnerStatus;
 import com.shepherdjerred.thestorm.mobs.app.MobLevels;
 import com.shepherdjerred.thestorm.skills.adapter.paper.SkillRuntime;
+import com.shepherdjerred.thestorm.skills.app.XpBoostRegistry;
+import com.shepherdjerred.thestorm.skills.app.XpBoosts;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.skills.domain.SkillsConfig;
 import com.shepherdjerred.thestorm.towns.app.LandRead;
@@ -19,7 +21,8 @@ import org.bukkit.entity.Player;
 
 /**
  * Cross-module XP scaling combining mob level, wilderness, thematic track synergy, beginner
- * protection, and Mob Arena throttling, with a full breakdown for UI inspection.
+ * protection, Mob Arena throttling, and the {@link XpBoosts} other modules register, with a full
+ * breakdown for UI inspection.
  */
 public final class XpMultipliers implements SkillRuntime.XpMultiplier {
 
@@ -33,21 +36,28 @@ public final class XpMultipliers implements SkillRuntime.XpMultiplier {
       Optional<BeginnerStatus> beginnerStatus,
       Optional<ArenaPresence> arenaPresence) {}
 
-  /** Total XP multiplier and each contributing factor (for tooltips and {@code /skills} UI). */
-  public record XpBreakdown(double total, Map<String, Double> factors) {
+  /** Total XP multiplier, standard factors, and registered event multipliers. */
+  public record XpBreakdown(double total, Map<String, Double> factors, Map<String, Double> boosts) {
     public XpBreakdown {
       factors = Collections.unmodifiableMap(new LinkedHashMap<>(factors));
+      boosts = Collections.unmodifiableMap(new LinkedHashMap<>(boosts));
     }
   }
 
   private final SkillsConfig.XpMultipliersConfig config;
   private final SkillRuntime runtime;
   private final Ports ports;
+  private final XpBoostRegistry boosts;
 
-  public XpMultipliers(SkillsConfig.XpMultipliersConfig config, SkillRuntime runtime, Ports ports) {
+  public XpMultipliers(
+      SkillsConfig.XpMultipliersConfig config,
+      SkillRuntime runtime,
+      Ports ports,
+      XpBoostRegistry boosts) {
     this.config = config;
     this.runtime = runtime;
     this.ports = ports;
+    this.boosts = boosts;
   }
 
   @Override
@@ -96,7 +106,13 @@ public final class XpMultipliers implements SkillRuntime.XpMultiplier {
       factors.put("arena", arenaFactor);
     }
 
-    return new XpBreakdown(total, factors);
+    var award = new XpBoosts.Award(player.getUniqueId(), xpContext.skill().id());
+    var eventBoosts = boosts.applying(award);
+    for (var factor : eventBoosts.values()) {
+      total *= factor;
+    }
+
+    return new XpBreakdown(total, factors, eventBoosts);
   }
 
   private double mobLevelBonus(SkillRuntime.XpContext xpContext) {

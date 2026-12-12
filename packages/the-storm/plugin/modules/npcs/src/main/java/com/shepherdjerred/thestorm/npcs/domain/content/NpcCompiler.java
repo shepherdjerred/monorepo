@@ -19,6 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /** Validates one NPC entry against everything it refers to. */
 final class NpcCompiler {
@@ -30,6 +31,9 @@ final class NpcCompiler {
   static final int MAX_DESCRIPTION = 64;
 
   private static final String VANILLA = "vanilla:";
+  private static final String ALWAYS = "always";
+  private static final String SEASON = "season:";
+  private static final Pattern EVENT = Pattern.compile("[a-z][a-z0-9_]{0,31}");
 
   /**
    * What an NPC may refer to.
@@ -83,6 +87,7 @@ final class NpcCompiler {
     var schedule = reference(entry.schedule(), "schedule", references.scheduleIds());
     var dialogue = reference(entry.dialogue(), "dialogue", references.dialogueIds());
     var trainer = trainer(entry.trainer());
+    var season = season(entry.activeWhen());
     if (failed || skin.isEmpty() || home.isEmpty() || pose.isEmpty() || mount.isEmpty()) {
       return Optional.empty();
     }
@@ -106,7 +111,26 @@ final class NpcCompiler {
             roles,
             schedule,
             dialogue,
-            trainer));
+            trainer,
+            season));
+  }
+
+  /**
+   * The event in {@code season:<event>}. Whether the seasonal calendar defines it is checked when
+   * the seasonal module registers its calendar, after NPCs load.
+   */
+  private Optional<String> season(String activeWhen) {
+    if (ALWAYS.equals(activeWhen)) {
+      return Optional.empty();
+    }
+    var event = activeWhen.startsWith(SEASON) ? activeWhen.substring(SEASON.length()) : "";
+    if (!EVENT.matcher(event).matches()) {
+      fail(
+          "activeWhen",
+          "activeWhen must be always or season:<event>, like season:winter_vigil: " + activeWhen);
+      return Optional.empty();
+    }
+    return Optional.of(event);
   }
 
   private Optional<Mount> mount(String value) {

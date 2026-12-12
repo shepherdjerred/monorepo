@@ -7,6 +7,8 @@ name: Braxton's Exchange
 greeting: >-
   Braxton adjusts his spectacles. "Emeralds, bottled experience, oddities from
   the villages. I'll turn them into crystals, within reason."
+currency: CRYSTALS
+availability: always
 entries:
   - item: emerald
     quantity: 1

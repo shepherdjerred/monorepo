@@ -51,6 +51,7 @@ public final class Fixtures {
         Set.of("role"),
         schedule,
         Optional.empty(),
+        Optional.empty(),
         Optional.empty());
   }
 

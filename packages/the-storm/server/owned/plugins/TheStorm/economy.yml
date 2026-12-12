@@ -12,6 +12,12 @@ currencies:
     singular: Credit
     plural: Credits
     symbol: RC
+  # Earned from seasonal event activities and spent in event shops; carries
+  # over from one event to the next.
+  festival_tokens:
+    singular: Festival Token
+    plural: Festival Tokens
+    symbol: FT
 # Crystals paid once, from the server, the first time a player ever joins.
 startingBalance: 500
 # Players listed by /baltop (1-20).

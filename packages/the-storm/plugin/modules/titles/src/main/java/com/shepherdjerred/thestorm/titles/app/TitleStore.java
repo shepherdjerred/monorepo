@@ -31,6 +31,15 @@ public interface TitleStore {
   CompletableFuture<Void> recordUnlocks(
       UUID playerId, Set<String> titleIds, Instant at, boolean backfilled);
 
-  /** Deletes the player's equipped title and unlock history, returning them to first-join state. */
+  /** The ids of the titles the player was given. */
+  CompletableFuture<Set<String>> granted(UUID playerId);
+
+  /** Stores a grant and its first unlock together. An existing grant is left as-is. */
+  CompletableFuture<Boolean> grant(UUID playerId, String titleId, String note, TitleUnlock unlock);
+
+  /**
+   * Deletes the player's equipped title, unlock history, and granted titles, returning them to
+   * first-join state.
+   */
   CompletableFuture<Void> reset(UUID playerId);
 }

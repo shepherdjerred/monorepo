@@ -1,7 +1,6 @@
 package com.shepherdjerred.thestorm.titles.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
-import com.shepherdjerred.thestorm.titles.domain.TitleCatalog;
 import com.shepherdjerred.thestorm.titles.domain.TitleDefinition;
 import com.shepherdjerred.thestorm.titles.domain.TitleProgressSnapshot;
 import com.shepherdjerred.thestorm.titles.domain.TitleUnlock;
@@ -104,13 +103,14 @@ public final class TitleMenu {
   }
 
   private List<TitleDefinition> orderTitles(Set<String> unlocked) {
-    var result = new ArrayList<TitleDefinition>(TitleCatalog.all().size());
-    for (var def : TitleCatalog.all()) {
+    var titles = runtime.catalog().all();
+    var result = new ArrayList<TitleDefinition>(titles.size());
+    for (var def : titles) {
       if (unlocked.contains(def.id())) {
         result.add(def);
       }
     }
-    for (var def : TitleCatalog.all()) {
+    for (var def : titles) {
       if (!unlocked.contains(def.id())) {
         result.add(def);
       }

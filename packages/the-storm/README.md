@@ -477,7 +477,9 @@ persistent skills: Mining, Woodcutting, Excavation, Herbalism, Fishing, Swords,
 Axes, Archery, Unarmed, Acrobatics and Repair. Each level is earned on a
 1–1000 scale; power level is the sum of those levels. `/skills` shows progress,
 `/skills <skill>` shows XP to the next level, and `/skills top` shows the
-power-level leaderboard. The state lives in the shared SQLite database;
+power-level leaderboard. Other modules register XP multipliers through the
+`XpBoosts` port (`skills.app`). Boosts stack by multiplying and show by name
+in the XP breakdown. The state lives in the shared SQLite database;
 historical mcMMO player data is archived rather than migrated. The activation
 resets plugin progression while preserving worlds, builds, and vanilla inventories.
 
@@ -1005,6 +1007,9 @@ XP. Dialogue, training, and quest interactions are unavailable while an NPC is
 dead or reacting to danger. `/npc list` reports deaths awaiting dawn. Reloading
 content does not reset deaths or grant fresh warnings.
 
+NPC content sets `activeWhen` to `always` or `season:<event>`. The existing NPC
+world update reconciles which bodies and quest markers should be visible.
+
 ## Quest content
 
 The `quests` module reads authored quests, board templates, regions, factions,
@@ -1013,6 +1018,12 @@ in `server/owned/plugins/TheStorm/quests.yml`. Content is validated against the
 loaded Minecraft registries and NPC directory when the module starts; invalid
 content stops startup with file and field errors. The objective, condition, and
 action syntax is defined by `quests/domain/content/Dsl.java`.
+
+The `season <event>` condition controls when a quest is playable. State stays
+saved outside its season, and offers, objectives and hand-ins resume with the
+event. The `title <id>` action permanently grants a title declared in
+`titles.yml`. The titles module validates these IDs through the quest hook.
+When titles is disabled, quests still award the corresponding LuckPerms node.
 
 `server/owned/plugins/TheStorm/collections.yml` defines 20 regional field notes.
 The first eligible item pickup in the main world reveals each matching note,
@@ -1798,6 +1809,11 @@ with them. `/balance` lists every currency, `/pay` moves crystals,
 ledgered transfer with the server. Migration V4 rebuilt `economy_account`
 (keyed by kind, id and currency) and `economy_ledger` (with a currency
 column), copying every row, id and the ledger's id sequence as `crystals`.
+Economy migration V5 adds Festival Tokens, preserving existing balances and
+ledger history. NPC catalogs state `currency` and `availability`. `/shop
+<catalog>` opens a seasonal catalog while its event is active. Shops migration
+V9 records trade currency after the quiet-owner settings migration; crystal
+market statistics only count crystal trades.
 
 The economy `Wallets` port supports a stable `KeyedTransfer` for compensating
 payments. It stores the operation key with the ledger row, returns the same

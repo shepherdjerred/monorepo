@@ -12,17 +12,19 @@ import com.shepherdjerred.thestorm.quests.app.QuestCompletions;
 import com.shepherdjerred.thestorm.skills.app.SkillLevelUp;
 import com.shepherdjerred.thestorm.skills.app.SkillLevels;
 import com.shepherdjerred.thestorm.skills.app.SkillSignals;
+import com.shepherdjerred.thestorm.titles.app.StoredTitleGrants;
+import com.shepherdjerred.thestorm.titles.app.TitleGrants;
 import com.shepherdjerred.thestorm.titles.app.TitleStore;
 import com.shepherdjerred.thestorm.titles.domain.TitleCatalog;
 import com.shepherdjerred.thestorm.titles.domain.TitleDefinition;
 import com.shepherdjerred.thestorm.titles.domain.TitleProgressSnapshot;
 import com.shepherdjerred.thestorm.titles.domain.TitleSource;
 import com.shepherdjerred.thestorm.titles.domain.TitleUnlock;
+import com.shepherdjerred.thestorm.titles.domain.TitlesConfig;
 import com.shepherdjerred.thestorm.tracks.app.Track;
 import com.shepherdjerred.thestorm.tracks.app.TrackLevels;
 import com.shepherdjerred.thestorm.tracks.app.TrackSignals;
 import java.time.Duration;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -60,8 +62,12 @@ public final class TitleRuntime implements Listener {
   private static final int TICKS_PER_HOUR = 20 * 3600;
   private static final Duration PLAYTIME_CHECK = Duration.ofMinutes(1);
 
+  private static final String LEGACY_GRANT_PREFIX = "thestorm.titles.";
+
   private final ModuleContext context;
+  private final TitleCatalog catalog;
   private final TitleStore store;
+  private final StoredTitleGrants grants;
   private final TitleText text;
   private final UnlockNotices notices;
   private final ToIntFunction<Player> advancementCounter;
@@ -78,21 +84,24 @@ public final class TitleRuntime implements Listener {
   private final List<Runnable> closers = new ArrayList<>();
   private final TitlePermissions titlePermissions;
 
-  public TitleRuntime(ModuleContext context, TitleStore store, ZoneId zone) {
-    this(context, store, zone, player -> countServerAdvancements(context, player));
+  public TitleRuntime(ModuleContext context, TitleStore store, TitlesConfig config) {
+    this(context, store, config, player -> countServerAdvancements(context, player));
   }
 
   TitleRuntime(
       ModuleContext context,
       TitleStore store,
-      ZoneId zone,
+      TitlesConfig config,
       ToIntFunction<Player> advancementCounter) {
     this.context = context;
+    this.catalog = config.catalog();
     this.store = store;
-    this.text = new TitleText(zone);
+    this.grants = new StoredTitleGrants(catalog, store, context.time(), this::onGrant);
+    this.text = new TitleText(config.zone());
     this.notices = new UnlockNotices(text);
     this.advancementCounter = advancementCounter;
-    this.titlePermissions = new TitlePermissions(context.plugin().getServer().getPluginManager());
+    this.titlePermissions =
+        new TitlePermissions(context.plugin().getServer().getPluginManager(), catalog);
   }
 
   /** Wires chat prefix registration, listeners, progress signals, and online players. */
@@ -143,6 +152,14 @@ public final class TitleRuntime implements Listener {
     return context;
   }
 
+  public TitleCatalog catalog() {
+    return catalog;
+  }
+
+  public TitleGrants grants() {
+    return grants;
+  }
+
   TitleText text() {
     return text;
   }
@@ -164,7 +181,7 @@ public final class TitleRuntime implements Listener {
 
   /** Title ids {@code playerId} can equip with {@code snapshot}. */
   public Set<String> heldIds(UUID playerId, TitleProgressSnapshot snapshot) {
-    return TitleCatalog.heldIds(snapshot, unlocks.getOrDefault(playerId, Map.of()).keySet());
+    return catalog.heldIds(snapshot, unlocks.getOrDefault(playerId, Map.of()).keySet());
   }
 
   @EventHandler
@@ -189,8 +206,43 @@ public final class TitleRuntime implements Listener {
   private void start(Player player) {
     var id = player.getUniqueId();
     playtimes.put(id, playtimeHours(player));
+    importLegacyGrants(player);
     loadPlayer(id);
     reconcile(player, true);
+  }
+
+  private void importLegacyGrants(Player player) {
+    var id = player.getUniqueId();
+    for (var definition : catalog.all()) {
+      var node = LEGACY_GRANT_PREFIX + definition.id();
+      if (definition.meta().source() == TitleSource.GRANTED
+          && player.isPermissionSet(node)
+          && player.hasPermission(node)) {
+        var _ =
+            grants
+                .importLegacy(id, definition.id())
+                .whenComplete((ignored, failure) -> {
+                  if (failure != null) {
+                    context
+                        .logger()
+                        .warn("Failed to import title {} for {}", definition.id(), id, failure);
+                  }
+                });
+      }
+    }
+  }
+
+  private void onGrant(UUID playerId, TitleDefinition definition) {
+    context
+        .scheduler()
+        .mainThread()
+        .execute(() -> {
+          var player = context.plugin().getServer().getPlayer(playerId);
+          if (player != null && player.isOnline() && Humans.isHuman(player)) {
+            reconcile(player, false);
+            notices.announce(player, List.of(definition));
+          }
+        });
   }
 
   public void loadPlayer(UUID playerId) {
@@ -252,7 +304,7 @@ public final class TitleRuntime implements Listener {
 
   /** Attempts to equip {@code titleId} for {@code player} after verifying unlock eligibility. */
   public void equip(Player player, String titleId) {
-    var found = TitleCatalog.byId(titleId);
+    var found = catalog.byId(titleId);
     if (found.isEmpty()) {
       player.sendMessage(HouseStyle.error("Titles", Component.text("Unknown title: " + titleId)));
       return;
@@ -297,23 +349,27 @@ public final class TitleRuntime implements Listener {
     int seenWave = arenaWaves.getOrDefault(id, 0);
     var loading = Set.copyOf(pending);
     var permissions = new LinkedHashSet<String>();
-    for (var node : TitleCatalog.permissionNodes()) {
+    for (var node : catalog.permissionNodes()) {
       if (player.hasPermission(node)) {
         permissions.add(node);
       }
     }
     return skillSnapshot(id)
+        .thenCombine(bestArenaWave(id), Progress::new)
         .thenCombine(
-            bestArenaWave(id),
-            (skills, bestWave) ->
+            store.granted(id),
+            (progress, granted) ->
                 new TitleProgressSnapshot(
-                    skills,
+                    progress.skills(),
                     tracks,
                     new TitleProgressSnapshot.ActivitySnapshot(
-                        playtime, quests, Math.max(bestWave, seenWave), advancements),
+                        playtime, quests, Math.max(progress.bestWave(), seenWave), advancements),
                     permissions,
+                    granted,
                     loading));
   }
+
+  private record Progress(TitleProgressSnapshot.SkillSnapshot skills, int bestWave) {}
 
   private CompletableFuture<Void> runCheck(
       Player player, CompletableFuture<TitleProgressSnapshot> captured, boolean restoring) {
@@ -338,7 +394,7 @@ public final class TitleRuntime implements Listener {
     var id = player.getUniqueId();
     checked.put(id, found.snapshot());
     unlocks.put(id, found.recorded());
-    var plan = TitleCatalog.plan(found.snapshot(), found.recorded().keySet(), restoring);
+    var plan = catalog.plan(found.snapshot(), found.recorded().keySet(), restoring);
     if (plan.isEmpty()) {
       refreshPrefix(id);
       return CompletableFuture.completedFuture(null);
@@ -459,7 +515,7 @@ public final class TitleRuntime implements Listener {
     if (titleId == null || titleId.isBlank()) {
       equippedIds.put(playerId, "");
     } else {
-      var resolved = TitleCatalog.byId(titleId).orElseGet(TitleCatalog::defaultTitle);
+      var resolved = catalog.byId(titleId).orElseGet(catalog::defaultTitle);
       equippedIds.put(playerId, resolved.id());
     }
     refreshPrefix(playerId);
@@ -476,10 +532,10 @@ public final class TitleRuntime implements Listener {
       activePrefixes.put(playerId, "");
       return;
     }
-    var definition = TitleCatalog.byId(equipped).orElseGet(TitleCatalog::defaultTitle);
+    var definition = catalog.byId(equipped).orElseGet(catalog::defaultTitle);
     var snapshot = checked.get(playerId);
     if (snapshot != null && !TitleCatalog.stillHeld(definition, snapshot)) {
-      definition = TitleCatalog.defaultTitle();
+      definition = catalog.defaultTitle();
     }
     shownIds.put(playerId, definition.id());
     activePrefixes.put(playerId, text.prefix(definition, unlockOf(playerId, definition.id())));

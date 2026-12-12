@@ -7,6 +7,8 @@ name: Sable's Mounts & Travel
 greeting: >-
   Sable cinches a saddlebag and checks a rack of horse barding. "Heading past
   Spawn? Pack light, pack bright, and keep your mount fed."
+currency: CRYSTALS
+availability: always
 entries:
   - item: leather_horse_armor
     quantity: 1

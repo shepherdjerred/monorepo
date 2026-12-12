@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
 import com.shepherdjerred.thestorm.mobs.app.BeginnerStatus;
 import com.shepherdjerred.thestorm.mobs.app.MobLevels;
 import com.shepherdjerred.thestorm.skills.adapter.paper.SkillRuntime;
+import com.shepherdjerred.thestorm.skills.app.XpBoostRegistry;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.skills.domain.SkillsConfig;
 import com.shepherdjerred.thestorm.towns.app.LandRead;
@@ -59,12 +60,14 @@ final class XpMultipliersTest {
                 Optional.empty(),
                 Optional.empty(),
                 Optional.empty(),
-                Optional.empty()));
+                Optional.empty()),
+            new XpBoostRegistry());
 
     var breakdown = multipliers.preview(alice, Skill.MINING);
 
     assertThat(breakdown.total()).isCloseTo(1.0, within(0.0001));
     assertThat(breakdown.factors()).isEmpty();
+    assertThat(breakdown.boosts()).isEmpty();
   }
 
   @Test
@@ -136,7 +139,8 @@ final class XpMultipliersTest {
                 Optional.of(landRead),
                 Optional.of(trackLevels),
                 Optional.of(beginnerStatus),
-                Optional.of(arenaPresence)));
+                Optional.of(arenaPresence)),
+            new XpBoostRegistry());
 
     // Mining: 1.0 + 0.15 (wilderness) + 3*0.04 (track) + 0.25 (beginner < 50) = 1.52
     var miningBreakdown = multipliers.preview(alice, Skill.MINING);
@@ -163,6 +167,44 @@ final class XpMultipliersTest {
     var arenaBreakdown = multipliers.breakdown(alice, combatCtx);
     assertThat(arenaBreakdown.total()).isCloseTo(0.50, within(0.0001));
     assertThat(arenaBreakdown.factors()).containsEntry("arena", 0.25);
+  }
+
+  @Test
+  void registeredBoostsMultiplyOnlyTheAwardsTheyApplyTo() {
+    var world = harness.server.getWorld("world");
+    var alice = harness.playerIn(world, "Alice");
+    var bob = harness.playerIn(world, "Bob");
+    var boosts = new XpBoostRegistry();
+    var multipliers =
+        new XpMultipliers(
+            SkillsConfig.defaults().multipliers(),
+            harness.runtime,
+            new XpMultipliers.Ports(
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty()),
+            boosts);
+    var running = new boolean[] {true};
+    boosts.register("winter-vigil", 1.5, award -> running[0]);
+    boosts.register(
+        "alice-mining",
+        2.0,
+        award -> award.player().equals(alice.getUniqueId()) && award.skillId().equals("mining"));
+
+    var mining = multipliers.preview(alice, Skill.MINING);
+    assertThat(mining.total()).isCloseTo(3.0, within(0.0001));
+    assertThat(mining.boosts())
+        .containsEntry("winter-vigil", 1.5)
+        .containsEntry("alice-mining", 2.0);
+    assertThat(multipliers.preview(bob, Skill.MINING).total()).isCloseTo(1.5, within(0.0001));
+    assertThat(multipliers.preview(alice, Skill.FISHING).boosts()).containsOnlyKeys("winter-vigil");
+
+    running[0] = false;
+    assertThat(multipliers.preview(bob, Skill.MINING).total()).isCloseTo(1.0, within(0.0001));
+    boosts.unregister("alice-mining");
+    assertThat(multipliers.preview(alice, Skill.MINING).boosts()).isEmpty();
   }
 
   private static BeginnerStatus.Status activeBeginner() {
@@ -200,7 +242,8 @@ final class XpMultipliersTest {
                 Optional.empty(),
                 Optional.empty(),
                 Optional.of(beginnerStatus),
-                Optional.empty()));
+                Optional.empty()),
+            new XpBoostRegistry());
 
     assertThat(multipliers.preview(alice, Skill.MINING).factors()).containsEntry("beginner", 0.25);
     status.set(beginnerAt(Duration.ofMinutes(150), 0.5));

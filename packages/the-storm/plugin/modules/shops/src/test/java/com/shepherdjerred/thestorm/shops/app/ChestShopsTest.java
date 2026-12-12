@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.economy.app.AccountId;
 import com.shepherdjerred.thestorm.economy.app.Money;
 import com.shepherdjerred.thestorm.shops.domain.catalog.Catalog;
 import com.shepherdjerred.thestorm.shops.domain.catalog.CatalogEntry;
+import com.shepherdjerred.thestorm.shops.domain.price.ShopCurrency;
 import com.shepherdjerred.thestorm.shops.domain.price.ShopPrices;
 import com.shepherdjerred.thestorm.shops.domain.shop.BlockPos;
 import com.shepherdjerred.thestorm.shops.domain.shop.CreationProblem;
@@ -49,6 +50,8 @@ final class ChestShopsTest {
           "reynolds-supplies",
           "Reynold's Supplies",
           "Hello.",
+          ShopCurrency.CRYSTALS,
+          "always",
           List.of(
               new CatalogEntry(
                   "coal", 16, Optional.of(48L), Optional.of(16L), OptionalInt.empty())));

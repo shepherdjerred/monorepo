@@ -1,15 +1,19 @@
 package com.shepherdjerred.thestorm.npcs.adapter.paper;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shepherdjerred.thestorm.core.paper.Invulnerability;
+import com.shepherdjerred.thestorm.core.season.ActiveSeasons;
 import com.shepherdjerred.thestorm.npcs.app.NpcInteractEvent;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
@@ -41,6 +45,9 @@ final class NpcsPaperTest {
 
   private static final NamespacedKey NPC = new NamespacedKey("thestorm", "npc");
 
+  /** Long enough for every NPC to think once (npcs.yml animation.thinkIntervalTicks). */
+  private static final int THINK_TICKS = 40;
+
   @TempDir Path directory;
 
   private ServerMock server;
@@ -64,6 +71,16 @@ final class NpcsPaperTest {
   }
 
   private String npc(String id, String name, double x, String dialogue) {
+    return npc(new NpcContent(id, name, x, dialogue), "always");
+  }
+
+  private record NpcContent(String id, String name, double x, String dialogue) {}
+
+  private String vigilKeeper(String event) {
+    return npc(new NpcContent("keeper", "Vigil Keeper", 3.5, "none"), "season:" + event);
+  }
+
+  private String npc(NpcContent npc, String when) {
     return """
       %s:
         name: "%s"
@@ -76,8 +93,9 @@ final class NpcsPaperTest {
         schedule: none
         dialogue: %s
         trainer: none
+        activeWhen: %s
     """
-        .formatted(id, name, worldKey(), x, dialogue);
+        .formatted(npc.id(), npc.name(), worldKey(), npc.x(), npc.dialogue(), when);
   }
 
   private void writeContent(String npcs) throws IOException {
@@ -157,6 +175,87 @@ final class NpcsPaperTest {
         new Location(world, x, 64, 0.5),
         Mannequin.class,
         m -> m.getPersistentDataContainer().set(NPC, PersistentDataType.STRING, id));
+  }
+
+  /** A calendar whose running events the test switches. */
+  private static final class Calendar implements ActiveSeasons.Calendar {
+    private final Set<String> running = new HashSet<>();
+
+    @Override
+    public Set<String> eventIds() {
+      return Set.of("winter_vigil", "heartstorm");
+    }
+
+    @Override
+    public boolean isActive(String eventId) {
+      return running.contains(eventId);
+    }
+  }
+
+  private ActiveSeasons seasons() {
+    return Objects.requireNonNull(plugin().seasons, "seasons");
+  }
+
+  private boolean present(String id) {
+    return mannequins().stream()
+        .anyMatch(
+            m -> id.equals(m.getPersistentDataContainer().get(NPC, PersistentDataType.STRING)));
+  }
+
+  @Test
+  void aSeasonalNpcIsInTheWorldOnlyWhileItsEventRuns() throws IOException {
+    writeContent(npc("nat", "Nat", 0.5, "hello") + vigilKeeper("winter_vigil"));
+    enable();
+    assertThat(present("nat")).isTrue();
+    assertThat(present("keeper")).isFalse();
+
+    var calendar = new Calendar();
+    seasons().register(calendar);
+    calendar.running.add("winter_vigil");
+    server.getScheduler().performTicks(THINK_TICKS);
+    assertThat(present("keeper")).isTrue();
+    assertThat(present("nat")).isTrue();
+
+    calendar.running.clear();
+    server.getScheduler().performTicks(THINK_TICKS);
+    assertThat(present("keeper")).isFalse();
+    assertThat(present("nat")).isTrue();
+  }
+
+  @Test
+  void aSeasonalNpcLoadedWithItsChunkOutOfSeasonIsRemoved() throws IOException {
+    writeContent(vigilKeeper("winter_vigil"));
+    enable();
+    seasons().register(new Calendar());
+    var stray = spawnTagged("keeper", 3.5);
+    server
+        .getPluginManager()
+        .callEvent(
+            new org.bukkit.event.world.EntitiesLoadEvent(world.getChunkAt(0, 0), List.of(stray)));
+    assertThat(stray.isValid()).isFalse();
+  }
+
+  @Test
+  void npcContentNamingAnUnknownSeasonFailsLoudly() throws IOException {
+    writeContent(vigilKeeper("winter_vigl"));
+    enable();
+    assertThatThrownBy(() -> seasons().register(new Calendar()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("winter_vigl");
+
+    writeContent(npc("nat", "Nat", 0.5, "hello"));
+    var admin = server.addPlayer("Admin");
+    admin.setOp(true);
+    server.dispatchCommand(admin, "stormnpc reload");
+    server.getScheduler().performTicks(2);
+    seasons().register(new Calendar());
+    writeContent(vigilKeeper("winter_vigl"));
+    messages(admin);
+    server.dispatchCommand(admin, "stormnpc reload");
+    server.getScheduler().performTicks(2);
+    assertThat(messages(admin))
+        .anySatisfy(line -> assertThat(line).contains("do not exist").contains("winter_vigl"));
+    assertThat(present("nat")).isTrue();
   }
 
   @Test

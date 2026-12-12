@@ -1,3 +1,31 @@
 # Chat titles. Unlock dates in the chat hover, the /title menu and /title list
 # are shown as calendar days in this IANA time zone.
 timezone: America/Los_Angeles
+
+# Owned by the repository; the plugin never writes it. Every key is required.
+#
+# Titles players are given rather than earn by reaching a level: quest rewards
+# (the `title <id>` quest action) and seasonal event titles. The thresholds for
+# skill, power level, track, playtime, advancement, quest and arena titles are
+# built into the plugin. A given title is kept for good; the grant is stored in
+# the plugin database. Ids are lowercase words joined by - or _ and must not
+# reuse a built-in title id. Quest and seasonal content that names an id not
+# listed here fails at startup.
+#
+#   id:          the id content names
+#   name:        the plain name
+#   miniMessage: how it reads in chat and menus (MiniMessage)
+#   hint:        how to earn it, shown while it is locked
+granted:
+  - id: conned
+    name: Conned
+    miniMessage: "<gray>Conned</gray>"
+    hint: Complete A Shady Request
+  - id: scientist
+    name: Scientist
+    miniMessage: "<aqua>Scientist</aqua>"
+    hint: Complete For Science!
+  - id: city-guard
+    name: City Guard
+    miniMessage: "<blue>City Guard</blue>"
+    hint: Complete Ready for Battle

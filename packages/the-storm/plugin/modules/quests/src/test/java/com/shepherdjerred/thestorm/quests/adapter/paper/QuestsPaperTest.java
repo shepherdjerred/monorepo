@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.fail;
 import com.shepherdjerred.thestorm.npcs.app.NpcRef;
 import com.shepherdjerred.thestorm.npcs.app.QuestMarker;
 import com.shepherdjerred.thestorm.npcs.app.dialogue.DialogueGraph.OptionEffect;
+import com.shepherdjerred.thestorm.quests.app.QuestCompletions;
 import com.shepherdjerred.thestorm.quests.domain.engine.KillCredit;
 import com.shepherdjerred.thestorm.quests.domain.engine.PickupCredit;
 import com.shepherdjerred.thestorm.quests.domain.state.PlayerQuests;
@@ -18,6 +19,7 @@ import java.util.Set;
 import java.util.function.Predicate;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.EntityType;
@@ -34,6 +36,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.EntityMock;
@@ -248,6 +252,36 @@ final class QuestsPaperTest {
         "main-world kill saved",
         () -> state(alice).active("hunt").orElseThrow().progress().getFirst() == 1);
     assertThat(state(alice).active("hunt").orElseThrow().progress()).containsExactly(1);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void creativeOrSealedCompletionsKeepQuestCreditWithoutSeasonalEligibility(boolean sealed)
+      throws InterruptedException {
+    var alice = join("alice");
+    if (sealed) {
+      plugin().sealed.seal(world);
+    } else {
+      alice.setGameMode(GameMode.CREATIVE);
+    }
+    var service = plugin().service();
+    var completions = new ArrayList<QuestCompletions.Completed>();
+    try (var _ = service.onCompletion(completions::add)) {
+      service.accept(alice.getUniqueId(), "hunt", "captain");
+      await("hunt accepted", () -> state(alice).active("hunt").isPresent());
+      for (var index = 0; index < 2; index++) {
+        var zombie =
+            (LivingEntity) world.spawnEntity(new Location(world, 1, 64, 0), EntityType.ZOMBIE);
+        ((EntityMock) zombie).setSpawnReason(CreatureSpawnEvent.SpawnReason.NATURAL);
+        zombie.setKiller(alice);
+        zombie.setHealth(0);
+      }
+      await("quest completion saved", () -> !completions.isEmpty());
+    }
+    assertThat(completions)
+        .containsExactly(new QuestCompletions.Completed(alice.getUniqueId(), "hunt", false));
+    assertThat(state(alice).completions()).containsKey("hunt");
+    assertThat(state(alice).points()).isEqualTo(2);
   }
 
   @Test

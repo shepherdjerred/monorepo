@@ -83,6 +83,8 @@ public record ContentFile(
    * @param schedule a schedule id, or {@code none} to stand at home
    * @param dialogue a dialogue id, or {@code none}
    * @param trainer a track id, or {@code none}
+   * @param activeWhen {@code always}, or {@code season:<event>} for an NPC that is in the world
+   *     only while that seasonal event runs
    */
   public record NpcEntry(
       String name,
@@ -94,5 +96,6 @@ public record ContentFile(
       List<String> roles,
       String schedule,
       String dialogue,
-      String trainer) {}
+      String trainer,
+      String activeWhen) {}
 }

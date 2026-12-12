@@ -8,6 +8,7 @@ import java.io.InputStream;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -55,10 +56,11 @@ final class EngineerTitleMigrationTest {
       assertThat(store.equipped(tierFive).get(5, TimeUnit.SECONDS)).contains("mechanic_5");
       assertThat(store.equipped(other).get(5, TimeUnit.SECONDS)).contains("mining_master");
       assertThat(store.equipped(cleared).get(5, TimeUnit.SECONDS)).isEmpty();
+      var catalog = TitleCatalog.of(List.of());
       for (var id : new String[] {"mechanic_1", "mechanic_3", "mechanic_5"}) {
-        assertThat(TitleCatalog.byId(id)).as(id).isPresent();
+        assertThat(catalog.byId(id)).as(id).isPresent();
       }
-      assertThat(TitleCatalog.byId("engineer_1")).isEmpty();
+      assertThat(catalog.byId("engineer_1")).isEmpty();
     }
   }
 

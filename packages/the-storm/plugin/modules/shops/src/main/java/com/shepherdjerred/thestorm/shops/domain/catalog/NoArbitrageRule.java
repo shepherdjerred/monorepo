@@ -1,16 +1,19 @@
 package com.shepherdjerred.thestorm.shops.domain.catalog;
 
+import com.shepherdjerred.thestorm.shops.domain.price.ShopCurrency;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * No catalog pays more per item than any catalog charges for it. Within one entry the sell price is
- * already at most the buy price; this extends the rule across catalogs and trade sizes, comparing
- * per-item prices exactly by cross-multiplying.
+ * No catalog pays more per item than any catalog in the same currency charges for it. Within one
+ * entry the sell price is already at most the buy price; this extends the rule across catalogs and
+ * trade sizes, comparing per-item prices exactly by cross-multiplying. Prices in different
+ * currencies do not compare.
  */
 public final class NoArbitrageRule implements CatalogRule {
 
-  private record Offer(String catalog, String item, long price, int quantity) {}
+  private record Offer(
+      String catalog, ShopCurrency currency, String item, long price, int quantity) {}
 
   @Override
   public List<CatalogProblem> check(List<CatalogFile> files) {
@@ -18,19 +21,24 @@ public final class NoArbitrageRule implements CatalogRule {
     var buys = new ArrayList<Offer>();
     for (var file : files) {
       var id = file.catalog().id();
+      var currency = file.catalog().currency();
       for (var entry : file.catalog().entries()) {
         entry
             .sell()
-            .ifPresent(price -> sells.add(new Offer(id, entry.itemKey(), price, entry.quantity())));
+            .ifPresent(price ->
+                sells.add(new Offer(id, currency, entry.itemKey(), price, entry.quantity())));
         entry
             .buy()
-            .ifPresent(price -> buys.add(new Offer(id, entry.itemKey(), price, entry.quantity())));
+            .ifPresent(price ->
+                buys.add(new Offer(id, currency, entry.itemKey(), price, entry.quantity())));
       }
     }
     var problems = new ArrayList<CatalogProblem>();
     for (var paid : sells) {
       for (var charged : buys) {
-        if (paid.item().equals(charged.item()) && paysMorePerItem(paid, charged)) {
+        if (paid.item().equals(charged.item())
+            && paid.currency() == charged.currency()
+            && paysMorePerItem(paid, charged)) {
           problems.add(
               new CatalogProblem.Arbitrage(paid.item(), paid.catalog(), charged.catalog()));
         }

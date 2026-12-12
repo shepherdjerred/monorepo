@@ -5,10 +5,12 @@ commands:
     category: economy
     page: crystals-and-shops
     audience: player
-    summary: "Manage your chest shops and shop notifications."
+    summary: "Manage your chest shops and notifications, or open a seasonal catalog."
     usage:
       - syntax: "/shop"
         does: "Show how many chest shops you own and may open."
+      - syntax: "/shop <catalog>"
+        does: "Open an active seasonal catalog."
       - syntax: "/shop info"
         does: "Inspect the shop sign you are looking at."
       - syntax: "/shop toggle"

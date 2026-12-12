@@ -19,6 +19,16 @@ public interface QuestHooks {
    */
   void onAction(String hook, CustomAction action);
 
+  /**
+   * Installs who gives the titles {@code title ID} actions award. Every title id the loaded quest
+   * content awards must {@linkplain TitleAwards#exists exist}; otherwise this throws, naming them,
+   * so a typo fails startup. When the titles module is disabled, title actions still write the
+   * LuckPerms grant. Installing twice is a wiring bug.
+   *
+   * @throws IllegalArgumentException if quest content awards a title {@code awards} does not know
+   */
+  void awardTitlesWith(TitleAwards awards);
+
   /** A custom action. Runs on the main thread. */
   @FunctionalInterface
   interface CustomAction {

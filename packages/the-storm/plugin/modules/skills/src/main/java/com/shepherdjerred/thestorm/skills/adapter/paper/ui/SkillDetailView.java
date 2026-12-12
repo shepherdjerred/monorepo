@@ -211,6 +211,10 @@ final class SkillDetailView {
                         Locale.ROOT, "  %s: +%.0f%%", entry.getKey(), entry.getValue() * 100.0);
             lore.add(MenuItems.line(formatted, NamedTextColor.DARK_AQUA));
           }
+          for (var boost : preview.boosts().entrySet()) {
+            var label = String.format(Locale.ROOT, "  %s: %.2fx", boost.getKey(), boost.getValue());
+            lore.add(MenuItems.line(label, NamedTextColor.DARK_AQUA));
+          }
         });
   }
 

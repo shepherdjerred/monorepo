@@ -110,6 +110,26 @@ final class ModulesTest {
   }
 
   @Test
+  void providersEnableBeforeTheirConsumers() {
+    assertThat(Modules.all().stream().map(StormModule::id).toList())
+        .containsSubsequence(
+            "safety",
+            "friends",
+            "chat",
+            "mail",
+            "tracks",
+            "towns",
+            "essentials",
+            "npcs",
+            "quests",
+            "skills",
+            "titles",
+            "seasonal",
+            "settings",
+            "stats");
+  }
+
+  @Test
   void theShippedComputeCeilingRemainsFour() {
     var config =
         ConfigFiles.load(SHIPPED_CONFIG.resolveSibling("compute.yml"), ComputeSettings.class);
