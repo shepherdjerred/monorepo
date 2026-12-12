@@ -9,6 +9,7 @@ import {
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { createTemporalDomainWorker } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/domain-worker.ts";
+import { ERRORS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 
 /** Deterministic orchestration has no provider, vault, API or Kubernetes authority. */
 export function createDeliveryWorkflowWorker(
@@ -32,6 +33,9 @@ export function createDeliveryWorkflowWorker(
       TEMPORAL_WORKER_ROLE: EnvValue.fromValue("delivery-workflows"),
       ...temporalMetricsAddressEnv(),
       ENVIRONMENT: EnvValue.fromValue("production"),
+      BUGSINK_DSN: EnvValue.fromValue(
+        `http://5631d27e8c23446cb988ff1c653fdb1c@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/12`,
+      ),
     },
   });
   new KubeNetworkPolicy(chart, "delivery-workflows-network", {
@@ -41,6 +45,10 @@ export function createDeliveryWorkflowWorker(
       ingress: [prometheusIngressRule([9464, 9465])],
       egress: [
         dnsEgressRule(),
+        {
+          to: [ERRORS_INGEST_ENDPOINT.peer()],
+          ports: [ERRORS_INGEST_ENDPOINT.tcp()],
+        },
         {
           to: [{ podSelector: { matchLabels: { app: "temporal-server" } } }],
           ports: [tcp(7233)],

@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/bun";
+import { captureActivityException } from "#observability/activity-errors.ts";
 import { Context } from "@temporalio/activity";
 import { emitOtel } from "#observability/log.ts";
 import { getTraceContext } from "#observability/tracing.ts";
@@ -58,7 +59,7 @@ export function createActivityObservability(
           scope.setTag("activity", String(info["activity"]));
         }
         scope.setContext(bugsinkContextName, { ...info, ...extra });
-        Sentry.captureException(error);
+        captureActivityException(error);
       });
     },
     safeHeartbeat(payload): void {

@@ -1,6 +1,7 @@
 import { Context } from "@temporalio/activity";
 import { ApplicationFailure } from "@temporalio/common";
 import * as Sentry from "@sentry/bun";
+import { captureActivityException } from "#observability/activity-errors.ts";
 import { agentTaskRunsTotal } from "#observability/metrics.ts";
 import type { AgentTaskSecretRedactionError } from "#activities/agent/agent-task-env.ts";
 import { getTraceContext } from "#observability/tracing.ts";
@@ -54,7 +55,7 @@ export function captureWithContext(
       scope.setTag("activity", String(info["activity"]));
     }
     scope.setContext("agentTask", { ...info, ...extra });
-    Sentry.captureException(error);
+    captureActivityException(error);
   });
 }
 

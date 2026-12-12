@@ -18,7 +18,10 @@ import {
   temporalTelemetryEnvironment,
   temporalTelemetryEgressRules,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
-import { DELIVERY_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import {
+  DELIVERY_ENDPOINT,
+  ERRORS_INGEST_ENDPOINT,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 const ports = (...numbers: number[]) => numbers.map((port) => tcp(port));
 
 /** No ordinary worker queue or worker Job capability shares this provider-bearing account. */
@@ -65,6 +68,9 @@ export function createDeliveryPlatformWorker(
       TEMPORAL_WORKER_ROLE: EnvValue.fromValue("delivery-platform"),
       ...temporalMetricsAddressEnv(),
       ENVIRONMENT: EnvValue.fromValue("production"),
+      BUGSINK_DSN: EnvValue.fromValue(
+        `http://5631d27e8c23446cb988ff1c653fdb1c@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/12`,
+      ),
       DELIVERY_API_URL: EnvValue.fromValue(DELIVERY_ENDPOINT.url),
       DELIVERY_EXECUTOR_TOKEN: EnvValue.fromSecretValue({
         secret,
@@ -79,6 +85,10 @@ export function createDeliveryPlatformWorker(
       ingress: [prometheusIngressRule([9464, 9465])],
       egress: [
         dnsEgressRule(),
+        {
+          to: [ERRORS_INGEST_ENDPOINT.peer()],
+          ports: [ERRORS_INGEST_ENDPOINT.tcp()],
+        },
         ...temporalTelemetryEgressRules(),
         { ports: ports(443) },
         kubernetesApiEgressRule(),

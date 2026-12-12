@@ -18,6 +18,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
 import { temporalWorkerHealthProbes } from "./worker-health.ts";
+import { temporalErrorReportingEnvironment } from "./error-reporting.ts";
 import { BATCH_PRIORITY } from "@shepherdjerred/homelab/cdk8s/src/misc/priority-classes.ts";
 
 type GlitterWorkerDefinition = {
@@ -86,7 +87,10 @@ function createGlitterWorker(
         },
       },
       ...temporalWorkerHealthProbes(),
-      envVariables: definition.envVariables,
+      envVariables: {
+        ...definition.envVariables,
+        ...temporalErrorReportingEnvironment(),
+      },
     }),
   );
 
