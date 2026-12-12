@@ -591,6 +591,33 @@ describe("analytics PostgreSQL 18 — AI referral attribution", () => {
 });
 
 describe("analytics PostgreSQL 18 — Pinterest traffic", () => {
+  it("counts only matching self-reported versioned Scout install events", async () => {
+    const { r } = requireRepo();
+    const before = await r.getPinterestAttribution({ days: 1 }, FIXED_NOW);
+    const base = {
+      occurredAt: FIXED_NOW,
+      siteKey: "scout-prod",
+      event: "guild_install_attributed",
+      source: "scout-backend",
+      utmSource: "pinterest",
+      utmCampaign: "prospective-test",
+      properties: { pinterest_attribution_version: 1 },
+    };
+    await r.ingestEvents(
+      [
+        makeFixtureEvent({ ...base, distinctId: "pin-versioned" }),
+        makeFixtureEvent({ ...base, distinctId: "pin-legacy", properties: {} }),
+        makeFixtureEvent({ ...base, distinctId: "pin-web", source: "web" }),
+      ],
+      [],
+    );
+    const result = await r.getPinterestAttribution({ days: 1 }, FIXED_NOW);
+    expect(result.installAttributionAvailable).toBe(false);
+    expect(result.summary.blendedCpiUsd).toBeNull();
+    expect(result.observedScoutPinterestInstalls?.total).toBe(
+      (before.observedScoutPinterestInstalls?.total ?? 0) + 1,
+    );
+  });
   it("counts mixed-case Pinterest traffic without campaign mappings and excludes other sources", async () => {
     const { r } = requireRepo();
     await r.seedSites([

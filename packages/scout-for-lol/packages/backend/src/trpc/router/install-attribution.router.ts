@@ -23,6 +23,7 @@ import { hasAdministrator } from "#src/lib/discord-rest.ts";
 import { fetchUserGuildsForRequest } from "#src/trpc/discord-upstream.ts";
 import {
   completeInstallAttribution,
+  InstallTouchSchema,
   type CompleteInstallAttributionResult,
 } from "#src/analytics/install-attribution.ts";
 
@@ -70,6 +71,7 @@ const CompleteInstallInputSchema = z.object({
   state: z.string().min(32).max(128),
   /** Absent when the user cancelled on Discord's authorize screen. */
   guildId: DiscordGuildIdSchema.optional(),
+  touch: InstallTouchSchema.optional(),
 });
 
 export const installAttributionRouter = router({
@@ -104,6 +106,7 @@ export const installAttributionRouter = router({
           state: input.state,
           guildId: input.guildId,
           discordId: discordId.data,
+          touch: input.touch,
         });
       },
     ),

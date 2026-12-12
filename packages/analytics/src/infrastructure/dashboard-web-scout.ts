@@ -257,6 +257,17 @@ export async function buildPaidAcquisitionTiles(
       ],
     },
     {
+      id: "scout_pinterest_install_events",
+      title: "Self-reported Scout Pinterest Install Events",
+      description:
+        "Unverified public-ingest events in production; coverage is incomplete. This is not a historical install total or campaign attribution.",
+      kind: "table",
+      columns: ["events"],
+      rows: [
+        { events: attribution.observedScoutPinterestInstalls?.total ?? null },
+      ],
+    },
+    {
       id: "daily_spend_and_installs",
       title: "Daily Outbound Clicks and Pinterest-tagged Sessions",
       description:
