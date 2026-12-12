@@ -19,7 +19,7 @@
   "anthropic_organization_spend_limits": {
     "monthly": {
       "period": "monthly",
-      "amount": "10000"
+      "amount": "20000"
     }
   },
   "anthropic_workspace_spend_limits": {
