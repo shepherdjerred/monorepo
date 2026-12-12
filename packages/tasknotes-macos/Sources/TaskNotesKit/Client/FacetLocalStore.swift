@@ -13,9 +13,10 @@ public final class FacetLocalStore {
     public var filters: [Filter] = []
     public var syncToken: String?
     public var outbox: [QueuedCommand] = []
+    public var parkedOutbox: [ParkedMutation] = []
     public var isSyncing: Bool = false
-    private var syncError: String?
-    private var persistenceError: String?
+    internal var syncError: String?
+    internal var persistenceError: String?
     public var lastError: String? {
         get { persistenceError ?? syncError }
         set {
@@ -25,17 +26,24 @@ public final class FacetLocalStore {
     }
     public var lastSyncedAt: Date?
     public var lastTempIdMapping: [String: String] = [:]
-    private var syncedIDs: [String: String] = [:]
+    public internal(set) var isPersistenceBlocked: Bool = false
+    public internal(set) var persistenceDegradedReason: String?
+    public internal(set) var quarantinedDatabasePath: String?
+    internal var syncedIDs: [String: String] = [:]
 
-    /// Resolves IDs held by a live window even after subsequent sync batches.
+    /// Resolves IDs held by a live window even after subsequent sync batches and restarts.
     public func resolvedID(_ id: String) -> String {
         syncedIDs[id] ?? id
     }
     public internal(set) var undoStack: [FacetUndoEntry] = []
 
-    @ObservationIgnored public let database: FacetSQLiteDatabase?
-    @ObservationIgnored private var persistenceRevision: UInt64 = 0
-    @ObservationIgnored private var pendingPersistenceTask: _Concurrency.Task<Void, any Error>?
+    @ObservationIgnored public internal(set) var database: FacetSQLiteDatabase?
+    @ObservationIgnored internal var lastPersistedSnapshot: FacetPersistedState?
+    @ObservationIgnored internal var persistenceRevision: UInt64 = 0
+    @ObservationIgnored internal var pendingPersistenceTask: _Concurrency.Task<Void, any Error>?
+    @ObservationIgnored internal var syncRequested: Bool = false
+    @ObservationIgnored internal var pendingSyncClient: FacetAPIClient?
+    @ObservationIgnored internal var activeSyncTask: _Concurrency.Task<Void, any Error>?
 
     public init(
         tasks: [Task] = [],
@@ -45,6 +53,7 @@ public final class FacetLocalStore {
         filters: [Filter] = [],
         syncToken: String? = nil,
         outbox: [QueuedCommand] = [],
+        parkedOutbox: [ParkedMutation] = [],
         database: FacetSQLiteDatabase? = nil
     ) {
         self.tasks = tasks
@@ -54,6 +63,7 @@ public final class FacetLocalStore {
         self.filters = filters
         self.syncToken = syncToken
         self.outbox = outbox
+        self.parkedOutbox = parkedOutbox
         self.database = database
     }
 
@@ -67,67 +77,6 @@ public final class FacetLocalStore {
 
     public var latestUndoEntry: FacetUndoEntry? {
         undoStack.last
-    }
-
-    // MARK: - Persistence Lifecycle
-
-    public func load() async throws {
-        guard let database else { return }
-        let persisted = try await database.loadState()
-        tasks = persisted.tasks
-        projects = persisted.projects
-        sections = persisted.sections
-        labels = persisted.labels
-        filters = persisted.filters
-        outbox = persisted.outbox
-        syncToken = persisted.syncToken
-    }
-
-    public func flushPersistence() async throws {
-        if let pending = pendingPersistenceTask {
-            _ = await pending.result
-        }
-        guard let database else { return }
-        persistenceRevision &+= 1
-        try await persist(currentPersistedState(), revision: persistenceRevision, to: database)
-    }
-
-    private func persist(
-        _ snapshot: FacetPersistedState, revision: UInt64, to database: FacetSQLiteDatabase
-    ) async throws {
-        do {
-            try await database.saveIfNewest(revision: revision, state: snapshot)
-            if revision == persistenceRevision { persistenceError = nil }
-        } catch {
-            if revision == persistenceRevision { persistenceError = error.localizedDescription }
-            throw error
-        }
-    }
-
-    internal func currentPersistedState() -> FacetPersistedState {
-        FacetPersistedState(
-            tasks: tasks,
-            projects: projects,
-            sections: sections,
-            labels: labels,
-            filters: filters,
-            outbox: outbox,
-            syncToken: syncToken
-        )
-    }
-
-    internal func schedulePersistence() {
-        guard let database else { return }
-        persistenceRevision &+= 1
-        let revision = persistenceRevision
-        let snapshot = currentPersistedState()
-        let previous = pendingPersistenceTask
-        pendingPersistenceTask = _Concurrency.Task { @MainActor in
-            if let previous {
-                _ = await previous.result
-            }
-            try await persist(snapshot, revision: revision, to: database)
-        }
     }
 
     // MARK: - Task Mutations
@@ -247,30 +196,6 @@ public final class FacetLocalStore {
         schedulePersistence()
     }
 
-    // MARK: - Internal Helpers
-
-    internal func pushUndo(_ entry: FacetUndoEntry) {
-        undoStack.append(entry)
-        if undoStack.count > 25 {
-            undoStack.removeFirst(undoStack.count - 25)
-        }
-    }
-
-    private func nextTaskOrder(projectId: String) -> Double {
-        let maxOrder =
-            tasks
-            .filter { !$0.is_deleted && $0.project_id == projectId }
-            .map(\.child_order)
-            .max() ?? 0
-        return maxOrder + 1
-    }
-
-    internal static func nowTimestamp() -> String {
-        ISO8601DateFormatter().string(from: Date())
-    }
-}
-
-extension FacetLocalStore {
     public func reorderTask(id: String, childOrder: Double) {
         let now = Self.nowTimestamp()
         if let index = tasks.firstIndex(where: { $0.id == id }) {
@@ -304,100 +229,25 @@ extension FacetLocalStore {
         schedulePersistence()
     }
 
-    // MARK: - Synchronization
+    // MARK: - Internal Helpers
 
-    public func sync(client: FacetAPIClient) async throws {
-        guard !isSyncing else { return }
-        isSyncing = true
-        syncError = nil
-        defer { isSyncing = false }
-
-        try await flushPersistence()
-        // Split file-bearing commands across requests so offline captures cannot exceed the
-        // HTTP body limit together. Each batch keeps FIFO order and its original receipt IDs.
-        var remaining = Set(outbox.map(\.uuid))
-        repeat {
-            let sentCommands = Self.commentBoundedBatch(
-                outbox.prefix { remaining.contains($0.uuid) })
-            remaining.subtract(sentCommands.map(\.uuid))
-            try await sendBatch(sentCommands, client: client)
-            if sentCommands.isEmpty || syncError != nil { break }
-        } while !remaining.isEmpty
+    internal func pushUndo(_ entry: FacetUndoEntry) {
+        undoStack.append(entry)
+        if undoStack.count > 25 {
+            undoStack.removeFirst(undoStack.count - 25)
+        }
     }
 
-    private func sendBatch(_ sentCommands: [QueuedCommand], client: FacetAPIClient) async throws {
-        let sentUUIDs = Set(sentCommands.map(\.uuid))
-
-        do {
-            let request = SyncRequest(
-                sync_token: syncToken,
-                resource_types: ["tasks", "projects", "sections", "labels", "filters"],
-                commands: sentCommands
-            )
-            let response = try await client.sync(request: request)
-            let failures = Self.extractCommandFailures(from: response.sync_status)
-            let resources: SyncResponse
-            if failures.isEmpty || response.full_sync {
-                resources = response
-            } else {
-                // A rejected command creates no delta. Fetch authoritative values before
-                // acknowledging the outbox so a failed refresh remains retryable.
-                resources = try await client.sync(
-                    request: SyncRequest(
-                        sync_token: nil, resource_types: request.resource_types, commands: []))
-                guard resources.full_sync else {
-                    throw FacetAPIError.decodingError(
-                        "Expected full workspace after rejected changes")
-                }
-            }
-            reconcileBatch(response, resources: resources, sentUUIDs: sentUUIDs)
-            if !failures.isEmpty {
-                syncError = failures.joined(separator: "; ")
-            }
-            syncToken = resources.sync_token
-            lastSyncedAt = Date()
-        } catch {
-            syncError = error.localizedDescription
-            throw error
-        }
-        try await flushPersistence()
+    private func nextTaskOrder(projectId: String) -> Double {
+        let maxOrder =
+            tasks
+            .filter { !$0.is_deleted && $0.project_id == projectId }
+            .map(\.child_order)
+            .max() ?? 0
+        return maxOrder + 1
     }
 
-    private func reconcileBatch(
-        _ response: SyncResponse, resources: SyncResponse, sentUUIDs: Set<String>
-    ) {
-        undoStack.removeAll { entry in
-            response.sync_status[entry.id].map { $0 != "ok" } == true
-        }
-        outbox.removeAll { queued in
-            guard sentUUIDs.contains(queued.uuid) else { return false }
-            if case .taskUpdate(let args) = queued.command, args.append_comment != nil {
-                // The queued upload is the user's durable copy until the server accepts it.
-                return response.sync_status[queued.uuid] == "ok"
-            }
-            return true
-        }
-        if !response.temp_id_mapping.isEmpty {
-            lastTempIdMapping = response.temp_id_mapping
-            syncedIDs.merge(response.temp_id_mapping) { _, serverID in serverID }
-            applyTempIdMapping(response.temp_id_mapping)
-        }
-        let restoredIDs = Set(
-            outbox.compactMap { entry -> String? in
-                guard case .taskUpdate(let update) = entry.command,
-                    update.restore_deleted == true
-                else { return nil }
-                return update.id
-            })
-        let restoring = tasks.filter { restoredIDs.contains($0.id) }
-        applySyncResponseResources(resources)
-        if !outbox.isEmpty {
-            let refreshed = Set(resources.tasks.map(\.id))
-            let retained = resources.full_sync ? [] : tasks.filter { !refreshed.contains($0.id) }
-            replayQueuedOutbox(outbox, retaining: retained)
-        }
-        for task in restoring where !tasks.contains(where: { $0.id == task.id }) {
-            tasks.append(task)
-        }
+    internal static func nowTimestamp() -> String {
+        ISO8601DateFormatter().string(from: Date())
     }
 }

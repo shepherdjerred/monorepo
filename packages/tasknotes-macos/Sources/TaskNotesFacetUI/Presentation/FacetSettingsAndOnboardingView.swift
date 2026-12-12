@@ -2,7 +2,7 @@ import Foundation
 public import SwiftUI
 import TaskNotesKit
 
-/// Facet Server Connection, Sensory Feedback, and Appearance settings shared across macOS and iOS.
+/// Facet Server Connection, Rejected Changes, Sensory Feedback, and Appearance settings.
 public struct FacetSettingsAndOnboardingView: View {
     private let store: FacetStore
     private let embeddedInTab: Bool
@@ -11,6 +11,7 @@ public struct FacetSettingsAndOnboardingView: View {
     @State private var urlInput: String
     @State private var tokenInput: String = ""
     @State private var statusFeedback: String?
+    @State private var confirmServerSwitch = false
 
     public init(store: FacetStore, embeddedInTab: Bool = false) {
         self.store = store
@@ -39,17 +40,10 @@ public struct FacetSettingsAndOnboardingView: View {
 
                 HStack(spacing: 10) {
                     Button(store.hasConfiguredToken ? "Save & Sync Now" : "Connect Server") {
-                        _Concurrency.Task {
-                            let ok = await store.saveConnection(
-                                urlString: urlInput,
-                                apiToken: tokenInput
-                            )
-                            if ok {
-                                tokenInput = ""
-                                statusFeedback = "Connected and synced."
-                            } else {
-                                statusFeedback = nil
-                            }
+                        if store.requiresServerSwitchConfirmation(for: urlInput) {
+                            confirmServerSwitch = true
+                        } else {
+                            submitConnection(discardUnsyncedChanges: false)
                         }
                     }
                     .buttonStyle(.borderedProminent)
@@ -61,7 +55,7 @@ public struct FacetSettingsAndOnboardingView: View {
                         Button("Sync Now") {
                             _Concurrency.Task { await store.syncNow() }
                         }
-                        .disabled(store.isSyncing)
+                        .disabled(store.isSyncing || store.isPersistenceDegraded)
                         .accessibilityIdentifier(AccessibilityIdentifier.settingsSyncNow)
 
                         Button("Disconnect", role: .destructive) {
@@ -72,6 +66,10 @@ public struct FacetSettingsAndOnboardingView: View {
                 }
 
                 connectionStatusRow
+            }
+
+            if !store.parkedMutations.isEmpty {
+                parkedMutationsSection
             }
 
             SwiftUI.Section("Sensory Feedback") {
@@ -111,7 +109,84 @@ public struct FacetSettingsAndOnboardingView: View {
                 }
             }
         }
+        .alert("Discard Unsynced Changes?", isPresented: $confirmServerSwitch) {
+            Button("Switch & Discard", role: .destructive) {
+                submitConnection(discardUnsyncedChanges: true)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            let unsynced = store.pendingOutboxCount + store.parkedMutations.count
+            Text(
+                "You have \(unsynced) unsynced local change(s). "
+                    + "Switching servers resets the local cache and permanently discards them."
+            )
+        }
         .accessibilityIdentifier(AccessibilityIdentifier.settings)
+    }
+
+    private func submitConnection(discardUnsyncedChanges: Bool) {
+        _Concurrency.Task {
+            let ok = await store.saveConnection(
+                urlString: urlInput,
+                apiToken: tokenInput,
+                discardUnsyncedChanges: discardUnsyncedChanges
+            )
+            if ok {
+                tokenInput = ""
+                statusFeedback = "Connected and synced."
+            } else {
+                statusFeedback = nil
+            }
+        }
+    }
+
+    private var parkedMutationsSection: some View {
+        SwiftUI.Section("Rejected Changes (\(store.parkedMutations.count))") {
+            ForEach(store.parkedMutations) { entry in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(
+                            entry.targetTitle.map { "\(entry.commandDescription): \($0)" }
+                                ?? entry.commandDescription
+                        )
+                        .font(.subheadline.weight(.medium))
+                        Spacer()
+                        Button("Retry") {
+                            _Concurrency.Task { await store.retryParkedMutation(id: entry.id) }
+                        }
+                        .controlSize(.small)
+                        .disabled(store.isSyncing)
+                        Button("Discard", role: .destructive) {
+                            store.discardParkedMutation(id: entry.id)
+                        }
+                        .controlSize(.small)
+                        .disabled(store.isSyncing)
+                    }
+                    Text(entry.rejectionReason)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                    if let dep = entry.dependsOnParkedTempID {
+                        Text("Depends on parked creation \(dep)")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+
+            if store.parkedMutations.count > 1 {
+                HStack(spacing: 12) {
+                    Button("Retry All") {
+                        _Concurrency.Task { await store.retryAllParkedMutations() }
+                    }
+                    .disabled(store.isSyncing)
+                    Button("Discard All", role: .destructive) {
+                        store.discardAllParkedMutations()
+                    }
+                    .disabled(store.isSyncing)
+                }
+            }
+        }
     }
 
     @ViewBuilder
@@ -136,10 +211,18 @@ public struct FacetSettingsAndOnboardingView: View {
 
             Text(
                 "Pending outbox commands: \(store.pendingOutboxCount)"
+                    + (store.parkedMutations.isEmpty
+                        ? "" : " · Parked: \(store.parkedMutations.count)")
                     + (store.syncToken.map { " · Cursor: \($0)" } ?? "")
             )
             .font(.caption2.monospacedDigit())
             .foregroundStyle(.secondary)
+
+            if let persistenceWarning = store.persistenceWarning {
+                Text(persistenceWarning)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
 
             if let errorText = store.effectiveError {
                 Text(errorText)

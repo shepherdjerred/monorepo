@@ -210,7 +210,7 @@ namespace TaskNotes.Windows.Host
         }
 
         /// <summary>Gets the stable task identifier.</summary>
-        public string Id { get; }
+        public string Id { get; init; }
 
         /// <summary>Gets the title.</summary>
         public string Title { get; }
@@ -330,6 +330,15 @@ namespace TaskNotes.Windows.Host
         /// <summary>Gets the due value.</summary>
         public string? Due { get; init; }
 
+        /// <summary>Optional explicit UTC due timestamp update (<c>""</c> clears time).</summary>
+        public string? DueDatetime { get; init; }
+
+        /// <summary>Optional explicit IANA due timezone update (<c>""</c> clears timezone).</summary>
+        public string? DueTimezone { get; init; }
+
+        /// <summary>Optional explicit natural-language due phrase update (<c>""</c> clears phrase).</summary>
+        public string? DueString { get; init; }
+
         /// <summary>Gets the scheduled value.</summary>
         public string? Scheduled { get; init; }
 
@@ -406,8 +415,8 @@ namespace TaskNotes.Windows.Host
         /// <summary>Gets the Windows symbol name.</summary>
         public string Symbol { get; init; } = "Filter";
 
-        /// <summary>Gets the semantic tint name.</summary>
-        public string Tint { get; init; } = "Accent";
+        /// <summary>Gets the canonical protocol color swatch name.</summary>
+        public string Tint { get; init; } = "charcoal";
 
         /// <summary>Gets whether the view is favorited.</summary>
         public bool IsFavorite { get; init; }

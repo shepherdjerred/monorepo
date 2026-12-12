@@ -74,6 +74,7 @@ targets:
           - fetch
         BGTaskSchedulerPermittedIdentifiers:
           - org.reactjs.native.example.TasksForObsidian.sync
+          - org.reactjs.native.example.TasksForObsidian.refresh
   TasksWidget:
     type: app-extension
     platform: iOS

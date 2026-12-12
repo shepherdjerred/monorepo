@@ -1,5 +1,5 @@
 import { $ } from "bun";
-import { outputPath } from "./ios-scripts-core.ts";
+import { outputPath } from "./ios-logs-core.ts";
 
 if (import.meta.main) {
   const output = outputPath(Bun.argv[2]);

@@ -7,21 +7,17 @@
     "ios": "bun run ios:native:generate && open ios/TasksForObsidian.xcodeproj",
     "start": "bun run ios",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run scripts",
-    "test:coverage": "bun --no-install --bun vitest --config ../../vitest.config.ts run --coverage.reporter=text --coverage.reporter=lcovonly --coverage.reportsDirectory=coverage --coverage scripts/clean-ios.test.ts scripts/ios-logs.test.ts --coverage.thresholds.lines=90 --coverage.thresholds.functions=90 --coverage.thresholds.statements=90",
+    "test:coverage": "bun --no-install --bun vitest --config ../../vitest.config.ts run --coverage.reporter=text --coverage.reporter=lcovonly --coverage.reportsDirectory=coverage --coverage scripts/ios-logs.test.ts --coverage.thresholds.lines=90 --coverage.thresholds.functions=90 --coverage.thresholds.statements=90",
     "lint": "oxlint-run .",
     "lint:fix": "oxlint-run . --fix",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit && PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit -p scripts/tsconfig.json",
     "check:ios-native-deps": "bun scripts/check-ios-native-deps.ts",
     "ios:native:generate": "ios/ci_scripts/mise-native.sh exec -- xcodegen generate --spec ios/project.yml --project ios",
     "ios:native:archive": "bun ../tasknotes-macos/scripts/store-release.ts --ios",
-    "clean:ios": "bun scripts/clean-ios.ts",
     "ios:logs": "bun scripts/ios-logs.ts",
     "lint:swift": "if [ -d /Applications/Xcode.app/Contents/Developer ]; then export DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\"; fi; swiftlint lint --strict --quiet --config ../tasknotes-macos/.swiftlint.yml ios/Facet ios/TasksForObsidian ios/TasksWidget ios/FacetUITests ios/FacetPresentationTests",
     "format:swift:check": "DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\" xcrun swift-format lint --strict --configuration ../tasknotes-macos/.swift-format --recursive ios/Facet ios/TasksForObsidian ios/TasksWidget ios/FacetUITests ios/FacetPresentationTests",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
-  },
-  "dependencies": {
-    "zod": "^4.4.3"
   },
   "devDependencies": {
     "tasknotes-macos": "workspace:*",

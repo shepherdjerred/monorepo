@@ -14,11 +14,8 @@ import {
 } from "#workspace/civil-day.ts";
 import { Icon } from "./icons.tsx";
 import { WorkspaceLink } from "./sidebar.tsx";
-import {
-  swatchColor,
-  type TaskGroup,
-  type WorkspaceView,
-} from "#workspace/workspace.ts";
+import { swatchColor } from "#workspace/swatches.ts";
+import { type TaskGroup, type WorkspaceView } from "#workspace/workspace.ts";
 
 export function QuickAdd(props: {
   onAdd: (title: string) => void;

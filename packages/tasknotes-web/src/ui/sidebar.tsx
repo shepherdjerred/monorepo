@@ -2,11 +2,11 @@ import type { Filter, Label, Project } from "@shepherdjerred/facet-protocol";
 import { useId, type CSSProperties, type ReactNode } from "react";
 import { FacetMark, Icon, type IconName } from "./icons.tsx";
 import type { WorkspaceData } from "#sync/sync.ts";
+import { swatchColor } from "#workspace/swatches.ts";
 import {
   activeLabels,
   activeProjects,
   projectDepth,
-  swatchColor,
   type Destination,
 } from "#workspace/workspace.ts";
 

@@ -14,7 +14,10 @@ import {
   LOCAL_WORKSPACE_KEY,
   type WorkspaceStorage,
 } from "./workspace-storage.ts";
-import { attachLocalEntries, reconcileBatch } from "./workspace-sync.ts";
+import {
+  attachLocalEntriesWithCleanup,
+  reconcileBatch,
+} from "./workspace-sync.ts";
 import {
   requestWorkspaceSync,
   type BrowserSessionStores,
@@ -69,6 +72,13 @@ export async function establishConnection(
     signal.throwIfAborted();
     const previous = loadSession(stores);
     saveSession(stores, session);
+    const attachState: {
+      attachedLocal: boolean;
+      droppedAttachmentCommentIds: string[];
+    } = {
+      attachedLocal: false,
+      droppedAttachmentCommentIds: [],
+    };
     try {
       const keys = attachLocal ? [key, LOCAL_WORKSPACE_KEY] : [key];
       await storage.update(keys, (records) => {
@@ -87,12 +97,26 @@ export async function establishConnection(
           records.set(key, connected);
           return;
         }
-        records.set(key, attachLocalEntries(local, connected));
+        attachState.attachedLocal = true;
+        const attached = attachLocalEntriesWithCleanup(local, connected);
+        attachState.droppedAttachmentCommentIds =
+          attached.droppedAttachmentCommentIds;
+        records.set(key, attached.record);
         records.delete(LOCAL_WORKSPACE_KEY);
       });
     } catch (error) {
       if (!signal.aborted) restoreSession(stores, previous);
       throw error;
+    }
+    if (attachState.attachedLocal) {
+      if (attachState.droppedAttachmentCommentIds.length > 0) {
+        await storage.deleteAttachments(
+          LOCAL_WORKSPACE_KEY,
+          attachState.droppedAttachmentCommentIds,
+        );
+      }
+      await storage.moveDrafts(LOCAL_WORKSPACE_KEY, key);
+      await storage.moveAttachments(LOCAL_WORKSPACE_KEY, key);
     }
   });
   return { key, session };
@@ -104,4 +128,62 @@ function restoreSession(
 ): void {
   if (prior === null) clearSession(stores);
   else saveSession(stores, prior);
+}
+
+export type RestoredSession =
+  | { kind: "ready"; key: string; session: VerifiedSession }
+  | { kind: "connect"; session: SavedSession }
+  | { kind: "local" }
+  | { kind: "setup" };
+
+export async function initializeLocalWorkspace(
+  storage: WorkspaceStorage,
+  stores: BrowserSessionStores,
+  localModeKey: string,
+  signal: AbortSignal,
+): Promise<void> {
+  await storage.update([LOCAL_WORKSPACE_KEY], (records) => {
+    signal.throwIfAborted();
+    if (!records.has(LOCAL_WORKSPACE_KEY)) {
+      records.set(LOCAL_WORKSPACE_KEY, createWorkspace(true));
+    }
+  });
+  signal.throwIfAborted();
+  clearSession(stores);
+  stores.local.setItem(localModeKey, "1");
+}
+
+export async function inspectSavedStartup(input: {
+  stores: BrowserSessionStores;
+  storage: WorkspaceStorage;
+  pageOrigin: string;
+  localModeKey: string;
+}): Promise<RestoredSession> {
+  const { stores, storage, pageOrigin, localModeKey } = input;
+  const saved = loadSession(stores);
+  if (saved !== null) {
+    const origin = connectionOrigin(saved.origin, pageOrigin);
+    if (saved.principal !== undefined) {
+      const key = connectedKey(origin, saved.principal.user_id, pageOrigin);
+      if (
+        (saved.logoutEpoch ?? "") !==
+        (stores.local.getItem(LOGOUT_KEY + key) ?? "")
+      ) {
+        clearSession(stores);
+        return { kind: "setup" };
+      }
+      const record = await storage.read(key);
+      if (record !== undefined) {
+        return {
+          kind: "ready",
+          key,
+          session: { ...saved, origin, principal: saved.principal },
+        };
+      }
+    }
+    return { kind: "connect", session: { ...saved, origin } };
+  }
+  return stores.local.getItem(localModeKey) === "1"
+    ? { kind: "local" }
+    : { kind: "setup" };
 }

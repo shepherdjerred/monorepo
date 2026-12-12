@@ -19,6 +19,23 @@ extension FacetLocalStore {
         }
     }
 
+    internal func applySectionUpdate(_ args: SectionUpdateArgs, now: String) {
+        if let index = sections.firstIndex(where: { $0.id == args.id }) {
+            let current = sections[index]
+            sections[index] = Section(
+                id: current.id,
+                project_id: current.project_id,
+                user_id: current.user_id,
+                name: args.name ?? current.name,
+                section_order: args.section_order ?? current.section_order,
+                is_archived: args.is_archived ?? current.is_archived,
+                is_deleted: current.is_deleted,
+                created_at: current.created_at,
+                updated_at: now
+            )
+        }
+    }
+
     internal func applyLabelUpdate(_ args: LabelUpdateArgs) {
         if let index = labels.firstIndex(where: { $0.id == args.id }) {
             let current = labels[index]

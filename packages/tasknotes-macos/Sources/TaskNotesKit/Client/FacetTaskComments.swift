@@ -21,17 +21,27 @@ public enum FacetCommentDate {
 }
 
 extension FacetLocalStore {
-    internal static func commentBoundedBatch(_ commands: ArraySlice<QueuedCommand>)
-        -> [QueuedCommand]
-    {
-        var bytes = 0
-        return Array(
-            commands.prefix { queued in
-                if case .taskUpdate(let args) = queued.command {
-                    bytes += args.append_comment?.attachment_base64?.utf8.count ?? 0
-                }
-                return bytes <= 24 * 1024 * 1024
-            })
+    internal static func commentBoundedBatch(
+        _ commands: ArraySlice<QueuedCommand>,
+        maxAttachmentBytes: Int = 24 * 1024 * 1024
+    ) -> [QueuedCommand] {
+        guard let first = commands.first else { return [] }
+        var batch: [QueuedCommand] = [first]
+        var bytes = attachmentByteCount(for: first)
+        for queued in commands.dropFirst() {
+            let nextBytes = attachmentByteCount(for: queued)
+            if bytes + nextBytes > maxAttachmentBytes {
+                break
+            }
+            bytes += nextBytes
+            batch.append(queued)
+        }
+        return batch
+    }
+
+    private static func attachmentByteCount(for queued: QueuedCommand) -> Int {
+        guard case .taskUpdate(let args) = queued.command else { return 0 }
+        return args.append_comment?.attachment_base64?.utf8.count ?? 0
     }
 }
 

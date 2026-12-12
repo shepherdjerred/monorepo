@@ -74,6 +74,17 @@ namespace TaskNotes.Windows.Tests
             return Reconfigure?.Invoke(serverUrl, token, cancellationToken) ?? Task.CompletedTask;
         }
 
+        public Task ReconfigureAsync(
+            string? serverUrl,
+            string? token,
+            bool allowDiscardPendingOutbox,
+            CancellationToken cancellationToken = default
+        )
+        {
+            _ = allowDiscardPendingOutbox;
+            return ReconfigureAsync(serverUrl, token, cancellationToken);
+        }
+
         public Task RefreshAsync(CancellationToken cancellationToken = default)
         {
             RefreshCount++;

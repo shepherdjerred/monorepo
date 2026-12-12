@@ -15,6 +15,15 @@ public sealed partial class FacetSyncStore
     /// <summary>Board column value representing tasks in a project with no assigned section.</summary>
     public const string NoSectionColumnValue = "no-section";
 
+    /// <summary>Default foreground incremental sync polling interval.</summary>
+    public static readonly TimeSpan DefaultPollInterval = TimeSpan.FromSeconds(45);
+
+    /// <summary>Default initial backoff delay after a transient sync failure.</summary>
+    public static readonly TimeSpan DefaultInitialBackoffDelay = TimeSpan.FromSeconds(2);
+
+    /// <summary>Default maximum backoff delay after repeated transient sync failures.</summary>
+    public static readonly TimeSpan DefaultMaxBackoffDelay = TimeSpan.FromSeconds(60);
+
     private static readonly WorkflowChoice[] DefaultStatusChoices =
     [
         new("open", "Open"),
@@ -43,25 +52,43 @@ public sealed partial class FacetSyncStore
     private readonly bool _autoSyncOnMutate;
     private readonly bool _ownsCache;
     private readonly bool _ownsClient;
-    private readonly SemaphoreSlim _operations = new(1, 1);
+    private readonly INetworkConnectivityMonitor? _networkMonitor;
+    private readonly bool _ownsNetworkMonitor;
+    private readonly TimeSpan _pollInterval;
+    private readonly TimeSpan _initialBackoffDelay;
+    private readonly TimeSpan _maxBackoffDelay;
+    private readonly SemaphoreSlim _localLock = new(1, 1);
+    private readonly SemaphoreSlim _syncLock = new(1, 1);
+    private readonly CancellationTokenSource _disposeCts = new();
+    private readonly CoalescingTaskPump _syncPump;
+    private readonly ITimer _pollTimer;
+    private readonly ITimer _backoffTimer;
     private readonly List<UndoBatchEntry> _undoStack = [];
     private readonly string _feedbackSessionId = Guid.NewGuid().ToString("N");
     private long _feedbackGeneration;
     private long _publicationSequence;
+    private long _syncGeneration;
+    private long _syncRequestedVersion;
+    private long _lastSyncStartedVersion;
+    private int _consecutiveTransientFailures;
+    private bool _isForegroundActive = true;
     private string? _serverUrl;
     private string? _token;
     private TaskNotesSyncState _syncState = TaskNotesSyncState.Unconfigured;
     private string? _userFacingError;
     private TaskListQuery _query = TaskListQuery.Today;
     private FacetCacheSnapshot _snapshot;
-    private bool _disposed;
+    private int _disposed;
 
     /// <summary>Initializes a directory-backed sync store opening <c>facet-sync.sqlite3</c>.</summary>
     public FacetSyncStore(
         string directory,
         HttpClient? httpClient = null,
         TimeProvider? timeProvider = null,
-        bool autoSyncOnMutate = true
+        bool autoSyncOnMutate = true,
+        INetworkConnectivityMonitor? networkMonitor = null,
+        TimeSpan? pollInterval = null,
+        bool ownsNetworkMonitor = false
     )
         : this(
             FacetSqliteCache.OpenDirectory(directory),
@@ -71,7 +98,10 @@ public sealed partial class FacetSyncStore
             timeProvider,
             autoSyncOnMutate,
             ownsCache: true,
-            ownsClient: true
+            ownsClient: true,
+            networkMonitor: networkMonitor,
+            pollInterval: pollInterval,
+            ownsNetworkMonitor: ownsNetworkMonitor
         ) { }
 
     /// <summary>Initializes a sync store over explicit SQLite cache and HTTP client instances.</summary>
@@ -81,7 +111,12 @@ public sealed partial class FacetSyncStore
         TimeProvider? timeProvider = null,
         bool autoSyncOnMutate = true,
         bool ownsCache = true,
-        bool ownsClient = true
+        bool ownsClient = true,
+        INetworkConnectivityMonitor? networkMonitor = null,
+        TimeSpan? pollInterval = null,
+        bool ownsNetworkMonitor = false,
+        TimeSpan? initialBackoffDelay = null,
+        TimeSpan? maxBackoffDelay = null
     )
     {
         ArgumentNullException.ThrowIfNull(cache);
@@ -92,6 +127,27 @@ public sealed partial class FacetSyncStore
         _autoSyncOnMutate = autoSyncOnMutate;
         _ownsCache = ownsCache;
         _ownsClient = ownsClient;
+        _networkMonitor = networkMonitor;
+        _ownsNetworkMonitor = ownsNetworkMonitor;
+        _pollInterval = pollInterval ?? DefaultPollInterval;
+        _initialBackoffDelay = initialBackoffDelay ?? DefaultInitialBackoffDelay;
+        _maxBackoffDelay = maxBackoffDelay ?? DefaultMaxBackoffDelay;
+        _syncPump = new CoalescingTaskPump(PumpSyncAsync);
+        _pollTimer = _time.CreateTimer(
+            static state => ((FacetSyncStore)state!).OnPollTimerTick(),
+            this,
+            Timeout.InfiniteTimeSpan,
+            Timeout.InfiniteTimeSpan
+        );
+        _backoffTimer = _time.CreateTimer(
+            static state => ((FacetSyncStore)state!).OnBackoffTimerTick(),
+            this,
+            Timeout.InfiniteTimeSpan,
+            Timeout.InfiniteTimeSpan
+        );
+        if (_networkMonitor is not null)
+            _networkMonitor.ConnectivityRestored += OnConnectivityRestored;
+
         _snapshot = _cache.ReadSnapshot();
         State = BuildState(_snapshot, TaskNotesSyncState.Unconfigured, null);
     }
@@ -111,11 +167,38 @@ public sealed partial class FacetSyncStore
     /// <inheritdoc />
     public string? SelectedProfileId => "default";
 
+    /// <summary>Computes bounded exponential backoff delay for transient sync failures.</summary>
+    public static TimeSpan ComputeBackoffDelay(
+        int consecutiveFailures,
+        TimeSpan? initialDelay = null,
+        TimeSpan? maxDelay = null
+    )
+    {
+        TimeSpan initial = initialDelay ?? DefaultInitialBackoffDelay;
+        TimeSpan max = maxDelay ?? DefaultMaxBackoffDelay;
+        int exponent = Math.Clamp(consecutiveFailures - 1, 0, 10);
+        double scaledMs = initial.TotalMilliseconds * Math.Pow(2, exponent);
+        double boundedMs = Math.Min(scaledMs, max.TotalMilliseconds);
+        return TimeSpan.FromMilliseconds(Math.Max(1, boundedMs));
+    }
+
+    /// <summary>Resolves an entity ID through persisted <c>temp_id_mapping</c> entries.</summary>
+    public string ResolveId(string id) => State.ResolveId(id);
+
+    /// <summary>Pauses or resumes periodic foreground incremental sync polling.</summary>
+    public void SetForegroundActive(bool active)
+    {
+        if (IsDisposed)
+            return;
+        _isForegroundActive = active;
+        UpdatePollingTimer();
+    }
+
     /// <summary>Checks whether an applied feedback event still belongs to this active store session.</summary>
     public bool OwnsFeedback(FacetAppliedFeedback feedback)
     {
         ArgumentNullException.ThrowIfNull(feedback);
-        return !_disposed
+        return !IsDisposed
             && feedback.EngineSessionId == _feedbackSessionId
             && feedback.LifecycleGeneration == Interlocked.Read(ref _feedbackGeneration)
             && feedback.Origin?.IsCurrent != false;
@@ -130,7 +213,7 @@ public sealed partial class FacetSyncStore
             && _undoStack[^1].ReceiptId == outcome.Owner.MutationId;
     }
 
-    /// <summary>Undoes the latest completion outcome when its receipt matches.</summary>
+    /// <summary>Undoes the latest outcome when its receipt matches.</summary>
     public Task UndoCurrentSavedAsync(
         string? expectedReceipt = null,
         CancellationToken cancellationToken = default
@@ -153,75 +236,118 @@ public sealed partial class FacetSyncStore
         string? serverUrl,
         string? token,
         CancellationToken cancellationToken = default
-    ) =>
-        RunSerializedAsync(
-            async () =>
-            {
-                string? normalizedUrl = NormalizeServerUrl(serverUrl);
-                _token = string.IsNullOrWhiteSpace(token) ? null : token.Trim();
-                _snapshot = _cache.ReadSnapshot();
+    ) => InitializeAsync(serverUrl, token, allowDiscardPendingOutbox: false, cancellationToken);
 
-                if (normalizedUrl is null)
+    /// <summary>Restores cached state and synchronizes the configured server, guarding unsynced outbox items on origin switches.</summary>
+    public async Task InitializeAsync(
+        string? serverUrl,
+        string? token,
+        bool allowDiscardPendingOutbox,
+        CancellationToken cancellationToken = default
+    )
+    {
+        bool shouldSync = false;
+        await RunLocalAsync(
+                () =>
                 {
-                    _serverUrl = null;
-                    PublishSnapshot(TaskNotesSyncState.Unconfigured, null);
-                    return;
-                }
+                    string? normalizedUrl = NormalizeServerUrl(serverUrl);
+                    string? normalizedToken = string.IsNullOrWhiteSpace(token)
+                        ? null
+                        : token.Trim();
+                    _snapshot = _cache.ReadSnapshot();
 
-                if (
-                    _snapshot.ServerUrl is string previousUrl
-                    && !string.Equals(
-                        previousUrl,
-                        normalizedUrl,
-                        StringComparison.OrdinalIgnoreCase
+                    if (normalizedUrl is null)
+                    {
+                        Interlocked.Increment(ref _syncGeneration);
+                        _serverUrl = null;
+                        _token = null;
+                        _consecutiveTransientFailures = 0;
+                        CancelBackoffTimer();
+                        UpdatePollingTimer();
+                        PublishSnapshot(TaskNotesSyncState.Unconfigured, null);
+                        return;
+                    }
+
+                    if (
+                        _snapshot.ServerUrl is string previousUrl
+                        && !string.Equals(
+                            previousUrl,
+                            normalizedUrl,
+                            StringComparison.OrdinalIgnoreCase
+                        )
                     )
-                )
-                {
-                    _undoStack.Clear();
-                    Interlocked.Increment(ref _feedbackGeneration);
-                    _snapshot = _cache.ResetForServer(normalizedUrl);
-                }
+                    {
+                        _snapshot = _cache.ResetForServer(normalizedUrl, allowDiscardPendingOutbox);
+                        _undoStack.Clear();
+                        Interlocked.Increment(ref _feedbackGeneration);
+                    }
 
-                _serverUrl = normalizedUrl;
-                PublishSnapshot(TaskNotesSyncState.Synchronizing, null);
-                await SynchronizeUnlockedAsync(cancellationToken).ConfigureAwait(false);
-            },
-            cancellationToken
-        );
+                    Interlocked.Increment(ref _syncGeneration);
+                    _serverUrl = normalizedUrl;
+                    _token = normalizedToken;
+                    _consecutiveTransientFailures = 0;
+                    CancelBackoffTimer();
+                    UpdatePollingTimer();
+                    PublishSnapshot(TaskNotesSyncState.Synchronizing, null);
+                    shouldSync = true;
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+
+        if (shouldSync)
+            await SynchronizeAsync(cancellationToken).ConfigureAwait(false);
+    }
 
     /// <inheritdoc />
     public Task ReconfigureAsync(
         string? serverUrl,
         string? token,
         CancellationToken cancellationToken = default
-    ) => InitializeAsync(serverUrl, token, cancellationToken);
+    ) => InitializeAsync(serverUrl, token, allowDiscardPendingOutbox: false, cancellationToken);
 
     /// <inheritdoc />
-    public Task RefreshAsync(CancellationToken cancellationToken = default) =>
-        RunSerializedAsync(
-            async () =>
-            {
-                _snapshot = _cache.ReadSnapshot();
-                if (_serverUrl is null)
+    public Task ReconfigureAsync(
+        string? serverUrl,
+        string? token,
+        bool allowDiscardPendingOutbox,
+        CancellationToken cancellationToken = default
+    ) => InitializeAsync(serverUrl, token, allowDiscardPendingOutbox, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task RefreshAsync(CancellationToken cancellationToken = default)
+    {
+        bool shouldSync = false;
+        await RunLocalAsync(
+                () =>
                 {
-                    PublishSnapshot(TaskNotesSyncState.Unconfigured, null);
-                    return;
-                }
-                PublishSnapshot(TaskNotesSyncState.Synchronizing, null);
-                await SynchronizeUnlockedAsync(cancellationToken).ConfigureAwait(false);
-            },
-            cancellationToken
-        );
+                    _snapshot = _cache.ReadSnapshot();
+                    if (_serverUrl is null)
+                    {
+                        PublishSnapshot(TaskNotesSyncState.Unconfigured, null);
+                        return;
+                    }
+                    _consecutiveTransientFailures = 0;
+                    CancelBackoffTimer();
+                    PublishSnapshot(TaskNotesSyncState.Synchronizing, null);
+                    shouldSync = true;
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+
+        if (shouldSync)
+            await SynchronizeAsync(cancellationToken).ConfigureAwait(false);
+    }
 
     /// <inheritdoc />
     public Task SetQueryAsync(TaskListQuery query, CancellationToken cancellationToken = default) =>
-        RunSerializedAsync(
+        RunLocalAsync(
             () =>
             {
                 ArgumentNullException.ThrowIfNull(query);
-                _query = query;
+                _query = RemapQuery(query, _snapshot.TempIdMapping);
                 PublishSnapshot(_syncState, _userFacingError);
-                return Task.CompletedTask;
             },
             cancellationToken
         );
@@ -242,89 +368,372 @@ public sealed partial class FacetSyncStore
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        if (_disposed)
+        if (Interlocked.Exchange(ref _disposed, 1) == 1)
             return;
-        await _operations.WaitAsync().ConfigureAwait(false);
+
+        Interlocked.Increment(ref _feedbackGeneration);
+        Interlocked.Increment(ref _syncGeneration);
+
+        _pollTimer.Dispose();
+        _backoffTimer.Dispose();
+
+        if (_networkMonitor is not null)
+        {
+            _networkMonitor.ConnectivityRestored -= OnConnectivityRestored;
+            if (_ownsNetworkMonitor)
+                _networkMonitor.Dispose();
+        }
+
+        await _disposeCts.CancelAsync().ConfigureAwait(false);
+        await _syncPump.DisposeAsync().ConfigureAwait(false);
+
+        await _syncLock.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (_disposed)
-                return;
-            _disposed = true;
-            Interlocked.Increment(ref _feedbackGeneration);
-            if (_ownsClient)
-                _apiClient.Dispose();
-            if (_ownsCache)
-                _cache.Dispose();
+            await _localLock.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (_ownsClient)
+                    _apiClient.Dispose();
+                if (_ownsCache)
+                    _cache.Dispose();
+            }
+            finally
+            {
+                _localLock.Release();
+            }
         }
         finally
         {
-            _operations.Release();
-            _operations.Dispose();
+            _syncLock.Release();
+        }
+
+        _disposeCts.Dispose();
+        _syncLock.Dispose();
+        _localLock.Dispose();
+    }
+
+    private bool IsDisposed => Volatile.Read(ref _disposed) == 1;
+
+    private async Task PumpSyncAsync()
+    {
+        if (IsDisposed)
+            return;
+        try
+        {
+            await SynchronizeAsync(_disposeCts.Token, skipIfAlreadySynced: true)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (_disposeCts.IsCancellationRequested)
+        {
+            // Expected during store disposal.
         }
     }
 
-    private async Task SynchronizeUnlockedAsync(CancellationToken cancellationToken)
+    private async Task SynchronizeAsync(
+        CancellationToken cancellationToken,
+        bool skipIfAlreadySynced = false
+    )
     {
-        if (_serverUrl is null)
+        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken,
+            _disposeCts.Token
+        );
+        CancellationToken token = linked.Token;
+
+        await _syncLock.WaitAsync(token).ConfigureAwait(false);
+        try
         {
-            PublishSnapshot(TaskNotesSyncState.Unconfigured, null);
-            return;
+            if (
+                skipIfAlreadySynced
+                && Volatile.Read(ref _lastSyncStartedVersion)
+                    >= Volatile.Read(ref _syncRequestedVersion)
+            )
+            {
+                return;
+            }
+            await RunSyncPassUnderSyncLockAsync(forceFullSync: false, token).ConfigureAwait(false);
+        }
+        finally
+        {
+            _syncLock.Release();
+        }
+    }
+
+    private async Task RunSyncPassUnderSyncLockAsync(
+        bool forceFullSync,
+        CancellationToken cancellationToken
+    )
+    {
+        string? serverUrl = null;
+        string? authToken = null;
+        long generation = 0;
+        string? syncToken = null;
+        IReadOnlyList<QueuedCommand> outbox = [];
+        HashSet<string> sentUuids = new(StringComparer.Ordinal);
+
+        await _localLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (IsDisposed)
+                return;
+            _snapshot = _cache.ReadSnapshot();
+            if (_serverUrl is null)
+            {
+                PublishSnapshot(TaskNotesSyncState.Unconfigured, null);
+                return;
+            }
+            serverUrl = _serverUrl;
+            authToken = _token;
+            generation = Volatile.Read(ref _syncGeneration);
+            Volatile.Write(ref _lastSyncStartedVersion, Volatile.Read(ref _syncRequestedVersion));
+            syncToken = forceFullSync ? null : _snapshot.SyncToken;
+            outbox = forceFullSync ? [] : _snapshot.Outbox;
+            sentUuids = outbox.Select(c => c.Uuid).ToHashSet(StringComparer.Ordinal);
+        }
+        finally
+        {
+            _localLock.Release();
         }
 
-        IReadOnlyList<QueuedCommand> outbox = _snapshot.Outbox;
-        HashSet<string> sentUuids = outbox.Select(c => c.Uuid).ToHashSet(StringComparer.Ordinal);
-        SyncRequest request = new(
-            SyncToken: _snapshot.SyncToken,
-            ResourceTypes: null,
-            Commands: outbox
-        );
+        SyncRequest request = new(SyncToken: syncToken, ResourceTypes: null, Commands: outbox);
+        bool needsRecovery = false;
 
         try
         {
             SyncResponse response = await _apiClient
-                .SyncAsync(_serverUrl, _token, request, cancellationToken)
+                .SyncAsync(serverUrl, authToken, request, cancellationToken)
                 .ConfigureAwait(false);
             DateTimeOffset syncedAt = _time.GetUtcNow();
-            _snapshot = _cache.ApplySyncResponse(response, sentUuids, syncedAt, _serverUrl);
-            if (response.TempIdMapping.Count > 0)
-                RemapUndoStack(response.TempIdMapping);
-            PublishSnapshot(TaskNotesSyncState.Connected, null);
+
+            await _localLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                if (IsDisposed || generation != Volatile.Read(ref _syncGeneration))
+                    return;
+
+                ApplySyncResponseOutcome outcome = _cache.ApplySyncResponseWithOutcome(
+                    response,
+                    sentUuids,
+                    syncedAt,
+                    serverUrl
+                );
+                _snapshot = outcome.Snapshot;
+                if (response.TempIdMapping.Count > 0)
+                {
+                    RemapUndoStack(response.TempIdMapping);
+                    _query = RemapQuery(_query, _snapshot.TempIdMapping);
+                }
+
+                _consecutiveTransientFailures = 0;
+                CancelBackoffTimer();
+                UpdatePollingTimer();
+                PublishSnapshot(TaskNotesSyncState.Connected, null);
+                needsRecovery =
+                    outcome.NewlyParkedCount > 0 && !response.FullSync && !forceFullSync;
+            }
+            finally
+            {
+                _localLock.Release();
+            }
         }
         catch (FacetAuthenticationException auth)
         {
-            PublishSnapshot(TaskNotesSyncState.AuthenticationFailure, auth.Message);
+            await ApplySyncFailureAsync(
+                    generation,
+                    TaskNotesSyncState.AuthenticationFailure,
+                    auth.Message,
+                    scheduleBackoff: false
+                )
+                .ConfigureAwait(false);
+            return;
         }
         catch (FacetNetworkException network)
         {
-            PublishSnapshot(TaskNotesSyncState.CachedOffline, network.Message);
+            await ApplySyncFailureAsync(
+                    generation,
+                    TaskNotesSyncState.CachedOffline,
+                    network.Message,
+                    scheduleBackoff: true
+                )
+                .ConfigureAwait(false);
+            return;
         }
         catch (FacetApiException api)
         {
-            PublishSnapshot(
-                TaskNotesSyncState.SynchronizationError,
-                $"{api.Message} (HTTP {api.StatusCode})"
-            );
-        }
-    }
-
-    private async Task SyncAfterLocalMutationUnlockedAsync(CancellationToken cancellationToken)
-    {
-        if (!_autoSyncOnMutate || _serverUrl is null)
-        {
-            TaskNotesSyncState offlineState = _serverUrl is null
-                ? TaskNotesSyncState.Unconfigured
-                : TaskNotesSyncState.CachedOffline;
-            PublishSnapshot(
-                _syncState == TaskNotesSyncState.Connected
-                    ? TaskNotesSyncState.Connected
-                    : offlineState,
-                _userFacingError
-            );
+            await ApplySyncFailureAsync(
+                    generation,
+                    TaskNotesSyncState.SynchronizationError,
+                    $"{api.Message} (HTTP {api.StatusCode})",
+                    scheduleBackoff: IsTransientStatusCode(api.StatusCode)
+                )
+                .ConfigureAwait(false);
             return;
         }
 
-        PublishSnapshot(_syncState, _userFacingError);
-        await SynchronizeUnlockedAsync(cancellationToken).ConfigureAwait(false);
+        if (needsRecovery)
+        {
+            await RunSyncPassUnderSyncLockAsync(forceFullSync: true, cancellationToken)
+                .ConfigureAwait(false);
+        }
+    }
+
+    private async Task ApplySyncFailureAsync(
+        long generation,
+        TaskNotesSyncState failureState,
+        string errorMessage,
+        bool scheduleBackoff
+    )
+    {
+        if (IsDisposed)
+            return;
+        await _localLock.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (IsDisposed || generation != Volatile.Read(ref _syncGeneration))
+                return;
+
+            PublishSnapshot(failureState, errorMessage);
+            if (scheduleBackoff)
+            {
+                _consecutiveTransientFailures++;
+                TimeSpan delay = ComputeBackoffDelay(
+                    _consecutiveTransientFailures,
+                    _initialBackoffDelay,
+                    _maxBackoffDelay
+                );
+                _ = _backoffTimer.Change(delay, Timeout.InfiniteTimeSpan);
+            }
+            else
+            {
+                _consecutiveTransientFailures = 0;
+                CancelBackoffTimer();
+                UpdatePollingTimer();
+            }
+        }
+        finally
+        {
+            _localLock.Release();
+        }
+    }
+
+    private static bool IsTransientStatusCode(ushort statusCode) =>
+        statusCode is >= 500 or 408 or 429;
+
+    private void CompleteLocalMutationUnlocked()
+    {
+        TaskNotesSyncState nextState =
+            _serverUrl is null ? TaskNotesSyncState.Unconfigured
+            : _syncState == TaskNotesSyncState.Connected ? TaskNotesSyncState.Connected
+            : _syncState == TaskNotesSyncState.AuthenticationFailure
+                ? TaskNotesSyncState.AuthenticationFailure
+            : TaskNotesSyncState.CachedOffline;
+        PublishSnapshot(nextState, _userFacingError);
+    }
+
+    private void SignalMutationSync()
+    {
+        if (IsDisposed || !_autoSyncOnMutate || _serverUrl is null)
+            return;
+        RequestPumpSync();
+    }
+
+    private void RequestPumpSync()
+    {
+        if (IsDisposed || _serverUrl is null)
+            return;
+        Interlocked.Increment(ref _syncRequestedVersion);
+        try
+        {
+            _syncPump.Request();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Store disposed concurrently with timer/event callback.
+        }
+    }
+
+    private void OnPollTimerTick()
+    {
+        if (
+            IsDisposed
+            || !_isForegroundActive
+            || _serverUrl is null
+            || _syncState == TaskNotesSyncState.AuthenticationFailure
+        )
+        {
+            return;
+        }
+        RequestPumpSync();
+    }
+
+    private void OnBackoffTimerTick()
+    {
+        if (
+            IsDisposed
+            || _serverUrl is null
+            || _syncState == TaskNotesSyncState.AuthenticationFailure
+        )
+        {
+            return;
+        }
+        RequestPumpSync();
+    }
+
+    private void OnConnectivityRestored(object? sender, EventArgs args)
+    {
+        _ = sender;
+        _ = args;
+        if (
+            IsDisposed
+            || _serverUrl is null
+            || _syncState == TaskNotesSyncState.AuthenticationFailure
+        )
+        {
+            return;
+        }
+        Interlocked.Exchange(ref _consecutiveTransientFailures, 0);
+        CancelBackoffTimer();
+        RequestPumpSync();
+    }
+
+    private void UpdatePollingTimer()
+    {
+        if (
+            IsDisposed
+            || !_isForegroundActive
+            || _serverUrl is null
+            || _syncState == TaskNotesSyncState.AuthenticationFailure
+            || _pollInterval <= TimeSpan.Zero
+            || _pollInterval == Timeout.InfiniteTimeSpan
+        )
+        {
+            _ = _pollTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            return;
+        }
+        _ = _pollTimer.Change(_pollInterval, _pollInterval);
+    }
+
+    private void CancelBackoffTimer()
+    {
+        if (!IsDisposed)
+            _ = _backoffTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+    }
+
+    private static TaskListQuery RemapQuery(
+        TaskListQuery query,
+        IReadOnlyDictionary<string, string> mapping
+    )
+    {
+        if (string.IsNullOrWhiteSpace(query.Scope) || mapping.Count == 0)
+            return query;
+        string resolved = FacetSqliteCache.ResolveEntityId(query.Scope, mapping);
+        return string.Equals(resolved, query.Scope, StringComparison.Ordinal)
+            ? query
+            : query with
+            {
+                Scope = resolved,
+            };
     }
 
     private void PublishSnapshot(TaskNotesSyncState syncState, string? error)
@@ -358,7 +767,10 @@ public sealed partial class FacetSyncStore
 
         List<ProtocolTask> sortedProtocolTasks = snapshot.Tasks.Where(t => !t.IsDeleted).ToList();
         sortedProtocolTasks.Sort(FacetWorkspaceViews.CompareTasks);
-        TaskListQuery activeQuery = ResolveSavedViewPresentation(snapshot, _query);
+        TaskListQuery activeQuery = ResolveSavedViewPresentation(
+            snapshot,
+            RemapQuery(_query, snapshot.TempIdMapping)
+        );
 
         List<TaskItem> allTasks = sortedProtocolTasks
             .Select(task =>
@@ -464,6 +876,7 @@ public sealed partial class FacetSyncStore
             SavedViews = savedViews,
             CanUndoCompletion = _undoStack.Count > 0,
             CompletionUndoDepth = _undoStack.Count,
+            TempIdMapping = snapshot.TempIdMapping,
         };
     }
 
@@ -570,11 +983,15 @@ public sealed partial class FacetSyncStore
         Project? scopedProject = null;
         if (query.Kind == TaskListKind.Project && !string.IsNullOrWhiteSpace(query.Scope))
         {
+            string resolvedScope = FacetSqliteCache.ResolveEntityId(
+                query.Scope,
+                snapshot.TempIdMapping
+            );
             scopedProject = snapshot.Projects.FirstOrDefault(p =>
                 !inactiveProjects.Contains(p.Id)
                 && (
-                    string.Equals(p.Name, query.Scope, StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(p.Id, query.Scope, StringComparison.Ordinal)
+                    string.Equals(p.Name, resolvedScope, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(p.Id, resolvedScope, StringComparison.Ordinal)
                 )
             );
         }
@@ -681,8 +1098,12 @@ public sealed partial class FacetSyncStore
 
         if (query.Kind == TaskListKind.SavedView && !string.IsNullOrWhiteSpace(query.Scope))
         {
+            string resolvedScope = FacetSqliteCache.ResolveEntityId(
+                query.Scope,
+                snapshot.TempIdMapping
+            );
             Filter? filter = snapshot.Filters.FirstOrDefault(f =>
-                !f.IsDeleted && f.Id == query.Scope
+                !f.IsDeleted && f.Id == resolvedScope
             );
             if (filter is null)
             {
@@ -781,11 +1202,15 @@ public sealed partial class FacetSyncStore
             {
                 if (string.IsNullOrWhiteSpace(query.Scope))
                     return [];
+                string resolvedScope = FacetSqliteCache.ResolveEntityId(
+                    query.Scope,
+                    snapshot.TempIdMapping
+                );
                 Project? project = snapshot.Projects.FirstOrDefault(p =>
                     !inactiveProjects.Contains(p.Id)
                     && (
-                        string.Equals(p.Id, query.Scope, StringComparison.Ordinal)
-                        || string.Equals(p.Name, query.Scope, StringComparison.OrdinalIgnoreCase)
+                        string.Equals(p.Id, resolvedScope, StringComparison.Ordinal)
+                        || string.Equals(p.Name, resolvedScope, StringComparison.OrdinalIgnoreCase)
                     )
                 );
                 if (project is null)
@@ -803,11 +1228,15 @@ public sealed partial class FacetSyncStore
             {
                 if (string.IsNullOrWhiteSpace(query.Scope))
                     return [];
+                string resolvedScope = FacetSqliteCache.ResolveEntityId(
+                    query.Scope,
+                    snapshot.TempIdMapping
+                );
                 Label? label = snapshot.Labels.FirstOrDefault(l =>
                     !l.IsDeleted
                     && (
-                        string.Equals(l.Id, query.Scope, StringComparison.Ordinal)
-                        || string.Equals(l.Name, query.Scope, StringComparison.OrdinalIgnoreCase)
+                        string.Equals(l.Id, resolvedScope, StringComparison.Ordinal)
+                        || string.Equals(l.Name, resolvedScope, StringComparison.OrdinalIgnoreCase)
                     )
                 );
                 if (label is null)
@@ -1047,6 +1476,14 @@ public sealed partial class FacetSyncStore
                 case SyncCommand.TaskDelete { Args.Id: var id }:
                     ids.Add(id);
                     break;
+                case SyncCommand.TaskMove { Args.Tasks: var moved }:
+                    foreach (TaskMoveEntry entry in moved)
+                        ids.Add(entry.Id);
+                    break;
+                case SyncCommand.TaskReschedule { Args.Tasks: var rescheduled }:
+                    foreach (TaskScheduleEntry entry in rescheduled)
+                        ids.Add(entry.Id);
+                    break;
             }
         }
         return ids;
@@ -1075,36 +1512,33 @@ public sealed partial class FacetSyncStore
     private static string? ExtractDatePrefix(string? value) =>
         !string.IsNullOrWhiteSpace(value) && value.Length >= 10 ? value[..10] : null;
 
-    private async Task RunSerializedAsync(Func<Task> operation, CancellationToken cancellationToken)
+    private async Task RunLocalAsync(Action operation, CancellationToken cancellationToken)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        await _operations.WaitAsync(cancellationToken).ConfigureAwait(false);
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        await _localLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            await operation().ConfigureAwait(false);
+            ObjectDisposedException.ThrowIf(IsDisposed, this);
+            operation();
         }
         finally
         {
-            _operations.Release();
+            _localLock.Release();
         }
     }
 
-    private async Task<T> RunSerializedAsync<T>(
-        Func<Task<T>> operation,
-        CancellationToken cancellationToken
-    )
+    private async Task<T> RunLocalAsync<T>(Func<T> operation, CancellationToken cancellationToken)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        await _operations.WaitAsync(cancellationToken).ConfigureAwait(false);
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        await _localLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            return await operation().ConfigureAwait(false);
+            ObjectDisposedException.ThrowIf(IsDisposed, this);
+            return operation();
         }
         finally
         {
-            _operations.Release();
+            _localLock.Release();
         }
     }
 }

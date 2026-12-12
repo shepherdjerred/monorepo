@@ -42,7 +42,8 @@ extension FacetStore {
                 }
             #endif
 
-            if hasConfiguredToken && (!isIsolatedLaunch || serverURLString != "http://127.0.0.1:1")
+            if !isPersistenceDegraded && hasConfiguredToken
+                && (!isIsolatedLaunch || serverURLString != "http://127.0.0.1:1")
             {
                 await syncNow()
             }
@@ -51,9 +52,30 @@ extension FacetStore {
         await task.value
     }
 
+    /// Quarantines a corrupted database file, opens a clean SQLite database, and resyncs.
+    public func recoverFromCorruptedDatabase() async {
+        guard canRecoverCorruptedDatabase else { return }
+        if let existing = localStore.database {
+            await existing.close()
+        }
+        do {
+            let dbURL = try FacetSQLiteDatabase.defaultDatabaseURL(folderName: databaseFolderName)
+            _ = try FacetSQLiteDatabase.moveDatabaseAside(at: dbURL)
+            let freshDB = try FacetSQLiteDatabase(fileURL: dbURL)
+            localStore.attachRecoveredDatabase(freshDB)
+            errorBanner = nil
+            bumpRevision()
+            if hasConfiguredToken {
+                await syncNow()
+            }
+        } catch {
+            errorBanner = error.localizedDescription
+        }
+    }
+
     public func runBackgroundSync() async -> Bool {
         await start()
-        guard let client = makeAPIClient() else { return false }
+        guard !isPersistenceDegraded, let client = makeAPIClient() else { return false }
         do {
             try await localStore.sync(client: client)
             resolveProjectPreferences()
@@ -64,26 +86,88 @@ extension FacetStore {
         return localStore.lastError == nil
     }
 
-    public func flushBeforeClose() async -> Bool {
-        do {
-            try await localStore.flushPersistence()
-        } catch {
-            errorBanner = error.localizedDescription
-        }
-        if !localStore.outbox.isEmpty, let client = makeAPIClient() {
+    public func flushBeforeClose(timeout: Duration = .milliseconds(2_500)) async -> Bool {
+        if !isPersistenceDegraded {
             do {
-                try await localStore.sync(client: client)
-                resolveProjectPreferences()
+                try await localStore.flushPersistence()
             } catch {
-                // Retain offline outbox in SQLite so closing never hangs.
+                errorBanner = error.localizedDescription
             }
         }
-        do {
-            try await localStore.flushPersistence()
-        } catch {
-            errorBanner = error.localizedDescription
+        if !isPersistenceDegraded, !localStore.outbox.isEmpty,
+            let closeClient = makeCloseSyncClient(timeout: timeout)
+        {
+            let syncTask = _Concurrency.Task { @MainActor in
+                do {
+                    try await localStore.sync(client: closeClient)
+                    resolveProjectPreferences()
+                } catch {
+                    // Retain offline outbox in SQLite so closing never hangs.
+                }
+            }
+            await Self.waitForCloseSync(syncTask, timeout: timeout) {
+                closeClient.session.invalidateAndCancel()
+                syncTask.cancel()
+            }
+            closeClient.session.finishTasksAndInvalidate()
+        }
+        if !isPersistenceDegraded {
+            do {
+                try await localStore.flushPersistence()
+            } catch {
+                errorBanner = error.localizedDescription
+            }
         }
         return true
+    }
+
+    private func makeCloseSyncClient(timeout: Duration) -> FacetAPIClient? {
+        guard let base = makeAPIClient() else { return nil }
+        let seconds = max(
+            0.1,
+            Double(timeout.components.seconds)
+                + Double(timeout.components.attoseconds) / 1_000_000_000_000_000_000.0
+        )
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = seconds
+        config.timeoutIntervalForResource = seconds
+        config.waitsForConnectivity = false
+        config.protocolClasses = urlSession.configuration.protocolClasses
+        let closeSession = URLSession(configuration: config)
+        return FacetAPIClient(
+            baseURL: base.baseURL,
+            authToken: base.authToken,
+            session: closeSession
+        )
+    }
+
+    private static func waitForCloseSync(
+        _ work: _Concurrency.Task<Void, Never>,
+        timeout: Duration,
+        onTimeout: @escaping @MainActor () -> Void
+    ) async {
+        await withCheckedContinuation { continuation in
+            var resumed = false
+            let resumeOnce: @MainActor () -> Void = {
+                guard !resumed else { return }
+                resumed = true
+                continuation.resume()
+            }
+            let timer = _Concurrency.Task { @MainActor in
+                do {
+                    try await _Concurrency.Task.sleep(for: timeout)
+                    onTimeout()
+                    resumeOnce()
+                } catch {
+                    // Cancelled because work completed before timeout.
+                }
+            }
+            _Concurrency.Task { @MainActor in
+                await work.value
+                timer.cancel()
+                resumeOnce()
+            }
+        }
     }
 
     // MARK: - Undo Toast & Sensory Cues
@@ -169,13 +253,23 @@ extension FacetStore {
             guard !drained.isEmpty else { return }
             let defaultProject = inboxProject?.id ?? ""
             for item in drained {
+                let captureZone = TimeZone(identifier: item.timezone) ?? calendar.timeZone
+                let captureInstant =
+                    ViewerCalendar.parseISO8601(item.at)
+                    ?? ViewerCalendar.date(fromCivil: item.today, timeZone: captureZone)
+                    ?? calendar.instant
+                let captureCalendar = ViewerCalendar(
+                    today: item.today,
+                    timeZone: captureZone,
+                    instant: captureInstant
+                )
                 let parsed = FacetQuickCaptureParser.parse(
                     item.title,
                     projects: activeProjects,
                     sections: activeSections,
                     labels: activeLabels,
                     defaultProjectId: defaultProject,
-                    calendar: calendar
+                    calendar: captureCalendar
                 )
                 if !parsed.isEmpty {
                     _ = localStore.addTask(

@@ -2,12 +2,12 @@ import { Priority } from "@shepherdjerred/facet-protocol";
 import { describe, expect, test } from "vitest";
 import { label, project, section, task, workspace } from "./fixtures.ts";
 import { workspaceView } from "./workspace-view.ts";
+import { swatchColor } from "./swatches.ts";
 import {
   completedTasks,
   inboxTasks,
   projectGroups,
   sortTasks,
-  swatchColor,
   todayGroups,
   upcomingGroups,
 } from "./workspace.ts";

@@ -379,9 +379,10 @@ namespace TaskNotes.Windows.Presentation
                     IsDirty = false;
                 return true;
             }
+            string resolvedId = _store.State.ResolveId(original.Id);
             TaskEditInput input = new()
             {
-                Id = original.Id,
+                Id = resolvedId,
                 ProfileId = original.ProfileId,
                 ExpectedRevision = original.ExpectedRevision,
                 OccurrenceDate = original.OccurrenceDate,
@@ -418,8 +419,9 @@ namespace TaskNotes.Windows.Presentation
                     await _store.UpdateTaskAsync(input, cancellationToken);
                     if (_disposed || owner != _ownerGeneration)
                         return true;
+                    string postSaveId = _store.State.ResolveId(resolvedId);
                     TaskItem? saved = _store.State.AllTasks.SingleOrDefault(task =>
-                        task.Id == original.Id && task.ProfileId == original.ProfileId
+                        task.Id == postSaveId && task.ProfileId == original.ProfileId
                     );
                     if (saved is not null)
                         AcceptSaved(original, saved, field, submittedBuffers);
@@ -505,12 +507,14 @@ namespace TaskNotes.Windows.Presentation
                 || _store.State.FacetPendingActions.Any(action => action.Id == id)
             )
                 return;
+            string resolvedId = _store.State.ResolveId(original.Id);
             var current = _store.State.AllTasks.SingleOrDefault(task =>
-                task.Id == original.Id && task.ProfileId == original.ProfileId
+                task.Id == resolvedId && task.ProfileId == original.ProfileId
             );
             if (current is null)
                 return;
             _retainedEdits.Remove((original.ProfileId, original.Id));
+            _retainedEdits.Remove((original.ProfileId, resolvedId));
             // Exact recovery has removed the journal envelope. Rebase against its fresh
             // projection while preserving genuinely dirty buffers, never resubmitting old bytes.
             AcceptSaved(original, current, null, Buffers(), acknowledged: false);
@@ -521,7 +525,7 @@ namespace TaskNotes.Windows.Presentation
         {
             string taskId = TaskId
                 ?? throw new InvalidOperationException("Load a task before deleting it.");
-            return _store.DeleteTaskAsync(taskId, cancellationToken);
+            return _store.DeleteTaskAsync(_store.State.ResolveId(taskId), cancellationToken);
         }
 
         /// <summary>Restores the original values without persisting.</summary>
@@ -529,8 +533,9 @@ namespace TaskNotes.Windows.Presentation
         {
             var original = _original
                 ?? throw new InvalidOperationException("Load a task before discarding edits.");
+            string resolvedId = _store.State.ResolveId(original.Id);
             var current = _store.State.AllTasks.SingleOrDefault(task =>
-                task.Id == original.Id && task.ProfileId == original.ProfileId
+                task.Id == resolvedId && task.ProfileId == original.ProfileId
             );
             Load(current ?? original);
         }
@@ -624,6 +629,25 @@ namespace TaskNotes.Windows.Presentation
         {
             if (_disposed)
                 return;
+            if (_original is not null)
+            {
+                string resolvedId = _store.State.ResolveId(_original.Id);
+                if (!string.Equals(resolvedId, _original.Id, StringComparison.Ordinal))
+                {
+                    if (
+                        _retainedEdits.Remove(
+                            (_original.ProfileId, _original.Id),
+                            out string? retained
+                        )
+                    )
+                    {
+                        _retainedEdits[(_original.ProfileId, resolvedId)] = retained;
+                    }
+                    _original = _original with { Id = resolvedId };
+                    OnPropertyChanged(nameof(TaskId));
+                    OnPropertyChanged(nameof(GenerationSource));
+                }
+            }
             ReconcileResolvedRecovery();
             OnPropertyChanged(nameof(StatusChoices));
             OnPropertyChanged(nameof(PriorityChoices));
