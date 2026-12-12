@@ -16,12 +16,27 @@ COPY encryption.patch /tmp/encryption.patch
 COPY stream.go stream_test.go restore_reader.go restore_reader_test.go pkg/clouduploader/
 COPY age_stream.go age_stream_test.go object_store.go object_store_test.go pkg/clouduploader/
 COPY transfer_result.go transfer_result_test.go pkg/zfs/plugin/
+COPY report_stream.go report_stream_test.go pkg/zfs/plugin/
+COPY error_reporting.go error_reporting_test.go pkg/errorreporting/
+COPY report_object.go pkg/clouduploader/
+COPY report_snapshot.go report_snapshot_test.go velero-blockstore-openebs/
+RUN sed -i 's/return \&zfssnap.BlockStore{Log: logger}, nil/return \&reportedSnapshotter{\&zfssnap.BlockStore{Log: logger}}, nil/' velero-blockstore-openebs/main.go
+RUN sed -i '/^import (/a\	er "github.com/openebs/velero-plugin/pkg/errorreporting"' velero-blockstore-openebs/main.go \
+  && sed -i '/^func main() {/a\	defer er.Flush()' velero-blockstore-openebs/main.go \
+  && sed -i '/defer er.Flush()/a\	defer er.RecoverPanic("process.panic")' velero-blockstore-openebs/main.go \
+  && grep -q 'defer er.Flush()' velero-blockstore-openebs/main.go \
+  && grep -q 'defer er.RecoverPanic("process.panic")' velero-blockstore-openebs/main.go
 RUN git apply /tmp/stream.patch && git apply --unidiff-zero /tmp/restore.patch \
   && git apply --unidiff-zero /tmp/encryption.patch
+RUN sed -i '/func (p \*Plugin) doUpload(/a\	defer reportStreamPanic()' pkg/zfs/plugin/backup.go \
+  && sed -i '/func (p \*Plugin) doDownload(/a\	defer reportStreamPanic()' pkg/zfs/plugin/restore.go \
+  && grep -q 'defer reportStreamPanic()' pkg/zfs/plugin/backup.go \
+  && grep -q 'defer reportStreamPanic()' pkg/zfs/plugin/restore.go \
+  && grep -q 'reportedSnapshotter{&zfssnap.BlockStore{Log: logger}}' velero-blockstore-openebs/main.go
 # Client-side encryption of streams and backup metadata (age v1.3.2).
 RUN --mount=type=cache,target=/go/pkg/mod go get filippo.io/age@v1.3.2 golang.org/x/term@v0.45.0
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
-  go test ./pkg/clouduploader ./pkg/zfs/plugin \
+  go test ./pkg/clouduploader ./pkg/zfs/plugin ./pkg/errorreporting ./velero-blockstore-openebs \
   && CGO_ENABLED=0 go build -o /out/velero-blockstore-openebs ./velero-blockstore-openebs
 COPY copy-plugin.go /tmp/copy-plugin.go
 RUN CGO_ENABLED=0 go build -o /out/copy-plugin /tmp/copy-plugin.go

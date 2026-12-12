@@ -26,7 +26,7 @@ type AgeObjectStore struct {
 
 // NewAgeObjectStore is the plugin initializer.
 func NewAgeObjectStore(log logrus.FieldLogger) (interface{}, error) {
-	return &AgeObjectStore{Log: log}, nil
+	return &reportedObjectStore{AgeObjectStore: &AgeObjectStore{Log: log}}, nil
 }
 
 // Init opens the location's S3 bucket with the snapshot locations' keys
