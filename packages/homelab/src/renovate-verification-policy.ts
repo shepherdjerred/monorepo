@@ -26,11 +26,15 @@ export const RENOVATE_VERIFICATION_VOLUMES = {
   workspace: "workspace",
   git: "git",
   cache: "cache",
+  tmp: "tmp",
 } as const;
+// Offline verification copies the acquired cache into its writable workspace
+// before installing dependencies and running repository checks there.
 export const RENOVATE_VERIFICATION_VOLUME_SIZES = {
-  workspace: "8Gi",
+  workspace: "16Gi",
   git: "2Gi",
-  cache: "4Gi",
+  cache: "8Gi",
+  tmp: "128Mi",
 } as const;
 export const RENOVATE_VERIFICATION_MOUNTS = {
   fetch: [
@@ -44,6 +48,8 @@ export const RENOVATE_VERIFICATION_MOUNTS = {
     { name: "workspace", mountPath: "/workspace" },
     { name: "git", mountPath: "/workspace/monorepo/.git", readOnly: true },
     { name: "cache", mountPath: "/acquired-cache", readOnly: true },
+    // Bun's --bun shim is created directly under /tmp, outside TMPDIR.
+    { name: "tmp", mountPath: "/tmp" },
   ],
 } as const;
 // Guaranteed Pods keep their declared requests through Pod admission, so the
@@ -58,8 +64,8 @@ export const RENOVATE_VERIFICATION_RESOURCES = {
     limits: { cpu: "50m", memory: "32Mi" },
   },
   verify: {
-    requests: { cpu: "2", memory: "4Gi" },
-    limits: { cpu: "2", memory: "4Gi" },
+    requests: { cpu: "4", memory: "8Gi" },
+    limits: { cpu: "4", memory: "8Gi" },
   },
 } as const;
 

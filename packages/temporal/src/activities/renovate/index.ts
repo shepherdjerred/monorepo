@@ -1,4 +1,4 @@
-import { Context } from "@temporalio/activity";
+import { ApplicationFailure, Context } from "@temporalio/activity";
 import { RENOVATE_MAX_SCAN_AGE_MS } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { safeHeartbeat } from "#activities/agent/agent-task-runtime.ts";
 import { createStructuredLogger } from "#observability/logging.ts";
@@ -78,7 +78,9 @@ export const renovateAutomationActivities = {
       ),
     );
   },
-  async loadRenovateProposalCanary(): Promise<RenovateBundleInput | undefined> {
+  async loadRenovateProposalCanary(
+    candidateId?: string,
+  ): Promise<RenovateBundleInput | undefined> {
     const store = createRenovateStore();
     const now = Date.now();
     const [snapshot, dispatch] = await Promise.all([
@@ -91,11 +93,22 @@ export const renovateAutomationActivities = {
     ) {
       return undefined;
     }
-    // The proposal worker checks tools and pins on current main before it
-    // limits the model offer. Keep every ranked candidate for those checks.
+    const eligible = candidatesForDispatch(snapshot, dispatch, now);
+    const candidates =
+      candidateId === undefined
+        ? eligible
+        : eligible.filter(({ id }) => id === candidateId);
+    if (candidateId !== undefined && candidates.length === 0) {
+      throw ApplicationFailure.nonRetryable(
+        "The requested candidate is unavailable for Renovate proposal verification.",
+        "RenovateCanaryCandidateUnavailable",
+      );
+    }
+    // The proposal worker checks tools and pins on current main before
+    // limiting the model offer.
     return await boundedProposalInput(
       {
-        candidates: candidatesForDispatch(snapshot, dispatch, now),
+        candidates,
         rankedBaseSha: snapshot.baseSha,
       },
       () => readOptionalBundleEnrichment(snapshot, log),

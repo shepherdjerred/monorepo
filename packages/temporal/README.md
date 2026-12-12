@@ -2182,18 +2182,22 @@ Updates needing manually coordinated assets, checksums, or companion changes
 remain visible as reminders and are excluded from automated bundles. This
 includes XenForo, Storm plugins, the migration regex oracle, Glitter Boys,
 and the explicitly identified toolchain and renderer dependencies.
-Needed, aged updates estimated at XS, S, or M qualify. The repo worker checks
-admission, and the isolated Codex worker groups compatible candidates and prepares
-the upgrade. A credentialless Job verifies the exact pins, changed paths,
-lockfiles, and affected checks. Before publishing, the repo worker checks
-admission again, applies the verified patch to a fresh checkout, and checks the
-resulting commit against the verification receipt.
+Needed, aged updates estimated at XS, S, or M qualify. Repository-root
+`package.json` targets stay visible for manual upgrades because they select
+monorepo-wide checks. The repo worker checks admission, and the isolated Codex
+worker groups compatible candidates and prepares the upgrade. A credentialless
+Job verifies the exact pins, changed paths, lockfiles, and affected checks.
+Before publishing, the repo worker checks admission again, applies the verified
+patch to a fresh checkout, and checks the resulting commit against the
+verification receipt.
 Each GitHub write is journaled in `renovate-ranking/v1/dispatch.json`. The next
 bundle can proceed after the exact head has a Woodpecker receipt. Open work
 reserves its changed paths and lockfiles until it merges or closes. A native or
 operator check the worker cannot complete is shown as a blocker in Hub.
-Python verification downloads locked wheels before running builds and tests
-offline. A dependency that requires an uncached source build stays blocked.
+The verifier image supplies the pinned Prisma schema engine for offline client
+generation. Python verification downloads locked wheels before running builds
+and tests offline. A dependency that requires an uncached source build stays
+blocked.
 .NET verification requires the SDK and a populated NuGet cache so MSBuild
 runs offline.
 
@@ -2203,10 +2207,11 @@ verify a release-note summary against its linked evidence. Unpause ranking and
 enrichment after those Hub checks. To verify the isolated Codex worker can
 prepare a proposal, start `runRenovateProposalCanary` on `monorepo-workflows`.
 It reads the current ranked queue and returns the proposed pins, base, paths,
-and patch digest. Pass `{"verify":true}` to run the same proposal through the
-native verifier and collect its exact patch and command receipt. The verifier
-prepares the checkout and dependency cache before sealing network egress for
-the build and test phase. Start
+and patch digest. Pass `{"verify":true}` to run the proposal through the
+native verifier and get a receipt tied to that patch and its checks. To check one
+eligible update, include its `candidateId` from the latest Hub ranking. The
+canary does not publish. The verifier prepares the checkout and dependency cache
+before sealing network egress for the build and test phase. Start
 `runRenovateBundleDispatch` on `monorepo-workflows` with
 `{"preview":true}` to validate a bundle without publishing it. Check that
 `temporal-renovate-publishing-enabled` resolves to `true` in the production

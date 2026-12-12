@@ -196,9 +196,12 @@ function combineAttempts(
 }
 
 export async function runRenovateProposalCanary(
-  options: { verify?: boolean } = {},
+  options: { verify?: boolean; candidateId?: string } = {},
 ) {
-  const input = await loadRenovateProposalCanary();
+  const input =
+    options.candidateId === undefined
+      ? await loadRenovateProposalCanary()
+      : await loadRenovateProposalCanary(options.candidateId);
   if (input === undefined) return { outcome: "no-fresh-ranking" as const };
   const proposal = await proposeRenovateBundle(
     options.verify === true ? { ...input, includePatch: true } : input,
