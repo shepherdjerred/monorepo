@@ -13,6 +13,7 @@ import com.shepherdjerred.thestorm.messages.adapter.paper.Announcer;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ClientVersions;
 import com.shepherdjerred.thestorm.messages.adapter.paper.CommandBlocklistListener;
 import com.shepherdjerred.thestorm.messages.adapter.paper.DeathMessageListener;
+import com.shepherdjerred.thestorm.messages.adapter.paper.GamesMenu;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ListCommand;
 import com.shepherdjerred.thestorm.messages.adapter.paper.MiniText;
 import com.shepherdjerred.thestorm.messages.adapter.paper.MotdCommand;
@@ -83,8 +84,14 @@ public final class MessagesModule implements StormModule {
             .map(line -> HouseStyle.info("The Storm", line))
             .toList();
     var hostPresence = context.services().find(HostPresence.class).orElseGet(HostPresence::new);
+    var discovery = new com.shepherdjerred.thestorm.core.status.GameDiscovery();
+    context
+        .services()
+        .provide(com.shepherdjerred.thestorm.core.status.GameDiscovery.class, discovery);
+    var gamesMenu = new GamesMenu(context.plugin(), discovery, context.scheduler());
     register(
         context,
+        gamesMenu,
         new PublicQueryListener(
             PublicQueryContract.load().queryIdentity(),
             context.plugin().getServer().getOnlinePlayers(),
@@ -177,6 +184,7 @@ public final class MessagesModule implements StormModule {
             LifecycleEvents.COMMANDS,
             event -> {
               var registrar = context.commands(event.registrar());
+              gamesMenu.register(registrar);
               toggles.register(registrar);
               motdCommand.register(registrar);
               listCommand.register(registrar);

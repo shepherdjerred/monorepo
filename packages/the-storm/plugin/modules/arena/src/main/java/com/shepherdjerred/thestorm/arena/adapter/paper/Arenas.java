@@ -113,6 +113,10 @@ public final class Arenas implements ArenaPresence {
     ready = true;
   }
 
+  boolean isReady() {
+    return ready && !startupFailed;
+  }
+
   void startupFailed() {
     startupFailed = true;
   }
