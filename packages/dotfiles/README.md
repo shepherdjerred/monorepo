@@ -81,6 +81,24 @@ macOS/Linux (`.chezmoitemplates/modify-{json,toml}.py.tmpl`) and Windows
 (`../dotfiles-windows/.chezmoitemplates/modify-{json,toml}.ps1.tmpl`). Runtime
 keys (`model`, `effortLevel`, `trustedWorkspaces`, caches) remain untouched.
 
+### Coding-agent status lines
+
+New CLI sessions pick up the footer settings after a dotfiles update.
+The values come from the active session, so changes made with `/model` or
+`/effort` appear as the provider updates its footer.
+
+- Claude Code, Antigravity CLI, and Grok Build share a footer formatter. It
+  displays the reported model, effort, and context used, and shows estimated
+  USD cost once the provider reports a positive estimate. Grok measures cost
+  from the start of the current process, including when resuming a session.
+- Cursor Agent uses the Grok formatter when its executable is the unified
+  Grok binary. The standalone Windows Cursor CLI uses its native footer,
+  including the approval indicators it supplies.
+- The Codex footer shows model, reasoning effort, and context used. Estimated
+  thread cost appears when Enterprise billing data is available.
+- Kimi Code uses its native model, thinking effort, and context indicators.
+- The Muse Code HUD enables model, effort, cost, and context.
+
 ## New worktree dialog
 
 The Herdr `my-worktree` mod's New dialog takes the agent's first message

@@ -83,7 +83,7 @@ theme = "catppuccin-latte"
 vim_mode_default = true
 screen_reader_detection_done = true
 resume_cwd = "session"
-status_line = ["session-id", "model-with-reasoning", "current-dir"]
+status_line = ["model-with-reasoning", "estimated-thread-cost", "context-used", "current-dir", "session-id"]
 
 [tui.model_availability_nux]
 "gpt-5.5" = 4

@@ -1,3 +1,5 @@
 {{- $prefs := include (joinPath (dir .chezmoi.sourceDir) "dotfiles" "agent-policy" "agent-preferences.json") | fromJson -}}
 {{- $mergedSet := mergeOverwrite (deepCopy $prefs.claude.json.set) $prefs.claude.json.windowsSet -}}
+{{- $script := printf "%s/.local/share/agent-statusline.mjs" (replace "\\" "/" .chezmoi.homeDir) -}}
+{{- $_ := set $mergedSet.statusLine "command" (printf "bun %s claude" (quote $script)) -}}
 {{- template "modify-json.ps1.tmpl" (dict "set" $mergedSet "remove" $prefs.claude.json.remove) -}}

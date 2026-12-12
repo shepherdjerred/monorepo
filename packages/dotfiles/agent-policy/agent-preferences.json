@@ -20,7 +20,12 @@
         "toolPermission": "always-proceed",
         "enableTerminalSandbox": false,
         "allowNonWorkspaceAccess": true,
-        "showFeedbackSurvey": false
+        "showFeedbackSurvey": false,
+        "statusLine": {
+          "type": "command",
+          "enabled": true,
+          "stack_with_default": true
+        }
       },
       "remove": []
     }
@@ -31,6 +36,9 @@
         "editorMode": "vim",
         "tui": "fullscreen",
         "theme": "auto",
+        "statusLine": {
+          "type": "command"
+        },
         "autoMemoryEnabled": false,
         "feedbackDrafts": "off",
         "skipDangerousModePermissionPrompt": true,
@@ -95,7 +103,7 @@
         "tui": {
           "vim_mode_default": "true",
           "resume_cwd": "\"session\"",
-          "status_line": "[\"session-id\", \"model-with-reasoning\", \"current-dir\"]"
+          "status_line": "[\"model-with-reasoning\", \"estimated-thread-cost\", \"context-used\", \"current-dir\", \"session-id\"]"
         }
       },
       "remove": []
@@ -113,6 +121,9 @@
           "max_thoughts_width": "120",
           "compact_mode": "false",
           "permission_mode": "\"always-approve\""
+        },
+        "ui.status_line": {
+          "type": "\"command\""
         },
         "features": {
           "telemetry": "false",
@@ -157,6 +168,12 @@
         "tui": {
           "editor_mode": "vim",
           "terminal_background": "auto",
+          "hud": {
+            "model": true,
+            "effort": true,
+            "cost": true,
+            "context": true
+          },
           "feedback_enabled": false,
           "diagnostic_upload_enabled": false,
           "foreign_context_notice_shown": true
