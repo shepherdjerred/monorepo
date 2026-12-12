@@ -35,6 +35,7 @@ citizens = "2.0.44-b4269"
 coreprotect = "24.1"
 grim = "2.3.75-76b0fb4"
 log4j = "2.26.1"
+sentry = "8.68.0"
 security-jackson2 = "2.23.0"
 security-plexus-utils = "3.7.0"
 security-netty = "4.2.21.Final"
@@ -82,6 +83,7 @@ citizens = { module = "net.citizensnpcs:citizens-main", version.ref = "citizens"
 coreprotect = { module = "net.coreprotect:coreprotect", version.ref = "coreprotect" }
 worldedit-core = { module = "com.sk89q.worldedit:worldedit-core", version.ref = "worldedit" }
 log4j-core = { module = "org.apache.logging.log4j:log4j-core", version.ref = "log4j" }
+sentry = { module = "io.sentry:sentry", version.ref = "sentry" }
 security-jackson2-core = { module = "com.fasterxml.jackson.core:jackson-core", version.ref = "security-jackson2" }
 security-jackson2-databind = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "security-jackson2" }
 security-plexus-utils = { module = "org.codehaus.plexus:plexus-utils", version.ref = "security-plexus-utils" }

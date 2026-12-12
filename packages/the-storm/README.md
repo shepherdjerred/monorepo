@@ -4594,6 +4594,16 @@ the kit book: `RangedKitsTest` checks that
 Shots cover bow and crossbow arrows only; thrown tridents write no `J` row,
 though their hits are recorded.
 
+## Error reporting
+
+The tsmc deployment supplies `THESTORM_ERRORS_DSN` to the plugin. When set,
+The Storm reports uncaught server exceptions and owned error logs, including
+MCBridge failures, to the first-party Errors service with the plugin release
+and environment. Exception messages, request and user data, and breadcrumbs
+are removed before delivery. Reporting runs asynchronously and unavailable
+reporting must not stop gameplay; local sandboxes without a DSN retain their
+normal logs.
+
 ## Product metrics
 
 The plugin's `core.analytics.ProductAnalytics` port records human sessions,

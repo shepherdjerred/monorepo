@@ -8,7 +8,10 @@ import {
   tcp,
   udp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
-import { ANALYTICS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import {
+  ANALYTICS_INGEST_ENDPOINT,
+  ERRORS_INGEST_ENDPOINT,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { MOJANG_TEXTURES_CIDR } from "@shepherdjerred/homelab/cdk8s/src/misc/mojang-textures.ts";
 import { BRAIN_PORT } from "@shepherdjerred/homelab/cdk8s/src/resources/storm-brain/index.ts";
 import { STORM_STATS_INGEST_PORT } from "@shepherdjerred/homelab/cdk8s/src/resources/storm-stats/index.ts";
@@ -46,6 +49,7 @@ export const COREPROTECT_ADDRESSES = [
  * - Cluster DNS.
  * - Flags evaluation (`FLAGS_URL`), for gameplay and rollout flags.
  * - First-party analytics ingest (`POSTHOG_API_HOST`), for game session and activity events.
+ * - First-party Errors ingest, for The Storm's asynchronous error reporting.
  * - storm-stats ingest (`STORM_STATS_INGEST_URL`), for the stats outbox.
  * - storm-brain (`brainUrl` in the safety and agent configs).
  * - TCP 443 to public addresses: Mojang session and profile services, Xbox
@@ -73,6 +77,10 @@ export function createMinecraftTsmcEgress(chart: Chart): KubeNetworkPolicy {
         {
           to: [ANALYTICS_INGEST_ENDPOINT.peer()],
           ports: [ANALYTICS_INGEST_ENDPOINT.tcp()],
+        },
+        {
+          to: [ERRORS_INGEST_ENDPOINT.peer()],
+          ports: [ERRORS_INGEST_ENDPOINT.tcp()],
         },
         {
           to: [nsPeer("storm-stats")],
