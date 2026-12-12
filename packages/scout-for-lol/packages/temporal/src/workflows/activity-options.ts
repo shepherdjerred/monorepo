@@ -18,7 +18,7 @@ import {
   SCHEDULED_REPORT_START_TIMEOUT_MS,
   type ScoutStage,
 } from "#src/contracts.ts";
-import { scoutTaskQueues } from "#src/identifiers.ts";
+import { scoutReportTaskQueue, scoutTaskQueues } from "#src/identifiers.ts";
 import { renamedPipelineActivities } from "./generation-rename.ts";
 
 const NON_RETRYABLE_FAILURES = [
@@ -155,9 +155,11 @@ export const SCHEDULED_REPORT_ACTIVITY_OPTIONS = {
   retry: BACKGROUND_ACTIVITY_RETRY_POLICY,
 } satisfies QueueActivityOptions;
 
-export function scheduledReportActivities(stage: ScoutStage) {
+export function scheduledReportActivities(stage: ScoutStage, isolated = false) {
   return proxyActivities<Pick<ScoutTemporalActivities, "runReport">>({
-    taskQueue: scoutTaskQueues(stage).background,
+    taskQueue: isolated
+      ? scoutReportTaskQueue(stage)
+      : scoutTaskQueues(stage).background,
     ...SCHEDULED_REPORT_ACTIVITY_OPTIONS,
   });
 }

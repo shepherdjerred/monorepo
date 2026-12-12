@@ -1,4 +1,9 @@
-import { continueAsNew, setHandler, workflowInfo } from "@temporalio/workflow";
+import {
+  continueAsNew,
+  patched,
+  setHandler,
+  workflowInfo,
+} from "@temporalio/workflow";
 import {
   ScoutReportLakeInputSchema,
   ScoutReportRunInputSchema,
@@ -35,7 +40,10 @@ export async function scoutReportRunWorkflow(
   // shared two-hour background budget so its caller is not left waiting.
   const reportActivities =
     input.source === "schedule"
-      ? scheduledReportActivities(input.stage)
+      ? scheduledReportActivities(
+          input.stage,
+          patched("scout-scheduled-report-isolated-queue-v1"),
+        )
       : backgroundActivities(input.stage);
   await reportActivities.runReport({
     ...input,

@@ -104,6 +104,7 @@ function activityGroups(
   const background = {
     probeQueue,
     reconcileIngestion: () => backgroundWork,
+    runReport: () => Promise.resolve(),
   };
   return {
     gateway: { probeQueue },
@@ -177,6 +178,14 @@ function setUp(state: (taskQueue: string) => string | undefined) {
 }
 
 describe("queue canary against an occupied background slot", () => {
+  test("scheduled reports run while ingestion occupies the background slot", async () => {
+    const { matcher, work, occupying } = setUp(() => "RUNNING");
+    await expect(
+      matcher.dispatch("scout-prod-reports", "runReport", {}),
+    ).resolves.toBeUndefined();
+    work.resolve(undefined);
+    await occupying;
+  });
   test("the pre-patch route waits for the work slot and never proves background", async () => {
     const { matcher, work, occupying } = setUp(() => "RUNNING");
     const { settled, done } = runCanaryProbes(
@@ -310,6 +319,7 @@ describe("activity worker layout", () => {
         RESERVED_PROBE_SLOTS,
         "scout-beta-background",
       ],
+      ["scout-beta-reports", 1, undefined],
     ]);
     for (const plan of plans.filter(
       (candidate) => candidate.attestsTaskQueue !== undefined,

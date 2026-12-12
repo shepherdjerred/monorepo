@@ -236,6 +236,11 @@ export function scoutTaskQueues(stage: ScoutStage) {
   } as const;
 }
 
+/** Dedicated queue for scheduled report generation and delivery. */
+export function scoutReportTaskQueue(stage: ScoutStage): string {
+  return `scout-${stage}-reports`;
+}
+
 /**
  * The reserved probe queue beside each work queue, `scout-{stage}-{class}-probe`.
  *

@@ -10,6 +10,10 @@ The Scout for LoL backend service. One Bun image that runs:
 
 One image, but not necessarily one process: see [Runtime roles](#runtime-roles).
 
+Scheduled report Activities use a dedicated `scout-{stage}-reports` queue and
+worker slot, independent of serialized ingestion reconciliation. The legacy
+background queue retains report registration for open Workflow histories.
+
 Report-lake Activities pass Temporal cancellation into S3 reads, row writers,
 and DuckDB compaction. The rebuild also keeps its 30-minute deadline. Row
 buffers yield to the event loop so heartbeat and cancellation timers can run

@@ -22,7 +22,11 @@ import {
   type TemporalTendLeaseHandle,
   TemporalTendLeaseSchema,
 } from "@shepherdjerred/script-kit/temporal-tend-lease.ts";
-import { SCOUT_WORKFLOW_NAMES, scoutTaskQueues } from "#src/identifiers.ts";
+import {
+  SCOUT_WORKFLOW_NAMES,
+  scoutReportTaskQueue,
+  scoutTaskQueues,
+} from "#src/identifiers.ts";
 import { scoutPrematchDiscoveryInputCodec } from "#src/workflow-contracts.ts";
 import { workflowBundleFor } from "#src/workflows/testing/test-bundle.ts";
 
@@ -228,6 +232,16 @@ async function startWorkers(input: {
       connection: input.connection,
       namespace: "dev",
       taskQueue: queues.background,
+      activities: {
+        runReport: (activityInput: { reportId: string }) => {
+          input.reportRuns.push(activityInput.reportId);
+        },
+      },
+    }),
+    await Worker.create({
+      connection: input.connection,
+      namespace: "dev",
+      taskQueue: scoutReportTaskQueue("dev"),
       activities: {
         runReport: (activityInput: { reportId: string }) => {
           input.reportRuns.push(activityInput.reportId);

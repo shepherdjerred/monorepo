@@ -92,6 +92,7 @@ export {
   scoutReportScheduleId,
   scoutReportScheduleReconcilerWorkflowId,
   scoutTaskQueues,
+  scoutReportTaskQueue,
   scoutProbeTaskQueues,
   scoutQueueCanaryProbeRoutes,
   assertScoutQueueCanaryProbe,
