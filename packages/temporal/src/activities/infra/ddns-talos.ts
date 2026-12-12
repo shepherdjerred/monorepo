@@ -1,4 +1,3 @@
-import { isIP } from "node:net";
 import { z } from "zod/v4";
 import { splitJsonDocuments } from "#activities/ops/talos.ts";
 
@@ -19,6 +18,7 @@ const Route = z.object({
     type: z.string(),
   }),
 });
+const Ipv6Cidr = z.cidrv6();
 
 async function readTalos(resource: string): Promise<unknown[]> {
   const child = Bun.spawn(
@@ -55,24 +55,20 @@ export function selectNodeIpv6(
   const routes = routeDocs.map((d) => Route.parse(d).spec);
   if (!addresses.some((a) => a.linkName === "eno1"))
     throw new Error("Torvalds LAN interface missing from Talos inventory");
-  if (
-    addresses.some(
-      (a) =>
-        a.family === "inet6" &&
-        a.linkName === "eno1" &&
-        /tentative|dadfailed/i.test(a.flags),
-    )
-  ) {
+  const lanIpv6 = addresses.filter(
+    (a) => a.family === "inet6" && a.linkName === "eno1",
+  );
+  if (lanIpv6.some((a) => !Ipv6Cidr.safeParse(a.address).success)) {
+    throw new Error("Malformed IPv6 address in Torvalds LAN inventory");
+  }
+  if (lanIpv6.some((a) => /tentative|dadfailed/i.test(a.flags))) {
     throw new Error("Torvalds IPv6 address assignment is incomplete");
   }
-  const candidates = addresses
+  const candidates = lanIpv6
     .filter((a) => {
       const ip = a.address.split("/")[0] ?? "";
       const first = Number.parseInt(ip.split(":")[0] ?? "", 16);
       return (
-        a.family === "inet6" &&
-        a.linkName === "eno1" &&
-        isIP(ip) === 6 &&
         first >= 0x20_00 &&
         first <= 0x3f_ff &&
         !/^2001:db8:/i.test(ip) &&

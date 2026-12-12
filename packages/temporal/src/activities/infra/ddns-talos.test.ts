@@ -52,6 +52,9 @@ describe("Torvalds IPv6 observation", () => {
   test("fails closed for missing, ambiguous, or inconsistent inventory", () => {
     expect(() => selectNodeIpv6([], [noRoute])).toThrow();
     expect(() =>
+      selectNodeIpv6([ipv4, address("malformed")], [noRoute]),
+    ).toThrow("Malformed IPv6 address");
+    expect(() =>
       selectNodeIpv6([address("2606:4700::1/64", "tentative")], [defaultRoute]),
     ).toThrow();
     expect(() =>
