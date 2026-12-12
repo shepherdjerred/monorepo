@@ -99,7 +99,7 @@ test("routine apply is automatic, sensitive apply approves the exact public save
 
 test("the shared platform lock serializes separate state stacks and retains ambiguous ownership", async () => {
   const applies = [];
-  for (const stack of ["github", "posthog"]) {
+  for (const stack of ["github", "seaweedfs"]) {
     const plan = await requestTestPlan(
       fixture.delivery,
       fixture.sourceBuildId,

@@ -49,15 +49,15 @@ const KIND_HEADING: Record<(typeof KINDS)[number], string> = {
   platform: "Platform",
 };
 
-function computePostHogSummary(
+function computeAnalyticsSummary(
   service: Service,
   facets: OpsFacets | undefined,
 ): { readonly series7d: readonly number[]; readonly views24h: number } | null {
-  if (service.analyticsSites.length === 0 || facets?.posthog === undefined) {
+  if (service.analyticsSites.length === 0 || facets?.analytics === undefined) {
     return null;
   }
   const siteSet = new Set(service.analyticsSites);
-  const matched = facets.posthog.sites.filter(
+  const matched = facets.analytics.sites.filter(
     (site) => site.siteKey !== null && siteSet.has(site.siteKey),
   );
   if (matched.length === 0) {
@@ -144,7 +144,7 @@ function ServiceSummaryChips({
   readonly service: Service;
   readonly facets: OpsFacets | undefined;
 }): React.JSX.Element | null {
-  const analytics = computePostHogSummary(service, facets);
+  const analytics = computeAnalyticsSummary(service, facets);
   const pods = computeWorkloadPodSummary(service, facets);
   const bugsinkActive = computeBugsinkActiveCount(service, facets);
   const flags = computeFlagCount(service, facets);

@@ -122,9 +122,9 @@ export const FIXTURE_RENOVATE_RANKING: RenovateRankedQueue = {
         },
       }),
       candidate({
-        name: "PostHog SDK",
+        name: "Analytics SDK",
         target: {
-          packageName: "posthog-node",
+          packageName: "analytics-node",
           filePath: "packages/streambot/package.json",
           currentValue: "^5.0.0",
           targetValue: "^6.0.5",
@@ -154,7 +154,7 @@ export const FIXTURE_RENOVATE_RANKING: RenovateRankedQueue = {
       updatedAt: SCANNED_AT,
       prUrl: "https://github.com/shepherdjerred/monorepo/pull/5165",
     },
-    "PostHog SDK": {
+    "Analytics SDK": {
       status: "published",
       reason: "The JavaScript libraries bundle is awaiting review.",
       updatedAt: SCANNED_AT,

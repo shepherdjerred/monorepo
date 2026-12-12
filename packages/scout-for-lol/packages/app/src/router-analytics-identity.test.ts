@@ -6,7 +6,7 @@ import { RootLayout } from "#src/routes/root-layout.tsx";
 import { RequireSession } from "#src/routes/require-session.tsx";
 
 /**
- * `RootLayout` owns the PostHog identity sync, so any route that does not
+ * `RootLayout` owns the analytics identity sync, so any route that does not
  * render through it can never reset a stale identity. `/login` is the route
  * that matters: it is where a visitor with an expired cookie actually lands,
  * and it is deliberately mounted outside `RequireSession`. Wiring identity into

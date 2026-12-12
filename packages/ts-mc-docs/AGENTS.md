@@ -10,8 +10,8 @@ triage record and analytics wiring.
   diameters); recheck them when the docs change.
 - Live map links go to `livemap.ts-mc.net`.
 - Keep the `world_downloads.md` filename: it preserves the old MkDocs URL.
-- `public/posthog.js` must keep the managed snippet shape verified by
-  `scripts/checks/check-analytics-sites.ts`.
+- The head script `https://t.sjer.red/t.js` must keep the attributes
+  `scripts/checks/check-analytics-sites.ts` verifies.
 
 ```bash
 bun run build

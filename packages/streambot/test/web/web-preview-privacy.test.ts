@@ -11,7 +11,7 @@ afterEach(() => {
 
 /**
  * The local preview and the fixture must never hand the browser an analytics id or an error DSN,
- * so a development page cannot reach the production PostHog or Bugsink projects.
+ * so a development page cannot reach the production analytics or Bugsink projects.
  */
 test("the preview's /api/me carries no analytics id and no Bugsink DSN", async () => {
   disablePreviewUsageAnalytics();

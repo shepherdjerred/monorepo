@@ -7,6 +7,7 @@ const registryPath = `${root}/config/analytics-sites.json`;
 const RETIRED_POSTHOG_MARKERS = [
   "us.i.posthog.com",
   "us-assets.i.posthog.com",
+  "us.posthog.com",
   "j.sjer.red",
   "posthog-js",
   "posthog-node",

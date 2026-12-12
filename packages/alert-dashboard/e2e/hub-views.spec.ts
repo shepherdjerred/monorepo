@@ -138,7 +138,7 @@ test("/renovate ranks tracked updates and filters by effective effort and execut
   await expect(queue.getByRole("link", { name: "PR #5007" })).toBeVisible();
 });
 
-test("/product renders the 14-site PostHog table with sparklines, funnels, and charts", async ({
+test("/product renders the 14-site Analytics table with sparklines, funnels, and charts", async ({
   page,
 }) => {
   await page.setViewportSize(DESKTOP);

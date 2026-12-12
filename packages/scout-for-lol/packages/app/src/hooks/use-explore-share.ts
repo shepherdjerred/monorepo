@@ -98,7 +98,7 @@ export function useExploreShare(params: {
       try {
         const result = await shareMutation.mutateAsync({ conversationId });
         // The event deliberately carries nothing: the share token is the
-        // credential and must never reach PostHog.
+        // credential and must never reach analytics.
         track("explore_shared");
         const link = `${globalThis.location.origin}/app/explore/s/${result.shareToken}`;
         // Copy before any invalidation round trip: browsers tie clipboard

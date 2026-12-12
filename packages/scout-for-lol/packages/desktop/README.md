@@ -1338,7 +1338,7 @@ tag outside an allow-list are removed. Debug builds do not report.
 **Usage data** is a closed set of events, `app_started`, `device_paired`,
 `post_game_reported`, `update_applied` and `window_crashed`. Each carries only
 the app version and bounded enum properties (`platform`, and for
-`window_crashed` a `cause` and an `outcome`). The client never contacts PostHog:
+`window_crashed` a `cause` and an `outcome`). The client never contacts analytics:
 it posts each event to `POST /api/scout-client/v1/desktop/events` as the paired
 device, and the backend validates it strictly, rate-limits it per device, and
 forwards it under a one-way digest of the device owner's identity (never the

@@ -17,7 +17,6 @@ import { DockerhubTokensStack } from "#src/stacks/dockerhub-tokens.ts";
 import { GoogleStack } from "#src/stacks/google.ts";
 import { GithubStack } from "#src/stacks/github.ts";
 import { OpenaiStack } from "#src/stacks/openai.ts";
-import { PosthogStack } from "#src/stacks/posthog.ts";
 import { SeaweedfsStack } from "#src/stacks/seaweedfs.ts";
 import { TailscaleStack } from "#src/stacks/tailscale.ts";
 
@@ -42,7 +41,6 @@ export const SYNTHESIZED_STACKS = [
   "github",
   "google",
   "openai",
-  "posthog",
   "seaweedfs",
   "tailscale",
 ] as const;
@@ -66,7 +64,6 @@ const STACKS: Record<SynthesizedStack, new (scope: Construct) => HomelabStack> =
     github: GithubStack,
     google: GoogleStack,
     openai: OpenaiStack,
-    posthog: PosthogStack,
     seaweedfs: SeaweedfsStack,
     tailscale: TailscaleStack,
   };

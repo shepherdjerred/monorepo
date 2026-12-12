@@ -101,14 +101,14 @@ describe("ProductPage helpers", () => {
 
 describe("ProductPage", () => {
   it("renders KPIs, probe summary, 4 trend charts, funnels, 14-site sparkline table, and top pages/referrers", () => {
-    const posthog = FIXTURE_OPS_FACETS.posthog ?? null;
-    expect(posthog).not.toBeNull();
-    const enrichedPosthog =
-      posthog === null
+    const analytics = FIXTURE_OPS_FACETS.analytics ?? null;
+    expect(analytics).not.toBeNull();
+    const enrichedanalytics =
+      analytics === null
         ? null
         : {
-            ...posthog,
-            sites: posthog.sites.map((site, index) =>
+            ...analytics,
+            sites: analytics.sites.map((site, index) =>
               index === 0
                 ? { ...site, p75LcpMs: 3100 }
                 : index === 1
@@ -120,8 +120,8 @@ describe("ProductPage", () => {
     const html = renderWithQueryClient(<ProductPage />, (client) => {
       client.setQueryData(opsKeys.snapshot(), buildSnapshotResponse());
       client.setQueryData(
-        opsKeys.facet("posthog"),
-        facetEnvelope("posthog", enrichedPosthog),
+        opsKeys.facet("analytics"),
+        facetEnvelope("analytics", enrichedanalytics),
       );
     });
 
@@ -173,8 +173,8 @@ describe("ProductPage", () => {
     const html = renderWithQueryClient(<ProductPage />, (client) => {
       client.setQueryData(opsKeys.snapshot(), buildSnapshotResponse());
       client.setQueryData(
-        opsKeys.facet("posthog"),
-        facetEnvelope("posthog", null),
+        opsKeys.facet("analytics"),
+        facetEnvelope("analytics", null),
       );
     });
 
@@ -277,13 +277,13 @@ describe("renderProductServiceView (Flags, Bugsink, Golink, Scout)", () => {
     expect(html).toContain("! Overrides tailscale:grafana");
   });
 
-  it("renders Scout service view combining charts, PostHog prod/beta traffic, and Bugsink issues", () => {
+  it("renders Scout service view combining charts, Analytics prod/beta traffic, and Bugsink issues", () => {
     const view = renderProductServiceView("scout-for-lol", "7d");
     expect(view).not.toBeNull();
     const html = renderWithQueryClient(view ?? <div />, (client) => {
       client.setQueryData(
-        opsKeys.facet("posthog"),
-        facetEnvelope("posthog", FIXTURE_OPS_FACETS.posthog ?? null),
+        opsKeys.facet("analytics"),
+        facetEnvelope("analytics", FIXTURE_OPS_FACETS.analytics ?? null),
       );
       client.setQueryData(
         opsKeys.facet("bugsink"),

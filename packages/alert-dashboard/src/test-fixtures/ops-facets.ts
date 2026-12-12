@@ -1,7 +1,7 @@
 import {
   parseOpsFacets,
   type OpsFacets,
-  type PostHogSite,
+  type AnalyticsSite,
 } from "@shepherdjerred/ops-model/facets.ts";
 import { CLUSTER_FIXTURE_FACETS } from "./ops-facets-cluster.ts";
 import { PLATFORM_FIXTURE_FACETS } from "./ops-facets-platform.ts";
@@ -13,7 +13,7 @@ import {
 const GITHUB_REPO = "https://github.com/shepherdjerred/monorepo";
 const BUGSINK_BASE = "https://bugsink.sjer.red";
 
-const POSTHOG_SITE_TUPLES = [
+const ANALYTICS_SITE_TUPLES = [
   ["sjer-red", "sjer.red", 1840, 612, 3410, 1180, 48, 2, 1],
   ["scout-prod", "scout.sjer.red", 1420, 388, 1960, 1640, 92, 6, 4],
   ["ts-mc", "ts-mc.net", 960, 294, 1520, 1390, 64, 1, 2],
@@ -40,7 +40,7 @@ const POSTHOG_SITE_TUPLES = [
   ["landing-pages", "glitterboys.org", 68, 29, 140, 910, 31, 0, 0],
 ] as const;
 
-const posthogSites: PostHogSite[] = POSTHOG_SITE_TUPLES.map(
+const analyticsSites: AnalyticsSite[] = ANALYTICS_SITE_TUPLES.map(
   (
     [
       siteKey,
@@ -345,18 +345,18 @@ export const FIXTURE_OPS_FACETS: OpsFacets = parseOpsFacets({
       },
     },
   },
-  posthog: {
-    totalPageviews24h: posthogSites.reduce(
+  analytics: {
+    totalPageviews24h: analyticsSites.reduce(
       (sum, site) => sum + site.pageviews24h,
       0,
     ),
-    totalDau24h: posthogSites.reduce((sum, site) => sum + site.dau24h, 0),
-    totalWau7d: posthogSites.reduce((sum, site) => sum + site.wau7d, 0),
-    totalExceptions24h: posthogSites.reduce(
+    totalDau24h: analyticsSites.reduce((sum, site) => sum + site.dau24h, 0),
+    totalWau7d: analyticsSites.reduce((sum, site) => sum + site.wau7d, 0),
+    totalExceptions24h: analyticsSites.reduce(
       (sum, site) => sum + site.exceptions24h,
       0,
     ),
-    sites: posthogSites,
+    sites: analyticsSites,
     topPages: [
       { host: "sjer.red", path: "/blog/homelab-talos-zfs", pageviews24h: 640 },
       { host: "scout.sjer.red", path: "/leaderboard", pageviews24h: 520 },

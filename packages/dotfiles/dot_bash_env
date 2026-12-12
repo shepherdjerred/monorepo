@@ -29,7 +29,7 @@ if command -v mise &>/dev/null; then
 fi
 
 # Agent hosts route credentialed CLIs (talosctl, argocd, gcx, woodpecker-cli,
-# temporal, posthog-cli) through toolkit shims, which must precede mise shims
+# temporal) through toolkit shims, which must precede mise shims
 # and Homebrew; that directory exists only on agent hosts. The coding-agent
 # wrappers in ~/.local/share/agent-bin (see agent-exec there) go first on every
 # machine. Move both to the front on every source so later prepends cannot

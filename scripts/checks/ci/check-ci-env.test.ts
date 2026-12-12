@@ -198,7 +198,7 @@ describe("collectErrors", () => {
 
   test("validates explicit secretKeyRefs against their own declared item", () => {
     const explicitSecrets = new Map([
-      ["posthog-tofu-credentials", secretWith(["POSTHOG_API_KEY"])],
+      ["example-credentials", secretWith(["EXAMPLE_API_KEY"])],
     ]);
     const errors = collectErrors({
       steps: [
@@ -206,17 +206,17 @@ describe("collectErrors", () => {
           ...step,
           explicitSecretRefs: new Map([
             [
-              "POSTHOG_CLI_API_KEY",
+              "EXAMPLE_CLI_API_KEY",
               {
-                secretName: "posthog-tofu-credentials",
-                key: "POSTHOG_API_KEY",
+                secretName: "example-credentials",
+                key: "EXAMPLE_API_KEY",
               },
             ],
           ]),
         },
       ],
       explicitSecrets,
-      requiredFor: () => required({ POSTHOG_CLI_API_KEY: "tofu-stack.ts:80" }),
+      requiredFor: () => required({ EXAMPLE_CLI_API_KEY: "tofu-stack.ts:80" }),
     });
     expect(errors).toEqual([]);
   });
@@ -228,21 +228,21 @@ describe("collectErrors", () => {
           ...step,
           explicitSecretRefs: new Map([
             [
-              "POSTHOG_CLI_API_KEY",
+              "EXAMPLE_CLI_API_KEY",
               {
-                secretName: "posthog-tofu-credentials",
-                key: "POSTHOG_API_KEY",
+                secretName: "example-credentials",
+                key: "EXAMPLE_API_KEY",
               },
             ],
           ]),
         },
       ],
-      explicitSecrets: new Map([["posthog-tofu-credentials", secretWith([])]]),
-      requiredFor: () => required({ POSTHOG_CLI_API_KEY: "tofu-stack.ts:80" }),
+      explicitSecrets: new Map([["example-credentials", secretWith([])]]),
+      requiredFor: () => required({ EXAMPLE_CLI_API_KEY: "tofu-stack.ts:80" }),
     });
     expect(errors).toHaveLength(1);
-    expect(errors[0]).toContain("posthog-tofu-credentials");
-    expect(errors[0]).toContain("POSTHOG_API_KEY");
+    expect(errors[0]).toContain("example-credentials");
+    expect(errors[0]).toContain("EXAMPLE_API_KEY");
   });
 
   test("reports a blank explicit secretKeyRef field", () => {
@@ -252,10 +252,10 @@ describe("collectErrors", () => {
           ...step,
           explicitSecretRefs: new Map([
             [
-              "POSTHOG_CLI_API_KEY",
+              "EXAMPLE_CLI_API_KEY",
               {
-                secretName: "posthog-tofu-credentials",
-                key: "POSTHOG_API_KEY",
+                secretName: "example-credentials",
+                key: "EXAMPLE_API_KEY",
               },
             ],
           ]),
@@ -263,11 +263,11 @@ describe("collectErrors", () => {
       ],
       explicitSecrets: new Map([
         [
-          "posthog-tofu-credentials",
-          secretWith(["POSTHOG_API_KEY"], ["POSTHOG_API_KEY"]),
+          "example-credentials",
+          secretWith(["EXAMPLE_API_KEY"], ["EXAMPLE_API_KEY"]),
         ],
       ]),
-      requiredFor: () => required({ POSTHOG_CLI_API_KEY: "tofu-stack.ts:80" }),
+      requiredFor: () => required({ EXAMPLE_CLI_API_KEY: "tofu-stack.ts:80" }),
     });
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain("BLANK");

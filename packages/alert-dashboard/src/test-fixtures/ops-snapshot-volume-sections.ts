@@ -174,7 +174,7 @@ export function errorSignals(now: Temporal.Instant): SignalInput[] {
   );
 }
 
-/** One `site-traffic` signal per catalogued analytics site, as PostHog emits. */
+/** One `site-traffic` signal per catalogued analytics site, as Analytics emits. */
 export function productSignals(): SignalInput[] {
   const sites = services.services.flatMap((service) =>
     service.analyticsSites.map((site) => ({ site, service: service.id })),
@@ -182,8 +182,8 @@ export function productSignals(): SignalInput[] {
   return sites.map(({ site, service }, index) => {
     const pageviews = Math.max(0, 1840 - index * 173);
     return {
-      id: `posthog:site:${site}`,
-      source: "posthog",
+      id: `analytics:site:${site}`,
+      source: "analytics",
       section: "product",
       service,
       kind: "site-traffic",
@@ -193,7 +193,7 @@ export function productSignals(): SignalInput[] {
       attributes: { pageviews24h: pageviews },
       links: [
         {
-          kind: "posthog",
+          kind: "analytics",
           label: "Web analytics",
           url: analyticsSiteUrl(site),
         },

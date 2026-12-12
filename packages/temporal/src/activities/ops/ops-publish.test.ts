@@ -136,6 +136,42 @@ describe("buildOpsIngest", () => {
     ).toThrow(/report each source once; duplicated ai/);
   });
 
+  test("a legacy PostHog outcome satisfies the analytics source", () => {
+    const legacy: OpsCollectorOutcome = {
+      source: "posthog",
+      ok: false,
+      error: "analytics unavailable",
+    };
+    const ingest = buildOpsIngest({
+      outcomes: [
+        ...outcomes().filter((item) => item.source !== "analytics"),
+        legacy,
+      ],
+      now,
+      lastSuccess: new Map(),
+      secrets: [],
+    });
+    expect(
+      ingest.snapshot.sources.filter((item) => item.source === "analytics"),
+    ).toEqual([
+      {
+        source: "analytics",
+        ok: false,
+        observedAt: now.toISOString(),
+        durationMs: 0,
+        error: "analytics unavailable",
+      },
+    ]);
+    expect(() =>
+      buildOpsIngest({
+        outcomes: [...outcomes(), legacy],
+        now,
+        lastSuccess: new Map(),
+        secrets: [],
+      }),
+    ).toThrow(/duplicated analytics/);
+  });
+
   test("merges facets from successful source outcomes and extraFacets", () => {
     const all = outcomes({ tracker: "tracker unavailable" });
     const githubOutcome = all.find((outcome) => outcome.source === "github");

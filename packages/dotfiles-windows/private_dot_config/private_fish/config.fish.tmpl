@@ -17,7 +17,6 @@ set -gx BUGSINK_URL 'https://bugsink.sjer.red'
 set -gx HASS_BASE_URL 'https://homeassistant.sjer.red'
 set -gx LOKI_ADDR 'https://loki.tailnet-1a49.ts.net'
 set -gx PROMETHEUS_URL 'https://prometheus.tailnet-1a49.ts.net'
-set -gx POSTHOG_CLI_PROJECT_ID '549883'
 set -gx RIPGREP_CONFIG_PATH ~/.config/ripgrep/ripgreprc
 
 abbr vim nvim
@@ -34,7 +33,7 @@ abbr gs git-spice
 # (agent-exec on macOS): provider API keys and homelab tokens are removed, the
 # agent runs with approvals and sandboxing bypassed unless AGENT_SAFE=1, and it
 # never waits on an editor or pager. Usage: __agent_exec <name> [bypass...] -- [args...]
-set -g __agent_scrubbed {ANTHROPIC,OPENAI,CODEX,GEMINI,GOOGLE,XAI,GROK,MOONSHOT,KIMI,CURSOR,GRAFANA,POSTHOG_CLI}(string join "" _API _KEY) \
+set -g __agent_scrubbed {ANTHROPIC,OPENAI,CODEX,GEMINI,GOOGLE,XAI,GROK,MOONSHOT,KIMI,CURSOR,GRAFANA}(string join "" _API _KEY) \
   OP_SERVICE_ACCOUNT_TOKEN BUGSINK_TOKEN DISCORD_USER_TOKEN DISCORD_BOT_TOKEN \
   ARGOCD_AUTH_TOKEN WOODPECKER_TOKEN CF_API_TOKEN CLOUDFLARE_API_TOKEN
 

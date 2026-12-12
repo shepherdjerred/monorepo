@@ -171,9 +171,9 @@ A page view is the route pattern, such as `/album/:id`, never the path or the qu
 A chosen result is its kind, a rank bucket, and which button was pressed; a shown error is its code and where it appeared.
 The client's `telemetry/` module in the
 [browser client](https://github.com/shepherdjerred/monorepo/tree/main/packages/streambot/src/web/client)
-builds those payloads from closed vocabularies and rewrites every URL PostHog would record to its route pattern, and a unit test runs them against identifying fixture text.
+builds those payloads from closed vocabularies. Same-site URLs become route patterns and external URLs become their origin, and a unit test runs them against identifying fixture text.
 Nothing loads until the server hands the page its random analytics id, and nothing loads at all under Do Not Track or Global Privacy Control.
-Session replay masks every text node and every non-layout attribute, because the labels name the item; see [PostHog](/explanation/homelab/posthog/) for the shared privacy rules.
+Session replay masks every text node and every non-layout attribute, because the labels name the item; see [First-party analytics](/explanation/homelab/analytics/) for the shared privacy rules.
 
 Browser errors go to the same Bugsink project as the server, tagged with the last request reference, so one reference finds both the trace and the error.
 

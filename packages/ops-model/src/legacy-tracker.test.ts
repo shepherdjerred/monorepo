@@ -28,7 +28,7 @@ test("legacy stored source, links and metrics normalize to Tracker", () => {
   expect(() => SourceIdSchema.parse("unknown-source")).toThrow();
 });
 
-test("analytics-named writer payload remains consumable by the existing Hub", () => {
+test("analytics-named writer payload preserves the final analytics response", () => {
   const facet = {
     totalPageviews24h: 12,
     totalDau24h: 4,
@@ -102,17 +102,38 @@ test("analytics-named writer payload remains consumable by the existing Hub", ()
     ],
     facets: { analytics: facet },
   });
-  expect(result.snapshot.sources[0]?.source).toBe("posthog");
+  expect(result.snapshot.sources[0]?.source).toBe("analytics");
   const section = result.snapshot.sections[0];
-  expect(section?.sources).toEqual(["posthog"]);
+  expect(section?.sources).toEqual(["analytics"]);
   expect(section?.metrics[0]).toMatchObject({
-    id: "posthog.pageviews_24h",
-    source: "posthog",
+    id: "analytics.pageviews_24h",
+    source: "analytics",
   });
   expect(section?.signals[0]).toMatchObject({
-    source: "posthog",
-    links: [{ kind: "posthog" }],
+    source: "analytics",
+    links: [{ kind: "analytics" }],
   });
-  expect(result.changes[0]?.source).toBe("posthog");
-  expect(result.facets).toEqual({ posthog: facet });
+  expect(result.changes[0]?.source).toBe("analytics");
+  expect(result.facets).toEqual({ analytics: facet });
+});
+
+test("legacy stored analytics source, links and metrics normalize to analytics", () => {
+  expect(SourceIdSchema.parse("posthog")).toBe("analytics");
+  expect(
+    LinkSchema.parse({
+      kind: "posthog",
+      label: "Web analytics",
+      url: "https://analytics.tailnet-1a49.ts.net/",
+    }).kind,
+  ).toBe("analytics");
+  expect(
+    MetricSchema.parse({
+      id: "posthog.pageviews_24h",
+      label: "Pageviews",
+      value: 1,
+      unit: "count",
+      severity: "ok",
+      source: "posthog",
+    }),
+  ).toMatchObject({ id: "analytics.pageviews_24h", source: "analytics" });
 });

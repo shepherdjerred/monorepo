@@ -25,7 +25,6 @@ import {
   RefreshCwIcon,
   RocketIcon,
   RssIcon,
-  SquareActivityIcon,
   WorkflowIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -61,7 +60,6 @@ const ICONS: Readonly<Record<string, LucideIcon>> = {
   temporal: WorkflowIcon,
   woodpecker: HammerIcon,
   github: GitBranchIcon,
-  posthog: SquareActivityIcon,
   prometheus: ActivityIcon,
   alertmanager: BellRingIcon,
   homeassistant: HouseIcon,

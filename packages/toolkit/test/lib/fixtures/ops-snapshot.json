@@ -68,12 +68,12 @@
       "durationMs": 120
     },
     {
-      "source": "posthog",
+      "source": "analytics",
       "ok": false,
       "observedAt": "2026-09-24T12:00:00.000Z",
       "lastSuccessAt": "2026-09-24T11:00:00.000Z",
       "durationMs": 15000,
-      "error": "PostHog API timed out"
+      "error": "analytics query timed out"
     },
     {
       "source": "probes",
@@ -223,8 +223,8 @@
       "id": "product",
       "title": "Sites & product",
       "severity": "unknown",
-      "summary": "no data from posthog",
-      "sources": ["probes", "posthog"],
+      "summary": "no data from analytics",
+      "sources": ["probes", "analytics"],
       "metrics": [],
       "signals": []
     },

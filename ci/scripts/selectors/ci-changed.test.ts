@@ -221,7 +221,7 @@ test("the CDK Terrain app selects the OpenTofu lane", () => {
 });
 
 test("the CDK Terrain app and provider pins select every OpenTofu lane", () => {
-  for (const lane of ["tofu", "tofu-platforms", "tofu-posthog"]) {
+  for (const lane of ["tofu", "tofu-platforms"]) {
     const paths = selectorPathsForLane(lane);
     expect(paths, lane).toContain("packages/homelab-cdktn");
     expect(paths, lane).toContain(

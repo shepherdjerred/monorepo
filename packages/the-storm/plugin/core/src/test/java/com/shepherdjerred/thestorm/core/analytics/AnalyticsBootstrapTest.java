@@ -61,7 +61,7 @@ final class AnalyticsBootstrapTest {
             AnalyticsBootstrap.fromEnvironment(
                 Map.of(
                     "ANALYTICS_INGEST_URL",
-                    "https://posthog.example.com",
+                    "https://analytics.example.com",
                     "ANALYTICS_WRITE_TOKEN",
                     "sjw_test123")))
         .isInstanceOf(IllegalStateException.class)
@@ -70,7 +70,7 @@ final class AnalyticsBootstrapTest {
             AnalyticsBootstrap.fromEnvironment(
                 Map.of(
                     "ANALYTICS_INGEST_URL",
-                    "https://posthog.example.com",
+                    "https://analytics.example.com",
                     "ANALYTICS_WRITE_TOKEN",
                     "sjw_test123",
                     "FLAGS_DEPLOYMENT",

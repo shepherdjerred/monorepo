@@ -1,4 +1,4 @@
-import type { PostHogFacet } from "@shepherdjerred/ops-model/facets.ts";
+import type { AnalyticsFacet } from "@shepherdjerred/ops-model/facets.ts";
 import type { NormalizedEvent, PersonAction } from "#domain/normalize.ts";
 import type {
   AiReferralsInput,
@@ -119,7 +119,7 @@ export type AnalyticsRepository = {
   readonly getOpsFacet: (
     input?: OpsFacetInput,
     now?: Date,
-  ) => Promise<PostHogFacet>;
+  ) => Promise<AnalyticsFacet>;
   readonly getTrends: (input: TrendsInput, now?: Date) => Promise<TrendsOutput>;
   readonly getFunnel: (input: FunnelInput, now?: Date) => Promise<FunnelOutput>;
   readonly getRetention: (

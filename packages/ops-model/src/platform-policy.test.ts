@@ -75,7 +75,6 @@ test("platform modes and dependency order preserve existing release controls", (
     "cloudflare",
     "dockerhub",
     "github",
-    "posthog",
     "seaweedfs",
     "tailscale",
   ]);

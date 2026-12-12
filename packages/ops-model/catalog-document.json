@@ -1651,20 +1651,6 @@
       ]
     },
     {
-      "id": "tofu-posthog",
-      "title": "OpenTofu posthog stack",
-      "package": "homelab",
-      "lifecycle": "active",
-      "selfHosted": false,
-      "group": "gitops",
-      "components": [
-        {
-          "name": "archive:tofu-posthog",
-          "producer": "first-party"
-        }
-      ]
-    },
-    {
       "id": "tofu-seaweedfs",
       "title": "OpenTofu seaweedfs stack",
       "package": "homelab",
@@ -3507,14 +3493,6 @@
       "automatic": true,
       "recipeRevisionId": "tofu-openai/prod/1",
       "configurationRevisionId": "tofu-openai/prod/8"
-    },
-    {
-      "id": "tofu-posthog/prod",
-      "role": "durable",
-      "approvalPolicy": "none",
-      "automatic": true,
-      "recipeRevisionId": "tofu-posthog/prod/1",
-      "configurationRevisionId": "tofu-posthog/prod/1"
     },
     {
       "id": "tofu-seaweedfs/prod",

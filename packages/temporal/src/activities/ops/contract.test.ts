@@ -23,7 +23,7 @@ import { mapMaintenance } from "./maintenance.ts";
 import { mapTemporalSchedules } from "./temporal-schedules.ts";
 import { buildOpsIngest, type OpsCollectorOutcome } from "./ops-publish.ts";
 import type { OpsCollection } from "./ops-types.ts";
-import { mapPostHog, mapProbes } from "./product.ts";
+import { mapAnalytics, mapProbes } from "./product.ts";
 import { mapRenovate } from "./renovate.ts";
 import { mapTalos } from "./talos.ts";
 
@@ -231,7 +231,7 @@ const COLLECTIONS: Record<SourceId, OpsCollection> = {
     ],
     context,
   ),
-  posthog: mapPostHog(
+  analytics: mapAnalytics(
     [{ siteKey: "scout-prod", host: "scout-for-lol.com", pageviews: 10 }],
     [{ host: "scout-for-lol.com", path: "/", pageviews: 10 }],
     context,

@@ -17,7 +17,7 @@ import {
   mapMaintenance,
   type MaintenanceSamples,
 } from "./maintenance.ts";
-import { mapPostHog, mapProbes } from "./product.ts";
+import { mapAnalytics, mapProbes } from "./product.ts";
 
 const now = new Date("2026-09-24T12:00:00.000Z");
 const context = { now, services: new ServiceIndex() };
@@ -116,7 +116,7 @@ describe("product", () => {
   });
 
   test("every catalogued site gets a traffic signal", () => {
-    const result = mapPostHog(
+    const result = mapAnalytics(
       [
         { siteKey: "scout-prod", host: "scout-for-lol.com", pageviews: 100 },
         { siteKey: "scout-prod", host: "www.scout-for-lol.com", pageviews: 5 },
@@ -125,7 +125,7 @@ describe("product", () => {
       context,
     );
     const scout = result.signals.find(
-      (s) => s.id === "posthog:site:scout-prod",
+      (s) => s.id === "analytics:site:scout-prod",
     );
     expect(scout).toMatchObject({
       service: "scout-for-lol",
@@ -133,32 +133,16 @@ describe("product", () => {
       detail: "Top: / (80)",
       links: [
         {
-          kind: "posthog",
+          kind: "analytics",
           label: "Web analytics",
           url: "https://analytics.tailnet-1a49.ts.net/dashboards/website-metrics?siteKey=scout-prod",
         },
       ],
     });
     expect(
-      result.signals.find((s) => s.id === "posthog:site:resume")?.title,
+      result.signals.find((s) => s.id === "analytics:site:resume")?.title,
     ).toBe("resume: 0 pageviews (24h)");
     expect(result.metrics[0]?.value).toBe(105);
-
-    const legacy = mapPostHog(
-      [{ siteKey: "scout-prod", host: "scout-for-lol.com", pageviews: 10 }],
-      [],
-      context,
-      { firstPartyAnalytics: false },
-    );
-    expect(
-      legacy.signals.find((s) => s.id === "posthog:site:scout-prod")?.links,
-    ).toEqual([
-      {
-        kind: "posthog",
-        label: "Web analytics",
-        url: "https://us.posthog.com/project/549883/web",
-      },
-    ]);
   });
 });
 

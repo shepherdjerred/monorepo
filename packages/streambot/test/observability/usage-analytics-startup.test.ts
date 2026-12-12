@@ -3,7 +3,7 @@ import { loadConfig } from "@shepherdjerred/streambot/config/index.ts";
 import { usageAnalyticsTransport } from "@shepherdjerred/streambot/observability/product-analytics.ts";
 
 describe("usage analytics startup", () => {
-  test("refuses an enabled flag with no PostHog destination", () => {
+  test("refuses an enabled flag with no analytics destination", () => {
     const config = loadConfig({
       BOT_TOKEN: "fixture",
       USER_TOKENS: "fixture",
@@ -16,7 +16,7 @@ describe("usage analytics startup", () => {
     );
   });
 
-  test("an explicit off starts without a PostHog destination", () => {
+  test("an explicit off starts without an analytics destination", () => {
     const config = loadConfig({
       BOT_TOKEN: "fixture",
       USER_TOKENS: "fixture",

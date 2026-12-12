@@ -108,7 +108,6 @@ function optionalWoodpeckerLinkConfig(): {
 /** Credentials whose values must never appear in a stored failure reason. */
 export const SECRET_ENVIRONMENT = [
   "OPS_INGEST_TOKEN",
-  "POSTHOG_PERSONAL_API_KEY",
   "WOODPECKER_TOKEN",
   "GITHUB_APP_PRIVATE_KEY",
   "CLOUDFLARE_API_TOKEN",
@@ -369,18 +368,18 @@ export const opsActivities = {
       ),
     );
   },
-  async collectOpsPosthog(): Promise<OpsSourceResult> {
-    return await timed("posthog", (context) => {
+  async collectOpsAnalytics(): Promise<OpsSourceResult> {
+    return await timed("analytics", (context) => {
       const analyticsUrl = optionalEnvironment("ANALYTICS_URL");
-      const posthogApiKey = optionalEnvironment("POSTHOG_PERSONAL_API_KEY");
       return collectProductAnalytics(
-        {
-          ...(analyticsUrl === undefined ? {} : { analyticsUrl }),
-          ...(posthogApiKey === undefined ? {} : { posthogApiKey }),
-        },
+        analyticsUrl === undefined ? {} : { analyticsUrl },
         context,
       );
     });
+  },
+  /** Retained command name for histories recorded before ops-analytics-source. */
+  async collectOpsPosthog(): Promise<OpsSourceResult> {
+    return await opsActivities.collectOpsAnalytics();
   },
   async collectOpsProbes(): Promise<OpsSourceResult> {
     return await timed("probes", (context) =>

@@ -9,7 +9,10 @@ import type {
   OpsCollectorOutcome,
   OpsPublishSummary,
 } from "#activities/ops/ops-publish.ts";
-import type { SourceId } from "@shepherdjerred/ops-model/snapshot.ts";
+import type {
+  SourceId,
+  SourceInputId,
+} from "@shepherdjerred/ops-model/snapshot.ts";
 import type { DigestKind as OpsDigestKind } from "@shepherdjerred/ops-model/digest.ts";
 import { TASK_QUEUES, type TaskQueue } from "#shared/task-queues.ts";
 
@@ -33,7 +36,7 @@ export const OPS_COLLECTORS: readonly (readonly [SourceId, CollectorName])[] = [
   ["tracker", "collectOpsTracker"],
   ["experiments", "collectOpsExperiments"],
   ["bugsink", "collectOpsBugsink"],
-  ["posthog", "collectOpsPosthog"],
+  ["analytics", "collectOpsAnalytics"],
   ["probes", "collectOpsProbes"],
   ["logs", "collectOpsLogs"],
   ["traces", "collectOpsTraces"],
@@ -104,24 +107,41 @@ function failureReason(error: unknown): string {
 export const OPS_TRACES_PATCH = "ops-traces-collector";
 export const OPS_TEMPORAL_PATCH = "ops-temporal-schedules-collector";
 export const OPS_TRACKER_PATCH = "ops-tracker-source";
+export const OPS_ANALYTICS_PATCH = "ops-analytics-source";
 export const OPS_EXPERIMENTS_PATCH = "ops-experiments-collector";
+
+function recordedCollectorFor(
+  source: SourceId,
+  collector: CollectorName,
+  collectTracker: boolean,
+  collectAnalytics: boolean,
+): readonly [SourceInputId, CollectorName] {
+  if (source === "tracker" && !collectTracker) {
+    return ["linear", "collectOpsLinear"];
+  }
+  if (source === "analytics" && !collectAnalytics) {
+    return ["posthog", "collectOpsPosthog"];
+  }
+  return [source, collector];
+}
 
 export async function runOpsSnapshot(): Promise<OpsPublishSummary> {
   const { collectors, assembleAndPublishOpsSnapshot } = activitiesForRun();
   const collectTraces = patched(OPS_TRACES_PATCH);
   const collectTemporal = patched(OPS_TEMPORAL_PATCH);
   const collectTracker = patched(OPS_TRACKER_PATCH);
+  const collectAnalytics = patched(OPS_ANALYTICS_PATCH);
   const collectExperiments = patched(OPS_EXPERIMENTS_PATCH);
   const outcomes = await Promise.all(
     OPS_COLLECTORS.filter(
       ([source]) => source !== "experiments" || collectExperiments,
     ).map(async ([source, collector]): Promise<OpsCollectorOutcome | null> => {
-      const recordedSource =
-        source === "tracker" && !collectTracker ? "linear" : source;
-      const recordedCollector =
-        source === "tracker" && !collectTracker
-          ? "collectOpsLinear"
-          : collector;
+      const [recordedSource, recordedCollector] = recordedCollectorFor(
+        source,
+        collector,
+        collectTracker,
+        collectAnalytics,
+      );
       if (
         (source === "traces" && !collectTraces) ||
         (source === "temporal" && !collectTemporal)

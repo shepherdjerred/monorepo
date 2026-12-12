@@ -9,7 +9,7 @@ import type { ReplayStage } from "#src/explore/replay/dataset.ts";
  * `applicableOverrides` drops beta-only overrides (`flags.ts:233-238`). A prod
  * run has to see both or it records capabilities prod does not grant.
  *
- * But the same variable also makes `configuration` demand a complete PostHog
+ * But the same variable also makes `configuration` demand a complete analytics
  * setup outside dev (`configuration.ts:151-159`) — config neither a capture
  * nor a replay uses, since nothing in either constructs an analytics client.
  *

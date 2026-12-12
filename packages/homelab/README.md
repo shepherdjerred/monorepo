@@ -68,7 +68,7 @@ authorize replacing or rebinding the dataset.
 
 For local OpenTofu plans on any `automatic` or `reviewed-plan` stack (`seaweedfs`,
 `tailscale`, `arr`, `github`, `cloudflare`, `openai`, `anthropic`, `discord`,
-`cloudflare-tokens`, `posthog`, `dockerhub`), run
+`cloudflare-tokens`, `dockerhub`), run
 `bun packages/homelab/scripts/tofu/tofu-stack.ts <stack> plan --service-account`
 (add `--expect-no-changes` to assert a zero-change plan by exit code). It builds
 an ephemeral `0600` `op://` env file from `deliveryTofuGrants(stack)` and runs
