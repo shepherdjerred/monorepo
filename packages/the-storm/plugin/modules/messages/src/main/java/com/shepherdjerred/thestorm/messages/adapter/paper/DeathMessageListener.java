@@ -1,98 +1,142 @@
 package com.shepherdjerred.thestorm.messages.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.messages.domain.DeathCatalog;
-import com.shepherdjerred.thestorm.messages.domain.DeathCause;
+import com.shepherdjerred.thestorm.messages.domain.DeathFacts.Sequence;
 import com.shepherdjerred.thestorm.messages.domain.DeathSpamLimiter;
-import com.shepherdjerred.thestorm.messages.domain.Killer;
 import com.shepherdjerred.thestorm.messages.domain.Placeholder;
 import com.shepherdjerred.thestorm.messages.domain.Template;
+import io.papermc.paper.event.entity.EntityKnockbackEvent;
+import io.papermc.paper.event.entity.EntityPushedByEntityAttackEvent;
 import java.time.InstantSource;
-import java.util.EnumMap;
 import java.util.Map;
+import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.random.RandomGenerator;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import org.bukkit.damage.DamageSource;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
+import org.jspecify.annotations.Nullable;
 
-/**
- * Replaces vanilla death messages with the catalog's. When the spam limiter hides a death, nobody
- * else hears about it, but the player still reads the joke on their death screen.
- */
+/** Renders ordinary survival deaths. Hidden announcements still reach the victim's death screen. */
 public final class DeathMessageListener implements Listener {
-
   private final DeathCatalog catalog;
-  private final Component unarmed;
-  private final RandomGenerator random;
-  private final InstantSource time;
+  private final RecentAttacks recent = new RecentAttacks();
+  private final Survival survival;
+  private final Sources sources;
   private DeathSpamLimiter limiter;
 
   public DeathMessageListener(
-      DeathCatalog catalog, Component unarmed, DeathSpamLimiter limiter, Sources sources) {
+      DeathCatalog catalog, DeathSpamLimiter limiter, Sources sources, Survival survival) {
     this.catalog = catalog;
-    this.unarmed = unarmed;
     this.limiter = limiter;
-    this.random = sources.random();
-    this.time = sources.time();
+    this.sources = sources;
+    this.survival = survival;
   }
 
-  /**
-   * Time and randomness for the listener.
-   *
-   * @param random picks templates
-   * @param time timestamps deaths for the spam limiter
-   */
+  /** Time for observations and spam limiting, and randomness for the player-facing line. */
   public record Sources(RandomGenerator random, InstantSource time) {}
+
+  /** Game ownership is checked when the event fires, since arenas can start after enable. */
+  public record Survival(SealedWorlds sealed, Predicate<UUID> inArena) {
+    boolean includes(Player victim) {
+      return Humans.isHuman(victim)
+          && !sealed.isSealed(victim.getWorld())
+          && !inArena.test(victim.getUniqueId());
+    }
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  public void onDamage(EntityDamageEvent event) {
+    if (event.getEntity() instanceof Player victim && event.getFinalDamage() > 0) {
+      var source = event.getDamageSource();
+      var kind =
+          source.getDamageType().key().asString().equals("minecraft:arrow")
+              ? Sequence.SHOT
+              : Sequence.HIT;
+      remember(victim, source.getCausingEntity(), kind);
+    }
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  public void onKnockback(EntityKnockbackEvent event) {
+    if (event instanceof EntityPushedByEntityAttackEvent pushed
+        && pushed.getEntity() instanceof Player victim
+        && pushed.getKnockback().lengthSquared() > 0) {
+      var attacker = pushed.getPushedBy();
+      if (attacker instanceof Projectile projectile
+          && projectile.getShooter() instanceof LivingEntity shooter) {
+        attacker = shooter;
+      }
+      remember(victim, attacker, Sequence.KNOCKED);
+    }
+  }
+
+  private void remember(Player victim, @Nullable Entity actor, Sequence kind) {
+    if (actor instanceof LivingEntity living
+        && !living.getUniqueId().equals(victim.getUniqueId())
+        && survival.includes(victim)) {
+      recent.record(
+          victim.getUniqueId(),
+          new RecentAttacks.Attack(
+              living.getUniqueId(),
+              living.name(),
+              kind,
+              sources.time().instant(),
+              victim.getTicksLived()));
+    }
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  public void onTeleport(PlayerTeleportEvent event) {
+    recent.clear(event.getPlayer().getUniqueId());
+  }
+
+  @EventHandler
+  public void onWorldChange(PlayerChangedWorldEvent event) {
+    recent.clear(event.getPlayer().getUniqueId());
+  }
+
+  @EventHandler
+  public void onRespawn(PlayerRespawnEvent event) {
+    recent.clear(event.getPlayer().getUniqueId());
+  }
+
+  @EventHandler
+  public void onQuit(PlayerQuitEvent event) {
+    recent.clear(event.getPlayer().getUniqueId());
+  }
 
   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
   public void onDeath(PlayerDeathEvent event) {
-    if (!com.shepherdjerred.thestorm.core.players.Humans.isHuman(event.getEntity())) return;
     var victim = event.getPlayer();
-    var source = event.getDamageSource();
-    var names = new EnumMap<Placeholder, Component>(Placeholder.class);
-    names.put(Placeholder.PLAYER, victim.name());
-    var killer = killer(victim, source, names);
-    var message = render(catalog.pick(cause(source), killer, random), names);
-
-    var verdict = limiter.record(victim.getUniqueId(), time.instant());
+    var now = sources.time().instant();
+    var prior = recent.endLife(victim.getUniqueId(), now);
+    if (!survival.includes(victim)
+        || !event.getShowDeathMessages()
+        || event.deathMessage() == null) {
+      return;
+    }
+    var snapshot = DeathSnapshot.capture(victim, event.getDamageSource(), prior);
+    var message = render(catalog.pick(snapshot.facts(), sources.random()), snapshot.names());
+    var verdict = limiter.record(victim.getUniqueId(), now);
     limiter = verdict.next();
-    if (verdict.announce()) {
-      event.deathMessage(HouseStyle.info("Deaths", message));
-    } else {
-      event.deathMessage(null);
-      event.deathScreenMessageOverride(message);
-    }
-  }
-
-  private static DeathCause cause(DamageSource source) {
-    var key = source.getDamageType().key().asString();
-    return DeathCause.fromDamageType(key)
-        .orElseThrow(
-            () -> new IllegalStateException("damage type " + key + " was not checked at enable"));
-  }
-
-  private Killer killer(Player victim, DamageSource source, Map<Placeholder, Component> names) {
-    var causing = source.getCausingEntity();
-    if (causing instanceof Player player) {
-      if (player.getUniqueId().equals(victim.getUniqueId())) {
-        return new Killer.None();
-      }
-      names.put(Placeholder.KILLER, player.name());
-      var held = player.getInventory().getItemInMainHand();
-      names.put(Placeholder.WEAPON, held.isEmpty() ? unarmed : held.effectiveName());
-      return new Killer.Player();
-    }
-    if (causing instanceof LivingEntity mob) {
-      names.put(Placeholder.KILLER, mob.name());
-      return new Killer.Mob(mob.getType().key().value());
-    }
-    return new Killer.None();
+    event.deathScreenMessageOverride(message);
+    event.deathMessage(verdict.announce() ? HouseStyle.info("Deaths", message) : null);
   }
 
   private static Component render(Template template, Map<Placeholder, Component> names) {

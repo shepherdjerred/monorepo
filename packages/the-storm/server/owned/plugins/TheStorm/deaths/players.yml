@@ -1,0 +1,215 @@
+# Player attacks and self-inflicted projectile hits.
+pools:
+  "player.any":
+    plain:
+      - "{killer} defeated {player}."
+      - "{player} was slain by {killer}."
+      - "{player} lost the fight against {killer}."
+      - "{killer} killed {player} in combat."
+      - "{player} fell at the hands of {killer}."
+      - "{player} was overcome by {killer}."
+      - "{killer} ended {player}'s life."
+      - "{killer} won the fight that claimed {player}."
+      - "It was a bitter end for {player}, but {killer} won victoriously"
+      - "{killer} struck the mighty blow and ended {player}"
+      - "{killer} delivered the fatal blow on {player}"
+    playful:
+      - "{killer} got the last word over {player}."
+      - "{player} came second to {killer}."
+      - "{player} yielded the field to {killer}. Involuntarily."
+      - "{player} and {killer} settled that one the usual way."
+      - "{killer} showed {player} the exit to spawn."
+      - "The duel between {player} and {killer} was over almost before it began."
+      - "{player} never saw {killer} coming"
+      - "{killer} has first dibs on the obituary for {player}."
+      - "{killer} taught {player} the true meaning of PVP"
+    throwback:
+      - "{player} would like a rematch. {killer} would like a moment to savor the fact that a rematch is necessary."
+      - "The referee has gone over the outcome several times. {killer} is still standing and {player} is still lodging a protest."
+      - "You think it was {killer} who killed {player}? Nope, Chuck Testa"
+      - "What is this, like death number ten for {player}? Ask {killer}"
+
+  "player.weapon":
+    plain:
+      - "{killer} used {weapon} to kill {player}."
+      - "{player} fell to {killer} wielding {weapon}."
+      - "{killer} brought down {player} with {weapon}."
+      - "{player} took a fatal hit from {killer} using {weapon}."
+      - "{weapon} was the weapon {killer} used against {player}."
+      - "{player} was just murdered by {killer}, using {weapon}"
+      - "{player} died, by {killer}'s {weapon}"
+      - "{killer} killed {player} wielding {weapon}"
+    playful:
+      - "{killer} introduced {player} to {weapon}. It was brief."
+      - "{player} learned the damage rating of {weapon} courtesy of {killer}."
+      - "{killer} has a receipt for {weapon}. {player} can confirm it works."
+      - "{weapon} just earned {killer} one very bad review from {player}."
+    throwback:
+      - "{player} has some notes for whoever balanced {weapon}. {killer} considers the item to be in excellent working order."
+      - "{killer} recommends {weapon} without reservation. {player} checked the box marked 'experience may vary'."
+
+  "player.named_weapon":
+    plain:
+      - "{killer} killed {player} using {weapon}."
+      - "The final hit on {player} came from {killer} using {weapon}."
+      - "{player} died to the named weapon {weapon} wielded by {killer}."
+      - "{killer} defeated {player} with the weapon named {weapon}."
+      - "{player} fell in battle against {killer} and {weapon}."
+    playful:
+      - "{player} can put a name to what {killer} just did: {weapon}."
+      - "{killer} had an anvil, a plan, and {weapon}. {player} got the demonstration."
+      - "The name tag says {weapon}. {player} would have preferred a warning label."
+      - "{killer} signed the obituary for {player} with {weapon}."
+    throwback:
+      - "Naming a weapon is a commitment. {killer} made sure {player} got the name right on the first try: {weapon}."
+      - "The item description for {weapon} was written by {killer}. {player} would like to add a footnote from personal experience."
+
+  "player.unarmed":
+    plain:
+      - "{killer} beat {player} with bare hands."
+      - "{player} fell to a punch from {killer}."
+      - "{killer} killed {player} unarmed."
+      - "{player} lost a fistfight with {killer}."
+      - "{killer} struck {player} down empty-handed."
+      - "{player} was punched out by {killer}."
+    playful:
+      - "{killer} brought absolutely nothing and still beat {player}."
+      - "{player} checked {killer} for weapons. Technically clear."
+      - "{killer} handed {player} a loss."
+      - "{player} got an autograph from {killer}'s knuckles."
+      - "The empty slot worked just fine for {killer} against {player}."
+    throwback:
+      - "We checked {killer}'s inventory slot twice for {player}. The equipment list for this incident really is that short."
+      - "{player} asked {killer} to put the weapon away. It turns out you can't unequip both hands."
+
+  "player.arrow":
+    plain:
+      - "{killer} shot {player}."
+      - "{player} was killed by {killer}'s arrow."
+      - "An arrow fired by {killer} struck {player} down."
+      - "{player} took a fatal arrow from {killer}."
+      - "{killer} landed a killing shot on {player}."
+      - "{player} was struck down by {killer}'s archery."
+      - "{player} was shot by {killer}"
+    playful:
+      - "{player} was right on target for {killer}."
+      - "{killer} put a tick in the bullseye column for {player}."
+      - "{player} discovered {killer}'s effective range."
+      - "{killer} gave {player} the point of archery practice."
+      - "{player} had a close look at {killer}'s fletching."
+      - "{killer} put an arrow in {player}. Nice shot"
+      - "{player} took {killer}'s arrow to the knee. And the rest of the body."
+    throwback:
+      - "Asked to judge the shot, {player} gives {killer} excellent marks for aim and would like to discuss the choice of target."
+      - "{killer} says all that target practice paid off. {player} is inquiring about a share of the proceeds."
+
+  "player.trident":
+    plain:
+      - "{killer} killed {player} with a trident throw."
+      - "{player} was speared by {killer}'s thrown trident."
+      - "{killer} struck {player} with a flying trident."
+      - "A trident from {killer} brought down {player}."
+      - "{player} fell to {killer}'s trident shot."
+    playful:
+      - "{killer} forked the conversation with {player}."
+      - "{player} was on the receiving end of {killer}'s three-point plan."
+      - "{killer} sent {player} all three points in one parcel."
+      - "{player} caught {killer}'s trident by the wrong end."
+    throwback:
+      - "{killer} has requested the return of the trident. {player} would have preferred if the return address had gone on the other end."
+
+  "player.mace_smash":
+    plain:
+      - "{killer} struck down {player} with a mace smash."
+      - "{player} died to a falling blow from {killer}."
+      - "{killer} landed a mace smash on {player}."
+      - "{player} took the full force of {killer}'s descending mace."
+    playful:
+      - "{player} was under {killer}'s flight path."
+      - "{killer} gave {player} the executive summary of gravity."
+      - "{player} met {killer} at ground level, a little too suddenly."
+      - "{killer} started the fight several blocks above {player}."
+      - "{killer} dropped out of the sky and flattened {player} with a mace."
+      - "{player} was smashed into next week by {killer}'s mace."
+      - "{killer} fell with style. {player} just fell over"
+    throwback:
+      - "{player} would like to know who invited gravity to what was supposed to be a one-on-one with {killer}."
+
+  "player.spear":
+    plain:
+      - "{player} was slain by {killer}'s spear."
+      - "{killer} speared {player}."
+      - "A spear strike from {killer} killed {player}."
+      - "{player} fell to a spear wielded by {killer}."
+    playful:
+      - "{player} discovered the reach on {killer}'s spear."
+      - "{killer} raised a long point about {player}."
+      - "{player} was too close to the far end of {killer}'s argument."
+    throwback:
+      - "When {killer} said there was plenty of space between them, {player} should have asked whether the measurement included the spear."
+
+  "player.thorns":
+    plain:
+      - "{player} died on {killer}'s thorns."
+      - "{killer} returned fatal thorns damage to {player}."
+      - "{player} was killed by {killer}'s enchanted defenses."
+      - "Thorns on {killer} struck {player} down."
+    playful:
+      - "{player} got a sharp reply from {killer}'s armor."
+      - "{killer} let the enchantment answer {player}."
+      - "{player} picked the wrong fight with {killer}'s wardrobe."
+    throwback:
+      - "The armor would like partial credit for {killer}'s win. {player} is prepared to testify that it did most of the talking."
+
+  "player.fireworks":
+    plain:
+      - "{killer} killed {player} with a firework blast."
+      - "{player} died in {killer}'s fireworks."
+      - "{killer} hit {player} with an exploding rocket."
+      - "A firework from {killer} brought down {player}."
+    playful:
+      - "{player} got a private showing of {killer}'s fireworks."
+      - "{killer} celebrated a little too close to {player}."
+      - "{player} was right in the middle of {killer}'s big finale."
+    throwback:
+      - "The party invitation from {killer} promised {player} a spectacular view. The organizing committee agrees the wording was technically accurate."
+
+  "self.arrow":
+    plain:
+      - "{player} was struck by their own arrow."
+      - "An arrow fired by {player} killed them."
+      - "{player} died to their own shot."
+      - "{player} took a fatal hit from their own arrow."
+    playful:
+      - "{player} scored against the home team."
+      - "Shooter and target both answered to {player}."
+      - "{player} should sign both ends of the scorecard."
+      - "{player}'s accuracy needs a different metric."
+    throwback:
+      - "When we asked for witnesses, {player} produced the shooter, the target and the claimant. They're all using the same account."
+
+  "self.trident":
+    plain:
+      - "{player} died to their own thrown trident."
+      - "{player}'s own trident struck home."
+      - "The trident that killed {player} was their own."
+      - "{player} was speared by their own throw."
+    playful:
+      - "{player}'s trident came with pointed feedback."
+      - "{player} managed both halves of a trident duel."
+      - "{player} found the return policy a bit sharp."
+    throwback:
+      - "{player} was told never to run with a trident. The handbook will be updated to cover standing in the path of your own throw as well."
+
+  "self.fireworks":
+    plain:
+      - "{player} was killed by their own fireworks."
+      - "{player}'s own rocket exploded on them."
+      - "{player} didn't survive their own firework blast."
+      - "{player} set off a firework that killed them."
+    playful:
+      - "{player} attended their own grand finale."
+      - "{player} gets credit for both halves of the fireworks show."
+      - "{player}'s fireworks budget included one participant."
+    throwback:
+      - "We regret to announce that the designer, launcher and entire front row of the fireworks display were all {player}."

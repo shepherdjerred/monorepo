@@ -125,6 +125,23 @@ final class ServerEventsListenerTest {
   }
 
   @Test
+  void relaysOnlyTheVisibleDeathAnnouncement() {
+    var alex = server.addPlayer("Alex");
+    var visible = death(alex, "[Deaths]: Alex died to a skeleton's arrow.");
+    var suppressed = death(alex, "Alex died instantly.");
+    suppressed.deathScreenMessageOverride(suppressed.deathMessage());
+    suppressed.deathMessage(null);
+    var disabled = death(alex, "Alex fell into lava.");
+    disabled.setShowDeathMessages(false);
+
+    listener.onDeath(visible);
+    listener.onDeath(suppressed);
+    listener.onDeath(disabled);
+
+    assertThat(posts).containsExactly("\\[Deaths\\]: Alex died to a skeleton's arrow.");
+  }
+
+  @Test
   void relaysNothingAboutPlayersInASealedWorld() {
     sealed.seal("arena");
     var arena = server.addSimpleWorld("arena");

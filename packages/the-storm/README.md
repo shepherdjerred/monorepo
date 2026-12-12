@@ -1826,6 +1826,23 @@ until the ledger or database can be reconciled.
 - Dependencies are locked (`gradle.lockfile`) and checksum-verified
   (`gradle/verification-metadata.xml`).
 
+## Survival death messages
+
+The `messages` module loads its death templates from
+`server/owned/plugins/TheStorm/deaths/`. Use `environment.yml` for hazards,
+`mobs.yml` for creatures and their attacks, `players.yml` for PvP, and
+`sequences.yml` for a hit followed by a hazard. Each pool has three lists.
+The module draws `plain` 50% of the time, `playful` 35%, and `throwback` 15%,
+then picks a line uniformly from that list.
+
+Use plain text with `{player}` for the victim. Rules with a known attacker
+can also use `{killer}`. Weapon rules can name the observed item with
+`{weapon}`. The module checks rule keys and placeholders at startup.
+Describe a recent hit with “after.” Reserve knockback wording for a recorded push.
+The history covers the last eight combat observations in the current life,
+up to ten seconds, and clears when the player teleports or changes worlds.
+The broadcast limit remains in `messages.yml` under `deaths.spam`.
+
 ## Game announcements
 
 The `messages` module publishes the `GameAnnouncements` port (`messages.app`),
