@@ -174,7 +174,7 @@ public final class TitleRuntime implements Listener {
     closers.add(playtime::cancel);
     for (var player : context.plugin().getServer().getOnlinePlayers()) {
       if (Humans.isHuman(player)) {
-        start(player);
+        start(player, Optional.empty());
       }
     }
   }
@@ -224,8 +224,13 @@ public final class TitleRuntime implements Listener {
 
   @EventHandler
   void onJoin(PlayerJoinEvent event) {
-    if (Humans.isHuman(event.getPlayer())) {
-      start(event.getPlayer());
+    var player = event.getPlayer();
+    if (Humans.isHuman(player)) {
+      var firstJoin =
+          player.hasPlayedBefore()
+              ? Optional.<Instant>empty()
+              : Optional.of(context.time().instant());
+      start(player, firstJoin);
     }
   }
 
@@ -245,11 +250,11 @@ public final class TitleRuntime implements Listener {
     }
   }
 
-  private void start(Player player) {
+  private void start(Player player, Optional<Instant> firstJoin) {
     var id = player.getUniqueId();
     playtimes.put(id, playtimeHours(player));
     loadPlayer(id);
-    reconcile(player, true);
+    reconcile(player, true, firstJoin);
     context
         .services()
         .find(QuestAchievements.class)
@@ -361,8 +366,7 @@ public final class TitleRuntime implements Listener {
                       definition.id(),
                       java.util.Objects.requireNonNull(request.displayName()),
                       request.at())
-                  : store.recordUnlocks(
-                      request.player(), Set.of(definition.id()), request.at(), request.restoring());
+                  : store.recordUnlocks(request.player(), Map.of(definition.id(), unlock));
           return save.thenRunAsync(
               () -> showGrant(request, definition, unlock), context.scheduler().mainThread());
         });
@@ -388,6 +392,10 @@ public final class TitleRuntime implements Listener {
    * earned, which is recorded quietly.
    */
   public void reconcile(Player player, boolean restoring) {
+    reconcile(player, restoring, Optional.empty());
+  }
+
+  private void reconcile(Player player, boolean restoring, Optional<Instant> firstJoin) {
     if (!Humans.isHuman(player)) {
       return;
     }
@@ -400,7 +408,8 @@ public final class TitleRuntime implements Listener {
             (running == null
                     ? CompletableFuture.<Void>completedFuture(null)
                     : running.handle((ignored, failure) -> null))
-                .thenComposeAsync(ignored -> runCheck(player, captured, restoring), main));
+                .thenComposeAsync(
+                    ignored -> runCheck(player, captured, restoring, firstJoin), main));
   }
 
   /** Attempts to equip {@code titleId} for {@code player} after verifying unlock eligibility. */
@@ -469,7 +478,10 @@ public final class TitleRuntime implements Listener {
   }
 
   private CompletableFuture<Void> runCheck(
-      Player player, CompletableFuture<TitleProgressSnapshot> captured, boolean restoring) {
+      Player player,
+      CompletableFuture<TitleProgressSnapshot> captured,
+      boolean restoring,
+      Optional<Instant> firstJoin) {
     if (!player.isOnline()) {
       return CompletableFuture.completedFuture(null);
     }
@@ -477,14 +489,15 @@ public final class TitleRuntime implements Listener {
     return captured
         .thenCombine(store.unlocks(id), Check::new)
         .thenComposeAsync(
-            found -> record(player, found, restoring), context.scheduler().mainThread())
+            found -> record(player, found, restoring, firstJoin), context.scheduler().mainThread())
         .exceptionally(failure -> {
           context.logger().warn("Could not check titles for {}", id, failure);
           return null;
         });
   }
 
-  private CompletableFuture<Void> record(Player player, Check found, boolean restoring) {
+  private CompletableFuture<Void> record(
+      Player player, Check found, boolean restoring, Optional<Instant> firstJoin) {
     if (!player.isOnline()) {
       return CompletableFuture.completedFuture(null);
     }
@@ -497,22 +510,63 @@ public final class TitleRuntime implements Listener {
       return CompletableFuture.completedFuture(null);
     }
     var at = context.time().instant();
-    var unlock = new TitleUnlock(at, !plan.announce());
-    var ids = new LinkedHashSet<String>();
-    plan.titles().forEach(definition -> ids.add(definition.id()));
+    var earned = new TitleUnlock(at, !plan.announce());
+    var records = new LinkedHashMap<String, TitleUnlock>();
+    plan.titles().forEach(definition -> records.put(definition.id(), earned));
+    var announced =
+        plan.announce()
+            ? plan.titles().stream()
+                .filter(title -> !title.id().equals(TitleCatalog.DEFAULT_ID))
+                .toList()
+            : List.<TitleDefinition>of();
+    if (!records.containsKey(TitleCatalog.DEFAULT_ID)) {
+      return saveUnlocks(player, records, announced);
+    }
+    var newcomer =
+        firstJoin.isPresent()
+            ? CompletableFuture.completedFuture(new TitleUnlock(firstJoin.orElseThrow(), false))
+            : savedNewcomer(id, at);
+    return newcomer.thenComposeAsync(
+        unlock -> {
+          records.put(TitleCatalog.DEFAULT_ID, unlock);
+          return saveUnlocks(player, records, announced);
+        },
+        context.scheduler().mainThread());
+  }
+
+  private CompletableFuture<TitleUnlock> savedNewcomer(UUID id, Instant observedAt) {
+    var server = context.plugin().getServer();
+    return context
+        .compute()
+        .submit(() -> {
+          // Reading the first-played timestamp may load saved player data from disk.
+          long millis = server.getOfflinePlayer(id).getFirstPlayed();
+          var firstPlayed = Instant.ofEpochMilli(millis);
+          return millis > 0 && !firstPlayed.isAfter(observedAt)
+              ? new TitleUnlock(firstPlayed, false)
+              : new TitleUnlock(observedAt, true);
+        });
+  }
+
+  private CompletableFuture<Void> saveUnlocks(
+      Player player, Map<String, TitleUnlock> records, List<TitleDefinition> announced) {
+    if (!player.isOnline()) {
+      return CompletableFuture.completedFuture(null);
+    }
+    var id = player.getUniqueId();
     return store
-        .recordUnlocks(id, ids, at, unlock.backfilled())
+        .recordUnlocks(id, records)
         .thenRunAsync(
             () -> {
               if (!player.isOnline()) {
                 return;
               }
               var merged = new HashMap<>(unlocks.getOrDefault(id, Map.of()));
-              ids.forEach(titleId -> merged.putIfAbsent(titleId, unlock));
+              records.forEach(merged::putIfAbsent);
               unlocks.put(id, Map.copyOf(merged));
               refreshPrefix(id);
-              if (plan.announce()) {
-                notices.announce(player, plan.titles());
+              if (!announced.isEmpty()) {
+                notices.announce(player, announced);
               }
             },
             context.scheduler().mainThread());

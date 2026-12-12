@@ -88,6 +88,41 @@ contains the explicit request. Keep local playtesting in disposable copies and
 validate native terrain before approving an installation digest. Transfer data
 is private operational staging, never a repository or public PR asset.
 
+### Recover historical title dates
+
+Run from this directory on Linux with the system time zone database installed.
+Use a consistent private copy of the server database and the relevant player
+files and Paper logs. Keep the manifest outside the world data.
+
+```bash
+python3 -m maintenance.title_date_backfill plan --data /scratch/storm-copy \
+  --output /scratch/title-dates.json
+```
+
+Review the proposed dates, evidence references, and unresolved counts. Paper's
+first-played timestamp establishes the Newcomer date for an account with no
+recorded reset. Archived logins show presence. Use an explicit first-join or
+unlock event or a proven first crossing for other repairs. Run
+`python3 -m maintenance.title_date_backfill plan --help` for the optional
+reviewed evidence and advancement definitions inputs.
+For an advancement threshold proved on the verified first-join day, a
+reviewed `first_threshold_day` claim records the timestamp of the evidence
+that the player had already reached the threshold that day.
+
+During authorized stopped-volume maintenance, run the same tool against the
+offline mount with the reviewed manifest and the SHA-256 printed by `plan`.
+
+```bash
+python3 -m maintenance.title_date_backfill apply --data /data \
+  --manifest /scratch/title-dates.json --sha256 REVIEWED_SHA256
+```
+
+The tool takes the native world save locks and checks the old title values and
+account generation before writing. Confirm the changed count matches the
+manifest and a replay reports zero changes. To reverse a successful apply, run
+`rollback` with the same arguments while the volume is offline. Keep the
+manifest private for readback and rollback.
+
 ## Plugin and configuration ownership
 
 `owned/plugins/TheStorm/config.yml` registers and enables all 34 Storm modules,
