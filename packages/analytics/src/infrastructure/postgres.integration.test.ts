@@ -8,10 +8,7 @@ import {
   type OwnedTestDatabaseHandle,
 } from "@shepherdjerred/test-postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  normalizeNativeEvent,
-  normalizePostHogEvent,
-} from "#domain/normalize.ts";
+import { normalizeNativeEvent } from "#domain/normalize.ts";
 import {
   createDatabaseHandle,
   createPrismaAnalyticsRepository,
@@ -163,7 +160,7 @@ describe("analytics PostgreSQL 18 — partitions, dedupe, and $identify merge", 
       duplicates: 4,
     });
 
-    const identifyNorm = normalizePostHogEvent({
+    const identifyNorm = normalizeNativeEvent({
       event: "$identify",
       distinct_id: "discord_user_1",
       timestamp: "2026-12-05T16:10:00.000Z",
@@ -174,7 +171,7 @@ describe("analytics PostgreSQL 18 — partitions, dedupe, and $identify merge", 
         $set: { tier: "pro" },
       },
     });
-    const installNorm = normalizePostHogEvent({
+    const installNorm = normalizeNativeEvent({
       event: "guild_installed",
       distinct_id: "discord_user_1",
       timestamp: "2026-12-05T16:10:00.000Z",
@@ -224,7 +221,7 @@ describe("analytics PostgreSQL 18 — Pacific retention, attribution, dashboards
   it("computes Storm Pacific-midnight Monday cohorts, Pinterest attribution, dashboards, friction, timeline, and enforces analytics_ro sandbox", async () => {
     const { r } = requireRepo();
     const stormEvents = [
-      normalizePostHogEvent({
+      normalizeNativeEvent({
         event: "storm_session_started",
         distinct_id: "mc_alice",
         timestamp: "2026-11-17T01:00:00.000Z",
@@ -237,7 +234,7 @@ describe("analytics PostgreSQL 18 — Pacific retention, attribution, dashboards
           first_seen_at: "2026-11-17T01:00:00.000Z",
         },
       }),
-      normalizePostHogEvent({
+      normalizeNativeEvent({
         event: "storm_playtime_recorded",
         distinct_id: "mc_alice",
         timestamp: "2026-11-17T01:30:00.000Z",
@@ -253,7 +250,7 @@ describe("analytics PostgreSQL 18 — Pacific retention, attribution, dashboards
           first_seen_at: "2026-11-17T01:00:00.000Z",
         },
       }),
-      normalizePostHogEvent({
+      normalizeNativeEvent({
         event: "storm_session_ended",
         distinct_id: "mc_alice",
         timestamp: "2026-11-17T01:30:01.000Z",
@@ -268,7 +265,7 @@ describe("analytics PostgreSQL 18 — Pacific retention, attribution, dashboards
           first_seen_at: "2026-11-17T01:00:00.000Z",
         },
       }),
-      normalizePostHogEvent({
+      normalizeNativeEvent({
         event: "storm_session_started",
         distinct_id: "mc_alice",
         timestamp: "2026-11-24T01:00:00.000Z",
@@ -281,7 +278,7 @@ describe("analytics PostgreSQL 18 — Pacific retention, attribution, dashboards
           first_seen_at: "2026-11-17T01:00:00.000Z",
         },
       }),
-      normalizePostHogEvent({
+      normalizeNativeEvent({
         event: "storm_session_started",
         distinct_id: "mc_bob",
         timestamp: "2026-11-17T02:00:00.000Z",

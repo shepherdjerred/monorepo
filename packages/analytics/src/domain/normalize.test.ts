@@ -5,7 +5,7 @@ import {
   MAX_PROPERTY_STRING_LENGTH,
   normalizeReferrerDomain,
 } from "./normalize-helpers.ts";
-import { normalizeNativeEvent, normalizePostHogEvent } from "./normalize.ts";
+import { normalizeNativeEvent } from "./normalize.ts";
 
 describe("normalize", () => {
   const allowedHosts = new Set(["scout-for-lol.com", "sjer.red"]);
@@ -145,30 +145,6 @@ describe("normalize", () => {
       }
     }
   });
-
-  it("normalizes PostHog $identify and event_id -> insertId", () => {
-    const identify = normalizePostHogEvent({
-      event: "$identify",
-      distinct_id: "discord_42",
-      properties: {
-        $anon_distinct_id: "anon_99",
-        event_id: "evt_dedupe_1",
-        $set: { plan: "pro" },
-        $set_once: { initial_utm: "pinterest" },
-      },
-    });
-
-    expect(identify.status).toBe("accepted");
-    if (identify.status !== "accepted") return;
-    expect(identify.event.insertId).toBe("evt_dedupe_1");
-    expect(identify.personAction).toMatchObject({
-      kind: "identify",
-      distinctId: "discord_42",
-      anonymousDistinctId: "anon_99",
-      setProperties: { plan: "pro" },
-      setOnceProperties: { initial_utm: "pinterest" },
-    });
-  });
 });
 
 describe("normalize referrer domains", () => {
@@ -231,18 +207,6 @@ describe("normalize referrer domains", () => {
     expect(referringFallback.status).toBe("accepted");
     if (referringFallback.status !== "accepted") return;
     expect(referringFallback.event.referrerDomain).toBe("claude.ai");
-
-    const posthogRes = normalizePostHogEvent({
-      event: "$pageview",
-      distinct_id: "anon_ph_1",
-      properties: {
-        $host: "sjer.red",
-        $referrer_domain: "perplexity.ai",
-      },
-    });
-    expect(posthogRes.status).toBe("accepted");
-    if (posthogRes.status !== "accepted") return;
-    expect(posthogRes.event.referrerDomain).toBe("perplexity.ai");
   });
 
   it("normalizes referrer domains consistently on read", () => {

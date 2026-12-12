@@ -8,10 +8,10 @@ Layered clean architecture enforced by `architecture.config.ts` and `check-archi
 
 - `src/shared/` — Zod wire contracts, dashboard catalog, and type-only tRPC router export (`#shared/trpc-contract.ts`).
 - `src/domain/` — Pure bot filtering, UA parsing, GeoIP extraction, event normalization, rate limiting, and read-only SQL validation.
-- `src/infrastructure/` — PostgreSQL (Prisma) and in-memory repositories, dashboard builders, Prometheus metrics, fixture seeding, and PostHog backfill importer.
+- `src/infrastructure/` — PostgreSQL (Prisma) and in-memory repositories, dashboard builders, Prometheus metrics, and fixture seeding.
 - `src/server/` — Dual-listener Hono/Bun servers:
   - **Admin / Console (`PORT`, default `7460`)**: Tailnet-authenticated SPA, tRPC API (`/trpc`), Prometheus `/metrics`, `/healthz` + `/readyz`, and bearer-authenticated internal endpoints (`/api/v1/internal/pinterest-sync`, `/api/v1/internal/maintenance`).
-  - **Public Ingest (`ANALYTICS_INGEST_PORT`, default `7461`)**: Publicly reachable ingest endpoints (`/v1/capture`, PostHog-compatible `/batch/` and `/capture/`, and the tracker bundle `/t.js`).
+  - **Public Ingest (`ANALYTICS_INGEST_PORT`, default `7461`)**: Publicly reachable ingest endpoints (`/v1/capture` and the tracker bundle `/t.js`).
 - `src/client/` — React 19 SPA on `@shepherdjerred/console-ui`, TanStack Router (code-based, Zod-validated search params), TanStack Query + tRPC, TanStack Table, and `uPlot`. Imports `#shared/*` only.
 
 ### Console Routes
@@ -69,13 +69,3 @@ bun --cwd packages/analytics run dev -- --fixture
 ```
 
 Add `--no-vite` (or `ANALYTICS_NO_VITE=1`) to run only the API server on `http://127.0.0.1:7460`, or set `ANALYTICS_INGEST_PORT=7461` to enable the ingest listener locally.
-
-## PostHog Historical Import
-
-Backfill historical events and Pinterest metrics from PostHog into PostgreSQL via HogQL:
-
-```bash
-DATABASE_URL=... POSTHOG_API_KEY=... bun --cwd packages/analytics run import:posthog -- --days 90 --dry-run
-```
-
-Omit `--dry-run` to write directly into PostgreSQL.

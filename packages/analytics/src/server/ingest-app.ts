@@ -3,7 +3,6 @@ import { secureHeaders } from "hono/secure-headers";
 import { isBotUserAgent } from "#domain/bot-filter.ts";
 import {
   normalizeNativeEvent,
-  normalizePostHogEvent,
   resolveNativeEventSource,
   type NormalizationResult,
   type NormalizedEvent,
@@ -21,10 +20,7 @@ import {
 import type { AnalyticsRepository } from "#infrastructure/repository.ts";
 import {
   NativeCaptureRequestSchema,
-  PostHogBatchRequestSchema,
-  PostHogCaptureRequestSchema,
   type NativeCaptureEvent,
-  type PostHogWireEvent,
 } from "#shared/ingest-contract.ts";
 import {
   applyOriginValidatedCors,
@@ -171,31 +167,6 @@ function normalizeNativeBatch(options: {
   });
 }
 
-function normalizePostHogBatch(options: {
-  readonly wireEvents: readonly PostHogWireEvent[];
-  readonly c: Context;
-  readonly runtime: IngestRuntime;
-}): BatchNormalizeResult {
-  return normalizeEventBatch({
-    events: options.wireEvents,
-    c: options.c,
-    runtime: options.runtime,
-    resolveSource: (rawEv) => {
-      const propSource = rawEv.properties?.["source"];
-      return typeof propSource === "string" ? propSource : "backend";
-    },
-    normalize: (rawEv, ctx) =>
-      normalizePostHogEvent(rawEv, {
-        defaultSource: "backend",
-        allowedHosts: ctx.allowedHosts,
-        hostToSiteKey: ctx.hostToSiteKey,
-        userAgent: ctx.userAgent,
-        geoHeaders: ctx.geoHeaders,
-        now: ctx.now,
-      }),
-  });
-}
-
 async function handleNativeCapture(
   c: Context,
   runtime: IngestRuntime,
@@ -285,69 +256,6 @@ async function handleNativeCapture(
   );
 }
 
-async function handlePostHogIngest(
-  c: Context,
-  runtime: IngestRuntime,
-  mode: "batch" | "capture",
-): Promise<Response> {
-  const cors = applyOriginValidatedCors(c, runtime.catalog.allowedOrigins);
-  if (cors.hasOrigin && !cors.originAllowed) {
-    return c.json({ error: "origin_not_allowed" }, 403);
-  }
-  if (!(await runtime.ingestEnabled())) {
-    return c.json({ error: "ingest_disabled" }, 503);
-  }
-
-  const decoded = await decodeJsonRequest(c, runtime.metrics, "backend");
-  if (!decoded.ok) return decoded.response;
-
-  let wireEvents: readonly PostHogWireEvent[];
-  if (mode === "batch") {
-    const parsed = PostHogBatchRequestSchema.safeParse(decoded.value);
-    if (!parsed.success) return c.json({ error: "invalid_batch_payload" }, 400);
-    wireEvents = parsed.data.batch;
-  } else {
-    const parsed = PostHogCaptureRequestSchema.safeParse(decoded.value);
-    if (!parsed.success) {
-      return c.json({ error: "invalid_capture_payload" }, 400);
-    }
-    wireEvents = [parsed.data];
-  }
-
-  runtime.metrics.ingestBatchSize.observe(wireEvents.length);
-  const limited = checkRateLimit(c, runtime, wireEvents.length, "backend");
-  if (limited !== null) return limited;
-
-  const { accepted, actions, dropped } = normalizePostHogBatch({
-    wireEvents,
-    c,
-    runtime,
-  });
-  const result = await runtime.repo.ingestEvents(accepted, actions);
-  if (result.inserted > 0) {
-    runtime.metrics.ingestEventsTotal.inc(
-      { status: "accepted", source: "backend" },
-      result.inserted,
-    );
-  }
-  if (result.duplicates > 0) {
-    runtime.metrics.ingestEventsTotal.inc(
-      { status: "duplicate", source: "backend" },
-      result.duplicates,
-    );
-  }
-
-  return c.json(
-    {
-      status: 1,
-      accepted: result.inserted,
-      duplicates: result.duplicates,
-      dropped,
-    },
-    200,
-  );
-}
-
 export function createIngestApp(deps: IngestAppDeps): Hono {
   const app = new Hono();
   const runtime: IngestRuntime = {
@@ -386,15 +294,6 @@ export function createIngestApp(deps: IngestAppDeps): Hono {
 
   app.options("/v1/capture", handleOptions);
   app.post("/v1/capture", (c) => handleNativeCapture(c, runtime));
-
-  app.options("/batch", handleOptions);
-  app.options("/batch/", handleOptions);
-  app.options("/capture", handleOptions);
-  app.options("/capture/", handleOptions);
-  app.post("/batch", (c) => handlePostHogIngest(c, runtime, "batch"));
-  app.post("/batch/", (c) => handlePostHogIngest(c, runtime, "batch"));
-  app.post("/capture", (c) => handlePostHogIngest(c, runtime, "capture"));
-  app.post("/capture/", (c) => handlePostHogIngest(c, runtime, "capture"));
 
   app.all("*", (c) => c.json({ error: "not_found" }, 404));
   app.onError((error, c) => {
