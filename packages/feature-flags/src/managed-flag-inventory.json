@@ -3544,6 +3544,18 @@
       "thresholdRollouts": []
     },
     {
+      "key": "the-storm-client-surfaces-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-messages",
+      "purpose": "Enable Java client shortcuts, personalized server links, live player list details, and quest completion titles.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "the-storm-seasonal-events-enabled",
       "owner": "the-storm",
       "namespace": "the-storm",
