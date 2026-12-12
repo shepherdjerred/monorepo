@@ -81,7 +81,7 @@ describe("anthropic", () => {
     expect(terraform.required_providers).toEqual({
       anthropic: {
         source: "registry.terraform.io/ippontech/anthropic",
-        version: "1.96.0",
+        version: "1.97.0",
       },
     });
     expect(terraform.encryption).toMatchObject({
