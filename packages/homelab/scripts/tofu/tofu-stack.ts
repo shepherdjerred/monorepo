@@ -14,6 +14,7 @@ import {
 } from "@shepherdjerred/root-scripts/lib/transient.ts";
 import { TransientError } from "@shepherdjerred/root-scripts/lib/transient-error.ts";
 import type { TofuStack } from "@shepherdjerred/ops-model/platform-policy.ts";
+import { fileURLToPath } from "node:url";
 import {
   loadPlatformDesiredState,
   type PlatformStack,
@@ -57,7 +58,7 @@ const AMBIENT_ENV_ALLOWLIST = [
 ] as const;
 
 function homelabRoot(): string {
-  return new URL("../..", import.meta.url).pathname;
+  return fileURLToPath(new URL("../..", import.meta.url));
 }
 
 function ambientEnvironment(): Record<string, string> {
@@ -414,7 +415,7 @@ async function main(): Promise<void> {
     return runServiceAccountPlan({
       stack,
       root,
-      scriptPath: new URL(import.meta.url).pathname,
+      scriptPath: fileURLToPath(import.meta.url),
       dryRun: flags.dryRun,
       expectNoChanges: flags.expectNoChanges,
     });

@@ -4,6 +4,7 @@
  * stack and the cdktn binding generator install it from this mirror.
  */
 import path from "node:path";
+import { mkdir } from "node:fs/promises";
 import { z } from "zod";
 import {
   run,
@@ -104,12 +105,7 @@ export async function resolveGoToolchainEnv(
 
   const miseGo = await probeMiseGoPath(resolved, repoRoot);
   if (miseGo !== undefined) {
-    const goBinDir = path.dirname(miseGo);
-    const existingPath = resolved["PATH"] ?? "";
-    resolved["PATH"] =
-      existingPath === ""
-        ? goBinDir
-        : `${goBinDir}${path.delimiter}${existingPath}`;
+    prependGoPath(resolved, path.dirname(miseGo));
   }
 
   const expectedVersion =
@@ -122,6 +118,20 @@ export async function resolveGoToolchainEnv(
     );
   }
   return resolved;
+}
+
+/** Preserve Windows' `Path` spelling rather than creating a conflicting `PATH`. */
+export function prependGoPath(
+  env: Record<string, string>,
+  goBinDir: string,
+): void {
+  const pathKey =
+    Object.keys(env).find((key) => key.toLowerCase() === "path") ?? "PATH";
+  const existingPath = env[pathKey] ?? "";
+  env[pathKey] =
+    existingPath === ""
+      ? goBinDir
+      : `${goBinDir}${path.delimiter}${existingPath}`;
 }
 
 /** The unpublished local provider must never be resolved through a registry. */
@@ -152,7 +162,7 @@ export async function prepareAsuswrtProvider(
   const goos = await output(["go", "env", "GOOS"], goEnv, PROVIDER_SOURCE);
   const goarch = await output(["go", "env", "GOARCH"], goEnv, PROVIDER_SOURCE);
   const mirror = `${temporaryRoot}/mirror/${address}/${pin.version}/${goos}_${goarch}`;
-  await run(["mkdir", "-p", mirror], { env: goEnv, inheritEnv: false });
+  await mkdir(mirror, { recursive: true });
   await run(
     [
       "go",

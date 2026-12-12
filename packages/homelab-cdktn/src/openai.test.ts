@@ -86,6 +86,10 @@ describe("openai", () => {
       ["openai_organization_user.managed", "${var.openai_organization_users}"],
       ["openai_project.managed", "${var.openai_projects}"],
       [
+        "openai_project_api_key_spend_limit.managed",
+        "${var.openai_project_api_key_spend_limits}",
+      ],
+      [
         "openai_project_data_retention.managed",
         "${var.openai_project_data_retention}",
       ],
@@ -122,7 +126,10 @@ describe("openai", () => {
       ["openai_role.managed", "${var.openai_roles}"],
       ["openai_user_role.managed", "${var.openai_user_roles}"],
     ]);
-    expect(Object.keys(variable)).toHaveLength(22);
+    expect(Object.keys(variable)).toHaveLength(23);
+    expect(variable["openai_project_api_key_spend_limits"]).toMatchObject({
+      default: {},
+    });
     expect(variable["openai_certificate_values"]).toMatchObject({
       sensitive: true,
       type: "map(string)",
@@ -149,6 +156,21 @@ describe("openai", () => {
     ).toEqual(["openai_project_spend_alert.managed"]);
   });
 
+  test("key caps follow the matching project cap", () => {
+    const { resource } = openai();
+    const linked =
+      "var.openai_project_spend_limits[each.value.project_spend_limit_key]";
+    expect(
+      resource["openai_project_api_key_spend_limit"]?.["managed"],
+    ).toMatchObject({
+      api_key_id: "${each.value.api_key_id}",
+      project_id: `\${openai_project.managed[${linked}.project_key].id}`,
+      threshold_amount: `\${${linked}.threshold_amount}`,
+      currency: `\${${linked}.currency}`,
+      interval: `\${${linked}.interval}`,
+    });
+  });
+
   test("declares both providers under their local names and selects the companion only for service accounts", () => {
     const { terraform, provider, resource } = openai();
     expect(terraform.required_version).toBe(">= 1.9.0");
@@ -169,6 +191,12 @@ describe("openai", () => {
   test("imports projects with an id and every declared group, certificate and user", () => {
     const { import: imports } = openai();
     expect(imports).toEqual([
+      {
+        for_each:
+          '${{ for key, value in var.openai_project_spend_limits : key => value if contains(["misc-monthly", "birmel-monthly"], key) }}',
+        to: "openai_project_spend_limit.managed[each.key]",
+        id: "${var.openai_projects[each.value.project_key].project_id}",
+      },
       {
         for_each:
           "${{ for name, project in var.openai_projects : name => project if try(project.project_id, null) != null }}",

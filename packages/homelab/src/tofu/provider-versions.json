@@ -100,7 +100,7 @@
     {
       "registryUrl": "https://registry.opentofu.org",
       "source": "openai/openai",
-      "version": "1.6.0",
+      "version": "1.10.0",
       "bindings": true
     },
     {

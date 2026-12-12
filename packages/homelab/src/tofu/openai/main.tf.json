@@ -1,6 +1,11 @@
 {
   "import": [
     {
+      "for_each": "${{ for key, value in var.openai_project_spend_limits : key => value if contains([\"misc-monthly\", \"birmel-monthly\"], key) }}",
+      "id": "${var.openai_projects[each.value.project_key].project_id}",
+      "to": "openai_project_spend_limit.managed[each.key]"
+    },
+    {
       "for_each": "${{ for name, project in var.openai_projects : name => project if try(project.project_id, null) != null }}",
       "id": "${each.value.project_id}",
       "to": "openai_project.managed[each.key]"
@@ -198,6 +203,16 @@
         "name": "${each.value.name}"
       }
     },
+    "openai_project_api_key_spend_limit": {
+      "managed": {
+        "api_key_id": "${each.value.api_key_id}",
+        "currency": "${var.openai_project_spend_limits[each.value.project_spend_limit_key].currency}",
+        "for_each": "${var.openai_project_api_key_spend_limits}",
+        "interval": "${var.openai_project_spend_limits[each.value.project_spend_limit_key].interval}",
+        "project_id": "${openai_project.managed[var.openai_project_spend_limits[each.value.project_spend_limit_key].project_key].id}",
+        "threshold_amount": "${var.openai_project_spend_limits[each.value.project_spend_limit_key].threshold_amount}"
+      }
+    },
     "openai_project_data_retention": {
       "managed": {
         "for_each": "${var.openai_project_data_retention}",
@@ -388,6 +403,11 @@
       "default": {},
       "description": "Existing OpenAI organization users to manage after importing them",
       "type": "map(object({ user_id = string, role = optional(string), developer_persona = optional(string), technical_level = optional(string) }))"
+    },
+    "openai_project_api_key_spend_limits": {
+      "default": {},
+      "description": "OpenAI API key hard spend limits, using the associated project limit",
+      "type": "map(object({ project_spend_limit_key = string, api_key_id = string }))"
     },
     "openai_project_data_retention": {
       "default": {},

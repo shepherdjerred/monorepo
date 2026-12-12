@@ -94,6 +94,10 @@
         "openai_project_spend_limits": {
           "$ref": "#/$defs/openAiProjectSpendLimitMap"
         },
+        "openai_project_api_key_spend_limits": {
+          "$ref": "#/$defs/openAiProjectApiKeySpendLimitMap",
+          "default": {}
+        },
         "openai_project_rate_limits": {
           "$ref": "#/$defs/openAiProjectRateLimitMap"
         }
@@ -728,6 +732,19 @@
           "code_interpreter_enabled": {
             "type": "boolean"
           }
+        }
+      }
+    },
+    "openAiProjectApiKeySpendLimitMap": {
+      "type": "object",
+      "propertyNames": { "minLength": 1 },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["project_spend_limit_key", "api_key_id"],
+        "properties": {
+          "project_spend_limit_key": { "type": "string", "minLength": 1 },
+          "api_key_id": { "type": "string", "minLength": 1 }
         }
       }
     },

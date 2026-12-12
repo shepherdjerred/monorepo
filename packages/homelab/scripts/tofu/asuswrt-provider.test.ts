@@ -6,13 +6,19 @@ import {
   asuswrtProviderInstallationConfig,
   asuswrtProviderPin,
   pinnedGoVersion,
+  prependGoPath,
   prepareAsuswrtProvider,
   resolveGoToolchainEnv,
 } from "./asuswrt-provider.ts";
 
-async function writeExecutable(filePath: string, body: string): Promise<void> {
-  await Bun.write(filePath, body);
-  await chmod(filePath, 0o755);
+async function writeExecutable(
+  filePath: string,
+  body: string,
+  windowsBody: string,
+): Promise<void> {
+  const target = process.platform === "win32" ? `${filePath}.cmd` : filePath;
+  await Bun.write(target, process.platform === "win32" ? windowsBody : body);
+  await chmod(target, 0o755);
 }
 
 describe("AsusWRT Go toolchain resolution", () => {
@@ -51,14 +57,17 @@ describe("AsusWRT Go toolchain resolution", () => {
       await writeExecutable(
         path.join(ambientBin, "go"),
         "#!/bin/sh\necho go1.27.4\n",
+        "@echo off\r\necho go1.27.4\r\n",
       );
       await writeExecutable(
         path.join(ambientBin, "mise"),
         `#!/bin/sh\nif [ "$1" = "which" ] && [ "$2" = "go" ]; then\n  echo "${path.join(miseGoBin, "go")}"\n  exit 0\nfi\nexit 1\n`,
+        `@echo off\r\nif "%~1 %~2"=="which go" (echo ${path.join(miseGoBin, "go.cmd")}& exit /b 0)\r\nexit /b 1\r\n`,
       );
       await writeExecutable(
         path.join(miseGoBin, "go"),
         `#!/bin/sh\nprintf '%s' "\${GOROOT:-unset}" > "${gorootLog}"\nif [ "$1" = "env" ] && [ "$2" = "GOVERSION" ]; then\n  echo go1.27.2\n  exit 0\nfi\nexit 1\n`,
+        `@echo off\r\nif defined GOROOT (echo %GOROOT%>"${gorootLog}") else (echo unset>"${gorootLog}")\r\nif "%~1 %~2"=="env GOVERSION" (echo go1.27.2& exit /b 0)\r\nexit /b 1\r\n`,
       );
 
       const inputEnv = {
@@ -75,10 +84,17 @@ describe("AsusWRT Go toolchain resolution", () => {
       expect(
         resolved["PATH"]?.startsWith(`${miseGoBin}${path.delimiter}`),
       ).toBe(true);
-      expect(await Bun.file(gorootLog).text()).toBe("unset");
+      const observedGoRoot = await Bun.file(gorootLog).text();
+      expect(observedGoRoot.trim()).toBe("unset");
     } finally {
       await rm(fixture, { recursive: true, force: true });
     }
+  });
+
+  test("preserves Windows-style Path while prepending the mise Go directory", () => {
+    const env: Record<string, string> = { Path: "existing-tools" };
+    prependGoPath(env, "mise-go");
+    expect(env).toEqual({ Path: `mise-go${path.delimiter}existing-tools` });
   });
 
   test("falls back to PATH go when mise is unavailable and fails fast on version mismatch", async () => {
@@ -93,6 +109,7 @@ describe("AsusWRT Go toolchain resolution", () => {
       await writeExecutable(
         path.join(binDir, "go"),
         '#!/bin/sh\nif [ "$1" = "env" ] && [ "$2" = "GOVERSION" ]; then\n  echo go1.27.4\n  exit 0\nfi\nexit 1\n',
+        '@echo off\r\nif "%~1 %~2"=="env GOVERSION" (echo go1.27.4& exit /b 0)\r\nexit /b 1\r\n',
       );
 
       const env = {
@@ -122,7 +139,11 @@ describe("AsusWRT Go toolchain resolution", () => {
       const binDir = path.join(fixture, "bin");
       await mkdir(binDir, { recursive: true });
       const expectedGo = await pinnedGoVersion();
-      await writeExecutable(path.join(binDir, "mise"), "#!/bin/sh\nexit 1\n");
+      await writeExecutable(
+        path.join(binDir, "mise"),
+        "#!/bin/sh\nexit 1\n",
+        "@exit /b 1\r\n",
+      );
       await writeExecutable(
         path.join(binDir, "go"),
         [
@@ -142,7 +163,30 @@ describe("AsusWRT Go toolchain resolution", () => {
           "exit 1",
           "",
         ].join("\n"),
+        [
+          "@echo off",
+          `if "%~1 %~2"=="env GOVERSION" (echo ${expectedGo}& exit /b 0)`,
+          'if "%~1 %~2"=="env GOOS" (echo linux& exit /b 0)',
+          'if "%~1 %~2"=="env GOARCH" (echo arm64& exit /b 0)',
+          'if not "%~1"=="build" exit /b 1',
+          ":find_output",
+          'if "%~1"=="" exit /b 1',
+          'if "%~1"=="-o" (shift & goto write_output)',
+          "shift",
+          "goto find_output",
+          ":write_output",
+          '>"%~1" echo mock-provider',
+          "exit /b 0",
+          "",
+        ].join("\r\n"),
       );
+      if (process.platform === "win32") {
+        await writeExecutable(
+          path.join(binDir, "mktemp"),
+          "",
+          `@echo off\r\nmkdir "${path.join(fixture, "provider-root")}"\r\necho ${path.join(fixture, "provider-root")}\r\n`,
+        );
+      }
       const env: Record<string, string> = {
         PATH: `${binDir}${path.delimiter}/usr/bin${path.delimiter}/bin`,
         GOROOT: "/stale/goroot",
@@ -162,5 +206,5 @@ describe("AsusWRT Go toolchain resolution", () => {
       }
       await rm(fixture, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { chmod, mkdir, mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import {
   buildTofuEnvironment,
@@ -82,6 +83,29 @@ const STACKS: readonly TofuStack[] = [
   "seaweedfs",
   "tailscale",
 ];
+
+test("dry-run locates the synthesized OpenAI stack on the host filesystem", async () => {
+  const child = Bun.spawn(
+    [
+      process.execPath,
+      fileURLToPath(new URL("tofu-stack.ts", import.meta.url)),
+      "openai",
+      "validate",
+      "--dry-run",
+    ],
+    { stdout: "pipe", stderr: "pipe" },
+  );
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  expect({ exitCode, stdout: stdout.trim(), stderr: stderr.trim() }).toEqual({
+    exitCode: 0,
+    stdout: "DRYRUN: would run tofu validate for openai",
+    stderr: "",
+  });
+});
 
 describe("OpenTofu credential contracts", () => {
   test("token plans expose resource actions without credentials or authentication diagnostics", () => {
@@ -1118,7 +1142,7 @@ async function spawnFixtureGithubPlan(
   const child = Bun.spawn(
     [
       process.execPath,
-      new URL("tofu-stack.ts", import.meta.url).pathname,
+      fileURLToPath(new URL("tofu-stack.ts", import.meta.url)),
       "github",
       "plan",
       ...extraArgs,

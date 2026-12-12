@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { validateOpenAiKeyLimits } from "./openai-key-limits.ts";
 import googleDesiredStateJson from "#tofu/google/desired-state.json" with { type: "json" };
 import anthropicFederationDesiredStateJson from "#tofu/anthropic-federation/desired-state.json" with { type: "json" };
 
@@ -133,40 +134,50 @@ const openAiProjectRateLimit = z.strictObject({
   max_tokens_per_1_minute: z.number().optional(),
 });
 
-const openAiDesiredState = z.strictObject({
-  $schema: schemaReference,
-  platform: z.literal("openai"),
-  openai_projects: resourceMap(openAiProject),
-  openai_service_accounts: resourceMap(openAiServiceAccount),
-  openai_organization_users: resourceMap(openAiOrganizationUser),
-  openai_project_users: resourceMap(openAiProjectUser),
-  // Project-scoped alerts carry the project they bind to, exactly like
-  // `openai_project_spend_limits` below; the organization-scoped maps do not.
-  // This stayed wrong until the first project alert was declared because an
-  // empty map validates against either shape.
-  openai_project_spend_alerts: resourceMap(
-    spendAlert.extend({ project_key: nonEmptyString }),
-  ),
-  openai_groups: resourceMap(openAiGroup),
-  openai_group_users: resourceMap(openAiGroupUser),
-  openai_group_roles: resourceMap(openAiGroupRole),
-  openai_user_roles: resourceMap(openAiUserRole),
-  openai_roles: resourceMap(openAiRole),
-  openai_certificates: resourceMap(openAiCertificate),
-  openai_organization_spend_alerts: resourceMap(spendAlert),
-  openai_organization_spend_limits: resourceMap(spendLimit),
-  openai_project_groups: resourceMap(openAiProjectGroup),
-  openai_project_group_roles: resourceMap(openAiProjectGroupRole),
-  openai_project_data_retention: resourceMap(openAiProjectDataRetention),
-  openai_project_model_permissions: resourceMap(openAiProjectModelPermissions),
-  openai_project_hosted_tool_permissions: resourceMap(
-    openAiProjectHostedToolPermissions,
-  ),
-  openai_project_spend_limits: resourceMap(
-    spendLimit.extend({ project_key: nonEmptyString }),
-  ),
-  openai_project_rate_limits: resourceMap(openAiProjectRateLimit),
-});
+const openAiDesiredState = z
+  .strictObject({
+    $schema: schemaReference,
+    platform: z.literal("openai"),
+    openai_projects: resourceMap(openAiProject),
+    openai_service_accounts: resourceMap(openAiServiceAccount),
+    openai_organization_users: resourceMap(openAiOrganizationUser),
+    openai_project_users: resourceMap(openAiProjectUser),
+    // Project-scoped alerts carry the project they bind to, exactly like
+    // `openai_project_spend_limits` below; the organization-scoped maps do not.
+    // This stayed wrong until the first project alert was declared because an
+    // empty map validates against either shape.
+    openai_project_spend_alerts: resourceMap(
+      spendAlert.extend({ project_key: nonEmptyString }),
+    ),
+    openai_groups: resourceMap(openAiGroup),
+    openai_group_users: resourceMap(openAiGroupUser),
+    openai_group_roles: resourceMap(openAiGroupRole),
+    openai_user_roles: resourceMap(openAiUserRole),
+    openai_roles: resourceMap(openAiRole),
+    openai_certificates: resourceMap(openAiCertificate),
+    openai_organization_spend_alerts: resourceMap(spendAlert),
+    openai_organization_spend_limits: resourceMap(spendLimit),
+    openai_project_groups: resourceMap(openAiProjectGroup),
+    openai_project_group_roles: resourceMap(openAiProjectGroupRole),
+    openai_project_data_retention: resourceMap(openAiProjectDataRetention),
+    openai_project_model_permissions: resourceMap(
+      openAiProjectModelPermissions,
+    ),
+    openai_project_hosted_tool_permissions: resourceMap(
+      openAiProjectHostedToolPermissions,
+    ),
+    openai_project_spend_limits: resourceMap(
+      spendLimit.extend({ project_key: nonEmptyString }),
+    ),
+    openai_project_api_key_spend_limits: resourceMap(
+      z.strictObject({
+        project_spend_limit_key: nonEmptyString,
+        api_key_id: nonEmptyString,
+      }),
+    ).default({}),
+    openai_project_rate_limits: resourceMap(openAiProjectRateLimit),
+  })
+  .superRefine(validateOpenAiKeyLimits);
 
 const anthropicDesiredState = z.strictObject({
   $schema: schemaReference,

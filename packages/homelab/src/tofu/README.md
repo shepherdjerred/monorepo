@@ -439,13 +439,10 @@ Both providers serve resource types that start with `openai_`: the official
 one is the default for that prefix, and the companion keeps the local name
 `openaikeys`, which only `openai_project_service_account` selects.
 
-Spend controls denominate their thresholds inconsistently upstream, and the
-committed values rely on it: `openai_project_spend_limit` /
-`openai_organization_spend_limit` take **cents** (the provider documents
-"Hard spend limit amount, in cents"), while the `*_spend_alert` resources take
-**whole currency units**. The Scout entries therefore read `2500` for a $25
-monthly hard cap and `10` for a $10 alert. Do not "normalize" one to match the
-other.
+OpenAI spend limits and spend alerts use **cents**, including in the Terraform
+provider: a $25 hard cap is `2500`, and a $10 alert is `1000`. The provider
+passes alert threshold amounts to the API unchanged. Alerts notify recipients;
+hard limits enforce the cap.
 
 ### Anthropic
 
