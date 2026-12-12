@@ -73,6 +73,27 @@ volumes are the only backup.
 | `bun src/cli.ts release`  | Take an exclusive release lock, close requests, install pinned dependencies, configure, import styles/history, retire generated launch content, apply the authorized account merge, and rebuild jobs. |
 | `bun src/cli.ts worker`   | Poll the stage's Temporal activity queue for housekeeping.                                                                                                                                            |
 
+The separate error-import activity reports XenForo error-log entries originating
+in `src/addons/Storm/Forum/` to Errors when scheduled. It reads only the error ID, timestamp,
+owned source filename and line; it never reads the message, trace, request,
+user or IP fields. Wrapped exceptions originating outside that directory are
+not included. The initial run records the current high-water ID without
+backfilling old entries; each later run handles at most 10 entries.
+
+The cursor is `/var/lib/storm-forum/errors-cursor.json` on the files volume.
+It advances only after Errors accepts each event. Event IDs are deterministic,
+so a retry after interruption is deduplicated. A delivery failure leaves the
+cursor before the failed event. A separate Temporal activity retries and fails
+with a sanitized error, triggering the existing terminal activity alert without
+repeating housekeeping. Inspect Errors connectivity and volume permissions. If the cursor's
+row disappears or changes, the next run scans from zero. An identical recreated
+row cannot be distinguished without a database generation marker. Preserve
+or restore the cursor during recovery: removing it reinitializes at the latest
+ID and skips the existing backlog.
+
+When rolling out the import activity, deploy the Forum worker before the
+Temporal workflow worker so the new activity is registered before scheduling.
+
 Release jobs are explicit and versioned. A failed migration leaves its release
 lock and maintenance marker for inspection; restarting a pod never retries a
 migration. Keep the owning lock and maintenance marker until same-owner recovery

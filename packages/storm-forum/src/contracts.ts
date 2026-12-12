@@ -31,6 +31,7 @@ export type ForumAnnouncementResult = z.infer<
 
 export type StormForumActivities = {
   maintainStormForum: () => Promise<void>;
+  importStormForumErrors: () => Promise<void>;
   publishForumAnnouncement: (
     announcement: ForumAnnouncement,
   ) => Promise<ForumAnnouncementResult>;
