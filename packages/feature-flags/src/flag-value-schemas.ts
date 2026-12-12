@@ -269,6 +269,14 @@ export const flagValueSchemas = {
       "muse",
     ]),
   ),
+  /** Commander launch profile tier; the dispatcher maps it to a per-provider flagship model. */
+  "alert-dashboard-incidents-takeover-model-tier": variantString(
+    z.enum(["flagship"]),
+  ),
+  /** Reasoning effort the spawned commander session runs at. */
+  "alert-dashboard-incidents-takeover-effort": variantString(
+    z.enum(["low", "medium", "high", "xhigh", "max"]),
+  ),
 
   // temporal reports (`temporal/src/config/mail.ts`)
   "temporal-email-recipient": variantString(EmailSchema),
