@@ -130,42 +130,47 @@ public struct AntigravityProvider: UsageProvider {
         group: "Claude and GPT models",
         window: "weekly"),
     ]
-    let windows = try specifications.map { specification in
-      guard let bucket = buckets[specification.bucketKey] else {
-        throw QuotaError.unsupportedResponse(.antigravity)
-      }
-      if bucket.disabled == true {
-        guard specification.window == "5h" else {
-          throw QuotaError.unsupportedResponse(.antigravity)
-        }
-        return try UsageWindow.validated(
-          id: "antigravity-\(specification.id)",
-          label: specification.label,
-          kind: .modelScoped(model: specification.model),
-          usedPercent: nil,
-          resetAt: nil,
-          sourceTimestamp: now
-        )
-      }
-      guard let remainingFraction = bucket.remainingFraction,
-        remainingFraction.isFinite, 0...1 ~= remainingFraction,
-        let resetTime = bucket.resetTime, let resetAt = ISO8601.parse(resetTime)
-      else {
+    let windows = try specifications.map { try parseWindow($0, buckets: buckets, now: now) }
+    return UsageSnapshot(
+      provider: .antigravity,
+      windows: windows,
+      notes: ["Uses the signed-in Antigravity CLI without reading or storing its token."],
+      sourceTimestamp: now
+    )
+  }
+
+  private static func parseWindow(
+    _ specification: AntigravityWindowSpecification,
+    buckets: [String: AntigravityBucket], now: Date
+  ) throws -> UsageWindow {
+    guard let bucket = buckets[specification.bucketKey] else {
+      throw QuotaError.unsupportedResponse(.antigravity)
+    }
+    if bucket.disabled == true {
+      guard specification.window == "5h" else {
         throw QuotaError.unsupportedResponse(.antigravity)
       }
       return try UsageWindow.validated(
         id: "antigravity-\(specification.id)",
         label: specification.label,
         kind: .modelScoped(model: specification.model),
-        usedPercent: (1 - remainingFraction) * 100,
-        resetAt: resetAt.timeIntervalSince1970 == 0 ? nil : resetAt,
+        usedPercent: nil,
+        resetAt: nil,
         sourceTimestamp: now
       )
     }
-    return UsageSnapshot(
-      provider: .antigravity,
-      windows: windows,
-      notes: ["Uses the signed-in Antigravity CLI without reading or storing its token."],
+    guard let remainingFraction = bucket.remainingFraction,
+      remainingFraction.isFinite, 0...1 ~= remainingFraction,
+      let resetTime = bucket.resetTime, let resetAt = ISO8601.parse(resetTime)
+    else {
+      throw QuotaError.unsupportedResponse(.antigravity)
+    }
+    return try UsageWindow.validated(
+      id: "antigravity-\(specification.id)",
+      label: specification.label,
+      kind: .modelScoped(model: specification.model),
+      usedPercent: (1 - remainingFraction) * 100,
+      resetAt: resetAt.timeIntervalSince1970 == 0 ? nil : resetAt,
       sourceTimestamp: now
     )
   }
