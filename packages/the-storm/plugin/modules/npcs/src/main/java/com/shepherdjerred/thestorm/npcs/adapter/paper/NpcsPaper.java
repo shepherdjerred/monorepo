@@ -65,7 +65,8 @@ public final class NpcsPaper {
           HeldChunks.paper(server, context.services().require(ChunkTickets.class)),
           new PaperDialogPresenter(
               server, context.scheduler(), Duration.ofMinutes(config.dialog().lifetimeMinutes())),
-          new CitizensBodies(context.plugin(), NpcKeys.of(context.plugin()), config));
+          new CitizensBodies(
+              context.plugin(), context.scheduler(), NpcKeys.of(context.plugin()), config));
     }
   }
 
