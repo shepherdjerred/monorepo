@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import type { Chart } from "cdk8s";
@@ -24,7 +25,10 @@ import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
 import { TailscaleIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import {
+  onePasswordSecret,
+  vaultItemPath,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
   NET_ADMIN_FIREWALL_RESOURCES,
   netAdminFirewallSecurityContext,
@@ -32,6 +36,20 @@ import {
 import { PINCHTAB_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 
 const PINCHTAB_PORT = PINCHTAB_ENDPOINT.port;
+const EXTENSION_ROOT = "/opt/pinchtab-extensions";
+const EXTENSION_PATHS = [
+  `${EXTENSION_ROOT}/ublock-origin-lite`,
+  `${EXTENSION_ROOT}/anticaptcha/anticaptcha-plugin`,
+];
+// The installer lives with the macOS daemon script so both surfaces pin the
+// same uBlock Origin Lite and AntiCaptcha builds.
+const INSTALL_EXTENSIONS_PY = readFileSync(
+  new URL(
+    "../../../../../../dotfiles/scripts/pinchtab-install-extensions.py",
+    import.meta.url,
+  ),
+  "utf8",
+);
 
 // pinchtab's /health route requires the bearer token (its "guard" mode rejects
 // unauthenticated requests on every route except `/`). The probe runs inside the
@@ -134,6 +152,14 @@ ip6tables -L OUTPUT -n`,
       name: "pinchtab-token",
     },
   });
+  // Same Anti Captcha item the macOS daemon install reads. The key is injected
+  // into the unpacked plugin by the init container and is not part of the config.
+  const antiCaptcha = onePasswordSecret(
+    chart,
+    "pinchtab-anti-captcha",
+    "xopb2rmxjbgsxcl6vbq6yu2e24",
+    { name: "pinchtab-anti-captcha" },
+  );
 
   // Persistent browser profiles, server state, and managed config.
   const dataVolume = new ZfsNvmeVolume(chart, "pinchtab-data", {
@@ -153,6 +179,7 @@ ip6tables -L OUTPUT -n`,
       // does not supply Docker's marker, so Chrome otherwise tries a sandbox
       // that cannot run with no_new_privs. Retain the existing pod firewall.
       dockerenv: "",
+      "install-extensions.py": INSTALL_EXTENSIONS_PY,
       "config.json": JSON.stringify(
         {
           server: {
@@ -173,6 +200,9 @@ ip6tables -L OUTPUT -n`,
             noRestore: true,
             stealthLevel: "full",
             humanize: true,
+          },
+          browser: {
+            extensionPaths: EXTENSION_PATHS,
           },
           security: {
             // Broad website access does not grant access to private networks:
@@ -217,6 +247,50 @@ ip6tables -L OUTPUT -n`,
     chart,
     "pinchtab-config-volume",
     config,
+  );
+  const extensionsVolume = Volume.fromEmptyDir(
+    chart,
+    "pinchtab-extensions",
+    "extensions",
+  );
+  // Runs after the firewall init, which still allows public HTTPS. The script
+  // downloads the pinned extensions and enables Lite's cookie-notice ruleset.
+  deployment.addInitContainer(
+    withCommonProps({
+      name: "install-extensions",
+      image: `pinchtab/pinchtab:${versions["pinchtab/pinchtab"]}`,
+      command: ["/bin/sh", "-c"],
+      args: [`python3 -B /config/install-extensions.py ${EXTENSION_ROOT}`],
+      envVariables: {
+        ANTI_CAPTCHA_API_KEY: EnvValue.fromSecretValue({
+          secret: Secret.fromSecretName(
+            chart,
+            "pinchtab-anti-captcha-secret",
+            antiCaptcha.name,
+          ),
+          key: "credential",
+        }),
+        PINCHTAB_REQUIRE_ANTI_CAPTCHA: EnvValue.fromValue("1"),
+        // The root filesystem is read-only. Keep Python's temp and cache writes
+        // on the extensions volume with the downloaded zips.
+        HOME: EnvValue.fromValue(EXTENSION_ROOT),
+        TMPDIR: EnvValue.fromValue(EXTENSION_ROOT),
+        PYTHONPYCACHEPREFIX: EnvValue.fromValue(EXTENSION_ROOT),
+        PYTHONNOUSERSITE: EnvValue.fromValue("1"),
+      },
+      securityContext: restrictedContainer(1000),
+      volumeMounts: [
+        { path: "/config", volume: configVolume, readOnly: true },
+        { path: EXTENSION_ROOT, volume: extensionsVolume },
+      ],
+      resources: {
+        cpu: { request: Cpu.millis(50), limit: Cpu.millis(500) },
+        memory: {
+          request: Size.mebibytes(64),
+          limit: Size.mebibytes(256),
+        },
+      },
+    }),
   );
 
   deployment.addContainer(
@@ -295,6 +369,11 @@ ip6tables -L OUTPUT -n`,
         {
           path: "/config",
           volume: configVolume,
+        },
+        {
+          path: EXTENSION_ROOT,
+          volume: extensionsVolume,
+          readOnly: true,
         },
         {
           // Chrome needs far more shared memory than the container default 64Mi.

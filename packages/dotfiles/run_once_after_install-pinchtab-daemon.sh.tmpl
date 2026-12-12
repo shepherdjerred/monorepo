@@ -65,79 +65,45 @@ pinchtab config validate
 # Full stealth for sites with bot detection (e.g. X, Reddit)
 pinchtab config set instanceDefaults.stealthLevel full
 
-# Install uBlock Origin extension
+# uBlock Origin Lite plus AntiCaptcha. Lite's Cookie Notices ruleset replaces
+# I Still Don't Care About Cookies. The installer source is inlined because
+# `scripts/` is chezmoiignored and is not copied onto the machine.
+# Item "Anti Captcha" (credential) in the linked vault; IDs are not secret.
+# A failed op read leaves the plugin installed without a solver key.
 STATE_DIR="$HOME/Library/Application Support/pinchtab"
-EXT_DIR="$STATE_DIR/extensions/ublock-origin"
-if [ ! -d "$EXT_DIR/uBlock0.chromium" ]; then
-  mkdir -p "$EXT_DIR"
-  tmp="$(mktemp -d)"
-  gh release download 1.70.0 --repo gorhill/uBlock --pattern "*.chromium.zip" --dir "$tmp"
-  unzip -q "$tmp"/*.chromium.zip -d "$EXT_DIR"
-  rm -rf "$tmp"
-fi
-
-# Install I Still Don't Care About Cookies (global, all profiles; dismisses cookie consent)
-ISDCAC_EXT_DIR="$STATE_DIR/extensions/i-still-dont-care-about-cookies"
-if [ ! -d "$ISDCAC_EXT_DIR/ISDCAC" ]; then
-  mkdir -p "$ISDCAC_EXT_DIR"
-  tmp="$(mktemp -d)"
-  gh release download v1.1.9 --repo OhMyGuus/I-Still-Dont-Care-About-Cookies \
-    --pattern "ISDCAC-chrome-source.zip" --dir "$tmp"
-  mkdir -p "$ISDCAC_EXT_DIR/ISDCAC"
-  unzip -q "$tmp/ISDCAC-chrome-source.zip" -d "$ISDCAC_EXT_DIR/ISDCAC"
-  rm -rf "$tmp"
-fi
-
-# Install AntiCaptcha plugin (global, all profiles; auto-solves reCAPTCHA/hCaptcha/Turnstile/etc.)
-AC_EXT_DIR="$STATE_DIR/extensions/anticaptcha"
-AC_PLUGIN_DIR="$AC_EXT_DIR/anticaptcha-plugin"
-if [ ! -d "$AC_PLUGIN_DIR" ]; then
-  mkdir -p "$AC_EXT_DIR"
-  tmp="$(mktemp -d)"
-  curl -fsSL -o "$tmp/anticaptcha-plugin.zip" \
-    "https://antcpt.com/downloads/anticaptcha/chrome/anticaptcha-plugin_v0.83.zip"
-  rm -rf "$AC_PLUGIN_DIR"
-  mkdir -p "$AC_PLUGIN_DIR"
-  unzip -q "$tmp/anticaptcha-plugin.zip" -d "$AC_PLUGIN_DIR"
-  rm -rf "$tmp"
-fi
-
-# Inject the predefined API key from 1Password at install time (never stored in Git).
-# Item "Anti Captcha" (API_CREDENTIAL/credential) in the linked vault; IDs are not secret.
-if [ -f "$AC_PLUGIN_DIR/js/config_ac_api_key.js" ]; then
-  # A failed op read (locked 1Password, missing item) leaves the key empty and
-  # the plugin installed but unable to solve; the failure stays visible.
+AC_API_KEY=""
+if ! AC_API_KEY="$(op item get xopb2rmxjbgsxcl6vbq6yu2e24 \
+  --vault v64ocnykdqju4ui6j6pua56xw4 --fields credential --reveal)"; then
+  echo "anti-captcha key read failed; plugin will be installed without a solver key" >&2
   AC_API_KEY=""
-  if AC_API_KEY="$(op item get xopb2rmxjbgsxcl6vbq6yu2e24 \
-    --vault v64ocnykdqju4ui6j6pua56xw4 --fields credential --reveal)"; then
-    AC_API_KEY="$AC_API_KEY" python3 -c "
-import os
-p = os.path.expanduser('~/Library/Application Support/pinchtab/extensions/anticaptcha/anticaptcha-plugin/js/config_ac_api_key.js')
-src = open(p).read()
-src = src.replace(\"antiCapthaPredefinedApiKey = '';\", \"antiCapthaPredefinedApiKey = '\" + os.environ['AC_API_KEY'] + \"';\")
-open(p, 'w').write(src)
-"
-  fi
-  unset AC_API_KEY
+fi
+EXT_OUT="$(
+  ANTI_CAPTCHA_API_KEY="$AC_API_KEY" python3 -B - "$STATE_DIR/extensions" << 'PY'
+{{ include "scripts/pinchtab-install-extensions.py" }}
+PY
+)"
+unset AC_API_KEY
+UBOL_PATH="$(printf '%s\n' "$EXT_OUT" | sed -n '1p')"
+AC_PATH="$(printf '%s\n' "$EXT_OUT" | sed -n '2p')"
+if [ ! -f "$UBOL_PATH/manifest.json" ] || [ ! -f "$AC_PATH/manifest.json" ]; then
+  echo "pinchtab extension install did not produce both manifests" >&2
+  exit 1
 fi
 
-# Set extension paths directly in config JSON (config set doesn't support this field)
-python3 -c "
+# Replace extension paths (config set does not support this field). Drop the
+# previous full uBlock Origin and cookie-extension paths.
+UBOL_PATH="$UBOL_PATH" AC_PATH="$AC_PATH" python3 -B -c "
 import json, os
 config_path = os.path.expanduser('~/Library/Application Support/pinchtab/config.json')
 with open(config_path) as f:
     config = json.load(f)
-wanted = [
-    os.path.expanduser('~/Library/Application Support/pinchtab/extensions/ublock-origin/uBlock0.chromium'),
-    os.path.expanduser('~/Library/Application Support/pinchtab/extensions/anticaptcha/anticaptcha-plugin'),
-    os.path.expanduser('~/Library/Application Support/pinchtab/extensions/i-still-dont-care-about-cookies/ISDCAC'),
+config.setdefault('browser', {})['extensionPaths'] = [
+    os.environ['UBOL_PATH'],
+    os.environ['AC_PATH'],
 ]
-paths = config.setdefault('browser', {}).setdefault('extensionPaths', [])
-for ext_path in wanted:
-    if ext_path not in paths:
-        paths.append(ext_path)
 with open(config_path, 'w') as f:
     json.dump(config, f, indent=2)
+    f.write('\n')
 "
 
 pinchtab daemon restart

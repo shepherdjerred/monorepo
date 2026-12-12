@@ -1,0 +1,423 @@
+$ErrorActionPreference = 'Stop'
+
+# Same unpacked extensions as the macOS daemon and the homelab init container.
+# Installer hash: {{ include "../dotfiles/scripts/pinchtab-install-extensions.py" | sha256sum }}
+# Windows support in PinchTab is best-effort: run the server from a logon task
+# instead of `pinchtab daemon`.
+
+$PinchTabVersion = '0.15.2'
+$PinchTabSha256 = '387e6d49b70fe6e82247391275123abe45922bebcb6f6316f3837413661e8703'
+$ChromeVersion = '158.0.8127.107'
+$PythonId = 'Python.Python.3.13'
+$AlreadyInstalled = -1978335135
+
+$BinDir = Join-Path $env:USERPROFILE '.local\bin'
+$PinchTab = Join-Path $BinDir 'pinchtab.exe'
+$Root = Join-Path $env:LOCALAPPDATA 'pinchtab'
+$Chrome = Join-Path $Root 'browsers\chrome-win64\chrome.exe'
+$Extensions = Join-Path $Root 'extensions'
+$State = Join-Path $Root 'state'
+$Config = Join-Path $env:APPDATA 'pinchtab\config.json'
+
+New-Item -ItemType Directory -Force -Path @(
+    $BinDir
+    (Split-Path $Chrome)
+    $Extensions
+    $State
+    (Split-Path $Config)
+) | Out-Null
+
+function Refresh-Path {
+    $machine = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+    $user = [Environment]::GetEnvironmentVariable('Path', 'User')
+    $env:Path = "$machine;$user"
+}
+
+function Install-PythonLauncher {
+    $existing = Get-Command py -ErrorAction SilentlyContinue
+    if ($existing) { return $existing.Source }
+    winget install --id $PythonId --exact --source winget --no-upgrade `
+        --accept-package-agreements --accept-source-agreements | Out-Host
+    if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne $AlreadyInstalled) {
+        throw "winget install $PythonId failed with exit code $LASTEXITCODE"
+    }
+    Refresh-Path
+    $installed = Get-Command py -ErrorAction SilentlyContinue
+    if (-not $installed) {
+        throw "$PythonId installed but py.exe is not on PATH"
+    }
+    return $installed.Source
+}
+
+function Save-Url([string]$Url, [string]$Destination) {
+    # curl streams progress, so a long download does not look like an idle SSH session.
+    & curl.exe -fL --retry 3 --retry-all-errors -A 'pinchtab-extension-install' -o $Destination $Url
+    if ($LASTEXITCODE -ne 0) {
+        throw "download failed ($LASTEXITCODE): $Url"
+    }
+}
+
+function Install-PinchTabBinary {
+    $current = ''
+    if (Test-Path $PinchTab) {
+        $current = (Get-FileHash -Algorithm SHA256 $PinchTab).Hash.ToLower()
+    }
+    if ($current -eq $PinchTabSha256) { return }
+    $temp = Join-Path $env:TEMP 'pinchtab-windows-amd64.exe'
+    Save-Url "https://github.com/pinchtab/pinchtab/releases/download/v$PinchTabVersion/pinchtab-windows-amd64.exe" $temp
+    $downloaded = (Get-FileHash -Algorithm SHA256 $temp).Hash.ToLower()
+    if ($downloaded -ne $PinchTabSha256) {
+        Remove-Item $temp -Force
+        throw "pinchtab $PinchTabVersion checksum mismatch"
+    }
+    Move-Item -Force $temp $PinchTab
+}
+
+function Install-ChromeForTesting {
+    if ((Test-Path $Chrome) -and (Get-Item $Chrome).VersionInfo.ProductVersion -eq $ChromeVersion) { return }
+    $zip = Join-Path $Root 'chrome-win64.zip'
+    Save-Url "https://storage.googleapis.com/chrome-for-testing-public/$ChromeVersion/win64/chrome-win64.zip" $zip
+    Expand-Archive -Path $zip -DestinationPath (Join-Path $Root 'browsers') -Force
+    Remove-Item $zip -Force
+    if (-not (Test-Path $Chrome)) {
+        throw "Chrome for Testing $ChromeVersion did not unpack chrome.exe"
+    }
+}
+
+$Python = Install-PythonLauncher
+Stop-ScheduledTask -TaskName 'PinchTab' -ErrorAction SilentlyContinue
+Install-PinchTabBinary
+Install-ChromeForTesting
+
+$env:PINCHTAB_CONFIG = $Config
+[Environment]::SetEnvironmentVariable('PINCHTAB_CONFIG', $Config, 'User')
+if (-not (Test-Path $Config)) {
+    & $PinchTab config init
+    if ($LASTEXITCODE -ne 0) { throw "pinchtab config init failed ($LASTEXITCODE)" }
+}
+
+& $PinchTab config set server.bind 127.0.0.1
+if ($LASTEXITCODE -ne 0) { throw "pinchtab config set server.bind failed" }
+& $PinchTab config set server.stateDir $State
+if ($LASTEXITCODE -ne 0) { throw "pinchtab config set server.stateDir failed" }
+& $PinchTab config set browser.binary $Chrome
+if ($LASTEXITCODE -ne 0) { throw "pinchtab config set browser.binary failed" }
+& $PinchTab config set instanceDefaults.stealthLevel full
+if ($LASTEXITCODE -ne 0) { throw "pinchtab config set stealthLevel failed" }
+
+# Same personal-machine policy as the macOS daemon. The hosted browser keeps
+# its own network-intercept setting for Streambot.
+# Windows PowerShell strips embedded quotes from native arguments, so
+# `pinchtab config patch` cannot receive this JSON. Merge it from a file.
+$utf8 = New-Object System.Text.UTF8Encoding $false
+$applyScript = Join-Path $Root 'apply-pinchtab-config.py'
+$applySource = @'
+import json
+import os
+import sys
+from pathlib import Path
+
+
+def load(path: Path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def save(path: Path, value) -> None:
+    path.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def merge(dst, src) -> None:
+    for key, value in src.items():
+        current = dst.get(key)
+        if isinstance(value, dict) and isinstance(current, dict):
+            merge(current, value)
+        else:
+            dst[key] = value
+
+
+def main() -> None:
+    if len(sys.argv) != 2:
+        raise SystemExit("usage: apply-pinchtab-config.py merge|extensions")
+    config_path = Path(os.environ["PINCHTAB_CONFIG"])
+    config = load(config_path)
+    command = sys.argv[1]
+    if command == "merge":
+        merge(config, load(Path(os.environ["PINCHTAB_POLICY"])))
+    elif command == "extensions":
+        config.setdefault("browser", {})["extensionPaths"] = [
+            os.environ["UBOL_PATH"],
+            os.environ["AC_PATH"],
+        ]
+    else:
+        raise SystemExit("unknown command")
+    save(config_path, config)
+
+
+if __name__ == "__main__":
+    main()
+'@
+[System.IO.File]::WriteAllText($applyScript, $applySource, $utf8)
+$policy = @'
+{
+  "server": { "bind": "127.0.0.1" },
+  "instanceDefaults": { "noRestore": true },
+  "security": {
+    "allowedDomains": ["*"],
+    "allowEvaluate": true,
+    "allowCookies": false,
+    "allowDownload": false,
+    "allowUpload": false,
+    "allowClipboard": false,
+    "allowMacro": false,
+    "allowScreencast": false,
+    "allowStateExport": false,
+    "allowNetworkIntercept": false,
+    "allowFileScheme": false,
+    "trustedResolveCIDRs": [],
+    "trustedProxyCIDRs": [],
+    "attach": { "enabled": false, "forwardProxyAuth": false },
+    "idpi": {
+      "enabled": true,
+      "strictMode": true,
+      "scanContent": true,
+      "wrapContent": true
+    }
+  }
+}
+'@
+$policyPath = Join-Path $Root 'security-policy.json'
+[System.IO.File]::WriteAllText($policyPath, $policy.Trim() + "`n", $utf8)
+$env:PINCHTAB_POLICY = $policyPath
+& $Python -3 -B $applyScript merge
+$mergeExit = $LASTEXITCODE
+Remove-Item Env:PINCHTAB_POLICY -ErrorAction SilentlyContinue
+Remove-Item $policyPath -Force -ErrorAction SilentlyContinue
+if ($mergeExit -ne 0) { throw "pinchtab security policy merge failed ($mergeExit)" }
+
+$installer = Join-Path $Root 'install-extensions.py'
+$extensionScript = @'
+{{ include "../dotfiles/scripts/pinchtab-install-extensions.py" }}
+'@
+[System.IO.File]::WriteAllText($installer, $extensionScript, $utf8)
+
+function Get-OnePasswordCli {
+    # WinGet Links\op.exe is a reparse point SSH cannot traverse. Use the package binary.
+    $packages = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages'
+    if (-not (Test-Path $packages)) { return $null }
+    $found = @(Get-ChildItem -Path $packages -Filter 'op.exe' -Recurse -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -like '*AgileBits.1Password.CLI*' })
+    if ($found.Count -eq 0) { return $null }
+    return $found[0].FullName
+}
+
+function Read-AntiCaptchaKey([string]$Op) {
+    # The value stays in this variable. Callers must clear it and must not write it.
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $raw = & $Op item get xopb2rmxjbgsxcl6vbq6yu2e24 --vault v64ocnykdqju4ui6j6pua56xw4 --fields credential --reveal 2>&1
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previous
+    }
+    if ($code -ne 0) { return $null }
+    $value = ((@($raw) | Where-Object { $_ -is [string] }) -join "`n").Trim()
+    if (-not $value) { return $null }
+    return $value
+}
+
+function Invoke-ExtensionInstall([string]$ApiKey) {
+    if ($ApiKey) {
+        $env:ANTI_CAPTCHA_API_KEY = $ApiKey
+    } else {
+        Remove-Item Env:ANTI_CAPTCHA_API_KEY -ErrorAction SilentlyContinue
+    }
+    try {
+        $output = & $Python -3 -B $installer $Extensions
+        $code = $LASTEXITCODE
+    } finally {
+        Remove-Item Env:ANTI_CAPTCHA_API_KEY -ErrorAction SilentlyContinue
+        $ApiKey = $null
+    }
+    if ($code -ne 0) { throw "extension install failed ($code)" }
+    return @($output)
+}
+
+function Install-AntiCaptchaKeyFromDesktop([string]$Op, [string]$Account) {
+    # SSH cannot talk to the 1Password app. Run the read in the interactive session.
+    $status = Join-Path $Root 'anticaptcha-key.status'
+    $taskConfig = Join-Path $Root 'anticaptcha-key-task.json'
+    $helper = Join-Path $Root 'install-anticaptcha-key.ps1'
+    $keyTask = 'PinchTabAntiCaptchaKey'
+    Remove-Item $status, $taskConfig, $helper -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName $keyTask -Confirm:$false -ErrorAction SilentlyContinue
+    $payload = @{
+        op = $Op
+        python = $Python
+        installer = $installer
+        extensions = $Extensions
+        status = $status
+    } | ConvertTo-Json
+    $helperSource = @'
+$ErrorActionPreference = 'Stop'
+$configPath = Join-Path $env:LOCALAPPDATA 'pinchtab\anticaptcha-key-task.json'
+$config = Get-Content -LiteralPath $configPath -Raw -Encoding utf8 | ConvertFrom-Json
+$status = $config.status
+function Write-Status([string]$Line) {
+    [System.IO.File]::WriteAllText($status, $Line + "`n")
+}
+try {
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $raw = & $config.op item get xopb2rmxjbgsxcl6vbq6yu2e24 --vault v64ocnykdqju4ui6j6pua56xw4 --fields credential --reveal 2>&1
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $previous
+    if ($code -ne 0) {
+        $text = (@($raw) | Out-String)
+        if ($text -match 'cannot connect') { Write-Status 'failed op-unreachable' }
+        else { Write-Status "failed op-exit-$code" }
+        exit 1
+    }
+    $value = ((@($raw) | Where-Object { $_ -is [string] }) -join "`n").Trim()
+    $raw = $null
+    if (-not $value) {
+        Write-Status 'failed op-empty'
+        exit 1
+    }
+    $expected = $value.Length
+    $env:ANTI_CAPTCHA_API_KEY = $value
+    $value = $null
+    & $config.python -3 -B $config.installer $config.extensions
+    $installCode = $LASTEXITCODE
+    Remove-Item Env:ANTI_CAPTCHA_API_KEY -ErrorAction SilentlyContinue
+    if ($installCode -ne 0) {
+        Write-Status "failed extension-install-$installCode"
+        exit 1
+    }
+    $js = Join-Path $config.extensions 'anticaptcha\anticaptcha-plugin\js\config_ac_api_key.js'
+    $source = [System.IO.File]::ReadAllText($js)
+    $marker = "antiCapthaPredefinedApiKey = '"
+    $start = $source.IndexOf($marker)
+    if ($start -lt 0) {
+        Write-Status 'failed key-marker-missing'
+        exit 1
+    }
+    $start += $marker.Length
+    $end = $source.IndexOf("';", $start)
+    if ($end -lt 0) {
+        Write-Status 'failed key-marker-missing'
+        exit 1
+    }
+    $written = $end - $start
+    if ($written -ne $expected -or $written -lt 1) {
+        Write-Status 'failed key-not-written'
+        exit 1
+    }
+    Write-Status "ok $written"
+} catch {
+    Remove-Item Env:ANTI_CAPTCHA_API_KEY -ErrorAction SilentlyContinue
+    Write-Status 'failed key-task-error'
+    exit 1
+} finally {
+    Remove-Item Env:ANTI_CAPTCHA_API_KEY -ErrorAction SilentlyContinue
+}
+'@
+    [System.IO.File]::WriteAllText($taskConfig, $payload, $utf8)
+    [System.IO.File]::WriteAllText($helper, $helperSource.Trim() + "`n", $utf8)
+    $argument = "-NoProfile -ExecutionPolicy Bypass -File `"$helper`""
+    $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe $argument"
+    $principal = New-ScheduledTaskPrincipal -UserId $Account -LogonType Interactive -RunLevel Limited
+    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(10)
+    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+        -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -MultipleInstances IgnoreNew
+    Register-ScheduledTask -TaskName $keyTask -Action $action -Trigger $trigger -Principal $principal `
+        -Settings $settings -Force | Out-Null
+    $line = ''
+    $state = 'Unknown'
+    try {
+        Write-Output 'anti-captcha key needs the desktop session; starting PinchTabAntiCaptchaKey'
+        Start-ScheduledTask -TaskName $keyTask
+        for ($elapsed = 0; $elapsed -lt 240; $elapsed += 2) {
+            if (Test-Path -LiteralPath $status) {
+                $line = ([System.IO.File]::ReadAllText($status)).Trim()
+                break
+            }
+            if (($elapsed % 10) -eq 0) {
+                Write-Output "waiting for desktop 1Password (${elapsed}s)"
+            }
+            Start-Sleep -Seconds 2
+        }
+    } finally {
+        $state = (Get-ScheduledTask -TaskName $keyTask -ErrorAction SilentlyContinue).State
+        Stop-ScheduledTask -TaskName $keyTask -ErrorAction SilentlyContinue
+        Unregister-ScheduledTask -TaskName $keyTask -Confirm:$false -ErrorAction SilentlyContinue
+        Remove-Item $taskConfig, $helper -ErrorAction SilentlyContinue
+    }
+    if ($line -match '^ok (\d+)$') {
+        Write-Output "anti-captcha key installed (len=$($Matches[1]))"
+        Remove-Item $status -ErrorAction SilentlyContinue
+        return
+    }
+    if ($line -eq 'failed op-unreachable') {
+        throw '1Password app is not reachable in the desktop session. Open it and run this installer again.'
+    }
+    if ($line) { throw "anti-captcha key install failed: $line" }
+    throw "anti-captcha key task did not finish (last state: $state). Unlock 1Password on the desktop and run this installer again."
+}
+
+# USERDOMAIN\USERNAME is WORKGROUP\<name> over SSH and does not resolve to a SID.
+$account = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+if ($env:PINCHTAB_ANTI_CAPTCHA_STDIN -eq '1') {
+    # An authorized remote operator can pipe the key without a command-line
+    # argument or intermediate file. Normal chezmoi runs use 1Password below.
+    $apiKey = [Console]::In.ReadToEnd().Trim()
+    if (-not $apiKey) { throw 'anti-captcha key on stdin was empty' }
+} else {
+    $op = Get-OnePasswordCli
+    if (-not $op) { throw '1Password CLI was not found under WinGet Packages' }
+    $apiKey = Read-AntiCaptchaKey $op
+}
+if ($apiKey) {
+    $installed = Invoke-ExtensionInstall $apiKey
+    $apiKey = $null
+} else {
+    $installed = Invoke-ExtensionInstall $null
+    Install-AntiCaptchaKeyFromDesktop $op $account
+}
+$paths = @((($installed | Out-String) -split "`r?`n") | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+if ($paths.Count -lt 2) { throw 'extension install did not print both directories' }
+foreach ($dir in $paths[0], $paths[1]) {
+    if (-not (Test-Path (Join-Path $dir 'manifest.json'))) {
+        throw "extension manifest missing: $dir"
+    }
+}
+
+$env:UBOL_PATH = $paths[0].Trim()
+$env:AC_PATH = $paths[1].Trim()
+& $Python -3 -B $applyScript extensions
+if ($LASTEXITCODE -ne 0) { throw "extension path update failed" }
+Remove-Item Env:UBOL_PATH, Env:AC_PATH -ErrorAction SilentlyContinue
+
+& $PinchTab config validate
+if ($LASTEXITCODE -ne 0) { throw "pinchtab config validate failed" }
+
+$task = 'PinchTab'
+$action = New-ScheduledTaskAction -Execute $PinchTab -Argument 'server'
+$trigger = New-ScheduledTaskTrigger -AtLogOn -User $account
+$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+    -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew `
+    -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+Register-ScheduledTask -TaskName $task -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
+Start-ScheduledTask -TaskName $task
+
+$healthy = $false
+foreach ($attempt in 1..40) {
+    & $PinchTab health | Out-Null
+    if ($LASTEXITCODE -eq 0) {
+        $healthy = $true
+        break
+    }
+    Start-Sleep -Seconds 1
+}
+if (-not $healthy) { throw 'pinchtab server did not become healthy' }
+Write-Output 'pinchtab windows install ok'
