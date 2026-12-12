@@ -111,6 +111,7 @@ export type IncidentsApi = {
     dispatch?: boolean;
     force?: boolean;
     note?: string;
+    expectedRevision?: number;
   }) => Promise<TakeCommandResult>;
   readonly claimDispatch: (input: {
     actor: ActorInput;

@@ -216,6 +216,9 @@ export function createIncidentsService(options: ServiceOptions) {
     const { record, result } = await core.mutate({
       ref: input.ref,
       actor: input.actor,
+      ...(input.expectedRevision === undefined
+        ? {}
+        : { expectedRevision: input.expectedRevision }),
       decide: (current, context, _open, settings) => {
         const decision = take(
           current,
@@ -246,6 +249,8 @@ export function createIncidentsService(options: ServiceOptions) {
       dispatchToken: result.dispatchToken,
       leaseExpiresAt: result.leaseExpiresAt.toISOString(),
       provider: result.provider,
+      modelTier: result.modelTier,
+      effort: result.effort,
     };
   };
 

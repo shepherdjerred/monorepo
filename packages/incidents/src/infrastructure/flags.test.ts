@@ -46,6 +46,8 @@ describe("incidents flags", () => {
       dispatchLeaseSeconds: 600,
       takeoverSpawnEnabled: true,
       takeoverProvider: "auto",
+      takeoverModelTier: "flagship",
+      takeoverEffort: "high",
     });
   });
 

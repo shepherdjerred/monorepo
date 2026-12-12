@@ -9,11 +9,18 @@
  * lease guarantees exactly one waiter wins and spawns a commander session;
  * the rest see `dispatch-in-progress` and keep waiting. Maintenance is
  * waited on but never taken over.
+ *
+ * Auto-dispatch is budgeted from the timeline: a spawned session that never
+ * claims (quota dialog, dead provider, wrong machine) must not respawn
+ * forever. After a dispatch ends unclaimed, the next one waits out an
+ * exponential cooldown, and after `MAX_AUTO_DISPATCH_ATTEMPTS` consecutive
+ * unclaimed dispatches auto-dispatch stops until someone claims command.
  */
 import { ZodError } from "zod";
 import {
   IncidentSummarySchema,
   isOpenStatus,
+  type IncidentEvent,
   type IncidentSummary,
   type IncidentSystem,
   type TakeCommandResult,
@@ -69,6 +76,71 @@ const MAX_BACKOFF_MS = 30_000;
 const JOIN_NOTE = "Blocked; waiting with toolkit incident wait.";
 const TAKE_NOTE =
   "Nobody took command within the takeover grace; toolkit incident wait is taking over.";
+
+/** Consecutive unclaimed commander dispatches before auto-dispatch stops. */
+export const MAX_AUTO_DISPATCH_ATTEMPTS = 3;
+/** Cooldown after the first unclaimed dispatch; doubles per attempt. */
+export const DISPATCH_RETRY_BASE_MS = 60_000;
+export const DISPATCH_RETRY_MAX_MS = 900_000;
+
+export type DispatchGate =
+  | { readonly kind: "ready"; readonly attempts: number }
+  | {
+      readonly kind: "cooldown";
+      readonly attempts: number;
+      readonly nextAttemptAt: number;
+    }
+  | { readonly kind: "exhausted"; readonly attempts: number };
+
+function expiredDeadline(event: IncidentEvent, now: number): number | null {
+  const expires = event.data?.["leaseExpiresAt"];
+  const deadline =
+    typeof expires === "string" ? Date.parse(expires) : Number.NaN;
+  return Number.isFinite(deadline) && deadline <= now ? deadline : null;
+}
+
+/**
+ * Auto-dispatch budget from the timeline: `dispatched` events since the last
+ * `claimed` are consecutive unclaimed attempts. A dispatch ends at its
+ * `dispatch-expired` or its spawn-failure `released` (data.dispatch) event;
+ * the next dispatch waits `BASE * 2^(attempts-1)` (capped) past that end.
+ */
+export function dispatchGate(
+  timeline: readonly IncidentEvent[],
+  now: number,
+): DispatchGate {
+  let attempts = 0;
+  let lastEndAt: number | null = null;
+  for (const event of timeline) {
+    if (event.type === "claimed") {
+      attempts = 0;
+      lastEndAt = null;
+    } else if (event.type === "dispatched") {
+      attempts += 1;
+      // Expiry is presented on reads before its event is persisted by a
+      // subsequent write. Use the lease deadline in the dispatch event too.
+      lastEndAt = expiredDeadline(event, now);
+    } else if (
+      attempts > 0 &&
+      (event.type === "dispatch-expired" ||
+        (event.type === "released" && event.data?.["dispatch"] === true))
+    ) {
+      lastEndAt = Date.parse(event.createdAt);
+    }
+  }
+  if (attempts >= MAX_AUTO_DISPATCH_ATTEMPTS)
+    return { kind: "exhausted", attempts };
+  if (attempts > 0 && lastEndAt !== null) {
+    const backoff = Math.min(
+      DISPATCH_RETRY_BASE_MS * 2 ** (attempts - 1),
+      DISPATCH_RETRY_MAX_MS,
+    );
+    const nextAttemptAt = lastEndAt + backoff;
+    if (now < nextAttemptAt)
+      return { kind: "cooldown", attempts, nextAttemptAt };
+  }
+  return { kind: "ready", attempts };
+}
 
 type Wake = "start" | "open" | "frame" | "deadline" | "timeout" | "cancel";
 
@@ -170,6 +242,8 @@ class Waiter {
   private spawnFailed = false;
   private spawnDisabled = false;
   private notedSpawnFailure = false;
+  private notedGate: string | undefined;
+  private dispatchRevision: number | undefined;
   private cancelDeadline: (() => void) | undefined;
 
   constructor(
@@ -257,8 +331,44 @@ class Waiter {
       this.armAt(eligibleAt);
       return null;
     }
+    if (!(await this.autoDispatchAllowed())) return null;
     this.disarm();
     return this.spawnFailed ? this.leaveToOthers() : this.takeOver();
+  }
+
+  /**
+   * Timeline budget for auto-dispatch (see `dispatchGate`). Only consulted
+   * once the incident is unowned past its grace, so the extra refetch is
+   * rare; while gated, arm for the next allowed instant instead of racing
+   * every other waiter on each stream frame.
+   */
+  private async autoDispatchAllowed(): Promise<boolean> {
+    if (!this.options.spawn || this.spawnDisabled) return true;
+    const detail = await this.deps.api.byRef(this.id);
+    const gate = dispatchGate(detail.timeline, this.deps.scheduler.now());
+    if (gate.kind === "ready") {
+      this.dispatchRevision = detail.revision;
+      return true;
+    }
+    if (gate.kind === "exhausted") {
+      this.disarm();
+      if (this.notedGate !== "exhausted") {
+        this.notedGate = "exhausted";
+        this.deps.log(
+          `${this.id}: auto-dispatch stopped after ${String(gate.attempts)} commander sessions did not claim command. A human or the suspect must take command (toolkit incident take ${this.id}); waiters keep waiting.`,
+        );
+      }
+      return false;
+    }
+    this.armAt(gate.nextAttemptAt);
+    const key = `cooldown:${String(gate.nextAttemptAt)}`;
+    if (this.notedGate !== key) {
+      this.notedGate = key;
+      this.deps.log(
+        `${this.id}: auto-dispatch cooling down after ${String(gate.attempts)} unclaimed attempt(s); next commander dispatch at ${new Date(gate.nextAttemptAt).toISOString()}.`,
+      );
+    }
+    return false;
   }
 
   private leaveToOthers(): null {
@@ -279,8 +389,15 @@ class Waiter {
         ref: this.id,
         dispatch: true,
         note: TAKE_NOTE,
+        ...(this.dispatchRevision === undefined
+          ? {}
+          : { expectedRevision: this.dispatchRevision }),
       });
     } catch (error) {
+      if (incidentRefusal(error)?.conflict?.code === "stale-revision") {
+        this.wake("frame");
+        return null;
+      }
       if (incidentRefusal(error)?.code !== "PRECONDITION_FAILED") throw error;
       this.spawnDisabled = true;
       this.deps.log(
