@@ -20,21 +20,35 @@ export async function prismaGetPinterestAttribution(
     input.campaignId === undefined
       ? [startDay, now]
       : [startDay, now, input.campaignId];
+  const eventParams: unknown[] = [start, now];
+  const eventSiteFilter =
+    input.siteKey === undefined
+      ? ""
+      : `AND "site_key" = $${String(eventParams.push(input.siteKey))}`;
+  const eventCampaignFilter =
+    input.campaignId === undefined
+      ? ""
+      : `AND EXISTS (SELECT 1 FROM "pinterest_entities" pe WHERE pe."entity_type" = 'campaign' AND pe."entity_id" = $${String(eventParams.push(input.campaignId))} AND pe."utm_campaign" = "resolved_events"."utm_campaign")`;
 
-  const [campaignsRes, dailyMetricsRes, utmEventsRes, dailyEventsRes] =
-    await Promise.all([
-      pool.query<{
-        entity_id: string;
-        name: string;
-        status: string;
-        utm_campaign: string | null;
-        impressions: string;
-        clicks: string;
-        outbound_clicks: string;
-        spend_micros: string;
-        conversions: string;
-      }>(
-        `SELECT
+  const [
+    campaignsRes,
+    dailyMetricsRes,
+    utmEventsRes,
+    dailyEventsRes,
+    totalEventsRes,
+  ] = await Promise.all([
+    pool.query<{
+      entity_id: string;
+      name: string;
+      status: string;
+      utm_campaign: string | null;
+      impressions: string;
+      clicks: string;
+      outbound_clicks: string;
+      spend_micros: string;
+      conversions: string;
+    }>(
+      `SELECT
            e."entity_id",
            e."name",
            e."status",
@@ -53,16 +67,16 @@ export async function prismaGetPinterestAttribution(
          WHERE e."entity_type" = 'campaign' ${campaignFilter}
          GROUP BY e."entity_id", e."name", e."status", e."utm_campaign"
          ORDER BY spend_micros DESC`,
-        metricParams,
-      ),
-      pool.query<{
-        day: Date | string;
-        impressions: string;
-        clicks: string;
-        outbound_clicks: string;
-        spend_micros: string;
-      }>(
-        `SELECT
+      metricParams,
+    ),
+    pool.query<{
+      day: Date | string;
+      impressions: string;
+      clicks: string;
+      outbound_clicks: string;
+      spend_micros: string;
+    }>(
+      `SELECT
            m."day",
            SUM(m."impressions") AS impressions,
            SUM(m."clicks") AS clicks,
@@ -77,47 +91,55 @@ export async function prismaGetPinterestAttribution(
            ${campaignFilter}
          GROUP BY m."day"
          ORDER BY m."day" ASC`,
-        metricParams,
-      ),
-      pool.query<{
-        utm_campaign: string;
-        sessions: string;
-        pageviews: string;
-        get_started_clicks: string;
-        guild_installs: string;
-      }>(
-        `SELECT
+      metricParams,
+    ),
+    pool.query<{
+      utm_campaign: string;
+      sessions: string;
+      pageviews: string;
+      get_started_clicks: string;
+    }>(
+      `SELECT
            "utm_campaign",
            COUNT(DISTINCT "session_id") FILTER (WHERE "session_id" IS NOT NULL) AS sessions,
            COUNT(*) FILTER (WHERE "event" = '$pageview') AS pageviews,
-           COUNT(*) FILTER (WHERE "event" = 'get_started_click') AS get_started_clicks,
-           COUNT(*) FILTER (WHERE "event" = 'guild_installed') AS guild_installs
+           COUNT(*) FILTER (WHERE "event" = 'get_started_click') AS get_started_clicks
          FROM "resolved_events"
          WHERE "occurred_at" >= $1 AND "occurred_at" <= $2
            AND "stage" = 'prod'
+           AND LOWER(TRIM("utm_source")) = 'pinterest'
+           ${eventSiteFilter} ${eventCampaignFilter}
            AND "utm_campaign" IS NOT NULL
          GROUP BY "utm_campaign"`,
-        [start, now],
-      ),
-      pool.query<{
-        day: string;
-        sessions: string;
-        get_started_clicks: string;
-        guild_installs: string;
-      }>(
-        `SELECT
+      eventParams,
+    ),
+    pool.query<{
+      day: string;
+      sessions: string;
+      get_started_clicks: string;
+    }>(
+      `SELECT
            to_char("occurred_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
            COUNT(DISTINCT "session_id") FILTER (WHERE "session_id" IS NOT NULL) AS sessions,
-           COUNT(*) FILTER (WHERE "event" = 'get_started_click') AS get_started_clicks,
-           COUNT(*) FILTER (WHERE "event" = 'guild_installed') AS guild_installs
+           COUNT(*) FILTER (WHERE "event" = 'get_started_click') AS get_started_clicks
          FROM "resolved_events"
          WHERE "occurred_at" >= $1 AND "occurred_at" <= $2
            AND "stage" = 'prod'
-           AND ("utm_source" = 'pinterest' OR "utm_campaign" IS NOT NULL)
+           AND LOWER(TRIM("utm_source")) = 'pinterest'
+           ${eventSiteFilter} ${eventCampaignFilter}
          GROUP BY day`,
-        [start, now],
-      ),
-    ]);
+      eventParams,
+    ),
+    pool.query<{ sessions: string; get_started_clicks: string }>(
+      `SELECT COUNT(DISTINCT "session_id") AS sessions,
+           COUNT(*) FILTER (WHERE "event" = 'get_started_click') AS get_started_clicks
+         FROM "resolved_events"
+         WHERE "occurred_at" >= $1 AND "occurred_at" <= $2
+           AND "stage" = 'prod' AND LOWER(TRIM("utm_source")) = 'pinterest'
+           ${eventSiteFilter} ${eventCampaignFilter}`,
+      eventParams,
+    ),
+  ]);
 
   const utmMap = new Map(
     utmEventsRes.rows.map((r) => [
@@ -126,7 +148,6 @@ export async function prismaGetPinterestAttribution(
         sessions: toNumber(r.sessions),
         pageviews: toNumber(r.pageviews),
         getStartedClicks: toNumber(r.get_started_clicks),
-        guildInstalls: toNumber(r.guild_installs),
       },
     ]),
   );
@@ -138,7 +159,6 @@ export async function prismaGetPinterestAttribution(
     const spendUsd = toNumber(r.spend_micros) / 1_000_000;
     const attr =
       r.utm_campaign === null ? undefined : utmMap.get(r.utm_campaign);
-    const guildInstalls = attr?.guildInstalls ?? 0;
     return {
       entityId: r.entity_id,
       name: r.name,
@@ -154,8 +174,9 @@ export async function prismaGetPinterestAttribution(
       sessions: attr?.sessions ?? 0,
       pageviews: attr?.pageviews ?? 0,
       getStartedClicks: attr?.getStartedClicks ?? 0,
-      guildInstalls,
-      costPerInstallUsd: guildInstalls === 0 ? null : spendUsd / guildInstalls,
+      trafficAvailable: r.utm_campaign !== null,
+      guildInstalls: 0,
+      costPerInstallUsd: null,
     };
   });
 
@@ -165,20 +186,27 @@ export async function prismaGetPinterestAttribution(
   const dailyEvMap = new Map(dailyEventsRes.rows.map((r) => [r.day, r]));
   const totalClicks = campaigns.reduce((s, r) => s + r.clicks, 0);
   const totalSpendUsd = campaigns.reduce((s, r) => s + r.spendUsd, 0);
-  const totalInstalls = campaigns.reduce((s, r) => s + r.guildInstalls, 0);
+  const totals = totalEventsRes.rows[0];
+  const hasCampaignMapping =
+    input.campaignId === undefined ||
+    campaigns.some((campaign) => campaign.utmCampaign !== null);
 
   return {
     windowDays: input.days,
+    adMetricsScope: input.campaignId === undefined ? "account" : "campaign",
+    trafficSiteKey: input.siteKey ?? null,
+    installAttributionAvailable: false,
     summary: {
       impressions: campaigns.reduce((s, r) => s + r.impressions, 0),
       clicks: totalClicks,
       outboundClicks: campaigns.reduce((s, r) => s + r.outboundClicks, 0),
       spendUsd: totalSpendUsd,
-      sessions: campaigns.reduce((s, r) => s + r.sessions, 0),
-      getStartedClicks: campaigns.reduce((s, r) => s + r.getStartedClicks, 0),
-      guildInstalls: totalInstalls,
+      sessions: toNumber(totals?.sessions),
+      getStartedClicks: toNumber(totals?.get_started_clicks),
+      trafficAvailable: hasCampaignMapping,
+      guildInstalls: 0,
       blendedCpcUsd: totalClicks === 0 ? null : totalSpendUsd / totalClicks,
-      blendedCpiUsd: totalInstalls === 0 ? null : totalSpendUsd / totalInstalls,
+      blendedCpiUsd: null,
     },
     campaigns,
     daily: days.map((day) => {
@@ -192,7 +220,8 @@ export async function prismaGetPinterestAttribution(
         spendUsd: toNumber(ad?.spend_micros) / 1_000_000,
         sessions: toNumber(ev?.sessions),
         getStartedClicks: toNumber(ev?.get_started_clicks),
-        guildInstalls: toNumber(ev?.guild_installs),
+        trafficAvailable: hasCampaignMapping,
+        guildInstalls: 0,
       };
     }),
   };

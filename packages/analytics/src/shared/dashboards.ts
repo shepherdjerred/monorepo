@@ -16,7 +16,7 @@ export const BUILTIN_DASHBOARD_MAP: Readonly<
     id: "paid-acquisition",
     name: "Paid Acquisition (Pinterest Ads)",
     description:
-      "Pinterest campaign spend, impressions, outbound clicks, and attributed Scout sessions, CTA clicks, and guild installs.",
+      "Pinterest campaign metrics and Pinterest-tagged traffic across sites, plus the Scout landing funnel.",
     category: "acquisition",
     defaultDays: 30,
     tileCount: 4,

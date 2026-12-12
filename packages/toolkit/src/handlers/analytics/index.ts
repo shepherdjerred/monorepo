@@ -65,7 +65,7 @@ Subcommands:
   sql "<SELECT ...>" [--format markdown|json|csv] [--limit 250] [--json]
       Execute a read-only SQL query against resolved_events / public_sites
   pinterest [--days 30] [--campaign <id>] [--json]
-      Pinterest Ads spend and attributed Scout conversions
+      Pinterest Ads metrics and first-party Pinterest-tagged traffic
   ai-referrals [--site <key>] [--days 30] [--stage <stage>] [--limit 20] [--json]
       AI assistant referral traffic by provider, site, and landing page
   sites [--json]

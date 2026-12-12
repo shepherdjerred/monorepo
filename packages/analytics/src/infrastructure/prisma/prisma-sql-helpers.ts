@@ -61,6 +61,9 @@ export class SqlParamBuilder {
     if (filter.operator === "exact") {
       return `${expr} = ${this.add(filter.value)}`;
     }
+    if (filter.operator === "exact_ci") {
+      return `LOWER(TRIM(${expr})) = ${this.add(filter.value.trim().toLowerCase())}`;
+    }
     if (filter.operator === "neq") {
       return `(${expr} IS NULL OR ${expr} <> ${this.add(filter.value)})`;
     }
