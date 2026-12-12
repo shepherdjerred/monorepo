@@ -43,7 +43,7 @@ function priorSyncedApplication() {
       },
       source: structuredClone(source),
       syncPolicy: {
-        automated: { enabled: true, prune: false, selfHeal: true },
+        automated: { enabled: false, prune: false, selfHeal: true },
         syncOptions: [
           "ApplyOutOfSyncOnly=true",
           "RespectIgnoreDifferences=true",

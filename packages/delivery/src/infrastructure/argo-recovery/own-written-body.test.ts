@@ -4,6 +4,7 @@ import rawDetail from "./fixtures/errors-prod-4f74d8cb-detail.json" with { type:
 import { createRecoveryInspector } from "#infrastructure/recovery.ts";
 import { DeploymentDetailSchema } from "#shared/contract.ts";
 import { deliveryOperationId } from "#shared/operation-id.ts";
+import { RecipeDefinitionSchema } from "#shared/model/recipe-contract.ts";
 
 /**
  * errors/prod 4f74d8cb (AI-1251, INC-20): apply-safety wrote the frozen
@@ -70,7 +71,148 @@ describe("never-synced reader on errors/prod 4f74d8cb's own apply-safety body", 
     const evidence = await inspect(restored, priorOperationId);
     expect(evidence[0]?.summary).toContain("spec.source matches history 51");
   });
+});
 
+describe("self-heal of the previous selection", () => {
+  test("refuses self-heal of a history entry that is not the accepted selection", async () => {
+    const other = `docker.io/shepherdjerred/errors@sha256:${"0".repeat(64)}`;
+    const app = application((value) => {
+      setImage(value.spec.source, other);
+      const latest = value.status.history.find((entry) => entry.id === 51);
+      if (latest === undefined) throw new Error("Expected history 51");
+      setImage(latest.source, other);
+      setImage(value.status.operationState.syncResult.source, other);
+      value.spec.syncPolicy.automated.enabled = true;
+    });
+    const input = detail();
+    input.previousAcceptedPipeline = input.pipeline;
+    await expect(inspect(app, undefined, input)).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+  });
+
+  test("allows self-heal only when the prior recipe renders the exact accepted source", async () => {
+    const app = application((value) => {
+      setImage(value.spec.source, acceptedImage);
+      value.spec.syncPolicy.automated.enabled = true;
+    });
+    const input = detail();
+    input.previousAcceptedPipeline = input.pipeline;
+    expect(await inspect(app, undefined, input)).toHaveLength(1);
+    input.previousAcceptedPipeline = null;
+    await expect(inspect(app, undefined, input)).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+  });
+
+  test("allows the accepted Application from a compound recipe", async () => {
+    const app = application((value) => {
+      setImage(value.spec.source, acceptedImage);
+      value.spec.syncPolicy.automated.enabled = true;
+    });
+    const input = detail();
+    const prior = input.pipeline.definition;
+    if (prior.kind !== "kubernetes-application")
+      throw new Error("Expected Application");
+    const compound = RecipeDefinitionSchema.parse({
+      kind: "compound",
+      subRecipes: [
+        { instance: "application:errors", definition: prior },
+        {
+          instance: "channel:npm/example",
+          definition: {
+            kind: "channel",
+            store: "npm",
+            name: "example",
+            pointer: "latest",
+            forwardOnly: false,
+            artifactComponent: "archive:example",
+          },
+        },
+      ],
+    });
+    input.previousAcceptedPipeline = {
+      ...input.pipeline,
+      definition: compound,
+    };
+    expect(await inspect(app, undefined, input)).toHaveLength(1);
+  });
+
+  test("uses the previously accepted recipe when the failed recipe changed", async () => {
+    const app = application((value) => {
+      setImage(value.spec.source, acceptedImage);
+      value.spec.syncPolicy.automated.enabled = true;
+    });
+    const input = detail();
+    input.previousAcceptedPipeline = structuredClone(input.pipeline);
+    const current = input.pipeline.definition;
+    if (current.kind !== "kubernetes-application")
+      throw new Error("Expected Application");
+    current.application.destination.namespace = "other";
+    expect(await inspect(app, undefined, input)).toHaveLength(1);
+  });
+
+  test("rejects self-heal when the accepted configuration renders different values", async () => {
+    const app = application((value) => {
+      setImage(value.spec.source, acceptedImage);
+      value.spec.syncPolicy.automated.enabled = true;
+    });
+    const input = detail();
+    input.previousAcceptedPipeline = input.pipeline;
+    if (input.previousAcceptedConfiguration === null)
+      throw new Error("Expected configuration");
+    input.previousAcceptedConfiguration.content = { example: "different" };
+    await expect(inspect(app, undefined, input)).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+  });
+
+  test("allows disabled automation without an accepted recipe", async () => {
+    const app = application((value) => {
+      setImage(value.spec.source, acceptedImage);
+      value.spec.syncPolicy.automated.enabled = false;
+    });
+    expect(await inspect(app)).toHaveLength(1);
+  });
+
+  test.each([
+    [
+      "unaccepted destination",
+      (app: Application) => {
+        app.spec.destination.namespace = "other";
+      },
+    ],
+    [
+      "automatic pruning",
+      (app: Application) => {
+        Object.assign(app.spec.syncPolicy.automated, { prune: true });
+      },
+    ],
+    [
+      "unknown enablement",
+      (app: Application) => {
+        Reflect.deleteProperty(app.spec.syncPolicy.automated, "enabled");
+        setImage(app.spec.source, "other");
+        const latest = app.status.history.find((entry) => entry.id === 51);
+        if (latest === undefined) throw new Error("Expected history 51");
+        setImage(latest.source, "other");
+      },
+    ],
+  ])("refuses self-heal with %s", async (_name, edit) => {
+    const app = application((value) => {
+      setImage(value.spec.source, acceptedImage);
+      value.spec.syncPolicy.automated.enabled = true;
+      edit(value);
+    });
+    const input = detail();
+    input.previousAcceptedPipeline = input.pipeline;
+    await expect(inspect(app, undefined, input)).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+  });
+});
+
+describe("never-synced reader rejects unproven written bodies", () => {
   const refusals: [string, string, (app: Application) => void][] = [
     [
       "a body that is not this deployment's selection",

@@ -158,6 +158,20 @@ describe("independent Argo recovery of a sync whose request never reached an ope
     });
   });
 
+  test("retains ownership when an unsubmitted sync body can auto-sync without an accepted selection", async () => {
+    const app = refusedApplication(ownSource);
+    Object.assign(app.spec, {
+      syncPolicy: { automated: { enabled: true, selfHeal: true } },
+    });
+    const inspect = createRecoveryInspector({
+      readApplication: async () => app,
+    });
+    await expect(inspect(refused, { reason })).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: expect.stringContaining("previously accepted selection"),
+    });
+  });
+
   test("keeps the synced readback when the Application carries this deployment's request", async () => {
     const inspect = createRecoveryInspector({
       readApplication: async () =>

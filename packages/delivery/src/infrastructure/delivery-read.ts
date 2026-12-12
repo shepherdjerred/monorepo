@@ -253,7 +253,7 @@ export async function detail(this: Delivery, deploymentId: string) {
       ? null
       : await this.database.deployment.findUniqueOrThrow({
           where: { id: row.previousAcceptedDeploymentId },
-          select: { configurationId: true },
+          select: { configurationId: true, pipelineRevisionId: true },
         });
   const [
     env,
@@ -262,6 +262,7 @@ export async function detail(this: Delivery, deploymentId: string) {
     configuration,
     previousAcceptedVersionSet,
     previousAcceptedConfiguration,
+    previousAcceptedPipeline,
   ] = await Promise.all([
     environment(this.database, row.environmentId),
     readVersion(this.database, row.versionSetRevisionId),
@@ -275,6 +276,11 @@ export async function detail(this: Delivery, deploymentId: string) {
     previousAccepted === null
       ? null
       : configurationRevision(this.database, previousAccepted.configurationId),
+    previousAccepted === null
+      ? null
+      : this.database.pipeline.findUniqueOrThrow({
+          where: { id: previousAccepted.pipelineRevisionId },
+        }),
   ]);
   const intents = (kind: string) =>
     row.recoveryIntents.filter((intent) => intent.kind === kind);
@@ -295,6 +301,7 @@ export async function detail(this: Delivery, deploymentId: string) {
       environment: env,
       versionSet: selected,
       previousAcceptedVersionSet,
+      previousAcceptedPipeline,
       pipeline: required(pipeline, "Pipeline"),
       configuration,
       previousAcceptedConfiguration,

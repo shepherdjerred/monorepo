@@ -332,6 +332,8 @@ export const DeploymentDetailSchema = z.object({
   environment: EnvironmentSchema,
   versionSet: VersionSetRevisionSchema,
   previousAcceptedVersionSet: VersionSetRevisionSchema.nullable().default(null),
+  /** Frozen recipe of the previously accepted selection, for recovery proof. */
+  previousAcceptedPipeline: PipelineRevisionSchema.nullable().default(null),
   pipeline: PipelineRevisionSchema,
   configuration: ConfigurationRevisionSchema,
   /** The configuration of the selection this deployment moves away from (4.9). */

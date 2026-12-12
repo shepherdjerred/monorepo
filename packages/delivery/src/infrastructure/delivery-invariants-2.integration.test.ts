@@ -157,6 +157,9 @@ describe("PostgreSQL delivery invariants 2.2", () => {
     expect(snapshot.previousAcceptedVersionSet?.id).toBe(
       context.fixture.versionSet.id,
     );
+    expect(snapshot.previousAcceptedPipeline?.id).toBe(
+      first.pipelineRevisionId,
+    );
     expect(first.configurationId).toBe("config/1");
     expect(snapshot.configuration.id).toBe("config/2");
     await context.delivery.cancel(next.id, testOperator);

@@ -6,6 +6,7 @@ import { fingerprint } from "#infrastructure/delivery-records.ts";
 import type { ApplicationReader } from "#infrastructure/kubernetes/application-reader.ts";
 import { renderApplication } from "#shared/model/application-render.ts";
 import type { RecipeDefinition } from "#shared/model/recipe-contract.ts";
+import { requireAcceptedSelfHealingSource } from "./accepted-self-heal.ts";
 
 type KubernetesRecipe = Extract<
   RecipeDefinition,
@@ -457,6 +458,7 @@ export function inspectNeverRequestedSync(
       "CONFLICT",
       `Application ${target.application}'s last operation finished after sync stage ${target.stage} started; keep target ownership`,
     );
+  requireAcceptedSelfHealingSource(raw, detail, target.application);
   const written = classifyWrittenSource(current, detail, target);
   return {
     identity,
@@ -523,6 +525,8 @@ export async function inspectUnsyncedTarget(
     target,
   );
   const latest = latestHistory(current);
+  if (fingerprint(current.spec.source) === fingerprint(latest.source))
+    requireAcceptedSelfHealingSource(raw, detail, target.application);
   const source =
     fingerprint(current.spec.source) === fingerprint(latest.source)
       ? `spec.source matches history ${String(latest.id)}`
