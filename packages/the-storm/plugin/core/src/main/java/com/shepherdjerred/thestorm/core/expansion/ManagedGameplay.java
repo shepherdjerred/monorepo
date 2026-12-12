@@ -56,6 +56,7 @@ public final class ManagedGameplay implements AutoCloseable {
    */
   public static final String RETURNING_WELCOME = "the-storm-returning-welcome-enabled";
 
+  public static final String NPC_PROFESSIONS = "the-storm-npc-professions-enabled";
   private final BiFunction<String, UUID, CompletableFuture<Boolean>> reader;
   private final Runnable stop;
   private final InstantSource time;

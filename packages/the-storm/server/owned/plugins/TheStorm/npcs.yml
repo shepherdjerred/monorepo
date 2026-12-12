@@ -17,6 +17,9 @@ movement:
   # after the minimum pause.
   dwellMinTicks: 60
   dwellMaxTicks: 240
+  # The Watch pauses for one to three seconds at each patrol stop.
+  guardPatrolDwellMinTicks: 20
+  guardPatrolDwellMaxTicks: 60
 
 animation:
   # Idle NPCs animate only near players; threat reactions also run without them.

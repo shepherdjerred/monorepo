@@ -15,6 +15,8 @@ import com.shepherdjerred.thestorm.npcs.domain.content.ContentRules;
 import com.shepherdjerred.thestorm.npcs.domain.geo.Spot;
 import com.shepherdjerred.thestorm.npcs.domain.movement.MovementSettings;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcDefinition;
+import com.shepherdjerred.thestorm.npcs.domain.schedule.Activity;
+import com.shepherdjerred.thestorm.npcs.domain.schedule.TimeOfDay;
 import com.shepherdjerred.thestorm.tracks.app.Track;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -57,11 +59,32 @@ final class ShippedContentTest {
   void theShippedConfigParses() {
     var config = ConfigFiles.load(OWNED.resolve("npcs.yml"), NpcsConfig.class);
     assertThat(config.movement().speed()).isLessThanOrEqualTo(MovementSettings.MAX_SPEED);
+    assertThat(config.movement().guardPatrolDwellMinTicks()).isEqualTo(20);
+    assertThat(config.movement().guardPatrolDwellMaxTicks()).isEqualTo(60);
     assertThat(config.navigator().followRange()).isEqualTo(48.0);
     assertThat(config.markers().available()).isEqualTo("!");
     assertThat(config.markers().turnIn()).isEqualTo("?");
     assertThat(config.guard().attackReach()).isLessThan(config.guard().detectionRadius());
     assertThat(config.warningPhrases()).hasSize(24).doesNotHaveDuplicates();
+  }
+
+  @Test
+  void eachPatrollingGuardHasDistinctDayAndNightBeats() {
+    var content = shipped();
+    var guards =
+        content.sortedNpcs().stream().filter(npc -> npc.roles().contains("guard")).toList();
+    for (var guard : guards) {
+      if (guard.id().equals("guard-captain")) {
+        assertThat(content.schedule(guard)).isEmpty();
+        continue;
+      }
+      var schedule = content.schedule(guard).orElseThrow();
+      var day = schedule.activityAt(TimeOfDay.of(12, 0));
+      var night = schedule.activityAt(TimeOfDay.of(23, 0));
+      assertThat(day).as("%s day beat", guard.id()).isInstanceOf(Activity.Patrol.class);
+      assertThat(night).as("%s night beat", guard.id()).isInstanceOf(Activity.Patrol.class);
+      assertThat(night).as("%s route changes at night", guard.id()).isNotEqualTo(day);
+    }
   }
 
   @Test

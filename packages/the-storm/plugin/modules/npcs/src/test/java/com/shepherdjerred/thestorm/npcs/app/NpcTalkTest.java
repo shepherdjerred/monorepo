@@ -77,7 +77,8 @@ final class NpcTalkTest {
         base.schedule(),
         dialogue,
         trainer,
-        Optional.empty());
+        Optional.empty(),
+        base.appearance());
   }
 
   private ServerMock server;

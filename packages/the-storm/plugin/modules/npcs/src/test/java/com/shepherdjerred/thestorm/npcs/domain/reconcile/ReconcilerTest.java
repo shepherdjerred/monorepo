@@ -30,7 +30,8 @@ final class ReconcilerTest {
           NAT.schedule(),
           NAT.dialogue(),
           NAT.trainer(),
-          NAT.season());
+          NAT.season(),
+          NAT.appearance());
 
   private static UUID id(int n) {
     return new UUID(0, n);

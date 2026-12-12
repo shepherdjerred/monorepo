@@ -229,6 +229,40 @@ final class PathFollowerTest {
   }
 
   @Test
+  void watchUsesShorterStopsAndAdvancesPastABlockedStop() {
+    var watch = follower.forWatch();
+    var a = spot(0.5, 64, 2.5);
+    var b = spot(2.5, 64, 2.5);
+    var intent = new Intent.Patrol(List.of(a, b));
+    var start = watch.start(intent, new At(a.position(), Rotation.SOUTH), 0);
+    var arrived = (Phase.Resting) start.walker().phase();
+    assertThat(arrived.until()).isBetween(5L, 10L);
+    var legB = watch.tick(start.walker(), seen(arrived.until(), a.position(), Travel.STOPPED));
+    assertThat(legB.walker().stop()).isEqualTo(1);
+    var blocked = watch.tick(legB.walker(), seen(arrived.until() + 1, a.position(), Travel.STOPPED));
+    assertThat(blocked.moves()).containsExactly(new Move.ReleaseNavigator());
+    var cooldown = (Phase.Blocked) blocked.walker().phase();
+    assertThat(cooldown.until() - (arrived.until() + 1)).isBetween(5L, 10L);
+    var next = watch.tick(blocked.walker(), seen(cooldown.until(), a.position(), Travel.STOPPED));
+    assertThat(next.walker().stop()).isZero();
+    assertThat(next.walker().phase()).isInstanceOf(Phase.Resting.class);
+  }
+
+  @Test
+  void patrolStartsAtTheClosestStopAndResumesTheInterruptedLeg() {
+    var a = spot(0.5, 64, 2.5);
+    var b = spot(12.5, 64, 2.5);
+    var intent = new Intent.Patrol(List.of(a, b));
+    var origin = new At(new Vec3(10.5, 64, 0.5), Rotation.SOUTH);
+    var start = follower.start(intent, origin, 0);
+    assertThat(start.walker().pathTarget()).contains(b.position());
+    var current = new At(new Vec3(3.5, 64, 2.5), Rotation.SOUTH);
+    var resumed = follower.resume(start.walker(), intent, current, 50);
+    assertThat(resumed.walker().pathTarget()).contains(b.position());
+    assertThat(resumed.walker().stop()).isEqualTo(1);
+  }
+
+  @Test
   void aRestingNpcLooksAtANearbyPlayerThenBack() {
     var start =
         follower.start(
@@ -306,11 +340,11 @@ final class PathFollowerTest {
 
   @Test
   void settingsRejectSlidingSpeedsAndAnInvertedDwellRange() {
-    assertThatThrownBy(() -> new MovementSettings(0.3, 0.3, 1, 1, 0, 0, 0))
+    assertThatThrownBy(() -> new MovementSettings(0.3, 0.3, 1, 1, 0, 0, 0, 5, 10))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> new MovementSettings(0.2, 0.1, 1, 1, 0, 0, 0))
+    assertThatThrownBy(() -> new MovementSettings(0.2, 0.1, 1, 1, 0, 0, 0, 5, 10))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> new MovementSettings(0.2, 0.3, 1, 1, 0, 5, 4))
+    assertThatThrownBy(() -> new MovementSettings(0.2, 0.3, 1, 1, 0, 5, 4, 5, 10))
         .isInstanceOf(IllegalArgumentException.class);
   }
 }

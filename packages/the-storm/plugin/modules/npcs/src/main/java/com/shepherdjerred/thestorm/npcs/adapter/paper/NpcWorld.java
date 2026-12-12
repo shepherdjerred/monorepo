@@ -60,6 +60,7 @@ final class NpcWorld {
     NpcDefinition npc;
     LivingEntity entity;
     @Nullable Walker walker;
+    @Nullable Spot workStation;
     boolean returningToDuty;
     long lastAttackTick = Long.MIN_VALUE;
 
@@ -104,6 +105,7 @@ final class NpcWorld {
   private final NpcsConfig config;
   private final PathFollower follower;
   private final NpcSeasonalPresence seasonal;
+  private final PathFollower watchFollower;
   private final Map<String, Live> live = new HashMap<>();
   private final Map<String, String> pendingPlacement = new HashMap<>();
   private @Nullable MarkerEntities displays;
@@ -112,6 +114,7 @@ final class NpcWorld {
   private Consumer<String> closeConversations = npc -> {};
   private @Nullable NpcCombat combat;
   private @Nullable NpcAmbience ambience;
+  private @Nullable NpcProfessions professions;
   private final MountWatch mounts = new MountWatch();
   private long tick;
   private boolean reconciled;
@@ -123,6 +126,7 @@ final class NpcWorld {
     this.config = config;
     this.follower = follower;
     this.seasonal = new NpcSeasonalPresence(parts.seasons());
+    this.watchFollower = follower.forWatch();
   }
 
   /** Connects the quest markers, whose displays need NPC locations from this world. */
@@ -143,6 +147,10 @@ final class NpcWorld {
 
   void attachAmbience(NpcAmbience npcAmbience) {
     ambience = npcAmbience;
+  }
+
+  void attachProfessions(NpcProfessions work) {
+    professions = work;
   }
 
   void forgetPlayer(UUID playerId) {
@@ -185,8 +193,8 @@ final class NpcWorld {
     var entry = live.get(npc);
     if (entry != null) {
       entry.walker = null;
+      if (entry.entity.isValid()) parts.bodies().stop(entry.entity);
     }
-    if (entry != null && entry.entity.isValid()) parts.bodies().stop(entry.entity);
     closeConversations.accept(npc);
   }
 
@@ -668,31 +676,34 @@ final class NpcWorld {
     }
     var position = Mannequins.position(feet);
     var facing = Mannequins.facing(feet);
-    if (entry.npc.roles().contains("guard")) {
-      threat.ifPresent(enemy -> repel(entry, feet, enemy));
-    }
+    threat
+        .filter(enemy -> entry.npc.roles().contains("guard"))
+        .ifPresent(enemy -> repel(entry, feet, enemy));
     if (!entry.entity.isValid()) return;
-    if (threat.isPresent()) closeConversations.accept(entry.npc.id());
+    threat.ifPresent(_ -> closeConversations.accept(entry.npc.id()));
     var listener = listener(entry.npc, feet);
     if (shouldAttend(listener, threat)) {
       attend(entry, new PathFollower.At(position, facing), listener.orElseThrow());
       return;
     }
+    var workChanged = refreshWorkStation(entry, feet, threat.isPresent());
+    var movement = entry.npc.roles().contains("guard") ? watchFollower : follower;
     var walker = entry.walker;
-    if (shouldReconsider(walker, thinkingNow(entry.npc), threat.isPresent())) {
-      var decided = decide(entry, walker, feet, threat);
+    if (shouldReconsider(walker, workChanged || thinkingNow(entry.npc), threat.isPresent())) {
+      var decided = decide(entry, walker, feet, threat, movement);
       walker = decided.walker();
       entry.walker = walker;
       apply(entry, decided.moves());
     }
-    var activeWalker = Objects.requireNonNull(walker, "guard decision supplies a walker");
+    var activeWalker = Objects.requireNonNull(walker, "NPC decision supplies a walker");
     var watcher =
         nearest
+            .filter(player -> entry.workStation == null)
             .filter(player -> feetOf(player).distance(feet) <= config.animation().lookRadius())
             .map(player -> Mannequins.position(player.getEyeLocation()));
     var travel = observeTravel(entry, activeWalker);
     var ticked =
-        follower.tick(activeWalker, new Observation(tick, position, facing, travel, watcher));
+        movement.tick(activeWalker, new Observation(tick, position, facing, travel, watcher));
     entry.walker = ticked.walker();
     apply(entry, ticked.moves());
     if (entry.returningToDuty
@@ -701,6 +712,15 @@ final class NpcWorld {
       entry.returningToDuty = false;
     }
     if (displays != null) displays.follow(entry.npc.id(), entry.entity.getLocation());
+  }
+
+  private boolean refreshWorkStation(Live entry, Location feet, boolean threatened) {
+    var previous = entry.workStation;
+    entry.workStation =
+        professions == null || threatened
+            ? null
+            : professions.work(entry.npc.id(), entry.entity, feet, tick).orElse(null);
+    return !Objects.equals(previous, entry.workStation);
   }
 
   private Travel observeTravel(Live entry, Walker walker) {
@@ -715,7 +735,6 @@ final class NpcWorld {
   static boolean shouldAttend(Optional<Player> listener, Optional<? extends LivingEntity> threat) {
     return listener.isPresent() && threat.isEmpty();
   }
-
   static boolean shouldReconsider(@Nullable Walker walker, boolean scheduled, boolean threatened) {
     if (walker == null || scheduled) return true;
     var reacting =
@@ -757,16 +776,22 @@ final class NpcWorld {
   }
 
   private PathFollower.Tick decide(
-      Live entry, @Nullable Walker walker, Location feet, Optional<LivingEntity> threat) {
+      Live entry,
+      @Nullable Walker walker,
+      Location feet,
+      Optional<LivingEntity> threat,
+      PathFollower movement) {
     var npc = entry.npc;
     var at = new PathFollower.At(Mannequins.position(feet), Mannequins.facing(feet));
-    var intent = routine(npc, feet, threat);
+    var station = entry.workStation;
+    var intent =
+        station == null ? routine(npc, feet, threat) : new Intent.Stand(station, npc.pose());
     if (entry.returningToDuty && intent instanceof Intent.Wander(var center, var _)) {
       intent = new Intent.Stand(center, npc.pose());
     }
     return walker == null
-        ? follower.start(intent, at, tick)
-        : follower.retarget(walker, intent, at, tick);
+        ? movement.start(intent, at, tick)
+        : movement.retarget(walker, intent, at, tick);
   }
 
   private Intent routine(NpcDefinition npc, Location feet, Optional<LivingEntity> threat) {

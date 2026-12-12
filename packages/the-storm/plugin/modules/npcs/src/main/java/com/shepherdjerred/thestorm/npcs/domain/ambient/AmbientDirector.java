@@ -58,6 +58,12 @@ public final class AmbientDirector {
     return nowTick < playerQuietUntilTick.getOrDefault(playerId, Long.MIN_VALUE);
   }
 
+  /** Records a line that actually reached this listener. */
+  public void markHeard(UUID playerId, long nowTick) {
+    playerQuietUntilTick.merge(
+        playerId, nowTick + config.playerQuietSeconds() * TICKS_PER_SECOND, Math::max);
+  }
+
   /** Drains every scheduled banter reply whose due tick has been reached. */
   public List<Reply> pollReplies(long nowTick) {
     if (pendingReplies.isEmpty()) {
@@ -132,8 +138,7 @@ public final class AmbientDirector {
     npcNextBarkTick.put(
         npcId,
         nowTick + randomTicks(config.barkCooldownMinSeconds(), config.barkCooldownMaxSeconds()));
-    var quietUntil = nowTick + config.playerQuietSeconds() * TICKS_PER_SECOND;
-    audience.forEach(playerId -> playerQuietUntilTick.put(playerId, quietUntil));
+    audience.forEach(playerId -> markHeard(playerId, nowTick));
     return Optional.of(new Speech(npcId, line));
   }
 

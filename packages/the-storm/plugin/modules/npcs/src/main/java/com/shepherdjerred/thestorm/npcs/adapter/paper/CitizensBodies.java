@@ -35,6 +35,7 @@ import net.citizensnpcs.trait.SleepTrait;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
+import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -59,11 +60,14 @@ public final class CitizensBodies implements NpcBodies, Listener {
   private static final String MOUNT_TYPE = "thestorm-mount-type";
   private static final String FINGERPRINT = "thestorm-fingerprint";
   private static final String HOME = "thestorm-home";
+  private static final String COMPLETED_FOOT_PATH = "thestorm-completed-foot-path";
   private static final double FOOT_DISTANCE_MARGIN = 0.15;
   private static final double HORSE_DISTANCE_MARGIN = 0.6;
   private static final double MOUNTED_ARRIVE_HORIZONTAL = 0.9;
   private static final double MOUNTED_ARRIVE_VERTICAL = 1.0;
   private static final double FOOT_ARRIVE_DISTANCE = 0.2;
+  private static final double COMPLETED_FOOT_HORIZONTAL = 1.5;
+  private static final double COMPLETED_FOOT_VERTICAL = 0.5;
   private static final double MAX_AUTHORED_RANGE = 192;
 
   private final Scheduler scheduler;
@@ -298,8 +302,7 @@ public final class CitizensBodies implements NpcBodies, Listener {
     entity.setCustomNameVisible(true);
     var equipment = entity.getEquipment();
     if (equipment == null) throw new IllegalStateException("NPC lacks equipment");
-    equipment.setItemInMainHand(
-        new ItemStack(definition.roles().contains("guard") ? Material.IRON_SWORD : Material.AIR));
+    NpcEquipment.apply(equipment, definition);
     entity.addScoreboardTag("storm_scripted_npc");
     entity.addScoreboardTag("thestorm_npc_" + definition.id());
   }
@@ -549,6 +552,7 @@ public final class CitizensBodies implements NpcBodies, Listener {
   }
 
   @Override
+  @Override
   public void suspend(LivingEntity entity) {
     var rider = require(entity);
     String id = rider.data().get(OWNER);
@@ -567,27 +571,41 @@ public final class CitizensBodies implements NpcBodies, Listener {
   @Override
   public void navigate(LivingEntity entity, Location destination, boolean authored, Mount mount) {
     var targetNpc = navigatorNpc(entity);
+    var navigator = targetNpc.getNavigator();
+    if (navigator.isNavigating() && sameDestination(navigator.getTargetAsLocation(), destination)) {
+      return;
+    }
     disableNavigationTeleports(targetNpc);
-    if (Objects.equals(targetNpc.getEntity(), entity)) {
+    var onFoot = Objects.equals(targetNpc.getEntity(), entity);
+    if (onFoot) {
+      targetNpc.data().remove(COMPLETED_FOOT_PATH);
       targetNpc.getOrAddTrait(SleepTrait.class).setSleeping(null);
     }
-    var navigator = targetNpc.getNavigator();
     var feet = feet(entity);
     if (authored && NpcPlacement.clearFinalStep(feet, destination, mount)) {
       navigator.setStraightLineTarget(destination);
-      return;
+    } else {
+      var defaults = navigator.getDefaultParameters();
+      var previousRange = defaults.range();
+      var configuredRange = config.navigator().followRange();
+      var routeRange =
+          authored ? authoredRange(configuredRange, feet.distance(destination)) : configuredRange;
+      // Citizens copies defaults before creating the route. Keep the wider range local to this
+      // trip.
+      defaults.range((float) routeRange);
+      try {
+        navigator.setTarget(destination);
+      } finally {
+        defaults.range(previousRange);
+      }
     }
-    var defaults = navigator.getDefaultParameters();
-    var previousRange = defaults.range();
-    var configuredRange = config.navigator().followRange();
-    var routeRange =
-        authored ? authoredRange(configuredRange, feet.distance(destination)) : configuredRange;
-    // Citizens copies defaults before creating the route. Keep the wider range local to this trip.
-    defaults.range((float) routeRange);
-    try {
-      navigator.setTarget(destination);
-    } finally {
-      defaults.range(previousRange);
+    if (onFoot && navigator.isNavigating()) {
+      navigator
+          .getLocalParameters()
+          .addSingleUseCallback(
+              reason -> {
+                if (reason == null) targetNpc.data().set(COMPLETED_FOOT_PATH, destination);
+              });
     }
   }
 
@@ -621,6 +639,7 @@ public final class CitizensBodies implements NpcBodies, Listener {
   public void stop(LivingEntity entity) {
     var rider = require(entity);
     rider.getNavigator().cancelNavigation();
+    rider.data().remove(COMPLETED_FOOT_PATH);
     String id = rider.data().get(OWNER);
     if (id != null) {
       mountOwned(id).ifPresent(mount -> mount.getNavigator().cancelNavigation());
@@ -671,7 +690,36 @@ public final class CitizensBodies implements NpcBodies, Listener {
       return dx * dx + dz * dz <= MOUNTED_ARRIVE_HORIZONTAL * MOUNTED_ARRIVE_HORIZONTAL
           && dy <= MOUNTED_ARRIVE_VERTICAL;
     }
-    return dx * dx + dy * dy + dz * dz <= FOOT_ARRIVE_DISTANCE * FOOT_ARRIVE_DISTANCE;
+    if (dx * dx + dy * dy + dz * dz <= FOOT_ARRIVE_DISTANCE * FOOT_ARRIVE_DISTANCE) {
+      return true;
+    }
+    if (NpcPlacement.clearFinalStep(at, destination, new Mount.None())) {
+      return false;
+    }
+    return footArrival(at, destination, require(entity).data().get(COMPLETED_FOOT_PATH));
+  }
+
+  static boolean footArrival(Location at, Location destination, @Nullable Location completed) {
+    var offset = destination.toVector().subtract(at.toVector());
+    if (offset.lengthSquared() <= FOOT_ARRIVE_DISTANCE * FOOT_ARRIVE_DISTANCE) {
+      return true;
+    }
+    if (!sameDestination(completed, destination)
+        || Math.abs(offset.getY()) > COMPLETED_FOOT_VERTICAL
+        || offset.getX() * offset.getX() + offset.getZ() * offset.getZ()
+            > COMPLETED_FOOT_HORIZONTAL * COMPLETED_FOOT_HORIZONTAL) {
+      return false;
+    }
+    var start = at.clone().add(0, 0.5, 0);
+    return at.getWorld()
+            .rayTraceBlocks(start, offset, offset.length(), FluidCollisionMode.NEVER, true)
+        == null;
+  }
+
+  private static boolean sameDestination(@Nullable Location previous, Location destination) {
+    return previous != null
+        && previous.getWorld().equals(destination.getWorld())
+        && previous.distanceSquared(destination) < 0.0001;
   }
 
   @Override

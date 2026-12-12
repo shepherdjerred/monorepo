@@ -28,7 +28,8 @@ final class NpcDefinitionTest {
         base.schedule(),
         base.dialogue(),
         base.trainer(),
-        base.season());
+        base.season(),
+        base.appearance());
   }
 
   private static NpcDefinition withMount(NpcDefinition base, Mount mount) {
@@ -44,7 +45,8 @@ final class NpcDefinitionTest {
         base.schedule(),
         base.dialogue(),
         base.trainer(),
-        base.season());
+        base.season(),
+        base.appearance());
   }
 
   @Test
@@ -90,7 +92,8 @@ final class NpcDefinitionTest {
             Optional.of("day"),
             Optional.of("talk"),
             Optional.of("mechanic"),
-            Optional.empty());
+            Optional.empty(),
+            base.appearance());
     assertThat(moved.fingerprint()).isEqualTo(base.fingerprint());
   }
 
@@ -110,7 +113,8 @@ final class NpcDefinitionTest {
             base.schedule(),
             base.dialogue(),
             base.trainer(),
-            Optional.empty());
+            Optional.empty(),
+            base.appearance());
     assertThat(guard.fingerprint()).isNotEqualTo(base.fingerprint());
   }
 

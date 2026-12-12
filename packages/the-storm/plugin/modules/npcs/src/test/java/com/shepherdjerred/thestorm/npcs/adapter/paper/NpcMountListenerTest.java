@@ -60,7 +60,8 @@ final class NpcMountListenerTest {
         base.schedule(),
         base.dialogue(),
         base.trainer(),
-        base.season());
+        base.season(),
+        base.appearance());
   }
 
   @BeforeEach
