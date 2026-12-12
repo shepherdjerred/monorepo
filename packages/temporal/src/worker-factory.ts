@@ -7,6 +7,7 @@ import type { TemporalNamespace } from "./shared/infra/temporal-namespace.ts";
 import { WORKFLOW_TASK_POLLER_BEHAVIOR } from "./shared/infra/worker-options.ts";
 import type { TemporalBootstrap } from "./shared/infra/temporal-bootstrap.ts";
 import type { QueueWorkerDefinition } from "./worker-config.ts";
+import { activityErrorInterceptor } from "./observability/activity-errors.ts";
 
 type TemporalWorkerTracing = ReturnType<typeof createTemporalWorkerTracing>;
 
@@ -79,9 +80,12 @@ export async function createQueueWorker(
       ? { shutdownGraceTime: PROMOTION_ACTIVITY_DRAIN_MS }
       : {}),
     taskQueue: definition.taskQueue,
-    ...(temporalTracing === undefined
-      ? {}
-      : { interceptors: { activity: temporalTracing.activity } }),
+    interceptors: {
+      activity: [
+        activityErrorInterceptor,
+        ...(temporalTracing?.activity ?? []),
+      ],
+    },
     ...(definition.maxConcurrentActivityTaskExecutions === undefined
       ? {}
       : {

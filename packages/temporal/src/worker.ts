@@ -1,6 +1,7 @@
 import { Client, Connection } from "@temporalio/client";
 import { z } from "zod/v4";
 import * as Sentry from "@sentry/bun";
+import { sanitizeWorkerError } from "#observability/sanitize-error.ts";
 import { bugsinkServerOptions } from "@shepherdjerred/bugsink-config/server";
 import { sanitizeHttpCredentialBreadcrumb } from "./observability/http-credentials.ts";
 import { DefaultLogger, NativeConnection, Runtime } from "@temporalio/worker";
@@ -138,6 +139,9 @@ function initializeBugsink(): void {
       release: Bun.env["VERSION"],
     }),
     beforeBreadcrumb: sanitizeHttpCredentialBreadcrumb,
+    // Worker code reports explicit failures; avoid automatic duplicate capture.
+    defaultIntegrations: false,
+    beforeSend: sanitizeWorkerError,
     // The Sentry SDK would otherwise call setGlobalTracerProvider/Propagator/ContextManager
     // before initializeTracing() runs, which makes our NodeSDK.start() collide
     // with the duplicate-registration check and silently fall back to a no-op
@@ -309,6 +313,7 @@ function localReleaseCommit(value: string | undefined): string {
 }
 
 async function main(): Promise<void> {
+  initializeBugsink();
   const role = parseWorkerRole(Bun.env["TEMPORAL_WORKER_ROLE"]);
   if (workerRoleRunsAgent(role)) {
     await prepareAgentChatRuntimeRoot();
@@ -325,7 +330,6 @@ async function main(): Promise<void> {
     localReleaseCommit(Bun.env["GIT_SHA"]),
   );
   installRuntime(role, bootstrap);
-  initializeBugsink();
   const { callGraphTracing, temporalTracing } = await initializeTemporalTracing(
     role,
     roleContract,
