@@ -84,7 +84,7 @@ it("provides both editions' joining details and the surface invite in every Disc
   expect(adTargets.length).toBeGreaterThan(0);
   for (const target of adTargets) {
     const variants = await approvedDiscordCopy(target);
-    expect(variants).toHaveLength(3);
+    expect(variants).toHaveLength(5);
     for (const copy of variants) {
       const javaLine = copy
         .split("\n")

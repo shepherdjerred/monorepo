@@ -94,12 +94,10 @@ export async function approvedDiscordCopy(
   const short = shortText
     .trim()
     .split(/\n\s*\n/)
-    .flatMap((block) => {
-      const [label, ...lines] = block.split("\n");
-      if (label !== "SHORT" && label !== "MEDIUM") return [];
-      const copy = lines.join("\n").trim();
-      if (copy === "") throw new Error(`Approved ${label} copy is empty`);
-      return [`${copy}\n\n${joinDetails}`];
+    .map((block) => {
+      const copy = block.split("\n").slice(1).join("\n").trim();
+      if (copy === "") throw new Error("Approved Discord copy is empty");
+      return `${copy}\n\n${joinDetails}`;
     });
   return [full, ...short];
 }
