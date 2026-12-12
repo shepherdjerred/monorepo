@@ -41,7 +41,13 @@ export async function refreshBrimArchive(): Promise<void> {
     method: "POST",
     headers: { authorization: `Bearer ${token}` },
     redirect: "error",
-    signal: context.cancellationSignal,
+    // The server responds once indexing is complete. Bound the whole request
+    // to the Activity's start-to-close budget instead of Bun's idle timeout.
+    timeout: false,
+    signal: AbortSignal.any([
+      context.cancellationSignal,
+      AbortSignal.timeout(context.info.startToCloseTimeoutMs),
+    ]),
   });
   await response.body?.cancel();
   if (!response.ok)

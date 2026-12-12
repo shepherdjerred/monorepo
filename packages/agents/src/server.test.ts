@@ -580,6 +580,7 @@ describe("Brim HTTP compatibility routes", () => {
       tokens: TOKENS,
       now: () => now,
     });
+    const setIdleTimeout = vi.fn();
 
     const call = (
       path: string,
@@ -591,11 +592,15 @@ describe("Brim HTTP compatibility routes", () => {
       if (scope !== undefined) {
         headers.set("Authorization", `Bearer ${TOKENS[scope]}`);
       }
-      return server.app.request(path, {
-        method,
-        headers,
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      });
+      return server.app.request(
+        path,
+        {
+          method,
+          headers,
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        },
+        { peerAddress: null, setIdleTimeout },
+      );
     };
 
     const unauth = await call("/v1/overview");
@@ -672,6 +677,7 @@ describe("Brim HTTP compatibility routes", () => {
     const syncRes = await call("/internal/v1/sync", "scheduler", "POST");
     expect(syncRes.status).toBe(200);
     expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(setIdleTimeout).toHaveBeenCalledExactlyOnceWith(0);
 
     now = new Date(TEST_TIME.getTime() + 16 * 60 * 1000);
     const expiredRes = await call(

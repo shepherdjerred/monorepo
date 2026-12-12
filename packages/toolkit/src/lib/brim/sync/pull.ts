@@ -84,6 +84,10 @@ async function readPullState(file: string): Promise<PullState> {
   return PullStateSchema.parse(raw);
 }
 
+async function writePullState(file: string, state: PullState): Promise<void> {
+  await writePrivateFile(file, `${JSON.stringify(state, null, 2)}\n`);
+}
+
 async function sizeOf(file: string): Promise<number | null> {
   try {
     const info = await stat(file);
@@ -230,8 +234,15 @@ async function pullMachine(
     downloadedBytes: 0,
     rebuiltFiles: 0,
   };
+  let filesSinceCheckpoint = 0;
   for (const entry of wanted) {
+    const beforeSegments = run.downloadedSegments;
     await mirrorFile(run, entry);
+    if (run.downloadedSegments === beforeSegments) continue;
+    filesSinceCheckpoint += 1;
+    if (filesSinceCheckpoint < 100) continue;
+    await writePullState(options.paths.pullState, pullState);
+    filesSinceCheckpoint = 0;
   }
   const keep = new Set(
     wanted.map((entry) =>
@@ -315,10 +326,7 @@ export async function pullArchive(options: PullOptions): Promise<PullReport> {
     }
     // A later device can take a long time to mirror. Keep completed file
     // state on disk so a restarted reader does not fetch these bytes again.
-    await writePrivateFile(
-      options.paths.pullState,
-      `${JSON.stringify(pullState, null, 2)}\n`,
-    );
+    await writePullState(options.paths.pullState, pullState);
   }
   const index: MirrorIndex = {
     schemaVersion: MIRROR_INDEX_SCHEMA_VERSION,

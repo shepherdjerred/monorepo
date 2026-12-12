@@ -122,6 +122,11 @@ excluded from Velero), Tailscale ingress, and strict NetworkPolicies admitting
 only the Tailscale proxy, Prometheus, Hub, Tracker, Artifacts, Delivery, and
 the Temporal infra worker.
 
+The `brim-archive-refresh` Schedule in Temporal `prod` waits for the
+archive reader to finish. A cold pull checkpoints completed files every 100
+downloads and commits each history source after indexing so a retry can
+resume. The Temporal Activity owns the request deadline.
+
 ## Development
 
 ```bash
