@@ -138,6 +138,14 @@ export function createTasknotesDeployment(chart: Chart) {
               ),
               key: "AUTH_TOKEN",
             }),
+            OPENAI_API_KEY: EnvValue.fromSecretValue({
+              secret: Secret.fromSecretName(
+                chart,
+                "tasknotes-openai-api-key-secret",
+                onePasswordItem.name,
+              ),
+              key: "OPENAI_API_KEY",
+            }),
 
             // Bugsink error reporting
             ...bugsinkEnv(
