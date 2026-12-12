@@ -375,6 +375,32 @@ Storm's player spawn is the existing windmill entrance at `(68.5,69,66.5)`.
 Borders are declared in `owned/plugins/TheStorm/world.yml`. `world` and `map2`
 have circular borders of radius 7000 and 12000.
 
+## Crystal conversion
+
+Qualify the candidate and arrange an authorized offline mount of the existing
+save. Resolve pending crystal payments and active shop recovery operations
+before taking the world offline. Keep the plan and its rollback preimage on
+the operator mount. The maintenance command locks the stopped world and binds
+the plan to the database and the candidate plugin jar.
+
+```bash
+cd /opt/the-storm
+python3 -m maintenance.economy_rebalance --data /data --candidate /plugins/TheStorm.jar --image "$CANDIDATE_IMAGE" --plan /operator/crystals.json
+python3 -m maintenance.economy_rebalance --data /data --candidate /plugins/TheStorm.jar --image "$CANDIDATE_IMAGE" --plan /operator/crystals.json --apply
+```
+
+Review the old and new totals before applying. The apply transaction adjusts
+wallets through the ledger, converts indexed listings, board rewards and
+unpaid seasonal cash, and writes the cutover receipt. Repeat the exact command
+to verify a committed receipt after an interrupted response. On startup,
+shops reconcile visible prices against the cutover receipt and skills use it
+to settle gifts already awarded at the time of conversion.
+
+Keep admissions closed until wallet, shop price and claim checks pass. The
+stopped-save database preimage supports rollback before the candidate runs.
+After the candidate writes world prices, repair forward or recover the database
+and world together through the authorized backup procedure.
+
 ## Rollback
 
 An image rollback is the same retained-volume restart: the previous image

@@ -8,81 +8,81 @@ greeting: >-
 entries:
   - item: spyglass
     quantity: 1
-    buy: 120
+    buy: 180
     sell: null
     dailyLimit: null
   - item: brush
     quantity: 1
-    buy: 140
+    buy: 200
     sell: null
     dailyLimit: null
   - item: bundle
     quantity: 1
-    buy: 180
+    buy: 260
     sell: null
     dailyLimit: null
   - item: recovery_compass
     quantity: 1
-    buy: 650
+    buy: 1200
     sell: null
     dailyLimit: null
   - item: amethyst_shard
     quantity: 4
-    buy: 60
+    buy: 84
     sell: null
     dailyLimit: null
   - item: echo_shard
     quantity: 1
-    buy: 350
+    buy: 500
     sell: null
     dailyLimit: null
   - item: sniffer_egg
     quantity: 1
-    buy: 800
+    buy: 1200
     sell: null
     dailyLimit: null
   - item: goat_horn
     quantity: 1
-    buy: 250
+    buy: 350
     sell: null
     dailyLimit: null
   - item: nautilus_shell
     quantity: 1
-    buy: 220
+    buy: 300
     sell: null
     dailyLimit: null
   - item: heart_of_the_sea
     quantity: 1
-    buy: 1200
+    buy: 1700
     sell: null
     dailyLimit: null
   - item: music_disc_otherside
     quantity: 1
-    buy: 500
+    buy: 750
     sell: null
     dailyLimit: null
   - item: music_disc_pigstep
     quantity: 1
-    buy: 500
+    buy: 750
     sell: null
     dailyLimit: null
   - item: music_disc_relic
     quantity: 1
-    buy: 500
+    buy: 750
     sell: null
     dailyLimit: null
   - item: coast_armor_trim_smithing_template
     quantity: 1
-    buy: 750
+    buy: 1050
     sell: null
     dailyLimit: null
   - item: tide_armor_trim_smithing_template
     quantity: 1
-    buy: 750
+    buy: 1050
     sell: null
     dailyLimit: null
   - item: wayfinder_armor_trim_smithing_template
     quantity: 1
-    buy: 750
+    buy: 1050
     sell: null
     dailyLimit: null

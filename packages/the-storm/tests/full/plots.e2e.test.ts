@@ -26,12 +26,12 @@ async function recoverMaterials(
   rcon: RconClient,
   previousId: string,
 ): Promise<void> {
-  await rcon.command("setblock 65 69 -183 chest");
+  await rcon.command("setblock 65 69 -223 chest");
   await rcon.command(
-    'data merge block 65 69 -183 {Items:[{Slot:0b,id:"minecraft:diamond",count:3,components:{"minecraft:custom_name":"Recovery diamond"}}]}',
+    'data merge block 65 69 -223 {Items:[{Slot:0b,id:"minecraft:diamond",count:3,components:{"minecraft:custom_name":"Recovery diamond"}}]}',
   );
-  await rcon.command("setblock 66 69 -183 oak_planks");
-  await rcon.command("setblock 65 69 -182 oak_wall_sign[facing=south]");
+  await rcon.command("setblock 66 69 -223 oak_planks");
+  await rcon.command("setblock 65 69 -222 oak_wall_sign[facing=south]");
   const ready = waitForMessage(bot, /PLOT_FIXTURE READY/u);
   await rcon.command(`plotfixture materials ${bot.username}`);
   await ready;
@@ -77,8 +77,8 @@ async function recoverMaterials(
 }
 
 async function checkShopDoors(owner: Bot, visitor: Bot, rcon: RconClient) {
-  const street = new Vec3(65, 69, -186);
-  const shop = new Vec3(65, 69, -184);
+  const street = new Vec3(65, 69, -226);
+  const shop = new Vec3(65, 69, -224);
   for (const door of [street, shop]) {
     for (const [height, half] of [
       [69, "lower"],
@@ -90,11 +90,11 @@ async function checkShopDoors(owner: Bot, visitor: Bot, rcon: RconClient) {
     }
   }
   async function click(player: Bot, door: Vec3) {
-    await rcon.command(`minecraft:tp ${player.username} 66.5 69 -184.5`);
+    await rcon.command(`minecraft:tp ${player.username} 66.5 69 -224.5`);
     await waitUntil(
       "player reaches the shop doors",
       () =>
-        player.entity.position.distanceTo(new Vec3(66.5, 69, -184.5)) < 0.5 &&
+        player.entity.position.distanceTo(new Vec3(66.5, 69, -224.5)) < 0.5 &&
         player.blockAt(door)?.name === "oak_door",
     );
     const target = player.blockAt(door);
@@ -115,12 +115,12 @@ async function checkShopDoors(owner: Bot, visitor: Bot, rcon: RconClient) {
   await click(visitor, shop);
   await denied;
   expect(await hasState(shop, false)).toBe(true);
-  await rcon.command(`minecraft:tp ${visitor.username} 71.5 69 -185.5`);
+  await rcon.command(`minecraft:tp ${visitor.username} 71.5 69 -225.5`);
   await click(owner, shop);
   await waitUntil("leaseholder opens the shop door", () =>
     hasState(shop, true),
   );
-  await rcon.command("fill 65 69 -186 65 70 -184 air replace oak_door");
+  await rcon.command("fill 65 69 -226 65 70 -224 air replace oak_door");
 }
 
 async function tradeAtRestoredShop(customer: Bot, rcon: RconClient) {
@@ -150,9 +150,9 @@ describe("protected shop recovery", () => {
     secondBot,
     rcon,
   }) => {
-    await rcon.command("forceload add 64 -184 75 -173");
-    await rcon.command("fill 64 68 -186 75 68 -173 stone");
-    await rcon.command("fill 64 69 -184 75 96 -173 air");
+    await rcon.command("forceload add 64 -226 75 -213");
+    await rcon.command("fill 64 68 -226 75 68 -213 stone");
+    await rcon.command("fill 64 69 -224 75 96 -213 air");
     await rcon.command(`op ${bot.username}`);
     const baseline = waitForMessage(bot, /Recovery baseline saved/u);
     bot.chat("/plot admin baseline market-01");
@@ -162,27 +162,27 @@ describe("protected shop recovery", () => {
     await rcon.command(`plotfixture active ${bot.username}`);
     await active;
     await checkShopDoors(bot, secondBot, rcon);
-    await rcon.command("setblock 65 69 -183 chest");
+    await rcon.command("setblock 65 69 -223 chest");
     await rcon.command(
-      'data merge block 65 69 -183 {Items:[{Slot:0b,id:"minecraft:diamond",count:7}]}',
+      'data merge block 65 69 -223 {Items:[{Slot:0b,id:"minecraft:diamond",count:7}]}',
     );
-    await rcon.command("setblock 66 69 -183 oak_planks");
-    await rcon.command("setblock 66 69 -184 barrel");
+    await rcon.command("setblock 66 69 -223 oak_planks");
+    await rcon.command("setblock 66 69 -224 barrel");
     await rcon.command(
       `lp user ${bot.username} permission set thestorm.towns.bypass true`,
     );
     await rcon.command(
       `lp user ${bot.username} permission set thestorm.track.shopkeeper.1 true`,
     );
-    await rcon.command(`minecraft:tp ${bot.username} 65.5 69 -181.5`);
+    await rcon.command(`minecraft:tp ${bot.username} 65.5 69 -221.5`);
     await waitUntil(
       "owner arrives beside the source chest",
       () =>
-        bot.entity.position.distanceTo(new Vec3(65.5, 69, -181.5)) < 0.3 &&
-        bot.blockAt(new Vec3(65, 69, -183))?.name === "chest",
+        bot.entity.position.distanceTo(new Vec3(65.5, 69, -221.5)) < 0.3 &&
+        bot.blockAt(new Vec3(65, 69, -223))?.name === "chest",
     );
     await bot.waitForChunksToLoad();
-    await bot.lookAt(new Vec3(65.5, 69.5, -182.5), true);
+    await bot.lookAt(new Vec3(65.5, 69.5, -222.5), true);
     await bot.waitForTicks(2);
     // Mineflayer's cursor helper uses body height; lookAt and native Paper use eye height.
     const eyeHeight = z
@@ -230,13 +230,13 @@ describe("protected shop recovery", () => {
     await rcon.command(
       `lp user ${bot.username} permission unset thestorm.towns.bypass`,
     );
-    await rcon.command(`minecraft:tp ${bot.username} 65.5 69 -185.5`);
+    await rcon.command(`minecraft:tp ${bot.username} 65.5 69 -225.5`);
     await waitUntil(
       "owner leaves the shop volume",
-      () => bot.entity.position.distanceTo(new Vec3(65.5, 69, -185.5)) < 0.3,
+      () => bot.entity.position.distanceTo(new Vec3(65.5, 69, -225.5)) < 0.3,
     );
     await rcon.command(
-      'summon armor_stand 67.5 69 -182.5 {NoGravity:1b,CustomName:"Recovery decoration"}',
+      'summon armor_stand 67.5 69 -222.5 {NoGravity:1b,CustomName:"Recovery decoration"}',
     );
     const ready = waitForMessage(bot, /PLOT_FIXTURE READY/u);
     await rcon.command(`plotfixture ${bot.username}`);
@@ -244,7 +244,7 @@ describe("protected shop recovery", () => {
     await rcon.command(
       `lp user ${bot.username} permission set thestorm.towns.bypass true`,
     );
-    await bot.lookAt(new Vec3(66.5, 69.5, -183.5), true);
+    await bot.lookAt(new Vec3(66.5, 69.5, -223.5), true);
     await bot.waitForTicks(2);
     expect(bot.blockAtCursor(5)?.name).toBe("barrel");
     const frozenLock = waitForMessage(bot, /This holding is frozen/u);
@@ -254,7 +254,7 @@ describe("protected shop recovery", () => {
       `lp user ${bot.username} permission unset thestorm.towns.bypass`,
     );
     await reconcile(rcon);
-    expect(await rcon.command("execute if block 65 69 -183 air")).toContain(
+    expect(await rcon.command("execute if block 65 69 -223 air")).toContain(
       "Test passed",
     );
     const listing = waitForMessage(

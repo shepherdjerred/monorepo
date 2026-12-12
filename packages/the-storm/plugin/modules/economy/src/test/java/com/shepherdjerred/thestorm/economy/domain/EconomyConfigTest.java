@@ -39,8 +39,8 @@ final class EconomyConfigTest {
   @Test
   void theShippedFileParses() {
     var config = ConfigFiles.load(SHIPPED, EconomyConfig.class);
-    assertThat(config).isEqualTo(new EconomyConfig(BOTH, 500, 10));
-    assertThat(config.startingCrystals()).isEqualTo(Money.crystals(500));
+    assertThat(config).isEqualTo(new EconomyConfig(BOTH, 100, 10));
+    assertThat(config.startingCrystals()).isEqualTo(Money.crystals(100));
     assertThat(config.format().currency(CurrencyId.RWF_CREDITS)).isEqualTo(CREDIT);
     assertThat(config.format().symbol(Money.rwfCredits(3))).isEqualTo("3 RC");
   }

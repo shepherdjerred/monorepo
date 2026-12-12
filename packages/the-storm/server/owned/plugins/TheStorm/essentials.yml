@@ -33,11 +33,16 @@ teleports:
   tpaInterval: PT10S
   # How many places /back remembers (teleports and deaths).
   backHistorySize: 5
-  # Each command has its own price and cooldown. The cooldown starts on arrival.
+  # Each command has its own base price and cooldown. Successful paid arrivals
+  # share a surcharge until the payer goes resetAfter without a paid trip.
   # A cancelled or failed trip records nothing. RTP is free for rtpFreeFor and
-  # still waits out its cooldown. Elytra, happy ghasts and paths cost nothing.
+  # still waits out its cooldown. Stargates and vanilla travel cost nothing.
   pricing:
     rtpFreeFor: P7D
+    ramp:
+      resetAfter: PT20M
+      crystalsPerTrip: 10
+      maximumSurcharge: 50
     prices:
       spawn:
         cost: 10
@@ -124,7 +129,7 @@ kits:
 
               Gather wood and build a shelter. /sethome saves your spot. /home takes you back.
 
-              /bal shows your crystals. /perks shows what you can unlock.
+              You start with 100 crystals. /bal shows your balance. /perks shows what you can unlock.
             - |-
               <dark_aqua><b>Explore and help</b></dark_aqua>
 

@@ -21,7 +21,7 @@ As a skill levels up from 0 to 1000, it advances through seven named Mastery Tie
 | Master      | 750   |
 | Grandmaster | 1000  |
 
-Reaching skill and power-level milestones triggers level-up celebrations, unlocks claimable crystal gifts in `/skills gifts`, and unlocks chat prefixes you can equip with `/title` (see [Titles](/progression/titles/)).
+Reaching skill and power-level milestones unlocks gifts in `/skills gifts`. Early gifts include supplies and experience bottles. Later gifts can include spell scrolls, Storm Shards for gear upgrades, and crystals. Some milestones also unlock prefixes you can equip with `/title`. [Titles](/progression/titles/)
 
 ## Passives, specializations, and active abilities
 

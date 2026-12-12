@@ -149,10 +149,10 @@ final class SharedTravelTest {
     assertThat(wallets.balanceOf(new AccountId.Player(alice.getUniqueId()))).isEqualTo(1975);
     flow.start(Ticket.self(alice, TeleportKind.HOME, Destination.fixed(landing(), "home")));
     harness.until(() -> !flow.isBusy(alice.getUniqueId()));
-    assertThat(wallets.balanceOf(new AccountId.Player(alice.getUniqueId()))).isEqualTo(1950);
+    assertThat(wallets.balanceOf(new AccountId.Player(alice.getUniqueId()))).isEqualTo(1940);
     rtp();
     assertThat(messages(alice)).anyMatch(line -> line.contains("You can teleport again"));
-    assertThat(wallets.balanceOf(new AccountId.Player(alice.getUniqueId()))).isEqualTo(1950);
+    assertThat(wallets.balanceOf(new AccountId.Player(alice.getUniqueId()))).isEqualTo(1940);
   }
 
   @Test
@@ -164,6 +164,7 @@ final class SharedTravelTest {
     }
     var status = flow.status(alice).join();
     assertThat(wallets.balanceOf(new AccountId.Player(alice.getUniqueId()))).isEqualTo(2000);
+    assertThat(status.history().paidArrivals()).isEmpty();
     assertThat(Duration.between(harness.clock.instant(), status.history().until(TeleportKind.RTP)))
         .isEqualTo(Duration.ofMinutes(1));
     harness.clock.advance(
@@ -186,9 +187,10 @@ final class SharedTravelTest {
     flow.start(new Ticket(bob, alice, TeleportKind.TPA, Destination.player(alice)));
     harness.until(() -> !flow.isBusy(alice.getUniqueId()));
     assertThat(payments.history(bob.getUniqueId()).join().cooldownUntil()).isEmpty();
-    assertThat(wallets.balanceOf(new AccountId.Player(alice.getUniqueId()))).isEqualTo(1950);
+    assertThat(wallets.balanceOf(new AccountId.Player(alice.getUniqueId()))).isEqualTo(1940);
     assertThat(wallets.balanceOf(new AccountId.Player(bob.getUniqueId()))).isEqualTo(500);
-    assertThat(flow.status(alice).join().quote(TeleportKind.HOME).cost()).isEqualTo(25);
+    assertThat(flow.status(alice).join().quote(TeleportKind.HOME).cost()).isEqualTo(45);
+    assertThat(flow.status(bob).join().quote(TeleportKind.HOME).cost()).isEqualTo(25);
   }
 
   @Test

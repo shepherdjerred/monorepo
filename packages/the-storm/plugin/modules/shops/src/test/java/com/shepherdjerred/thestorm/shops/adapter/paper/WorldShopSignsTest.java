@@ -3,8 +3,15 @@ package com.shepherdjerred.thestorm.shops.adapter.paper;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.shops.adapter.db.JooqShopStore;
+import com.shepherdjerred.thestorm.shops.app.ServerOffers;
 import com.shepherdjerred.thestorm.shops.app.ShopRegistry;
+import com.shepherdjerred.thestorm.shops.domain.price.ShopPrices;
+import com.shepherdjerred.thestorm.shops.domain.shop.CreationProblem;
+import com.shepherdjerred.thestorm.shops.domain.shop.ShopOwner;
+import com.shepherdjerred.thestorm.shops.domain.shop.SignShop;
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import net.kyori.adventure.text.Component;
@@ -68,9 +75,9 @@ final class WorldShopSignsTest extends ShopsFixture {
             ShopBlocks.pos(sign),
             blocks.connectedContainer(sign).map(ShopBlocks::pos),
             new com.shepherdjerred.thestorm.shops.domain.shop.ShopOwner.Admin(),
-            1,
+            16,
             com.shepherdjerred.thestorm.shops.domain.price.ShopPrices.buyOnly(1),
-            java.util.Optional.of(templates.plain(Material.DIAMOND)),
+            java.util.Optional.of(templates.plain(Material.COAL)),
             java.time.Instant.EPOCH);
     blocks.rewrite(sign, shop, shop.lines("Admin Shop"));
     var catalogs =
@@ -94,6 +101,37 @@ final class WorldShopSignsTest extends ShopsFixture {
     assertThat(blocks.shopAtSign(sign)).contains(shop);
     assertThat(registry.closure(7)).contains("interrupted import");
     assertThat(storedShops()).contains(shop);
+  }
+
+  @Test
+  void recoveredStaffCustodyCannotOfferDiamondBlocks() {
+    var chest = chest(32);
+    var sign = signOn(chest);
+    var registry = new ShopRegistry(List.of(), 0);
+    var blocks = new ShopBlocks(plugin, registry, Set.of(Material.CHEST));
+    var templates = new ItemTemplates();
+    var shop =
+        new SignShop(
+            7,
+            ShopBlocks.pos(sign),
+            Optional.of(ShopBlocks.pos(chest)),
+            new ShopOwner.Admin(true),
+            1,
+            ShopPrices.buyOnly(500),
+            Optional.of(templates.plain(Material.DIAMOND_BLOCK)),
+            Instant.EPOCH);
+    blocks.rewrite(sign, shop, shop.lines("Admin Shop"));
+    new WorldShopDiscovery(
+        plugin.context(),
+        blocks,
+        new JooqShopStore(plugin.database()),
+        new WorldShopDiscovery.Parsing(
+            new com.shepherdjerred.thestorm.shops.domain.sign.ShopSignParser(64, "Admin Shop"),
+            templates,
+            new ServerOffers(List.of(), registry)));
+
+    assertThat(blocks.shopAtSign(sign)).contains(shop);
+    assertThat(registry.closure(7)).contains(new CreationProblem.PlayerTradeOnly().describe());
   }
 
   @Test

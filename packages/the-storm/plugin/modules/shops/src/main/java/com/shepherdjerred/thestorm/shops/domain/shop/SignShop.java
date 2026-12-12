@@ -56,6 +56,10 @@ public record SignShop(
         id, sign, container, owner, quantity, prices, Optional.of(fingerprint), createdAt);
   }
 
+  public SignShop withPrices(ShopPrices replacement) {
+    return new SignShop(id, sign, container, owner, quantity, replacement, item, createdAt);
+  }
+
   /** What the sign shows. */
   public SignLines lines(String adminShopLabel) {
     var ownerLabel =

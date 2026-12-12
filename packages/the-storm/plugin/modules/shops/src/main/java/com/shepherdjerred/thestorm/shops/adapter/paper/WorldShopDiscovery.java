@@ -167,15 +167,16 @@ final class WorldShopDiscovery implements Listener {
         };
     if (item.isEmpty() && !(draft.item() instanceof ItemLine.Pending)) return;
     var shop =
-        new SignShop(
-            blocks.registry().reserveId(),
-            ShopBlocks.pos(block),
-            container.map(ShopBlocks::pos),
-            owner,
-            draft.quantity(),
-            draft.prices(),
-            item,
-            context.time().instant());
+        blocks.convertLegacyPrices(
+            new SignShop(
+                blocks.registry().reserveId(),
+                ShopBlocks.pos(block),
+                container.map(ShopBlocks::pos),
+                owner,
+                draft.quantity(),
+                draft.prices(),
+                item,
+                context.time().instant()));
     blocks.rewrite(block, shop, shop.lines("Admin Shop"));
     blocks.registry().add(shop);
     index(shop);

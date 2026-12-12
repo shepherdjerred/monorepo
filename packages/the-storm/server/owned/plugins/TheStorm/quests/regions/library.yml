@@ -44,7 +44,7 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 500
+      - crystals 70
       - points 2
       - reputation townsfolk 1
       - custom spellbook whirlpool
@@ -88,7 +88,7 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 750
+      - crystals 100
       - points 2
       - reputation townsfolk 1
       - give 1 ANGLER_POTTERY_SHERD

@@ -277,7 +277,7 @@ dialogues:
     start: greet
     nodes:
       greet:
-        text: Bring emeralds and village goods to Braxton's Exchange. Run /shop braxtons-exchange to trade.
+        text: Bring emeralds and village goods to Braxton's Exchange. Pick the option below to see what I'll buy today.
         next: none
         options:
           - label: Open Braxton's Exchange

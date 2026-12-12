@@ -45,7 +45,7 @@ export default defineCaptureScene({
       [
         "travel-prices",
         "tpinfo",
-        "Each command has its own price",
+        "Each command has its own base price",
         "Use /tpinfo to check the configured price and cooldown for each kind of travel.",
       ],
       [

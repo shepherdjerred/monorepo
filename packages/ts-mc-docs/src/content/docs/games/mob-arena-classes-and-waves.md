@@ -17,4 +17,6 @@ Archer, Madman, Guardian, Healer, Wolfmaster, Tank, Knight, Oddjob, and Chemist 
 
 Enemies become tougher as the run goes on. Waves ending in 5 bring swarms, waves ending in 8 bring cavalry, and every tenth wave brings a boss. After each boss, an upgrade wave improves your gear and refills your kit. Equipment is repaired and consumables are replenished at five-wave checkpoints.
 
-Boss waves from wave 30 award Crystals. Milestone vaults offer loot outside the arena, with a daily limit on each vault. Clear wave 72 to conquer the arena. See [Mob Arena](/games/mob-arena/) for joining and spectating.
+The six boss waves from wave 30 each pay 15 crystals on Ominous I, up to 90 per run. Higher tiers increase boss payouts. The first clear of waves 10, 20, 50, and 72 each day pays an extra 5, 5, 10, and 10 crystals respectively on every tier. Daily bonuses reset at midnight Pacific time.
+
+Gear and loot picked up during a run stay in the arena. Previously earned vault items are still delivered when you leave. Clear wave 72 to conquer the arena. [Mob Arena](/games/mob-arena/)

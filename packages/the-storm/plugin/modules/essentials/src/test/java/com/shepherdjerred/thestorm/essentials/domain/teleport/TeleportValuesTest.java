@@ -27,10 +27,12 @@ final class TeleportValuesTest {
 
   @Test
   void theFreePeriodMustNotBeNegative() {
-    var prices = TeleportPricerTest.pricing().prices();
-    assertThatThrownBy(() -> new TeleportPricing(prices, Duration.ofSeconds(-1)))
+    var pricing = TeleportPricerTest.pricing();
+    assertThatThrownBy(
+            () -> new TeleportPricing(pricing.prices(), Duration.ofSeconds(-1), pricing.ramp()))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThat(new TeleportPricing(prices, Duration.ZERO).rtpFreeFor()).isZero();
+    assertThat(new TeleportPricing(pricing.prices(), Duration.ZERO, pricing.ramp()).rtpFreeFor())
+        .isZero();
   }
 
   @Test

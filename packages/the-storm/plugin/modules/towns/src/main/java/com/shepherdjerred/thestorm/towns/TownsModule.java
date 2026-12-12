@@ -135,7 +135,14 @@ public final class TownsModule implements StormModule {
             leases,
             context.services().require(Wallets.class),
             new PlotRentals.Dependencies(
-                context.time(), context.random(), context.scheduler().mainThread(), gate));
+                context.time(),
+                context.random(),
+                context.scheduler().mainThread(),
+                gate,
+                player -> {
+                  var online = context.plugin().getServer().getPlayer(player);
+                  return online != null && online.hasPermission(Track.SHOPKEEPER.permission(2));
+                }));
     context.services().provide(PlotRentals.class, rentals);
     var pending = await(leases.pending(), "plot payments");
     var _ =

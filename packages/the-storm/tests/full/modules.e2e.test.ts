@@ -116,7 +116,7 @@ describe("all modules together", () => {
   });
 
   test("new progression, skills and spawn work together", async ({ bot }) => {
-    const balance = waitForMessage(bot, /500.*crystals/iu);
+    const balance = waitForMessage(bot, /100.*crystals/iu);
     bot.chat("/balance");
     await balance;
     const skills = waitForMessage(bot, /Power level: 0/u);

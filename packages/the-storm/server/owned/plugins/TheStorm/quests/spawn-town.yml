@@ -49,7 +49,7 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 750
+      - crystals 575
       - points 1
       - reputation townsfolk 1
 
@@ -83,7 +83,7 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 2000
+      - crystals 1835
       - points 5
       - reputation townsfolk 1
       - reputation storm-watch 1
@@ -151,8 +151,8 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - message You see Nat kissing her boyfriend as you return. In spite, you slyly lift 500 crystals from his pocket. You're too good for her anyway.
-      - crystals 500
+      - message You see Nat kissing her boyfriend as you return. In spite, you slyly lift 45 crystals from his pocket. You're too good for her anyway.
+      - crystals 45
 
   from-ingots-to-rails:
     name: From Ingots to Rails
@@ -182,7 +182,7 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 750
+      - crystals 160
       - points 1
       - reputation townsfolk 1
 
@@ -241,7 +241,7 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 750
+      - crystals 195
       - points 2
       - reputation townsfolk 1
 
@@ -294,7 +294,7 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 850
+      - crystals 290
       - points 3
       - reputation townsfolk 1
 
@@ -328,7 +328,7 @@ quests:
     onAccept: []
     rewards:
       - message Stanley's face contorts, as if something were trying to escape from the void inside him.
-      - crystals 350
+      - crystals 25
 
   insomnia:
     name: Insomnia
@@ -381,7 +381,7 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 1050
+      - crystals 210
       - points 2
       - reputation townsfolk 1
 
@@ -436,7 +436,7 @@ quests:
     onAccept: []
     rewards:
       - give 1 POTION[potion=strong_healing]
-      - crystals 2000
+      - crystals 340
       - points 5
 
   without-a-home:
@@ -469,7 +469,7 @@ quests:
     onAccept: []
     rewards:
       - message Mason's eyes begin to glow with hope. You feel relieved.
-      - crystals 300
+      - crystals 30
       - points 1
       - reputation townsfolk 1
 
@@ -521,7 +521,7 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 750
+      - crystals 160
       - points 1
 
   out-fishing:
@@ -552,7 +552,7 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 750
+      - crystals 45
       - points 2
 
   a-shady-request:
@@ -701,7 +701,7 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 1500
+      - crystals 300
       - points 4
       - reputation townsfolk 2
 
@@ -776,7 +776,7 @@ quests:
     onAccept: []
     rewards:
       - give 16 GOLD_INGOT
-      - crystals 1250
+      - crystals 250
       - points 2
 
   for-science:
@@ -858,7 +858,7 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 1500
+      - crystals 465
       - points 4
       - title scientist
 
@@ -925,5 +925,5 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 750
+      - crystals 70
       - points 1

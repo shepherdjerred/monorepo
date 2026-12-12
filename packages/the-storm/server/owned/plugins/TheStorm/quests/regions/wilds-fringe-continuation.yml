@@ -45,7 +45,7 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 500
+      - crystals 55
       - points 1
       - reputation storm-watch 1
 
@@ -87,6 +87,6 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 550
+      - crystals 60
       - points 1
       - reputation storm-watch 1

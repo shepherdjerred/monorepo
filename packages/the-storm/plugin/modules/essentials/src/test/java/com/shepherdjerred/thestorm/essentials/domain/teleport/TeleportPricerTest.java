@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.shepherdjerred.thestorm.core.result.Result;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 final class TeleportPricerTest {
@@ -20,7 +22,8 @@ final class TeleportPricerTest {
             normal,
             new TeleportPrice(15, Duration.ofSeconds(30)),
             normal),
-        Duration.ofDays(7));
+        Duration.ofDays(7),
+        new TeleportRamp(Duration.ofMinutes(20), 10, 50));
   }
 
   static Quote quote(TeleportKind kind, TeleportUsage usage, Exemptions exemptions) {
@@ -34,7 +37,7 @@ final class TeleportPricerTest {
   }
 
   @Test
-  void aFreshPlayerPaysTheFlatPrice() {
+  void aFreshPlayerPaysTheBasePrice() {
     var quoted = quote(TeleportKind.HOME, TeleportUsage.EMPTY, Exemptions.NONE);
     assertThat(quoted.cost()).isEqualTo(25);
     assertThat(quoted.cooldown()).isEqualTo(Duration.ofMinutes(1));
@@ -51,9 +54,34 @@ final class TeleportPricerTest {
 
   @Test
   void aFreeExemptionZerosTheCostAndKeepsTheCooldown() {
-    var quoted = quote(TeleportKind.RTP, TeleportUsage.EMPTY, new Exemptions(true, false));
+    var recent = new TeleportUsage(Map.of(), List.of(T0.minusSeconds(60)));
+    var quoted = quote(TeleportKind.RTP, recent, new Exemptions(true, false));
     assertThat(quoted.cost()).isZero();
     assertThat(quoted.cooldown()).isEqualTo(Duration.ofMinutes(1));
+  }
+
+  @Test
+  void repeatPriceCountsConsecutiveArrivalsAcrossCommandsAndIsCapped() {
+    var recent = new TeleportUsage(Map.of(), List.of(T0.minusSeconds(600), T0.minusSeconds(1680)));
+    assertThat(quote(TeleportKind.WARP, recent, Exemptions.NONE).cost()).isEqualTo(35);
+
+    var capped = new TeleportUsage(Map.of(), List.of(T0, T0, T0, T0, T0, T0));
+    assertThat(quote(TeleportKind.SPAWN, capped, Exemptions.NONE).cost()).isEqualTo(60);
+  }
+
+  @Test
+  void thePriceResetsExactlyTwentyMinutesAfterTheLastPaidArrival() {
+    var recent = new TeleportUsage(Map.of(), List.of(T0.minusSeconds(1199)));
+    assertThat(quote(TeleportKind.BACK, recent, Exemptions.NONE).cost()).isEqualTo(35);
+    var expired = new TeleportUsage(Map.of(), List.of(T0.minusSeconds(1200)));
+    assertThat(quote(TeleportKind.BACK, expired, Exemptions.NONE).cost()).isEqualTo(25);
+    assertThat(pricing().ramp().resetAt(expired)).contains(T0);
+  }
+
+  @Test
+  void aTripBeforeAnEarlierBreakDoesNotCount() {
+    var recent = new TeleportUsage(Map.of(), List.of(T0.minusSeconds(60), T0.minusSeconds(1260)));
+    assertThat(quote(TeleportKind.HOME, recent, Exemptions.NONE).cost()).isEqualTo(35);
   }
 
   @Test

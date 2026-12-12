@@ -4,7 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
 import java.util.HashSet;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 final class MilestoneCatalogTest {
@@ -20,7 +22,6 @@ final class MilestoneCatalogTest {
     for (var reward : all) {
       assertTrue(keys.add(reward.key()), "duplicate key: " + reward.key());
       assertTrue(MilestoneCatalog.byKey(reward.key()).isPresent());
-      assertTrue(reward.crystals() > 0);
       assertFalse(reward.items().isEmpty());
     }
   }
@@ -33,6 +34,22 @@ final class MilestoneCatalogTest {
     assertTrue(
         MilestoneCatalog.byKey("power:1000").orElseThrow().items().stream()
             .anyMatch(MilestoneCatalog.RewardItem::spellbook));
+  }
+
+  @Test
+  void preCutoverClaimsHonorConvertedCashAndOriginalItems() {
+    var cutoff = Optional.of(Instant.EPOCH);
+    var old = new MilestoneClaim("skill:mining:lv250", Instant.EPOCH.minusSeconds(1), null);
+    var fresh = new MilestoneClaim(old.milestoneKey(), Instant.EPOCH, null);
+    var oldReward = MilestoneCatalog.forClaim(old, cutoff).orElseThrow();
+    var newReward = MilestoneCatalog.forClaim(fresh, cutoff).orElseThrow();
+    assertEquals(600, oldReward.crystals());
+    assertTrue(oldReward.items().contains(MilestoneCatalog.RewardItem.material("diamond", 4)));
+    assertTrue(oldReward.items().contains(MilestoneCatalog.RewardItem.spellScrolls(1)));
+    assertTrue(oldReward.items().contains(MilestoneCatalog.RewardItem.discoveryBook()));
+    assertEquals(10, newReward.crystals());
+    assertEquals(1, newReward.items().size());
+    assertEquals(0, MilestoneCatalog.byKey("skill:mining:lv50").orElseThrow().crystals());
   }
 
   @Test

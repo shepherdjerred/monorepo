@@ -10,16 +10,11 @@ import stat
 from pathlib import Path
 
 from maintenance import files
+from maintenance.files import regular_path
 from maintenance.skylands import MARKER, identity
 
 DIMENSION = Path("world/dimensions/minecraft/skylands")
 VOLUME_MARKER = ".the-storm-retired-worlds.json"
-
-
-def regular_path(path: Path) -> None:
-    for component in (path, *path.parents):
-        if component.is_symlink():
-            raise ValueError("Transfer paths cannot contain links")
 
 
 def copy_checked(source: Path, destination: Path) -> None:
