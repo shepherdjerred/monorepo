@@ -378,10 +378,12 @@ have circular borders of radius 7000 and 12000.
 ## Crystal conversion
 
 Hold automatic selection for `minecraft/tsmc` before merging the cutover.
-Allow `minecraft/sandbox` to qualify the exact candidate, and verify that the
-production StatefulSet has its maintenance startup probe before selecting the
-candidate through Delivery. Resolve pending crystal payments and active shop
-recoveries while the current server can still settle them.
+Allow `minecraft/sandbox` to qualify the exact candidate. Verify Delivery's
+declared production configuration includes the maintenance startup probe,
+then start a deployment of that exact qualified version set with the current
+production generation. This applies the probe in the same restart as the
+candidate. Resolve pending crystal payments and active shop recoveries while
+the current server can still settle them.
 
 The candidate pauses before starting Paper if its bundled request matches the
 existing save's world identity and the conversion receipt is absent. The
