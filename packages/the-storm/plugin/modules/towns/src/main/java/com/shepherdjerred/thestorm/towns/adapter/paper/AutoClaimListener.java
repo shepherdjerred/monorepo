@@ -12,6 +12,7 @@ import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimProblem;
 import com.shepherdjerred.thestorm.towns.domain.land.ChunkPos;
 import com.shepherdjerred.thestorm.towns.domain.land.Claim;
 import com.shepherdjerred.thestorm.towns.domain.town.Town;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,12 +33,15 @@ import org.jspecify.annotations.Nullable;
  */
 final class AutoClaimListener implements Listener {
 
+  private static final Duration SHOW_AFTER_CLAIM = Duration.ofSeconds(10);
+
   private final TownService towns;
   private final TownsState state;
   private final AutoClaim rule;
   private final SealedWorlds sealed;
   private final Set<String> worlds;
   private final TownCommands.Services runtime;
+  private final ClaimBorderView borders;
   private final Map<UUID, Site> sites = new HashMap<>();
 
   record Parts(
@@ -46,7 +50,8 @@ final class AutoClaimListener implements Listener {
       AutoClaim rule,
       SealedWorlds sealed,
       Set<String> worlds,
-      TownCommands.Services runtime) {}
+      TownCommands.Services runtime,
+      ClaimBorderView borders) {}
 
   AutoClaimListener(Parts parts) {
     this.towns = parts.towns();
@@ -55,6 +60,7 @@ final class AutoClaimListener implements Listener {
     this.sealed = parts.sealed();
     this.worlds = Set.copyOf(parts.worlds());
     this.runtime = parts.runtime();
+    this.borders = parts.borders();
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -131,6 +137,9 @@ final class AutoClaimListener implements Listener {
                       + holding.name()
                       + " as you built. /unclaim undoes it; /claim auto off turns this off.")
               : Notices.error("That could not be saved, so it was undone. Try again."));
+      if (failure == null) {
+        borders.show(player, SHOW_AFTER_CLAIM);
+      }
     }
   }
 

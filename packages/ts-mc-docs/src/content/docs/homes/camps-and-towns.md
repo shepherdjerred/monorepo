@@ -3,7 +3,7 @@ title: Camps and towns
 description: Claim a place to build, invite friends, and grow a camp into a town.
 ---
 
-A camp is a free first home for you and your friends. It protects land in chunks: each chunk is 16 by 16 blocks, from the bottom to the top of the world. Press F3 and G in Java Edition to see chunk borders.
+A camp is a free first home for you and your friends. It protects land in chunks: each chunk is 16 by 16 blocks, from the bottom to the top of the world. Use `/claim show` to see claim borders around you for a minute; they also appear for a few seconds after you claim or release a chunk, including one claimed as you build. In Java Edition, F3 and G also shows every chunk border.
 
 ## Start a camp
 

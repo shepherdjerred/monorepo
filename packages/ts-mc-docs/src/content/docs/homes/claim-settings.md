@@ -7,6 +7,8 @@ Owners and assistants can set protection and public access separately for each c
 
 Stand in the chunk and use `/claim info` to check its current settings. Change one with `/claim flag <flag> <true|false>`, such as `/claim flag pvp false`. New claims allow PvP between players who have both opted in. The other claim flags start off.
 
+Use `/claim show` to see claim borders around you for 60 seconds. Green marks your camp or town's shared land, gold marks your personal chunks, and red marks other camps and towns.
+
 ![Example claim info: a camp owns the chunk, PvP is on, and the other listed flags are off.](/screenshots/claim-info.webp)
 
 This example shows the camp that owns the chunk followed by its current flags. Your camp name and settings will differ.

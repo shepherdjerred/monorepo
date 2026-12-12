@@ -223,6 +223,25 @@ the events itself. These need a real server:
   every town. Without BlueMap the module starts normally (every MockBukkit test
   runs without it).
 
+## Claim borders (`ClaimBorderView`)
+
+- `/claim show` draws dust along claim borders within about 48 blocks, at
+  three heights, for 60 seconds, and only the player who ran it sees them:
+  green around their holding's shared land, gold around their own personal
+  chunks, red around other camps and towns. Running it again hides them.
+  A successful `/claim` or `/unclaim`, an auto-claim made while building, and
+  the first claim of an automatic camp each show the new borders for 10
+  seconds.
+  The view stops on quit and on changing worlds.
+
+## Auto-claim (`AutoClaimListener`)
+
+- Placing 8 solid blocks (`claims.autoClaim.blocks`) in an unclaimed chunk
+  that shares an edge with the player's camp or town claims it, with every
+  `/claim` rule applied. Corners, other towns' land and non-claim worlds never
+  count. A refusal is explained once per chunk, except that a town member who
+  may not claim hears nothing. `/claim auto off` stops it for the holding.
+
 ## Arena region (`SpawnListener`, `BlockListener`)
 
 - Natural spawns never appear inside the arena; the arena module's waves
