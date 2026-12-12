@@ -63,14 +63,33 @@ public final class JooqTitleStore implements TitleStore {
     var id = playerId.toString();
     return database.read(dsl -> {
       var unlocks = new LinkedHashMap<String, TitleUnlock>();
-      dsl.select(TITLES_UNLOCKS.TITLE_ID, TITLES_UNLOCKS.UNLOCKED_AT, TITLES_UNLOCKS.BACKFILLED)
+      dsl.select(
+              TITLES_UNLOCKS.TITLE_ID,
+              TITLES_UNLOCKS.UNLOCKED_AT,
+              TITLES_UNLOCKS.BACKFILLED,
+              org.jooq.impl.DSL.field("display_name", String.class))
           .from(TITLES_UNLOCKS)
           .where(TITLES_UNLOCKS.PLAYER_ID.eq(id))
           .forEach(row ->
               unlocks.put(
-                  row.value1(), new TitleUnlock(Instant.ofEpochMilli(row.value2()), row.value3())));
+                  row.value1(),
+                  new TitleUnlock(Instant.ofEpochMilli(row.value2()), row.value3(), row.value4())));
       return Map.copyOf(unlocks);
     });
+  }
+
+  @Override
+  public CompletableFuture<Void> recordSeasonalUnlock(
+      UUID playerId, String titleId, String displayName, Instant at) {
+    return database
+        .write(dsl ->
+            dsl.execute(
+                "INSERT INTO titles_unlocks (player_id, title_id, unlocked_at, backfilled, display_name) VALUES (?, ?, ?, 0, ?) ON CONFLICT DO NOTHING",
+                playerId.toString(),
+                titleId,
+                at.toEpochMilli(),
+                displayName))
+        .thenAccept(ignored -> {});
   }
 
   @Override

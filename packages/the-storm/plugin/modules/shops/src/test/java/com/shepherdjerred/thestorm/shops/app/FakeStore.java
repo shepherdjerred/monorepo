@@ -62,7 +62,7 @@ final class FakeStore implements ShopStore {
     for (var index = 0; index < trades.size(); index++) {
       var logged = trades.get(index);
       if (!logged.notified()
-          && logged.trade().site() instanceof TradeSite.Chest(_, var shopOwner)
+          && logged.trade().site() instanceof TradeSite.Chest(_, var shopOwner, _)
           && shopOwner.equals(owner)) {
         pending.add(new PendingTrade(index + 1L, logged.trade()));
       }
@@ -77,7 +77,7 @@ final class FakeStore implements ShopStore {
       var index = Math.toIntExact(id - 1);
       var logged = trades.get(index);
       if (!logged.notified()
-          && logged.trade().site() instanceof TradeSite.Chest(_, var shopOwner)
+          && logged.trade().site() instanceof TradeSite.Chest(_, var shopOwner, _)
           && shopOwner.equals(owner)) {
         trades.set(index, new Logged(logged.trade(), true));
         changed++;

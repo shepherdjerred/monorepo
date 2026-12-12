@@ -9,20 +9,78 @@ import java.util.List;
  */
 public final class Grants {
 
-  private static final int[] QUEST_COUNTS = {1, 10, 25, 50, 100};
+  private static final int[] QUEST_COUNTS = {1, 5, 10, 20, 25, 50, 100};
   private static final int[] CLAIM_COUNTS = {1, 25, 50, 100, 200};
   private static final int[] SKILL_LEVELS = {100, 250, 500, 1000};
-  private static final int[] WAVE_COUNTS = {1, 10, 25, 40, 60};
-  private static final int[] MATCH_COUNTS = {1, 25, 100};
+  private static final int[] WAVE_COUNTS = {1, 5, 10, 25, 40, 50, 60};
+  private static final int[] MATCH_COUNTS = {1, 10, 25, 50, 100};
   private static final int[] WIN_COUNTS = {1, 10, 25, 50};
   private static final int[] KILL_COUNTS = {1, 25, 100, 250};
-  private static final int[] ASSIST_COUNTS = {10, 50};
+  private static final int[] ASSIST_COUNTS = {5, 10, 25, 50};
   private static final int[] WIN_STREAKS = {3, 5};
 
   private Grants() {}
 
   public static List<String> home() {
     return List.of("a_survival/home");
+  }
+
+  public record ShopCounts(
+      int shops,
+      int customer,
+      int merchant,
+      boolean bought,
+      boolean sold,
+      int partners,
+      int materials,
+      int merchants) {}
+
+  public static List<String> shops(ShopCounts totals) {
+    var earned = new ArrayList<String>();
+    if (totals.shops() > 0) {
+      earned.add("a_survival/shop/open");
+    }
+    earned.addAll(steps("a_survival/shop/customer", totals.customer(), new int[] {1, 10, 50}));
+    earned.addAll(steps("a_survival/shop/merchant", totals.merchant(), new int[] {1, 10, 50}));
+    earned.addAll(steps("a_survival/shop/partners", totals.partners(), new int[] {5, 10}));
+    earned.addAll(steps("a_survival/shop/materials", totals.materials(), new int[] {5, 20}));
+    if (totals.bought() && totals.sold()) {
+      earned.add("a_survival/shop/barter");
+    }
+    if (totals.merchants() >= 10) {
+      earned.add("a_survival/shop/merchants/10");
+    }
+    return List.copyOf(earned);
+  }
+
+  public static List<String> mechanics(java.util.Set<String> actions) {
+    var earned = new ArrayList<String>();
+    for (var action :
+        List.of(
+            "cooking_pot",
+            "hidden_switch",
+            "lift",
+            "bridge",
+            "door",
+            "gate",
+            "sign_copy",
+            "painting",
+            "sort_container",
+            "bank_deposit")) {
+      if (actions.contains(action)) {
+        earned.add("a_survival/mechanics/" + action);
+      }
+    }
+    if (actions.containsAll(List.of("lift", "bridge", "door", "gate"))) {
+      earned.add("a_survival/mechanics/moving");
+    }
+    if (actions.containsAll(List.of("sign_copy", "painting"))) {
+      earned.add("a_survival/mechanics/decorator");
+    }
+    if (actions.containsAll(List.of("sort_container", "bank_deposit"))) {
+      earned.add("a_survival/mechanics/organizer");
+    }
+    return List.copyOf(earned);
   }
 
   public static List<String> lock() {
@@ -101,6 +159,22 @@ public final class Grants {
     return List.of("e_arena/clear");
   }
 
+  /** Colosseum boss clears are event-only: best-wave history does not identify the boss. */
+  public static List<String> colosseumBoss(String arena, String bossId) {
+    if (!arena.equals("colosseum")) {
+      return List.of();
+    }
+    var boss =
+        switch (bossId) {
+          case "parched-king" -> "parched_king";
+          case "gale-sovereign" -> "gale_sovereign";
+          case "hexmaster", "heartwood", "ravager", "colossus", "warden" -> bossId;
+          case "warlord" -> "warlord_gorrak";
+          default -> "";
+        };
+    return boss.isEmpty() ? List.of() : List.of("e_arena/boss/" + boss);
+  }
+
   /**
    * What an arena announcement earns. A defeat earns nothing. Victory is the final-wave clear, not
    * a wave threshold.
@@ -137,6 +211,23 @@ public final class Grants {
    */
   public record SearchTotals(
       int matches, int wins, int kills, int assists, int bestWinStreak, int bestStreak) {}
+
+  /** Objective totals from completed, eligible matches. */
+  public record ObjectiveCounts(int arms, int defuses, int explosions, int maps, int kits) {}
+
+  public static List<String> objectives(ObjectiveCounts totals) {
+    var earned = new ArrayList<String>();
+    earned.addAll(steps("f_search/arms", totals.arms(), new int[] {1, 10, 50}));
+    earned.addAll(steps("f_search/defuses", totals.defuses(), new int[] {1, 10, 50}));
+    earned.addAll(steps("f_search/explosions", totals.explosions(), new int[] {1, 10, 50}));
+    if (totals.maps() >= 5) {
+      earned.add("f_search/maps");
+    }
+    if (totals.kits() >= 3) {
+      earned.add("f_search/kits");
+    }
+    return List.copyOf(earned);
+  }
 
   /** Lifetime Search and Destroy totals. {@code wins} already excludes a live AFK win. */
   public static List<String> search(SearchTotals totals) {

@@ -1,6 +1,6 @@
 ---
 title: Titles
-description: Unlock and equip chat prefix titles from skills, tracks, playtime, advancements, quests, and Mob Arena.
+description: Unlock and equip chat prefix titles from your adventures across The Storm.
 ---
 
 Titles display a prefix next to your name in chat to highlight your progression across The Storm. Every player starts with the **Newcomer** title and unlocks more as they play.
@@ -14,8 +14,12 @@ Titles unlock automatically when you reach milestones across server progression 
 - **Tracks**: Purchase levels 1, 3, and 5 in [Tracks](/progression/tracks/) such as Shopkeeper, Mechanic, Spellcaster, and Governor.
 - **Playtime**: Accumulate 5, 25, 100, and 250 hours on the server.
 - **Advancements**: Complete 10, 50, and 100 advancements.
-- **Quests**: Complete 5 and 20 [quests](/adventures/quests-and-npcs/).
-- **Mob Arena**: Reach waves 10 and 50 in [Mob Arena](/games/mob-arena/).
+- **Quests**: Complete 5, 20, and 50 [quests](/adventures/quests-and-npcs/), collect field notes, and finish regional stories.
+- **Mob Arena**: Reach wave milestones and complete challenges in [Mob Arena](/games/mob-arena/).
+- **Adventures and community**: Explore the worlds, travel by Stargate, trade with players, use mechanisms, and build a town.
+- **Magic and survival**: Broaden your skills and spells, upgrade equipment, and fight levelled monsters.
+- **Search and Destroy**: Play matches and complete objectives in [Search and Destroy](/search-and-destroy/).
+- **Seasonal events**: Complete an event's major objective for a commemorative title for that event and year. See [seasonal events](/adventures/seasonal-events/).
 - **Staff**: Storm staff hold the **Staff** title while they are on the team. It goes back to Newcomer in chat if they step down.
 
 When you earn a title while playing, the name appears on screen with a chime, and a chat message lists it with an **[Equip]** button you can click to wear it straight away. Only you see this. Earning several titles at once shows how many you unlocked.
@@ -26,7 +30,7 @@ The server remembers when you first earned each title. Hover over a title in cha
 
 Titles you already held when unlock dates started being recorded, and progress restored when you log in, show **Earned before** the day the server first saw them, because the real day is earlier and unknown.
 
-If you no longer meet a title's requirement, chat shows **Newcomer** in its place. Your choice is kept, so the title returns when you earn it again.
+Some progression titles depend on your current progress. If you no longer meet one of those requirements, chat shows **Newcomer** in its place. Your choice is kept, so the title returns when you earn it again. Commemorative event titles remain yours after the event ends.
 
 ## Managing your title
 

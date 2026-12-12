@@ -982,6 +982,17 @@ public final class CreativePlots {
       }
       return;
     }
+    if (pending.claim().countsTowardCap()
+        && pending.previous().map(previous -> !previous.countsTowardCap()).orElse(true)) {
+      pending
+          .claim()
+          .owner()
+          .ifPresent(
+              context
+                      .services()
+                      .require(com.shepherdjerred.thestorm.creative.app.CreativeClaims.class)
+                  ::claimed);
+    }
     if (!listening(pending.sender())) {
       return;
     }

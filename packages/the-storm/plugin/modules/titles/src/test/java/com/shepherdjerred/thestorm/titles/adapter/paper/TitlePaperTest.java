@@ -127,7 +127,12 @@ final class TitlePaperTest {
             ProductAnalytics.disabled());
 
     store = new JooqTitleStore(database);
-    runtime = new TitleRuntime(context, store, ZONE, player -> 0);
+    runtime =
+        new TitleRuntime(
+            context,
+            store,
+            ZONE,
+            new TitleRuntime.AdvancementReads(player -> 0, (player, path) -> false));
     menu = new TitleMenu(runtime);
     commands = new TitleCommands(runtime, menu);
     runtime.install();
@@ -291,6 +296,45 @@ final class TitlePaperTest {
     assertThat(components)
         .anySatisfy(
             msg -> assertThat(containsRunCommand(msg, "/title set mining_apprentice")).isTrue());
+  }
+
+  @Test
+  void seasonalGrantUsesStableIdAndConfiguredLabel() {
+    var player = join("VigilPlayer");
+    var id = "seasonal_winter_vigil_2026";
+    var future =
+        runtime.grantSeasonal(
+            player.getUniqueId(),
+            id,
+            "Winter Vigil",
+            java.time.Instant.parse("2026-12-25T00:00:00Z"));
+    until(future::isDone);
+    assertThat(future).isCompleted();
+    assertThat(runtime.definition(player.getUniqueId(), id).orElseThrow().displayName())
+        .isEqualTo("Winter Vigil 2026");
+    assertThat(messages(player)).anyMatch(line -> line.contains("Winter Vigil 2026"));
+    runtime.equip(player, id);
+    until(() -> runtime.equippedId(player.getUniqueId()).equals(id));
+    assertThat(shownPrefix(player)).contains("Winter Vigil 2026");
+  }
+
+  @Test
+  void seasonalGrantRetriesNoticeWhenPlayerWasOffline() {
+    var playerId = UUID.randomUUID();
+    var id = "seasonal_stormnight_2026";
+    var at = java.time.Instant.parse("2026-10-31T00:00:00Z");
+    var first = runtime.grantSeasonal(playerId, id, "Stormnight", at);
+    until(first::isDone);
+    assertThat(first).isCompletedExceptionally();
+    var player = new PlayerMock(server, "Haunter", playerId);
+    server.addPlayer(player);
+    until(() -> runtime.unlockOf(playerId, id).isPresent());
+    messages(player);
+    var replay = runtime.grantSeasonal(playerId, id, "Stormnight", at);
+    until(replay::isDone);
+    assertThat(replay).isCompleted();
+    assertThat(messages(player)).anyMatch(line -> line.contains("Stormnight 2026"));
+    assertThat(runtime.unlockOf(playerId, id).orElseThrow().unlockedAt()).isEqualTo(at);
   }
 
   @Test

@@ -30,6 +30,7 @@ import com.shepherdjerred.thestorm.creative.adapter.paper.PlotGuard;
 import com.shepherdjerred.thestorm.creative.adapter.worldedit.CreativeEdits;
 import com.shepherdjerred.thestorm.creative.adapter.worldedit.PlotSchematics;
 import com.shepherdjerred.thestorm.creative.app.ClaimBook;
+import com.shepherdjerred.thestorm.creative.app.CreativeClaims;
 import com.shepherdjerred.thestorm.creative.app.CreativeEntry;
 import com.shepherdjerred.thestorm.creative.app.CreativeStatsRead;
 import com.shepherdjerred.thestorm.creative.app.ReviewBook;
@@ -90,6 +91,7 @@ public final class CreativeModule implements StormModule {
 
   @Override
   public void enable(ModuleContext context) {
+    context.services().provide(CreativeClaims.class, new CreativeClaims());
     plugin = context.plugin();
     logger = context.logger();
     players = context.services().require(PlayerDirectory.class);

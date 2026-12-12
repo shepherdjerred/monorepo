@@ -709,7 +709,13 @@ final class Banks implements Listener {
       if (inventory == null) {
         return;
       }
-      apply(inventory, batch.inventories(), Shelving.plan(piles(inventory), batch.openings()));
+      var moves = Shelving.plan(piles(inventory), batch.openings());
+      apply(inventory, batch.inventories(), moves);
+      if (tell != null && !moves.isEmpty()) {
+        services
+            .require(com.shepherdjerred.thestorm.qol.app.QolActions.class)
+            .emit(actor, "bank_deposit");
+      }
     }
 
     private boolean actorMayShelve(@Nullable Player tell, StoredBank bank) {

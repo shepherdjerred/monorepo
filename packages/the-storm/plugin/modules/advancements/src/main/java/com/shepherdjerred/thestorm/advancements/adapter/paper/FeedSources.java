@@ -1,10 +1,16 @@
 package com.shepherdjerred.thestorm.advancements.adapter.paper;
 
+import com.shepherdjerred.thestorm.advancements.adapter.db.JourneyStore;
 import com.shepherdjerred.thestorm.arena.app.ArenaCatalog;
 import com.shepherdjerred.thestorm.arena.app.ArenaEvents;
 import com.shepherdjerred.thestorm.arena.app.ArenaRecords;
+import com.shepherdjerred.thestorm.creative.app.CreativeClaims;
+import com.shepherdjerred.thestorm.creative.app.CreativeStatsRead;
 import com.shepherdjerred.thestorm.essentials.app.HomeSignals;
 import com.shepherdjerred.thestorm.essentials.app.store.HomeStore;
+import com.shepherdjerred.thestorm.mechanics.app.StargateMilestones;
+import com.shepherdjerred.thestorm.mechanics.app.StargateStatsRead;
+import com.shepherdjerred.thestorm.quests.app.QuestAchievements;
 import com.shepherdjerred.thestorm.quests.app.QuestCompletions;
 import com.shepherdjerred.thestorm.rwf.app.RwfCareers;
 import com.shepherdjerred.thestorm.rwf.app.store.StatsStore;
@@ -12,6 +18,7 @@ import com.shepherdjerred.thestorm.shards.app.ShardUpgrades;
 import com.shepherdjerred.thestorm.shards.app.StormShards;
 import com.shepherdjerred.thestorm.skills.app.SkillLevels;
 import com.shepherdjerred.thestorm.skills.app.SkillSignals;
+import com.shepherdjerred.thestorm.spells.app.FocusReceipts;
 import com.shepherdjerred.thestorm.spells.app.SpellCasts;
 import com.shepherdjerred.thestorm.towns.app.LockSaves;
 import com.shepherdjerred.thestorm.towns.app.TownMilestones;
@@ -24,7 +31,13 @@ import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 public record FeedSources(
     ComponentLogger logger,
     AdvancementAwarder awarder,
+    JourneyStore journeys,
     QuestCompletions quests,
+    QuestAchievements questAchievements,
+    CreativeClaims creativeClaims,
+    CreativeStatsRead creativeStats,
+    StargateMilestones gateMilestones,
+    StargateStatsRead gateStats,
     TownMilestones townMilestones,
     TownRead towns,
     ShardUpgrades shardUpgrades,
@@ -37,8 +50,13 @@ public record FeedSources(
     ArenaRecords arenaRecords,
     ArenaCatalog arenas,
     SpellCasts spells,
+    FocusReceipts focusReceipts,
     RwfCareers careers,
     StatsStore stats,
     HomeSignals homeSignals,
     HomeStore homes,
-    LockSaves locks) {}
+    LockSaves locks,
+    com.shepherdjerred.thestorm.shops.app.ShopStatsRead shops,
+    com.shepherdjerred.thestorm.shops.app.ShopSignals shopSignals,
+    com.shepherdjerred.thestorm.mechanics.app.MechanicActions mechanicActions,
+    com.shepherdjerred.thestorm.qol.app.QolActions qolActions) {}

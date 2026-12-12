@@ -31,6 +31,9 @@ public interface TitleStore {
   CompletableFuture<Void> recordUnlocks(
       UUID playerId, Set<String> titleIds, Instant at, boolean backfilled);
 
+  CompletableFuture<Void> recordSeasonalUnlock(
+      UUID playerId, String titleId, String displayName, Instant at);
+
   /** Deletes the player's equipped title and unlock history, returning them to first-join state. */
   CompletableFuture<Void> reset(UUID playerId);
 }

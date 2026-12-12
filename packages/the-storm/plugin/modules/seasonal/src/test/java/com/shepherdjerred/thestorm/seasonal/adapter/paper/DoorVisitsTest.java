@@ -155,7 +155,7 @@ final class DoorVisitsTest {
                   List.of(new Door(1, 0, 0, "OAK_DOOR")),
                   doors.outcomes()));
     }
-    return new SeasonEvent(id, "Event", "halloween", first, last, COPY, activities);
+    return new SeasonEvent(id, "Event", "halloween", first, last, COPY, "", "", 0, activities);
   }
 
   private DoorVisits visits(SeasonEvent event, String now, boolean live) {

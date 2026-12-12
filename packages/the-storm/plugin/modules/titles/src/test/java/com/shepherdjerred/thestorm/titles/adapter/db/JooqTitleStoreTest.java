@@ -16,6 +16,31 @@ import org.junit.jupiter.api.io.TempDir;
 final class JooqTitleStoreTest {
 
   @Test
+  void seasonalIdentityAndFirstLabelSurviveRetryAndRestart(@TempDir Path dir) throws Exception {
+    var path = dir.resolve("seasonal.db");
+    var player = UUID.randomUUID();
+    var at = Instant.parse("2026-12-25T00:00:00Z");
+    var id = "seasonal_winter_vigil_2026";
+    try (var db = StormDatabase.open(path)) {
+      db.migrate("titles", getClass().getClassLoader());
+      var store = new JooqTitleStore(db);
+      store.recordSeasonalUnlock(player, id, "Winter Vigil", at).get(5, TimeUnit.SECONDS);
+      store
+          .recordSeasonalUnlock(player, id, "Renamed Event", at.plusSeconds(5))
+          .get(5, TimeUnit.SECONDS);
+    }
+    try (var db = StormDatabase.open(path)) {
+      db.migrate("titles", getClass().getClassLoader());
+      var unlock =
+          java.util.Objects.requireNonNull(
+              new JooqTitleStore(db).unlocks(player).get(5, TimeUnit.SECONDS).get(id));
+      assertThat(unlock).isEqualTo(new TitleUnlock(at, false, "Winter Vigil"));
+      assertThat(TitleCatalog.byId(id, unlock.displayName()).orElseThrow().displayName())
+          .isEqualTo("Winter Vigil 2026");
+    }
+  }
+
+  @Test
   void absentDefaultsToNewcomerAndSupportsSetClearAndReset(@TempDir Path dir) throws Exception {
     try (var db = StormDatabase.open(dir.resolve("titles.db"))) {
       db.migrate("titles", getClass().getClassLoader());

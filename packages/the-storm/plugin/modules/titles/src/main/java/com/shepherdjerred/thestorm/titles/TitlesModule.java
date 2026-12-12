@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.titles.adapter.db.JooqTitleStore;
 import com.shepherdjerred.thestorm.titles.adapter.luckperms.LuckPermsTitleRefresh;
 import com.shepherdjerred.thestorm.titles.adapter.paper.TitleRuntime;
 import com.shepherdjerred.thestorm.titles.adapter.paper.TitlesPaper;
+import com.shepherdjerred.thestorm.titles.app.TitleGrants;
 import com.shepherdjerred.thestorm.titles.app.TitleStore;
 import com.shepherdjerred.thestorm.titles.domain.TitlesConfig;
 import net.luckperms.api.LuckPermsProvider;
@@ -35,6 +36,23 @@ public final class TitlesModule implements StormModule {
     TitleStore store = new JooqTitleStore(context.database());
     context.services().provide(TitleStore.class, store);
     var installed = TitlesPaper.install(context, store, config);
+    context
+        .services()
+        .provide(
+            TitleGrants.class,
+            new TitleGrants() {
+              @Override
+              public java.util.concurrent.CompletableFuture<Void> grant(
+                  java.util.UUID player, String id, java.time.Instant at) {
+                return installed.grant(player, id, at);
+              }
+
+              @Override
+              public java.util.concurrent.CompletableFuture<Void> grantSeasonal(
+                  java.util.UUID player, String id, String name, java.time.Instant at) {
+                return installed.grantSeasonal(player, id, name, at);
+              }
+            });
     runtime = installed;
     permissionRefresh =
         new LuckPermsTitleRefresh(

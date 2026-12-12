@@ -106,7 +106,14 @@ final class Contributions {
           entry.active().activity() instanceof Activity.Goal g
               ? Optional.of(g)
               : Optional.<Activity.Goal>empty();
-      batches.add(new SeasonalStore.TallyBatch(entry.active().ref(), entry.deltas(), goal));
+      var event = entry.active().running().event();
+      long completion =
+          event.completionGoal().equals(entry.active().activity().id())
+              ? event.completionContribution()
+              : 0;
+      batches.add(
+          new SeasonalStore.TallyBatch(
+              entry.active().ref(), entry.deltas(), goal, completion, event.title()));
       goals.put(entry.active().ref(), entry.active());
     }
     pending.clear();
@@ -121,6 +128,11 @@ final class Contributions {
                     return;
                   }
                   outcomes.forEach(outcome -> settle(outcome, goals.get(outcome.ref())));
+                  for (var batch : batches) {
+                    if (batch.completionContribution() > 0) {
+                      batch.deltas().keySet().forEach(deliveries::deliverTitles);
+                    }
+                  }
                 },
                 runtime.scheduler().mainThread());
   }

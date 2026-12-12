@@ -33,7 +33,47 @@ public final class TitleCatalog {
   }
 
   public static Optional<TitleDefinition> byId(String id) {
-    return Optional.ofNullable(BY_ID.get(id.toLowerCase(Locale.ROOT)));
+    var normalized = id.toLowerCase(Locale.ROOT);
+    var known = BY_ID.get(normalized);
+    return known == null ? seasonal(normalized, null) : Optional.of(known);
+  }
+
+  public static Optional<TitleDefinition> byId(
+      String id, @org.jspecify.annotations.Nullable String displayName) {
+    var normalized = id.toLowerCase(Locale.ROOT);
+    var known = BY_ID.get(normalized);
+    return known == null ? seasonal(normalized, displayName) : Optional.of(known);
+  }
+
+  private static Optional<TitleDefinition> seasonal(
+      String id, @org.jspecify.annotations.Nullable String displayName) {
+    var match =
+        java.util.regex.Pattern.compile("seasonal_([a-z][a-z0-9_]{0,31})_([0-9]{4})").matcher(id);
+    if (!match.matches()) {
+      return Optional.empty();
+    }
+    var words = new java.util.StringTokenizer(match.group(1), "_");
+    var name = new StringBuilder();
+    while (words.hasMoreTokens()) {
+      var word = words.nextToken();
+      if (!name.isEmpty()) {
+        name.append(' ');
+      }
+      name.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+    }
+    if (displayName != null) {
+      if (displayName.isBlank()) return Optional.empty();
+      name = new StringBuilder(displayName);
+    }
+    name.append(' ').append(match.group(2));
+    var display = name.toString();
+    var escaped = display.replace("\\", "\\\\").replace("<", "\\<");
+    return Optional.of(
+        new TitleDefinition(
+            id,
+            display,
+            "<gold>" + escaped + "</gold>",
+            new TitleMeta(TitleSource.GRANTED, "Complete " + display, "", 0)));
   }
 
   /**
@@ -56,6 +96,7 @@ public final class TitleCatalog {
       case QUEST -> snapshot.activity().completedQuests() >= meta.threshold();
       case ARENA -> snapshot.activity().bestArenaWave() >= meta.threshold();
       case PERMISSION -> snapshot.permissions().contains(meta.requirementKey());
+      case GRANTED -> false;
     };
   }
 
@@ -73,7 +114,8 @@ public final class TitleCatalog {
    */
   public static boolean holds(
       TitleDefinition definition, TitleProgressSnapshot snapshot, Set<String> recorded) {
-    return isUnlocked(definition, snapshot)
+    return (definition.meta().source() == TitleSource.GRANTED && recorded.contains(definition.id()))
+        || isUnlocked(definition, snapshot)
         || (!snapshot.knows(definition.meta().source()) && recorded.contains(definition.id()));
   }
 
@@ -84,6 +126,11 @@ public final class TitleCatalog {
       if (holds(definition, snapshot, recorded)) {
         held.add(definition.id());
       }
+    }
+    for (var id : recorded) {
+      byId(id)
+          .filter(definition -> definition.meta().source() == TitleSource.GRANTED)
+          .ifPresent(definition -> held.add(definition.id()));
     }
     return Set.copyOf(held);
   }
@@ -155,9 +202,62 @@ public final class TitleCatalog {
     addPlaytimeTitles(titles);
     addAdvancementTitles(titles);
     addQuestAndArenaTitles(titles);
+    addAchievementTitles(titles);
     addSkillTitles(titles);
     addPermissionTitles(titles);
     return List.copyOf(titles);
+  }
+
+  private static void addAchievementTitles(List<TitleDefinition> titles) {
+    achievement(titles, "archivist", "Archivist", "Collect all 20 field notes");
+    achievement(titles, "explorer", "Explorer", "Visit all four survival worlds");
+    achievement(titles, "wayfarer", "Wayfarer", "Complete 50 Stargate journeys");
+    achievement(titles, "barterer", "Barterer", "Buy and sell at other players' shops");
+    achievement(titles, "market_regular", "Market Regular", "Trade with ten different merchants");
+    achievement(titles, "provisioner", "Provisioner", "Trade 20 different materials");
+    achievement(titles, "merchant", "Merchant", "Complete 50 trades at your shops");
+    achievement(titles, "decorator", "Decorator", "Copy a sign and change a painting");
+    achievement(titles, "organizer", "Organizer", "Sort a container and deposit items to shelves");
+    achievement(titles, "engineer", "Engineer", "Use a lift, bridge, door, and gate");
+    achievement(titles, "campfounder", "Campfounder", "Found a camp");
+    achievement(titles, "founder", "Founder", "Charter a camp into a town");
+    achievement(titles, "steward", "Steward", "Invite a player who joins your town");
+    achievement(titles, "polymath", "Polymath", "Reach level 50 in ten skills");
+    achievement(titles, "arcanist", "Arcanist", "Cast 20 distinct spells");
+    achievement(titles, "spellbinder", "Spellbinder", "Bind 20 distinct spell focuses");
+    achievement(titles, "shardforged", "Shardforged", "Upgrade a weapon and armor with shards");
+    achievement(
+        titles, "monster_hunter", "Monster Hunter", "Defeat 10 levelled monsters in fair combat");
+    achievement(titles, "stormbane", "Stormbane", "Defeat 100 levelled monsters in fair combat");
+    achievement(titles, "harvest_keeper", "Harvest Keeper", "Complete The Shared Harvest");
+    achievement(titles, "sewer_inspector", "Sewer Inspector", "Complete The Open Inspection");
+    achievement(titles, "archive_keeper", "Archive Keeper", "Complete The Open Archive");
+    achievement(titles, "mine_foreman", "Mine Foreman", "Complete The Line Handover");
+    achievement(titles, "hearthkeeper", "Hearthkeeper", "Complete The Memorial Promise");
+    achievement(titles, "road_warden", "Road Warden", "Complete The Fair Exchange");
+    achievement(titles, "harbourmaster", "Harbourmaster", "Complete A River Welcome");
+    achievement(titles, "wilds_warden", "Wilds Warden", "Complete The Watch Handover");
+    achievement(titles, "storykeeper", "Storykeeper", "Complete all eight regional finales");
+    achievement(
+        titles, "demolitionist", "Demolitionist", "Detonate 10 bombs in Search and Destroy");
+    achievement(titles, "defuser", "Defuser", "Defuse 10 bombs in Search and Destroy");
+    achievement(titles, "cartographer", "Cartographer", "Play five Search and Destroy maps");
+    achievement(titles, "tactician", "Tactician", "Win with three Search and Destroy kits");
+    achievement(titles, "colosseum_champion", "Colosseum Champion", "Clear the Colosseum");
+    achievement(titles, "versatile", "Versatile", "Clear arena wave 30 with three classes");
+    achievement(titles, "search_regular", "Search Regular", "Play 10 Search and Destroy matches");
+    achievement(titles, "search_veteran", "Search Veteran", "Play 50 Search and Destroy matches");
+    achievement(titles, "search_legend", "Search Legend", "Play 100 Search and Destroy matches");
+  }
+
+  private static void achievement(
+      List<TitleDefinition> titles, String id, String name, String hint) {
+    titles.add(
+        globalTitle(
+            id,
+            name,
+            "<gold>" + name + "</gold>",
+            new TitleMeta(TitleSource.GRANTED, hint, "", 0)));
   }
 
   private static void addPowerLevelTitles(List<TitleDefinition> titles) {
@@ -302,10 +402,22 @@ public final class TitleCatalog {
             new TitleMeta(TitleSource.QUEST, "Complete 20 quests", "", 20)));
     titles.add(
         globalTitle(
+            "questkeeper",
+            "Questkeeper",
+            "<light_purple>Questkeeper</light_purple>",
+            new TitleMeta(TitleSource.QUEST, "Complete 50 quests", "", 50)));
+    titles.add(
+        globalTitle(
             "gladiator",
             "Gladiator",
             "<red>Gladiator</red>",
             new TitleMeta(TitleSource.ARENA, "Reach Arena Wave 10", "", 10)));
+    titles.add(
+        globalTitle(
+            "arena_veteran",
+            "Arena Veteran",
+            "<gold>Arena Veteran</gold>",
+            new TitleMeta(TitleSource.ARENA, "Reach Arena Wave 25", "", 25)));
     titles.add(
         globalTitle(
             "arena_champion",

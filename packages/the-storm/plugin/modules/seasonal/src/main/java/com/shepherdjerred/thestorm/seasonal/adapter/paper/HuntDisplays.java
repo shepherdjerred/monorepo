@@ -248,7 +248,11 @@ final class HuntDisplays implements Listener {
                     player.getUniqueId(),
                     spot.item().id(),
                     tiers,
-                    runtime.time().instant()))
+                    runtime.time().instant(),
+                    hunt.running().event().completionHunt().equals(hunt.activity().id())
+                        ? total
+                        : 0,
+                    hunt.title()))
             .whenCompleteAsync(
                 (result, failure) -> {
                   inFlight.remove(flight);
@@ -256,33 +260,41 @@ final class HuntDisplays implements Listener {
                     runtime.logger().error("Seasonal hunt find could not be saved", failure);
                     return;
                   }
-                  if (!player.isOnline()) {
-                    return;
-                  }
-                  var title = hunt.title();
-                  var name = hunt.activity().name();
-                  hide(player, spot.tag());
-                  if (!result.fresh()) {
-                    SeasonalText.info(
-                        player, title, SeasonalCopy.huntAlreadyFound(result.finds(), total));
-                    return;
-                  }
-                  player.playSound(player, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
-                  SeasonalText.success(
-                      player, title, SeasonalCopy.huntFound(name, result.finds(), total));
-                  contributions.record(
-                      player.getUniqueId(), new Signal.HuntFound(), hunt.ref().eventId());
-                  for (var tier : result.reached()) {
-                    SeasonalText.success(player, title, SeasonalCopy.huntTier(tier.finds(), name));
-                  }
-                  if (result.finds() == total) {
-                    SeasonalText.success(player, title, SeasonalCopy.huntEveryOne(name));
-                  }
-                  if (!result.reached().isEmpty()) {
-                    deliveries.deliver(player);
-                  }
+                  finishFind(player, spot, result);
                 },
                 runtime.scheduler().mainThread());
+  }
+
+  private void finishFind(Player player, Spot spot, SeasonalStore.HuntFind result) {
+    var hunt = spot.hunt();
+    var total = hunt.activity().items().size();
+    if (result.fresh()
+        && result.finds() == total
+        && hunt.running().event().completionHunt().equals(hunt.activity().id())) {
+      deliveries.deliverTitles(player.getUniqueId());
+    }
+    if (!player.isOnline()) {
+      return;
+    }
+    var title = hunt.title();
+    var name = hunt.activity().name();
+    hide(player, spot.tag());
+    if (!result.fresh()) {
+      SeasonalText.info(player, title, SeasonalCopy.huntAlreadyFound(result.finds(), total));
+      return;
+    }
+    player.playSound(player, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
+    SeasonalText.success(player, title, SeasonalCopy.huntFound(name, result.finds(), total));
+    contributions.record(player.getUniqueId(), new Signal.HuntFound(), hunt.ref().eventId());
+    for (var tier : result.reached()) {
+      SeasonalText.success(player, title, SeasonalCopy.huntTier(tier.finds(), name));
+    }
+    if (result.finds() == total) {
+      SeasonalText.success(player, title, SeasonalCopy.huntEveryOne(name));
+    }
+    if (!result.reached().isEmpty()) {
+      deliveries.deliver(player);
+    }
   }
 
   private List<Spot> spots() {

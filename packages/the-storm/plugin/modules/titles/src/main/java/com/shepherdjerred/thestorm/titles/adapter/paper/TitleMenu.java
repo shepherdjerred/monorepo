@@ -74,7 +74,7 @@ public final class TitleMenu {
 
   private void render(Player player, TitleProgressSnapshot snapshot, int requestedPage) {
     var unlocked = runtime.heldIds(player.getUniqueId(), snapshot);
-    var ordered = orderTitles(unlocked);
+    var ordered = orderTitles(player, unlocked);
     int totalPages = Math.max(1, (ordered.size() + PAGE_SIZE - 1) / PAGE_SIZE);
     int page = Math.clamp(requestedPage, 0, totalPages - 1);
     int start = page * PAGE_SIZE;
@@ -103,13 +103,19 @@ public final class TitleMenu {
     player.openInventory(inventory);
   }
 
-  private List<TitleDefinition> orderTitles(Set<String> unlocked) {
+  private List<TitleDefinition> orderTitles(Player player, Set<String> unlocked) {
     var result = new ArrayList<TitleDefinition>(TitleCatalog.all().size());
     for (var def : TitleCatalog.all()) {
       if (unlocked.contains(def.id())) {
         result.add(def);
       }
     }
+    unlocked.stream()
+        .sorted()
+        .map(id -> runtime.definition(player.getUniqueId(), id))
+        .flatMap(Optional::stream)
+        .filter(def -> !TitleCatalog.all().contains(def))
+        .forEach(result::add);
     for (var def : TitleCatalog.all()) {
       if (!unlocked.contains(def.id())) {
         result.add(def);

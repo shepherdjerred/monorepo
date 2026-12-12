@@ -8,7 +8,24 @@ import java.util.function.Consumer;
 /** A spell that went off. Listeners run on the main thread. Casts are not stored. */
 public final class SpellCasts {
 
+  /** IDs of all spells that can have a cast advancement. */
+  public static List<String> spellIds() {
+    return java.util.Arrays.stream(com.shepherdjerred.thestorm.spells.domain.SpellKind.values())
+        .map(com.shepherdjerred.thestorm.spells.domain.SpellKind::id)
+        .toList();
+  }
+
   private final List<Consumer<Cast>> listeners = new ArrayList<>();
+  private final List<Consumer<UUID>> focusListeners = new ArrayList<>();
+
+  /** Subscribe to successfully delivered focus bindings. */
+  public void subscribeFocus(Consumer<UUID> listener) {
+    focusListeners.add(listener);
+  }
+
+  public void focusBound(UUID player) {
+    List.copyOf(focusListeners).forEach(listener -> listener.accept(player));
+  }
 
   public void subscribe(Consumer<Cast> listener) {
     listeners.add(listener);

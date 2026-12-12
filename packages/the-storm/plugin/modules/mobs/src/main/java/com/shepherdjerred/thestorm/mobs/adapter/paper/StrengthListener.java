@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.mobs.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.mobs.app.FairMobKills;
 import com.shepherdjerred.thestorm.mobs.domain.scaling.Rewards;
 import com.shepherdjerred.thestorm.mobs.domain.scaling.Stat;
 import com.shepherdjerred.thestorm.mobs.domain.spawn.Exclusions;
@@ -19,6 +20,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityTransformEvent;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The parts of a level attributes cannot carry: stronger projectiles and creeper blasts, rewards
@@ -26,13 +28,18 @@ import org.bukkit.event.entity.EntityTransformEvent;
  */
 final class StrengthListener implements Listener {
 
-  record Rules(SealedWorlds sealed, Exclusions exclusions) {}
+  record Rules(SealedWorlds sealed, Exclusions exclusions, @Nullable FairMobKills kills) {
+    Rules(SealedWorlds sealed, Exclusions exclusions) {
+      this(sealed, exclusions, null);
+    }
+  }
 
   private final LevelApplier levels;
   private final ExtraLoot loot;
   private final RandomGenerator random;
   private final SealedWorlds sealed;
   private final Exclusions exclusions;
+  private final @Nullable FairMobKills kills;
 
   StrengthListener(LevelApplier levels, ExtraLoot loot, RandomGenerator random, Rules rules) {
     this.levels = levels;
@@ -40,6 +47,7 @@ final class StrengthListener implements Listener {
     this.exclusions = rules.exclusions();
     this.loot = loot;
     this.random = random;
+    this.kills = rules.kills();
   }
 
   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -91,6 +99,9 @@ final class StrengthListener implements Listener {
     if (!Rewards.earned(
         KillLedger.playerDamage(mob), KillLedger.otherDamage(mob), killer.isPresent())) {
       return;
+    }
+    if (kills != null) {
+      kills.publish(killer.orElseThrow().getUniqueId(), levels.levelOf(mob).orElseThrow());
     }
     event.setDroppedExp(
         Rewards.xp(event.getDroppedExp(), levels.rewardBonus(mob, Stat.XP), random));

@@ -13,6 +13,7 @@ import com.shepherdjerred.thestorm.seasonal.domain.SeasonEvent;
 import com.shepherdjerred.thestorm.seasonal.domain.SeasonalConfig;
 import com.shepherdjerred.thestorm.shards.app.StormShards;
 import com.shepherdjerred.thestorm.spells.app.SpellScrolls;
+import com.shepherdjerred.thestorm.titles.app.TitleGrants;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
@@ -94,7 +95,7 @@ public final class SeasonalPaper implements Listener {
             context.random(),
             context.logger(),
             sealed);
-    var deliveries = new Deliveries(runtime, giver);
+    var deliveries = new Deliveries(runtime, giver, services.find(TitleGrants.class));
     var bars = new GoalBars(runtime, context.hud().bossBars());
     var contributions = new Contributions(runtime, bars, deliveries);
     var hunts = new HuntDisplays(runtime, contributions, deliveries);
@@ -126,6 +127,9 @@ public final class SeasonalPaper implements Listener {
     if (evaluate == null) {
       context.logger().info("Seasonal events are paused: no flags evaluation configuration");
     }
+    for (var player : server.getOnlinePlayers()) {
+      deliveries.deliverTitles(player.getUniqueId());
+    }
     live.refresh();
     return paper;
   }
@@ -145,6 +149,7 @@ public final class SeasonalPaper implements Listener {
 
   @EventHandler
   public void onJoin(PlayerJoinEvent event) {
+    deliveries.deliverTitles(event.getPlayer().getUniqueId());
     runtime.live().refresh();
     if (!runtime.live().live()) {
       return;
@@ -181,6 +186,7 @@ public final class SeasonalPaper implements Listener {
   private void resume() {
     catchUp();
     for (var player : runtime.plugin().getServer().getOnlinePlayers()) {
+      deliveries.deliverTitles(player.getUniqueId());
       deliveries.deliver(player);
       hunts.load(player);
     }

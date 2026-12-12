@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.arena.domain.game.Notice;
 import com.shepherdjerred.thestorm.arena.domain.game.NoticeKind;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -46,6 +47,25 @@ public record ArenaNotification(
     }
     return List.copyOf(earned);
   }
+
+  /** Arena whose accepted transition produced this notification. */
+  public String arenaId() {
+    return before.setup().arenaId();
+  }
+
+  /** The configured boss of a cleared wave, if any. */
+  public Optional<String> boss(Milestone milestone) {
+    var table = before.setup().table();
+    var wave = milestone.kind().equals("VICTORY") ? table.finalWave() : milestone.wave();
+    return table.entry(wave).boss();
+  }
+
+  /** Fighters and their selected classes before the transition. */
+  public List<FighterClass> fighterClasses() {
+    return before.fighters().stream().map(f -> new FighterClass(f.id(), f.kit())).toList();
+  }
+
+  public record FighterClass(UUID player, String kit) {}
 
   private static int wave(Notice notice) {
     var raw = notice.values().get("wave");

@@ -27,4 +27,7 @@ public interface CreativeStatsRead {
 
   /** Active plots owned by {@code owner}, ordered by highest average rating, then rating count. */
   CompletableFuture<List<PlotSummary>> playerPlots(UUID owner);
+
+  /** Whether the player currently owns a plot they claimed themselves. */
+  CompletableFuture<Boolean> hasPlayerClaim(UUID owner);
 }
