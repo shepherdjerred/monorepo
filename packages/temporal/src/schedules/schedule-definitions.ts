@@ -443,7 +443,8 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
     memo: "Daily Velero orphan ZFS snapshot and ZFSBackup-CR detection — emits Prometheus metrics for both orphan pathologies.",
   },
   {
-    id: "vacuum-8am",
+    // Keep the original ID so reconciliation preserves operator pause state.
+    id: "vacuum-9am",
     workflowType: "runVacuumIfNotHome",
     args: [],
     timing: {
@@ -459,7 +460,7 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
     memo: "Run vacuum if no one is home (8 AM)",
   },
   {
-    id: "vacuum-11am",
+    id: "vacuum-12pm",
     workflowType: "runVacuumIfNotHome",
     args: [],
     timing: {
@@ -475,7 +476,7 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
     memo: "Run vacuum if no one is home (11 AM)",
   },
   {
-    id: "vacuum-4pm",
+    id: "vacuum-5pm",
     workflowType: "runVacuumIfNotHome",
     args: [],
     timing: {
