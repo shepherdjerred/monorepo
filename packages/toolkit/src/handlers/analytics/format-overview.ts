@@ -13,10 +13,8 @@ import {
   formatCls,
   formatCount,
   formatMs,
-  formatPercent,
   formatScalar,
   formatShortTimestamp,
-  formatUsd,
   renderMarkdownTable,
 } from "./format-tables.ts";
 
@@ -202,67 +200,24 @@ function availableCount(value: number | null, available: boolean): string {
   return value === null || !available ? "unavailable" : formatCount(value);
 }
 
-function availableUsd(value: number | null, available: boolean): string {
-  return value === null || !available ? "unavailable" : formatUsd(value);
-}
-
-function adScopeLabel(scope: string | undefined): string {
-  return scope ?? "unknown";
-}
-
 export function formatPinterestMarkdown(
   data: PinterestAttributionOutput,
+  campaignId?: string,
 ): string {
   const s = data.summary;
-  const adScope = adScopeLabel(data.adMetricsScope);
-  const trafficScope = data.trafficSiteKey ?? "all sites";
+  const siteScope = data.trafficSiteKey ?? "all sites";
+  const trafficScope =
+    campaignId === undefined
+      ? siteScope
+      : `${siteScope}, campaign ${campaignId}`;
   const lines = [
-    `## Pinterest Ads Attribution (last ${String(data.windowDays)}d)`,
+    `## Pinterest Traffic (last ${String(data.windowDays)}d)`,
     "",
-    `- **Ad metrics scope:** ${adScope}`,
-    `- **Spend:** ${formatUsd(s.spendUsd)} | **Impressions:** ${formatCount(s.impressions)} | **Clicks / Outbound:** ${formatCount(s.clicks)} / ${formatCount(s.outboundClicks)}`,
     `- **Pinterest-tagged sessions (${trafficScope}):** ${availableCount(s.sessions, s.trafficAvailable)} | **Get Started CTA:** ${availableCount(s.getStartedClicks, s.trafficAvailable)} | **Guild Installs:** ${availableCount(s.guildInstalls, data.installAttributionAvailable)}`,
-    `- **Blended CPC / CPI:** ${availableUsd(s.blendedCpcUsd, true)} / ${availableUsd(s.blendedCpiUsd, data.installAttributionAvailable)}`,
     ...(data.installAttributionAvailable
       ? []
       : ["- Install attribution is unavailable."]),
-    "- Ad metrics reflect the last imported data and may be stale.",
   ];
-
-  if (data.campaigns.length === 0) {
-    lines.push("", "_No Pinterest campaigns recorded in window._");
-    return lines.join("\n");
-  }
-
-  lines.push(
-    "",
-    renderMarkdownTable(
-      [
-        "Campaign",
-        "Status",
-        "Spend",
-        "Impr",
-        "Clicks",
-        "CTR",
-        "Sessions",
-        "CTA",
-        "Installs",
-        "CPI",
-      ],
-      data.campaigns.map((c) => [
-        c.name,
-        c.status,
-        formatUsd(c.spendUsd),
-        formatCount(c.impressions),
-        formatCount(c.clicks),
-        c.ctr === null ? "—" : formatPercent(c.ctr),
-        availableCount(c.sessions, c.trafficAvailable),
-        availableCount(c.getStartedClicks, c.trafficAvailable),
-        availableCount(c.guildInstalls, data.installAttributionAvailable),
-        availableUsd(c.costPerInstallUsd, data.installAttributionAvailable),
-      ]),
-    ),
-  );
   return lines.join("\n");
 }
 

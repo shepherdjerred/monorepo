@@ -206,15 +206,12 @@ describe("Pinterest attribution", () => {
       { id: "paid-acquisition", days: 1, stage: "prod" },
       now,
     );
-    const campaignTile = dash.tiles.find(
-      (tile) => tile.id === "campaigns_table",
-    );
-    expect(
-      campaignTile?.kind === "table" &&
-        campaignTile.rows.find((row) => row["name"] === "Unmapped")?.[
-          "sessions"
-        ],
-    ).toBeNull();
+    expect(dash.tiles.map((tile) => tile.title)).toEqual([
+      "Pinterest Traffic Summary",
+      "Daily Pinterest-tagged Traffic",
+      "Scout Pinterest Landing Funnel",
+    ]);
+    expect(JSON.stringify(dash)).not.toContain("spendUsd");
     expect(JSON.stringify(dash)).not.toContain("Guild Installs");
     const funnel = dash.tiles.find((tile) => tile.id === "paid_funnel");
     expect(

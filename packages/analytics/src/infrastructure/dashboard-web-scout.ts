@@ -23,10 +23,6 @@ const GEMINI_EXCLUSION_FILTERS: readonly PropertyFilter[] = [
   })),
 ];
 
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
-}
-
 export async function buildWebsiteMetricsTiles(options: {
   readonly repo: AnalyticsRepository;
   readonly days: number;
@@ -234,18 +230,11 @@ export async function buildPaidAcquisitionTiles(
   return [
     {
       id: "paid_summary",
-      title: "Pinterest Acquisition Summary",
+      title: "Pinterest Traffic Summary",
       description:
-        "Ad totals cover the synced Pinterest account; Pinterest-tagged traffic covers all tracked production sites. Ad metrics reflect the latest imported data and may be stale.",
+        "Pinterest-tagged traffic across tracked production sites. Guild installs cannot currently be attributed to these visits.",
       kind: "stat",
       items: [
-        {
-          label: "Total Spend",
-          value: round2(attribution.summary.spendUsd),
-          unit: "USD",
-        },
-        { label: "Impressions", value: attribution.summary.impressions },
-        { label: "Outbound Clicks", value: attribution.summary.outboundClicks },
         {
           label: "Pinterest-tagged Sessions (All Sites)",
           value: attribution.summary.sessions,
@@ -257,10 +246,10 @@ export async function buildPaidAcquisitionTiles(
       ],
     },
     {
-      id: "daily_spend_and_installs",
-      title: "Daily Outbound Clicks and Pinterest-tagged Sessions",
+      id: "daily_pinterest_traffic",
+      title: "Daily Pinterest-tagged Traffic",
       description:
-        "Daily Pinterest outbound clicks and Pinterest-tagged sessions across tracked production sites; ad metrics may be stale.",
+        "Daily Pinterest-tagged sessions and Get Started clicks across tracked production sites.",
       kind: "trend",
       display: "line",
       data: {
@@ -268,48 +257,21 @@ export async function buildPaidAcquisitionTiles(
         buckets,
         series: [
           {
-            label: "Outbound Clicks",
-            event: null,
-            breakdownValue: null,
-            values: attribution.daily.map((d) => d.outboundClicks),
-            total: attribution.summary.outboundClicks,
-          },
-          {
             label: "Sessions",
             event: "$pageview",
             breakdownValue: null,
             values: attribution.daily.map((d) => d.sessions),
             total: attribution.summary.sessions,
           },
+          {
+            label: "Get Started Clicks",
+            event: "get_started_click",
+            breakdownValue: null,
+            values: attribution.daily.map((d) => d.getStartedClicks),
+            total: attribution.summary.getStartedClicks,
+          },
         ],
       },
-    },
-    {
-      id: "campaigns_table",
-      title: "Campaign Attribution",
-      description:
-        "Per-campaign Pinterest account ad metrics joined to matching Pinterest-tagged traffic across production sites. Missing campaign mappings have unknown traffic. Ad metrics may be stale.",
-      kind: "table",
-      columns: [
-        "name",
-        "status",
-        "utmCampaign",
-        "impressions",
-        "outboundClicks",
-        "spendUsd",
-        "sessions",
-        "getStartedClicks",
-      ],
-      rows: attribution.campaigns.map((c) => ({
-        name: c.name,
-        status: c.status,
-        utmCampaign: c.utmCampaign,
-        impressions: c.impressions,
-        outboundClicks: c.outboundClicks,
-        spendUsd: round2(c.spendUsd),
-        sessions: c.trafficAvailable ? c.sessions : null,
-        getStartedClicks: c.trafficAvailable ? c.getStartedClicks : null,
-      })),
     },
     {
       id: "paid_funnel",

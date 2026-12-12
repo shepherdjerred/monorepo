@@ -164,7 +164,7 @@ describe("toolkit analytics CLI core commands", () => {
       "--url",
       baseUrl,
     ]);
-    expect(paidMd).toContain("## Paid Acquisition (Pinterest Ads)");
+    expect(paidMd).toContain("## Pinterest Traffic");
 
     const paidJson = DashboardOutputSchema.parse(
       JSON.parse(
@@ -406,11 +406,11 @@ describe("toolkit analytics CLI exploration, SQL, and validation", () => {
     expect(sqlJson.truncated).toBe(true);
 
     const pinMd = await runCli("pinterest", ["--days", "30", "--url", baseUrl]);
-    expect(pinMd).toContain("## Pinterest Ads Attribution (last 30d)");
-    expect(pinMd).toContain("Scout for LoL");
+    expect(pinMd).toContain("## Pinterest Traffic (last 30d)");
     expect(pinMd).toContain("Install attribution is unavailable");
     expect(pinMd).toContain("**Guild Installs:** unavailable");
-    expect(pinMd).toContain("**Ad metrics scope:** account");
+    expect(pinMd).not.toContain("**Spend:**");
+    expect(pinMd).not.toContain("Impressions");
 
     const pinJson = PinterestAttributionOutputSchema.parse(
       JSON.parse(
@@ -419,6 +419,35 @@ describe("toolkit analytics CLI exploration, SQL, and validation", () => {
     );
     expect(pinJson.campaigns).toHaveLength(1);
     expect(pinJson.summary.spendUsd).toBeGreaterThan(0);
+    const campaignId = pinJson.campaigns[0]?.entityId;
+    if (campaignId === undefined) throw new Error("Expected fixture campaign");
+    const filtered = await runCli("pinterest", [
+      "--days",
+      "30",
+      "--campaign",
+      campaignId,
+      "--url",
+      baseUrl,
+    ]);
+    expect(filtered).toContain(
+      `**Pinterest-tagged sessions (all sites, campaign ${campaignId}):**`,
+    );
+    const filteredJson = PinterestAttributionOutputSchema.parse(
+      JSON.parse(
+        await runCli("pinterest", [
+          "--days",
+          "30",
+          "--campaign",
+          campaignId,
+          "--url",
+          baseUrl,
+          "--json",
+        ]),
+      ),
+    );
+    expect(filteredJson.campaigns.map((campaign) => campaign.entityId)).toEqual(
+      [campaignId],
+    );
   });
 });
 
@@ -429,32 +458,19 @@ describe("toolkit analytics Pinterest and validation", () => {
         await runCli("pinterest", ["--days", "30", "--url", baseUrl, "--json"]),
       ),
     );
-    const campaign = pinJson.campaigns[0];
-    if (campaign === undefined) throw new Error("Expected fixture campaign");
     const unmapped = formatPinterestMarkdown({
       ...pinJson,
-      campaigns: [
-        {
-          ...campaign,
-          utmCampaign: null,
-          sessions: 0,
-          pageviews: 0,
-          getStartedClicks: 0,
-          trafficAvailable: false,
-        },
-        {
-          ...campaign,
-          name: "Mapped",
-          sessions: 0,
-          getStartedClicks: 0,
-          trafficAvailable: true,
-        },
-      ],
+      summary: {
+        ...pinJson.summary,
+        sessions: 0,
+        getStartedClicks: 0,
+        trafficAvailable: false,
+      },
     });
-    expect(unmapped).toMatch(
-      /\| unavailable \| unavailable \| unavailable \| unavailable \|/u,
+    expect(unmapped).toContain(
+      "**Pinterest-tagged sessions (all sites):** unavailable",
     );
-    expect(unmapped).toMatch(/\| 0 \| 0 \| unavailable \| unavailable \|/u);
+    expect(unmapped).toContain("**Get Started CTA:** unavailable");
     const legacy = PinterestAttributionOutputSchema.parse(
       JSON.parse(
         JSON.stringify(pinJson, (key, value: unknown) =>
@@ -483,15 +499,11 @@ describe("toolkit analytics Pinterest and validation", () => {
     expect(formatPinterestMarkdown(oldServerResponse)).toContain(
       "**Pinterest-tagged sessions (all sites):** unavailable",
     );
-    expect(formatPinterestMarkdown(oldServerResponse)).toContain(
-      "**Ad metrics scope:** unknown",
-    );
     const siteMarkdown = formatPinterestMarkdown({
       ...pinJson,
       trafficSiteKey: "scout-prod",
       adMetricsScope: "campaign",
     });
-    expect(siteMarkdown).toContain("**Ad metrics scope:** campaign");
     expect(siteMarkdown).toContain(
       "**Pinterest-tagged sessions (scout-prod):**",
     );
