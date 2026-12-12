@@ -452,10 +452,10 @@ export function startFakeBrain(token: string, port = 0): FakeBrain {
     port,
     fetch: async (request) => {
       const url = new URL(request.url);
-      if (url.pathname === "/batch/" && request.method === "POST") {
+      if (url.pathname === "/v1/capture" && request.method === "POST") {
         const batch = z
           .strictObject({
-            api_key: z.literal("phc_test"),
+            token: z.literal("sjw_test"),
             batch: z.array(z.record(z.string(), z.unknown())),
           })
           .parse(await request.json());

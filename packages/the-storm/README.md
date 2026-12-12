@@ -4593,7 +4593,7 @@ the intentionally named identity.
 Collection is boot-scoped behind the default-off managed flag
 `the-storm-analytics-enabled` (`the-storm` namespace, beta and production
 overrides enabled).
-Bootstrap uses `POSTHOG_API_HOST`, `POSTHOG_PROJECT_TOKEN` and
+Bootstrap uses `ANALYTICS_INGEST_URL`, `ANALYTICS_WRITE_TOKEN` and
 `FLAGS_DEPLOYMENT`, supplied from the analytics registry by homelab CDK8s.
 Missing or invalid bootstrap and failed flag evaluation leave collection off.
 SQLite owns event-driven session checkpoints and the outgoing event queue.

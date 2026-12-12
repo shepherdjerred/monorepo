@@ -38,7 +38,7 @@ public final class AnalyticsRuntime implements ProductAnalytics, AutoCloseable {
         .thenAcceptAsync(
             done -> {
               if (stopped) return;
-              exporter = new AnalyticsExporter(store, new PostHogTransport(bootstrap));
+              exporter = new AnalyticsExporter(store, new NativeCaptureTransport(bootstrap));
               book = new SessionBook(time, UUID::randomUUID, write -> persist(store, write));
               flush();
               logger.info("Product analytics enabled for {}", bootstrap.stage());

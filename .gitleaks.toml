@@ -4,8 +4,11 @@ useDefault = true
 [[allowlists]]
 regexTarget = "secret"
 regexes = [
-  # PostHog phc_ project tokens are public browser ingestion identifiers.
+  # Public browser ingestion write tokens. `phc_` is the legacy PostHog
+  # project token; `sjw_` is the first-party replacement. Both are embedded
+  # in static HTML.
   '''^phc_[A-Za-z0-9]+$''',
+  '''^sjw_[A-Za-z0-9]+$''',
   # Public 1Password item reference for the Storm production release.
   '''^xdstbl5gobpao35rjprlp3hzgi$''',
   # Discord's shared "Deleted User" placeholder account ID, a public user

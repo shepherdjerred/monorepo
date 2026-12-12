@@ -222,8 +222,8 @@ export default async function setup(project: TestProject) {
       // evaluate against the fake brain's Flags double.
       FLAGS_URL: brainBaseUrl,
       FLAGS_DEPLOYMENT: "minecraft/tsmc",
-      POSTHOG_API_HOST: brainBaseUrl,
-      POSTHOG_PROJECT_TOKEN: "phc_test",
+      ANALYTICS_INGEST_URL: brainBaseUrl,
+      ANALYTICS_WRITE_TOKEN: "sjw_test",
       RWF_RECORDING_SALT: rwfRecordingSalt,
       // The load test reads spark's tick percentiles and the long bot
       // overview from the console, which RCON cannot return.

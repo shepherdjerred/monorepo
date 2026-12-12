@@ -144,8 +144,8 @@ function stormSmokeStep(images: CiImages): CiStep {
           // the fake brain's Flags endpoint.
           FLAGS_URL: `http://${BRAIN_HOST}:${BRAIN_PORT}`,
           FLAGS_DEPLOYMENT: "minecraft/tsmc",
-          POSTHOG_API_HOST: `http://${BRAIN_HOST}:${BRAIN_PORT}`,
-          POSTHOG_PROJECT_TOKEN: "phc_test",
+          ANALYTICS_INGEST_URL: `http://${BRAIN_HOST}:${BRAIN_PORT}`,
+          ANALYTICS_WRITE_TOKEN: "sjw_test",
           RWF_RECORDING_SALT,
           EXTRA_ARGS: `--plugins ${SHARED_PLUGINS}`,
           COPY_CONFIG_SRC: `${dataDir}/config`,

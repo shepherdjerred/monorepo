@@ -9,6 +9,7 @@ import {
   runPostHogImport,
   type FetchLike,
 } from "#infrastructure/import-posthog.ts";
+import { LEGACY_POSTHOG_WRITE_TOKEN } from "#domain/write-token.ts";
 import { createInMemoryAnalyticsRepository } from "./in-memory-repository.ts";
 
 const HogqlBodySchema = z.object({
@@ -282,5 +283,27 @@ describe("organic SEO Gemini exclusion", () => {
     if (organicTile?.kind === "trend") {
       expect(organicTile.data.series[0]?.total).toBe(1);
     }
+  });
+});
+
+describe("write token authorization", () => {
+  it("accepts the stored write token and the legacy public token", async () => {
+    const repo = createInMemoryAnalyticsRepository();
+    const stored = "sjw_storedtoken";
+    await repo.seedSites([
+      {
+        siteKey: "sjer-red",
+        hostname: "sjer.red",
+        aliases: [],
+        writeToken: stored,
+      },
+    ]);
+    expect(await repo.validateWriteToken("sjer-red", stored)).toBe(true);
+    expect(
+      await repo.validateWriteToken("sjer-red", LEGACY_POSTHOG_WRITE_TOKEN),
+    ).toBe(true);
+    expect(await repo.validateWriteToken("sjer-red", "sjw_someoneelse")).toBe(
+      false,
+    );
   });
 });

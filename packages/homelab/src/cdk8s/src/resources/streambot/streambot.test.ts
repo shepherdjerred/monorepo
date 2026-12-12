@@ -226,8 +226,8 @@ describe("streambot deployment (media namespace)", () => {
     const env = new Map(
       (container.env ?? []).map((variable) => [variable.name, variable]),
     );
-    expect(env.get("POSTHOG_PROJECT_TOKEN")?.value).toMatch(/^phc_/u);
-    expect(env.get("POSTHOG_API_HOST")?.value).toBe(
+    expect(env.get("ANALYTICS_WRITE_TOKEN")?.value).toMatch(/^sjw_/u);
+    expect(env.get("ANALYTICS_INGEST_URL")?.value).toBe(
       "http://analytics-ingest.analytics.svc.cluster.local:7461",
     );
     expect(env.get("TELEMETRY_ENABLED")?.value).toBe("true");
