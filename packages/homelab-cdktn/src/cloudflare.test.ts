@@ -59,8 +59,8 @@ describe("cloudflare stack", () => {
       ),
     ).toEqual({
       cloudflare_ct_alerting: 10,
-      // 87 application records and 208 of the ten baselines.
-      cloudflare_dns_record: 295,
+      // 86 application records and 208 of the ten baselines.
+      cloudflare_dns_record: 294,
       cloudflare_managed_transforms: 1,
       cloudflare_r2_bucket: 4,
       cloudflare_r2_bucket_lifecycle: 4,
@@ -317,17 +317,7 @@ describe("cloudflare records and redirects", () => {
         .filter(([, record]) => "for_each" in record || "count" in record)
         .map(([name]) => name),
     ).toEqual(["dmarc_report"]);
-    // PostHog validates and terminates this one itself: unproxied, adopted
-    // and never destroyed.
-    expect(records?.["sjer_red_cname_posthog"]).toEqual({
-      zone_id: zoneId("sjer.red"),
-      ttl: 3600,
-      name: "j",
-      type: "CNAME",
-      content: "a9373961b1c868668128.cf-prod-us-proxy.proxyhog.com",
-      proxied: false,
-      lifecycle: { prevent_destroy: true },
-    });
+    expect(records?.["sjer_red_cname_posthog"]).toBeUndefined();
     // SRV repeats its priority at the top level, as the provider reads it.
     expect(records?.["sjer_red_srv_pop3s"]).toEqual({
       zone_id: zoneId("sjer.red"),

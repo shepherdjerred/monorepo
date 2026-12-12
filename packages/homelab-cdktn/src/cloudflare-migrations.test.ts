@@ -236,10 +236,6 @@ describe("cloudflare state migrations", () => {
           id: STATICALLY_TYPED,
         },
         {
-          to: "cloudflare_dns_record.sjer_red_cname_posthog",
-          id: "879487f81194d63121d0b8dddd16f08f/cf96abd1cc751274baa8e16df54e2b45",
-        },
-        {
           to: "cloudflare_r2_bucket.sjerred",
           id: "${nonsensitive(var.cloudflare_account_id)}/sjerred/default",
         },

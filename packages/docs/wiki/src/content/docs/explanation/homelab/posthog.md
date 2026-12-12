@@ -19,20 +19,18 @@ share one site key and register a `page_key` per item.
 
 Use the existing single US project. Copy its public `phc_` project token into
 `config/analytics-sites.json`; this token is safe to embed in browser bundles.
-The managed browser proxy is `https://j.sjer.red`. `apiHost` and `assetHost`
-remain the direct US PostHog endpoints for server-to-server transport, while
-`proxyHost` is used by every repo-owned browser tracker for SDK assets,
-captures, replay, feature flags, and other browser requests. Never commit a
+`apiHost` and `assetHost` remain the direct US PostHog endpoints for
+server-to-server transport. Repo-owned browser trackers capture through
+`https://t.sjer.red`. Never commit a
 `phx_` personal API key. The registry check deliberately fails while the
 placeholder token is present.
 The [operations overview](/explanation/homelab/operations-overview/) reads
 traffic with a read-scoped personal key. That key lives only in 1Password and
 the Temporal infra worker's environment.
 
-The proxy record is managed by OpenTofu. Its `j.sjer.red` Cloudflare CNAME is
-deliberately unproxied (gray cloud), and browser traffic must use it only after
-PostHog provisions a valid managed certificate. Do not put another CDN or
-reverse proxy in front of this CNAME.
+The PostHog stack no longer declares the proxy record, and the cloudflare
+stack no longer declares the `j.sjer.red` CNAME, so a later apply destroys
+both. Browser capture uses `https://t.sjer.red`.
 
 In PostHog project privacy settings, IP collection must stay **enabled** — it is
 what produces the country and city breakdowns — and session-recording masking
@@ -171,20 +169,20 @@ Beta and production identities, first-seen dates and queues remain separate.
 The reviewed world-restoration policy retains all three analytics tables:
 world replacement does not erase first-seen dates or queued event identities.
 
-OpenTofu owns the private **The Storm — Product Metrics** dashboard in
-`packages/homelab-cdktn/src/stacks/posthog/storm-product-metrics.ts`. It filters production
-Minecraft events and deduplicates stable `event_id` values before summing time
-or counting interactions. It includes unique players over 1/7/30 days, daily
-new/returning players, connected/active hours, mode totals, average completed
-sessions, feature usage and following-week new-player retention. New means
-first observed by this collector, not first-ever server visit. Completion
-includes forced game stops. Retention excludes cohorts whose next week is still
-in progress. Do not change this dashboard through the UI or publish it publicly.
+The PostHog stack no longer declares the private **The Storm — Product Metrics**
+dashboard, so a later apply destroys it with the rest of that stack's PostHog
+objects. The collector still filters production Minecraft events and
+deduplicates stable `event_id` values before summing time or counting
+interactions. It includes unique players over 1/7/30 days, daily new/returning
+players, connected/active hours, mode totals, average completed sessions,
+feature usage and following-week new-player retention. New means first observed
+by this collector, not first-ever server visit. Completion includes forced game
+stops. Retention excludes cohorts whose next week is still in progress.
 
 Acceptance requires stored beta events, named person identity and rendered
 insights that agree with a controlled gameplay timeline. Source tests and an
-accepted capture request cannot establish those runtime claims. Both the
-server and dashboard follow the normal GitOps release path.
+accepted capture request cannot establish those runtime claims. The server
+follows the normal GitOps release path.
 
 ## Source verification
 
@@ -206,7 +204,7 @@ is precisely how the cookieless outage went unnoticed.
 
 - Open every hostname with Do Not Track disabled and confirm a fresh pageview
   and autocapture event arrives in Live Events with the expected `site_key` and
-  `site_hostname`; the browser request should target `j.sjer.red`.
+  `site_hostname`; the browser request should target `t.sjer.red`.
 - Reload a page and confirm the distinct ID is unchanged, then confirm a person
   profile exists for that anonymous visitor.
 - Navigate through the Scout web app and confirm recorded URLs still template

@@ -49,10 +49,6 @@
       "to": "cloudflare_zone.statically_typed_com"
     },
     {
-      "id": "879487f81194d63121d0b8dddd16f08f/cf96abd1cc751274baa8e16df54e2b45",
-      "to": "cloudflare_dns_record.sjer_red_cname_posthog"
-    },
-    {
       "id": "${cloudflare_zone.better_skill_capped_com.id}/always_use_https",
       "to": "cloudflare_zone_setting.better_skill_capped_com_baseline_https"
     },
@@ -3936,15 +3932,6 @@
         "name": "plex",
         "proxied": true,
         "ttl": 1,
-        "type": "CNAME",
-        "zone_id": "${cloudflare_zone.sjer_red.id}"
-      },
-      "sjer_red_cname_posthog": {
-        "content": "a9373961b1c868668128.cf-prod-us-proxy.proxyhog.com",
-        "lifecycle": { "prevent_destroy": true },
-        "name": "j",
-        "proxied": false,
-        "ttl": 3600,
         "type": "CNAME",
         "zone_id": "${cloudflare_zone.sjer_red.id}"
       },
