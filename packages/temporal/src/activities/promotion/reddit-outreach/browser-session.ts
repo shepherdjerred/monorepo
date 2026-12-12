@@ -18,6 +18,7 @@ import {
   withRedditPromotionAccountRead,
 } from "./ownership.ts";
 import { redditReplyTarget } from "./index.ts";
+import { openRedditRead } from "./read-navigation.ts";
 
 export const REDDIT_OUTREACH_ACCOUNT = "the_storm_mc";
 const MIN_NAVIGATION_GAP_MS = 2000;
@@ -105,7 +106,7 @@ export function createRedditOutreachBrowser(input: {
         async (tab) => {
           const url = after ?? `https://old.reddit.com/r/${subreddit}/new/`;
           validateRedditFeedPageUrl(url, subreddit);
-          await tab.open(url);
+          await openRedditRead(tab, url, input.signal);
           const page = await tab.readRedditFeedPage({
             subreddit,
             limit,
@@ -122,7 +123,7 @@ export function createRedditOutreachBrowser(input: {
       return await read(
         target,
         async (tab) => {
-          await tab.open(target.rulesUrl);
+          await openRedditRead(tab, target.rulesUrl, input.signal);
           return await tab.readRedditRules({
             subreddit,
             account: REDDIT_OUTREACH_ACCOUNT,
@@ -136,7 +137,7 @@ export function createRedditOutreachBrowser(input: {
       return await read(
         target,
         async (tab) => {
-          await tab.open(target.url);
+          await openRedditRead(tab, target.url, input.signal);
           const observation = await tab.readRedditThreadSnapshot({
             account: REDDIT_OUTREACH_ACCOUNT,
           });

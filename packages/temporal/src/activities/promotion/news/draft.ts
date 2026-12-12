@@ -115,7 +115,8 @@ export async function draftStormNews(input: {
     StormNewsDecisionSchema,
     [
       "Draft only clearly supported player-facing news. Use restrained language such as 'we have been working on'. Never assert a change is shipped, live, available to players or scheduled for a particular date when the only evidence is a Git commit. Avoid implementation details, assumptions, and unrelated projects.",
-      "Use the existing threads for substantive updates, changelog for TopG, and edit an established listing only when a durable addendum belongs in its existing description. Give precise addendum copy. Preserve unrelated listing facts. Supply a title on TopG only. Cite the supporting commit IDs on every destination. Return zero updates if none of these venues merit an update. Provide at most one update per destination.",
+      "Use the existing threads for substantive updates, changelog for TopG, and edit an established listing only when a durable addendum belongs in its existing description. Give precise addendum copy. Preserve unrelated listing facts. Supply a title on TopG only. Return zero updates if none of these venues merit an update. Provide at most one update per destination.",
+      "Put supporting commit IDs only in each update's commits array for the reviewer. Players will see the title and body. Keep commit IDs, evidence lists, and repository paths out of both fields.",
       JSON.stringify(
         destinations.map(({ id, name, action, notes }) => ({
           id,
@@ -145,6 +146,11 @@ export async function draftStormNews(input: {
     )
       throw new Error(
         "Storm news draft cited an invalid destination or evidence",
+      );
+    const publicCopy = `${update.title ?? ""}\n${update.body}`.toLowerCase();
+    if ([...selected.keys()].some((sha) => publicCopy.includes(sha)))
+      throw new Error(
+        "Storm news draft included private commit IDs in public copy",
       );
     targetIds.add(update.targetId);
   }

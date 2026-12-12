@@ -1,6 +1,6 @@
 export class PromotionBrowserHttpError extends Error {
   constructor(
-    suffix: string,
+    readonly suffix: string,
     readonly status: number,
     readonly detail: string,
   ) {
