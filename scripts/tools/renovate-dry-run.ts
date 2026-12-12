@@ -225,8 +225,17 @@ export async function runRenovateDryRun(
   const rawText = await Bun.file(repoConfigPath).text();
   const rawConfig = ConfigRecordSchema.parse(JSON.parse(rawText));
   const sanitized = sanitizeRenovateConfig(rawConfig, secrets);
+  const referenced = new Set<string>();
+  collectSecretReferences(rawConfig, referenced);
+  const missing = [...referenced].filter((name) => secrets[name] === undefined);
+  if (!isolatedCheckout && missing.length > 0) {
+    throw new Error(
+      `Renovate's local platform rereads the repository config, which references unavailable secrets (${missing.join(", ")}). Run in a disposable checkout with --isolated-checkout, or provide the configured credentials.`,
+    );
+  }
   const tempDir = await mkdtemp(path.join(tmpdir(), "renovate-dry-run-"));
   const tempConfigPath = path.join(tempDir, "renovate.json");
+  const tempReportPath = path.join(tempDir, "report.json");
   try {
     // The local platform rereads the tracked config even when the
     // require-config CLI flag is set. The disposable worker clone can
@@ -252,7 +261,7 @@ export async function runRenovateDryRun(
         "--require-config=ignored",
         `--dry-run=${mode}`,
         "--report-type=file",
-        `--report-path=${reportPath}`,
+        `--report-path=${tempReportPath}`,
       ],
       {
         cwd,
@@ -264,6 +273,13 @@ export async function runRenovateDryRun(
         unsetEnv: ["DOCKERHUB_RENOVATE_TOKEN", "RENOVATE_ALLOWED_ENV"],
       },
     );
+    const report = Bun.file(tempReportPath);
+    if (!(await report.exists())) {
+      throw new Error(
+        "Renovate did not produce a report; inspect its output for repository or configuration errors.",
+      );
+    }
+    await Bun.write(reportPath, await report.arrayBuffer());
     return { mode, reportPath };
   } finally {
     try {
