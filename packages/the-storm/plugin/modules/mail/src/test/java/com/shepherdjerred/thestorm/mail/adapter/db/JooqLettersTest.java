@@ -220,6 +220,55 @@ final class JooqLettersTest {
     };
   }
 
+  @Test
+  void theServerPostsWithoutTheSenderIntervalButWithinTheMailboxAndLengthLimits() throws Exception {
+    try (var db = StormDatabase.open(directory.resolve("mail.db"))) {
+      db.migrate("mail", getClass().getClassLoader());
+      var letters = new JooqLetters(db);
+      var first = UUID.randomUUID();
+      var second = UUID.randomUUID();
+      assertThat(await(letters.post(letter(Letters.SERVER, first, NOW, "Welcome"), LIMITS)).isOk())
+          .isTrue();
+      // The same second, to another player: no interval for the server.
+      assertThat(await(letters.post(letter(Letters.SERVER, second, NOW, "Welcome"), LIMITS)).isOk())
+          .isTrue();
+      // LIMITS allows one letter per mailbox; a posted letter still respects it.
+      assertThat(await(letters.post(letter(Letters.SERVER, first, NOW, "Again"), LIMITS)))
+          .isEqualTo(com.shepherdjerred.thestorm.core.result.Result.err("That mailbox is full."));
+      assertThat(
+              await(
+                      letters.post(
+                          letter(Letters.SERVER, UUID.randomUUID(), NOW, "x".repeat(2001)), LIMITS))
+                  .isOk())
+          .isFalse();
+      assertThat(await(letters.inbox(first)).getFirst().sender()).isEqualTo(Letters.SERVER);
+      assertThatThrownBy(() -> letters.post(letter(first, second, NOW, "Forged"), LIMITS))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+  }
+
+  @Test
+  void aServerPostRetryReusesItsReceiptEvenAfterDeletion() throws Exception {
+    try (var db = StormDatabase.open(directory.resolve("mail.db"))) {
+      db.migrate("mail", getClass().getClassLoader());
+      var letters = new JooqLetters(db);
+      var owner = UUID.randomUUID();
+      var welcome = letter(Letters.SERVER, owner, NOW, "Welcome");
+      var receipt = await(letters.post(welcome, LIMITS));
+
+      assertThat(receipt.isOk()).isTrue();
+      assertThat(await(letters.post(welcome, LIMITS))).isEqualTo(receipt);
+      assertThat(await(letters.inbox(owner))).containsExactly(welcome);
+      assertThat(await(letters.delete(owner, welcome.id()))).isTrue();
+      assertThat(await(letters.post(welcome, LIMITS))).isEqualTo(receipt);
+      assertThat(await(letters.inbox(owner))).isEmpty();
+
+      await(new JooqPlayerReset(db).reset(owner));
+      assertThat(await(letters.post(welcome, LIMITS))).isEqualTo(receipt);
+      assertThat(await(letters.inbox(owner))).containsExactly(welcome);
+    }
+  }
+
   private static <T> T await(CompletableFuture<T> future) throws Exception {
     return future.get(10, TimeUnit.SECONDS);
   }

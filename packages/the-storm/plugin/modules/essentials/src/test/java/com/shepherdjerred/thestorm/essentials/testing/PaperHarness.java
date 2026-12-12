@@ -73,6 +73,11 @@ public final class PaperHarness implements AutoCloseable {
   }
 
   public static PaperHarness start(Path directory, Wallets wallets) {
+    return start(directory, wallets, services -> {});
+  }
+
+  /** {@link #start(Path, Wallets)}, with {@code extra} services provided before the module. */
+  public static PaperHarness start(Path directory, Wallets wallets, Consumer<Services> extra) {
     var server = MockBukkit.mock();
     try {
       Files.createDirectories(directory.resolve("players/data"));
@@ -120,6 +125,7 @@ public final class PaperHarness implements AutoCloseable {
                 java.util.concurrent.CompletableFuture.completedFuture(
                     !key.equals(com.shepherdjerred.thestorm.core.expansion.ManagedGameplay.IP)),
             () -> {}));
+    extra.accept(services);
     enabling =
         plugin -> {
           services.provide(

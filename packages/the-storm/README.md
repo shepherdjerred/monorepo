@@ -803,7 +803,8 @@ two buttons, so Geyser can show them as Bedrock forms.
 The `returning` module knows which players are legacy (OG): they played The
 Storm before its 2026 revival. It publishes the `LegacyPlayers` port
 (`isLegacy`, `profile`, `grant`) for other modules; every call reads memory
-only, so it is safe on the main thread.
+only, so it is safe on the main thread. It also welcomes each legacy player
+back once (below), so it is enabled after mail and towns.
 
 | Command                         | Permission (default)            | Result                                                       |
 | ------------------------------- | ------------------------------- | ------------------------------------------------------------ |
@@ -815,6 +816,40 @@ only, so it is safe on the main thread.
 revival; `check` also finds an archived name or UUID that has not. Grants live in
 SQLite (`returning_legacy_grants`), load once at enable, and survive `/reset`
 because they record who the account is, not game progress.
+
+### Welcome back
+
+On join (`MONITOR`), a legacy player with no `returning_welcomed` row gets a
+one-time welcome while the managed flag `the-storm-returning-welcome-enabled`
+is on for them. It is personalised from the roster and the towns module's
+`HeritageRead`:
+
+1. the archived name (and the current one if it changed) and the year of their
+   oldest archive; a staff grant is greeted by name only;
+2. the OG title and `/title og <text>`, only while
+   `the-storm-legacy-titles-enabled` is on for them;
+3. the town they own now (`/town`), else custody towns that list them as a
+   proven builder (open a `/ticket`), else their restored homes (`/homes`);
+4. the `in-game` Discord invite and `/discord link <code>`;
+5. their old forum name when the roster has one, with the forum registration
+   page and **Private Support → Account Recovery**.
+
+The module first posts the same text as a letter from The Storm
+(`Letters.post`, sender `Letters.SERVER`, which skips the per-sender interval
+but keeps the length and mailbox limits; sections are dropped from the end if
+it would exceed `letterLength`), then records the `returning_welcomed` row,
+then shows it in chat with clickable commands and links. If the flag cannot be
+read, the letter is refused or the row is not saved, the next join retries the
+incomplete welcome. A retry reuses any letter already posted. Once recorded,
+the welcome is complete. Player and town names are inserted as plain text.
+`/reset` clears the welcome record and the letter, so a reset account is
+welcomed again. Legacy grants stay. Essentials leaves out its generic
+"Welcome back!" line for legacy players.
+
+`plugins/TheStorm/returning.yml` (required, no defaults) holds
+`discordInviteUrl` (the registered `in-game` surface in
+`promotion/discord-invites.json`) and `forumRegisterUrl`. Copy lives in
+`copy/returning.yml`.
 
 ### Legacy roster
 

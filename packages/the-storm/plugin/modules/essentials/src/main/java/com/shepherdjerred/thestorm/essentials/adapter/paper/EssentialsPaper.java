@@ -17,10 +17,13 @@ import com.shepherdjerred.thestorm.essentials.app.store.BackStore;
 import com.shepherdjerred.thestorm.essentials.app.store.HomeStore;
 import com.shepherdjerred.thestorm.essentials.app.store.KitClaimStore;
 import com.shepherdjerred.thestorm.essentials.domain.config.EssentialsConfig;
+import com.shepherdjerred.thestorm.returning.app.LegacyPlayers;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.time.Duration;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Predicate;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 
@@ -264,7 +267,8 @@ public final class EssentialsPaper {
                 runtime,
                 app.players(),
                 new SessionListener.Presence(app.afk(), tpa, flow, safe),
-                new SessionListener.Arrival(config.newcomerSpawn(), kits, placements)),
+                new SessionListener.Arrival(
+                    config.newcomerSpawn(), kits, placements, legacyWelcome(context))),
             afkListener);
     listeners.forEach(
         listener -> server.getPluginManager().registerEvents(listener, context.plugin()));
@@ -280,6 +284,18 @@ public final class EssentialsPaper {
             scheduler.repeatOnMainThread(SWEEP_EVERY, SWEEP_EVERY, tpaCommands::expire),
             backfill);
     return new EssentialsPaper(listeners, tasks, flow, permissions, staff);
+  }
+
+  /**
+   * Legacy (OG) players, whom the returning module welcomes back itself; nobody when that module is
+   * off.
+   */
+  private static Predicate<UUID> legacyWelcome(ModuleContext context) {
+    return context
+        .services()
+        .find(LegacyPlayers.class)
+        .<Predicate<UUID>>map(legacy -> legacy::isLegacy)
+        .orElse(player -> false);
   }
 
   /** Stops everything started here except commands, which Paper keeps until shutdown. */

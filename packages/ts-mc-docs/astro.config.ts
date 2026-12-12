@@ -116,6 +116,7 @@ export default defineConfig({
             { label: "Your first session", link: "/getting-started/" },
             { label: "How to play", link: "/how-to-play/" },
             { label: "Beginner's luck", link: "/survival/beginners-luck/" },
+            { label: "Returning players", link: "/returning/" },
             { label: "About The Storm", link: "/about/" },
           ],
         },

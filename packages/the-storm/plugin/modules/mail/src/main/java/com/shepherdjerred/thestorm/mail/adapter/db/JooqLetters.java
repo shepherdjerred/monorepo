@@ -24,14 +24,38 @@ public final class JooqLetters implements Letters {
 
   @Override
   public CompletableFuture<Result<UUID, String>> send(Letter letter, Limits limits) {
+    return deliver(letter, limits, true);
+  }
+
+  @Override
+  public CompletableFuture<Result<UUID, String>> post(Letter letter, Limits limits) {
+    if (!letter.sender().equals(SERVER))
+      throw new IllegalArgumentException("only the server posts letters: " + letter.sender());
+    return deliver(letter, limits, false);
+  }
+
+  private CompletableFuture<Result<UUID, String>> deliver(
+      Letter letter, Limits limits, boolean throttled) {
     if (letter.text().isBlank()
         || letter.text().codePointCount(0, letter.text().length()) > limits.maxLength())
       return CompletableFuture.completedFuture(Result.err("The letter is empty or too long."));
     if (letter.sender().equals(letter.recipient()))
       return CompletableFuture.completedFuture(Result.err("You cannot mail yourself."));
     return database.write(dsl -> {
-      var tooSoon = intervalError(dsl, letter, limits);
-      if (tooSoon.isPresent()) return Result.err(tooSoon.orElseThrow());
+      if (!throttled
+          && dsl.fetchExists(
+              MAIL_LETTERS,
+              MAIL_LETTERS
+                  .ID
+                  .eq(letter.id().toString())
+                  .and(MAIL_LETTERS.SENDER.eq(SERVER.toString()))
+                  .and(MAIL_LETTERS.RECIPIENT.eq(letter.recipient().toString())))) {
+        return Result.ok(letter.id());
+      }
+      if (throttled) {
+        var tooSoon = intervalError(dsl, letter, limits);
+        if (tooSoon.isPresent()) return Result.err(tooSoon.orElseThrow());
+      }
       if (full(dsl, letter.recipient(), limits)) return Result.err("That mailbox is full.");
       insert(dsl, letter);
       return Result.ok(letter.id());

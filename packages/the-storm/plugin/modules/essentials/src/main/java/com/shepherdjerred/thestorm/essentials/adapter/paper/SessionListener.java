@@ -5,6 +5,8 @@ import com.shepherdjerred.thestorm.essentials.app.PlayerDirectory;
 import com.shepherdjerred.thestorm.essentials.app.TpaDesk;
 import com.shepherdjerred.thestorm.essentials.app.store.PlayerStore.KnownPlayer;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Predicate;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -17,7 +19,8 @@ import org.bukkit.event.player.PlayerQuitEvent;
  * leaving player's AFK state, requests and pending teleport.
  *
  * <p>A player is new only if essentials has never seen them <em>and</em> the server has no record
- * of them, so players from the world as it was before essentials are not sent to spawn.
+ * of them, so players from the world as it was before essentials are not sent to spawn. Legacy (OG)
+ * players get their own welcome back from the returning module instead of the generic line.
  */
 final class SessionListener implements Listener {
 
@@ -37,15 +40,19 @@ final class SessionListener implements Listener {
   record Presence(AfkTracker afk, TpaDesk tpa, TeleportFlow flow, SafeTracker safe) {}
 
   /**
-   * How new players are welcomed.
+   * How arriving players are welcomed.
    *
-   * @param spawn where they arrive
+   * @param spawn where new players arrive
    * @param kits the kits, including the starter kit
+   * @param placements new players waiting to be placed
+   * @param welcomedElsewhere returning players another module welcomes back, who get no generic
+   *     line from essentials
    */
   record Arrival(
       com.shepherdjerred.thestorm.essentials.domain.place.Position spawn,
       PlayerCommands.Kits kits,
-      com.shepherdjerred.thestorm.essentials.app.NewcomerPlacements placements) {}
+      com.shepherdjerred.thestorm.essentials.app.NewcomerPlacements placements,
+      Predicate<UUID> welcomedElsewhere) {}
 
   SessionListener(
       PaperRuntime runtime, PlayerDirectory players, Presence presence, Arrival arrival) {
@@ -69,7 +76,10 @@ final class SessionListener implements Listener {
             playedBefore ? Optional.empty() : Optional.of(arrival.kits().settings().starter())),
         "recording a join",
         first -> {
-          if (first && playedBefore && player.isOnline()) {
+          if (first
+              && playedBefore
+              && player.isOnline()
+              && !arrival.welcomedElsewhere().test(player.getUniqueId())) {
             Say.info(
                 player,
                 Say.HOMES,
