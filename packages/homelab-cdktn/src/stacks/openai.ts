@@ -1,11 +1,5 @@
 import type { Construct } from "constructs";
-import {
-  TerraformIterator,
-  TerraformOutput,
-  TerraformVariable,
-  Token,
-  ref,
-} from "cdktn";
+import { TerraformOutput, TerraformVariable, Token } from "cdktn";
 import { Certificate } from "#generated/providers/openai/certificate/index.ts";
 import { Group } from "#generated/providers/openai/group/index.ts";
 import { GroupRole } from "#generated/providers/openai/group-role/index.ts";
@@ -31,18 +25,11 @@ import { OpenaikeysProvider } from "#generated/providers/openaikeys/provider/ind
 import { HomelabStack } from "#src/homelab-stack.ts";
 import { encryptStateAndPlans } from "#src/encryption.ts";
 import { moved, retire } from "#src/state-migrations.ts";
-
-/** `try(each.value.<attribute>, null)`: an attribute the desired state may omit. */
-function optional(attribute: string) {
-  return ref(`try(each.value.${attribute}, null)`);
-}
-
-function each(variable: TerraformVariable) {
-  return TerraformIterator.fromMap(Token.asAnyMap(variable.value));
-}
-
-const PROJECT_ID = "${openai_project.managed[each.value.project_key].id}";
-const GROUP_ID = "${openai_group.managed[each.value.group_key].id}";
+import { each, optional, PROJECT_ID, GROUP_ID } from "./openai-helpers.ts";
+import {
+  addOpenAiKeySpendLimits,
+  openAiLegacySpendLimitImport,
+} from "./openai-spend-limits.ts";
 
 /**
  * OpenAI projects, organization users, groups, roles, spend controls and
@@ -389,6 +376,8 @@ export class OpenaiStack extends HomelabStack {
       interval: projectSpendLimit.getString("interval"),
     }).overrideLogicalId("managed");
 
+    addOpenAiKeySpendLimits(this);
+
     const rateLimit = each(projectRateLimits);
     new ProjectRateLimit(this, "project_rate_limit_managed", {
       forEach: rateLimit,
@@ -422,6 +411,7 @@ export class OpenaiStack extends HomelabStack {
     // `import` blocks with `for_each` have no cdktn builder (`importFrom`
     // takes one literal id), so they are a stack override.
     this.addOverride("import", [
+      openAiLegacySpendLimitImport,
       {
         for_each:
           "${{ for name, project in var.openai_projects : name => project if try(project.project_id, null) != null }}",
