@@ -6,7 +6,10 @@ import {
   fetchPosthogCompletedExport,
   type FetchLike,
 } from "./posthog-catchup-fetch.ts";
-import { createPosthogExportSource } from "./posthog-catchup-export.ts";
+import {
+  CompletedExportSchema,
+  createPosthogExportSource,
+} from "./posthog-catchup-export.ts";
 import {
   catchupTimestampMicros,
   planPosthogCatchup,
@@ -17,6 +20,7 @@ import {
   createControlledPosthogExport,
   waitForControlledPosthogExport,
 } from "./posthog-catchup-controlled.ts";
+import { verifyPosthogExportScope } from "./posthog-catchup-provenance.ts";
 
 export type PreflightArgs = {
   readonly runId: string;
@@ -60,6 +64,8 @@ export function parsePreflightArgs(args: readonly string[]): PreflightArgs {
   if (
     startMicros < 0n ||
     startMicros >= endMicros ||
+    startMicros % 1_000_000n !== 0n ||
+    endMicros % 1_000_000n !== 0n ||
     endMicros - startMicros > 7n * 24n * 60n * 60n * 1_000_000n
   )
     throw new Error("invalid export interval");
@@ -96,7 +102,7 @@ async function closePreflight(
   }
 }
 
-/** Read-only preflight; status does not establish original model/filter/bounds. */
+/** Read-only preflight; metadata verifies request scope, not late-arrival completeness. */
 export async function runPosthogCatchupPreflight(
   options: PreflightArgs & {
     readonly apiKey: string;
@@ -116,13 +122,23 @@ export async function runPosthogCatchupPreflight(
   readonly missing: number;
   readonly conflict: number;
   readonly ambiguous: number;
-  readonly scopeVerified: false;
+  readonly scopeVerified: true;
+  readonly sourceCompletenessVerified: false;
 }> {
   const executionId = randomUUID();
   const startedAt = new Date().toISOString();
   const downloaded = await fetchPosthogCompletedExport({
     ...options,
     apiKey: options.apiKey,
+  });
+  const exportStatus = CompletedExportSchema.parse(downloaded.receipt.status);
+  await verifyPosthogExportScope({
+    runId: options.runId,
+    projectId: options.projectId,
+    apiKey: options.apiKey,
+    range: options.range,
+    recordsCompleted: exportStatus.records_completed,
+    fetchFn: options.fetchFn,
   });
   const catalog =
     options.catalog ??
@@ -153,7 +169,8 @@ export async function runPosthogCatchupPreflight(
       missing: count("missing"),
       conflict: count("conflict"),
       ambiguous: count("ambiguous"),
-      scopeVerified: false,
+      scopeVerified: true,
+      sourceCompletenessVerified: false,
     };
   } catch (error) {
     failed = true;
@@ -230,7 +247,7 @@ if (import.meta.main) {
       throw new Error("missing export run id");
     }
     process.stdout.write(
-      `${JSON.stringify({ ...summary, mode: "read-only", requestControlled: creating, note: "PostHog status does not prove the export model, filters, or requested bounds." })}\n`,
+      `${JSON.stringify({ ...summary, mode: "read-only", requestControlled: creating, note: "Run and source metadata verify export scope; late-arrival completeness remains unverified." })}\n`,
     );
   } finally {
     await pool.end();
