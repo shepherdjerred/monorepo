@@ -45,7 +45,10 @@ import type {
   ErrorsRepository,
   RepositoryUrlOptions,
 } from "#infrastructure/repository-types.ts";
-import { CANONICAL_PROJECTS } from "#infrastructure/seed-projects.ts";
+import {
+  CANONICAL_PROJECTS,
+  findCanonicalProjectConflicts,
+} from "#infrastructure/seed-projects.ts";
 import type { IssueListItem } from "#shared/contract.ts";
 
 export function createDatabase(connectionString: string): PrismaClient {
@@ -57,6 +60,7 @@ export function createPrismaErrorsRepository(
   options?: RepositoryUrlOptions,
 ): ErrorsRepository {
   const urls = resolveUrlConfig(options);
+  let quarantinedProjectIds = new Set<number>();
 
   return {
     ping: async () => {
@@ -73,20 +77,34 @@ export function createPrismaErrorsRepository(
     },
 
     seedCanonicalProjects: async (seeds = CANONICAL_PROJECTS) => {
-      const created = await prisma.project.createMany({
-        data: seeds.map((seed) => ({
-          id: seed.id,
-          slug: seed.slug,
-          name: seed.name,
-          publicKey: seed.publicKey,
-        })),
-        skipDuplicates: true,
+      const seeded = await prisma.$transaction(async (tx) => {
+        const result = await tx.project.createMany({
+          data: seeds.map((seed) => ({
+            id: seed.id,
+            slug: seed.slug,
+            name: seed.name,
+            publicKey: seed.publicKey,
+          })),
+          skipDuplicates: true,
+        });
+        const projects = await tx.project.findMany({
+          select: { id: true, slug: true, publicKey: true },
+        });
+        return {
+          count: result.count,
+          conflicts: findCanonicalProjectConflicts(seeds, projects),
+        };
       });
       await syncProjectIdSequence(prisma);
-      return created.count;
+      quarantinedProjectIds = new Set(seeded.conflicts.map((seed) => seed.id));
+      options?.onCanonicalProjectConflicts?.(seeded.conflicts);
+      return seeded.count;
     },
 
-    ingestEvent: async (input) => executePrismaIngestEvent(prisma, input),
+    ingestEvent: async (input) =>
+      quarantinedProjectIds.has(input.projectId)
+        ? { status: "unauthorized" }
+        : executePrismaIngestEvent(prisma, input),
 
     getOverview: async (viewer) => {
       const now = urls.now();
@@ -159,10 +177,12 @@ export function createPrismaErrorsRepository(
     },
 
     getProjectAuth: async (projectId) =>
-      prisma.project.findUnique({
-        where: { id: projectId },
-        select: { id: true, slug: true, publicKey: true },
-      }),
+      quarantinedProjectIds.has(projectId)
+        ? null
+        : prisma.project.findUnique({
+            where: { id: projectId },
+            select: { id: true, slug: true, publicKey: true },
+          }),
 
     getProject: async (idOrSlug) => {
       const project = await findProjectRow(prisma, idOrSlug);

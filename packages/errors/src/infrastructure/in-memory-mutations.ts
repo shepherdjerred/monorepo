@@ -20,7 +20,10 @@ import type {
   ImportedProjectInput,
   UpdateIssueStateResult,
 } from "#infrastructure/repository-types.ts";
-import type { CanonicalProjectSeed } from "#infrastructure/seed-projects.ts";
+import {
+  findCanonicalProjectConflicts,
+  type CanonicalProjectSeed,
+} from "#infrastructure/seed-projects.ts";
 import type {
   BulkUpdateIssuesInput,
   BulkUpdateIssuesResponse,
@@ -36,7 +39,22 @@ import type {
 export function seedInMemoryCanonicalProjects(
   store: InMemoryStore,
   seeds: readonly CanonicalProjectSeed[],
-): number {
+): { inserted: number; conflicts: CanonicalProjectSeed[] } {
+  const candidates: Pick<CanonicalProjectSeed, "id" | "slug" | "publicKey">[] =
+    [...store.projects.values()];
+  for (const seed of seeds) {
+    if (
+      !candidates.some(
+        (project) =>
+          project.id === seed.id ||
+          project.slug === seed.slug ||
+          project.publicKey === seed.publicKey,
+      )
+    ) {
+      candidates.push(seed);
+    }
+  }
+  const conflicts = findCanonicalProjectConflicts(seeds, candidates);
   let inserted = 0;
   const now = store.urls.now();
   for (const seed of seeds) {
@@ -62,7 +80,7 @@ export function seedInMemoryCanonicalProjects(
       store.nextProjectId = seed.id + 1;
     }
   }
-  return inserted;
+  return { inserted, conflicts };
 }
 
 export function createInMemoryProject(
