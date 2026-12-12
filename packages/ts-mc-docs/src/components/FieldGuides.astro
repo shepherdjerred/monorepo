@@ -1,0 +1,40 @@
+---
+import { loadFieldGuides } from "../field-guides.ts";
+
+const topics = await loadFieldGuides();
+---
+
+<nav aria-label="Field guide topics">
+  <ul>
+    {topics.map((topic) => (
+      <li>
+        <a href={`#guide-${topic.id}`}>{topic.title}</a>
+      </li>
+    ))}
+  </ul>
+</nav>
+
+{topics.map((topic) => (
+  <section>
+    <h2 id={`guide-${topic.id}`}>{topic.title}</h2>
+    {topic.pages.map((page) => (
+      <p>{page}</p>
+    ))}
+    <ul>
+      {topic.links.map((link) => (
+        <li>
+          <a href={link.path}>{link.label}</a>
+        </li>
+      ))}
+    </ul>
+  </section>
+))}
+
+<style>
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 24px;
+    min-inline-size: 24px;
+  }
+</style>

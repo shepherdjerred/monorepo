@@ -2,6 +2,7 @@ import { docsSchema } from "@astrojs/starlight/schema";
 import { defineCollection } from "astro:content";
 import { glob } from "astro/loaders";
 import { CategoryFileSchema, CommandFileSchema } from "./command-schema.ts";
+import { FieldGuideFileSchema } from "./field-guide-schema.ts";
 
 const docs = defineCollection({
   loader: glob({ base: "./src/content/docs", pattern: "**/*.{md,mdx}" }),
@@ -28,4 +29,12 @@ const commandCategories = defineCollection({
   schema: CategoryFileSchema,
 });
 
-export const collections = { docs, commands, commandCategories };
+const fieldGuides = defineCollection({
+  loader: glob({
+    base: "../the-storm/plugin/modules/essentials/src/main/resources/guides",
+    pattern: "field-guides.yml",
+  }),
+  schema: FieldGuideFileSchema,
+});
+
+export const collections = { docs, commands, commandCategories, fieldGuides };

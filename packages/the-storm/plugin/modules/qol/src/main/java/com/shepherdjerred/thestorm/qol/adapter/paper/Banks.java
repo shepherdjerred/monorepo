@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.qol.adapter.paper;
 import static java.util.Objects.requireNonNull;
 import static java.util.UUID.randomUUID;
 
+import com.shepherdjerred.thestorm.core.item.FieldGuideItems;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.protection.Decision;
@@ -188,6 +189,10 @@ final class Banks implements Listener {
     var player = event.getPlayer();
     if (!ready(player) || !can(player, bank, BankRole.ADD)) {
       Say.error(player, LABEL, "You cannot add items to that shelf.");
+      return;
+    }
+    if (FieldGuideItems.isGuide(item)) {
+      Say.error(player, LABEL, "Field guides are personal reading copies.");
       return;
     }
     var key = item.getType().getKey().toString();

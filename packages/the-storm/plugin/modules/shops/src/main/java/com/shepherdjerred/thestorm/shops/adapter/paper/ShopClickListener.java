@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.shops.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
+import com.shepherdjerred.thestorm.core.item.FieldGuideItems;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.shops.app.ChestShops;
 import com.shepherdjerred.thestorm.shops.app.Customer;
@@ -133,6 +134,10 @@ final class ShopClickListener implements Listener {
       var hand = player.getInventory().getItemInMainHand();
       if (hand.getType().isAir()) {
         player.sendMessage(Replies.info("Right-click the sign holding the item this shop trades."));
+        return;
+      }
+      if (FieldGuideItems.isGuide(hand)) {
+        player.sendMessage(Replies.error("Field guides are personal reading copies."));
         return;
       }
       if (shop.isAdmin() && ItemTemplates.holdsItems(hand)) {

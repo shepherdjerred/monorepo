@@ -1,14 +1,15 @@
 {
   "extends": ["//"],
   "tasks": {
-    // The site reads The Storm's command catalog (content collections) and
-    // Discord invites (astro.config.ts) from outside this package. lint
+    // The site reads The Storm's command catalog, field guides (content
+    // collections), and Discord invites (astro.config.ts) from outside this package. lint
     // (astro check) depends on build, so it picks these up through its hash.
     "build": {
       "inputs": [
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/packages/the-storm/plugin/modules/*/src/main/resources/commands/**",
         "$TURBO_ROOT$/packages/the-storm/plugin/core/src/main/resources/commands/categories.yml",
+        "$TURBO_ROOT$/packages/the-storm/plugin/modules/essentials/src/main/resources/guides/field-guides.yml",
         "$TURBO_ROOT$/packages/the-storm/promotion/discord-invites.json"
       ]
     },

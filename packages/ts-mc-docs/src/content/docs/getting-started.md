@@ -11,6 +11,8 @@ Follow the [joining guide](/join/) for your edition. You arrive beside the windm
 
 To use a command in this guide, open the in-game chat, type it exactly as shown including the `/`, and send it. On a keyboard, press **T** to open chat; on a controller or touch screen, use your chat button. Replies appear in chat. You can reopen the welcome book with `/guide`.
 
+Use `/docs` to find [field guides](/field-guides/) and pick up books by topic.
+
 The welcome screen offers a choice of biome (a type of landscape). Select **Explore Spawn** for now so you can choose your safety settings before leaving town.
 
 ![The first page of The Storm's in-game welcome book, with early survival tips.](/screenshots/welcome-guide.webp)
