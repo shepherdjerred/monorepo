@@ -287,6 +287,18 @@
       "cachedInput": 0.4,
       "output": 20
     },
+    "acceptedUpstreamPricing": {
+      "input": {
+        "upstream": 5,
+        "catalog": 4
+      },
+      "output": {
+        "upstream": 30,
+        "catalog": 20
+      },
+      "reason": "OpenAI standard API pricing for gpt-5.6-sol remains $4/$20 per 1M tokens ($0.40 cached input); models.dev currently lists stale/erroneous $5/$30 rates.",
+      "expiresAt": "2027-03-07T00:00:00Z"
+    },
     "contextWindow": 1050000,
     "capabilities": {
       "inputModalities": ["text", "image"],
@@ -1254,12 +1266,12 @@
     "id": "gemini-4-carbon",
     "provider": "google",
     "displayName": "Gemini 4 Carbon",
-    "description": "Google's most capable reasoning model for complex software engineering. Introductory pricing through 2026-11-30 ($2/$10/$0.10 per 1M); steps up to $4/$20/$0.20 on 2026-12-01. `cacheRead` is Gemini's implicit context-caching reuse rate; cache creation falls back to the plain input rate. Prices from https://aistudio.google.com/docs/pricing#gemini-4-carbon.",
+    "description": "Google's most capable reasoning model for complex software engineering. Standard pricing ($4/$20/$0.20 per 1M since 2026-12-01 after introductory period ended). `cacheRead` is Gemini's implicit context-caching reuse rate; cache creation falls back to the plain input rate. Prices from https://aistudio.google.com/docs/pricing#gemini-4-carbon.",
     "pricing": {
       "modality": "text",
-      "input": 2,
-      "output": 10,
-      "cacheRead": 0.1
+      "input": 4,
+      "output": 20,
+      "cacheRead": 0.2
     },
     "contextWindow": 1048576,
     "capabilities": {
