@@ -18,6 +18,16 @@ restricted and pass through the harness's production safeguards; see the
 mc-harness README for the commands and interaction limits. The standalone
 preview commands below remain restricted to disposable local servers.
 
+## Search and Destroy controls
+
+The Fabric mod also records controls in an ordinary launcher without a preview
+session. The server must negotiate the input channel and send recent match
+observations before the client sends controls. Opening a screen stops control
+samples, and disconnecting or changing the play connection clears pending
+clicks and waits for a fresh observation. The preview bridge and its automation
+remain disabled unless the launcher supplies a session. Scripted preview inputs
+carry automated provenance and are not human demonstrations.
+
 ## Start a preview
 
 ```sh
@@ -222,5 +232,5 @@ The wire contract is versioned newline-delimited JSON. Requests contain
 with either `ok: true, result` or `ok: false, error`. Java and Bun validate the
 shared `protocol-fixtures.json`. Socket I/O runs outside the client tick; game
 actions execute on the client thread. The bridge accepts at most 32 pending
-requests and 64 KiB per request. Normal clients without the launcher's session
-bootstrap leave the mod inactive.
+requests and 64 KiB per request. Without the launcher's session bootstrap, the
+bridge and preview controls stay inactive; match control recording remains available.
