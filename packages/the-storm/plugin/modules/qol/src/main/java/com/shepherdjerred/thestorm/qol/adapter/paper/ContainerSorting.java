@@ -33,9 +33,15 @@ final class ContainerSorting {
   private static final int REACH = 5;
 
   private final Protection protection;
+  private final com.shepherdjerred.thestorm.qol.app.QolActions actions;
 
   ContainerSorting(Protection protection) {
+    this(protection, new com.shepherdjerred.thestorm.qol.app.QolActions());
+  }
+
+  ContainerSorting(Protection protection, com.shepherdjerred.thestorm.qol.app.QolActions actions) {
     this.protection = protection;
+    this.actions = actions;
   }
 
   /** {@code /sort}: sorts the container {@code player} is looking at. */
@@ -73,6 +79,7 @@ final class ContainerSorting {
       return;
     }
     InventorySorter.sort(inventory);
+    actions.emit(player.getUniqueId(), "sort_container");
     Say.success(player, Say.SORT, "Sorted.");
   }
 

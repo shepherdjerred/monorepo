@@ -61,6 +61,8 @@ final class PaintingListener implements Listener {
     var next = Cycle.step(sameSize, current, !player.isSneaking());
     if (next.isEmpty() || !painting.setArt(next.orElseThrow(), false)) {
       Replies.error(player, Feature.PAINTING_SWITCHER, "No other picture fits here.");
+    } else {
+      kit.actions().emit(player.getUniqueId(), "painting");
     }
   }
 }

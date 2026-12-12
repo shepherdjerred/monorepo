@@ -132,7 +132,9 @@ public final class QolPaper {
     var upkeep = new GraveUpkeep(runtime, parts);
     var deaths = new GraveDeaths(runtime, parts, safe, context.random());
     var opening = new GraveOpening(runtime, parts, upkeep, context.random());
-    var sorting = new ContainerSorting(app.protection());
+    var actions = new com.shepherdjerred.thestorm.qol.app.QolActions();
+    context.services().provide(com.shepherdjerred.thestorm.qol.app.QolActions.class, actions);
+    var sorting = new ContainerSorting(app.protection(), actions);
     var combat = new CombatListener(runtime, app.combat(), config.combat(), app.sealed());
     var sleep = new SleepListener(runtime, app.afk(), config.sleep().percent());
     var banks = new BankBook();

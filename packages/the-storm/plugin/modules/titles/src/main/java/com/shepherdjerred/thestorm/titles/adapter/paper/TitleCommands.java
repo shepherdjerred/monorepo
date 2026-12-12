@@ -41,7 +41,8 @@ final class TitleCommands {
                 Commands.literal("set")
                     .then(
                         Commands.argument("id", word())
-                            .suggests((_, builder) -> suggestTitleIds(builder))
+                            .suggests((ctx, builder) ->
+                                suggestTitleIds(ctx.getSource().getSender(), builder))
                             .executes(
                                 ctx -> set(ctx.getSource().getSender(), getString(ctx, "id")))))
             .build());
@@ -104,14 +105,13 @@ final class TitleCommands {
     String active = runtime.equippedId(player.getUniqueId());
     var text = runtime.text();
     player.sendMessage(
-        HouseStyle.info(
-            "Titles",
-            Component.text(
-                "Unlocked titles (" + unlocked.size() + "/" + TitleCatalog.all().size() + "):")));
-    for (var def : TitleCatalog.all()) {
-      if (!unlocked.contains(def.id())) {
-        continue;
-      }
+        HouseStyle.info("Titles", Component.text("Unlocked titles (" + unlocked.size() + "):")));
+    for (var def :
+        unlocked.stream()
+            .sorted()
+            .map(id -> runtime.definition(player.getUniqueId(), id))
+            .flatMap(java.util.Optional::stream)
+            .toList()) {
       boolean isEquipped = def.id().equals(active);
       var line =
           Component.text(" - ", NamedTextColor.DARK_GRAY)
@@ -136,11 +136,17 @@ final class TitleCommands {
     }
   }
 
-  private CompletableFuture<Suggestions> suggestTitleIds(SuggestionsBuilder builder) {
+  private CompletableFuture<Suggestions> suggestTitleIds(
+      CommandSender sender, SuggestionsBuilder builder) {
     String remaining = builder.getRemaining().toLowerCase(Locale.ROOT);
     for (var def : TitleCatalog.all()) {
       if (def.id().startsWith(remaining)) {
         builder.suggest(def.id());
+      }
+    }
+    if (sender instanceof Player player) {
+      for (var id : runtime.recordedIds(player.getUniqueId())) {
+        if (id.startsWith("seasonal_") && id.startsWith(remaining)) builder.suggest(id);
       }
     }
     return builder.buildFuture();

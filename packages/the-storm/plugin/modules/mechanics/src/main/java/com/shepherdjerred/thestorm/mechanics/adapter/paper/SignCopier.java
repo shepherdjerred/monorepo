@@ -46,6 +46,7 @@ final class SignCopier implements Listener {
     }
     var side = sign.getSide(sign.getInteractableSideFor(player));
     clipboards.put(player.getUniqueId(), List.copyOf(side.lines()));
+    kit.actions().emit(player.getUniqueId(), "sign_copy");
     Replies.success(player, Feature.SIGN_COPIER, "Copied. Right-click a sign to paste.");
     return true;
   }

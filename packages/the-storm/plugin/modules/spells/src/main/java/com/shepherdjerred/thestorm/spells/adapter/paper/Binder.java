@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.spells.adapter.paper;
 
+import com.shepherdjerred.thestorm.spells.app.FocusReceipts;
+import com.shepherdjerred.thestorm.spells.app.SpellCasts;
 import com.shepherdjerred.thestorm.spells.app.SpellStore;
 import com.shepherdjerred.thestorm.spells.domain.FocusKey;
 import com.shepherdjerred.thestorm.spells.domain.Refusal;
@@ -35,6 +37,8 @@ final class Binder {
   private final SpellState state;
   private final Spellbook book;
   private final Storage storage;
+  private final SpellCasts casts;
+  private final FocusReceipts receipts;
   private final Set<FocusKey> pending = new HashSet<>();
 
   /**
@@ -45,11 +49,17 @@ final class Binder {
    */
   record Storage(SpellStore store, Async async) {}
 
-  Binder(SpellItems items, SpellState state, Spellbook book, Storage storage) {
+  record FocusSupport(SpellCasts casts, FocusReceipts receipts) {}
+
+  record Wiring(Storage storage, FocusSupport support) {}
+
+  Binder(SpellItems items, SpellState state, Spellbook book, Wiring wiring) {
     this.items = items;
     this.state = state;
     this.book = book;
-    this.storage = storage;
+    this.storage = wiring.storage();
+    this.casts = wiring.support().casts();
+    this.receipts = wiring.support().receipts();
   }
 
   /** Whether {@code player} may bind (and so cast by focus) {@code spell}. */
@@ -146,6 +156,17 @@ final class Binder {
                   destination.get(), items.focus(spell, player.getUniqueId(), generation));
               state.foci().restore(Map.of(key, generation));
               pending.remove(key);
+              storage
+                  .async()
+                  .onMain(
+                      receipts.record(key),
+                      "recording delivered focus",
+                      ignored -> casts.focusBound(player.getUniqueId()),
+                      failure ->
+                          storage
+                              .async()
+                              .logger()
+                              .error("Could not record delivered focus for {}", key, failure));
               completed.accept(true);
             },
             failure -> {

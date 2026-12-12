@@ -31,6 +31,10 @@ public interface SeasonalStore {
   /** Records a hunt find; tiers it completes become pending claims. */
   CompletableFuture<HuntFind> find(HuntVisit visit);
 
+  CompletableFuture<List<TitleAward>> pendingTitles(UUID player);
+
+  CompletableFuture<Void> titleDelivered(UUID player, TitleAward award, Instant at);
+
   /**
    * Adds tallies for goals and contests. For a goal, every contributor at or above its minimum gets
    * a pending claim for every tier the total has reached.
@@ -77,9 +81,22 @@ public interface SeasonalStore {
   }
 
   /** A click on a hunt collectible, with the hunt's tiers. */
-  record HuntVisit(ActivityRef ref, UUID player, String itemId, List<HuntTier> tiers, Instant at) {
+  record HuntVisit(
+      ActivityRef ref,
+      UUID player,
+      String itemId,
+      List<HuntTier> tiers,
+      Instant at,
+      int completionAt,
+      String eventTitle) {
     public HuntVisit {
       tiers = List.copyOf(tiers);
+    }
+  }
+
+  record TitleAward(String eventId, int year, Instant earnedAt, String eventTitle) {
+    public TitleAward(String eventId, int year, Instant earnedAt) {
+      this(eventId, year, earnedAt, eventId);
     }
   }
 
@@ -94,7 +111,16 @@ public interface SeasonalStore {
    * Per-player tally changes for one activity. {@code goal} is set for a community goal, and empty
    * for a contest, which only keeps scores until it is settled.
    */
-  record TallyBatch(ActivityRef ref, Map<UUID, Long> deltas, Optional<Activity.Goal> goal) {
+  record TallyBatch(
+      ActivityRef ref,
+      Map<UUID, Long> deltas,
+      Optional<Activity.Goal> goal,
+      long completionContribution,
+      String eventTitle) {
+    public TallyBatch(ActivityRef ref, Map<UUID, Long> deltas, Optional<Activity.Goal> goal) {
+      this(ref, deltas, goal, 0, ref.eventId());
+    }
+
     public TallyBatch {
       deltas = Map.copyOf(deltas);
     }

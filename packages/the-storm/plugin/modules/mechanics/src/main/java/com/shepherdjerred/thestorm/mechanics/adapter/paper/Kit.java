@@ -30,7 +30,8 @@ record Kit(
     Guard guard,
     Scheduler scheduler,
     SealedWorlds sealedWorlds,
-    BlockChanges changes) {
+    BlockChanges changes,
+    com.shepherdjerred.thestorm.mechanics.app.MechanicActions actions) {
 
   /**
    * What a player is told about a mechanism sign with no recorded creator, such as a CraftBook sign

@@ -23,6 +23,12 @@ public interface TownMilestones {
   /** Something a town did. */
   sealed interface Milestone {
 
+    record CampFounded(UUID founder) implements Milestone {}
+
+    record Chartered(UUID founder) implements Milestone {}
+
+    record InvitationAccepted(UUID inviter) implements Milestone {}
+
     /**
      * A town was founded.
      *

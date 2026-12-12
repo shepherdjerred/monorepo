@@ -137,7 +137,7 @@ final class MembershipServiceTest {
                 ClaimLimits.flat(10),
                 MembershipService.Departures.NONE,
                 () -> false,
-                (town, player) ->
+                (town, player, inviter) ->
                     told.add(town + " " + player + " " + book.sharedWithTown(player))));
     ok(joining.invite(OWNER, NOMAD_REF));
 
@@ -160,7 +160,7 @@ final class MembershipServiceTest {
                 ClaimLimits.flat(10),
                 MembershipService.Departures.NONE,
                 () -> false,
-                (town, player) -> told.add(player)));
+                (town, player, inviter) -> told.add(player)));
     ok(joining.invite(OWNER, NOMAD_REF));
 
     ok(joining.accept(NOMAD, "Aegis"));

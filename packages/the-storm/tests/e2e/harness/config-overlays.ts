@@ -15,6 +15,8 @@ export async function overlaySafetyBrain(
 }
 
 export type ModuleConfigOverrides = {
+  /** Disposable seasonal calendar override for event acceptance. */
+  seasonalConfig?: string;
   /** Disposable rwfbots.yml contents; production-owned configuration stays untouched. */
   rwfbotsConfig?: string;
   /** Disposable compute.yml contents for explicit startup worker-budget calibration. */
@@ -32,6 +34,7 @@ export async function stageModuleConfigs(
   options: ModuleConfigOverrides,
 ): Promise<void> {
   for (const [file, content] of [
+    ["seasonal.yml", options.seasonalConfig],
     ["compute.yml", options.computeConfig],
     ["rwfbots.yml", options.rwfbotsConfig],
     ["stargates.yml", options.stargatesConfig],

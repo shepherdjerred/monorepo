@@ -197,6 +197,11 @@ final class StargateCreation implements Listener {
                         player.sendMessage(Component.text("Could not save your Stargate."));
                     } else if (player.isOnline()) {
                       player.sendMessage(Component.text("Stargate " + gate.name() + " created."));
+                      context
+                          .services()
+                          .require(
+                              com.shepherdjerred.thestorm.mechanics.app.StargateMilestones.class)
+                          .created(player.getUniqueId());
                     }
                   },
                   context.scheduler().mainThread());

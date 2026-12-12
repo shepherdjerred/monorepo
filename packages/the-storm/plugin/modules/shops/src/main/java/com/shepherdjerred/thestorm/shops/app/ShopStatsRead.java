@@ -8,6 +8,18 @@ import java.util.concurrent.CompletableFuture;
 /** Read-only analytics over player shops and trade history for other modules. */
 public interface ShopStatsRead {
 
+  /** Player-owned, non-self chest trades; unidentified historical owners are excluded. */
+  record Progress(
+      int customerTrades,
+      int merchantTrades,
+      boolean bought,
+      boolean sold,
+      int partners,
+      int materials,
+      int merchants) {}
+
+  CompletableFuture<Progress> progress(UUID player);
+
   /** Aggregated trade activity for one item material in a window. */
   record MarketItemRow(
       String material,

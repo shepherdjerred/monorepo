@@ -211,6 +211,13 @@ export default async function setup(project: TestProject) {
     warmCache: Bun.env["STORM_E2E_COLD"] !== "1",
     stormJar,
     ...(await gameplayFixtures(packageRoot, profile)),
+    ...(Bun.env["STORM_E2E_SEASONAL_CONFIG"] === undefined
+      ? {}
+      : {
+          seasonalConfig: await Bun.file(
+            Bun.env["STORM_E2E_SEASONAL_CONFIG"],
+          ).text(),
+        }),
     ...(resources === undefined ? {} : { resources }),
     ownedConfigDir,
     env: {

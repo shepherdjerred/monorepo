@@ -83,7 +83,10 @@ public final class TownService {
     state().addTown(town);
     return Result.ok(
         settling.persist(
-            town, settling.store().createTown(town), Settling.Busy.of(town, Set.of())));
+            town,
+            settling.store().createTown(town),
+            Settling.Busy.of(town, Set.of()),
+            () -> milestones.publish(new TownMilestones.Milestone.CampFounded(founder))));
   }
 
   /** Turns {@code player}'s camp into a town named {@code name} at Governor {@code level}. */
@@ -104,6 +107,7 @@ public final class TownService {
                   state().replaceTown(town);
                   settling.events().landChanged(town.id());
                   milestones.publish(new TownMilestones.Milestone.Founded(town.name(), player));
+                  milestones.publish(new TownMilestones.Milestone.Chartered(player));
                 }));
   }
 
@@ -193,6 +197,10 @@ public final class TownService {
       return;
     }
     milestones.publish(new TownMilestones.Milestone.Joined(town, player));
+  }
+
+  public void invitationAccepted(UUID inviter) {
+    milestones.publish(new TownMilestones.Milestone.InvitationAccepted(inviter));
   }
 
   /** Founds a town owned by {@code founder}, whose Governor level is {@code governorLevel}. */

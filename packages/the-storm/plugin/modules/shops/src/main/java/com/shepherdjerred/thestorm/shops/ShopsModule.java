@@ -47,6 +47,9 @@ public final class ShopsModule implements StormModule {
         CatalogDirectory.load(context.dataDirectory().resolve("shops"), ShopsPaper::isItem);
     context.database().migrate(id(), ShopsModule.class.getClassLoader());
     var store = new JooqShopStore(context.database());
+    context
+        .services()
+        .provide(com.shepherdjerred.thestorm.shops.app.ShopSignals.class, store.signals());
     var registry = ShopRegistry.loading();
     context
         .services()

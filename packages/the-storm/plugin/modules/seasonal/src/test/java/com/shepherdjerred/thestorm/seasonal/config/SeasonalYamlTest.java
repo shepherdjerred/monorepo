@@ -27,6 +27,9 @@ final class SeasonalYamlTest {
           theme: halloween
           firstDay: 10-25
           lastDay: 10-31
+          completionHunt: ""
+          completionGoal: ""
+          completionContribution: 0
           copy:
             tagline: t
             motd: m

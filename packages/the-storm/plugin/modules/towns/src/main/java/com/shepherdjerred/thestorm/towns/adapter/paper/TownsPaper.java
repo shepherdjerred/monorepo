@@ -105,9 +105,10 @@ public final class TownsPaper {
                   loaded.locks().applyCommittedHandover(lockIds, player, owner);
                 },
                 loaded.locks()::isSettling,
-                (town, player) -> {
+                (town, player, inviter) -> {
                   towns.memberJoined(town, player);
-                  sharedLocks.joined(town, player);
+                  inviter.ifPresent(towns::invitationAccepted);
+                  sharedLocks.joined(town, player, inviter);
                 }),
             config.camps().members());
     var treasury = new Treasury(towns, members, services.require(Wallets.class));
@@ -388,7 +389,7 @@ public final class TownsPaper {
    */
   private static MembershipService.Joins sharedLocksNotice(
       Server server, TownsState state, LockService locks) {
-    return (town, player) -> {
+    return (town, player, inviter) -> {
       var online = server.getPlayer(player);
       if (online == null) {
         return;

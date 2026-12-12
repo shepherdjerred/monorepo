@@ -63,6 +63,31 @@ final class JooqCreativeStatsReadTest {
   }
 
   @Test
+  void playerClaimExcludesRestoredStaffAndReleasedPlots() throws Exception {
+    await(
+        database.write(dsl -> {
+          dsl.execute(
+              "INSERT INTO creative_claims (plot_x, plot_z, owner, released, counts_toward_cap, name, description, staff_held) VALUES (1, 1, ?, 0, 0, '', '', 0)",
+              ALICE.toString());
+          dsl.execute(
+              "INSERT INTO creative_claims (plot_x, plot_z, owner, released, counts_toward_cap, name, description, staff_held) VALUES (2, 1, ?, 1, 1, '', '', 0)",
+              ALICE.toString());
+          dsl.execute(
+              "INSERT INTO creative_claims (plot_x, plot_z, owner, released, counts_toward_cap, name, description, staff_held) VALUES (3, 1, ?, 0, 1, '', '', 1)",
+              ALICE.toString());
+          return true;
+        }));
+    assertThat(await(stats.hasPlayerClaim(ALICE))).isFalse();
+    await(
+        database.write(dsl ->
+            dsl.execute(
+                "INSERT INTO creative_claims (plot_x, plot_z, owner, released, counts_toward_cap, name, description, staff_held) VALUES (4, 1, ?, 0, 1, '', '', 0)",
+                ALICE.toString())));
+    assertThat(await(stats.hasPlayerClaim(ALICE))).isTrue();
+    assertThat(await(stats.hasPlayerClaim(BOB))).isFalse();
+  }
+
+  @Test
   void allPlotsAndPlayerPlotsJoinRatingsTrustWorldCenterAndFilterInactiveRows() throws Exception {
     var harbor = new PlotId(1, 1);
     var tower = new PlotId(2, 1);

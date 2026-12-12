@@ -30,6 +30,11 @@ public final class MembershipService {
   private final PendingTransfers transfers;
   private final Hooks hooks;
   private final int campMembers;
+  private final java.util.Map<String, UUID> inviters = new java.util.HashMap<>();
+
+  private static String inviteKey(UUID town, UUID invitee) {
+    return town + ":" + invitee;
+  }
 
   /**
    * What membership needs from outside the town itself.
@@ -61,9 +66,9 @@ public final class MembershipService {
   @FunctionalInterface
   public interface Joins {
 
-    Joins NONE = (town, player) -> {};
+    Joins NONE = (town, player, inviter) -> {};
 
-    void joined(String town, UUID player);
+    void joined(String town, UUID player, java.util.Optional<UUID> inviter);
   }
 
   /** Told when a player has left a town, or been kicked from it, and that is saved. */
@@ -97,6 +102,7 @@ public final class MembershipService {
     return Membership.invite(inviter, invitee, state(), campMembers)
         .map(town -> {
           invitations.invite(town.id(), invitee.id(), now());
+          inviters.put(inviteKey(town.id(), invitee.id()), inviter);
           return town;
         });
   }
@@ -112,24 +118,30 @@ public final class MembershipService {
                 state(),
                 new Membership.JoinTerms(
                     invitations.isInvited(town.id(), player, now()), campMembers)))
-        .map(town ->
-            save(
-                town,
-                player,
-                () -> {
-                  invitations.forgetInvitee(player);
-                  hooks.joins().joined(town.name(), player);
-                }));
+        .map(town -> {
+          var inviter = java.util.Optional.ofNullable(inviters.get(inviteKey(town.id(), player)));
+          return save(
+              town,
+              player,
+              () -> {
+                invitations.forgetInvitee(player);
+                inviters.keySet().removeIf(key -> key.endsWith(":" + player));
+                hooks.joins().joined(town.name(), player, inviter);
+              });
+        });
   }
 
   /** {@code player} turns down the town named {@code townName}; returns that town. */
   public Result<Town, List<TownProblem>> deny(UUID player, String townName) {
     return named(townName)
         .flatMap(town -> notBusy(town, player))
-        .flatMap(town ->
-            invitations.withdraw(town.id(), player, now())
-                ? Result.ok(town)
-                : Result.err(List.of(new TownProblem.NotInvited(town.name()))));
+        .flatMap(town -> {
+          var withdrawn = invitations.withdraw(town.id(), player, now());
+          inviters.remove(inviteKey(town.id(), player));
+          return withdrawn
+              ? Result.ok(town)
+              : Result.err(List.of(new TownProblem.NotInvited(town.name())));
+        });
   }
 
   /** The towns whose invitations {@code player} may still accept. */
