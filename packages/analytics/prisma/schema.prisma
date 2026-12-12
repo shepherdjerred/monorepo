@@ -128,3 +128,46 @@ model PinterestDailyMetric {
   @@id([day, entityType, entityId])
   @@map("pinterest_daily_metrics")
 }
+
+// Source evidence is separate from the native metrics that scheduled syncs update.
+model PinterestHistorySnapshot {
+  id            String                @id @db.Uuid
+  source        String
+  startDay      DateTime              @map("start_day") @db.Date
+  endDay        DateTime              @map("end_day") @db.Date
+  columns       Json
+  columnTypes   Json                  @map("column_types")
+  rowCount      Int                   @map("row_count")
+  contentSha256 String                @map("content_sha256")
+  campaignColumns Json                @map("campaign_columns")
+  campaignColumnTypes Json            @map("campaign_column_types")
+  campaignCount Int                   @map("campaign_count")
+  campaignSha256 String               @map("campaign_sha256")
+  capturedAt    DateTime              @default(now()) @map("captured_at") @db.Timestamptz(6)
+  rows          PinterestHistoryRow[]
+  campaigns     PinterestHistoryCampaign[]
+
+  @@unique([source, startDay, endDay, contentSha256, campaignSha256], map: "pinterest_history_snapshot_identity")
+  @@map("pinterest_history_snapshots")
+}
+
+model PinterestHistoryCampaign {
+  snapshotId String                   @map("snapshot_id") @db.Uuid
+  campaignId String                   @map("campaign_id")
+  values     Json
+  snapshot   PinterestHistorySnapshot @relation(fields: [snapshotId], references: [id], onDelete: Restrict)
+
+  @@id([snapshotId, campaignId])
+  @@map("pinterest_history_campaigns")
+}
+
+model PinterestHistoryRow {
+  snapshotId String                   @map("snapshot_id") @db.Uuid
+  day        DateTime                 @db.Date
+  campaignId String                   @map("campaign_id")
+  values     Json
+  snapshot   PinterestHistorySnapshot @relation(fields: [snapshotId], references: [id], onDelete: Restrict)
+
+  @@id([snapshotId, day, campaignId])
+  @@map("pinterest_history_rows")
+}

@@ -79,3 +79,30 @@ DATABASE_URL=... POSTHOG_API_KEY=... bun --cwd packages/analytics run import:pos
 ```
 
 Omit `--dry-run` to write directly into PostgreSQL.
+
+### Preserve Pinterest warehouse history
+
+The historical source archive is separate from the native Pinterest reporting
+tables. It records nullable source values using HogQL's textual conversion,
+alongside source column names and `toTypeName` results, counts and digests.
+It captures both campaign-day rows for the requested half-open date window and
+the campaign dimensions observed at capture time. Text conversion and source
+types preserve nulls and source representations; they are not a byte-for-byte
+raw export. This archive does not project values into dashboard metrics or
+replace the native sync.
+
+```bash
+toolkit run --env POSTHOG_CLI_API_KEY -- bun run --cwd packages/analytics archive:pinterest-history \
+  --start 2026-05-01 --end 2026-12-12
+```
+
+The command defaults to two read-only observations of each source dataset.
+Matching counts, schema types and digests detect changes between observations;
+PostHog does not provide a transactional snapshot here, and the observations
+of the two datasets are not simultaneous. They do not prove that no changes or
+late arrivals occurred. After deploying the schema and independently
+checking the source window, provide `DATABASE_URL` through the existing
+credential path and pass `--apply` to insert the manifest and rows atomically.
+The command verifies stored rows before committing; repeating the same archive
+does not rewrite it. Do not destroy the source until its completeness and the
+stored archive have been independently verified.

@@ -8,6 +8,7 @@
         "src/shared",
         "src/domain",
         "src/infrastructure/memory/in-memory-repository.test.ts",
+        "src/infrastructure/pinterest-history-source.test.ts",
         "src/server",
         "src/client",
         "src/architecture-boundaries.test.ts",
@@ -23,6 +24,7 @@
       "tier": "extended",
       "args": [
         "src/infrastructure/postgres.integration.test.ts",
+        "src/infrastructure/pinterest-history-store.integration.test.ts",
         "--testTimeout",
         "60000",
         "--hookTimeout",
