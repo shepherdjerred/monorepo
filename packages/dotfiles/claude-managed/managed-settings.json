@@ -69,7 +69,11 @@
     "PAGER": "cat",
     "GIT_PAGER": "cat",
     "GIT_CONFIG_GLOBAL": "/Users/jerred/.config/agent/gitconfig",
-    "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"
+    "DO_NOT_TRACK": "1",
+    "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+    "DISABLE_TELEMETRY": "1",
+    "DISABLE_ERROR_REPORTING": "1",
+    "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1"
   },
   "enabledPlugins": {
     "gopls-lsp@claude-plugins-official": true,

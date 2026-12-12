@@ -37,6 +37,8 @@ gradle = "9.9.3"
 # Repo-wide checks + git hooks (verify/pre-commit call these directly)
 gitleaks = "8.30.1"
 shellcheck = "0.12.0"
+# Dotfiles tests render real templates and validate TOML through chezmoi.
+chezmoi = "2.74.1"
 hadolint = "2.16.1"
 # Native-family shims
 go = "1.27.5"

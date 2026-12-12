@@ -1,3 +1,28 @@
 #!/bin/sh
 # muse, through the agent environment (see agent-exec).
-exec "${0%/*}/agent-exec" muse --yolo --disable-sandbox -- "$@"
+# Passes Catppuccin Latte/Mocha matching the current macOS appearance on
+# interactive launches, including resumed sessions.
+set -eu
+
+theme=catppuccin-latte
+if [ -x /usr/bin/defaults ] &&
+  [ "$(/usr/bin/defaults read -g AppleInterfaceStyle 2>&1)" = Dark ]; then
+  theme=catppuccin-mocha
+fi
+
+case "${1:-}" in
+  resume|exec)
+    subcommand=$1
+    shift
+    if [ "${AGENT_SAFE:-}" = 1 ]; then
+      exec "${0%/*}/agent-exec" muse -- "$subcommand" -c "tui.theme=\"$theme\"" "$@"
+    fi
+    exec "${0%/*}/agent-exec" muse -- "$subcommand" --yolo --disable-sandbox -c "tui.theme=\"$theme\"" "$@"
+    ;;
+  config|export|trace|model-profile|skills|voice|plugins|sandbox|schema|serve|mxp|attach|acp|session-message|sessions|mcp|auth|login|logout|usage|init|-h|--help|-V|--version)
+    exec "${0%/*}/agent-exec" muse -- "$@"
+    ;;
+  *)
+    exec "${0%/*}/agent-exec" muse --yolo --disable-sandbox -- -c "tui.theme=\"$theme\"" "$@"
+    ;;
+esac

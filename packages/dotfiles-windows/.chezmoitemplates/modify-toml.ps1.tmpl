@@ -1,0 +1,258 @@
+$ErrorActionPreference = 'Stop'
+[Console]::InputEncoding = [Text.UTF8Encoding]::new($false)
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+
+function Read-Toml {
+    param([AllowEmptyString()][string]$Text)
+    $previous = [Environment]::GetEnvironmentVariable('AGENT_PREFS_TOML_CHECK', 'Process')
+    try {
+        [Environment]::SetEnvironmentVariable('AGENT_PREFS_TOML_CHECK', $Text, 'Process')
+        $json = & chezmoi execute-template '{{ `{{` }} env "AGENT_PREFS_TOML_CHECK" | fromToml | toJson {{ `}}` }}' 2>$null
+        if ($LASTEXITCODE -ne 0) { throw 'modify-toml: invalid TOML' }
+        return ,([System.Text.Json.Nodes.JsonNode]::Parse(($json -join "`n")))
+    } finally {
+        [Environment]::SetEnvironmentVariable('AGENT_PREFS_TOML_CHECK', $previous, 'Process')
+    }
+}
+
+$topLevelJson = '{{ .topLevel | toJson | replace "'" "''" }}'
+$sectionsJson = '{{ .sections | toJson | replace "'" "''" }}'
+$removeJson = '{{ .remove | toJson | replace "'" "''" }}'
+
+$topLevel = [System.Text.Json.Nodes.JsonNode]::Parse($topLevelJson).AsObject()
+$sections = [System.Text.Json.Nodes.JsonNode]::Parse($sectionsJson).AsObject()
+$removeList = [System.Text.Json.Nodes.JsonNode]::Parse($removeJson).AsArray()
+
+$anyHeaderPattern = '^\s*\[.+\]\s*(#.*)?$'
+
+function Get-ActiveLines {
+    param([AllowEmptyCollection()][AllowEmptyString()][System.Collections.Generic.List[string]]$Lines)
+    $active = [System.Collections.Generic.List[bool]]::new()
+    $delimiter = $null
+    foreach ($line in $Lines) {
+        $active.Add($null -eq $delimiter)
+        $i = 0
+        $quote = $null
+        while ($i -lt $line.Length) {
+            if ($null -ne $delimiter) {
+                $end = $line.IndexOf($delimiter, $i, [StringComparison]::Ordinal)
+                if ($end -lt 0) { break }
+                if ($delimiter -eq '"""' -and $end -gt 0 -and $line[$end - 1] -eq '\') {
+                    $i = $end + 3
+                    continue
+                }
+                $delimiter = $null
+                $i = $end + 3
+            } elseif ($null -ne $quote) {
+                if ($quote -eq '"' -and $line[$i] -eq '\') { $i += 2 }
+                elseif ($line[$i] -eq $quote) { $quote = $null; $i++ }
+                else { $i++ }
+            } elseif ($line[$i] -eq '#') {
+                break
+            } elseif ($i + 3 -le $line.Length -and ($line.Substring($i, 3) -eq '"""' -or $line.Substring($i, 3) -eq "'''")) {
+                $delimiter = $line.Substring($i, 3)
+                $i += 3
+            } elseif ($line[$i] -eq '"' -or $line[$i] -eq "'") {
+                $quote = $line[$i]
+                $i++
+            } else { $i++ }
+        }
+    }
+    return ,$active
+}
+
+function Strip-TomlInlineComment {
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$ValueStr)
+    $inSingle = $false
+    $inDouble = $false
+    $escaped = $false
+    for ($i = 0; $i -lt $ValueStr.Length; $i++) {
+        $ch = $ValueStr[$i]
+        if ($escaped) {
+            $escaped = $false
+            continue
+        }
+        if ($inDouble) {
+            if ($ch -eq '\') { $escaped = $true }
+            elseif ($ch -eq '"') { $inDouble = $false }
+        } elseif ($inSingle) {
+            if ($ch -eq "'") { $inSingle = $false }
+        } else {
+            if ($ch -eq '"') { $inDouble = $true }
+            elseif ($ch -eq "'") { $inSingle = $true }
+            elseif ($ch -eq '#') { return $ValueStr.Substring(0, $i).Trim() }
+        }
+    }
+    return $ValueStr.Trim()
+}
+
+function Find-TomlSectionBounds {
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][AllowEmptyString()][System.Collections.Generic.List[string]]$Lines,
+        [Parameter(Mandatory)][AllowEmptyString()][string]$Section
+    )
+    $active = Get-ActiveLines -Lines $Lines
+    if ($Section -eq '') {
+        $end = $Lines.Count
+        for ($i = 0; $i -lt $Lines.Count; $i++) {
+            if ($active[$i] -and $Lines[$i] -match $anyHeaderPattern) {
+                $end = $i
+                break
+            }
+        }
+        return @{ Start = 0; End = $end; Exists = $true }
+    }
+
+    $headerPattern = '^\s*\[' + [regex]::Escape($Section) + '\]\s*(#.*)?$'
+    $start = -1
+    $end = $Lines.Count
+    for ($i = 0; $i -lt $Lines.Count; $i++) {
+        if ($start -eq -1) {
+            if ($active[$i] -and $Lines[$i] -match $headerPattern) {
+                $start = $i
+            }
+        } elseif ($active[$i] -and $Lines[$i] -match $anyHeaderPattern) {
+            $end = $i
+            break
+        }
+    }
+    if ($start -eq -1) {
+        return @{ Start = -1; End = $Lines.Count; Exists = $false }
+    }
+    return @{ Start = ($start + 1); End = $end; Exists = $true }
+}
+
+function Set-TomlKey {
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][AllowEmptyString()][System.Collections.Generic.List[string]]$Lines,
+        [Parameter(Mandatory)][AllowEmptyString()][string]$Section,
+        [Parameter(Mandatory)][string]$Key,
+        [Parameter(Mandatory)][string]$Value
+    )
+    $bounds = Find-TomlSectionBounds -Lines $Lines -Section $Section
+    $assignment = "$Key = $Value"
+
+    if (-not $bounds.Exists) {
+        if ($Lines.Count -gt 0 -and $Lines[$Lines.Count - 1].Trim() -ne '') {
+            $Lines.Add('')
+        }
+        $Lines.Add("[$Section]")
+        $Lines.Add($assignment)
+        return $true
+    }
+
+    $keyPattern = '^(\s*)' + [regex]::Escape($Key) + '\s*=(.*)$'
+    $active = Get-ActiveLines -Lines $Lines
+    for ($i = $bounds.Start; $i -lt $bounds.End; $i++) {
+        if ($active[$i] -and $Lines[$i] -match $keyPattern) {
+            $currentVal = Strip-TomlInlineComment -ValueStr $Matches[2]
+            if ($currentVal -eq $Value) {
+                return $false
+            }
+            $Lines[$i] = "$($Matches[1])$assignment"
+            return $true
+        }
+    }
+
+    $insertAt = $bounds.End
+    while ($insertAt -gt $bounds.Start -and $Lines[$insertAt - 1].Trim() -eq '') {
+        $insertAt--
+    }
+    if ($Section -eq '' -and $insertAt -eq 0 -and $Lines.Count -gt 0 -and $Lines[0] -match $anyHeaderPattern) {
+        $Lines.Insert(0, '')
+        $Lines.Insert(0, $assignment)
+        return $true
+    }
+    $Lines.Insert($insertAt, $assignment)
+    return $true
+}
+
+function Remove-TomlKey {
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][AllowEmptyString()][System.Collections.Generic.List[string]]$Lines,
+        [Parameter(Mandatory)][AllowEmptyString()][string]$Section,
+        [Parameter(Mandatory)][string]$Key
+    )
+    $bounds = Find-TomlSectionBounds -Lines $Lines -Section $Section
+    if (-not $bounds.Exists) { return $false }
+    $keyPattern = '^\s*' + [regex]::Escape($Key) + '\s*='
+    $changed = $false
+    $active = Get-ActiveLines -Lines $Lines
+    for ($i = $bounds.End - 1; $i -ge $bounds.Start; $i--) {
+        if ($active[$i] -and $Lines[$i] -match $keyPattern) {
+            $Lines.RemoveAt($i)
+            $changed = $true
+        }
+    }
+    return $changed
+}
+
+$raw = [Console]::In.ReadToEnd()
+$before = Read-Toml -Text $raw
+$newline = if ($raw.Contains("`r`n")) { "`r`n" } else { "`n" }
+$lines = [System.Collections.Generic.List[string]]::new()
+if ($raw.Length -gt 0) {
+    $split = $raw -split "\r?\n"
+    $count = if ($raw -match "\r?\n$") { $split.Length - 1 } else { $split.Length }
+    for ($i = 0; $i -lt $count; $i++) { $lines.Add($split[$i]) }
+}
+
+$changed = $false
+foreach ($entry in $removeList) {
+    $obj = $entry.AsObject()
+    if (Remove-TomlKey -Lines $lines -Section ($obj['section'].GetValue[string]()) -Key ($obj['key'].GetValue[string]())) {
+        $changed = $true
+    }
+}
+foreach ($prop in $topLevel.GetEnumerator()) {
+    if (Set-TomlKey -Lines $lines -Section '' -Key $prop.Key -Value ($prop.Value.GetValue[string]())) {
+        $changed = $true
+    }
+}
+foreach ($secProp in $sections.GetEnumerator()) {
+    $secName = $secProp.Key
+    $secObj = $secProp.Value.AsObject()
+    foreach ($kv in $secObj.GetEnumerator()) {
+        if (Set-TomlKey -Lines $lines -Section $secName -Key $kv.Key -Value ($kv.Value.GetValue[string]())) {
+            $changed = $true
+        }
+    }
+}
+
+if (-not $changed -and $raw.Length -gt 0) {
+    [Console]::Out.Write($raw)
+    exit 0
+}
+
+if ($lines.Count -eq 0) {
+    [Console]::Out.Write('')
+} else {
+    $result = ($lines -join $newline) + $newline
+    $after = Read-Toml -Text $result
+    foreach ($entry in $removeList) {
+        $item = $entry.AsObject()
+        $section = $item['section'].GetValue[string]()
+        $node = $before
+        if ($section -ne '') { $node = $before.get_Item($section) }
+        if ($null -ne $node) { [void]$node.Remove($item['key'].GetValue[string]()) }
+    }
+    foreach ($prop in $topLevel.GetEnumerator()) {
+        $parsed = Read-Toml -Text ("value = " + $prop.Value.GetValue[string]())
+        $before.set_Item($prop.Key, $parsed['value'].DeepClone())
+    }
+    foreach ($secProp in $sections.GetEnumerator()) {
+        $node = $before.get_Item($secProp.Key)
+        if ($null -eq $node) {
+            $before.set_Item($secProp.Key, [System.Text.Json.Nodes.JsonObject]::new())
+            $node = $before.get_Item($secProp.Key)
+        }
+        foreach ($kv in $secProp.Value.AsObject().GetEnumerator()) {
+            $parsed = Read-Toml -Text ("value = " + $kv.Value.GetValue[string]())
+            $node.set_Item($kv.Key, $parsed['value'].DeepClone())
+        }
+    }
+    if (-not [System.Text.Json.Nodes.JsonNode]::DeepEquals($before, $after)) {
+        throw 'modify-toml: refusing to alter unmanaged TOML values'
+    }
+    [Console]::Out.Write($result)
+}

@@ -4,9 +4,8 @@
 #
 # - Agents always use their subscription login: direct provider API keys are
 #   removed, as are the homelab service tokens interactive shells may export.
-# - Agents always run with approvals and sandboxing bypassed via each
-#   wrapper's default flags. AGENT_SAFE=1 skips the default flags for one run;
-#   the environment is still scrubbed.
+# - Wrappers normally pass bypass flags. AGENT_SAFE=1 skips those and overrides
+#   persistent bypass defaults for the supported CLIs for one run.
 # - Agents use a curated plain-output gitconfig (~/.config/agent/gitconfig)
 #   while sharing the normal ~/.config/gh GitHub login, export AGENT_CLI,
 #   AI_AGENT, and a fresh lowercase UUID in AGENT_LAUNCH_ID, keep Astro 7
@@ -79,12 +78,21 @@ fi
 
 EDITOR=true VISUAL=true GIT_EDITOR=true PAGER=cat GIT_PAGER=cat
 ASTRO_DEV_BACKGROUND=0 ASTRO_PREVIEW_BACKGROUND=0
-CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 GROK_MEMORY=0
+DO_NOT_TRACK=1
+CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
+DISABLE_TELEMETRY=1 DISABLE_ERROR_REPORTING=1 CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1
+GROK_MEMORY=0 GROK_TELEMETRY_ENABLED=0 GROK_FEEDBACK_ENABLED=0
+GROK_TELEMETRY_MIXPANEL_ENABLED=0 GROK_TELEMETRY_TRACE_UPLOAD=0
+KIMI_DISABLE_TELEMETRY=1
 GIT_CONFIG_GLOBAL="$HOME/.config/agent/gitconfig"
 AGENT_CLI=$name
 AI_AGENT=$name
 export EDITOR VISUAL GIT_EDITOR PAGER GIT_PAGER ASTRO_DEV_BACKGROUND ASTRO_PREVIEW_BACKGROUND \
-  CLAUDE_CODE_DISABLE_AUTO_MEMORY GROK_MEMORY \
+  DO_NOT_TRACK CLAUDE_CODE_DISABLE_AUTO_MEMORY \
+  DISABLE_TELEMETRY DISABLE_ERROR_REPORTING CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY \
+  GROK_MEMORY GROK_TELEMETRY_ENABLED GROK_FEEDBACK_ENABLED \
+  GROK_TELEMETRY_MIXPANEL_ENABLED GROK_TELEMETRY_TRACE_UPLOAD \
+  KIMI_DISABLE_TELEMETRY \
   GIT_CONFIG_GLOBAL AGENT_CLI AI_AGENT AGENT_LAUNCH_ID
 
 # Infer AGENT_EFFORT from explicit CLI flags when the caller did not set it.
@@ -234,6 +242,57 @@ if [ -n "${HC_TERMINAL_ID:-}" ] && [ -n "${OSC7577_TOKEN:-}" ] && command -v too
 fi
 
 if [ "${AGENT_SAFE:-}" = 1 ]; then
+  # Do not let a conflicting explicit argument silently undo the safe override.
+  # Explicit Claude/Grok plan and auto modes remain supported for Herdr.
+  expect_mode=0
+  has_mode=0
+  for arg in "$@"; do
+    if [ "$expect_mode" = 1 ]; then
+      case "$arg" in
+        default|manual|plan|auto|dontAsk|acceptEdits) ;;
+        *) echo "agent-exec: unsafe permission mode for AGENT_SAFE: $arg" >&2; exit 2 ;;
+      esac
+      expect_mode=0
+      continue
+    fi
+    case "$arg" in
+      --dangerously-*|--always-approve|--always-approve=*|--yolo|--yolo=*|--force|--force=*)
+        echo "agent-exec: $arg conflicts with AGENT_SAFE" >&2; exit 2 ;;
+      --permission-mode)
+        has_mode=1; expect_mode=1 ;;
+      --permission-mode=*)
+        has_mode=1
+        case "${arg#*=}" in
+          default|manual|plan|auto|dontAsk|acceptEdits) ;;
+          *) echo "agent-exec: unsafe permission mode for AGENT_SAFE" >&2; exit 2 ;;
+        esac ;;
+    esac
+    case "$name:$arg" in
+      agy:--settings|agy:--settings=*|agy:--sandbox=*)
+        echo "agent-exec: $arg conflicts with AGENT_SAFE's session settings" >&2; exit 2 ;;
+      codex:-a|codex:--ask-for-approval|codex:--ask-for-approval=*|codex:-s|codex:--sandbox|codex:--sandbox=*|codex:*approval_policy*|codex:*sandbox_mode*)
+        echo "agent-exec: $arg conflicts with AGENT_SAFE's Codex settings" >&2; exit 2 ;;
+    esac
+  done
+  if [ "$expect_mode" = 1 ]; then
+    echo "agent-exec: missing permission mode" >&2
+    exit 2
+  fi
+  case "$name" in
+    agy)
+      exec "$real" --settings '{"toolPermission":"request-review","enableTerminalSandbox":true,"allowNonWorkspaceAccess":false}' "$@" ;;
+    claude|grok)
+      if [ "$has_mode" = 0 ]; then
+        exec "$real" --permission-mode default "$@"
+      fi
+      exec "$real" "$@" ;;
+    codex)
+      exec "$real" --ask-for-approval on-request --sandbox read-only "$@" ;;
+    cursor-agent|agent)
+      echo "agent-exec: AGENT_SAFE cannot override $name's persistent bypass settings; refusing launch" >&2
+      exit 2
+      ;;
+  esac
   exec "$real" "$@"
 fi
 # Default flags are fixed words chosen by the wrappers (no spaces or globs), so

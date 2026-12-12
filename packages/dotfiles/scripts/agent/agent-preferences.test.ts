@@ -1,0 +1,243 @@
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { z } from "zod";
+
+// Exercise the actual modify script implementation with representative policy
+// data. Windows runs the PowerShell implementation; Unix runs the Python one.
+const windows = process.platform === "win32";
+const source = path.resolve(
+  import.meta.dir,
+  windows ? "../../../dotfiles-windows" : "../..",
+);
+let directory = "";
+
+beforeAll(async () => {
+  directory = await mkdtemp(path.join(tmpdir(), "agent-preferences-test-"));
+});
+
+afterAll(async () => {
+  await rm(directory, { recursive: true, force: true });
+});
+
+async function runModify(
+  kind: "json" | "toml",
+  values: Record<string, unknown>,
+  input: string,
+) {
+  const extension = windows ? "ps1" : "py";
+  const template = await Bun.file(
+    path.join(source, `.chezmoitemplates/modify-${kind}.${extension}.tmpl`),
+  ).text();
+  const rendered = Bun.spawnSync(
+    ["chezmoi", "execute-template", "--override-data", JSON.stringify(values)],
+    {
+      stdin: new TextEncoder().encode(template),
+      stdout: "pipe",
+      stderr: "pipe",
+    },
+  );
+  expect(rendered.exitCode, new TextDecoder().decode(rendered.stderr)).toBe(0);
+  const script = new TextDecoder().decode(rendered.stdout);
+  const scriptPath = path.join(directory, `modify-${kind}.${extension}`);
+  await Bun.write(scriptPath, script);
+  const command = windows
+    ? ["pwsh", "-NoProfile", "-File", scriptPath]
+    : ["python3", scriptPath];
+  const result = Bun.spawnSync(command, {
+    stdin: new TextEncoder().encode(input),
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  return {
+    status: result.exitCode,
+    output: new TextDecoder().decode(result.stdout),
+    error: new TextDecoder().decode(result.stderr),
+  };
+}
+
+describe("agent preference modify scripts", () => {
+  const jsonPolicy = {
+    set: {
+      editorMode: "vim",
+      permissions: { defaultMode: "bypassPermissions" },
+    },
+    remove: ["remoteControlAtStartup"],
+  };
+  const tomlPolicy = {
+    topLevel: { telemetry: "false" },
+    sections: { ui: { theme: '"auto"' }, keys: { vim: '"all"' } },
+    remove: [{ section: "ui", key: "vim_mode" }],
+  };
+
+  test("JSON merges managed settings, removes obsolete keys and preserves runtime state", async () => {
+    const input =
+      '{"remoteControlAtStartup":true,"model":"keep","permissions":{"extra":"keep","defaultMode":"ask"}}';
+    const first = await runModify("json", jsonPolicy, input);
+    expect(first.status, first.error).toBe(0);
+    expect(JSON.parse(first.output)).toEqual({
+      model: "keep",
+      editorMode: "vim",
+      permissions: { extra: "keep", defaultMode: "bypassPermissions" },
+    });
+    const second = await runModify("json", jsonPolicy, first.output);
+    expect(second.status, second.error).toBe(0);
+    expect(second.output).toBe(first.output);
+  });
+
+  test("JSON preserves an already satisfied file exactly and rejects invalid input", async () => {
+    const satisfied =
+      '{ "editorMode": "vim", "permissions": { "defaultMode": "bypassPermissions", "runtime": 1 } }';
+    const same = await runModify("json", jsonPolicy, satisfied);
+    expect(same.status, same.error).toBe(0);
+    expect(same.output).toBe(satisfied);
+    const invalid = await runModify("json", jsonPolicy, "{broken");
+    const array = await runModify("json", jsonPolicy, "[]");
+    expect(invalid.status).not.toBe(0);
+    expect(array.status).not.toBe(0);
+    const fresh = await runModify("json", jsonPolicy, "");
+    expect(fresh.status, fresh.error).toBe(0);
+    expect(JSON.parse(fresh.output)).toEqual(jsonPolicy.set);
+  });
+
+  test.skipIf(!windows)(
+    "Windows JSON adds the managed session hook without removing other hooks",
+    async () => {
+      const managed = { matcher: "startup", hooks: [{ command: "managed" }] };
+      const other = { matcher: "resume", hooks: [{ command: "user" }] };
+      const policy = {
+        set: { hooks: { SessionStart: [managed] } },
+        remove: [],
+      };
+      const input = JSON.stringify({ hooks: { SessionStart: [other] } });
+      const first = await runModify("json", policy, input);
+      expect(first.status, first.error).toBe(0);
+      expect(JSON.parse(first.output)).toEqual({
+        hooks: { SessionStart: [other, managed] },
+      });
+      const second = await runModify("json", policy, first.output);
+      expect(second.status, second.error).toBe(0);
+      expect(second.output).toBe(first.output);
+      const fresh = await runModify("json", policy, "");
+      expect(fresh.status, fresh.error).toBe(0);
+      expect(JSON.parse(fresh.output)).toEqual(policy.set);
+    },
+  );
+
+  test("preserves CRLF input byte-for-byte when settings are already satisfied", async () => {
+    const json =
+      '{\r\n  "editorMode": "vim",\r\n  "permissions": {"defaultMode": "bypassPermissions"}\r\n}\r\n';
+    const toml =
+      'telemetry = false\r\n[ui]\r\ntheme = "auto"\r\n[keys]\r\nvim = "all"\r\n';
+    const jsonResult = await runModify("json", jsonPolicy, json);
+    expect(jsonResult.status, jsonResult.error).toBe(0);
+    expect(jsonResult.output).toBe(json);
+    const tomlResult = await runModify("toml", tomlPolicy, toml);
+    expect(tomlResult.status, tomlResult.error).toBe(0);
+    expect(tomlResult.output).toBe(toml);
+  });
+
+  test("TOML preserves unrelated state, removes old keys and is idempotent", async () => {
+    const input =
+      '# keep comment\nmodel = "keep"\n[ui]\nvim_mode = true\ntheme = "dark"\nextra = "keep"\n';
+    const first = await runModify("toml", tomlPolicy, input);
+    expect(first.status, first.error).toBe(0);
+    expect(Bun.TOML.parse(first.output)).toEqual({
+      model: "keep",
+      telemetry: false,
+      ui: { theme: "auto", extra: "keep" },
+      keys: { vim: "all" },
+    });
+    expect(first.output).toContain("# keep comment");
+    const second = await runModify("toml", tomlPolicy, first.output);
+    expect(second.status, second.error).toBe(0);
+    expect(second.output).toBe(first.output);
+    const fresh = await runModify("toml", tomlPolicy, "");
+    expect(fresh.status, fresh.error).toBe(0);
+    expect(Bun.TOML.parse(fresh.output)).toEqual({
+      telemetry: false,
+      ui: { theme: "auto" },
+      keys: { vim: "all" },
+    });
+  });
+
+  test("TOML rejects corruption instead of modifying an invalid config", async () => {
+    const result = await runModify("toml", tomlPolicy, "not valid toml\n");
+    expect(result.status).not.toBe(0);
+    expect(result.output).toBe("");
+  });
+
+  test("TOML does not treat lines in multiline strings as assignments", async () => {
+    const input = 'prompt = """\ntelemetry = true\n"""\n';
+    const result = await runModify("toml", tomlPolicy, input);
+    expect(result.status, result.error).toBe(0);
+    expect(Bun.TOML.parse(result.output)).toEqual({
+      prompt: "telemetry = true\n",
+      telemetry: false,
+      ui: { theme: "auto" },
+      keys: { vim: "all" },
+    });
+  });
+
+  test("replacing a managed multiline TOML value cannot change other values", async () => {
+    const input = 'telemetry = """\nmodel = false\n"""\nmodel = "keep"\n';
+    const result = await runModify("toml", tomlPolicy, input);
+    if (result.status !== 0) {
+      expect(result.output).toBe("");
+      return;
+    }
+    expect(Bun.TOML.parse(result.output)).toEqual({
+      model: "keep",
+      telemetry: false,
+      ui: { theme: "auto" },
+      keys: { vim: "all" },
+    });
+  });
+});
+
+test("static Codex settings match the shared preference policy", async () => {
+  const policy = z
+    .object({
+      codex: z.object({
+        toml: z.object({
+          topLevel: z.record(z.string(), z.string()),
+          sections: z.record(z.string(), z.record(z.string(), z.string())),
+        }),
+      }),
+    })
+    .parse(
+      await Bun.file(
+        path.join(import.meta.dir, "../../agent-policy/agent-preferences.json"),
+      ).json(),
+    );
+  const config = z
+    .record(z.string(), z.unknown())
+    .parse(
+      Bun.TOML.parse(
+        await Bun.file(
+          path.join(
+            import.meta.dir,
+            "../../private_dot_codex/private_config.toml",
+          ),
+        ).text(),
+      ),
+    );
+  for (const [key, literal] of Object.entries(policy.codex.toml.topLevel)) {
+    expect(config[key], key).toEqual(
+      z
+        .object({ value: z.unknown() })
+        .parse(Bun.TOML.parse(`value = ${literal}`)).value,
+    );
+  }
+  for (const [section, entries] of Object.entries(policy.codex.toml.sections)) {
+    const actual = z.record(z.string(), z.unknown()).parse(config[section]);
+    for (const [key, literal] of Object.entries(entries)) {
+      expect(actual[key], `${section}.${key}`).toEqual(
+        z
+          .object({ value: z.unknown() })
+          .parse(Bun.TOML.parse(`value = ${literal}`)).value,
+      );
+    }
+  }
+});

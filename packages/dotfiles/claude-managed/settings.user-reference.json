@@ -4,6 +4,8 @@
   },
   "alwaysThinkingEnabled": true,
   "autoMemoryEnabled": false,
+  "feedbackDrafts": "off",
+  "tui": "fullscreen",
   "effortLevel": "high",
   "skipDangerousModePermissionPrompt": true,
   "skipWorkflowUsageWarning": true,

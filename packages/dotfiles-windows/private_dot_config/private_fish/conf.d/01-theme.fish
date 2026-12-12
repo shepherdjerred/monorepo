@@ -54,6 +54,12 @@ __windows_theme_rewrite_line ~/.config/atuin/config.toml '^name = "catppuccin-(l
 __windows_theme_rewrite_line ~/.config/btop/btop.conf '^color_theme = "catppuccin_(latte|frappe|macchiato|mocha)"' "color_theme = \"catppuccin_$flavor\""
 functions -e __windows_theme_rewrite_line
 
+# Keep direct Muse launches aligned with the current Windows appearance.
+if test -f ~/.config/muse/settings.json
+    pwsh.exe -NoLogo -NoProfile -File (cygpath -w ~/.local/share/agent-bin/sync-muse-theme.ps1) "catppuccin-$flavor"
+    or return 1
+end
+
 set -l ov_dir ~/.config/ov
 if test -d $ov_dir
     # MSYS ln copies the target, and it rewrites /c arguments passed to cmd.

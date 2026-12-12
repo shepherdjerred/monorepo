@@ -5,8 +5,8 @@
 #
 # - Agents use their subscription login: direct provider API keys and the
 #   homelab service tokens are removed for the duration of the call.
-# - Agents run with approvals and sandboxing bypassed. AGENT_SAFE=1 drops the
-#   bypass flags for one run; the environment is still scrubbed.
+# - Wrappers normally pass bypass flags. AGENT_SAFE=1 replaces persistent
+#   bypass defaults with per-session overrides where the CLI supports them.
 # - Agents keep Astro 7 dev/preview servers in the foreground and never wait on
 #   an editor or pager.
 $env:ASTRO_DEV_BACKGROUND = "0"
@@ -21,6 +21,35 @@ $script:AgentScrubbed = @(
     'CF_API_TOKEN', 'CLOUDFLARE_API_TOKEN'
 )
 
+function Get-AgentSafeFlags {
+    param([string]$Name, [object[]]$Arguments)
+    $expectMode = $false
+    $hasMode = $false
+    foreach ($item in $Arguments) {
+        $arg = [string]$item
+        if ($expectMode) {
+            if ($arg -cnotin @('default', 'manual', 'plan', 'auto', 'dontAsk', 'acceptEdits')) { throw "Unsafe permission mode for AGENT_SAFE: $arg" }
+            $expectMode = $false
+            continue
+        }
+        if ($arg -clike '--dangerously-*' -or $arg -cin @('--always-approve', '--yolo', '--force') -or $arg -cmatch '^--(always-approve|yolo|force)=') { throw "$arg conflicts with AGENT_SAFE" }
+        if ($arg -ceq '--permission-mode') { $hasMode = $true; $expectMode = $true; continue }
+        if ($arg -clike '--permission-mode=*') {
+            $hasMode = $true
+            if ($arg.Substring('--permission-mode='.Length) -cnotin @('default', 'manual', 'plan', 'auto', 'dontAsk', 'acceptEdits')) { throw 'Unsafe permission mode for AGENT_SAFE' }
+        }
+        if ($Name -ceq 'agy' -and ($arg -ceq '--settings' -or $arg -clike '--settings=*' -or $arg -clike '--sandbox=*')) { throw "$arg conflicts with AGENT_SAFE session settings" }
+        if ($Name -ceq 'codex' -and ($arg -cin @('-a', '--ask-for-approval', '-s', '--sandbox') -or $arg -clike '--ask-for-approval=*' -or $arg -clike '--sandbox=*' -or $arg -cmatch 'approval_policy|sandbox_mode')) { throw "$arg conflicts with AGENT_SAFE Codex settings" }
+    }
+    if ($expectMode) { throw 'Missing permission mode' }
+    switch ($Name) {
+        'agy' { return @('--settings', '{"toolPermission":"request-review","enableTerminalSandbox":true,"allowNonWorkspaceAccess":false}') }
+        { $_ -in @('claude', 'grok') } { if (-not $hasMode) { return @('--permission-mode', 'default') } }
+        'codex' { return @('--ask-for-approval', 'on-request', '--sandbox', 'read-only') }
+        'cursor-agent' { throw 'AGENT_SAFE cannot override Cursor persistent bypass settings; refusing launch' }
+    }
+}
+
 function Invoke-AgentCli {
     param(
         [Parameter(Mandatory)][string]$Name,
@@ -28,6 +57,7 @@ function Invoke-AgentCli {
         [string[]]$Extra = @(),
         [object[]]$Arguments = @()
     )
+    $safeFlags = @(if ($env:AGENT_SAFE -eq '1') { Get-AgentSafeFlags -Name $Name -Arguments (@($Extra) + @($Arguments)) })
     $exe = (Get-Command $Name -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
     # Git for Windows ships the no-op; `true` itself is not on the Windows PATH.
     $gitRoot = Split-Path (Get-Command git -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
@@ -39,6 +69,10 @@ function Invoke-AgentCli {
         PAGER = 'cat'; GIT_PAGER = 'cat'
         ASTRO_DEV_BACKGROUND = '0'; ASTRO_PREVIEW_BACKGROUND = '0'
         CLAUDE_CODE_DISABLE_AUTO_MEMORY = '1'; GROK_MEMORY = '0'
+        DO_NOT_TRACK = '1'; DISABLE_TELEMETRY = '1'; DISABLE_ERROR_REPORTING = '1'
+        CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY = '1'; GROK_TELEMETRY_ENABLED = '0'
+        GROK_FEEDBACK_ENABLED = '0'; GROK_TELEMETRY_MIXPANEL_ENABLED = '0'
+        GROK_TELEMETRY_TRACE_UPLOAD = '0'; KIMI_DISABLE_TELEMETRY = '1'
     }
     $flags = @(if ($env:AGENT_SAFE -ne '1') { $Bypass })
     $saved = @{}
@@ -47,7 +81,7 @@ function Invoke-AgentCli {
         [Environment]::SetEnvironmentVariable($key, $set[$key], 'Process')
     }
     try {
-        & $exe @flags @Extra @Arguments
+        & $exe @flags @safeFlags @Extra @Arguments
     } finally {
         foreach ($key in $saved.Keys) {
             [Environment]::SetEnvironmentVariable($key, $saved[$key], 'Process')
@@ -81,9 +115,28 @@ foreach ($agent in $agentBypass.Keys) {
                 '-c', "tui.theme=`"$theme`"",
                 '-c', 'features.memories=false',
                 '-c', 'memories.generate_memories=false',
-                '-c', 'memories.use_memories=false'
+                '-c', 'memories.use_memories=false',
+                '-c', 'analytics.enabled=false',
+                '-c', 'feedback.enabled=false'
             )
             Invoke-AgentCli -Name codex -Bypass $bypass -Extra $extra -Arguments $args
+        }.GetNewClosure()
+    } elseif ($agent -eq 'muse') {
+        $body = {
+            $subcommands = @('config', 'export', 'trace', 'model-profile', 'skills', 'voice', 'plugins', 'sandbox', 'schema', 'serve', 'mxp', 'attach', 'acp', 'session-message', 'sessions', 'mcp', 'auth', 'login', 'logout', 'usage', 'init', '-h', '--help', '-V', '--version')
+            if ($args.Count -gt 0 -and $args[0] -cin $subcommands) {
+                Invoke-AgentCli -Name muse -Arguments $args
+            } else {
+                $light = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -ErrorAction Stop).AppsUseLightTheme
+                $theme = if ($light -eq 0) { 'catppuccin-mocha' } else { 'catppuccin-latte' }
+                if ($args.Count -gt 0 -and $args[0] -cin @('resume', 'exec')) {
+                    $sessionFlags = @(if ($env:AGENT_SAFE -ne '1') { $bypass })
+                    $sessionArgs = @($args[0]) + $sessionFlags + @('-c', "tui.theme=`"$theme`"") + @($args | Select-Object -Skip 1)
+                    Invoke-AgentCli -Name muse -Arguments $sessionArgs
+                } else {
+                    Invoke-AgentCli -Name muse -Bypass $bypass -Extra @('-c', "tui.theme=`"$theme`"") -Arguments $args
+                }
+            }
         }.GetNewClosure()
     } else {
         $body = { Invoke-AgentCli -Name $agent -Bypass $bypass -Arguments $args }.GetNewClosure()

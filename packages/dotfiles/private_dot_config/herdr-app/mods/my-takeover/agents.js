@@ -38,13 +38,14 @@ export const AGENTS = {
   },
   antigravity: {
     modes: [
-      { id: "plan", label: "Plan", args: ["--mode", "plan"] },
+      { id: "plan", label: "Plan", args: ["--mode", "plan"], safe: true },
       {
         id: "accept-edits",
         label: "Accept edits",
         args: ["--mode", "accept-edits"],
+        safe: true,
       },
-      { id: "auto", label: "Auto", args: ["--mode", "auto"] },
+      { id: "auto", label: "Auto", args: ["--mode", "auto"], safe: true },
     ],
     efforts: EFFORTS_5,
     model: (m) => ["--model", m],
@@ -52,8 +53,8 @@ export const AGENTS = {
   },
   cursor: {
     modes: [
-      { id: "plan", label: "Plan", args: ["--mode", "plan"] },
-      { id: "ask", label: "Ask", args: ["--mode", "ask"] },
+      { id: "plan", label: "Plan", args: ["--mode", "plan"], safe: true },
+      { id: "ask", label: "Ask", args: ["--mode", "ask"], safe: true },
     ],
     efforts: [],
     model: (m) => ["--model", m],
@@ -73,7 +74,7 @@ export const AGENTS = {
     effort: (e) => ["--effort", e],
   },
   kimi: {
-    modes: [{ id: "plan", label: "Plan", args: ["--plan"] }],
+    modes: [{ id: "plan", label: "Plan", args: ["--plan"], safe: true }],
     efforts: [],
     model: (m) => ["-m", m],
     effort: null,

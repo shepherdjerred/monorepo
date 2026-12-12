@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+import json
+import os
+import re
+import subprocess
+import sys
+
+TOP_LEVEL = json.loads({{ .topLevel | toJson | quote }})
+SECTIONS = json.loads({{ .sections | toJson | quote }})
+REMOVE = json.loads({{ .remove | toJson | quote }})
+
+ANY_HEADER_RE = re.compile(r"^\s*\[.+\]\s*(#.*)?$")
+
+
+def parse_toml(value):
+    # Chezmoi already runs this modifier and provides the TOML parser; unlike
+    # Python's tomllib, it is also available with macOS's older system Python.
+    env = os.environ.copy()
+    env["CHEZMOI_AGENT_TOML_INPUT"] = value
+    result = subprocess.run(
+        ["chezmoi", "execute-template", '{{ `{{` }} env "CHEZMOI_AGENT_TOML_INPUT" | fromToml | toJson {{ `}}` }}'],
+        env=env, capture_output=True, text=True, check=False,
+    )
+    if result.returncode != 0:
+        raise ValueError("invalid TOML")
+    return json.loads(result.stdout)
+
+
+def active_lines(lines):
+    """Mark lines outside multiline strings; their contents are not TOML syntax."""
+    active = []
+    delimiter = None
+    for line in lines:
+        active.append(delimiter is None)
+        index = 0
+        quote = None
+        while index < len(line):
+            if delimiter:
+                end = line.find(delimiter, index)
+                if end < 0:
+                    break
+                if delimiter == '"""' and end > 0 and line[end - 1] == "\\":
+                    index = end + 3
+                    continue
+                delimiter = None
+                index = end + 3
+            elif quote:
+                if quote == '"' and line[index] == "\\":
+                    index += 2
+                elif line[index] == quote:
+                    quote = None
+                    index += 1
+                else:
+                    index += 1
+            elif line[index] == "#":
+                break
+            elif line[index:index + 3] in ('"""', "'''"):
+                delimiter = line[index:index + 3]
+                index += 3
+            elif line[index] in ('"', "'"):
+                quote = line[index]
+                index += 1
+            else:
+                index += 1
+    return active
+
+
+def strip_inline_comment(value_str):
+    in_single = False
+    in_double = False
+    escaped = False
+    for idx, ch in enumerate(value_str):
+        if escaped:
+            escaped = False
+            continue
+        if in_double:
+            if ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_double = False
+        elif in_single:
+            if ch == "'":
+                in_single = False
+        else:
+            if ch == '"':
+                in_double = True
+            elif ch == "'":
+                in_single = True
+            elif ch == "#":
+                return value_str[:idx].strip()
+    return value_str.strip()
+
+
+def split_lines(text):
+    if text == "":
+        return [], "\n"
+    newline = "\r\n" if "\r\n" in text else "\n"
+    lines = re.split(r"\r?\n", text)
+    if re.search(r"\r?\n$", text):
+        lines = lines[:-1]
+    return lines, newline
+
+
+def find_section_bounds(lines, section):
+    active = active_lines(lines)
+    if section == "":
+        end = len(lines)
+        for idx, line in enumerate(lines):
+            if active[idx] and ANY_HEADER_RE.match(line):
+                end = idx
+                break
+        return 0, end, True
+
+    header_re = re.compile(
+        r"^\s*\[" + re.escape(section) + r"\]\s*(#.*)?$"
+    )
+    start = -1
+    end = len(lines)
+    for idx, line in enumerate(lines):
+        if start == -1:
+            if active[idx] and header_re.match(line):
+                start = idx
+        elif active[idx] and ANY_HEADER_RE.match(line):
+            end = idx
+            break
+    if start == -1:
+        return -1, len(lines), False
+    return start + 1, end, True
+
+
+def set_key(lines, section, key, value):
+    body_start, body_end, exists = find_section_bounds(lines, section)
+    key_re = re.compile(r"^(\s*)" + re.escape(key) + r"\s*=(.*)$")
+    assignment = f"{key} = {value}"
+
+    if not exists:
+        if lines and lines[-1].strip() != "":
+            lines.append("")
+        lines.append(f"[{section}]")
+        lines.append(assignment)
+        return True
+
+    active = active_lines(lines)
+    for idx in range(body_start, body_end):
+        if not active[idx]:
+            continue
+        match = key_re.match(lines[idx])
+        if match:
+            current_val = strip_inline_comment(match.group(2))
+            if current_val == value:
+                return False
+            lines[idx] = f"{match.group(1)}{assignment}"
+            return True
+
+    insert_at = body_end
+    while insert_at > body_start and lines[insert_at - 1].strip() == "":
+        insert_at -= 1
+    if section == "" and insert_at == 0 and lines and ANY_HEADER_RE.match(lines[0]):
+        lines.insert(0, "")
+        lines.insert(0, assignment)
+        return True
+    lines.insert(insert_at, assignment)
+    return True
+
+
+def remove_key(lines, section, key):
+    body_start, body_end, exists = find_section_bounds(lines, section)
+    if not exists:
+        return False
+    key_re = re.compile(r"^\s*" + re.escape(key) + r"\s*=")
+    changed = False
+    active = active_lines(lines)
+    for idx in range(body_end - 1, body_start - 1, -1):
+        if active[idx] and key_re.match(lines[idx]):
+            del lines[idx]
+            changed = True
+    return changed
+
+
+raw = sys.stdin.buffer.read().decode("utf-8")
+try:
+    before = parse_toml(raw)
+except ValueError as exc:
+    sys.exit(f"modify-toml: invalid input: {exc}")
+lines, newline = split_lines(raw)
+changed = False
+
+for entry in REMOVE:
+    if remove_key(lines, entry["section"], entry["key"]):
+        changed = True
+
+for key, value in TOP_LEVEL.items():
+    if set_key(lines, "", key, value):
+        changed = True
+
+for section, entries in SECTIONS.items():
+    for key, value in entries.items():
+        if set_key(lines, section, key, value):
+            changed = True
+
+if not changed and raw != "":
+    sys.stdout.buffer.write(raw.encode("utf-8"))
+    sys.exit(0)
+
+output = "" if not lines else newline.join(lines) + newline
+try:
+    after = parse_toml(output)
+    for entry in REMOVE:
+        node = before if entry["section"] == "" else before.get(entry["section"], {})
+        node.pop(entry["key"], None)
+    for key, value in TOP_LEVEL.items():
+        before[key] = parse_toml(f"value = {value}")["value"]
+    for section, entries in SECTIONS.items():
+        node = before.setdefault(section, {})
+        for key, value in entries.items():
+            node[key] = parse_toml(f"value = {value}")["value"]
+    if before != after:
+        sys.exit("modify-toml: refusing to alter unmanaged TOML values")
+except (ValueError, AttributeError, TypeError) as exc:
+    sys.exit(f"modify-toml: invalid result: {exc}")
+sys.stdout.buffer.write(output.encode("utf-8"))

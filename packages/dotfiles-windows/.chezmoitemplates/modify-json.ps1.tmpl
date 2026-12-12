@@ -1,0 +1,140 @@
+$ErrorActionPreference = 'Stop'
+[Console]::InputEncoding = [Text.UTF8Encoding]::new($false)
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+
+$desiredJson = '{{ .set | toJson | replace "'" "''" }}'
+$removeJson = '{{ .remove | toJson | replace "'" "''" }}'
+
+$desired = [System.Text.Json.Nodes.JsonNode]::Parse($desiredJson).AsObject()
+$removePaths = @([System.Text.Json.Nodes.JsonNode]::Parse($removeJson).AsArray() | ForEach-Object { $_.GetValue[string]() })
+
+function Test-JsonSatisfied {
+    param(
+        [Parameter(Mandatory)][System.Text.Json.Nodes.JsonObject]$Current,
+        [Parameter(Mandatory)][System.Text.Json.Nodes.JsonObject]$Desired
+    )
+    foreach ($prop in $Desired.GetEnumerator()) {
+        $key = $prop.Key
+        $desVal = $prop.Value
+        if (-not $Current.ContainsKey($key)) { return $false }
+        $curVal = $Current[$key]
+        if ($desVal -is [System.Text.Json.Nodes.JsonObject]) {
+            if ($curVal -isnot [System.Text.Json.Nodes.JsonObject]) { return $false }
+            if (-not (Test-JsonSatisfied -Current $curVal -Desired $desVal)) { return $false }
+        } elseif ($desVal -is [System.Text.Json.Nodes.JsonArray]) {
+            if ($curVal -isnot [System.Text.Json.Nodes.JsonArray]) { return $false }
+            foreach ($item in $desVal) {
+                $found = $false
+                foreach ($existing in $curVal) {
+                    if ([System.Text.Json.Nodes.JsonNode]::DeepEquals($existing, $item)) { $found = $true; break }
+                }
+                if (-not $found) { return $false }
+            }
+        } else {
+            if (-not [System.Text.Json.Nodes.JsonNode]::DeepEquals($curVal, $desVal)) { return $false }
+        }
+    }
+    return $true
+}
+
+function Test-HasRemovedKey {
+    param(
+        [Parameter(Mandatory)][System.Text.Json.Nodes.JsonObject]$Current,
+        [string[]]$Paths
+    )
+    foreach ($keyPath in $Paths) {
+        if ([string]::IsNullOrEmpty($keyPath)) { continue }
+        $node = $Current
+        $found = $true
+        foreach ($part in ($keyPath -split '\.')) {
+            if ($node -is [System.Text.Json.Nodes.JsonObject] -and $node.ContainsKey($part)) {
+                $node = $node[$part]
+            } else {
+                $found = $false
+                break
+            }
+        }
+        if ($found) { return $true }
+    }
+    return $false
+}
+
+function Merge-JsonObject {
+    param(
+        [Parameter(Mandatory)][System.Text.Json.Nodes.JsonObject]$Current,
+        [Parameter(Mandatory)][System.Text.Json.Nodes.JsonObject]$Desired
+    )
+    foreach ($prop in $Desired.GetEnumerator()) {
+        $key = $prop.Key
+        $desVal = $prop.Value
+        if ($desVal -is [System.Text.Json.Nodes.JsonObject] -and $Current.ContainsKey($key) -and $Current[$key] -is [System.Text.Json.Nodes.JsonObject]) {
+            Merge-JsonObject -Current $Current[$key] -Desired $desVal
+        } elseif ($desVal -is [System.Text.Json.Nodes.JsonArray] -and $Current.ContainsKey($key) -and $Current[$key] -is [System.Text.Json.Nodes.JsonArray]) {
+            $array = $Current.get_Item($key)
+            foreach ($item in $desVal) {
+                $found = $false
+                foreach ($existing in $array) {
+                    if ([System.Text.Json.Nodes.JsonNode]::DeepEquals($existing, $item)) { $found = $true; break }
+                }
+                if (-not $found) { $array.Add($item.DeepClone()) }
+            }
+        } else {
+            [System.Text.Json.Nodes.JsonNode]$value = $null
+            if ($null -ne $desVal) { $value = $desVal.DeepClone() }
+            $Current.set_Item($key, $value)
+        }
+    }
+}
+
+function Remove-JsonKeyPath {
+    param(
+        [Parameter(Mandatory)][System.Text.Json.Nodes.JsonObject]$Current,
+        [Parameter(Mandatory)][string]$KeyPath
+    )
+    $parts = $KeyPath -split '\.'
+    $node = $Current
+    for ($i = 0; $i -lt $parts.Length - 1; $i++) {
+        if ($node -isnot [System.Text.Json.Nodes.JsonObject] -or -not $node.ContainsKey($parts[$i])) {
+            return
+        }
+        $node = $node[$parts[$i]]
+    }
+    if ($node -is [System.Text.Json.Nodes.JsonObject]) {
+        [void]$node.Remove($parts[$parts.Length - 1])
+    }
+}
+
+$raw = [Console]::In.ReadToEnd()
+if ([string]::IsNullOrWhiteSpace($raw)) {
+    $data = [System.Text.Json.Nodes.JsonObject]::new()
+} else {
+    try {
+        $parsed = [System.Text.Json.Nodes.JsonNode]::Parse($raw.TrimStart([char]0xfeff))
+    } catch {
+        [Console]::Error.WriteLine("modify-json: invalid JSON on stdin: $($_.Exception.Message)")
+        exit 1
+    }
+    if ($parsed -isnot [System.Text.Json.Nodes.JsonObject]) {
+        [Console]::Error.WriteLine('modify-json: expected top-level JSON object')
+        exit 1
+    }
+    $data = $parsed.AsObject()
+    if ((Test-JsonSatisfied -Current $data -Desired $desired) -and -not (Test-HasRemovedKey -Current $data -Paths $removePaths)) {
+        [Console]::Out.Write($raw)
+        exit 0
+    }
+}
+
+Merge-JsonObject -Current $data -Desired $desired
+foreach ($keyPath in $removePaths) {
+    if (-not [string]::IsNullOrEmpty($keyPath)) {
+        Remove-JsonKeyPath -Current $data -KeyPath $keyPath
+    }
+}
+
+$options = [System.Text.Json.JsonSerializerOptions]::new()
+$options.WriteIndented = $true
+$options.Encoder = [System.Text.Encodings.Web.JavaScriptEncoder]::UnsafeRelaxedJsonEscaping
+$newline = if ($raw.Contains("`r`n")) { "`r`n" } else { "`n" }
+$formatted = ($data.ToJsonString($options) -replace "\r?\n", $newline) + $newline
+[Console]::Out.Write($formatted)

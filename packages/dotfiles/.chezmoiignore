@@ -33,13 +33,11 @@ oxlint.config.ts
 README.md
 oxlint-suppressions.json
 
-# Claude Code rewrites model/effortLevel/fast into this file on every /model or
-# /effort, so tracking it caused perpetual drift and re-add snapshotting a
-# transient model. Durable config now lives in the managed layer (see
-# claude-managed/README.md); this file holds only per-machine + churny keys,
-# seeded from claude-managed/settings.user-reference.json on a fresh machine.
-.claude/settings.json
-
+# Durable user prefs in ~/.claude/settings.json are now merged via
+# private_dot_claude/modify_private_settings.json.tmpl (driven by
+# agent-policy/agent-preferences.json), leaving runtime-churned model/effort
+# keys untouched while keeping claude-managed/managed-settings.json authoritative
+# for policy, env, hooks, and plugins.
 # Repo-side source of truth + installer for the Claude Code managed-settings
 # policy. It targets a system path (/Library/Application Support/ClaudeCode),
 # not $HOME, so it's installed by claude-managed/install-managed-settings.sh,
@@ -76,7 +74,9 @@ Library/Application Support/eza/theme.yml
 .config/contact-profiles
 install-fastmail-contacts.sh
 .config/zed
-.cursor
+.cursor/hooks.json
+.cursor/mcp.json
+.cursor/rules
 Library/Application Support/Cursor
 Library/Application Support/Sublime Text
 install-sublime-package-control.sh
@@ -110,8 +110,12 @@ AGENTS.md
 .agents
 .claude
 .codex
+.cursor
 .gemini
+.grok
+.kimi-code
 .config/agent
+.config/muse
 .config/opencode
 .local/share/agent-bin
 .local/share/toolkit
