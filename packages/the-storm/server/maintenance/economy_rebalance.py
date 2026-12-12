@@ -19,6 +19,8 @@ from maintenance.files import regular_path
 REASON = "economy:crystal-rebalance"
 RECEIPT = "economy_rebalance_receipt"
 RECEIPT_MIGRATION = "db/migration/economy/V5__crystal_rebalance_receipt.sql"
+VOLUME_MARKER = ".the-storm-retired-worlds.json"
+UNPREPARED = "Existing economy requires the stopped-save crystal conversion before starting this image"
 IN_FLIGHT = {
     "arena_crystal_rewards": "paid = 0",
     "essentials_teleport_attempts": "1",
@@ -69,21 +71,69 @@ def require_idle(db: sqlite3.Connection) -> None:
                 raise ValueError("Reconcile already-paid skill gifts before conversion")
 
 
-def require_prepared_save(data: Path) -> None:
-    """Existing ledgers need a receipt before the image changes its rates."""
+def prepared_save(data: Path) -> bool:
     database = data / files.DATABASE
     regular_path(database)
     if not database.exists():
-        return
+        return True
     with closing(sqlite3.connect(f"{database.resolve().as_uri()}?mode=ro", uri=True)) as db:
         if not table_exists(db, "economy_account") or receipt(db) is not None:
-            return
+            return True
         # A fresh server that already booted this image has run migration V5.
-        if table_exists(db, RECEIPT) and db.execute(
-            "SELECT 1 FROM flyway_economy_history WHERE version='5' AND success=1"
-        ).fetchone():
-            return
-        raise ValueError("Existing economy requires the stopped-save crystal conversion before starting this image")
+        return (
+            table_exists(db, RECEIPT)
+            and db.execute("SELECT 1 FROM flyway_economy_history WHERE version='5' AND success=1").fetchone() is not None
+        )
+
+
+def require_prepared_save(data: Path) -> None:
+    """Existing ledgers need a receipt before the image changes its rates."""
+    if not prepared_save(data):
+        raise ValueError(UNPREPARED)
+
+
+def request_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    value = dict(pairs)
+    if len(value) != len(pairs):
+        raise ValueError("Duplicate startup hold request field")
+    return value
+
+
+def require_startup_request(data: Path, request: Path) -> None:
+    marker = data / VOLUME_MARKER
+    try:
+        regular_path(request)
+        regular_path(marker)
+        if not request.is_file():
+            raise ValueError("Missing crystal startup hold request")
+        value = json.loads(request.read_bytes(), object_pairs_hook=request_object)
+        if (
+            not isinstance(value, dict)
+            or set(value) != {"operation", "volumeDigest"}
+            or value["operation"] != "await-receipt"
+            or not isinstance(value["volumeDigest"], str)
+            or not re.fullmatch(r"[0-9a-f]{64}", value["volumeDigest"])
+        ):
+            raise ValueError("Invalid crystal startup hold request")
+        if not marker.is_file() or files.digest(marker) != value["volumeDigest"]:
+            raise ValueError("Crystal startup hold request does not match the volume marker")
+    except (OSError, ValueError) as error:
+        raise ValueError(f"{UNPREPARED}; {error}") from error
+
+
+def await_prepared_save(data: Path, request: Path) -> None:
+    """Hold Paper startup on the requested save until the operator commits conversion."""
+    if prepared_save(data):
+        return
+    require_startup_request(data, request)
+    print("[economy-rebalance] Waiting for the operator to commit the stopped-save conversion", flush=True)
+    database = data / files.DATABASE
+    while True:
+        regular_path(database)
+        with closing(sqlite3.connect(f"{database.resolve().as_uri()}?mode=ro", uri=True)) as db:
+            if receipt(db) is not None:
+                return
+        time.sleep(1)
 
 
 def crystal_accounts(db: sqlite3.Connection) -> list[tuple[str, str, int]]:
@@ -158,7 +208,7 @@ def convert(db: sqlite3.Connection, plan: dict, applied_at: int, receipt_ddl: st
                (applied_at, plan["source_sha256"], plan["candidate_sha256"], plan["candidate_image"]))
 
 
-def run(data: Path, candidate: Path, image: str, plan_path: Path, apply: bool) -> None:
+def run(data: Path, candidate: Path, image: str, plan_path: Path, apply: bool, *, preserve: bool = False) -> None:
     regular_path(data)
     regular_path(candidate)
     regular_path(plan_path)
@@ -172,16 +222,18 @@ def run(data: Path, candidate: Path, image: str, plan_path: Path, apply: bool) -
         receipt_ddl = plugin.read(RECEIPT_MIGRATION).decode()
     with files.stopped(data):
         source = database_fingerprint(database)
-        mode = "rw" if apply else "ro"
+        mode = "rw" if apply or preserve else "ro"
         with closing(sqlite3.connect(f"{database.resolve().as_uri()}?mode={mode}", uri=True)) as db:
             old_receipt = receipt(db)
-            if not apply:
+            if not apply and not preserve:
                 if old_receipt is not None:
                     raise ValueError("Conversion is already recorded")
                 files.save(plan_path, summary(db, source, candidate_hash, image))
                 return
             plan = json.loads(plan_path.read_bytes())
             if old_receipt is not None:
+                if preserve:
+                    raise ValueError("Conversion is already recorded")
                 if old_receipt == (plan["source_sha256"], candidate_hash, image) and (
                     candidate_hash == plan["candidate_sha256"] and image == plan["candidate_image"]
                 ):
@@ -192,7 +244,8 @@ def run(data: Path, candidate: Path, image: str, plan_path: Path, apply: bool) -
                 if plan != summary(db, source, candidate_hash, image) or source != database_fingerprint(database):
                     raise ValueError("Stopped save or candidate changed after approval")
                 write_preimage(database, plan_path.with_suffix(".before.sqlite3"))
-                convert(db, plan, time.time_ns() // 1_000_000, receipt_ddl)
+                if apply:
+                    convert(db, plan, time.time_ns() // 1_000_000, receipt_ddl)
 
 
 def write_preimage(database: Path, preimage: Path) -> None:
@@ -218,14 +271,24 @@ if __name__ == "__main__":
     parser.add_argument("--candidate", type=Path)
     parser.add_argument("--image")
     parser.add_argument("--plan", type=Path)
-    parser.add_argument("--apply", action="store_true")
-    parser.add_argument("--check-startup", action="store_true")
+    parser.add_argument("--request", type=Path)
+    operation = parser.add_mutually_exclusive_group()
+    operation.add_argument("--apply", action="store_true")
+    operation.add_argument("--preserve", action="store_true")
+    operation.add_argument("--check-startup", action="store_true")
+    operation.add_argument("--await-startup", action="store_true")
     args = parser.parse_args()
     if args.check_startup:
-        if args.candidate or args.image or args.plan or args.apply:
+        if args.candidate or args.image or args.plan or args.request:
             parser.error("--check-startup only takes --data")
         require_prepared_save(args.data)
+    elif args.await_startup:
+        if args.candidate or args.image or args.plan or args.request is None:
+            parser.error("--await-startup only takes --data and --request")
+        await_prepared_save(args.data, args.request)
     else:
+        if args.request is not None:
+            parser.error("--request requires --await-startup")
         if args.candidate is None or args.plan is None or args.image is None:
             parser.error("--candidate, --image, and --plan are required for conversion")
-        run(args.data, args.candidate, args.image, args.plan, args.apply)
+        run(args.data, args.candidate, args.image, args.plan, args.apply, preserve=args.preserve)

@@ -133,7 +133,8 @@ install_world_protection() {
 
 main() {
   python3 /opt/the-storm/world-retirement.py --data /data
-  PYTHONPATH=/opt/the-storm python3 -m maintenance.economy_rebalance --data /data --check-startup
+  PYTHONPATH=/opt/the-storm python3 -m maintenance.economy_rebalance --data /data \
+    --await-startup --request /bundle/economy-rebalance-startup.json
   python3 /opt/the-storm/skylands-startup.py --data /data --config /plugins/TheStorm/skylands.json
   python3 /opt/the-storm/skylands-transfer.py --data /data --request /bundle/skylands-transfer.json
   install -m 0664 /opt/the-storm/server-icon.png /data/server-icon.png
