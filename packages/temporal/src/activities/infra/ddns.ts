@@ -4,10 +4,11 @@ import {
   temporalDdnsUpdatesTotal,
 } from "#observability/metrics-ops-schedules.ts";
 import {
-  discoverPublicAddresses,
   fetchPublicIpTrace,
+  parseCloudflareTraceIp,
   type IpTraceTransport,
 } from "./ddns-trace.ts";
+import { readNodeIpv6 } from "./ddns-talos.ts";
 
 export const DDNS_ZONE_NAME = "sjer.red";
 export const DDNS_TTL_SECONDS = 300;
@@ -65,6 +66,7 @@ export type DdnsDependencies = {
   readonly traceTransport: IpTraceTransport;
   readonly cloudflareFetch: CloudflareFetch;
   readonly now: () => Date;
+  readonly readIpv6: () => Promise<string | null>;
 };
 
 const CloudflareRawEnvelopeSchema = z.object({
@@ -133,7 +135,7 @@ async function cloudflareRequest<T extends z.ZodType>(input: {
   fetchImpl: CloudflareFetch;
   token: string;
   path: string;
-  method: "GET" | "POST" | "PUT";
+  method: "GET" | "POST" | "PUT" | "DELETE";
   schema: T;
   body?: Record<string, unknown>;
 }): Promise<z.infer<T>> {
@@ -183,6 +185,40 @@ async function resolveZoneId(
   return zone.id;
 }
 
+async function removeUnavailableIpv6(
+  fetchImpl: CloudflareFetch,
+  token: string,
+  zoneId: string,
+): Promise<boolean> {
+  const query = new URLSearchParams({
+    name: "ddns.sjer.red",
+    type: "AAAA",
+    per_page: "100",
+  });
+  const records = await cloudflareRequest({
+    fetchImpl,
+    token,
+    method: "GET",
+    path: `/zones/${zoneId}/dns_records?${query.toString()}`,
+    schema: z.array(CloudflareDnsRecordSchema),
+  });
+  if (
+    records.length >= 100 ||
+    records.some((r) => r.name !== "ddns.sjer.red" || r.type !== "AAAA")
+  )
+    throw new Error("Unexpected DDNS AAAA inventory");
+  for (const record of records) {
+    await cloudflareRequest({
+      fetchImpl,
+      token,
+      method: "DELETE",
+      path: `/zones/${zoneId}/dns_records/${encodeURIComponent(record.id)}`,
+      schema: z.object({ id: z.string() }),
+    });
+  }
+  return records.length > 0;
+}
+
 function recordMatchesDesired(
   existing: CloudflareDnsRecord,
   desired: DesiredDnsRecord,
@@ -204,6 +240,7 @@ async function reconcileSingleRecord(input: {
   const query = new URLSearchParams({
     name: desired.name,
     type: desired.type,
+    per_page: "100",
   });
   const existingRecords = await cloudflareRequest({
     fetchImpl,
@@ -213,13 +250,23 @@ async function reconcileSingleRecord(input: {
     schema: z.array(CloudflareDnsRecordSchema),
   });
 
-  if (existingRecords.length > 1) {
+  if (
+    existingRecords.length >= 100 ||
+    existingRecords.some(
+      (r) => r.name !== desired.name || r.type !== desired.type,
+    )
+  ) {
+    throw new Error(`Unexpected DNS inventory for ${desired.name}`);
+  }
+  if (existingRecords.length > 1 && desired.type !== "AAAA") {
     throw new Error(
       `Expected at most 1 ${desired.type} record for ${desired.name}, found ${String(existingRecords.length)}`,
     );
   }
 
-  const existing = existingRecords[0];
+  const existing =
+    existingRecords.find((r) => recordMatchesDesired(r, desired)) ??
+    existingRecords[0];
   if (existing === undefined) {
     const created = await cloudflareRequest({
       fetchImpl,
@@ -244,35 +291,37 @@ async function reconcileSingleRecord(input: {
     };
   }
 
-  if (recordMatchesDesired(existing, desired)) {
-    return {
-      type: desired.type,
-      name: desired.name,
-      content: desired.content,
-      action: "unchanged",
-      recordId: existing.id,
-    };
+  const matched = recordMatchesDesired(existing, desired);
+  const updated = matched
+    ? existing
+    : await cloudflareRequest({
+        fetchImpl,
+        token,
+        method: "PUT",
+        path: `/zones/${zoneId}/dns_records/${existing.id}`,
+        schema: CloudflareDnsRecordSchema,
+        body: {
+          type: desired.type,
+          name: desired.name,
+          content: desired.content,
+          proxied: desired.proxied,
+          ttl: desired.ttl,
+        },
+      });
+  for (const extra of existingRecords.filter((r) => r.id !== existing.id)) {
+    await cloudflareRequest({
+      fetchImpl,
+      token,
+      method: "DELETE",
+      path: `/zones/${zoneId}/dns_records/${encodeURIComponent(extra.id)}`,
+      schema: z.object({ id: z.string() }),
+    });
   }
-
-  const updated = await cloudflareRequest({
-    fetchImpl,
-    token,
-    method: "PUT",
-    path: `/zones/${zoneId}/dns_records/${existing.id}`,
-    schema: CloudflareDnsRecordSchema,
-    body: {
-      type: desired.type,
-      name: desired.name,
-      content: desired.content,
-      proxied: desired.proxied,
-      ttl: desired.ttl,
-    },
-  });
   return {
     type: desired.type,
     name: desired.name,
     content: desired.content,
-    action: "updated",
+    action: matched && existingRecords.length === 1 ? "unchanged" : "updated",
     recordId: updated.id,
   };
 }
@@ -299,7 +348,14 @@ export async function reconcileDdnsWithDependencies(
 ): Promise<DdnsSyncResult> {
   const token = await deps.readToken();
   try {
-    const addresses = await discoverPublicAddresses(deps.traceTransport);
+    let ipv6Error: Error | undefined;
+    const addresses = {
+      ipv4: parseCloudflareTraceIp(await deps.traceTransport(4), 4),
+      ipv6: await deps.readIpv6().catch((error: unknown) => {
+        ipv6Error = error instanceof Error ? error : new Error(String(error));
+        return null;
+      }),
+    };
     const zoneId = await resolveZoneId(deps.cloudflareFetch, token);
     const now = deps.now();
     const targetOutcomes: {
@@ -322,11 +378,23 @@ export async function reconcileDdnsWithDependencies(
             }),
           );
         }
-        const action: DdnsTargetAction = recordOutcomes.some(
-          (record) => record.action === "updated",
-        )
-          ? "updated"
-          : "unchanged";
+        const removed =
+          target.allowIpv6 && addresses.ipv6 === null && ipv6Error === undefined
+            ? await removeUnavailableIpv6(deps.cloudflareFetch, token, zoneId)
+            : false;
+        const action: DdnsTargetAction =
+          removed ||
+          recordOutcomes.some((record) => record.action === "updated")
+            ? "updated"
+            : "unchanged";
+        if (target.allowIpv6 && ipv6Error !== undefined) {
+          temporalDdnsUpdatesTotal.inc({
+            target: target.hostname,
+            action: "failed",
+            outcome: "failed",
+          });
+          continue;
+        }
         temporalDdnsUpdatesTotal.inc({
           target: target.hostname,
           action,
@@ -351,6 +419,7 @@ export async function reconcileDdnsWithDependencies(
       }
     }
 
+    if (ipv6Error !== undefined) throw ipv6Error;
     return {
       observedAt: now.toISOString(),
       ipv4: addresses.ipv4,
@@ -366,6 +435,7 @@ export async function syncDdnsRecords(): Promise<DdnsSyncResult> {
   return reconcileDdnsWithDependencies({
     readToken: () => readApiTokenFromFile(),
     traceTransport: fetchPublicIpTrace,
+    readIpv6: readNodeIpv6,
     cloudflareFetch: (url, init) => fetch(url, init),
     now: () => new Date(),
   });

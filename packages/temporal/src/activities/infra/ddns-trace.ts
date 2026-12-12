@@ -1,51 +1,11 @@
 import https from "node:https";
 import { isIP } from "node:net";
-import { z } from "zod/v4";
-import { log } from "#observability/log.ts";
 
 const IPV4_TRACE_URL = "https://1.1.1.1/cdn-cgi/trace";
 const IPV6_TRACE_URL = "https://[2606:4700:4700::1111]/cdn-cgi/trace";
 const TRACE_TIMEOUT_MS = 15_000;
 
-const IPV6_UNAVAILABLE_CODES = new Set([
-  "ENETUNREACH",
-  "EHOSTUNREACH",
-  "EADDRNOTAVAIL",
-  "EAFNOSUPPORT",
-  "ECONNREFUSED",
-  "ETIMEDOUT",
-]);
-
 export type IpTraceTransport = (family: 4 | 6) => Promise<string>;
-
-const ErrorCodeSchema = z.object({
-  code: z.string().optional(),
-  cause: z.object({ code: z.string().optional() }).optional(),
-});
-
-function extractErrorCode(error: unknown): string | undefined {
-  const parsed = ErrorCodeSchema.safeParse(error);
-  return parsed.success
-    ? (parsed.data.code ?? parsed.data.cause?.code)
-    : undefined;
-}
-
-export function isIpv6UnavailableError(error: unknown): boolean {
-  const code = extractErrorCode(error);
-  if (code !== undefined && IPV6_UNAVAILABLE_CODES.has(code)) {
-    return true;
-  }
-  const message = error instanceof Error ? error.message : String(error);
-  if (message.includes("Cloudflare IPv6 trace timed out")) {
-    return true;
-  }
-  for (const unavailableCode of IPV6_UNAVAILABLE_CODES) {
-    if (message.includes(unavailableCode)) {
-      return true;
-    }
-  }
-  return false;
-}
 
 export function parseCloudflareTraceIp(
   traceBody: string,
@@ -161,31 +121,4 @@ export function fetchPublicIpTrace(family: 4 | 6): Promise<string> {
     });
     request.end();
   });
-}
-
-export async function discoverPublicAddresses(
-  traceTransport: IpTraceTransport,
-): Promise<{ ipv4: string; ipv6: string | null }> {
-  const ipv4Trace = await traceTransport(4);
-  const ipv4 = parseCloudflareTraceIp(ipv4Trace, 4);
-
-  let ipv6: string | null = null;
-  try {
-    const ipv6Trace = await traceTransport(6);
-    ipv6 = parseCloudflareTraceIp(ipv6Trace, 6);
-  } catch (error: unknown) {
-    if (!isIpv6UnavailableError(error)) {
-      throw error;
-    }
-    log(
-      "info",
-      "IPv6 connectivity unavailable during DDNS trace; skipping AAAA update",
-      {
-        module: "ddns",
-        reason: error instanceof Error ? error.message : String(error),
-      },
-    );
-  }
-
-  return { ipv4, ipv6 };
 }
