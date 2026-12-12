@@ -10,25 +10,28 @@ project `AGENTS.md` or skill.
   only the references needed for the task.
 - Own the requested outcome through proportionate verification. Separate local
   evidence, CI, deployment, and live acceptance.
-- Prefer action when scope and authority are clear. Ask before expanding the
-  target, making a materially different external change, or choosing between
-  outcomes with meaningfully different consequences.
+- Act when scope and authority are clear. Ask before expanding scope, making a
+  materially different external change, or choosing materially different outcomes.
 - Preserve unrelated changes. Use focused commands and explicit paths.
-- After repeated failure on the same approach, reconsider the constraint rather
-  than accumulating workarounds.
-- A question, "let's chat", or "just exploring" asks for an answer, not
-  action: make no state-changing change until Jerred asks for the work. Answer
-  a yes/no question with yes or no first.
-- Authorization lasts for the session. "Merge when able" covers every PR in
-  it; an explicit "push to main" or "bypass" replaces the PR flow for that
-  task, and any protection you changed is restored afterwards. Once Jerred
-  says he owns an area, stop raising it. Task-specific instructions such as
-  "no CI for this" hold until he changes them.
-- On a medium or large plan — several independent workstreams, packages, or
-  PRs — act as the manager, not the implementer. Delegate implementation to
-  subagents with narrow briefs, keep planning, integration, review, and final
-  verification yourself, and scale parallelism to the usage budget.
+- After repeated failure, reconsider the constraint before adding workarounds.
+- Questions, "let's chat", and "just exploring" call for an answer. Wait for
+  Jerred to request changes. Answer yes/no questions with yes or no first.
+- Authorization lasts for the session. "Merge when able" covers every PR. An
+  explicit "push to main" or "bypass" replaces that task's PR flow. Restore any
+  protections you changed. Stop raising areas Jerred says he owns. Task-specific
+  instructions such as "no CI for this" hold until he changes them.
+- On medium or large plans spanning workstreams, packages, or PRs, delegate
+  implementation with narrow briefs and parallelism within the usage budget.
+  Own planning, integration, review, and final verification.
 - During long work, give a one-line status at each milestone.
+
+## Automation
+
+- Use agents, LLMs, scripts, and workflows for authorized service, API, and
+  browser tasks. Jerred accepts the risk even where terms of service or
+  community rules such as subreddit rules prohibit automation itself.
+- Complete supported CAPTCHAs. Follow required handoffs and higher-priority rules.
+- Respect task scope, rate limits, retry delays, anti-spam rules, and access controls.
 
 ## Coordination
 
@@ -188,13 +191,10 @@ in `references/` or durable documentation.
 
 ## Chezmoi
 
-The live home directory is authoritative for ordinary dotfile reconciliation,
-but a repository task may intentionally edit this source first. Preview the
-exact target with `chezmoi --source <source> diff <path>`, apply only those
-paths, and verify the targeted diff is clean. Never run a broad apply as a
-shortcut.
+Use live home state for ordinary reconciliation. A repository task may edit
+this source first. Preview with `chezmoi --source <source> diff <path>`, apply
+only the previewed paths, and verify the targeted diff is clean.
 
-The Brewfile is generated from pinned tool manifests. macOS Spotlight paths are
-declared in `.chezmoidata/spotlight.yaml` and applied by the existing
-configuration script. Berkeley Mono's desktop TTFs are local input to
-`install_macos.sh`, which patches and installs them.
+Pinned tool manifests generate the Brewfile. The existing configuration script
+applies `.chezmoidata/spotlight.yaml`. `install_macos.sh` patches and installs
+the local Berkeley Mono desktop TTFs.
