@@ -32,7 +32,6 @@ const EXACT_ROUTES = new Set<string>([
   "/api/scout-client/v1/check-ins",
   "/api/scout-client/v1/observations/batch",
   "/api/operations/v1/queues",
-  "/api/operations/v1/report-deliveries",
   "/api/operations/v1/intents",
 ]);
 

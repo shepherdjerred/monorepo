@@ -11,7 +11,6 @@ import {
   type OperationsMachineSubmitRequest,
   type OperationsQueueName,
   type OperationsQueues,
-  type OperationsReportDeliveries,
 } from "@scout-for-lol/data/model/operations/operations-machine-api.ts";
 import {
   SCOUT_ENVIRONMENTS,
@@ -25,13 +24,8 @@ export const SCOUT_OPS_HELP = `toolkit scout ops - Scout's durable-pipeline oper
 
 Usage:
   toolkit scout ops queues --environment beta|prod [--limit N] [--cursor QUEUE=TOKEN]... [--json]
-  toolkit scout ops report-deliveries --environment beta|prod [--json]
   toolkit scout ops status <INTENT_ID> --environment beta|prod [--json]
   toolkit scout ops resolve-unknown --environment beta|prod --intent-key KEY --nonce NONCE
-      (--not-delivered | --delivered --message-id ID --delivered-at ISO) --note TEXT
-      [--idempotency-key KEY] [--dry-run] [--json]
-  toolkit scout ops resolve-report --environment beta|prod --run-id N --channel-id ID
-      --chunk-index N --nonce NONCE
       (--not-delivered | --delivered --message-id ID --delivered-at ISO) --note TEXT
       [--idempotency-key KEY] [--dry-run] [--json]
   toolkit scout ops submit --environment beta|prod --file PAYLOAD.json --note TEXT
@@ -55,7 +49,6 @@ export type ScoutOpsInvocation =
       readonly limit: number | undefined;
       readonly after: Partial<Record<OperationsQueueName, string>>;
     }
-  | { readonly action: "report-deliveries" }
   | { readonly action: "status"; readonly intentId: string }
   | {
       readonly action: "submit";
@@ -83,9 +76,6 @@ const OPTIONS = {
   "not-delivered": { type: "boolean", default: false },
   "message-id": { type: "string" },
   "delivered-at": { type: "string" },
-  "run-id": { type: "string" },
-  "channel-id": { type: "string" },
-  "chunk-index": { type: "string" },
   note: { type: "string" },
   "idempotency-key": { type: "string" },
   file: { type: "string" },
@@ -164,16 +154,6 @@ async function payloadFor(
         answer: { ...answer, attemptNonce },
       });
     }
-    case "resolve-report":
-      return OperationsIntentPayloadSchema.parse({
-        kind: "ops_resolve_report_delivery",
-        version: 1,
-        runId: integer(values, "run-id"),
-        channelId: required(values, "channel-id"),
-        chunkIndex: integer(values, "chunk-index"),
-        attemptNonce: required(values, "nonce"),
-        answer: deliveryAnswer(values),
-      });
     default: {
       const file = Bun.file(required(values, "file"));
       if (!(await file.exists())) {
@@ -216,9 +196,6 @@ export async function parseScoutOpsArgs(
           after: cursors(values),
         },
       };
-    case "report-deliveries":
-      noOperands();
-      return { ...base, invocation: { action } };
     case "status": {
       const [intentId, ...extra] = rest;
       if (intentId === undefined || extra.length > 0) {
@@ -227,7 +204,6 @@ export async function parseScoutOpsArgs(
       return { ...base, invocation: { action, intentId } };
     }
     case "resolve-unknown":
-    case "resolve-report":
     case "submit": {
       noOperands();
       const payload = await payloadFor(action, values);
@@ -263,19 +239,6 @@ function renderQueues(queues: OperationsQueues): string {
   return lines.join("\n");
 }
 
-function renderReportDeliveries(
-  deliveries: OperationsReportDeliveries,
-): string {
-  return deliveries.chunks.length === 0
-    ? "No unresolved report chunks."
-    : deliveries.chunks
-        .map(
-          (chunk) =>
-            `run=${String(chunk.runId)} channel=${chunk.channelId} chunk=${String(chunk.chunkIndex)} state=${chunk.state} nonce=${chunk.nonce} updated=${chunk.updatedAt}`,
-        )
-        .join("\n");
-}
-
 /** Run one parsed invocation; returns the process exit status. */
 export async function runScoutOps(
   parsed: ParsedScoutOps,
@@ -293,11 +256,6 @@ export async function runScoutOps(
         after: invocation.after,
       });
       emit(queues, () => renderQueues(queues));
-      return 0;
-    }
-    case "report-deliveries": {
-      const deliveries = await client().reportDeliveries();
-      emit(deliveries, () => renderReportDeliveries(deliveries));
       return 0;
     }
     case "status": {

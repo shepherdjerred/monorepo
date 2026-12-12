@@ -151,12 +151,11 @@ outcome without acting.
 Agents use `/api/operations/v1` instead of a browser session, normally through
 `toolkit scout ops` (see the toolkit README):
 
-| Method and path          | Answer                                                   |
-| ------------------------ | -------------------------------------------------------- |
-| `GET /queues`            | The console's queues; `?limit=` and `?cursor.<queue>=`   |
-| `GET /report-deliveries` | `UNKNOWN`/`SENDING` report chunks with their nonce       |
-| `GET /intents/<id>`      | One intent this credential's operator minted             |
-| `POST /intents`          | `{ payload, idempotencyKey, note }`: prepare and confirm |
+| Method and path     | Answer                                                   |
+| ------------------- | -------------------------------------------------------- |
+| `GET /queues`       | The console's queues; `?limit=` and `?cursor.<queue>=`   |
+| `GET /intents/<id>` | One intent this credential's operator minted             |
+| `POST /intents`     | `{ payload, idempotencyKey, note }`: prepare and confirm |
 
 Requests carry `Authorization: Bearer sop_…`. The token is the
 `SCOUT_OPERATIONS_TOKEN` field of the stage's Scout 1Password item; the
@@ -2048,14 +2047,15 @@ The offline recovery notice is a `product-announcement` intent with the
 its Workflow start request by ingestion reconciliation. It expires an hour
 after the outage is detected.
 
-A report delivery chunk whose send outcome is unknown stays `UNKNOWN` for the
-operations console, like an intent in `unknown-delivery`.
-`scout_report_delivery_unknown_chunks` counts them and
-`ScoutReportDeliveryUnknown` warns while any wait. A refusal `send` handled —
-Scout lost access to the channel, or the channel is gone — definitely did not
-post: the chunk returns to `PENDING` and its run becomes `FAILED`, like an
-intent in `permission-denied`, so reconciliation does not re-send it. `send`
-has already told the guild owner.
+Scheduled and manual report runs are also `product-announcement` intents with
+the `report-run` effect, minted atomically with their `ReportRun` `SUCCESS`
+commit and Workflow start request. Multi-chunk reports store chunk 0 in
+`messageJson` (with any frozen chart attachment) and follow-up chunks in
+`additionalMessages`, delivered strictly sequentially with deterministic
+per-chunk nonces (`${nonce}` for chunk 0 and `${nonce}:${idx}` for subsequent
+chunks). Ambiguous deliveries land in `unknown-delivery` and are resolved
+through the standard `ops_resolve_unknown_delivery` queue; terminal refusals,
+suppressions, and expiries move `ReportRun.deliveryState` to `FAILED`.
 
 A product announcement's channel is not a subscription. When Discord answers
 its channel lookup with Missing Access, delivery takes the guild from the
@@ -2435,11 +2435,10 @@ before its five-minute success cache is populated. Failures remain errors and
 are not cached as empty guild lists. Re-authentication invalidates both the
 cached result and the old in-flight read's ability to repopulate it.
 
-Gateway events still _write_ installation state. The background path that used
-to _read_ the gateway cache now use the same install port, because they run as
-Temporal Activities that a split deployment executes with no shard at all:
-scheduled report dispatch (`reports/discord-dispatcher.ts`). The consumer and
-Explore eligibility check (`consumer/access.ts`) uses it too.
+Gateway events still _write_ installation state. Background paths that used
+to _read_ the gateway cache now use the same install port, including the
+notification lane's audience retirement check and the consumer / Explore
+eligibility check (`consumer/access.ts`).
 
 One gateway-cache read is deliberately left: `discord/utils/guild-membership.ts`
 `getActiveServerIds()`, which narrows player polling to live guilds. It fails
