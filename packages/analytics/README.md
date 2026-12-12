@@ -75,7 +75,47 @@ Add `--no-vite` (or `ANALYTICS_NO_VITE=1`) to run only the API server on `http:/
 Backfill historical events and Pinterest metrics from PostHog into PostgreSQL via HogQL:
 
 ```bash
-DATABASE_URL=... POSTHOG_API_KEY=... bun --cwd packages/analytics run import:posthog -- --days 90 --dry-run
+toolkit run --env POSTHOG_CLI_API_KEY -- sh -c '
+  export POSTHOG_PERSONAL_API_KEY="$POSTHOG_CLI_API_KEY"
+  exec bun --cwd packages/analytics run import:posthog -- --days 90 --dry-run
+'
 ```
 
 Omit `--dry-run` to write directly into PostgreSQL.
+
+### Compare a completed PostHog export
+
+The catch-up preflight reads a completed uncompressed or gzip JSON Lines events
+export (brotli is unsupported) and compares
+its normalized events with analytics in a read-only database transaction. It
+downloads every file listed by the authenticated export-status endpoint and
+reports aggregate classifications with a unique execution ID, start time,
+project, run ID, interval, and content snapshot digest; it does not import
+records. The digest identifies the downloaded bytes and is not proof of their
+scope or authenticity. Provide
+`DATABASE_URL` through the existing credential wrapper, then run:
+
+```bash
+toolkit run --env POSTHOG_CLI_API_KEY -- bun run --cwd packages/analytics catchup:posthog \
+  --run-id "$POSTHOG_EXPORT_RUN_ID" \
+  --start 2026-12-06T00:00:00Z --end 2026-12-07T00:00:00Z
+```
+
+The bounds are the export's ingestion interval, at most one week; client event
+timestamps may be outside it. The status endpoint does not return the original
+model, filters, or interval, so `scopeVerified` is always `false`. Preserve and
+verify independent evidence that the run is an unfiltered events export for
+those bounds before treating its counts as complete. The preflight does not
+prove that late-arriving events have stopped or that current identities and
+historical person properties match. No production import is provided by this
+command.
+
+To create an unfiltered events export and compare it in the same process, replace
+`--run-id "$POSTHOG_EXPORT_RUN_ID"` with `--create`. This creates a billable
+PostHog export, prints its run ID, waits up to 15 minutes for completion, and then
+performs the same read-only comparison. `requestControlled: true` records that
+this process sent the unfiltered request; PostHog's status still does not attest
+its original scope, so `scopeVerified` remains `false`. If creation fails or its
+outcome is uncertain, inspect PostHog before retrying: a run may already exist.
+The comparison does not establish that the source has stopped receiving late
+events or authorize any database writes.
