@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
@@ -44,11 +45,17 @@ final class SeasonalCommands {
   private final SeasonalRuntime runtime;
   private final Contributions contributions;
   private final Runnable refresh;
+  private final Supplier<String> reconcileFountain;
 
-  SeasonalCommands(SeasonalRuntime runtime, Contributions contributions, Runnable refresh) {
+  SeasonalCommands(
+      SeasonalRuntime runtime,
+      Contributions contributions,
+      Runnable refresh,
+      Supplier<String> reconcileFountain) {
     this.runtime = runtime;
     this.contributions = contributions;
     this.refresh = refresh;
+    this.reconcileFountain = reconcileFountain;
   }
 
   void register(CommandRegistrar commands) {
@@ -70,6 +77,13 @@ final class SeasonalCommands {
                             .executes(ctx ->
                                 top(ctx.getSource().getSender(), getString(ctx, "activity")))))
             .then(Commands.literal("deliver").executes(ctx -> deliver(ctx.getSource().getSender())))
+            .then(
+                Commands.literal("reconcile-fountain")
+                    .requires(source -> console(source.getSender()))
+                    .executes(ctx -> {
+                      ctx.getSource().getSender().sendMessage(reconcileFountain.get());
+                      return Command.SINGLE_SUCCESS;
+                    }))
             .then(
                 Commands.literal("broadcast")
                     .requires(source -> console(source.getSender()))

@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "prefix": "SEASONAL_FOUNTAIN",
+  "states": ["UNCHANGED", "PLACED", "RESTORED", "DEFERRED", "DRIFT", "PAUSED"]
+}

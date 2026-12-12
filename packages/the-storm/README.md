@@ -1915,6 +1915,21 @@ the goal bars, broadcasts tier milestones and delivers rewards. Displays, bars,
 contest results and pending rewards catch up when the module enables, when a
 player joins, and when the console runs `/seasonal broadcast`.
 
+The Winter Vigil lantern replaces the Spawn Town fountain from three days
+before the event through three days after it. Paper reconciles the reviewed
+footprint on wake and when players join. The production
+`the-storm-seasonal-fountain` Temporal schedule calls the console-only
+`/seasonal reconcile-fountain` every 15 minutes while the server is available.
+Paper defers changes while a player occupies the footprint. It restores the
+captured fountain states, including flowing water, after the buffer ends.
+
+The command returns a `SEASONAL_FOUNTAIN` status. `DEFERRED` means a later
+reconciliation can finish the work. `DRIFT` means the live footprint differs
+from the approved layouts or contains recovery metadata for a different
+layout. Inspect the region before changing the reviewed snapshot. The
+seasonal-events kill switch also sends the fountain back to its original state.
+Restore and verify the fountain before shipping a revised snapshot.
+
 `/seasonal` lists running and upcoming events with your progress,
 `/seasonal top <activity>` shows a hunt, goal or contest leaderboard, and
 `/seasonal deliver` hands in the held stack. The console-only

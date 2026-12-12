@@ -8,6 +8,7 @@
     "./maintenance-status.json": "./maintenance-status.json",
     "./public-status.json": "./public-status.json",
     "./server/owned/plugins/TheStorm/plot-reconcile.json": "./server/owned/plugins/TheStorm/plot-reconcile.json",
+    "./server/owned/plugins/TheStorm/fountain-reconcile.json": "./server/owned/plugins/TheStorm/fountain-reconcile.json",
     "./server/owned/plugins/TheStorm/rwf-archive.json": "./server/owned/plugins/TheStorm/rwf-archive.json"
   },
   "imports": {

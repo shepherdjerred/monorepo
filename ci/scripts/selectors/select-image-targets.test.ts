@@ -260,11 +260,13 @@ describe("selectImageTargets", () => {
   });
 
   test("rebuilds both sides of The Storm's shared recovery protocol", async () => {
-    expect(
-      await select([
-        "packages/the-storm/server/owned/plugins/TheStorm/plot-reconcile.json",
-      ]),
-    ).toEqual(["infra", "temporal-worker"]);
+    for (const name of ["plot-reconcile", "fountain-reconcile"]) {
+      expect(
+        await select([
+          `packages/the-storm/server/owned/plugins/TheStorm/${name}.json`,
+        ]),
+      ).toEqual(["infra", "temporal-worker"]);
+    }
     expect(await select(["packages/the-storm/package.json"])).toEqual([
       "storm-forum",
       "temporal-worker",
