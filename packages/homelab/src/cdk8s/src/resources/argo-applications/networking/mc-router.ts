@@ -59,8 +59,8 @@ export function createMcRouterApp(chart: Chart) {
     },
   };
 
-  // DNS records (SRV, CNAME) are managed by OpenTofu (src/tofu/cloudflare/)
-  // DDNS-related records (mc.ts-mc.net) are excluded from tofu
+  // OpenTofu owns the game aliases and SRV records. Temporal updates the
+  // address records behind the aliases.
 
   return helmApplication(chart, {
     name: "mc-router",
