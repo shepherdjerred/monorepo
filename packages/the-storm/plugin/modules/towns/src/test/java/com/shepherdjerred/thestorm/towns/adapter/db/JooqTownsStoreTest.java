@@ -458,6 +458,18 @@ final class JooqTownsStoreTest {
   }
 
   @Test
+  void autoClaimRoundTrips() throws Exception {
+    var off = Fixtures.townA().withAutoClaim(false);
+    await(store.createTown(off));
+    assertThat(load().towns()).containsExactly(off);
+
+    var on = off.withAutoClaim(true);
+    await(store.saveTown(on));
+    assertThat(load().towns()).containsExactly(on);
+    assertThat(load().towns().getFirst().autoClaim()).isTrue();
+  }
+
+  @Test
   void savingATownThatIsNotStoredFails() {
     assertThatThrownBy(() -> await(store.saveTown(Fixtures.townB())))
         .isInstanceOf(ExecutionException.class);

@@ -64,7 +64,8 @@ public final class Fixtures {
         Optional.empty(),
         0,
         false,
-        false);
+        false,
+        true);
   }
 
   public static Town townB() {

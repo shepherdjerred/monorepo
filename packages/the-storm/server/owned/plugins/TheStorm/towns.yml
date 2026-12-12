@@ -24,6 +24,12 @@ claims:
   # There is no container flag: unlocked containers in claims follow claim trust;
   # locks grant explicit access to their owners and trusted players.
   defaultFlags: [PVP]
+  # Building claims land: a player who places this many solid blocks in one
+  # unclaimed chunk that shares an edge (not just a corner) with their camp or
+  # town claims it, if they could have run /claim there. Every claim rule still
+  # applies. Owners turn it off per camp or town with /claim auto off.
+  autoClaim:
+    blocks: 8
 
 camps:
   chunks: 16

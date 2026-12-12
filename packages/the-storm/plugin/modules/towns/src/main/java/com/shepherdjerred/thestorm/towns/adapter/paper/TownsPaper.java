@@ -285,7 +285,15 @@ public final class TownsPaper {
             new LockSettingsListener(
                 loaded.locks(), lockFriends, context.scheduler(), new LookedAtLock(locks)),
             new JoinListener(towns, levels, memberCommands, campLife),
-            campLife);
+            campLife,
+            new AutoClaimListener(
+                new AutoClaimListener.Parts(
+                    towns,
+                    state,
+                    config.claims().autoClaim(),
+                    sealed,
+                    config.claims().worlds(),
+                    runtime)));
     for (var listener : listeners) {
       server.getPluginManager().registerEvents(listener, plugin);
     }
@@ -300,7 +308,8 @@ public final class TownsPaper {
                     treasury, services.require(MoneyFormatter.class), context.logger()),
                 treasury,
                 levels,
-                runtime));
+                runtime,
+                config.claims().autoClaim()));
     TownsPermissions.register(plugin.getServer().getPluginManager());
     var lockCommands =
         new LockCommands(

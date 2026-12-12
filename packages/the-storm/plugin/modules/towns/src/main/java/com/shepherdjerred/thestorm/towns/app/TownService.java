@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.towns.app;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.towns.domain.claiming.AutoClaim;
 import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimAttempt;
 import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimProblem;
 import com.shepherdjerred.thestorm.towns.domain.claiming.Claiming;
@@ -151,6 +152,30 @@ public final class TownService {
     var _ =
         settling.persist(
             updated, settling.store().saveTown(updated), Settling.Busy.of(updated, Set.of()));
+  }
+
+  /**
+   * Turns auto-claim on or off for {@code player}'s holding. A town's owner and assistants may, and
+   * a camp's owner.
+   */
+  public Result<Change<Town>, List<ClaimProblem>> setAutoClaim(UUID player, boolean on) {
+    var holding = state().townOf(player);
+    if (holding.isEmpty()) {
+      return Result.err(List.of(new ClaimProblem.NotInTown()));
+    }
+    var town = holding.get();
+    var refused = AutoClaim.mayToggle(town, player);
+    if (refused.isPresent()) {
+      return Result.err(List.of(refused.get()));
+    }
+    if (settling.isBusy(Settling.Busy.of(town, Set.of()))) {
+      return Result.err(List.of(new ClaimProblem.Busy()));
+    }
+    var updated = town.withAutoClaim(on);
+    state().replaceTown(updated);
+    return Result.ok(
+        settling.persist(
+            updated, settling.store().saveTown(updated), Settling.Busy.of(updated, Set.of())));
   }
 
   public Result<Change<Claim>, List<ClaimProblem>> personal(UUID player, ChunkPos chunk) {

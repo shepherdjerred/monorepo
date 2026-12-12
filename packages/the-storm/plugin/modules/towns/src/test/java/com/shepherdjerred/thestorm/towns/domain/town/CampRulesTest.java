@@ -162,7 +162,8 @@ final class CampRulesTest {
                 Optional.of(FOUNDED),
                 0,
                 false,
-                false))
+                false,
+                true))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() ->
             new Town(
@@ -175,7 +176,8 @@ final class CampRulesTest {
                 Optional.empty(),
                 1,
                 false,
-                false))
+                false,
+                true))
         .isInstanceOf(IllegalArgumentException.class);
   }
 

@@ -11,9 +11,14 @@ import java.util.Set;
  * @param buffer how many chunks must separate one town's claims from another's
  * @param limits how many chunks a town may hold
  * @param defaultFlags the flags a new claim starts with
+ * @param autoClaim when building in a bordering chunk claims it
  */
 public record ClaimPolicy(
-    Set<String> worlds, int buffer, ClaimAllowance limits, Set<ClaimFlag> defaultFlags) {
+    Set<String> worlds,
+    int buffer,
+    ClaimAllowance limits,
+    Set<ClaimFlag> defaultFlags,
+    AutoClaim autoClaim) {
 
   /** The largest buffer allowed, so a buffer check stays cheap. */
   public static final int MAX_BUFFER = 16;

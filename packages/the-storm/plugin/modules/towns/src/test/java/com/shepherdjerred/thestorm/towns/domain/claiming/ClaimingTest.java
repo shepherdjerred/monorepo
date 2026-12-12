@@ -48,7 +48,8 @@ final class ClaimingTest {
           Set.of(Fixtures.WORLD),
           2,
           new ClaimAllowance(5, List.of(1, 2, 4, 6, 10)),
-          Set.of(ClaimFlag.PUBLIC_SWITCHES));
+          Set.of(ClaimFlag.PUBLIC_SWITCHES),
+          new AutoClaim(8));
 
   private final Claiming claiming = new Claiming(POLICY);
 
@@ -186,7 +187,8 @@ final class ClaimingTest {
                     Set.of(Fixtures.WORLD),
                     0,
                     new ClaimAllowance(5, List.of(0, 0, 0, 0, 0)),
-                    Set.of()))
+                    Set.of(),
+                    new AutoClaim(8)))
             .claim(new ClaimAttempt(OWNER, Fixtures.townA(), chunk(1, 0), map));
 
     assertThat(touching.isOk()).isTrue();
@@ -258,7 +260,9 @@ final class ClaimingTest {
         .isInstanceOf(IllegalArgumentException.class);
 
     var capped =
-        new Claiming(new ClaimPolicy(Set.of(Fixtures.WORLD), 2, allowance, Set.of()), limits);
+        new Claiming(
+            new ClaimPolicy(Set.of(Fixtures.WORLD), 2, allowance, Set.of(), new AutoClaim(8)),
+            limits);
     for (var x = 0; x < 16; x++) {
       hold(claim(camp.id(), x, 0));
     }
