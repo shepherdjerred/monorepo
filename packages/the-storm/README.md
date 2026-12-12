@@ -951,9 +951,18 @@ schedules, and ten of them gather at Nat's Tavern in the evening before heading
 back around 22:30. Overhead NPC names use a single plain-white, camera-facing
 nameplate; roles and descriptions remain in dialogue and metadata instead.
 
+NPC homes require clear space and safe ground, or a clear waterline for a boat.
+If a home is blocked, the server logs its NPC ID and position and retries when
+terrain permits. `/stormnpc reload` reports invalid homes and routine stops
+before replacing the current catalog. An NPC whose route is blocked waits and
+retries the walk from its current position. Active NPCs and mounts keep their
+current chunks loaded when players leave the area.
+
 Each NPC sets `mount` to `none`, `horse:<color>/<style>/<armor>`, or
 `boat:<wood>`. A mounted NPC stands, never sleeps, and a boatman has no
 schedule. The mount is a separate Citizens NPC that follows its rider's route.
+Scripted horses wear their configured armor and travel without a saddle so
+Citizens can steer them while the outrider is mounted.
 Right-clicking it opens the rider's dialogue, and players cannot ride it or open
 its inventory. Town protection lets an entity tagged `storm_scripted_npc` board
 any horse or boat, because players never carry that tag. Horses take damage
@@ -968,7 +977,7 @@ profession particles shown within 16 blocks, flavor barks and two-line banter
 within 12 blocks with a 25-second per-player quiet window, and eight daily gifts.
 Each gift drops a small owned item once per player per world day, either from
 its dialogue button (`action:npcs.gift.<name>`) or when a player lingers
-nearby.
+nearby. The intended player can pick up their gift in protected Spawn Town.
 
 All NPCs can take damage and die, including from projectiles, damaging spells,
 and the environment. Non-damaging spells cannot freeze, push, trap, or otherwise

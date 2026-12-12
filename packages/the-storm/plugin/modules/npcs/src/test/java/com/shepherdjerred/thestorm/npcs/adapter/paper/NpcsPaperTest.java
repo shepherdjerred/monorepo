@@ -3,7 +3,9 @@ package com.shepherdjerred.thestorm.npcs.adapter.paper;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.paper.Invulnerability;
+import com.shepherdjerred.thestorm.core.world.NpcGiftDrops;
 import com.shepherdjerred.thestorm.npcs.app.NpcInteractEvent;
+import com.shepherdjerred.thestorm.npcs.domain.geo.ChunkKey;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,12 +16,17 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Pose;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.ItemMergeEvent;
+import org.bukkit.event.player.PlayerAttemptPickupItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.PluginDescriptionFile;
 import org.jspecify.annotations.Nullable;
@@ -178,6 +185,24 @@ final class NpcsPaperTest {
   }
 
   @Test
+  void blockedHomeDefersOnlyThatNpcUntilItBecomesClear() throws IOException {
+    world.getBlockAt(0, 64, 0).setType(org.bukkit.Material.STONE);
+    writeContent(npc("nat", "Nat", 0.5, "hello") + npc("stan", "Stan", 3.5, "none"));
+    enable();
+    assertThat(mannequins()).containsExactly(mannequin("stan"));
+    var admin = server.addPlayer("Admin");
+    admin.setOp(true);
+    server.dispatchCommand(admin, "stormnpc list");
+    assertThat(messages(admin))
+        .anyMatch(line -> line.contains("nat:") && line.contains("awaiting safe home placement"));
+
+    world.getBlockAt(0, 64, 0).setType(org.bukkit.Material.AIR);
+    server.getScheduler().performTicks(20);
+    assertThat(mannequin("nat").getLocation().getX()).isEqualTo(0.5);
+    assertThat(mannequins()).hasSize(2);
+  }
+
+  @Test
   void matchingSavedNpcsLoseInvulnerabilityWithoutHealingOnReload() throws IOException {
     writeContent(npc("nat", "Nat", 0.5, "hello"));
     enable();
@@ -237,6 +262,19 @@ final class NpcsPaperTest {
     assertThat(adopted.getUniqueId()).isEqualTo(saved.getUniqueId());
     assertThat(adopted.getLocation().getX()).isEqualTo(0.5);
     assertThat(adopted.getHealth()).isEqualTo(7);
+  }
+
+  @Test
+  void readoptingAValidBodyDuringChunkLoadKeepsItsCurrentPosition() throws IOException {
+    writeContent(npc("nat", "Nat", 0.5, "hello"));
+    enable();
+    var nat = mannequin("nat");
+    var current = new Location(world, 17.5, 64, 0.5);
+    nat.teleport(current);
+    server.getPluginManager().callEvent(new EntitiesLoadEvent(current.getChunk(), List.of(nat)));
+
+    assertThat(mannequins()).containsExactly(nat);
+    assertThat(nat.getLocation()).isEqualTo(current);
   }
 
   @Test
@@ -359,6 +397,26 @@ final class NpcsPaperTest {
   }
 
   @Test
+  void reloadRejectsBlockedHomeBeforeUpdatingOrRemovingOtherNpcs() throws IOException {
+    writeContent(npc("nat", "Nat", 0.5, "hello") + npc("stan", "Stan", 3.5, "none"));
+    enable();
+    var nat = mannequin("nat");
+    var stan = mannequin("stan");
+    world.getBlockAt(6, 64, 0).setType(org.bukkit.Material.STONE);
+    writeContent(npc("nat", "Nat at a new home", 6.5, "hello"));
+    var admin = server.addPlayer("Admin");
+    admin.setOp(true);
+    server.dispatchCommand(admin, "stormnpc reload");
+    server.getScheduler().performTicks(2);
+
+    assertThat(messages(admin))
+        .anyMatch(line -> line.contains("nat home") && line.contains("blocked"));
+    assertThat(mannequins()).containsExactlyInAnyOrder(nat, stan);
+    assertThat(nat.getLocation().getX()).isEqualTo(0.5);
+    assertThat(plain(Objects.requireNonNull(nat.customName()))).isEqualTo("Nat");
+  }
+
+  @Test
   void aRestingNpcTurnsToLookAtANearbyPlayer() throws IOException {
     writeContent(npc("nat", "Nat", 0.5, "hello"));
     enable();
@@ -401,6 +459,29 @@ final class NpcsPaperTest {
   }
 
   @Test
+  void activeBodyAndDetachedCompanionKeepOnlyTheirCurrentChunks() throws IOException {
+    writeContent(npc("nat", "Nat", 0.5, "hello"));
+    enable();
+    var rider = mannequin("nat");
+    var bodies = Objects.requireNonNull(plugin().bodies, "bodies");
+    var companion = world.spawn(new Location(world, 49, 64, 1), ArmorStand.class);
+    bodies.registerMount("nat", companion);
+    rider.teleport(new Location(world, 33, 64, 1));
+    server.getScheduler().performTicks(1);
+    assertThat(plugin().occupiedTickets)
+        .containsExactlyInAnyOrder(new ChunkKey(worldKey(), 2, 0), new ChunkKey(worldKey(), 3, 0));
+
+    rider.teleport(new Location(world, 66, 64, 1));
+    companion.remove();
+    server.getScheduler().performTicks(1);
+    assertThat(plugin().occupiedTickets).containsExactly(new ChunkKey(worldKey(), 4, 0));
+
+    rider.remove();
+    server.getScheduler().performTicks(1);
+    assertThat(plugin().occupiedTickets).isEmpty();
+  }
+
+  @Test
   void giftActionDropsItemOncePerWorldDayAndRepeatsClaimedMessage() throws IOException {
     writeContent(npc("nat", "Nat", 0.5, "hello"));
     Files.writeString(
@@ -439,17 +520,27 @@ final class NpcsPaperTest {
 
     action.run(player, ref);
     assertThat(messages(player)).containsExactly("[Nat]: Fresh bread on the house!");
-    assertThat(world.getEntitiesByClass(org.bukkit.entity.Item.class))
-        .singleElement()
-        .satisfies(item -> {
-          assertThat(item.getItemStack().getType()).isEqualTo(org.bukkit.Material.BREAD);
-          assertThat(item.getOwner()).isEqualTo(player.getUniqueId());
-          assertThat(item.getPickupDelay()).isEqualTo(10);
-        });
+    var drops = world.getEntitiesByClass(org.bukkit.entity.Item.class);
+    assertThat(drops).hasSize(1);
+    var item = drops.iterator().next();
+    assertThat(item.getItemStack().getType()).isEqualTo(org.bukkit.Material.BREAD);
+    assertThat(NpcGiftDrops.isFor(item, player.getUniqueId())).isTrue();
+    assertThat(item.getPickupDelay()).isEqualTo(10);
 
     action.run(player, ref);
     assertThat(messages(player)).containsExactly("[Nat]: Come back tomorrow!");
     assertThat(world.getEntitiesByClass(org.bukkit.entity.Item.class)).hasSize(1);
+
+    var bystander = server.addPlayer("Bob");
+    var pickup = new PlayerAttemptPickupItemEvent(bystander, item, 0);
+    server.getPluginManager().callEvent(pickup);
+    assertThat(pickup.isCancelled()).isTrue();
+
+    var unmarked = world.dropItem(item.getLocation(), ItemStack.of(org.bukkit.Material.BREAD));
+    unmarked.setOwner(player.getUniqueId());
+    var merge = new ItemMergeEvent(unmarked, item);
+    server.getPluginManager().callEvent(merge);
+    assertThat(merge.isCancelled()).isTrue();
   }
 
   @Test

@@ -64,6 +64,7 @@ public class NpcsTestPlugin extends JavaPlugin {
   final List<Shown> shown = new ArrayList<>();
   final List<Player> closed = new ArrayList<>();
   final Set<ChunkKey> tickets = new HashSet<>();
+  final Set<ChunkKey> occupiedTickets = new HashSet<>();
   @Nullable TestBodies bodies;
   @Nullable ActionRegistry actions;
   private @Nullable StormDatabase database;
@@ -212,6 +213,12 @@ public class NpcsTestPlugin extends JavaPlugin {
     public void hold(Set<ChunkKey> chunks) {
       tickets.clear();
       tickets.addAll(chunks);
+    }
+
+    @Override
+    public void holdOccupied(Set<ChunkKey> chunks) {
+      occupiedTickets.clear();
+      occupiedTickets.addAll(chunks);
     }
   }
 

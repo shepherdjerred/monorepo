@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.npcs.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.players.CombatSource;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.core.world.NpcGiftDrops;
 import com.shepherdjerred.thestorm.npcs.app.MarkerService;
 import com.shepherdjerred.thestorm.npcs.app.NpcInteractEvent;
 import com.shepherdjerred.thestorm.npcs.app.NpcRef;
@@ -18,13 +19,16 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityDismountEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.entity.ItemMergeEvent;
+import org.bukkit.event.player.PlayerAttemptPickupItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.plugin.PluginManager;
 
-/** NPC interactions, accepted attacks, next-dawn deaths, chunk loads and quits. */
+/** NPC interactions, gifts, accepted attacks, next-dawn deaths, chunk loads and quits. */
 final class NpcListener implements Listener {
 
   private final NpcWorld world;
@@ -86,6 +90,29 @@ final class NpcListener implements Listener {
     events.callEvent(interact);
     if (!interact.isCancelled()) {
       talk.talk(player, npc);
+    }
+  }
+
+  @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+  void onGiftPickup(PlayerAttemptPickupItemEvent event) {
+    var item = event.getItem();
+    if (NpcGiftDrops.isGift(item) && !event.getPlayer().getUniqueId().equals(item.getOwner())) {
+      event.setCancelled(true);
+    }
+  }
+
+  @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+  void onGiftMobPickup(EntityPickupItemEvent event) {
+    if (!(event.getEntity() instanceof Player) && NpcGiftDrops.isGift(event.getItem())) {
+      event.setCancelled(true);
+    }
+  }
+
+  /** Keep the protected pickup exception on the gift when identical items touch. */
+  @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+  void onGiftMerge(ItemMergeEvent event) {
+    if (NpcGiftDrops.isGift(event.getEntity()) != NpcGiftDrops.isGift(event.getTarget())) {
+      event.setCancelled(true);
     }
   }
 

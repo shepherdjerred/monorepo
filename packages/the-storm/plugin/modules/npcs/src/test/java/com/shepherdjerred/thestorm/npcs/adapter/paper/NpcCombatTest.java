@@ -103,7 +103,7 @@ final class NpcCombatTest {
     when(npcs.npcOf(any())).thenReturn(Optional.empty());
     when(npcs.definitions()).thenReturn(List.of(guardDefinition));
     when(npcs.entity(guardDefinition.id())).thenReturn(Optional.of(guard));
-    when(npcs.reconcile()).thenReturn(new NpcWorld.Report(0, 0, 0, 0));
+    when(npcs.reconcile()).thenReturn(new NpcWorld.Report(0, 0, 0, 0, 0));
     when(guard.isValid()).thenReturn(true);
     when(guard.getWorld()).thenReturn(world);
     when(guard.getLocation()).thenReturn(new Location(world, 1, 64, 0));
