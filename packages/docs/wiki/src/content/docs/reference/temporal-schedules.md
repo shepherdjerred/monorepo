@@ -67,7 +67,7 @@ Central orphan detection exempts only an ID whose strict memo matches that ID;
 lookalike or mismatched schedules still alert and are never deleted
 automatically.
 
-Home automation is deliberately tight: a 09:00 vacuum run should not fire at
+Home automation is deliberately tight: an 08:00 vacuum run should not fire at
 noon after an outage.
 
 ## Automation classes

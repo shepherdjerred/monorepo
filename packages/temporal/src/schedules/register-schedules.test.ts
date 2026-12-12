@@ -496,8 +496,8 @@ describe("ops overview schedules", () => {
   });
 
   test.each([
-    ["ops-digest-daily", "daily", "30 7 * * *"],
-    ["ops-digest-weekly", "weekly", "0 8 * * 1"],
+    ["ops-digest-daily", "daily", "30 6 * * *"],
+    ["ops-digest-weekly", "weekly", "0 7 * * 1"],
   ] as const)("%s triggers the %s digest at %s Pacific", (id, kind, cron) => {
     expect(findScheduleById(id)).toMatchObject({
       workflowType: "runOpsDigest",
@@ -1193,16 +1193,39 @@ describe("web insights daily monitor schedule config", () => {
 });
 
 describe("home clock", () => {
+  test.each(["vacuum-9am", "vacuum-12pm", "vacuum-5pm"])(
+    "%s retains its identity and operator pause when its clock shifts",
+    (id) => {
+      const schedule = findScheduleById(id);
+      expect(DELETED_SCHEDULE_IDS).not.toContain(id);
+      expect(
+        buildScheduleState(
+          schedule,
+          {},
+          {
+            paused: true,
+            note: "operator pause",
+          },
+        ),
+      ).toEqual({ paused: true, note: "operator pause" });
+    },
+  );
+
   test.each([
-    ["good-morning-weekday-preheat", "0 8 * * 1-5"],
-    ["good-morning-weekend-preheat", "0 8 * * 0,6"],
-    ["good-morning-weekday-wake", "0 9 * * 1-5"],
-    ["good-morning-weekend-wake", "0 9 * * 0,6"],
-    ["good-morning-weekday-up", "15 9 * * 1-5"],
-    ["good-morning-weekend-up", "15 9 * * 0,6"],
+    ["good-morning-weekday-preheat", "0 7 * * 1-5"],
+    ["good-morning-weekend-preheat", "0 7 * * 0,6"],
+    ["good-morning-weekday-wake", "0 8 * * 1-5"],
+    ["good-morning-weekend-wake", "0 8 * * 0,6"],
+    ["good-morning-weekday-up", "15 8 * * 1-5"],
+    ["good-morning-weekend-up", "15 8 * * 0,6"],
     ["climate-sleep-setback", "0 0 * * *"],
-    ["climate-day-start", "0 8 * * *"],
-    ["climate-wake-reassert", "0 9 * * *"],
+    ["climate-day-start", "0 7 * * *"],
+    ["climate-wake-reassert", "0 8 * * *"],
+    ["vacuum-9am", "0 8 * * *"],
+    ["vacuum-12pm", "0 11 * * *"],
+    ["vacuum-5pm", "0 16 * * *"],
+    ["homelab-audit-daily", "30 5 * * *"],
+    ["deps-summary-weekly", "0 8 * * 1"],
   ])("%s uses cron %s in Los Angeles", (id, expression) => {
     const schedule = findScheduleById(id);
     expect(schedule.timing).toEqual({

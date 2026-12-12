@@ -171,7 +171,7 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     args: [7],
     timing: {
       kind: "cron",
-      expression: "0 9 * * 1",
+      expression: "0 8 * * 1",
       timezone: "America/Los_Angeles",
     },
     taskQueue: TASK_QUEUES.WORKFLOWS,
@@ -250,11 +250,10 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     id: "homelab-audit-daily",
     workflowType: "runHomelabAuditWorkflow",
     args: [{}],
-    // 06:30 PT — staggered after dns-audit-daily (06:00). Lands in inbox
-    // before goodMorningEarly (07:00 weekdays / 08:00 weekends) fires.
+    // 05:30 PT — lands in inbox before ops-digest-daily (06:30) and the 08:00 wake.
     timing: {
       kind: "cron",
-      expression: "30 6 * * *",
+      expression: "30 5 * * *",
       timezone: "America/Los_Angeles",
     },
     taskQueue: TASK_QUEUES.WORKFLOWS,
@@ -286,7 +285,7 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     args: [{ kind: "daily" }],
     timing: {
       kind: "cron",
-      expression: "30 7 * * *",
+      expression: "30 6 * * *",
       timezone: "America/Los_Angeles",
     },
     taskQueue: TASK_QUEUES.WORKFLOWS,
@@ -302,7 +301,7 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     args: [{ kind: "weekly" }],
     timing: {
       kind: "cron",
-      expression: "0 8 * * 1",
+      expression: "0 7 * * 1",
       timezone: "America/Los_Angeles",
     },
     taskQueue: TASK_QUEUES.WORKFLOWS,

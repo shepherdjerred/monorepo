@@ -28,7 +28,7 @@ function occupiedHeatSchedule(
   };
 }
 
-/** Midnight setback, 08:00 day start, and 09:00 re-assert. Every day. */
+/** Midnight setback, 07:00 day start, and 08:00 re-assert. Every day. */
 export const CLIMATE_SCHEDULES: readonly ScheduleSourceDefinition[] = [
   occupiedHeatSchedule(
     "climate-sleep-setback",
@@ -37,12 +37,12 @@ export const CLIMATE_SCHEDULES: readonly ScheduleSourceDefinition[] = [
   ),
   occupiedHeatSchedule(
     "climate-day-start",
-    "0 8 * * *",
-    "Occupied heat day start at 08:00: living room and bedroom to 21°C",
+    "0 7 * * *",
+    "Occupied heat day start at 07:00: living room and bedroom to 21°C",
   ),
   occupiedHeatSchedule(
     "climate-wake-reassert",
-    "0 9 * * *",
-    "Occupied heat re-assert at 09:00 if midnight or 08:00 was skipped",
+    "0 8 * * *",
+    "Occupied heat re-assert at 08:00 if midnight or 07:00 was skipped",
   ),
 ];
