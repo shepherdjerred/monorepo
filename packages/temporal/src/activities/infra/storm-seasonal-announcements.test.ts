@@ -1,5 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
-import { sendStormSeasonalDiscord } from "./storm-seasonal-announcements.ts";
+import { MockActivityEnvironment } from "@temporalio/testing";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  sendStormSeasonalDiscord,
+  stormSeasonalAnnouncementActivities,
+} from "./storm-seasonal-announcements.ts";
 
 const announcement = {
   eventId: "winter_vigil",
@@ -10,7 +14,46 @@ const announcement = {
 const channel = "123456789012345678";
 const messageId = "987654321098765432";
 
+it("rejects publication preparation outside the production namespace", async () => {
+  const environment = new MockActivityEnvironment({ namespace: "beta" });
+  await expect(
+    environment.run(
+      stormSeasonalAnnouncementActivities.prepareStormSeasonalAnnouncements,
+      "2026-12-24T18:00:00.000Z",
+    ),
+  ).rejects.toMatchObject({
+    type: "InvalidSeasonalCalendarNamespace",
+    nonRetryable: true,
+  });
+});
+
 describe("seasonal Discord delivery", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("publishes through the configured announcements channel", async () => {
+    const destination = "1119119161533157399";
+    const send = vi.fn((_url: string, _request: RequestInit) =>
+      Promise.resolve(
+        Response.json({ id: messageId, channel_id: destination }),
+      ),
+    );
+    vi.stubEnv("STORM_DISCORD_BOT_TOKEN", "fixture");
+    vi.stubGlobal("fetch", send);
+    await expect(
+      stormSeasonalAnnouncementActivities.publishStormSeasonalDiscord({
+        ...announcement,
+        inGame: "The Winter Vigil has begun!",
+        forum: null,
+      }),
+    ).resolves.toBe(messageId);
+    expect(send.mock.calls.map(([url]) => url)).toEqual([
+      `https://discord.com/api/v10/channels/${destination}/messages`,
+    ]);
+  });
+
   it("uses a stable nonce and verifies the returned message channel", async () => {
     const send = vi.fn((_url: string, _request: RequestInit) =>
       Promise.resolve(Response.json({ id: messageId, channel_id: channel })),

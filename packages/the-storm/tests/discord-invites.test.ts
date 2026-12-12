@@ -62,6 +62,7 @@ const RegistrySchema = z.strictObject({
   version: z.literal(1),
   guildId: z.literal("1043751242649829436"),
   defaultChannelId: z.literal("1043751242649829439"),
+  announcementsChannelId: z.string().regex(/^\d{17,20}$/),
   legacy: z.strictObject({
     code: z.literal("TvTCcWnYUT"),
     url: z.literal("https://discord.gg/TvTCcWnYUT"),
@@ -80,6 +81,11 @@ it("stores distinct, valid permanent invite codes for every surface", async () =
     expect(seen.has(surface.code), `${key} code is unique`).toBe(false);
     seen.add(surface.code);
   }
+});
+
+it("uses a dedicated channel for scheduled announcements", async () => {
+  const registry = await readRegistry();
+  expect(registry.announcementsChannelId).not.toBe(registry.defaultChannelId);
 });
 
 it("validates every discordInviteSurface in targets.json and preview-targets.json", async () => {

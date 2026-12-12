@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { Context } from "@temporalio/activity";
 import { ApplicationFailure } from "@temporalio/common";
 import discordInvites from "@shepherdjerred/the-storm/promotion/discord-invites.json" with { type: "json" };
 import { z } from "zod";
@@ -47,6 +48,14 @@ function discordDestination() {
 }
 
 async function prepareStormSeasonalAnnouncements(scheduledAt: string) {
+  // Workflow replays use a synthetic namespace, so check the live Activity
+  // namespace before authorizing publication.
+  if (Context.current().info.namespace !== "prod") {
+    throw ApplicationFailure.nonRetryable(
+      "Seasonal announcements can only be published from production",
+      "InvalidSeasonalCalendarNamespace",
+    );
+  }
   const day = stormSeasonalDate(new Date(scheduledAt));
   if (day !== stormSeasonalDate(new Date())) {
     return { status: "expired" as const, day };
