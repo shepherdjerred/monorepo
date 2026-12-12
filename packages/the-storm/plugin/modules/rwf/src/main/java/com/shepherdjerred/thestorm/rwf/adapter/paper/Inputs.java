@@ -73,6 +73,10 @@ final class Inputs implements Listener, PluginMessageListener {
     return keys.getOrDefault(player, InputFrame.NONE);
   }
 
+  boolean hasMovementInput(UUID player) {
+    return keys.containsKey(player);
+  }
+
   /** A read-only packet heartbeat; this never consumes a label or declares dataset eligibility. */
   List<String> recordingStatus(Player player) {
     var sample = samples.get(player.getUniqueId());
@@ -97,12 +101,7 @@ final class Inputs implements Listener, PluginMessageListener {
 
   @EventHandler(priority = EventPriority.MONITOR)
   void onInput(PlayerInputEvent event) {
-    var bits = bits(event.getInput());
-    if (bits == InputFrame.NONE) {
-      keys.remove(event.getPlayer().getUniqueId());
-    } else {
-      keys.put(event.getPlayer().getUniqueId(), bits);
-    }
+    keys.put(event.getPlayer().getUniqueId(), bits(event.getInput()));
   }
 
   @EventHandler(priority = EventPriority.MONITOR)

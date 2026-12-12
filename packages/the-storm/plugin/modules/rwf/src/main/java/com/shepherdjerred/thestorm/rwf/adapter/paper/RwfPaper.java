@@ -368,7 +368,16 @@ public final class RwfPaper {
         List.of(
             new PlayerListener(
                 new PlayerListener.Parts(
-                    runner, snapshots, guard, actions, tracker, context, keys, bombs, watchers)),
+                    runner,
+                    snapshots,
+                    guard,
+                    actions,
+                    tracker,
+                    context,
+                    keys,
+                    bombs,
+                    watchers,
+                    recordings)),
             guard,
             new KitMenuListener(runner, context, menus),
             new StreakMenuListener(runner, context),

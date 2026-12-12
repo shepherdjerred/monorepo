@@ -448,7 +448,7 @@ async function expectRecording(
   outDir: string,
   match: MatchRow,
   names: string[],
-): Promise<void> {
+) {
   if (match.recording_file === null) {
     throw new Error("the match has no recording file");
   }
@@ -480,6 +480,12 @@ async function expectRecording(
     [...recording.roster.values()].filter((entry) => !entry.bot),
   ).toHaveLength(names.length);
   expectSampleCadence(recording);
+  expect(recording.events).toContainEqual([
+    "capabilities",
+    "match",
+    "hits,player-actions,server-input-v1",
+  ]);
+  return recording;
 }
 
 /** The outbox paid the win and the loss, and the recording was written. */
@@ -514,7 +520,22 @@ async function expectPaidWin(
   expect(
     settled.players.find((row) => row.team === loser.toUpperCase())?.deaths,
   ).toBe(1);
-  await expectRecording(server, settled.outDir, settled.match, names);
+  const recording = await expectRecording(
+    server,
+    settled.outDir,
+    settled.match,
+    names,
+  );
+  for (const kind of ["player-swing", "player-interact"]) {
+    const actions = recording.events.filter(([event]) => event === kind);
+    expect(actions.length).toBeGreaterThan(0);
+    expect(
+      actions.every(
+        ([, subject]) =>
+          subject !== undefined && recording.roster.get(subject)?.bot === false,
+      ),
+    ).toBe(true);
+  }
 }
 
 /**
