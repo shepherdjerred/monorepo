@@ -336,6 +336,12 @@ describe("minecraft-tsmc runs The Storm's image", () => {
 
   test("uses PROXY-aware health probes for the PROXY-enabled Paper server", () => {
     const values = tsmcValues();
+    expect(values["startupProbe"]).toEqual({
+      enabled: true,
+      command: ["mc-monitor", "status", "--use-proxy", "--timeout", "750ms"],
+      periodSeconds: 10,
+      failureThreshold: 90,
+    });
     const command = ["mc-monitor", "status", "--use-proxy", "--timeout", "2s"];
     expect(values["livenessProbe"]).toMatchObject({
       command,

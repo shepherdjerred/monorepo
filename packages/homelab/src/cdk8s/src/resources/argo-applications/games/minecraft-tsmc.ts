@@ -416,6 +416,14 @@ export function createMinecraftTsmcApp(chart: Chart) {
       // #server in The Storm Discord guild.
       DISCORD_CHANNEL_ID: "1558666120507162634",
     },
+    // Give the stopped-save conversion time before kubelet starts the ordinary
+    // liveness checks. This probe still requires Paper to serve a status ping.
+    startupProbe: {
+      enabled: true,
+      command: ["mc-monitor", "status", "--use-proxy", "--timeout", "750ms"],
+      periodSeconds: 10,
+      failureThreshold: 90,
+    },
     // mc-health ignores positional arguments. Call mc-monitor directly so
     // Paper receives the required HAProxy PROXY header before the status ping.
     livenessProbe: {
