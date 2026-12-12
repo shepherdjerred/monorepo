@@ -133,6 +133,12 @@ memories = false
 js_repl = false
 
 hooks = true
+[analytics]
+enabled = false
+
+[feedback]
+enabled = false
+
 [memories]
 generate_memories = false
 use_memories = false

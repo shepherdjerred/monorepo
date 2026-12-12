@@ -1,0 +1,3 @@
+{{- $prefs := include (joinPath (dir .chezmoi.sourceDir) "dotfiles" "agent-policy" "agent-preferences.json") | fromJson -}}
+{{- $mergedSet := mergeOverwrite (deepCopy $prefs.claude.json.set) $prefs.claude.json.windowsSet -}}
+{{- template "modify-json.ps1.tmpl" (dict "set" $mergedSet "remove" $prefs.claude.json.remove) -}}

@@ -728,7 +728,9 @@ test("createWorktree persists agent-reporter worktree record best-effort without
   const failingRecorder = fakeRuntime({
     recordWorktree: () => Promise.reject(new Error("disk full")),
   });
-  const outcome = await createWorktree(base, failingRecorder.runtime, () => {});
+  const outcome = await createWorktree(base, failingRecorder.runtime, () => {
+    // This test does not inspect progress updates.
+  });
   expect(outcome.branch).toBe("fix-cache");
 });
 

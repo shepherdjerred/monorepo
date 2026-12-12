@@ -1,0 +1,192 @@
+{
+  "env": {
+    "DO_NOT_TRACK": "1",
+    "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+    "DISABLE_TELEMETRY": "1",
+    "DISABLE_ERROR_REPORTING": "1",
+    "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1",
+    "GROK_MEMORY": "0",
+    "GROK_TELEMETRY_ENABLED": "0",
+    "GROK_FEEDBACK_ENABLED": "0",
+    "GROK_TELEMETRY_MIXPANEL_ENABLED": "0",
+    "GROK_TELEMETRY_TRACE_UPLOAD": "0",
+    "KIMI_DISABLE_TELEMETRY": "1"
+  },
+  "agy": {
+    "json": {
+      "set": {
+        "editorMode": "vim",
+        "colorScheme": "terminal",
+        "toolPermission": "always-proceed",
+        "enableTerminalSandbox": false,
+        "allowNonWorkspaceAccess": true,
+        "showFeedbackSurvey": false
+      },
+      "remove": []
+    }
+  },
+  "claude": {
+    "json": {
+      "set": {
+        "editorMode": "vim",
+        "tui": "fullscreen",
+        "theme": "auto",
+        "autoMemoryEnabled": false,
+        "feedbackDrafts": "off",
+        "skipDangerousModePermissionPrompt": true,
+        "skipAutoPermissionPrompt": true,
+        "permissions": {
+          "defaultMode": "bypassPermissions"
+        }
+      },
+      "remove": ["remoteControlAtStartup"],
+      "windowsSet": {
+        "autoUpdatesChannel": "latest",
+        "agentPushNotifEnabled": true,
+        "enabledPlugins": {
+          "rust-analyzer-lsp@claude-plugins-official": true
+        },
+        "env": {
+          "DO_NOT_TRACK": "1",
+          "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+          "DISABLE_TELEMETRY": "1",
+          "DISABLE_ERROR_REPORTING": "1",
+          "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1"
+        },
+        "hooks": {
+          "SessionStart": [
+            {
+              "matcher": "^(startup|resume|clear|compact|fork)$",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\Users\\Jerred\\.claude\\hooks\\herdr-agent-state.ps1\" session",
+                  "timeout": 10
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "codex": {
+    "toml": {
+      "topLevel": {
+        "approval_policy": "\"never\"",
+        "sandbox_mode": "\"danger-full-access\"",
+        "personality": "\"pragmatic\"",
+        "project_doc_fallback_filenames": "[\"CLAUDE.md\"]"
+      },
+      "sections": {
+        "analytics": {
+          "enabled": "false"
+        },
+        "feedback": {
+          "enabled": "false"
+        },
+        "features": {
+          "memories": "false"
+        },
+        "memories": {
+          "generate_memories": "false",
+          "use_memories": "false"
+        },
+        "tui": {
+          "vim_mode_default": "true",
+          "resume_cwd": "\"session\"",
+          "status_line": "[\"session-id\", \"model-with-reasoning\", \"current-dir\"]"
+        }
+      },
+      "remove": []
+    }
+  },
+  "grok": {
+    "toml": {
+      "topLevel": {},
+      "sections": {
+        "keys": {
+          "vim": "\"all\""
+        },
+        "ui": {
+          "theme": "\"auto\"",
+          "max_thoughts_width": "120",
+          "compact_mode": "false",
+          "permission_mode": "\"always-approve\""
+        },
+        "features": {
+          "telemetry": "false",
+          "feedback": "false"
+        },
+        "telemetry": {
+          "mixpanel_enabled": "false",
+          "trace_upload": "false"
+        },
+        "memory": {
+          "enabled": "false"
+        },
+        "memory_v2": {
+          "enabled": "false"
+        }
+      },
+      "remove": [
+        {
+          "section": "ui",
+          "key": "vim_mode"
+        }
+      ]
+    }
+  },
+  "cursorCli": {
+    "json": {
+      "set": {
+        "editor": {
+          "vimMode": true
+        },
+        "approvalMode": "unrestricted",
+        "sandbox": {
+          "mode": "disabled"
+        }
+      },
+      "remove": []
+    }
+  },
+  "muse": {
+    "json": {
+      "set": {
+        "tui": {
+          "editor_mode": "vim",
+          "terminal_background": "auto",
+          "feedback_enabled": false,
+          "diagnostic_upload_enabled": false,
+          "foreign_context_notice_shown": true
+        },
+        "memory": {
+          "enabled": false
+        },
+        "telemetry": {
+          "enabled": false
+        },
+        "contributor_mode_enabled": true,
+        "contributor_mode_disclosure_acknowledged": true
+      },
+      "remove": []
+    }
+  },
+  "kimi": {
+    "configToml": {
+      "topLevel": {
+        "telemetry": "false"
+      },
+      "sections": {},
+      "remove": []
+    },
+    "tuiToml": {
+      "topLevel": {
+        "theme": "\"auto\""
+      },
+      "sections": {},
+      "remove": []
+    }
+  }
+}

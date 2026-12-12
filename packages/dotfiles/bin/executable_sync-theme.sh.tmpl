@@ -80,6 +80,33 @@ EOF
 
 {{- if ne .profile "assistant-host" }}
 
+# Muse Code supports catppuccin-latte / catppuccin-mocha natively; keep its
+# saved TUI theme aligned with macOS appearance so direct launches match too.
+MUSE_SETTINGS="$HOME/.config/muse/settings.json"
+if [[ -f "$MUSE_SETTINGS" ]] && command -v python3 >/dev/null 2>&1; then
+    python3 - "$MUSE_SETTINGS" "catppuccin-$M" <<'PY'
+import json, os, stat, sys, tempfile
+path, theme = sys.argv[1], sys.argv[2]
+with open(path, "r", encoding="utf-8") as fh:
+    data = json.load(fh)
+if isinstance(data, dict):
+    tui = data.setdefault("tui", {})
+    if isinstance(tui, dict) and tui.get("theme") != theme:
+        tui["theme"] = theme
+        mode = stat.S_IMODE(os.stat(path).st_mode)
+        fd, tmp = tempfile.mkstemp(prefix=".muse-theme-", dir=os.path.dirname(path))
+        try:
+            os.fchmod(fd, mode)
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump(data, fh, indent=2)
+                fh.write("\n")
+            os.replace(tmp, path)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+PY
+fi
+
 # Reconcile managed Codex clients against their actual launch theme, including
 # after sleep or a missed notification. Assistant hosts run no Codex.
 "$HOME/bin/restart-codex-panes" --on-change

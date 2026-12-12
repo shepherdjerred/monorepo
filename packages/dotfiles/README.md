@@ -51,6 +51,13 @@ Each wrapper execs `agent-exec`, which:
   passing every argument through, so `codex resume` and `claude --resume`
   work unchanged.
 
+`AGENT_SAFE=1` also overrides persisted bypass settings: Antigravity uses
+request-review and the terminal sandbox, Claude and Grok use their explicitly
+selected permission mode or default to asking, and Codex uses on-request
+approvals with a read-only sandbox. Conflicting bypass arguments are rejected.
+Cursor's persistent unrestricted approval mode has no verified session-only
+override, so safe launches refuse to start instead of silently bypassing review.
+
 | Wrapper                 | Bypass flags                     |
 | ----------------------- | -------------------------------- |
 | `claude`, `agy`         | `--dangerously-skip-permissions` |
@@ -60,8 +67,19 @@ Each wrapper execs `agent-exec`, which:
 | `kimi`                  | `--auto`                         |
 | `muse`                  | `--yolo --disable-sandbox`       |
 
-`codex` also passes the `tui.theme` for the current macOS appearance on every
-launch (see below).
+`codex` and `muse` also pass the `tui.theme` (`catppuccin-latte` or
+`catppuccin-mocha`) for the current macOS appearance on interactive launches
+(see below).
+
+### Shared coding-agent preferences
+
+Durable per-agent preferences (vim mode, system-synced/Catppuccin themes,
+memory and telemetry opt-outs, and bypass defaults) live in
+[`agent-policy/agent-preferences.json`](agent-policy/agent-preferences.json)
+and are applied through byte-preserving chezmoi `modify_` scripts across
+macOS/Linux (`.chezmoitemplates/modify-{json,toml}.py.tmpl`) and Windows
+(`../dotfiles-windows/.chezmoitemplates/modify-{json,toml}.ps1.tmpl`). Runtime
+keys (`model`, `effortLevel`, `trustedWorkspaces`, caches) remain untouched.
 
 ## New worktree dialog
 

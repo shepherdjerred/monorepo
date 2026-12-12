@@ -1,0 +1,2 @@
+{{- $prefs := include (joinPath (dir .chezmoi.sourceDir) "dotfiles" "agent-policy" "agent-preferences.json") | fromJson -}}
+{{- template "modify-toml.ps1.tmpl" $prefs.codex.toml -}}

@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+import json
+import sys
+
+DESIRED = json.loads({{ .set | toJson | quote }})
+REMOVE = json.loads({{ .remove | toJson | quote }})
+
+
+def is_satisfied(current, desired):
+    if not isinstance(current, dict):
+        return False
+    for key, value in desired.items():
+        if key not in current:
+            return False
+        if isinstance(value, dict):
+            if not is_satisfied(current[key], value):
+                return False
+        elif current[key] != value or type(current[key]) is not type(value):
+            return False
+    return True
+
+
+def has_removed_key(current, remove_paths):
+    for key_path in remove_paths:
+        node = current
+        found = True
+        for part in key_path.split("."):
+            if isinstance(node, dict) and part in node:
+                node = node[part]
+            else:
+                found = False
+                break
+        if found:
+            return True
+    return False
+
+
+def deep_merge(current, desired):
+    for key, value in desired.items():
+        if isinstance(value, dict) and isinstance(current.get(key), dict):
+            deep_merge(current[key], value)
+        else:
+            current[key] = value
+
+
+def remove_key_path(current, key_path):
+    parts = key_path.split(".")
+    node = current
+    for part in parts[:-1]:
+        if not isinstance(node, dict) or part not in node:
+            return
+        node = node[part]
+    if isinstance(node, dict):
+        node.pop(parts[-1], None)
+
+
+raw = sys.stdin.buffer.read().decode("utf-8")
+if raw.strip() == "":
+    data = {}
+else:
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        sys.stderr.write(f"modify-json: invalid JSON on stdin: {exc}\n")
+        sys.exit(1)
+    if not isinstance(data, dict):
+        sys.stderr.write("modify-json: expected top-level JSON object\n")
+        sys.exit(1)
+    if is_satisfied(data, DESIRED) and not has_removed_key(data, REMOVE):
+        sys.stdout.buffer.write(raw.encode("utf-8"))
+        sys.exit(0)
+
+deep_merge(data, DESIRED)
+for key_path in REMOVE:
+    remove_key_path(data, key_path)
+
+sys.stdout.buffer.write((json.dumps(data, indent=2) + "\n").encode("utf-8"))

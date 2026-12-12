@@ -1,0 +1,2 @@
+{{- $prefs := include (joinPath (dir .chezmoi.sourceDir) "dotfiles" "agent-policy" "agent-preferences.json") | fromJson -}}
+{{- template "modify-json.ps1.tmpl" $prefs.cursorCli.json -}}

@@ -1,0 +1,2 @@
+{{- $prefs := include "agent-policy/agent-preferences.json" | fromJson -}}
+{{- template "modify-toml.py.tmpl" $prefs.kimi.tuiToml -}}

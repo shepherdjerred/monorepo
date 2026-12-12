@@ -87,7 +87,16 @@ a wrapper when it is installed. The wrapper removes provider API keys and
 homelab tokens, adds the agent's approval and sandbox bypass flags (none with
 `AGENT_SAFE=1`), and points the editor at Git's `true.exe` with `cat` as the
 pager. `codex` also gets `--no-daemon` and a theme matching the Windows light or
-dark setting. `agent` is left alone because on this PC it is Grok's.
+dark setting. Muse selects Catppuccin on interactive launch and its saved theme
+is synchronized when fish starts. Agent wrappers and persistent user settings
+disable memory and telemetry where supported; Muse contributor mode remains on.
+`AGENT_SAFE=1` selects request-review and the terminal sandbox for Antigravity,
+keeps a selected Claude or Grok permission mode (defaulting to asking), and
+uses on-request approvals and a read-only sandbox for Codex. Conflicting bypass
+arguments are rejected. Cursor safe launches refuse to start because its
+persistent unrestricted approval mode has no verified session-only override.
+Muse and Kimi drop wrapper bypass flags.
+`agent` is left alone because on this PC it is Grok's.
 `agent-safe <agent> [args]` runs one agent with `AGENT_SAFE=1`, because
 Herdr's argv cannot set a variable; the new-worktree dialog uses it for plan
 modes. fish

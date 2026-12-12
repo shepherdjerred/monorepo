@@ -53,15 +53,66 @@ function __agent_exec
       set -a bypass $arg
     end
   end
-  test "$AGENT_SAFE" = 1; and set bypass
+  if test "$AGENT_SAFE" = 1
+    set bypass
+    set -l expect_mode 0
+    set -l has_mode 0
+    for arg in $rest
+      if test $expect_mode = 1
+        if not contains -- "$arg" default manual plan auto dontAsk acceptEdits
+          echo "Unsafe permission mode for AGENT_SAFE: $arg" >&2; return 2
+        end
+        set expect_mode 0
+        continue
+      end
+      switch "$arg"
+        case '--dangerously-*' --always-approve '--always-approve=*' --yolo '--yolo=*' --force '--force=*'
+          echo "$arg conflicts with AGENT_SAFE" >&2; return 2
+        case --permission-mode
+          set has_mode 1; set expect_mode 1; continue
+        case '--permission-mode=*'
+          set has_mode 1
+          set -l mode (string replace -- '--permission-mode=' '' "$arg")
+          if not contains -- "$mode" default manual plan auto dontAsk acceptEdits
+            echo 'Unsafe permission mode for AGENT_SAFE' >&2; return 2
+          end
+      end
+      if test "$name" = agy; and string match -q -- '--settings' "$arg"; or test "$name" = agy; and string match -q -- '--settings=*' "$arg"; or test "$name" = agy; and string match -q -- '--sandbox=*' "$arg"
+        echo "$arg conflicts with AGENT_SAFE session settings" >&2; return 2
+      end
+      if test "$name" = codex
+        switch "$arg"
+          case -a --ask-for-approval '--ask-for-approval=*' -s --sandbox '--sandbox=*' '*approval_policy*' '*sandbox_mode*'
+            echo "$arg conflicts with AGENT_SAFE Codex settings" >&2; return 2
+        end
+      end
+    end
+    if test $expect_mode = 1
+      echo 'Missing permission mode' >&2; return 2
+    end
+    switch "$name"
+      case agy
+        set bypass --settings '{"toolPermission":"request-review","enableTerminalSandbox":true,"allowNonWorkspaceAccess":false}'
+      case claude grok
+        if test $has_mode = 0; set bypass --permission-mode default; end
+      case codex
+        set bypass --ask-for-approval on-request --sandbox read-only
+      case cursor-agent
+        echo 'AGENT_SAFE cannot override Cursor persistent bypass settings; refusing launch' >&2; return 2
+    end
+  end
   set -l unset
   for var in $__agent_scrubbed
     set -a unset -u $var
   end
+  set -l executable (command -s $name)
   env $unset EDITOR=true VISUAL=true GIT_EDITOR=true PAGER=cat GIT_PAGER=cat \
     ASTRO_DEV_BACKGROUND=0 ASTRO_PREVIEW_BACKGROUND=0 \
-    CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 GROK_MEMORY=0 \
-    (command -s $name) $bypass $rest
+    CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 GROK_MEMORY=0 DO_NOT_TRACK=1 \
+    DISABLE_TELEMETRY=1 DISABLE_ERROR_REPORTING=1 CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1 \
+    GROK_TELEMETRY_ENABLED=0 GROK_FEEDBACK_ENABLED=0 GROK_TELEMETRY_MIXPANEL_ENABLED=0 \
+    GROK_TELEMETRY_TRACE_UPLOAD=0 KIMI_DISABLE_TELEMETRY=1 \
+    $executable $bypass $rest
 end
 
 # Defined only where the agent is installed. `agent` stays unwrapped: here it is Grok's.
@@ -101,7 +152,26 @@ function cursor-agent --description 'Cursor agent CLI'
 end
 command -q grok; and function grok --wraps grok; __agent_exec grok --always-approve --no-memory -- $argv; end
 command -q kimi; and function kimi --wraps kimi; __agent_exec kimi --auto -- $argv; end
-command -q muse; and function muse --wraps muse; __agent_exec muse --yolo --disable-sandbox -- $argv; end
+command -q muse; and function muse --wraps muse
+  switch "$argv[1]"
+    case config export trace model-profile skills voice plugins sandbox schema serve mxp attach acp session-message sessions mcp auth login logout usage init -h --help -V --version
+      __agent_exec muse -- $argv
+    case resume exec
+      set -l theme catppuccin-latte
+      test (od -An -tu4 /proc/registry/HKEY_CURRENT_USER/Software/Microsoft/Windows/CurrentVersion/Themes/Personalize/AppsUseLightTheme | string trim) = 0
+      and set theme catppuccin-mocha
+      set -l flags
+      if test "$AGENT_SAFE" != 1
+        set flags --yolo --disable-sandbox
+      end
+      __agent_exec muse -- $argv[1] $flags -c "tui.theme=\"$theme\"" $argv[2..]
+    case '*'
+      set -l theme catppuccin-latte
+      test (od -An -tu4 /proc/registry/HKEY_CURRENT_USER/Software/Microsoft/Windows/CurrentVersion/Themes/Personalize/AppsUseLightTheme | string trim) = 0
+      and set theme catppuccin-mocha
+      __agent_exec muse --yolo --disable-sandbox -- -c "tui.theme=\"$theme\"" $argv
+  end
+end
 # Herdr requires --no-daemon, and a running Codex never follows the light/dark
 # switch (openai/codex#45163), so each launch picks the matching theme. Neither
 # is a bypass flag, so both survive AGENT_SAFE=1.
@@ -116,6 +186,8 @@ command -q codex; and function codex --wraps codex
     -c features.memories=false \
     -c memories.generate_memories=false \
     -c memories.use_memories=false \
+    -c analytics.enabled=false \
+    -c feedback.enabled=false \
     $argv
 end
 

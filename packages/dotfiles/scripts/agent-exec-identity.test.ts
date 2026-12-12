@@ -32,7 +32,16 @@ const inspectedKeys = [
   "AI_AGENT",
   "AGENT_LAUNCH_ID",
   "CLAUDE_CODE_DISABLE_AUTO_MEMORY",
+  "DO_NOT_TRACK",
+  "DISABLE_TELEMETRY",
+  "DISABLE_ERROR_REPORTING",
+  "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY",
   "GROK_MEMORY",
+  "GROK_TELEMETRY_ENABLED",
+  "GROK_FEEDBACK_ENABLED",
+  "GROK_TELEMETRY_MIXPANEL_ENABLED",
+  "GROK_TELEMETRY_TRACE_UPLOAD",
+  "KIMI_DISABLE_TELEMETRY",
   "AGENT_EFFORT",
   "AGENT_HARNESS_VERSION",
   "GIT_CONFIG_GLOBAL",
@@ -171,7 +180,16 @@ test("exports agent identity, fresh lowercase launch UUIDs, and scrubs API keys 
   const first = harness.run({
     AGENT_LAUNCH_ID: "stale-parent-uuid",
     CLAUDE_CODE_DISABLE_AUTO_MEMORY: "0",
+    DO_NOT_TRACK: "0",
+    DISABLE_TELEMETRY: "0",
+    DISABLE_ERROR_REPORTING: "0",
+    CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY: "0",
     GROK_MEMORY: "1",
+    GROK_TELEMETRY_ENABLED: "1",
+    GROK_FEEDBACK_ENABLED: "1",
+    GROK_TELEMETRY_MIXPANEL_ENABLED: "1",
+    GROK_TELEMETRY_TRACE_UPLOAD: "1",
+    KIMI_DISABLE_TELEMETRY: "0",
     GH_CONFIG_DIR: "/stale/gh-agent",
   });
   const second = harness.run();
@@ -181,6 +199,23 @@ test("exports agent identity, fresh lowercase launch UUIDs, and scrubs API keys 
   expect(first.env["AI_AGENT"]).toBe("kimi");
   expect(first.env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"]).toBe("1");
   expect(first.env["GROK_MEMORY"]).toBe("0");
+  for (const key of [
+    "DO_NOT_TRACK",
+    "DISABLE_TELEMETRY",
+    "DISABLE_ERROR_REPORTING",
+    "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY",
+    "KIMI_DISABLE_TELEMETRY",
+  ]) {
+    expect(first.env[key], key).toBe("1");
+  }
+  for (const key of [
+    "GROK_TELEMETRY_ENABLED",
+    "GROK_FEEDBACK_ENABLED",
+    "GROK_TELEMETRY_MIXPANEL_ENABLED",
+    "GROK_TELEMETRY_TRACE_UPLOAD",
+  ]) {
+    expect(first.env[key], key).toBe("0");
+  }
   expect(first.env["GIT_CONFIG_GLOBAL"]).toBe(
     `${harness.homeDir}/.config/agent/gitconfig`,
   );
@@ -206,6 +241,132 @@ test("exports agent identity, fresh lowercase launch UUIDs, and scrubs API keys 
   ]) {
     expect(first.env[scrubbed]).toBeNull();
   }
+});
+
+test("Muse applies the system theme and bypass flags to sessions while leaving utility commands alone", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "muse-wrapper-"));
+  temporaryDirectories.push(directory);
+  const defaultsPath = path.join(directory, "defaults");
+  const wrapperPath = path.join(directory, "muse");
+  const execPath = path.join(directory, "agent-exec");
+  const wrapper = await Bun.file(
+    path.resolve(
+      import.meta.dir,
+      "../dot_local/share/agent-bin/executable_muse",
+    ),
+  ).text();
+  await Bun.write(
+    wrapperPath,
+    wrapper.replaceAll("/usr/bin/defaults", defaultsPath),
+  );
+  await Bun.write(
+    defaultsPath,
+    '#!/bin/sh\nprintf "%s\\n" "$TEST_APPEARANCE"\n',
+  );
+  await Bun.write(execPath, '#!/bin/sh\nprintf "%s\\n" "$@"\n');
+  await chmod(defaultsPath, 0o755);
+  await chmod(execPath, 0o755);
+
+  function launch(appearance: string, args: string[], safe = false) {
+    const result = Bun.spawnSync(["/bin/sh", wrapperPath, ...args], {
+      env: {
+        ...Bun.env,
+        TEST_APPEARANCE: appearance,
+        AGENT_SAFE: safe ? "1" : "",
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    expect(result.exitCode, new TextDecoder().decode(result.stderr)).toBe(0);
+    return new TextDecoder().decode(result.stdout).trimEnd().split("\n");
+  }
+  expect(launch("Dark", ["hello"])).toEqual([
+    "muse",
+    "--yolo",
+    "--disable-sandbox",
+    "--",
+    "-c",
+    'tui.theme="catppuccin-mocha"',
+    "hello",
+  ]);
+  expect(launch("Light", ["hello"])).toEqual([
+    "muse",
+    "--yolo",
+    "--disable-sandbox",
+    "--",
+    "-c",
+    'tui.theme="catppuccin-latte"',
+    "hello",
+  ]);
+  expect(launch("Dark", ["config", "list"])).toEqual([
+    "muse",
+    "--",
+    "config",
+    "list",
+  ]);
+  for (const subcommand of ["resume", "exec"]) {
+    expect(launch("Dark", [subcommand, "example"])).toEqual([
+      "muse",
+      "--",
+      subcommand,
+      "--yolo",
+      "--disable-sandbox",
+      "-c",
+      'tui.theme="catppuccin-mocha"',
+      "example",
+    ]);
+    expect(launch("Light", [subcommand, "example"], true)).toEqual([
+      "muse",
+      "--",
+      subcommand,
+      "-c",
+      'tui.theme="catppuccin-latte"',
+      "example",
+    ]);
+  }
+});
+
+test("AGENT_SAFE overrides persisted bypass defaults and preserves selected safe modes", async () => {
+  const agy = await createHarness("agy");
+  expect(agy.run({ AGENT_SAFE: "1" }, ["--mode", "plan"]).args).toEqual([
+    "--settings",
+    '{"toolPermission":"request-review","enableTerminalSandbox":true,"allowNonWorkspaceAccess":false}',
+    "--mode",
+    "plan",
+  ]);
+  expect(() => agy.run({ AGENT_SAFE: "1" }, ["--settings", "{}"])).toThrow(
+    "conflicts with AGENT_SAFE",
+  );
+  for (const name of ["claude", "grok"]) {
+    const harness = await createHarness(name);
+    expect(harness.run({ AGENT_SAFE: "1" }).args).toEqual([
+      "--permission-mode",
+      "default",
+      "hello",
+    ]);
+    expect(
+      harness.run({ AGENT_SAFE: "1" }, ["--permission-mode", "plan"]).args,
+    ).toEqual(["--permission-mode", "plan"]);
+    expect(() =>
+      harness.run({ AGENT_SAFE: "1" }, [
+        "--permission-mode",
+        "bypassPermissions",
+      ]),
+    ).toThrow("unsafe permission mode");
+  }
+  const codex = await createHarness("codex");
+  expect(codex.run({ AGENT_SAFE: "1" }).args).toEqual([
+    "--ask-for-approval",
+    "on-request",
+    "--sandbox",
+    "read-only",
+    "hello",
+  ]);
+  expect(() =>
+    codex.run({ AGENT_SAFE: "1" }, ["-c", 'sandbox_mode="danger-full-access"']),
+  ).toThrow("conflicts with AGENT_SAFE");
+  const cursor = await createHarness("cursor-agent");
+  expect(() => cursor.run({ AGENT_SAFE: "1" })).toThrow("refusing launch");
 });
 
 test("parses AGENT_EFFORT from CLI args when unset and preserves explicit AGENT_EFFORT", async () => {

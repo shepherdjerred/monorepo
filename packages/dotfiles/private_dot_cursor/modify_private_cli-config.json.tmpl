@@ -1,0 +1,2 @@
+{{- $prefs := include "agent-policy/agent-preferences.json" | fromJson -}}
+{{- template "modify-json.py.tmpl" $prefs.cursorCli.json -}}
