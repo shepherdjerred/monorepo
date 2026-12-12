@@ -373,7 +373,7 @@ export function createIngestApp(deps: IngestAppDependencies): Hono {
     if (!verifyBearerToken(c.req.header("authorization"), deps.ingestToken)) {
       return c.json({ error: "Unauthorized" }, 401);
     }
-    return c.json({ staffEvidence: true }, 200, {
+    return c.json({ staffEvidence: true, staffStanding: true }, 200, {
       "Cache-Control": "no-store",
     });
   });

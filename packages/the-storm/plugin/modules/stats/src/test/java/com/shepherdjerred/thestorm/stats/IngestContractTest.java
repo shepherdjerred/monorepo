@@ -146,6 +146,9 @@ final class IngestContractTest {
         eventFields.required("staff_moderation_reset"), StatsWire.StaffModerationResetEvent.class);
     assertRecordMatches(
         eventFields.required("staff_mining_reset"), StatsWire.StaffMiningResetEvent.class);
+    assertRecordMatches(eventFields.required("staff_standing"), StatsWire.StaffStandingEvent.class);
+    assertRecordMatches(
+        eventFields.required("staff_standing_reset"), StatsWire.StaffStandingResetEvent.class);
   }
 
   /**
@@ -317,6 +320,10 @@ final class IngestContractTest {
         new StatsWire.StaffModerationResetEvent(
             "staff_moderation_reset", id, ts, 1, id, "essentials");
     var miningReset = new StatsWire.StaffMiningResetEvent("staff_mining_reset", id, ts, 1, id);
+    var standing =
+        new StatsWire.StaffStandingEvent("staff_standing", id, ts, 1, id, false, null, null, null);
+    var standingReset =
+        new StatsWire.StaffStandingResetEvent("staff_standing_reset", id, ts, 1, id);
 
     var eventTypes =
         List.of(
@@ -336,7 +343,9 @@ final class IngestContractTest {
             chunk.type(),
             moderationChunk.type(),
             moderationReset.type(),
-            miningReset.type());
+            miningReset.type(),
+            standing.type(),
+            standingReset.type());
     assertThat(eventTypes).containsExactlyElementsOf(stringArray(contract.required("eventTypes")));
 
     var eventFields = contract.required("eventFields");
@@ -357,6 +366,8 @@ final class IngestContractTest {
     assertJsonKeysMatch(eventFields.required("staff_moderation_chunk"), moderationChunk);
     assertJsonKeysMatch(eventFields.required("staff_moderation_reset"), moderationReset);
     assertJsonKeysMatch(eventFields.required("staff_mining_reset"), miningReset);
+    assertJsonKeysMatch(eventFields.required("staff_standing"), standing);
+    assertJsonKeysMatch(eventFields.required("staff_standing_reset"), standingReset);
     assertJsonKeysMatch(contract.required("rwfMatchPlayerFields"), rwfPlayer);
     assertJsonKeysMatch(contract.required("arenaRunPlayerFields"), arenaPlayer);
 

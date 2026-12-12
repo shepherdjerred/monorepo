@@ -241,6 +241,26 @@ export const StaffMiningResetEventSchema = z.strictObject({
   sourceSequence: NonNegIntSchema,
 });
 
+export const StaffStandingEventSchema = z.strictObject({
+  type: z.literal("staff_standing"),
+  eventId: UuidSchema,
+  occurredAt: IsoTimestampSchema,
+  playerUuid: PlayerUuidSchema,
+  sourceSequence: z.number().int().positive(),
+  banned: z.boolean().nullable(),
+  banExpiresAt: IsoTimestampSchema.nullable(),
+  muted: z.boolean().nullable(),
+  muteExpiresAt: IsoTimestampSchema.nullable(),
+});
+
+export const StaffStandingResetEventSchema = z.strictObject({
+  type: z.literal("staff_standing_reset"),
+  eventId: UuidSchema,
+  occurredAt: IsoTimestampSchema,
+  playerUuid: PlayerUuidSchema,
+  sourceSequence: NonNegIntSchema,
+});
+
 export const StaffEvidenceChunkEventSchema = z.strictObject({
   type: z.literal("staff_evidence_chunk"),
   sourceSequence: z.number().int().positive(),
@@ -294,6 +314,8 @@ export const IngestEventSchema = z.discriminatedUnion("type", [
   StaffSafetyResetEventSchema,
   StaffMiningEventSchema,
   StaffMiningResetEventSchema,
+  StaffStandingEventSchema,
+  StaffStandingResetEventSchema,
   StaffEvidenceChunkEventSchema,
   StaffModerationChunkEventSchema,
 ]);

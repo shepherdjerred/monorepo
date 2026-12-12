@@ -56,6 +56,7 @@ export const StaffModerationResponseSchema = z.strictObject({
     .strictObject({
       banned: z.boolean().nullable(),
       muted: z.boolean().nullable(),
+      capturedAt: IsoTimestampSchema.nullable(),
     })
     .nullable(),
 });

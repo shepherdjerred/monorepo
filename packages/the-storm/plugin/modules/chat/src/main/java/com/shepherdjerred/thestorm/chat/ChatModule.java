@@ -58,12 +58,9 @@ public final class ChatModule implements StormModule {
         .register(
             id(),
             player ->
-                reset
-                    .reset(player, context.time().instant())
-                    .thenRun(() -> {
-                      service.forget(player);
-                      identities.forget(player);
-                    }));
+                service
+                    .resetPlayer(player, () -> reset.reset(player, context.time().instant()))
+                    .thenRun(() -> identities.forget(player)));
     context
         .services()
         .provide(com.shepherdjerred.thestorm.chat.app.IdentityService.class, identities);

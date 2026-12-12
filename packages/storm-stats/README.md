@@ -58,7 +58,7 @@ read-only and moderation actions remain in the game.
 
 - `GET /api/staff/moderation` — recent Safety and moderation records
 - `GET /api/staff/players/:id/moderation` — a player's records, client brands,
-  inferred standing, lifetime mining and recent diamond mining samples
+  current moderation standing, lifetime mining and recent diamond mining samples
 - `GET /api/staff/evidence/:event/chunks/:chunk` — bounded part of an archived
   large Safety record; unavailable until every source chunk has arrived
 
@@ -78,8 +78,11 @@ records until a source-specific account reset; reset markers remove the
 corresponding data, including affected actor records, and suppress late events
 using each source's transaction-ordered sequence watermark rather than event
 timestamps. Mutes known only from current state are recorded as observations, not
-as historical start times. Standing is inferred from retained actions and may
-differ from current server state, including external bans.
+as historical start times. Current ban and mute standing comes from periodic
+snapshots of the game services, separately from the audit history. A missing,
+unavailable, or over-30-minute-old source is shown as unknown; account resets
+invalidate older snapshots until refreshed. External bans outside those services
+are not represented.
 
 The moderation list uses bounded summaries; the full original JSON for each
 record is available a part at a time. Large Safety records are transmitted

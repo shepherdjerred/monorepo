@@ -383,21 +383,27 @@ function dispatchIngestEvent(
 ): void {
   if (event.type === "combat_event") {
     applyCombatEvent(db, event, touchedPlayers);
-    return;
-  }
-  if (event.type === "rwf_match_completed") {
+  } else if (event.type === "rwf_match_completed") {
     applyRwfMatchCompleted(db, event);
-    return;
-  }
-  if (event.type === "arena_run_completed") {
+  } else if (event.type === "arena_run_completed") {
     applyArenaRunCompleted(db, event, touchedPlayers);
-    return;
+  } else if (!isCitizensNpcUuid(event.playerUuid)) {
+    dispatchPlayerEvent(db, event, touchedPlayers);
   }
-  if (isCitizensNpcUuid(event.playerUuid)) {
-    return;
-  }
+}
+
+function dispatchPlayerEvent(
+  db: Database,
+  event: Exclude<
+    IngestEvent,
+    { type: "combat_event" | "rwf_match_completed" | "arena_run_completed" }
+  >,
+  touchedPlayers: Set<string>,
+): void {
   switch (event.type) {
     case "staff_mining":
+    case "staff_standing":
+    case "staff_standing_reset":
     case "staff_mining_reset":
     case "staff_evidence_chunk":
     case "staff_moderation_chunk":

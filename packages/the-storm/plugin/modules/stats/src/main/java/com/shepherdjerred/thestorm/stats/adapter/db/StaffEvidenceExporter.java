@@ -30,14 +30,24 @@ public final class StaffEvidenceExporter {
   }
 
   public CompletableFuture<Integer> copyPage() {
+    return copyPage(false);
+  }
+
+  public CompletableFuture<Integer> copyPage(boolean standingSupported) {
     return database.write(dsl -> {
       int pending = dsl.fetchCount(org.jooq.impl.DSL.table("stats_outbox"));
       if (pending >= MAX_QUEUE_BEFORE_BACKFILL) return 0;
       return (sources.safety() ? copySafety(dsl) + copyResets(dsl) : 0)
           + (sources.essentials()
-              ? copyModeration(dsl) + copyModerationResets(dsl, "essentials")
+              ? copyModeration(dsl)
+                  + copyModerationResets(dsl, "essentials")
+                  + (standingSupported ? copyStandingResets(dsl, "essentials") : 0)
               : 0)
-          + (sources.chat() ? copyMutes(dsl) + copyModerationResets(dsl, "chat") : 0)
+          + (sources.chat()
+              ? copyMutes(dsl)
+                  + copyModerationResets(dsl, "chat")
+                  + (standingSupported ? copyStandingResets(dsl, "chat") : 0)
+              : 0)
           + copyMining(dsl)
           + copyMiningResets(dsl);
     });
@@ -331,6 +341,36 @@ public final class StaffEvidenceExporter {
     return rows.size();
   }
 
+  private static int copyStandingResets(DSLContext dsl, String source) {
+    String table = source.equals("chat") ? "chat_stats_reset" : "essentials_stats_reset";
+    String cursorName = source + "-standing-reset";
+    long current = cursor(dsl, cursorName);
+    var rows =
+        dsl.fetch(
+            "SELECT sequence, player, at_ms FROM "
+                + table
+                + " WHERE sequence > ? ORDER BY sequence LIMIT ?",
+            current,
+            PAGE_SIZE);
+    for (var row : rows) {
+      current = row.get("sequence", Long.class);
+      var at = Instant.ofEpochMilli(row.get("at_ms", Long.class));
+      String id = eventId(cursorName, current);
+      enqueue(
+          dsl,
+          id,
+          at,
+          new StatsWire.StaffStandingResetEvent(
+              "staff_standing_reset",
+              id,
+              at.toString(),
+              cursor(dsl, "standing-sequence"),
+              row.get("player", String.class)));
+    }
+    checkpoint(dsl, cursorName, current);
+    return rows.size();
+  }
+
   /**
    * Keep each source's checkpoint behind a partially exported record until all pieces are durable.
    */
@@ -397,13 +437,13 @@ public final class StaffEvidenceExporter {
         .toString();
   }
 
-  private static long cursor(DSLContext dsl, String source) {
+  static long cursor(DSLContext dsl, String source) {
     var row =
         dsl.fetchOne("SELECT last_id FROM stats_staff_export_cursor WHERE source = ?", source);
     return row == null ? 0 : row.get("last_id", Long.class);
   }
 
-  private static void checkpoint(DSLContext dsl, String source, long sequence) {
+  static void checkpoint(DSLContext dsl, String source, long sequence) {
     dsl.execute(
         """
         INSERT INTO stats_staff_export_cursor (source, last_id) VALUES (?, ?)
@@ -413,7 +453,7 @@ public final class StaffEvidenceExporter {
         sequence);
   }
 
-  private static void enqueue(DSLContext dsl, String id, Instant at, StatsWire.IngestEvent event) {
+  static void enqueue(DSLContext dsl, String id, Instant at, StatsWire.IngestEvent event) {
     dsl.execute(
         """
         INSERT INTO stats_outbox (event_id, occurred_ms, event_json) VALUES (?, ?, ?)

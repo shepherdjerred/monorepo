@@ -633,7 +633,7 @@ public final class JooqStatsStore implements StatsStore {
                       // Retain those events until the receiving service acknowledges them.
                       .where(
                           DSL.condition(
-                              "json_extract({0}, '$.type') NOT IN ('staff_evidence', 'staff_moderation', 'staff_safety_reset', 'staff_mining', 'staff_evidence_chunk', 'staff_moderation_chunk', 'staff_moderation_reset', 'staff_mining_reset')",
+                              "json_extract({0}, '$.type') NOT IN ('staff_evidence', 'staff_moderation', 'staff_safety_reset', 'staff_mining', 'staff_evidence_chunk', 'staff_moderation_chunk', 'staff_moderation_reset', 'staff_mining_reset', 'staff_standing', 'staff_standing_reset')",
                               STATS_OUTBOX.EVENT_JSON))
                       .orderBy(STATS_OUTBOX.SEQ.asc())
                       .limit(excess)))

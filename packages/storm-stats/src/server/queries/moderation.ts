@@ -4,7 +4,7 @@ import {
   StaffRecordSchema,
   type StaffModerationResponse,
 } from "@shepherdjerred/storm-stats/shared/staff-contract.ts";
-import { StaffModerationEventSchema } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
+import { StaffStandingEventSchema } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
 import { findPlayerRowByIdOrName } from "./players.ts";
 
 type RecordRow = {
@@ -68,26 +68,6 @@ export function queryModeration(
       COUNT(*) AS samples FROM staff_mining WHERE player_uuid = ? AND julianday(occurred_at) >= julianday('now', '-7 days') AND julianday(occurred_at) <= julianday('now')`,
           )
           .get(player.uuid);
-  const currentStatus = (
-    actions: readonly string[],
-    active: readonly string[],
-  ): boolean | null => {
-    if (player === null) return null;
-    const recent = db
-      .query<{ payload_json: string }, [string, ...string[]]>(
-        `SELECT payload_json FROM staff_records WHERE player_uuid = ? AND json_extract(payload_json, '$.type') = 'staff_moderation'
-       AND json_extract(payload_json, '$.action') IN (${actions.map(() => "?").join(",")}) ORDER BY occurred_at DESC, event_id DESC LIMIT 1`,
-      )
-      .get(player.uuid, ...actions);
-    if (recent === null) return null;
-    const event = StaffModerationEventSchema.parse(
-      JSON.parse(recent.payload_json) as unknown,
-    );
-    return (
-      active.includes(event.action) &&
-      (event.expiresAt === null || Date.parse(event.expiresAt) > Date.now())
-    );
-  };
   return {
     player: player === null ? null : { uuid: player.uuid, name: player.name },
     records: rows.map((row) => ({
@@ -100,16 +80,36 @@ export function queryModeration(
     brands,
     lifetimeMining,
     mining,
-    standing:
-      player === null
-        ? null
-        : {
-            banned: currentStatus(["ban", "unban"], ["ban"]),
-            muted: currentStatus(
-              ["mute", "mute_observed", "mute_removed"],
-              ["mute", "mute_observed"],
-            ),
-          },
+    standing: player === null ? null : queryStanding(db, player.uuid),
+  };
+}
+
+function queryStanding(db: Database, playerUuid: string) {
+  const row = db
+    .query<{ payload_json: string }, [string]>(
+      "SELECT payload_json FROM staff_standing WHERE player_uuid = ?",
+    )
+    .get(playerUuid);
+  if (row === null) return { banned: null, muted: null, capturedAt: null };
+  const event = StaffStandingEventSchema.parse(
+    JSON.parse(row.payload_json) as unknown,
+  );
+  const now = Date.now();
+  const age = now - Date.parse(event.occurredAt);
+  const fresh = age >= 0 && age <= 30 * 60 * 1000;
+  const status = (
+    value: boolean | null,
+    expiry: string | null,
+  ): boolean | null =>
+    fresh
+      ? value === true && expiry !== null && Date.parse(expiry) <= now
+        ? false
+        : value
+      : null;
+  return {
+    banned: status(event.banned, event.banExpiresAt),
+    muted: status(event.muted, event.muteExpiresAt),
+    capturedAt: event.occurredAt,
   };
 }
 
