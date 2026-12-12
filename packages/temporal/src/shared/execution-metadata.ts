@@ -136,6 +136,7 @@ const WORKFLOW_TYPE_DOMAINS: Readonly<Record<string, ExecutionDomain>> = {
   runRenovateDeltaEnrichment: "infra",
   runLlmArchiveIndex: "infra",
   maintainStormForumWorkflow: "infra",
+  stormSeasonalCalendar: "infra",
 
   // TASK_QUEUES.REPO_AUTOMATION
   runGitBackupWorkflow: "repo",

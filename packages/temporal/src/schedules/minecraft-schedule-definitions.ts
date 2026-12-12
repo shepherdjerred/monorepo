@@ -5,9 +5,30 @@ import {
   REDDIT_OUTREACH_INTERVAL_MS,
 } from "#shared/promotion/cadence.ts";
 import { PROMOTION_TIMEZONE } from "#shared/promotion/execution-health.ts";
+import {
+  STORM_SEASONAL_SCHEDULE_ID,
+  STORM_SEASONAL_TIME_ZONE,
+} from "#shared/storm-seasonal-calendar.ts";
 import { schedulesInNamespace } from "./schedule-types.ts";
 
 export const MINECRAFT_SCHEDULES = schedulesInNamespace("prod", [
+  {
+    id: STORM_SEASONAL_SCHEDULE_ID,
+    workflowType: "stormSeasonalCalendar",
+    args: [],
+    timing: {
+      kind: "cron",
+      expression: "0 10 * * *",
+      timezone: STORM_SEASONAL_TIME_ZONE,
+    },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    catchupWindow: "1 hour",
+    workflowExecutionTimeout: "30 minutes",
+    memo: "Publish due seasonal event notices to Discord, XenForo, and The Storm",
+    initialPauseNote:
+      "Awaiting 100% candidate traffic for stormSeasonalCalendar, the seasonal forum worker, and the verified Discord destination",
+  },
   {
     id: "the-storm-weekly-news",
     workflowType: "scanStormWeeklyNews",

@@ -9,6 +9,7 @@ const DiscordInvitesSchema = z.strictObject({
   version: z.literal(1),
   guildId: z.string().regex(/^\d+$/),
   defaultChannelId: z.string().regex(/^\d+$/),
+  announcementsChannelId: z.string().regex(/^\d{17,20}$/),
   legacy: z.strictObject({
     code: z.string().regex(/^[a-z0-9-]+$/i),
     url: z.string().regex(/^https:\/\/discord\.gg\/[a-z0-9-]+$/i),

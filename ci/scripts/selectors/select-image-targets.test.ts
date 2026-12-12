@@ -278,11 +278,12 @@ describe("selectImageTargets", () => {
     ]) {
       expect(await select([path])).toEqual(["infra"]);
     }
-    expect(
-      await select([
-        "packages/the-storm/server/owned/plugins/TheStorm/rwf-archive.json",
-      ]),
-    ).toEqual(["infra", "temporal-worker"]);
+    for (const path of [
+      "packages/the-storm/server/owned/plugins/TheStorm/rwf-archive.json",
+      "packages/the-storm/server/owned/plugins/TheStorm/seasonal.yml",
+    ]) {
+      expect(await select([path])).toEqual(["infra", "temporal-worker"]);
+    }
     expect(
       await select(["packages/the-storm/maintenance-status.json"]),
     ).toContain("temporal-worker");
