@@ -11,6 +11,11 @@
  */
 import { z } from "zod";
 import catalogJson from "./catalog.json" with { type: "json" };
+import {
+  computeDecisionUsageCost,
+  computeTextUsageCost,
+  resolvePricingForEntry,
+} from "./pricing.ts";
 
 /**
  * A transport `llm-runtime` can call: the providers with a native route and
@@ -115,6 +120,38 @@ export const ModelPricingSchema = z.discriminatedUnion("modality", [
 ]);
 export type ModelPricing = z.infer<typeof ModelPricingSchema>;
 
+/**
+ * One time-bounded pricing override in effect for the half-open interval
+ * `[effectiveFrom, effectiveUntil)`. Used for introductory/promotional rates
+ * and scheduled price transitions so historical attribution stays exact while
+ * live calls automatically switch at the boundary.
+ */
+export const PricingPeriodSchema = z
+  .strictObject({
+    effectiveFrom: z.iso.datetime({ offset: true }).optional(),
+    effectiveUntil: z.iso.datetime({ offset: true }).optional(),
+    pricing: ModelPricingSchema,
+    reason: z.string().min(1),
+  })
+  .refine(
+    (period) =>
+      period.effectiveFrom !== undefined || period.effectiveUntil !== undefined,
+    {
+      error:
+        "pricingPeriod requires at least one of effectiveFrom/effectiveUntil",
+    },
+  )
+  .refine(
+    (period) =>
+      period.effectiveFrom === undefined ||
+      period.effectiveUntil === undefined ||
+      Date.parse(period.effectiveFrom) < Date.parse(period.effectiveUntil),
+    {
+      error: "pricingPeriod effectiveFrom must be earlier than effectiveUntil",
+    },
+  );
+export type PricingPeriod = z.infer<typeof PricingPeriodSchema>;
+
 export const ModelCapabilitiesSchema = z.strictObject({
   inputModalities: z.array(z.enum(["text", "image", "audio", "video"])),
   outputModalities: z.array(z.enum(["text", "image", "embedding"])),
@@ -218,6 +255,7 @@ export const ModelEntrySchema = z
     displayName: z.string().min(1),
     description: z.string().optional(),
     pricing: ModelPricingSchema,
+    pricingPeriods: z.array(PricingPeriodSchema).optional(),
     contextWindow: z.number().int().positive().optional(),
     /** When true, the sync script will not overwrite contextWindow from upstream sources. */
     pinnedContextWindow: z.boolean().optional(),
@@ -279,6 +317,42 @@ export const ModelEntrySchema = z
     (entry) =>
       entry.pricingOnly !== true || Object.keys(entry.routes).length === 0,
     { error: "a pricingOnly model must declare no routes" },
+  )
+  .refine(
+    (entry) =>
+      entry.pricingPeriods === undefined ||
+      entry.pricingPeriods.every(
+        (period) => period.pricing.modality === entry.pricing.modality,
+      ),
+    { error: "pricingPeriods modality must match entry.pricing.modality" },
+  )
+  .refine(
+    (entry) => {
+      const periods = entry.pricingPeriods;
+      if (periods === undefined || periods.length < 2) return true;
+      const intervals = periods
+        .map(
+          (period) =>
+            [
+              period.effectiveFrom === undefined
+                ? Number.NEGATIVE_INFINITY
+                : Date.parse(period.effectiveFrom),
+              period.effectiveUntil === undefined
+                ? Number.POSITIVE_INFINITY
+                : Date.parse(period.effectiveUntil),
+            ] as const,
+        )
+        .toSorted((a, b) => a[0] - b[0]);
+      for (let i = 1; i < intervals.length; i++) {
+        const prev = intervals[i - 1];
+        const curr = intervals[i];
+        if (prev !== undefined && curr !== undefined && curr[0] < prev[1]) {
+          return false;
+        }
+      }
+      return true;
+    },
+    { error: "pricingPeriods intervals must not overlap" },
   );
 export type ModelEntry = z.infer<typeof ModelEntrySchema>;
 
@@ -312,8 +386,24 @@ export function getModel(id: string): ModelEntry | undefined {
   return MODELS[id];
 }
 
-export function getPricing(id: string): ModelPricing | undefined {
-  return MODELS[id]?.pricing;
+/**
+ * Resolve the pricing in effect for `entry` at instant `at` (defaults to now).
+ * Checks bounded `pricingPeriods` (`[effectiveFrom, effectiveUntil)`) before
+ * falling back to the model's base `pricing`.
+ */
+export function resolvePricing(
+  entry: ModelEntry,
+  at?: Date | string,
+): ModelPricing {
+  return resolvePricingForEntry(entry, at);
+}
+
+export function getPricing(
+  id: string,
+  at?: Date | string,
+): ModelPricing | undefined {
+  const entry = MODELS[id];
+  return entry === undefined ? undefined : resolvePricingForEntry(entry, at);
 }
 
 export function getNativeRoute(id: string): NativeRoute | undefined {
@@ -403,8 +493,9 @@ export function requireNativeRoute(
 /** Per-token (not per-1M) text pricing, for callers that accumulate raw token counts (e.g. monarch). */
 export function getPerTokenPricing(
   id: string,
+  at?: Date | string,
 ): { input: number; output: number } | undefined {
-  const pricing = MODELS[id]?.pricing;
+  const pricing = getPricing(id, at);
   if (pricing?.modality !== "text") {
     return undefined;
   }
@@ -423,137 +514,44 @@ export type TextUsage = {
   cacheReadTokens?: number;
   /** Anthropic: cache-creation tokens (separate from `inputTokens`). */
   cacheWriteTokens?: number;
-  /**
-   * Anthropic `usage.cache_creation`: the same tokens as `cacheWriteTokens`,
-   * split by TTL bucket. When present this is authoritative and
-   * `cacheWriteTokens` is ignored, because the two describe one quantity and
-   * adding both would bill every cache write twice.
-   */
+  /** Anthropic `usage.cache_creation`, split by TTL bucket (authoritative over `cacheWriteTokens`). */
   cacheWriteTokensByTtl?: Partial<Record<CacheTtl, number>>;
   /** The tier the provider reports the turn ran under. Absent means `standard`. */
   serviceTier?: ServiceTier;
   /** Server-side tool invocations, billed per request rather than per token. */
   serverToolRequests?: { webSearch?: number };
+  /** When the turn happened, for date-effective `pricingPeriods`. Defaults to now. */
+  at?: Date | string;
 };
+
+export type DecisionUsage = {
+  inputTokens: number;
+  cachedInputTokens?: number | undefined;
+  cacheWriteTokens?: number | undefined;
+  /** When the request happened, for date-effective `pricingPeriods`. Defaults to now. */
+  at?: Date | string | undefined;
+};
+
+/** Total USD for a text-model turn against an explicit `Catalog`. */
+export function costForTextUsageInCatalog(
+  catalog: Catalog,
+  id: string,
+  usage: TextUsage,
+): number | undefined {
+  return computeTextUsageCost(catalog, id, usage);
+}
 
 /**
  * Total USD for a text-model turn. Returns `undefined` for unknown or
  * image-only models, and for a turn this catalog cannot price honestly — a
  * non-standard service tier with no multiplier on file, or a billed server
- * tool with no per-request price. Callers surface that as "no list price on
- * file" rather than a confidently wrong number; the catalog-vs-billed
- * discrepancy alert is what catches a systematic gap.
- *
- * Handles both billing conventions: OpenAI passes `cachedInputTokens` as a
- * subset of `inputTokens`; Anthropic passes `cacheRead/WriteTokens` separately
- * and `inputTokens` already excludes them.
+ * tool with no per-request price.
  */
 export function costForTextUsage(
   id: string,
   usage: TextUsage,
 ): number | undefined {
-  const pricing = MODELS[id]?.pricing;
-  if (pricing?.modality !== "text") {
-    return undefined;
-  }
-
-  const tierMultiplier = serviceTierMultiplier(pricing, usage.serviceTier);
-  if (tierMultiplier === undefined) {
-    return undefined;
-  }
-
-  const toolCost = serverToolCost(pricing, usage.serverToolRequests);
-  if (toolCost === undefined) {
-    return undefined;
-  }
-
-  const cachedInput = usage.cachedInputTokens ?? 0;
-  const cacheRead = usage.cacheReadTokens ?? 0;
-  const cacheWrite = cacheWriteCost(pricing, usage);
-  const uncachedInput = Math.max(0, usage.inputTokens - cachedInput);
-  const billedInputTokens =
-    usage.inputTokens + cacheRead + cacheWrite.billedTokens;
-  const longContext = pricing.longContextSurcharge;
-  const surchargeApplies =
-    longContext !== undefined &&
-    billedInputTokens > longContext.thresholdInputTokens;
-  const inputMultiplier = surchargeApplies ? longContext.inputMultiplier : 1;
-  const outputMultiplier = surchargeApplies ? longContext.outputMultiplier : 1;
-
-  const tokenCost =
-    (uncachedInput * pricing.input +
-      cachedInput * (pricing.cachedInput ?? pricing.input) +
-      cacheRead * cacheReadPrice(pricing) +
-      cacheWrite.cost) *
-      inputMultiplier +
-    usage.outputTokens * pricing.output * outputMultiplier;
-
-  return (tokenCost / 1_000_000 + toolCost) * tierMultiplier;
-}
-
-/**
- * Price per 1M for reading a cached prompt prefix.
- *
- * The two providers name this field differently and only one of them uses
- * `cacheRead`: Anthropic publishes an explicit cache-read rate, while OpenAI
- * calls the same thing `cachedInput`. Falling straight back to `input` would
- * bill an OpenAI cache read at the full uncached rate — a 10x overcharge on
- * gpt-5.4-nano — so `cachedInput` sits between them in the chain.
- */
-function cacheReadPrice(pricing: TextPricing): number {
-  return pricing.cacheRead ?? pricing.cachedInput ?? pricing.input;
-}
-
-/**
- * Cache-write tokens and their unscaled cost (still per 1M, like the other
- * token terms). The per-TTL breakdown wins where present, because it describes
- * the same tokens as the flat total at a more accurate price.
- */
-function cacheWriteCost(
-  pricing: TextPricing,
-  usage: TextUsage,
-): { billedTokens: number; cost: number } {
-  const flat = pricing.cacheWrite ?? pricing.input;
-  const byTtl = usage.cacheWriteTokensByTtl;
-  if (byTtl === undefined) {
-    const billedTokens = usage.cacheWriteTokens ?? 0;
-    return { billedTokens, cost: billedTokens * flat };
-  }
-  const fiveMinute = byTtl["5m"] ?? 0;
-  const hour = byTtl["1h"] ?? 0;
-  return {
-    billedTokens: fiveMinute + hour,
-    cost:
-      fiveMinute * (pricing.cacheWriteByTtl?.["5m"] ?? flat) +
-      hour * (pricing.cacheWriteByTtl?.["1h"] ?? flat),
-  };
-}
-
-/**
- * The whole-turn multiplier for a reported service tier, or `undefined` when
- * the model has no price on file for that tier.
- */
-function serviceTierMultiplier(
-  pricing: TextPricing,
-  tier: ServiceTier | undefined,
-): number | undefined {
-  return tier === undefined || tier === "standard"
-    ? 1
-    : pricing.serviceTierMultipliers?.[tier];
-}
-
-/**
- * USD for per-request server tools, or `undefined` when a tool was billed and
- * no per-request price is on file.
- */
-function serverToolCost(
-  pricing: TextPricing,
-  requests: TextUsage["serverToolRequests"],
-): number | undefined {
-  const webSearch = requests?.webSearch ?? 0;
-  if (webSearch === 0) return 0;
-  const perRequest = pricing.serverToolPricing?.webSearchPerRequest;
-  return perRequest === undefined ? undefined : webSearch * perRequest;
+  return computeTextUsageCost(MODELS, id, usage);
 }
 
 /** Price independent requests without combining their context lengths. */
@@ -563,18 +561,12 @@ export function costForTextUsageByTurn(
 ): number | undefined {
   let total = 0;
   for (const usage of usages) {
-    const cost = costForTextUsage(id, usage);
+    const cost = computeTextUsageCost(MODELS, id, usage);
     if (cost === undefined) return undefined;
     total += cost;
   }
   return total;
 }
-
-export type DecisionUsage = {
-  inputTokens: number;
-  cachedInputTokens?: number | undefined;
-  cacheWriteTokens?: number | undefined;
-};
 
 /**
  * Total USD for an OpenAI `/v1/decisions` request.
@@ -586,26 +578,7 @@ export function costForDecisionUsage(
   modelId: string,
   usage: DecisionUsage,
 ): number | undefined {
-  const pricing = MODELS[modelId]?.pricing;
-  if (pricing?.modality !== "text") {
-    return undefined;
-  }
-  const cachedInput = usage.cachedInputTokens ?? 0;
-  const cacheWrite = usage.cacheWriteTokens ?? 0;
-  const uncached = Math.max(0, usage.inputTokens - cachedInput - cacheWrite);
-  const longContext = pricing.longContextSurcharge;
-  const surchargeApplies =
-    longContext !== undefined &&
-    usage.inputTokens > longContext.thresholdInputTokens;
-  const inputMultiplier = surchargeApplies ? longContext.inputMultiplier : 1;
-
-  const tokenCost =
-    (uncached * pricing.input +
-      cachedInput * (pricing.cachedInput ?? pricing.input) +
-      cacheWrite * (pricing.cacheWrite ?? pricing.input)) *
-    inputMultiplier;
-
-  return tokenCost / 1_000_000;
+  return computeDecisionUsageCost(MODELS, modelId, usage);
 }
 
 export function allModelIds(): string[] {

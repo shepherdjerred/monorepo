@@ -1,3 +1,4 @@
+import { MODELS } from "@shepherdjerred/llm-models";
 import {
   parseRecord,
   stringValue,
@@ -145,7 +146,12 @@ function applyTokenUsageRecord(
   const counts = usageCounts(usage, location);
   const model = accumulator.currentModel ?? "unknown";
   accumulator.tokenUsageRecordEvents.push(
-    usageEventEntry(occurredAt, model, counts, catalogCost([model], counts)),
+    usageEventEntry(
+      occurredAt,
+      model,
+      counts,
+      catalogCost([model], counts, MODELS, occurredAt),
+    ),
   );
 }
 
@@ -193,7 +199,12 @@ function applyTokenCount(
   const counts = usageCounts(usage, location);
   const model = accumulator.currentModel ?? "unknown";
   accumulator.tokenCountEvents.push(
-    usageEventEntry(occurredAt, model, counts, catalogCost([model], counts)),
+    usageEventEntry(
+      occurredAt,
+      model,
+      counts,
+      catalogCost([model], counts, MODELS, occurredAt),
+    ),
   );
 }
 

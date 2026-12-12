@@ -71,17 +71,29 @@ const MODEL_NAME_MAP: Readonly<Record<string, string>> = {
   model_placeholder_m133: "gemini-3.5-flash-high",
   model_placeholder_m187: "gemini-3.5-flash-extra-low",
   model_placeholder_m20: "gemini-3.5-flash-medium",
-  // IDs verified against the record's own name (field 19) in ccusage #2070
-  // and local databases: 1298 is gemini-3.7-flash, 1427/1437 are
-  // gemini-4-carbon at High/Medium effort (effort does not change pricing).
+  // IDs verified against the record's own name (field 19 / field 21) in
+  // ccusage #2070 and local databases: 1298 is gemini-3.7-flash, 1401/1402
+  // are claude-opus-5-5, 1404 is claude-sonnet-5-5, 1427/1437 are
+  // gemini-4-carbon, 1525 is gemini-4-hydrogen, and 1532/1533 are
+  // gemini-4-neon at High/Medium effort (effort does not change pricing).
   model_placeholder_m298: "gemini-3.7-flash",
   model_placeholder_m401: "claude-opus-5-5",
+  model_placeholder_m402: "claude-opus-5-5",
   model_placeholder_m404: "claude-sonnet-5-5",
   model_placeholder_m427: "gemini-4-carbon",
   model_placeholder_m437: "gemini-4-carbon",
+  model_placeholder_m525: "gemini-4-hydrogen",
+  model_placeholder_m532: "gemini-4-neon",
+  model_placeholder_m533: "gemini-4-neon",
   "gemini-4-carbon-low": "gemini-4-carbon",
   "gemini-4-carbon-medium": "gemini-4-carbon",
   "gemini-4-carbon-high": "gemini-4-carbon",
+  "gemini-4-neon-low": "gemini-4-neon",
+  "gemini-4-neon-medium": "gemini-4-neon",
+  "gemini-4-neon-high": "gemini-4-neon",
+  "gemini-4-hydrogen-low": "gemini-4-hydrogen",
+  "gemini-4-hydrogen-medium": "gemini-4-hydrogen",
+  "gemini-4-hydrogen-high": "gemini-4-hydrogen",
   "claude-opus-5-5-low": "claude-opus-5-5",
   "claude-opus-5-5-medium": "claude-opus-5-5",
   "claude-opus-5-5-high": "claude-opus-5-5",

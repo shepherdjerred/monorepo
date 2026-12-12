@@ -54,9 +54,44 @@ describe("antigravity model ids resolve to catalog models", () => {
       "claude-opus-5-5",
     ],
     [
+      "model id 1402",
+      normalizeModelName(modelNameFromId(1402)),
+      "claude-opus-5-5",
+    ],
+    [
       "model id 1404",
       normalizeModelName(modelNameFromId(1404)),
       "claude-sonnet-5-5",
+    ],
+    [
+      "model id 1525",
+      normalizeModelName(modelNameFromId(1525)),
+      "gemini-4-hydrogen",
+    ],
+    [
+      "model id 1532",
+      normalizeModelName(modelNameFromId(1532)),
+      "gemini-4-neon",
+    ],
+    [
+      "model id 1533",
+      normalizeModelName(modelNameFromId(1533)),
+      "gemini-4-neon",
+    ],
+    [
+      "neon effort name",
+      normalizeModelName("gemini-4-neon-high"),
+      "gemini-4-neon",
+    ],
+    [
+      "neon display name",
+      normalizeModelName("Gemini 4 Neon (Medium)"),
+      "gemini-4-neon",
+    ],
+    [
+      "hydrogen effort name",
+      normalizeModelName("gemini-4-hydrogen-high"),
+      "gemini-4-hydrogen",
     ],
     [
       "opus effort name",

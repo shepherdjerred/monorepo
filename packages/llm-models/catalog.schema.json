@@ -156,97 +156,14 @@
           }
         },
         "pricing": {
-          "oneOf": [
-            {
-              "type": "object",
-              "required": ["modality", "input", "output"],
-              "additionalProperties": false,
-              "properties": {
-                "modality": {
-                  "const": "text"
-                },
-                "input": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "output": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "cachedInput": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "cacheRead": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "cacheWrite": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "cacheWriteByTtl": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "5m": {
-                      "type": "number",
-                      "minimum": 0
-                    },
-                    "1h": {
-                      "type": "number",
-                      "minimum": 0
-                    }
-                  }
-                },
-                "serviceTierMultipliers": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "priority": {
-                      "type": "number",
-                      "exclusiveMinimum": 0
-                    },
-                    "batch": {
-                      "type": "number",
-                      "exclusiveMinimum": 0
-                    }
-                  }
-                },
-                "serverToolPricing": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "webSearchPerRequest": {
-                      "type": "number",
-                      "minimum": 0
-                    }
-                  }
-                },
-                "longContextSurcharge": {
-                  "$ref": "#/$defs/longContextSurcharge"
-                }
-              }
-            },
-            {
-              "type": "object",
-              "required": ["modality", "perImage", "inputPerMillionTokens"],
-              "additionalProperties": false,
-              "properties": {
-                "modality": {
-                  "const": "image"
-                },
-                "perImage": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "inputPerMillionTokens": {
-                  "type": "number",
-                  "minimum": 0
-                }
-              }
-            }
-          ]
+          "$ref": "#/$defs/modelPricing"
+        },
+        "pricingPeriods": {
+          "type": "array",
+          "description": "Time-bounded pricing overrides for introductory, promotional, or historical rates. Intervals are half-open [effectiveFrom, effectiveUntil), pairwise disjoint, and must match the entry's base pricing modality.",
+          "items": {
+            "$ref": "#/$defs/pricingPeriod"
+          }
         },
         "capabilities": {
           "type": "object",
@@ -306,6 +223,132 @@
               }
             }
           }
+        }
+      }
+    },
+    "modelPricing": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["modality", "input", "output"],
+          "additionalProperties": false,
+          "properties": {
+            "modality": {
+              "const": "text"
+            },
+            "input": {
+              "type": "number",
+              "minimum": 0
+            },
+            "output": {
+              "type": "number",
+              "minimum": 0
+            },
+            "cachedInput": {
+              "type": "number",
+              "minimum": 0
+            },
+            "cacheRead": {
+              "type": "number",
+              "minimum": 0
+            },
+            "cacheWrite": {
+              "type": "number",
+              "minimum": 0
+            },
+            "cacheWriteByTtl": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "5m": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "1h": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            },
+            "serviceTierMultipliers": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "priority": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "batch": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              }
+            },
+            "serverToolPricing": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "webSearchPerRequest": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            },
+            "longContextSurcharge": {
+              "$ref": "#/$defs/longContextSurcharge"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["modality", "perImage", "inputPerMillionTokens"],
+          "additionalProperties": false,
+          "properties": {
+            "modality": {
+              "const": "image"
+            },
+            "perImage": {
+              "type": "number",
+              "minimum": 0
+            },
+            "inputPerMillionTokens": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "pricingPeriod": {
+      "type": "object",
+      "description": "One time-bounded pricing override in effect for the half-open interval [effectiveFrom, effectiveUntil).",
+      "required": ["pricing", "reason"],
+      "anyOf": [
+        {
+          "required": ["effectiveFrom"]
+        },
+        {
+          "required": ["effectiveUntil"]
+        }
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "effectiveFrom": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Inclusive RFC 3339 start instant; omitted means from the start of the model's history."
+        },
+        "effectiveUntil": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Exclusive RFC 3339 end instant; omitted means open-ended from effectiveFrom onward."
+        },
+        "pricing": {
+          "$ref": "#/$defs/modelPricing"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },

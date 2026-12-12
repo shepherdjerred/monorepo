@@ -8,7 +8,10 @@ import type {
   HistoryRecord,
   HistorySource,
 } from "#lib/history/types.ts";
-import { writeAntigravityFixture } from "./history-fixtures/antigravity.ts";
+import {
+  writeAntigravityDedupeFixture,
+  writeAntigravityFixture,
+} from "./history-fixtures/antigravity.ts";
 import { writeDatabase } from "./history-fixtures/database.ts";
 
 import {
@@ -218,6 +221,45 @@ describe("antigravity transcripts", () => {
     expect(read.messages.get(document?.sourceId ?? "")?.[0]?.text).toBe(
       "Add cross-provider takeover",
     );
+  });
+
+  test("deduplicates gen_metadata and steps by response_id, keeping explicit model names, step timestamps, and distinct retries", async () => {
+    const antigravityRoot = path.join(root, "ag-dedupe");
+    await writeAntigravityDedupeFixture(antigravityRoot);
+    const [document] = await scanDocuments(
+      "antigravity",
+      pathsFor({ antigravityRoots: [antigravityRoot] }),
+    );
+    const events = document?.usageEvents ?? [];
+    // 1 merged call-1 + 1 distinct retry + 1 step-only call = 3 (not 6!).
+    expect(events).toHaveLength(3);
+    expect(events[0]).toMatchObject({
+      model: "gemini-4-neon",
+      occurredAt: new Date(1_796_601_900 * 1000).toISOString(),
+      inputTokens: 1_000_000,
+      outputTokens: 100_000,
+      cacheReadTokens: 500_000,
+      costComplete: true,
+    });
+    // 1M * $3 + 0.1M * $15 + 0.5M * $0.15 = $4.575.
+    expect(events[0]?.costUsd).toBeCloseTo(4.575, 6);
+    // Distinct retry inherits steps.f9's model (1532 -> gemini-4-neon).
+    expect(events[1]).toMatchObject({
+      model: "gemini-4-neon",
+      occurredAt: new Date(1_796_601_900 * 1000).toISOString(),
+      inputTokens: 200_000,
+      outputTokens: 10_000,
+      costComplete: true,
+    });
+    expect(events[1]?.costUsd).toBeCloseTo(0.75, 6);
+    // Step-only call (1525 -> gemini-4-hydrogen): 1M input at $1.50.
+    expect(events[2]).toMatchObject({
+      model: "gemini-4-hydrogen",
+      occurredAt: new Date(1_796_602_200 * 1000).toISOString(),
+      inputTokens: 1_000_000,
+      costComplete: true,
+    });
+    expect(events[2]?.costUsd).toBeCloseTo(1.5, 6);
   });
 });
 

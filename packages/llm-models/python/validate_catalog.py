@@ -78,6 +78,30 @@ class ImagePricing(BaseModel):
 Pricing = Annotated[TextPricing | ImagePricing, Field(discriminator="modality")]
 
 
+class PricingPeriod(BaseModel):
+    """One time-bounded pricing override for the half-open interval [effectiveFrom, effectiveUntil)."""
+
+    model_config = {"extra": "forbid"}
+    effectiveFrom: AwareDatetime | None = None
+    effectiveUntil: AwareDatetime | None = None
+    pricing: Pricing
+    reason: str = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _validate_bounds(self) -> PricingPeriod:
+        if self.effectiveFrom is None and self.effectiveUntil is None:
+            msg = "pricingPeriod requires at least one of effectiveFrom/effectiveUntil"
+            raise ValueError(msg)
+        if (
+            self.effectiveFrom is not None
+            and self.effectiveUntil is not None
+            and self.effectiveFrom >= self.effectiveUntil
+        ):
+            msg = "pricingPeriod effectiveFrom must be earlier than effectiveUntil"
+            raise ValueError(msg)
+        return self
+
+
 class Capabilities(BaseModel):
     model_config = {"extra": "forbid"}
     inputModalities: list[Literal["text", "image", "audio", "video"]]
@@ -182,6 +206,7 @@ class ModelEntry(BaseModel):
     displayName: str = Field(min_length=1)
     description: str | None = None
     pricing: Pricing
+    pricingPeriods: list[PricingPeriod] | None = None
     contextWindow: int | None = Field(default=None, gt=0)
     pinnedContextWindow: bool | None = None
     acceptedUpstreamPricing: AcceptedUpstreamPricing | None = None
@@ -199,6 +224,32 @@ class ModelEntry(BaseModel):
             or routes.codexSdk is not None
         ):
             raise ValueError(f"pricingOnly model {self.id!r} must declare no routes")
+        if self.pricingPeriods:
+            intervals: list[tuple[float, float]] = []
+            for period in self.pricingPeriods:
+                if period.pricing.modality != self.pricing.modality:
+                    msg = (
+                        f"model {self.id!r} pricingPeriod modality "
+                        f"{period.pricing.modality!r} != {self.pricing.modality!r}"
+                    )
+                    raise ValueError(msg)
+                start = (
+                    period.effectiveFrom.timestamp()
+                    if period.effectiveFrom is not None
+                    else float("-inf")
+                )
+                end = (
+                    period.effectiveUntil.timestamp()
+                    if period.effectiveUntil is not None
+                    else float("inf")
+                )
+                intervals.append((start, end))
+            intervals.sort()
+            for index in range(1, len(intervals)):
+                if intervals[index][0] < intervals[index - 1][1]:
+                    raise ValueError(
+                        f"model {self.id!r} has overlapping pricingPeriods"
+                    )
         return self
 
 

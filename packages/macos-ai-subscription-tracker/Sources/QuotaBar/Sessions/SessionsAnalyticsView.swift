@@ -140,7 +140,7 @@ private struct AnalyticsContent: View {
         bars: rows.prefix(10).enumerated().map { index, row in
           BreakdownBar(
             id: index, label: label(row.key), value: row.usage.costUSD,
-            valueText: HistoryFormat.cost(row.usage), detail: row.key)
+            valueText: HistoryFormat.estimate(row.usage), detail: row.key)
         })
     }
   }

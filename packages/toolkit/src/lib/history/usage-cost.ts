@@ -1,11 +1,11 @@
 import type { Database } from "bun:sqlite";
 import {
   MODELS,
-  costForTextUsage,
+  costForTextUsageInCatalog,
   type Catalog,
-  type TextPricing,
 } from "@shepherdjerred/llm-models";
 import { z } from "zod";
+import { normalizeModelName } from "./sources/antigravity/antigravity-models.ts";
 import {
   UsageStoredColumnsSchema,
   parseHistorySourceName,
@@ -50,53 +50,20 @@ function hasBillableTokens(usage: UsageCounts): boolean {
   );
 }
 
-function customTextPricingCost(
-  pricing: TextPricing,
-  usage: UsageCounts,
-): number {
-  const uncachedInput = Math.max(
-    0,
-    usage.inputTokens - usage.cachedInputTokens,
-  );
-  const billedInput =
-    usage.inputTokens + usage.cacheReadTokens + usage.cacheCreationTokens;
-  const surcharge = pricing.longContextSurcharge;
-  const over =
-    surcharge !== undefined && billedInput > surcharge.thresholdInputTokens;
-  const inputMult = over ? surcharge.inputMultiplier : 1;
-  const outputMult = over ? surcharge.outputMultiplier : 1;
-  const cacheReadRate =
-    pricing.cacheRead ?? pricing.cachedInput ?? pricing.input;
-  const cacheWriteRate = pricing.cacheWrite ?? pricing.input;
-  const cachedInputRate = pricing.cachedInput ?? pricing.input;
-  const tokenCost =
-    (uncachedInput * pricing.input +
-      usage.cachedInputTokens * cachedInputRate +
-      usage.cacheReadTokens * cacheReadRate +
-      usage.cacheCreationTokens * cacheWriteRate) *
-      inputMult +
-    usage.outputTokens * pricing.output * outputMult;
-  return tokenCost / 1_000_000;
-}
-
 function candidateCatalogCost(
   candidate: string,
   usage: UsageCounts,
   models: Catalog,
+  at?: string,
 ): number | undefined {
-  if (models === MODELS) {
-    return costForTextUsage(candidate, {
-      inputTokens: usage.inputTokens,
-      outputTokens: usage.outputTokens,
-      cacheReadTokens: usage.cacheReadTokens,
-      cacheWriteTokens: usage.cacheCreationTokens,
-      cachedInputTokens: usage.cachedInputTokens,
-    });
-  }
-  const pricing = models[candidate]?.pricing;
-  return pricing?.modality === "text"
-    ? customTextPricingCost(pricing, usage)
-    : undefined;
+  return costForTextUsageInCatalog(models, candidate, {
+    inputTokens: usage.inputTokens,
+    outputTokens: usage.outputTokens,
+    cacheReadTokens: usage.cacheReadTokens,
+    cacheWriteTokens: usage.cacheCreationTokens,
+    cachedInputTokens: usage.cachedInputTokens,
+    ...(at === undefined ? {} : { at }),
+  });
 }
 
 /**
@@ -114,9 +81,10 @@ export function catalogCost(
   candidates: readonly string[],
   usage: UsageCounts,
   models: Catalog = MODELS,
+  at?: string,
 ): UsageCost {
   for (const candidate of candidates) {
-    const cost = candidateCatalogCost(candidate, usage, models);
+    const cost = candidateCatalogCost(candidate, usage, models, at);
     if (cost !== undefined) {
       return { costUsd: cost, costComplete: true };
     }
@@ -124,11 +92,18 @@ export function catalogCost(
   return { costUsd: null, costComplete: !hasBillableTokens(usage) };
 }
 
-/** Stable SHA-256 fingerprint of all model pricing entries in the catalog. */
+/** Stable SHA-256 fingerprint of all model pricing entries (including date-effective `pricingPeriods`) in the catalog. */
 export function pricingCatalogFingerprint(models: Catalog = MODELS): string {
   const entries = Object.keys(models)
     .toSorted()
-    .map((id) => [id, models[id]?.pricing ?? null] as const);
+    .map(
+      (id) =>
+        [
+          id,
+          models[id]?.pricing ?? null,
+          models[id]?.pricingPeriods ?? null,
+        ] as const,
+    );
   return new Bun.CryptoHasher("sha256")
     .update(JSON.stringify(entries))
     .digest("hex");
@@ -168,15 +143,16 @@ function storedModelCandidates(
     }
     case "antigravity":
     case "antigravity-mirror": {
-      return model.startsWith("gemini-")
+      const normalized = normalizeModelName(model);
+      return normalized.startsWith("gemini-")
         ? [
-            model,
-            `google/${model}`,
-            `gemini/${model}`,
-            `vertex_ai/${model}`,
-            `openrouter/google/${model}`,
+            normalized,
+            `google/${normalized}`,
+            `gemini/${normalized}`,
+            `vertex_ai/${normalized}`,
+            `openrouter/google/${normalized}`,
           ]
-        : [model];
+        : [normalized];
     }
     case "claude":
     case "claude-mirror":
@@ -193,12 +169,17 @@ function storedModelCandidates(
   }
 }
 
+export type RepriceOptions = {
+  readonly models?: Catalog;
+  readonly occurredAt?: string;
+};
+
 /** Recomputes catalog cost from a stored `usage_events` row without re-scanning transcripts. */
 export function repriceStoredUsageEvent(
   source: HistorySourceName,
   model: string,
   counts: UsageCounts,
-  models: Catalog = MODELS,
+  options: RepriceOptions = {},
 ): UsageCost {
   const effectiveCounts =
     source === "grok" || source === "grok-mirror"
@@ -211,7 +192,8 @@ export function repriceStoredUsageEvent(
   return catalogCost(
     storedModelCandidates(source, model),
     effectiveCounts,
-    models,
+    options.models ?? MODELS,
+    options.occurredAt,
   );
 }
 
@@ -220,13 +202,14 @@ const PRICING_FINGERPRINT_KEY = "pricing_fingerprint";
 const StoredUsageRowSchema = UsageStoredColumnsSchema.extend({
   rowid: z.number(),
   source: z.string(),
+  occurred_at: z.string(),
   cost_reported: z.number(),
 });
 
 function repriceUsageRows(database: Database, models: Catalog): void {
   const rows = database
     .prepare(
-      `SELECT rowid, source, model, input_tokens, output_tokens,
+      `SELECT rowid, source, occurred_at, model, input_tokens, output_tokens,
               cache_read_tokens, cache_creation_tokens, cached_input_tokens,
               reasoning_tokens, cost_usd, cost_complete, cost_reported
          FROM usage_events`,
@@ -246,7 +229,7 @@ function repriceUsageRows(database: Database, models: Catalog): void {
       source,
       row.model,
       usageTokenCountsFromRow(row),
-      models,
+      { models, occurredAt: row.occurred_at },
     );
     const nextComplete = next.costComplete ? 1 : 0;
     if (row.cost_usd !== next.costUsd || row.cost_complete !== nextComplete) {

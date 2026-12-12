@@ -1,4 +1,5 @@
 import path from "node:path";
+import { MODELS } from "@shepherdjerred/llm-models";
 import { z } from "zod";
 import {
   INDEXED_MESSAGE_PARSE_LIMIT,
@@ -137,15 +138,16 @@ function kimiUsageEvent(
     cachedInputTokens: 0,
     reasoningTokens: 0,
   };
+  const occurredAt = epochTimestamp(record["time"], 1, {
+    source: SOURCE,
+    label: "usage record",
+    location,
+  });
   return usageEventEntry(
-    epochTimestamp(record["time"], 1, {
-      source: SOURCE,
-      label: "usage record",
-      location,
-    }),
+    occurredAt,
     model,
     counts,
-    catalogCost(kimiModelCandidates(model), counts),
+    catalogCost(kimiModelCandidates(model), counts, MODELS, occurredAt),
   );
 }
 
