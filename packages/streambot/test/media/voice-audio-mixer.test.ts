@@ -4,6 +4,8 @@ import {
   DiscordOpusFrameEncoder,
 } from "@shepherdjerred/voice-assistant";
 import {
+  OPUS_SILENCE_FRAME,
+  TRAILING_SILENCE_FRAMES,
   VoiceAudioMixer,
   type OpusFrameDecoder,
   type OpusFrameEncoder,
@@ -432,7 +434,7 @@ describe("VoiceAudioMixer assistant pacing", () => {
       Buffer.from(toFakeOpus(constantFrame(MUSIC_LEVEL))),
       20,
     );
-    await pending;
+    await expect(pending).rejects.toThrow("refused");
 
     // Music alone at unity — the reply's packet was dropped with the port that owned it, and the
     // duck went with it.
@@ -719,9 +721,16 @@ describe("VoiceAudioMixer with the real Opus codecs", () => {
     }
     port.close();
 
-    expect(connection.sent).toHaveLength(packets.length);
-    for (const [index, sent] of connection.sent.entries()) {
+    expect(connection.sent).toHaveLength(
+      packets.length + TRAILING_SILENCE_FRAMES,
+    );
+    for (const [index, sent] of connection.sent
+      .slice(0, packets.length)
+      .entries()) {
       expect([...sent.frame]).toEqual([...(packets[index] ?? [])]);
+    }
+    for (const trailing of connection.sent.slice(packets.length)) {
+      expect([...trailing.frame]).toEqual([...OPUS_SILENCE_FRAME]);
     }
   });
 
@@ -773,7 +782,8 @@ describe("VoiceAudioMixer with the real Opus codecs", () => {
     }
     port.close();
 
-    const decoded = decodeSequence(connection.sent.map((sent) => sent.frame));
+    const audioFrames = connection.sent.slice(0, -TRAILING_SILENCE_FRAMES);
+    const decoded = decodeSequence(audioFrames.map((sent) => sent.frame));
     const steadyState = decoded.at(-1);
     if (steadyState === undefined) throw new Error("nothing was sent");
     // 0.8 × 0.5 = 0.4 amplitude, RMS ≈ 0.28. Bounded on BOTH sides: too loud means the gain never
@@ -782,5 +792,95 @@ describe("VoiceAudioMixer with the real Opus codecs", () => {
     expect(rms(steadyState)).toBeLessThan(0.36);
     expect(peak(steadyState)).toBeGreaterThan(0.3);
     expect(peak(steadyState)).toBeLessThan(0.5);
+  });
+});
+
+describe("VoiceAudioMixer speaking teardown safety", () => {
+  test("flushes 5 Opus silence frames before clearing OP 5 speaking when audio was emitted", async () => {
+    const events: string[] = [];
+    const connection = {
+      webRtcConn: {
+        sendAudioFrame: (frame: Buffer) => {
+          events.push(frame.equals(OPUS_SILENCE_FRAME) ? "silence" : "audio");
+          return true;
+        },
+      },
+      setSpeaking: (speaking: boolean) => {
+        events.push(`speaking:${String(speaking)}`);
+      },
+    };
+    const mixer = new VoiceAudioMixer({
+      connection: () => connection,
+      musicBitrateBps: 128_000,
+      now: () => 0,
+      sleep: () => Promise.resolve(),
+      startWatchdog: () => () => {
+        /* virtual clock */
+      },
+    });
+    const assistant = mixer.openAssistantAudio();
+    assistant.setSpeaking(true);
+    await assistant.send(toFakeOpus(constantFrame(ASSISTANT_LEVEL)));
+    assistant.setSpeaking(false);
+
+    expect(events).toEqual([
+      "speaking:true",
+      "audio",
+      "silence",
+      "silence",
+      "silence",
+      "silence",
+      "silence",
+      "speaking:false",
+    ]);
+  });
+
+  test("stale assistant ports after reset() become inert and cannot desync speaking", async () => {
+    const { connection, mixer } = harness();
+    const stalePort = mixer.openAssistantAudio();
+    stalePort.setSpeaking(true);
+    expect(connection.speaking).toEqual([true]);
+
+    mixer.reset();
+    expect(connection.speaking).toEqual([true, false]);
+
+    // Late cleanup from a torn-down reply must not decrement assistantSpeakers below 0 or send.
+    stalePort.setSpeaking(false);
+    stalePort.close();
+    await expect(
+      stalePort.send(toFakeOpus(constantFrame(ASSISTANT_LEVEL))),
+    ).rejects.toThrow("closed");
+
+    // A fresh port opened after reconnect still drives speaking 0 -> 1 -> 0 cleanly.
+    const freshPort = mixer.openAssistantAudio();
+    freshPort.setSpeaking(true);
+    freshPort.setSpeaking(false);
+    expect(connection.speaking).toEqual([true, false, true, false]);
+  });
+
+  test("reset rejects a queued packet before it can reach a rejoined connection", async () => {
+    const connection = new FakeConnection();
+    let release: (() => void) | undefined;
+    const mixer = new VoiceAudioMixer({
+      connection: () => connection,
+      musicBitrateBps: 128_000,
+      now: () => 0,
+      sleep: () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    });
+    const stale = mixer.openAssistantAudio();
+    stale.setSpeaking(true);
+    const packet = toFakeOpus(constantFrame(ASSISTANT_LEVEL));
+    const first = stale.send(packet);
+    const queued = stale.send(packet);
+    const rejected = expect(queued).rejects.toThrow("closed");
+    mixer.reset();
+    const frameCountAfterReset = connection.sent.length;
+    release?.();
+    await first;
+    await rejected;
+    expect(connection.sent).toHaveLength(frameCountAfterReset);
   });
 });

@@ -14,6 +14,8 @@ import type {
 import type { Registry } from "prom-client";
 import { z } from "zod";
 import { register } from "@shepherdjerred/streambot/observability/metrics-registry.ts";
+import { getErrorMessage } from "@shepherdjerred/streambot/util/errors.ts";
+import { logger } from "@shepherdjerred/streambot/util/logger.ts";
 import {
   VOICE_DECISIONS_CONFIDENCE_THRESHOLD,
   VOICE_DECISIONS_MODEL,
@@ -30,6 +32,14 @@ import {
 export type VoiceDecisionsRuntimeFetch = NonNullable<
   LlmRuntimeOptions["fetch"]
 >;
+
+/** Synthesizes concise spoken confirmation audio (24 kHz mono PCM16) for Decisions-routed turns. */
+export type VoiceReplySynthesizer = (
+  text: string,
+  signal: AbortSignal,
+) => Promise<Uint8Array>;
+
+const log = logger.child("voice-command-router");
 
 export const STATIC_VOICE_ROUTER_SYSTEM_PROMPT = `You classify wake-verified Streambot Discord voice commands before Realtime speech synthesis.
 The leading "Hey Streambot" wake phrase has already been stripped from the input text.
@@ -380,6 +390,7 @@ const StringChoiceAnswerSchema = z.object({
 export type CreateStreambotVoiceCommandRouterOptions = {
   readonly commands: VoiceCommandPort;
   readonly runtime: LlmRuntime;
+  readonly synthesizeReply?: VoiceReplySynthesizer | undefined;
 };
 
 export function createStreambotVoiceCommandRouter(
@@ -466,6 +477,18 @@ export function createStreambotVoiceCommandRouter(
       toolArguments: spec.toolArguments,
       operation: () => spec.execute(input.signal),
     });
+
+    if (options.synthesizeReply !== undefined && result.trim().length > 0) {
+      try {
+        const pcm24k = await options.synthesizeReply(result, input.signal);
+        if (pcm24k.byteLength > 0) input.assistantAudio.enqueue(pcm24k);
+      } catch (error) {
+        log.warn("decisions fast-path reply synthesis failed", {
+          tool: spec.toolName,
+          error: getErrorMessage(error),
+        });
+      }
+    }
 
     return {
       handled: true,

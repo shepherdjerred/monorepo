@@ -137,6 +137,13 @@ function defaultWatchdog(tick: () => void, intervalMs: number): () => void {
  * clip rather than a reply drifting steadily further behind the speaker.
  */
 const MAX_ASSISTANT_WAITERS = 10;
+/**
+ * Standard 3-byte Opus silence frame (DTX/PLC terminator) required by Discord's voice protocol:
+ * sending 5 trailing silence frames before clearing `OP 5 speaking: 0` flushes Discord's Opus
+ * jitter buffer and ensures the green speaking ring clears cleanly instead of sticking on.
+ */
+export const OPUS_SILENCE_FRAME = Buffer.from([0xf8, 0xff, 0xfe]);
+export const TRAILING_SILENCE_FRAMES = 5;
 
 export class VoiceAudioMixer {
   private readonly deps: VoiceAudioMixerDeps;
@@ -147,7 +154,10 @@ export class VoiceAudioMixer {
   private desiredVolumePercent = 100;
   /** Ports currently claiming the assistant is speaking. A count, because ports can overlap. */
   private assistantSpeakers = 0;
+  /** Bumped by `reset()` so stale assistant ports from a torn-down connection become inert. */
+  private assistantEpoch = 0;
   private connectionSpeaking = false;
+  private emittedAudioSinceSpeaking = false;
 
   /** Bumped by every `openMusicPort`; a port whose token is stale can no longer write. */
   private musicToken = 0;
@@ -240,20 +250,25 @@ export class VoiceAudioMixer {
   /** Hand the voice assistant its own write access. Each caller closes the port it opened. */
   openAssistantAudio(): AssistantAudioPort {
     const owner = Symbol("assistant-audio-port");
+    const epoch = this.assistantEpoch;
     let speaking = false;
     let closed = false;
+    const isClosed = (): boolean => closed || epoch !== this.assistantEpoch;
     return {
       send: (opus) => {
-        return closed
+        return isClosed()
           ? Promise.reject(
               new Error("Assistant audio port is closed; cannot send"),
             )
-          : this.enqueueAssistant(opus, owner);
+          : this.enqueueAssistant(opus, owner, isClosed);
       },
       setSpeaking: (value) => {
-        if (closed || value === speaking) return;
+        if (isClosed() || value === speaking) return;
         speaking = value;
-        this.assistantSpeakers += value ? 1 : -1;
+        this.assistantSpeakers = Math.max(
+          0,
+          this.assistantSpeakers + (value ? 1 : -1),
+        );
         voiceDuckTransitionsTotal.inc({
           state: value ? "ducked" : "restored",
         });
@@ -263,17 +278,20 @@ export class VoiceAudioMixer {
       close: () => {
         if (closed) return;
         closed = true;
+        if (epoch !== this.assistantEpoch) return;
         if (speaking) {
           speaking = false;
-          this.assistantSpeakers -= 1;
+          this.assistantSpeakers = Math.max(0, this.assistantSpeakers - 1);
           this.assistantDeadlineMs = null;
           this.updateSpeaking();
         }
         // Abandon anything THIS port left waiting on the music clock, and only this port's: a
         // second sender's packet is not ours to drop. Without the drain a teardown mid-reply leaves
         // a packet queued against a music clock that has stopped ticking.
-        if (this.pendingAssistant?.owner === owner)
+        if (this.pendingAssistant?.owner === owner) {
+          this.pendingAssistant.sent = false;
           this.pendingAssistant = null;
+        }
       },
     };
   }
@@ -283,7 +301,9 @@ export class VoiceAudioMixer {
    * loss and teardown. Also drains a waiting assistant packet, for the deadlock reason above.
    */
   reset(): void {
+    this.assistantEpoch += 1;
     this.closeMusicPort();
+    if (this.pendingAssistant !== null) this.pendingAssistant.sent = false;
     this.pendingAssistant = null;
     this.assistantSpeakers = 0;
     this.assistantDeadlineMs = null;
@@ -437,6 +457,7 @@ export class VoiceAudioMixer {
   private async enqueueAssistant(
     opus: Uint8Array,
     owner: symbol,
+    isClosed: () => boolean,
   ): Promise<void> {
     // The shared voice pipeline's transport port is fire-and-forget: `sendAssistantOpus` returns
     // void, so nothing upstream awaits this and nothing upstream slows down if we do. The sender
@@ -455,6 +476,8 @@ export class VoiceAudioMixer {
     }
     this.assistantBusy = true;
     try {
+      if (isClosed())
+        throw new Error("Assistant audio port is closed; cannot send");
       // Called, not scheduled: everything before this frame's own first await — claiming the
       // pending slot, or emitting solo — happens synchronously inside the caller's `send()`.
       await this.sendAssistantFrame(opus, owner);
@@ -544,6 +567,7 @@ export class VoiceAudioMixer {
     if (!connection.sendAudioFrame(frame, frametimeMs)) {
       return this.drop("transport");
     }
+    this.emittedAudioSinceSpeaking = true;
     voiceMixerFramesTotal.inc({ path });
     if (path === "passthrough" || path === "mixed") {
       this.lastMusicEmitMs = this.now();
@@ -562,7 +586,17 @@ export class VoiceAudioMixer {
     const shouldSpeak = this.musicOpen || this.assistantSpeaking;
     if (shouldSpeak === this.connectionSpeaking) return;
     this.connectionSpeaking = shouldSpeak;
-    this.deps.connection()?.setSpeaking(shouldSpeak);
+    const connection = this.deps.connection();
+    if (!shouldSpeak && this.emittedAudioSinceSpeaking) {
+      this.emittedAudioSinceSpeaking = false;
+      const sink = connection?.webRtcConn;
+      if (sink !== undefined) {
+        for (let frame = 0; frame < TRAILING_SILENCE_FRAMES; frame += 1) {
+          sink.sendAudioFrame(OPUS_SILENCE_FRAME, FRAME_DURATION_MS);
+        }
+      }
+    }
+    connection?.setSpeaking(shouldSpeak);
   }
 
   /**

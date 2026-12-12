@@ -3,6 +3,7 @@ import type { LlmRuntime } from "@shepherdjerred/llm-runtime";
 import {
   buildRealtimeSessionConfig as buildVoiceAssistantSessionConfig,
   runRealtimeCommandTurn as runVoiceAssistantCommandTurn,
+  synthesizeVoiceAnswer,
   verifyWakeTranscript as verifyVoiceAssistantWakeTranscript,
   PacedAssistantSender,
   type AssistantAudioSink,
@@ -35,6 +36,7 @@ import {
   createStreambotVoiceCommandRouter,
   getOrCreateVoiceDecisionsRuntime,
   type VoiceDecisionsRuntimeFetch,
+  type VoiceReplySynthesizer,
 } from "@shepherdjerred/streambot/voice/voice-command-router.ts";
 import {
   bindPlaybackVoiceCommandPort,
@@ -67,6 +69,7 @@ export type RealtimeVoiceTurnInput = {
   readonly decisionsRuntime?: LlmRuntime | undefined;
   readonly decisionsFetch?: VoiceDecisionsRuntimeFetch | undefined;
   readonly decisionsRouterEnabled?: boolean | undefined;
+  readonly synthesizeReply?: VoiceReplySynthesizer | undefined;
 };
 
 export type RealtimeCommandTurnInput = {
@@ -85,6 +88,7 @@ export type RealtimeCommandTurnInput = {
   readonly routeVerifiedCommand?: RealtimeVerifiedCommandRouter | undefined;
   readonly decisionsRuntime?: LlmRuntime | undefined;
   readonly decisionsFetch?: VoiceDecisionsRuntimeFetch | undefined;
+  readonly synthesizeReply?: VoiceReplySynthesizer | undefined;
 };
 
 function clarificationVersionOf(commands: VoiceCommandPort): number {
@@ -97,16 +101,30 @@ function buildDecisionsRouter(
   options: {
     readonly decisionsRuntime?: LlmRuntime | undefined;
     readonly decisionsFetch?: VoiceDecisionsRuntimeFetch | undefined;
+    readonly synthesizeReply?: VoiceReplySynthesizer | undefined;
   },
 ): RealtimeVerifiedCommandRouter | undefined {
   if (config.openAiApiKey === undefined) return undefined;
+  const apiKey = config.openAiApiKey;
   const runtime =
     options.decisionsRuntime ??
     getOrCreateVoiceDecisionsRuntime({
-      apiKey: config.openAiApiKey,
+      apiKey,
       fetch: options.decisionsFetch,
     });
-  return createStreambotVoiceCommandRouter({ commands, runtime });
+  const synthesizeReply: VoiceReplySynthesizer =
+    options.synthesizeReply ??
+    ((text, signal) =>
+      synthesizeVoiceAnswer({
+        apiKey,
+        text,
+        signal,
+      }));
+  return createStreambotVoiceCommandRouter({
+    commands,
+    runtime,
+    synthesizeReply,
+  });
 }
 
 function resolveCommandTurnRouter(
@@ -233,6 +251,9 @@ export async function runRealtimeVoiceTurn(
     activatedAtMs: input.activatedAtMs,
     commands,
     routeVerifiedCommand,
+    ...(input.synthesizeReply === undefined
+      ? {}
+      : { synthesizeReply: input.synthesizeReply }),
     assistantAudio: new PacedAssistantSender(input.streamer, {
       stagePrefix: STREAMBOT_VOICE_STAGE_PREFIX,
       metrics: streambotVoiceReplyMetrics,

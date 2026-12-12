@@ -20,6 +20,7 @@ import type {
 } from "./audio-lifecycle-types.ts";
 
 const SAMPLE_RATE = 16_000;
+const VAD_PRIME_SAMPLES = SAMPLE_RATE / 2;
 const DEFAULT_POST_VERIFICATION_MS = 300;
 
 /** Normalize an unknown thrown value to a readable message (never throws). */
@@ -200,10 +201,20 @@ export class VoiceAudioLifecycle {
     const vad = this.options.models.createVad();
     const pcm = speaker.rolling;
     const sampleCount = speaker.rollingSamples;
-    const candidateBoundary = pcm.at(-1);
-    if (candidateBoundary !== undefined) vad.accept(candidateBoundary);
+    if (followUp) {
+      const candidateBoundary = pcm.at(-1);
+      if (candidateBoundary !== undefined) vad.accept(candidateBoundary);
+    } else {
+      let skip = Math.max(0, sampleCount - VAD_PRIME_SAMPLES);
+      for (const part of pcm) {
+        // Walk from the beginning without copying or changing the retained verifier audio.
+        const offset = Math.min(skip, part.length);
+        skip -= offset;
+        if (offset < part.length) vad.accept(part.subarray(offset));
+      }
+    }
     const sawSpeech = vad.isSpeechActive();
-    const vadCompleted = sawSpeech && vad.hasCompletedSpeech();
+    const vadCompleted = false;
     speaker.rolling = [];
     speaker.rollingSamples = 0;
     const pending: PendingVoiceTurn = {

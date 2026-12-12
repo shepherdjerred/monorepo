@@ -4,6 +4,7 @@ import {
   createNoopVoiceMetrics,
   NOOP_VOICE_LOGGER,
   VoiceAudioLifecycle,
+  type CompletedVoiceTurn,
   type LocalVoiceModels,
   type VoiceAttemptHandle,
   type VoiceAudioInput,
@@ -342,7 +343,7 @@ describe("VoiceAudioLifecycle endpointing and cleanup", () => {
     expect(attempt.finishes).toEqual(["delivery-error"]);
   });
 
-  test("starts VAD at the candidate boundary while retaining pre-roll for submission", async () => {
+  test("primes VAD with pre-roll while retaining it for submission", async () => {
     const vadInputs: number[] = [];
     const turns: number[][] = [];
     let speech = false;
@@ -414,7 +415,7 @@ describe("VoiceAudioLifecycle endpointing and cleanup", () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    expect(vadInputs).toEqual([2, 3, 0]);
+    expect(vadInputs).toEqual([1, 2, 3, 0]);
     expect(turns).toEqual([[1, 2, 3, 0]]);
     lifecycle.close();
   });
@@ -803,4 +804,136 @@ describe("VoiceAudioLifecycle failure containment", () => {
     lifecycle.close();
     expect(vadCloses).toBe(1);
   });
+});
+
+describe("VoiceAudioLifecycle short-command DTX endpointing", () => {
+  for (const mode of ["dtx", "packets"] as const)
+    test(`endpoints a short command followed by ${mode} silence`, async () => {
+      // Models a real Silero VAD requiring 200 ms of speech followed by 650 ms silence.
+      const frameSamples = 320;
+      let nowMs = 1000;
+      const ticker: { tick: (() => void) | null } = { tick: null };
+      const turns: CompletedVoiceTurn[] = [];
+      const endpointReasons: string[] = [];
+      let primedSamples = 0;
+
+      const sileroLikeModels: LocalVoiceModels = {
+        runtime: "native",
+        createKeywordDetector: () => ({
+          accept: (samples) =>
+            samples[0] === 0.75
+              ? {
+                  detector: "sherpa",
+                  phrase: "HEY",
+                  score: null,
+                  fragmentEndSeconds: null,
+                }
+              : null,
+          reset: () => {
+            /* fake detector has no reset state */
+          },
+          close: () => {
+            /* fake detector has no native handle */
+          },
+        }),
+        createVad: () => {
+          let speechSamples = 0;
+          let silenceAfterSpeech = 0;
+          let speechActive = false;
+          let completed = false;
+          return {
+            accept: (samples) => {
+              if (nowMs <= 1620) primedSamples += samples.length;
+              let energy = 0;
+              for (const s of samples) energy += Math.abs(s);
+              const isSpeech = energy / samples.length > 0.1;
+              if (isSpeech) {
+                speechSamples += samples.length;
+                silenceAfterSpeech = 0;
+                if (speechSamples >= 3200) speechActive = true;
+              } else if (speechActive) {
+                silenceAfterSpeech += samples.length;
+                if (silenceAfterSpeech >= 10_400) completed = true;
+              }
+            },
+            isSpeechActive: () => speechActive,
+            hasCompletedSpeech: () => completed,
+            flush: () => {
+              /* fake flush is synchronous */
+            },
+            reset: () => {
+              /* fake has no reset state */
+            },
+            close: () => {
+              /* fake has no native handle */
+            },
+          };
+        },
+        verifyWakePhrase: () =>
+          Promise.resolve({ accepted: true, score: 0.92 }),
+        close: () => Promise.resolve(),
+      };
+
+      const lifecycle = new VoiceAudioLifecycle({
+        ...TEST_PORTS,
+        models: sileroLikeModels,
+        preRollMs: 2000,
+        maxUtteranceMs: 15_000,
+        verificationDelayMs: 0,
+        postVerificationMs: 300,
+        dtxGapMs: 120,
+        dtxTickMs: 100,
+        now: () => nowMs,
+        createSilenceTicker: (onTick) => {
+          ticker.tick = onTick;
+          return () => {
+            ticker.tick = null;
+          };
+        },
+        createDecoder: () => ({
+          decode: (opus) => {
+            const out = new Float32Array(frameSamples);
+            out.fill((opus[0] ?? 0) / 100);
+            return out;
+          },
+          close: () => {
+            /* fake decoder has no native handle */
+          },
+        }),
+        onEndpoint: ({ reason }) => endpointReasons.push(reason),
+        onTurn: (turn) => {
+          turns.push(turn);
+          return Promise.resolve();
+        },
+      });
+
+      // 31 speech frames (620 ms), with Sherpa firing on the final frame.
+      for (let index = 0; index < 30; index += 1) {
+        nowMs += 20;
+        lifecycle.accept({ userId: "speaker-a", opus: new Uint8Array([50]) });
+      }
+      nowMs += 20;
+      lifecycle.accept({ userId: "speaker-a", opus: new Uint8Array([75]) });
+      expect(primedSamples).toBe(8000);
+      await Promise.resolve();
+
+      if (mode === "dtx") {
+        nowMs += 150;
+        for (let tick = 0; tick < 7; tick += 1) {
+          nowMs += 100;
+          ticker.tick?.();
+          await Promise.resolve();
+        }
+      } else {
+        for (let frame = 0; frame < 33; frame += 1) {
+          nowMs += 20;
+          lifecycle.accept({ userId: "speaker-a", opus: new Uint8Array([0]) });
+          await Promise.resolve();
+        }
+      }
+
+      expect(turns).toHaveLength(1);
+      expect(endpointReasons).toEqual(["vad"]);
+      lifecycle.close();
+    });
 });

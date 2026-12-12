@@ -154,4 +154,27 @@ describe("AssistantTransport", () => {
       transport.send(PACKET);
     }).not.toThrow();
   });
+
+  test("a retired port's delayed failure cannot poison the new connection", async () => {
+    const pending = Promise.withResolvers<undefined>();
+    let opened = 0;
+    const transport = new AssistantTransport(() => {
+      opened += 1;
+      return opened === 1
+        ? fakePort({ send: () => pending.promise })
+        : fakePort();
+    });
+
+    await transport.setSpeaking(true);
+    transport.send(PACKET);
+    transport.reset();
+    await transport.setSpeaking(true);
+    pending.reject(new Error("retired connection closed"));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(() => transport.send(PACKET)).not.toThrow();
+    await expect(transport.setSpeaking(false)).resolves.toBeUndefined();
+    expect(opened).toBe(2);
+  });
 });

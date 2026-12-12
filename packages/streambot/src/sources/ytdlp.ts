@@ -416,8 +416,8 @@ export async function resolveWithYtdlp(
     passes,
     splitAudioInput: base.audioInput !== undefined,
   });
-  // Live streams have no fetchable subtitle file; skip subtitle resolution for them.
-  if (info.is_live === true) {
+  // Live streams have no fetchable subtitle file; music has no video to burn subtitles into.
+  if (info.is_live === true || decision.kind === "music") {
     return base;
   }
   const subtitle = await resolveSubtitleForYtdlp(

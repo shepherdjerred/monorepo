@@ -307,9 +307,10 @@ export class StreambotStreamer implements StreamerLike {
     this.voiceCloseTracker = null;
     this.voiceAudioListener = null;
     this.voiceReceiveObserver = null;
-    // Drops the music claim, drains any assistant packet waiting on the music clock (without which
-    // a stop mid-reply leaves the paced sender awaiting a promise nothing will resolve), and
-    // releases the speaking flag.
+    // Drops the assistant port, the music claim, drains any assistant packet waiting on the music
+    // clock (without which a stop mid-reply leaves the paced sender awaiting a promise nothing
+    // will resolve), flushes trailing Opus silence frames, and releases the speaking flag.
+    this.assistantTransport.reset();
     this.mixer.reset();
     try {
       this.streamer.stopStream();
@@ -327,6 +328,8 @@ export class StreambotStreamer implements StreamerLike {
     const generation = ++this.voiceGeneration;
     this.voiceCloseTracker?.release();
     this.voiceCloseTracker = null;
+    this.assistantTransport.reset();
+    this.mixer.reset();
     this.voiceCloseTracker = await this.joinStreamerVoice({
       streamer: this.streamer,
       input,
@@ -340,6 +343,7 @@ export class StreambotStreamer implements StreamerLike {
       onAudio: (audio) => this.voiceAudioListener?.(audio),
       receiveObserver: this.voiceReceiveObserver,
     });
+    this.streamer.voiceConnection?.setSpeaking(false);
     log.info("joined voice", {
       guildId: input.guildId,
       channelId: input.channelId,
