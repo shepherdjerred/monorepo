@@ -25,7 +25,7 @@ final class DiscoveryListenerTest {
   private final SpellItems items = new SpellItems(harness.plugin, harness.config);
 
   private final DiscoveryListener listener =
-      new DiscoveryListener(items, new Say("Spells"), RandomGenerator.getDefault());
+      new DiscoveryListener(items, harness.say, RandomGenerator.getDefault());
 
   @AfterEach
   void close() {
@@ -115,7 +115,7 @@ final class DiscoveryListenerTest {
             return 0;
           }
         };
-    new DiscoveryListener(items, new Say("Spells"), rng).onDeath(death);
+    new DiscoveryListener(items, harness.say, rng).onDeath(death);
     assertThat(drops)
         .singleElement()
         .satisfies(drop -> {
