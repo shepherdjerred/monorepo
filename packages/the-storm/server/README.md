@@ -405,9 +405,11 @@ plan with `--apply` in place of `--preserve`. The command locks the stopped
 world and checks the source database, candidate jar, and exact image
 reference. The transaction adjusts wallets through the ledger, converts
 indexed listings, board rewards and unpaid seasonal cash, and commits the
-receipt. Repeat the exact apply command to check an interrupted response.
-Paper starts when it observes the receipt. Shops use it to reconcile visible
-prices, and skills use it to settle gifts earned before conversion.
+receipt. Paper starts when it observes that receipt. If the apply response
+was interrupted, check for the matching receipt before retrying. Repeat the
+exact apply command only while Paper is still stopped. Shops use the receipt
+to reconcile visible prices, and skills use it to settle gifts earned before
+conversion.
 
 Keep market rental admission closed until wallet, shop price and claim checks
 pass. The preimage supports rollback before the candidate starts. After the
