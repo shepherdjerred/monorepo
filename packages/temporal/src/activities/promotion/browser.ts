@@ -215,23 +215,21 @@ export class PromotionBrowser {
     return { url: promotionPublicUrl(await this.currentUrl()) };
   }
 
-  async snapshot(scope?: SnapshotScope) {
+  async snapshot(requestedScope?: SnapshotScope) {
     this.controls.clear();
     const url = await this.currentUrl();
-    const { nodes, text, publishedAt } = await readPromotionBrowserSnapshot({
-      url,
-      targetId: this.target.id,
-      scope,
-      options: this.options,
-      readSnapshot: (parameters) =>
-        this.json(`${this.tab()}/snapshot?${parameters.toString()}`),
-      evaluate: (script) => this.evaluate(script),
-    });
+    const { nodes, text, publishedAt, scope } =
+      await readPromotionBrowserSnapshot({
+        url,
+        targetId: this.target.id,
+        scope: requestedScope,
+        options: this.options,
+        readSnapshot: (parameters) =>
+          this.json(`${this.tab()}/snapshot?${parameters.toString()}`),
+        evaluate: (script) => this.evaluate(script),
+      });
     for (const node of nodes) this.controls.set(node.ref, node);
-    this.lastSnapshot = {
-      url,
-      scope: scope === undefined ? undefined : { ...scope },
-    };
+    this.lastSnapshot = { url, scope: scope && { ...scope } };
     return { url: promotionPublicUrl(url), text, publishedAt };
   }
 

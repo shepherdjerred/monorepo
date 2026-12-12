@@ -9,6 +9,7 @@ import { redditStandaloneComposer } from "./reddit-discovery/browser-scripts.ts"
 const standaloneFlairs: Readonly<Record<string, string>> = {
   "reddit-mcservers": "SMP",
   "reddit-minecraftserver": "Advertising",
+  "reddit-minecraftserverfinder": "Advertising",
   "reddit-minecraftservers":
     "emoji:grass_block: Java & emoji:bedrock: Bedrock (the native Java & Bedrock label)",
 };

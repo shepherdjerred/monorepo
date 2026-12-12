@@ -119,7 +119,6 @@ describe("shared Reddit account availability", () => {
               },
             },
           },
-          scan: async () => ({}),
           evaluate: async () => ({
             oldReddit: false,
             loggedInUsername:

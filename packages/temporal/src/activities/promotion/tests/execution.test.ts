@@ -120,7 +120,7 @@ function standalonePromptTests() {
     [
       "reddit-minecraftserverfinder",
       "MinecraftServerFinder",
-      "Leave optional flair unset",
+      "Select Advertising",
     ],
     [
       "reddit-minecraftservers",

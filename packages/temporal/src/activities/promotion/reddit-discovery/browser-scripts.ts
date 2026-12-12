@@ -32,6 +32,12 @@ export function redditCreatedPostUrl(targetId: string, address: string) {
     : undefined;
 }
 
+export const finderComposer = redditStandaloneComposer(
+  "reddit-minecraftserverfinder",
+);
+// Public Reddit author ID, verified against u/the_storm_mc's own posts.
+const stormRedditAuthorId = "t2_2oycbt47sw";
+
 function browserAccessScript(modernMcservers: boolean) {
   return String.raw`(() => {
   const header = document.querySelector('#header-bottom-right .user a');
@@ -44,7 +50,12 @@ function browserAccessScript(modernMcservers: boolean) {
   const userId = app?.getAttribute('logged-in-user-id');
   const draftsUser = drafts?.getAttribute('prefixed-name')?.replace(/^(?:\/user\/|u\/)/i, '').replace(/\/$/, '');
   const posterUser = poster?.getAttribute('username');
-  const composerUser = posterUser && draftsUser?.toLowerCase() === posterUser.toLowerCase() ? posterUser : null;
+  // Finder has no community-author-flair. Check both the signed-in account ID
+  // and its drafts owner on this exact page. Never ignore a conflicting flair.
+  const finder = modern && location.href === ${JSON.stringify(finderComposer)};
+  const composerUser = finder && !posterUser
+    ? (userId === ${JSON.stringify(stormRedditAuthorId)} && draftsUser?.toLowerCase() === 'the_storm_mc' ? draftsUser : null)
+    : (posterUser && draftsUser?.toLowerCase() === posterUser.toLowerCase() ? posterUser : null);
   const postUser = userId && post?.getAttribute('author-id') === userId ? post.getAttribute('author') : null;
   const hasContent = document.querySelector('#siteTable, .subreddit-rules-page, .rules-page') !== null || (modern && (post !== null || drafts !== null));
   const status = performance.getEntriesByType('navigation')[0]?.responseStatus;
@@ -64,7 +75,7 @@ function browserAccessScript(modernMcservers: boolean) {
   return {
     oldReddit: location.hostname === 'old.reddit.com',
     loggedInUsername: modern ? (app ? (postId ? postUser : composerUser) : null) : (header?.textContent?.trim() || null),
-    composerIdentityPending: modern && app !== null && !postId && (!draftsUser || !posterUser),
+    composerIdentityPending: modern && app !== null && !postId && (!draftsUser || (!posterUser && !(finder && userId))),
     challenge: siteChallenge || widget !== null,
     composerChallenge,
     rateLimited: status === 429 || /too many requests|rate limit exceeded|you've been doing that a lot|you are doing that too much/i.test(error),

@@ -34,10 +34,12 @@ function read(
     authorId = "t2_storm",
     widget = "absent",
     missingDrafts = false,
+    accountId = "t2_storm",
+    missingFlair = false,
     posterUsername = "the_storm_mc",
   } = {},
 ) {
-  const ownAccount = { "logged-in-user-id": "t2_storm" };
+  const ownAccount = { "logged-in-user-id": accountId };
   return runInNewContext(mcserversModernBrowserAccessScript, {
     location: new URL(url),
     performance: { getEntriesByType: () => [] },
@@ -60,6 +62,7 @@ function read(
           attrs = { "prefixed-name": "u/the_storm_mc" };
         if (
           url.endsWith("/submit/") &&
+          !missingFlair &&
           selector.startsWith("community-author-flair")
         )
           attrs = { username: posterUsername };
@@ -76,9 +79,29 @@ function read(
   }) as unknown;
 }
 
-describe("scoped modern r/mcservers access", () => {
+describe("scoped modern Reddit access", () => {
   const composer = "https://www.reddit.com/r/mcservers/submit/";
   const post = "https://www.reddit.com/r/mcservers/comments/abc123/storm/";
+  it("requires both the Storm account ID and drafts owner when Finder omits author flair", () => {
+    const finder = "https://www.reddit.com/r/MinecraftServerFinder/submit/";
+    const account = { accountId: "t2_2oycbt47sw", missingFlair: true };
+    expect(read(finder, account)).toMatchObject({
+      loggedInUsername: "the_storm_mc",
+      composerIdentityPending: false,
+    });
+    for (const observation of [
+      read(finder, { ...account, signedIn: false }),
+      read(finder, { ...account, accountId: "t2_other" }),
+      read(finder, { ...account, missingDrafts: true }),
+      read(finder, {
+        ...account,
+        missingFlair: false,
+        posterUsername: "other",
+      }),
+      read(composer, account),
+    ])
+      expect(observation).toMatchObject({ loggedInUsername: null });
+  });
   it("requires independent session identity for the composer and own exact post", () => {
     for (const page of [composer, post]) {
       expect(read(page)).toMatchObject({
@@ -116,7 +139,6 @@ describe("scoped modern r/mcservers access", () => {
         options,
         targetId,
         url,
-        scan: async () => null,
         evaluate,
       });
       expect(evaluate).toHaveBeenLastCalledWith(
@@ -130,7 +152,6 @@ describe("scoped modern r/mcservers access", () => {
         options,
         targetId,
         url: foreign,
-        scan: async () => null,
         evaluate,
       }),
     ).rejects.toThrow("Use Old Reddit");
@@ -146,14 +167,12 @@ describe("scoped modern r/mcservers access", () => {
         stopComposer: vi.fn(),
       },
     };
-    const scan = vi.fn(async () => null);
     const evaluate = vi.fn(async () => read(composer, { widget: "visible" }));
     await expect(
       checkRedditAccountRead({
         options,
         targetId: "reddit-mcservers",
         url: composer,
-        scan,
         evaluate,
       }),
     ).rejects.toThrow("verification to submit in this composer");
@@ -167,7 +186,6 @@ describe("scoped modern r/mcservers access", () => {
         options,
         targetId: "reddit-outreach-abc123",
         url: composer,
-        scan,
         evaluate,
       }),
     ).rejects.toThrow("Use Old Reddit");
@@ -188,7 +206,6 @@ describe("scoped modern r/mcservers access", () => {
       options,
       targetId: "reddit-mcservers",
       url: composer,
-      scan: async () => null,
       evaluate: async () => read(composer, { widget: "hidden" }),
     });
     expect(options.redditAccount.success).toHaveBeenCalledOnce();
@@ -227,7 +244,6 @@ describe("scoped modern r/mcservers access", () => {
           options,
           targetId: "reddit-mcservers",
           url: composer,
-          scan: async () => null,
           evaluate: async () => observation,
         }),
       ).rejects.toMatchObject({ kind });

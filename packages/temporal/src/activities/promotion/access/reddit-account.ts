@@ -69,11 +69,9 @@ export async function checkRedditAccountRead(input: {
   options: PromotionBrowserOptions;
   targetId: string;
   url: string;
-  scan: () => Promise<unknown>;
   evaluate: (script: string) => Promise<unknown>;
 }) {
   if (input.options.redditAccount === undefined) return;
-  await input.scan();
   const url = new URL(input.url);
   const composer = redditStandaloneComposer(input.targetId);
   const communityPath =
