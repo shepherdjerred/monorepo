@@ -30,10 +30,16 @@ export const SOURCE_IDS = [
 ] as const;
 
 // Stored snapshots and recorded Activity payloads retain Linear during retention.
-export const LEGACY_SOURCE_IDS = ["linear"] as const;
+export const LEGACY_SOURCE_IDS = ["linear", "analytics"] as const;
 export const SourceIdSchema = z
   .enum([...SOURCE_IDS, ...LEGACY_SOURCE_IDS])
-  .transform((source) => (source === "linear" ? ("tracker" as const) : source));
+  .transform((source) =>
+    source === "linear"
+      ? ("tracker" as const)
+      : source === "analytics"
+        ? ("posthog" as const)
+        : source,
+  );
 export type SourceId = z.infer<typeof SourceIdSchema>;
 export type SourceInputId = z.input<typeof SourceIdSchema>;
 
@@ -85,8 +91,14 @@ export const LINK_KINDS = [
 
 export const LinkSchema = z.strictObject({
   kind: z
-    .enum([...LINK_KINDS, "linear"])
-    .transform((kind) => (kind === "linear" ? ("tracker" as const) : kind)),
+    .enum([...LINK_KINDS, "linear", "analytics"])
+    .transform((kind) =>
+      kind === "linear"
+        ? ("tracker" as const)
+        : kind === "analytics"
+          ? ("posthog" as const)
+          : kind,
+    ),
   label: z.string().min(1),
   url: z.url({ protocol: /^https?$/ }),
 });
@@ -139,7 +151,11 @@ export const MetricSchema = z.strictObject({
   id: z
     .string()
     .min(1)
-    .transform((id) => id.replace(/^linear\.issues\./u, "tracker.issues.")),
+    .transform((id) =>
+      id
+        .replace(/^linear\.issues\./u, "tracker.issues.")
+        .replace(/^analytics\./u, "posthog."),
+    ),
   label: z.string().min(1),
   /** `null` means the source answered but has no value (not a failure). */
   value: z.number().nullable(),
