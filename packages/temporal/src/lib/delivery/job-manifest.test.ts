@@ -653,16 +653,12 @@ describe("persistent stage workspace", () => {
     );
     expect(DELIVERY_JOB_BOOTSTRAP).not.toContain("checkout --quiet");
     expect(DELIVERY_JOB_BOOTSTRAP).not.toContain("FETCH_HEAD");
-    expect(lines).not.toContain("cp -R /opt/mise/. /workspace/mise/");
-    expect(lines).not.toContain("cp -Rs /opt/mise/. /workspace/mise/");
-    // Re-linked on every Job over the previous links; only mise's per-tool
-    // metadata and alias links become real copies.
-    expect(lines).toContain("cp -Rsf /opt/mise/. /workspace/mise/");
-    expect(lines).toContain(
-      String.raw`(cd /opt/mise && find installs -mindepth 1 -maxdepth 2 ! -type d -exec cp -PT --remove-destination {} /workspace/mise/{} \;)`,
-    );
-    expect(at("export MISE_DATA_DIR=/workspace/mise")).toBeGreaterThan(
-      at("cp -Rsf /opt/mise/. /workspace/mise/"),
+    order(
+      "mkdir -p /workspace/source /workspace/home /workspace/tmp /workspace/bin /workspace/mise-runtime /workspace/git/objects/pack",
+      "export MISE_DATA_DIR=/workspace/mise-runtime",
+      "export MISE_SHARED_INSTALL_DIRS=/opt/mise/installs",
+      "mise trust .mise.toml",
+      "MISE_LOCKED=1 mise install --yes jq",
     );
   });
 });
@@ -718,7 +714,8 @@ describe("adopting Jobs of earlier stage workspace layouts", () => {
     // then the copied toolchain, then the repository that kept every fetched
     // revision, then the stack archive extracted over the previous one, then the
     // full tool set with awscli installed for every recipe, then the fresh
-    // repository that fetched the whole tree for every Job. A
+    // repository that fetched the whole tree for every Job, then the retained
+    // checkout with a persistent mirror of the image toolchain. A
     // changed digest means a retained Job could no longer be adopted.
     expect(
       PREVIOUS_DELIVERY_JOB_BOOTSTRAPS.map((script) =>
@@ -732,6 +729,7 @@ describe("adopting Jobs of earlier stage workspace layouts", () => {
       "99e8cdfb302e6f2eb709ae86fd55b1bfd396008f6bb54186de14ae7b4f9920cd",
       "6fd3b334472369b36e0765e45b7a0d1d0c3afce213ce8a2f8f93f987eff3c2bb",
       "be234cbc4a7e76b69e3b1ac1216b46a5f137c14c829f8545ef18e892a56f19cc",
+      "601fdf54335bc5fe432153adbe743e335b382862e97bf1c3ae2103a779197897",
     ]);
     for (const recipe of [
       "worker-images",

@@ -20,6 +20,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { z } from "zod";
 import { DELIVERY_JOB_BOOTSTRAP } from "#shared/delivery-job.ts";
 import { PREVIOUS_DELIVERY_JOB_BOOTSTRAPS } from "#lib/delivery/previous-job-bootstraps.ts";
 import {
@@ -29,8 +30,8 @@ import {
 
 const MONOREPO = "https://github.com/shepherdjerred/monorepo.git";
 const SECTION_START =
-  "mkdir -p /workspace/source /workspace/home /workspace/tmp /workspace/bin /workspace/mise /workspace/git/objects/pack\n";
-const MISE_START = "cp -Rsf /opt/mise/. /workspace/mise/\n";
+  "mkdir -p /workspace/source /workspace/home /workspace/tmp /workspace/bin /workspace/mise-runtime /workspace/git/objects/pack\n";
+const PATH_START = "export PATH=";
 const STORE_START = "export GIT_CONFIG_GLOBAL=";
 const SECTION_END = "cd /workspace/source\n";
 const INSTALL_MARKER = ".git/delivery-install-complete";
@@ -144,13 +145,13 @@ const bulk = (tag: string, count = 150) =>
 /** The bootstrap's source preparation, with `/workspace` at `root`. */
 function sourceSection(root: string) {
   const start = DELIVERY_JOB_BOOTSTRAP.indexOf(SECTION_START);
-  const mise = DELIVERY_JOB_BOOTSTRAP.indexOf(MISE_START);
+  const pathReset = DELIVERY_JOB_BOOTSTRAP.indexOf(PATH_START);
   const store = DELIVERY_JOB_BOOTSTRAP.indexOf(STORE_START);
   const end = DELIVERY_JOB_BOOTSTRAP.indexOf(SECTION_END);
-  if ([start, mise, store, end].includes(-1) || !(mise < store))
+  if ([start, pathReset, store, end].includes(-1) || !(pathReset < store))
     throw new Error("Bootstrap source preparation moved");
-  // The image toolchain lines between them need /opt/mise; skip only those.
-  return `${DELIVERY_JOB_BOOTSTRAP.slice(start, mise)}${DELIVERY_JOB_BOOTSTRAP.slice(store, end)}`.replaceAll(
+  // Keep the fixture's tools on PATH rather than resetting to the Job's PATH.
+  return `${DELIVERY_JOB_BOOTSTRAP.slice(start, pathReset)}${DELIVERY_JOB_BOOTSTRAP.slice(store, end)}`.replaceAll(
     "/workspace/",
     `${root}/`,
   );
@@ -161,7 +162,10 @@ function sourceSection(root: string) {
  * adoptable): it replaces `.git`, force-checks out and keeps `node_modules`.
  */
 function runPreviousBootstrapJob(root: string, revision: string) {
-  const previous = PREVIOUS_DELIVERY_JOB_BOOTSTRAPS.at(-1) ?? "";
+  const previous =
+    PREVIOUS_DELIVERY_JOB_BOOTSTRAPS.findLast((bootstrap) =>
+      bootstrap.includes("checkout --quiet --detach --force FETCH_HEAD"),
+    ) ?? "";
   const start = previous.indexOf("rm -rf /workspace/source/.git\n");
   const end = previous.indexOf(SECTION_END);
   if (start === -1 || end === -1)
@@ -367,6 +371,84 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await rm(base, { recursive: true, force: true });
+});
+
+it("resolves runtime and image tools beside a stale image mirror", async () => {
+  const root = path.join(base, "toolchain");
+  const workspace = path.join(root, "workspace");
+  const repository = path.resolve(import.meta.dir, "../../../../..");
+  const config = await Bun.file(path.join(repository, ".mise.toml")).text();
+  const { tools } = z
+    .object({ tools: z.object({ node: z.string(), bun: z.string() }) })
+    .parse(Bun.TOML.parse(config));
+  const { node: nodeVersion, bun: bunVersion } = tools;
+  const legacyNodeBin = path.join(
+    workspace,
+    "mise/installs/node",
+    nodeVersion,
+    "bin",
+  );
+  const runtimeNodeBin = path.join(
+    workspace,
+    "mise-runtime/installs/node",
+    nodeVersion,
+    "bin",
+  );
+  const imageNodeBin = path.join(
+    root,
+    "image/installs/node",
+    nodeVersion,
+    "bin",
+  );
+  const imageBunBin = path.join(root, "image/installs/bun", bunVersion, "bin");
+  for (const bin of [legacyNodeBin, runtimeNodeBin, imageBunBin])
+    await mkdir(bin, { recursive: true });
+  for (const command of ["node", "npm"]) {
+    await symlink(
+      path.join(imageNodeBin, command),
+      path.join(legacyNodeBin, command),
+    );
+    await writeFile(path.join(runtimeNodeBin, command), "true\n", {
+      mode: 0o755,
+    });
+  }
+  await writeFile(path.join(imageBunBin, "bun"), "true\n", { mode: 0o755 });
+  await writeFile(
+    path.join(root, ".mise.toml"),
+    `[tools]\nnode = "${nodeVersion}"\nbun = "${bunVersion}"\n`,
+  );
+  await Bun.write(
+    path.join(root, "mise.lock"),
+    Bun.file(path.join(repository, "mise.lock")),
+  );
+
+  const setup = DELIVERY_JOB_BOOTSTRAP.slice(
+    DELIVERY_JOB_BOOTSTRAP.indexOf(SECTION_START),
+    DELIVERY_JOB_BOOTSTRAP.indexOf(PATH_START),
+  )
+    .replaceAll("/workspace/", '"$TOOLCHAIN_FIXTURE"/workspace/')
+    .replaceAll("/opt/mise/installs", '"$TOOLCHAIN_FIXTURE"/image/installs');
+  const result = spawn(
+    [
+      "bash",
+      "-c",
+      `set -euo pipefail\n${setup}` +
+        String.raw`mise trust .mise.toml
+MISE_LOCKED=1 mise install --yes node bun
+tool_paths=$(mise bin-paths node bun)
+export PATH="$(printf '%s\n' "$tool_paths" | paste -sd: -):$PATH"
+command -v node npm bun
+`,
+    ],
+    root,
+    { TOOLCHAIN_FIXTURE: root, HOME: path.join(workspace, "home") },
+  );
+  expect(result.exitCode, result.stderr).toBe(0);
+  expect(result.stdout.trim().split("\n")).toEqual([
+    path.join(runtimeNodeBin, "node"),
+    path.join(runtimeNodeBin, "npm"),
+    path.join(imageBunBin, "bun"),
+  ]);
 });
 
 describe("stage workspace source preparation", () => {

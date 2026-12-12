@@ -20,6 +20,7 @@ export async function replayControlPlaneCandidate(
     HOME: Bun.env["HOME"],
     TMPDIR: Bun.env["TMPDIR"],
     MISE_DATA_DIR: Bun.env["MISE_DATA_DIR"],
+    MISE_SHARED_INSTALL_DIRS: Bun.env["MISE_SHARED_INSTALL_DIRS"],
     MISE_LOCKED: "1",
     // As for worker candidates: bun and node are installed explicitly, so
     // `mise exec` must not also install unreadable image tools such as Rust.

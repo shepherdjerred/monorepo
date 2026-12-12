@@ -209,10 +209,10 @@ revision, runner image and bootstrap; a Job with the same key restores them
 only if every file still matches and no kept path is or lies under a tracked
 path, `.git` or `node_modules`, and the tracked tree must still be clean
 afterwards (otherwise the Job fails and discards them). Test recipes always
-regenerate. It
-re-links the CI image's mise toolchain instead of copying it, and copies only
-mise's per-tool metadata, so a missing tool version still installs beside the
-image's. Image provenance installs only the Temporal workspace's production
+regenerate. Mise reads baked tools directly from the current runner image and
+keeps tools it downloads on the workspace claim. A change to the runner image
+therefore cannot leave links into the previous image in the downloaded tool
+store. Image provenance installs only the Temporal workspace's production
 dependencies, on its own claim so the two profiles never rewrite each other.
 A Job installs only the tools its recipe runs, under `MISE_LOCKED=1`: it runs
 the executor's revision, which can predate the image's pins, and locked mode

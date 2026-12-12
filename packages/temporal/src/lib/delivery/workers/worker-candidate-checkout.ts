@@ -146,6 +146,7 @@ export function workerCandidateEnvironment(namespace: string) {
     SWC_NATIVE_BINDING_CACHE: `${Bun.env["HOME"] ?? "/workspace/home"}/.cache`,
     SWC_NATIVE_BINDING_CACHE_SKIP_SECURITY_CHECK: "1",
     MISE_DATA_DIR: Bun.env["MISE_DATA_DIR"],
+    MISE_SHARED_INSTALL_DIRS: Bun.env["MISE_SHARED_INSTALL_DIRS"],
     MISE_LOCKED: "1",
     // The checkout installs its own bun and node first. Without this, the first
     // `mise exec` also installs every other configured tool the unprivileged

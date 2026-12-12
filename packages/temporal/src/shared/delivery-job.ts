@@ -213,10 +213,10 @@ export const DELIVERY_JOB_AWS_TOOLS = "awscli";
  * before. The tracked tree must still report no modification after a restore,
  * or the Job fails and discards the kept outputs, so the next Job regenerates.
  * Test recipes, which generate more, always regenerate and discard
- * the kept outputs. The image toolchain is re-linked, not copied: version
- * directories hold symlinks into the read-only image, while mise's per-tool
- * metadata and alias links are real copies, so mise still sees every image
- * tool as installed and adds only a version the image lacks. Image provenance
+ * the kept outputs. Mise searches the read-only image's installs directly and
+ * keeps versions absent from the image in a separate writable store. The
+ * previous bootstrap's tool mirror stays separate: its cached links can point
+ * to files only a different runner image has. Image provenance
  * runs only its read-only inspection path, so it installs the Temporal
  * workspace's runtime closure instead of every workspace's packages, and the
  * tool set is the recipe's own (DELIVERY_JOB_*_TOOLS).
@@ -226,10 +226,9 @@ unset OP_SERVICE_ACCOUNT_TOKEN
 exec 9>/workspace/.lock
 flock 9
 rm -rf /workspace/tmp /workspace/bin /workspace/buildx /workspace/stack
-mkdir -p /workspace/source /workspace/home /workspace/tmp /workspace/bin /workspace/mise /workspace/git/objects/pack
-cp -Rsf /opt/mise/. /workspace/mise/
-(cd /opt/mise && find installs -mindepth 1 -maxdepth 2 ! -type d -exec cp -PT --remove-destination {} /workspace/mise/{} \;)
-export MISE_DATA_DIR=/workspace/mise
+mkdir -p /workspace/source /workspace/home /workspace/tmp /workspace/bin /workspace/mise-runtime /workspace/git/objects/pack
+export MISE_DATA_DIR=/workspace/mise-runtime
+export MISE_SHARED_INSTALL_DIRS=/opt/mise/installs
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export GIT_CONFIG_GLOBAL=${DELIVERY_JOB_GIT_ENVIRONMENT.GIT_CONFIG_GLOBAL} GIT_CONFIG_NOSYSTEM=${DELIVERY_JOB_GIT_ENVIRONMENT.GIT_CONFIG_NOSYSTEM}
 previous=
