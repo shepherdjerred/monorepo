@@ -1,21 +1,30 @@
 package com.shepherdjerred.thestorm.skills.adapter.paper.ui;
 
+import static java.util.Objects.requireNonNull;
+
 import com.shepherdjerred.thestorm.economy.app.CrystalRebalance;
 import com.shepherdjerred.thestorm.skills.adapter.integrations.EconomyBridge;
 import com.shepherdjerred.thestorm.skills.adapter.paper.SkillRuntime;
 import com.shepherdjerred.thestorm.skills.app.MilestoneClaimStore;
 import com.shepherdjerred.thestorm.skills.domain.MilestoneCatalog;
+import com.shepherdjerred.thestorm.skills.domain.MilestoneClaim;
 import com.shepherdjerred.thestorm.skills.domain.TreasureTable;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Predicate;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.jspecify.annotations.Nullable;
 
 /** Renders and handles claiming for the 54-slot Milestone Gifts Chest GUI. */
 final class SkillGiftsView {
@@ -27,10 +36,27 @@ final class SkillGiftsView {
 
   private final SkillRuntime runtime;
   private final SkillFx fx;
+  private final SkillGiftReceipts receipts;
+  private final Set<UUID> claiming = new HashSet<>();
 
   SkillGiftsView(SkillRuntime runtime, SkillFx fx) {
     this.runtime = runtime;
     this.fx = fx;
+    this.receipts = new SkillGiftReceipts(runtime.context());
+  }
+
+  private record MenuData(List<MilestoneClaim> claims, Optional<Instant> cutover) {}
+
+  Predicate<MilestoneClaim> unclaimed(Player player) {
+    return receipts.unclaimed(player);
+  }
+
+  void joined(Player player) {
+    runtime
+        .context()
+        .services()
+        .find(MilestoneClaimStore.class)
+        .ifPresent(store -> receipts.joined(player, store));
   }
 
   void open(Player player) {
@@ -50,15 +76,9 @@ final class SkillGiftsView {
         storeOpt
             .orElseThrow()
             .list(player.getUniqueId())
-            .thenCombine(
-                cutover,
-                (claims, appliedAt) ->
-                    claims.stream()
-                        .filter(claim -> !claim.isClaimed())
-                        .flatMap(claim -> MilestoneCatalog.forClaim(claim, appliedAt).stream())
-                        .toList())
+            .thenCombine(cutover, MenuData::new)
             .whenCompleteAsync(
-                (unclaimed, failure) -> {
+                (loaded, failure) -> {
                   if (!player.isOnline()) {
                     return;
                   }
@@ -66,7 +86,13 @@ final class SkillGiftsView {
                     player.sendMessage(SkillSay.error("Could not load milestone gifts."));
                     return;
                   }
-                  render(player, unclaimed);
+                  render(
+                      player,
+                      loaded.claims().stream()
+                          .filter(unclaimed(player))
+                          .flatMap(
+                              claim -> MilestoneCatalog.forClaim(claim, loaded.cutover()).stream())
+                          .toList());
                 },
                 runtime.context().scheduler().mainThread());
   }
@@ -152,63 +178,137 @@ final class SkillGiftsView {
     if (storeOpt.isEmpty()) {
       return;
     }
-    int requiredSlots = reward.items().size();
-    int emptySlots = countEmptyStorageSlots(player);
-    if (emptySlots < requiredSlots) {
-      player.sendMessage(
-          SkillSay.error(
-              "You need at least "
-                  + requiredSlots
-                  + " empty inventory slots to claim "
-                  + reward.title()
-                  + "."));
+    if (!reward.items().isEmpty() && !canReceiveItems(player)) {
+      player.sendMessage(SkillSay.error("Return to the survival world to collect this gift."));
       return;
     }
-    var store = storeOpt.orElseThrow();
-    var claim =
-        reward.crystals() == 0
-            ? store.markClaimed(player.getUniqueId(), reward.key())
-            : payAndClaim(player, reward, store);
-    var _ =
-        claim.whenCompleteAsync(
-            (claimed, failure) -> {
-              if (!player.isOnline()) {
-                return;
-              }
-              if (failure != null) {
-                player.sendMessage(SkillSay.error("Could not claim milestone gift."));
-                return;
-              }
-              if (!Boolean.TRUE.equals(claimed)) {
-                player.sendMessage(SkillSay.error("This milestone gift was already claimed."));
-                open(player);
-                return;
-              }
-              deliverReward(player, reward);
-              open(player);
-            },
-            runtime.context().scheduler().mainThread());
-  }
-
-  private CompletableFuture<Boolean> payAndClaim(
-      Player player, MilestoneCatalog.MilestoneReward reward, MilestoneClaimStore store) {
+    var requiredSlots = reward.items().size();
+    if (countEmptyStorageSlots(player) < requiredSlots) {
+      needsSpace(player, reward, requiredSlots);
+      return;
+    }
     var playerId = player.getUniqueId();
-    return runtime
-        .context()
-        .services()
-        .find(EconomyBridge.class)
-        .map(economy -> economy.awardMilestoneCrystals(playerId, reward.key(), reward.crystals()))
-        .orElseGet(() -> CompletableFuture.completedFuture(false))
-        .thenComposeAsync(
-            paid -> {
-              if (!paid) throw new IllegalStateException("Milestone crystal transfer failed");
-              if (!player.isOnline()) return CompletableFuture.completedFuture(false);
-              return store.markClaimed(playerId, reward.key());
-            },
-            runtime.context().scheduler().mainThread());
+    if (!claiming.add(playerId)) return;
+    var store = storeOpt.orElseThrow();
+    var visible = unclaimed(player);
+    var _ =
+        store
+            .get(playerId, reward.key())
+            .thenCompose(claim -> prepareClaim(claim.filter(visible), playerId, reward, store))
+            .whenCompleteAsync(
+                (claimed, failure) -> {
+                  claiming.remove(playerId);
+                  if (!connected(player)) {
+                    return;
+                  }
+                  if (failure != null) {
+                    player.sendMessage(SkillSay.error("Could not claim milestone gift."));
+                    return;
+                  }
+                  if (claimed.isEmpty()) {
+                    player.sendMessage(SkillSay.error("This milestone gift was already claimed."));
+                    open(player);
+                    return;
+                  }
+                  completeClaim(player, reward, claimed.orElseThrow());
+                },
+                runtime.context().scheduler().mainThread());
   }
 
-  private void deliverReward(Player player, MilestoneCatalog.MilestoneReward reward) {
+  private CompletableFuture<Optional<MilestoneClaim>> prepareClaim(
+      Optional<MilestoneClaim> claim,
+      UUID playerId,
+      MilestoneCatalog.MilestoneReward reward,
+      MilestoneClaimStore store) {
+    if (claim.isEmpty()) return CompletableFuture.completedFuture(Optional.empty());
+    var payment =
+        reward.crystals() == 0
+            ? CompletableFuture.completedFuture(true)
+            : runtime
+                .context()
+                .services()
+                .find(EconomyBridge.class)
+                .map(economy ->
+                    economy.awardMilestoneCrystals(playerId, reward.key(), reward.crystals()))
+                .orElseGet(() -> CompletableFuture.completedFuture(false));
+    return payment.thenCompose(paid -> {
+      if (!paid) throw new IllegalStateException("Milestone crystal transfer failed");
+      if (reward.items().isEmpty()) {
+        return store
+            .markClaimed(playerId, reward.key())
+            .thenApply(marked -> marked ? claim : Optional.empty());
+      }
+      return CompletableFuture.completedFuture(claim);
+    });
+  }
+
+  private void completeClaim(
+      Player player, MilestoneCatalog.MilestoneReward reward, MilestoneClaim claim) {
+    if (!reward.items().isEmpty()) {
+      if (!canReceiveItems(player)) {
+        player.sendMessage(SkillSay.error("Return to the survival world to collect this gift."));
+        return;
+      }
+      if (!unclaimed(player).test(claim) || !deliverItems(player, reward, claim)) return;
+    }
+    fx.onGiftClaimed(player);
+    var cash = reward.crystals() == 0 ? "" : " (" + formatCrystals(reward.crystals()) + ")";
+    player.sendMessage(SkillSay.success("Claimed " + reward.title() + " gift" + cash + "!"));
+    open(player);
+  }
+
+  private boolean connected(Player player) {
+    var online = runtime.context().plugin().getServer().getPlayer(player.getUniqueId());
+    return player.isOnline() && online != null && online.getEntityId() == player.getEntityId();
+  }
+
+  private boolean canReceiveItems(Player player) {
+    return !player.isDead() && !runtime.inArena(player) && !runtime.isSealed(player.getWorld());
+  }
+
+  private static void needsSpace(
+      Player player, MilestoneCatalog.MilestoneReward reward, int requiredSlots) {
+    player.sendMessage(
+        SkillSay.error(
+            "You need at least "
+                + requiredSlots
+                + " empty inventory slots to claim "
+                + reward.title()
+                + "."));
+  }
+
+  private boolean deliverItems(
+      Player player, MilestoneCatalog.MilestoneReward reward, MilestoneClaim claim) {
+    var stacks = materialize(reward);
+    if (countEmptyStorageSlots(player) < stacks.size()) {
+      needsSpace(player, reward, stacks.size());
+      return false;
+    }
+    var inventory = player.getInventory();
+    var before = requireNonNull(inventory.getStorageContents());
+    var updated = before.clone();
+    var slot = 0;
+    for (var stack : stacks) {
+      while (!isEmpty(updated[slot])) slot++;
+      updated[slot++] = stack;
+    }
+    try {
+      inventory.setStorageContents(updated);
+      receipts.record(player, claim);
+    } catch (RuntimeException failure) {
+      inventory.setStorageContents(before);
+      runtime
+          .context()
+          .logger()
+          .error("Could not deliver skill gift {}", claim.milestoneKey(), failure);
+      player.sendMessage(SkillSay.error("Could not deliver milestone gift. Try again."));
+      return false;
+    }
+    return true;
+  }
+
+  private List<ItemStack> materialize(MilestoneCatalog.MilestoneReward reward) {
+    var stacks = new ArrayList<ItemStack>();
     var rng = runtime.context().random();
     var materializer = runtime.treasureMaterializer();
     for (var item : reward.items()) {
@@ -223,17 +323,14 @@ final class SkillGiftsView {
       var stack =
           materializer.materialize(
               new TreasureTable.TreasureDrop(item.itemKey(), item.amount(), kind), rng);
-      var overflow = player.getInventory().addItem(stack);
-      var dropLoc = player.getLocation();
-      if (dropLoc != null) {
-        for (var extra : overflow.values()) {
-          player.getWorld().dropItemNaturally(dropLoc, extra);
-        }
+      var remaining = stack.getAmount();
+      while (remaining > 0) {
+        var size = Math.min(stack.getMaxStackSize(), remaining);
+        stacks.add(stack.asQuantity(size));
+        remaining -= size;
       }
     }
-    fx.onGiftClaimed(player);
-    var cash = reward.crystals() == 0 ? "" : " (" + formatCrystals(reward.crystals()) + ")";
-    player.sendMessage(SkillSay.success("Claimed " + reward.title() + " gift" + cash + "!"));
+    return stacks;
   }
 
   private String formatCrystals(long amount) {
@@ -252,10 +349,14 @@ final class SkillGiftsView {
     }
     int empty = 0;
     for (var stack : contents) {
-      if (stack == null || stack.getType().isAir()) {
+      if (isEmpty(stack)) {
         empty++;
       }
     }
     return empty;
+  }
+
+  private static boolean isEmpty(@Nullable ItemStack stack) {
+    return stack == null || stack.getType().isAir();
   }
 }

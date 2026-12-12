@@ -129,4 +129,4 @@ The Xbox 360, PlayStation 3, Wii U, and PlayStation Vita run the old Legacy Cons
 
 ## Once you arrive
 
-You start at the windmill with supplies, a welcome book, and 100 crystals. Open `/guide` for your first steps, or follow [your first session](/getting-started/).
+You start at the welcome plaza in Spawn with supplies, a welcome book, and 100 crystals. Open `/guide` for your first steps, or follow [your first session](/getting-started/).
