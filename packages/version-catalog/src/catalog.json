@@ -290,7 +290,7 @@
         "registryUrl": "https://docker.io",
         "versioning": "loose"
       },
-      "value": "1.43.5.11079-b3b13e506-amd64@sha256:32dead43c01e8ff6189504ff0d048b16cf084a1dc37d8906fef8f3537d067e4d"
+      "value": "1.43.6.11212-fa660d0cd-amd64@sha256:c2b5bba392ad52194c6bda5ae150d3867a8ab876566a170b8526e275fed9bf98"
     },
     {
       "name": "linuxserver/tautulli",
@@ -302,7 +302,7 @@
         "registryUrl": "https://ghcr.io",
         "versioning": "docker"
       },
-      "value": "2.19.1@sha256:aad25773db17a9e6d8866278995db03f1d6616774e43c23160ca1ec5e60b9a58"
+      "value": "2.19.2@sha256:c2c7a09e9254840fb7c95137c9fea1d258a4e67a8240cc24590738b50d47f0a4"
     },
     {
       "name": "linuxserver/bazarr",
@@ -314,7 +314,7 @@
         "registryUrl": "https://ghcr.io",
         "versioning": "semver"
       },
-      "value": "1.6.2@sha256:77e30b8d0b2c2c5e23b011bb14b37ca590f17627bf2f0b4852323a3e6acd3ec6"
+      "value": "1.6.2@sha256:0cefde35456b7091f6431186d125f70b979584f1761b88e06656384a8e53fada"
     },
     {
       "name": "seerr-team/seerr",
@@ -338,7 +338,7 @@
         "registryUrl": "https://ghcr.io",
         "versioning": "semver"
       },
-      "value": "3.1.0@sha256:5411875d60114c4cedeb0a681b531da790b22e1901d7b15563a742dccea6e628"
+      "value": "3.1.0@sha256:425932f2e287921add8ce5378730de5120e4375f697006d948f1cd6abc209f67"
     },
     {
       "name": "qdm12/gluetun",
@@ -362,7 +362,7 @@
         "registryUrl": "https://ghcr.io",
         "versioning": "docker"
       },
-      "value": "5.3.1@sha256:bed7ec2b4268d7a904c864440a78c18ecc53e6b7e054413e9d1c99afb8c7f163",
+      "value": "5.3.1@sha256:d8a89f6696f87d5c8490cdea6c18ce997841dd86444920c17989eb4faddd345a",
       "notes": [
         "Keep this on qBittorrent app versions only. LinuxServer also publishes",
         "stale OS-style tags like 20.04.1 that resolve to old app builds."
@@ -378,7 +378,7 @@
         "registryUrl": "https://ghcr.io",
         "versioning": "semver"
       },
-      "value": "7.0.3@sha256:77dff080a4596fc5d13ed3af0753aa34747d7b600b8d7b831b6f5bb9e1cbeb9b"
+      "value": "7.0.3@sha256:aadd795db4c32fd8a94afce373491d37e8030a1c876b845b5eb37f18e79b9bda"
     },
     {
       "name": "linuxserver/sonarr",
@@ -390,7 +390,7 @@
         "registryUrl": "https://ghcr.io",
         "versioning": "semver"
       },
-      "value": "4.0.20@sha256:5c943771636f8f13b833efc0eae81b9373737435a262503a29157842c052ed0b"
+      "value": "4.0.20@sha256:8f4571cb63ab8f187723a0aa23c9346f5d12b85352e864267e1885ccbafca535"
     },
     {
       "name": "tailscale/tailscale",
@@ -414,7 +414,7 @@
         "registryUrl": "https://ghcr.io",
         "versioning": "docker"
       },
-      "value": "2026.11.3@sha256:24e541ddae5818bf8eb27898b9ba00d0c344a655aa5097e9e9bd4b19356be847"
+      "value": "2026.12.1@sha256:fabc5f84d03dec802ed41cf744f6b66440d5b02a93ab5760d30e6b18d0abd630"
     },
     {
       "name": "bropat/eufy-security-ws",
@@ -438,7 +438,7 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "11.27.0@sha256:0f3ad23ccf5ff2256ad8cc060ab0fc987b8f52a8427eac337f93b058fa628f35"
+      "value": "11.27.3@sha256:22a3375f3b27410588f9f29d07559fc0a35f97ffbef85c93330a80f8d6fa029b"
     },
     {
       "name": "koush/scrypted",
@@ -450,7 +450,7 @@
         "registryUrl": "https://ghcr.io",
         "versioning": "docker"
       },
-      "value": "v0.148.12-noble-full@sha256:dc6a3cdab95df0e42f726e3513b8a1445cf03631ce083e71007eaa1cc2ae2397"
+      "value": "v0.151.0-noble-full@sha256:ae9f3de631d1e0946ca0c5603de3023b1d5c0a8b6aa63559a868c0758fef2ff5"
     },
     {
       "name": "fuatakgun/eufy_security",
@@ -561,7 +561,7 @@
         "registryUrl": "https://ghcr.io",
         "versioning": "semver"
       },
-      "value": "2.1.7@sha256:91e5a75d719b4f9919fc5332c7350d1477cf07bd62143506cec88694e94fbbc9"
+      "value": "2.2.0@sha256:5909827c8830dea5fd0b6c7fbed9139861bc9618516e12d7c8270a2c597fdb86"
     },
     {
       "name": "minecraft",
@@ -599,7 +599,7 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "1.57.1@sha256:0dd5d379e0930a912a96e12e082ff7d379f8dcef874dd9b6eae7c71387279ae2",
+      "value": "1.57.3@sha256:093d09408d7e600168b642b9e004cdb2a5fa3d2f70c6d85756d8cccfe3a49f3b",
       "component": true
     },
     {
@@ -689,7 +689,7 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "v5.12.12@sha256:7ec15ea713a82d0cc16aaf1575b5416a6f8b178f475f4d1685e3322a5ce3fae3",
+      "value": "v5.12.13@sha256:8863e2a1c8171d84be118239e3b5fbcb61ae10fbf9a3b01478d9615c9f30ec83",
       "component": true
     },
     {
@@ -799,7 +799,7 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "1.187.0@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062"
+      "value": "1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40"
     },
     {
       "name": "woodpeckerci/woodpecker-server",
@@ -906,7 +906,7 @@
         "registryUrl": "https://docker.io",
         "versioning": "docker"
       },
-      "value": "3.15-alpine@sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd"
+      "value": "3.15-alpine@sha256:bbd1ee7fbacaa4773bb3043ab007801c98685f4b0098083e75e85b5a155e49cb"
     },
     {
       "name": "bitnamilegacy/kubectl",
@@ -1120,7 +1120,7 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "1.76.0@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466",
+      "value": "1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134",
       "notes": [
         "Encrypts filer.backup's copies to Backblaze: serve s3 over a crypt remote, in the seaweedfs-backup pod."
       ]
@@ -1199,7 +1199,7 @@
         "registryUrl": "https://docker.io",
         "versioning": "docker"
       },
-      "value": "1.31.10-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae",
+      "value": "1.31.11-alpine@sha256:05bbdd396baa23e1a0d84ea5d8794b5fc2ff3f1039570159041fd859d7fec96e",
       "notes": [
         "Also CI's Gradle build cache, which relies on the image's WebDAV module and BusyBox cryptpw; keep the alpine variant."
       ]
