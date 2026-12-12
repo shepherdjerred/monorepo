@@ -29,16 +29,20 @@ describe("scoped modern r/mcservers access", () => {
   const post = "https://www.reddit.com/r/mcservers/comments/abc123/storm/";
   function read(
     url: string,
-    { signedIn = true, authorId = "t2_storm", widget = false } = {},
+    { signedIn = true, authorId = "t2_storm", widget = "absent" } = {},
   ) {
     const ownAccount = { "logged-in-user-id": "t2_storm" };
     return runInNewContext(mcserversModernBrowserAccessScript, {
       location: new URL(url),
       performance: { getEntriesByType: () => [] },
+      getComputedStyle: () => ({ display: "inline", visibility: widget }),
       document: {
         title: "Reddit fixture",
         body: { innerText: "" },
-        querySelectorAll: () => [],
+        querySelectorAll: (selector: string) =>
+          widget !== "absent" && selector.startsWith(".g-recaptcha")
+            ? [{ getBoundingClientRect: () => ({ width: 256, height: 60 }) }]
+            : [],
         querySelector: (selector: string) => {
           let attrs: Record<string, string> | undefined;
           if (signedIn && selector.startsWith("shreddit-app"))
@@ -52,7 +56,6 @@ describe("scoped modern r/mcservers access", () => {
             selector.startsWith('shreddit-post[id="t3_abc123"]')
           )
             attrs = { "author-id": authorId, author: "the_storm_mc" };
-          if (widget && selector.startsWith(".g-recaptcha")) return {};
           return attrs === undefined
             ? null
             : { getAttribute: (key: string) => attrs?.[key] ?? null };
@@ -86,7 +89,7 @@ describe("scoped modern r/mcservers access", () => {
       },
     };
     const scan = vi.fn(async () => null);
-    const evaluate = vi.fn(async () => read(composer, { widget: true }));
+    const evaluate = vi.fn(async () => read(composer, { widget: "visible" }));
     await expect(
       checkRedditAccountRead({
         options,
@@ -112,6 +115,26 @@ describe("scoped modern r/mcservers access", () => {
     ).rejects.toThrow("Use Old Reddit");
     expect(evaluate).toHaveBeenLastCalledWith(redditBrowserAccessScript);
     expect(options.redditAccount.success).not.toHaveBeenCalled();
+  });
+
+  it("allows the signed-in composer when its reCAPTCHA iframe is hidden", async () => {
+    const options = {
+      signal: new AbortController().signal,
+      redditAccount: {
+        success: vi.fn(),
+        failure: vi.fn(),
+        stopComposer: vi.fn(),
+      },
+    };
+    await checkRedditAccountRead({
+      options,
+      targetId: "reddit-mcservers",
+      url: composer,
+      scan: async () => null,
+      evaluate: async () => read(composer, { widget: "hidden" }),
+    });
+    expect(options.redditAccount.success).toHaveBeenCalledOnce();
+    expect(options.redditAccount.stopComposer).not.toHaveBeenCalled();
   });
 });
 

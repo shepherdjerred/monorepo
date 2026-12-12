@@ -19,7 +19,13 @@ function browserAccessScript(modernMcservers: boolean) {
   const status = performance.getEntriesByType('navigation')[0]?.responseStatus;
   const error = [document.title, ...Array.from(document.querySelectorAll('h1, .interstitial, .error, .error-page')).filter(node => node.getClientRects().length > 0).map(node => node.textContent || ''), ...(hasContent ? [] : [document.body?.innerText || ''])].join(' ').slice(0, 12000);
   const siteChallenge = document.querySelector('#challenge-running, #cf-challenge-running') !== null || /verify (?:that )?you are human|checking your browser|just a moment|security check|blocked by network security|whoa there,? pardner/i.test(error);
-  const widget = document.querySelector('.g-recaptcha, iframe[src*="captcha"], [data-hcaptcha-sitekey]');
+  const widgetSelector = '.g-recaptcha, iframe[src*="captcha"], [data-hcaptcha-sitekey]';
+  const widget = modern ? Array.from(document.querySelectorAll(widgetSelector)).find(node => {
+    // Modern Reddit mounts a hidden iframe before the user needs to verify.
+    const bounds = node.getBoundingClientRect();
+    const style = getComputedStyle(node);
+    return bounds.width > 0 && bounds.height > 0 && style.visibility === 'visible' && style.display !== 'none';
+  }) ?? null : document.querySelector(widgetSelector);
   const composerChallenge = !siteChallenge && /^\/r\/\w+\/submit\/?$/i.test(location.pathname) &&
     (modern ? widget !== null : widget?.closest('form#newlink') != null);
   const wait = /try again in\s+(\d+)\s+(second|minute|hour)s?/i.exec(error);
