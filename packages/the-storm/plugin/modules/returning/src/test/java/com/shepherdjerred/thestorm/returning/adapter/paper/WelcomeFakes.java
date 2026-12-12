@@ -29,7 +29,8 @@ final class WelcomeFakes {
     }
 
     @Override
-    public CompletableFuture<Result<Delivery, String>> sendMany(List<Letter> letters, Limits limits) {
+    public CompletableFuture<Result<Delivery, String>> sendMany(
+        List<Letter> letters, Limits limits) {
       throw new AssertionError("the welcome posts, it never sends");
     }
 
