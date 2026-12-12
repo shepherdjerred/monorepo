@@ -1,0 +1,15 @@
+<job>
+  <script language="JScript">
+    // Wait for PowerShell so Task Scheduler sees the script's exit code.
+    // Headless conhost returns zero even when its child fails.
+    if (WScript.Arguments.length !== 2) {
+      WScript.Quit(2);
+    }
+
+    var powershell = WScript.Arguments.Item(0);
+    var script = WScript.Arguments.Item(1);
+    var command = '"' + powershell + '" -NoProfile -NonInteractive -File "' + script + '" -Scheduled';
+    var shell = new ActiveXObject("WScript.Shell");
+    WScript.Quit(shell.Run(command, 0, true));
+  </script>
+</job>
