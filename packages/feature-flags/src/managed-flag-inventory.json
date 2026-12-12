@@ -3544,6 +3544,18 @@
       "thresholdRollouts": []
     },
     {
+      "key": "the-storm-npc-professions-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-npcs",
+      "purpose": "Allow Spawn workers to harvest surveyed resources. Disabled work is restored as blocks become safe.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "the-storm-seasonal-events-enabled",
       "owner": "the-storm",
       "namespace": "the-storm",
