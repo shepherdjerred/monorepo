@@ -45,7 +45,14 @@ export const PromotionTargetSchema = z.strictObject({
     "inspect",
     "pending",
   ]),
-  content: z.enum(["directory", "reddit-mcservers", "reddit-minecraftserver"]),
+  content: z.enum([
+    "directory",
+    "reddit-mcservers",
+    "reddit-minecraftserver",
+    "reddit-minecraftserverfinder",
+    "reddit-minecraftservers",
+    "reddit-minecraftsmps",
+  ]),
   discordInviteSurface: z
     .string()
     .regex(/^[a-z0-9-]+$/)

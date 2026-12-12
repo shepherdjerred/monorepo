@@ -1,22 +1,16 @@
-**Build a town. Brave The Storm.**
+**Start a town on The Storm**
 
-The Storm is returning, and we're looking for players to help rebuild its survival community. We're starting quietly, with room for your first base, your own town, and the people you bring with you.
+The Storm is a survival server for Java and Bedrock. We're rebuilding the community and looking for players who want to start a town, mark out enough land for a shared build, or set up a base on their own.
 
-**Make a place of your own**
+**Find a place to settle**
 
-Head into the wilderness, create a town, and claim land for your builds. Follow quests around Spawn, trade using crystals, and earn Storm Shards to improve your equipment.
+Choose **Pick a Biome** when you first join to open the Travel Compass, or choose **Explore Spawn** to get your bearings on foot. Once you've claimed land, `/claim show` marks the borders so you can see where to plan the next build.
 
-For a change of pace, try our arenas.
+**What to do between builds**
 
-**What to expect**
+Follow quests around spawn, trade using crystals, and earn Storm Shards to improve your equipment. There are arenas for a change of pace.
 
-Survival with custom towns and land claims, spawn quests, a crystal economy, equipment upgrades, and games alongside the survival world. Java and Bedrock players can join.
-
-**Free, for real**
-
-The Storm accepts no money at all: no store, no donations, no paid ranks, perks, or cosmetics, and nothing pay-to-win. Crystals and Storm Shards are earned in-game only.
-
-We're rebuilding from a quiet starting point and looking for our first regular players. If you like getting involved early, we'd love to see what you build.
+The Storm accepts no money. There are no donations, store, or paid perks. Crystals and Storm Shards are earned in game.
 
 **Connect**
 

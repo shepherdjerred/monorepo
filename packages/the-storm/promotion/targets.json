@@ -164,7 +164,7 @@
       "account": "reddit",
       "hosts": ["old.reddit.com", "www.reddit.com"],
       "action": "repost",
-      "content": "reddit-minecraftserver",
+      "content": "reddit-minecraftserverfinder",
       "minimumIntervalSeconds": 86400,
       "notes": "Use u/the_storm_mc and the approved copy. Preserve the history of filtered post 1x72z1f and report the actual submission outcome."
     },
@@ -492,7 +492,7 @@
       "account": "reddit",
       "hosts": ["old.reddit.com", "www.reddit.com"],
       "action": "repost",
-      "content": "reddit-minecraftserver",
+      "content": "reddit-minecraftservers",
       "minimumIntervalSeconds": 86400,
       "notes": "Use u/the_storm_mc and the approved copy. The caller owns the subreddit-specific 24-hour cadence, including filtered attempts; no account-wide daily lock applies. Report the actual submission outcome without claiming public visibility from an owner-only view."
     },
@@ -504,7 +504,7 @@
       "account": "reddit",
       "hosts": ["old.reddit.com", "www.reddit.com"],
       "action": "repost",
-      "content": "reddit-minecraftserver",
+      "content": "reddit-minecraftsmps",
       "minimumIntervalSeconds": 604800,
       "notes": "Use u/the_storm_mc and the approved copy. The caller owns the subreddit-specific seven-day cadence, including filtered attempts; no account-wide daily lock applies. Report the actual submission outcome without claiming public visibility from an owner-only view."
     },
