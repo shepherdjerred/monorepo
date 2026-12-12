@@ -46,6 +46,14 @@
       "maximum": 3600
     }
   },
+  "alert-dashboard-incidents-takeover-effort": {
+    "encoding": "string",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "string",
+      "enum": ["low", "medium", "high", "xhigh", "max"]
+    }
+  },
   "alert-dashboard-incidents-takeover-grace-seconds": {
     "encoding": "number",
     "schema": {
@@ -53,6 +61,14 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 86400
+    }
+  },
+  "alert-dashboard-incidents-takeover-model-tier": {
+    "encoding": "string",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "string",
+      "enum": ["flagship"]
     }
   },
   "alert-dashboard-incidents-takeover-provider": {
