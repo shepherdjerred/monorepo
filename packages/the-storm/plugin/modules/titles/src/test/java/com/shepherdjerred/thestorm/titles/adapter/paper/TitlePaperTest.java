@@ -142,15 +142,23 @@ final class TitlePaperTest {
   }
 
   @Test
-  void registersWithPrefixRegistryAndDefaultsToNewcomerOnJoin() {
-    var player = join("Alice");
+  void firstJoinUsesThePacificDateAtTheJoinEventAndStaysQuiet() {
+    var joinedAt = Instant.parse("2026-12-12T07:59:59Z");
+    now.set(joinedAt);
+    var player = server.addPlayer("Alice");
+    now.set(joinedAt.plusSeconds(2));
+    until(() -> runtime.unlockOf(player.getUniqueId(), "newcomer").isPresent());
 
     var prefix = registeredPrefix.get().prefix(player.getUniqueId());
     assertThat(PLAIN.serialize(MINI.deserialize(prefix))).isEqualTo("Newcomer");
     assertThat(hoverText(prefix))
         .contains("Newcomer")
         .contains("Unlocked by default")
-        .contains("Earned before Mar 14, 2026");
+        .contains("Earned Dec 11, 2026");
+    assertThat(runtime.unlockOf(player.getUniqueId(), "newcomer"))
+        .contains(new TitleUnlock(joinedAt, false));
+    assertThat(messages(player)).noneMatch(line -> line.contains("Unlocked title"));
+    assertThat(player.getHeardSounds()).isEmpty();
   }
 
   @Test
@@ -208,7 +216,12 @@ final class TitlePaperTest {
             .findFirst()
             .orElseThrow();
     var lore = requireNonNull(requireNonNull(top.getItem(apprenticeSlot)).getItemMeta().lore());
-    assertThat(lore.stream().map(PLAIN::serialize)).contains("Earned before Mar 14, 2026");
+    assertThat(lore.stream().map(PLAIN::serialize)).contains("Date unknown");
+
+    commands.list(player);
+    server.getScheduler().performTicks(2);
+    assertThat(messages(player))
+        .anyMatch(line -> line.contains("Apprentice Miner") && line.contains("Date unknown"));
 
     var click =
         new InventoryClickEvent(
@@ -224,23 +237,37 @@ final class TitlePaperTest {
   }
 
   @Test
-  void firstJoinBackfillsHeldTitlesQuietly() throws Exception {
+  void returningPlayerUsesFirstPlayedAndBackfillsHeldTitlesQuietly() throws Exception {
     var id = UUID.randomUUID();
     skillLevels.setLevel(id, Skill.MINING, 250);
     var player = new PlayerMock(server, "Dana", id);
+    server.getPlayerList().setFirstPlayed(id, FIRST_DAY.toEpochMilli());
+    now.set(LATER_DAY);
     player.setStatistic(Statistic.PLAY_ONE_MINUTE, 6 * TICKS_PER_HOUR);
     server.addPlayer(player);
     until(() -> runtime.unlockOf(id, "mining_journeyman").isPresent());
 
     var recorded = store.unlocks(id).get(5, TimeUnit.SECONDS);
-    var backfilled = new TitleUnlock(FIRST_DAY, true);
+    var backfilled = new TitleUnlock(LATER_DAY, true);
     assertThat(recorded)
-        .containsEntry("newcomer", backfilled)
+        .containsEntry("newcomer", new TitleUnlock(FIRST_DAY, false))
         .containsEntry("mining_apprentice", backfilled)
         .containsEntry("mining_journeyman", backfilled)
         .containsEntry("traveler", backfilled);
     assertThat(messages(player)).noneMatch(line -> line.contains("Unlocked title"));
     assertThat(player.getHeardSounds()).isEmpty();
+  }
+
+  @Test
+  void aFutureFirstPlayedTimestampLeavesNewcomersDateUnknown() {
+    var id = UUID.randomUUID();
+    var player = new PlayerMock(server, "Fran", id);
+    server.getPlayerList().setFirstPlayed(id, LATER_DAY.toEpochMilli());
+    server.addPlayer(player);
+    until(() -> runtime.unlockOf(id, "newcomer").isPresent());
+
+    assertThat(hoverText(registeredPrefix.get().prefix(id)))
+        .isEqualTo("Newcomer\nUnlocked by default\nDate unknown");
   }
 
   @Test
@@ -392,8 +419,7 @@ final class TitlePaperTest {
             .prefix(ascendant, java.util.Optional.of(new TitleUnlock(LATER_DAY, true)));
 
     assertThat(PLAIN.serialize(MINI.deserialize(prefix))).isEqualTo("Ascendant");
-    assertThat(hoverText(prefix))
-        .isEqualTo("Ascendant\nReach Power Level 20,000\nEarned before Apr 2, 2026");
+    assertThat(hoverText(prefix)).isEqualTo("Ascendant\nReach Power Level 20,000\nDate unknown");
   }
 
   @Test

@@ -11,7 +11,6 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.jspecify.annotations.Nullable;
@@ -74,13 +73,11 @@ public final class JooqTitleStore implements TitleStore {
   }
 
   @Override
-  public CompletableFuture<Void> recordUnlocks(
-      UUID playerId, Set<String> titleIds, Instant at, boolean backfilled) {
-    if (titleIds.isEmpty()) {
+  public CompletableFuture<Void> recordUnlocks(UUID playerId, Map<String, TitleUnlock> unlocks) {
+    if (unlocks.isEmpty()) {
       return CompletableFuture.completedFuture(null);
     }
     var id = playerId.toString();
-    var millis = at.toEpochMilli();
     return database
         .write(dsl -> {
           var insert =
@@ -90,8 +87,11 @@ public final class JooqTitleStore implements TitleStore {
                   TITLES_UNLOCKS.TITLE_ID,
                   TITLES_UNLOCKS.UNLOCKED_AT,
                   TITLES_UNLOCKS.BACKFILLED);
-          for (var titleId : titleIds) {
-            insert = insert.values(id, titleId, millis, backfilled);
+          for (var entry : unlocks.entrySet()) {
+            var unlock = entry.getValue();
+            insert =
+                insert.values(
+                    id, entry.getKey(), unlock.unlockedAt().toEpochMilli(), unlock.backfilled());
           }
           return insert.onConflictDoNothing().execute();
         })

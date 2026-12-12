@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.economy.domain.TransferRules;
+import com.shepherdjerred.thestorm.titles.domain.TitleUnlock;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -95,7 +97,7 @@ final class PlayerResetStoresTest {
               .reset(player));
       var titles = new com.shepherdjerred.thestorm.titles.adapter.db.JooqTitleStore(database);
       await(titles.setEquipped(player, "newcomer"));
-      await(titles.recordUnlocks(player, java.util.Set.of("newcomer"), Instant.EPOCH, true));
+      await(titles.recordUnlocks(player, Map.of("newcomer", new TitleUnlock(Instant.EPOCH, true))));
       await(titles.reset(player));
       for (var table : List.of("titles_equipped", "titles_unlocks")) {
         int rows = await(database.read(dsl -> dsl.fetchCount(org.jooq.impl.DSL.table(table))));

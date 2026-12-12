@@ -1,10 +1,8 @@
 package com.shepherdjerred.thestorm.titles.app;
 
 import com.shepherdjerred.thestorm.titles.domain.TitleUnlock;
-import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.jspecify.annotations.Nullable;
@@ -24,12 +22,8 @@ public interface TitleStore {
   /** Every recorded unlock for {@code playerId}, by title id. */
   CompletableFuture<Map<String, TitleUnlock>> unlocks(UUID playerId);
 
-  /**
-   * Records {@code titleIds} as unlocked at {@code at}. A title already recorded keeps its first
-   * record.
-   */
-  CompletableFuture<Void> recordUnlocks(
-      UUID playerId, Set<String> titleIds, Instant at, boolean backfilled);
+  /** Records the supplied unlocks together. A title already recorded keeps its first record. */
+  CompletableFuture<Void> recordUnlocks(UUID playerId, Map<String, TitleUnlock> unlocks);
 
   /** Deletes the player's equipped title and unlock history, returning them to first-join state. */
   CompletableFuture<Void> reset(UUID playerId);
