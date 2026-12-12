@@ -1,14 +1,5 @@
 import path from "node:path";
-import { PrismaPg } from "@prisma/adapter-pg";
-import {
-  currentDatabaseOwner,
-  databaseUrlFromAdmin,
-  ensureSharedPostgres,
-  envWithPostgresBin,
-  ownerCommentSql,
-  psqlMaintenanceCommandsAsync,
-  runCommandAsync,
-} from "@shepherdjerred/test-postgres";
+import { psqlMaintenanceCommandsAsync } from "@shepherdjerred/test-postgres";
 import {
   afterAll,
   beforeAll,
@@ -19,9 +10,10 @@ import {
   vi,
 } from "vitest";
 import { z } from "zod";
-import { PrismaClient } from "#generated/prisma/client.ts";
+import type { PrismaClient } from "#generated/prisma/client.ts";
 import { createFacetApp } from "../app.ts";
 import { PrismaFacetStore } from "../v1/stores/prisma-store.ts";
+import { provisionMigratedTestPrisma } from "./test-pg-helpers.ts";
 
 const packageRoot = path.resolve(import.meta.dir, "../..");
 const dbSuffix = crypto.randomUUID().replaceAll("-", "");
@@ -74,31 +66,9 @@ function bearer(token: string): Record<string, string> {
 }
 
 beforeAll(async () => {
-  const shared = ensureSharedPostgres();
-  superUrl = shared.superUrl;
-  const databaseUrl = databaseUrlFromAdmin(superUrl, dbName);
-
-  await psqlMaintenanceCommandsAsync(
-    [
-      `CREATE DATABASE "${dbName}"`,
-      ownerCommentSql(dbName, currentDatabaseOwner()),
-    ],
-    { adminUrl: superUrl },
-  );
-
-  const migrate = await runCommandAsync(["bun", "scripts/migrate.ts"], {
-    cwd: packageRoot,
-    env: envWithPostgresBin({ DATABASE_URL: databaseUrl }),
-  });
-  if (migrate.exitCode !== 0) {
-    throw new Error(
-      `tasknotes migrate failed: ${migrate.stderr || migrate.stdout}`,
-    );
-  }
-
-  prisma = new PrismaClient({
-    adapter: new PrismaPg({ connectionString: databaseUrl }),
-  });
+  const provisioned = await provisionMigratedTestPrisma(dbName, packageRoot);
+  superUrl = provisioned.superUrl;
+  prisma = provisioned.prisma;
   app = createFacetApp({
     store: new PrismaFacetStore(prisma),
     getAuthToken: () => ADMIN_TOKEN,

@@ -14,6 +14,10 @@ type Navigation = {
   destination: Destination;
   destinationHref?: ((destination: Destination) => string) | undefined;
   onDestination: (destination: Destination) => void;
+  voiceNotesActive?: boolean | undefined;
+  voiceNotesHref?: string | undefined;
+  voiceNotesCount?: number | undefined;
+  onVoiceNotes?: (() => void) | undefined;
 };
 
 const primarySections = [
@@ -103,7 +107,10 @@ function NavItem(
     <li>
       <WorkspaceLink
         className="nav-button"
-        current={sameDestination(props.destination, props.target)}
+        current={
+          props.voiceNotesActive !== true &&
+          sameDestination(props.destination, props.target)
+        }
         href={props.destinationHref?.(props.target)}
         style={
           props.depth === undefined || props.depth === 0
@@ -264,7 +271,9 @@ export function MobileTabBar(
   },
 ) {
   const current =
-    !props.browseActive && props.destination.kind === "section"
+    !props.browseActive &&
+    props.voiceNotesActive !== true &&
+    props.destination.kind === "section"
       ? props.destination.section
       : undefined;
   return (
@@ -356,12 +365,35 @@ export function SidebarNav(
     />
   );
 
+  const voiceNotesItem =
+    props.onVoiceNotes === undefined ? null : (
+      <li>
+        <WorkspaceLink
+          className="nav-button"
+          current={props.voiceNotesActive === true}
+          href={props.voiceNotesHref}
+          onActivate={props.onVoiceNotes}
+        >
+          <NavMark icon="waveform" swatch={undefined} />
+          <span className="nav-name">Voice Notes</span>
+          {props.voiceNotesCount === undefined ||
+          props.voiceNotesCount < 1 ? null : (
+            <span className="count">{props.voiceNotesCount}</span>
+          )}
+        </WorkspaceLink>
+      </li>
+    );
+
   return (
     <nav
       className="sidebar-nav"
       aria-label={props.collectionsOnly === true ? "Collections" : "Workspace"}
     >
-      {props.collectionsOnly === true ? null : (
+      {props.collectionsOnly === true ? (
+        voiceNotesItem === null ? null : (
+          <ul className="nav-group">{voiceNotesItem}</ul>
+        )
+      ) : (
         <ul className="nav-group nav-primary">
           {primarySections.map((tab) => (
             <NavItem
@@ -379,6 +411,7 @@ export function SidebarNav(
               }
             />
           ))}
+          {voiceNotesItem}
         </ul>
       )}
       {favoriteProjects.length +

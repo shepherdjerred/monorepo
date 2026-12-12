@@ -28,9 +28,12 @@ import {
 } from "./task-routes.ts";
 import { mountTokenAndAuditRoutes } from "./token-and-audit-routes.ts";
 import { EntityNotFoundError, type FacetStore } from "./types.ts";
+import { mountVoiceNoteRoutes } from "./voice-note-routes.ts";
+import type { VoiceNoteProcessor } from "./voice-notes/processor.ts";
 
 export type V1Dependencies = {
   store: FacetStore;
+  voiceNoteProcessor?: VoiceNoteProcessor | undefined;
 };
 
 type CollectionConfig<
@@ -309,11 +312,12 @@ function mountSecondaryCollections(app: Hono, store: FacetStore): void {
 
 export function v1Routes(deps: V1Dependencies): Hono {
   const app = new Hono();
-  const { store } = deps;
+  const { store, voiceNoteProcessor } = deps;
 
   mountAttachmentRoute(app, store);
   mountTokenAndAuditRoutes(app, store);
-  mountMcpRoutes(app, store);
+  mountMcpRoutes(app, store, voiceNoteProcessor);
+  mountVoiceNoteRoutes(app, store, voiceNoteProcessor);
 
   app.get("/api/v1/openapi.json", (c) => {
     const scopeDenied = requireScope(c, "read");

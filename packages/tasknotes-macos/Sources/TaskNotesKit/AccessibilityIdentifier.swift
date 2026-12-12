@@ -135,4 +135,25 @@ public enum AccessibilityIdentifier {
             "\(namespace).board.moveTo.\(identifier)"
         }
     }
+
+    public enum VoiceNotes {
+        public static let list = "\(namespace).voiceNotes.list"
+        public static let search = "\(namespace).voiceNotes.search"
+        public static let empty = "\(namespace).voiceNotes.empty"
+        public static let record = "\(namespace).voiceNotes.record"
+        public static let detail = "\(namespace).voiceNotes.detail"
+        public static let playPause = "\(namespace).voiceNotes.playPause"
+
+        public static func row(_ noteId: String) -> String {
+            "\(namespace).voiceNotes.row.\(noteId)"
+        }
+
+        public static func promoteSuggestion(_ suggestionId: String) -> String {
+            "\(namespace).voiceNotes.suggestion.\(suggestionId).promote"
+        }
+
+        public static func dismissSuggestion(_ suggestionId: String) -> String {
+            "\(namespace).voiceNotes.suggestion.\(suggestionId).dismiss"
+        }
+    }
 }

@@ -6,6 +6,7 @@ import type {
   Reminder,
   Section,
   Task,
+  VoiceNote,
 } from "../../protocol/generated.ts";
 import { MetricCommitStack } from "../audit-diff.ts";
 import type {
@@ -62,6 +63,17 @@ import {
   listPrismaMutations,
   revokePrismaApiToken,
 } from "./prisma-tokens-audit.ts";
+import {
+  createPrismaVoiceNote,
+  deletePrismaVoiceNote,
+  dismissPrismaVoiceNoteSuggestedTask,
+  getPrismaVoiceNote,
+  getPrismaVoiceNoteAudio,
+  listPendingPrismaVoiceNoteIds,
+  listPrismaVoiceNotes,
+  promotePrismaVoiceNoteSuggestedTask,
+  updatePrismaVoiceNote,
+} from "./prisma-voice-notes.ts";
 import type * as V1 from "../types.ts";
 
 export class PrismaFacetStore implements V1.FacetStore {
@@ -417,5 +429,68 @@ export class PrismaFacetStore implements V1.FacetStore {
   }
   listFilters(filter: V1.ListFiltersFilter): Promise<Filter[]> {
     return listPrismaFilters(this.secondaryCtx(), filter);
+  }
+
+  createVoiceNote(
+    data: V1.CreateVoiceNoteInput,
+  ): Promise<V1.CreateVoiceNoteResult> {
+    return this.inTx((tx) => createPrismaVoiceNote(tx.secondaryCtx(), data));
+  }
+  updateVoiceNote(
+    id: string,
+    userId: string,
+    data: V1.UpdateVoiceNoteInput,
+  ): Promise<VoiceNote | null> {
+    return this.inTx((tx) =>
+      updatePrismaVoiceNote(tx.secondaryCtx(), id, userId, data),
+    );
+  }
+  deleteVoiceNote(id: string, userId: string): Promise<boolean> {
+    return this.inTx((tx) =>
+      deletePrismaVoiceNote(tx.secondaryCtx(), id, userId),
+    );
+  }
+  getVoiceNote(id: string, userId?: string): Promise<VoiceNote | null> {
+    return getPrismaVoiceNote(this.prisma, id, userId);
+  }
+  listVoiceNotes(filter: V1.ListVoiceNotesFilter): Promise<VoiceNote[]> {
+    return listPrismaVoiceNotes(this.prisma, filter);
+  }
+  getVoiceNoteAudio(
+    id: string,
+    userId: string,
+  ): Promise<V1.VoiceNoteAudio | null> {
+    return getPrismaVoiceNoteAudio(this.prisma, id, userId);
+  }
+  listPendingVoiceNoteIds(): Promise<V1.PendingVoiceNoteRef[]> {
+    return listPendingPrismaVoiceNoteIds(this.prisma);
+  }
+  promoteVoiceNoteSuggestedTask(
+    voiceNoteId: string,
+    suggestedTaskId: string,
+    userId: string,
+  ): Promise<V1.PromoteVoiceNoteSuggestedTaskResult> {
+    return this.inTx((tx) =>
+      promotePrismaVoiceNoteSuggestedTask(
+        tx.secondaryCtx(),
+        voiceNoteId,
+        suggestedTaskId,
+        userId,
+      ),
+    );
+  }
+  dismissVoiceNoteSuggestedTask(
+    voiceNoteId: string,
+    suggestedTaskId: string,
+    userId: string,
+  ): Promise<VoiceNote> {
+    return this.inTx((tx) =>
+      dismissPrismaVoiceNoteSuggestedTask(
+        tx.secondaryCtx(),
+        voiceNoteId,
+        suggestedTaskId,
+        userId,
+      ),
+    );
   }
 }

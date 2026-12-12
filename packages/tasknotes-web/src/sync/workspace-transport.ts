@@ -1,10 +1,17 @@
 import type { QueuedCommand } from "@shepherdjerred/facet-protocol";
 import {
   syncEndpoint,
+  verifyPrincipal,
   type KeyValueStore,
   type SavedSession,
+  type VerifiedSession,
 } from "./session.ts";
-import { commandFailure, postSync, type SyncFetch } from "./sync.ts";
+import {
+  commandFailure,
+  postSync,
+  SyncHttpError,
+  type SyncFetch,
+} from "./sync.ts";
 import type { WorkspaceRecord } from "./workspace-storage.ts";
 import { activeBatch, reconcileBatch } from "./workspace-sync.ts";
 
@@ -69,4 +76,42 @@ export async function flushWorkspace(
     );
     pulled = true;
   }
+}
+
+export async function verifyAndFlushWorkspace(
+  session: VerifiedSession,
+  callbacks: {
+    read: () => Promise<WorkspaceRecord>;
+    onVerified: (
+      verifiedSession: VerifiedSession,
+      record: WorkspaceRecord,
+    ) => boolean;
+    update: (
+      verifiedSession: VerifiedSession,
+      reconcile: (current: WorkspaceRecord) => WorkspaceRecord,
+    ) => Promise<void>;
+  },
+  transport: SyncTransport,
+): Promise<void> {
+  transport.signal.throwIfAborted();
+  const principal = await verifyPrincipal({
+    origin: session.origin,
+    token: session.token,
+    ...transport,
+  });
+  if (principal.user_id !== session.principal.user_id)
+    throw new SyncHttpError(401);
+  const record = await callbacks.read();
+  transport.signal.throwIfAborted();
+  const verifiedSession = { ...session, principal };
+  const canWrite = callbacks.onVerified(verifiedSession, record);
+  await flushWorkspace(
+    session,
+    {
+      read: callbacks.read,
+      update: (reconcile) => callbacks.update(verifiedSession, reconcile),
+      canWrite,
+    },
+    transport,
+  );
 }

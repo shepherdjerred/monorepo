@@ -26,6 +26,7 @@ public struct FacetPersistedState: Sendable, Equatable {
     public var sections: [Section]
     public var labels: [Label]
     public var filters: [Filter]
+    public var voiceNotes: [VoiceNote]
     public var outbox: [QueuedCommand]
     public var syncToken: String?
 
@@ -35,6 +36,7 @@ public struct FacetPersistedState: Sendable, Equatable {
         sections: [Section] = [],
         labels: [Label] = [],
         filters: [Filter] = [],
+        voiceNotes: [VoiceNote] = [],
         outbox: [QueuedCommand] = [],
         syncToken: String? = nil
     ) {
@@ -43,6 +45,7 @@ public struct FacetPersistedState: Sendable, Equatable {
         self.sections = sections
         self.labels = labels
         self.filters = filters
+        self.voiceNotes = voiceNotes
         self.outbox = outbox
         self.syncToken = syncToken
     }
@@ -135,6 +138,12 @@ public actor FacetSQLiteDatabase {
                 from: handle,
                 sql: "SELECT payload FROM filters ORDER BY item_order ASC, id ASC;",
                 table: "filters",
+                decoder: decoder
+            ),
+            voiceNotes: Self.readBlobEntities(
+                from: handle,
+                sql: "SELECT payload FROM voice_notes ORDER BY recorded_at DESC, id ASC;",
+                table: "voice_notes",
                 decoder: decoder
             ),
             outbox: Self.readEntities(

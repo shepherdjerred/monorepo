@@ -1,3 +1,4 @@
+import type { SyncCommand, Task } from "@shepherdjerred/facet-protocol";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 
 export function WorkspaceDialog(props: {
@@ -60,5 +61,26 @@ export function DecisionDialog(props: {
         </button>
       </div>
     </WorkspaceDialog>
+  );
+}
+
+export function BoardDeleteDialog(props: {
+  task: Task | null;
+  onDismiss: () => void;
+  onCommand: (command: SyncCommand) => Promise<boolean>;
+}) {
+  const { task, onDismiss, onCommand } = props;
+  if (task === null) return null;
+  return (
+    <DecisionDialog
+      title="Delete task?"
+      detail={task.title}
+      action="Delete task"
+      onDismiss={onDismiss}
+      onDecision={() => {
+        onDismiss();
+        void onCommand({ type: "TaskDelete", args: { id: task.id } });
+      }}
+    />
   );
 }

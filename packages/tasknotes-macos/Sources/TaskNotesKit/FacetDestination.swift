@@ -4,6 +4,7 @@ public enum FacetSection: String, CaseIterable, Codable, Sendable, Equatable, Ha
     case today
     case upcoming
     case completed
+    case voiceNotes = "voice-notes"
 
     public var title: String {
         switch self {
@@ -11,6 +12,7 @@ public enum FacetSection: String, CaseIterable, Codable, Sendable, Equatable, Ha
         case .today: "Today"
         case .upcoming: "Upcoming"
         case .completed: "Completed"
+        case .voiceNotes: "Voice Notes"
         }
     }
 
@@ -20,6 +22,7 @@ public enum FacetSection: String, CaseIterable, Codable, Sendable, Equatable, Ha
         case .today: "star"
         case .upcoming: "calendar"
         case .completed: "checkmark.circle"
+        case .voiceNotes: "waveform"
         }
     }
 }

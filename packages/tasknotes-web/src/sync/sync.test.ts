@@ -1,18 +1,24 @@
-import { Priority, type SyncResponse } from "@shepherdjerred/facet-protocol";
+import {
+  Priority,
+  VoiceNoteStatus,
+  type SyncResponse,
+} from "@shepherdjerred/facet-protocol";
 import { describe, expect, test } from "vitest";
-import { task } from "#workspace/fixtures.ts";
+import { task, voiceNote } from "#workspace/fixtures.ts";
 import { applyLocal } from "./local-projection.ts";
 import {
   commandFailure,
   emptyWorkspace,
   mergeSync,
   postSync,
+  queuedCommand,
   taskAddCommand,
   taskCompleteCommand,
   taskDeleteCommand,
   taskRescheduleCommand,
   taskUpdateCommand,
 } from "./sync.ts";
+import { createWorkspace, storedRecord } from "./workspace-storage.ts";
 
 function requestUrl(input: RequestInfo | URL): string {
   if (typeof input === "string") return input;
@@ -202,5 +208,117 @@ describe("sync", () => {
     expect(calls[0]?.headers.has("authorization")).toBe(false);
     expect(calls[1]?.headers.get("authorization")).toBe("Bearer fct_secret");
     expect(calls[1]?.url).toBe("https://tasks.example/api/v1/sync");
+  });
+});
+
+describe("voice notes sync", () => {
+  test("merges voice_notes on full and incremental sync including tombstones", () => {
+    const initial = mergeSync(
+      emptyWorkspace(),
+      response({
+        full_sync: true,
+        sync_token: "seq:1",
+        voice_notes: [
+          voiceNote({ id: "vn-1", title: "Morning walk" }),
+          voiceNote({ id: "vn-2", title: "Grocery list" }),
+        ],
+      }),
+    );
+    expect(initial.voiceNotes.map((item) => item.id)).toEqual(["vn-1", "vn-2"]);
+
+    const untouched = mergeSync(
+      initial,
+      response({ full_sync: false, sync_token: "seq:2" }),
+    );
+    expect(untouched.voiceNotes.map((item) => item.id)).toEqual([
+      "vn-1",
+      "vn-2",
+    ]);
+
+    const updated = mergeSync(
+      untouched,
+      response({
+        full_sync: false,
+        sync_token: "seq:3",
+        voice_notes: [
+          voiceNote({
+            id: "vn-1",
+            title: "Morning walk (edited)",
+            status: VoiceNoteStatus.Ready,
+          }),
+          voiceNote({ id: "vn-2", is_deleted: true }),
+          voiceNote({
+            id: "vn-3",
+            title: "",
+            status: VoiceNoteStatus.Processing,
+          }),
+        ],
+      }),
+    );
+    expect(updated.voiceNotes.find((item) => item.id === "vn-1")?.title).toBe(
+      "Morning walk (edited)",
+    );
+    expect(
+      updated.voiceNotes.find((item) => item.id === "vn-2")?.is_deleted,
+    ).toBe(true);
+    expect(updated.voiceNotes.find((item) => item.id === "vn-3")?.status).toBe(
+      VoiceNoteStatus.Processing,
+    );
+
+    const preserved = mergeSync(
+      updated,
+      response({ full_sync: true, sync_token: "seq:4" }),
+    );
+    expect(preserved.voiceNotes).toEqual(updated.voiceNotes);
+
+    const replaced = mergeSync(
+      updated,
+      response({ full_sync: true, sync_token: "seq:5", voice_notes: [] }),
+    );
+    expect(replaced.voiceNotes).toEqual([]);
+  });
+
+  test("hydrates legacy stored workspace records without voiceNotes", () => {
+    const fresh = createWorkspace(true);
+    const { voiceNotes: _baseNotes, ...legacyBase } = fresh.base;
+    const { voiceNotes: _dataNotes, ...legacyData } = fresh.data;
+    const hydrated = storedRecord({
+      ...fresh,
+      base: legacyBase,
+      data: legacyData,
+    });
+    expect(hydrated?.base.voiceNotes).toEqual([]);
+    expect(hydrated?.data.voiceNotes).toEqual([]);
+  });
+
+  test("applies local VoiceNoteUpdate and VoiceNoteDelete commands", () => {
+    const start = {
+      ...emptyWorkspace(),
+      voiceNotes: [voiceNote({ id: "vn-1", title: "Original" })],
+    };
+    const renamed = applyLocal(
+      start,
+      queuedCommand(
+        {
+          type: "VoiceNoteUpdate",
+          args: { id: "vn-1", title: "Renamed", is_archived: true },
+        },
+        { uuid: "u-1" },
+      ),
+      "2026-11-26T00:00:00.000Z",
+    );
+    expect(renamed.voiceNotes[0]).toMatchObject({
+      title: "Renamed",
+      is_archived: true,
+    });
+    const deleted = applyLocal(
+      renamed,
+      queuedCommand(
+        { type: "VoiceNoteDelete", args: { id: "vn-1" } },
+        { uuid: "u-2" },
+      ),
+      "2026-11-26T00:01:00.000Z",
+    );
+    expect(deleted.voiceNotes[0]?.is_deleted).toBe(true);
   });
 });

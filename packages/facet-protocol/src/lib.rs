@@ -120,6 +120,53 @@ pub struct Reminder {
 }
 
 #[typeshare]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum VoiceNoteStatus {
+    Pending,
+    Processing,
+    Ready,
+    Failed,
+}
+
+#[typeshare]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct VoiceNoteSuggestedTask {
+    pub id: String,
+    pub title: String,
+    pub description: String,
+    pub suggested_project_name: Option<String>,
+    pub suggested_due_date: Option<String>,
+    pub suggested_priority: Option<Priority>,
+    pub created_task_id: Option<String>,
+    pub dismissed: bool,
+}
+
+#[typeshare]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct VoiceNote {
+    pub id: String,
+    pub user_id: String,
+    pub title: String,
+    pub summary: String,
+    pub transcript: String,
+    pub raw_transcript: String,
+    pub status: VoiceNoteStatus,
+    pub error_message: Option<String>,
+    pub duration_seconds: f64,
+    pub audio_mime_type: String,
+    pub audio_byte_size: i32,
+    pub source_device: String,
+    pub tags: Vec<String>,
+    pub suggested_tasks: Vec<VoiceNoteSuggestedTask>,
+    pub recorded_at: String,
+    pub processed_at: Option<String>,
+    pub is_archived: bool,
+    pub is_deleted: bool,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[typeshare]
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Filter {
     pub id: String,
@@ -365,6 +412,24 @@ pub struct FilterDeleteArgs {
     pub id: String,
 }
 
+#[typeshare]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct VoiceNoteUpdateArgs {
+    pub id: String,
+    pub title: Option<String>,
+    pub summary: Option<String>,
+    pub transcript: Option<String>,
+    pub tags: Option<Vec<String>>,
+    pub is_archived: Option<bool>,
+    pub restore_deleted: Option<bool>,
+}
+
+#[typeshare]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct VoiceNoteDeleteArgs {
+    pub id: String,
+}
+
 // ── Discriminated Sync Command ──────────────────────────────────────────────
 
 #[typeshare]
@@ -394,6 +459,8 @@ pub enum SyncCommand {
     FilterAdd(FilterAddArgs),
     FilterUpdate(FilterUpdateArgs),
     FilterDelete(FilterDeleteArgs),
+    VoiceNoteUpdate(VoiceNoteUpdateArgs),
+    VoiceNoteDelete(VoiceNoteDeleteArgs),
 }
 
 #[typeshare]
@@ -431,4 +498,5 @@ pub struct SyncResponse {
     pub labels: Vec<Label>,
     pub reminders: Vec<Reminder>,
     pub filters: Vec<Filter>,
+    pub voice_notes: Option<Vec<VoiceNote>>,
 }

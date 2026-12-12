@@ -189,3 +189,12 @@ export const UpdateFilterBodySchema = FilterUpdateArgsSchema.omit({
 }).extend({
   is_deleted: z.boolean().optional(),
 });
+
+export const UpdateVoiceNoteBodySchema = z.object({
+  title: z.string().optional(),
+  summary: z.string().optional(),
+  transcript: z.string().optional(),
+  tags: z.array(z.string().trim().min(1).max(60)).optional(),
+  is_archived: z.boolean().optional(),
+  is_deleted: z.boolean().optional(),
+});

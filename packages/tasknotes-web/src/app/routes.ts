@@ -4,9 +4,16 @@ import type { Destination } from "#workspace/workspace.ts";
 export const TODAY: Destination = { kind: "section", section: "today" };
 
 export type WorkspaceRoute = {
-  screen: "tasks" | "browse" | "search" | "settings" | "missing";
+  screen:
+    | "tasks"
+    | "browse"
+    | "search"
+    | "settings"
+    | "voice-notes"
+    | "missing";
   destination: Destination;
   taskId: string | null;
+  voiceNoteId: string | null;
   query: string;
   includeCompleted: boolean;
   upcomingDay: CivilDay | null;
@@ -47,6 +54,7 @@ export function readRoute(pathname: string, search: string): WorkspaceRoute {
     screen: "tasks",
     destination: TODAY,
     taskId: params.get("task"),
+    voiceNoteId: params.get("note"),
     query: params.get("q") ?? "",
     includeCompleted: params.get("completed") === "1",
     upcomingDay: date !== null && isCivilDay(date) ? date : null,
@@ -65,6 +73,7 @@ export function readRoute(pathname: string, search: string): WorkspaceRoute {
       case "browse":
       case "search":
       case "settings":
+      case "voice-notes":
         return { ...route, screen: name };
     }
   }
@@ -101,5 +110,11 @@ export function upcomingWeekOffset(
 export function upcomingPath(current: CivilDay, offset: number): string {
   return changeQuery("/upcoming", "", {
     date: offset === 0 ? null : addDays(current, offset),
+  });
+}
+
+export function voiceNotePath(noteId?: string | null): string {
+  return changeQuery("/voice-notes", "", {
+    note: noteId ?? null,
   });
 }

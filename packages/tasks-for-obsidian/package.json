@@ -16,8 +16,8 @@
     "ios:native:archive": "bun ../tasknotes-macos/scripts/store-release.ts --ios",
     "clean:ios": "bun scripts/clean-ios.ts",
     "ios:logs": "bun scripts/ios-logs.ts",
-    "lint:swift": "if [ -d /Applications/Xcode.app/Contents/Developer ]; then export DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\"; fi; swiftlint lint --strict --quiet --config ../tasknotes-macos/.swiftlint.yml ios/Facet ios/TasksForObsidian ios/TasksWidget ios/FacetUITests ios/FacetPresentationTests",
-    "format:swift:check": "DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\" xcrun swift-format lint --strict --configuration ../tasknotes-macos/.swift-format --recursive ios/Facet ios/TasksForObsidian ios/TasksWidget ios/FacetUITests ios/FacetPresentationTests",
+    "lint:swift": "if [ -d /Applications/Xcode.app/Contents/Developer ]; then export DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\"; fi; swiftlint lint --strict --quiet --config ../tasknotes-macos/.swiftlint.yml ios/Facet ios/FacetWatch ios/TasksForObsidian ios/TasksWidget ios/FacetUITests ios/FacetPresentationTests",
+    "format:swift:check": "DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\" xcrun swift-format lint --strict --configuration ../tasknotes-macos/.swift-format --recursive ios/Facet ios/FacetWatch ios/TasksForObsidian ios/TasksWidget ios/FacetUITests ios/FacetPresentationTests",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
   "dependencies": {

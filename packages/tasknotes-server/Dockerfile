@@ -76,6 +76,11 @@ COPY --parents \
   packages/tasknotes-server \
   packages/bugsink-config \
   packages/facet-protocol \
+  packages/llm-runtime \
+  packages/llm-models \
+  packages/llm-observability \
+  packages/agent-identity \
+  packages/s3-signed-request \
   ./
 
 COPY --from=web-build /app/packages/tasknotes-web/dist packages/tasknotes-web/dist

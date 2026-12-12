@@ -36,6 +36,11 @@ extension FacetSQLiteDatabase {
             item_order REAL NOT NULL DEFAULT 0,
             payload TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS voice_notes (
+            id TEXT PRIMARY KEY NOT NULL,
+            recorded_at TEXT NOT NULL,
+            payload BLOB NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS outbox (
             seq INTEGER PRIMARY KEY AUTOINCREMENT,
             payload TEXT NOT NULL
@@ -138,6 +143,7 @@ extension FacetSQLiteDatabase {
         )
         try unsafe replaceOrderedEntities(on: handle, spec: labelsSpec, encoder: encoder)
         try unsafe replaceOrderedEntities(on: handle, spec: filtersSpec, encoder: encoder)
+        try unsafe replaceVoiceNotes(on: handle, voiceNotes: state.voiceNotes, encoder: encoder)
         try unsafe replaceOutbox(on: handle, outbox: state.outbox, encoder: encoder)
         try unsafe writeSyncToken(on: handle, syncToken: state.syncToken)
     }

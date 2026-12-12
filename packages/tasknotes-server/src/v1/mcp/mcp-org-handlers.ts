@@ -15,11 +15,13 @@ import {
 import { parseNullableDateForUpdate } from "../sync-parsers.ts";
 import { parseNullablePair } from "../task-routes.ts";
 import { EntityNotFoundError, type FacetStore } from "../types.ts";
+import type { VoiceNoteProcessor } from "../voice-notes/processor.ts";
 
 export type McpExecCtx = {
   store: FacetStore;
   userId: string;
   principal: AuthPrincipal;
+  voiceNoteProcessor?: VoiceNoteProcessor | undefined;
 };
 
 const ManageOrgToolSchema = z.object({

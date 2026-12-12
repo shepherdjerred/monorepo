@@ -139,6 +139,8 @@ internal struct FacetTaskListView: View {
             #endif
         case .completed:
             flatListContent(completedSpec)
+        case .voiceNotes:
+            FacetVoiceNotesView(store: store)
         }
     }
 }
