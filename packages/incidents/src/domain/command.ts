@@ -127,6 +127,8 @@ export type TakeDecision =
       readonly dispatchToken: string;
       readonly leaseExpiresAt: Date;
       readonly provider: string;
+      readonly modelTier: string;
+      readonly effort: string;
     }
   | {
       readonly outcome: "taken";
@@ -159,7 +161,11 @@ export function take(
   request: TakeRequest,
   settings: Pick<
     IncidentsSettings,
-    "dispatchLeaseSeconds" | "takeoverSpawnEnabled" | "takeoverProvider"
+    | "dispatchLeaseSeconds"
+    | "takeoverSpawnEnabled"
+    | "takeoverProvider"
+    | "takeoverModelTier"
+    | "takeoverEffort"
   >,
 ): TakeDecision {
   assertOpen(record);
@@ -212,6 +218,8 @@ export function take(
           ...data,
           leaseExpiresAt: leaseExpiresAt.toISOString(),
           provider: settings.takeoverProvider,
+          modelTier: settings.takeoverModelTier,
+          effort: settings.takeoverEffort,
         },
       },
     );
@@ -221,6 +229,8 @@ export function take(
       dispatchToken: request.dispatchToken,
       leaseExpiresAt,
       provider: settings.takeoverProvider,
+      modelTier: settings.takeoverModelTier,
+      effort: settings.takeoverEffort,
     };
   }
   const transition = emit(

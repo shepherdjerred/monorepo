@@ -679,7 +679,18 @@ Blocked by Delivery, a red main, or another shared system:
 3. Otherwise `toolkit incident wait INC-N` (or `--system X`): joins as affected and
    exits 0 when it resolves. Past the takeover grace with nobody in command,
    exactly one waiter wins the server's dispatch lease and spawns a commander
-   session; the rest keep waiting, and a failed or unclaimed spawn lets another retry.
+   session; the rest keep waiting. Auto-dispatch is budgeted: after a spawn
+   fails or its lease lapses unclaimed, the next dispatch waits out a
+   doubling cooldown (1m, then 2m), and after three consecutive
+   unclaimed dispatches it stops until someone takes command directly, so a
+   commander session stuck before it can claim (for example on a provider
+   quota dialog) cannot respawn a stream of duplicate sessions.
+   For `auto`, Brim quota ranks available providers, preferring Antigravity,
+   Claude Code and Codex with at least 20% remaining; other providers need 50%.
+   If none meets its threshold, the available provider with the most remaining
+   quota is used; missing quota data falls back to Antigravity. Hub flags choose
+   the model tier and effort for the launch. Install the updated Hub before the
+   updated toolkit: the latter sends a revision field older Hub versions reject.
 4. Nothing open: `toolkit incident declare`; a duplicate names the open one.
 
 ```bash

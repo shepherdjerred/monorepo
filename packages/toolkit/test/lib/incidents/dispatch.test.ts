@@ -147,6 +147,34 @@ function makeDeps(overrides: Partial<DispatchDeps> = {}) {
 }
 
 describe("resolveAutoProvider", () => {
+  test("prefers eligible flagship providers over a roomier alternative", async () => {
+    const snapshots = [
+      snapshot("codex", [window("Weekly", { weekly: {} }, 80)]),
+      snapshot("cursor", [window("Monthly", { monthly: {} }, 5)]),
+    ];
+    await expect(
+      resolveAutoProvider({
+        loadSnapshots: () => Promise.resolve(snapshots),
+        nowMs: () => NOW_MS,
+      }),
+    ).resolves.toBe("codex");
+  });
+
+  test("uses the tightest short or long quota window for eligibility", async () => {
+    const snapshots = [
+      snapshot("codex", [
+        window("5-hour", { rolling: {} }, 85),
+        window("Weekly", { weekly: {} }, 10),
+      ]),
+      snapshot("cursor", [window("Monthly", { monthly: {} }, 30)]),
+    ];
+    await expect(
+      resolveAutoProvider({
+        loadSnapshots: () => Promise.resolve(snapshots),
+        nowMs: () => NOW_MS,
+      }),
+    ).resolves.toBe("cursor");
+  });
   test("skips 5-hour exhausted claude-code and picks the least-used available provider", async () => {
     const snapshots: UsageSnapshot[] = [
       snapshot("claude-code", [
@@ -264,7 +292,13 @@ describe("dispatchCommander", () => {
     });
     expect(spawns).toHaveLength(1);
     expect(spawns[0]?.provider).toBe("codex");
-    expect(updates[0]).toContain("(provider auto -> codex)");
+    expect(spawns[0]?.agentArgs).toEqual([
+      "--model",
+      "gpt-6.2-sol",
+      "-c",
+      'model_reasoning_effort="high"',
+    ]);
+    expect(updates[0]).toContain("(provider auto -> codex;");
     expect(logs[0]).toContain("(provider auto -> codex)");
   });
 
@@ -283,7 +317,7 @@ describe("dispatchCommander", () => {
     });
     expect(spawns[0]?.provider).toBe(AUTO_PROVIDER_FALLBACK);
     expect(updates[0]).toContain(
-      `(provider auto -> ${AUTO_PROVIDER_FALLBACK})`,
+      `(provider auto -> ${AUTO_PROVIDER_FALLBACK};`,
     );
     expect(
       logs.some((line) => line.includes("falling back to antigravity")),
@@ -308,7 +342,13 @@ describe("dispatchCommander", () => {
     expect(called).toBe(false);
     expect(attempt.provider).toBe("claude-code");
     expect(spawns[0]?.provider).toBe("claude-code");
-    expect(updates[0]).toContain("(provider claude-code)");
+    expect(spawns[0]?.agentArgs).toEqual([
+      "--model",
+      "opus",
+      "--effort",
+      "high",
+    ]);
+    expect(updates[0]).toContain("(provider claude-code;");
     expect(updates[0]).not.toContain("auto ->");
   });
 

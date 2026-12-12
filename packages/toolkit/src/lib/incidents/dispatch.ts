@@ -13,6 +13,7 @@ import { PROVIDER_COMMANDS } from "#lib/brim/launch.ts";
 import { rankSnapshots } from "#lib/brim/rank.ts";
 import { incidentRefusal, type IncidentsApi } from "./client.ts";
 import type { DispatchHandles } from "./dispatch-handles.ts";
+import { commanderLaunchArgs, launchSpecLabel } from "./launch-spec.ts";
 import {
   chooseIncidentBranch,
   spawnRequest,
@@ -24,6 +25,20 @@ import {
 /** Deterministic fallback when `provider` is `"auto"` and Brim has no usable quota data. */
 export const AUTO_PROVIDER_FALLBACK = "antigravity";
 
+/**
+ * Providers preferred for commanders when they still have quota: Gemini
+ * (antigravity), Claude, and Codex carry the flagship incident models.
+ */
+export const PREFERRED_PROVIDERS: readonly string[] = [
+  "antigravity",
+  "claude-code",
+  "codex",
+];
+/** A preferred provider qualifies with at least this much budget remaining. */
+export const PREFERRED_MIN_REMAINING_PERCENT = 20;
+/** Any other provider needs at least this much remaining to be picked. */
+export const OTHER_MIN_REMAINING_PERCENT = 50;
+
 export type AutoProviderDeps = {
   readonly loadSnapshots?: () => Promise<readonly UsageSnapshot[]>;
   readonly nowMs?: () => number;
@@ -31,10 +46,25 @@ export type AutoProviderDeps = {
   readonly fallback?: string;
 };
 
+/** Budget remaining for a ranked entry, from its budget or fallback window. */
+function remainingPercent(entry: {
+  readonly budgetUsed: number | null;
+  readonly fallbackWindow: readonly [string, number] | null;
+  readonly fiveHourUsed: number | null;
+}): number | null {
+  const used = entry.budgetUsed ?? entry.fallbackWindow?.[1] ?? null;
+  if (used === null) return null;
+  return 100 - Math.max(used, entry.fiveHourUsed ?? 0);
+}
+
 /**
- * Pick the least-used available Brim provider for `"auto"` incident dispatch,
- * skipping unavailable, stale, and exhausted providers. Falls back
- * deterministically when Brim quota data is missing or unusable.
+ * Pick the Brim provider for `"auto"` incident dispatch. Preferred
+ * providers (Gemini, Claude, Codex) qualify with at least
+ * `PREFERRED_MIN_REMAINING_PERCENT` of their budget left; any other
+ * provider needs `OTHER_MIN_REMAINING_PERCENT`. Within a class the most
+ * remaining budget wins. When nothing qualifies, degrade to the
+ * most-remaining available provider, then deterministically to the
+ * fallback when Brim quota data is missing or unusable.
  */
 export async function resolveAutoProvider(
   deps: AutoProviderDeps = {},
@@ -59,20 +89,34 @@ export async function resolveAutoProvider(
       : { minFiveHourRemaining: deps.minFiveHourRemaining }),
     ...(deps.nowMs === undefined ? {} : { nowMs: deps.nowMs() }),
   });
-  const pick =
-    ranked.ranked.find(
+  const candidates = [...ranked.ranked, ...ranked.other]
+    .filter(
       (entry) =>
         entry.available &&
         entry.provider in PROVIDER_COMMANDS &&
         (entry.budgetUsed === null || entry.budgetUsed < 100),
-    ) ??
-    ranked.other.find(
-      (entry) =>
-        entry.available &&
-        entry.provider in PROVIDER_COMMANDS &&
-        (entry.fallbackWindow === null || entry.fallbackWindow[1] < 100),
+    )
+    .flatMap((entry) => {
+      const remaining = remainingPercent(entry);
+      return remaining === null ? [] : [{ entry, remaining }];
+    })
+    .toSorted(
+      (a, b) =>
+        b.remaining - a.remaining ||
+        PREFERRED_PROVIDERS.indexOf(a.entry.provider) -
+          PREFERRED_PROVIDERS.indexOf(b.entry.provider),
     );
-  return pick?.provider ?? fallback;
+  const preferred = candidates.find(
+    (candidate) =>
+      PREFERRED_PROVIDERS.includes(candidate.entry.provider) &&
+      candidate.remaining >= PREFERRED_MIN_REMAINING_PERCENT,
+  );
+  if (preferred !== undefined) return preferred.entry.provider;
+  const other = candidates.find(
+    (candidate) => candidate.remaining >= OTHER_MIN_REMAINING_PERCENT,
+  );
+  if (other !== undefined) return other.entry.provider;
+  return candidates[0]?.entry.provider ?? fallback;
 }
 
 export type DispatchDeps = {
@@ -106,6 +150,8 @@ export type DispatchAttempt = {
   readonly at: string;
   readonly outcome: "spawned" | "spawn-failed";
   readonly provider: string;
+  /** Provider CLI args for the lease's model tier/effort (may be empty). */
+  readonly agentArgs: readonly string[];
   readonly leaseExpiresAt: string;
   readonly error: string | null;
 };
@@ -144,7 +190,12 @@ async function recordSpawn(
   resolvedProvider: string,
 ): Promise<void> {
   const providerLabel = formatProvider(lease.provider, resolvedProvider);
-  const body = `Spawned a commander session with ${deps.spawnerName} (provider ${providerLabel}) from ${hostname()}. It must claim command before ${lease.leaseExpiresAt}; otherwise the lease lapses and another waiter may dispatch.`;
+  const launchLabel = launchSpecLabel(
+    resolvedProvider,
+    lease.modelTier,
+    lease.effort,
+  );
+  const body = `Spawned a commander session with ${deps.spawnerName} (provider ${providerLabel}; launch ${launchLabel}) from ${hostname()}. It must claim command before ${lease.leaseExpiresAt}; otherwise the lease lapses and another waiter may dispatch.`;
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
       const current = await deps.api.byRef(id);
@@ -176,6 +227,11 @@ export async function dispatchCommander(
   let error: string | null = null;
   let handle: string | null = null;
   const resolvedProvider = await resolveLeaseProvider(deps, lease.provider);
+  const agentArgs = commanderLaunchArgs(
+    resolvedProvider,
+    lease.modelTier,
+    lease.effort,
+  );
   try {
     const detail = await deps.api.byRef(id);
     const repo = deps.repo();
@@ -193,6 +249,7 @@ export async function dispatchCommander(
         provider: resolvedProvider,
         machine: deps.spawnMachine,
         branch,
+        agentArgs,
       },
       repo,
       deps.hubUrl,
@@ -206,6 +263,7 @@ export async function dispatchCommander(
     at: new Date(deps.now()).toISOString(),
     outcome: error === null ? "spawned" : "spawn-failed",
     provider: resolvedProvider,
+    agentArgs,
     leaseExpiresAt: lease.leaseExpiresAt,
     error,
   };

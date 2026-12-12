@@ -29,7 +29,10 @@ toolkit incident check [--system main-ci|delivery|cluster|...] --json
   Code); never poll. It joins you as affected and exits 0 when the incident
   resolves. If nobody takes command within the takeover grace, exactly one
   waiter wins the server's dispatch lease and spawns a commander session in a
-  new worktree; everyone else keeps waiting. Do not race it with `take --force`.
+  new worktree; everyone else keeps waiting. Auto-dispatch is budgeted (three
+  consecutive unclaimed dispatches, with a doubling cooldown between them);
+  once it stops, a human or the suspect must `take` directly. Do not race it
+  with `take --force`.
 - **Exit 0 — nothing open** but the system is broken for you: declare it with
   an observable exit condition, then wait on it or take it.
 
