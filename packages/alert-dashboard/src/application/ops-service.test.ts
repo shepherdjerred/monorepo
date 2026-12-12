@@ -31,6 +31,27 @@ async function ingested(clock = clockAt(NOW)) {
 }
 
 describe("ops ingest", () => {
+  it("accepts analytics-named snapshots and serves the existing Hub contract", async () => {
+    const fixture = createOpsFixture(clockAt(NOW));
+    const body = {
+      ...fixtureOpsIngest(NOW),
+      facets: { analytics: FIXTURE_OPS_FACETS.posthog },
+    };
+    const newWriterPayload = JSON.stringify(body)
+      .replaceAll('"posthog"', '"analytics"')
+      .replaceAll('"posthog.', '"analytics.');
+
+    await fixture.ops.ingest(newWriterPayload);
+
+    const all = await fixture.ops.facets();
+    expect(all.facets.posthog).toEqual(FIXTURE_OPS_FACETS.posthog);
+    expect(all.facets).not.toHaveProperty("analytics");
+    expect(fixture.repository.snapshots).toHaveLength(1);
+    expect(fixture.repository.snapshots[0]?.snapshot.sources).toEqual(
+      expect.arrayContaining([expect.objectContaining({ source: "posthog" })]),
+    );
+  });
+
   it("rejects malformed JSON and bodies that violate the ops-model contract", async () => {
     const fixture = createOpsFixture(clockAt(NOW));
     await expect(fixture.ops.ingest("{not json")).rejects.toBeInstanceOf(

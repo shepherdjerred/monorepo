@@ -570,7 +570,7 @@ function samplePlatformFacets(): Pick<
   };
 }
 
-function sampleFacets(): Required<OpsFacetsInput> {
+function sampleFacets(): Required<Omit<OpsFacetsInput, "analytics">> {
   return {
     ...sampleDeliveryFacets(),
     ...sampleProductFacets(),
@@ -578,6 +578,23 @@ function sampleFacets(): Required<OpsFacetsInput> {
     ...samplePlatformFacets(),
   };
 }
+
+it("accepts either analytics writer format and keeps existing posthog output", () => {
+  const facet = sampleFacets().posthog;
+  const older = { ...facet, totalPageviews24h: 1 };
+  const newer = { ...facet, totalPageviews24h: 2 };
+  expect(FacetKeySchema.parse("analytics")).toBe("posthog");
+  expect(OpsFacetsSchema.parse({ analytics: newer })).toEqual({
+    posthog: newer,
+  });
+  expect(OpsFacetsSchema.parse({ posthog: older })).toEqual({
+    posthog: older,
+  });
+  expect(OpsFacetsSchema.parse({ posthog: older, analytics: newer })).toEqual({
+    posthog: older,
+  });
+  expect(OpsFacetsSchema.parse({})).toEqual({});
+});
 
 describe("Hub 2.0 OpsFacets schemas", () => {
   it("registers all 13 facet keys and validates each individual facet via FACET_SCHEMAS", () => {
