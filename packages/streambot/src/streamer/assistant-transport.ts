@@ -20,6 +20,7 @@ const log = logger.child("assistant-transport");
  */
 export class AssistantTransport {
   private port: AssistantAudioPort | null = null;
+  private generation = 0;
   /** Latched delivery failure, rethrown from the next {@link send} so the reply can fail. */
   private failure: Error | null = null;
 
@@ -74,9 +75,12 @@ export class AssistantTransport {
   }
 
   private async deliver(opus: Uint8Array): Promise<void> {
+    const generation = this.generation;
     try {
       await this.current().send(opus);
     } catch (error) {
+      // An in-flight send can reject after reset and after a new reply has begun.
+      if (generation !== this.generation) return;
       log.warn("assistant audio frame dropped", {
         error: getErrorMessage(error),
       });
@@ -86,6 +90,7 @@ export class AssistantTransport {
 
   /** Drop the port so the next reply opens a fresh one. Called when the connection is torn down. */
   reset(): void {
+    this.generation += 1;
     this.port?.close();
     this.port = null;
     // A torn-down connection is not a reply failure to report into the next reply, which will open
