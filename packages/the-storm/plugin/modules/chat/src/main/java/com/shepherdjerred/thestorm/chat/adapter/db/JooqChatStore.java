@@ -12,6 +12,7 @@ import com.shepherdjerred.thestorm.chat.domain.ChatProfile;
 import com.shepherdjerred.thestorm.chat.domain.Mute;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import java.time.Instant;
+import java.time.InstantSource;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -27,19 +28,29 @@ public final class JooqChatStore implements ChatStore {
 
   private final StormDatabase database;
   private final Consumer<Throwable> failures;
+  private final InstantSource time;
 
   /**
    * @param failures told about every failed write
    */
-  public JooqChatStore(StormDatabase database, Consumer<Throwable> failures) {
+  public JooqChatStore(StormDatabase database, Consumer<Throwable> failures, InstantSource time) {
     this.database = database;
     this.failures = failures;
+    this.time = time;
   }
 
   @Override
   public CompletableFuture<ChatSnapshot> loadAll(Instant now, ChannelKey defaultFocus) {
     return database.write(dsl -> {
       dsl.deleteFrom(CHAT_MUTE).where(CHAT_MUTE.UNTIL_MS.le(now.toEpochMilli())).execute();
+      dsl.execute(
+          """
+          INSERT INTO chat_mute_audit (player, action, issuer, reason, at_ms, until_ms)
+          SELECT m.player, 'mute_observed', m.issuer, m.reason, ?, m.until_ms
+          FROM chat_mute m WHERE NOT EXISTS
+            (SELECT 1 FROM chat_mute_audit a WHERE a.player = m.player)
+          """,
+          now.toEpochMilli());
       return new ChatSnapshot(loadProfiles(dsl, defaultFocus), loadMutes(dsl));
     });
   }
@@ -92,24 +103,45 @@ public final class JooqChatStore implements ChatStore {
 
   /** {@link #saveMute}, returning the write for callers that wait on it. */
   public CompletableFuture<Integer> writeMute(UUID player, Mute mute) {
+    var at = time.instant();
     return database.write(dsl -> {
-      return dsl.insertInto(CHAT_MUTE)
-          .set(CHAT_MUTE.PLAYER, player.toString())
-          .set(CHAT_MUTE.UNTIL_MS, mute.until().toEpochMilli())
-          .set(CHAT_MUTE.REASON, mute.reason())
-          .set(CHAT_MUTE.ISSUER, mute.issuer())
-          .onConflict(CHAT_MUTE.PLAYER)
-          .doUpdate()
-          .set(CHAT_MUTE.UNTIL_MS, mute.until().toEpochMilli())
-          .set(CHAT_MUTE.REASON, mute.reason())
-          .set(CHAT_MUTE.ISSUER, mute.issuer())
-          .execute();
+      var written =
+          dsl.insertInto(CHAT_MUTE)
+              .set(CHAT_MUTE.PLAYER, player.toString())
+              .set(CHAT_MUTE.UNTIL_MS, mute.until().toEpochMilli())
+              .set(CHAT_MUTE.REASON, mute.reason())
+              .set(CHAT_MUTE.ISSUER, mute.issuer())
+              .onConflict(CHAT_MUTE.PLAYER)
+              .doUpdate()
+              .set(CHAT_MUTE.UNTIL_MS, mute.until().toEpochMilli())
+              .set(CHAT_MUTE.REASON, mute.reason())
+              .set(CHAT_MUTE.ISSUER, mute.issuer())
+              .execute();
+      dsl.execute(
+          """
+          INSERT INTO chat_mute_audit (player, action, issuer, reason, at_ms, until_ms)
+          VALUES (?, 'mute', ?, ?, ?, ?)
+          """,
+          player.toString(),
+          mute.issuer(),
+          mute.reason(),
+          at.toEpochMilli(),
+          mute.until().toEpochMilli());
+      return written;
     });
   }
 
   /** {@link #deleteMute}, returning the write for callers that wait on it. */
   public CompletableFuture<Integer> removeMute(UUID player) {
+    var at = time.instant();
     return database.write(dsl -> {
+      dsl.execute(
+          """
+          INSERT INTO chat_mute_audit (player, action, issuer, reason, at_ms, until_ms)
+          SELECT player, 'mute_removed', issuer, reason, ?, until_ms FROM chat_mute WHERE player = ?
+          """,
+          at.toEpochMilli(),
+          player.toString());
       return dsl.deleteFrom(CHAT_MUTE).where(CHAT_MUTE.PLAYER.eq(player.toString())).execute();
     });
   }

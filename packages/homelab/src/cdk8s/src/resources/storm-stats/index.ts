@@ -112,6 +112,17 @@ export function createStormStatsDeployment(chart: Chart) {
           ingress: [
             cloudflareTunnelIngressRule([STORM_STATS_PUBLIC_PORT]),
             tailscaleIngressRule([STORM_STATS_ADMIN_PORT]),
+            {
+              from: [
+                {
+                  ...nsPeer("storm-forum"),
+                  podSelector: {
+                    matchLabels: { app: "storm-forum", component: "web" },
+                  },
+                },
+              ],
+              ports: [tcp(STORM_STATS_ADMIN_PORT)],
+            },
             prometheusIngressRule([
               STORM_STATS_PUBLIC_PORT,
               STORM_STATS_ADMIN_PORT,

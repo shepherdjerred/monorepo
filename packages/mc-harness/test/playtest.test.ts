@@ -265,6 +265,7 @@ describe("profiles and staging", () => {
     if (stormConfig?.kind === "storm-config") {
       expect(stormConfig.modules).toContain("creative");
       expect(stormConfig.modules).toContain("settings");
+      expect(stormConfig.modules).toContain("stats");
     }
     expect(storm.staged.map((entry) => entry.target)).toEqual([
       "MCBridge.jar",

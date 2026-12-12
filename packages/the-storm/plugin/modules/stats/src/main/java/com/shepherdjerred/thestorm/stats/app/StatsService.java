@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.stats.domain.CombatClassifier;
 import com.shepherdjerred.thestorm.stats.domain.CombatKind;
 import com.shepherdjerred.thestorm.stats.domain.EndReason;
 import com.shepherdjerred.thestorm.stats.domain.SessionLedger;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.util.ArrayList;
@@ -217,6 +218,12 @@ public final class StatsService implements AutoCloseable {
         "save " + wireEvent.type());
   }
 
+  public CompletableFuture<Boolean> supportsStaffEvidence() {
+    return stopped || transport == null
+        ? CompletableFuture.completedFuture(false)
+        : transport.supportsStaffEvidence();
+  }
+
   public void recordSpellCast(UUID playerUuid, String spellId) {
     if (stopped) {
       return;
@@ -319,7 +326,7 @@ public final class StatsService implements AutoCloseable {
       ledger.forget(playerUuid);
     }
     pendingPlayerSnapshots.remove(playerUuid);
-    return store.resetPlayer(playerUuid);
+    return store.resetPlayer(playerUuid, now());
   }
 
   public CompletableFuture<Void> flush() {
@@ -353,14 +360,31 @@ public final class StatsService implements AutoCloseable {
     if (stopped) {
       return CompletableFuture.completedFuture(null);
     }
+    var selected = selectEvents(pending);
     var serverSnap = pendingServerSnapshot.getAndSet(null);
     var domainSnaps = pendingDomainSnapshots.getAndSet(null);
     var playerSnaps = takePlayerSnapshots();
+    var candidateSnapshots = new BatchSnapshots(serverSnap, domainSnaps, playerSnaps);
+    int eventBytes =
+        selected.stream()
+            .mapToInt(event -> event.eventJson().getBytes(StandardCharsets.UTF_8).length)
+            .sum();
+    if (!selected.isEmpty()
+        && eventBytes
+                + JSON.writeValueAsString(candidateSnapshots)
+                    .getBytes(StandardCharsets.UTF_8)
+                    .length
+            > 1_800_000) {
+      restoreSnapshots(candidateSnapshots);
+      serverSnap = null;
+      domainSnaps = null;
+      playerSnaps = List.of();
+    }
     if (pending.isEmpty() && playerSnaps.isEmpty() && serverSnap == null && domainSnaps == null) {
       return CompletableFuture.completedFuture(null);
     }
     var parsedEvents =
-        pending.stream().map(event -> (Object) JSON.readTree(event.eventJson())).toList();
+        selected.stream().map(event -> (Object) JSON.readTree(event.eventJson())).toList();
     var batch =
         new StatsWire.IngestBatch(
             StatsWire.SCHEMA_VERSION,
@@ -374,8 +398,20 @@ public final class StatsService implements AutoCloseable {
     var snapshots = new BatchSnapshots(serverSnap, domainSnaps, playerSnaps);
     return activeTransport
         .send(batch)
-        .handle((done, failure) -> handleBatchOutcome(failure, pending.size(), snapshots))
-        .thenCompose(sent -> afterBatchSent(activeTransport, pending, sent));
+        .handle((done, failure) -> handleBatchOutcome(failure, selected.size(), snapshots))
+        .thenCompose(sent -> afterBatchSent(activeTransport, selected, sent, !pending.isEmpty()));
+  }
+
+  private static List<StatsStore.PendingEvent> selectEvents(List<StatsStore.PendingEvent> pending) {
+    var selected = new ArrayList<StatsStore.PendingEvent>();
+    int bytes = 0;
+    for (var event : pending) {
+      int size = event.eventJson().getBytes(StandardCharsets.UTF_8).length;
+      if (!selected.isEmpty() && bytes + size > 1_000_000) break;
+      selected.add(event);
+      bytes += size;
+    }
+    return List.copyOf(selected);
   }
 
   private boolean handleBatchOutcome(
@@ -394,7 +430,10 @@ public final class StatsService implements AutoCloseable {
   }
 
   private CompletableFuture<Void> afterBatchSent(
-      StatsTransport activeTransport, List<StatsStore.PendingEvent> pending, boolean sent) {
+      StatsTransport activeTransport,
+      List<StatsStore.PendingEvent> pending,
+      boolean sent,
+      boolean hadEvents) {
     if (!sent || stopped) {
       return CompletableFuture.completedFuture(null);
     }
@@ -404,9 +443,7 @@ public final class StatsService implements AutoCloseable {
             ? CompletableFuture.<Void>completedFuture(null)
             : store.acknowledgeEvents(ackIds);
     boolean hasMore =
-        pending.size() == StatsWire.MAX_EVENTS_PER_BATCH
-            || !pendingPlayerSnapshots.isEmpty()
-            || pendingDomainSnapshots.get() != null;
+        hadEvents || !pendingPlayerSnapshots.isEmpty() || pendingDomainSnapshots.get() != null;
     return hasMore ? ackFuture.thenCompose(ignored -> drain(activeTransport)) : ackFuture;
   }
 

@@ -276,6 +276,28 @@ export function createStaffApp(deps: ReadAppDependencies): Hono {
   registerObservabilityRoutes(app, deps.store, metrics);
   registerV1ReadRoutes(app, deps, "staff");
 
+  app.get("/api/staff/moderation", (c) =>
+    c.json(deps.store.getModeration(), 200, { "Cache-Control": "no-store" }),
+  );
+  app.get("/api/staff/evidence/:event/chunks/:chunk", (c) => {
+    const raw = c.req.param("chunk");
+    const index = Number(raw);
+    if (!/^(?:0|[1-9]\d*)$/u.test(raw) || !Number.isSafeInteger(index))
+      return c.json({ error: "Not found" }, 404);
+    const result = deps.store.getEvidenceChunk(c.req.param("event"), index);
+    c.header("Cache-Control", "no-store");
+    return result === null
+      ? c.json({ error: "Not found" }, 404)
+      : c.json(result, 200);
+  });
+  app.get("/api/staff/players/:id/moderation", (c) => {
+    const result = deps.store.getModeration(c.req.param("id"));
+    c.header("Cache-Control", "no-store");
+    return result === null
+      ? c.json({ error: "Player not found" }, 404)
+      : c.json(result, 200);
+  });
+
   app.get("/api/staff/network", (c) =>
     c.json(deps.store.getStaffNetwork(nowFn()), 200),
   );
@@ -339,6 +361,15 @@ export function createIngestApp(deps: IngestAppDependencies): Hono {
       ? {}
       : { liveMapPresence: deps.liveMapPresence }),
     now: nowFn,
+  });
+
+  app.get("/api/v1/ingest/capabilities", (c) => {
+    if (!verifyBearerToken(c.req.header("authorization"), deps.ingestToken)) {
+      return c.json({ error: "Unauthorized" }, 401);
+    }
+    return c.json({ staffEvidence: true }, 200, {
+      "Cache-Control": "no-store",
+    });
   });
 
   app.post("/api/v1/ingest", async (c) => {

@@ -94,10 +94,9 @@ public final class EssentialsModule implements StormModule {
         .register(
             id(),
             player ->
-                reset
-                    .reset(player)
+                moderation
+                    .reset(() -> reset.reset(player, context.time().instant()))
                     .thenRun(() -> {
-                      moderation.forget(player);
                       players.forget(player);
                       staff.forget(player.toString());
                     })

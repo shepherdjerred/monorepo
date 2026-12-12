@@ -46,16 +46,19 @@ final class PlayerResetStoresTest {
               "world",
               "qol",
               "mechanics",
+              "stats",
               "titles")) {
         database.migrate(module, getClass().getClassLoader());
       }
       var player = UUID.randomUUID();
+      var resetAt = Instant.parse("2026-01-01T00:00:00Z");
       await(
           new com.shepherdjerred.thestorm.agent.adapter.db.JooqPlayerReset(database).reset(player));
       await(
           new com.shepherdjerred.thestorm.arena.adapter.db.JooqPlayerReset(database).reset(player));
       await(
-          new com.shepherdjerred.thestorm.chat.adapter.db.JooqPlayerReset(database).reset(player));
+          new com.shepherdjerred.thestorm.chat.adapter.db.JooqPlayerReset(database)
+              .reset(player, resetAt));
       await(
           new com.shepherdjerred.thestorm.creative.adapter.db.JooqPlayerReset(database)
               .reset(player));
@@ -65,7 +68,7 @@ final class PlayerResetStoresTest {
               .reset(player));
       await(
           new com.shepherdjerred.thestorm.essentials.adapter.db.JooqPlayerReset(database)
-              .reset(player));
+              .reset(player, resetAt));
       await(
           new com.shepherdjerred.thestorm.friends.adapter.db.JooqPlayerReset(database)
               .reset(player));
@@ -89,7 +92,19 @@ final class PlayerResetStoresTest {
           new com.shepherdjerred.thestorm.towns.adapter.db.JooqPlayerReset(database).reset(player));
       await(
           new com.shepherdjerred.thestorm.safety.adapter.db.JooqEvidenceStore(database)
-              .reset(player));
+              .reset(player, resetAt));
+      await(
+          new com.shepherdjerred.thestorm.stats.adapter.db.JooqStatsStore(database)
+              .resetPlayer(player, resetAt));
+      for (var table :
+          List.of(
+              "chat_stats_reset",
+              "essentials_stats_reset",
+              "safety_stats_reset",
+              "stats_mining_reset")) {
+        int markers = await(database.read(dsl -> dsl.fetchCount(org.jooq.impl.DSL.table(table))));
+        assertThat(markers).as(table).isEqualTo(1);
+      }
       await(
           new com.shepherdjerred.thestorm.skills.adapter.db.JooqSkillLevels(database)
               .reset(player));

@@ -82,6 +82,14 @@ export const STAFF_SECTIONS: readonly SectionLink[] = [
   },
 ];
 
+/** This section requires XenForo staff authorization on either listener. */
+export const MODERATION_SECTION: SectionLink = {
+  id: "moderation",
+  href: "/moderation",
+  label: "Moderation",
+  current: (r) => r.kind === "moderation",
+};
+
 export type Crumb = { readonly href: string; readonly label: string };
 
 const STATS_CRUMB: Crumb = { href: "/", label: "Stats" };

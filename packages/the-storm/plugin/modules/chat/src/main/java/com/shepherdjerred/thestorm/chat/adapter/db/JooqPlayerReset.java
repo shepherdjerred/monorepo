@@ -8,6 +8,7 @@ import static com.shepherdjerred.thestorm.chat.adapter.db.generated.Tables.CHAT_
 import static com.shepherdjerred.thestorm.chat.adapter.db.generated.Tables.CHAT_MUTE;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -20,7 +21,7 @@ public final class JooqPlayerReset {
     this.database = database;
   }
 
-  public CompletableFuture<Void> reset(UUID player) {
+  public CompletableFuture<Void> reset(UUID player, Instant at) {
     var id = player.toString();
     return database
         .write(dsl -> {
@@ -30,6 +31,11 @@ public final class JooqPlayerReset {
               .where(CHAT_IGNORE.PLAYER.eq(id).or(CHAT_IGNORE.IGNORED.eq(id)))
               .execute();
           dsl.deleteFrom(CHAT_MUTE).where(CHAT_MUTE.PLAYER.eq(id)).execute();
+          dsl.execute("DELETE FROM chat_mute_audit WHERE player = ?", id);
+          dsl.execute(
+              "INSERT INTO chat_stats_reset (player, at_ms, source_sequence) VALUES (?, ?, COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'chat_mute_audit'), 0))",
+              id,
+              at.toEpochMilli());
           dsl.deleteFrom(CHAT_IDENTITY).where(CHAT_IDENTITY.PLAYER.eq(id)).execute();
           dsl.deleteFrom(CHAT_IDENTITY_AUDIT)
               .where(CHAT_IDENTITY_AUDIT.ACTOR.eq(id).or(CHAT_IDENTITY_AUDIT.TARGET.eq(id)))

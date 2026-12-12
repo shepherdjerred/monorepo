@@ -4611,12 +4611,25 @@ Destroy. Citizens NPCs are excluded from every session, combat, and snapshot sur
 - When `STORM_STATS_INGEST_URL` and `STORM_STATS_INGEST_TOKEN` are set and the managed flag
   `the-storm-stats-export-enabled` evaluates true, queued outbox events and latest snapshots are
   exported in bounded HTTP batches (`../storm-stats/contracts/ingest-v1.json`) on virtual threads.
-  When both variables are unset, `stats` runs cleanly in local-only mode with a bounded 5,000-event
-  SQLite outbox. storm-stats refuses a whole batch when any field breaks its schema, and the
+  When both variables are unset, `stats` runs in local-only mode. Ordinary outbox events are capped
+  at 5,000; staff journal events are retained until acknowledged. storm-stats refuses a whole batch when any field breaks its schema, and the
   exporter retries the same batch, so one wrong type stalls all ingest. `IngestContractTest`
   therefore serializes sample snapshot batches to `../storm-stats/contracts/ingest-samples.json`,
   which storm-stats parses with its Zod schemas; after a deliberate wire change, rerun that test with
   `STORM_STATS_UPDATE_SAMPLES=1` to rewrite the fixture, then format it with `bunx oxfmt`.
+- Safety decisions, Grim findings, Essentials moderation actions and chat mute history are exported
+  from their game journals. Existing retained records are backfilled with durable per-source cursors;
+  source-specific account-reset markers remove corresponding replicas. Older removed mute history
+  is unavailable. Export starts only after the authenticated Stats ingest capability endpoint
+  confirms support; older or unreachable receivers leave source history in place for retry. Large
+  Safety records are split into bounded chunks for transport and reassembled at the destination.
+- Survival mining samples count diamond and deepslate diamond ore and other broken blocks, with
+  estimated active time from consecutive breaks capped at 30 seconds per gap. Samples flush every
+  10 seconds and on player quit or normal shutdown; an abrupt stop can lose the current interval.
+  Observed player-placed diamond ore is excluded while its placement is remembered, but the
+  placement cache is bounded and does not survive a restart, so provenance is incomplete. Arena,
+  RWF, creative players and non-human actors are excluded. These figures are review signals, not
+  evidence that a player cheated.
 - Every player snapshot carries `resources`: lifetime early-game counts (food, logs, crafting
   tables, cobblestone, stone pickaxes, coal, iron, smelted iron, iron pickaxes, diamonds, bed
   sleeps, block interactions) tallied from vanilla `picked_up`, `crafted` and `custom` statistics.

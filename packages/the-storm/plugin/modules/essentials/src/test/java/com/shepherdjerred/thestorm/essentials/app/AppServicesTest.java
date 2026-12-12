@@ -99,6 +99,63 @@ final class AppServicesTest {
   }
 
   @Test
+  void resetRebuildsOtherPlayersStandingsAfterRemovingAnActorsActions() {
+    var log = new MemoryLog();
+    var moderation = ModerationService.load(log, clock);
+    var issuedByAlice =
+        AuditEntry.of(
+            BOB,
+            ModerationAction.BAN,
+            Actor.player(ALICE, "Alice"),
+            AuditEntry.Term.permanent("reason", clock.instant()));
+    moderation.record(issuedByAlice).join();
+    assertThat(moderation.activeBanNow(BOB)).isPresent();
+    moderation
+        .reset(() -> {
+          log.entries.removeIf(entry ->
+              entry.target().equals(ALICE)
+                  || entry.actor().uuid().filter(ALICE::equals).isPresent());
+          return completedFuture(null);
+        })
+        .join();
+    assertThat(moderation.activeBanNow(BOB)).isEmpty();
+  }
+
+  @Test
+  void failedModerationWriteDoesNotPoisonTheQueueButFailedResetClosesIt() {
+    var attempts = new java.util.concurrent.atomic.AtomicInteger();
+    var log =
+        new ModerationLogStore() {
+          @Override
+          public CompletableFuture<Void> append(AuditEntry entry) {
+            return attempts.getAndIncrement() == 0
+                ? CompletableFuture.failedFuture(new IllegalStateException("write failed"))
+                : completedFuture(null);
+          }
+
+          @Override
+          public CompletableFuture<List<AuditEntry>> all() {
+            return completedFuture(List.of());
+          }
+
+          @Override
+          public CompletableFuture<List<AuditEntry>> history(UUID player, int limit) {
+            return completedFuture(List.of());
+          }
+        };
+    var moderation = ModerationService.load(log, clock);
+    assertThat(moderation.record(ban(ALICE, Optional.empty()))).isCompletedExceptionally();
+    moderation.record(ban(BOB, Optional.empty())).join();
+    assertThat(moderation.activeBanNow(BOB)).isPresent();
+    assertThat(
+            moderation.reset(
+                () -> CompletableFuture.failedFuture(new IllegalStateException("reset failed"))))
+        .isCompletedExceptionally();
+    assertThat(moderation.ready()).isFalse();
+    assertThat(moderation.record(ban(ALICE, Optional.empty()))).isCompletedExceptionally();
+  }
+
+  @Test
   void historyIsNewestFirst() {
     var log = new MemoryLog();
     var moderation = ModerationService.load(log, clock);

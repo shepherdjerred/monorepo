@@ -16,6 +16,7 @@ import static com.shepherdjerred.thestorm.essentials.adapter.db.generated.Tables
 import static com.shepherdjerred.thestorm.essentials.adapter.db.generated.Tables.ESSENTIALS_TPA_DECLINING;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -28,7 +29,7 @@ public final class JooqPlayerReset {
     this.database = database;
   }
 
-  public CompletableFuture<Void> reset(UUID player) {
+  public CompletableFuture<Void> reset(UUID player, Instant at) {
     var id = player.toString();
     return database
         .write(dsl -> {
@@ -67,6 +68,10 @@ public final class JooqPlayerReset {
                       .eq(id)
                       .or(ESSENTIALS_MODERATION_LOG.ACTOR.eq(id)))
               .execute();
+          dsl.execute(
+              "INSERT INTO essentials_stats_reset (player, at_ms, source_sequence) VALUES (?, ?, COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'essentials_moderation_log'), 0))",
+              id,
+              at.toEpochMilli());
           dsl.deleteFrom(ESSENTIALS_STAFF_STATE)
               .where(
                   ESSENTIALS_STAFF_STATE.ID.eq(id),

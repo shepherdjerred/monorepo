@@ -12,6 +12,7 @@ final class Configuration extends \XF\Service\AbstractService
         $db->beginTransaction();
         try {
             $this->groups($manifest);
+            $this->owner($stage);
             $this->nodes($manifest);
             $this->hideEmptyInstallerForums();
             $this->reactions($manifest);
@@ -80,7 +81,7 @@ final class Configuration extends \XF\Service\AbstractService
             'profilePost' => ['post' => 'allow', 'comment' => 'allow'],
         ]);
         foreach ([3, 4] as $staffId) {
-            $this->permissions($staffId, ['general' => ['submitWithoutApproval' => 'allow', 'requireTfa' => 'allow', 'cleanSpam' => 'allow']]);
+            $this->permissions($staffId, ['general' => ['submitWithoutApproval' => 'allow', 'requireTfa' => 'allow', 'cleanSpam' => 'allow', 'stormViewStaffStats' => 'allow']]);
         }
         $promotion = $this->managed('promotion:trusted', 'XF:UserGroupPromotion');
         $promotion->title = 'The Storm: established member';
@@ -92,6 +93,21 @@ final class Configuration extends \XF\Service\AbstractService
         $promotion->extra_user_group_ids = [$trusted->user_group_id];
         $promotion->save();
         $this->remember('promotion:trusted', $promotion);
+    }
+
+    private function owner(string $stage): void
+    {
+        if ($stage !== 'prod') { return; }
+        // This is the same reviewed account identity guarded by storm:accounts.
+        // An is_admin bit alone does not guarantee admin group permissions.
+        $owner = $this->em()->find('XF:User', 1);
+        if (!$owner || !$owner->is_admin || strtolower($owner->username) !== 'jerred'
+            || $owner->email === '' || $owner->user_state !== 'valid') {
+            throw new \RuntimeException('Production forum owner identity is not verified.');
+        }
+        if (!$owner->isMemberOf(3)) {
+            $this->service('XF:User\UserGroupChange')->addUserGroupChange($owner->user_id, 'storm-owner', [3]);
+        }
     }
 
     private function nodes(array $manifest): void
