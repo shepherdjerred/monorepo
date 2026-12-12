@@ -10,6 +10,7 @@ import { OpsService } from "#application/ops-service";
 import type { PreviewPort } from "#application/ports";
 import { ReportService } from "#application/reports/report-service";
 import { AlertmanagerClient } from "#infrastructure/alertmanager-client";
+import { createTemporalAlertErrors } from "#infrastructure/temporal-alert-errors";
 import { readConfig } from "#infrastructure/config";
 import {
   alertEmailConfig,
@@ -145,6 +146,13 @@ const service = new AlertService({
   previews,
   clock: systemClock,
   emailEnabled: config.EMAIL_ENABLED,
+  ...(config.TEMPORAL_BUGSINK_DSN === undefined
+    ? {}
+    : {
+        reportTemporalAlerts: createTemporalAlertErrors(
+          config.TEMPORAL_BUGSINK_DSN,
+        ),
+      }),
 });
 const series = new PrometheusSeries(config.PROMETHEUS_URL);
 const ops = new OpsService({

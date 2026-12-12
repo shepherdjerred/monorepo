@@ -13,6 +13,7 @@ import {
 import { OTLP_GATEWAY_BASE_URL } from "@shepherdjerred/homelab/cdk8s/src/misc/otlp.ts";
 import {
   AGENTS_ENDPOINT,
+  ERRORS_INGEST_ENDPOINT,
   EXPERIMENTS_INTERNAL_ENDPOINT,
   MAIL_API_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
@@ -212,6 +213,9 @@ export function createAlertDashboardDeployment(
             HOME: EnvValue.fromValue("/tmp"),
             HOST: EnvValue.fromValue("0.0.0.0"),
             PORT: EnvValue.fromValue("7341"),
+            TEMPORAL_BUGSINK_DSN: EnvValue.fromValue(
+              `http://5631d27e8c23446cb988ff1c653fdb1c@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/12`,
+            ),
             ALERTMANAGER_URL: EnvValue.fromValue(
               "http://prometheus-kube-prometheus-alertmanager.prometheus.svc.cluster.local:9093",
             ),
@@ -333,6 +337,10 @@ export function createAlertDashboardDeployment(
             ],
           },
           flagsEgress(),
+          {
+            to: [ERRORS_INGEST_ENDPOINT.peer()],
+            ports: [ERRORS_INGEST_ENDPOINT.tcp()],
+          },
           {
             to: [MAIL_API_ENDPOINT.peer()],
             ports: [MAIL_API_ENDPOINT.tcp()],

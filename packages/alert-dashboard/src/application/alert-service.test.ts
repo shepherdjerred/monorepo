@@ -26,6 +26,8 @@ function unexpected(): Promise<never> {
 describe("webhook evidence", () => {
   it("hashes and retains the original JSON before contract normalization", async () => {
     let ingested: IngestWebhookInput | undefined;
+    let reported = false;
+    const pendingReport = Promise.withResolvers<undefined>();
     const repository: AlertLedgerRepository = {
       ...readinessOnlyLedger(),
       ingestWebhook: (input) => {
@@ -52,6 +54,10 @@ describe("webhook evidence", () => {
       previews,
       clock: fixedClock("2026-08-08T18:00:01Z"),
       emailEnabled: false,
+      reportTemporalAlerts: () => {
+        reported = true;
+        return pendingReport.promise;
+      },
     });
     const rawBody = JSON.stringify(
       {
@@ -83,6 +89,7 @@ describe("webhook evidence", () => {
     );
 
     await service.ingestWebhook(rawBody);
+    expect(reported).toBe(true);
 
     if (ingested === undefined) throw new Error("webhook was not ingested");
     const hasher = new Bun.CryptoHasher("sha256");

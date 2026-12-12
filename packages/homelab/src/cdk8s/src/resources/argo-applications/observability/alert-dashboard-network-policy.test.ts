@@ -296,4 +296,15 @@ describe("alert dashboard network paths", () => {
     expect(allowsEgress(dashboard.spec.egress, "tempo", 3200)).toBe(true);
     expect(allowsEgress(dashboard.spec.egress, "seaweedfs", 8333)).toBe(true);
   });
+
+  it("can send Temporal alert events to the Errors ingest service", () => {
+    const dashboard = findPolicy(
+      synthesize(
+        createAlertDashboardChart,
+        ".test-synth-alert-dashboard-errors",
+      ),
+      "alert-dashboard-app-netpol",
+    );
+    expect(allowsEgress(dashboard.spec.egress, "errors", 7371)).toBe(true);
+  });
 });

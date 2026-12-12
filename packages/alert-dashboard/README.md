@@ -79,6 +79,10 @@ The core module has two halves in one process:
   dismissals durably to Home Assistant (`HomeAssistantOutbox`) when
   `HOMEASSISTANT_URL` and `HOMEASSISTANT_TOKEN` are configured, and renders
   bounded Grafana-backed Prometheus, Loki, and Tempo previews for firing alerts.
+  Firing Temporal workflow-task failure and nondeterminism alerts also produce
+  fixed-message aggregate events in the Temporal Errors project. Forwarding is
+  bounded and best effort: repeat notifications reuse the same event ID, but a
+  crash or transport outage can lose an event if no later notification arrives.
   On `/alerts` (`src/client/dashboard-page.tsx`), any retained `Watchdog`
   occurrences are hidden by default behind a URL-synced `Show Watchdog` /
   `Hide Watchdog` toggle (`?watchdog=1`, forced visible when `severity=unknown`
@@ -293,8 +297,9 @@ Required configuration is validated at startup: `DATABASE_URL` (a SQLite
 the bearer token the Temporal workflow presents), and `PROMETHEUS_URL` (the
 in-cluster Prometheus, `http://prometheus-operated.prometheus:9090`), and
 `INCIDENTS_DATABASE_URL` (a `postgres://` URL for the incidents module's own
-database; Hub refuses to start without it). Outbound
-mail uses the credential `MAIL_API_TOKEN` and bootstrap connection setting
+database; Hub refuses to start without it). Temporal alert reporting uses the
+optional bootstrap DSN `TEMPORAL_BUGSINK_DSN`. Outbound mail uses the credential
+`MAIL_API_TOKEN` and bootstrap connection setting
 `MAIL_API_URL`. The `traces` module uses
 `TRACES_INDEX_DB_PATH` (default `/data/llm-traces-index.db`) plus optional
 `TEMPO_URL` (`http://tempo.tempo.svc.cluster.local:3200` in the cluster) and
