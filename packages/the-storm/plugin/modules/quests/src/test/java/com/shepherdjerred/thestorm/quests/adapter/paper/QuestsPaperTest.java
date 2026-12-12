@@ -329,7 +329,7 @@ final class QuestsPaperTest {
   }
 
   @Test
-  void commandsShowTrackAndAbandon() throws InterruptedException {
+  void commandsShowTrackUntrackAndAbandon() throws InterruptedException {
     var alice = join("alice");
     var service = plugin().service();
     service.accept(alice.getUniqueId(), "hunt", "captain");
@@ -345,11 +345,22 @@ final class QuestsPaperTest {
     server.dispatchCommand(alice, "quests track dig");
     await("dig tracked", () -> state(alice).tracked().filter("dig"::equals).isPresent());
     assertThat(state(alice).tracked()).contains("dig");
+    server.dispatchCommand(alice, "quests untrack");
+    await("dig untracked", () -> state(alice).tracked().isEmpty());
+    assertThat(state(alice).active("dig")).isPresent();
+    server.dispatchCommand(alice, "quests untrack");
+    assertThat(state(alice).active("dig")).isPresent();
+    server.dispatchCommand(alice, "quests help");
     server.dispatchCommand(alice, "quests abandon dig");
     await("dig abandoned", () -> state(alice).active("dig").isEmpty());
     assertThat(state(alice).active("dig")).isEmpty();
     assertThat(messages(alice))
-        .contains("[Quests]: Tracking Quest dig.", "[Quests]: Quest dropped: Quest dig");
+        .contains(
+            "[Quests]: Tracking Quest dig.",
+            "[Quests]: Stopped tracking Quest dig.",
+            "[Quests]: You aren't tracking a quest.",
+            "[Quests]: Quest dropped: Quest dig")
+        .anyMatch(line -> line.contains("/quests untrack"));
   }
 
   @Test

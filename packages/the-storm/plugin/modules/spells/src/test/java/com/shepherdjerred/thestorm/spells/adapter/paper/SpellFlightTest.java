@@ -53,7 +53,7 @@ final class SpellFlightTest {
               harness.clock,
               new Targets(Set.of()),
               guard,
-              new Harm(guard, state, harness.clock),
+              new Harm(guard, state, harness.clock, harness.say),
               SpellsPaper.fx(harness.config),
               state,
               sealed),
@@ -69,7 +69,7 @@ final class SpellFlightTest {
               state,
               summons,
               () -> Optional.of(arenas),
-              new Say(harness.config.label())));
+              harness.say));
   private PlayerMock caster;
   private PlayerMock other;
   private Location start;

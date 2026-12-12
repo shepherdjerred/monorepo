@@ -212,7 +212,7 @@ public final class RwfPaper {
     var menus = new KitMenus(context, kits, armory, productEvents);
     var snapshots =
         new Snapshots(context, app.snapshots(), module.services().require(SavedPlayerData.class));
-    var boards = new Scoreboards(context.server());
+    var boards = new Scoreboards(context.server(), context.hud().sidebars());
     module
         .services()
         .provide(com.shepherdjerred.thestorm.rwf.app.NameTags.class, boards::hiddenFromEnemies);
@@ -276,7 +276,7 @@ public final class RwfPaper {
                 app.store(),
                 recordings,
                 lobby,
-                new LobbyHud(context.server(), boards::lobby),
+                new LobbyHud(context.server(), boards::lobby, context.hud().bossBars()),
                 displays,
                 menus,
                 keys,

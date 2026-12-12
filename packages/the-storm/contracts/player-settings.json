@@ -26,6 +26,12 @@
       "icon": "minecraft:experience_bottle"
     },
     {
+      "id": "hud",
+      "label": "HUD",
+      "description": "Sidebars, combat, boss bars and sound cues.",
+      "icon": "minecraft:spyglass"
+    },
+    {
       "id": "inventory",
       "label": "Inventory",
       "description": "Automatic sorting and sorting hotkeys.",
@@ -42,6 +48,46 @@
     }
   ],
   "settings": [
+    {
+      "key": "settings.hud.quest_sidebar",
+      "module": "settings",
+      "category": "hud",
+      "type": "bool",
+      "default": true,
+      "label": "Quest sidebar",
+      "description": "Show the objectives of your tracked quest.",
+      "web": true
+    },
+    {
+      "key": "settings.hud.combat_bar",
+      "module": "settings",
+      "category": "hud",
+      "type": "bool",
+      "default": true,
+      "label": "Combat bar",
+      "description": "Show the countdown while you are tagged in combat.",
+      "web": true
+    },
+    {
+      "key": "settings.hud.boss_bars",
+      "module": "settings",
+      "category": "hud",
+      "type": "bool",
+      "default": true,
+      "label": "Boss bars",
+      "description": "Show The Storm's boss bars, including match and ability progress.",
+      "web": true
+    },
+    {
+      "key": "settings.hud.sounds",
+      "module": "settings",
+      "category": "hud",
+      "type": "bool",
+      "default": true,
+      "label": "HUD sound cues",
+      "description": "Play personal sound cues for skills, arenas and matches.",
+      "web": true
+    },
     {
       "key": "chat.focus",
       "module": "chat",
@@ -280,7 +326,7 @@
     {
       "key": "skills.xp_action_bar",
       "module": "skills",
-      "category": "skills",
+      "category": "hud",
       "type": "bool",
       "default": true,
       "label": "XP on the action bar",
@@ -290,7 +336,7 @@
     {
       "key": "skills.boss_bar",
       "module": "skills",
-      "category": "skills",
+      "category": "hud",
       "type": "bool",
       "default": true,
       "label": "Ability boss bar",
@@ -300,7 +346,7 @@
     {
       "key": "skills.sounds",
       "module": "skills",
-      "category": "skills",
+      "category": "hud",
       "type": "bool",
       "default": true,
       "label": "Skill sounds",

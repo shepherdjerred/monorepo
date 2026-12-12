@@ -1,10 +1,8 @@
 package com.shepherdjerred.thestorm.spells.adapter.paper;
 
-import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
 import com.shepherdjerred.thestorm.spells.domain.geometry.Vec3;
 import java.time.InstantSource;
 import java.util.Optional;
-import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.entity.Creeper;
 import org.bukkit.entity.Enemy;
@@ -34,22 +32,21 @@ final class SpellEffectsListener implements Listener {
   private final InstantSource time;
   private final Targets targets;
   private final Guard guard;
+  private final Harm harm;
 
-  SpellEffectsListener(SpellState state, InstantSource time, Targets targets, Guard guard) {
-    this.state = state;
-    this.time = time;
-    this.targets = targets;
-    this.guard = guard;
+  record Parts(SpellState state, InstantSource time, Targets targets, Guard guard) {}
+
+  SpellEffectsListener(Parts parts, Harm harm) {
+    this.state = parts.state();
+    this.time = parts.time();
+    this.targets = parts.targets();
+    this.guard = parts.guard();
+    this.harm = harm;
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   void onAttack(EntityDamageByEntityEvent event) {
-    attacker(event.getDamager())
-        .filter(player -> state.stealth().stop(player.getUniqueId(), time.instant()))
-        .ifPresent(player -> {
-          player.removePotionEffect(PotionEffectType.INVISIBILITY);
-          player.sendActionBar(Component.text(SpellsCopy.castStealthBreaks()));
-        });
+    attacker(event.getDamager()).ifPresent(harm::breakStealth);
   }
 
   private static Optional<Player> attacker(Entity damager) {

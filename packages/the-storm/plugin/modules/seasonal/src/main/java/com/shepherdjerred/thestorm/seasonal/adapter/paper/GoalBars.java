@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.seasonal.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.hud.BossBarTracker;
 import com.shepherdjerred.thestorm.seasonal.domain.Activity;
 import com.shepherdjerred.thestorm.seasonal.domain.ActivityRef;
 import com.shepherdjerred.thestorm.seasonal.domain.GoalRules;
@@ -18,12 +19,14 @@ import org.bukkit.entity.Player;
 final class GoalBars {
 
   private final SeasonalRuntime runtime;
+  private final BossBarTracker tracker;
   private final Map<ActivityRef, Shown> bars = new HashMap<>();
 
   private record Shown(SeasonalRuntime.Active<Activity.Goal> goal, BossBar bar) {}
 
-  GoalBars(SeasonalRuntime runtime) {
+  GoalBars(SeasonalRuntime runtime, BossBarTracker tracker) {
     this.runtime = runtime;
+    this.tracker = tracker;
   }
 
   /** Matches the bars to today's running goals and shows them to everyone online. */
@@ -36,7 +39,7 @@ final class GoalBars {
           if (running.containsKey(entry.getKey())) {
             return false;
           }
-          players.forEach(player -> player.hideBossBar(entry.getValue().bar()));
+          players.forEach(player -> tracker.hide(player, entry.getValue().bar()));
           return true;
         });
     for (var goal : running.values()) {
@@ -53,7 +56,7 @@ final class GoalBars {
 
   /** Shows the running goals' bars to a player who just joined. */
   void show(Player player) {
-    bars.values().forEach(shown -> player.showBossBar(shown.bar()));
+    bars.values().forEach(shown -> tracker.show(player, shown.bar()));
   }
 
   /** Redraws a goal's bar after its total changed. */
@@ -67,7 +70,7 @@ final class GoalBars {
   /** Hides and forgets every bar. */
   void clear() {
     var players = runtime.plugin().getServer().getOnlinePlayers();
-    bars.values().forEach(shown -> players.forEach(player -> player.hideBossBar(shown.bar())));
+    bars.values().forEach(shown -> players.forEach(player -> tracker.hide(player, shown.bar())));
     bars.clear();
   }
 

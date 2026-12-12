@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.qol.adapter.paper;
 
 import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
+import com.shepherdjerred.thestorm.core.hud.ActionBarChannel.Source;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.qol.app.QolStore;
@@ -151,7 +152,13 @@ final class StarterCompass {
     }
     var empty = emptySlot(inventory);
     if (empty == -1) {
-      player.sendActionBar(Component.text("Free an inventory slot for your " + NAME + "."));
+      context
+          .hud()
+          .actionBars()
+          .show(
+              player,
+              Source.INVENTORY,
+              Component.text("Free an inventory slot for your " + NAME + "."));
       return;
     }
     inventory.setItem(empty, item(player, left));

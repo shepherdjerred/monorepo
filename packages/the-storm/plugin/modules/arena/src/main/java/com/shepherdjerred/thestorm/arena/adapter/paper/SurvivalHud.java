@@ -1,10 +1,10 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.hud.ActionBarChannel.Source;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
@@ -12,23 +12,30 @@ import org.bukkit.entity.Player;
 
 /** Round information stays visible while short interaction messages take action-bar priority. */
 final class SurvivalHud {
+  private static final Duration CONTEXT_HOLD = Duration.ofMillis(400);
+
+  record Hint(long sequence, Instant expires) {}
+
   private final SurvivalRunner runner;
   private final SurvivalSidebar sidebar;
   private final BossBar rounds;
-  private final Set<UUID> viewers = new HashSet<>();
-  private final Map<UUID, Instant> hints = new HashMap<>();
-  private final Map<UUID, String> messages = new HashMap<>();
-
-  String message(Player player) {
-    return messages.getOrDefault(player.getUniqueId(), "");
-  }
+  private final Map<UUID, Hint> hints = new HashMap<>();
+  private long nextHint;
 
   boolean busy(Player player) {
-    return runner
-        .context()
-        .time()
-        .instant()
-        .isBefore(hints.getOrDefault(player.getUniqueId(), Instant.MIN));
+    var hint = hints.get(player.getUniqueId());
+    return hint != null && runner.context().time().instant().isBefore(hint.expires());
+  }
+
+  boolean ownsHint(UUID player, Hint hint) {
+    return hint.equals(hints.get(player));
+  }
+
+  void clearHint(UUID player, Hint hint) {
+    if (ownsHint(player, hint)) {
+      hints.remove(player);
+      runner.context().hud().actionBars().clear(player, Source.ARENA_HINT);
+    }
   }
 
   private final Map<UUID, org.bukkit.entity.TextDisplay> downed = new HashMap<>();
@@ -44,19 +51,23 @@ final class SurvivalHud {
             BossBar.Overlay.PROGRESS);
   }
 
-  void hint(Player player, String message, int seconds) {
-    messages.put(player.getUniqueId(), message);
-    hints.put(player.getUniqueId(), runner.context().time().instant().plusSeconds(seconds));
-    player.sendActionBar(Component.text(message));
+  Hint hint(Player player, String message, int seconds) {
+    var hint = new Hint(nextHint++, runner.context().time().instant().plusSeconds(seconds));
+    hints.put(player.getUniqueId(), hint);
+    runner
+        .context()
+        .hud()
+        .actionBars()
+        .show(player, Source.ARENA_HINT, Component.text(message), Duration.ofSeconds(seconds));
+    return hint;
   }
 
   void context(Player player, String message) {
-    if (!runner
+    runner
         .context()
-        .time()
-        .instant()
-        .isBefore(hints.getOrDefault(player.getUniqueId(), Instant.MIN)))
-      player.sendActionBar(Component.text(message));
+        .hud()
+        .actionBars()
+        .show(player, Source.ARENA, Component.text(message), CONTEXT_HOLD);
   }
 
   void tick() {
@@ -77,7 +88,7 @@ final class SurvivalHud {
     for (var player : runner.online()) {
       var id = player.getUniqueId();
       sidebar.tick(player);
-      if (viewers.add(id)) player.showBossBar(rounds);
+      runner.context().hud().bossBars().show(player, rounds);
       if (runner.downed(id)) {
         var survivor = runner.game().player(id).orElseThrow();
         var left =
@@ -107,12 +118,10 @@ final class SurvivalHud {
                     + " · DOWNED "
                     + left
                     + "s\nHold sneak within 3 blocks · keep line of sight"));
-        if (!runner.context().time().instant().isBefore(hints.getOrDefault(id, Instant.MIN)))
+        if (!busy(player))
           hint(player, "DOWNED " + left + "s · Teammate: hold sneak within 3 blocks", 1);
       } else {
         removeLabel(id);
-        if (!runner.context().time().instant().isBefore(hints.getOrDefault(id, Instant.MIN)))
-          player.sendActionBar(Component.empty());
       }
     }
   }
@@ -135,10 +144,11 @@ final class SurvivalHud {
 
   void leave(Player player) {
     sidebar.leave(player);
-    player.hideBossBar(rounds);
-    viewers.remove(player.getUniqueId());
+    var hud = runner.context().hud();
+    hud.bossBars().hide(player, rounds);
+    hud.actionBars().clear(player.getUniqueId(), Source.ARENA);
+    hud.actionBars().clear(player.getUniqueId(), Source.ARENA_HINT);
     hints.remove(player.getUniqueId());
-    messages.remove(player.getUniqueId());
     removeLabel(player.getUniqueId());
   }
 }

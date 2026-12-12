@@ -1,19 +1,24 @@
 package com.shepherdjerred.thestorm.spells.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.hud.ActionBarChannel;
+import com.shepherdjerred.thestorm.core.hud.ActionBarChannel.Source;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.spells.adapter.paper.spell.CastProblem;
 import com.shepherdjerred.thestorm.spells.domain.Refusal;
 import com.shepherdjerred.thestorm.spells.domain.RefusalText;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
+import org.bukkit.entity.Player;
 
 /** Messages in the house style, under the module's configured label. */
 public final class Say {
 
   private final String label;
+  private final ActionBarChannel actionBars;
 
-  public Say(String label) {
+  public Say(String label, ActionBarChannel actionBars) {
     this.label = label;
+    this.actionBars = actionBars;
   }
 
   public void info(Audience to, String message) {
@@ -39,10 +44,14 @@ public final class Say {
   /** Cooldowns go to the action bar, where they do not flood chat; everything else to chat. */
   public void refusal(Audience to, Refusal refusal) {
     var text = RefusalText.describe(refusal);
-    if (refusal instanceof Refusal.OnCooldown) {
-      to.sendActionBar(Component.text(text, HouseStyle.BRAND));
+    if (refusal instanceof Refusal.OnCooldown && to instanceof Player player) {
+      actionBar(player, Component.text(text, HouseStyle.BRAND));
     } else {
       error(to, text);
     }
+  }
+
+  void actionBar(Player player, Component message) {
+    actionBars.show(player, Source.SPELL, message);
   }
 }

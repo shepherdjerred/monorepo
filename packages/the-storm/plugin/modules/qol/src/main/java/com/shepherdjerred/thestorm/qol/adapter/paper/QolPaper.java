@@ -105,7 +105,13 @@ public final class QolPaper {
     var hooks = boot.hooks();
     InventorySorter.use(categories);
     var server = context.plugin().getServer();
-    var runtime = new QolRuntime(server, context.scheduler(), context.time(), context.logger());
+    var runtime =
+        new QolRuntime(
+            server,
+            context.scheduler(),
+            context.time(),
+            context.logger(),
+            context.hud().actionBars());
     var permissions = new QolPermissions(server.getPluginManager());
     permissions.register(config.bank().groups().keySet());
 

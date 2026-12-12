@@ -17,12 +17,13 @@ import org.jspecify.annotations.Nullable;
 
 /** One first-encounter lesson at a time; gameplay warnings interrupt without marking it seen. */
 final class SurvivalTips {
+  private record ActiveTip(TutorialGraph.Tip tip, SurvivalHud.Hint hint) {}
+
   private static final class State {
     final Set<TutorialKey> seen;
     final Set<TutorialKey> contexts = new HashSet<>();
     boolean enabled;
-    TutorialGraph.@Nullable Tip active;
-    Instant finishes = Instant.MIN;
+    @Nullable ActiveTip active;
     Instant next = Instant.MIN;
 
     State(SurvivalProgress.Tips saved) {
@@ -69,41 +70,46 @@ final class SurvivalTips {
   }
 
   private void tick(Player player, Instant now) {
-    var state = states.get(player.getUniqueId());
+    var id = player.getUniqueId();
+    var state = states.get(id);
     if (state == null) return;
     var active = state.active;
     var blocked =
         !state.enabled
-            || runner.downed(player.getUniqueId())
+            || runner.downed(id)
             || runner.combat().boss().flatMap(SurvivalBoss::cast).isPresent();
     if (active != null) {
-      if (blocked || !runner.hud().message(player).equals(caption(active))) {
-        state.active = null;
+      if (blocked || !runner.hud().ownsHint(id, active.hint())) {
+        stopTip(id, state);
         state.next = now.plusSeconds(12);
         return;
       }
-      if (!now.isBefore(state.finishes)) {
-        state.seen.add(active.key());
-        state.contexts.remove(active.key());
-        state.active = null;
+      if (!now.isBefore(active.hint().expires())) {
+        var key = active.tip().key();
+        state.seen.add(key);
+        state.contexts.remove(key);
+        stopTip(id, state);
         state.next = now.plusSeconds(12);
         if (!runner.game().debug())
-          runner
-              .context()
-              .logFailure(
-                  progress.tip(player.getUniqueId(), active.key()), "remember survival tutorial");
-      } else player.sendActionBar(net.kyori.adventure.text.Component.text(caption(active)));
+          runner.context().logFailure(progress.tip(id, key), "remember survival tutorial");
+      }
       return;
     }
     if (blocked || now.isBefore(state.next) || runner.hud().busy(player)) return;
     graph
         .next(state.contexts, state.seen)
         .ifPresent(tip -> {
-          state.active = tip;
-          state.finishes = now.plusSeconds(6);
-          runner.hud().hint(player, caption(tip), 6);
+          state.active = new ActiveTip(tip, runner.hud().hint(player, caption(tip), 6));
           Texts.info(player, "Tip · " + tip.text());
         });
+  }
+
+  private void stopTip(UUID player, State state) {
+    var active = state.active;
+    if (active != null) {
+      runner.hud().clearHint(player, active.hint());
+      state.active = null;
+    }
   }
 
   private void contexts(Player player) {
@@ -257,7 +263,7 @@ final class SurvivalTips {
       }
       default -> throw new IllegalArgumentException("Invalid tutorial setting");
     }
-    state.active = null;
+    stopTip(player.getUniqueId(), state);
     state.next = Instant.MIN;
     Texts.info(
         player, "Survival tips: " + setting + ". /survival guide keeps every topic available.");
@@ -268,7 +274,7 @@ final class SurvivalTips {
     var state = states.get(player);
     if (state == null) return;
     state.enabled = enabled;
-    state.active = null;
+    stopTip(player, state);
     state.next = Instant.MIN;
   }
 

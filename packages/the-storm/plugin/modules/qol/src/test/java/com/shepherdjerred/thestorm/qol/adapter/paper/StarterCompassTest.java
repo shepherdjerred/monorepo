@@ -10,6 +10,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
+import com.shepherdjerred.thestorm.core.hud.ActionBarChannel;
+import com.shepherdjerred.thestorm.core.hud.Hud;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
@@ -17,6 +19,8 @@ import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.npcs.app.NpcInteractEvent;
 import com.shepherdjerred.thestorm.npcs.app.NpcRef;
 import com.shepherdjerred.thestorm.qol.app.QolStore;
+import java.time.Instant;
+import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -69,6 +73,10 @@ final class StarterCompassTest {
     server.addSimpleWorld("world");
     player = server.addPlayer();
     var context = mock(ModuleContext.class);
+    var hud = mock(Hud.class);
+    when(context.hud()).thenReturn(hud);
+    when(hud.actionBars())
+        .thenReturn(new ActionBarChannel(InstantSource.fixed(Instant.EPOCH), _ -> true));
     var scheduler = mock(Scheduler.class);
     when(context.scheduler()).thenReturn(scheduler);
     when(scheduler.mainThread()).thenReturn(Runnable::run);

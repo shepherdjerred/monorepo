@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.rwfbots.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.hud.ActionBarChannel;
+import com.shepherdjerred.thestorm.core.hud.ActionBarChannel.Source;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
@@ -99,6 +101,7 @@ public final class BondRuntime implements CombatModifiers, BotBondView {
    * @param scheduler main-thread scheduler
    * @param time server clock
    * @param logger module logger
+   * @param actionBars shared action bar
    */
   public record Parts(
       boolean configEnabled,
@@ -112,7 +115,8 @@ public final class BondRuntime implements CombatModifiers, BotBondView {
       ThinkLoop loop,
       Scheduler scheduler,
       InstantSource time,
-      ComponentLogger logger) {}
+      ComponentLogger logger,
+      ActionBarChannel actionBars) {}
 
   public BondRuntime(Parts parts) {
     this.parts = parts;
@@ -627,10 +631,18 @@ public final class BondRuntime implements CombatModifiers, BotBondView {
         .anyEntity(stand.human())
         .ifPresent(player -> {
           var botName = displayName(stand.personalityId());
-          player.sendActionBar(
-              Component.text(
-                  "✦ You and " + botName + " held off " + stand.enemyCount() + " enemies together!",
-                  NamedTextColor.GOLD));
+          parts
+              .actionBars()
+              .show(
+                  player,
+                  Source.BOT,
+                  Component.text(
+                      "✦ You and "
+                          + botName
+                          + " held off "
+                          + stand.enemyCount()
+                          + " enemies together!",
+                      NamedTextColor.GOLD));
         });
   }
 
@@ -725,10 +737,14 @@ public final class BondRuntime implements CombatModifiers, BotBondView {
         .anyEntity(aura.human())
         .ifPresent(player -> {
           var botName = displayName(aura.personalityId());
-          player.sendActionBar(
-              Component.text(
-                  "✦ " + aura.level().title() + " synergy active with " + botName,
-                  NamedTextColor.AQUA));
+          parts
+              .actionBars()
+              .show(
+                  player,
+                  Source.BOT,
+                  Component.text(
+                      "✦ " + aura.level().title() + " synergy active with " + botName,
+                      NamedTextColor.AQUA));
           if (aura.level().rank() >= 4) {
             player
                 .getWorld()

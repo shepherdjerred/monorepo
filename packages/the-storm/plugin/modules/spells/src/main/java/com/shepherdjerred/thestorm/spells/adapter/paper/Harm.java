@@ -46,15 +46,19 @@ public final class Harm implements Listener {
   }
 
   private final Optional<Hurter> hurter;
+  private final Say say;
 
-  public Harm(Guard guard, SpellState state, InstantSource time) {
-    this(guard, state, time, Optional.empty());
+  record Parts(Guard guard, SpellState state, InstantSource time, Say say) {}
+
+  public Harm(Guard guard, SpellState state, InstantSource time, Say say) {
+    this(new Parts(guard, state, time, say), Optional.empty());
   }
 
-  Harm(Guard guard, SpellState state, InstantSource time, Optional<Hurter> hurter) {
-    this.guard = guard;
-    this.state = state;
-    this.time = time;
+  Harm(Parts parts, Optional<Hurter> hurter) {
+    this.guard = parts.guard();
+    this.state = parts.state();
+    this.time = parts.time();
+    this.say = parts.say();
     this.hurter = hurter;
   }
 
@@ -152,7 +156,7 @@ public final class Harm implements Listener {
   public void breakStealth(Player caster) {
     if (state.stealth().stop(caster.getUniqueId(), time.instant())) {
       caster.removePotionEffect(PotionEffectType.INVISIBILITY);
-      caster.sendActionBar(Component.text(SpellsCopy.castStealthBreaks()));
+      say.actionBar(caster, Component.text(SpellsCopy.castStealthBreaks()));
     }
   }
 

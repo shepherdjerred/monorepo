@@ -6,7 +6,6 @@ import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.spells.domain.lasting.Buffs;
 import java.time.Duration;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import org.bukkit.Location;
 import org.bukkit.damage.DamageSource;
@@ -38,7 +37,7 @@ final class BuffListenerTest {
   private final SealedWorlds sealed = new SealedWorlds();
   private final Canceller canceller = new Canceller();
   private int magicHits;
-  private final Harm harm = new Harm(guard, state, harness.clock, Optional.of(this::serverDamage));
+  private final Harm harm = harness.harm(guard, state, this::serverDamage);
   private final BuffListener listener =
       new BuffListener(
           new Lasting.Parts(

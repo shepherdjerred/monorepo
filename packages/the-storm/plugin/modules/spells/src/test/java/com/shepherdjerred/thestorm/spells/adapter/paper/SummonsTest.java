@@ -53,7 +53,7 @@ final class SummonsTest {
           harness.clock,
           new Targets(Set.of()),
           guard,
-          new Harm(guard, state, harness.clock),
+          new Harm(guard, state, harness.clock, harness.say),
           SpellsPaper.fx(harness.config),
           state,
           new SealedWorlds());

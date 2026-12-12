@@ -773,6 +773,19 @@ settings the player has permission for. Menus use the shared
 `core.ui.dialog.Dialogs` asks for numbers, text and confirmations with at most
 two buttons, so Geyser can show them as Bedrock forms.
 
+### HUD ownership
+
+`core.hud.Hud` owns the player action bar, scoreboard assignment and boss-bar
+visibility. Action-bar cues from a higher priority interrupt lower cues, which
+resume when the interruption expires if they are still current. RWF takes
+scoreboard priority over an arena, then the tracked quest. The HUD restores the
+previous scoreboard, including its teams, when those requests end.
+
+The HUD category in `/settings` controls the quest sidebar, combat countdown,
+boss bars and personal sound cues. Skill-specific HUD toggles keep their saved
+values. `/quests untrack` removes the tracked quest from the sidebar while
+keeping its progress.
+
 ## Skylands
 
 The `skylands` module creates and loads the `skylands` world itself during

@@ -107,6 +107,10 @@ final class ArenaWorld {
     return definition;
   }
 
+  com.shepherdjerred.thestorm.core.hud.BossBarTracker bossBars() {
+    return parts.context().hud().bossBars();
+  }
+
   void setBlock(BlockPos position, BlockData replacement) {
     var block = block(position);
     if (!contains(block.getLocation())) {

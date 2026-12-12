@@ -1,29 +1,26 @@
 package com.shepherdjerred.thestorm.skills.adapter.paper.ui;
 
+import com.shepherdjerred.thestorm.core.hud.ActionBarChannel;
+import com.shepherdjerred.thestorm.core.hud.ActionBarChannel.Source;
 import com.shepherdjerred.thestorm.skills.app.SkillProgress;
 import com.shepherdjerred.thestorm.skills.domain.Experience;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.skills.domain.SkillPreferences;
 import java.time.Duration;
-import java.time.Instant;
-import java.time.InstantSource;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 
-/** Action Bar HUD coordinator with priority expiry so XP ticks never overwrite ability cues. */
+/** Renders skills' action bar cues and submits them to the shared HUD. */
 public final class SkillHud {
 
-  private final InstantSource time;
+  private final ActionBarChannel actionBars;
   private final Function<UUID, SkillPreferences> preferencesLookup;
-  private final Map<UUID, Instant> priorityUntil = new HashMap<>();
 
-  public SkillHud(InstantSource time, Function<UUID, SkillPreferences> preferencesLookup) {
-    this.time = time;
+  public SkillHud(ActionBarChannel actionBars, Function<UUID, SkillPreferences> preferencesLookup) {
+    this.actionBars = actionBars;
     this.preferencesLookup = preferencesLookup;
   }
 
@@ -37,10 +34,6 @@ public final class SkillHud {
     if (!prefs.actionBarXp() || !prefs.skillsEnabled()) {
       return;
     }
-    var until = priorityUntil.get(id);
-    if (until != null && time.instant().isBefore(until)) {
-      return;
-    }
     int level = progress.level(skill);
     long xp = progress.experience().getOrDefault(skill, 0L);
     double fraction = Experience.progressFraction(xp);
@@ -51,18 +44,22 @@ public final class SkillHud {
             .append(Component.text(" • ", NamedTextColor.DARK_GRAY))
             .append(Component.text("Lv " + level + " ", NamedTextColor.WHITE))
             .append(bar);
-    player.sendActionBar(message);
+    actionBars.show(player, Source.SKILL_XP, message);
   }
 
   /**
    * Shows a high-priority ability cue on the Action Bar that suppresses XP ticks for {@code hold}.
    */
   public void showAbilityCue(Player player, Component message, Duration hold) {
-    priorityUntil.put(player.getUniqueId(), time.instant().plus(hold));
-    player.sendActionBar(message);
+    actionBars.show(player, Source.ABILITY, message, hold);
+  }
+
+  public void clearXp(UUID playerId) {
+    actionBars.clear(playerId, Source.SKILL_XP);
   }
 
   public void clear(UUID playerId) {
-    priorityUntil.remove(playerId);
+    clearXp(playerId);
+    actionBars.clear(playerId, Source.ABILITY);
   }
 }

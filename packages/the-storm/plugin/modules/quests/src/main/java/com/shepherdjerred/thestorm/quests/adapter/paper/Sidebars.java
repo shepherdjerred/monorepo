@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.quests.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.hud.SidebarSlots;
+import com.shepherdjerred.thestorm.core.hud.SidebarSlots.Owner;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.quests.domain.view.Journal;
 import io.papermc.paper.scoreboard.numbers.NumberFormat;
@@ -17,27 +19,30 @@ import org.bukkit.scoreboard.Scoreboard;
 
 /**
  * The tracking sidebar: a scoreboard of the player's own with one line per objective of the tracked
- * quest, numbers hidden. Redrawn only when its text changes. A player tracking nothing gets the
- * server's main scoreboard back.
+ * quest, numbers hidden. Redrawn only when its text changes. When tracking ends, the shared HUD
+ * withdraws the board without disturbing the player's other sidebar or teams.
  */
 final class Sidebars implements SidebarDisplay {
 
   private static final String OBJECTIVE = "thestorm_quest";
 
   private final Server server;
+  private final SidebarSlots slots;
   private final Map<UUID, Scoreboard> boards = new HashMap<>();
   private final Map<UUID, Journal.Sidebar> shown = new HashMap<>();
 
-  Sidebars(Server server) {
+  Sidebars(Server server, SidebarSlots slots) {
     this.server = server;
+    this.slots = slots;
   }
 
   @Override
   public void show(Player player, Optional<Journal.Sidebar> sidebar) {
     var id = player.getUniqueId();
     if (sidebar.isEmpty()) {
-      if (boards.remove(id) != null) {
-        player.setScoreboard(server.getScoreboardManager().getMainScoreboard());
+      var board = boards.remove(id);
+      if (board != null) {
+        slots.hide(player, Owner.QUEST, board);
       }
       shown.remove(id);
       return;
@@ -65,9 +70,7 @@ final class Sidebars implements SidebarDisplay {
       score.customName(
           Component.text(line, line.startsWith("✔") ? NamedTextColor.GREEN : NamedTextColor.GRAY));
     }
-    if (!board.equals(player.getScoreboard())) {
-      player.setScoreboard(board);
-    }
+    slots.show(player, Owner.QUEST, board);
   }
 
   @Override

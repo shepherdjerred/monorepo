@@ -411,18 +411,46 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
             wiring.world().send(player, Notices.error("You don't have that quest."));
             return;
           }
-          var tracked = state.tracked().filter(quest::equals).isPresent();
-          var next = state.withTracked(tracked ? Optional.empty() : Optional.of(quest));
+          if (state.tracked().filter(quest::equals).isPresent()) {
+            stopTracking(player, state, context.catalog(), quest);
+            return;
+          }
+          var next = state.withTracked(Optional.of(quest));
           commit(player, state, Outcome.unchanged(next), context.catalog());
           wiring
               .world()
               .send(
-                  player,
-                  Notices.info(
-                      (tracked ? "Stopped tracking " : "Tracking ")
-                          + Journal.name(context.catalog(), quest)
-                          + "."));
+                  player, Notices.info("Tracking " + Journal.name(context.catalog(), quest) + "."));
         });
+  }
+
+  /** Stops tracking the current quest without abandoning its progress. */
+  public void untrack(UUID player) {
+    withContext(
+        player,
+        (state, context) ->
+            state
+                .tracked()
+                .ifPresentOrElse(
+                    quest -> stopTracking(player, state, context.catalog(), quest),
+                    () ->
+                        wiring.world().send(player, Notices.info("You aren't tracking a quest."))));
+  }
+
+  private void stopTracking(UUID player, PlayerQuests state, Catalog catalog, String quest) {
+    var next = state.withTracked(Optional.empty());
+    commit(
+        player,
+        state,
+        new Save(
+            Outcome.unchanged(next),
+            catalog,
+            () ->
+                wiring
+                    .world()
+                    .send(
+                        player,
+                        Notices.info("Stopped tracking " + Journal.name(catalog, quest) + "."))));
   }
 
   /** The journal for {@code player}. */

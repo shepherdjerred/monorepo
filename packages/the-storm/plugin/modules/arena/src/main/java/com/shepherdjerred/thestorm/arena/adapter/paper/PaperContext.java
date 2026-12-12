@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.arena.adapter.paper;
 
 import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
 import com.shepherdjerred.thestorm.core.compute.ComputePool;
+import com.shepherdjerred.thestorm.core.hud.Hud;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.players.Friends;
@@ -52,6 +53,10 @@ final class PaperContext {
 
   Server server() {
     return plugin.getServer();
+  }
+
+  Hud hud() {
+    return services.require(Hud.class);
   }
 
   Scheduler scheduler() {

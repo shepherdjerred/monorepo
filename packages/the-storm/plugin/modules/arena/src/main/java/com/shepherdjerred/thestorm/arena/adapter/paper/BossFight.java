@@ -165,11 +165,14 @@ final class BossFight {
     var max = entity.getAttribute(Attribute.MAX_HEALTH);
     var progress = max == null || !alive() ? 0 : entity.getHealth() / max.getValue();
     bar.progress((float) Math.clamp(progress, 0, 1));
+    var current = new HashSet<UUID>();
     for (var player : audience) {
-      if (viewers.add(player.getUniqueId())) {
-        player.showBossBar(bar);
-      }
+      current.add(player.getUniqueId());
+      arena.bossBars().show(player, bar);
     }
+    viewers.stream().filter(id -> !current.contains(id)).forEach(this::hide);
+    viewers.clear();
+    viewers.addAll(current);
   }
 
   private void use(AbilitySpec ability, Collection<Player> fighters, Point origin) {
@@ -289,15 +292,15 @@ final class BossFight {
 
   /** Ends the fight: the bar disappears and the heart block is put back. */
   void end() {
-    for (var id : viewers) {
-      var player = entity.getServer().getPlayer(id);
-      if (player != null) {
-        player.hideBossBar(bar);
-      }
-    }
+    viewers.forEach(this::hide);
     viewers.clear();
     removeHeart();
     heart = Optional.empty();
+  }
+
+  private void hide(UUID id) {
+    var player = entity.getServer().getPlayer(id);
+    if (player != null) arena.bossBars().hide(player, bar);
   }
 
   private static BossBar.Color color(BarColor color) {

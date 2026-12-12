@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.core.config.ConfigFiles;
 import com.shepherdjerred.thestorm.core.config.Problem;
 import com.shepherdjerred.thestorm.core.config.StrictYaml;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.core.hud.Hud;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.ModuleRegistry;
 import com.shepherdjerred.thestorm.core.module.Services;
@@ -60,6 +61,7 @@ public final class TheStormPlugin extends JavaPlugin {
   private @Nullable ComputePool compute;
   private @Nullable AnalyticsPaper analytics;
   private @Nullable PlayerVisibilityControl visibility;
+  private @Nullable Hud hud;
   private com.shepherdjerred.thestorm.core.expansion.@Nullable ManagedGameplay gameplay;
 
   /**
@@ -116,7 +118,6 @@ public final class TheStormPlugin extends JavaPlugin {
                 new com.shepherdjerred.thestorm.core.reset.SqlAccountEpochs(db)));
     services.provide(com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry.class, resets);
     resets.diagnostics(message -> getComponentLogger().info("{}", message));
-    resets.register("core", players::reset);
     var visibilityControl = new PlayerVisibilityControl(this);
     visibility = visibilityControl;
     services.provide(PlayerVisibilityControl.class, visibilityControl);
@@ -159,6 +160,15 @@ public final class TheStormPlugin extends JavaPlugin {
             RandomGenerator.getDefault(),
             getComponentLogger(),
             productAnalytics);
+    var activeHud = context.hud();
+    hud = activeHud;
+    if (ModuleRegistry.ids(selected).contains("settings")) {
+      activeHud.bind(
+          services.require(com.shepherdjerred.thestorm.core.settings.SettingsRegistry.class));
+    }
+    activeHud.start();
+    resets.register(
+        "core", player -> players.reset(player).thenCompose(ignored -> activeHud.reset(player)));
     getServer()
         .getServicesManager()
         .register(
@@ -199,6 +209,10 @@ public final class TheStormPlugin extends JavaPlugin {
       }
     }
     enabled.clear();
+    if (hud != null) {
+      hud.close();
+      hud = null;
+    }
     if (visibility != null) {
       visibility.close();
       visibility = null;

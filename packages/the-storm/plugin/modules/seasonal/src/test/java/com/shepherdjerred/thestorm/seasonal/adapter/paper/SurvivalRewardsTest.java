@@ -198,7 +198,8 @@ final class SurvivalRewardsTest {
   void placementsAndDeliveriesOnlyCountInUnsealedSurvival() {
     var runtime = runtime(new Metric.BlocksPlaced(Set.of("LANTERN")));
     var deliveries = deliveries(runtime, new Payments());
-    var contributions = new Contributions(runtime, new GoalBars(runtime), deliveries);
+    var bossBars = new com.shepherdjerred.thestorm.core.hud.BossBarTracker(_ -> true);
+    var contributions = new Contributions(runtime, new GoalBars(runtime, bossBars), deliveries);
     var metrics = new MetricSignals(runtime, contributions, new OrdinaryKills(sealed));
     var player = server.addPlayer();
     var world = player.getWorld();
@@ -225,7 +226,8 @@ final class SurvivalRewardsTest {
     assertThat(store.progress(player.getUniqueId(), ref(runtime)).join().tally()).isEqualTo(1);
 
     var deliveryRuntime = runtime(new Metric.Delivered(Set.of("ICE")));
-    var donations = new Contributions(deliveryRuntime, new GoalBars(deliveryRuntime), deliveries);
+    var donations =
+        new Contributions(deliveryRuntime, new GoalBars(deliveryRuntime, bossBars), deliveries);
     var commands = new SeasonalCommands(deliveryRuntime, donations, () -> {});
     player.getInventory().setItemInMainHand(new ItemStack(Material.ICE, 4));
     player.setGameMode(GameMode.CREATIVE);

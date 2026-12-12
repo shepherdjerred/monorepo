@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.hud.ActionBarChannel.Source;
 import com.shepherdjerred.thestorm.rwf.app.ListeningPost;
 import com.shepherdjerred.thestorm.rwf.app.SmokeFields;
 import com.shepherdjerred.thestorm.rwf.app.TacticalCasting;
@@ -131,9 +132,15 @@ final class TacticalWorld implements VisualOcclusion, TacticalCasting {
         runner
             .entity(member.id())
             .ifPresent(player ->
-                player.sendActionBar(
-                    Component.text(
-                        "Listening post: enemy sound " + direction + ".", NamedTextColor.AQUA)));
+                context
+                    .hud()
+                    .actionBars()
+                    .show(
+                        player,
+                        Source.RWF,
+                        Component.text(
+                            "Listening post: enemy sound " + direction + ".",
+                            NamedTextColor.AQUA)));
     }
   }
 

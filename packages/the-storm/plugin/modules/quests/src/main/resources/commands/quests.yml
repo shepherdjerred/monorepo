@@ -11,6 +11,8 @@ commands:
         does: "Open your quest journal."
       - syntax: "/quests track <quest>"
         does: "Track an active quest."
+      - syntax: "/quests untrack"
+        does: "Clear the tracked quest from your sidebar."
       - syntax: "/quests abandon <quest>"
         does: "Abandon an active quest."
       - syntax: "/quests top"

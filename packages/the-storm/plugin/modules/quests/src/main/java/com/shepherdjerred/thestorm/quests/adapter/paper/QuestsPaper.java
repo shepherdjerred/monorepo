@@ -44,7 +44,11 @@ public final class QuestsPaper {
   private final SidebarDisplay sidebars;
 
   public QuestsPaper(ModuleContext context, QuestsConfig config, Ports ports) {
-    this(context, config, ports, new Sidebars(context.plugin().getServer()));
+    this(
+        context,
+        config,
+        ports,
+        new Sidebars(context.plugin().getServer(), context.hud().sidebars()));
   }
 
   QuestsPaper(ModuleContext context, QuestsConfig config, Ports ports, SidebarDisplay sidebars) {
@@ -66,6 +70,7 @@ public final class QuestsPaper {
             ports.npcs(),
             ports.markers(),
             sidebars,
+            context.hud().actionBars(),
             config.mainWorld(),
             Duration.ofSeconds(config.spawnedMobSeconds())));
   }

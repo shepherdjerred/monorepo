@@ -131,7 +131,7 @@ final class SpellGuardTest {
     var guard = new Guard(harness.protection);
     var async = harness.async;
     var targets = new Targets(SpellsPaper.immune(harness.config));
-    var harm = new Harm(guard, state, harness.clock, Optional.of(SpellGuardTest::serverDamage));
+    var harm = harness.harm(guard, state, SpellGuardTest::serverDamage);
     var fx = SpellsPaper.fx(harness.config);
     var sealed = new SealedWorlds();
     // Spells batch 4
@@ -154,7 +154,7 @@ final class SpellGuardTest {
         state,
         new Waypoints(store, async),
         fx,
-        new Say(harness.config.label()),
+        harness.say,
         harness.server,
         harness.clock,
         RandomGenerator.of("L64X128MixRandom"),
@@ -179,7 +179,7 @@ final class SpellGuardTest {
                 state,
                 summons,
                 Optional::empty,
-                new Say(harness.config.label()))),
+                harness.say)),
         // Spells batch 5
         new Spellbinds(parts),
         // MockBukkit can open the native menu but does not implement the builder's location.
@@ -723,8 +723,7 @@ final class SpellGuardTest {
     harness
         .server
         .getPluginManager()
-        .registerEvents(
-            new CastListener(items, state, flow, new Say(harness.config.label())), harness.plugin);
+        .registerEvents(new CastListener(items, state, flow, harness.say), harness.plugin);
   }
 
   private void readHeldScroll(PlayerMock caster) {

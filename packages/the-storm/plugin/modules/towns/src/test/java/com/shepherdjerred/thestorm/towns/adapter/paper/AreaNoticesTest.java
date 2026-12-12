@@ -80,7 +80,10 @@ final class AreaNoticesTest {
     sealed.seal(arena);
     modes = new AreaMessageModes(KEY);
     clock = new MutableClock();
-    notices = new AreaNotices(new AreaNotices.Parts(state, Set.of("spawn"), sealed, modes, clock));
+    var actionBars = new com.shepherdjerred.thestorm.core.hud.ActionBarChannel(clock, _ -> true);
+    notices =
+        new AreaNotices(
+            new AreaNotices.Parts(state, Set.of("spawn"), sealed, modes, clock, actionBars));
     spawn = new Location(world, 8.5, 64, 8.5);
     wild = new Location(world, 80.5, 64, 8.5);
     aegis = new Location(world, 168.5, 64, 8.5);
