@@ -487,8 +487,11 @@ function scrubLegacyServerStateTowns(db: Database): void {
   }
 }
 
+import { initializeModerationSchema } from "./schema-moderation.ts";
+
 export function initializeSchema(db: Database): void {
   db.run(SCHEMA_DDL);
+  initializeModerationSchema(db);
   initializeDomainSchema(db);
   migratePlayerGameplayColumns(db);
   migrateV3Columns(db);

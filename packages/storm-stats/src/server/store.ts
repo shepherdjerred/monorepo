@@ -53,6 +53,7 @@ import {
   queryStaffSegment,
 } from "./queries/staff.ts";
 import { initializeSchema } from "./schema.ts";
+import { queryEvidenceChunk, queryModeration } from "./queries/moderation.ts";
 
 function resolveNowIso(now?: Date | string): string {
   if (now === undefined) {
@@ -202,6 +203,14 @@ export class StormStatsStore {
 
   getStaffNetwork(now?: Date | string): StaffNetworkResponse {
     return queryStaffNetwork(this.#db, resolveNowIso(now));
+  }
+
+  getModeration(idOrName?: string) {
+    return queryModeration(this.#db, idOrName);
+  }
+
+  getEvidenceChunk(evidenceId: string, chunkIndex: number) {
+    return queryEvidenceChunk(this.#db, evidenceId, chunkIndex);
   }
 
   getStaffBounces(now?: Date | string): StaffBouncesResponse {

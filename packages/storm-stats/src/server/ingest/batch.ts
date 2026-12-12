@@ -374,6 +374,8 @@ function applyServerSnapshot(db: Database, snap: ServerSnapshot): void {
   }
 }
 
+import { applyStaffEvent } from "./staff.ts";
+
 function dispatchIngestEvent(
   db: Database,
   event: IngestEvent,
@@ -395,6 +397,16 @@ function dispatchIngestEvent(
     return;
   }
   switch (event.type) {
+    case "staff_mining":
+    case "staff_mining_reset":
+    case "staff_evidence_chunk":
+    case "staff_moderation_chunk":
+    case "staff_safety_reset":
+    case "staff_evidence":
+    case "staff_moderation":
+    case "staff_moderation_reset":
+      applyStaffEvent(db, event);
+      break;
     case "session_started":
       touchedPlayers.add(event.playerUuid);
       applySessionStarted(db, event);
