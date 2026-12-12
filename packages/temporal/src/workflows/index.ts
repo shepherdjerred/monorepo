@@ -1,4 +1,3 @@
-// Declare explicit workflow wrappers, deriving their contracts from delegates.
 import * as promotion from "./promotion/index.ts";
 import * as stormNews from "./promotion/news.ts";
 import * as redditOutreach from "./promotion/reddit-outreach.ts";
@@ -61,7 +60,8 @@ import { sleepAc as _sleepAc, sleepMusic as _sleepMusic } from "./ha/sleep.ts";
 import type { MotionLightRoom } from "#shared/infra/motion-light.ts";
 import type { SleepAutomationInput } from "#shared/schemas.ts";
 import { runZfsMaintenanceWorkflow as _runZfsMaintenanceWorkflow } from "./homelab/zfs-maintenance.ts";
-import { runStormPlotReconciliationWorkflow as _runStormPlotReconciliationWorkflow } from "./homelab/storm-plots.ts";
+import { runStormPlotReconciliationWorkflow as reconcileStormPlots } from "./homelab/storm-plots.ts";
+import { runStormFountainReconciliationWorkflow as reconcileFountain } from "./homelab/storm-seasonal-fountain.ts";
 import { runRwfRecordingArchiveWorkflow as archiveRwfRecordings } from "./homelab/rwf-recording-archive.ts";
 import { runBugsinkHousekeepingWorkflow as _runBugsinkHousekeepingWorkflow } from "./bugsink.ts";
 import { runScoutImageGcWorkflow as _runScoutImageGcWorkflow } from "./scout/scout-image-gc.ts";
@@ -240,8 +240,8 @@ export async function sleepAc(input?: SleepAutomationInput): Promise<void> {
   return _sleepAc(input);
 }
 export const runZfsMaintenanceWorkflow = () => _runZfsMaintenanceWorkflow();
-export const runStormPlotReconciliationWorkflow = () =>
-  _runStormPlotReconciliationWorkflow();
+export const runStormPlotReconciliationWorkflow = () => reconcileStormPlots();
+export const runStormFountainReconciliationWorkflow = () => reconcileFountain();
 export const runRwfRecordingArchiveWorkflow = () => archiveRwfRecordings();
 export async function runBugsinkHousekeepingWorkflow(): Promise<void> {
   return _runBugsinkHousekeepingWorkflow();

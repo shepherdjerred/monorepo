@@ -3,8 +3,8 @@ import { z } from "zod";
 import protocol from "@shepherdjerred/the-storm/server/owned/plugins/TheStorm/plot-reconcile.json" with { type: "json" };
 import {
   kubectl,
-  run,
-  StatefulSetReplicas,
+  stormRcon,
+  stormServerReady,
   type Command,
 } from "./mining-reset-kubectl.ts";
 
@@ -51,38 +51,13 @@ export async function reconcileStormPlotsWithDependencies(
   dependencies: Dependencies,
 ): Promise<PlotReconcileResult> {
   const operation = Operation.parse(operationInput);
-  const server = StatefulSetReplicas.parse(
-    JSON.parse(
-      await run(dependencies.command, [
-        "--request-timeout=15s",
-        "-n",
-        "minecraft-tsmc",
-        "get",
-        "statefulset",
-        "minecraft-tsmc",
-        "-o",
-        "json",
-      ]),
-    ),
-  );
-  if (server.spec.replicas === 0 || (server.status?.readyReplicas ?? 0) === 0) {
+  if (!(await stormServerReady(dependencies.command))) {
     return "sleeping";
   }
   let command = `plot admin reconcile ${operation}`;
   for (let attempt = 0; attempt < 240; attempt += 1) {
     dependencies.heartbeat("plot-reconciliation");
-    const response = await run(dependencies.command, [
-      "--request-timeout=15s",
-      "-n",
-      "minecraft-tsmc",
-      "exec",
-      "minecraft-tsmc-0",
-      "-c",
-      "minecraft-tsmc",
-      "--",
-      "rcon-cli",
-      command,
-    ]);
+    const response = await stormRcon(dependencies.command, command);
     const state = plotReconcileState(response, operation);
     if (state === "COMPLETE") return "completed";
     if (state === "BUSY") return "busy";
