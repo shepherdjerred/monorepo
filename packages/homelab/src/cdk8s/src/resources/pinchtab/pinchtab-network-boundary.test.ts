@@ -157,6 +157,19 @@ describe("PinchTab network boundary", () => {
     expect(JSON.parse(configMap.data["config.json"])).not.toHaveProperty(
       "server.token",
     );
+    const browser = z
+      .object({ extensionPaths: z.array(z.string()) })
+      .parse(
+        z
+          .object({ browser: z.unknown() })
+          .parse(JSON.parse(configMap.data["config.json"])).browser,
+      );
+    expect(browser).toEqual({
+      extensionPaths: [
+        "/opt/pinchtab-extensions/ublock-origin-lite",
+        "/opt/pinchtab-extensions/anticaptcha/anticaptcha-plugin",
+      ],
+    });
   });
 
   test("admits only the explicit NET_ADMIN firewall init container", () => {
@@ -201,6 +214,15 @@ describe("PinchTab network boundary", () => {
     expect(rules).toContain("100.64.0.0/10");
     expect(rules).toContain("fc00::/7");
     expect(rules).toContain("--dport 443 -j ACCEPT");
+    const extensions = deployment.spec.template.spec.initContainers[1];
+    if (extensions == null) {
+      throw new Error("PinchTab extension init container must be synthesized");
+    }
+    expect(extensions.name).toBe("install-extensions");
+    expect(extensions.securityContext).not.toMatchObject({
+      capabilities: { add: ["NET_ADMIN"] },
+    });
+    expect(extensions.args.join("\n")).toContain("install-extensions.py");
   });
 
   test("documents HTTPS-only public egress", () => {

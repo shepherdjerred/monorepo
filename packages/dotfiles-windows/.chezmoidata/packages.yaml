@@ -37,6 +37,7 @@ packages:
     - GitHub.cli
     - jdx.mise
     - Oven-sh.Bun
+    - Python.Python.3.13
     - ImageMagick.ImageMagick
     - Docker.DockerDesktop
     - Kubernetes.kubectl

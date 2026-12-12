@@ -87,10 +87,14 @@ brew install pinchtab/tap/pinchtab
 pinchtab health
 ```
 
-The setup hook selects the separately installed Google Chrome Canary as its
-automation browser, installs uBlock Origin, enables full stealth and JavaScript
-evaluation, and keeps both headed and headless instances available. Runtime
-tokens, profiles, and generated config stay outside Git.
+The setup hook selects Chrome for Testing as its automation browser, installs
+uBlock Origin Lite (with the Cookie Notices ruleset enabled) and AntiCaptcha,
+enables full stealth and JavaScript evaluation, and keeps both headed and
+headless instances available. Windows uses
+`packages/dotfiles-windows/run_onchange_install-pinchtab.ps1.tmpl` (logon task
+`PinchTab`, `pinchtab server`) and the hosted browser installs the same pair
+from an init container. Runtime tokens, profiles, and generated config stay
+outside Git.
 
 ## Core Concepts
 
@@ -135,7 +139,7 @@ pinchtab config set multiInstance.strategy explicit
 ## Authentication & CAPTCHAs
 
 - **HttpOnly cookies** (session tokens) CANNOT be set via `document.cookie` or `pinchtab eval`. They can only be set by actual browser login flows.
-- **CAPTCHAs** (Cloudflare Turnstile, reCAPTCHA) cannot be solved by headless browsers. At the first sign of a CAPTCHA, immediately start **headed** mode and ask the user to solve it.
+- **CAPTCHAs**: AntiCaptcha is installed on the managed PinchTab browsers and can solve a challenge in the background. If the page is still blocked, start **headed** mode and ask the user to solve it.
 - After user logs in via headed mode, cookies persist in the profile. Do NOT restart the instance — that may lose the session.
 - For subsequent runs, start headless from the same profile to reuse persisted cookies.
 
