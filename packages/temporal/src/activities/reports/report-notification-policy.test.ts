@@ -416,7 +416,7 @@ test("separates beta state and excludes digests, canaries, manual and checkpoint
   }
   for (const reportType of [
     "dependency-summary",
-    "tasknotes-canary",
+    "link-rot-scan",
     "ops-digest",
   ]) {
     expect(usesDailyNotificationPolicy({ ...prod, reportType })).toBe(false);

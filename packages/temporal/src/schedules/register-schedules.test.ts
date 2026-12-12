@@ -687,7 +687,6 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runLinkRotScanWorkflow",
   "monitorReportFreshness",
   "generateDependencySummary",
-  "runTasknotesCanary",
   "runDnsAudit",
   "runPqKeyExchangeProbe",
   "runSiteHealthAudit",
@@ -1006,6 +1005,7 @@ test("terminates workflows for schedules being removed", async () => {
     'WorkflowType = "runVeleroR2OrphanAuditWorkflow" AND ExecutionStatus = "Running"',
     'WorkflowType = "syncGolinks" AND ExecutionStatus = "Running"',
     'WorkflowType = "reconcileStormCompanionsWorkflow" AND ExecutionStatus = "Running"',
+    'WorkflowType = "runTasknotesCanary" AND ExecutionStatus = "Running"',
   ]);
 });
 

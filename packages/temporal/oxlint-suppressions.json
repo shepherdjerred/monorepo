@@ -49,11 +49,6 @@
       "count": 1
     }
   },
-  "src/activities/maintenance/tasknotes-canary.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/activities/maintenance/workflow-failure/workflow-failure-history.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1

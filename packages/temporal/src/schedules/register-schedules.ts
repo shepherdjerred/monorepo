@@ -136,6 +136,10 @@ export const DELETED_SCHEDULE_IDS = [
   "bugsink-housekeeping",
   // The Storm's Citizens NPC companions were retired.
   "the-storm-companion-core-hours",
+  // The weekly TaskNotes skipped-files canary mailed an all-clear every
+  // Monday and had no operator action when healthy. The workflow type is
+  // gone from the bundle, so delete the live schedule on startup.
+  "tasknotes-skipped-files-canary",
 ] as const;
 
 /**
@@ -197,6 +201,9 @@ const RETIRED_WORKFLOW_TYPES: readonly RetiredWorkflowType[] = [
   { workflowType: "syncGolinks", namespace: "prod" },
   // Drain the retired Storm companions reconciliation workflow.
   { workflowType: "reconcileStormCompanionsWorkflow", namespace: "prod" },
+  // Drain the retired TaskNotes skipped-files canary. A run can start after
+  // the pre-deploy query but before reconciliation removes its schedule.
+  { workflowType: "runTasknotesCanary", namespace: "prod" },
 ] as const;
 
 export async function terminateRetiredWorkflowExecutions(

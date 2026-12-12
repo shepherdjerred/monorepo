@@ -117,13 +117,6 @@ const PREVIEWS = [
     headline:
       "6 destinations tracked; 0 blocked. Solver spending or reservations this month: $0.14.",
   },
-  {
-    reportType: "tasknotes-canary",
-    title: "TaskNotes skipped-files canary",
-    execution: "complete",
-    verdict: "clear",
-    headline: "TaskNotes has 842 tasks, no skipped files, and healthy pods.",
-  },
 ] satisfies PreviewDefinition[];
 
 function previewFindings(

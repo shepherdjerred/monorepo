@@ -25,8 +25,8 @@ describe("report schedule registry", () => {
     }
   });
 
-  test("aligns with all 12 TEMPORAL_REPORT_SCHEDULES in ops-model", () => {
-    expect(TEMPORAL_REPORT_SCHEDULES).toHaveLength(12);
+  test("aligns with all 11 TEMPORAL_REPORT_SCHEDULES in ops-model", () => {
+    expect(TEMPORAL_REPORT_SCHEDULES).toHaveLength(11);
     expect(REPORT_SCHEDULE_REGISTRY).toHaveLength(
       TEMPORAL_REPORT_SCHEDULES.length,
     );
