@@ -19,6 +19,7 @@ import {
   type DeliveryJobReceipt,
 } from "#shared/delivery-job.ts";
 import { redactSecrets } from "#shared/redact.ts";
+import { reportFailedDeliveryJob } from "./job-reporting.ts";
 
 const FAILED_STAGE_LOG_TAIL_LIMIT = 1500;
 
@@ -146,10 +147,14 @@ async function readFailedStageLogTail(
 async function waitForJob(
   clients: { jobs: BatchV1Api; pods: CoreV1Api },
   expected: V1Job,
-  receipt: DeliveryJobReceipt,
+  context: {
+    receipt: DeliveryJobReceipt;
+    recipe: DeliveryJobRequest["recipe"];
+  },
   runtime: DeliveryJobRuntime,
 ): Promise<void> {
   const { jobs, pods } = clients;
+  const { receipt, recipe } = context;
   const deadline = Date.now() + 2 * 60 * 60 * 1000;
   for (;;) {
     runtime.heartbeat(receipt);
@@ -174,9 +179,11 @@ async function waitForJob(
     ) {
       const logTail = await readFailedStageLogTail(pods, receipt);
       const suffix = logTail === "" ? "" : `\n${logTail}`;
-      throw new DeliveryJobFailedError(
+      const failure = new DeliveryJobFailedError(
         `Delivery Job failed; inspect its recorded UID and bounded stage logs${suffix}`,
       );
+      emitJobFailure(runtime, receipt, recipe, failure);
+      throw failure;
     }
     if (
       job.status?.conditions?.some(
@@ -193,11 +200,29 @@ async function waitForJob(
   }
 }
 
+function emitJobFailure(
+  runtime: DeliveryJobRuntime,
+  receipt: DeliveryJobReceipt,
+  recipe: DeliveryJobRequest["recipe"],
+  failure: Error,
+): void {
+  try {
+    (runtime.reportJobFailure ?? reportFailedDeliveryJob)(
+      receipt,
+      recipe,
+      failure,
+    );
+  } catch {
+    // Reporting must not alter Job ownership or the original failure.
+  }
+}
+
 /** A lost create response never creates another name or retries a terminal Job. */
 export type DeliveryJobRuntime = {
   kubernetes: KubeConfig;
   heartbeat: (receipt: DeliveryJobReceipt) => void;
   cancellationSignal: AbortSignal;
+  reportJobFailure?: typeof reportFailedDeliveryJob;
 };
 function activityRuntime(): DeliveryJobRuntime {
   const kubernetes = new KubeConfig();
@@ -243,7 +268,12 @@ export async function runDeliveryJob(
     requestId: input.deploymentId,
   });
   await onReceipt(receipt);
-  await waitForJob({ jobs, pods }, expected, receipt, runtime);
+  await waitForJob(
+    { jobs, pods },
+    expected,
+    { receipt, recipe: input.recipe },
+    runtime,
+  );
   const listed = await pods.listNamespacedPod({
     namespace,
     labelSelector: `job-name=${name}`,

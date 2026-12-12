@@ -1,6 +1,6 @@
 import { Context } from "@temporalio/activity";
 import { Octokit } from "octokit";
-import * as Sentry from "@sentry/bun";
+import { captureActivityException } from "#observability/activity-errors.ts";
 import {
   createGitHubAppInstallationToken,
   type GitHubAppTokenResult,
@@ -330,16 +330,7 @@ async function processPr(args: ProcessPrArgs): Promise<CheckResult> {
       };
     }
     const message = error instanceof Error ? error.message : String(error);
-    Sentry.withScope((scope) => {
-      scope.setTag("component", COMPONENT);
-      scope.setContext("pr", {
-        prNumber: pr.number,
-        headSha: pr.headSha,
-        owner,
-        repo,
-      });
-      Sentry.captureException(error);
-    });
+    captureActivityException(error);
     prMergeConflictCheckTotal.inc({ trigger, result: "errored" });
     jsonLog("warning", "PR merge-conflict check errored", {
       prNumber: pr.number,

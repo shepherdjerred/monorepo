@@ -113,6 +113,7 @@ describe("worker-verify failure diagnostics (AI-642)", () => {
         fakeMakeApiClient,
       );
 
+      const reportJobFailure = vi.fn();
       const failure = await runDeliveryJob(
         request,
         () => Promise.resolve(),
@@ -121,9 +122,23 @@ describe("worker-verify failure diagnostics (AI-642)", () => {
           kubernetes,
           heartbeat: vi.fn(),
           cancellationSignal: new AbortController().signal,
+          reportJobFailure,
         },
       ).catch((error: unknown) => error);
       expect(failure).toBeInstanceOf(DeliveryJobFailedError);
+      expect(reportJobFailure).toHaveBeenCalledOnce();
+      expect(reportJobFailure.mock.calls[0]?.[1]).toBe("worker-step");
+      const canceled = new AbortController();
+      canceled.abort();
+      await expect(
+        runDeliveryJob(request, () => Promise.resolve(), undefined, {
+          kubernetes,
+          heartbeat: vi.fn(),
+          cancellationSignal: canceled.signal,
+          reportJobFailure,
+        }),
+      ).rejects.toThrow("Delivery Job canceled");
+      expect(reportJobFailure).toHaveBeenCalledOnce();
       const message = failure instanceof Error ? failure.message : "";
       expect(message).toContain(
         "Delivery Job failed; inspect its recorded UID and bounded stage logs",

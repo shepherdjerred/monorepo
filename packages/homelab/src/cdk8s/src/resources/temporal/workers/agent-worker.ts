@@ -22,6 +22,8 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
 import { temporalWorkerHealthProbes } from "./worker-health.ts";
+import { temporalErrorReportingEnvironment } from "./error-reporting.ts";
+import { ERRORS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
   NET_ADMIN_FIREWALL_RESOURCES,
   netAdminFirewallSecurityContext,
@@ -115,6 +117,7 @@ export function createTemporalAgentWorker(
   const blockedProviderPorts = [
     7233,
     8080,
+    ERRORS_INGEST_ENDPOINT.port,
     ...(props.additionalProviderBlockedTcpPorts ?? []),
   ].join(" ");
   const stickyTmpBootstrap =
@@ -231,7 +234,10 @@ ip6tables -L OUTPUT -n`,
         },
       },
       ...temporalWorkerHealthProbes(),
-      envVariables: props.envVariables,
+      envVariables: {
+        ...props.envVariables,
+        ...temporalErrorReportingEnvironment(),
+      },
     }),
   );
 

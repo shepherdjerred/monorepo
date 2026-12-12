@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/bun";
+import { captureActivityException } from "#observability/activity-errors.ts";
 import {
   WorkflowIdConflictPolicy,
   WorkflowIdReusePolicy,
@@ -82,7 +83,7 @@ function captureWithSubject(error: unknown, subject: string): void {
     scope.setTag("component", COMPONENT);
     scope.setTag("activity", "sendAgentTaskEmail");
     scope.setContext("agentTaskEmail", { subject });
-    Sentry.captureException(error);
+    captureActivityException(error);
   });
 }
 

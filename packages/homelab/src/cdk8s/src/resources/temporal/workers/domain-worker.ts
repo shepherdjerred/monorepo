@@ -17,6 +17,10 @@ import {
 import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
 import { ServiceMonitorSpecEndpointsMetricRelabelingsAction } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com.ts";
 import { temporalWorkerHealthProbes } from "./worker-health.ts";
+import {
+  REPORTING_WORKER_COMPONENTS,
+  temporalErrorReportingEnvironment,
+} from "./error-reporting.ts";
 import { temporalFeatureFlagEnvironment } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/feature-flags.ts";
 import { TEMPORAL_SDK_METRICS_PORT } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
 
@@ -133,6 +137,10 @@ export function createTemporalDomainWorker(
           ? {}
           : temporalFeatureFlagEnvironment()),
         ...props.envVariables,
+        ...(chart.node.id === "temporal-workers" &&
+        REPORTING_WORKER_COMPONENTS.includes(props.component)
+          ? temporalErrorReportingEnvironment()
+          : {}),
       },
     }),
   );
