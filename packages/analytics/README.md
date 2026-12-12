@@ -101,11 +101,13 @@ toolkit run --env POSTHOG_CLI_API_KEY -- bun run --cwd packages/analytics catchu
   --start 2026-12-06T00:00:00Z --end 2026-12-07T00:00:00Z
 ```
 
-The bounds are the export's ingestion interval, at most one week; client event
+The bounds are whole-second UTC timestamps defining the export's ingestion
+interval, at most one week; client event
 timestamps may be outside it. The status endpoint does not return the original
-model, filters, or interval, so `scopeVerified` is always `false`. Preserve and
-verify independent evidence that the run is an unfiltered events export for
-those bounds before treating its counts as complete. The preflight does not
+model, filters, or interval, so the preflight verifies them against PostHog's
+authenticated export system metadata and fails if the model, filters, source,
+interval, or count do not match. `scopeVerified` establishes that metadata
+match; `sourceCompletenessVerified` remains `false`. The preflight does not
 prove that late-arriving events have stopped or that current identities and
 historical person properties match. No production import is provided by this
 command.
@@ -114,8 +116,7 @@ To create an unfiltered events export and compare it in the same process, replac
 `--run-id "$POSTHOG_EXPORT_RUN_ID"` with `--create`. This creates a billable
 PostHog export, prints its run ID, waits up to 15 minutes for completion, and then
 performs the same read-only comparison. `requestControlled: true` records that
-this process sent the unfiltered request; PostHog's status still does not attest
-its original scope, so `scopeVerified` remains `false`. If creation fails or its
+this process sent the unfiltered request. If creation fails or its
 outcome is uncertain, inspect PostHog before retrying: a run may already exist.
 The comparison does not establish that the source has stopped receiving late
 events or authorize any database writes.

@@ -46,6 +46,14 @@ describe("PostHog catch-up preflight arguments", () => {
       ["--run-id", runId],
       ["--run-id", "not-a-uuid", "--start", start, "--end", end],
       ["--run-id", runId, "--start", end, "--end", start],
+      [
+        "--run-id",
+        runId,
+        "--start",
+        "2026-12-06T00:00:00.000001Z",
+        "--end",
+        end,
+      ],
       ["--run-id", runId, "--start", start, "--end", end, "--apply", "yes"],
       ["--run-id", runId, "--start", start, "--start", start, "--end", end],
       [
@@ -112,6 +120,38 @@ test("controlled preflight creates once, waits, downloads without forwarding cre
         return Promise.resolve(
           new Response(gzipSync(`${JSON.stringify(source)}\n`)),
         );
+      case 7:
+        return Promise.resolve(
+          Response.json({
+            columns: [
+              "id",
+              "batch_export_on_demand_id",
+              "data_interval_start",
+              "data_interval_end",
+              "status",
+              "records_completed",
+            ],
+            results: [
+              [
+                runId,
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                start,
+                end,
+                "Completed",
+                1,
+              ],
+            ],
+          }),
+        );
+      case 8:
+        return Promise.resolve(
+          Response.json({
+            columns: ["id", "model", "filters", "deleted", "source_id"],
+            results: [
+              ["bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "events", null, 0, null],
+            ],
+          }),
+        );
       default:
         throw new Error("unexpected request");
     }
@@ -138,7 +178,11 @@ test("controlled preflight creates once, waits, downloads without forwarding cre
     onCreated: created,
   });
   expect(
-    requests.filter((request) => request.init?.method === "POST"),
+    requests.filter(
+      (request) =>
+        request.init?.method === "POST" &&
+        request.url.includes("/file_download_batch_exports/"),
+    ),
   ).toHaveLength(1);
   expect(created).toHaveBeenCalledExactlyOnceWith(runId);
   expect(new Headers(requests[0]?.init?.headers).get("authorization")).toBe(
@@ -154,7 +198,8 @@ test("controlled preflight creates once, waits, downloads without forwarding cre
   expect(result).toMatchObject({
     runId,
     requestControlled: true,
-    scopeVerified: false,
+    scopeVerified: true,
+    sourceCompletenessVerified: false,
     exportRecords: 1,
     missing: 1,
     exact: 0,
