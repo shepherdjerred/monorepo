@@ -257,6 +257,7 @@ final class ContentCompilerTest {
             base.skin(),
             base.home(),
             base.pose(),
+            base.mount(),
             List.of(),
             "none",
             "none",
@@ -285,6 +286,7 @@ final class ContentCompilerTest {
                             base.skin(),
                             base.home(),
                             base.pose(),
+                            base.mount(),
                             List.of(),
                             "none",
                             "none",
@@ -463,7 +465,8 @@ final class ContentCompilerTest {
             List.of("guard"),
             "patrol",
             "none",
-            "none");
+            "none",
+            "season:winter_vigil");
     var boater =
         new NpcEntry(
             "Ferry",
@@ -475,7 +478,8 @@ final class ContentCompilerTest {
             List.of("dock"),
             "none",
             "none",
-            "none");
+            "none",
+            "always");
     var compiled =
         ok(
             new ContentFile(
@@ -488,6 +492,7 @@ final class ContentCompilerTest {
         .isEqualTo(
             new Mount.Horse(
                 Mount.Horse.Color.CHESTNUT, Mount.Horse.Style.WHITE, Mount.Horse.Armor.IRON));
+    assertThat(compiled.npc("rider").orElseThrow().season()).contains("winter_vigil");
     assertThat(compiled.npc("boater").orElseThrow().mount())
         .isEqualTo(new Mount.Boat(Mount.Boat.Wood.SPRUCE));
 
@@ -502,7 +507,8 @@ final class ContentCompilerTest {
             List.of(),
             "day",
             "none",
-            "none");
+            "none",
+            "always");
     var scheduledBoater =
         new NpcEntry(
             "Drift",
@@ -514,7 +520,8 @@ final class ContentCompilerTest {
             List.of(),
             "patrol",
             "none",
-            "none");
+            "none",
+            "always");
     assertThat(
             problems(
                 new ContentFile(

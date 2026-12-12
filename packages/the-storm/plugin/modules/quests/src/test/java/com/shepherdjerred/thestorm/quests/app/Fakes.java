@@ -13,10 +13,12 @@ import java.time.Instant;
 import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
@@ -155,6 +157,7 @@ final class Fakes {
   /** Online players are those with scripted facts; everything done to them is recorded. */
   static final class World implements QuestWorld {
     final Map<UUID, ScriptedFacts> online = new HashMap<>();
+    final Set<UUID> ineligible = new HashSet<>();
     final Map<UUID, List<String>> messages = new HashMap<>();
     final Map<UUID, List<String>> actionBars = new HashMap<>();
     final Map<UUID, Map<String, NpcMark>> markers = new HashMap<>();
@@ -183,6 +186,11 @@ final class Fakes {
     @Override
     public Optional<Player> player(UUID player) {
       return Optional.empty();
+    }
+
+    @Override
+    public boolean ordinarySurvival(UUID player) {
+      return online.containsKey(player) && !ineligible.contains(player);
     }
 
     @Override

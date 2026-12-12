@@ -438,6 +438,7 @@ npcs:
     schedule: none
     dialogue: reynold
     trainer: none
+    activeWhen: always
   justy:
     name: Justy · Seeds & Gear
     description: Farm seeds, saplings, and field gear
@@ -455,6 +456,7 @@ npcs:
     schedule: none
     dialogue: justy
     trainer: none
+    activeWhen: always
   vesper:
     name: Vesper · Storm Curiosities
     description: Rare trims, discs, and oddities from the storm
@@ -472,6 +474,7 @@ npcs:
     schedule: none
     dialogue: vesper
     trainer: none
+    activeWhen: always
   sable:
     name: Sable · Mounts & Travel
     description: Saddles, leads, boats, and road provisions
@@ -489,6 +492,7 @@ npcs:
     schedule: none
     dialogue: sable
     trainer: none
+    activeWhen: always
   malachi:
     name: Malachi · Town Baker
     description: Bakes fresh loaves in the west bakery
@@ -506,6 +510,7 @@ npcs:
     schedule: malachi-bakery
     dialogue: malachi
     trainer: none
+    activeWhen: always
   bram:
     name: Bram · Town Butcher
     description: Smokes cuts by the tavern road
@@ -523,6 +528,7 @@ npcs:
     schedule: bram-butcher
     dialogue: bram
     trainer: none
+    activeWhen: always
   corvin:
     name: Corvin · Harbor Master
     description: Keeps the northern piers and fishing boats
@@ -540,6 +546,7 @@ npcs:
     schedule: corvin-harbor
     dialogue: corvin
     trainer: none
+    activeWhen: always
   mira:
     name: Mira · Plot Steward
     description: Oversees player shop plots across the bridge
@@ -557,6 +564,7 @@ npcs:
     schedule: mira-steward
     dialogue: mira
     trainer: none
+    activeWhen: always
   cassian:
     name: Cassian · Arena & SnD Herald
     description: Announces Colosseum, Survival Arena, and SnD
@@ -574,6 +582,7 @@ npcs:
     schedule: none
     dialogue: cassian
     trainer: none
+    activeWhen: always
   orion:
     name: Orion · Creative Architect
     description: Guides builders to the Creative Plot World
@@ -591,6 +600,7 @@ npcs:
     schedule: orion-architect
     dialogue: orion
     trainer: none
+    activeWhen: always
   rowan:
     name: Rowan · Woodsman
     description: Cuts oak timber in the western woods
@@ -608,6 +618,7 @@ npcs:
     schedule: rowan-woodsman
     dialogue: rowan
     trainer: none
+    activeWhen: always
   pip:
     name: Pip · Market Runner
     description: Carries notices between the plaza and shops
@@ -625,6 +636,7 @@ npcs:
     schedule: pip-runner
     dialogue: pip
     trainer: none
+    activeWhen: always
   hale:
     name: Hale · Wheat Harvester
     description: Works the eastern wheat terraces
@@ -642,6 +654,7 @@ npcs:
     schedule: hale-harvest
     dialogue: hale
     trainer: none
+    activeWhen: always
   bryn:
     name: Bryn · Timber Cutter
     description: Fells timber north of the bakery
@@ -659,6 +672,7 @@ npcs:
     schedule: bryn-timber
     dialogue: bryn
     trainer: none
+    activeWhen: always
   cole:
     name: Cole · Ore Hauler
     description: Hauls ore carts up from the South Mines
@@ -676,6 +690,7 @@ npcs:
     schedule: cole-hauler
     dialogue: cole
     trainer: none
+    activeWhen: always
   finn:
     name: Finn · Bay Fisherman
     description: Casts lines from his oak skiff in the bay
@@ -693,6 +708,7 @@ npcs:
     schedule: none
     dialogue: finn
     trainer: none
+    activeWhen: always
   nora:
     name: Nora · River Boatman
     description: Ferries cargo along the eastern river
@@ -710,3 +726,4 @@ npcs:
     schedule: none
     dialogue: nora
     trainer: none
+    activeWhen: always

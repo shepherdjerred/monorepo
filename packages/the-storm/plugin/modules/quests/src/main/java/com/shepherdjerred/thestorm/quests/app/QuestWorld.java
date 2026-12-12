@@ -25,6 +25,9 @@ public interface QuestWorld {
   /** The online player, for custom actions other modules registered. */
   Optional<Player> player(UUID player);
 
+  /** Whether the player is currently in survival outside a sealed world. */
+  boolean ordinarySurvival(UUID player);
+
   /** Gives items, dropping what does not fit at the player's feet. */
   void give(UUID player, ItemMatch item, int amount);
 

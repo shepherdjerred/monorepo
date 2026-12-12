@@ -66,8 +66,8 @@ final class XpMultipliersTest {
     var breakdown = multipliers.preview(alice, Skill.MINING);
 
     assertThat(breakdown.total()).isCloseTo(1.0, within(0.0001));
-    assertThat(breakdown.bonuses()).isEmpty();
-    assertThat(breakdown.multipliers()).isEmpty();
+    assertThat(breakdown.factors()).isEmpty();
+    assertThat(breakdown.boosts()).isEmpty();
   }
 
   @Test
@@ -145,29 +145,28 @@ final class XpMultipliersTest {
     // Mining: 1.0 + 0.15 (wilderness) + 3*0.04 (track) + 0.25 (beginner < 50) = 1.52
     var miningBreakdown = multipliers.preview(alice, Skill.MINING);
     assertThat(miningBreakdown.total()).isCloseTo(1.52, within(0.0001));
-    assertThat(miningBreakdown.bonuses())
+    assertThat(miningBreakdown.factors())
         .containsKeys("wilderness", "track_synergy", "beginner")
-        .doesNotContainKey("mob_level");
-    assertThat(miningBreakdown.multipliers()).isEmpty();
+        .doesNotContainKeys("mob_level", "arena");
 
     // Once skill reaches Lv 50, beginner bonus drops off: 1.0 + 0.15 + 0.12 = 1.27
     harness.setLevel(alice, Skill.MINING, 50);
     var highLevelBreakdown = multipliers.preview(alice, Skill.MINING);
     assertThat(highLevelBreakdown.total()).isCloseTo(1.27, within(0.0001));
-    assertThat(highLevelBreakdown.bonuses()).doesNotContainKey("beginner");
+    assertThat(highLevelBreakdown.factors()).doesNotContainKey("beginner");
 
     // Combat against Lv 4 mob in wilderness (Swords Lv 0 -> beginner applies):
     // 1.0 + 4*0.15 (mob) + 0.15 (wilderness) + 0.25 (beginner) = 2.00
     var combatCtx = SkillRuntime.XpContext.combat(Skill.SWORDS, zombie, "mob_kill");
     var combatBreakdown = multipliers.breakdown(alice, combatCtx);
     assertThat(combatBreakdown.total()).isCloseTo(2.00, within(0.0001));
-    assertThat(combatBreakdown.bonuses()).containsKeys("mob_level", "wilderness", "beginner");
+    assertThat(combatBreakdown.factors()).containsKeys("mob_level", "wilderness", "beginner");
 
     // Inside Mob Arena: 2.00 * 0.25 = 0.50
     inArena[0] = true;
     var arenaBreakdown = multipliers.breakdown(alice, combatCtx);
     assertThat(arenaBreakdown.total()).isCloseTo(0.50, within(0.0001));
-    assertThat(arenaBreakdown.multipliers()).containsEntry("arena", 0.25);
+    assertThat(arenaBreakdown.factors()).containsEntry("arena", 0.25);
   }
 
   @Test
@@ -196,17 +195,16 @@ final class XpMultipliersTest {
 
     var mining = multipliers.preview(alice, Skill.MINING);
     assertThat(mining.total()).isCloseTo(3.0, within(0.0001));
-    assertThat(mining.multipliers())
+    assertThat(mining.boosts())
         .containsEntry("winter-vigil", 1.5)
         .containsEntry("alice-mining", 2.0);
     assertThat(multipliers.preview(bob, Skill.MINING).total()).isCloseTo(1.5, within(0.0001));
-    assertThat(multipliers.preview(alice, Skill.FISHING).multipliers())
-        .containsOnlyKeys("winter-vigil");
+    assertThat(multipliers.preview(alice, Skill.FISHING).boosts()).containsOnlyKeys("winter-vigil");
 
     running[0] = false;
     assertThat(multipliers.preview(bob, Skill.MINING).total()).isCloseTo(1.0, within(0.0001));
     boosts.unregister("alice-mining");
-    assertThat(multipliers.preview(alice, Skill.MINING).multipliers()).isEmpty();
+    assertThat(multipliers.preview(alice, Skill.MINING).boosts()).isEmpty();
   }
 
   private static BeginnerStatus.Status activeBeginner() {
@@ -244,7 +242,8 @@ final class XpMultipliersTest {
                 Optional.empty(),
                 Optional.empty(),
                 Optional.of(beginnerStatus),
-                Optional.empty()));
+                Optional.empty()),
+            new XpBoostRegistry());
 
     assertThat(multipliers.preview(alice, Skill.MINING).factors()).containsEntry("beginner", 0.25);
     status.set(beginnerAt(Duration.ofMinutes(150), 0.5));
