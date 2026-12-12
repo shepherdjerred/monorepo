@@ -176,6 +176,9 @@ export function matchesAllFilters(
   return filters.every((filter) => {
     const actual = readFieldValue(event, filter.key);
     if (filter.operator === "exact") return actual === filter.value;
+    if (filter.operator === "exact_ci") {
+      return actual?.trim().toLowerCase() === filter.value.trim().toLowerCase();
+    }
     if (filter.operator === "neq") return actual !== filter.value;
     if (filter.operator === "neq_ci") {
       return (

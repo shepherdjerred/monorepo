@@ -12,7 +12,6 @@ type DailyBucket = {
   spendMicros: number;
   sessions: Set<string>;
   getStartedClicks: number;
-  guildInstalls: number;
 };
 
 type CampaignMetricAgg = {
@@ -27,19 +26,24 @@ type UtmOutcomeAgg = {
   sessions: Set<string>;
   pageviews: number;
   getStartedClicks: number;
-  guildInstalls: number;
 };
 
 function aggregatePinterestMetrics(
   store: InMemoryStore,
-  startDay: string,
+  range: { readonly startDay: string; readonly endDay: string },
   campaignId: string | undefined,
   dailyMap: Map<string, DailyBucket>,
 ): Map<string, CampaignMetricAgg> {
   const byCampaign = new Map<string, CampaignMetricAgg>();
   for (const m of store.pinterestMetrics.values()) {
-    if (m.entityType !== "campaign" || m.day < startDay) continue;
+    if (
+      m.entityType !== "campaign" ||
+      m.day < range.startDay ||
+      m.day > range.endDay
+    )
+      continue;
     if (campaignId !== undefined && m.entityId !== campaignId) continue;
+    if (!store.pinterestEntities.has(`campaign\u0000${m.entityId}`)) continue;
     const agg = byCampaign.get(m.entityId) ?? {
       impressions: 0,
       clicks: 0,
@@ -65,52 +69,73 @@ function aggregatePinterestMetrics(
   return byCampaign;
 }
 
-function aggregateUtmOutcomes(
-  store: InMemoryStore,
-  start: Date,
-  now: Date,
-  dailyMap: Map<string, DailyBucket>,
-): Map<string, UtmOutcomeAgg> {
+function aggregateUtmOutcomes(options: {
+  readonly store: InMemoryStore;
+  readonly start: Date;
+  readonly now: Date;
+  readonly dailyMap: Map<string, DailyBucket>;
+  readonly input: PinterestAttributionInput;
+  readonly campaigns: readonly {
+    readonly utmCampaign?: string | null | undefined;
+  }[];
+}): {
+  readonly utmMap: Map<string, UtmOutcomeAgg>;
+  readonly total: UtmOutcomeAgg;
+} {
+  const { store, start, now, dailyMap, input, campaigns } = options;
   const utmMap = new Map<string, UtmOutcomeAgg>();
+  const total: UtmOutcomeAgg = {
+    sessions: new Set(),
+    pageviews: 0,
+    getStartedClicks: 0,
+  };
+  const campaignUtms = new Set(
+    campaigns
+      .map((campaign) => campaign.utmCampaign)
+      .filter((utm) => utm != null),
+  );
   const eventsInWindow = filterWindowEvents(store, {
     start,
     end: now,
     stage: "prod",
-  }).filter((e) => e.utmCampaign !== null);
+    siteKey: input.siteKey,
+  }).filter(
+    (e) =>
+      e.utmSource?.trim().toLowerCase() === "pinterest" &&
+      (input.campaignId === undefined ||
+        (e.utmCampaign !== null && campaignUtms.has(e.utmCampaign))),
+  );
 
   for (const ev of eventsInWindow) {
     const utm = ev.utmCampaign;
-    if (utm === null) continue;
     const day = ev.occurredAt.toISOString().slice(0, 10);
-    const bucket = utmMap.get(utm) ?? {
+    const bucket = (utm === null ? undefined : utmMap.get(utm)) ?? {
       sessions: new Set<string>(),
       pageviews: 0,
       getStartedClicks: 0,
-      guildInstalls: 0,
     };
     const d = dailyMap.get(day);
     if (ev.sessionId !== null) {
       bucket.sessions.add(ev.sessionId);
+      total.sessions.add(ev.sessionId);
       d?.sessions.add(ev.sessionId);
     }
     switch (ev.event) {
       case "$pageview":
         bucket.pageviews += 1;
+        total.pageviews += 1;
         break;
       case "get_started_click":
         bucket.getStartedClicks += 1;
+        total.getStartedClicks += 1;
         if (d !== undefined) d.getStartedClicks += 1;
-        break;
-      case "guild_installed":
-        bucket.guildInstalls += 1;
-        if (d !== undefined) d.guildInstalls += 1;
         break;
       default:
         break;
     }
-    utmMap.set(utm, bucket);
+    if (utm !== null) utmMap.set(utm, bucket);
   }
-  return utmMap;
+  return { utmMap, total };
 }
 
 export function inMemoryPinterestAttribution(
@@ -138,18 +163,24 @@ export function inMemoryPinterestAttribution(
         spendMicros: 0,
         sessions: new Set<string>(),
         getStartedClicks: 0,
-        guildInstalls: 0,
       },
     ]),
   );
 
   const metricsByCampaign = aggregatePinterestMetrics(
     store,
-    startDay,
+    { startDay, endDay: now.toISOString().slice(0, 10) },
     input.campaignId,
     dailyMap,
   );
-  const utmMap = aggregateUtmOutcomes(store, start, now, dailyMap);
+  const { utmMap, total } = aggregateUtmOutcomes({
+    store,
+    start,
+    now,
+    dailyMap,
+    input,
+    campaigns,
+  });
 
   const campaignRows = campaigns
     .map((c) => {
@@ -163,7 +194,6 @@ export function inMemoryPinterestAttribution(
       const utmKey = c.utmCampaign ?? null;
       const attr = utmKey === null ? undefined : utmMap.get(utmKey);
       const spendUsd = m.spendMicros / 1_000_000;
-      const guildInstalls = attr?.guildInstalls ?? 0;
       return {
         entityId: c.entityId,
         name: c.name,
@@ -179,32 +209,35 @@ export function inMemoryPinterestAttribution(
         sessions: attr?.sessions.size ?? 0,
         pageviews: attr?.pageviews ?? 0,
         getStartedClicks: attr?.getStartedClicks ?? 0,
-        guildInstalls,
-        costPerInstallUsd:
-          guildInstalls === 0 ? null : spendUsd / guildInstalls,
+        trafficAvailable: utmKey !== null,
+        guildInstalls: 0,
+        costPerInstallUsd: null,
       };
     })
     .sort((a, b) => b.spendUsd - a.spendUsd);
 
   const totalClicks = campaignRows.reduce((s, r) => s + r.clicks, 0);
   const totalSpendUsd = campaignRows.reduce((s, r) => s + r.spendUsd, 0);
-  const totalInstalls = campaignRows.reduce((s, r) => s + r.guildInstalls, 0);
+  const hasCampaignMapping =
+    input.campaignId === undefined ||
+    campaigns.some((campaign) => campaign.utmCampaign != null);
 
   return {
     windowDays: input.days,
+    adMetricsScope: input.campaignId === undefined ? "account" : "campaign",
+    trafficSiteKey: input.siteKey ?? null,
+    installAttributionAvailable: false,
     summary: {
       impressions: campaignRows.reduce((s, r) => s + r.impressions, 0),
       clicks: totalClicks,
       outboundClicks: campaignRows.reduce((s, r) => s + r.outboundClicks, 0),
       spendUsd: totalSpendUsd,
-      sessions: campaignRows.reduce((s, r) => s + r.sessions, 0),
-      getStartedClicks: campaignRows.reduce(
-        (s, r) => s + r.getStartedClicks,
-        0,
-      ),
-      guildInstalls: totalInstalls,
+      sessions: total.sessions.size,
+      getStartedClicks: total.getStartedClicks,
+      trafficAvailable: hasCampaignMapping,
+      guildInstalls: 0,
       blendedCpcUsd: totalClicks === 0 ? null : totalSpendUsd / totalClicks,
-      blendedCpiUsd: totalInstalls === 0 ? null : totalSpendUsd / totalInstalls,
+      blendedCpiUsd: null,
     },
     campaigns: campaignRows,
     daily: days.map((day) => {
@@ -217,7 +250,8 @@ export function inMemoryPinterestAttribution(
         spendUsd: (d?.spendMicros ?? 0) / 1_000_000,
         sessions: d?.sessions.size ?? 0,
         getStartedClicks: d?.getStartedClicks ?? 0,
-        guildInstalls: d?.guildInstalls ?? 0,
+        trafficAvailable: hasCampaignMapping,
+        guildInstalls: 0,
       };
     }),
   };
