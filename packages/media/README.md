@@ -8,6 +8,28 @@ Implementation and rollout acceptance are tracked in
 [AI-300](https://tracker.tailnet-1a49.ts.net/issues/AI-300). This package does not
 automatically take ownership of existing library files or torrents.
 
+## Plex collections and artwork
+
+The paused `media-plex-presentation` schedule targets
+`compareMediaPlexPresentationWorkflow`. A comparison reads Plex and the
+household IMDb and TMDb charts and returns aggregate differences. Plex
+continues to evaluate Newly Released (90 days) and New Episodes (7 days).
+Ambiguous IDs, custom filters, duplicate titles, unmarked collections and
+unavailable feeds cannot authorize membership changes.
+
+After owner approval, retire `kometa-daily`, drain its executions and switch
+the schedule declaration to `syncMediaPlexPresentationWorkflow`. The Media
+Network worker checks the exact running schedule execution and the absence
+of Kometa before each write. A manual workflow start cannot take ownership.
+The sync changes membership in place and retains collection settings and art.
+
+Posters with a legacy Overlay label or a manual lock stay protected. New
+overlays render resolution, HDR and audio information from a verified original.
+The household has no active ratings slots. Private originals are limited to
+8 MiB and stored in PostgreSQL, keyed by Plex server, section and item, with
+a GUID check. Every upload records its expected hash before the request.
+Media keeps later manual changes and never draws on top of an earlier overlay.
+
 ## Household keeping and viewing APIs
 
 Requests distinguish permanent keeping policy from temporary interest. New owner
