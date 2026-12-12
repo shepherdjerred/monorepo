@@ -125,6 +125,66 @@ function Find-TomlSectionBounds {
     return @{ Start = ($start + 1); End = $end; Exists = $true }
 }
 
+# Return null when the section is not an inline table, otherwise whether it changed.
+function Edit-TomlInlineTable {
+    param(
+        [AllowEmptyCollection()][AllowEmptyString()][System.Collections.Generic.List[string]]$Lines,
+        [AllowEmptyString()][string]$Section,
+        [string]$Key,
+        [AllowEmptyString()][string]$Value,
+        [switch]$Remove
+    )
+    if ($Section -eq '') { return $null }
+    $name = [regex]::Escape($Section)
+    $sectionPattern = '^(\s*(?:' + $name + '|"' + $name + '"|''' + $name + ''')\s*=\s*)\{(.*)\}(\s*(?:#.*)?)$'
+    $name = [regex]::Escape($Key)
+    $keyPattern = '^\s*(?:' + $name + '|"' + $name + '"|''' + $name + ''')\s*='
+    $active = Get-ActiveLines -Lines $Lines
+    $bounds = Find-TomlSectionBounds -Lines $Lines -Section ''
+    for ($i = 0; $i -lt $bounds.End; $i++) {
+        if (-not $active[$i] -or $Lines[$i] -cnotmatch $sectionPattern) { continue }
+        $prefix = $Matches[1]; $inner = $Matches[2]; $suffix = $Matches[3]
+        $entries = [System.Collections.Generic.List[string]]::new()
+        $start = 0; $quote = $null; $escaped = $false; $depth = 0
+        for ($pos = 0; $pos -lt $inner.Length; $pos++) {
+            $ch = $inner[$pos]
+            if ($null -ne $quote) {
+                if ($escaped) { $escaped = $false }
+                elseif ($quote -eq '"' -and $ch -eq '\') { $escaped = $true }
+                elseif ($ch -eq $quote) { $quote = $null }
+            } elseif ($ch -eq '"' -or $ch -eq "'") { $quote = $ch }
+            elseif ($ch -eq '[' -or $ch -eq '{') { $depth++ }
+            elseif ($ch -eq ']' -or $ch -eq '}') { $depth-- }
+            elseif ($ch -eq ',' -and $depth -eq 0) {
+                $entries.Add($inner.Substring($start, $pos - $start))
+                $start = $pos + 1
+            }
+        }
+        $entries.Add($inner.Substring($start))
+        $found = -1
+        for ($j = 0; $j -lt $entries.Count; $j++) {
+            if ($entries[$j] -cmatch $keyPattern) { $found = $j; break }
+        }
+        if ($found -ge 0) {
+            if ($Remove) { $entries.RemoveAt($found) }
+            else {
+                $old = $entries[$found]
+                $match = [regex]::Match($old, $keyPattern)
+                $oldValue = $old.Substring($match.Length).Trim()
+                $current = Read-Toml -Text ("value = " + $oldValue)
+                $desired = Read-Toml -Text ("value = " + $Value)
+                if ([System.Text.Json.Nodes.JsonNode]::DeepEquals($current['value'], $desired['value'])) { return $false }
+                $leading = $old.Substring(0, $old.Length - $old.TrimStart().Length)
+                $entries[$found] = "$leading$Key = $Value"
+            }
+        } elseif ($Remove) { return $false }
+        elseif ($entries.Count -eq 1 -and $entries[0].Trim() -eq '') { $entries[0] = " $Key = $Value " }
+        else { $entries.Add(" $Key = $Value ") }
+        $Lines[$i] = $prefix + '{' + ($entries -join ',') + '}' + $suffix
+        return $true
+    }
+    return $null
+}
 function Set-TomlKey {
     param(
         [Parameter(Mandatory)][AllowEmptyCollection()][AllowEmptyString()][System.Collections.Generic.List[string]]$Lines,
@@ -132,6 +192,8 @@ function Set-TomlKey {
         [Parameter(Mandatory)][string]$Key,
         [Parameter(Mandatory)][string]$Value
     )
+    $inline = Edit-TomlInlineTable -Lines $Lines -Section $Section -Key $Key -Value $Value
+    if ($null -ne $inline) { return $inline }
     $bounds = Find-TomlSectionBounds -Lines $Lines -Section $Section
     $assignment = "$Key = $Value"
 
@@ -189,6 +251,8 @@ function Remove-TomlKey {
         [Parameter(Mandatory)][AllowEmptyString()][string]$Section,
         [Parameter(Mandatory)][string]$Key
     )
+    $inline = Edit-TomlInlineTable -Lines $Lines -Section $Section -Key $Key -Remove
+    if ($null -ne $inline) { return $inline }
     $bounds = Find-TomlSectionBounds -Lines $Lines -Section $Section
     if (-not $bounds.Exists) { return $false }
     $name = [regex]::Escape($Key)
