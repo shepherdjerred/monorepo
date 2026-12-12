@@ -164,7 +164,7 @@ final class MinecraftStatus
                 $game = self::objectFields($game, ['id', 'kind', 'name', 'phase', 'progress', 'players']);
                 if (!is_string($game['id'] ?? null) || $game['id'] === '' || mb_strlen($game['id'], 'UTF-8') > 64
                     || !is_string($game['name'] ?? null) || $game['name'] === '' || mb_strlen($game['name'], 'UTF-8') > 64
-                    || !in_array($game['kind'] ?? null, ['ARENA', 'RWF'], true)
+                    || !in_array($game['kind'] ?? null, ['ARENA', 'RWF', 'SND'], true)
                     || !in_array($game['phase'] ?? null, ['WAITING', 'STARTING', 'RUNNING'], true)
                     || (array_key_exists('progress', $game) && (!is_string($game['progress']) || mb_strlen($game['progress'], 'UTF-8') > 32))
                     || !self::isNonnegativeInteger($game['players'] ?? null) || $game['players'] < 1

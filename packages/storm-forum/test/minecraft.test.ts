@@ -18,7 +18,7 @@ function queryPacket(
   overrides: Record<string, string> = {},
   games: {
     id: string;
-    kind: "ARENA" | "RWF";
+    kind: "ARENA" | "RWF" | "SND";
     name: string;
     phase: "WAITING" | "STARTING" | "RUNNING";
     progress: string;
@@ -371,6 +371,27 @@ describe("bounded UDP protocols", () => {
       ).games,
     ).toEqual([]);
   });
+  it.each(["RWF", "SND"] as const)(
+    "accepts %s Search and Destroy status from Query and in the cache",
+    (kind) => {
+      const game = {
+        id: "search-1",
+        kind,
+        name: "Search and Destroy",
+        phase: "RUNNING" as const,
+        progress: "In progress",
+        players: ["00000000-0000-0000-0000-000000000001"],
+      };
+      const result = parseQueryReply(
+        queryPacket(["Jerred"], {}, [game]),
+        session,
+      );
+      expect(result.games).toEqual([{ ...game, players: 1 }]);
+      expect(
+        MinecraftStatusSchema.parse({ ...fixture, games: result.games }).games,
+      ).toEqual(result.games);
+    },
+  );
   it("refuses unfiltered, mismatched, duplicate and incomplete Query responses", () => {
     expect(() =>
       parseQueryReply(queryPacket(["Staff"], { plugins: "Paper" }), session),
