@@ -102,9 +102,13 @@ final class ServerGateTest {
     assertThat(result).isInstanceOf(Result.Ok.class);
     var config = ((Result.Ok<StargateConfig, ?>) result).value();
     assertThat(config.serverGates()).hasSize(1);
+    assertThat(config.openFor()).isEqualTo(java.time.Duration.ofSeconds(10));
     var gate = config.serverGates().getFirst();
-    assertThat(gate.origin()).isEqualTo(new Pos(6, 73, 110));
-    assertThat(gate.sign()).isEqualTo(new Pos(9, 75, 111));
+    assertThat(gate.origin()).isEqualTo(new Pos(27, 73, 120));
+    assertThat(gate.across()).isEqualTo(Direction.EAST);
+    assertThat(gate.sign()).isEqualTo(new Pos(24, 75, 119));
+    var frame = new StargateFrame(gate.origin(), gate.across(), StargateFrame.Shape.CIRCLE);
+    assertThat(frame.button(gate.sign())).isEqualTo(new Pos(30, 75, 119));
     assertThat(gate.allowPreservedPortal()).isTrue();
     assertThat(gate.destinations())
         .extracting(ServerGate.Destination::label)

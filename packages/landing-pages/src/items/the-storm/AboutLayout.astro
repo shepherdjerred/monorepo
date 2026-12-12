@@ -8,10 +8,9 @@ import { server } from "./server.ts";
 interface Props {
   title: string;
   description: string;
-  jsonLd?: Record<string, unknown> | undefined;
 }
 
-const { title, description, jsonLd } = Astro.props;
+const { title, description } = Astro.props;
 const card = await getImage({
   src: windmill,
   width: 1200,
@@ -27,7 +26,15 @@ const card = await getImage({
   description={description}
   themeColor="#142d22"
   canonical={server.aboutUrl}
-  jsonLd={jsonLd}
+  jsonLd={{
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    name: title,
+    description,
+    url: server.aboutUrl,
+    inLanguage: "en",
+    significantLink: [server.discord.about, server.guides.firstSession],
+  }}
   image={{
     src: new URL(card.src, Astro.site).href,
     alt: "A Minecraft windmill above a wheat field on a sunny day.",

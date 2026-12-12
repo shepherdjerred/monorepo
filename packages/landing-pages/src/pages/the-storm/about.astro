@@ -3,223 +3,52 @@ import { Picture } from "astro:assets";
 import AboutLayout from "../../items/the-storm/AboutLayout.astro";
 import { server } from "../../items/the-storm/server.ts";
 import windmill from "../../items/the-storm/assets/windmill.jpg";
-
-const formats = ["avif", "webp"];
-const widths = [480, 800, 1200];
-const heroSizes = "(min-width: 1800px) 560px, (min-width: 800px) 44vw, 100vw";
-
-type FaqSegment = string | { code: string };
-
-interface FaqEntry {
-  question: string;
-  segments: readonly FaqSegment[];
-  links: readonly {
-    href: string;
-    label: string;
-    track: string;
-    placement: string;
-  }[];
-}
-
-const faqs: readonly FaqEntry[] = [
-  {
-    question: "What do I need to join?",
-    segments: [
-      `Java ${server.java.versions} or the ${server.bedrock.version} of Bedrock, signed in with your Microsoft account. There’s no whitelist, and you don’t need a forum account. Cracked clients can’t connect.`,
-    ],
-    links: [
-      {
-        href: server.join,
-        label: "How to join",
-        track: "section",
-        placement: "about-faq-versions",
-      },
-      {
-        href: server.consoles,
-        label: "Console setup",
-        track: "console",
-        placement: "about-faq-consoles",
-      },
-    ],
-  },
-  {
-    question: "How close to vanilla is it?",
-    segments: [
-      "You gather, craft, and build as usual, and there’s nothing to install. Redstone and farms work the way they do in vanilla. On top of that we add claims, locks, homes, and graves. Duplication glitches are turned off, and monsters get stronger far from spawn.",
-    ],
-    links: [
-      {
-        href: server.guides.vanilla,
-        label: "What’s different from vanilla",
-        track: "docs",
-        placement: "about-faq-vanilla",
-      },
-    ],
-  },
-  {
-    question: "Do I have to use towns, quests, or the economy?",
-    segments: [
-      "No. A camp is free and holds your claims, and it never has to become a town. Quests, crystals, shops, and the minigames are there if you want them.",
-    ],
-    links: [
-      {
-        href: server.guides.firstSession,
-        label: "Your first session",
-        track: "docs",
-        placement: "about-faq-first-session",
-      },
-      {
-        href: server.guides.games,
-        label: "Search and Destroy",
-        track: "docs",
-        placement: "about-faq-games",
-      },
-    ],
-  },
-  {
-    question: "Is it pay-to-win? Can I donate?",
-    segments: [
-      "No. The Storm accepts no money at all. There’s no store, no donations, and no paid ranks, perks, or cosmetics. Crystals and Storm Shards are earned in-game only.",
-    ],
-    links: [],
-  },
-  {
-    question: "How do claims and locks work?",
-    segments: [
-      "Stand where you want to build and run ",
-      { code: "/camp create" },
-      ", then ",
-      { code: "/claim" },
-      ". That protects the chunk you’re standing in, 16 by 16 blocks, so other players can’t build there, open your containers, or hurt your animals. Chests and doors lock to you when you place them.",
-    ],
-    links: [
-      {
-        href: server.guides.camps,
-        label: "Camps and towns",
-        track: "docs",
-        placement: "about-faq-claims",
-      },
-      {
-        href: server.guides.locks,
-        label: "Locks",
-        track: "docs",
-        placement: "about-faq-locks",
-      },
-    ],
-  },
-  {
-    question: "Do I have to fight other players?",
-    segments: [
-      "No. Survival PvP starts off. To fight outside Spawn, both players must use ",
-      { code: "/pvp on" },
-      ". You can change your setting once a week.",
-    ],
-    links: [
-      {
-        href: server.guides.pvp,
-        label: "PvP and safety",
-        track: "docs",
-        placement: "about-faq-pvp",
-      },
-    ],
-  },
-  {
-    question: "Is keep inventory on?",
-    segments: [
-      "No. When you die, your items usually go into a grave near where you died. Only you can open it for the first two hours, and ",
-      { code: "/graves" },
-      " lists your graves.",
-    ],
-    links: [
-      {
-        href: server.guides.graves,
-        label: "Graves",
-        track: "docs",
-        placement: "about-faq-graves",
-      },
-    ],
-  },
-  {
-    question: "Can people grief or steal?",
-    segments: [
-      "Griefing is against the rules, and staff can roll it back. Nobody else can build on claimed land or open a locked container. An unlocked chest that someone can reach is fair game, so leave the locks on.",
-    ],
-    links: [
-      {
-        href: server.guides.norms,
-        label: "Server norms",
-        track: "docs",
-        placement: "about-faq-griefing",
-      },
-    ],
-  },
-  {
-    question: "Does the world reset?",
-    segments: [
-      "No. Most people build in Frontier, the main survival world. The 2015 and 2016 worlds have been restored as well, and you can explore both.",
-    ],
-    links: [
-      {
-        href: server.guides.worlds,
-        label: "Worlds",
-        track: "docs",
-        placement: "about-faq-worlds",
-      },
-    ],
-  },
-];
-
-const faqJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  mainEntity: faqs.map((entry) => ({
-    "@type": "Question",
-    name: entry.question,
-    acceptedAnswer: {
-      "@type": "Answer",
-      text: entry.segments
-        .map((segment) =>
-          typeof segment === "string" ? segment : segment.code,
-        )
-        .join(""),
-    },
-  })),
-};
 ---
 
 <AboutLayout
-  title="The Storm: a vanilla Minecraft SMP for Java and Bedrock"
-  description="Free Minecraft survival for Java and Bedrock, close to vanilla. Land claims, locked chests, graves, and no world resets. No store, donations, or paid perks."
-  jsonLd={faqJsonLd}
+  title="Join The Storm Minecraft server"
+  description="Minecraft survival for Java and Bedrock, with land claims, locked chests, and worlds we keep. Get the server address, console setup steps, and Discord invite."
 >
   <a class="skip-link" href="#content">
     Skip to content
   </a>
   <main id="content">
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <p class="eyebrow">Minecraft SMP for Java and Bedrock</p>
-        <h1 id="hero-title">The Storm</h1>
+    <div class="hero">
+      <header class="hero-copy">
+        <h1>The Storm</h1>
         <p class="hero-subline">
-          Vanilla survival with land claims and locked chests, on a world we
-          don’t reset.
+          Minecraft survival for Java and Bedrock. Claim a spot for your base in
+          a world you can come back to.
         </p>
-      </div>
+        <div class="hero-actions">
+          <a
+            class="discord-button"
+            href={server.discord.about}
+            data-track="discord"
+            data-surface="join-page"
+            data-placement="about-hero"
+          >
+            Join Discord <span aria-hidden="true">↗</span>
+          </a>
+          <a
+            class="join-link"
+            href={server.join}
+            data-track="section"
+            data-placement="about-hero"
+          >
+            How to join
+          </a>
+        </div>
+      </header>
 
-      <figure class="hero-media">
-        <Picture
-          src={windmill}
-          formats={formats}
-          widths={widths}
-          sizes={heroSizes}
-          alt="The timber windmill at The Storm's spawn above a golden wheat field."
-          loading="eager"
-          fetchpriority="high"
-        />
-      </figure>
-
-      <div class="connect" aria-label="Server address" data-edition="java">
-        <div class="connect-head">
+      <section
+        class="connect"
+        id="join"
+        aria-labelledby="join-title"
+        data-edition="java"
+      >
+        <h2 id="join-title">Connect in Minecraft</h2>
+        <div class="connect-head" data-edition-controls hidden>
           <div
             class="edition-toggle"
             role="group"
@@ -241,138 +70,59 @@ const faqJsonLd = {
             </button>
           </div>
           <button type="button" class="copy" data-copy-address>
-            Copy
+            Copy address
           </button>
         </div>
         <div class="edition" data-edition-panel="java">
-          <span class="label">Java Edition {server.java.versions}</span>
+          <span class="label">Java {server.java.versions}</span>
           <span class="address">{server.java.address}</span>
           <p class="note">
-            On a computer? Go to Multiplayer → Add Server and paste it in. It
-            runs best on {server.java.bestOn}, and older versions can join too.
+            Go to <strong>Multiplayer → Add Server</strong> and paste the
+            address.
           </p>
         </div>
-        <div class="edition" data-edition-panel="bedrock" hidden>
-          <span class="label">Bedrock Edition, {server.bedrock.version}</span>
+        <div class="edition" data-edition-panel="bedrock">
+          <span class="label">Bedrock, {server.bedrock.version}</span>
           <span class="address">{server.bedrock.address}</span>
           <span class="port">
-            Port: <strong>{server.bedrock.port}</strong>
+            Port <strong>{server.bedrock.port}</strong>
           </span>
           <p class="note">
-            On a phone, tablet, or Windows? Go to Play → Servers → Add Server
-            and enter the address and port.
-          </p>
-          <p class="note">
-            On a console?{" "}
-            <a
-              href={server.consoles}
-              data-track="console"
-              data-placement="about-card"
-            >
-              Follow the console guide
-            </a>
-            .
+            Go to <strong>Play → Servers → Add Server</strong> and enter the
+            address and port.
           </p>
         </div>
-      </div>
-
-      <div class="hero-actions">
         <a
-          class="button primary"
-          href={server.join}
-          data-track="section"
-          data-placement="about-hero"
+          class="console-link"
+          href={server.consoles}
+          data-track="console"
+          data-placement="about-card"
         >
-          How to join
+          Console setup
         </a>
-        <a
-          class="button"
-          href={server.discord.about}
-          data-track="discord"
-          data-surface="join-page"
-          data-placement="about-hero"
-        >
-          Discord
-        </a>
-      </div>
-    </section>
+      </section>
 
-    <section class="section facts" id="details" aria-labelledby="details-title">
-      <div class="section-heading">
-        <h2 id="details-title">Server details</h2>
-      </div>
-      <dl class="fact-grid">
-        <div>
-          <dt>Gameplay</dt>
-          <dd>Survival, close to vanilla</dd>
-        </div>
-        <div>
-          <dt>Versions</dt>
-          <dd>
-            Java {server.java.versions}, and the {server.bedrock.version} of
-            Bedrock
-          </dd>
-        </div>
-        <div>
-          <dt>Protection</dt>
-          <dd>Land claims, and chests that lock when you place them</dd>
-        </div>
-        <div>
-          <dt>PvP</dt>
-          <dd>Off in Spawn, optional everywhere else</dd>
-        </div>
-        <div>
-          <dt>Death</dt>
-          <dd>Your items go into a grave</dd>
-        </div>
-        <div>
-          <dt>World</dt>
-          <dd>Never resets</dd>
-        </div>
-        <div>
-          <dt>Joining</dt>
-          <dd>No whitelist, forum account, or mods needed</dd>
-        </div>
-        <div>
-          <dt>Optional</dt>
-          <dd>Towns, quests, shops, skills, and minigames</dd>
-        </div>
-      </dl>
-    </section>
+      <figure class="hero-media">
+        <Picture
+          src={windmill}
+          formats={["avif", "webp"]}
+          widths={[480, 800, 1200]}
+          sizes="(min-width: 1250px) 622px, (min-width: 800px) 52vw, 100vw"
+          alt="A timber windmill beside a path through a wheat field."
+          loading="eager"
+          fetchpriority="high"
+        />
+        <figcaption>The Storm’s spawn, January 2015</figcaption>
+      </figure>
+    </div>
 
-    <section class="section join" id="join" aria-labelledby="join-title">
-      <div class="section-heading">
-        <h2 id="join-title">How to join</h2>
-      </div>
-      <ol class="join-steps">
-        <li>
-          <span class="step-label">Java {server.java.versions}</span>
-          <h3>Add the server</h3>
-          <p>
-            Go to <strong>Multiplayer → Add Server</strong> and enter{" "}
-            <code>{server.java.address}</code>. It runs best on{" "}
-            {server.java.bestOn}, and older versions can join too.
-          </p>
-        </li>
-        <li>
-          <span class="step-label">Bedrock, {server.bedrock.version}</span>
-          <h3>Add the address and port</h3>
-          <p>
-            Go to <strong>Play → Servers → Add Server</strong>, then enter{" "}
-            <code>{server.bedrock.address}</code> as the address and{" "}
-            <code>{server.bedrock.port}</code> as the port.
-          </p>
-        </li>
-      </ol>
+    <div class="section">
       <details class="console-guide" id="consoles">
-        <summary>Playing on Switch, Xbox, or PlayStation?</summary>
+        <summary>Connect on Switch, Xbox, or PlayStation</summary>
         <div class="console-content">
           <p>
-            Consoles only show Mojang’s featured servers, so there’s no Add
-            Server button. You can still join through{" "}
-            <a href={server.bedrockConnect.url}>BedrockConnect</a>, a free
-            server list made by the community. It’s run by its own volunteers,
-            not by The Storm.
+            Use <a href={server.bedrockConnect.url}>BedrockConnect</a> to add
+            The Storm to your console. It’s a free, community-run server list.
           </p>
           <ol class="console-steps">
             <li>
@@ -400,116 +150,68 @@ const faqJsonLd = {
             </li>
             <li>
               <strong>Open a featured server.</strong> In Minecraft, go to
-              Servers and join The Hive or Lifeboat. The BedrockConnect server
-              list opens instead.
+              Servers and join The Hive or Lifeboat to open the BedrockConnect
+              list.
             </li>
             <li>
               <strong>Add The Storm.</strong> Choose Connect to a Server, enter{" "}
               <code>{server.bedrock.address}</code> and port{" "}
-              <code>{server.bedrock.port}</code>, and turn on Add to server list
-              so it’s saved for next time.
+              <code>{server.bedrock.port}</code>, and turn on Add to server
+              list.
             </li>
           </ol>
           <p>
-            To undo this later, set your DNS back to automatic. If the server
-            list doesn’t open, a friend on a phone or PC can join first, and
-            then you can join them from your Friends tab.
+            To undo this later, set your DNS back to automatic. If the list
+            fails to open, a friend on a phone or PC can join first so you can
+            connect through your Friends tab.
           </p>
         </div>
       </details>
-    </section>
 
-    <section
-      class="section faq"
-      id="questions"
-      aria-labelledby="questions-title"
-    >
-      <div class="section-heading">
-        <h2 id="questions-title">Questions</h2>
-      </div>
-      <div class="faq-list">
-        {faqs.map((entry) => (
-          <details>
-            <summary>{entry.question}</summary>
-            <div class="faq-answer">
-              <p>
-                {entry.segments.map((segment) =>
-                  typeof segment === "string" ? (
-                    segment
-                  ) : (
-                    <code>{segment.code}</code>
-                  ),
-                )}
-              </p>
-              {entry.links.map((link, index) => (
-                <>
-                  {index > 0 && " · "}
-                  <a
-                    href={link.href}
-                    data-track={link.track}
-                    data-placement={link.placement}
-                  >
-                    {link.label}
-                  </a>
-                </>
-              ))}
-            </div>
-          </details>
-        ))}
-      </div>
-    </section>
-
-    <section class="section rules" aria-labelledby="rules-title">
-      <div class="section-heading">
-        <h2 id="rules-title">Rules and links</h2>
-      </div>
-      <div class="rules-grid">
-        <article class="rules-card">
-          <h3>The rules in short</h3>
-          <ul class="rules-list">
-            <li>No griefing, hacks, harassment, or bullying.</li>
-            <li>
-              Build on your own land or get permission first. Leave other
-              players’ animals, pets, and villagers alone.
-            </li>
-            <li>
-              Keep chat safe for work. The full rules are in game under{" "}
-              <code>/rules</code>.
-            </li>
-          </ul>
-        </article>
-        <article class="links-card">
-          <h3>Links</h3>
-          <nav class="official-links" aria-label="Official Storm links">
+      <div class="player-info">
+        <section id="details">
+          <h2>Where to start</h2>
+          <p>
+            Most people build in Frontier, our main survival world. Find a spot
+            you like and claim it. Chests and doors lock when you place them.
+          </p>
+          <p>
+            We keep our worlds. You can even explore the ones we played in 2015
+            and 2016.
+          </p>
+        </section>
+        <section id="questions">
+          <h2>Player links</h2>
+          <nav class="official-links" aria-label="The Storm resources">
+            <a
+              href={server.guides.firstSession}
+              data-track="docs"
+              data-placement="about-links"
+            >
+              First session guide
+            </a>
+            <a
+              href={server.guides.norms}
+              data-track="docs"
+              data-placement="about-links"
+            >
+              Server rules
+            </a>
+            <a href={server.map}>Live map</a>
+            <a href={server.stats}>Player stats</a>
+            <a href={server.forum}>Community forum</a>
             <a
               href={server.discord.about}
               data-track="discord"
               data-surface="join-page"
               data-placement="about-links"
             >
-              Discord
-            </a>
-            <a
-              href={server.docs}
-              data-track="docs"
-              data-placement="about-links"
-            >
-              Player docs
-            </a>
-            <a href={server.map}>Live map</a>
-            <a href={server.stats}>Player stats</a>
-            <a href={server.forum}>Community forum</a>
-            <a
-              href={server.guides.norms}
-              data-track="docs"
-              data-placement="about-links"
-            >
-              Full server norms
+              Join Discord
             </a>
           </nav>
-        </article>
+        </section>
       </div>
-    </section>
+    </div>
   </main>
 
   <footer>
@@ -518,7 +220,7 @@ const faqJsonLd = {
     </a>
     <nav aria-label="More from The Storm">
       <a href={server.join} data-track="section" data-placement="about-footer">
-        Join the server
+        How to join
       </a>
       <a
         href={server.discord.about}
@@ -526,7 +228,7 @@ const faqJsonLd = {
         data-surface="join-page"
         data-placement="about-footer"
       >
-        Discord
+        Join Discord
       </a>
     </nav>
   </footer>

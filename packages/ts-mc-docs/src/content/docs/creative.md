@@ -7,7 +7,7 @@ Creative is a separate plot world with its own inventory. Claim a plot to build,
 
 ## Enter creative
 
-Run `/creative`, or choose Creative on the welcome-plaza [World Gate](/progression/stargates/) and walk through the portal. You arrive at the glowstone crossing and switch to creative mode with an empty inventory. Your survival items, experience, and effects stay stored until you leave. `/plot` remains the survival shop-rental command.
+Run `/creative`, or choose Creative on the [World Gate](/progression/stargates/#world-gate) and walk through the portal. You arrive at the glowstone crossing and switch to creative mode with an empty inventory. Your survival items, experience, and effects stay stored until you leave. `/plot` remains the survival shop-rental command.
 
 When you arrive, a Creative title and a chat line tell you how to get back, and a Leave Creative door appears in your last hotbar slot (or the first empty one).
 

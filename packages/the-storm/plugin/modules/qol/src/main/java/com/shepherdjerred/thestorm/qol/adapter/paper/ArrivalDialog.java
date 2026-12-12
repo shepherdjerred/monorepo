@@ -20,11 +20,12 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
 import org.bukkit.entity.Player;
 
-/** The first-arrival picker, also reopened by the newcomer's compass. */
+/** A short first-arrival welcome and the biome picker used by the Travel Compass. */
 final class ArrivalDialog {
   private final ModuleContext context;
   private final String world;
-  private final Dialog dialog;
+  private final Dialog welcome;
+  private final Dialog picker;
 
   ArrivalDialog(ModuleContext context, QolConfig config, RtpFlow flow) {
     this.context = context;
@@ -50,28 +51,57 @@ final class ArrivalDialog {
                   },
                   options)));
     }
-    dialog =
+    picker =
         Dialog.create(factory ->
             factory
                 .empty()
                 .base(
-                    DialogBase.builder(Component.text("Welcome to The Storm!"))
+                    DialogBase.builder(Component.text("Pick a Biome"))
+                        .canCloseWithEscape(true)
+                        .pause(false)
+                        .build())
+                .type(
+                    DialogType.multiAction(buttons)
+                        .columns(2)
+                        .exitAction(ActionButton.builder(Component.text("Close")).build())
+                        .build()));
+    var explore = ActionButton.builder(Component.text("Explore Spawn")).build();
+    var pick =
+        ActionButton.builder(Component.text("Pick a Biome"))
+            .action(
+                DialogAction.customClick(
+                    (view, audience) -> {
+                      if (audience instanceof Player player) player.showDialog(picker);
+                    },
+                    options))
+            .build();
+    welcome =
+        Dialog.create(factory ->
+            factory
+                .empty()
+                .base(
+                    DialogBase.builder(Component.text("Welcome to The Storm"))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .body(
                             List.of(
                                 DialogBody.plainMessage(
-                                    Component.text("Choose a biome, or explore spawn."))))
+                                    Component.text(
+                                        "Your Travel Compass opens the biome picker later."))))
                         .build())
-                .type(
-                    DialogType.multiAction(buttons)
-                        .columns(2)
-                        .exitAction(ActionButton.builder(Component.text("Explore Spawn")).build())
-                        .build()));
+                .type(DialogType.multiAction(List.of(explore, pick)).columns(2).build()));
+  }
+
+  void showWelcome(Player player) {
+    show(player, welcome);
   }
 
   void show(Player player) {
-    player.showDialog(dialog);
+    show(player, picker);
+  }
+
+  private void show(Player player, Dialog shown) {
+    player.showDialog(shown);
     context
         .analytics()
         .game(
