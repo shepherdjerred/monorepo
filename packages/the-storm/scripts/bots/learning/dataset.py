@@ -14,7 +14,7 @@ import math
 import random
 import re
 import struct
-from collections import Counter
+from collections import Counter, defaultdict, deque
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TextIO, TypedDict
@@ -52,6 +52,27 @@ class CombatSequence(TypedDict):
     won: bool
     reason: str
     samples: list[Sample]
+
+
+class MovementAction(TypedDict):
+    move: int
+    jump: int
+    sneak: int
+    sprint: int
+
+
+class MovementSample(TypedDict):
+    tick: int
+    observation_tick: int
+    observation: tuple[float, ...]
+    action: MovementAction
+
+
+class MovementSequence(TypedDict):
+    match: str
+    actor: str
+    kit: str
+    samples: list[MovementSample]
 
 
 def features(path: Path = CONTRACT) -> tuple[str, ...]:
@@ -120,6 +141,9 @@ class Recording:
     winner: str = "-"
     reason: str = ""
     end_tick: int = -1
+    capabilities: set[str] = field(default_factory=set)
+    server_input: dict[tuple[str, int], bool] = field(default_factory=dict)
+    server_actions: Counter[str] = field(default_factory=Counter)
 
 
 # Version 4 adds structured occurrence rows (ballot, kills, chat, world changes,
@@ -210,12 +234,31 @@ def read(stream: TextIO) -> Recording:
                 if version != "4":
                     raise ValueError(f"occurrence row {tag} requires schema 4")
                 occurrence(row)
+            elif tag == "E" and row[2:3] == ["capabilities"]:
+                if len(row) != 5 or row[1:4] != ["0", "capabilities", "match"]:
+                    raise ValueError("invalid recording capabilities")
+                record.capabilities.update(row[4].split(","))
+            elif tag == "E" and row[2:3] == ["server-input"]:
+                if (len(row) != 5 or row[3] not in record.roster or record.roster[row[3]][2]
+                        or row[4] not in ("present", "absent")):
+                    raise ValueError("invalid server input status")
+                key = (row[3], int(row[1]))
+                if key[1] < 0 or key in record.server_input:
+                    raise ValueError("duplicate or negative server input status tick")
+                record.server_input[key] = row[4] == "present"
+            elif tag == "E" and len(row) == 5 and row[2] in ("player-swing", "player-interact"):
+                if row[3] not in record.roster or record.roster[row[3]][2] or int(row[1]) < 0:
+                    raise ValueError("invalid server player action")
+                record.server_actions[row[2]] += 1
             elif tag not in ("E", "I"):
                 raise ValueError(f"unknown row {tag}")
         except (ValueError, IndexError) as error:
             raise ValueError(f"line {number}: {error}") from error
     if record is None or not ended or not record.roster:
         raise ValueError("incomplete recording")
+    if record.server_input and ("server-input-v1" not in record.capabilities
+                                or any(tick > record.end_tick for _, tick in record.server_input)):
+        raise ValueError("server input status outside its declared recording")
     for key in (*record.observations, *record.frames):
         if key[0] not in record.roster:
             raise ValueError("sample refers to an unknown actor")
@@ -340,6 +383,138 @@ def action_counts(chunks: list[CombatSequence]) -> dict[str, dict[str, int]]:
     return counts
 
 
+def movement_sequences(
+    record: Recording, *, verified: bool,
+) -> tuple[list[MovementSequence], Counter[str]]:
+    counts: Counter[str] = Counter()
+    if not verified:
+        counts["unverified_recording"] = len(record.inputs)
+        return [], counts
+    if "server-input-v1" not in record.capabilities:
+        counts["unknown_movement_source"] = len(record.inputs)
+        return [], counts
+    if record.reason == "STOPPED" or any(control.source == "AUTOMATED" for control in record.inputs):
+        counts["stopped_or_automated"] = len(record.inputs)
+        return [], counts
+
+    chunks: list[MovementSequence] = []
+    pending: dict[str, list[MovementSample]] = {}
+    observed: dict[str, bool] = {}
+    changes: dict[str, deque[tuple[int, bool]]] = defaultdict(deque)
+    for (actor, tick), status in sorted(record.server_input.items()):
+        changes[actor].append((tick, status))
+    hp = features().index("HP")
+
+    def finish(actor: str) -> None:
+        samples = pending.pop(actor, [])
+        if len(samples) >= 2:
+            chunks.append({"match": record.match, "actor": actor,
+                           "kit": record.roster[actor][1], "samples": samples})
+            counts["accepted"] += len(samples)
+        else:
+            counts["isolated"] += len(samples)
+
+    for control in record.inputs:
+        actor = control.actor
+        current = (actor, control.tick)
+        while changes[actor] and changes[actor][0][0] <= control.tick:
+            _, observed[actor] = changes[actor].popleft()
+        previous = (actor, control.tick - 1)
+        observation = record.observations.get(previous)
+        frame = record.frames.get(previous)
+        if control.source != "MISSING" or not observed.get(actor, False):
+            counts["no_server_movement_label"] += 1
+        elif observation is None or frame is None or current not in record.frames:
+            counts["observation_gap"] += 1
+        elif observation[hp] <= 0 or record.frames[current][1] <= 0:
+            counts["outside_live_play"] += 1
+        else:
+            samples = pending.get(actor)
+            if samples and samples[-1]["tick"] + 1 != control.tick:
+                finish(actor)
+            labels = action(control, frame[0])
+            pending.setdefault(actor, []).append({
+                "tick": control.tick, "observation_tick": previous[1], "observation": observation,
+                "action": {"move": labels["move"], "jump": labels["jump"],
+                           "sneak": labels["sneak"], "sprint": labels["sprint"]},
+            })
+            continue
+        finish(actor)
+    for actor in list(pending):
+        finish(actor)
+    return chunks, counts
+
+
+def movement_dataset(paths: list[Path], args: argparse.Namespace) -> None:
+    verified = {} if args.verified_manifest is None else json.loads(
+        args.verified_manifest.read_text(encoding="utf-8"))
+    if not isinstance(verified, dict) or any(
+        not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None
+        for digest in verified.values()
+    ):
+        raise ValueError("verified manifest must map match IDs to reviewed recording SHA-256 values")
+    chunks: list[MovementSequence] = []
+    counts: Counter[str] = Counter()
+    coverage: Counter[str] = Counter()
+    sources: dict[str, str] = {}
+    maps: dict[str, dict[str, str]] = {}
+    for path in paths:
+        with gzip.open(path, "rt", encoding="utf-8") as stream:
+            record = read(stream)
+        if record.match in sources:
+            raise ValueError("duplicate match recording")
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        approved = verified.get(record.match)
+        if approved is not None and approved != digest:
+            raise ValueError(f"verified recording checksum mismatch for {record.match}")
+        sources[record.match] = digest
+        maps[record.match] = {"id": record.map_id, "sha256": record.map_sha256}
+        humans = {actor for actor, (_, _, bot) in record.roster.items() if not bot}
+        coverage["human_roster_entries"] += len(humans)
+        coverage["humans_with_inputs"] += len({control.actor for control in record.inputs})
+        coverage["humans_with_observations"] += len(
+            humans.intersection(actor for actor, _ in record.observations)
+        )
+        coverage["humans_with_server_movement"] += len({
+            actor for (actor, _), present in record.server_input.items() if present
+        })
+        coverage.update(f"inputs_{control.source.lower()}" for control in record.inputs)
+        coverage.update(record.server_actions)
+        sequences, rejected = movement_sequences(record, verified=approved == digest)
+        chunks.extend(sequences)
+        counts.update(rejected)
+    usable = sorted({chunk["match"] for chunk in chunks})
+    report = {"matches": len(sources), "usable_matches": len(usable),
+              "segments": len(chunks), "counts": dict(counts),
+              "usable_seconds": counts["accepted"] / 20, "coverage": dict(coverage)}
+    if args.mode == "export":
+        if args.output is None or args.verified_manifest is None:
+            raise ValueError("server-movement export requires --output and --verified-manifest")
+        if not any(sample["action"]["move"] != 4 for chunk in chunks for sample in chunk["samples"]):
+            raise ValueError("server-movement export requires non-idle movement")
+        split = split_matches(usable, args.seed)
+        args.output.mkdir(parents=True, exist_ok=False)
+        files: dict[str, str] = {}
+        for name in ("train", "validation", "test"):
+            path = args.output / f"{name}.jsonl"
+            with path.open("w", encoding="utf-8") as stream:
+                for chunk in chunks:
+                    if split[chunk["match"]] == name:
+                        stream.write(json.dumps(chunk, allow_nan=False) + "\n")
+            files[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+        manifest = {"schema": 1, "provenance": "server-movement-v1", "contract": CONTRACT_ID,
+                    "contract_sha256": hashlib.sha256(CONTRACT.read_bytes()).hexdigest(),
+                    "features": features(), "tick_hz": 20, "observation_lag_ticks": 1,
+                    "action": {"move": 9, "jump": 2, "sneak": 2, "sprint": 2},
+                    "masked_actions": ["attack", "use"], "seed": args.seed, "split": split,
+                    "sources_sha256": {match: sources[match] for match in usable},
+                    "maps": {match: maps[match] for match in usable}, "files_sha256": files,
+                    "report": report}
+        (args.output / "manifest.json").write_text(
+            json.dumps(manifest, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    print(json.dumps(report, indent=2, allow_nan=False))
+
+
 def split_matches(matches: list[str], seed: int) -> dict[str, str]:
     if len(matches) < 10 or len(set(matches)) != len(matches):
         raise ValueError("export requires at least 10 distinct usable matches")
@@ -358,6 +533,8 @@ def main() -> None:
     parser.add_argument("--output", type=Path)
     parser.add_argument("--combatants", type=int, default=2)
     parser.add_argument("--seed", type=int, default=17)
+    parser.add_argument("--source", choices=("exact-control", "server-movement"), default="exact-control")
+    parser.add_argument("--verified-manifest", type=Path)
     args = parser.parse_args()
     if args.combatants < 2:
         parser.error("--combatants must be at least 2")
@@ -365,6 +542,11 @@ def main() -> None:
         item.rglob("*.rwfrec.gz") if item.is_dir() else [item])})
     if not paths:
         parser.error("no recordings found")
+    if args.source == "server-movement":
+        movement_dataset(paths, args)
+        return
+    if args.verified_manifest is not None:
+        parser.error("--verified-manifest is for server-movement recordings")
     all_chunks: list[CombatSequence] = []
     totals: Counter[str] = Counter()
     matches: set[str] = set()
