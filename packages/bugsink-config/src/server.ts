@@ -1,10 +1,100 @@
 import {
+  captureException,
+  flush,
+  init,
   bunHttpServerIntegration,
   bunServerIntegration,
   httpIntegration,
 } from "@sentry/bun";
 import type { DataCollection, Integration } from "@sentry/core";
+import type { ErrorEvent } from "@sentry/core";
 import { bugsinkDataCollection } from "./index.ts";
+
+let reportingDsn: string | undefined;
+
+/** Initialize before importing application code so startup errors are captured. */
+export function initServerErrorReporting(
+  env: Readonly<Record<string, string | undefined>> = Bun.env,
+): void {
+  const dsn = env["BUGSINK_DSN"];
+  if (dsn === undefined || dsn === "") return;
+  if (reportingDsn !== undefined) {
+    if (reportingDsn !== dsn)
+      throw new Error(
+        "Server reporter already initialized with a different DSN",
+      );
+    return;
+  }
+  init({
+    ...bugsinkServerOptions({
+      dsn,
+      environment: env["ENVIRONMENT"] ?? "production",
+      release: env["VERSION"],
+    }),
+    defaultIntegrations: false,
+    enableOpenTelemetrySetup: false,
+    beforeSend: (event) => sanitizeServerError(event),
+  });
+  reportingDsn = dsn;
+}
+
+export function sanitizeServerError(
+  event: ErrorEvent,
+  replacement = "Error details redacted",
+): ErrorEvent {
+  delete event.request;
+  delete event.user;
+  delete event.breadcrumbs;
+  delete event.extra;
+  delete event.tags;
+  delete event.contexts;
+  delete event.message;
+  delete event.transaction;
+  delete event.server_name;
+  delete event.logentry;
+  for (const exception of event.exception?.values ?? []) {
+    exception.value = replacement;
+    for (const frame of exception.stacktrace?.frames ?? []) delete frame.vars;
+  }
+  return event;
+}
+
+/** Shared private error policy for services retaining their SDK integrations. */
+export function privateServerErrorOptions(
+  environment: string,
+  replacement: string,
+) {
+  return {
+    ...bugsinkServerOptions({
+      dsn: Bun.env["BUGSINK_DSN"],
+      environment,
+      release: Bun.env["VERSION"],
+    }),
+    enableOpenTelemetrySetup: false as const,
+    beforeSend: (event: ErrorEvent) => sanitizeServerError(event, replacement),
+  };
+}
+
+export function reportServerError(error: unknown): void {
+  if (reportingDsn !== undefined) captureException(error);
+}
+
+export async function flushServerErrors(): Promise<void> {
+  if (reportingDsn !== undefined) await flush(2000);
+}
+
+export async function runWithServerErrors(
+  operation: () => Promise<void>,
+): Promise<void> {
+  initServerErrorReporting();
+  try {
+    await operation();
+  } catch (error) {
+    reportServerError(error);
+    await flushServerErrors();
+    throw error;
+  }
+}
 
 /**
  * Fail when any `SENTRY_*` variable is set. The Node SDK falls back to these
