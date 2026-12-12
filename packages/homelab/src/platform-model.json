@@ -454,6 +454,11 @@
       "exposure": "ingress"
     },
     {
+      "host": "tests",
+      "namespace": "test-engine",
+      "exposure": "ingress"
+    },
+    {
       "host": "agents",
       "namespace": "agents",
       "exposure": "ingress"

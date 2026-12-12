@@ -31,7 +31,8 @@
     "storm-stats": "storm-stats/prod",
     "mail": "outbound-mail/prod",
     "charts": "charts/prod",
-    "ci-cache": "ci-cache/prod"
+    "ci-cache": "ci-cache/prod",
+    "test-engine": "test-engine/prod"
   },
   "platformDeliveryDelegated": true,
   "services": [
@@ -938,14 +939,20 @@
     },
     {
       "id": "test-engine",
-      "rootReleaseExclusions": { "test-engine": "inactive" },
       "images": ["test-engine"],
-      "charts": ["test-engine"],
+      "charts": [],
       "title": "Test Engine",
       "kind": "product",
       "package": "test-engine",
       "namespaces": ["test-engine"],
-      "argoApps": []
+      "argoApps": ["test-engine"],
+      "deploy": [
+        {
+          "name": "default",
+          "versionKey": "shepherdjerred/test-engine",
+          "argoApp": "test-engine"
+        }
+      ]
     },
     {
       "id": "agents",

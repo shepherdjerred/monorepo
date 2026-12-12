@@ -1,0 +1,10 @@
+{
+  "id": "test-engine/prod",
+  "serviceId": "test-engine",
+  "name": "prod",
+  "application": "test-engine",
+  "pipelineRevisionId": "test-engine/prod/1",
+  "configurationRevision": "test-engine/prod/1",
+  "configuration": {},
+  "automatic": true
+}

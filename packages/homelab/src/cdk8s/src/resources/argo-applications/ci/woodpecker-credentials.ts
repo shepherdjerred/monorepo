@@ -93,6 +93,10 @@ const CI_CREDENTIAL_ITEMS = [
     secretName: "ci-chartmuseum-basic-auth",
     itemId: "wwoism5fsvmbisv4ef47yxqy2i",
   },
+  {
+    secretName: "ci-test-engine-credentials",
+    itemId: "dgsajhkxf7r3u5qwqjup3plo7m",
+  },
 ] as const;
 
 /**
@@ -110,6 +114,14 @@ export const CI_NPM_CREDENTIALS_ITEM = ciCredentialItem("ci-npm-credentials");
  */
 export const CI_GRADLE_BUILD_CACHE_ITEM = ciCredentialItem(
   "ci-gradle-build-cache-credentials",
+);
+
+/**
+ * First-party `test-engine` reads `TEST_ENGINE_INGEST_TOKEN` from the same
+ * item Woodpecker CI step grants read, so rotation updates both sides together.
+ */
+export const CI_TEST_ENGINE_INGEST_ITEM = ciCredentialItem(
+  "ci-test-engine-credentials",
 );
 
 function ciCredentialItem(
