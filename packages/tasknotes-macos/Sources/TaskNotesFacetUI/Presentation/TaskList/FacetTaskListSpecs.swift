@@ -32,7 +32,10 @@ extension FacetTaskListView {
         FacetGroupedListSpec(
             heading: "Upcoming",
             subtitle: "",
-            groups: store.upcomingGroups(from: store.openListPresentationTasks),
+            groups: store.upcomingGroups(
+                from: store.openListPresentationTasks,
+                windowModel: windowModel
+            ),
             showProjectBadge: true,
             showWeekStrip: true,
             projectIdForSections: nil,
@@ -41,12 +44,14 @@ extension FacetTaskListView {
         )
     }
 
-    var completedSpec: FacetFlatListSpec {
-        FacetFlatListSpec(
+    var completedGroupsSpec: FacetGroupedListSpec {
+        FacetGroupedListSpec(
             heading: "Completed",
             subtitle: "Finished tasks",
-            tasks: store.completedTasks(from: store.completedListPresentationTasks),
+            groups: store.completedTaskGroups(from: store.completedListPresentationTasks),
             showProjectBadge: true,
+            showWeekStrip: false,
+            projectIdForSections: nil,
             allowInlineCompose: false,
             emptyTitle: "No completed tasks yet",
             emptyMessage: "Check off a task to see your progress here."
@@ -57,7 +62,7 @@ extension FacetTaskListView {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.largeTitle.bold())
+                    .font(.title2.bold())
                     .accessibilityIdentifier(AccessibilityIdentifier.TaskList.heading)
                 Text(subtitle)
                     .font(.caption)

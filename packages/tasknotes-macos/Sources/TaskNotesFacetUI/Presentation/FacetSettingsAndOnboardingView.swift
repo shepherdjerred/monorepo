@@ -80,13 +80,23 @@ public struct FacetSettingsAndOnboardingView: View {
                         set: { store.feedback.setSoundsEnabled($0) }
                     )
                 )
-                Toggle(
-                    "Haptic feedback",
-                    isOn: Binding(
-                        get: { store.feedback.hapticsEnabled },
-                        set: { store.feedback.setHapticsEnabled($0) }
+                #if os(iOS)
+                    Toggle(
+                        "Haptic feedback",
+                        isOn: Binding(
+                            get: { store.feedback.hapticsEnabled },
+                            set: { store.feedback.setHapticsEnabled($0) }
+                        )
                     )
-                )
+                #else
+                    Toggle(
+                        "Force Touch trackpad haptics",
+                        isOn: Binding(
+                            get: { store.feedback.hapticsEnabled },
+                            set: { store.feedback.setHapticsEnabled($0) }
+                        )
+                    )
+                #endif
                 if let prefError = store.feedback.preferenceError {
                     Label(prefError, systemImage: "exclamationmark.triangle")
                         .font(.caption)
@@ -94,9 +104,13 @@ public struct FacetSettingsAndOnboardingView: View {
                 }
             }
 
-            #if os(iOS)
-                SwiftUI.Section("Appearance") {
-                    FacetAppearanceSettings()
+            SwiftUI.Section("Appearance") {
+                FacetAppearanceSettings()
+            }
+
+            #if os(macOS)
+                SwiftUI.Section("Startup") {
+                    FacetLaunchAtLoginToggle()
                 }
             #endif
         }
@@ -122,6 +136,7 @@ public struct FacetSettingsAndOnboardingView: View {
             )
         }
         .accessibilityIdentifier(AccessibilityIdentifier.settings)
+        .tint(FacetNativeStyle.brand)
     }
 
     private func submitConnection(discardUnsyncedChanges: Bool) {

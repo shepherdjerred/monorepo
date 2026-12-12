@@ -216,7 +216,7 @@ h2 {
   min-inline-size: 0;
   block-size: 100vh;
   block-size: 100dvh;
-  border-inline-end: 1px solid var(--color-separator);
+  border-inline-end: 0;
   background: var(--color-surface);
 }
 
@@ -389,10 +389,9 @@ h2 {
 }
 
 .nav-button[aria-current="page"] {
-  border-inline-start: 3px solid var(--color-brand);
   background: var(--accent-surface);
   color: var(--color-brand);
-  font-weight: 700;
+  font-weight: 650;
 }
 
 .nav-icon {
@@ -641,9 +640,9 @@ h2 {
 
 .task-row-content {
   display: grid;
-  grid-template-columns: var(--hit-target) minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
-  gap: var(--space-xxs);
+  gap: var(--space-xs);
   min-inline-size: 0;
   min-block-size: 0;
 }
@@ -761,8 +760,8 @@ h2 {
   gap: 0.1875rem;
   inline-size: 100%;
   min-inline-size: 0;
-  min-block-size: 2.875rem;
-  padding: 0.6875rem 2rem 0.75rem 0;
+  min-block-size: 2.625rem;
+  padding: 0.625rem 0 0.6875rem 0;
   border: 0;
   background: none;
   color: var(--color-text);
@@ -1488,12 +1487,9 @@ input.title-field {
 }
 
 @media (min-width: 48rem) and (max-width: 71.99rem) {
-  .has-inspector .list-panel {
-    display: none;
-  }
-  .detail-back {
-    display: inline-flex;
-    margin: var(--space-lg) var(--space-xl) 0;
+  .detail-alert {
+    display: block;
+    margin: var(--space-sm) var(--space-lg) 0;
   }
 }
 
@@ -1506,16 +1502,7 @@ input.title-field {
 
 @media (min-width: 72rem) {
   .has-inspector .workspace {
-    grid-template-columns: minmax(0, 1fr) clamp(22rem, 32vw, 33rem);
-  }
-  .has-inspector .list-column {
-    padding-inline: clamp(1.125rem, 3vw, 2.75rem);
-  }
-  .task-detail {
-    position: sticky;
-    inset-block-start: 0;
-    block-size: 100dvh;
-    overflow-y: auto;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1528,7 +1515,6 @@ input.title-field {
     display: block;
   }
   .sidebar,
-  .has-inspector .list-panel,
   .has-inspector .tabbar,
   .has-inspector .capture {
     display: none;
@@ -1539,7 +1525,7 @@ input.title-field {
   .list-column {
     padding: max(0.75rem, env(safe-area-inset-top, 0px))
       max(1rem, env(safe-area-inset-right, 0px))
-      calc(8rem + env(safe-area-inset-bottom, 0px))
+      calc(9.5rem + env(safe-area-inset-bottom, 0px))
       max(1rem, env(safe-area-inset-left, 0px));
   }
   .workspace-tools {
@@ -1597,7 +1583,7 @@ input.title-field {
     display: grid;
     position: fixed;
     inset: auto max(1rem, env(safe-area-inset-right, 0px))
-      calc(4.375rem + env(safe-area-inset-bottom, 0px)) auto;
+      calc(4.75rem + env(safe-area-inset-bottom, 0px)) auto;
     z-index: 2;
     inline-size: 3.5rem;
     block-size: 3.5rem;

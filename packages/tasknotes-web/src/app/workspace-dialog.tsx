@@ -21,6 +21,11 @@ export function WorkspaceDialog(props: {
       ref={ref}
       className={props.className}
       aria-labelledby={titleId}
+      onClick={(event) => {
+        if (event.target === ref.current) {
+          props.onDismiss();
+        }
+      }}
       onCancel={(event) => {
         event.preventDefault();
         props.onDismiss();
@@ -49,15 +54,17 @@ export function DecisionDialog(props: {
       className="decision-dialog"
       onDismiss={props.onDismiss}
     >
-      <h2>{props.title}</h2>
-      <p>{props.detail}</p>
-      <div className="actions">
-        <button type="button" className="secondary" onClick={props.onDismiss}>
-          Cancel
-        </button>
-        <button type="button" className="danger" onClick={props.onDecision}>
-          {props.action}
-        </button>
+      <div className="confirmation">
+        <h2>{props.title}</h2>
+        <p>{props.detail}</p>
+        <div className="actions">
+          <button type="button" className="secondary" onClick={props.onDismiss}>
+            Cancel
+          </button>
+          <button type="button" className="danger" onClick={props.onDecision}>
+            {props.action}
+          </button>
+        </div>
       </div>
     </WorkspaceDialog>
   );

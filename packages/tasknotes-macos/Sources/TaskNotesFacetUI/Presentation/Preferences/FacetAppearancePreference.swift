@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import SwiftUI
+public import SwiftUI
 
 internal enum FacetAppearanceChoice: String, CaseIterable {
     case system, light, dark
@@ -58,11 +58,17 @@ internal struct FacetAppearanceScope: ViewModifier {
     private let preference = FacetAppearancePreference.shared
 
     func body(content: Content) -> some View {
-        #if os(iOS)
-            content.preferredColorScheme(preference.choice?.colorScheme)
-        #else
+        if let scheme = preference.choice?.colorScheme {
+            content.preferredColorScheme(scheme)
+        } else {
             content
-        #endif
+        }
+    }
+}
+
+extension View {
+    public func facetAppearanceScope() -> some View {
+        modifier(FacetAppearanceScope())
     }
 }
 

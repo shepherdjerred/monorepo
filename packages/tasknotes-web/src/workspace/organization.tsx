@@ -1,17 +1,21 @@
 import type { Project, SyncCommand } from "@shepherdjerred/facet-protocol";
 import { useState } from "react";
-import type { CivilDay } from "./civil-day.ts";
-import { EntityEditor, type Entity } from "./organization-editor.tsx";
+import { DecisionDialog, WorkspaceDialog } from "#app/workspace-dialog.tsx";
 import type { WorkspaceData } from "#sync/sync.ts";
-import { BatchMove, ProjectTaskOrdering } from "./project-bulk-move.tsx";
+import { Icon } from "#ui/icons.tsx";
+import { Popover } from "#ui/popover.tsx";
+import type { CivilDay } from "./civil-day.ts";
+import {
+  DisplayProjectSection,
+  ManageProjectDialog,
+} from "./helpers/display-sections.tsx";
+import { EntityEditor, type Entity } from "./organization-editor.tsx";
 import type { CommandHandler } from "./workspace-commands.ts";
 import {
   activeFilters,
   activeLabels,
   activeProjects,
   defaultProjectPreferences,
-  projectDepth,
-  sectionsIn,
   type Destination,
   type ProjectPreferences,
 } from "./workspace.ts";
@@ -23,79 +27,11 @@ type OrganizationProps = {
   onCommand: CommandHandler;
   preferences?: ProjectPreferences;
   onPreferences?: (preferences: ProjectPreferences) => void;
+  onOpenGlobalBoard?: () => void;
   today: CivilDay;
   timeZone: string;
   canWrite?: boolean;
 };
-
-type DisplayProps = {
-  preferences: ProjectPreferences;
-  onPreferences: (preferences: ProjectPreferences) => void;
-};
-
-function ProjectLayout({ preferences, onPreferences }: DisplayProps) {
-  return (
-    <label className="feature-layout">
-      Layout
-      <select
-        value={preferences.layout}
-        onChange={(event) => {
-          onPreferences({
-            ...preferences,
-            layout: event.target.value === "board" ? "board" : "list",
-          });
-        }}
-      >
-        <option value="list">List</option>
-        <option value="board">Board</option>
-      </select>
-    </label>
-  );
-}
-
-function ProjectDisplay({
-  preferences,
-  onPreferences,
-}: {
-  preferences: ProjectPreferences;
-  onPreferences: (preferences: ProjectPreferences) => void;
-}) {
-  return (
-    <div className="feature-fields" aria-label="Project display">
-      <label>
-        Group by
-        <select
-          value={preferences.grouping}
-          onChange={(event) => {
-            onPreferences({
-              ...preferences,
-              grouping:
-                event.target.value === "priority" ? "priority" : "section",
-            });
-          }}
-        >
-          <option value="section">Section</option>
-          <option value="priority">Priority</option>
-        </select>
-      </label>
-      <label>
-        Sort by
-        <select
-          value={preferences.sort}
-          onChange={(event) => {
-            const sort = event.target.value;
-            if (sort === "manual" || sort === "title" || sort === "priority")
-              onPreferences({ ...preferences, sort });
-          }}
-        >
-          <option value="manual">Manual order</option>
-          <option value="title">Title</option>
-          <option value="priority">Priority</option>
-        </select>
-      </label>
-    </div>
-  );
-}
 
 function currentEntity(
   data: WorkspaceData,
@@ -140,297 +76,236 @@ function deleteCommand(entity: Entity): SyncCommand | undefined {
   }
 }
 
-function ProjectSections({
-  data,
-  project,
-  onCommand,
-  onEdit,
-  onRemove,
-  canReorder,
-}: {
-  data: WorkspaceData;
-  project: Project;
-  onCommand: CommandHandler;
+function DisplayEntityMenu(props: {
+  current: Entity;
+  project: Project | undefined;
   onEdit: (entity: Entity) => void;
   onRemove: (entity: Entity) => void;
-  canReorder: boolean;
+  onArchive: (project: Project) => void;
+  onManageTools: () => void;
 }) {
-  const sections = sectionsIn(data, project.id);
+  const { current, project } = props;
   return (
-    <>
-      <div className="feature-management">
+    <section className="display-section">
+      <p className="display-section-title">
+        {project === undefined ? current.kind : "Project"}
+      </p>
+      <div className="display-action-list">
         <button
           type="button"
-          className="secondary"
+          className="row-menu-item"
           onClick={() => {
-            onEdit({ kind: "section", projectId: project.id });
+            props.onEdit(current);
           }}
         >
-          New section
+          <Icon name="edit" />
+          <span>Edit {current.kind}</span>
         </button>
-        {sections.map((section) => (
-          <div key={section.id} className="feature-chips">
-            <strong>{section.name}</strong>
+        {project === undefined ? null : (
+          <>
             <button
-              className="text-button"
               type="button"
+              className="row-menu-item"
               onClick={() => {
-                onEdit({
-                  kind: "section",
-                  projectId: project.id,
-                  value: section,
-                });
+                props.onEdit({ kind: "section", projectId: project.id });
               }}
             >
-              Rename
+              <Icon name="plus" />
+              <span>New section</span>
             </button>
             <button
-              className="text-button"
               type="button"
+              className="row-menu-item"
+              onClick={props.onManageTools}
+            >
+              <Icon name="sliders" />
+              <span>Manage sections & bulk move</span>
+            </button>
+            <button
+              type="button"
+              className="row-menu-item"
               onClick={() => {
-                onRemove({
-                  kind: "section",
-                  projectId: project.id,
-                  value: section,
-                });
+                props.onArchive(project);
               }}
             >
-              Delete section
+              <Icon name="folder" />
+              <span>Archive project</span>
             </button>
-          </div>
-        ))}
+          </>
+        )}
+        <button
+          type="button"
+          className="row-menu-item is-danger"
+          onClick={() => {
+            props.onRemove(current);
+          }}
+        >
+          <Icon name="trash" />
+          <span>Delete {current.kind}</span>
+        </button>
       </div>
-      <BatchMove
-        key={project.id}
-        data={data}
-        project={project}
-        onCommand={onCommand}
-      />
-      {canReorder ? (
-        <ProjectTaskOrdering
-          data={data}
-          projectId={project.id}
-          onCommand={onCommand}
+    </section>
+  );
+}
+
+function DisplayWorkspaceMenu(props: {
+  archived: readonly Project[];
+  onCreate: (entity: Entity) => void;
+  onRestore: (project: Project) => void;
+}) {
+  return (
+    <>
+      <section className="display-section">
+        <p className="display-section-title">Workspace</p>
+        <div className="display-action-list">
+          <button
+            type="button"
+            className="row-menu-item"
+            onClick={() => {
+              props.onCreate({ kind: "project" });
+            }}
+          >
+            <Icon name="plus" />
+            <span>New project</span>
+          </button>
+          <button
+            type="button"
+            className="row-menu-item"
+            onClick={() => {
+              props.onCreate({ kind: "label" });
+            }}
+          >
+            <Icon name="tag" />
+            <span>New label</span>
+          </button>
+          <button
+            type="button"
+            className="row-menu-item"
+            onClick={() => {
+              props.onCreate({ kind: "filter" });
+            }}
+          >
+            <Icon name="filter" />
+            <span>New filter</span>
+          </button>
+        </div>
+      </section>
+      {props.archived.length === 0 ? null : (
+        <section className="display-section">
+          <p className="display-section-title">Archived projects</p>
+          <ul className="display-archived-list">
+            {props.archived.map((item) => (
+              <li key={item.id}>
+                <span>{item.name}</span>
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => {
+                    props.onRestore(item);
+                  }}
+                >
+                  Restore
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}
+
+function OrganizationDialogs(props: {
+  data: WorkspaceData;
+  today: CivilDay;
+  timeZone: string;
+  project: Project | undefined;
+  canReorder: boolean;
+  edit: Entity | undefined;
+  remove: Entity | undefined;
+  manageToolsOpen: boolean;
+  onCommand: CommandHandler;
+  onEdit: (entity: Entity | undefined) => void;
+  onRemove: (entity: Entity | undefined) => void;
+  onCloseManage: () => void;
+}) {
+  return (
+    <>
+      {props.edit === undefined ? null : (
+        <WorkspaceDialog
+          title={
+            props.edit.value === undefined
+              ? `New ${props.edit.kind}`
+              : `Edit ${props.edit.kind}`
+          }
+          className="entity-dialog"
+          onDismiss={() => {
+            props.onEdit(undefined);
+          }}
+        >
+          <EntityEditor
+            key={`${props.edit.kind}-${props.edit.value?.id ?? "new"}`}
+            entity={props.edit}
+            data={props.data}
+            today={props.today}
+            timeZone={props.timeZone}
+            onCommand={props.onCommand}
+            onClose={() => {
+              props.onEdit(undefined);
+            }}
+          />
+        </WorkspaceDialog>
+      )}
+
+      {props.remove === undefined ? null : (
+        <DecisionDialog
+          title={`Delete ${props.remove.kind}?`}
+          detail={props.remove.value?.name ?? ""}
+          action="Confirm delete"
+          onDismiss={() => {
+            props.onRemove(undefined);
+          }}
+          onDecision={() => {
+            const target = props.remove;
+            const command =
+              target === undefined ? undefined : deleteCommand(target);
+            if (command !== undefined && target !== undefined) {
+              void props.onCommand(command, {
+                notice: `Deleted ${target.kind}`,
+              });
+            }
+            props.onRemove(undefined);
+          }}
+        />
+      )}
+
+      {props.manageToolsOpen && props.project !== undefined ? (
+        <ManageProjectDialog
+          data={props.data}
+          project={props.project}
+          canReorder={props.canReorder}
+          onCommand={props.onCommand}
+          onEdit={props.onEdit}
+          onRemove={props.onRemove}
+          onClose={props.onCloseManage}
         />
       ) : null}
     </>
   );
 }
 
-function ArchivedProjects({
-  projects,
-  onRestore,
-}: {
-  projects: Project[];
-  onRestore: (project: Project) => void;
-}) {
-  const archived = projects.filter(
-    (project) => project.is_archived && !project.is_deleted,
-  );
-  if (archived.length === 0) return null;
-  return (
-    <details className="feature-disclosure">
-      <summary>Archived projects</summary>
-      <ul className="feature-item-list">
-        {archived.map((item) => (
-          <li
-            key={item.id}
-            style={{
-              marginInlineStart: `${projectDepth(projects, item).toString()}rem`,
-            }}
-          >
-            <span>{item.name}</span>{" "}
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => {
-                onRestore(item);
-              }}
-            >
-              Restore
-            </button>
-          </li>
-        ))}
-      </ul>
-    </details>
-  );
-}
-
-function EntityActions({
-  entity,
-  onEdit,
-  onArchive,
-  onRemove,
-}: {
-  entity: Entity;
-  onEdit: () => void;
-  onArchive?: (() => void) | undefined;
-  onRemove: () => void;
-}) {
-  return (
-    <div className="feature-chips">
-      <button type="button" className="secondary" onClick={onEdit}>
-        Edit {entity.kind}
-      </button>
-      {onArchive === undefined ? null : (
-        <button type="button" className="secondary" onClick={onArchive}>
-          Archive project
-        </button>
-      )}
-      <button className="danger" type="button" onClick={onRemove}>
-        Delete {entity.kind}
-      </button>
-    </div>
-  );
-}
-
-function OrganizationEdits(
-  props: Pick<
-    OrganizationProps,
-    "data" | "today" | "timeZone" | "onCommand"
-  > & {
-    current: Entity | undefined;
-    project: Project | undefined;
-    canReorder: boolean;
-  },
-) {
+export function OrganizationTools(props: OrganizationProps) {
+  const [open, setOpen] = useState(false);
   const [edit, setEdit] = useState<Entity>();
   const [remove, setRemove] = useState<Entity>();
-  const [pending, setPending] = useState(false);
-  const { current, project } = props;
+  const [manageToolsOpen, setManageToolsOpen] = useState(false);
 
-  function archive(item: Project, value: boolean) {
-    void props.onCommand(
-      { type: "ProjectUpdate", args: { id: item.id, is_archived: value } },
-      { notice: value ? "Archived project" : "Restored project" },
-    );
-  }
-
-  async function confirmDelete(entity: Entity) {
-    if (pending) return;
-    const command = deleteCommand(entity);
-    if (command === undefined) return;
-    setPending(true);
-    try {
-      if (await props.onCommand(command, { notice: `Deleted ${entity.kind}` }))
-        setRemove(undefined);
-    } finally {
-      setPending(false);
-    }
-  }
-
-  return (
-    <>
-      <div className="feature-chips">
-        <button
-          className="secondary"
-          type="button"
-          onClick={() => {
-            setEdit({ kind: "project" });
-          }}
-        >
-          New project
-        </button>
-        <button
-          className="secondary"
-          type="button"
-          onClick={() => {
-            setEdit({ kind: "label" });
-          }}
-        >
-          New label
-        </button>
-        <button
-          className="secondary"
-          type="button"
-          onClick={() => {
-            setEdit({ kind: "filter" });
-          }}
-        >
-          New filter
-        </button>
-      </div>
-      {current === undefined ? null : (
-        <EntityActions
-          entity={current}
-          onEdit={() => {
-            setEdit(current);
-          }}
-          onArchive={
-            project === undefined
-              ? undefined
-              : () => {
-                  archive(project, true);
-                }
-          }
-          onRemove={() => {
-            setRemove(current);
-          }}
-        />
-      )}
-      {edit === undefined ? null : (
-        <EntityEditor
-          key={`${edit.kind}-${edit.value?.id ?? "new"}`}
-          entity={edit}
-          data={props.data}
-          today={props.today}
-          timeZone={props.timeZone}
-          onCommand={props.onCommand}
-          onClose={() => {
-            setEdit(undefined);
-          }}
-        />
-      )}
-      {remove === undefined ? null : (
-        <div className="feature-card feature-form">
-          <p>Delete {remove.value?.name}?</p>
-          <div className="feature-chips">
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => {
-                setRemove(undefined);
-              }}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="danger"
-              disabled={pending}
-              onClick={() => void confirmDelete(remove)}
-            >
-              Confirm delete
-            </button>
-          </div>
-        </div>
-      )}
-      {project === undefined ? null : (
-        <ProjectSections
-          data={props.data}
-          project={project}
-          onCommand={props.onCommand}
-          onEdit={setEdit}
-          onRemove={setRemove}
-          canReorder={props.canReorder}
-        />
-      )}
-      <ArchivedProjects
-        projects={props.data.projects}
-        onRestore={(item) => {
-          archive(item, false);
-        }}
-      />
-    </>
-  );
-}
-
-export function OrganizationTools(props: OrganizationProps) {
   const current = currentEntity(props.data, props.destination);
   const project = current?.kind === "project" ? current.value : undefined;
   const canWrite = props.canWrite !== false;
-  if (!canWrite && (project === undefined || props.onPreferences === undefined))
-    return null;
+  const isGlobalBoard =
+    props.destination.kind === "section" &&
+    props.destination.section === "board";
 
   const display =
     project === undefined || props.onPreferences === undefined
@@ -439,31 +314,129 @@ export function OrganizationTools(props: OrganizationProps) {
           preferences: props.preferences ?? defaultProjectPreferences,
           onPreferences: props.onPreferences,
         };
+
+  if (!canWrite && display === null && props.onOpenGlobalBoard === undefined)
+    return null;
+
+  const archived = props.data.projects.filter(
+    (item) => item.is_archived && !item.is_deleted,
+  );
+
+  function archive(item: Project, value: boolean): void {
+    void props.onCommand(
+      { type: "ProjectUpdate", args: { id: item.id, is_archived: value } },
+      { notice: value ? "Archived project" : "Restored project" },
+    );
+  }
+
   return (
-    <div className="feature-organizer">
-      {display === null ? null : <ProjectLayout {...display} />}
-      <details className="feature-disclosure feature-management-controls">
-        <summary>
-          {project === undefined ? "Manage workspace" : "Project options"}
-        </summary>
-        <div className="feature-management">
-          {display === null ? null : <ProjectDisplay {...display} />}
+    <div className="display-tools">
+      <Popover
+        open={open}
+        onClose={() => {
+          setOpen(false);
+        }}
+        align="end"
+        className="display-popover"
+        label="Display options"
+        trigger={
+          <button
+            type="button"
+            className="display-trigger"
+            aria-expanded={open}
+            onClick={() => {
+              setOpen((currentOpen) => !currentOpen);
+            }}
+          >
+            <Icon name="sliders" />
+            <span>Display</span>
+          </button>
+        }
+      >
+        <div className="display-panel">
+          {display === null ? null : (
+            <DisplayProjectSection
+              {...display}
+              onLayoutSelect={() => {
+                setOpen(false);
+              }}
+            />
+          )}
+
+          {props.onOpenGlobalBoard !== undefined && !isGlobalBoard ? (
+            <section className="display-section">
+              <p className="display-section-title">View</p>
+              <button
+                type="button"
+                className="row-menu-item"
+                onClick={() => {
+                  setOpen(false);
+                  props.onOpenGlobalBoard?.();
+                }}
+              >
+                <Icon name="board" />
+                <span>Global Priority Board</span>
+              </button>
+            </section>
+          ) : null}
+
           {canWrite ? (
-            <OrganizationEdits
-              data={props.data}
-              today={props.today}
-              timeZone={props.timeZone}
-              onCommand={props.onCommand}
+            <DisplayWorkspaceMenu
+              archived={archived}
+              onCreate={(entity) => {
+                setOpen(false);
+                setEdit(entity);
+              }}
+              onRestore={(item) => {
+                archive(item, false);
+              }}
+            />
+          ) : null}
+
+          {canWrite && current !== undefined ? (
+            <DisplayEntityMenu
               current={current}
               project={project}
-              canReorder={
-                display?.preferences.grouping === "section" &&
-                display.preferences.sort === "manual"
-              }
+              onEdit={(entity) => {
+                setOpen(false);
+                setEdit(entity);
+              }}
+              onRemove={(entity) => {
+                setOpen(false);
+                setRemove(entity);
+              }}
+              onArchive={(item) => {
+                setOpen(false);
+                archive(item, true);
+              }}
+              onManageTools={() => {
+                setOpen(false);
+                setManageToolsOpen(true);
+              }}
             />
           ) : null}
         </div>
-      </details>
+      </Popover>
+
+      <OrganizationDialogs
+        data={props.data}
+        today={props.today}
+        timeZone={props.timeZone}
+        project={project}
+        canReorder={
+          display?.preferences.grouping === "section" &&
+          display.preferences.sort === "manual"
+        }
+        edit={edit}
+        remove={remove}
+        manageToolsOpen={manageToolsOpen}
+        onCommand={props.onCommand}
+        onEdit={setEdit}
+        onRemove={setRemove}
+        onCloseManage={() => {
+          setManageToolsOpen(false);
+        }}
+      />
     </div>
   );
 }

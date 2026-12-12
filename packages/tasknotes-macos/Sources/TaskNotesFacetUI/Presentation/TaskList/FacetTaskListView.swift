@@ -2,19 +2,41 @@ import Foundation
 import SwiftUI
 import TaskNotesKit
 
+#if os(macOS)
+    import AppKit
+#endif
+
 internal struct FacetTaskListView: View {
     let store: FacetStore
+    let windowModel: FacetWindowModel
     let onSelectTask: (Task) -> Void
     let onPresentModal: (FacetPresentedEntityModal) -> Void
+    var onOpenSettings: (() -> Void)?
 
     var inspectorDismissals = 0
 
-    @FocusState private var composingInline: Bool
-    @State private var inlineComposeText = ""
-    @Environment(\.dynamicTypeSize) private var textSize
-    @Environment(\.accessibilityReduceMotion) private var reducedMotion
+    @FocusState internal var composingInline: Bool
+    @State internal var inlineComposeText = ""
+    @Environment(\.dynamicTypeSize) internal var textSize
+    @Environment(\.accessibilityReduceMotion) internal var reducedMotion
     @FocusState private var keyboardFocus: FacetTaskFocusTarget?
     @AccessibilityFocusState private var accessibilityFocus: FacetTaskFocusTarget?
+
+    init(
+        store: FacetStore,
+        windowModel: FacetWindowModel? = nil,
+        onSelectTask: @escaping (Task) -> Void,
+        onPresentModal: @escaping (FacetPresentedEntityModal) -> Void,
+        onOpenSettings: (() -> Void)? = nil,
+        inspectorDismissals: Int = 0
+    ) {
+        self.store = store
+        self.windowModel = windowModel ?? store.defaultWindowModel
+        self.onSelectTask = onSelectTask
+        self.onPresentModal = onPresentModal
+        self.onOpenSettings = onOpenSettings
+        self.inspectorDismissals = inspectorDismissals
+    }
 
     private var listFocus: FacetTaskListFocus {
         FacetTaskListFocus(keyboard: $keyboardFocus, accessibility: $accessibilityFocus)
@@ -22,15 +44,16 @@ internal struct FacetTaskListView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            FacetSyncStatusBanners(store: store)
+            FacetSyncStatusBanners(store: store, onOpenSettings: onOpenSettings)
 
-            switch store.destination {
+            switch windowModel.destination {
             case .board:
                 boardHeader(title: "Priority Board", subtitle: "Drag tasks across P1–P4")
                 FacetKanbanBoardView(
                     columns: store.priorityBoardColumns,
                     projectId: nil,
                     store: store,
+                    windowModel: windowModel,
                     onSelectTask: onSelectTask,
                     onAddSection: nil
                 )
@@ -38,12 +61,14 @@ internal struct FacetTaskListView: View {
                 FacetProjectHeaderBar(
                     projectId: projectId,
                     store: store,
+                    windowModel: windowModel,
                     onPresentModal: onPresentModal
                 )
                 FacetKanbanBoardView(
                     columns: store.boardColumns(forProject: projectId),
                     projectId: projectId,
                     store: store,
+                    windowModel: windowModel,
                     onSelectTask: onSelectTask,
                     onAddSection: { targetProj in
                         onPresentModal(.addSection(projectId: targetProj))
@@ -55,6 +80,7 @@ internal struct FacetTaskListView: View {
                 FacetProjectHeaderBar(
                     projectId: projectId,
                     store: store,
+                    windowModel: windowModel,
                     onPresentModal: onPresentModal
                 )
                 groupedListContent(
@@ -73,13 +99,14 @@ internal struct FacetTaskListView: View {
             case .label(let labelId):
                 flatListContent(
                     FacetFlatListSpec(
-                        heading: store.destinationTitle,
+                        heading: windowModel.destinationTitle,
                         subtitle: "Tagged tasks",
                         tasks: store.tasks(
                             forLabel: labelId, from: store.openListPresentationTasks),
                         showProjectBadge: true,
                         emptyTitle: "No tasks with this label",
-                        emptyMessage: "Tag any task with \(store.destinationTitle) to see it here."
+                        emptyMessage:
+                            "Tag any task with \(windowModel.destinationTitle) to see it here."
                     )
                 )
             case .filter(let filterId):
@@ -101,24 +128,41 @@ internal struct FacetTaskListView: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityIdentifier.detail(store.destination))
+        .accessibilityIdentifier(AccessibilityIdentifier.detail(windowModel.destination))
         .environment(\.facetTaskListFocus, listFocus)
         #if os(macOS)
             .onKeyPress(keys: ["q"]) { press in
-                guard press.modifiers.isEmpty, !composingInline, !store.showsInspector else {
+                guard press.modifiers.isEmpty, !composingInline, !windowModel.showsInspector,
+                    !windowModel.showsCommandPalette
+                else {
                     return .ignored
                 }
-                store.showsCapture = true
+                windowModel.showsCapture = true
+                return .handled
+            }
+            .onKeyPress(keys: ["m"]) { press in
+                guard press.modifiers.isEmpty, !composingInline, !windowModel.showsInspector,
+                    !windowModel.showsCommandPalette,
+                    !(NSApp.keyWindow?.firstResponder is NSTextView)
+                else {
+                    return .ignored
+                }
+                windowModel.sidebarCollapsed.toggle()
+                return .handled
+            }
+            .onKeyPress(.escape) {
+                guard !windowModel.selectedTaskIds.isEmpty else { return .ignored }
+                windowModel.clearMultiSelection()
                 return .handled
             }
             .onChange(of: inspectorDismissals) {
-                if let id = store.selectedTaskId { keyboardFocus = .title(id) }
+                if let id = windowModel.selectedTaskId { keyboardFocus = .title(id) }
             }
             .onChange(of: keyboardFocus) {
-                guard let keyboardFocus, !store.showsInspector else { return }
+                guard let keyboardFocus, !windowModel.showsInspector else { return }
                 switch keyboardFocus {
-                case .title(let id), .completion(let id): store.selectedTaskId = id
-                case .heading: store.selectedTaskId = nil
+                case .title(let id), .completion(let id): windowModel.selectedTaskId = id
+                case .heading: windowModel.selectedTaskId = nil
                 }
             }
         #endif
@@ -139,13 +183,11 @@ internal struct FacetTaskListView: View {
                 groupedListContent(upcomingSpec)
             #endif
         case .completed:
-            flatListContent(completedSpec)
+            groupedListContent(completedGroupsSpec)
         }
     }
-}
 
-extension FacetTaskListView {
-    fileprivate func flatListContent(_ spec: FacetFlatListSpec) -> some View {
+    private func flatListContent(_ spec: FacetFlatListSpec) -> some View {
         let ids = focusableIDs(in: spec.tasks)
         return flatList(spec)
             .onChange(of: ids, listFocus.preserve)
@@ -179,62 +221,7 @@ extension FacetTaskListView {
         #endif
     }
 
-    #if os(macOS)
-        private func desktopFlatList(_ spec: FacetFlatListSpec) -> some View {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    listHeadingRow(
-                        heading: spec.heading,
-                        subtitle: spec.subtitle,
-                        count: spec.tasks.count
-                    )
-
-                    if spec.tasks.isEmpty {
-                        emptyPlaceholder(title: spec.emptyTitle, message: spec.emptyMessage)
-                    } else {
-                        LazyVStack(alignment: .leading, spacing: 2) {
-                            ForEach(spec.tasks) { task in
-                                VStack(spacing: 0) {
-                                    FacetTaskRowView(
-                                        task: task,
-                                        store: store,
-                                        showProjectBadge: spec.showProjectBadge,
-                                        isSelected: store.selectedTaskId == task.id,
-                                        onSelect: { onSelectTask(task) }
-                                    )
-                                    Divider()
-                                }
-                                .transition(
-                                    FacetSlideFadeTransition(
-                                        edge: .top, reducedMotion: reducedMotion)
-                                )
-                            }
-                        }
-                    }
-                    if spec.allowInlineCompose {
-                        inlineQuickAddBar(sectionId: nil)
-                    }
-                }
-                .padding(20)
-            }
-            .accessibilityIdentifier(AccessibilityIdentifier.TaskList.list)
-        }
-    #endif
-
-    #if os(iOS)
-        private func mobileRows(_ tasks: [Task], badges: Bool) -> some View {
-            ForEach(tasks) { task in
-                FacetTaskRowView(
-                    task: task, store: store, showProjectBadge: badges, isSelected: false
-                ) {
-                    onSelectTask(task)
-                }
-                .listRowInsets(EdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 12))
-            }
-        }
-    #endif
-
-    fileprivate func groupedListContent(_ spec: FacetGroupedListSpec) -> some View {
+    private func groupedListContent(_ spec: FacetGroupedListSpec) -> some View {
         let totalTasks = spec.groups.reduce(0) { $0 + $1.tasks.count }
         let focusable = spec.groups.flatMap { focusableIDs(in: $0.tasks) }
         #if os(iOS)
@@ -246,9 +233,27 @@ extension FacetTaskListView {
                 .onChange(of: focusable, listFocus.preserve)
         #endif
     }
+}
 
-    #if os(iOS)
-        private func mobileGroupedList(_ spec: FacetGroupedListSpec, totalTasks: Int) -> some View {
+#if os(iOS)
+    extension FacetTaskListView {
+        internal func mobileRows(_ tasks: [Task], badges: Bool) -> some View {
+            ForEach(tasks) { task in
+                FacetTaskRowView(
+                    task: task,
+                    store: store,
+                    windowModel: windowModel,
+                    showProjectBadge: badges,
+                    isSelected: false
+                ) {
+                    onSelectTask(task)
+                }
+                .listRowInsets(EdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 12))
+            }
+        }
+
+        internal func mobileGroupedList(_ spec: FacetGroupedListSpec, totalTasks: Int) -> some View
+        {
             List {
                 if spec.heading == "Today" {
                     Text(totalTasks == 1 ? "1 task" : "\(totalTasks) tasks")
@@ -264,7 +269,8 @@ extension FacetTaskListView {
                     .listRowSeparator(.hidden)
                 }
                 if spec.showWeekStrip {
-                    FacetUpcomingWeekStripView(store: store).listRowSeparator(.hidden)
+                    FacetUpcomingWeekStripView(store: store, windowModel: windowModel)
+                        .listRowSeparator(.hidden)
                 }
                 if totalTasks == 0 && !spec.showWeekStrip && spec.projectIdForSections == nil {
                     emptyPlaceholder(title: spec.emptyTitle, message: spec.emptyMessage)
@@ -288,118 +294,5 @@ extension FacetTaskListView {
             .contentMargins(.bottom, FacetNativeStyle.mobileListBottomMargin, for: .scrollContent)
             .accessibilityIdentifier(AccessibilityIdentifier.TaskList.list)
         }
-    #else
-        private func desktopGroupedList(_ spec: FacetGroupedListSpec, totalTasks: Int) -> some View
-        {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if let heading = spec.heading {
-                        listHeadingRow(
-                            heading: heading,
-                            subtitle: spec.subtitle ?? "",
-                            count: totalTasks
-                        )
-                    }
-
-                    if spec.showWeekStrip {
-                        FacetUpcomingWeekStripView(store: store)
-                    }
-
-                    if totalTasks == 0 && !spec.showWeekStrip && spec.projectIdForSections == nil {
-                        emptyPlaceholder(title: spec.emptyTitle, message: spec.emptyMessage)
-                    } else {
-                        ForEach(spec.groups) { group in
-                            FacetTaskGroupSectionView(
-                                group: group,
-                                showProjectBadge: spec.showProjectBadge,
-                                store: store,
-                                onSelectTask: onSelectTask,
-                                onPresentModal: onPresentModal
-                            )
-                        }
-                    }
-                    inlineQuickAddBar(sectionId: nil)
-                }
-                .padding(20)
-            }
-            .accessibilityIdentifier(AccessibilityIdentifier.TaskList.list)
-        }
-    #endif
-
-    private func listHeadingRow(heading: String, subtitle: String, count: Int) -> some View {
-        let stacked = textSize.isAccessibilitySize
-        let layout =
-            stacked
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
-        return layout {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(heading)
-                    .font(.title2.weight(.bold))
-                    .accessibilityAddTraits(.isHeader)
-                    .focusable()
-                    .modifier(FacetTaskFocus(target: .heading))
-                    .accessibilityIdentifier(AccessibilityIdentifier.TaskList.heading)
-                if !subtitle.isEmpty {
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(.primary.opacity(0.72))
-                }
-            }
-            if !stacked { Spacer() }
-            Text(count == 1 ? "1 task" : "\(count) tasks")
-                .font(.subheadline.monospacedDigit())
-                .foregroundStyle(.primary.opacity(0.72))
-                .fixedSize(horizontal: true, vertical: true)
-                .accessibilityIdentifier(AccessibilityIdentifier.TaskList.count)
-        }
     }
-
-    private func inlineQuickAddBar(sectionId: String?) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "plus")
-                .foregroundStyle(FacetNativeStyle.brand)
-            TextField(
-                "Add task",
-                text: $inlineComposeText
-            )
-            .textFieldStyle(.plain)
-            .focused($composingInline)
-            .onSubmit { submitInlineTask(sectionId: sectionId) }
-            .accessibilityIdentifier(AccessibilityIdentifier.TaskList.composeField)
-
-            if !inlineComposeText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Button("Add") { submitInlineTask(sectionId: sectionId) }
-                    .controlSize(.small)
-                    .buttonStyle(.borderedProminent)
-                    .tint(FacetNativeStyle.actionFill)
-            }
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-    }
-
-    private func submitInlineTask(sectionId: String?) {
-        let trimmed = inlineComposeText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        store.createQuickTask(rawInput: trimmed, overrideSectionId: sectionId)
-        inlineComposeText = ""
-    }
-
-    private func emptyPlaceholder(title: String, message: String) -> some View {
-        VStack(spacing: 8) {
-            Image(systemName: "checkmark.seal")
-                .font(.largeTitle)
-                .foregroundStyle(.secondary)
-            Text(title)
-                .font(.headline)
-            Text(message)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 44)
-        .accessibilityIdentifier(AccessibilityIdentifier.TaskList.empty)
-    }
-}
+#endif

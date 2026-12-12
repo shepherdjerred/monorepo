@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { formatMonthDay, type CivilDay } from "#workspace/civil-day.ts";
-import { Icon } from "./icons.tsx";
-import { WorkspaceLink } from "./sidebar.tsx";
 import type { WorkspaceView } from "#workspace/workspace.ts";
+import { Icon } from "./icons.tsx";
+import { WorkspaceLink } from "./sidebar-parts.tsx";
 
 export function WeekStrip(props: {
   view: WorkspaceView;
@@ -96,23 +96,41 @@ export function WorkspaceTools(props: {
   showBrowse: boolean;
   browseHref?: string | undefined;
   onBrowse: () => void;
+  sidebarCollapsed?: boolean | undefined;
+  onExpandSidebar?: (() => void) | undefined;
   onRefresh: () => void;
   showSync: boolean;
+  listActions?: ReactNode;
   settingsAction?: ReactNode;
 }) {
   return (
     <div className="workspace-tools">
-      {props.showBrowse ? (
-        <WorkspaceLink
-          className="browse-back"
-          href={props.browseHref}
-          onActivate={props.onBrowse}
-        >
-          <Icon name="chevron-left" />
-          Browse
-        </WorkspaceLink>
-      ) : null}
+      <div className="workspace-tool-left">
+        {props.sidebarCollapsed === true &&
+        props.onExpandSidebar !== undefined ? (
+          <button
+            type="button"
+            className="icon-button sidebar-expand-btn"
+            aria-label="Show sidebar"
+            title="Show sidebar (M)"
+            onClick={props.onExpandSidebar}
+          >
+            <Icon name="panel-left" />
+          </button>
+        ) : null}
+        {props.showBrowse ? (
+          <WorkspaceLink
+            className="browse-back mobile-only"
+            href={props.browseHref}
+            onActivate={props.onBrowse}
+          >
+            <Icon name="chevron-left" />
+            Browse
+          </WorkspaceLink>
+        ) : null}
+      </div>
       <div className="workspace-tool-actions">
+        {props.listActions}
         {props.showSync ? (
           <button
             type="button"
@@ -123,7 +141,7 @@ export function WorkspaceTools(props: {
             <span>Sync</span>
           </button>
         ) : null}
-        {props.settingsAction}
+        <span className="mobile-only">{props.settingsAction}</span>
       </div>
     </div>
   );

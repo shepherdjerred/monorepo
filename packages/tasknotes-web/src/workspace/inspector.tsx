@@ -1,18 +1,25 @@
-import {
-  type Label,
-  type Project,
-  type Task,
+import type {
+  Label,
+  Project,
+  Section,
+  Task,
 } from "@shepherdjerred/facet-protocol";
-import { useEffect, useId, useState } from "react";
-import { Loaded } from "@shepherdjerred/loaded";
-import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import { useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import type { WorkspaceData } from "#sync/sync.ts";
+import { Icon } from "#ui/icons.tsx";
 import type { CivilDay } from "./civil-day.ts";
 import { OrganizationFields, ScheduleFields } from "./inspector-fields.tsx";
+import {
+  draftError,
+  draftMovement,
+  metadataChanged,
+  remapDraftIds,
+  TaskDescription,
+} from "./helpers/inspector-helpers.tsx";
+import { swatchColor } from "./swatches.ts";
 import { TaskDiscussion } from "./task-discussion.tsx";
 import { taskDraft, type TaskDraft } from "./task-draft.ts";
-import type { WorkspaceData } from "#sync/sync.ts";
-import { moveTaskTrees, type CommandHandler } from "./workspace-commands.ts";
+import type { CommandHandler } from "./workspace-commands.ts";
 import "./workspace-features.css";
 
 type InspectorProps = {
@@ -39,158 +46,111 @@ type InspectorProps = {
     filename: string,
   ) => Promise<void>;
   onOpenTask?: (task: Task) => void;
+  prevTask?: Task | null;
+  nextTask?: Task | null;
   tempIdMapping?: Readonly<Record<string, string>>;
 };
 
-function remapDraftIds(
-  draft: TaskDraft,
-  mapping: Readonly<Record<string, string>>,
-): TaskDraft {
-  const mapId = (id: string) =>
-    Object.hasOwn(mapping, id) ? (mapping[id] ?? id) : id;
-  const projectId = mapId(draft.projectId);
-  const sectionId = mapId(draft.sectionId);
-  const labelIds = draft.labelIds.map(mapId);
-  if (
-    projectId === draft.projectId &&
-    sectionId === draft.sectionId &&
-    labelIds.every((id, index) => id === draft.labelIds[index])
-  ) {
-    return draft;
-  }
-  return { ...draft, projectId, sectionId, labelIds };
-}
-
-const recurrenceFrequency =
-  /(?:^|[;\n])(?:RRULE:)?FREQ=(?:DAILY|WEEKLY|MONTHLY|YEARLY)(?:$|[;\n])/i;
-
-function draftError(draft: TaskDraft, baseline: TaskDraft): string | undefined {
-  if (draft.title.trim() === "") return "Enter a task name before saving.";
-  const recurrence = draft.recurrenceRule.trim();
-  const scheduleChanged =
-    draft.recurrenceRule !== baseline.recurrenceRule ||
-    draft.dueDate !== baseline.dueDate;
-  if (
-    scheduleChanged &&
-    recurrence !== "" &&
-    !recurrenceFrequency.test(recurrence)
-  )
-    return "Use a daily, weekly, monthly, or yearly recurrence rule.";
-  return scheduleChanged && recurrence !== "" && draft.dueDate === ""
-    ? "Set a scheduled date for a repeating task."
-    : undefined;
-}
-
-function draftMovement(
-  props: InspectorProps,
-  draft: TaskDraft,
-  baseline: TaskDraft,
-) {
-  if (
-    props.data === undefined ||
-    props.onCommand === undefined ||
-    (draft.projectId === baseline.projectId &&
-      draft.sectionId === baseline.sectionId)
-  )
-    return;
-  const tasks = moveTaskTrees(
-    props.data.tasks,
-    [props.task.id],
-    draft.projectId,
-    draft.sectionId,
-  );
-  return {
-    run: async () =>
-      props.onCommand?.(
-        { type: "TaskMove", args: { tasks } },
-        { notice: "Moved task" },
-      ),
-  };
-}
-
-function TaskDescription({
-  description,
-  canWrite,
-  onChange,
-}: {
-  description: string;
-  canWrite: boolean;
-  onChange: (value: string) => void;
+function DetailHeader(props: {
+  project: Project | undefined;
+  section: Section | undefined;
+  pending: boolean;
+  justSaved: boolean;
+  prevTask: Task | null | undefined;
+  nextTask: Task | null | undefined;
+  onOpenTask: ((task: Task) => void) | undefined;
+  onClose: () => void;
 }) {
-  const id = useId();
-  const [editing, setEditing] = useState(description === "");
+  const showArrows =
+    props.onOpenTask !== undefined &&
+    (props.prevTask !== undefined || props.nextTask !== undefined);
   return (
-    <section aria-label="Task notes">
-      <div className="feature-actions">
-        <h2>Description</h2>
-        {canWrite ? (
-          <button
-            type="button"
-            className="text-button"
-            onClick={() => {
-              setEditing(!editing);
-            }}
-          >
-            {editing ? "Preview" : "Edit Markdown"}
-          </button>
-        ) : null}
-      </div>
-      {editing && canWrite ? (
-        <>
-          <label htmlFor={id} className="visually-hidden">
-            Description
-          </label>
-          <textarea
-            id={id}
-            rows={6}
-            value={description}
-            onChange={(event) => {
-              onChange(event.target.value);
-            }}
+    <header className="detail-modal-header">
+      <div className="detail-breadcrumb">
+        <span
+          className="task-project-hash"
+          style={{
+            color:
+              props.project === undefined
+                ? undefined
+                : swatchColor(props.project.color),
+          }}
+          aria-hidden="true"
+        >
+          <Icon
+            name={
+              props.project === undefined || props.project.is_inbox
+                ? "tray"
+                : "hash"
+            }
           />
-        </>
-      ) : (
-        <div className="feature-markdown">
-          {description.trim() === "" ? (
-            <p className="feature-note">No description yet.</p>
-          ) : (
-            <MarkdownPreview description={description} />
-          )}
-        </div>
-      )}
-    </section>
-  );
-}
+        </span>
+        <span className="detail-breadcrumb-project">
+          {props.project?.name ?? "Inbox"}
+        </span>
+        {props.section === undefined ? null : (
+          <>
+            <Icon name="chevron-right" />
+            <span className="detail-breadcrumb-section">
+              {props.section.name}
+            </span>
+          </>
+        )}
+      </div>
 
-function MarkdownPreview({ description }: { description: string }) {
-  const query = useQuery({
-    queryKey: ["tasknotes", "markdown-preview-module"],
-    queryFn: () => import("./markdown-preview.tsx"),
-    // The service worker can serve this chunk while the device is offline.
-    networkMode: "always",
-    staleTime: Infinity,
-    gcTime: Infinity,
-    retry: false,
-  });
-  return (
-    <LoadingBlock
-      values={{ module: Loaded.fromQuery(query) }}
-      delayMs={0}
-      minDurationMs={0}
-      fallback={
-        <p className="feature-note" role="status">
-          Loading preview…
-        </p>
-      }
-      renderError={() => (
-        <p role="alert">
-          Could not load the preview. Save your changes and reload the page to
-          try again.
-        </p>
-      )}
-    >
-      {({ module }) => <module.TaskMarkdownPreview description={description} />}
-    </LoadingBlock>
+      <div className="detail-header-controls">
+        {props.pending ? (
+          <span className="detail-save-state" role="status">
+            Saving…
+          </span>
+        ) : props.justSaved ? (
+          <span className="detail-save-state is-saved" role="status">
+            Saved
+          </span>
+        ) : null}
+
+        {showArrows ? (
+          <div className="detail-nav-arrows">
+            <button
+              type="button"
+              className="icon-button detail-nav-btn"
+              aria-label="Previous task"
+              disabled={props.prevTask === null || props.prevTask === undefined}
+              onClick={() => {
+                if (props.prevTask !== null && props.prevTask !== undefined) {
+                  props.onOpenTask?.(props.prevTask);
+                }
+              }}
+            >
+              <Icon name="chevron-up" />
+            </button>
+            <button
+              type="button"
+              className="icon-button detail-nav-btn"
+              aria-label="Next task"
+              disabled={props.nextTask === null || props.nextTask === undefined}
+              onClick={() => {
+                if (props.nextTask !== null && props.nextTask !== undefined) {
+                  props.onOpenTask?.(props.nextTask);
+                }
+              }}
+            >
+              <Icon name="chevron-down" />
+            </button>
+          </div>
+        ) : null}
+
+        <button
+          type="button"
+          className="icon-button detail-close-btn"
+          aria-label="Close"
+          disabled={props.pending}
+          onClick={props.onClose}
+        >
+          <Icon name="close" />
+        </button>
+      </div>
+    </header>
   );
 }
 
@@ -201,12 +161,18 @@ export function InspectorForm(props: InspectorProps) {
   const [draft, setDraft] = useState(() => props.initialDraft ?? baseline);
   const [received, setReceived] = useState(() => JSON.stringify(baseline));
   const [pending, setPending] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
   const [error, setError] = useState("");
   const titleId = useId();
-  const formId = useId();
   const canWrite = props.canWrite !== false;
   const { onDraftChange, onDirtyChange } = props;
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
+  const draftRef = useRef(draft);
+  const baselineRef = useRef(baseline);
+  const pendingRef = useRef(pending);
+  draftRef.current = draft;
+  baselineRef.current = baseline;
+  pendingRef.current = pending;
 
   useEffect(() => {
     const mapping = props.tempIdMapping;
@@ -231,153 +197,217 @@ export function InspectorForm(props: InspectorProps) {
     onDraftChange?.(dirty ? draft : null);
   }, [dirty, draft, onDraftChange, onDirtyChange]);
 
-  async function save() {
-    if (pending || !canWrite || !dirty) return;
-    const message = draftError(draft, baseline);
+  const saveNow = useCallback(async (): Promise<boolean> => {
+    const currentDraft = draftRef.current;
+    const currentBaseline = baselineRef.current;
+    if (
+      pendingRef.current ||
+      !canWrite ||
+      JSON.stringify(currentDraft) === JSON.stringify(currentBaseline)
+    ) {
+      return true;
+    }
+    const message = draftError(currentDraft, currentBaseline);
     if (message !== undefined) {
       setError(message);
-      return;
+      return false;
     }
     setPending(true);
     setError("");
     try {
-      const movement = draftMovement(props, draft, baseline);
+      const movement = draftMovement(props, currentDraft, currentBaseline);
       const saveDraft =
         movement === undefined
-          ? draft
+          ? currentDraft
           : {
-              ...draft,
-              projectId: baseline.projectId,
-              sectionId: baseline.sectionId,
+              ...currentDraft,
+              projectId: currentBaseline.projectId,
+              sectionId: currentBaseline.sectionId,
             };
-      if ((await props.onSave(saveDraft, baseline)) === false) return;
+      if ((await props.onSave(saveDraft, currentBaseline)) === false) {
+        return false;
+      }
       setBaseline(saveDraft);
-      if (movement !== undefined && (await movement.run()) !== true) return;
-      setBaseline(draft);
+      if (movement !== undefined && (await movement.run()) !== true) {
+        return false;
+      }
+      setBaseline(currentDraft);
       onDirtyChange?.(false);
       onDraftChange?.(null);
+      setJustSaved(true);
+      return true;
     } catch (error_) {
       setError(
         error_ instanceof Error ? error_.message : "Couldn’t save this task.",
       );
+      return false;
     } finally {
       setPending(false);
     }
+  }, [canWrite, onDirtyChange, onDraftChange, props]);
+
+  useEffect(() => {
+    if (!justSaved) return;
+    const timer = globalThis.setTimeout(() => {
+      setJustSaved(false);
+    }, 1800);
+    return () => {
+      globalThis.clearTimeout(timer);
+    };
+  }, [justSaved]);
+
+  useEffect(() => {
+    if (!dirty || !canWrite || pending) return;
+    if (draftError(draft, baseline) !== undefined) return;
+    const delay = metadataChanged(draft, baseline) ? 0 : 600;
+    const timer = globalThis.setTimeout(() => {
+      void saveNow();
+    }, delay);
+    return () => {
+      globalThis.clearTimeout(timer);
+    };
+  }, [baseline, canWrite, dirty, draft, pending, saveNow]);
+
+  const currentProject = props.projects.find((p) => p.id === draft.projectId);
+  const currentSection = props.data?.sections.find(
+    (s) => s.id === draft.sectionId && !s.is_deleted,
+  );
+
+  async function handleClose(): Promise<void> {
+    if (dirty && canWrite) {
+      const validation = draftError(draft, baseline);
+      if (validation !== undefined) {
+        setError(validation);
+        props.onClose();
+        return;
+      }
+      await saveNow();
+    }
+    props.onClose();
   }
 
   return (
-    <div className="sheet inspector feature-detail">
-      <header className="feature-actions feature-detail-toolbar">
-        <h2 id="inspector-title" className="feature-title">
-          Task details
-        </h2>
-        <div className="feature-chips">
-          <button
-            type="button"
-            className="text-button"
-            disabled={pending}
-            onClick={props.onClose}
-          >
-            Close
-          </button>
-          {canWrite ? (
-            <button
-              className="primary"
-              form={formId}
-              type="submit"
-              disabled={pending || !dirty}
-            >
-              {pending ? "Saving…" : "Save changes"}
-            </button>
-          ) : null}
-        </div>
-      </header>
-      <form
-        id={formId}
-        className="feature-form"
-        aria-labelledby="inspector-title"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
+    <div className="detail-modal-shell">
+      <DetailHeader
+        project={currentProject}
+        section={currentSection}
+        pending={pending}
+        justSaved={justSaved}
+        prevTask={props.prevTask}
+        nextTask={props.nextTask}
+        onOpenTask={props.onOpenTask}
+        onClose={() => {
+          void handleClose();
         }}
-      >
-        <div className="feature-form">
-          <label htmlFor={titleId}>Task name</label>
-          <input
-            id={titleId}
-            type="text"
-            name="title"
-            value={draft.title}
-            readOnly={!canWrite}
-            required
-            onChange={(event) => {
-              setDraft({ ...draft, title: event.target.value });
-            }}
-          />
-        </div>
-        {error === "" ? null : (
-          <p className="alert" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="feature-detail-grid">
+      />
+
+      <div className="detail-modal-columns">
+        <div className="detail-main-pane">
+          <div
+            className="detail-title-row"
+            data-priority={draft.priority}
+            data-completed={props.task.completed ? "true" : "false"}
+          >
+            <label className="complete">
+              <input
+                type="checkbox"
+                checked={props.task.completed}
+                disabled={!canWrite}
+                aria-label={
+                  props.task.completed
+                    ? `Reopen ${props.task.title}`
+                    : `Complete ${props.task.title}`
+                }
+                onChange={props.onToggle}
+              />
+            </label>
+            <div className="detail-title-field">
+              <label htmlFor={titleId} className="visually-hidden">
+                Task name
+              </label>
+              <input
+                id={titleId}
+                type="text"
+                name="title"
+                className="detail-title-input"
+                value={draft.title}
+                readOnly={!canWrite}
+                required
+                onBlur={() => {
+                  void saveNow();
+                }}
+                onChange={(event) => {
+                  setDraft((current) => ({
+                    ...current,
+                    title: event.target.value,
+                  }));
+                }}
+              />
+            </div>
+          </div>
+
+          {error === "" ? null : (
+            <p className="alert" role="alert">
+              {error}
+            </p>
+          )}
+
           <TaskDescription
             description={draft.description}
             canWrite={canWrite}
+            onBlur={() => {
+              void saveNow();
+            }}
             onChange={(description) => {
-              setDraft({ ...draft, description });
+              setDraft((current) => ({ ...current, description }));
             }}
           />
-          <div className="feature-form">
-            <ScheduleFields
-              draft={draft}
-              setDraft={setDraft}
-              today={props.today}
-              disabled={!canWrite}
+
+          {props.data === undefined ? null : (
+            <TaskDiscussion
+              task={props.task}
+              data={props.data}
+              canWrite={canWrite}
+              {...(props.onCommand === undefined
+                ? {}
+                : { onCommand: props.onCommand })}
+              {...(props.onOpenTask === undefined
+                ? {}
+                : { onOpenTask: props.onOpenTask })}
+              {...(props.onDownloadAttachment === undefined
+                ? {}
+                : { onDownloadAttachment: props.onDownloadAttachment })}
             />
-            <OrganizationFields
-              props={props}
-              draft={draft}
-              setDraft={setDraft}
-              disabled={!canWrite}
-            />
-          </div>
+          )}
         </div>
-        {canWrite ? (
-          <div className="feature-actions">
-            <button
-              type="button"
-              className="text-button"
-              onClick={props.onToggle}
-            >
-              {props.task.completed ? "Reopen task" : "Complete task"}
-            </button>
-            <button
-              type="button"
-              className="danger"
-              onClick={props.onAskDelete}
-            >
-              Delete task
-            </button>
-          </div>
-        ) : null}
-      </form>
-      {props.data === undefined ? null : (
-        <TaskDiscussion
-          task={props.task}
-          data={props.data}
-          canWrite={canWrite}
-          {...(props.onCommand === undefined
-            ? {}
-            : { onCommand: props.onCommand })}
-          {...(props.onOpenTask === undefined
-            ? {}
-            : { onOpenTask: props.onOpenTask })}
-          {...(props.onDownloadAttachment === undefined
-            ? {}
-            : { onDownloadAttachment: props.onDownloadAttachment })}
-        />
-      )}
+
+        <aside className="detail-meta-rail" aria-label="Task metadata">
+          <OrganizationFields
+            props={props}
+            draft={draft}
+            setDraft={setDraft}
+            disabled={!canWrite}
+          />
+          <ScheduleFields
+            draft={draft}
+            setDraft={setDraft}
+            today={props.today}
+            disabled={!canWrite}
+          />
+          {canWrite ? (
+            <div className="detail-rail-footer">
+              <button
+                type="button"
+                className="row-menu-item is-danger"
+                onClick={props.onAskDelete}
+              >
+                <Icon name="trash" />
+                <span>Delete task</span>
+              </button>
+            </div>
+          ) : null}
+        </aside>
+      </div>
     </div>
   );
 }

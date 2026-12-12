@@ -6,6 +6,7 @@ internal struct FacetKanbanBoardView: View {
     let columns: [FacetBoardColumn]
     let projectId: String?
     let store: FacetStore
+    let windowModel: FacetWindowModel
     let onSelectTask: (Task) -> Void
     let onAddSection: ((String) -> Void)?
 
@@ -13,9 +14,25 @@ internal struct FacetKanbanBoardView: View {
     @State private var inlineComposeColumnId: String?
     @State private var inlineTitle = ""
 
+    init(
+        columns: [FacetBoardColumn],
+        projectId: String?,
+        store: FacetStore,
+        windowModel: FacetWindowModel? = nil,
+        onSelectTask: @escaping (Task) -> Void,
+        onAddSection: ((String) -> Void)?
+    ) {
+        self.columns = columns
+        self.projectId = projectId
+        self.store = store
+        self.windowModel = windowModel ?? store.defaultWindowModel
+        self.onSelectTask = onSelectTask
+        self.onAddSection = onAddSection
+    }
+
     var body: some View {
         ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: 14) {
+            HStack(alignment: .top, spacing: 18) {
                 ForEach(columns) { column in
                     boardColumnView(column)
                 }
@@ -25,18 +42,21 @@ internal struct FacetKanbanBoardView: View {
                         onAddSection(projectId)
                     } label: {
                         HStack(spacing: 6) {
-                            Image(systemName: "plus.rectangle.on.rectangle")
+                            Image(systemName: "plus")
+                                .foregroundStyle(FacetNativeStyle.brand)
                             Text("Add section")
+                                .foregroundStyle(FacetNativeStyle.textSecondary)
                         }
                         .font(.subheadline.weight(.medium))
-                        .frame(width: 240, height: 48)
-                        .background(.quinary, in: .rect(cornerRadius: 12))
+                        .frame(width: 260, height: 42)
+                        .background(.quinary.opacity(0.6), in: .rect(cornerRadius: 10))
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(16)
+            .padding(20)
         }
+        .tint(FacetNativeStyle.brand)
         .accessibilityIdentifier(AccessibilityIdentifier.Board.board)
     }
 
@@ -48,24 +68,23 @@ internal struct FacetKanbanBoardView: View {
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 8) {
                     columnCardsList(column)
-                    if inlineComposeColumnId == column.id {
-                        inlineColumnComposer(column)
-                    }
+                    columnAddControl(column)
                 }
             }
         }
-        .padding(12)
+        .padding(.horizontal, 4)
+        .padding(.vertical, 6)
         .frame(width: 280)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(
-            isTargeted ? FacetNativeStyle.brand.opacity(0.10) : Color.secondary.opacity(0.06),
-            in: .rect(cornerRadius: 12)
+            isTargeted ? FacetNativeStyle.brand.opacity(0.08) : Color.clear,
+            in: .rect(cornerRadius: 10)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 12)
+            RoundedRectangle(cornerRadius: 10)
                 .strokeBorder(
-                    isTargeted ? FacetNativeStyle.brand : Color.secondary.opacity(0.15),
-                    lineWidth: isTargeted ? 2 : 1
+                    isTargeted ? FacetNativeStyle.brand : Color.clear,
+                    lineWidth: isTargeted ? 1.5 : 0
                 )
         )
         .dropDestination(for: String.self) { droppedIds, _ in
@@ -82,6 +101,32 @@ internal struct FacetKanbanBoardView: View {
         .accessibilityIdentifier(AccessibilityIdentifier.Board.column(column.id))
     }
 
+    @ViewBuilder
+    private func columnAddControl(_ column: FacetBoardColumn) -> some View {
+        if inlineComposeColumnId == column.id {
+            inlineColumnComposer(column)
+        } else {
+            Button {
+                inlineComposeColumnId = column.id
+                inlineTitle = ""
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "plus")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(FacetNativeStyle.brand)
+                    Text("Add task")
+                        .font(.subheadline)
+                        .foregroundStyle(FacetNativeStyle.textSecondary)
+                    Spacer()
+                }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 6)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
     private func columnHeader(_ column: FacetBoardColumn) -> some View {
         HStack(spacing: 8) {
             if let colorName = column.color {
@@ -90,42 +135,44 @@ internal struct FacetKanbanBoardView: View {
                     .frame(width: 8, height: 8)
             }
             Text(column.title)
-                .font(.headline)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(FacetNativeStyle.text)
                 .lineLimit(1)
             Text("\(column.tasks.count)")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(.quaternary, in: .capsule)
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(FacetNativeStyle.textSecondary)
             Spacer()
             Button {
                 inlineComposeColumnId = column.id
                 inlineTitle = ""
             } label: {
                 Image(systemName: "plus")
+                    .foregroundStyle(FacetNativeStyle.textSecondary)
             }
             .buttonStyle(.borderless)
             .help("Add task to \(column.title)")
         }
+        .padding(.horizontal, 4)
         .accessibilityIdentifier(AccessibilityIdentifier.Board.columnHeader(column.id))
     }
 
     @ViewBuilder
     private func columnCardsList(_ column: FacetBoardColumn) -> some View {
         if column.tasks.isEmpty {
-            Text("Drop tasks here")
+            Text("No tasks")
                 .font(.caption)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, minHeight: 72)
-                .background(.quinary, in: .rect(cornerRadius: 8))
+                .foregroundStyle(FacetNativeStyle.textTertiary)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.horizontal, 6)
                 .accessibilityIdentifier(AccessibilityIdentifier.Board.columnEmpty(column.id))
         } else {
             ForEach(column.tasks) { task in
                 FacetKanbanCardView(
                     task: task,
                     allColumns: columns,
+                    showProjectName: projectId == nil,
                     store: store,
+                    windowModel: windowModel,
                     onSelect: { onSelectTask(task) }
                 )
             }
@@ -150,7 +197,11 @@ internal struct FacetKanbanBoardView: View {
             }
         }
         .padding(8)
-        .background(.regularMaterial, in: .rect(cornerRadius: 8))
+        .background(FacetNativeStyle.elevatedSurface, in: .rect(cornerRadius: 8))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(FacetNativeStyle.separator, lineWidth: 1)
+        )
     }
 
     private func submitInline(to column: FacetBoardColumn) {
@@ -158,16 +209,22 @@ internal struct FacetKanbanBoardView: View {
         guard !trimmed.isEmpty else { return }
         switch column.target {
         case .projectNoSection(let projId):
-            store.createQuickTask(rawInput: trimmed, overrideProjectId: projId)
+            store.createQuickTask(
+                rawInput: trimmed, overrideProjectId: projId, windowModel: windowModel)
         case .projectSection(let projId, let secId):
             store.createQuickTask(
                 rawInput: trimmed,
                 overrideProjectId: projId,
-                overrideSectionId: secId
+                overrideSectionId: secId,
+                windowModel: windowModel
             )
         case .priority(let level):
             store.createQuickTask(
-                rawInput: trimmed, overrideProjectId: projectId, overridePriority: level)
+                rawInput: trimmed,
+                overrideProjectId: projectId,
+                overridePriority: level,
+                windowModel: windowModel
+            )
         }
         inlineTitle = ""
         inlineComposeColumnId = nil
@@ -177,7 +234,9 @@ internal struct FacetKanbanBoardView: View {
 private struct FacetKanbanCardView: View {
     let task: Task
     let allColumns: [FacetBoardColumn]
+    let showProjectName: Bool
     let store: FacetStore
+    let windowModel: FacetWindowModel
     let onSelect: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
@@ -194,7 +253,7 @@ private struct FacetKanbanCardView: View {
     }
 
     var body: some View {
-        let isSelected = store.selectedTaskId == task.id
+        let isSelected = windowModel.selectedTaskId == task.id
         let dueCivil = store.calendar.effectiveCivilDay(
             dueDate: task.due_date,
             dueDatetime: task.due_datetime
@@ -213,7 +272,7 @@ private struct FacetKanbanCardView: View {
                 Button(action: onSelect) {
                     Text(task.title)
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(FacetNativeStyle.text)
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -223,7 +282,7 @@ private struct FacetKanbanCardView: View {
             if !task.description.isEmpty {
                 Text(task.description)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(FacetNativeStyle.textSecondary)
                     .lineLimit(2)
             }
 
@@ -240,7 +299,7 @@ private struct FacetKanbanCardView: View {
                             FacetNativeStyle.dueBadgeLabel(for: dueCivil, calendar: store.calendar)
                         )
                     }
-                    .font(.caption2)
+                    .font(.caption2.weight(.medium))
                     .foregroundStyle(
                         FacetNativeStyle.dueDateColor(
                             for: dueCivil,
@@ -250,20 +309,25 @@ private struct FacetKanbanCardView: View {
                     )
                 }
                 Spacer()
-                if let proj = store.project(for: task.project_id), !proj.is_inbox {
-                    Text(proj.name)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                if showProjectName, let proj = store.project(for: task.project_id), !proj.is_inbox {
+                    HStack(spacing: 2) {
+                        Text(proj.name)
+                            .font(.caption2)
+                            .foregroundStyle(FacetNativeStyle.textSecondary)
+                            .lineLimit(1)
+                        Text("#")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(FacetNativeStyle.swatchColor(proj.color))
+                    }
                 }
             }
         }
         .padding(10)
-        .background(.background, in: .rect(cornerRadius: 10))
+        .background(FacetNativeStyle.elevatedSurface, in: .rect(cornerRadius: 10))
         .overlay(
             RoundedRectangle(cornerRadius: 10)
                 .strokeBorder(
-                    isSelected ? FacetNativeStyle.brand : Color.secondary.opacity(0.18),
+                    isSelected ? FacetNativeStyle.brand : FacetNativeStyle.separator,
                     lineWidth: isSelected ? 1.5 : 1
                 )
         )

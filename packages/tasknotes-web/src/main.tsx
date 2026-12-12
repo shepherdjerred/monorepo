@@ -5,6 +5,7 @@ import { createBrowserRouter, RouterProvider } from "react-router";
 import { App } from "#app/app.tsx";
 import { registerOfflineShell } from "#app/offline-shell.ts";
 import "#ui/styles.css";
+import "#ui/wave4.css";
 
 const root = document.querySelector("#root");
 if (root === null) throw new Error("TaskNotes is missing #root");

@@ -1,13 +1,18 @@
 import { Priority, type Task } from "@shepherdjerred/facet-protocol";
 import { useId, useRef, useState } from "react";
-import { addDays, isCivilDay, type CivilDay } from "./civil-day.ts";
-import { WorkspaceLink } from "#ui/sidebar.tsx";
-import { TaskOrderButtons } from "./task-order.tsx";
-import { moveTaskSchedule } from "./task-schedule.ts";
 import type { WorkspaceData } from "#sync/sync.ts";
+import { DatePickerPanel } from "#ui/date-picker-popover.tsx";
+import { Icon } from "#ui/icons.tsx";
+import { Popover } from "#ui/popover.tsx";
+import { isCivilDay, type CivilDay } from "./civil-day.ts";
+import { moveTaskSchedule } from "./task-schedule.ts";
+import { WorkspaceBoardCard } from "./helpers/workspace-board-card.tsx";
 import { moveTaskTrees, type CommandHandler } from "./workspace-commands.ts";
 import {
+  activeLabels,
+  activeProjects,
   defaultProjectPreferences,
+  globalPriorityBoardColumns,
   projectGroups,
   type ProjectPreferences,
 } from "./workspace.ts";
@@ -15,7 +20,9 @@ import "./workspace-features.css";
 
 type BoardProps = {
   data: WorkspaceData;
-  projectId: string;
+  projectId: string | null;
+  today: CivilDay;
+  timeZone: string;
   preferences?: ProjectPreferences;
   canWrite?: boolean;
   onOpenTask: (task: Task) => void;
@@ -35,9 +42,8 @@ type Column = {
 const noSectionId = "no-section";
 
 function boardColumns(props: BoardProps): Column[] {
-  const preferences = props.preferences ?? defaultProjectPreferences;
-  if (preferences.grouping === "priority") {
-    const groups = projectGroups(props.data, props.projectId, "", preferences);
+  if (props.projectId === null) {
+    const groups = globalPriorityBoardColumns(props.data);
     return Object.values(Priority).map((priority) => ({
       id: priority,
       title:
@@ -45,13 +51,28 @@ function boardColumns(props: BoardProps): Column[] {
           ? "No priority"
           : `Priority ${priority.slice(1)}`,
       tasks:
-        groups.find(
-          (group) => group.id === `project.${props.projectId}.${priority}`,
-        )?.tasks ?? [],
+        groups.find((group) => group.id === `board.priority.${priority}`)
+          ?.tasks ?? [],
       priority,
     }));
   }
-  const groups = projectGroups(props.data, props.projectId, "", preferences);
+  const projectId = props.projectId;
+  const preferences = props.preferences ?? defaultProjectPreferences;
+  if (preferences.grouping === "priority") {
+    const groups = projectGroups(props.data, projectId, "", preferences);
+    return Object.values(Priority).map((priority) => ({
+      id: priority,
+      title:
+        priority === Priority.P4
+          ? "No priority"
+          : `Priority ${priority.slice(1)}`,
+      tasks:
+        groups.find((group) => group.id === `project.${projectId}.${priority}`)
+          ?.tasks ?? [],
+      priority,
+    }));
+  }
+  const groups = projectGroups(props.data, projectId, "", preferences);
   const columns = groups.map((group) => ({
     id: group.sectionId ?? noSectionId,
     title: group.title,
@@ -75,9 +96,30 @@ function AddBoardTask({
   projectId: string;
   onCommand: CommandHandler;
 }) {
+  const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [pending, setPending] = useState(false);
   const inputId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        className="board-add-trigger"
+        onClick={() => {
+          setOpen(true);
+          globalThis.setTimeout(() => {
+            inputRef.current?.focus();
+          }, 0);
+        }}
+      >
+        <Icon name="plus" />
+        <span>Add task</span>
+      </button>
+    );
+  }
+
   async function submit() {
     if (pending || title.trim() === "") return;
     setPending(true);
@@ -98,37 +140,60 @@ function AddBoardTask({
         },
         { tempId: `tmp-${crypto.randomUUID()}`, notice: "Added task" },
       );
-      if (accepted) setTitle("");
+      if (accepted) {
+        setTitle("");
+        inputRef.current?.focus();
+      }
     } finally {
       setPending(false);
     }
   }
+
   return (
     <form
-      className="feature-form"
+      className="board-add-form"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          setTitle("");
+          setOpen(false);
+        }
       }}
     >
       <label htmlFor={inputId} className="visually-hidden">
         Add task to {column.title}
       </label>
       <input
+        ref={inputRef}
         id={inputId}
         value={title}
-        placeholder="Add a task…"
+        placeholder="Task name…"
         onChange={(event) => {
           setTitle(event.target.value);
         }}
       />
-      <button
-        type="submit"
-        className="secondary"
-        disabled={pending || title.trim() === ""}
-      >
-        Add task
-      </button>
+      <div className="board-add-actions">
+        <button
+          type="button"
+          className="secondary capture-btn-sm"
+          onClick={() => {
+            setTitle("");
+            setOpen(false);
+          }}
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          className="primary capture-btn-sm"
+          disabled={pending || title.trim() === ""}
+        >
+          Add task
+        </button>
+      </div>
     </form>
   );
 }
@@ -136,10 +201,31 @@ function AddBoardTask({
 export function WorkspaceBoard(props: BoardProps) {
   const columns = boardColumns(props);
   const dragged = useRef<string | undefined>(undefined);
+  const [dropColumnId, setDropColumnId] = useState<string | null>(null);
   const canWrite = props.canWrite !== false;
+  const projects = activeProjects(props.data.projects);
+  const labels = activeLabels(props.data.labels);
+  const projectById = new Map(projects.map((p) => [p.id, p]));
+  const labelById = new Map(labels.map((l) => [l.id, l]));
+  const inboxId = projects.find((p) => p.is_inbox)?.id ?? "";
+  const defaultProjectId = props.projectId ?? inboxId;
+
+  const subtaskStats = new Map<string, { done: number; total: number }>();
+  for (const task of props.data.tasks) {
+    if (
+      !task.is_deleted &&
+      task.parent_id !== undefined &&
+      task.parent_id !== ""
+    ) {
+      const current = subtaskStats.get(task.parent_id) ?? { done: 0, total: 0 };
+      current.total += 1;
+      if (task.completed) current.done += 1;
+      subtaskStats.set(task.parent_id, current);
+    }
+  }
 
   function move(task: Task, column: Column) {
-    if (column.priority === undefined) {
+    if (column.priority === undefined && props.projectId !== null) {
       const tasks = moveTaskTrees(
         props.data.tasks,
         [task.id],
@@ -150,7 +236,7 @@ export function WorkspaceBoard(props: BoardProps) {
         { type: "TaskMove", args: { tasks } },
         { notice: `Moved to ${column.title}` },
       );
-    } else {
+    } else if (column.priority !== undefined) {
       void props.onCommand(
         {
           type: "TaskUpdate",
@@ -161,22 +247,40 @@ export function WorkspaceBoard(props: BoardProps) {
     }
   }
 
+  const columnInfos = columns.map((c) => ({ id: c.id, title: c.title }));
+  const isGlobalBoard = props.projectId === null;
+
   return (
     <div
-      className="feature-board"
+      className="board-canvas"
       role="region"
-      aria-label="Project board"
+      aria-label={isGlobalBoard ? "Priority board" : "Project board"}
       tabIndex={0}
     >
       {columns.map((column) => (
         <section
           key={column.id}
-          className="feature-board-column"
+          className={`board-column${dropColumnId === column.id ? " is-drop-target" : ""}`}
+          data-priority={column.priority}
           onDragOver={(event) => {
-            if (canWrite && dragged.current !== undefined)
+            if (canWrite && dragged.current !== undefined) {
               event.preventDefault();
+              if (dropColumnId !== column.id) setDropColumnId(column.id);
+            }
+          }}
+          onDragLeave={(event) => {
+            const related = event.relatedTarget;
+            if (
+              !(related instanceof Node) ||
+              !event.currentTarget.contains(related)
+            ) {
+              setDropColumnId((current) =>
+                current === column.id ? null : current,
+              );
+            }
           }}
           onDrop={(event) => {
+            setDropColumnId(null);
             if (!canWrite || dragged.current === undefined) return;
             event.preventDefault();
             const task = props.data.tasks.find(
@@ -185,113 +289,76 @@ export function WorkspaceBoard(props: BoardProps) {
             if (
               task !== undefined &&
               !column.tasks.some((candidate) => candidate.id === task.id)
-            )
+            ) {
               move(task, column);
+            }
             dragged.current = undefined;
           }}
         >
-          <h2>
-            {column.title} <small>{column.tasks.length}</small>
-          </h2>
-          {column.tasks.length === 0 ? (
-            <p className="feature-note">No tasks</p>
-          ) : (
-            <ul>
-              {column.tasks.map((task, position) => (
-                <li
-                  key={task.id}
-                  className="feature-board-card"
-                  draggable={canWrite}
-                  onDragStart={(event) => {
-                    dragged.current = task.id;
-                    event.dataTransfer.effectAllowed = "move";
-                    event.dataTransfer.setData("text/plain", task.id);
-                  }}
-                  onDragEnd={() => {
-                    dragged.current = undefined;
-                  }}
-                >
-                  <WorkspaceLink
-                    href={props.taskHref?.(task)}
-                    taskId={task.id}
-                    onActivate={() => {
-                      props.onOpenTask(task);
+          <header className="board-column-header">
+            {column.priority === undefined ? null : (
+              <span
+                className="board-priority-dot"
+                data-priority={column.priority}
+                aria-hidden="true"
+              />
+            )}
+            <h2>{column.title}</h2>
+            <span className="board-column-count">{column.tasks.length}</span>
+          </header>
+
+          {column.tasks.length === 0 ? null : (
+            <ul className="board-card-list">
+              {column.tasks.map((task, position) => {
+                const stats = subtaskStats.get(task.id);
+                return (
+                  <WorkspaceBoardCard
+                    key={task.id}
+                    task={task}
+                    columnId={column.id}
+                    columns={columnInfos}
+                    columnTasks={column.tasks}
+                    position={position}
+                    project={projectById.get(task.project_id)}
+                    labels={task.label_ids.flatMap(
+                      (id) => labelById.get(id) ?? [],
+                    )}
+                    subtasksDone={stats?.done ?? 0}
+                    subtasksTotal={stats?.total ?? 0}
+                    showProjectBadge={isGlobalBoard}
+                    canWrite={canWrite}
+                    canReorder={
+                      column.priority === undefined &&
+                      (props.preferences?.sort ?? "manual") === "manual"
+                    }
+                    today={props.today}
+                    timeZone={props.timeZone}
+                    taskHref={props.taskHref}
+                    onOpenTask={props.onOpenTask}
+                    onToggle={props.onToggle}
+                    onMoveToColumn={(target, columnId) => {
+                      const next = columns.find((item) => item.id === columnId);
+                      if (next !== undefined) move(target, next);
                     }}
-                  >
-                    {task.title}
-                  </WorkspaceLink>
-                  {task.description === "" ? null : (
-                    <p className="feature-note">{task.description}</p>
-                  )}
-                  {task.due_date === undefined ? null : (
-                    <small>{task.due_date}</small>
-                  )}
-                  {canWrite ? (
-                    <details className="feature-disclosure">
-                      <summary>Task actions</summary>
-                      <div className="feature-form">
-                        {column.priority === undefined &&
-                        (props.preferences?.sort ?? "manual") === "manual" ? (
-                          <TaskOrderButtons
-                            tasks={column.tasks}
-                            position={position}
-                            onCommand={props.onCommand}
-                          />
-                        ) : null}
-                        <button
-                          className="secondary"
-                          type="button"
-                          onClick={() => {
-                            props.onToggle(task);
-                          }}
-                        >
-                          Complete task
-                        </button>
-                        {columns.length < 2 ? null : (
-                          <label>
-                            Move task
-                            <select
-                              value=""
-                              onChange={(event) => {
-                                const next = columns.find(
-                                  (item) => item.id === event.target.value,
-                                );
-                                if (next !== undefined) move(task, next);
-                              }}
-                            >
-                              <option value="" disabled>
-                                Choose a column
-                              </option>
-                              {columns
-                                .filter((item) => item.id !== column.id)
-                                .map((item) => (
-                                  <option key={item.id} value={item.id}>
-                                    {item.title}
-                                  </option>
-                                ))}
-                            </select>
-                          </label>
-                        )}
-                        {props.onAskDelete === undefined ? null : (
-                          <button
-                            className="danger"
-                            type="button"
-                            onClick={() => props.onAskDelete?.(task)}
-                          >
-                            Delete task
-                          </button>
-                        )}
-                      </div>
-                    </details>
-                  ) : null}
-                </li>
-              ))}
+                    onCommand={props.onCommand}
+                    onAskDelete={props.onAskDelete}
+                    onDragStart={() => {
+                      dragged.current = task.id;
+                    }}
+                    onDragEnd={() => {
+                      dragged.current = undefined;
+                      setDropColumnId(null);
+                    }}
+                  />
+                );
+              })}
             </ul>
           )}
+
           {canWrite ? (
             <AddBoardTask
               column={column}
-              projectId={props.projectId}
+              projectId={defaultProjectId}
               onCommand={props.onCommand}
             />
           ) : null}
@@ -312,9 +379,8 @@ export function BulkSchedule({
   today: CivilDay;
   onCommand: CommandHandler;
 }) {
-  const [day, setDay] = useState(today);
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const details = useRef<HTMLDetailsElement>(null);
   const eligible = tasks.filter((task) => !task.completed && !task.is_deleted);
 
   async function submit(target: CivilDay) {
@@ -322,80 +388,60 @@ export function BulkSchedule({
     setBusy(true);
     try {
       const count = eligible.length;
-      if (
-        (await onCommand(
-          {
-            type: "TaskReschedule",
-            args: {
-              tasks: eligible.map((task) =>
-                moveTaskSchedule(task, target, timeZone),
-              ),
-            },
+      const accepted = await onCommand(
+        {
+          type: "TaskReschedule",
+          args: {
+            tasks: eligible.map((task) =>
+              moveTaskSchedule(task, target, timeZone),
+            ),
           },
-          {
-            notice:
-              count === 1
-                ? "Rescheduled task"
-                : `Rescheduled ${count.toString()} tasks`,
-          },
-        )) &&
-        details.current !== null
-      )
-        details.current.open = false;
+        },
+        {
+          notice:
+            count === 1
+              ? "Rescheduled task"
+              : `Rescheduled ${count.toString()} tasks`,
+        },
+      );
+      if (accepted) setOpen(false);
     } finally {
       setBusy(false);
     }
   }
 
   return eligible.length === 0 ? null : (
-    <details className="feature-disclosure" ref={details}>
-      <summary>
-        {eligible.length === 1 ? "Reschedule" : "Reschedule group"}
-      </summary>
-      <form
-        className="feature-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit(day);
-        }}
-      >
-        <div className="feature-chips">
-          <button
-            type="button"
-            className="secondary"
-            disabled={busy}
-            onClick={() => void submit(today)}
-          >
-            Today
-          </button>
-          <button
-            type="button"
-            className="secondary"
-            disabled={busy}
-            onClick={() => void submit(addDays(today, 1))}
-          >
-            Tomorrow
-          </button>
-        </div>
-        <label>
-          New date
-          <input
-            type="date"
-            value={day}
-            onChange={(event) => {
-              setDay(event.target.value);
-            }}
-            required
-          />
-        </label>
+    <Popover
+      open={open}
+      onClose={() => {
+        setOpen(false);
+      }}
+      align="end"
+      label="Reschedule tasks"
+      trigger={
         <button
-          className="primary"
-          type="submit"
-          disabled={busy || !isCivilDay(day)}
+          type="button"
+          className="reschedule-trigger"
+          disabled={busy}
+          aria-expanded={open}
+          onClick={() => {
+            setOpen((current) => !current);
+          }}
         >
-          {busy ? "Rescheduling…" : "Reschedule"}
+          Reschedule
         </button>
-      </form>
-    </details>
+      }
+    >
+      <DatePickerPanel
+        today={today}
+        value=""
+        onSelect={(result) => {
+          if (result.dueDate !== "") void submit(result.dueDate);
+        }}
+        onClose={() => {
+          setOpen(false);
+        }}
+      />
+    </Popover>
   );
 }

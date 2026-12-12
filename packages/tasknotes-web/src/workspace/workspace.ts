@@ -18,7 +18,10 @@ import {
 import type { WorkspaceData } from "#sync/sync.ts";
 
 export type Destination =
-  | { kind: "section"; section: "inbox" | "today" | "upcoming" | "completed" }
+  | {
+      kind: "section";
+      section: "inbox" | "today" | "upcoming" | "completed" | "board";
+    }
   | { kind: "project"; id: string }
   | { kind: "label"; id: string }
   | { kind: "filter"; id: string };
@@ -51,6 +54,7 @@ export type ProjectPreferences = {
   layout: "list" | "board";
   grouping: "section" | "priority";
   sort: "manual" | "title" | "priority";
+  showCompleted?: boolean;
 };
 
 export const defaultProjectPreferences: ProjectPreferences = {
@@ -129,19 +133,49 @@ export function inactiveProjectIds(projects: readonly Project[]): Set<string> {
   return inactive;
 }
 
+function compareProjects(left: Project, right: Project): number {
+  if (left.is_inbox !== right.is_inbox) return left.is_inbox ? -1 : 1;
+  if (left.child_order !== right.child_order) {
+    return left.child_order - right.child_order;
+  }
+  return left.name.localeCompare(right.name, undefined, {
+    sensitivity: "base",
+  });
+}
+
 export function activeProjects(projects: readonly Project[]): Project[] {
   const inactive = inactiveProjectIds(projects);
-  return projects
-    .filter((project) => !inactive.has(project.id))
-    .sort((left, right) => {
-      if (left.is_inbox !== right.is_inbox) return left.is_inbox ? -1 : 1;
-      if (left.child_order !== right.child_order) {
-        return left.child_order - right.child_order;
-      }
-      return left.name.localeCompare(right.name, undefined, {
-        sensitivity: "base",
-      });
-    });
+  const active = projects.filter((project) => !inactive.has(project.id));
+  const activeIds = new Set(active.map((project) => project.id));
+  const childrenByParent = new Map<string, Project[]>();
+  const roots: Project[] = [];
+  for (const project of active) {
+    const parentId = project.parent_id ?? "";
+    if (parentId === "" || !activeIds.has(parentId)) {
+      roots.push(project);
+    } else {
+      const list = childrenByParent.get(parentId) ?? [];
+      list.push(project);
+      childrenByParent.set(parentId, list);
+    }
+  }
+  roots.sort(compareProjects);
+  for (const siblings of childrenByParent.values()) {
+    siblings.sort(compareProjects);
+  }
+  const ordered: Project[] = [];
+  const visited = new Set<string>();
+  function visit(project: Project): void {
+    if (visited.has(project.id)) return;
+    visited.add(project.id);
+    ordered.push(project);
+    for (const child of childrenByParent.get(project.id) ?? []) {
+      visit(child);
+    }
+  }
+  for (const root of roots) visit(root);
+  for (const project of active.toSorted(compareProjects)) visit(project);
+  return ordered;
 }
 
 export function activeLabels(labels: readonly Label[]): Label[] {

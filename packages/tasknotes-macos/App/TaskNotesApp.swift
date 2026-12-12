@@ -64,6 +64,7 @@ struct TaskNotesApp: App {
         // Restores window size, position, and screen across launches. Required
         // by the definition of done, and one line.
         .defaultSize(width: 1100, height: 720)
+        .windowToolbarStyle(.unifiedCompact)
         .facetWorkspaceRestoration()
         .commands {
             // File > Quick Add…. A separate conformer rather than more cases
