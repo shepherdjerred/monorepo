@@ -28,7 +28,7 @@ describe("provider pins", () => {
     );
     // asuswrt's lock holds only the local platform's hash of a provider built
     // from this repository, so it is not committed.
-    expect(locks.length).toBeGreaterThanOrEqual(17);
+    expect(locks.length).toBeGreaterThanOrEqual(16);
     for (const lock of locks) {
       const locked = lockedProviders(
         await Bun.file(path.join(TOFU_ROOT, lock)).text(),

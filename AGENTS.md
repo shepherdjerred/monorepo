@@ -184,7 +184,7 @@ review gate observes both the code and thread state.
 
 Use the matching repository skill in `.agents/skills/` for delivery, homelab,
 Delivery recovery, Scout, Temporal, TaskNotes, Minecraft, docs, Tracker,
-Experiments, PostHog, Discord, or report rendering work. Load `web-development`
+Experiments, analytics, Discord, or report rendering work. Load `web-development`
 before first-party frontend work. Package-local runtime skills are application
 assets. Web consoles follow `packages/docs/wiki/src/content/docs/reference/console-stack.md`.
 

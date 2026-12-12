@@ -79,11 +79,9 @@ describe("stack external file declarations", () => {
       stackDirectory: path.join(repository, TOFU_STACK_ROOT, "cloudflare"),
     });
     // The synthesized cloudflare stack carries the domain registry and the
-    // platform model inline, and posthog the analytics registry: neither
-    // reads a file at plan time.
+    // platform model inline and reads no external file at plan time.
     expect(cloudflare).toEqual([]);
     expect(STACK_MANIFEST.cloudflare.externalFiles).toEqual([]);
-    expect(STACK_MANIFEST.posthog.externalFiles).toEqual([]);
   });
 
   test("resolves module-relative, root-relative and bare paths against the right directory", async () => {

@@ -27,7 +27,6 @@ tofu/
 ├── anthropic/           # Anthropic workspaces, members, and imported API-key metadata
 ├── anthropic-federation/ # Anthropic workload identity federation (operator-applied)
 ├── google/              # Per-workload Gemini API projects and budgets (operator-applied)
-├── posthog/             # PostHog organization and project controls
 ├── seaweedfs/           # SeaweedFS S3 bucket management (AWS provider, custom endpoint)
 └── tailscale/           # Tailnet ACL policy (deny-by-default access control)
 ```
@@ -38,7 +37,7 @@ in its TypeScript source and holds them in `main.tf.json`.
 
 ### Stacks synthesized from TypeScript
 
-`anthropic`, `anthropic-federation`, `application-secrets`, `argocd`, `asuswrt`, `arr`, `backblaze`, `cloudflare`, `cloudflare-tokens`, `discord`, `dockerhub`, `dockerhub-tokens`, `github`, `google`, `openai`, `posthog`, `seaweedfs` and `tailscale` have no root `.tf` files.
+`anthropic`, `anthropic-federation`, `application-secrets`, `argocd`, `asuswrt`, `arr`, `backblaze`, `cloudflare`, `cloudflare-tokens`, `discord`, `dockerhub`, `dockerhub-tokens`, `github`, `google`, `openai`, `seaweedfs` and `tailscale` have no root `.tf` files.
 Their configuration is
 `main.tf.json`, synthesized by the [CDK Terrain](https://cdktn.io/docs) app in
 [`packages/homelab-cdktn`](../../../homelab-cdktn) and committed next to the stack's `.terraform.lock.hcl`.
@@ -110,7 +109,6 @@ To add a stack, follow `packages/homelab-cdktn/README.md`.
   - `anthropic-federation` — `ANTHROPIC_ADMIN_API_KEY`, an `org:admin` OAuth token as `ANTHROPIC_AUTH_TOKEN`, `OP_ACCOUNT` for the 1Password provider's desktop-app auth, and `TOFU_STATE_ENCRYPTION_PASSPHRASE`
   - `google` — the operator's Application Default Credentials, `OP_ACCOUNT` for the 1Password provider's desktop-app auth, and `TOFU_STATE_ENCRYPTION_PASSPHRASE`. A plan alone can instead use `google-plan.env`: the viewer-only `tofu-plan-reader` service account key as `GOOGLE_CREDENTIALS` and the read-only `tofu-reader` service account token
   - `cloudflare-tokens` — a bootstrap `CLOUDFLARE_API_TOKEN` and `TOFU_STATE_ENCRYPTION_PASSPHRASE`
-  - `posthog` — a PostHog API key as `POSTHOG_CLI_API_KEY` and the stack's own `POSTHOG_TOFU_STATE_PASSPHRASE`
 
 Non-secret platform desired state is committed in each platform stack's
 `desired-state.json` and checked against `platform-desired-state.schema.json`.
@@ -500,34 +498,6 @@ fails with a permission error on the new project.
 See [Rotate LLM provider credentials](https://github.com/shepherdjerred/monorepo/blob/main/packages/docs/wiki/src/content/docs/how-to/rotate-provider-credentials.md)
 for the operator steps, spend caps, and JWKS refresh.
 
-### PostHog
-
-The `posthog` stack owns the `monorepo` project and its capture settings, the
-owner's organization membership, the `j.sjer.red` reverse-proxy record, the
-Pinterest Ads source, the GeoIP transformation, and every dashboard, tile
-layout and insight. The project, membership, proxy record and source have
-`prevent_destroy`.
-
-Its source is
-[`packages/homelab-cdktn/src/stacks/posthog.ts`](../../../homelab-cdktn/src/stacks/posthog.ts)
-and the modules under `posthog/` beside it:
-
-- `adopted.json` holds the objects that existed before the stack and were
-  imported: dashboards, layouts, insights and the GeoIP function. Each key is
-  the object's Terraform resource name and `importId` its PostHog id. To adopt
-  another object, add an entry; the stack writes its `import` block.
-- `feature-usage.ts` and `storm-product-metrics.ts` declare the dashboards this
-  repository designed. Add a dashboard the same way, as a module the stack
-  reads.
-
-Queries and layouts are JSON documents. They reach OpenTofu as local values
-and are encoded there with `jsonencode`, which sorts keys, so key order in the
-source does not change the applied value. `app_urls` and `recording_domains`
-come from [`config/analytics-sites.json`](../../../../config/analytics-sites.json),
-inlined at synthesis: after changing the registry, run
-`bun run --cwd packages/homelab-cdktn synth` and commit the regenerated
-`posthog/main.tf.json`.
-
 ### GitHub
 
 The stack's source is
@@ -661,7 +631,7 @@ State is stored in a self-hosted SeaweedFS S3 bucket
 (`homelab-tofu-state`), split by module. The `anthropic`,
 `anthropic-federation`, `application-secrets`, `backblaze`,
 `cloudflare-tokens`, `discord`, `dockerhub`, `dockerhub-tokens`, `google`,
-`openai`, and `posthog` states enforce client-side AES-GCM encryption for
+and `openai` states enforce client-side AES-GCM encryption for
 state and saved plans, with no plaintext fallback.
 
 The seven plaintext states (`argocd`, `arr`, `asuswrt`, `cloudflare`,

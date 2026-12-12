@@ -20,7 +20,6 @@
     "dev:client": "vite",
     "start": "bun src/index.ts",
     "migrate:deploy": "prisma migrate deploy",
-    "import:posthog": "bun src/infrastructure/import-posthog.ts",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src/shared src/domain src/infrastructure/memory/in-memory-repository.test.ts src/server src/client src/architecture-boundaries.test.ts --testTimeout 30000 --hookTimeout 30000",
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",

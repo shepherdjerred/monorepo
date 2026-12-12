@@ -34,47 +34,6 @@ const SAMPLE_FACET: PostHogFacet = {
   ],
 };
 
-function hogqlResponse(body: string): Response {
-  if (body.includes("pageviews_24h")) {
-    return Response.json({
-      columns: [
-        "site_key",
-        "host",
-        "day",
-        "pageviews",
-        "pageviews_24h",
-        "dau_24h",
-        "wau_7d",
-        "exceptions_24h",
-        "rageclicks_24h",
-      ],
-      results: [["sjer-red", "sjer.red", "2026-10-01", 40, 40, 12, 30, 0, 0]],
-    });
-  }
-  if (body.includes("$pathname")) {
-    return Response.json({
-      columns: ["host", "path", "pageviews"],
-      results: [["sjer.red", "/", 25]],
-    });
-  }
-  if (body.includes("$web_vitals")) {
-    return Response.json({
-      columns: ["host", "lcp_p75", "inp_p75", "samples"],
-      results: [["sjer.red", 980, 45, 20]],
-    });
-  }
-  if (body.includes("$referring_domain")) {
-    return Response.json({
-      columns: ["referring_domain", "count"],
-      results: [["github.com", 5]],
-    });
-  }
-  return Response.json({
-    columns: ["event", "count_24h", "count_7d"],
-    results: [],
-  });
-}
-
 describe("product analytics collector", () => {
   const context = {
     now: new Date("2026-10-01T12:00:00Z"),
@@ -86,7 +45,6 @@ describe("product analytics collector", () => {
     const result = await collectProductAnalytics(
       {
         analyticsUrl: "http://analytics.analytics.svc.cluster.local:7460",
-        posthogApiKey: "unused-when-analytics-url-is-set",
         fetch: (input) => {
           requests.push(String(input));
           return Promise.resolve(
@@ -135,40 +93,9 @@ describe("product analytics collector", () => {
     );
   });
 
-  test("falls back to PostHogClient when ANALYTICS_URL is unset", async () => {
-    const requests: string[] = [];
-    const result = await collectProductAnalytics(
-      {
-        posthogApiKey: "phx_fallback_key",
-        fetch: (input, init) => {
-          requests.push(String(input));
-          const body = typeof init?.body === "string" ? init.body : "";
-          return Promise.resolve(hogqlResponse(body));
-        },
-      },
-      context,
-    );
-
-    expect(requests).toHaveLength(5);
-    expect(
-      requests.every((url) => url.startsWith("https://us.posthog.com/")),
-    ).toBe(true);
-    expect(result.facets?.posthog?.totalPageviews24h).toBe(40);
-    expect(
-      result.signals.find((signal) => signal.id === "posthog:site:sjer-red")
-        ?.links,
-    ).toEqual([
-      {
-        kind: "posthog",
-        label: "Web analytics",
-        url: "https://us.posthog.com/project/549883/web",
-      },
-    ]);
-  });
-
-  test("throws when neither ANALYTICS_URL nor POSTHOG_PERSONAL_API_KEY is set", async () => {
+  test("throws when ANALYTICS_URL is unset", async () => {
     await expect(collectProductAnalytics({}, context)).rejects.toThrow(
-      /ANALYTICS_URL or POSTHOG_PERSONAL_API_KEY/u,
+      /ANALYTICS_URL is required/u,
     );
   });
 });

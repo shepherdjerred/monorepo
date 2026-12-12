@@ -166,39 +166,20 @@ automation from clobbering an intervening edit.
 
 ## Analytics has a different ownership boundary
 
-PostHog records behaviour. It is not the switch that decides whether behaviour
-exists. Product rollout therefore remains in Flags, while PostHog's supported
-control-plane objects live in OpenTofu. That makes dashboards, insights,
-layouts, the project proxy, and their supported settings reviewable rather than
-personal UI state.
+First-party analytics records behaviour. It is not the switch that decides
+whether behaviour exists. Product rollout remains in Flags, while analytics
+dashboards, schemas, and query boundaries live in code under
+[`packages/analytics`](https://github.com/shepherdjerred/monorepo/tree/main/packages/analytics).
 
-This boundary is intentionally selective. A provider cannot represent every
-PostHog setting, so options such as IP anonymisation and retention remain
-UI-managed. Supported resources do not get that exception: a UI edit is drift
-and the next OpenTofu reconciliation restores the reviewed configuration.
-Dashboard layouts deserve special care because the provider treats each layout
-as complete, not partial. A missing tile is therefore a deletion, not an
-unmanaged detail. The [layout resource documentation](https://registry.terraform.io/providers/PostHog/posthog/latest/docs/resources/dashboard_layout)
-explains that authority model.
+The allowed browser origins and site keys come from the shared
+[analytics registry](https://github.com/shepherdjerred/monorepo/blob/main/config/analytics-sites.json).
+Every browser tracker targets the Cloudflare-fronted `https://t.sjer.red`
+ingest endpoint, while in-cluster backends deliver directly over the cluster
+network. See [First-party product analytics](/explanation/homelab/analytics/)
+for the ingest boundary, retention policy, and per-product privacy rules.
 
-The allowed browser origins come from the shared
-[analytics registry](https://github.com/shepherdjerred/monorepo/blob/main/config/analytics-sites.json),
-not from a hand-maintained PostHog list. This keeps the project URL policy and
-session-replay policy aligned with the sites that actually emit analytics. The
-unproxied [`j.sjer.red` CNAME](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab-cdktn/src/stacks/cloudflare/sjer-red.ts)
-is part of the same boundary: Cloudflare routes the hostname, while PostHog owns
-the ProxyHog target behind it.
-
-Analytics state is unusually sensitive because it contains the complete shape
-of the control plane. Its SeaweedFS state and plans use enforced,
-[PBKDF2-derived AES-GCM encryption](https://opentofu.org/docs/v1.12/language/state/encryption/).
-The dedicated passphrase is deliberately not recoverable from the backend. That
-trade rejects convenient emergency access in favour of keeping state useful
-only to the intended operator.
-
-Finally, configuration success is not ingestion success. A clean plan and a
-resolving CNAME show that the control plane agrees with Git. They do not show
-that a browser event arrived or that replay persisted. Live Events across every
+Finally, configuration success is not ingestion success. A clean deployment
+shows that the service and registry agree with Git. Live events across every
 registered site are the acceptance boundary because they observe the product
 path that the configuration exists to support.
 

@@ -8,13 +8,12 @@ import { seaweedfsS3 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/
  * - Starlight's docs runtime uses inline theme bootstrap code and Pagefind's
  *   WASM search worker, so the shared release policy also allows
  *   `'unsafe-inline'` and `'wasm-unsafe-eval'`.
- * - `script-src` allows PostHog Cloud's US asset host for the marketing-site
- *   bootstrap and the SPA's session-replay worker, plus the production
- *   Pinterest and Reddit marketing pixels.
- * - `connect-src` allows PostHog Cloud's US ingestion host for pageviews,
- *   autocapture, typed events, and session replay, plus Bugsink
- *   envelopes and the production Pinterest/Reddit pixels, including Reddit's
- *   event-ingestion host.
+ * - `script-src` allows first-party analytics (`t.sjer.red`) for the
+ *   marketing-site bootstrap, plus the production Pinterest and Reddit
+ *   marketing pixels.
+ * - `connect-src` allows first-party analytics (`t.sjer.red`) for pageviews,
+ *   web vitals, and typed events, plus Bugsink envelopes and the production
+ *   Pinterest/Reddit pixels, including Reddit's event-ingestion host.
  * - `img-src` allows Data Dragon champion/item art, the Pinterest conversion
  *   beacon, `https://cdn.discordapp.com` for guild icons, `data:` for inlined
  *   icons + SVG report-query previews, and `blob:` for chart PNGs fetched with
@@ -31,11 +30,11 @@ import { seaweedfsS3 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/
  */
 const scoutCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://j.sjer.red https://t.sjer.red https://s.pinimg.com https://www.redditstatic.com",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://t.sjer.red https://s.pinimg.com https://www.redditstatic.com",
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' https://cdn.discordapp.com https://ddragon.leagueoflegends.com https://ct.pinterest.com data: blob:",
-  "connect-src 'self' https://j.sjer.red https://t.sjer.red https://logging.sjer.red https://bugsink.sjer.red https://ct.pinterest.com https://pixel-config.reddit.com https://events.reddit.com",
+  "connect-src 'self' https://t.sjer.red https://logging.sjer.red https://bugsink.sjer.red https://ct.pinterest.com https://pixel-config.reddit.com https://events.reddit.com",
   "frame-src https://ct.pinterest.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
@@ -85,16 +84,16 @@ const storybookCsp = [
 /**
  * Starlight's Pagefind search loads a same-origin WASM module in a web worker.
  * Mermaid diagrams are initialized by Astro's generated inline module script.
- * Keep the policy otherwise self-contained: the wiki uses only PostHog's US
- * asset and ingestion hosts in addition to its own assets.
+ * Keep the policy otherwise self-contained: the wiki uses only first-party
+ * analytics (`t.sjer.red`) in addition to its own assets.
  */
 const wikiCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://j.sjer.red https://t.sjer.red",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://t.sjer.red",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self' https://j.sjer.red https://t.sjer.red",
+  "connect-src 'self' https://t.sjer.red",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -118,17 +117,17 @@ const glitterBoysCsp = [
 
 /**
  * CSP for the Storm docs site. Same shape as `wikiCsp`: Starlight's Pagefind
- * search loads a same-origin WASM module in a web worker, and the only
- * third party is PostHog through the managed proxy host. Preferences sync with
+ * search loads a same-origin WASM module in a web worker, and analytics goes
+ * to first-party `t.sjer.red`. Preferences sync with
  * the forum at the apex through its credentialed, origin-scoped theme API.
  */
 const tsMcDocsCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://j.sjer.red https://t.sjer.red",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://t.sjer.red",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' https://ts-mc.net data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self' https://j.sjer.red https://t.sjer.red https://ts-mc.net",
+  "connect-src 'self' https://t.sjer.red https://ts-mc.net",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -138,18 +137,18 @@ const tsMcDocsCsp = [
 
 /**
  * CSP for the shared landing-page host. Every item is a static page whose only
- * third parties are PostHog through the managed proxy host and, for items that
+ * external endpoints are first-party analytics (`t.sjer.red`) and, for items that
  * opt in, the Pinterest conversion tag (its `core.js`, beacon image, event
  * endpoint and hidden frame), with the same hosts as `scoutCsp`. Fonts and
  * images are same-origin build output.
  */
 const landingPagesCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://j.sjer.red https://t.sjer.red https://s.pinimg.com",
+  "script-src 'self' 'unsafe-inline' https://t.sjer.red https://s.pinimg.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' https://ct.pinterest.com data:",
   "font-src 'self'",
-  "connect-src 'self' https://j.sjer.red https://t.sjer.red https://ct.pinterest.com",
+  "connect-src 'self' https://t.sjer.red https://ct.pinterest.com",
   "frame-src https://ct.pinterest.com",
   "worker-src 'self' blob:",
   "object-src 'none'",
@@ -160,17 +159,16 @@ const landingPagesCsp = [
 
 /**
  * CSP for `sjer.red`: Astro site with local fonts, same-origin blog videos,
- * first-party analytics (`t.sjer.red`, with legacy `j.sjer.red` during
- * transition), and Bugsink error reporting.
+ * first-party analytics (`t.sjer.red`), and Bugsink error reporting.
  */
 const sjerRedCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://j.sjer.red https://t.sjer.red",
+  "script-src 'self' 'unsafe-inline' https://t.sjer.red",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "media-src 'self'",
-  "connect-src 'self' https://j.sjer.red https://t.sjer.red https://bugsink.sjer.red",
+  "connect-src 'self' https://t.sjer.red https://bugsink.sjer.red",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -180,16 +178,15 @@ const sjerRedCsp = [
 
 /**
  * CSP for `cook.sjer.red`: Astro marketing site with inline theme bootstrap
- * and first-party analytics (`t.sjer.red`, with legacy `j.sjer.red` during
- * transition).
+ * and first-party analytics (`t.sjer.red`).
  */
 const cookCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://j.sjer.red https://t.sjer.red",
+  "script-src 'self' 'unsafe-inline' https://t.sjer.red",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self'",
-  "connect-src 'self' https://j.sjer.red https://t.sjer.red",
+  "connect-src 'self' https://t.sjer.red",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -210,17 +207,17 @@ const crossCompilersCsp = [
 
 /**
  * CSP for `better-skill-capped.com`: React SPA loading champion metadata/icons
- * from Data Dragon, course thumbnails/media from Skill Capped CDNs, PostHog
- * analytics, and Bugsink error reporting.
+ * from Data Dragon, course thumbnails/media from Skill Capped CDNs, first-party
+ * analytics (`t.sjer.red`), and Bugsink error reporting.
  */
 const betterSkillCappedCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://j.sjer.red https://t.sjer.red",
+  "script-src 'self' 'unsafe-inline' https://t.sjer.red",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' https://ddragon.leagueoflegends.com https://d20k8dfo6rtj2t.cloudfront.net https://ik.imagekit.io https://sc-video.skill-capped.com https://www.skill-capped.com data: blob:",
   "font-src 'self' data:",
   "media-src 'self' https://d20k8dfo6rtj2t.cloudfront.net https://sc-video.skill-capped.com",
-  "connect-src 'self' https://j.sjer.red https://t.sjer.red https://bugsink.sjer.red https://ddragon.leagueoflegends.com",
+  "connect-src 'self' https://t.sjer.red https://bugsink.sjer.red https://ddragon.leagueoflegends.com",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -235,10 +232,10 @@ const betterSkillCappedCsp = [
  */
 const resumeCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://j.sjer.red https://t.sjer.red",
+  "script-src 'self' 'unsafe-inline' https://t.sjer.red",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
-  "connect-src 'self' https://j.sjer.red https://t.sjer.red",
+  "connect-src 'self' https://t.sjer.red",
   "worker-src 'self' blob:",
   "object-src 'self'",
   "base-uri 'self'",
@@ -260,11 +257,11 @@ const staticallyTypedCsp = [
 /** CSP for `webring.sjer.red`: TypeDoc static site with first-party analytics. */
 const webringCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://j.sjer.red https://t.sjer.red",
+  "script-src 'self' 'unsafe-inline' https://t.sjer.red",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self' data:",
-  "connect-src 'self' https://j.sjer.red https://t.sjer.red",
+  "connect-src 'self' https://t.sjer.red",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -275,11 +272,11 @@ const webringCsp = [
 /** CSP for `stocks.sjer.red`: Astro dashboard loading Google Fonts and first-party analytics. */
 const stocksCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://j.sjer.red https://t.sjer.red",
+  "script-src 'self' 'unsafe-inline' https://t.sjer.red",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data:",
-  "connect-src 'self' https://j.sjer.red https://t.sjer.red",
+  "connect-src 'self' https://t.sjer.red",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -290,10 +287,10 @@ const stocksCsp = [
 /** CSP for `ppl.glitter-boys.com`: D3 force-graph page with first-party analytics. */
 const glitterPplCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://j.sjer.red https://t.sjer.red https://d3js.org",
+  "script-src 'self' 'unsafe-inline' https://t.sjer.red https://d3js.org",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
-  "connect-src 'self' https://j.sjer.red https://t.sjer.red",
+  "connect-src 'self' https://t.sjer.red",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",

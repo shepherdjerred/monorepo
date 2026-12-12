@@ -1,16 +1,20 @@
-import type {
-  SitePageviews,
-  TopPage,
-} from "@shepherdjerred/ops-clients/posthog.ts";
 import type { PrometheusSample } from "@shepherdjerred/ops-clients/prometheus.ts";
 import type { PostHogFacet } from "@shepherdjerred/ops-model/facets.ts";
 import { METRIC_IDS } from "@shepherdjerred/ops-model/metric-ids.ts";
 import type { SignalInput } from "@shepherdjerred/ops-model/snapshot.ts";
-import {
-  analyticsWebLink,
-  metricsLink,
-  POSTHOG_PROJECT_URL,
-} from "./ops-links.ts";
+import { analyticsWebLink, metricsLink } from "./ops-links.ts";
+
+export type SitePageviews = {
+  readonly siteKey?: string | undefined;
+  readonly host: string;
+  readonly pageviews: number;
+};
+
+export type TopPage = {
+  readonly host: string;
+  readonly path: string;
+  readonly pageviews: number;
+};
 import {
   metric,
   serviceForNamespace,
@@ -100,9 +104,7 @@ export function mapPostHog(
   sites: readonly SitePageviews[],
   topPages: readonly TopPage[],
   context: OpsContext,
-  options?: { firstPartyAnalytics?: boolean },
 ): OpsCollection {
-  const firstPartyAnalytics = options?.firstPartyAnalytics ?? true;
   const bySite = new Map<
     string,
     { pageviews: number; hosts: Set<string>; hasSiteKey: boolean }
@@ -154,15 +156,7 @@ export function mapPostHog(
           pageviews24h: entry.pageviews,
           ...(hosts.length === 0 ? {} : { hosts: hosts.join(", ") }),
         },
-        links: [
-          firstPartyAnalytics
-            ? analyticsWebLink(entry.hasSiteKey ? site : undefined)
-            : {
-                kind: "posthog",
-                label: "Web analytics",
-                url: `${POSTHOG_PROJECT_URL}/web`,
-              },
-        ],
+        links: [analyticsWebLink(entry.hasSiteKey ? site : undefined)],
       };
     });
   return {
@@ -196,7 +190,5 @@ export function mapAnalyticsFacet(
     path: page.path,
     pageviews: page.pageviews24h,
   }));
-  return mapPostHog(sitePageviews, topPages, context, {
-    firstPartyAnalytics: true,
-  });
+  return mapPostHog(sitePageviews, topPages, context);
 }

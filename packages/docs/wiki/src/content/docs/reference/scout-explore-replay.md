@@ -50,7 +50,7 @@ and `ENVIRONMENT` is unset or `dev`
 `ENVIRONMENT` is the harness's to set, not the caller's. A prod dataset must
 resolve flags as prod, because `isFeatureHardDisabled` and the beta-only
 override stripping fire only there. The same variable also makes configuration
-demand a complete PostHog setup outside dev, which a replay never uses. So the
+demand a complete analytics setup outside dev, which a replay never uses. So the
 run loads configuration under `dev`, then sets `ENVIRONMENT=prod` for a prod
 pin; only flag resolution reads it live. A caller who sets it first is refused
 ([`stage-flag-semantics.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/scout-for-lol/packages/backend/scripts/explore-replay/stage-flag-semantics.ts),

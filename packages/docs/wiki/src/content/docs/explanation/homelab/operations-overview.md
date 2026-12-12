@@ -13,16 +13,16 @@ upstreams themselves.
 
 The design starts from recurring operator questions, not from the data sources:
 
-| Question                                             | Where it is answered                                                      |
-| ---------------------------------------------------- | ------------------------------------------------------------------------- |
-| Is anything wrong right now?                         | Home: overall status, area cards, "Needs attention" list                  |
-| Something broke — what changed, and where?           | Service detail with its change timeline and drill-down links              |
-| What is in flight, and what is waiting on me?        | Flow (`/flow`), Renovate (`/renovate`), and "Waiting on you" on Home      |
-| How healthy are workspace builds and caches?         | Monorepo (`/monorepo`): package directory, Turborepo cache ratios, audits |
-| Which subscription should I use, and am I on budget? | AI section: quota windows, spend, projection, usage by tool               |
-| What is rotting, and how healthy is the cluster?     | Maintenance section and Cluster (`/cluster`)                              |
-| Are my sites up and used?                            | Product (`/product`) for probes, PostHog traffic, vitals, and funnels     |
-| How did the week go?                                 | Review page and the weekly digest                                         |
+| Question                                             | Where it is answered                                                                |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Is anything wrong right now?                         | Home: overall status, area cards, "Needs attention" list                            |
+| Something broke — what changed, and where?           | Service detail with its change timeline and drill-down links                        |
+| What is in flight, and what is waiting on me?        | Flow (`/flow`), Renovate (`/renovate`), and "Waiting on you" on Home                |
+| How healthy are workspace builds and caches?         | Monorepo (`/monorepo`): package directory, Turborepo cache ratios, audits           |
+| Which subscription should I use, and am I on budget? | AI section: quota windows, spend, projection, usage by tool                         |
+| What is rotting, and how healthy is the cluster?     | Maintenance section and Cluster (`/cluster`)                                        |
+| Are my sites up and used?                            | Product (`/product`) for probes, first-party analytics traffic, vitals, and funnels |
+| How did the week go?                                 | Review page and the weekly digest                                                   |
 
 In Hub these answers start on one page. Home shows the overall status, a card
 for each section, and a single "Needs attention" list. That list holds every
@@ -43,7 +43,7 @@ flowchart LR
   accTitle: Operations overview data flow
   accDescr: Temporal schedules enrich Renovate version deltas in SeaweedFS S3 llm-archive and collect every upstream plus ci-handoff Turborepo diagnostics into one OpsIngest posted to Hub. Hub stores hourly snapshots, latest-only facets, changes, and alerts in SQLite and serves named Prometheus series presets to the web UI, including /cluster, /monorepo, /renovate, and /product, alongside the email digest and the toolkit CLI.
 
-  SRC["Upstreams\nAlertmanager, Kubernetes, Argo CD, Talos,\nGitHub, Renovate, Tracker, Bugsink, PostHog,\nCloudflare, Tailscale, Flags, Golink, Loki, Tempo"]
+  SRC["Upstreams\nAlertmanager, Kubernetes, Argo CD, Talos,\nGitHub, Renovate, Tracker, Bugsink, Analytics,\nCloudflare, Tailscale, Flags, Golink, Loki, Tempo"]
   DELTA["Temporal renovate-delta-enrichment\nevery 30 minutes"]
   S3[("SeaweedFS S3\nllm-archive & ci-handoff")]
   TEMPORAL["Temporal ops-snapshot\nevery 5 minutes"]
@@ -111,9 +111,10 @@ choice has three consequences.
 - History comes for free. The collector sets Prometheus gauges for PR counts,
   the Renovate backlog, Tracker, Bugsink, and Talos. The dashboard keeps hourly
   snapshots for trends.
-- The dashboard needs no upstream credentials. Tracker uses private,
-  credentialless reads. PostHog and GitHub access lives only in the Temporal
-  worker, which already held the Talos, GitHub App, and Bugsink credentials.
+- The dashboard needs no upstream credentials. Tracker and Analytics use
+  private, credentialless cluster reads. GitHub access lives only in the
+  Temporal worker, which already held the Talos, GitHub App, and Bugsink
+  credentials.
 
 The cost is up to five minutes of lag. Alerts are the exception, because
 Alertmanager already pushes them to the dashboard's ledger in real time.
@@ -136,7 +137,7 @@ TraceQL search, grouped by root service.
 The core [`Snapshot`](packages/ops-model/src/snapshot.ts) stays under 160 KiB
 because every consumer reads the whole document and SQLite retains hourly copies
 for 90 days per [`OPS_POLICY`](packages/ops-model/src/policy.ts). Embedding full
-workload tables, package directories, and PostHog site rows in `Snapshot` would
+workload tables, package directories, and analytics site rows in `Snapshot` would
 bloat 90-day retention and strain digest consumers.
 
 Rich inventories travel instead as
@@ -210,7 +211,7 @@ dashboards, and deploy variants.
 
 Namespaces do most of the joining. Probes, pods, Argo CD destinations, and Loki
 streams already carry them. The catalog only needs explicit entries for names
-with no namespace, such as Bugsink project slugs and PostHog site keys.
+with no namespace, such as Bugsink project slugs and analytics site keys.
 
 Tests keep the catalog honest. Every Argo CD application and every analytics
 site must belong to exactly one service. `toolkit deployed` derives its service
