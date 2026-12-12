@@ -457,7 +457,7 @@ final class ShippedContentTest {
   }
 
   /** {@code titles.yml}, read on its own: quests cannot depend on the titles module. */
-  record TitlesFile(List<GrantedTitle> granted) {}
+  record TitlesFile(String timezone, List<GrantedTitle> granted) {}
 
   record GrantedTitle(String id, String name, String miniMessage, String hint) {}
 

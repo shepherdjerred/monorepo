@@ -91,6 +91,7 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
   private final Map<UUID, PlayerQuests> sessions = new HashMap<>();
   private final List<Consumer<QuestMilestone>> milestones = new ArrayList<>();
   private final List<Consumer<Standing>> standings = new ArrayList<>();
+  private final List<Consumer<Completed>> completedQuests = new ArrayList<>();
   private final Map<UUID, CompletableFuture<Void>> loading = new HashMap<>();
   private final Map<UUID, CompletableFuture<Void>> saving = new HashMap<>();
   private final Map<UUID, Set<String>> deferredDiscoveries = new HashMap<>();
@@ -227,7 +228,11 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
   private record DeferredNotices(Outcome outcome, Catalog catalog) {}
 
   private record PendingCommit(
-      Outcome outcome, List<PendingWorld> pending, Catalog catalog, boolean measured) {}
+      Outcome outcome,
+      List<PendingWorld> pending,
+      Catalog catalog,
+      boolean measured,
+      boolean ordinarySurvival) {}
 
   private static Set<UUID> handins(List<PendingWorld> pending) {
     var ids = new HashSet<UUID>();
@@ -936,8 +941,12 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
                     effect.quest(),
                     effect.action()))
             .toList();
+    var ordinarySurvival =
+        save.measured()
+            && outcome.effects().stream().anyMatch(Effect.Completed.class::isInstance)
+            && wiring.world().ordinarySurvival(player);
     if (after.equals(before) && pending.isEmpty()) {
-      if (save.measured()) measure(player, outcome, catalog);
+      if (save.measured()) measure(player, outcome, catalog, ordinarySurvival);
       effects(player, outcome, catalog);
       present(player, after);
       if (afterSave != null) {
@@ -959,7 +968,8 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
                     persisted = failure == null;
                     saved(
                         player,
-                        new PendingCommit(outcome, pending, catalog, save.measured()),
+                        new PendingCommit(
+                            outcome, pending, catalog, save.measured(), ordinarySurvival),
                         failure);
                   } finally {
                     saving.remove(player, barrier);
@@ -992,7 +1002,9 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
     if (sessions.containsKey(player)) {
       sessions.put(player, committed.outcome().state());
     }
-    if (committed.measured()) measure(player, committed.outcome(), committed.catalog());
+    if (committed.measured()) {
+      measure(player, committed.outcome(), committed.catalog(), committed.ordinarySurvival());
+    }
     if (handoverPending(player)) {
       deferredNotices.put(player, new DeferredNotices(committed.outcome(), committed.catalog()));
     } else {
@@ -1019,12 +1031,23 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
   }
 
   @Override
+  public boolean hasQuest(String id) {
+    return content().quests().containsKey(id);
+  }
+
+  @Override
+  public Subscription onCompletion(Consumer<Completed> listener) {
+    completedQuests.add(listener);
+    return () -> completedQuests.remove(listener);
+  }
+
+  @Override
   public OptionalInt counted(UUID player) {
     var state = sessions.get(player);
     return state == null ? OptionalInt.empty() : OptionalInt.of(count(state));
   }
 
-  private void measure(UUID player, Outcome outcome, Catalog catalog) {
+  private void measure(UUID player, Outcome outcome, Catalog catalog, boolean ordinarySurvival) {
     var counted = false;
     for (var effect : outcome.effects()) {
       switch (effect) {
@@ -1032,6 +1055,8 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
             wiring.analytics().interaction(player, ProductAnalytics.Action.QUEST_STARTED);
         case Effect.Completed(var id) -> {
           wiring.analytics().interaction(player, ProductAnalytics.Action.QUEST_COMPLETED);
+          var completion = new Completed(player, id, ordinarySurvival);
+          List.copyOf(completedQuests).forEach(listener -> listener.accept(completion));
           catalog
               .quest(id)
               .filter(QuestMilestone::worthTelling)

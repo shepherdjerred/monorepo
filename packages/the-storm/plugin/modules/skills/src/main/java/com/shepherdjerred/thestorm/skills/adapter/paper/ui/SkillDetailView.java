@@ -203,15 +203,16 @@ final class SkillDetailView {
               MenuItems.line(
                   String.format(Locale.ROOT, "XP Rate: %.2fx", preview.total()),
                   NamedTextColor.AQUA));
-          for (var bonus : preview.bonuses().entrySet()) {
-            var label =
-                String.format(
-                    Locale.ROOT, "  %s: +%.0f%%", bonus.getKey(), bonus.getValue() * 100.0);
-            lore.add(MenuItems.line(label, NamedTextColor.DARK_AQUA));
+          for (var entry : preview.factors().entrySet()) {
+            String formatted =
+                entry.getKey().equals("arena")
+                    ? String.format(Locale.ROOT, "  %s: %.2fx", entry.getKey(), entry.getValue())
+                    : String.format(
+                        Locale.ROOT, "  %s: +%.0f%%", entry.getKey(), entry.getValue() * 100.0);
+            lore.add(MenuItems.line(formatted, NamedTextColor.DARK_AQUA));
           }
-          for (var factor : preview.multipliers().entrySet()) {
-            var label =
-                String.format(Locale.ROOT, "  %s: %.2fx", factor.getKey(), factor.getValue());
+          for (var boost : preview.boosts().entrySet()) {
+            var label = String.format(Locale.ROOT, "  %s: %.2fx", boost.getKey(), boost.getValue());
             lore.add(MenuItems.line(label, NamedTextColor.DARK_AQUA));
           }
         });

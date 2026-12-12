@@ -27,7 +27,8 @@ final class NpcDefinitionTest {
         base.roles(),
         base.schedule(),
         base.dialogue(),
-        base.trainer());
+        base.trainer(),
+        base.season());
   }
 
   private static NpcDefinition withMount(NpcDefinition base, Mount mount) {
@@ -43,7 +44,7 @@ final class NpcDefinitionTest {
         base.schedule(),
         base.dialogue(),
         base.trainer(),
-        Optional.empty());
+        base.season());
   }
 
   @Test

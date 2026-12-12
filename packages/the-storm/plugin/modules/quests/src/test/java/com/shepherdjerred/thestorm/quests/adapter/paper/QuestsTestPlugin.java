@@ -18,6 +18,7 @@ import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.schedule.PaperScheduler;
+import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.npcs.app.ActionRegistry;
 import com.shepherdjerred.thestorm.npcs.app.DialogueRegistry;
 import com.shepherdjerred.thestorm.npcs.app.NpcDirectory;
@@ -128,6 +129,7 @@ public class QuestsTestPlugin extends JavaPlugin {
               "Accept", "Not now", "Hand over", "Back", "Goodbye", "What can I do for you?"));
 
   final DialogueRegistry dialogues = new DialogueRegistry();
+  final SealedWorlds sealed = new SealedWorlds();
   final ActionRegistry actions = new ActionRegistry();
   final Map<UUID, Map<String, QuestMarker>> markers = new HashMap<>();
   final Map<UUID, Optional<Journal.Sidebar>> sidebars = new HashMap<>();
@@ -148,6 +150,7 @@ public class QuestsTestPlugin extends JavaPlugin {
     database = db;
     db.migrate("quests", getClass().getClassLoader());
     var services = new Services();
+    services.provide(SealedWorlds.class, sealed);
     services.provide(
         CatalogCommands.class, CatalogCommands.load(QuestsTestPlugin.class.getClassLoader()));
     var context =

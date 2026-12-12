@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.titles.app;
 
 import com.shepherdjerred.thestorm.titles.domain.TitleCatalog;
 import com.shepherdjerred.thestorm.titles.domain.TitleDefinition;
+import com.shepherdjerred.thestorm.titles.domain.TitleUnlock;
 import java.time.InstantSource;
 import java.util.Set;
 import java.util.UUID;
@@ -34,22 +35,33 @@ public final class StoredTitleGrants implements TitleGrants {
 
   @Override
   public CompletableFuture<Boolean> grant(UUID player, String titleId, String note) {
-    if (!catalog.grantable(titleId)) {
-      throw new IllegalArgumentException(
-          "\"" + titleId + "\" is not a granted title in titles.yml");
-    }
     if (note.isBlank()) {
       throw new IllegalArgumentException("a title grant needs a note");
     }
-    var definition = catalog.byId(titleId).orElseThrow();
+    var definition = requireGrantable(titleId);
     return store
-        .grant(player, definition.id(), note, time.instant())
+        .grant(player, definition.id(), note, new TitleUnlock(time.instant(), false))
         .thenApply(added -> {
           if (added) {
             newlyGranted.accept(player, definition);
           }
           return added;
         });
+  }
+
+  /** Quietly preserves a quest title formerly granted through LuckPerms. */
+  public CompletableFuture<Boolean> importLegacy(UUID player, String titleId) {
+    var definition = requireGrantable(titleId);
+    return store.grant(
+        player, definition.id(), "legacy:luckperms", new TitleUnlock(time.instant(), true));
+  }
+
+  private TitleDefinition requireGrantable(String titleId) {
+    if (!catalog.grantable(titleId)) {
+      throw new IllegalArgumentException(
+          "\"" + titleId + "\" is not a granted title in titles.yml");
+    }
+    return catalog.byId(titleId).orElseThrow();
   }
 
   @Override

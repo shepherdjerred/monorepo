@@ -9,8 +9,10 @@ import com.shepherdjerred.thestorm.core.season.ActiveSeasons;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.shops.adapter.content.CatalogDirectory;
 import com.shepherdjerred.thestorm.shops.adapter.db.JooqShopStore;
+import com.shepherdjerred.thestorm.shops.adapter.db.JooqTradeNoticeStore;
 import com.shepherdjerred.thestorm.shops.app.ServerShops;
 import com.shepherdjerred.thestorm.shops.app.ShopTexts;
+import com.shepherdjerred.thestorm.shops.app.TradeNotices;
 import com.shepherdjerred.thestorm.shops.domain.catalog.Catalog;
 import com.shepherdjerred.thestorm.shops.domain.shop.ShopLimits;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -216,16 +218,18 @@ final class CatalogsAndCommandTest extends ShopsFixture {
 
   private CommandDispatcher<CommandSourceStack> catalogDispatcher(RecordingCatalogs shops) {
     var registry = shops.delegate().registry();
+    var database = plugin.context().database();
     var notices =
         new OwnerNoticesListener(
             server,
-            new JooqShopStore(plugin.context().database()),
+            new JooqShopStore(database),
             new Replies(
                 server,
                 Runnable::run,
                 plugin.getComponentLogger(),
                 new ShopTexts(plugin.services.require(MoneyFormatter.class))),
-            3);
+            new OwnerNoticesListener.Notices(
+                new TradeNotices(new JooqTradeNoticeStore(database)), 3));
     var command =
         new ShopCommand(
             new ShopCommand.Wiring(

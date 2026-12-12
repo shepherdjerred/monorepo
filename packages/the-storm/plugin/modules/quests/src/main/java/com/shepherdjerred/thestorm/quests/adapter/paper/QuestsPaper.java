@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.season.ActiveSeasons;
+import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.npcs.app.NpcActions;
 import com.shepherdjerred.thestorm.npcs.app.NpcDialogs;
 import com.shepherdjerred.thestorm.npcs.app.NpcDirectory;
@@ -73,6 +74,7 @@ public final class QuestsPaper {
             sidebars,
             context.hud().actionBars(),
             config.mainWorld(),
+            context.services().require(SealedWorlds.class),
             Duration.ofSeconds(config.spawnedMobSeconds()),
             context.services().require(ActiveSeasons.class)));
   }
