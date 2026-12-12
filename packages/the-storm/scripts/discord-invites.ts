@@ -35,10 +35,12 @@ const RawSurfaceSchema = z.strictObject({
   description: z.string().min(1),
 });
 
+const Snowflake = z.string().regex(/^\d{17,20}$/);
 const RawRegistrySchema = z.strictObject({
   version: z.literal(1),
-  guildId: z.string().regex(/^\d+$/),
-  defaultChannelId: z.string().regex(/^\d+$/),
+  guildId: Snowflake,
+  defaultChannelId: Snowflake,
+  announcementsChannelId: Snowflake,
   legacy: z.strictObject({
     code: z.string().regex(/^[a-z0-9-]+$/i),
     url: z.string().startsWith("https://discord.gg/"),

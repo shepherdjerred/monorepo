@@ -88,10 +88,9 @@ export async function stormSeasonalCalendar(input: { dryRun?: string } = {}) {
     const announcements = await planStormSeasonalAnnouncements(input.dryRun);
     return { status: "dry-run" as const, day: input.dryRun, announcements };
   }
-  const { namespace, typedSearchAttributes } = workflowInfo();
+  const { typedSearchAttributes } = workflowInfo();
   const scheduledAt = typedSearchAttributes.get(ScheduledAt);
   if (
-    namespace !== "prod" ||
     typedSearchAttributes.get(ScheduledBy) !== STORM_SEASONAL_SCHEDULE_ID ||
     scheduledAt === undefined
   ) {
