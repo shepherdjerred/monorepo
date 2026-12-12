@@ -51,7 +51,7 @@ final class SharedTeleportMigrationTest {
       apply(database, "V4__shared_teleport_usage.sql");
       apply(database, "V5__staff.sql");
       apply(database, "V6__flat_teleport_cooldowns.sql");
-      apply(database, "V9__paid_teleport_arrivals.sql");
+      apply(database, "V10__paid_teleport_arrivals.sql");
 
       var usage = new JooqTeleportUsageStore(database).find(player, 5).join().orElseThrow();
       for (var kind : TeleportKind.values()) {

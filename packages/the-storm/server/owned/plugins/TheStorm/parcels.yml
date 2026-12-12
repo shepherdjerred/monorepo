@@ -466,6 +466,66 @@ parcels:
     owners: []
     provenance: Surveyed lower east terrace. Foundation at y=68 and west-facing public lane are outside the editable volume.
     weeklyRent: 100
+  - id: north-market-07
+    name: North Market Meadow Terrace West
+    kind: RENTAL_SHOP
+    area:
+      world: world
+      from: { x: 96, y: 70, z: -205 }
+      to: { x: 106, y: 93, z: -196 }
+    owners: []
+    provenance: Surveyed meadow terrace. Foundation at y=69 and south-facing public lane are outside the editable volume.
+    weeklyRent: 100
+  - id: north-market-08
+    name: North Market Meadow Terrace Centre
+    kind: RENTAL_SHOP
+    area:
+      world: world
+      from: { x: 112, y: 72, z: -205 }
+      to: { x: 122, y: 95, z: -196 }
+    owners: []
+    provenance: Surveyed meadow terrace. Foundation at y=71 and south-facing public lane are outside the editable volume.
+    weeklyRent: 100
+  - id: north-market-09
+    name: North Market Meadow Terrace East
+    kind: RENTAL_SHOP
+    area:
+      world: world
+      from: { x: 128, y: 72, z: -205 }
+      to: { x: 138, y: 95, z: -196 }
+    owners: []
+    provenance: Surveyed meadow terrace. Foundation at y=71 and south-facing public lane are outside the editable volume.
+    weeklyRent: 100
+  - id: north-market-10
+    name: North Market Spring Walk West
+    kind: RENTAL_SHOP
+    area:
+      world: world
+      from: { x: 96, y: 70, z: -191 }
+      to: { x: 106, y: 93, z: -182 }
+    owners: []
+    provenance: Surveyed spring walk. Foundation at y=69 and north-facing public lane are outside the editable volume.
+    weeklyRent: 100
+  - id: north-market-11
+    name: North Market Spring Walk Centre
+    kind: RENTAL_SHOP
+    area:
+      world: world
+      from: { x: 118, y: 71, z: -191 }
+      to: { x: 128, y: 94, z: -182 }
+    owners: []
+    provenance: Surveyed spring walk. Foundation at y=70 and north-facing public lane are outside the editable volume.
+    weeklyRent: 100
+  - id: north-market-12
+    name: North Market Spring Walk East
+    kind: RENTAL_SHOP
+    area:
+      world: world
+      from: { x: 131, y: 71, z: -191 }
+      to: { x: 141, y: 94, z: -182 }
+    owners: []
+    provenance: Surveyed spring walk. Foundation at y=70 and north-facing public lane are outside the editable volume.
+    weeklyRent: 100
   - id: map2-dockozel-shop
     name: "Dockozel's Map 2 Shop"
     kind: PERMANENT_SHOP
