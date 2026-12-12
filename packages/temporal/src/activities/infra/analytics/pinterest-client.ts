@@ -24,7 +24,7 @@ const PINTEREST_HTTP_TIMEOUT_MS = 30_000;
 const PINTEREST_PAGE_SIZE = 250;
 const PINTEREST_MAX_PAGES = 50;
 const PINTEREST_ANALYTICS_ID_CHUNK_SIZE = 100;
-const PINTEREST_ENTITY_STATUSES = "ACTIVE,PAUSED,ARCHIVED";
+const PINTEREST_ENTITY_STATUSES = ["ACTIVE", "PAUSED", "ARCHIVED"] as const;
 
 export const PINTEREST_ANALYTICS_COLUMNS = [
   "SPEND_IN_MICRO_DOLLAR",
@@ -43,31 +43,27 @@ export const PINTEREST_ANALYTICS_COLUMNS = [
 export type PinterestOAuthCredentials = {
   readonly clientId: string;
   readonly clientSecret: string;
-  readonly refreshToken: string;
 };
 
 function parseJsonOrThrow(rawText: string, context: string): unknown {
   try {
     return JSON.parse(rawText);
   } catch {
-    throw new Error(
-      `${context} returned invalid JSON: ${rawText.slice(0, 200)}`,
-    );
+    throw new Error(`${context} returned invalid JSON`);
   }
 }
 
-export async function exchangePinterestRefreshToken(input: {
+export async function exchangePinterestClientCredentials(input: {
   readonly credentials: PinterestOAuthCredentials;
   readonly fetchImpl: AnalyticsFetch;
 }): Promise<string> {
-  const { clientId, clientSecret, refreshToken } = input.credentials;
+  const { clientId, clientSecret } = input.credentials;
   const basicAuth = Buffer.from(`${clientId}:${clientSecret}`).toString(
     "base64",
   );
-  const secrets = [clientSecret, refreshToken, basicAuth];
   const form = new URLSearchParams({
-    grant_type: "refresh_token",
-    refresh_token: refreshToken,
+    grant_type: "client_credentials",
+    scope: "ads:read",
   });
 
   const response = await input.fetchImpl(`${PINTEREST_API_BASE}/oauth/token`, {
@@ -80,9 +76,9 @@ export async function exchangePinterestRefreshToken(input: {
     body: form.toString(),
     signal: AbortSignal.timeout(PINTEREST_HTTP_TIMEOUT_MS),
   });
-  const rawText = redactSecrets(await response.text(), secrets);
+  const rawText = await response.text();
   if (!response.ok) {
-    const message = `Pinterest OAuth token refresh failed with HTTP ${String(response.status)}: ${rawText.slice(0, 500)}`;
+    const message = `Pinterest OAuth client credentials failed with HTTP ${String(response.status)}`;
     if (
       response.status === 400 ||
       response.status === 401 ||
@@ -93,7 +89,7 @@ export async function exchangePinterestRefreshToken(input: {
     throw new Error(message);
   }
   const parsed = PinterestOAuthTokenResponseSchema.parse(
-    parseJsonOrThrow(rawText, "Pinterest OAuth token refresh"),
+    parseJsonOrThrow(rawText, "Pinterest OAuth client credentials"),
   );
   return parsed.access_token;
 }
@@ -132,6 +128,7 @@ async function fetchPagedEntities<T extends z.ZodType>(input: {
   readonly itemSchema: T;
   readonly fetchImpl: AnalyticsFetch;
   readonly secrets: readonly string[];
+  readonly queryParams?: Readonly<Record<string, readonly string[]>>;
 }): Promise<z.infer<T>[]> {
   const ResponseSchema = createPinterestPagedResponseSchema(input.itemSchema);
   const items: z.infer<T>[] = [];
@@ -140,8 +137,13 @@ async function fetchPagedEntities<T extends z.ZodType>(input: {
   for (let page = 0; page < PINTEREST_MAX_PAGES; page += 1) {
     const query = new URLSearchParams({
       page_size: String(PINTEREST_PAGE_SIZE),
-      entity_statuses: PINTEREST_ENTITY_STATUSES,
     });
+    for (const status of PINTEREST_ENTITY_STATUSES) {
+      query.append("entity_statuses", status);
+    }
+    for (const [name, values] of Object.entries(input.queryParams ?? {})) {
+      for (const value of values) query.append(name, value);
+    }
     if (bookmark !== undefined) {
       query.set("bookmark", bookmark);
     }
@@ -159,12 +161,12 @@ async function fetchPagedEntities<T extends z.ZodType>(input: {
       result.bookmark === undefined ||
       result.bookmark.length === 0
     ) {
-      break;
+      return items;
     }
     bookmark = result.bookmark;
   }
 
-  return items;
+  throw new Error("Pinterest pagination exceeded the page limit");
 }
 
 const ANALYTICS_ENDPOINT_CONFIG: Record<
@@ -197,10 +199,10 @@ async function fetchEntityAnalytics(input: {
     const query = new URLSearchParams({
       start_date: input.startDate,
       end_date: input.endDate,
-      [config.idsParam]: idChunk.join(","),
       columns: PINTEREST_ANALYTICS_COLUMNS.join(","),
       granularity: "DAY",
     });
+    for (const id of idChunk) query.append(config.idsParam, id);
     const url = `${PINTEREST_API_BASE}/ad_accounts/${encodeURIComponent(input.adAccountId)}/${config.segment}?${query.toString()}`;
     const batch = await pinterestGetJson({
       accessToken: input.accessToken,
@@ -232,18 +234,11 @@ export async function fetchPinterestWarehouseSnapshot(input: {
   readonly secrets: readonly string[];
 }): Promise<PinterestWarehouseSnapshot> {
   const accountPrefix = `/ad_accounts/${encodeURIComponent(input.adAccountId)}`;
-  const [campaigns, adGroups, ads] = await Promise.all([
+  const [campaigns, ads] = await Promise.all([
     fetchPagedEntities({
       accessToken: input.accessToken,
       basePath: `${accountPrefix}/campaigns`,
       itemSchema: PinterestCampaignSchema,
-      fetchImpl: input.fetchImpl,
-      secrets: input.secrets,
-    }),
-    fetchPagedEntities({
-      accessToken: input.accessToken,
-      basePath: `${accountPrefix}/ad_groups`,
-      itemSchema: PinterestAdGroupSchema,
       fetchImpl: input.fetchImpl,
       secrets: input.secrets,
     }),
@@ -255,6 +250,22 @@ export async function fetchPinterestWarehouseSnapshot(input: {
       secrets: input.secrets,
     }),
   ]);
+  const adGroups: PinterestAdGroup[] = [];
+  for (const campaignIds of chunkIds(
+    campaigns.map((campaign) => campaign.id),
+    100,
+  )) {
+    adGroups.push(
+      ...(await fetchPagedEntities({
+        accessToken: input.accessToken,
+        basePath: `${accountPrefix}/ad_groups`,
+        itemSchema: PinterestAdGroupSchema,
+        fetchImpl: input.fetchImpl,
+        secrets: input.secrets,
+        queryParams: { campaign_ids: campaignIds },
+      })),
+    );
+  }
 
   const [campaignMetrics, adGroupMetrics, adMetrics] = await Promise.all([
     fetchEntityAnalytics({

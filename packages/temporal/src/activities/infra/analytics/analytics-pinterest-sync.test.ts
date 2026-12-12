@@ -12,7 +12,6 @@ const FULL_ENV: Record<string, string> = {
   ANALYTICS_INTERNAL_TOKEN: "analytics-secret-token",
   PINTEREST_CLIENT_ID: "pin-client-id",
   PINTEREST_CLIENT_SECRET: "pin-client-secret",
-  PINTEREST_REFRESH_TOKEN: "pin-refresh-token",
 };
 
 function resolveRequestUrl(input: string | URL | Request): string {
@@ -22,7 +21,7 @@ function resolveRequestUrl(input: string | URL | Request): string {
 
 const oauthUnauthorizedFetch: AnalyticsFetch = () =>
   Promise.resolve(
-    new Response("invalid refresh token pin-refresh-token", { status: 401 }),
+    new Response("invalid credentials pin-client-secret", { status: 401 }),
   );
 
 const apiForbiddenFetch: AnalyticsFetch = (input) => {
@@ -50,34 +49,33 @@ async function captureSyncFailure(fetchImpl: AnalyticsFetch): Promise<unknown> {
   return undefined;
 }
 
-describe("syncAnalyticsPinterestWithDeps", () => {
-  test("returns skipped cleanly when configuration env vars are missing", async () => {
-    let fetchCalls = 0;
-    const fetchImpl: AnalyticsFetch = () => {
-      fetchCalls += 1;
-      return Promise.resolve(Response.json({}));
-    };
+test("returns skipped cleanly when configuration env vars are missing", async () => {
+  let fetchCalls = 0;
+  const fetchImpl: AnalyticsFetch = () => {
+    fetchCalls += 1;
+    return Promise.resolve(Response.json({}));
+  };
 
-    const result = await syncAnalyticsPinterestWithDeps({
-      env: { ANALYTICS_URL: "http://analytics.local:7460" },
-      fetchImpl,
-      now: () => FIXED_NOW,
-    });
-
-    expect(fetchCalls).toBe(0);
-    expect(result).toEqual({
-      status: "skipped",
-      reason: "unconfigured",
-      missingEnv: [
-        "ANALYTICS_INTERNAL_TOKEN",
-        "PINTEREST_CLIENT_ID",
-        "PINTEREST_CLIENT_SECRET",
-        "PINTEREST_REFRESH_TOKEN",
-      ],
-    });
+  const result = await syncAnalyticsPinterestWithDeps({
+    env: { ANALYTICS_URL: "http://analytics.local:7460" },
+    fetchImpl,
+    now: () => FIXED_NOW,
   });
 
-  test("refreshes OAuth token, fetches paged entities and 30d daily analytics, and upserts to Analytics", async () => {
+  expect(fetchCalls).toBe(0);
+  expect(result).toEqual({
+    status: "skipped",
+    reason: "unconfigured",
+    missingEnv: [
+      "ANALYTICS_INTERNAL_TOKEN",
+      "PINTEREST_CLIENT_ID",
+      "PINTEREST_CLIENT_SECRET",
+    ],
+  });
+});
+
+describe("syncAnalyticsPinterestWithDeps", () => {
+  test("uses client credentials, fetches paged entities and 30d daily analytics, and upserts to Analytics", async () => {
     const observedUrls: string[] = [];
     let postedPayload: unknown;
 
@@ -93,8 +91,9 @@ describe("syncAnalyticsPinterestWithDeps", () => {
         expect(headers.get("Authorization")).toBe(
           `Basic ${Buffer.from("pin-client-id:pin-client-secret").toString("base64")}`,
         );
-        expect(body).toContain("grant_type=refresh_token");
-        expect(body).toContain("refresh_token=pin-refresh-token");
+        expect(body).toContain("grant_type=client_credentials");
+        expect(body).toContain("scope=ads%3Aread");
+        expect(body).not.toContain("refresh_token");
         return Promise.resolve(
           Response.json({ access_token: "pin-access-123" }),
         );
@@ -138,6 +137,10 @@ describe("syncAnalyticsPinterestWithDeps", () => {
           `/ad_accounts/${DEFAULT_PINTEREST_AD_ACCOUNT_ID}/ad_groups?`,
         )
       ) {
+        expect(new URL(url).searchParams.getAll("campaign_ids")).toEqual([
+          "cmp-1",
+          "cmp-2",
+        ]);
         return Promise.resolve(
           Response.json({
             items: [
@@ -176,7 +179,10 @@ describe("syncAnalyticsPinterestWithDeps", () => {
         expect(url).toContain("start_date=2026-11-06");
         expect(url).toContain("end_date=2026-12-05");
         expect(url).toContain("granularity=DAY");
-        expect(url).toContain("campaign_ids=cmp-1%2Ccmp-2");
+        expect(new URL(url).searchParams.getAll("campaign_ids")).toEqual([
+          "cmp-1",
+          "cmp-2",
+        ]);
         return Promise.resolve(
           Response.json([
             {
@@ -268,6 +274,37 @@ describe("syncAnalyticsPinterestWithDeps", () => {
 });
 
 describe("syncAnalyticsPinterestWithDeps error handling", () => {
+  test("fails rather than publishing an incomplete snapshot when pagination exceeds its bound", async () => {
+    let campaignCalls = 0;
+    let published = false;
+    const fetchImpl: AnalyticsFetch = (input) => {
+      const url = resolveRequestUrl(input);
+      if (url.endsWith("/oauth/token")) {
+        return Promise.resolve(
+          Response.json({ access_token: "pin-access-123" }),
+        );
+      }
+      if (url.includes("/campaigns?")) {
+        campaignCalls += 1;
+        return Promise.resolve(
+          Response.json({
+            items: [],
+            bookmark: `page-${String(campaignCalls)}`,
+          }),
+        );
+      }
+      if (url.includes("/ads?"))
+        return Promise.resolve(Response.json({ items: [] }));
+      if (url.includes("/pinterest-sync")) published = true;
+      return Promise.resolve(Response.json({}));
+    };
+    const caught = await captureSyncFailure(fetchImpl);
+    expect(caught).toBeInstanceOf(Error);
+    expect(String(caught)).toContain("pagination exceeded the page limit");
+    expect(campaignCalls).toBe(50);
+    expect(published).toBe(false);
+  });
+
   test("throws non-retryable ApplicationFailure on Pinterest OAuth 401 and redacts secrets", async () => {
     const caught = await captureSyncFailure(oauthUnauthorizedFetch);
 
@@ -275,8 +312,7 @@ describe("syncAnalyticsPinterestWithDeps error handling", () => {
     if (caught instanceof ApplicationFailure) {
       expect(caught.nonRetryable).toBe(true);
       expect(caught.type).toBe("PinterestAuthError");
-      expect(caught.message).not.toContain("pin-refresh-token");
-      expect(caught.message).toContain("<redacted>");
+      expect(caught.message).not.toContain("pin-client-secret");
     }
   });
 

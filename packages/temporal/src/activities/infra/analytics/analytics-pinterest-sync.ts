@@ -15,7 +15,7 @@ import {
 import {
   DEFAULT_PINTEREST_AD_ACCOUNT_ID,
   PINTEREST_ANALYTICS_WINDOW_DAYS,
-  exchangePinterestRefreshToken,
+  exchangePinterestClientCredentials,
   fetchPinterestWarehouseSnapshot,
 } from "./pinterest-client.ts";
 import {
@@ -29,7 +29,6 @@ const REQUIRED_ENV_VARS = [
   "ANALYTICS_INTERNAL_TOKEN",
   "PINTEREST_CLIENT_ID",
   "PINTEREST_CLIENT_SECRET",
-  "PINTEREST_REFRESH_TOKEN",
 ] as const;
 
 export type AnalyticsPinterestSyncResult =
@@ -59,7 +58,6 @@ type ResolvedPinterestSyncConfig = {
   readonly analyticsInternalToken: string;
   readonly clientId: string;
   readonly clientSecret: string;
-  readonly refreshToken: string;
   readonly adAccountId: string;
 };
 
@@ -79,14 +77,12 @@ function resolvePinterestSyncConfig(
   );
   const clientId = readTrimmedEnv(env, "PINTEREST_CLIENT_ID");
   const clientSecret = readTrimmedEnv(env, "PINTEREST_CLIENT_SECRET");
-  const refreshToken = readTrimmedEnv(env, "PINTEREST_REFRESH_TOKEN");
 
   if (
     analyticsUrl === undefined ||
     analyticsInternalToken === undefined ||
     clientId === undefined ||
     clientSecret === undefined ||
-    refreshToken === undefined ||
     missingEnv.length > 0
   ) {
     return { configured: false, missingEnv };
@@ -99,7 +95,6 @@ function resolvePinterestSyncConfig(
       analyticsInternalToken,
       clientId,
       clientSecret,
-      refreshToken,
       adAccountId:
         readTrimmedEnv(env, "PINTEREST_AD_ACCOUNT_ID") ??
         DEFAULT_PINTEREST_AD_ACCOUNT_ID,
@@ -135,22 +130,17 @@ export async function syncAnalyticsPinterestWithDeps(
   }
 
   const { config } = resolved;
-  const secrets = [
-    config.analyticsInternalToken,
-    config.clientSecret,
-    config.refreshToken,
-  ];
+  const secrets = [config.analyticsInternalToken, config.clientSecret];
   const { startDate, endDate } = buildRollingDateRange(
     now,
     deps.windowDays ?? PINTEREST_ANALYTICS_WINDOW_DAYS,
   );
 
   try {
-    const accessToken = await exchangePinterestRefreshToken({
+    const accessToken = await exchangePinterestClientCredentials({
       credentials: {
         clientId: config.clientId,
         clientSecret: config.clientSecret,
-        refreshToken: config.refreshToken,
       },
       fetchImpl,
     });
