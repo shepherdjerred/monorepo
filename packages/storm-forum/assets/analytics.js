@@ -54,10 +54,7 @@
   script.defer = true;
   script.src = "https://t.sjer.red/t.js";
   script.setAttribute("data-site", "ts-mc");
-  script.setAttribute(
-    "data-token",
-    "phc_uHgQEjvzAfgawsBscWRWKdynJ2bFtpPAECMEwoLWSSXh",
-  );
+  script.setAttribute("data-token", "sjw_d68613bca4113bc11177ceed459fb035");
   script.setAttribute("data-ingest", "https://t.sjer.red");
   script.setAttribute("data-allowed-hosts", "ts-mc.net");
   script.onload = function () {

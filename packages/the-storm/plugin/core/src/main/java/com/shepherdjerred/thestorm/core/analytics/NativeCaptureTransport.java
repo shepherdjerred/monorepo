@@ -9,13 +9,14 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import tools.jackson.databind.json.JsonMapper;
 
-final class PostHogTransport implements AnalyticsTransport {
+/** Posts durable event payloads to first-party `/v1/capture`. */
+final class NativeCaptureTransport implements AnalyticsTransport {
   private final AnalyticsBootstrap bootstrap;
   private final JsonMapper json = JsonMapper.builder().build();
   private final HttpClient client =
       HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
 
-  PostHogTransport(AnalyticsBootstrap bootstrap) {
+  NativeCaptureTransport(AnalyticsBootstrap bootstrap) {
     this.bootstrap = bootstrap;
   }
 
@@ -24,12 +25,12 @@ final class PostHogTransport implements AnalyticsTransport {
     var body =
         json.writeValueAsString(
             Map.of(
-                "api_key",
-                bootstrap.projectToken(),
+                "token",
+                bootstrap.writeToken(),
                 "batch",
                 batch.stream().map(event -> json.readTree(event.payload())).toList()));
     var request =
-        HttpRequest.newBuilder(bootstrap.host().resolve("/batch/"))
+        HttpRequest.newBuilder(bootstrap.host().resolve("/v1/capture"))
             .timeout(Duration.ofSeconds(5))
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(body))
