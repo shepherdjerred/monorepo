@@ -266,18 +266,41 @@ final class SkillMenusAndCelebrationsTest {
 
     assertFalse(claims.syncList(player.getUniqueId()).getFirst().isClaimed());
 
-    // Clear one slot and claim successfully
+    // Taking the last empty slot before asynchronous delivery leaves the gift claimable.
     player.getInventory().setItem(0, null);
-    var claimClick =
-        new InventoryClickEvent(
-            player.getOpenInventory(),
-            InventoryType.SlotType.CONTAINER,
-            giftSlot,
-            ClickType.LEFT,
-            InventoryAction.PICKUP_ALL);
-    harness.server.getPluginManager().callEvent(claimClick);
+    menus.handleClick(player, giftsHolder, giftSlot);
+    player.getInventory().setItem(0, ItemStack.of(Material.COBBLESTONE, 64));
     harness.server.getScheduler().performTicks(1);
+    assertFalse(claims.syncList(player.getUniqueId()).getFirst().isClaimed());
+    assertFalse(player.getInventory().contains(Material.RAW_IRON));
 
+    // A logout before the handoff also leaves the original award available.
+    player.getInventory().setItem(0, null);
+    menus.handleClick(player, giftsHolder, giftSlot);
+    player.disconnect();
+    harness.server.getScheduler().performTicks(1);
+    player.reconnect();
+    assertFalse(claims.syncList(player.getUniqueId()).getFirst().isClaimed());
+    assertFalse(player.getInventory().contains(Material.RAW_IRON));
+
+    // Two concurrent clicks and a stale menu click all refer to one delivery.
+    menus.handleClick(player, giftsHolder, giftSlot);
+    menus.handleClick(player, giftsHolder, giftSlot);
+    harness.server.getScheduler().performTicks(2);
+    var current =
+        assertInstanceOf(
+            SkillMenuHolder.Gifts.class, player.getOpenInventory().getTopInventory().getHolder());
+    assertTrue(current.giftSlots().isEmpty());
+    menus.handleClick(player, giftsHolder, giftSlot);
+    harness.server.getScheduler().performTicks(2);
+    var received = player.getInventory().getItem(0);
+    assertNotNull(received);
+    assertEquals(ItemStack.of(Material.RAW_IRON, 8), received);
+    assertFalse(claims.syncList(player.getUniqueId()).getFirst().isClaimed());
+
+    player.disconnect();
+    player.reconnect();
+    harness.server.getScheduler().performTicks(2);
     assertTrue(claims.syncList(player.getUniqueId()).getFirst().isClaimed());
     assertTrue(player.getInventory().contains(Material.RAW_IRON));
   }

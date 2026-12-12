@@ -16,8 +16,7 @@ Talk to NPCs in the permanent main world to find and complete quests.
 <div><storm-media data-manifest="/media/quest-partial-delivery/media.json"><figure><img alt="The journal records sixteen of the thirty-two iron ingots delivered to Thomas." src="/media/quest-partial-delivery/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Hand over materials as you find them; partial deliveries remain recorded.</figcaption></figure></storm-media></div>
 <p><a href="/media/quest-partial-delivery/annotated.webp" download>Download annotated image</a></p>
 
-<div><storm-media data-manifest="/media/quest-completion-reward/media.json"><figure><img alt="Completing Thomas&apos;s material deliveries adds the crystal reward to the wallet." src="/media/quest-completion-reward/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Finish every delivery to receive the quest&apos;s reward.</figcaption></figure></storm-media></div>
-<p><a href="/media/quest-completion-reward/annotated.webp" download>Download annotated image</a></p>
+Finish every delivery to receive the quest's reward. Use `/balance` to check your crystals after the hand-in.
 
 If you want to stop a quest, use `/quests abandon <quest>`. See [Quests and NPCs](/adventures/quests-and-npcs/) for the journal and NPC conversations.
 

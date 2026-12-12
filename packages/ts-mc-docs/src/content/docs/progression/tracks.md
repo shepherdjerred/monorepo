@@ -7,9 +7,6 @@ Tracks unlock abilities you buy with crystals. `/perks` opens the tracks menu: e
 
 To use chat instead (on Bedrock, for example), `/perks text` lists your levels and next prices, and `/perks info <track>` shows a track's levels. Buy its next level with `/perks buy <track>`; repeat the command within 30 seconds to confirm.
 
-<div><storm-media data-manifest="/media/perks-overview/media.json"><figure><img alt="The perks overview shows your level and the next price for every track." src="/media/perks-overview/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>The perks overview shows your level and the next price for every track.</figcaption></figure></storm-media></div>
-<p><a href="/media/perks-overview/annotated.webp" download>Download annotated image</a></p>
-
 <div><storm-media data-manifest="/media/perks-mechanic/media.json"><figure><img alt="The Mechanic detail lists the builds unlocked at each level." src="/media/perks-mechanic/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>The Mechanic detail lists the builds unlocked at each level.</figcaption></figure></storm-media></div>
 <p><a href="/media/perks-mechanic/annotated.webp" download>Download annotated image</a></p>
 
