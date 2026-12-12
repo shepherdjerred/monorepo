@@ -76,6 +76,32 @@ it affects. Move it `in_progress` when it starts, `verifying` while checking,
 and `completed` or `canceled` with evidence. Maintenance is never taken over or
 dispatched automatically.
 
+### Main CI stabilization freeze
+
+When Jerred authorizes a temporary freeze, run `toolkit ci freeze plan` to
+record canonical main, the exact native push and competing Woodpecker queue
+entries. Pass `--head <full-SHA>` to recheck the same main revision. Use its
+prompt to coordinate one owner and one linked Forum notice with targeted Herdr
+acknowledgements. Record any authorized correction and rebind the plan if main
+moves. Local work and read-only diagnosis can continue.
+
+Keep Woodpecker admission open for the protected target. Inspect each
+candidate's native workflow state and its publication or handoff before
+canceling only explicitly authorized pipeline IDs. Prefer the acknowledged
+hold. Record the prior protection state if authorization covers a temporary
+main lock. Consider pausing Delivery dispatch last and follow
+`delivery-recovery`. Pausing the Schedule stops new ticks. Already-started
+preclaims can still attempt to claim work. Check native Workflow and Job state
+as well as running rows. A recorded guarded D8 successor can wait under an
+owned dispatch pause only after the operator verifies the handoff and decides
+to keep dispatch paused.
+
+Hold the exact main wait, then rerun the planner for terminal full green on
+the current native push. Read back the prior protection and dispatch state
+after restoring the controls you changed. Share that evidence before reopening
+work. The planner takes no incident, Forum, Herdr, CI, GitHub or Delivery
+write action.
+
 ## Exit codes
 
 `check`/`wait`: 0 nothing open or resolved, 10 open, 11 you likely caused it,

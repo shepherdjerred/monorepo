@@ -939,6 +939,7 @@ toolkit pr land 3447 --json             # Wait for readiness, then squash-merge
 toolkit ci explain 3447                # Current blockers and bounded failure logs
 toolkit ci main                        # Current main verification and last completed verdict
 toolkit ci load                        # Queue, compute/gate admission, CPU/memory/disk/I/O
+toolkit ci freeze plan --json           # Exact main push, active queue and operator checklist
 toolkit ci timings --since 72h --json   # Recent timing cohorts and per-workflow phases
 toolkit ci scorecard --since 24h --json  # Ready-PR/main latency, failure share, queue, pool writes by writer
 toolkit ci analyze --since 72h           # Uncached work, critical path, miss causes, repeated misses, hot files
@@ -951,6 +952,15 @@ toolkit pr review list 3447 --json      # Human and provider feedback with full 
 CI commands resolve `WOODPECKER_TOKEN` through the registered credential broker,
 as the native Woodpecker command does. An explicit token retains precedence;
 custom server URLs or repository IDs require an explicit token.
+
+`toolkit ci freeze plan [--head <SHA>] [--json]` reads canonical GitHub main
+and its exact Woodpecker push plus other pending or running pipelines in that
+repository. The optional full SHA must match current main and the command
+refuses if main changes during the read. It prints a coordination prompt for an
+authorized incident or maintenance window. The queue is a point-in-time
+inventory. A successful command means the read succeeded. Inspect
+`exactPush.fullGreen` for the observed push verdict, then follow the
+`incident-response` skill to verify and restore any temporary controls.
 
 `toolkit ci analyze` reads each finished ready-PR and main pipeline's verify
 Turbo diagnostics from `ci-handoff` (profile `seaweedfs`, or `--profile`) and
