@@ -1,4 +1,4 @@
-# Repository-owned ViaVersion 5.12.3 configuration for The Storm.
+# Repository-owned ViaVersion 5.13.0 configuration for The Storm.
 # Synced into /data/plugins/ViaVersion/config.yml on every boot.
 # Keep block-versions open until real-version telemetry provides data;
 # enable diagnostic logging and suppress update checks.

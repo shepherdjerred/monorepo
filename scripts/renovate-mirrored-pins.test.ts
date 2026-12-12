@@ -120,7 +120,7 @@ const UNTRACKED_MINECRAFT_URLS: Record<string, string> = {
     "Storm BedrockSkinFixer: Hangar has no Renovate datasource; bumped by hand with its Hangar release",
   "https://download.geysermc.org/v2/projects/floodgate/versions/2.2.5/builds/141/downloads/spigot":
     "Storm floodgate: GeyserMC's download API has no Renovate datasource",
-  "https://download.geysermc.org/v2/projects/geyser/versions/2.12.1/builds/1318/downloads/spigot":
+  "https://download.geysermc.org/v2/projects/geyser/versions/2.12.2/builds/1333/downloads/spigot":
     "Storm Geyser: GeyserMC's download API has no Renovate datasource",
   "https://raw.githubusercontent.com/Shonz1/minecraft-default-configs/6aacbe6355508991ad47b07de8dc7ef1c49430a4/26.3/paper-global.yml":
     "Storm paperDefaults: reference configs pinned to a commit, refreshed with the Paper family",

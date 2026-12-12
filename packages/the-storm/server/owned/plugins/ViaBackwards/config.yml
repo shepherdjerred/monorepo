@@ -1,4 +1,4 @@
-# Repository-owned ViaBackwards 5.12.3 configuration for The Storm.
+# Repository-owned ViaBackwards 5.13.0 configuration for The Storm.
 # Synced into /data/plugins/ViaBackwards/config.yml on every boot.
 # Keeps chest-backed dialog emulation and emulation warnings enabled.
 pass-original-item-name-to-resource-packs: true

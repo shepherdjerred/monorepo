@@ -72,10 +72,10 @@
     },
     {
       "name": "Geyser-Spigot",
-      "version": "2.12.1 build 1318",
-      "url": "https://download.geysermc.org/v2/projects/geyser/versions/2.12.1/builds/1318/downloads/spigot",
-      "sha256": "665869e0b9d0a039a2610f5173b80a6ce44e4e1cf7277d9e90e083729d3dc7f8",
-      "file": "Geyser-Spigot-2.12.1-b1318.jar"
+      "version": "2.12.2 build 1333",
+      "url": "https://download.geysermc.org/v2/projects/geyser/versions/2.12.2/builds/1333/downloads/spigot",
+      "sha256": "619df9192645e3a79f4f5444495f3feb8800224085c101e1f423e7ee7ce30dc7",
+      "file": "Geyser-Spigot-2.12.2-b1333.jar"
     },
     {
       "name": "BedrockSkinFixer",
@@ -100,17 +100,17 @@
     },
     {
       "name": "ViaBackwards",
-      "version": "5.12.3",
-      "url": "https://cdn.modrinth.com/data/NpvuJQoq/versions/Z5xofDU6/ViaBackwards-5.12.3.jar",
-      "sha256": "81a1ef49567f76ba4ad43f7489080bc580e3fcf3d9601b7e852820ed4b6cecc7",
-      "file": "ViaBackwards-5.12.3.jar"
+      "version": "5.13.0",
+      "url": "https://cdn.modrinth.com/data/NpvuJQoq/versions/LXAcsvtV/ViaBackwards-5.13.0.jar",
+      "sha256": "e4917afcbce7035c4fa8ae1e719ad1230f1827325f9fe2adc4aae1404092dc35",
+      "file": "ViaBackwards-5.13.0.jar"
     },
     {
       "name": "ViaVersion",
-      "version": "5.12.3",
-      "url": "https://cdn.modrinth.com/data/P1OZGk5p/versions/MBRBVfoZ/ViaVersion-5.12.3.jar",
-      "sha256": "8dec6b62c7ec4f355e59175fc8eaeb825719ae8d308723617097dcaab7073531",
-      "file": "ViaVersion-5.12.3.jar"
+      "version": "5.13.0",
+      "url": "https://cdn.modrinth.com/data/P1OZGk5p/versions/pUWEudRB/ViaVersion-5.13.0.jar",
+      "sha256": "f496d2323d89f16f00fd68cb2935ef7eb6971fd421b38155512bf5b02c7990dc",
+      "file": "ViaVersion-5.13.0.jar"
     },
     {
       "name": "WorldEdit",
