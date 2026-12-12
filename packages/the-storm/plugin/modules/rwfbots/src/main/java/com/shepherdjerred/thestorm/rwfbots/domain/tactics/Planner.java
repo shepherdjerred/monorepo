@@ -16,6 +16,7 @@ import com.shepherdjerred.thestorm.rwfbots.domain.team.Passages;
 import com.shepherdjerred.thestorm.rwfbots.domain.team.Role;
 import com.shepherdjerred.thestorm.rwfbots.domain.team.Slot;
 import com.shepherdjerred.thestorm.rwfbots.domain.world.BombId;
+import com.shepherdjerred.thestorm.rwfbots.domain.world.BombOwner;
 import com.shepherdjerred.thestorm.rwfbots.domain.world.BombState;
 import com.shepherdjerred.thestorm.rwfbots.domain.world.BombView;
 import com.shepherdjerred.thestorm.rwfbots.domain.world.CombatantId;
@@ -1106,6 +1107,19 @@ public final class Planner {
               label));
     }
     var enemy = known.orElseThrow();
+    if (enemy.visible() && context.keep().ranged() && threatensFuse(situation, enemy)) {
+      return fightDecision(
+          scene,
+          plan,
+          new Engagement(
+              enemy.pos().distance(situation.self().pos()) > Reflex.BOW_MIN_RANGE + 1
+                  ? Optional.empty()
+                  : Optional.of(target),
+              pathTo(situation, context, enemy.pos(), new Way(Stance.AGGRESSIVE, false)),
+              Stance.AGGRESSIVE,
+              Optional.of(enemy.pos()),
+              label + "-interrupt"));
+    }
     if (!enemy.visible() && context.keep().ranged()) {
       // An archer does not run at an enemy it cannot see: it takes up its band and waits.
       var archer = new Archer(situation, context, enemy.pos(), Optional.empty(), label);
@@ -1153,6 +1167,24 @@ public final class Planner {
             .or(archer::peek)
             .or(archer::room)
             .orElse(shoot));
+  }
+
+  /** A visible opponent working a fuse must be stopped before normal ranged positioning. */
+  private static boolean threatensFuse(Situation situation, Situation.KnownEnemy enemy) {
+    var team = situation.self().team();
+    return situation.snapshot().bombs().stream()
+        .filter(bomb ->
+            bomb.pos().distance(enemy.pos().plus(0, CombatantView.EYE_HEIGHT, 0))
+                <= Reflex.BOMB_REACH)
+        .anyMatch(bomb ->
+            switch (bomb.state()) {
+              case BombState.Arming(var arming, var _, var _) -> !arming.equals(team);
+              case BombState.Defusing(var _, var _, var _) ->
+                  bomb.owner() instanceof BombOwner.Nuke(var armedBy)
+                      ? armedBy.filter(team::equals).isPresent()
+                      : !bomb.belongsTo(team);
+              default -> false;
+            });
   }
 
   /**

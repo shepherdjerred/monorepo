@@ -22,6 +22,10 @@ import com.shepherdjerred.thestorm.rwfbots.domain.team.Slot;
 import com.shepherdjerred.thestorm.rwfbots.domain.team.SlotKind;
 import com.shepherdjerred.thestorm.rwfbots.domain.team.Strategy;
 import com.shepherdjerred.thestorm.rwfbots.domain.team.TeamPlan;
+import com.shepherdjerred.thestorm.rwfbots.domain.world.BombId;
+import com.shepherdjerred.thestorm.rwfbots.domain.world.BombOwner;
+import com.shepherdjerred.thestorm.rwfbots.domain.world.BombState;
+import com.shepherdjerred.thestorm.rwfbots.domain.world.BombView;
 import com.shepherdjerred.thestorm.rwfbots.domain.world.CombatantId;
 import com.shepherdjerred.thestorm.rwfbots.domain.world.Decision;
 import com.shepherdjerred.thestorm.rwfbots.domain.world.Kit;
@@ -215,6 +219,10 @@ final class PlannerSupportTest {
   }
 
   private static Decision fight(Vec3 goal, boolean visible) {
+    return fight(goal, visible, List.of());
+  }
+
+  private static Decision fight(Vec3 goal, boolean visible, List<BombView> bombs) {
     var self = combatant(1, RED, SELF);
     var enemy = combatant(2, BLUE, ENEMY);
     var slot =
@@ -244,7 +252,7 @@ final class PlannerSupportTest {
             10,
             MatchPhase.LIVE,
             List.of(self, enemy),
-            List.of(),
+            bombs,
             PoisonView.NONE,
             NAV.mapId(),
             List.of(),
@@ -265,6 +273,43 @@ final class PlannerSupportTest {
             null);
     return Planner.decide(
         Plan.of(Option.ENGAGE, 10, new PlanStep.Fight(new CombatantId(2))), situation, context, 0);
+  }
+
+  @Test
+  void aBowGuardRushesAVisibleNukeDefuser() {
+    var bomb =
+        new BombView(
+            new BombId(7),
+            new BombOwner.Nuke(Optional.of(RED)),
+            ENEMY.plus(0, 1, 0),
+            new BombState.Defusing(0.4, 1, 200));
+    var decision = fight(new Vec3(22.5, 1, 25.5), true, List.of(bomb));
+    assertThat(decision.planLabel()).endsWith("-interrupt");
+    assertThat(decision.target()).isEmpty();
+    assertThat(decision.waypoints()).isNotEmpty();
+    assertThat(decision.waypoints().getLast().pos().distance(ENEMY)).isLessThan(2);
+    assertThat(fight(new Vec3(22.5, 1, 25.5), false, List.of(bomb)).planLabel())
+        .doesNotEndWith("-interrupt");
+  }
+
+  @Test
+  void aBowDoesNotAbandonItsPositionForFriendlyOrDistantFuseWork() {
+    var goal = new Vec3(22.5, 1, 25.5);
+    var friendly =
+        new BombView(
+            new BombId(7),
+            new BombOwner.Nuke(),
+            ENEMY.plus(0, 1, 0),
+            new BombState.Arming(RED, 0.4, 1));
+    var distant =
+        new BombView(
+            new BombId(8),
+            new BombOwner.Nuke(Optional.of(RED)),
+            ENEMY.plus(0, 1, 6),
+            new BombState.Defusing(0.4, 1, 200));
+    for (var bomb : List.of(friendly, distant)) {
+      assertThat(fight(goal, true, List.of(bomb)).planLabel()).endsWith("-support");
+    }
   }
 
   @Test
