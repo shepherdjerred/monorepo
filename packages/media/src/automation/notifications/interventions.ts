@@ -1,7 +1,18 @@
 import { z } from "zod";
 import { assertDefaultEdition } from "#shared/editions/scope.ts";
-import type { Prisma } from "#generated/prisma/client.ts";
+import type {
+  AcquisitionAttempt,
+  Operation,
+  Prisma,
+} from "#generated/prisma/client.ts";
 import { queueLifecycleNotifications } from "./events.ts";
+import {
+  acquisitionCommand,
+  automaticCommand,
+  interventionReason,
+  needsOwnerReview,
+  ownerInterventionKey,
+} from "./intervention-policy.ts";
 
 export async function queueIntervention(
   tx: Prisma.TransactionClient,
@@ -12,6 +23,7 @@ export async function queueIntervention(
   });
   if (
     operation.kind === "deliver_notification" ||
+    operation.kind === "refresh_catalog" ||
     operation.kind.startsWith("plex_exclusion_")
   )
     return;
@@ -28,11 +40,28 @@ export async function queueIntervention(
     await queueMovieInterventionV4(tx, operation, attempt?.id);
     return;
   }
+  await queueOrdinaryIntervention(tx, operation, attempt);
+}
+
+async function queueOrdinaryIntervention(
+  tx: Prisma.TransactionClient,
+  operation: Operation,
+  attempt: AcquisitionAttempt | null,
+) {
   if (attempt !== null) assertDefaultEdition(attempt.edition);
+  const operationId = operation.id;
+  const acquisition = acquisitionCommand(operation);
+  const automatic = acquisition && automaticCommand(operation);
+  if (
+    automatic &&
+    !needsOwnerReview(operation.status, interventionReason(operation))
+  )
+    return;
   const birth = z
     .object({
       recoveryEpoch: z.number().int().optional(),
       mediaId: z.string().optional(),
+      generation: z.int().nonnegative().optional(),
     })
     .parse(operation.payload);
   const epoch = attempt?.recoveryEpoch ?? birth.recoveryEpoch ?? -1;
@@ -40,20 +69,24 @@ export async function queueIntervention(
     attempt?.mediaIds ?? (birth.mediaId === undefined ? [] : [birth.mediaId]);
   const intents = await tx.mediaIntent.findMany({
     where: { mediaId: { in: ids }, edition: "default" },
+    orderBy: { mediaId: "asc" },
   });
+  if (
+    automatic &&
+    intents.some(
+      (intent) =>
+        intent.automationEpoch !== epoch ||
+        (intent.mediaId === birth.mediaId &&
+          birth.generation !== undefined &&
+          intent.generation !== birth.generation),
+    )
+  )
+    return;
   const items = intents.map((intent) => ({
     mediaId: intent.mediaId,
     generation: intent.generation,
   }));
-  if (
-    items.length > 0 &&
-    [
-      "reconcile_media",
-      "acquire_release",
-      "acquire_subtitles",
-      "install_subtitle",
-    ].includes(operation.kind)
-  )
+  if (acquisition && !automatic && items.length > 0)
     await queueLifecycleNotifications(tx, {
       key: `intervention:${operationId}`,
       kind: "acquisition_failed",
@@ -61,8 +94,15 @@ export async function queueIntervention(
       items,
       operationId,
     });
+  const key = automatic
+    ? ownerInterventionKey(operation, {
+        attemptId: attempt?.id ?? null,
+        epoch,
+        items,
+      })
+    : `owner-intervention:${operationId}`;
   await queueLifecycleNotifications(tx, {
-    key: `owner-intervention:${operationId}`,
+    key,
     kind: "system_intervention",
     epoch,
     items,

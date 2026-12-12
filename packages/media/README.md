@@ -8,6 +8,28 @@ Implementation and rollout acceptance are tracked in
 [AI-300](https://tracker.tailnet-1a49.ts.net/issues/AI-300). This package does not
 automatically take ownership of existing library files or torrents.
 
+## Plex collections and artwork
+
+The paused `media-plex-presentation` schedule targets
+`compareMediaPlexPresentationWorkflow`. A comparison reads Plex and the
+household IMDb and TMDb charts and returns aggregate differences. Plex
+continues to evaluate Newly Released (90 days) and New Episodes (7 days).
+Ambiguous IDs, custom filters, duplicate titles, unmarked collections and
+unavailable feeds cannot authorize membership changes.
+
+After owner approval, retire `kometa-daily`, drain its executions and switch
+the schedule declaration to `syncMediaPlexPresentationWorkflow`. The Media
+Network worker checks the exact running schedule execution and the absence
+of Kometa before each write. A manual workflow start cannot take ownership.
+The sync changes membership in place and retains collection settings and art.
+
+Posters with a legacy Overlay label or a manual lock stay protected. New
+overlays render resolution, HDR and audio information from a verified original.
+The household has no active ratings slots. Private originals are limited to
+8 MiB and stored in PostgreSQL, keyed by Plex server, section and item, with
+a GUID check. Every upload records its expected hash before the request.
+Media keeps later manual changes and never draws on top of an earlier overlay.
+
 ## Household keeping and viewing APIs
 
 Requests distinguish permanent keeping policy from temporary interest. New owner
@@ -45,6 +67,19 @@ Keep watching renews interest and invalidates an older reminder. When no Keep
 or interested requester remains, removal still requires the existing identity,
 playback, ownership and file-cohort checks, a seven-day Leaving Soon period,
 and seven days of recoverable quarantine before purge.
+
+After Maintainerr and the other legacy writers have handed off, the Media
+watch sweep also projects Leaving Soon into the existing Plex Movies going
+away and Shows going away collections. A show can appear when one of its
+episodes is leaving. Media removes its own verified additions when no
+qualifying warning or grace period remains. Existing Plex collection entries
+are kept.
+
+Manage → Activity shows a Leaving Soon collection change as **Reconciling**
+while its result is uncertain. Media records the exact attempt before calling
+Plex and completes the record after verified readback. An unresolved result
+holds automatic changes for that collection member. Other memberships can
+continue to reconcile.
 
 The authenticated read APIs are bounded and do not create acquisition or
 removal authority:
@@ -328,8 +363,12 @@ effects. Before copying, preparation refuses an existing partial without proof
 of creation; a path or matching checksum does not authorize replacement. Newly
 completed copies retain a journal acknowledgment of their exact native file
 identity. A fresh invocation can reuse an acknowledged partial only after
-rechecking its source, bytes, inode, timestamps and ancestors. Unacknowledged,
-foreign or incomplete partials require explicit owner recovery and are never
+rechecking its source, bytes, inode, timestamps and ancestors. If a worker
+remount changes outer directory identities and the same complete copy remains
+on the verified storage roots, Media starts fresh checksum verification of
+both the source and staged copy against the original plan. It saves new
+checkpoints under the current file identities until both checks finish.
+Unacknowledged, foreign or incomplete partials require explicit owner recovery and are never
 overwritten by staging retries. Exact local publication invocation expiry uses
 the existing bounded Temporal Activity retries; each retry reacquires current
 authority with its own original sixty-second limit. Current
@@ -2217,6 +2256,12 @@ protected. An uncertain intent permits readback only, never another PUT.
 
 ## Ownership handoff API contract
 
+Before cutover the tailnet origin continues to serve Media directly, including
+when the ingress forwards over HTTP. Once the configured public origin is the
+household Seerr address, HTML navigation from the old Media bookmark redirects
+to the same path and query on that address. The alias never accepts a second
+write origin. API requests, assets and probes do not use the redirect.
+
 The owner-only handoff API accepts stored immutable migration bundle reviews.
 Normal session authentication, CSRF protection, and an `Idempotency-Key` apply to
 commands. The application never accepts caller assertions of stopped managers,
@@ -2774,13 +2819,22 @@ input without changing the acquisition coordinator. A new completed Retry finds
 that history through the exact current Plex binding, without recreating a
 reservation or selecting an arbitrary previous attempt.
 
-Scoped movie acquisition failures queue distinct personal and owner intervention
-notices from the actual failed command. Personal delivery retains the original
-request choice; owner delivery requires current owner identity and channel
-preferences. Both recheck the exact movie edition, target generation, recovery
-epoch and Plex permission before sending, without requiring a published asset.
+Automatic acquisition checks keep transient retries in the operation history.
+When a failure needs attention, Media alerts the owner. Repeating the same
+failure for the same attempt, target generation, recovery epoch and recipient
+does not send another alert. A changed failure or an explicit retry can produce
+a new notice. Pending automatic notices from the previous policy are suppressed.
+Interactive acquisition notices retain the requester's original channel choice.
+Availability and retention reminders continue to follow personal preferences.
+Movie notices recheck the exact edition, target generation, recovery epoch,
+recipient and Plex permission before sending, without requiring a published asset.
 Accepted or uncertain provider attempts reconcile their original source and
 recipient before current configuration and never authorize a second send.
+
+If Plex newly associates the owner's account with the same server, the owner
+can choose the original edition under **Manage → Change an edition** and use
+**Reconfirm this edition**. Media rechecks the identity shown for that choice
+and declines a stale confirmation. It preserves the original request and files.
 
 Download recovery queries the exact coordinator and acquisition Workflow identities.
 Only observed terminal runs permit takeover; missing or active child history holds

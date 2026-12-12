@@ -119,7 +119,7 @@ async function deliveries(f: Pick<Fixture, "db" | "input">) {
   });
 }
 
-async function inputFor(f: Fixture, notificationId: string) {
+async function inputFor(f: Pick<Fixture, "db">, notificationId: string) {
   const command = await f.db.operation.findFirstOrThrow({
     where: { kind: "deliver_notification", targetId: notificationId },
   });
@@ -516,6 +516,94 @@ test("repeated automatic checks preserve the first failure notice per recipient 
       { userId: owner.id, kind: "system_intervention", operationId: changed },
     ]),
   );
+}, 60_000);
+
+test("automatic renewals of the same acquisition page only the owner once per actionable failure", async () => {
+  const f = await createMovieContinuationFixture("extended_cut", {
+    bytes: movies.bytes(),
+    phase: "prepared",
+  });
+  closers.push(f.close);
+  await f.settleOriginalFailure();
+  f.useDescriptions((id) =>
+    Promise.resolve({ status: "FAILED", runId: `synthetic-closed:${id}` }),
+  );
+  const owner = await f.db.mediaUser.findFirstOrThrow({
+    where: { role: "owner" },
+  });
+  await grantTestRequesterAccess(f.db, owner.id, "fixture-server");
+  await f.db.mediaUser.update({
+    where: { id: owner.id },
+    data: { email: "owner@intervention.fixture", emailVerifiedAt: new Date() },
+  });
+  for (const recipient of [f.actor, owner])
+    await f.db.notificationPreference.upsert({
+      where: { userId: recipient.id },
+      create: { userId: recipient.id, emailEnabled: true },
+      update: { emailEnabled: true },
+    });
+  const renew = async (reason: string) => {
+    const { input } = await f.retry(true);
+    const result = await f.movie.reconcileMovieIntentV4(
+      input,
+      testPlexBindingExecution(),
+    );
+    expect(result.status).toBe("acquire");
+    await f.finishMediaOperation({
+      operationId: input.operationId,
+      status: "reconciling",
+      reason,
+    });
+    return { operationId: input.operationId, attemptId: result.attemptId };
+  };
+  const quiet = await renew("movie_retry_choice_changed");
+  expect(await deliveries(f)).toHaveLength(0);
+  expect(
+    await f.db.operation.findUniqueOrThrow({
+      where: { id: quiet.operationId },
+    }),
+  ).toMatchObject({
+    status: "reconciling",
+    result: { reason: "movie_retry_choice_changed" },
+  });
+  const conflict = await renew("movie_file_operation_conflict");
+  const first = await deliveries(f);
+  expect(first).toHaveLength(1);
+  expect(first[0]).toMatchObject({
+    userId: owner.id,
+    event: {
+      kind: "system_intervention",
+      payload: {
+        source: { operationId: conflict.operationId },
+        attemptId: conflict.attemptId,
+      },
+    },
+  });
+  const delivery = first[0];
+  if (delivery === undefined) throw new Error("Owner intervention missing");
+  let sends = 0;
+  const activities = createNotificationActivities({
+    ...f.context,
+    ...fixtureNotificationReceipts("owner", () => {
+      sends++;
+      throw new Error("Provider response lost");
+    }),
+  });
+  const command = await inputFor(f, delivery.id);
+  expect(await activities.deliverMediaNotification(command)).toMatchObject({
+    status: "unknown",
+  });
+  const beforeRetry = await deliveries(f);
+  const repeated = await renew("movie_file_operation_conflict");
+  expect(repeated.attemptId).toBe(conflict.attemptId);
+  expect(repeated.operationId).not.toBe(conflict.operationId);
+  expect(await deliveries(f)).toEqual(beforeRetry);
+  expect(await activities.deliverMediaNotification(command)).toMatchObject({
+    status: "unknown",
+  });
+  expect(sends).toBe(1);
+  await renew("torrent_ownership_conflict");
+  expect(await deliveries(f)).toHaveLength(2);
 }, 60_000);
 
 test.each(["prepared", "plex"] as const)(

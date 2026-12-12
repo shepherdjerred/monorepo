@@ -58,6 +58,10 @@ export const MovieLifecycleActionV4Schema = z.discriminatedUnion("action", [
   }),
   MediaActionSchema.options[5].omit({ expectedVersion: true }),
   MediaActionSchema.options[6].omit({ expectedVersion: true }),
+  z.strictObject({
+    action: z.literal("reconfirm"),
+    confirmation: MovieEditionHashSchema,
+  }),
 ]);
 export const MovieTargetExpectedV4Schema = z.strictObject({
   mediaVersion: VersionSchema,

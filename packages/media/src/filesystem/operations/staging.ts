@@ -256,10 +256,11 @@ export class ImportStaging {
     return await prepareResumableMovie({
       source: manifest.source,
       staged: session.staged,
+      roots,
       checksum: manifest.sha256,
       state: manifest.movieStaging ?? {},
-      persist: async (movieStaging) => {
-        await session.save({ ...manifest, movieStaging });
+      persist: async (movieStaging, validate) => {
+        await session.save({ ...manifest, movieStaging }, validate);
       },
       checkpoint,
       beforeEffect,

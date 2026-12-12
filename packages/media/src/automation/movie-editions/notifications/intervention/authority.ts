@@ -27,6 +27,8 @@ import { networkMovieAccess } from "#automation/editions/access.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { assertMovieInterventionSourceV4 } from "./source.ts";
 import { assertCurrentMovieFailureV4 } from "./current-failure.ts";
+import { interventionKey, movieInterventionPolicy } from "./policy.ts";
+import { interventionReason } from "#automation/notifications/intervention-policy.ts";
 
 type Input = {
   delivery: MovieNoticeDelivery;
@@ -132,7 +134,17 @@ async function currentIntervention(
     where: { id: payload.source.operationId },
   });
   input.budget.consume(1);
+  // Only unclaimed sends take this path. Operations already sent retain
+  // their original receipt and acknowledgement rules.
+  const policy = movieInterventionPolicy(command, payload);
   if (
+    policy === null ||
+    (policy.automatic &&
+      (input.delivery.user.role !== "owner" ||
+        command.status !== payload.failure.status ||
+        interventionReason(command) !== payload.failure.reason ||
+        input.delivery.event.dedupeKey !==
+          interventionKey(payload, policy.reconciliationKey))) ||
     target.editionRootId !== payload.source.scope.rootMediaId ||
     target.generation !== payload.source.generation ||
     target.automationEpoch !== payload.recoveryEpoch ||

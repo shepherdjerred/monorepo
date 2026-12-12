@@ -4,7 +4,10 @@ import {
   MovieEditionContextV3Schema,
   MovieEditionRequestViewSchema,
 } from "#shared/movie-editions/view.ts";
-import { MovieEditionScopeSchema } from "#shared/movie-editions/registry.ts";
+import {
+  MovieEditionHashSchema,
+  MovieEditionScopeSchema,
+} from "#shared/movie-editions/registry.ts";
 import { MovieEditionReasonSchema } from "#shared/movie-editions/fulfillment.ts";
 import {
   MediaVisibilitySchema,
@@ -89,6 +92,7 @@ export const MovieLifecycleActionNameV4Schema = z.enum([
   "remove",
   "retry",
   "select_release",
+  "reconfirm",
 ]);
 export const MovieTargetAssetV4Schema = z.strictObject({
   id: z.uuid(),
@@ -163,6 +167,7 @@ export const MovieTargetContextV4Schema = z.discriminatedUnion("access", [
       libraryMonitoring: z.boolean(),
     }),
     allowedActions: z.array(MovieLifecycleActionNameV4Schema),
+    reconfirmation: MovieEditionHashSchema.optional(),
     reasons: z.array(MovieAdmissionReasonV4Schema),
     removalConfirmation: MovieRemovalConfirmationV4Schema.nullable(),
     currentAsset: MovieTargetAssetV4Schema.nullable(),
