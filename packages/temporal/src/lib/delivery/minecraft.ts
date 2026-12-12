@@ -113,16 +113,9 @@ function target(detail: MinecraftDetail) {
   return { artifact, upgrade: server.upgrade };
 }
 
-/**
- * The model server's repository parameter: its `image.tag` artifact
- * parameter renders `version@digest`, and the chart joins the two.
- */
-export function minecraftModelParameters(
-  detail: MinecraftDetail,
-): Record<string, string> {
-  if (detail.pipeline.definition.kind === "argocd") return {};
-  const { artifact } = target(detail);
-  return { "image.repository": artifact.uri };
+/** Validate the specialized target before the model Application is written. */
+export function assertMinecraftModelTarget(detail: MinecraftDetail): void {
+  if (detail.pipeline.definition.kind !== "argocd") target(detail);
 }
 
 /** Upstream minecraft concatenates repository + ':' + tag; never pass a full URI as tag. */

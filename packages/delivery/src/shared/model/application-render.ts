@@ -128,8 +128,9 @@ function kustomizeImages(
 
 /**
  * The Helm values a Helm-source recipe renders before strvals escaping:
- * configuration parameters plus artifact parameters in their formats, and
- * the configuration's `helm.valuesObject`.
+ * configuration parameters, the Minecraft image repository when required,
+ * artifact parameters in their formats, and the configuration's
+ * `helm.valuesObject`.
  */
 export function helmValues(
   recipe: KubernetesRecipe,
@@ -138,6 +139,18 @@ export function helmValues(
 ): { parameters: Record<string, string>; valuesObject: unknown } {
   const document = configurationDocument(configuration);
   const parameters: Record<string, string> = { ...document.helm.parameters };
+  const minecraftUpgrade = recipe.steps.find(
+    (step) => step.kind === "minecraft-upgrade",
+  );
+  // The Minecraft chart joins this immutable image's repository with the
+  // version@digest from its image.tag binding. Derive both from the selection
+  // so the executor and the independent recovery reader render the same body.
+  if (minecraftUpgrade !== undefined) {
+    parameters["image.repository"] = selected(
+      artifacts,
+      minecraftUpgrade.imageComponent,
+    ).uri;
+  }
   for (const [path, parameter] of Object.entries(recipe.artifactParameters)) {
     if (parameters[path] !== undefined)
       throw new Error(

@@ -12,7 +12,7 @@ import type { DeliverySelection } from "homelab/scripts/argocd/argocd-delivery.t
 import { forumReleaseParameters } from "#lib/delivery/forum.ts";
 import type { KubernetesApplicationRecipe } from "./recipe.ts";
 import { workerPoolParameters } from "#lib/delivery/workers/worker-pool.ts";
-import { minecraftModelParameters } from "#lib/delivery/minecraft.ts";
+import { assertMinecraftModelTarget } from "#lib/delivery/minecraft.ts";
 
 export type RenderedApplication = {
   name: string;
@@ -26,22 +26,6 @@ export type RenderedApplication = {
   /** The source artifact, verified before any effect. */
   sourceArtifact: { id: string; uri: string; digest: string; version: string };
 };
-
-/**
- * Parameters a step derives from the deployment's frozen runtime state,
- * for the Application whose recipe carries that step: the retained worker
- * hosts (E5) and the TSMC server's image repository.
- */
-function runtimeParameters(
-  detail: DeploymentDetail,
-  recipe: KubernetesApplicationRecipe,
-): Record<string, string> {
-  const kinds = new Set(recipe.steps.map((step) => step.kind));
-  return {
-    ...(kinds.has("worker-rollout") ? workerPoolParameters(detail) : {}),
-    ...(kinds.has("minecraft-upgrade") ? minecraftModelParameters(detail) : {}),
-  };
-}
 
 /**
  * A forum-bundle step's release inputs as Helm parameters: the chart's
@@ -83,9 +67,11 @@ export function renderConfiguration(
   detail: DeploymentDetail,
   recipe: KubernetesApplicationRecipe,
 ): Record<string, string> {
+  const kinds = new Set(recipe.steps.map((step) => step.kind));
+  if (kinds.has("minecraft-upgrade")) assertMinecraftModelTarget(detail);
   return {
     ...detail.configuration.content,
-    ...runtimeParameters(detail, recipe),
+    ...(kinds.has("worker-rollout") ? workerPoolParameters(detail) : {}),
     ...forumInputs(detail, recipe),
   };
 }

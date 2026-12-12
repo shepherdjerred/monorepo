@@ -2,7 +2,10 @@ import { describe, expect, test } from "vitest";
 import rawApplication from "./fixtures/errors-prod-4f74d8cb-application.json" with { type: "json" };
 import rawDetail from "./fixtures/errors-prod-4f74d8cb-detail.json" with { type: "json" };
 import { createRecoveryInspector } from "#infrastructure/recovery.ts";
-import { DeploymentDetailSchema } from "#shared/contract.ts";
+import {
+  DeploymentDetailSchema,
+  PipelineRevisionSchema,
+} from "#shared/contract.ts";
 import { deliveryOperationId } from "#shared/operation-id.ts";
 import { RecipeDefinitionSchema } from "#shared/model/recipe-contract.ts";
 
@@ -44,6 +47,109 @@ function setImage(
   const parameter = source.helm.parameters[0];
   if (parameter === undefined) throw new Error("Expected an image parameter");
   parameter.value = value;
+}
+
+const stormRepository = "docker.io/shepherdjerred/the-storm-server";
+const minecraftPipeline = PipelineRevisionSchema.omit({
+  createdAt: true,
+}).parse(
+  await Bun.file(
+    new URL(
+      "../../../registrations/v2/minecraft/tsmc/recipe.json",
+      import.meta.url,
+    ),
+  ).json(),
+);
+
+function minecraftRecoveryFixture(liveRepository: string) {
+  const input = detail();
+  const accepted = input.previousAcceptedVersionSet;
+  const chart = accepted?.components["chart:errors"];
+  const image = accepted?.components["image:errors"];
+  const { definition } = minecraftPipeline;
+  if (
+    accepted === null ||
+    chart === undefined ||
+    image === undefined ||
+    definition.kind !== "compound"
+  )
+    throw new Error(
+      "Expected accepted artifacts and compound Minecraft recipe",
+    );
+
+  const environmentId = "minecraft/tsmc";
+  const baseImage = { ...image, uri: "docker.io/itzg/minecraft-server" };
+  const stormImage = { ...image, uri: stormRepository };
+  accepted.components = {
+    "chart:minecraft-tsmc-companion": chart,
+    "chart:minecraft": chart,
+    "image:minecraft-server": baseImage,
+    "image:the-storm-server": stormImage,
+  };
+  input.environment.id = environmentId;
+  input.pipeline = { ...input.pipeline, ...minecraftPipeline };
+  input.previousAcceptedPipeline = input.pipeline;
+  input.previousAcceptedConfiguration = {
+    id: "minecraft-test-config",
+    content: {},
+    forwardOnly: [],
+  };
+  input.stages = input.stages.map((stage) => ({
+    ...stage,
+    key: "sub1-step-apply-safety",
+  }));
+
+  const apps = definition.subRecipes.map(({ definition: recipe }) => {
+    if (recipe.kind !== "kubernetes-application")
+      throw new Error("Expected a Minecraft Application recipe");
+    const { name, project, destination } = recipe.application;
+    const server = name === "minecraft-tsmc";
+    const source = {
+      ...recipe.application.source,
+      targetRevision: chart.version,
+      ...(server
+        ? {
+            helm: {
+              parameters: [
+                { name: "image.repository", value: liveRepository },
+                {
+                  name: "image.tag",
+                  value: `${stormImage.version}@${stormImage.digest}`,
+                },
+                {
+                  name: "initContainers[0].image",
+                  value: `${baseImage.uri}@${baseImage.digest}`,
+                },
+              ].map((parameter) => ({ ...parameter, forceString: true })),
+            },
+          }
+        : {}),
+    };
+    const observed = application();
+    return {
+      metadata: {
+        name,
+        resourceVersion: observed.metadata.resourceVersion,
+        annotations: {
+          "delivery.shepherdjerred.com/environment": environmentId,
+        },
+      },
+      spec: {
+        project,
+        destination,
+        source,
+        syncPolicy: { automated: { enabled: true, prune: false } },
+      },
+      status: {
+        operationState: observed.status.operationState,
+        history: [{ id: 1, source }],
+      },
+    };
+  });
+  return createRecoveryInspector({
+    readApplication: async (name) =>
+      apps.find((app) => app.metadata.name === name) ?? null,
+  })(input, { reason });
 }
 
 describe("never-synced reader on errors/prod 4f74d8cb's own apply-safety body", () => {
@@ -136,6 +242,22 @@ describe("self-heal of the previous selection", () => {
       definition: compound,
     };
     expect(await inspect(app, undefined, input)).toHaveLength(1);
+  });
+
+  test("settles both Minecraft Applications with the accepted runtime image repository", async () => {
+    const evidence = await minecraftRecoveryFixture(stormRepository);
+    expect(evidence.map((entry) => entry.summary)).toEqual([
+      expect.stringContaining("minecraft-tsmc-companion, resourceVersion"),
+      expect.stringContaining("minecraft-tsmc, resourceVersion"),
+    ]);
+  });
+
+  test("refuses Minecraft self-heal of a different runtime image repository, even in history", async () => {
+    await expect(
+      minecraftRecoveryFixture("docker.io/example/the-storm-server"),
+    ).rejects.toThrow(
+      "Application minecraft-tsmc can self-heal a source not proven to be its previously accepted selection",
+    );
   });
 
   test("uses the previously accepted recipe when the failed recipe changed", async () => {
