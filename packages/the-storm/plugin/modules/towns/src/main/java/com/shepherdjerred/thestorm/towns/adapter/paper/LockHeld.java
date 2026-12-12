@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.towns.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.item.FieldGuideItems;
 import com.shepherdjerred.thestorm.towns.domain.land.BlockPos;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockModes;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockType;
@@ -39,6 +40,7 @@ final class LockHeld implements Listener {
 
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
   void onDrop(PlayerDropItemEvent event) {
+    if (FieldGuideItems.isGuide(event.getItemDrop().getItemStack())) return;
     var player = event.getPlayer();
     if (!host.service().modes().get(player.getUniqueId()).dropTransfer()) {
       return;
@@ -60,6 +62,7 @@ final class LockHeld implements Listener {
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
   void onMagnet(ItemSpawnEvent event) {
     var item = event.getEntity();
+    if (FieldGuideItems.isGuide(item.getItemStack())) return;
     var radius = host.service().policy().magnetRadius();
     for (var lock : host.service().book().all()) {
       if (!lock.options().flags().magnet()) {

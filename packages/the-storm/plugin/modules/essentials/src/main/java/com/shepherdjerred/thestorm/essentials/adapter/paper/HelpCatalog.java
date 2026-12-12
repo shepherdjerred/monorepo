@@ -139,6 +139,15 @@ final class HelpCatalog {
                       "Moderation & staff tools (" + staff.size() + " commands)",
                       NamedTextColor.GRAY)));
     }
+    if (catalog.find("docs").filter(visible).isPresent()) {
+      lines.add(
+          Component.text("  ")
+              .append(
+                  Component.text("/docs", HouseStyle.BRAND)
+                      .decorate(TextDecoration.UNDERLINED)
+                      .clickEvent(ClickEvent.runCommand("/docs")))
+              .append(Component.text(" — player docs and guidebooks", NamedTextColor.GRAY)));
+    }
     lines.add(
         HouseStyle.info(LABEL, Component.text("Every command: ").append(link(CommandHelp.ALL))));
     return List.copyOf(lines);

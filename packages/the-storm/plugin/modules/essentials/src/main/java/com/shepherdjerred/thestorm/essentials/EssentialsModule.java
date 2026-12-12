@@ -14,6 +14,7 @@ import com.shepherdjerred.thestorm.essentials.adapter.db.JooqPlayerStore;
 import com.shepherdjerred.thestorm.essentials.adapter.db.JooqTeleportAttemptStore;
 import com.shepherdjerred.thestorm.essentials.adapter.db.JooqTeleportUsageStore;
 import com.shepherdjerred.thestorm.essentials.adapter.db.JooqWarpStore;
+import com.shepherdjerred.thestorm.essentials.adapter.files.FieldGuides;
 import com.shepherdjerred.thestorm.essentials.adapter.files.HistoricalHomeCatalog;
 import com.shepherdjerred.thestorm.essentials.adapter.files.SavedRespawn;
 import com.shepherdjerred.thestorm.essentials.adapter.paper.EssentialsPaper;
@@ -66,6 +67,7 @@ public final class EssentialsModule implements StormModule {
   @Override
   public void enable(ModuleContext context) {
     var config = context.loadConfig("essentials.yml", EssentialsConfig.class);
+    var content = new EssentialsPaper.Content(config, FieldGuides.load());
     context.database().migrate(id(), getClass().getClassLoader());
     var database = context.database();
     var wallets = context.services().require(Wallets.class);
@@ -161,7 +163,7 @@ public final class EssentialsModule implements StormModule {
     paper =
         EssentialsPaper.start(
             context,
-            config,
+            content,
             new EssentialsPaper.App(
                 payments,
                 guards,

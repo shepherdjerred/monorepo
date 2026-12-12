@@ -115,6 +115,7 @@ export const sitePaths = {
     ...workspacePaths,
     "packages/ts-mc-docs",
     "packages/storm-theme",
+    "packages/the-storm/plugin/modules/essentials/src/main/resources/guides/field-guides.yml",
     // Registry corrections must rebuild every static tracker consumer.
     "config/analytics-sites.json",
     ...deployScripts,

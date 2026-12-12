@@ -13,6 +13,8 @@ Select **Explore Spawn** to start on foot. **Pick a Biome** opens the Travel Com
 
 To use a command, open chat with **T** or your device’s chat button. Type the command as shown, including the `/`, and send it. `/guide` opens the current welcome book.
 
+Use `/docs` to find [field guides](/field-guides/) and pick up books by topic.
+
 Your starter kit comes once. `/kit` lists what’s in it, and `/bal` shows your 500 starter crystals.
 
 ## 2. Choose your safety settings

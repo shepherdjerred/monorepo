@@ -32,6 +32,11 @@ every player command by `/help` category, with an in-page fuzzy search that
 reads and writes `?q=` (in-game `/help <command>` links there). Staff commands
 never appear on the site. Change command text in the catalog, not here.
 
+The `/field-guides/` page and its Markdown
+mirrors read the same `guides/field-guides.yml` resource in the Essentials
+module that supplies in-game books and links for `/docs`. Edit that resource
+to update either surface.
+
 The `world_downloads.md` filename is intentionally underscore-delimited:
 it preserves the old MkDocs URL (`/world_downloads/`).
 

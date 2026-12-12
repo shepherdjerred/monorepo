@@ -1,0 +1,79 @@
+topics:
+  - id: start
+    title: Getting Started
+    pages:
+      - "Read /rules before heading out. Use your Travel Compass to pick a biome, or explore Spawn first. /guide reopens your welcome book."
+      - "Use /camp create and /claim to protect your shelter. Check /claim info to confirm. Use /sethome to save a way back."
+    links:
+      - label: Your first session
+        path: /getting-started/
+      - label: Community norms
+        path: /norms/
+  - id: travel
+    title: Travel and Worlds
+    pages:
+      - "Use /worlds to choose a destination or /rtp to find a random spot in Frontier. /spawn takes you back to Spawn."
+      - "Use /sethome <name> to save a spot and /home <name> to return. /homes lists your saved spots. /tpinfo shows travel prices and cooldowns."
+    links:
+      - label: Travel
+        path: /survival/travel/
+      - label: Worlds
+        path: /survival/worlds/
+  - id: land
+    title: Camps, Towns, and Locks
+    pages:
+      - "Stand where you want to build and use /camp create, then /claim. /claim info tells you who owns the chunk under your feet."
+      - "Land claims and container locks work together. Check claim settings to share land and lock settings to share individual chests."
+    links:
+      - label: Camps and towns
+        path: /homes/camps-and-towns/
+      - label: Claim settings
+        path: /homes/claim-settings/
+      - label: Locks
+        path: /homes/locks/
+  - id: trading
+    title: Crystals and Shops
+    pages:
+      - "Use /balance to check your crystals. At a player shop, right-click its sign to buy and left-click to sell if that trade is offered."
+      - "To set up a player shop, earn Shopkeeper I and attach a shop sign to a chest or barrel you can build and open. /shop info inspects a shop."
+    links:
+      - label: Crystals
+        path: /trading/crystals/
+      - label: Player shops
+        path: /trading/shops/
+      - label: Shop sign examples
+        path: /trading/shop-sign-examples/
+  - id: progression
+    title: Quests, Skills, and Spells
+    pages:
+      - "Interact with NPCs to find quests. /quests opens your journal with active objectives and a record of your discoveries."
+      - "Use /skills to see your survival skill progress. Check the spell catalogue for effects and how to discover spells."
+    links:
+      - label: Quests and NPCs
+        path: /adventures/quests-and-npcs/
+      - label: Skills
+        path: /progression/skills/
+      - label: Spell catalogue
+        path: /progression/spell-catalogue/
+  - id: games
+    title: Minigames and Creative
+    pages:
+      - "Use /rwf join for Search and Destroy. Pick a kit in the lobby and work with your team to protect your bomb and destroy the enemy's."
+      - "Use /creative to visit the plot world. Stand on an empty plot and use /creative claim. /creative leave restores your survival inventory."
+    links:
+      - label: Search and Destroy
+        path: /search-and-destroy/
+      - label: Mob Arena
+        path: /games/mob-arena/
+      - label: Creative plots
+        path: /creative/
+  - id: community
+    title: Chat, Mail, and Help
+    pages:
+      - "Use /channels to see your chat channels, /msg <player> <message> to talk privately, and /mail to check your inbox and deliveries."
+      - "Use /help <command> for usage. If you need staff help, learn how to open a ticket from the Help and Tickets page."
+    links:
+      - label: Chat and mail
+        path: /community/chat-and-mail/
+      - label: Help and tickets
+        path: /commands/help-and-tickets/
