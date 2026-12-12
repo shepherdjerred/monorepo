@@ -418,16 +418,27 @@ async function eachOverlay(
 }
 
 for (const colorScheme of ["light", "dark"] as const) {
-  test(`every open overlay has zero axe violations in ${colorScheme} mode`, async ({
-    page,
-  }) => {
-    await page.emulateMedia({ colorScheme });
-    await page.setViewportSize(DESKTOP);
-    await openGallery(page);
-    await eachOverlay(page, async (name) => {
-      expect(await violations(legacyAxe(page)), name).toEqual([]);
+  for (const overlay of [
+    "menu",
+    "popover",
+    "select listbox",
+    "combobox listbox",
+    "sheet",
+    "toast",
+  ] as const) {
+    test(`the ${overlay} has zero axe violations in ${colorScheme} mode`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme });
+      await page.setViewportSize(DESKTOP);
+      await openGallery(page);
+      await eachOverlay(page, async (name) => {
+        if (name === overlay) {
+          expect(await violations(legacyAxe(page)), name).toEqual([]);
+        }
+      });
     });
-  });
+  }
 }
 
 for (const viewport of [PHONE, DESKTOP]) {
