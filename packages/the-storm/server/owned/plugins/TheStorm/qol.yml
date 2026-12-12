@@ -29,7 +29,7 @@ combat:
 # Vanilla's players_sleeping_percentage rule, set on every overworld. Players
 # marked AFK are left out of the count (unless they are the ones in bed).
 sleep:
-  percent: 50
+  percent: 25
 
 # /sort opens the settings screen. /sort on, off and toggle change automatic
 # chest sorting. /sort inventory, hotbar and all sort those slots. With

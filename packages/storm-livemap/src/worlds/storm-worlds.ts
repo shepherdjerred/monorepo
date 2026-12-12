@@ -23,22 +23,22 @@ const KNOWN_WORLDS: Readonly<Record<string, StormWorldMeta>> = {
   frontier: {
     id: "frontier",
     group: "Survival",
-    label: "2026 Map",
-    description: "Frontier — main survival world",
+    label: "Frontier",
+    description: "Main survival world (2026)",
     order: 10,
   },
   world: {
     id: "world",
     group: "Survival",
-    label: "2015 Map (/spawn)",
-    description: "Spawn & restored Main Map 1",
+    label: "Hearthland (/spawn)",
+    description: "Spawn & restored 2015 world",
     order: 20,
   },
   map2: {
     id: "map2",
     group: "Survival",
-    label: "2016 Map",
-    description: "Restored Main Map 2",
+    label: "Farreach",
+    description: "Restored 2016 world",
     order: 30,
   },
   skylands: {

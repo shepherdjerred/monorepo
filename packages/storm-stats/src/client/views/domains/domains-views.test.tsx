@@ -591,7 +591,7 @@ describe("domain views", () => {
     expect(rainingHtml).toContain("altar-badge-active");
     expect(rainingHtml).toContain("Full Moon");
     expect(rainingHtml).toContain("12:00 PM");
-    expect(rainingHtml).toContain("Spawn (Main Map 1)");
+    expect(rainingHtml).toContain("Hearthland (Spawn)");
     expect(rainingHtml).toContain("TPS &amp; MSPT (24 Hours)");
     expect(rainingHtml).toContain("Chunks, Entities &amp; Heap (24 Hours)");
 

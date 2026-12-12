@@ -36,8 +36,8 @@ describe("storm-worlds", () => {
       "map2",
       "skylands",
     ]);
-    expect(sections[0]?.worlds[0]?.meta.label).toBe("2026 Map");
-    expect(sections[0]?.worlds[1]?.meta.label).toBe("2015 Map (/spawn)");
+    expect(sections[0]?.worlds[0]?.meta.label).toBe("Frontier");
+    expect(sections[0]?.worlds[1]?.meta.label).toBe("Hearthland (/spawn)");
     expect(sections[1]?.worlds.map((w) => w.map.id)).toEqual([
       "world_nether",
       "world_the_end",
