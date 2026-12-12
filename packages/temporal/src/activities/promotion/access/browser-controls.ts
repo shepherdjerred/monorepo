@@ -1,5 +1,8 @@
 import type { PromotionTarget } from "#shared/promotion/model.ts";
-import { MCSERVERS_COMPOSER_URL } from "#activities/promotion/reddit-discovery/browser-scripts.ts";
+import {
+  redditCreatedPostUrl,
+  redditStandaloneComposer,
+} from "#activities/promotion/reddit-discovery/browser-scripts.ts";
 import type { AccessibleNode } from "./browser-snapshot.ts";
 import type { PromotionTaskJournal } from "#activities/promotion/publication/task.ts";
 
@@ -12,6 +15,16 @@ type BrowserControls = {
   ) => Promise<unknown>;
   accessibleControl: (ref: string) => Promise<AccessibleNode>;
 };
+
+export async function followCreatedRedditPost(
+  target: PromotionTarget,
+  address: string,
+  open: (url: string) => Promise<unknown>,
+) {
+  if (target.action !== "repost") return;
+  const created = redditCreatedPostUrl(target.id, address);
+  if (created !== undefined) await open(created);
+}
 
 export function assertRedditReplyPlacement(
   target: PromotionTarget,
@@ -72,13 +85,15 @@ function isMcserversFlairButton(node: AccessibleNode) {
   return (
     node.tag === "button" &&
     node.role === "button" &&
-    node.name === MCSERVERS_FLAIR_LABEL &&
+    (node.name === MCSERVERS_FLAIR_LABEL ||
+      node.name === "Add flair and tags") &&
     node.disabled !== true
   );
 }
 
 /** Read the actual focused control, including focus retargeted to a shadow host. */
-export const mcserversFlairFocusScript = String.raw`(() => {
+export function redditFlairFocusScript(composer: string) {
+  return String.raw`(() => {
   let focused = document.activeElement;
   let inFlairModal = false;
   while (focused?.shadowRoot?.activeElement) {
@@ -86,12 +101,12 @@ export const mcserversFlairFocusScript = String.raw`(() => {
     focused = focused.shadowRoot.activeElement;
   }
   if (
-    location.href !== ${JSON.stringify(MCSERVERS_COMPOSER_URL)} ||
+    location.href !== ${JSON.stringify(composer)} ||
     focused?.localName !== "button" ||
     focused.getAttribute("type") !== "button" ||
     focused.disabled ||
     !(inFlairModal || focused.closest("r-post-flairs-modal")) ||
-    focused.innerText.replace(/\s+/g, " ").trim() !== ${JSON.stringify(MCSERVERS_FLAIR_LABEL)}
+    !["Add flair and tags", "Add flair and tags *"].includes(focused.innerText.replace(/\s+/g, " ").trim())
   ) return false;
   let hasBlankTitle = false;
   const roots = [document];
@@ -108,6 +123,7 @@ export const mcserversFlairFocusScript = String.raw`(() => {
   }
   return hasBlankTitle;
 })()`;
+}
 
 export function createMcserversFlairOpener(input: {
   browser: Pick<
@@ -128,6 +144,7 @@ export function createMcserversFlairOpener(input: {
   reconciliation: boolean;
 }) {
   const { browser, targetId, reconciliation } = input;
+  const composer = redditStandaloneComposer(targetId);
   let activated = false;
   return async (body: {
     kind: string;
@@ -140,37 +157,46 @@ export function createMcserversFlairOpener(input: {
     if (
       ref === undefined ||
       reconciliation ||
-      targetId !== "reddit-mcservers" ||
+      composer === undefined ||
       body.kind !== "click" ||
       body.submit === true ||
       body.waitNav === true ||
       body.credential !== undefined ||
-      (await browser.currentUrl()) !== MCSERVERS_COMPOSER_URL ||
+      (await browser.currentUrl()) !== composer ||
       !isMcserversFlairButton(await browser.accessibleControl(ref))
     )
       return false;
     if (activated)
-      throw new Error("The r/mcservers flair picker was already opened");
+      throw new Error("The Reddit flair picker was already opened");
     const { rendered, enabled } = await browser.controlState(ref);
     if (
       !rendered ||
       !enabled ||
       (await browser.attribute(ref, "type")) !== "button"
     )
-      throw new Error("The r/mcservers flair picker is unavailable");
+      throw new Error("The Reddit flair picker is unavailable");
     await browser.action({ kind: "focus", ref });
     if (!(await browser.hasFocusedMcserversFlair()))
       throw new Error(
-        "The r/mcservers flair button did not receive focus in a blank composer",
+        "The Reddit flair button did not receive focus in a blank composer",
       );
     activated = true;
     await browser.action({ kind: "press", key: "Enter" });
-    if ((await browser.currentUrl()) !== MCSERVERS_COMPOSER_URL)
-      throw new Error(
-        "The r/mcservers flair picker changed the composer route",
-      );
+    if ((await browser.currentUrl()) !== composer)
+      throw new Error("The Reddit flair picker changed the composer route");
     return true;
   };
+}
+
+export async function hasFocusedRedditFlair(
+  targetId: string,
+  evaluate: (script: string) => Promise<unknown>,
+) {
+  const composer = redditStandaloneComposer(targetId);
+  return (
+    composer !== undefined &&
+    (await evaluate(redditFlairFocusScript(composer))) === true
+  );
 }
 
 export async function isPromotionSearchAction(

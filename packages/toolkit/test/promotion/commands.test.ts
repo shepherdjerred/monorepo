@@ -56,4 +56,56 @@ describe("promotion operator commands", () => {
       "Unknown",
     );
   });
+
+  it("forwards the exact standalone Reddit resume deadline and keeps dry-run read only", async () => {
+    const run = vi
+      .fn<(args: string[]) => Promise<number>>()
+      .mockResolvedValue(0);
+    const write = vi.fn();
+    const notBefore = "2026-12-13T23:30:00Z";
+    const args = [
+      "reddit-minecraftserver",
+      "--not-before",
+      notBefore,
+      "--json",
+    ];
+    const input = JSON.stringify({
+      operation: "resume",
+      targetId: "reddit-minecraftserver",
+      notBefore,
+    });
+    await handlePromotionCommand("resume", [...args, "--dry-run"], {
+      run,
+      write,
+    });
+    expect(run).not.toHaveBeenCalled();
+    expect(write).toHaveBeenCalledWith(
+      expect.stringContaining(JSON.stringify(input)),
+    );
+    await handlePromotionCommand("resume", args, { run, write });
+    expect(run).toHaveBeenCalledWith(
+      expect.arrayContaining([input, "manageStormPromotion"]),
+    );
+  });
+
+  it("rejects a resume deadline on other modes, an omitted or non-Reddit target, or malformed time", () => {
+    const notBefore = "2026-12-13T23:30:00Z";
+    expect(() =>
+      promotionInvocation("pause", "reddit-minecraftserver", false, notBefore),
+    ).toThrow("--not-before requires resume");
+    expect(() =>
+      promotionInvocation("resume", undefined, false, notBefore),
+    ).toThrow("one standalone Reddit target");
+    expect(() =>
+      promotionInvocation("resume", "pmc", false, notBefore),
+    ).toThrow("one standalone Reddit target");
+    expect(() =>
+      promotionInvocation(
+        "resume",
+        "reddit-minecraftserver",
+        false,
+        "tomorrow",
+      ),
+    ).toThrow("ISO UTC timestamp");
+  });
 });

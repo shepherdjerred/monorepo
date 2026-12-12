@@ -69,7 +69,85 @@ async function seedLargeHistory() {
   }));
 }
 
+function independentRedditDestinations() {
+  it("dispatches a sibling while a direct post cools down and another composer fails", async () => {
+    const cooling = "reddit-minecraftserver";
+    const broken = "reddit-minecraftserverfinder";
+    const ready = "reddit-minecraftservers";
+    vi.mocked(promotionConfig).mockResolvedValue({
+      ...(await promotionConfig()),
+      enabledTargets: [cooling, broken, ready],
+    });
+    const control = promotionControlActivities.managePromotion;
+    await environment().run(control, { operation: "pause", targetId: cooling });
+    const notBefore = new Date(Date.now() + 86_400_000).toISOString();
+    await environment().run(control, {
+      operation: "resume",
+      targetId: cooling,
+      notBefore,
+    });
+    const run = (targetId: string) =>
+      environment(`storm-promotion/${targetId}`).run(
+        promotionAgentActivities.executePromotion,
+        { targetId, mode: "run" },
+      );
+    const before = await inspect();
+    expect(before.dueTargetIds).toEqual([broken, ready]);
+    await expect(run(cooling)).resolves.toMatchObject({ status: "deferred" });
+    expect(runPromotionAgent).not.toHaveBeenCalled();
+    const agent = vi.mocked(runPromotionAgent);
+    agent.mockRejectedValueOnce(new Error("Composer unavailable"));
+    await expect(run(broken)).resolves.toMatchObject({ status: "blocked" });
+    const after = await inspect();
+    expect(after.dueTargetIds).toContain(ready);
+    await run(ready);
+    expect(agent.mock.calls.map(([task]) => task.target.id)).toEqual([
+      broken,
+      ready,
+    ]);
+    expect(await readPromotionState(promotionStore(), cooling)).toMatchObject({
+      paused: false,
+      nextEligibleAt: notBefore,
+      attempts: [],
+    });
+  });
+}
+
+function standalonePromptTests() {
+  it.each([
+    ["reddit-mcservers", "mcservers", "Select SMP"],
+    ["reddit-minecraftserver", "MinecraftServer", "Select Advertising"],
+    [
+      "reddit-minecraftserverfinder",
+      "MinecraftServerFinder",
+      "Leave optional flair unset",
+    ],
+    [
+      "reddit-minecraftservers",
+      "MinecraftServers",
+      "emoji:grass_block: Java & emoji:bedrock: Bedrock",
+    ],
+    ["reddit-minecraftsmps", "MinecraftSMPs", "Leave optional flair unset"],
+  ])(
+    "routes %s to its native composer and assigned flair",
+    async (targetId, community, flair) => {
+      const text = promotionPrompt({
+        target: promotionTarget(targetId),
+        state: await seedLargeHistory(),
+        mode: "run",
+        content: "Approved",
+      });
+      expect(text).toContain(`https://www.reddit.com/r/${community}/submit/`);
+      expect(text).toContain(flair);
+      expect(text).toContain("?created=t3_<id>");
+      expect(text).not.toContain("Use old.reddit.com for Reddit");
+    },
+  );
+}
+
 describe("promotion execution boundaries", () => {
+  independentRedditDestinations();
+  standalonePromptTests();
   beforeEach(() => {
     vi.stubEnv("TEMPORAL_NAMESPACE", "prod");
     vi.mocked(promotionStore).mockReturnValue(memoryPromotionStore());
@@ -167,7 +245,7 @@ describe("promotion execution boundaries", () => {
         mode: "reconcile" as const,
       },
       {
-        target: promotionTarget("reddit-minecraftserver"),
+        target: promotionTarget("pmc"),
         mode: "preview" as const,
       },
     ]) {

@@ -243,19 +243,23 @@ export function promotionModerationHold(state: PromotionState): string | null {
     : "Publication was filtered; review the removal before resuming";
 }
 
+export function reviewLatestPromotionFilter(
+  state: PromotionState,
+): Pick<PromotionState, "reviewedFilterOccurrenceId"> {
+  const filtered = promotionFilteredAttempt(state);
+  return filtered === undefined
+    ? {}
+    : { reviewedFilterOccurrenceId: filtered.occurrenceId };
+}
+
 export function resumePromotionState(
   state: PromotionState,
   reviewedRemoval: boolean,
 ): PromotionState {
-  const reviewedFilter = reviewedRemoval
-    ? promotionFilteredAttempt(state)
-    : undefined;
   return {
     ...state,
     paused: false,
-    ...(reviewedFilter === undefined
-      ? {}
-      : { reviewedFilterOccurrenceId: reviewedFilter.occurrenceId }),
+    ...(reviewedRemoval ? reviewLatestPromotionFilter(state) : {}),
     executionHealth: {
       ...initialPromotionExecutionHealth,
       lastOccurrenceId: state.executionHealth.lastOccurrenceId,

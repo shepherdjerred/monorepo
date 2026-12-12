@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   assertPromotionUrl,
+  initialPromotionState,
   policyEligibleAt,
+  promotionDispatchAt,
   PromotionManifestSchema,
+  promotionRunBlocked,
 } from "./model.ts";
+import {
+  PromotionControlSchema,
+  resumePausedRedditPromotionAt,
+} from "./control.ts";
 import type { PromotionTarget } from "./model.ts";
 
 describe("promotion history and target boundaries", () => {
@@ -105,5 +112,137 @@ describe("promotion history and target boundaries", () => {
         "https://user:password@old.reddit.com/r/mcservers/",
       ),
     ).toThrow("scope");
+  });
+});
+
+describe("resuming a standalone Reddit target after a manual publication", () => {
+  const target: PromotionTarget = {
+    id: "reddit-minecraftserver",
+    name: "r/MinecraftServer",
+    account: "reddit",
+    url: "https://old.reddit.com/r/MinecraftServer/",
+    rulesUrl: "https://old.reddit.com/r/MinecraftServer/about/rules/",
+    hosts: ["old.reddit.com"],
+    action: "repost",
+    content: "reddit-minecraftserver",
+    minimumIntervalSeconds: 86_400,
+    notes: "Fixture community",
+  };
+  const now = Date.parse("2026-12-12T23:00:00Z");
+  const notBefore = "2026-12-13T23:30:00Z";
+  const previousFilter = {
+    occurrenceId: "previous-filter",
+    attemptedAt: "2026-11-08T20:00:00Z",
+    settledAt: "2026-11-08T20:01:00Z",
+    status: "filtered" as const,
+    receiptUrl: null,
+    evidenceKey: null,
+    contentHash: "fixture",
+    beforeSubmission: [],
+  };
+  const paused = {
+    ...initialPromotionState(target.id, 1800),
+    paused: true,
+    attempts: [previousFilter],
+  };
+
+  it("pins dispatch and applies the exact target's review of an older filter", () => {
+    const resumed = resumePausedRedditPromotionAt(
+      target,
+      paused,
+      notBefore,
+      now,
+    );
+    expect(resumed).toEqual({
+      ...paused,
+      paused: false,
+      nextEligibleAt: notBefore,
+      reviewedFilterOccurrenceId: previousFilter.occurrenceId,
+    });
+    expect(promotionRunBlocked(resumed)).toBe(false);
+    expect(promotionDispatchAt(target, resumed)).toBe(Date.parse(notBefore));
+    expect(resumePausedRedditPromotionAt(target, resumed, notBefore, now)).toBe(
+      resumed,
+    );
+  });
+
+  it("keeps longer cooldowns and unresolved effects", () => {
+    const state = {
+      ...paused,
+      nextEligibleAt: "2026-12-15T00:00:00Z",
+      blockedReason:
+        "Submission outcome uncertain; reconcile the remote result",
+      attempts: [
+        ...paused.attempts,
+        {
+          ...previousFilter,
+          occurrenceId: "unresolved",
+          status: "uncertain" as const,
+          settledAt: null,
+        },
+      ],
+    };
+    const resumed = resumePausedRedditPromotionAt(
+      target,
+      state,
+      notBefore,
+      now,
+    );
+    expect(resumed.nextEligibleAt).toBe(state.nextEligibleAt);
+    expect(resumed.attempts).toBe(state.attempts);
+    expect(resumed.blockedReason).toBe(state.blockedReason);
+    expect(promotionRunBlocked(resumed)).toBe(true);
+  });
+
+  it("requires a future deadline, a paused target, and settled ownership", () => {
+    expect(() =>
+      resumePausedRedditPromotionAt(
+        target,
+        paused,
+        notBefore,
+        Date.parse(notBefore),
+      ),
+    ).toThrow("future");
+    expect(() =>
+      resumePausedRedditPromotionAt(
+        target,
+        { ...paused, paused: false },
+        notBefore,
+        now,
+      ),
+    ).toThrow("Pause the target");
+    expect(() =>
+      resumePausedRedditPromotionAt(
+        target,
+        { ...paused, lock: { occurrenceId: "live", acquiredAt: notBefore } },
+        notBefore,
+        now,
+      ),
+    ).toThrow("owning execution");
+    expect(() =>
+      resumePausedRedditPromotionAt(
+        { ...target, action: "reply" },
+        paused,
+        notBefore,
+        now,
+      ),
+    ).toThrow("standalone Reddit target");
+  });
+
+  it("rejects a malformed timestamp or a deadline without an exact resume target", () => {
+    expect(
+      PromotionControlSchema.safeParse({
+        operation: "resume",
+        targetId: target.id,
+        notBefore,
+      }).success,
+    ).toBe(true);
+    for (const input of [
+      { operation: "resume", notBefore },
+      { operation: "pause", targetId: target.id, notBefore },
+      { operation: "resume", targetId: target.id, notBefore: "tomorrow" },
+    ]) {
+      expect(PromotionControlSchema.safeParse(input).success).toBe(false);
+    }
   });
 });

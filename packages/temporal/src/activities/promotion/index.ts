@@ -6,7 +6,11 @@ import {
   inspectPromotionTick,
 } from "./control/dispatch.ts";
 import { parseTemporalNamespace } from "#shared/infra/temporal-namespace.ts";
-import { z } from "zod/v4";
+import type { z } from "zod/v4";
+import {
+  PromotionControlSchema,
+  resumePausedRedditPromotionAt,
+} from "#shared/promotion/control.ts";
 import {
   PromotionRunInputSchema,
   promotionDispatchAt,
@@ -23,6 +27,7 @@ import { agentTaskSecretTokens } from "#activities/agent/agent-task-env.ts";
 import { runBudgetedPromotion } from "./control/budgeted-agent.ts";
 import {
   RedditAccountBusy,
+  recoverClosedRedditRead,
   withRedditPromotionAccount,
 } from "./reddit-outreach/ownership.ts";
 import { restoreRedditPromotionAccountActivity } from "./reddit-outreach/restore-account.ts";
@@ -54,11 +59,6 @@ import {
   readPromotionState,
   updatePromotionState,
 } from "./store.ts";
-
-export const PromotionControlSchema = z.strictObject({
-  operation: z.enum(["status", "pause", "resume"]),
-  targetId: z.string().optional(),
-});
 
 function verifiedOccurrence(
   current: PromotionState,
@@ -349,16 +349,23 @@ async function managePromotion(raw: z.infer<typeof PromotionControlSchema>) {
       ),
     );
   const paused = input.operation === "pause";
+  const { notBefore } = input;
   const changed = await Promise.all(
     targets.map((target) =>
-      updatePromotionState(promotionStore(), target.id, (state) =>
-        paused
-          ? { ...state, paused: true }
-          : resumePromotionState(state, input.targetId !== undefined),
-      ),
+      updatePromotionState(promotionStore(), target.id, (state) => {
+        if (paused) return { ...state, paused: true };
+        if (notBefore !== undefined)
+          return resumePausedRedditPromotionAt(
+            target,
+            state,
+            notBefore,
+            Date.now(),
+          );
+        return resumePromotionState(state, input.targetId !== undefined);
+      }),
     ),
   );
-  if (!paused)
+  if (!paused && notBefore === undefined)
     for (const state of changed)
       await resetReconciliation(promotionStore(), state);
   return changed.map((state) => promotionStateSummary(state));
@@ -382,13 +389,18 @@ async function runWithPromotionAccount(input: {
   occurrenceId: string;
   execute: () => ReturnType<typeof runBudgetedPromotion>;
 }) {
-  return input.target.account === "reddit"
-    ? await withRedditPromotionAccount(
-        input.store,
-        input.occurrenceId,
-        input.execute,
-      )
-    : await input.execute();
+  if (input.target.account !== "reddit") return await input.execute();
+  // A lost outreach reader must not cost a standalone post its daily window.
+  // Recovery requires a closed Temporal read owner and never takes a writer.
+  await recoverClosedRedditRead(
+    input.store,
+    Context.current().cancellationSignal,
+  );
+  return await withRedditPromotionAccount(
+    input.store,
+    input.occurrenceId,
+    input.execute,
+  );
 }
 
 async function collectPromotionDailyReport() {

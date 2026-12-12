@@ -5,7 +5,7 @@ import {
 } from "#activities/promotion/reddit-discovery/browser-reader.ts";
 import {
   mcserversModernBrowserAccessScript,
-  MCSERVERS_COMPOSER_URL,
+  redditStandaloneComposer,
   redditBrowserAccessScript,
 } from "#activities/promotion/reddit-discovery/browser-scripts.ts";
 import { markRedditAccountFailureRecorded } from "#activities/promotion/reddit-outreach/ownership.ts";
@@ -75,13 +75,18 @@ export async function checkRedditAccountRead(input: {
   if (input.options.redditAccount === undefined) return;
   await input.scan();
   const url = new URL(input.url);
+  const composer = redditStandaloneComposer(input.targetId);
+  const communityPath =
+    composer === undefined
+      ? undefined
+      : new URL(composer).pathname.replace(/submit\/$/, "");
   const modernMcservers =
-    input.targetId === "reddit-mcservers" &&
+    composer !== undefined &&
+    communityPath !== undefined &&
     url.origin === "https://www.reddit.com" &&
-    (url.href === MCSERVERS_COMPOSER_URL ||
-      /^\/r\/mcservers\/comments\/[a-z0-9]+(?:\/[^/]+)?\/?$/i.test(
-        url.pathname,
-      ));
+    (url.href === composer ||
+      (url.pathname.toLowerCase().startsWith(communityPath.toLowerCase()) &&
+        /^\/r\/\w+\/comments\/[a-z0-9]+(?:\/[^/]+)?\/?$/i.test(url.pathname)));
   try {
     assertRedditBrowserAccess(
       await input.evaluate(
@@ -95,14 +100,10 @@ export async function checkRedditAccountRead(input: {
     );
   } catch (error) {
     if (error instanceof RedditBrowserReadError) {
-      if (
-        modernMcservers &&
-        url.href !== MCSERVERS_COMPOSER_URL &&
-        error.kind === "identity"
-      )
+      if (modernMcservers && url.href !== composer && error.kind === "identity")
         throw new RedditBrowserReadError(
           "page",
-          "The modern r/mcservers post did not prove the current account owns it",
+          "The modern Reddit post did not prove the current account owns it",
         );
       await reportRedditBrowserFailure(input.options, error);
     }

@@ -1,6 +1,37 @@
 export const MCSERVERS_COMPOSER_URL =
   "https://www.reddit.com/r/mcservers/submit/";
 
+const standaloneCommunities: Readonly<Record<string, string>> = {
+  "reddit-mcservers": "mcservers",
+  "reddit-minecraftserver": "MinecraftServer",
+  "reddit-minecraftserverfinder": "MinecraftServerFinder",
+  "reddit-minecraftservers": "MinecraftServers",
+  "reddit-minecraftsmps": "MinecraftSMPs",
+};
+
+export function redditStandaloneComposer(targetId: string) {
+  const community = standaloneCommunities[targetId];
+  return community === undefined
+    ? undefined
+    : `https://www.reddit.com/r/${community}/submit/`;
+}
+
+export function redditCreatedPostUrl(targetId: string, address: string) {
+  const composer = redditStandaloneComposer(targetId);
+  if (composer === undefined) return;
+  const url = new URL(address);
+  if (url.searchParams.getAll("created").length !== 1) return;
+  const community = new URL(composer).pathname.replace(/submit\/$/, "");
+  const id = /^t3_([a-z0-9]+)$/.exec(
+    url.searchParams.get("created") ?? "",
+  )?.[1];
+  return url.origin === "https://www.reddit.com" &&
+    url.pathname.toLowerCase() === community.toLowerCase() &&
+    id !== undefined
+    ? `${url.origin}${community}comments/${id}/`
+    : undefined;
+}
+
 function browserAccessScript(modernMcservers: boolean) {
   return String.raw`(() => {
   const header = document.querySelector('#header-bottom-right .user a');
@@ -8,7 +39,7 @@ function browserAccessScript(modernMcservers: boolean) {
   const app = modern ? document.querySelector('shreddit-app[user-logged-in]') : null;
   const drafts = modern ? document.querySelector('drafts-modal[prefixed-name]') : null;
   const poster = modern ? document.querySelector('community-author-flair[username]') : null;
-  const postId = /^\/r\/mcservers\/comments\/([a-z0-9]+)(?:\/|$)/i.exec(location.pathname)?.[1];
+  const postId = /^\/r\/\w+\/comments\/([a-z0-9]+)(?:\/|$)/i.exec(location.pathname)?.[1];
   const post = modern && postId ? document.querySelector('shreddit-post[id="t3_' + postId + '"],shreddit-post[post-id="t3_' + postId + '"]') : null;
   const userId = app?.getAttribute('logged-in-user-id');
   const draftsUser = drafts?.getAttribute('prefixed-name')?.replace(/^(?:\/user\/|u\/)/i, '').replace(/\/$/, '');
@@ -33,6 +64,7 @@ function browserAccessScript(modernMcservers: boolean) {
   return {
     oldReddit: location.hostname === 'old.reddit.com',
     loggedInUsername: modern ? (app ? (postId ? postUser : composerUser) : null) : (header?.textContent?.trim() || null),
+    composerIdentityPending: modern && app !== null && !postId && (!draftsUser || !posterUser),
     challenge: siteChallenge || widget !== null,
     composerChallenge,
     rateLimited: status === 429 || /too many requests|rate limit exceeded|you've been doing that a lot|you are doing that too much/i.test(error),

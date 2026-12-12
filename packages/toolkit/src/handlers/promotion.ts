@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { z } from "zod/v4";
 import { handlePromotionAbsence } from "./promotion-absence.ts";
 import { handlePromotionAiAllocationCommand } from "./promotion-ai-allocation.ts";
 import {
@@ -10,6 +11,8 @@ import {
 const USAGE = `toolkit promotion <status|preview|run|pause|resume|reconcile> [target] [--json] [--dry-run]
 
 status, pause and resume accept an omitted target for all known destinations.
+resume TARGET --not-before UTC_ISO resumes one paused standalone Reddit target
+with a future publication deadline and preserves any longer cooldown.
 preview, run and reconcile require one exact target ID.
 All commands address the production Temporal namespace. Manual runs retain
 the same posting limits and buffered cooldown as scheduled runs.
@@ -26,10 +29,25 @@ allocate-ai --file FILE plans conservative budget allocation for one closed
 news list|show|revise|approve|reject|resume-scan reviews exact weekly news drafts.
 --dry-run prints the non-secret native invocation without starting a Workflow.`;
 
+function validateResumeDeadline(
+  subcommand: string,
+  target: string | undefined,
+  notBefore: string | undefined,
+) {
+  if (notBefore === undefined) return;
+  if (subcommand !== "resume" || target?.startsWith("reddit-") !== true)
+    throw new Error(
+      "--not-before requires resume and one standalone Reddit target",
+    );
+  if (!z.iso.datetime().safeParse(notBefore).success)
+    throw new Error("--not-before must be an ISO UTC timestamp");
+}
+
 export function promotionInvocation(
   subcommand: string,
   target: string | undefined,
   json: boolean,
+  notBefore?: string,
 ): string[] {
   const agentOperation =
     subcommand === "run" ||
@@ -41,6 +59,7 @@ export function promotionInvocation(
     throw new Error("Expected an exact promotion target ID");
   if (agentOperation && target === undefined)
     throw new Error(`${subcommand} requires a target`);
+  validateResumeDeadline(subcommand, target, notBefore);
   const workflowId = agentOperation
     ? `storm-promotion/${target ?? ""}`
     : `storm-promotion/control/${crypto.randomUUID()}`;
@@ -49,6 +68,7 @@ export function promotionInvocation(
     : {
         operation: subcommand,
         ...(target === undefined ? {} : { targetId: target }),
+        ...(notBefore === undefined ? {} : { notBefore }),
       };
   return [
     "temporal",
@@ -136,6 +156,7 @@ export async function handlePromotionCommand(
     options: {
       json: { type: "boolean", default: false },
       "dry-run": { type: "boolean", default: false },
+      "not-before": { type: "string" },
     },
   });
   if (positionals.length > 1) throw new Error(USAGE);
@@ -143,6 +164,7 @@ export async function handlePromotionCommand(
     subcommand,
     positionals[0],
     values.json,
+    values["not-before"],
   );
   if (values["dry-run"]) {
     runtime.write(

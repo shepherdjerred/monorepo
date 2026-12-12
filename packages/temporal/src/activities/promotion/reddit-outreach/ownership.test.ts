@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { memoryPromotionStore } from "#activities/promotion/test-support.ts";
+import { checkRedditAccountRead } from "#activities/promotion/access/reddit-account.ts";
 import { RedditBrowserReadError } from "#activities/promotion/reddit-discovery/browser-reader.ts";
 import {
   readRedditPromotionAccount,
@@ -99,6 +100,58 @@ describe("closed Reddit read owners", () => {
 });
 
 describe("shared Reddit account availability", () => {
+  it.each(["incomplete", "challenge"])(
+    "keeps a signed-in %s composer local and admits the next subreddit and reply reader",
+    async (problem) => {
+      const store = memoryPromotionStore();
+      const inspect = (community: string, broken: boolean) =>
+        checkRedditAccountRead({
+          targetId: `reddit-${community.toLowerCase()}`,
+          url: `https://www.reddit.com/r/${community}/submit/`,
+          options: {
+            signal: new AbortController().signal,
+            redditAccount: {
+              failure: async (failure) => {
+                await recordRedditAccountFailure(store, failure);
+              },
+              success: async () => {
+                await recordRedditAccountSuccess(store);
+              },
+            },
+          },
+          scan: async () => ({}),
+          evaluate: async () => ({
+            oldReddit: false,
+            loggedInUsername:
+              broken && problem === "incomplete" ? null : "the_storm_mc",
+            composerIdentityPending: broken && problem === "incomplete",
+            challenge: broken && problem === "challenge",
+            composerChallenge: broken && problem === "challenge",
+            rateLimited: false,
+            retryAfterSeconds: null,
+          }),
+        });
+      await expect(
+        withRedditPromotionAccount(store, "first", () =>
+          inspect("mcservers", true),
+        ),
+      ).rejects.toMatchObject({
+        kind: problem === "incomplete" ? "page" : "composer-challenge",
+      });
+      await withRedditPromotionAccount(store, "second", () =>
+        inspect("MinecraftServers", false),
+      );
+      await expect(
+        withRedditPromotionAccountRead(store, "outreach", async () => "ready"),
+      ).resolves.toBe("ready");
+      expect(await readRedditPromotionAccount(store)).toMatchObject({
+        owner: null,
+        hold: null,
+        retryAt: null,
+      });
+    },
+  );
+
   it("blocks the next job after a rate-limited browser read and honors its deadline", async () => {
     const store = memoryPromotionStore();
     const retryAt = new Date(Date.now() + 7_200_000).toISOString();

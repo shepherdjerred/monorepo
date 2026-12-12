@@ -36,6 +36,7 @@ const BrowserAccessSchema = z.object({
   loggedInUsername: z.string().nullable(),
   challenge: z.boolean(),
   composerChallenge: z.boolean().optional(),
+  composerIdentityPending: z.boolean().optional(),
   rateLimited: z.boolean(),
   retryAfterSeconds: z
     .number()
@@ -74,6 +75,11 @@ export function assertRedditBrowserAccess(
       "Reddit requires a browser security challenge",
     );
   }
+  if (allowModernMcservers && access.composerIdentityPending === true)
+    throw new RedditBrowserReadError(
+      "page",
+      "The signed-in Reddit composer has not rendered both identity markers",
+    );
   if (!allowModernMcservers && access.oldReddit === false)
     throw new RedditBrowserReadError(
       "page",

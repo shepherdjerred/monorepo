@@ -1691,6 +1691,20 @@ The complete ledger remains available to the runner.
 element references, attributes, screenshots, and actions. The agent chooses its
 own controls and sequence; native input references work inside web components.
 The small connection helper scopes operations to the target's persistent profile.
+Each standalone Reddit assignment uses its own title, body and community's
+composer. An incomplete signed-in composer or a submission-only challenge
+stops that assignment. Other communities and reply sweeps can still use the
+account. A confirmed logout, account challenge or rate limit applies across
+the account. Before claiming it, a post can release a stale read lock only if
+Temporal confirms that the owning read has closed.
+
+After publishing directly in the browser, keep that destination paused until
+you verify its public receipt. Use `toolkit promotion resume TARGET --not-before UTC_ISO`
+with the earliest safe time including the community interval and buffer.
+This records the deadline without inventing a workflow receipt. It also
+acknowledges a previously filtered attempt for that specific destination.
+Keep a newly filtered submission paused for review.
+
 Reddit receipts are checked independently in a new anonymous profile. Its browser
 instance is stopped and its profile is deleted by the returned profile ID after
 verification, including failure or cancellation. Persistent signed-in profiles

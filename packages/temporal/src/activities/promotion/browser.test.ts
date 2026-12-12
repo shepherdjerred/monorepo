@@ -4,15 +4,22 @@ import { z } from "zod/v4";
 import { PromotionSnapshotBlocked } from "./access/browser-snapshot.ts";
 import {
   createMcserversFlairOpener,
-  mcserversFlairFocusScript,
+  redditFlairFocusScript,
 } from "./access/browser-controls.ts";
 import { PromotionBrowser } from "./browser.ts";
 import { captchaApplicationScript } from "./browser-scripts.ts";
 import { promotionTarget } from "./manifest.ts";
-import { MCSERVERS_COMPOSER_URL } from "./reddit-discovery/browser-scripts.ts";
+import { redditStandaloneComposer } from "./reddit-discovery/browser-scripts.ts";
 
 describe("modern r/mcservers native flair picker", () => {
-  it("opens only the focused blank r/mcservers flair picker once", async () => {
+  it.each([
+    "reddit-mcservers",
+    "reddit-minecraftserver",
+    "reddit-minecraftserverfinder",
+    "reddit-minecraftservers",
+    "reddit-minecraftsmps",
+  ])("opens only the focused blank %s flair picker once", async (targetId) => {
+    const composer = redditStandaloneComposer(targetId)!;
     let focusMatches = false;
     const actions: unknown[] = [];
     const server = Bun.serve({
@@ -50,8 +57,8 @@ describe("modern r/mcservers native flair picker", () => {
               .object({ expression: z.string() })
               .parse(await request.json());
             if (payload.expression === "location.href")
-              return Response.json({ result: MCSERVERS_COMPOSER_URL });
-            if (payload.expression === mcserversFlairFocusScript)
+              return Response.json({ result: composer });
+            if (payload.expression === redditFlairFocusScript(composer))
               return Response.json({ result: focusMatches });
             return Response.json({ result: null });
           }
@@ -71,16 +78,16 @@ describe("modern r/mcservers native flair picker", () => {
     });
     try {
       const browser = new PromotionBrowser(
-        promotionTarget("reddit-mcservers"),
+        promotionTarget(targetId),
         server.url.origin,
         "fixture-browser-token",
         { signal: new AbortController().signal, captureChallenges: false },
       );
-      await browser.open(MCSERVERS_COMPOSER_URL);
+      await browser.open(composer);
       await browser.snapshot();
       const openFlair = createMcserversFlairOpener({
         browser,
-        targetId: "reddit-mcservers",
+        targetId,
         reconciliation: false,
       });
       await expect(openFlair({ kind: "click", ref: "e2" })).resolves.toBe(
