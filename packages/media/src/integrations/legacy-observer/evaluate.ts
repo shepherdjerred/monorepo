@@ -111,7 +111,26 @@ function fingerprint(item: Resource) {
 function isRelevant(item: Resource, ownership: string, claims: Set<string>) {
   return ownership !== "unknown" || possibleLegacyWriter(item, claims);
 }
-export function evaluateInventory(resources: Resource[]) {
+function installation(resources: Resource[], claims: Set<string>) {
+  const postgres = resources.find(
+    (item) =>
+      item.kind === "StatefulSet" &&
+      item.metadata.name === "media-postgresql" &&
+      item.metadata.deletionTimestamp === undefined,
+  );
+  return postgres === undefined
+    ? {}
+    : {
+        installation: {
+          postgresUid: postgres.metadata.uid,
+          claimNames: [...claims].sort(),
+        },
+      };
+}
+export function evaluateInventory(
+  resources: Resource[],
+  retainedClaims: readonly string[] = [],
+) {
   const byUid = new Map(resources.map((item) => [item.metadata.uid, item]));
   if (byUid.size !== resources.length)
     throw new LegacyObservationError("duplicate_uid");
@@ -150,7 +169,7 @@ export function evaluateInventory(resources: Resource[]) {
       blockers.push({ code: "controller_not_observed", kind: item.kind, name });
   }
   const relevant: unknown[] = [];
-  const claims = relevantClaimNames(resources);
+  const claims = relevantClaimNames(resources, retainedClaims);
   for (const item of resources) {
     const ownership = lineage(item, byUid);
     if (!isRelevant(item, ownership, claims)) continue;
@@ -167,6 +186,7 @@ export function evaluateInventory(resources: Resource[]) {
   );
   relevant.sort((a, b) => canonicalOrder(snapshotHash(a), snapshotHash(b)));
   return {
+    ...installation(resources, claims),
     controllers,
     blockers,
     inventoryDigest: snapshotHash(relevant),

@@ -101,7 +101,7 @@ export async function authorizeMovieActionV4(
         403,
       );
     if (input.command.action === "reconfirm") {
-      const freshness = await reconfirmMovieChoice(tx, {
+      const renewed = await reconfirmMovieChoice(tx, {
         actorId: actor.id,
         requestId: request.id,
         expectedScope: input.scope,
@@ -109,7 +109,7 @@ export async function authorizeMovieActionV4(
         confirmation: input.command.confirmation,
         budget: context.invocation.budget,
       });
-      return { owner, freshness, request };
+      return { owner, ...renewed, request };
     }
     const choice = await readMovieChoice(tx, {
       requestId: request.id,

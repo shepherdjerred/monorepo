@@ -255,7 +255,7 @@ ARG POSTGRESQL_BINARIES_VERSION=18.7.0
 # hadolint ignore=DL3008
 RUN set -e; \
     apt-get update -qq; \
-    apt-get install -y -qq --no-install-recommends bubblewrap ca-certificates curl ffmpeg git git-lfs iptables libatomic1 libgssapi-krb5-2 libicu76 libssl3t64 libstdc++6 libxml2 procps socat tini tzdata util-linux xz-utils; \
+    apt-get install -y -qq --no-install-recommends bubblewrap ca-certificates curl ffmpeg fonts-dejavu-core git git-lfs iptables libatomic1 libgssapi-krb5-2 libicu76 libssl3t64 libstdc++6 libxml2 procps socat tini tzdata util-linux xz-utils; \
     rm -rf /var/lib/apt/lists/* /var/log/apt/* /var/log/dpkg.log /var/log/alternatives.log /var/cache/ldconfig/aux-cache
 
 # Use the same upstream 7zz artifact as local and CI tests. Debian's 7zip
@@ -676,6 +676,7 @@ RUN bun -e 'const pin = Bun.TOML.parse(await Bun.file("/tmp/temporal-smoke.mise.
     && createdb -h /tmp -p 5489 -U smoke temporal_smoke \
     && [ "$(psql -h /tmp -p 5489 -U smoke -d temporal_smoke -v ON_ERROR_STOP=1 -At -c "SELECT current_setting('data_checksums')")" = "on" ] \
     && [ "$(psql -h /tmp -p 5489 -U smoke -d temporal_smoke -v ON_ERROR_STOP=1 -At -c "CREATE TABLE smoke (value integer); INSERT INTO smoke VALUES (42); SELECT value FROM smoke;" | tail -1)" = "42" ]
+RUN cd /app/packages/media && bun scripts/smoke-poster.ts
 RUN bun /app/ci/scripts/images/smoke-app-in-image.ts
 
 FROM runtime AS image

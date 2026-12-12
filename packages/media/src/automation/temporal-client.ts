@@ -6,6 +6,10 @@ import {
 } from "@temporalio/client";
 import type { WorkflowStarter } from "./store.ts";
 import type { MediaAutomationContext } from "./context.ts";
+import {
+  assertPresentationOwnership,
+  type PresentationExecution,
+} from "./plex-presentation/ownership.ts";
 
 /** A failed connection is not cached; committed outbox entries remain retryable. */
 export function createMediaWorkflowStarter(config: {
@@ -14,6 +18,7 @@ export function createMediaWorkflowStarter(config: {
 }): {
   start: WorkflowStarter;
   describe: MediaAutomationContext["describeWorkflow"];
+  authorizePresentation: (execution: PresentationExecution) => Promise<void>;
   close: () => Promise<void>;
 } {
   let connection: Connection | null = null;
@@ -32,6 +37,28 @@ export function createMediaWorkflowStarter(config: {
     }
   }
   return {
+    async authorizePresentation(execution) {
+      const connected = await getConnection();
+      const client = new Client({
+        connection: connected,
+        namespace: config.namespace,
+      });
+      await connected.withDeadline(Date.now() + 5000, () =>
+        assertPresentationOwnership(
+          {
+            namespace: config.namespace,
+            schedule: (id) => client.schedule.getHandle(id).describe(),
+            async runningKometa() {
+              const { count } = await client.workflow.count(
+                "WorkflowType = 'runKometaWorkflow' AND ExecutionStatus = 'Running'",
+              );
+              return count;
+            },
+          },
+          execution,
+        ),
+      );
+    },
     async describe(workflowId) {
       const connected = await getConnection();
       const client = new Client({

@@ -3,6 +3,11 @@ import * as playback from "#workflows/media/playback.ts";
 export const reconcileMediaPlaybackWorkflow =
   playback.reconcileMediaPlaybackWorkflow;
 import * as qualityGuide from "#workflows/media/quality-guide/workflow.ts";
+import * as presentation from "#workflows/media/plex-presentation/workflow.ts";
+export const compareMediaPlexPresentationWorkflow =
+  presentation.compareMediaPlexPresentationWorkflow;
+export const syncMediaPlexPresentationWorkflow =
+  presentation.syncMediaPlexPresentationWorkflow;
 import * as subtitleMaintenance from "#workflows/media/subtitle-maintenance/workflow.ts";
 export const maintainMediaSubtitlesV1Workflow =
   subtitleMaintenance.maintainMediaSubtitlesV1Workflow;

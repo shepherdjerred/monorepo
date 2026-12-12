@@ -382,6 +382,15 @@ export function fixture() {
           version: 0,
         });
       },
+      retireWriters() {
+        return Promise.reject(
+          new MediaError(
+            "retirement_unverified",
+            "No fixture retirement approval",
+            409,
+          ),
+        );
+      },
       setRuntime(_actor, _key, input) {
         return Promise.resolve({
           mode: input.mode,

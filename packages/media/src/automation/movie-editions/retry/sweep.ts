@@ -26,6 +26,10 @@ import {
   readClosedMovieRetryWorkflow,
 } from "./terminal.ts";
 import { readChoiceRejectedPreparedMovieRetry } from "./choice-revalidation.ts";
+import {
+  corroborateMissingMovieTransfer,
+  retireMissingMovieTransfer,
+} from "./missing.ts";
 import { refreshMovieAttemptRequesterAccessV4 } from "#automation/movie-editions/requester-access.ts";
 import {
   PLEX_EXCLUSION_PROOF_REQUIRED,
@@ -139,6 +143,11 @@ export async function queueTerminalMovieRetryV4(
       execution,
     );
     if (terminal === null) return;
+    const missing = await corroborateMissingMovieTransfer(
+      context,
+      selected,
+      invocation,
+    );
     const baseKey = `movie-retry-recover-v4:${source.attempt.id}:${source.operation.id}:${terminal.root.runId}:${terminal.child?.runId ?? "unstarted"}`;
     const choiceRejectedId = await readChoiceRejectedPreparedMovieRetry(
       context.db,
@@ -233,8 +242,20 @@ export async function queueTerminalMovieRetryV4(
         },
         budget,
       );
+      if (
+        missing !== null &&
+        !(await retireMissingMovieTransfer(tx, context, currentSelection, {
+          scope: input.scope,
+          snapshot: missing,
+          budget,
+        }))
+      )
+        return;
       const queuedOperationId = await queueOperation(tx, {
-        key,
+        key:
+          missing === null
+            ? key
+            : `movie-missing-rediscover-v4:${current.attempt.id}`,
         kind: "reconcile_movie_edition_v4",
         targetId: input.scope.mediaId,
         createdAt: new Date(),
@@ -244,9 +265,36 @@ export async function queueTerminalMovieRetryV4(
           scope: input.scope,
           mediaId: input.scope.mediaId,
           generation: current.generation,
-          ...movieRetrySelectionDetails(currentSelection),
+          ...(missing === null
+            ? movieRetrySelectionDetails(currentSelection)
+            : {}),
         },
       });
+      if (missing !== null) {
+        await tx.applicationEvent.create({
+          data: {
+            mediaId: input.scope.mediaId,
+            kind: "movie_torrent_missing",
+            payload: {
+              attemptId: current.attempt.id,
+              previousOperationId: current.operation.id,
+              operationId: queuedOperationId,
+              edition: input.scope.edition,
+              rootRunId: terminal.root.runId,
+              childRunId: terminal.child?.runId ?? null,
+              snapshot: missing,
+            },
+          },
+        });
+        blocked.reconcilingIds.push(current.operation.id);
+        const prior = await tx.operation.findUnique({
+          where: { idempotencyKey: key },
+        });
+        if (prior !== null) {
+          budget.consume(1);
+          blocked.reconcilingIds.push(prior.id);
+        }
+      }
       await completeSupersededBlockedMovieRetriesV4(
         tx,
         blocked.reconcilingIds,

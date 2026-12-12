@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CandidateSourceEvidenceSchema } from "#shared/acquisition/identity.ts";
 import type {
   AcquisitionAttempt,
   AcquisitionReservation,
@@ -30,7 +31,10 @@ import { isProgressiveQualityProfile } from "#domain/progressive-quality.ts";
 import { currentMovieReleaseV4 } from "./candidates.ts";
 import { requireMovieAcquisitionAuthorityV4 } from "./acquisition-authority.ts";
 import { movieManagementContext } from "./management-context.ts";
-import { MovieAcquisitionIdentitySchema } from "#shared/movie-editions/management/contracts.ts";
+import {
+  MovieAcquisitionIdentitySchema,
+  type MovieBirthAuthoritySchema,
+} from "#shared/movie-editions/management/contracts.ts";
 import type { MovieManagementInvocation } from "#infrastructure/movie-editions/management/invocation.ts";
 import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
 
@@ -39,6 +43,27 @@ type SelectedMovie = {
   assessment: MovieReleaseAssessmentRef;
 };
 export const movieCandidateIneligible = Symbol("movie-candidate-ineligible");
+
+async function movieSourceMissing(
+  tx: Prisma.TransactionClient,
+  sourceEvidence: unknown,
+) {
+  // A new provider listing may share a hash with a lost transfer. Reusing it
+  // would strand the new reservation behind the same retained ownership row.
+  const { infoHash } = CandidateSourceEvidenceSchema.parse(sourceEvidence);
+  return (
+    (await tx.torrent.count({ where: { infoHash, state: "missing" } })) !== 0
+  );
+}
+
+function choicePointer(proof: z.infer<typeof MovieBirthAuthoritySchema>) {
+  return proof.schemaVersion === 1
+    ? {
+        movieEditionChoiceId: proof.choiceId,
+        movieEditionChoiceRevision: proof.choiceRevision,
+      }
+    : { movieEditionChoiceId: null, movieEditionChoiceRevision: null };
+}
 
 export async function reserveMovieCandidateV4(
   initial: MediaAutomationContext,
@@ -124,6 +149,8 @@ export async function tryReserveMovieCandidateV4(
       input.scope,
       selected.releaseId,
     );
+    if (await movieSourceMissing(tx, assessed.release.sourceEvidence))
+      return movieCandidateIneligible;
     const candidate = {
       id: selected.releaseId,
       providerId: assessed.release.providerId,
@@ -191,10 +218,7 @@ export async function tryReserveMovieCandidateV4(
         coordinatorOperationId: input.operationId,
         recoveryEpoch: epoch,
         state: "reserved",
-        movieEditionChoiceId:
-          birth.proof.schemaVersion === 1 ? birth.proof.choiceId : null,
-        movieEditionChoiceRevision:
-          birth.proof.schemaVersion === 1 ? birth.proof.choiceRevision : null,
+        ...choicePointer(birth.proof),
         movieEditionAuthority: birth.proof,
         identityEvidence: z.record(z.string(), z.json()).parse(identity),
         failure: { profileId: profile.id, profileVersion: profile.version },

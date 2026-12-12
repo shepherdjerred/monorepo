@@ -1,6 +1,7 @@
 import { lockUnchangedRuntime } from "./authority.ts";
 import type { Database } from "#infrastructure/database.ts";
 import {
+  coversWriters,
   QuiescenceEvidenceSchema,
   type QuiescenceEvidence,
 } from "#shared/legacy-observer.ts";
@@ -8,6 +9,8 @@ import { snapshotHash } from "#migration/profile-import.ts";
 import { LEGACY_OBSERVER_CONFIG } from "#integrations/legacy-observer/config.ts";
 import { queueOwnerHealth } from "#infrastructure/notifications/owner-health.ts";
 import { isManagedStorage } from "./runtime-proof.ts";
+import { verifyWriterRenewal, retirementKey } from "./retirement/proof.ts";
+import type { Prisma } from "#generated/prisma/client.ts";
 
 /** Keep handoff revocation current without making unrelated managed work depend on legacy health. */
 export async function refreshManagedWriterLease(
@@ -49,6 +52,13 @@ export async function refreshManagedWriterLease(
         create: { id: "singleton", ...data },
         update: { ...data, version: { increment: 1 } },
       });
+      if (
+        runtime.mode === "active" &&
+        (await tx.applicationEvent.findUnique({
+          where: { dedupeKey: retirementKey(runtime.recoveryEpoch) },
+        })) !== null
+      )
+        await revokeRetiredRuntime(tx, snapshotHash(data.observation));
     });
     return;
   }
@@ -76,21 +86,6 @@ export async function refreshWriterLease(
       snapshotHash(LEGACY_OBSERVER_CONFIG.legacyDeployments)
   )
     throw new Error("Legacy writer observation invalid");
-  const clear =
-    evidence.quiescent &&
-    evidence.blockers.length === 0 &&
-    evidence.controllers.length ===
-      LEGACY_OBSERVER_CONFIG.legacyDeployments.length &&
-    LEGACY_OBSERVER_CONFIG.legacyDeployments.every((name) =>
-      evidence.controllers.some(
-        (controller) =>
-          controller.name === name &&
-          controller.desired === 0 &&
-          controller.current === 0 &&
-          controller.ready === 0 &&
-          controller.observedGeneration >= controller.generation,
-      ),
-    );
   await db.$transaction(async (tx) => {
     const runtime = await lockUnchangedRuntime(tx, before);
     if (runtime === null) return;
@@ -98,6 +93,14 @@ export async function refreshWriterLease(
       where: { id: "singleton" },
     });
     if (previous !== null && previous.observedAt > observedAt) return;
+    const renewal = await verifyWriterRenewal(
+      tx,
+      runtime.recoveryEpoch,
+      evidence,
+    );
+    const clear =
+      renewal.valid &&
+      coversWriters(evidence, LEGACY_OBSERVER_CONFIG.legacyDeployments);
     const data = {
       recoveryEpoch: runtime.recoveryEpoch,
       targetsDigest: evidence.targetsDigest,
@@ -118,22 +121,28 @@ export async function refreshWriterLease(
     const managed =
       storage.length === 2 &&
       storage.every((row) => isManagedStorage(row.evidence));
-    if (!clear && !managed && runtime.mode === "active") {
-      const revoked = await tx.mediaRuntimeState.update({
-        where: { id: "singleton" },
-        data: {
-          mode: "observe",
-          ownershipConfirmed: false,
-          version: { increment: 1 },
-        },
-      });
-      await queueOwnerHealth(tx, {
-        schemaVersion: 1,
-        reason: "legacy_writer_authority_revoked",
-        recoveryEpoch: revoked.recoveryEpoch,
-        runtimeVersion: revoked.version,
-        evidenceDigest: evidence.inventoryDigest,
-      });
-    }
+    if (!clear && (!managed || renewal.retired) && runtime.mode === "active")
+      await revokeRetiredRuntime(tx, evidence.inventoryDigest);
+  });
+}
+
+async function revokeRetiredRuntime(
+  tx: Prisma.TransactionClient,
+  evidenceDigest: string,
+) {
+  const revoked = await tx.mediaRuntimeState.update({
+    where: { id: "singleton" },
+    data: {
+      mode: "observe",
+      ownershipConfirmed: false,
+      version: { increment: 1 },
+    },
+  });
+  await queueOwnerHealth(tx, {
+    schemaVersion: 1,
+    reason: "legacy_writer_authority_revoked",
+    recoveryEpoch: revoked.recoveryEpoch,
+    runtimeVersion: revoked.version,
+    evidenceDigest,
   });
 }

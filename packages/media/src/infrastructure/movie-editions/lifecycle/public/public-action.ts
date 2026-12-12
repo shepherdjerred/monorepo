@@ -116,10 +116,13 @@ export async function applyMovieActionV4(
   return {
     applied,
     freshness,
-    command: movieActionOperationV4(input, source, {
-      owner: authority.owner,
-      restoreForHold,
-    }),
+    command:
+      "reconfirmation" in authority
+        ? authority.reconfirmation
+        : movieActionOperationV4(input, source, {
+            owner: authority.owner,
+            restoreForHold,
+          }),
   };
 }
 

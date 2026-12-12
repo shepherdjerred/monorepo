@@ -36,6 +36,7 @@
     "./capacity": "./src/shared/capacity/contract.ts",
     "./plex-events": "./src/shared/plex-events/contract.ts",
     "./playback": "./src/shared/household/playback.ts",
+    "./plex-presentation": "./src/shared/plex-presentation/contract.ts",
     "./quality-guide": "./src/shared/quality-guide/contract.ts",
     "./subtitle-maintenance": "./src/shared/subtitle-maintenance/activities.ts",
     "./plex-binding": "./src/shared/plex-binding/activities.ts",
@@ -94,6 +95,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-router": "8.4.0",
+    "sharp": "^0.35.5",
     "zod": "^4.4.3"
   },
   "devDependencies": {

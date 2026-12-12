@@ -1,4 +1,8 @@
 import type { Chart } from "cdk8s";
+import {
+  KubeRole,
+  KubeRoleBinding,
+} from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import {
   deliveryArgoPolicy,
@@ -158,6 +162,30 @@ return hs`;
 
 /** Objects the root renders beside the Application; the `argocd-companion` companion chart renders the same objects under transition rendering. */
 export function createArgoCdResources(chart: Chart): void {
+  // The Network worker verifies the exact Media sync before resuming an
+  // interrupted Files rollout. No listing, sync, or other Application access.
+  const reader = new KubeRole(chart, "media-rollout-reader", {
+    metadata: { name: "media-rollout-reader", namespace: "argocd" },
+    rules: [
+      {
+        apiGroups: ["argoproj.io"],
+        resources: ["applications"],
+        resourceNames: ["media"],
+        verbs: ["get"],
+      },
+    ],
+  });
+  new KubeRoleBinding(chart, "media-rollout-binding", {
+    metadata: { name: "media-rollout-reader", namespace: "argocd" },
+    roleRef: {
+      apiGroup: "rbac.authorization.k8s.io",
+      kind: "Role",
+      name: reader.name,
+    },
+    subjects: [
+      { kind: "ServiceAccount", name: "media-network", namespace: "media" },
+    ],
+  });
   createIngress(chart, "argocd-ingress", {
     namespace: "argocd",
     service: "argocd-server",

@@ -2454,7 +2454,7 @@
     },
     "packages/temporal/src/workflows/media/core.ts|packages/temporal/src/workflows/media/series-pack/fixtures/acquisition-before-prepare.ts": {
       "clones": 5,
-      "tokens": 1925
+      "tokens": 1676
     },
     "packages/temporal/src/workflows/media/handoff.ts|packages/temporal/src/workflows/media/native-quarantine.ts": {
       "clones": 1,

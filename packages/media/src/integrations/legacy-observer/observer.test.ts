@@ -159,6 +159,34 @@ test("unknown jobs mounting legacy PVC writable are protected", async () => {
     name: "mystery-writer",
   });
 });
+test("retained claim names still detect a writer after every legacy Deployment has been removed", async () => {
+  const database = resource("StatefulSet", "media-postgresql");
+  const pod = resource("Pod", "unexpected-exporter", {
+    containers: [{ volumeMounts: [{ name: "storage" }] }],
+    volumes: [
+      {
+        name: "storage",
+        persistentVolumeClaim: { claimName: "movie-library" },
+      },
+    ],
+  });
+  const observer = legacyObserver(requestFor([database, pod]));
+  const result = await observer.observe(new AbortController().signal, [
+    "movie-library",
+  ]);
+  expect(result.installation).toEqual({
+    postgresUid: "media-postgresql-uid",
+    claimNames: ["movie-library"],
+  });
+  expect(result.blockers).toContainEqual({
+    code: "live_or_unknown_pod",
+    kind: "Pod",
+    name: "unexpected-exporter",
+  });
+  expect(
+    result.blockers.filter((b) => b.code === "target_missing"),
+  ).toHaveLength(LEGACY_DEPLOYMENTS.length);
+});
 test("changed snapshots, incomplete pagination and API failures never yield proof", async () => {
   let deploymentReads = 0;
   const request = requestFor(stopped());

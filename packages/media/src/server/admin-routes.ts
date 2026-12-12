@@ -10,6 +10,7 @@ import {
 } from "#shared/admin.ts";
 import { IdempotencyKeySchema } from "#infrastructure/commands.ts";
 import { SetRuntimeSchema } from "#shared/runtime/contract.ts";
+import { RetireWritersSchema } from "#infrastructure/handoff/retirement/command.ts";
 import { parseInput, readJson } from "./validation.ts";
 
 export type AdminApplication = Pick<
@@ -20,6 +21,7 @@ export type AdminApplication = Pick<
   | "uploadSubtitle"
   | "runtime"
   | "setRuntime"
+  | "retireWriters"
 >;
 
 /** Register after the application's authenticated, CSRF-protected /api middleware. */
@@ -36,6 +38,15 @@ export function registerAdminRoutes(
         c.get("actor"),
         parseInput(IdempotencyKeySchema, c.req.header("Idempotency-Key")),
         parseInput(SetRuntimeSchema, await readJson(c.req.raw)),
+      ),
+    ),
+  );
+  app.post("/api/v1/admin/runtime/retire-writers", async (c) =>
+    c.json(
+      await admin.retireWriters(
+        c.get("actor"),
+        parseInput(IdempotencyKeySchema, c.req.header("Idempotency-Key")),
+        parseInput(RetireWritersSchema, await readJson(c.req.raw)),
       ),
     ),
   );

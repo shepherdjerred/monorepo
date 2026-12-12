@@ -31,7 +31,7 @@ export async function resumeMovieAttempt(
       attemptId: existing.id,
       reason: "resume_committed_publication",
     };
-  if (["cancelled", "failed"].includes(existing.state))
+  if (["cancelled", "failed", "obsolete"].includes(existing.state))
     return { status: "obsolete", attemptId: null, reason: "attempt_terminal" };
   if (["submitting", "submission_unknown"].includes(existing.state))
     return { status: "acquire", attemptId: existing.id, reason: null };

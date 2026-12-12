@@ -1,6 +1,10 @@
 import { request as httpsRequest } from "node:https";
 import { readFile } from "node:fs/promises";
-import { LegacyObservationError, type ObserverRequest } from "./wire.ts";
+import {
+  LegacyObservationError,
+  MEDIA_APPLICATION_PATH,
+  type ObserverRequest,
+} from "./wire.ts";
 
 export function kubernetesObserverRequest(
   environment: Record<string, string | undefined>,
@@ -22,6 +26,7 @@ export function kubernetesObserverRequest(
   const root = "/var/run/secrets/kubernetes.io/serviceaccount";
   return async (path, signal) => {
     if (
+      path !== MEDIA_APPLICATION_PATH &&
       !/^\/(?:api\/v1|apis\/(?:apps\/v1|batch\/v1|autoscaling\/v2))\/namespaces\/media\/[a-z]+(?:\/[a-z0-9.-]+)?(?:\?[^#]*)?$/u.test(
         path,
       )

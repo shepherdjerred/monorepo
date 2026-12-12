@@ -804,6 +804,7 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "reconcileMediaPlaybackWorkflow",
   // One bounded guide-refresh Activity; no Workflow-level sleeps.
   "refreshMediaQualityGuidesWorkflow",
+  "compareMediaPlexPresentationWorkflow",
   // Starts independent durable jobs without joining their polling or native
   // effects; page continuation and child-start acknowledgement add no timers.
   "maintainMediaSubtitlesV1Workflow",

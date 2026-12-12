@@ -47,7 +47,16 @@ export async function reviewMovieChoice(
   input: Parameters<typeof inspectMovieChoice>[1] & { actorId: string },
 ) {
   const result = await inspectMovieChoice(tx, input);
-  if (result.status !== "reconfirmation" || result.actor.id !== input.actorId)
+  if (
+    result.status !== "reconfirmation" ||
+    result.actor.id !== input.actorId ||
+    result.request.interestState !== "following" ||
+    !result.target.desiredPresence ||
+    !result.target.monitoring ||
+    result.target.profileId === null ||
+    result.target.intentionallyRemovedAt !== null ||
+    result.target.availability === "quarantined"
+  )
     return null;
   const authority = movieChoiceAudit(result.identity, input.access);
   return {
@@ -132,6 +141,8 @@ async function inspectMovieChoice(
       status: identity.status,
       identity,
       actor: identity.actor,
+      target,
+      scope,
       request,
       choice,
     };
