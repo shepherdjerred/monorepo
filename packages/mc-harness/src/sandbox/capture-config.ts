@@ -145,7 +145,7 @@ export function captureConfig(source: string, entry: Entry): string {
             ...spawnRegion,
             areas: {
               chunks: [],
-              cuboids: [{ world: "world", from: remote, to: remote }],
+              cuboids: [{ world: "world", from: remote, to: { ...remote } }],
             },
           },
         ],

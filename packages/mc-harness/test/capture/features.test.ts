@@ -159,7 +159,10 @@ regions:
     mobSpawns: {limited: true, allow: [CUSTOM]}
   - id: arena
     name: Arena`;
-  const result = Bun.YAML.parse(captureConfig(source, entry));
+  const rendered = captureConfig(source, entry);
+  // Jackson's strict YAML reader does not accept Bun's shared-object aliases.
+  expect(rendered).not.toMatch(/(?:^|\s)[&*][\w-]+/u);
+  const result = Bun.YAML.parse(rendered);
   expect(result).toEqual({
     claims: { worlds: ["world", "skylands"] },
     regions: [
