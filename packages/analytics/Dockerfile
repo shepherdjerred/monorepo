@@ -29,7 +29,9 @@ RUN bun install --frozen-lockfile --filter '@shepherdjerred/analytics'
 # Add each workspace dependency's directory to this COPY and to the runtime
 # stage's as the service gains them.
 FROM deps AS build
-COPY --parents tsconfig.base.json config/analytics-sites.json packages/analytics packages/analytics-client packages/console-server packages/console-client packages/console-ui packages/ops-model packages/config packages/feature-flags packages/oxlint-config ./
+ARG VERSION=dev
+ENV VITE_RELEASE=${VERSION}
+COPY --parents tsconfig.base.json config/analytics-sites.json packages/analytics packages/analytics-client packages/console-server packages/bugsink-config packages/console-client packages/console-ui packages/ops-model packages/config packages/feature-flags packages/oxlint-config ./
 RUN cd packages/analytics-client && bun run build
 RUN cd packages/analytics && bun run generate && bun run build
 
@@ -46,7 +48,7 @@ FROM base AS runtime
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 COPY --from=build --exclude=node_modules /app/packages/analytics /app/packages/analytics
 COPY --from=build --exclude=node_modules /app/packages/analytics-client /app/packages/analytics-client
-COPY --parents tsconfig.base.json config/analytics-sites.json packages/console-server packages/ops-model packages/config packages/feature-flags ./
+COPY --parents tsconfig.base.json config/analytics-sites.json packages/console-server packages/bugsink-config packages/ops-model packages/config packages/feature-flags ./
 RUN cd packages/analytics && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
  && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
 WORKDIR /app/packages/analytics
