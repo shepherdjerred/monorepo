@@ -2,7 +2,7 @@
 """Install PinchTab's unpacked Chrome extensions into DEST.
 
 The set is AntiCaptcha plus uBlock Origin Lite. Lite's bundled
-"EasyList/uBO – Cookie Notices" ruleset (annoyances-cookies) is turned on,
+"EasyList/uBO - Cookie Notices" ruleset (annoyances-cookies) is turned on,
 and the default filtering mode is complete so Lite's generic cookie-banner
 cosmetic filters run. That ruleset replaces I Still Don't Care About Cookies.
 Full uBlock Origin is not installed: it is Manifest V2 and current Chrome
