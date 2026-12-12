@@ -5,6 +5,7 @@ import type * as ProcessModule from "#src/process.ts";
 
 const mocks = vi.hoisted(() => ({
   status: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+  importErrors: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
   php: vi.fn(
     async (
       _args: readonly string[],
@@ -15,6 +16,9 @@ const mocks = vi.hoisted(() => ({
   ),
 }));
 vi.mock("#src/minecraft.ts", () => ({ updateMinecraftStatus: mocks.status }));
+vi.mock("#src/error-import.ts", () => ({
+  importForumErrors: mocks.importErrors,
+}));
 vi.mock("#src/process.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof ProcessModule>()),
   runPhp: mocks.php,
@@ -38,10 +42,24 @@ import { InvalidForumAnnouncementError } from "#src/process.ts";
 import {
   announceCommand,
   createMaintainStormForum,
+  importStormForumErrors,
   publishForumAnnouncement,
 } from "#src/activities.ts";
 
 describe("independent housekeeping outcomes", () => {
+  it("reports sanitized import failure independently of housekeeping", async () => {
+    mocks.php.mockClear();
+    mocks.status.mockClear();
+    mocks.importErrors.mockRejectedValueOnce(
+      new Error("sensitive database detail"),
+    );
+    await expect(importStormForumErrors("prod")).rejects.toThrow(
+      "Forum error import failed; will retry",
+    );
+    await expect(importStormForumErrors("prod")).resolves.toBeUndefined();
+    expect(mocks.php).not.toHaveBeenCalled();
+    expect(mocks.status).not.toHaveBeenCalled();
+  });
   it("refreshes status even when forum policy fails, while retaining the failure", async () => {
     mocks.status.mockClear();
     mocks.php.mockRejectedValueOnce(new Error("policy failure"));

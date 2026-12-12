@@ -25,6 +25,8 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/charts'
 
 FROM deps AS client-build
+ARG VERSION=dev
+ENV VITE_RELEASE=${VERSION}
 COPY --parents \
   tsconfig.base.json \
   packages/charts/package.json \
@@ -33,6 +35,7 @@ COPY --parents \
   packages/charts/index.html \
   packages/charts/client \
   packages/console-client \
+  packages/bugsink-config \
   packages/console-ui \
   packages/loaded \
   packages/ops-model \
