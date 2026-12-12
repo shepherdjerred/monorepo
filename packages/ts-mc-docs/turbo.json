@@ -1,15 +1,24 @@
 {
   "extends": ["//"],
   "tasks": {
+    "generate": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/seasonal.yml"
+      ],
+      "outputs": ["$TURBO_EXTENDS$", ".cache/seasonal-calendar.json"]
+    },
     // The site reads The Storm's command catalog (content collections) and
     // Discord invites (astro.config.ts) from outside this package. lint
     // (astro check) depends on build, so it picks these up through its hash.
     "build": {
+      "dependsOn": ["$TURBO_EXTENDS$", "generate"],
       "inputs": [
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/packages/the-storm/plugin/modules/*/src/main/resources/commands/**",
         "$TURBO_ROOT$/packages/the-storm/plugin/core/src/main/resources/commands/categories.yml",
-        "$TURBO_ROOT$/packages/the-storm/promotion/discord-invites.json"
+        "$TURBO_ROOT$/packages/the-storm/promotion/discord-invites.json",
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/seasonal.yml"
       ]
     },
     "lint": {

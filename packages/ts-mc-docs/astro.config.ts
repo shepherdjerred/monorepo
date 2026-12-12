@@ -290,6 +290,7 @@ export default defineConfig({
           items: [
             { label: "Quests and NPCs", link: "/adventures/quests-and-npcs/" },
             { label: "Advancements", link: "/adventures/advancements/" },
+            { label: "Event calendar", link: "/calendar/" },
             { label: "Seasonal events", link: "/adventures/seasonal-events/" },
             {
               label: "Quest reference",

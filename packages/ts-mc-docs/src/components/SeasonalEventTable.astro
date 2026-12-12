@@ -1,0 +1,51 @@
+---
+import { loadSeasonalCalendar } from "../seasonal-calendar-data.ts";
+import { formatSeasonalDates } from "../seasonal-calendar.ts";
+
+const events = loadSeasonalCalendar();
+---
+
+<div
+  class="seasonal-event-table"
+  role="region"
+  tabindex="0"
+  aria-labelledby="seasonal-event-table-caption"
+>
+  <table>
+    <caption id="seasonal-event-table-caption">
+      Annual seasonal events in Pacific time
+    </caption>
+    <thead>
+      <tr>
+        <th scope="col">Event</th>
+        <th scope="col">Dates</th>
+        <th scope="col">Activities</th>
+      </tr>
+    </thead>
+    <tbody>
+      {events.map((event) => (
+        <tr>
+          <th scope="row">{event.title}</th>
+          <td>{formatSeasonalDates(event)}</td>
+          <td>{event.activities.join(", ")}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .seasonal-event-table {
+    max-inline-size: 100%;
+    overflow-x: auto;
+  }
+
+  .seasonal-event-table table {
+    display: table;
+    inline-size: 100%;
+  }
+
+  .seasonal-event-table caption {
+    text-align: start;
+  }
+</style>
