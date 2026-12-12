@@ -62,6 +62,19 @@ final class ArcaneShardBridgeTest {
   }
 
   @Test
+  void bookRewardIsStillUsableWhenSpellsAreOff() {
+    var reward =
+        harness
+            .runtime
+            .treasureMaterializer()
+            .materialize(
+                new TreasureTable.TreasureDrop("spellbook", 1, TreasureTable.DropKind.SPELLBOOK),
+                RandomGenerator.getDefault());
+
+    assertThat(reward.getType()).isEqualTo(Material.ENCHANTED_BOOK);
+  }
+
+  @Test
   void shardUpgradesAwardArcanaAndRepairXpAndWireStormGuardsAndRelics() {
     var world = harness.server.getWorld("world");
     var alice = harness.playerIn(world, "Alice");
@@ -97,6 +110,16 @@ final class ArcaneShardBridgeTest {
           @Override
           public Set<String> spellIds() {
             return Set.of("fireball");
+          }
+
+          @Override
+          public Set<String> discoverableSpellIds() {
+            return Set.of("fireball");
+          }
+
+          @Override
+          public Optional<ItemStack> book(String spellId, int amount) {
+            return Optional.of(new ItemStack(Material.WRITTEN_BOOK, amount));
           }
 
           @Override
@@ -151,6 +174,15 @@ final class ArcaneShardBridgeTest {
                 new TreasureTable.TreasureDrop(
                     "storm_shard", 2, TreasureTable.DropKind.STORM_SHARD),
                 rng);
+
+    var bookDrop =
+        harness
+            .runtime
+            .treasureMaterializer()
+            .materialize(
+                new TreasureTable.TreasureDrop("spellbook", 1, TreasureTable.DropKind.SPELLBOOK),
+                rng);
+    assertThat(bookDrop.getType()).isEqualTo(Material.WRITTEN_BOOK);
 
     assertThat(scrollDrop.getType()).isEqualTo(Material.BOOK);
     assertThat(shardDrop.getType()).isEqualTo(Material.ECHO_SHARD);

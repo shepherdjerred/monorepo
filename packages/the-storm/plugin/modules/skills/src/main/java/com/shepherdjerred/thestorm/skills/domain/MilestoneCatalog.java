@@ -21,7 +21,8 @@ public final class MilestoneCatalog {
   }
 
   /** One item grant inside a milestone gift chest. */
-  public record RewardItem(String itemKey, int amount, boolean stormShard, boolean spellScroll) {
+  public record RewardItem(
+      String itemKey, int amount, boolean stormShard, boolean spellScroll, boolean spellbook) {
     public RewardItem {
       if (itemKey.isBlank()) {
         throw new IllegalArgumentException("itemKey must not be blank");
@@ -32,15 +33,19 @@ public final class MilestoneCatalog {
     }
 
     public static RewardItem material(String itemKey, int amount) {
-      return new RewardItem(itemKey, amount, false, false);
+      return new RewardItem(itemKey, amount, false, false, false);
     }
 
     public static RewardItem stormShards(int amount) {
-      return new RewardItem("storm_shard", amount, true, false);
+      return new RewardItem("storm_shard", amount, true, false, false);
     }
 
     public static RewardItem spellScrolls(int amount) {
-      return new RewardItem("spell_scroll", amount, false, true);
+      return new RewardItem("spell_scroll", amount, false, true, false);
+    }
+
+    public static RewardItem discoveryBook() {
+      return new RewardItem("spellbook", 1, false, false, true);
     }
   }
 
@@ -206,7 +211,7 @@ public final class MilestoneCatalog {
             250,
             CelebrationTier.SERVER,
             new RewardPayout(
-                1500L, List.of(RewardItem.material("diamond", 4), RewardItem.spellScrolls(1)))),
+                1500L, List.of(RewardItem.material("diamond", 4), RewardItem.discoveryBook()))),
         skillEntry(
             skill,
             500,
@@ -249,7 +254,7 @@ public final class MilestoneCatalog {
             1000,
             CelebrationTier.SERVER,
             new RewardPayout(
-                2500L, List.of(RewardItem.stormShards(1), RewardItem.spellScrolls(1)))),
+                2500L, List.of(RewardItem.stormShards(1), RewardItem.discoveryBook()))),
         powerEntry(
             2500,
             CelebrationTier.SERVER,

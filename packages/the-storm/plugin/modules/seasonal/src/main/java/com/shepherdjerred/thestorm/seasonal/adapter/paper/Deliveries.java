@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
 /**
  * Delivers a player's pending reward claims: taken from the store in one write, given on the main
@@ -55,6 +56,16 @@ final class Deliveries {
 
   private void give(UUID id, List<SeasonalStore.Claim> claims) {
     for (var claim : claims) {
+      List<ItemStack> items;
+      try {
+        items = giver.prepare(claim);
+      } catch (RuntimeException failure) {
+        runtime
+            .logger()
+            .error("Seasonal reward {} could not be prepared", claim.rewardKey(), failure);
+        release(id, List.of(claim), false);
+        continue;
+      }
       var _ =
           giver
               .payCrystals(id, claim)
@@ -83,7 +94,7 @@ final class Deliveries {
                       }
                       return;
                     }
-                    giver.give(player, claim);
+                    giver.give(player, items);
                     var label =
                         runtime
                             .config()

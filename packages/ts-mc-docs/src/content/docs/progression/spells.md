@@ -3,7 +3,31 @@ title: Spells
 description: Bind a focus, gather reagents and cast spells.
 ---
 
-Spells can help with travel, gathering and combat. Buy levels in the Spellcaster track to unlock the corresponding spell tiers. Some spells also require learning them through a quest. Use `/spells` to open the spell menu: pick a tier tab to see that tier's spells with their reagents, cooldowns and whether you can use them, and click a spell you know to bind its focus. `/spells list` shows the same spells in chat a page at a time, and `/spells info <spell>` gives one spell's details.
+Spells can help with travel, gathering and combat. Each Spellcaster level grants a few spells and gives access to the corresponding tier. Learn the remaining spells from spellbooks; you still need the matching Spellcaster level to bind and cast them.
+
+## Discover spells
+
+Hold right-click with a spellbook to learn its spell permanently. A book for a spell you already know is kept, so you can give it to another player. Look for them in these rewards:
+
+- Hostile monsters occasionally drop a random spellbook when killed by a player.
+- Walter's library quests reward Whirlpool for **Researching Infinite Water** and Blink for **Unshelved**.
+- Skill gifts include a random spellbook at each skill's level 250 and at power level 1,000. Lower tiers are more common.
+- Excavation and Fishing treasure can rarely yield a spellbook at skill level 500 and above. Lower tiers are more common.
+- Seasonal hunts reward Fear after finding six lost jack-o'-lanterns at Halloween, and Frostbolt after finding ten winter presents.
+
+The Spellcaster track grants these spells directly:
+
+| Level | Spells                                |
+| ----- | ------------------------------------- |
+| I     | Mark, Recall, Haste                   |
+| II    | Phase, Geyser, Farm                   |
+| III   | Leap, Freeze, Drain Life              |
+| IV    | Entomb, Ward, Storm Call              |
+| V     | Thunderclap, Chain Lightning, Tempest |
+
+## Cast a spell
+
+Use `/spells` to open the spell menu: pick a tier tab to see that tier's spells with their reagents, cooldowns and whether you can use them, and click a spell you know to bind its focus. `/spells list` shows the same spells in chat a page at a time, and `/spells info <spell>` gives one spell's details.
 
 To cast a spell you know, use `/spells bind <spell>` to receive its reusable focus. Hold the focus and right-click; each cast consumes the listed reagents from your inventory and starts a cooldown. For example, `/spells bind mark` binds Mark at Spellcaster I. Mark records a place, and Recall returns you to it; bind both and carry their reagents before relying on the trip. Check `/spells info mark` and `/spells info recall` for their costs and cooldowns.
 
@@ -26,4 +50,4 @@ Browse the [spell catalogue](/progression/spell-catalogue/) to choose a spell by
 
 ## If a spell will not cast
 
-Check `/spells info <spell>` for its tier, reagents and cooldown. You need the matching Spellcaster level and, for quest spells, to have learned the spell. Hold its focus in your main hand and carry ordinary reagents; enchanted or special items cannot be spent as reagents. A shared cooldown, silence, an invalid target or protection at the destination can also prevent a cast.
+Check `/spells info <spell>` for its tier, reagents and cooldown. You need the matching Spellcaster level and must have learned the spell. Hold its focus in your main hand and carry ordinary reagents; enchanted or special items cannot be spent as reagents. A shared cooldown, silence, an invalid target or protection at the destination can also prevent a cast.

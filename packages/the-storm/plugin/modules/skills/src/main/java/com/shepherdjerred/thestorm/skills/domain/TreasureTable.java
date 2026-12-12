@@ -17,6 +17,7 @@ public final class TreasureTable {
               100, 12, new TreasureDrop("enchanted_book", 1, DropKind.ENCHANTED_BOOK)),
           new WeightedEntry(200, 10, new TreasureDrop("diamond", 1, DropKind.MATERIAL)),
           new WeightedEntry(250, 8, new TreasureDrop("spell_scroll", 1, DropKind.SPELL_SCROLL)),
+          new WeightedEntry(500, 3, new TreasureDrop("spellbook", 1, DropKind.SPELLBOOK)),
           new WeightedEntry(500, 5, new TreasureDrop("storm_shard", 1, DropKind.STORM_SHARD)));
 
   private static final List<WeightedEntry> FISHING_ENTRIES =
@@ -28,6 +29,7 @@ public final class TreasureTable {
               100, 16, new TreasureDrop("enchanted_book", 1, DropKind.ENCHANTED_BOOK)),
           new WeightedEntry(150, 12, new TreasureDrop("emerald", 2, DropKind.MATERIAL)),
           new WeightedEntry(250, 10, new TreasureDrop("spell_scroll", 1, DropKind.SPELL_SCROLL)),
+          new WeightedEntry(500, 3, new TreasureDrop("spellbook", 1, DropKind.SPELLBOOK)),
           new WeightedEntry(350, 6, new TreasureDrop("heart_of_the_sea", 1, DropKind.MATERIAL)),
           new WeightedEntry(500, 6, new TreasureDrop("storm_shard", 1, DropKind.STORM_SHARD)));
 
@@ -38,6 +40,7 @@ public final class TreasureTable {
     MATERIAL,
     ENCHANTED_BOOK,
     SPELL_SCROLL,
+    SPELLBOOK,
     STORM_SHARD
   }
 

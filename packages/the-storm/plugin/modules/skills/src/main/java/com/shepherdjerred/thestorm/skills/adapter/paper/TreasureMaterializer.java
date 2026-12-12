@@ -40,12 +40,21 @@ public final class TreasureMaterializer {
       new TreasureMaterializer((_, _) -> Optional.empty(), _ -> Optional.empty());
 
   private final SpellScrollFactory spellScrollFactory;
+  private final SpellScrollFactory spellbookFactory;
   private final StormShardFactory stormShardFactory;
 
   public TreasureMaterializer(
       SpellScrollFactory spellScrollFactory, StormShardFactory stormShardFactory) {
+    this(spellScrollFactory, stormShardFactory, (_, _) -> Optional.empty());
+  }
+
+  public TreasureMaterializer(
+      SpellScrollFactory spellScrollFactory,
+      StormShardFactory stormShardFactory,
+      SpellScrollFactory spellbookFactory) {
     this.spellScrollFactory = spellScrollFactory;
     this.stormShardFactory = stormShardFactory;
+    this.spellbookFactory = spellbookFactory;
   }
 
   public static TreasureMaterializer defaults() {
@@ -60,6 +69,8 @@ public final class TreasureMaterializer {
           spellScrollFactory
               .create(drop.amount(), rng)
               .orElseGet(() -> namedRelic(Material.PAPER, "Ancient Spell Scroll", drop.amount()));
+      case SPELLBOOK ->
+          spellbookFactory.create(drop.amount(), rng).orElseGet(() -> enchantedBook(rng));
       case STORM_SHARD ->
           stormShardFactory
               .create(drop.amount())

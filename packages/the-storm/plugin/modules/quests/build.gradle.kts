@@ -11,6 +11,8 @@ dependencies {
   implementation(project(":economy"))
   // Level objectives and track conditions read the tracks' TrackLevels port.
   implementation(project(":tracks"))
+  // Quest spellbook rewards use the spells module's item factory.
+  implementation(project(":spells"))
   // Ink dialogue is compiled from repository-owned source at module enable.
   implementation(libs.findLibrary("ink-runtime").get())
   implementation(libs.findLibrary("ink-compiler").get())

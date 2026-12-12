@@ -15,7 +15,7 @@ public sealed interface Refusal {
   /** The caster's Spellcaster level is below the spell's tier. */
   record TierTooLow(int required, int held) implements Refusal {}
 
-  /** A quest-only spell the caster has not learned. */
+  /** A discovery spell the caster has not learned. */
   record NotLearned() implements Refusal {}
 
   /** The caster was silenced by another player's Silence spell. */

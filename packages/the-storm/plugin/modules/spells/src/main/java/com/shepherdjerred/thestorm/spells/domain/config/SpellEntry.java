@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
  *
  * @param enabled whether it can be cast or bound
  * @param tier the Spellcaster level (1..5) a focus needs
- * @param learned true for quest-only spells, which also need {@code thestorm.spells.learned.<id>}
+ * @param learned true for discovery spells, which also need {@code thestorm.spells.learned.<id>}
  * @param reagents what one focus cast consumes, by material name
  * @param cooldownSeconds how long its cooldown group cools down after a cast
  * @param cooldownGroup the cooldown group; spells sharing one share the cooldown and its overlay

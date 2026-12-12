@@ -55,7 +55,8 @@ public final class ArcaneShardBridge {
       runtime.setTreasureMaterializer(
           new TreasureMaterializer(
               (amount, rng) -> materializeScroll(ports.spellScrolls(), amount, rng),
-              amount -> ports.stormShards().map(shards -> shards.create(amount))));
+              amount -> ports.stormShards().map(shards -> shards.create(amount)),
+              (amount, rng) -> materializeBook(ports.spellScrolls(), amount, rng)));
     }
   }
 
@@ -111,5 +112,26 @@ public final class ArcaneShardBridge {
               .orElseThrow(() -> new IllegalStateException("spell " + id + " has no tier")));
     }
     return ScrollDraw.pick(tiers, rng).flatMap(chosen -> scrolls.scroll(chosen, amount));
+  }
+
+  private static Optional<ItemStack> materializeBook(
+      Optional<SpellScrolls> scrollsOpt, int amount, RandomGenerator rng) {
+    if (scrollsOpt.isEmpty()) {
+      return Optional.empty();
+    }
+    var scrolls = scrollsOpt.orElseThrow();
+    var tiers = new HashMap<String, Integer>();
+    for (var id : scrolls.discoverableSpellIds()) {
+      tiers.put(id, scrolls.tier(id).orElseThrow());
+    }
+    var chosen =
+        ScrollDraw.pick(tiers, rng)
+            .orElseThrow(
+                () -> new IllegalStateException("No discoverable spells for skill rewards"));
+    return Optional.of(
+        scrolls
+            .book(chosen, amount)
+            .orElseThrow(
+                () -> new IllegalStateException("Missing skill reward spellbook: " + chosen)));
   }
 }

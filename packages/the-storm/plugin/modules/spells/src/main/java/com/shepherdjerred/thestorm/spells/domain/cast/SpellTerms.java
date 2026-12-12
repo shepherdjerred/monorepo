@@ -7,7 +7,7 @@ import java.time.Duration;
  *
  * @param enabled whether the spell may be cast at all
  * @param tier the Spellcaster level (1..5) a focus needs
- * @param learned whether the spell is quest-only and must also be learned
+ * @param learned whether the spell must also be discovered
  * @param cost the reagents a focus cast consumes
  * @param cooldownGroup the cooldown group the spell starts
  * @param cooldown how long that group cools down after a cast

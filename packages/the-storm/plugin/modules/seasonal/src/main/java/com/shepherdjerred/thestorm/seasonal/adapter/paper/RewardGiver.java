@@ -14,6 +14,8 @@ import com.shepherdjerred.thestorm.seasonal.domain.SeasonalConfig;
 import com.shepherdjerred.thestorm.shards.app.StormShards;
 import com.shepherdjerred.thestorm.spells.app.SpellScrolls;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -59,7 +61,7 @@ final class RewardGiver {
     };
   }
 
-  private void validate(String event, Reward reward) {
+  void validate(String event, Reward reward) {
     switch (reward) {
       case Reward.Item(var material, var _) -> PaperNames.item(material);
       case Reward.Crystals _ -> {
@@ -78,6 +80,17 @@ final class RewardGiver {
           throw new IllegalStateException(event + " names an unknown spell: " + spell);
         }
       }
+      case Reward.SpellBook(var spell) -> {
+        var spells =
+            ports
+                .scrolls()
+                .orElseThrow(() ->
+                    new IllegalStateException(
+                        event + " gives spellbooks but the spells module is off"));
+        if (!spells.discoverableSpellIds().contains(spell)) {
+          throw new IllegalStateException(event + " names a non-discoverable spell: " + spell);
+        }
+      }
       case Reward.Shards _ -> {
         if (ports.shards().isEmpty()) {
           throw new IllegalStateException(event + " gives shards but the shards module is off");
@@ -86,18 +99,27 @@ final class RewardGiver {
     }
   }
 
-  /** Gives physical rewards after all keyed crystal transfers have completed. Main thread. */
-  void give(Player player, SeasonalStore.Claim claim) {
+  /** Materializes every physical reward before any payments or inventory changes. Main thread. */
+  List<ItemStack> prepare(SeasonalStore.Claim claim) {
+    var items = new ArrayList<ItemStack>();
     for (var reward : claim.rewards()) {
       switch (reward) {
         case Reward.Item(var material, var amount) ->
-            hand(player, new ItemStack(PaperNames.item(material), amount));
+            items.add(new ItemStack(PaperNames.item(material), amount));
         case Reward.SpellScroll(var spell, var amount) ->
-            hand(player, ports.scrolls().orElseThrow().scroll(spell, amount).orElseThrow());
-        case Reward.Shards(var amount) -> hand(player, ports.shards().orElseThrow().create(amount));
+            items.add(ports.scrolls().orElseThrow().scroll(spell, amount).orElseThrow());
+        case Reward.SpellBook(var spell) ->
+            items.add(ports.scrolls().orElseThrow().book(spell, 1).orElseThrow());
+        case Reward.Shards(var amount) -> items.add(ports.shards().orElseThrow().create(amount));
         case Reward.Crystals _ -> {}
       }
     }
+    return List.copyOf(items);
+  }
+
+  /** Gives the prepared items after all keyed crystal transfers have completed. Main thread. */
+  void give(Player player, List<ItemStack> items) {
+    items.forEach(item -> hand(player, item));
   }
 
   /** Pays all retry-safe rewards before any inventory side effects occur. */

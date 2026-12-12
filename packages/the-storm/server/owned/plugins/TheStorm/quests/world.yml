@@ -41,7 +41,8 @@ regions:
     radius: 7.0
 
 # Custom objective and action ids other modules report through QuestHooks.
-hooks: {}
+hooks:
+  spellbook: Award a spellbook containing the named spell
 
 quests: {}
 templates: {}

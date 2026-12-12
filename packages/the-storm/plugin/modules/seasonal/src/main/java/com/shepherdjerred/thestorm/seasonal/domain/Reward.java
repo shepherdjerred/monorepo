@@ -63,6 +63,20 @@ public sealed interface Reward {
     }
   }
 
+  /** A book that permanently teaches one spell. */
+  record SpellBook(String spell) implements Reward {
+    public SpellBook {
+      if (!spell.matches("[a-z][a-z0-9_]{0,31}")) {
+        throw new IllegalArgumentException("invalid spell id: " + spell);
+      }
+    }
+
+    @Override
+    public String encode() {
+      return "book:" + spell;
+    }
+  }
+
   /** Storm Shards. */
   record Shards(int amount) implements Reward {
     public Shards {
@@ -84,6 +98,7 @@ public sealed interface Reward {
       case "item" -> new Item(part(parts, 1, 3), Integer.parseInt(part(parts, 2, 3)));
       case "crystals" -> new Crystals(Long.parseLong(part(parts, 1, 2)));
       case "scroll" -> new SpellScroll(part(parts, 1, 3), Integer.parseInt(part(parts, 2, 3)));
+      case "book" -> new SpellBook(part(parts, 1, 2));
       case "shards" -> new Shards(Integer.parseInt(part(parts, 1, 2)));
       default -> throw new IllegalArgumentException("unknown stored seasonal reward: " + encoded);
     };

@@ -6,13 +6,13 @@ import java.util.Set;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * Spell scrolls for other modules: quests reward single-use scrolls and teach quest-only spells by
- * granting {@link #learnedPermission}. Main thread only.
+ * Spell items for other modules: single-use casting scrolls and discovery books that teach spells.
+ * Main thread only.
  */
 public interface SpellScrolls {
 
   /**
-   * The permission that teaches a quest-only spell, for example {@code
+   * The permission that teaches a discovery spell, for example {@code
    * thestorm.spells.learned.blink}.
    */
   static String learnedPermission(String spellId) {
@@ -21,6 +21,12 @@ public interface SpellScrolls {
 
   /** Every spell id. */
   Set<String> spellIds();
+
+  /** Enabled spells that require discovery before binding a focus. */
+  Set<String> discoverableSpellIds();
+
+  /** Spellbooks that permanently teach a discoverable spell, or empty for an invalid id. */
+  Optional<ItemStack> book(String spellId, int amount);
 
   /** The Spellcaster tier (1..5) a focus of {@code spellId} needs, or empty for an unknown id. */
   OptionalInt tier(String spellId);

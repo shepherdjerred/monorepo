@@ -113,6 +113,22 @@ final class SpellsCommand {
                                             AMOUNT, integer(1, config.scroll().maxStack()))
                                         .executes(context ->
                                             scroll(context, getInteger(context, AMOUNT)))))))
+        .then(
+            Commands.literal("book")
+                .requires(source -> source.getSender().hasPermission(Access.ADMIN))
+                .then(
+                    Commands.argument(SPELL, word())
+                        .suggests((context, builder) ->
+                            suggest(
+                                builder, kind -> items.discoverableSpellIds().contains(kind.id())))
+                        .then(
+                            Commands.argument(PLAYER, ArgumentTypes.player())
+                                .executes(context -> book(context, 1))
+                                .then(
+                                    Commands.argument(
+                                            AMOUNT, integer(1, config.scroll().maxStack()))
+                                        .executes(context ->
+                                            book(context, getInteger(context, AMOUNT)))))))
         .build();
   }
 
@@ -240,6 +256,28 @@ final class SpellsCommand {
         target.getWorld().dropItemNaturally(target.getEyeLocation(), left);
       }
       say.success(sender, SpellsCopy.adminGaveScroll(target.getName(), amount, id));
+    }
+    return Command.SINGLE_SUCCESS;
+  }
+
+  private int book(CommandContext<CommandSourceStack> context, int amount)
+      throws CommandSyntaxException {
+    var sender = context.getSource().getSender();
+    var id = getString(context, SPELL);
+    var book = items.book(id, amount);
+    if (book.isEmpty()) {
+      say.error(sender, "That spell has no discovery book: " + id);
+      return 0;
+    }
+    List<Player> targets =
+        context
+            .getArgument(PLAYER, PlayerSelectorArgumentResolver.class)
+            .resolve(context.getSource());
+    for (var target : targets) {
+      for (var left : target.getInventory().addItem(book.orElseThrow().clone()).values()) {
+        target.getWorld().dropItemNaturally(target.getEyeLocation(), left);
+      }
+      say.success(sender, "Gave " + target.getName() + " " + amount + " " + id + " spellbook(s).");
     }
     return Command.SINGLE_SUCCESS;
   }

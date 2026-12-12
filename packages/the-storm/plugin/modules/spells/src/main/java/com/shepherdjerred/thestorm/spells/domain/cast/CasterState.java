@@ -7,7 +7,7 @@ import java.util.Map;
  * What the gates need to know about the caster, gathered by the adapter at cast time.
  *
  * @param tier the caster's Spellcaster level, 0 (untrained) to 5
- * @param learned whether the caster has learned this spell (quest-only spells)
+ * @param learned whether the caster has learned this discovery spell
  * @param silenced how long the caster is still silenced; zero when not
  * @param cooldown how long the spell's cooldown group still runs; zero when ready
  * @param held the plain reagents the caster holds, by material name

@@ -26,6 +26,16 @@ final class MilestoneCatalogTest {
   }
 
   @Test
+  void discoveryBooksAreAwardedAtSkillAndPowerMilestones() {
+    assertTrue(
+        MilestoneCatalog.byKey("skill:mining:lv250").orElseThrow().items().stream()
+            .anyMatch(MilestoneCatalog.RewardItem::spellbook));
+    assertTrue(
+        MilestoneCatalog.byKey("power:1000").orElseThrow().items().stream()
+            .anyMatch(MilestoneCatalog.RewardItem::spellbook));
+  }
+
+  @Test
   void crossedSkillIsForwardOnlyAndOrdered() {
     assertTrue(MilestoneCatalog.crossedSkill(Skill.MINING, 50, 50).isEmpty());
     assertTrue(MilestoneCatalog.crossedSkill(Skill.MINING, 100, 50).isEmpty());
