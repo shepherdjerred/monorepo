@@ -1,0 +1,102 @@
+Hey all!
+
+Next time you’re at Spawn, walk down from the windmill and ask Mira for [I]A Tour of the Market[/I]. She’ll give you 300 crystals for meeting four stallholders and reporting back. If it’s getting dark, stop by Nat’s Tavern and see who’s there.
+
+[B]Spawn has 58 residents and four new quests.[/B] Look for the guards on horseback, the boatmen on the water and the merchants selling curiosities and travel gear.
+
+[IMG]https://docs.ts-mc.net/screenshots/spawn-town.webp[/IMG]
+[I]Follow the path through the wheat fields to the market at Spawn.[/I]
+
+[B]We added 100 spells.[/B] If you’ve ever finished a roof and then had to go back up for one missing stair, try Scaffold. It lifts you six blocks and cleans up after itself. Bridge lays a temporary walkway across a gap, and Whistle calls your nearby pets over. Open [B]/spells[/B] to browse all 132 spells.
+
+[IMG]https://public.sjer.red/pr/assets/6058/scaffold.png[/IMG]
+[I]Scaffold gives you 30 seconds to get off the pillar.[/I]
+
+[B]There are now 20 skills to train.[/B] Each goes up to level 1,000. Open [B]/skills[/B] to pick abilities and specializations, then check [B]/skills gifts[/B] for crystals you’ve earned along the way.
+
+[B]You can finally add friends.[/B] Send a request with [B]/friend add <player>[/B]. Share a home so a friend can visit while you’re offline, build together in Creative, or queue for Search and Destroy together. We’ll put you on the same team whenever there’s room.
+
+[IMG]https://docs.ts-mc.net/media/mob-arena-wave/original.webp[/IMG]
+[I]The gates open for wave one in the Colosseum. Use /arena join to look for a friend’s game first.[/I]
+
+[B]Frontier grew from 14,000 to 16,000 blocks across.[/B] There’s more room to settle, and your claim can grow with your build. Put eight solid blocks in an eligible chunk along the edge of your land and your camp or town claims it automatically. Use [B]/claim show[/B] to see the borders for a minute.
+
+[B]Camp owners, check /camp when you log in.[/B] Existing camps started over with seven days of inactivity protection. If yours sat empty for longer, its claims may have expired. Your builds and locks stay put. Check [B]/claim info[/B] before you keep building.
+
+What’s the first spell you’d keep on your hotbar? I’d love to hear what you’re using it for.
+
+[B]Java[/B]  ts-mc.net
+[B]Bedrock[/B]  mc.ts-mc.net, port 19132
+[URL=https://docs.ts-mc.net/join/]How to join[/URL] · [URL=https://livemap.ts-mc.net/]LiveMap[/URL] · [URL=https://stats.ts-mc.net/]Stats[/URL]
+
+[SPOILER="Full changelog · December 5–11"]
+
+[B]Homes, towns and locks[/B]
+[LIST]
+[*]Camps start with 7 days of protection after the last visit. Play on 3 different days and that grows to 14 days. A week of active days earns 30 days of protection, two weeks earn 60, and 30 active days earn 90. Any member’s visit counts. Use [B]/camp[/B] to check the time left.
+[*]Use [B]/claim auto off[/B] to stop automatic expansion. It follows the same limits as claiming by hand. Borders also appear briefly when you claim or release land.
+[*]Towns can grow to 500 chunks. With Governor I, use [B]/camp charter <name>[/B] to turn a camp into a town. This replaces /camp graduate.
+[*]Survival claims start with friend access off. [B]/claim flag friends true[/B] lets friends build, use switches and open permitted containers in that chunk. [B]/claim friends on[/B] applies to the whole camp or town.
+[*]New locks let friends and fellow camp or town members open them by default, subject to land permissions. Check [B]/lock settings[/B] to change the defaults and [B]/lock info[/B] to inspect a particular lock.
+[*]We fixed doors disappearing after placement, hoppers getting stuck between their owner’s containers, and switches and signs at shops.
+[/LIST]
+
+[B]Survival and travel[/B]
+[LIST]
+[*]Survival PvP is opt-in. Both players need [B]/pvp on[/B] to fight. Spawn stays safe.
+[*]Exiting the shared Nether takes you back to the survival world you entered from, even when someone from another world uses the same portal.
+[*]World borders now show a wall and stop you and your mount at the edge. We also fixed random travel in Frontier and removed the wait for trips from the welcome plaza.
+[*]You’ll see when you enter or leave Spawn, a camp, a town or a claim. Use [B]/areamessages[/B] to change where notices appear. We fixed a speed boost that followed players out of Spawn.
+[*]Graves show the owner and lock status above them. More messages show player names in place of long ID numbers.
+[*]The Travel Compass and Return item free up hotbar space. Drop the compass to stow it and use [B]/travelcompass[/B] to get it back with your trips intact.
+[*]Beginner’s Luck starts winding down after six active hours and ends at twelve. You’ll get reminders as it fades. The server marks you AFK after 15 minutes of inactivity.
+[/LIST]
+
+[B]Skills, spells and titles[/B]
+[LIST]
+[*]Skills grew from 11 to 20, with seven mastery tiers, passive perks, specializations, swappable abilities and player and town rankings. Milestone gifts reward both individual skills and your total power level.
+[*]Use [B]/skills settings[/B] to adjust XP displays, sounds and messages. You can turn off abilities and passives and still earn XP. Using a shield or placing a block with your off hand won’t accidentally ready Super Breaker.
+[*]The spell menu shows each spell’s ingredients, cooldown and availability. Select one to bind it to a focus. Treasure scrolls now favor lower tiers, and the new spells have first-cast advancements.
+[*]The new [B]/perks[/B] menu asks you to confirm purchases. Engineer folded into Mechanic. If you had both, you kept the higher level. Equipped Engineer titles carried over too.
+[*]Earn chat titles through quests, skill milestones, playtime and other achievements. [B]/title[/B] lets you choose one and see when you unlocked it. Staff also have a dedicated title.
+[/LIST]
+
+[B]Friends, Creative and games[/B]
+[LIST]
+[*]Friend requests wait for you offline. Use [B]/home share <name> on[/B] to open a saved home to friends and [B]/friend settings tpa on[/B] to accept their visit requests automatically.
+[*]Friends can build on your Creative plots by default. Owners can use [B]/creative friends off[/B]. The door in your hotbar, [B]/creative leave[/B] and [B]/spawn[/B] all take you out of Creative.
+[*]Chat now offers ways to join or watch games. Use [B]/toggle-games[/B] to mute the announcements. Mob Arena favors a friend’s arena when you join without naming one.
+[*]Search and Destroy kits cost 90–300 credits, down from 150–500. A win starts at 10 credits and a loss at 4, plus up to 5 for kills. Games with bots pay a reduced amount.
+[*]Bots remember past matches with you. Check [B]/rwf bonds[/B] to see who remembers you and why.
+[*]Mob Arena awards combat XP and wave bonuses. Search and Destroy keeps survival abilities out of matches and gives a little Acrobatics XP afterward.
+[/LIST]
+
+[B]Spawn and events[/B]
+[LIST]
+[*]The four new quests are [I]The Morning Bake[/I], [I]Tide and Timber[/I], [I]A Tour of the Market[/I] and [I]Trial by Steel[/I]. Some residents give daily gifts. Look for the evening gathering at Nat’s Tavern.
+[*]Open [B]/calendar[/B], [B]/cal[/B] or [B]/events[/B] to see seasonal activities. Stormnight adds a pumpkin hunt and candy drops. [B]Winter Vigil runs December 24–January 1[/B] with nine advent doors, 15 hidden presents and a shared goal to light the Vigil.
+[*]We shortened Spawn Town’s name to Spawn and retired [B]/crier[/B] and its daily digest.
+[/LIST]
+
+[B]Chat, help and joining[/B]
+[LIST]
+[*]Java 26.4 and Bedrock 26.70 clients can join. We fixed Bedrock chat and made Bedrock players’ skins visible to Java players.
+[*]First visits get a shorter welcome and an announcement in game and on Discord. Returning players won’t get the first-visit greeting again.
+[*]Discord now shows Global chat from Creative and game lobbies, plus Search and Destroy highlights and War, Team and Dead chat. The server owner can reply from Discord and gets support tickets privately.
+[*]Use [B]/settings[/B] to manage preferences in one place. [B]/help[/B] groups commands by topic and explains individual commands. More commands accept familiar shortcuts and offer tab completion.
+[*]Try [B]/motd[/B] for the welcome message, [B]/kit[/B] for starter supplies information and [B]/links[/B] for server links. Look in the pause menu for links too. We refreshed the welcome book and in-game tips.
+[*]Player commands now include [B]/coords[/B], [B]/seen[/B], [B]/playtime[/B], [B]/ping[/B] and [B]/trash[/B]. You can also look up installed plugins and supported client versions.
+[*]Use [B]/tpacancel[/B] to withdraw a teleport request. [B]/ignore[/B] works on offline players and blocks their requests. [B]/ignorelist[/B] shows your list.
+[/LIST]
+
+[B]LiveMap, Stats and the website[/B]
+[LIST]
+[*]Open [B]/map[/B] to find yourself, follow a player, or search for towns, camps, Creative plots, graves and coordinates. You can share a link to the spot you found.
+[*]Stats has expanded player profiles with skin portraits, skill and game rankings, match scoreboards, shops, towns, Creative plots and a look at how newcomers progress. We fixed missing stats and incorrect first-join dates.
+[*]The guides now include [URL=https://docs.ts-mc.net/how-to-play/]How to play[/URL] and joining instructions for each device. The guides, Stats and LiveMap share the forum’s look. We also improved mobile and keyboard navigation, fixed crowded tabs and added seasonal effects.
+[/LIST]
+[/SPOILER]
+
+[B]Coming up[/B]
+
+We’re working on permanent spellbooks you’ll find through quests, mob drops, events and skill rewards. Each Spellcaster tier will come with three spells to get you started. You’ll also be able to send a letter to all your friends at once. New arrivals will get a simpler choice between [I]Explore Spawn[/I] and [I]Pick a Biome[/I].
