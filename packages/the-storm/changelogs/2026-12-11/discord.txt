@@ -1,0 +1,24 @@
+hallo
+
+some stuff from the last week
+
+- added 100 spells. there are 132 now which is probably a little excessive
+  - `/spells` to look through them
+  - one of them just puts you on top of a 6 block tall pillar and then the pillar disappears after 30 seconds
+- expanded skills a bit more. there are 20 now, all go up to lvl 1000
+  - `/skills gifts` to pick up any crystals you've earned from leveling up
+- added friends (in minecraft)
+  - `/friend add <player>`
+  - you can share homes w/ ppl so they can get to your house even if you're offline
+  - friends can build on your creative plot by default. `/creative friends off` if you don't want that
+  - you might want to look at `/lock settings` too. friends can open new chests by default if they have access to the land
+  - should also put you on the same team in search and destroy if there's room
+- added a bunch of npcs and 4 quests at spawn. some of the npcs go to the tavern at night
+- made frontier a lil bigger. 16k blocks across now, was 14k
+  - if you build just outside of your camp/town it should claim the land for you
+  - `/claim show` to see what's claimed
+
+if you have a camp you might want to check `/camp`. camps start out w/ 7 days of inactivity protection now and work their way up to 90 as you play. this got reset for existing camps too so if nobody's been on in a while your land might be unclaimed. your stuff should still be there
+
+there's a longer list w/ pictures on the forum
+https://ts-mc.net/threads/whats-new-on-the-storm-100-new-spells-20-skills-and-a-busier-spawn-dec-5-11.136/
