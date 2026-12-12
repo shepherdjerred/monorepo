@@ -132,7 +132,7 @@ const RULES: readonly {
     allowlist: NO_DEBT,
   },
   {
-    name: "every pod an Egress policy selects can reach cluster DNS on 53 UDP and TCP",
+    name: "every selected workload can reach cluster DNS on 53 UDP and TCP and the empty recovery namespace is offline",
     violations: egressPodsWithoutDns,
     allowlist: NO_DEBT,
   },

@@ -90,6 +90,7 @@ metadata:
   name: sonarr-pvc
   namespace: media
   labels:
+    backup.sjer.red/media-recovery: legacy
     velero.io/backup: enabled
     velero.io/exclude-from-backup: "false"
 spec:

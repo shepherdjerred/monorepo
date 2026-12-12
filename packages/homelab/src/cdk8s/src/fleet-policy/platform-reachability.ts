@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MEDIA_RESTORE_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/backup-policy/pvc-backup-policy.ts";
 import {
   selectorMatches,
   type Fleet,
@@ -118,6 +119,8 @@ function selectsSomeWorkload(fleet: Fleet, policy: FleetNetworkPolicy) {
  * policy that selects no synthesized workload is therefore checked against
  * its own selector, as `<namespace>/policy:<policy>:53/<protocol>`: a policy
  * that selects the same pods by other labels is not counted for them.
+ * The empty recovery namespace must instead prohibit even DNS. Any workload
+ * there, or policy permitting network access, is a fleet violation.
  */
 export function egressPodsWithoutDns(fleet: Fleet): string[] {
   const workloads = fleet.workloads
@@ -134,13 +137,48 @@ export function egressPodsWithoutDns(fleet: Fleet): string[] {
         !selectsSomeWorkload(fleet, policy),
     )
     .flatMap((policy) =>
-      dnsProtocolsClosed(
-        fleet,
-        podsLabelled(policy.namespace, policy.podSelector.matchLabels ?? {}),
-      ).map(
-        (protocol) =>
-          `${policy.namespace}/policy:${policy.name}:${String(DNS_PORT)}/${protocol}`,
-      ),
+      policy.namespace === MEDIA_RESTORE_NAMESPACE
+        ? []
+        : dnsProtocolsClosed(
+            fleet,
+            podsLabelled(
+              policy.namespace,
+              policy.podSelector.matchLabels ?? {},
+            ),
+          ).map(
+            (protocol) =>
+              `${policy.namespace}/policy:${policy.name}:${String(DNS_PORT)}/${protocol}`,
+          ),
     );
-  return [...new Set([...workloads, ...unseen])];
+  return [
+    ...new Set([...workloads, ...unseen, ...restoreNetworkViolations(fleet)]),
+  ];
+}
+
+function restoreNetworkViolations(fleet: Fleet): string[] {
+  const namespace = MEDIA_RESTORE_NAMESPACE;
+  const policies = fleet.networkPolicies.filter(
+    (p) => p.namespace === namespace,
+  );
+  const empty =
+    !fleet.workloads.some((pod) => pod.namespace === namespace) &&
+    !fleet.services.some((service) => service.namespace === namespace) &&
+    !fleet.applicationNamespaces.has(namespace);
+  const declared = fleet.objects.some(
+    (o) => o.kind === "Namespace" && o.metadata.name === namespace,
+  );
+  if (empty && !declared && policies.length === 0) return [];
+  const [policy] = policies;
+  if (
+    empty &&
+    policies.length === 1 &&
+    policy !== undefined &&
+    Object.keys(policy.podSelector).length === 0 &&
+    policy.policyTypes.includes("Ingress") &&
+    policy.policyTypes.includes("Egress") &&
+    policy.ingress.length === 0 &&
+    policy.egress.length === 0
+  )
+    return [];
+  return [`${namespace}:must-remain-empty-and-offline`];
 }

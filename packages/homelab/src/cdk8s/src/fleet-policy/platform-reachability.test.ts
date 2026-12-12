@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { MEDIA_RESTORE_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/backup-policy/pvc-backup-policy.ts";
 import type {
   FleetNetworkPolicy,
   FleetPolicyRule,
@@ -159,7 +160,56 @@ function dnsViolations(...rules: FleetPolicyRule[]) {
   );
 }
 
+function checkPolicies(networkPolicies: FleetNetworkPolicy[]) {
+  return egressPodsWithoutDns(fleetOf({ networkPolicies }));
+}
+
 describe("egressPodsWithoutDns", () => {
+  test("only an empty recovery namespace can prohibit all traffic, including DNS", () => {
+    const ns = MEDIA_RESTORE_NAMESPACE;
+    const offline: FleetNetworkPolicy = {
+      ...policy(ns, undefined, { egress: [] }),
+      policyTypes: ["Ingress", "Egress"],
+    };
+    const violation = `${ns}:must-remain-empty-and-offline`;
+    expect(checkPolicies([offline])).toEqual([]);
+    expect(checkPolicies([{ ...offline, namespace: "ordinary" }])).toHaveLength(
+      2,
+    );
+    expect(
+      checkPolicies([
+        { ...offline, egress: [{ peers: [DNS_PEER], ports: undefined }] },
+      ]),
+    ).toContain(violation);
+    expect(
+      checkPolicies([
+        { ...offline, ingress: [{ peers: undefined, ports: undefined }] },
+      ]),
+    ).toContain(violation);
+    expect(
+      checkPolicies([
+        { ...offline, podSelector: { matchLabels: { app: "subset" } } },
+      ]),
+    ).toContain(violation);
+    expect(checkPolicies([offline, offline])).toContain(violation);
+    expect(
+      egressPodsWithoutDns(
+        fleetOf({
+          workloads: [workload(ns, "server", 80)],
+          networkPolicies: [offline],
+        }),
+      ),
+    ).toContain(violation);
+    expect(
+      egressPodsWithoutDns(
+        fleetOf({
+          objects: [
+            { kind: "Namespace", apiVersion: "v1", metadata: { name: ns } },
+          ],
+        }),
+      ),
+    ).toContain(violation);
+  });
   test("a pod no Egress policy selects is open", () => {
     expect(
       egressPodsWithoutDns(
