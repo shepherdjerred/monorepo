@@ -79,9 +79,21 @@ publishes immutable candidates and preserves original qualified artifacts for
 unchanged recipes. Preservation depends on reproducible application images.
 Each [install stage](https://github.com/shepherdjerred/monorepo/blob/main/packages/streambot/Dockerfile)
 copies only its workspace closure's manifests, as projected by
-[`workspace-manifests.ts`](https://github.com/shepherdjerred/monorepo/blob/53d083600b88a245fd1230fb8e5d49063ae20735/ci/scripts/images/workspace-manifests.ts).
-An edit to an unrelated package therefore leaves the install and every later
-layer cached. A cache miss must still rebuild the same bytes. Bun's isolated
+[`workspace-manifests.ts`](https://github.com/shepherdjerred/monorepo/blob/53d083600b88a245fd1230fb8e5d49063ae20735/ci/scripts/images/workspace-manifests.ts),
+together with a root `package.json`, `bun.lock` and patch set projected onto
+that closure by `ci/scripts/images/install-projection/install-projection.ts`. An edit to an
+unrelated package, or a dependency change only other workspaces install,
+therefore leaves the install and every later layer cached. The projection
+keeps only the packages those workspaces reach. The full lockfile also links
+an optional peer that only another workspace installs, and Bun would prune
+such an entry from a projected lockfile. The projection therefore adds a
+generated anchor workspace that pins each of those packages at its
+full-lockfile version; it is derived from `bun.lock` on every build, so a
+lockfile bump needs no hand-kept list. The extended tier's
+`ci/scripts/images/install-projection/check-install-projection.ts drift`
+installs every image both ways and fails on any difference in installed
+packages or links. A cache miss must
+still rebuild the same bytes. Bun's isolated
 linker can skip bin links between dependency-cycle members on a cold install,
 so
 [`complete-bin-links.ts`](https://github.com/shepherdjerred/monorepo/blob/53d083600b88a245fd1230fb8e5d49063ae20735/ci/scripts/images/complete-bin-links.ts)

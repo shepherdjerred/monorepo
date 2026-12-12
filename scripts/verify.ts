@@ -33,6 +33,7 @@ export const VERIFY_TASKS = [
   "quality-ratchet",
   "compliance-check",
   "lockfile-check",
+  "check-image-install-projection",
   "merge-conflicts",
   "env-var-names",
   "line-endings-scout",

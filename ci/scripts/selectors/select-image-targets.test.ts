@@ -405,6 +405,7 @@ describe("inputs outside workspace closures", () => {
   test("selects applications and infra for root workspace inputs shared with storm-livemap", async () => {
     for (const path of [
       "ci/scripts/images/workspace-manifests.ts",
+      "ci/scripts/images/install-projection/install-projection.ts",
       ".dockerignore",
       "bunfig.toml",
       "tsconfig.base.json",
