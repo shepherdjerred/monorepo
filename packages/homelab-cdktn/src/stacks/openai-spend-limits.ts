@@ -1,0 +1,38 @@
+import type { Construct } from "constructs";
+import { TerraformIterator, TerraformVariable, Token, ref } from "cdktn";
+import { ProjectApiKeySpendLimit } from "#generated/providers/openai/project-api-key-spend-limit/index.ts";
+
+/** Imports existing limits before adopting those projects into managed state. */
+export const openAiLegacySpendLimitImport = {
+  for_each:
+    '${{ for key, value in var.openai_project_spend_limits : key => value if contains(["misc-monthly", "birmel-monthly"], key) }}',
+  to: "openai_project_spend_limit.managed[each.key]",
+  id: "${var.openai_projects[each.value.project_key].project_id}",
+};
+
+/** Key caps share the project cap and live directly in the parent stack scope. */
+export function addOpenAiKeySpendLimits(scope: Construct): void {
+  const limits = new TerraformVariable(
+    scope,
+    "openai_project_api_key_spend_limits",
+    {
+      description:
+        "OpenAI API key hard spend limits, using the associated project limit",
+      type: "map(object({ project_spend_limit_key = string, api_key_id = string }))",
+      default: {},
+    },
+  );
+  const iterator = TerraformIterator.fromMap(Token.asAnyMap(limits.value));
+  const linked =
+    "var.openai_project_spend_limits[each.value.project_spend_limit_key]";
+  new ProjectApiKeySpendLimit(scope, "project_api_key_spend_limit_managed", {
+    forEach: iterator,
+    projectId: Token.asString(
+      ref(`openai_project.managed[${linked}.project_key].id`),
+    ),
+    apiKeyId: iterator.getString("api_key_id"),
+    thresholdAmount: Token.asNumber(ref(`${linked}.threshold_amount`)),
+    currency: Token.asString(ref(`${linked}.currency`)),
+    interval: Token.asString(ref(`${linked}.interval`)),
+  }).overrideLogicalId("managed");
+}

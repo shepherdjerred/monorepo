@@ -2,6 +2,7 @@ import { describe, expect, it, test } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import {
   deliverySelectionPatch,
@@ -201,7 +202,7 @@ describe("Delivery Application ownership", () => {
     try {
       const child = Bun.spawn(
         [
-          "bun",
+          process.execPath,
           "scripts/argocd/argocd.ts",
           "reconcile-release",
           expected,
@@ -210,11 +211,11 @@ describe("Delivery Application ownership", () => {
           "1",
         ],
         {
-          cwd: new URL("../..", import.meta.url).pathname,
+          cwd: fileURLToPath(new URL("../..", import.meta.url)),
           stdout: "pipe",
           stderr: "pipe",
           env: {
-            PATH: Bun.env["PATH"],
+            PATH: Bun.env["PATH"] ?? Bun.env["Path"],
             ARGOCD_SERVER_URL: server.url.origin,
             CHARTMUSEUM_ORIGIN: server.url.origin,
             ARGOCD_TOKEN: "test-only",

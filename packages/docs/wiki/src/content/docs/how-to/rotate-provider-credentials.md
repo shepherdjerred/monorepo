@@ -39,7 +39,20 @@ command output, or chat, and do not pipe a template into `op item edit` over
    plan. Review that plan and
    [approve it](/how-to/cut-a-homelab-release/#approve-or-reject-an-opentofu-plan)
    before it expires. Delivery then applies the exact approved plan.
-3. From a clean `main` checkout at the applied commit, preview and apply the
+3. List the project's API key metadata with an OpenAI Admin API key. Record the
+   replacement key's public ID, not its secret value. Add an
+   `openai_project_api_key_spend_limits` entry with that ID and the matching
+   `project_spend_limit_key`. Keep the previous key's limit entry.
+4. Merge and approve the next `tofu-openai` plan. Read back the replacement
+   key's spend limit and confirm it matches the project's hard cap before
+   handing the key to the workload. The project cap continues to apply while
+   the replacement key is being prepared.
+
+   Older Delivery configuration snapshots may omit the key-limit map and plan
+   to remove existing key caps. Do not approve such a plan; use a configuration
+   that preserves the active key limits.
+
+5. From a clean `main` checkout at the applied commit, preview and apply the
    unit's handoff from `openai_service_account_handoffs` to its target field,
    then confirm `verify` reports `matches`:
 
@@ -57,15 +70,16 @@ command output, or chat, and do not pipe a template into `op item edit` over
      bun packages/homelab/scripts/tofu/credential-handoff.ts openai verify "$(git rev-parse HEAD)"
    ```
 
-4. Wait for the 1Password Connect operator to refresh the Kubernetes Secret, then
+6. Wait for the 1Password Connect operator to refresh the Kubernetes Secret, then
    restart the workload.
-5. Confirm a live call succeeds and its project shows usage in the OpenAI
-   dashboard. Then remove the old entry and apply again to delete the old
-   service account.
+7. Confirm a live call succeeds and its project shows usage in the OpenAI
+   dashboard. Remove the old service account entry and apply to revoke it. Then
+   remove its key-limit entry and apply again. Read back the remaining active
+   keys and their limits; removing a limit from an active key clears that cap.
 
 The project's hard spend limit, spend alert, and model allowlist are in the same
-file. `openai_project_spend_limits` thresholds are in cents and
-`openai_project_spend_alerts` thresholds are in dollars; see the
+file. `openai_project_spend_limits` and `openai_project_spend_alerts`
+thresholds are in cents; see the
 [OpenTofu README](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/tofu/README.md#openai).
 
 Data sharing is set per project in the OpenAI dashboard, under the project's
