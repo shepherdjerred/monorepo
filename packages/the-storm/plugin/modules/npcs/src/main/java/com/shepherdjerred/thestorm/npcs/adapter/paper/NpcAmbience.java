@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.npcs.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.core.world.NpcGiftDrops;
 import com.shepherdjerred.thestorm.npcs.app.NpcActions;
 import com.shepherdjerred.thestorm.npcs.app.NpcCatalog;
 import com.shepherdjerred.thestorm.npcs.domain.ambient.AmbienceConfig;
@@ -117,16 +118,22 @@ final class NpcAmbience {
       origin = NpcWorld.feetOf(player).add(0, 1.0, 0);
     }
     var material = Objects.requireNonNull(giftMaterials.get(gift.npcId()), "gift material");
-    var dropped = origin.getWorld().dropItem(origin, new ItemStack(material, gift.amount()));
-    var direction = player.getEyeLocation().toVector().subtract(origin.toVector());
-    if (direction.lengthSquared() > 1.0e-4) {
-      direction.normalize().multiply(0.28).setY(0.22);
-    } else {
-      direction = new Vector(0, 0.2, 0);
-    }
-    dropped.setVelocity(direction);
-    dropped.setOwner(player.getUniqueId());
-    dropped.setPickupDelay(PICKUP_DELAY_TICKS);
+    var toPlayer = player.getEyeLocation().toVector().subtract(origin.toVector());
+    var toss =
+        toPlayer.lengthSquared() > 1.0e-4
+            ? toPlayer.normalize().multiply(0.28).setY(0.22)
+            : new Vector(0, 0.2, 0);
+    var _ =
+        origin
+            .getWorld()
+            .dropItem(
+                origin,
+                new ItemStack(material, gift.amount()),
+                item -> {
+                  NpcGiftDrops.reserve(item, player.getUniqueId());
+                  item.setPickupDelay(PICKUP_DELAY_TICKS);
+                  item.setVelocity(toss);
+                });
     origin.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, origin, 5, 0.3, 0.3, 0.3, 0.0);
     player.playSound(origin, Sound.ENTITY_VILLAGER_YES, 0.6f, 1.0f);
     player.sendMessage(HouseStyle.info(npc.name(), Component.text(gift.message())));

@@ -1,3 +1,4 @@
+import type { Bot } from "mineflayer";
 import { describe, expect } from "vitest";
 import { Vec3 } from "vec3";
 import { test } from "#e2e/fixtures.ts";
@@ -39,6 +40,14 @@ async function nextDay(rcon: RconClient): Promise<void> {
   await rcon.command("time add 24000");
   // The ledger observes world clocks every think interval (20 ticks).
   await Bun.sleep(1500);
+}
+
+function waitForWelcome(bot: Bot): Promise<void> {
+  const plaza = new Vec3(6.5, 73, 118.5);
+  return waitUntil(
+    "first-join teleport to the welcome plaza",
+    () => bot.entity.position.distanceTo(plaza) < 2,
+  );
 }
 
 async function expectRestored(
@@ -142,10 +151,7 @@ describe("NPC combat on Paper with all modules", () => {
     rcon,
     server,
   }) => {
-    await waitUntil(
-      "first-join teleport to the welcome plaza",
-      () => bot.entity.position.distanceTo(new Vec3(6.5, 73, 118.5)) < 2,
-    );
+    await waitForWelcome(bot);
     const identities = new Map<string, string>();
     for (const id of ["darren", "market-guard"]) {
       identities.set(id, await rcon.command(`data get entity ${npc(id)} UUID`));
@@ -201,62 +207,89 @@ describe("NPC combat on Paper with all modules", () => {
     expect(logs).not.toMatch(/Entity uuid already exists: .*EntityHumanNPC/u);
     expect(logs).not.toContain("Citizens NPC has no living body");
   });
+});
 
-  test("civilians flee and call guards for hostile mobs while peaceful animals stay safe", async ({
-    bot,
-    rcon,
-  }) => {
+test("civilians flee and call guards for hostile mobs while peaceful animals stay safe", async ({
+  bot,
+  rcon,
+}) => {
+  await waitForWelcome(bot);
+  const civilian = npc("marcus");
+  const home = "-35.5 58 170.5";
+  const bounds = "-44 57 165 -26 60 185";
+  const backup = "-44 38 165 -26 41 185";
+  const hostile = "@e[tag=npc-hostile,limit=1]";
+  expect(await rcon.command(`clone ${bounds} -44 38 165`)).toContain(
+    "Successfully cloned",
+  );
+  try {
     await rcon.command("difficulty normal");
     await rcon.command("time set midnight");
-    await rcon.command("fill 195 63 -5 205 63 10 minecraft:stone");
-    // Move the guard far from its original home: this reproduces the old home-radius bug.
+    await rcon.command("fill -44 57 165 -26 57 185 minecraft:stone");
+    await rcon.command("fill -44 58 165 -26 60 185 minecraft:air");
+    // Leave a walkable route to Marcus's home in the otherwise empty fixture terrain.
     await rcon.command(`gamemode spectator ${bot.username}`);
-    await rcon.command(`minecraft:tp ${bot.username} 200.5 64 3.5`);
+    await rcon.command(`minecraft:tp ${bot.username} -31.5 58 173.5`);
     await waitUntil(
       "hostile mob chunk loaded",
-      () => bot.entity.position.distanceTo(new Vec3(200.5, 64, 3.5)) < 0.3,
+      () => bot.entity.position.distanceTo(new Vec3(-31.5, 58, 173.5)) < 0.3,
     );
-    await rcon.command(`minecraft:tp ${npc("guard-captain")} 200.5 64 6.5`);
-    await rcon.command(`minecraft:tp ${npc("stan")} 200.5 64 0.5`);
+    await rcon.command(`minecraft:tp ${civilian} ${home}`);
     await rcon.command(
-      'summon minecraft:cow 201.5 64 6.5 {Tags:["npc-peaceful"],NoAI:1b,PersistenceRequired:1b}',
+      'summon minecraft:cow -32.5 58 170.5 {Tags:["npc-peaceful"],NoAI:1b,PersistenceRequired:1b}',
     );
     await Bun.sleep(1500);
     expect(await health(rcon, "@e[tag=npc-peaceful,limit=1]")).toBe(10);
+    await rcon.command(`minecraft:tp ${npc("guard-captain")} -31.5 58 167.5`);
+    // Spawn protection refuses hostile spawns at Marcus's home. Bring in a mob from outside it.
+    await rcon.command("forceload add -35 304");
+    await eventually("the wilderness spawn chunk loads", async () => {
+      const loaded = await rcon.command("execute if loaded -35 120 304");
+      return loaded.includes("Test passed");
+    });
     await rcon.command(
-      'summon minecraft:zombie 200.5 64 2.5 {Tags:["npc-hostile"],NoAI:1b,PersistenceRequired:1b}',
+      'summon minecraft:zombie -35.5 120 304.5 {Tags:["npc-hostile"],NoAI:1b,NoGravity:1b,PersistenceRequired:1b}',
     );
-    const original = await rcon.command(`data get entity ${npc("stan")} Pos`);
-    await eventually(
-      "Stan flees",
-      async () =>
-        (await rcon.command(`data get entity ${npc("stan")} Pos`)) !== original,
-    );
+    const hostileHealth = await health(rcon, hostile);
+    expect(
+      await rcon.command(`minecraft:tp ${hostile} -35.5 58 169.5`),
+    ).toContain("Teleported");
+    await eventually("Marcus flees", async () => {
+      const leftStall = await rcon.command(
+        `execute as ${civilian} positioned ${home} if entity @s[distance=2..]`,
+      );
+      return leftStall.includes("Test passed");
+    });
     await eventually("Watch fights the zombie", async () => {
       const exists = await rcon.command(
         "execute if entity @e[tag=npc-hostile]",
       );
       return (
         !exists.includes("Test passed") ||
-        (await health(rcon, "@e[tag=npc-hostile,limit=1]")) < 20
+        (await health(rcon, hostile)) < hostileHealth
       );
     });
     expect(await health(rcon, "@e[tag=npc-peaceful,limit=1]")).toBe(10);
-    await rcon.command(`minecraft:tp ${bot.username} 260.5 90 3.5`);
+    await rcon.command(`minecraft:tp ${bot.username} 25.5 90 173.5`);
     await rcon.command("kill @e[tag=npc-hostile]");
-    await rcon.command("kill @e[tag=npc-peaceful]");
     await eventually(
-      "Stan returns to his stall after the last player leaves",
+      "Marcus walks home after the last player leaves",
       async () => {
-        const atMarket = await rcon.command(
-          `execute as ${npc("stan")} positioned -12.5 63 -3.5 if entity @s[distance=..1]`,
+        const atHome = await rcon.command(
+          `execute as ${civilian} positioned ${home} if entity @s[distance=..1]`,
         );
-        return atMarket.includes("Test passed");
+        return atHome.includes("Test passed");
       },
     );
+  } finally {
+    await rcon.command("kill @e[tag=npc-hostile]");
+    await rcon.command("kill @e[tag=npc-peaceful]");
+    await rcon.command("forceload remove -35 304");
+    await rcon.command(`clone ${backup} -44 57 165`);
+    await rcon.command(`fill ${backup} minecraft:air`);
     await rcon.command(`gamemode survival ${bot.username}`);
     await rcon.command("difficulty peaceful");
-  });
+  }
 });
 
 describe("NPC spell targeting on Paper", () => {

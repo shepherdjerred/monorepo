@@ -94,7 +94,7 @@ public record NpcsConfig(
   /**
    * Citizens navigation limits.
    *
-   * @param followRange the longest path it will plan, in blocks; longer walks re-plan
+   * @param followRange the base pathfinding range, in blocks. Authored trips can search farther.
    */
   public record Navigator(double followRange) {
 

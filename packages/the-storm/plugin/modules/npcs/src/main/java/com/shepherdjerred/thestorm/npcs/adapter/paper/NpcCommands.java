@@ -108,16 +108,7 @@ final class NpcCommands {
     sender.sendMessage(info(npcs.size() + " NPCs:"));
     for (var npc : npcs) {
       var home = npc.home().position();
-      var state =
-          !wiring.world().ready()
-              ? "loading"
-              : wiring.world().combat().awaitingDawn(npc.id())
-                  ? "dead; returns at dawn"
-                  : wiring
-                      .world()
-                      .entity(npc.id())
-                      .map(entity -> entity.isValid() ? "here" : "unloaded")
-                      .orElse("missing");
+      var state = state(npc.id());
       sender.sendMessage(
           Component.text(
               String.format(
@@ -136,6 +127,20 @@ final class NpcCommands {
     return Command.SINGLE_SUCCESS;
   }
 
+  private String state(String id) {
+    var world = wiring.world();
+    if (!world.ready()) return "loading";
+    if (world.combat().awaitingDawn(id)) return "dead; returns at dawn";
+    return world
+        .pendingPlacement(id)
+        .map(problem -> "awaiting safe home placement: " + problem)
+        .orElseGet(() ->
+            world
+                .entity(id)
+                .map(entity -> entity.isValid() ? "here" : "unloaded")
+                .orElse("missing"));
+  }
+
   private int tp(CommandSender sender, String id) {
     if (!(sender instanceof Player player)) {
       sender.sendMessage(error("Only players can teleport."));
@@ -146,8 +151,12 @@ final class NpcCommands {
       sender.sendMessage(error("There is no NPC " + id + "."));
       return Command.SINGLE_SUCCESS;
     }
-    var destination =
-        wiring.world().location(id).orElseGet(() -> wiring.world().homeLocation(npc.get()));
+    var live = wiring.world().location(id);
+    if (live.isEmpty() && wiring.world().pendingPlacement(id).isPresent()) {
+      sender.sendMessage(error(npc.get().name() + " is awaiting safe home placement."));
+      return Command.SINGLE_SUCCESS;
+    }
+    var destination = live.orElseGet(() -> wiring.world().homeLocation(npc.get()));
     var _ = player.teleportAsync(destination, PlayerTeleportEvent.TeleportCause.COMMAND);
     sender.sendMessage(info("Teleporting to " + npc.get().name() + "."));
     return Command.SINGLE_SUCCESS;
@@ -181,18 +190,28 @@ final class NpcCommands {
 
   private void applyReload(CommandSender sender, Result<Content, List<ContentProblem>> result) {
     switch (result) {
-      case Result.Ok<Content, List<ContentProblem>>(var content) -> {
-        wiring.catalog().replace(content);
-        var report = wiring.world().reconcile();
+      case Result.Ok<Content, List<ContentProblem>>(var content) -> reloadTerrain(sender, content);
+      case Result.Err<Content, List<ContentProblem>>(var problems) -> {
+        sender.sendMessage(
+            error("Content has " + problems.size() + " problems; kept the old NPCs:"));
+        problems.forEach(
+            problem -> sender.sendMessage(Component.text(" " + problem, NamedTextColor.RED)));
+      }
+    }
+  }
+
+  private void reloadTerrain(CommandSender sender, Content content) {
+    switch (wiring.world().reload(content)) {
+      case Result.Ok<NpcWorld.Report, List<String>>(var report) -> {
         sender.sendMessage(success("Reloaded " + content.npcs().size() + " NPCs: " + report + "."));
         var missing = wiring.actions().missing(content.dialogues().values());
         if (!missing.isEmpty()) {
           sender.sendMessage(error("Dialogue actions nobody registered: " + missing));
         }
       }
-      case Result.Err<Content, List<ContentProblem>>(var problems) -> {
+      case Result.Err<NpcWorld.Report, List<String>>(var problems) -> {
         sender.sendMessage(
-            error("Content has " + problems.size() + " problems; kept the old NPCs:"));
+            error("NPC terrain has " + problems.size() + " problems; kept the old NPCs:"));
         problems.forEach(
             problem -> sender.sendMessage(Component.text(" " + problem, NamedTextColor.RED)));
       }

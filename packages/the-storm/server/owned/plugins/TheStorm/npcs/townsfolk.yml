@@ -7,14 +7,14 @@ places:
   corvin-pier-mid:
     world: minecraft:overworld
     x: -46.5
-    y: 64
+    y: 63.5
     z: -65.5
     yaw: -90.0
     pitch: 0.0
   corvin-pier-east:
     world: minecraft:overworld
     x: -36.5
-    y: 64
+    y: 63.5
     z: -65.5
     yaw: 90.0
     pitch: 0.0
@@ -27,8 +27,8 @@ places:
     pitch: 0.0
   pip-watch:
     world: minecraft:overworld
-    x: 36.5
-    y: 67
+    x: 38.5
+    y: 68
     z: 4.5
     yaw: -90.0
     pitch: 0.0
@@ -56,7 +56,7 @@ places:
   pip-shop-plaza:
     world: minecraft:overworld
     x: 85.5
-    y: 65
+    y: 66
     z: -48.5
     yaw: 0.0
     pitch: 0.0
@@ -530,7 +530,7 @@ npcs:
     home:
       world: minecraft:overworld
       x: -55.5
-      y: 64
+      y: 63.5
       z: -73.5
       yaw: -45.0
       pitch: 0.0
@@ -632,7 +632,7 @@ npcs:
     home:
       world: minecraft:overworld
       x: 54.5
-      y: 66
+      y: 65.9375
       z: 38.5
       yaw: 180.0
       pitch: 0.0
@@ -699,7 +699,7 @@ npcs:
     skin: vanilla:slim/sunny
     home:
       world: minecraft:overworld
-      x: 48.5
+      x: 47.5
       y: 62.5
       z: -36.5
       yaw: -90.0
