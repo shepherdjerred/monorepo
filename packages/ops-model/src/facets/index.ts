@@ -38,7 +38,9 @@ export const FACET_KEYS = [
   "observability",
   "temporal",
 ] as const;
-export const FacetKeySchema = z.enum(FACET_KEYS);
+export const FacetKeySchema = z
+  .enum([...FACET_KEYS, "analytics"])
+  .transform((key) => (key === "analytics" ? ("posthog" as const) : key));
 export type FacetKey = z.infer<typeof FacetKeySchema>;
 
 const StringCountMapSchema = z.record(z.string(), z.number());
@@ -436,10 +438,11 @@ export type FacetByKey = {
   [K in FacetKey]: z.infer<FacetSchemaMap[K]>;
 };
 
-export const OpsFacetsSchema = z.object({
+const OpsFacetsObjectSchema = z.object({
   renovate: RenovateFacetSchema.optional(),
   github: GitHubFacetSchema.optional(),
   posthog: PostHogFacetSchema.optional(),
+  analytics: PostHogFacetSchema.optional(),
   bugsink: BugsinkFacetSchema.optional(),
   flags: FlagsFacetSchema.optional(),
   tracker: TrackerFacetSchema.optional(),
@@ -451,6 +454,18 @@ export const OpsFacetsSchema = z.object({
   observability: ObservabilityFacetSchema.optional(),
   temporal: TemporalFacetSchema.optional(),
 });
+type NormalizedOpsFacets = Omit<
+  z.output<typeof OpsFacetsObjectSchema>,
+  "analytics"
+>;
+// Keep the deployed Hub's response format stable while accepting either writer.
+// If both are present, preserve the existing posthog value.
+export const OpsFacetsSchema = OpsFacetsObjectSchema.transform(
+  ({ analytics, posthog, ...rest }): NormalizedOpsFacets => {
+    const facet = posthog ?? analytics;
+    return facet === undefined ? rest : { ...rest, posthog: facet };
+  },
+);
 export type OpsFacets = z.infer<typeof OpsFacetsSchema>;
 export type OpsFacetsInput = z.input<typeof OpsFacetsSchema>;
 
