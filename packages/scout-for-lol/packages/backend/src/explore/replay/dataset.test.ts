@@ -246,7 +246,7 @@ describe("replayEnvironmentIssues", () => {
 
   test("accepts a prod dataset started at dev, which the harness then flips", () => {
     // The caller must not set ENVIRONMENT=prod: configuration would demand a
-    // complete PostHog setup the replay never uses. `useStageFlagSemantics`
+    // complete analytics setup the replay never uses. `useStageFlagSemantics`
     // memoizes configuration under dev and flips the variable afterwards, so
     // only flag resolution sees prod.
     const prodPin = StageDatasetPinSchema.parse({

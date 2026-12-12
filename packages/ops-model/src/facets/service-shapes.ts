@@ -52,7 +52,7 @@ export const gitHubFacetShape = {
   }),
 };
 
-export const postHogFacetShape = {
+export const analyticsFacetShape = {
   totalPageviews24h: z.number(),
   totalDau24h: z.number(),
   totalWau7d: z.number(),

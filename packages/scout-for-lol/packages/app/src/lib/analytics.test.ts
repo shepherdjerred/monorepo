@@ -53,10 +53,11 @@ const TEST_CONFIG: AnalyticsConfig = {
 /** Identity calls from the most recent `installClient`/`installDisabledClient`. */
 let identityCalls: IdentityCall[] = [];
 
-// Mirrors the identity PostHog persists across page loads. The module under
-// test keeps no identity state of its own, so this stand-in is the whole
-// picture — and it is what lets a test reproduce a full-page navigation, where
-// PostHog remembers a person the freshly-loaded module never saw.
+// Mirrors the identity the analytics client persists across page loads. The
+// module under test keeps no identity state of its own, so this stand-in is
+// the whole picture — and it is what lets a test reproduce a full-page
+// navigation, where the client remembers a person the freshly-loaded module
+// never saw.
 let identified = false;
 let distinctId = "anonymous-0";
 
@@ -80,7 +81,7 @@ function install(config: AnalyticsConfig | undefined): CapturedEvent[] {
       },
       reset() {
         identified = false;
-        // PostHog mints a fresh anonymous id on reset; the new person must not
+        // The client mints a fresh anonymous id on reset; the new person must not
         // inherit the old one.
         distinctId = "anonymous-after-reset";
         identityCalls.push({ kind: "reset" });
@@ -225,7 +226,7 @@ describe("normalizePath", () => {
     );
   });
 
-  test("never lets a share token reach PostHog", () => {
+  test("never lets a share token reach analytics", () => {
     // The token is the share credential; only the template may leave the app.
     expect(normalizePath("/explore/s/8fb2f83f6a4e4f0f9d9c1c2d3e4f5a6b")).toBe(
       "/explore/s/:shareToken",
@@ -272,7 +273,7 @@ describe("privacy settings", () => {
 const ANALYTICS_USER_ID = "7316395a-b815-49d8-9794-9b56b3ce81c0";
 
 /**
- * Reproduce a full-page navigation: PostHog still holds `id` from before, while
+ * Reproduce a full-page navigation: analytics still holds `id` from before, while
  * the module has no memory of it. Every identity bug in this file has lived in
  * that gap, so the tests have to be able to open it.
  */
@@ -333,7 +334,7 @@ describe("identity", () => {
 
   // The sign-out menu is only one way a session ends. An expired or revoked
   // cookie runs no handler, and after the reload module state is fresh while
-  // PostHog still holds the previous person.
+  // analytics still holds the previous person.
   test("resets an identity persisted from an earlier page load", () => {
     installClient();
     persistIdentity(ANALYTICS_USER_ID);
@@ -343,7 +344,7 @@ describe("identity", () => {
 
   // Switching accounts needs no logout: /login stays reachable while an old
   // session is valid, and the OAuth callback overwrites the cookie. After that
-  // full-page return the module is fresh but PostHog still holds account A, so
+  // full-page return the module is fresh but analytics still holds account A, so
   // identifying B straight over the top would alias the two into one person.
   test("resets before identifying a different person", () => {
     installClient();
@@ -355,17 +356,17 @@ describe("identity", () => {
     ]);
   });
 
-  // The mirror case: after a plain reload the module has no memory, but PostHog
+  // The mirror case: after a plain reload the module has no memory, but analytics
   // already holds this exact person, so re-identifying would be a redundant
   // `$identify` on every cold load.
-  test("does not re-identify the person PostHog already holds", () => {
+  test("does not re-identify the person analytics already holds", () => {
     installClient();
     persistIdentity(ANALYTICS_USER_ID);
     identifyUser(ANALYTICS_USER_ID);
     expect(identityCalls).toEqual([]);
   });
 
-  test("stays inert when PostHog never initialized", () => {
+  test("stays inert when analytics never initialized", () => {
     setAnalyticsForTesting(undefined, undefined);
     identityCalls = [];
     identifyUser(ANALYTICS_USER_ID);
@@ -426,7 +427,7 @@ describe("capture gate", () => {
     expect(identityCalls).toEqual([{ kind: "opt_in" }]);
   });
 
-  // `posthog.reset()` clears consent along with the person, and this app's
+  // `reset()` clears consent along with the person, and this app's
   // configured default is opted OUT. Without the re-opt-in, the first sign-out
   // or account switch after the gate opened would stop capture permanently and
   // silently for that browser — a far worse failure than the one the gate fixes.
@@ -518,7 +519,7 @@ describe("route analytics context", () => {
 });
 
 describe("track", () => {
-  test("emits PostHog events with bounded properties and site identity", () => {
+  test("emits analytics events with bounded properties and site identity", () => {
     const calls = installClient();
     track("ai_edit_applied");
     track("report_preset_used", { category: "Champions" });
@@ -662,7 +663,7 @@ describe("track", () => {
     ]);
   });
 
-  test("no-ops when PostHog configuration is absent", () => {
+  test("no-ops when analytics configuration is absent", () => {
     const calls = installDisabledClient();
     track("login_click");
     expect(calls).toEqual([]);

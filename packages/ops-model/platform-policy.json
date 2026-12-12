@@ -20,7 +20,6 @@
     "github": { "mode": "automatic", "prerequisites": [] },
     "google": { "mode": "operator-only", "prerequisites": [] },
     "openai": { "mode": "reviewed-plan", "prerequisites": [] },
-    "posthog": { "mode": "automatic", "prerequisites": [] },
     "seaweedfs": { "mode": "automatic", "prerequisites": [] },
     "tailscale": { "mode": "automatic", "prerequisites": ["tofu:seaweedfs"] }
   }

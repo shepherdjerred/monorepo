@@ -5,7 +5,7 @@ import { useTRPC } from "#src/lib/query/trpc.ts";
 import { SESSION_QUERY_OPTIONS } from "#src/lib/query/session-query.ts";
 
 /**
- * Keep PostHog's identity in step with the web session, on every route.
+ * Keep the analytics client's identity in step with the web session, on every route.
  *
  * This belongs at the router root, not in `RequireSession`. `/login` is mounted
  * as a sibling of that guard, so the guard only ever renders for people who
@@ -38,6 +38,6 @@ export function useAnalyticsIdentity(): {
   }, [analyticsUserId, isSuccess]);
 
   // The caller gates the first capture on this: until the session has answered,
-  // any event would be attributed to whoever PostHog still has persisted.
+  // any event would be attributed to whoever the client still has persisted.
   return { sessionResolved: isSuccess, username: data?.user?.username };
 }

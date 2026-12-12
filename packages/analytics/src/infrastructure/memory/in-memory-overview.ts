@@ -1,4 +1,4 @@
-import type { PostHogFacet } from "@shepherdjerred/ops-model/facets.ts";
+import type { AnalyticsFacet } from "@shepherdjerred/ops-model/facets.ts";
 import type {
   DashboardTableCell,
   OpsFacetInput,
@@ -310,7 +310,7 @@ export function inMemoryOpsFacet(
   store: InMemoryStore,
   input?: OpsFacetInput,
   now = new Date(),
-): PostHogFacet {
+): AnalyticsFacet {
   const days7 = utcDayStrings(7, now);
   const start7d = new Date(
     `${days7[0] ?? now.toISOString().slice(0, 10)}T00:00:00.000Z`,
@@ -327,7 +327,7 @@ export function inMemoryOpsFacet(
     collectOpsFacetBreakdown(store, windowEvents, cutoff24h);
 
   const seen = new Set<string>();
-  const facetSites: PostHogFacet["sites"] = overview.sites.map((s) => {
+  const facetSites: AnalyticsFacet["sites"] = overview.sites.map((s) => {
     seen.add(s.siteKey);
     seen.add(s.hostname);
     return {

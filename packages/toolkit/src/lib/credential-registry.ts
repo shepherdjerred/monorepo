@@ -129,13 +129,6 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       ref: "op://v64ocnykdqju4ui6j6pua56xw4/w5y6wldczvojkh3yxe5zadkpvi/password",
     },
   },
-  POSTHOG_CLI_API_KEY: {
-    description: "PostHog CLI API key",
-    source: {
-      kind: "op",
-      ref: "op://v64ocnykdqju4ui6j6pua56xw4/yh3xvqemmr4ic2up5zluo2rkcq/m7vvkd6ymu6pqk32zm7kqfynve",
-    },
-  },
   CF_API_TOKEN: {
     description: "Cloudflare API token",
     source: {

@@ -78,7 +78,6 @@ const STACKS: readonly TofuStack[] = [
   "github",
   "google",
   "openai",
-  "posthog",
   "seaweedfs",
   "tailscale",
 ];
@@ -253,12 +252,6 @@ describe("OpenTofu credential contracts", () => {
     expect(validationInitArguments("openai")).not.toContain("-upgrade");
     expect(validationInitArguments("asuswrt")).not.toContain(
       "-lockfile=readonly",
-    );
-  });
-
-  test("provides the legacy PostHog validation passphrase", () => {
-    expect(STACK_MANIFEST.posthog.validationPassphraseVariable).toBe(
-      "state_passphrase",
     );
   });
 });
@@ -964,7 +957,6 @@ describe("service-account plan credentials (AI-892)", () => {
     "anthropic",
     "discord",
     "cloudflare-tokens",
-    "posthog",
     "dockerhub",
   ];
 

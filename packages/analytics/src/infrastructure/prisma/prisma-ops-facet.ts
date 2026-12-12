@@ -1,4 +1,4 @@
-import type { PostHogFacet } from "@shepherdjerred/ops-model/facets.ts";
+import type { AnalyticsFacet } from "@shepherdjerred/ops-model/facets.ts";
 import type { Pool } from "pg";
 import type { OpsFacetInput } from "#shared/contract.ts";
 import { OPS_FUNNEL_DEFINITIONS } from "#shared/dashboards.ts";
@@ -9,7 +9,7 @@ export async function prismaGetOpsFacet(
   pool: Pool,
   input?: OpsFacetInput,
   now = new Date(),
-): Promise<PostHogFacet> {
+): Promise<AnalyticsFacet> {
   const days7 = utcDayStrings(7, now);
   const start7d = new Date(
     `${days7[0] ?? now.toISOString().slice(0, 10)}T00:00:00.000Z`,
@@ -145,7 +145,7 @@ export async function prismaGetOpsFacet(
 
   const vitalsMap = new Map(vitalsRes.rows.map((v) => [v.host, v]));
   const seenKeys = new Set<string>();
-  const sites: PostHogFacet["sites"] = trafficRes.rows.map((row) => {
+  const sites: AnalyticsFacet["sites"] = trafficRes.rows.map((row) => {
     const siteKey = row.site_key === "unknown" ? null : row.site_key;
     if (siteKey !== null) seenKeys.add(siteKey);
     seenKeys.add(row.host);

@@ -2557,7 +2557,7 @@ What every match looks like, whatever the flags, follows the original:
   start while frozen, or the map's spectator point (previewing, dead, watching
   or after the end).
 
-Humans' kit picks, map votes and finished matches go to PostHog through core
+Humans' kit picks, map votes and finished matches go to analytics through core
 analytics as `rwf_kit_selected`, `rwf_map_vote` and `rwf_match_completed`;
 `RwfAnalytics` also carries the `rwf_killstreak_used` and `rwf_kit_purchased`
 hooks the killstreaks and kit shop call. Bots send nothing. Recordings get a
@@ -4524,11 +4524,11 @@ disconnect closure runs after gameplay quit handlers. Delivery uses asynchronous
 HTTP; network failure cannot block gameplay, and shutdown leaves unsent events
 durable for the next enabled boot.
 
-The PostHog stack no longer declares the private product-metrics dashboard, so
-a later apply destroys it with the rest of that stack's PostHog objects.
+The analytics stack no longer declares the private product-metrics dashboard, so
+a later apply destroys it with the rest of that stack's analytics objects.
 Interval events are the source for time sums; session-end totals only measure
 completed session length. All aggregates deduplicate stable event IDs and
-exclude beta captures. See the wiki's PostHog explanation for accounting
+exclude beta captures. See the wiki's analytics explanation for accounting
 semantics and live acceptance.
 
 ## Player and gameplay analytics (`stats`)

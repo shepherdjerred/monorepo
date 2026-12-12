@@ -42,7 +42,7 @@ export const SECTION_DEFINITIONS: readonly SectionDefinition[] = [
   },
   { id: "work", title: "Work", sources: ["tracker", "experiments"] },
   { id: "errors", title: "Errors", sources: ["bugsink"] },
-  { id: "product", title: "Sites & product", sources: ["probes", "posthog"] },
+  { id: "product", title: "Sites & product", sources: ["probes", "analytics"] },
   { id: "ai", title: "AI usage & spend", sources: ["ai"] },
   {
     id: "maintenance",

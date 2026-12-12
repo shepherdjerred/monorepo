@@ -150,7 +150,7 @@ describe("ops read routes", () => {
     const all = OpsFacetsResponseSchema.parse(await allResponse.json());
     expect(all.stale).toBe(false);
     expect(all.facets.github?.openPrs).toHaveLength(4);
-    expect(all.facets.posthog?.sites).toHaveLength(14);
+    expect(all.facets.analytics?.sites).toHaveLength(14);
 
     const singleResponse = await app.request("/api/v1/ops/facets/renovate");
     expect(singleResponse.status).toBe(200);

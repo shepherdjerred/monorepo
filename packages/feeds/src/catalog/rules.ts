@@ -94,14 +94,6 @@ export const GRAFANA_NOISE_RULES: AutoReadRule = [
   },
 ];
 
-export const POSTHOG_NOISE_RULES: AutoReadRule = [
-  {
-    field: "title",
-    pattern: String.raw`(?:customer success|lifecycle marketing|billboard campaign|for new paid plans|fixed the pricing|\bpricing\b|\bcase study\b)`,
-    flags: "i",
-  },
-];
-
 export const OTEL_NOISE_RULES: AutoReadRule = [
   {
     field: "title",

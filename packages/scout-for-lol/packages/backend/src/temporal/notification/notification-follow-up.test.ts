@@ -116,7 +116,7 @@ describe("the post-delivery follow-up", () => {
 
     // Analytics are not a reason to fail an answered send.
     stubs.afterPostmatchDelivered.mockRejectedValueOnce(
-      new Error("posthog was unreachable"),
+      new Error("analytics was unreachable"),
     );
     expect(await afterNotificationDelivered(ATTEMPT)).toEqual({
       outcome: "failed",
@@ -135,7 +135,7 @@ describe("the post-delivery follow-up", () => {
 
     // Analytics and a counter are not a reason to fail an answered send.
     stubs.afterHallRecordBreakDelivered.mockRejectedValueOnce(
-      new Error("posthog was unreachable"),
+      new Error("analytics was unreachable"),
     );
     expect(await afterNotificationDelivered(ATTEMPT)).toEqual({
       outcome: "failed",

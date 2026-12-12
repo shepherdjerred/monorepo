@@ -14,7 +14,7 @@ import {
   type Figure,
 } from "@shepherdjerred/console-ui";
 import { useSearchUpdate } from "@shepherdjerred/console-client";
-import type { PostHogFacet } from "@shepherdjerred/ops-model/facets.ts";
+import type { AnalyticsFacet } from "@shepherdjerred/ops-model/facets.ts";
 import type { OverviewOutput, OverviewSiteRow } from "#shared/contract.ts";
 import {
   UplotChart,
@@ -46,7 +46,7 @@ function median(values: readonly number[]): number | null {
 
 function combineSites(
   overviewSites: readonly OverviewSiteRow[],
-  facet: PostHogFacet | undefined,
+  facet: AnalyticsFacet | undefined,
 ): CombinedSiteRow[] {
   const facetByKey = new Map(
     (facet?.sites ?? [])
@@ -73,7 +73,7 @@ function combineSites(
 function buildOverviewFigures(
   days: number,
   overview: OverviewOutput,
-  facet: PostHogFacet | undefined,
+  facet: AnalyticsFacet | undefined,
   siteRows: readonly CombinedSiteRow[],
 ): Figure[] {
   const lcpValues = siteRows.flatMap((s) =>

@@ -41,7 +41,7 @@ const NPM = `react react-dom react-router hono zod vite vitest typescript eslint
   @trpc/client astro @astrojs/starlight discord.js openai @anthropic-ai/sdk
   @temporalio/client @temporalio/worker @temporalio/workflow @opentelemetry/api
   @opentelemetry/sdk-node @playwright/test lucide-react clsx tailwind-merge
-  sanitize-html uplot satori @resvg/resvg-js sharp posthog-js posthog-node turbo
+  sanitize-html uplot satori @resvg/resvg-js sharp analytics-js analytics-node turbo
   lefthook knip jiti shadcn cdk8s cdk8s-plus-33 constructs kysely pg ioredis
   bullmq commander chalk execa p-limit p-retry remeda ts-pattern type-fest undici
   ws yaml`.split(/\s+/u);

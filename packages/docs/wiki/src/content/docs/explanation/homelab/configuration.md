@@ -166,24 +166,14 @@ automation from clobbering an intervening edit.
 
 ## Analytics has a different ownership boundary
 
-PostHog records behaviour. It is not the switch that decides whether behaviour
-exists. Product rollout therefore remains in Flags. The PostHog OpenTofu stack
-stays registered so a later apply can destroy the objects still recorded in
-its state. The synthesized stack keeps the provider and the encrypted-state
-block only. The key provider name stays `posthog` because existing state names
-it. The `j.sjer.red` Cloudflare CNAME is no longer declared; removing it is
-what that apply destroys. Browser capture uses `t.sjer.red`.
+The first-party analytics service records behaviour. It is not the switch that
+decides whether behaviour exists. Product rollout therefore remains in Flags.
+Browser capture uses `t.sjer.red`. See
+[First-party analytics](/explanation/homelab/analytics/).
 
-Analytics state is unusually sensitive because it contains the complete shape
-of the control plane. Its SeaweedFS state and plans use enforced,
-[PBKDF2-derived AES-GCM encryption](https://opentofu.org/docs/v1.12/language/state/encryption/).
-The dedicated passphrase is deliberately not recoverable from the backend. That
-trade rejects convenient emergency access in favour of keeping state useful
-only to the intended operator.
-
-Finally, configuration success is not ingestion success. A clean plan shows
-that the control plane agrees with Git. It does not show that a browser event
-arrived. First-party capture on `t.sjer.red` is the acceptance boundary.
+Configuration success is not ingestion success. A clean plan shows that the
+control plane agrees with Git. It does not show that a browser event arrived.
+First-party capture on `t.sjer.red` is the acceptance boundary.
 
 ## Where a flag does nothing
 

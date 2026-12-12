@@ -6,7 +6,7 @@ The Scout for LoL backend service. One Bun image that runs:
 - Temporal Workflows and Schedules for recurring ingestion and maintenance, with raw match JSON archived to S3
 - The tRPC/HTTP server that the web app SPA (`@scout-for-lol/app`) calls
 - The DuckDB "report lake" (Parquet, derived from S3) that executes ScoutQL report queries
-- Server-side product analytics (PostHog) and metrics (Prometheus) / error tracking (Bugsink)
+- Server-side product analytics (analytics) and metrics (Prometheus) / error tracking (Bugsink)
 
 One image, but not necessarily one process: see [Runtime roles](#runtime-roles).
 

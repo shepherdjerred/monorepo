@@ -244,8 +244,8 @@ export function createTemporalWorkerNetworkPolicies(
 
   // Kubernetes API, Prometheus, and the alert/ops dashboard for the audit
   // collectors; Alertmanager, Tracker and Loki for the ops-snapshot collector;
-  // the Talos API for both, which run talosctl. PostHog, GitHub, Woodpecker,
-  // and Bugsink ride the shared 443 rule.
+  // the Talos API for both, which run talosctl. GitHub, Woodpecker, and
+  // Bugsink ride the shared 443 rule.
   new KubeNetworkPolicy(chart, "temporal-infra-api-netpol", {
     metadata: { name: "temporal-infra-api-netpol" },
     spec: {

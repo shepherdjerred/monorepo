@@ -1,4 +1,4 @@
-import { PostHogFacetSchema } from "@shepherdjerred/ops-model/facets.ts";
+import { AnalyticsFacetSchema } from "@shepherdjerred/ops-model/facets.ts";
 import {
   createConsoleTRPC,
   type ConsoleTRPCContext,
@@ -77,7 +77,7 @@ export const appRouter = router({
 
   opsFacet: publicProcedure
     .input(OpsFacetInputSchema)
-    .output(PostHogFacetSchema)
+    .output(AnalyticsFacetSchema)
     .query(async ({ ctx, input }) =>
       timed(ctx.metrics, "opsFacet", () => ctx.repo.getOpsFacet(input)),
     ),

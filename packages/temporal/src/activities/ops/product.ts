@@ -1,16 +1,20 @@
-import type {
-  SitePageviews,
-  TopPage,
-} from "@shepherdjerred/ops-clients/posthog.ts";
 import type { PrometheusSample } from "@shepherdjerred/ops-clients/prometheus.ts";
-import type { PostHogFacet } from "@shepherdjerred/ops-model/facets.ts";
+import type { AnalyticsFacet } from "@shepherdjerred/ops-model/facets.ts";
 import { METRIC_IDS } from "@shepherdjerred/ops-model/metric-ids.ts";
 import type { SignalInput } from "@shepherdjerred/ops-model/snapshot.ts";
-import {
-  analyticsWebLink,
-  metricsLink,
-  POSTHOG_PROJECT_URL,
-} from "./ops-links.ts";
+import { analyticsWebLink, metricsLink } from "./ops-links.ts";
+
+type SitePageviews = {
+  siteKey?: string;
+  host: string;
+  pageviews: number;
+};
+
+type TopPage = {
+  host: string;
+  path: string;
+  pageviews: number;
+};
 import {
   metric,
   serviceForNamespace,
@@ -96,13 +100,11 @@ export function mapProbes(
   };
 }
 
-export function mapPostHog(
+export function mapAnalytics(
   sites: readonly SitePageviews[],
   topPages: readonly TopPage[],
   context: OpsContext,
-  options?: { firstPartyAnalytics?: boolean },
 ): OpsCollection {
-  const firstPartyAnalytics = options?.firstPartyAnalytics ?? true;
   const bySite = new Map<
     string,
     { pageviews: number; hosts: Set<string>; hasSiteKey: boolean }
@@ -139,8 +141,8 @@ export function mapPostHog(
         .slice(0, 3)
         .map((page) => `${page.path} (${String(page.pageviews)})`);
       return {
-        id: `posthog:site:${site}`,
-        source: "posthog",
+        id: `analytics:site:${site}`,
+        source: "analytics",
         section: "product",
         ...(service === undefined ? {} : { service: service.id }),
         kind: "site-traffic",
@@ -154,15 +156,7 @@ export function mapPostHog(
           pageviews24h: entry.pageviews,
           ...(hosts.length === 0 ? {} : { hosts: hosts.join(", ") }),
         },
-        links: [
-          firstPartyAnalytics
-            ? analyticsWebLink(entry.hasSiteKey ? site : undefined)
-            : {
-                kind: "posthog",
-                label: "Web analytics",
-                url: `${POSTHOG_PROJECT_URL}/web`,
-              },
-        ],
+        links: [analyticsWebLink(entry.hasSiteKey ? site : undefined)],
       };
     });
   return {
@@ -170,7 +164,7 @@ export function mapPostHog(
     metrics: [
       metric({
         section: "product",
-        source: "posthog",
+        source: "analytics",
         id: METRIC_IDS.pageviews24h,
         label: "Pageviews (24h)",
         value: sites.reduce((total, row) => total + row.pageviews, 0),
@@ -183,11 +177,11 @@ export function mapPostHog(
 
 /** Map a first-party `opsFacet` response into ops signals and headline metrics. */
 export function mapAnalyticsFacet(
-  facet: PostHogFacet,
+  facet: AnalyticsFacet,
   context: OpsContext,
 ): OpsCollection {
   const sitePageviews: SitePageviews[] = facet.sites.map((site) => ({
-    siteKey: site.siteKey ?? undefined,
+    ...(site.siteKey == null ? {} : { siteKey: site.siteKey }),
     host: site.host,
     pageviews: site.pageviews24h,
   }));
@@ -196,7 +190,5 @@ export function mapAnalyticsFacet(
     path: page.path,
     pageviews: page.pageviews24h,
   }));
-  return mapPostHog(sitePageviews, topPages, context, {
-    firstPartyAnalytics: true,
-  });
+  return mapAnalytics(sitePageviews, topPages, context);
 }

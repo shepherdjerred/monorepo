@@ -17,7 +17,6 @@ type RunFn = CredentialRun;
 
 const MANAGED_VARS = [
   "GRAFANA_API_KEY",
-  "POSTHOG_CLI_API_KEY",
   "CF_API_TOKEN",
   "ARGOCD_AUTH_TOKEN",
   "DISCORD_USER_TOKEN",
@@ -193,10 +192,10 @@ describe("credential resolver precedence", () => {
         return { exit: 0, stdout: "memo-secret", stderr: "" };
       }, calls);
       const deps = { run, configPath: `${missing}.absent` };
-      await resolveCredentials(["POSTHOG_CLI_API_KEY"], deps);
-      await resolveCredentials(["POSTHOG_CLI_API_KEY"], deps);
+      await resolveCredentials(["GRAFANA_API_KEY"], deps);
+      await resolveCredentials(["GRAFANA_API_KEY"], deps);
       expect(calls).toHaveLength(1);
-      expect(Bun.env["POSTHOG_CLI_API_KEY"]).toBe("memo-secret");
+      expect(Bun.env["GRAFANA_API_KEY"]).toBe("memo-secret");
     });
   });
 });
@@ -693,9 +692,6 @@ describe("command credential mapping", () => {
     expect(requiredCredentialsFor("cf", undefined)).toEqual(["CF_API_TOKEN"]);
     expect(requiredCredentialsFor("argocd", "app")).toEqual([
       "ARGOCD_AUTH_TOKEN",
-    ]);
-    expect(requiredCredentialsFor("posthog", "x")).toEqual([
-      "POSTHOG_CLI_API_KEY",
     ]);
     expect(requiredCredentialsFor("temporal", "workflow", {})).toEqual([
       "TEMPORAL_API_KEY",

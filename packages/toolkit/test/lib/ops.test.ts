@@ -106,7 +106,7 @@ describe("ops summary rendering", () => {
     expect(output).toContain(`Ops: ERROR — ${fixture.summary}`);
     expect(output).toContain("(2m ago)");
     expect(output).not.toContain("stale");
-    expect(output).toContain("Sources without data: posthog");
+    expect(output).toContain("Sources without data: analytics");
     expect(output).toMatch(/ERROR {4}Alerts +1 issue · 1 waiting on you/);
     expect(output).toContain("Needs you (2):");
     expect(output).toContain(

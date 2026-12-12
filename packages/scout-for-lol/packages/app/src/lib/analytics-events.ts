@@ -1,5 +1,5 @@
 /**
- * The closed catalog of what the Scout SPA may send to PostHog.
+ * The closed catalog of what the Scout SPA may send to analytics.
  *
  * Split from `analytics.ts` because it is data, not behaviour: that module is
  * about identity, consent, and emission, and the two change for entirely
@@ -119,7 +119,7 @@ export const ANALYTICS_EVENT_NAMES: ReadonlySet<string> = new Set(
 );
 
 /**
- * Only these properties may be sent to PostHog. All are low-cardinality
+ * Only these properties may be sent to analytics. All are low-cardinality
  * except `guild_id`, the one documented identifier: it is the privacy-policy
  * disclosed join between a browser session and a bot installation, and on
  * `bot_install_completed` its value is the server-echoed mutation response,

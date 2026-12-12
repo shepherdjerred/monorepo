@@ -232,6 +232,7 @@ function isKnownRepositoryOnlyPath(relativePath: string): boolean {
     "generate-readme.ts",
     "mise.toml",
     "analytics.js",
+    // Retired filename. A commit that only touches posthog.js must not publish.
     "posthog.js",
     "tsconfig.scripts.json",
     "tsconfig.json",

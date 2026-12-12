@@ -44,4 +44,5 @@ export const wikiRedirects = {
     "/explanation/homelab/mail-smtp-tls/",
   "/how-to/check-flipt-flag-inventory/": "/how-to/check-flag-inventory/",
   "/how-to/manage-freshrss-repo-feeds/": "/how-to/manage-feeds/",
+  "/explanation/homelab/posthog/": "/explanation/homelab/analytics/",
 };

@@ -23,7 +23,6 @@ const FIXED_CORPUS_LANES: ReadonlySet<string> = new Set([
   "resume",
   "tofu",
   "tofu-platforms",
-  "tofu-posthog",
 ]);
 export class FixedCorpusConfigurationError extends Error {}
 /**
@@ -239,20 +238,6 @@ export const lanePaths: Readonly<Record<string, readonly string[]>> = {
     "packages/homelab/scripts/tofu/tofu-stack.ts",
     "scripts/lib/run.ts",
     "scripts/lib/transient.ts",
-  ],
-  "tofu-posthog": [
-    ...workspacePaths,
-    "packages/homelab/src/tofu/posthog",
-    // Its CDK Terrain source and provider pins, once the stack is ported.
-    "packages/homelab-cdktn",
-    "packages/homelab/src/tofu/provider-versions.json",
-    "packages/homelab/scripts/tofu/tofu-stack.ts",
-    "scripts/lib/transient-error.ts",
-    "packages/homelab/src/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts",
-    "packages/homelab/src/cdk8s/onepassword-vault-snapshot.json",
-    "scripts/lib/run.ts",
-    "scripts/lib/transient.ts",
-    "config/analytics-sites.json",
   ],
   helm: [
     ...workspacePaths,

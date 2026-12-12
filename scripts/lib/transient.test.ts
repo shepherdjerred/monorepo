@@ -37,7 +37,7 @@ describe("isTransientError", () => {
     "read tcp 10.0.0.5:51234->140.82.113.3:443: i/o timeout",
     // Node/libuv connect timeout errno.
     "connect ETIMEDOUT 140.82.113.3:443",
-    // PostHog's provider timeout diagnostics from the main Tofu lane.
+    // OpenTofu provider timeout diagnostics from the main Tofu lane.
     "context deadline exceeded",
     "Client.Timeout exceeded while awaiting headers",
     // DNS resolution flap (getaddrinfo temporary failure).
