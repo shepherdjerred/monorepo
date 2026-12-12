@@ -114,6 +114,14 @@ function firstContainer(resourceSpec: unknown, description: string) {
 }
 
 describe("Temporal server lifecycle", () => {
+  test("cleans up successful namespace init and replaces failed attempts on retry", () => {
+    const job = findResource("Job", "temporal-namespace-init");
+
+    expect(
+      job.metadata.annotations?.["argocd.argoproj.io/hook-delete-policy"],
+    ).toBe("BeforeHookCreation,HookSucceeded");
+  });
+
   test("migrates both schemas in a blocking Sync hook", () => {
     const job = findResource("Job", "temporal-schema-migration");
     // Sync, not PreSync: PreSync completes as its own phase before any

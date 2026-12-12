@@ -34,7 +34,10 @@ export function createTemporalNamespaceInitJob(
         // The job's own retry loop (`until temporal operator cluster health`)
         // tolerates starting before the server is fully up.
         "argocd.argoproj.io/hook": "Sync",
-        "argocd.argoproj.io/hook-delete-policy": "BeforeHookCreation",
+        // Older policy agents can associate a reused IP with a completed pod.
+        // Clean up after sync success and keep failed jobs until retry.
+        "argocd.argoproj.io/hook-delete-policy":
+          "BeforeHookCreation,HookSucceeded",
         "argocd.argoproj.io/sync-wave": "1",
       },
     },
