@@ -305,6 +305,16 @@ final class MatchRunner implements MatchView, MatchEvents {
     return live() && memberOf(entity).filter(Combatant::alive).isPresent();
   }
 
+  /** Records an observed action independently of the optional client control stream. */
+  void recordPlayerAction(Player player, String kind, String detail) {
+    if (!parts.recordings().active() || !live()) {
+      return;
+    }
+    memberOf(player.getUniqueId())
+        .filter(member -> member.alive() && !member.id().isBot())
+        .ifPresent(member -> parts.recordings().event(now(), kind, member.id(), detail));
+  }
+
   /** Whether {@code entity} stands frozen at their spawn before the match goes live. */
   boolean frozen(UUID entity) {
     return frozen.contains(entity);

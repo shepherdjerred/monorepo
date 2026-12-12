@@ -47,6 +47,7 @@ final class Recordings {
   private final com.shepherdjerred.thestorm.core.module.Services services;
   private final org.bukkit.plugin.Plugin plugin;
   private final Set<String> rosteredBots = new HashSet<>();
+  private final Set<String> observedMovement = new HashSet<>();
   private long liveTick;
   private long lastPulse = -1;
   private @Nullable MatchRecording recording;
@@ -97,6 +98,7 @@ final class Recordings {
     }
     var roster = new ArrayList<RosterEntry>();
     rosteredBots.clear();
+    observedMovement.clear();
     lastPulse = -1;
     for (var member : match.members()) {
       if (member.id().isBot()) {
@@ -120,10 +122,17 @@ final class Recordings {
                 match.seed(),
                 roster,
                 CombatRules.COMBAT_RULES_VERSION));
-    // Readers count hits only in a recording that says it writes them (see hit).
+    // Readers distinguish absent capabilities from a match with no events of those kinds.
     recording.event(
         new RecordEvent(
-            0, RecordEvent.CAPABILITIES, RecordEvent.MATCH, RecordEvent.CAPABILITY_HITS));
+            0,
+            RecordEvent.CAPABILITIES,
+            RecordEvent.MATCH,
+            String.join(
+                ",",
+                RecordEvent.CAPABILITY_HITS,
+                RecordEvent.CAPABILITY_PLAYER_ACTIONS,
+                RecordEvent.CAPABILITY_SERVER_INPUT)));
   }
 
   private long tick() {
@@ -192,6 +201,13 @@ final class Recordings {
             player.getInventory().getHeldItemSlot(),
             flags));
     if (!bot) {
+      if (inputs.hasMovementInput(player.getUniqueId())) {
+        if (observedMovement.add(pseudonym)) {
+          current.event(new RecordEvent(tick, RecordEvent.SERVER_INPUT, pseudonym, "present"));
+        }
+      } else if (observedMovement.remove(pseudonym)) {
+        current.event(new RecordEvent(tick, RecordEvent.SERVER_INPUT, pseudonym, "absent"));
+      }
       current.input(inputs.frame(tick, pseudonym, player, liveTick));
       services
           .find(com.shepherdjerred.thestorm.rwf.app.ObservationSource.class)

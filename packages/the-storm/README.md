@@ -2955,6 +2955,22 @@ treated as human demonstrations. Preview automation marks controls `AUTOMATED`.
 Recording leaves manual keyboard and mouse input under the player's control.
 Attack and use callbacks retain clicks released before the end-of-tick sample.
 
+Every living human combatant also contributes server-observed action events,
+regardless of client. Recordings that advertise `player-actions` in the
+capabilities row include `E` events with the combatant pseudonym and tick.
+`player-swing` stores the observed hand. `player-interact` stores
+`RIGHT_CLICK_AIR`, `RIGHT_CLICK_BLOCK` or `ENTITY`, followed by a semicolon
+and the hand. These events describe what Paper received, including attempts
+the game refused. A swing does not establish a physical attack-button press
+and absence of an event does not establish a negative input label. Keep these
+observations separate from the Fabric client's acknowledged controls when
+building a dataset.
+
+The `server-input-v1` capability adds a `server-input` event when Paper first
+reports movement controls for a combatant and when that evidence goes away.
+An observed neutral state is valid. A client that never reported movement
+does not supply a movement label merely by being on the roster.
+
 `O` uses `plugin/modules/rwfbots/src/main/resources/rwf-combat-v1.tsv` as the
 language-neutral order and normalization contract. It contains own state,
 visible targets, decaying last-seen sightings and local terrain rays. Current

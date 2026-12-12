@@ -11,7 +11,9 @@ import com.shepherdjerred.thestorm.rwf.domain.record.Frame;
 import com.shepherdjerred.thestorm.rwf.domain.record.InputFrame;
 import com.shepherdjerred.thestorm.rwf.domain.record.MatchRecord;
 import com.shepherdjerred.thestorm.rwf.domain.record.RecordCodec;
+import com.shepherdjerred.thestorm.rwf.domain.record.RecordEvent;
 import com.shepherdjerred.thestorm.rwf.domain.record.RosterEntry;
+import io.papermc.paper.event.player.PlayerArmSwingEvent;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -20,7 +22,11 @@ import java.nio.file.Path;
 import java.util.stream.Collectors;
 import java.util.zip.GZIPInputStream;
 import org.bukkit.Input;
+import org.bukkit.block.BlockFace;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInputEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -92,6 +98,13 @@ final class RwfRecordingTest {
     alice.addPotionEffect(
         new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SPEED, 100, 1));
     events.callEvent(new PlayerInputEvent(alice, new Pressed(true, true)));
+    events.callEvent(new PlayerArmSwingEvent(alice, EquipmentSlot.HAND));
+    events.callEvent(
+        new PlayerInteractEvent(
+            alice, Action.RIGHT_CLICK_AIR, null, null, BlockFace.SELF, EquipmentSlot.HAND));
+    for (var bot : harness.bots.spawned()) {
+      events.callEvent(new PlayerArmSwingEvent(bot, EquipmentSlot.OFF_HAND));
+    }
     harness.ticks(20);
     events.callEvent(new PlayerInputEvent(alice, new Pressed(false, false)));
     harness.ticks(4);
@@ -107,7 +120,17 @@ final class RwfRecordingTest {
     var record = recording();
 
     var pseudonym = new Pseudonyms(RwfHarness.SALT).of(alice.getUniqueId());
-    assertThat(record.inputs()).isNotEmpty().allMatch(input -> input.pseudonym().equals(pseudonym));
+    assertThat(record.inputs())
+        .isNotEmpty()
+        .allMatch(input ->
+            input.pseudonym().equals(pseudonym) && input.source() == InputFrame.Source.MISSING);
+    assertThat(record.events())
+        .filteredOn(event ->
+            event.kind().equals(RecordEvent.PLAYER_SWING)
+                || event.kind().equals(RecordEvent.PLAYER_INTERACT))
+        .allSatisfy(event -> assertThat(event.subject()).isEqualTo(pseudonym))
+        .extracting(RecordEvent::detail)
+        .containsExactly("HAND", "RIGHT_CLICK_AIR;HAND");
     var held =
         record.inputs().stream()
             .filter(input -> input.keys() == (InputFrame.FORWARD | InputFrame.SPRINT))
@@ -116,6 +139,9 @@ final class RwfRecordingTest {
     assertThat(held).as("one input row per tick while the keys were held").hasSize(20);
     var first = held.getFirst();
     var last = held.getLast();
+    assertThat(record.events())
+        .filteredOn(event -> event.kind().equals(RecordEvent.SERVER_INPUT))
+        .containsExactly(new RecordEvent(first, RecordEvent.SERVER_INPUT, pseudonym, "present"));
     assertThat(last - first).isEqualTo(19);
     assertThat(record.inputs())
         .filteredOn(input -> input.tick() > last)

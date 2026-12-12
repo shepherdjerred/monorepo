@@ -30,6 +30,14 @@ public record RecordEvent(long tick, String kind, String subject, String detail)
   /** The capability of writing a {@value #HIT} event for every hit between members. */
   public static final String CAPABILITY_HITS = "hits";
 
+  /** Server-observed swings and interactions of human combatants. */
+  public static final String CAPABILITY_PLAYER_ACTIONS = "player-actions";
+
+  public static final String PLAYER_SWING = "player-swing";
+  public static final String PLAYER_INTERACT = "player-interact";
+  public static final String SERVER_INPUT = "server-input";
+  public static final String CAPABILITY_SERVER_INPUT = "server-input-v1";
+
   public RecordEvent {
     if (tick < 0) {
       throw new IllegalArgumentException("tick must not be negative");
