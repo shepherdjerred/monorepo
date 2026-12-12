@@ -499,3 +499,115 @@ describe("Streambot voice Decisions thresholds, gates, and feature flag", () => 
     expect(await service.isVoiceDecisionsRouterEnabled(USER)).toBe(false);
   });
 });
+
+describe("Streambot Decisions fast-path spoken confirmation", () => {
+  test("synthesizes and enqueues marin reply audio on handled closed commands", async () => {
+    const dryRun = new DryRunVoiceCommandPort();
+    const runtime = createVoiceDecisionsRuntime({
+      apiKey: "test-key",
+      metricsRegister: new Registry(),
+      fetch: () => Promise.resolve(decisionChoiceResponse("stop", 0.96)),
+      logger: () => {
+        /* Silence runtime logs in test. */
+      },
+    });
+    const spokenTexts: string[] = [];
+    const enqueued: Uint8Array[] = [];
+    const router = createStreambotVoiceCommandRouter({
+      commands: dryRun,
+      runtime,
+      synthesizeReply: (text) => {
+        spokenTexts.push(text);
+        return Promise.resolve(new Uint8Array([1, 2, 3, 4]));
+      },
+    });
+    const result = await router({
+      command: "stop playback",
+      transcript: "Hey Streambot, stop playback.",
+      signal: new AbortController().signal,
+      mutationGate: new VoiceMutationGate(),
+      attempt: NOOP_VOICE_ATTEMPT_OBSERVER.begin(),
+      assistantAudio: {
+        enqueue: (pcm) => enqueued.push(pcm),
+        finish: () => Promise.resolve(),
+        cancel: () => Promise.resolve(),
+      },
+    });
+
+    expect(result.handled).toBe(true);
+    if (!result.handled) throw new Error("Expected a handled command");
+    expect(result.mutated).toBe(true);
+    expect(spokenTexts).toEqual(["Dry run: playback would stop."]);
+    expect(enqueued).toHaveLength(1);
+    expect(enqueued[0]?.byteLength).toBe(4);
+  });
+
+  test("keeps non_command silent and tolerates transient TTS synthesis failures after mutation", async () => {
+    const dryRun = new DryRunVoiceCommandPort();
+    const silentRuntime = createVoiceDecisionsRuntime({
+      apiKey: "test-key",
+      metricsRegister: new Registry(),
+      fetch: () => Promise.resolve(decisionChoiceResponse("non_command", 0.95)),
+      logger: () => {
+        /* Silence runtime logs in test. */
+      },
+    });
+    let synthCalls = 0;
+    const enqueued: Uint8Array[] = [];
+    const sink = {
+      enqueue: (pcm: Uint8Array) => enqueued.push(pcm),
+      finish: () => Promise.resolve(),
+      cancel: () => Promise.resolve(),
+    };
+    const silentRouter = createStreambotVoiceCommandRouter({
+      commands: dryRun,
+      runtime: silentRuntime,
+      synthesizeReply: () => {
+        synthCalls += 1;
+        return Promise.resolve(new Uint8Array([1, 2]));
+      },
+    });
+    const nonCommand = await silentRouter({
+      command: "never mind",
+      transcript: "Hey Streambot, never mind.",
+      signal: new AbortController().signal,
+      mutationGate: new VoiceMutationGate(),
+      attempt: NOOP_VOICE_ATTEMPT_OBSERVER.begin(),
+      assistantAudio: sink,
+    });
+    expect(nonCommand).toEqual({
+      handled: true,
+      toolCalls: [],
+      mutated: false,
+    });
+    expect(synthCalls).toBe(0);
+    expect(enqueued).toEqual([]);
+
+    const failingRuntime = createVoiceDecisionsRuntime({
+      apiKey: "test-key",
+      metricsRegister: new Registry(),
+      fetch: () => Promise.resolve(decisionChoiceResponse("pause", 0.98)),
+      logger: () => {
+        /* Silence runtime logs in test. */
+      },
+    });
+    const failingRouter = createStreambotVoiceCommandRouter({
+      commands: dryRun,
+      runtime: failingRuntime,
+      synthesizeReply: () => Promise.reject(new Error("TTS 503")),
+    });
+    const paused = await failingRouter({
+      command: "pause",
+      transcript: "Hey Streambot, pause.",
+      signal: new AbortController().signal,
+      mutationGate: new VoiceMutationGate(),
+      attempt: NOOP_VOICE_ATTEMPT_OBSERVER.begin(),
+      assistantAudio: sink,
+    });
+    expect(paused.handled).toBe(true);
+    if (!paused.handled) throw new Error("Expected a handled command");
+    expect(paused.mutated).toBe(true);
+    expect(dryRun.invocations.map((entry) => entry.name)).toEqual(["pause"]);
+    expect(enqueued).toEqual([]);
+  });
+});

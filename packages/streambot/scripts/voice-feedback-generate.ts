@@ -1,14 +1,17 @@
 /**
- * Regenerate the committed spoken-feedback clips for a wake phrase. macOS-only (uses the built-in
- * `say` voice, keyless) plus ffmpeg for the 24 kHz mono PCM16 conversion the assistant sink
- * expects. Run only when the wording changes; the WAVs are committed assets, not build outputs.
+ * Regenerate committed spoken-feedback clips using the same OpenAI voice as the assistant.
+ * Requires OPENAI_API_KEY. The WAVs are committed assets, not build outputs.
  *
  *   bun run scripts/voice-feedback-generate.ts [--phrase hey-streambot|hey-scout]
  *
- * The hey-scout clips have not been generated yet; per the training plan, prefer OpenAI TTS
- * output over `say` for Scout's shipped WAVs when that step lands.
  */
 import path from "node:path";
+import { z } from "zod";
+import {
+  synthesizeVoiceAnswer,
+  VOICE_SPEECH_SAMPLE_RATE,
+} from "@shepherdjerred/voice-assistant/openai-audio.ts";
+import { encodePcm16MonoWaveBytes } from "@shepherdjerred/voice-assistant/audio/wave-io.ts";
 import {
   parsePhraseCliArgs,
   resolveVoiceWakePhrase,
@@ -55,31 +58,17 @@ Usage:
 const phrase = resolveVoiceWakePhrase(values.phrase);
 const lines = FEEDBACK_LINES[phrase.slug];
 const assetsDir = DESTINATIONS[phrase.slug];
-
-async function run(command: string[]): Promise<void> {
-  const child = Bun.spawn(command, { stdout: "inherit", stderr: "inherit" });
-  if ((await child.exited) !== 0) {
-    throw new Error(`Command failed: ${command.join(" ")}`);
-  }
-}
+const apiKey = z.string().min(1).parse(Bun.env["OPENAI_API_KEY"]);
 
 for (const line of lines) {
-  const aiff = path.join("/tmp", `${line.file}.aiff`);
-  await run(["say", "-v", "Samantha", "-o", aiff, line.text]);
-  await run([
-    "ffmpeg",
-    "-v",
-    "error",
-    "-y",
-    "-i",
-    aiff,
-    "-ar",
-    "24000",
-    "-ac",
-    "1",
-    "-sample_fmt",
-    "s16",
+  const pcm = await synthesizeVoiceAnswer({
+    apiKey,
+    text: line.text,
+    signal: AbortSignal.timeout(60_000),
+  });
+  await Bun.write(
     path.join(assetsDir, line.file),
-  ]);
+    encodePcm16MonoWaveBytes(pcm, VOICE_SPEECH_SAMPLE_RATE),
+  );
   console.log(`wrote ${path.join(assetsDir, line.file)}`);
 }

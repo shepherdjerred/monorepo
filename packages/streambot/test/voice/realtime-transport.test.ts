@@ -1022,6 +1022,7 @@ describe("OpenAI Decisions pre-response voice command routing", () => {
       "Hey Streambot, pause.",
     );
 
+    const synthesizedTexts: string[] = [];
     const result = await runRealtimeVoiceTurn(context.config.voice, {
       pcm16k: new Float32Array(1600),
       activatedAtMs: Date.now(),
@@ -1029,6 +1030,10 @@ describe("OpenAI Decisions pre-response voice command routing", () => {
       service: context.service,
       streamer: context.streamer,
       decisionsRuntime,
+      synthesizeReply: (text) => {
+        synthesizedTexts.push(text);
+        return Promise.resolve(new Uint8Array(960));
+      },
       createTransport: () => transport,
     });
 
@@ -1045,7 +1050,8 @@ describe("OpenAI Decisions pre-response voice command routing", () => {
       type: "response.create",
     });
     expect(transport.functionOutputs).toEqual([]);
-    expect(context.replyPackets).toEqual([]);
+    expect(synthesizedTexts).toEqual(["Paused."]);
+    expect(context.replyPackets.length).toBeGreaterThan(0);
     expect(transport.closeCount).toBe(1);
     expect(await metricsRegister.metrics()).toContain(
       'llm_requests_total{service="streambot",workload="voice-command-intent",provider="openai",model="gpt-6-luna",outcome="success"} 1',
