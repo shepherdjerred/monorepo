@@ -298,7 +298,7 @@ export function replayEnvironmentIssues(input: {
   // The caller does not supply that, though — the harness does, by flipping
   // ENVIRONMENT once `configuration` has memoized (see
   // `useStageFlagSemantics`). The same variable also makes `configuration`
-  // demand a complete PostHog setup outside dev (`configuration.ts:151-159`),
+  // demand a complete analytics setup outside dev (`configuration.ts:151-159`),
   // config a replay never uses because nothing here builds an analytics
   // client. So the rule is the inverse of what it looks like it should be:
   // the caller must leave ENVIRONMENT at dev, and is refused if they pre-empt

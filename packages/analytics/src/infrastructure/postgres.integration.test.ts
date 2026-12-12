@@ -1,5 +1,5 @@
 import path from "node:path";
-import { PostHogFacetSchema } from "@shepherdjerred/ops-model/facets.ts";
+import { AnalyticsFacetSchema } from "@shepherdjerred/ops-model/facets.ts";
 import {
   createEmptyTestDatabase,
   ensureSharedPostgres,
@@ -359,7 +359,7 @@ describe("analytics PostgreSQL 18 — Pacific retention, attribution, dashboards
     expect(timeline?.events).toHaveLength(4);
 
     const facet = await r.getOpsFacet(undefined, FIXED_NOW);
-    expect(PostHogFacetSchema.safeParse(facet).success).toBe(true);
+    expect(AnalyticsFacetSchema.safeParse(facet).success).toBe(true);
     expect(facet.totalPageviews24h).toBe(1);
 
     expect(await r.refreshDailyRollups(7, FIXED_NOW)).toBeGreaterThanOrEqual(1);

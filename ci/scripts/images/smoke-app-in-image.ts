@@ -270,7 +270,7 @@ const commands: Record<string, SmokeCommand> = {
       VIDEOS_DIR: "/tmp/videos",
       STATE_DIR: "/tmp/state",
       FEATURE_FLAGS_MODE: "disabled",
-      // Smoke has no PostHog destination and still reaches Discord auth.
+      // Smoke has no analytics destination and still reaches Discord auth.
       USAGE_ANALYTICS_ENABLED: "false",
     },
   },

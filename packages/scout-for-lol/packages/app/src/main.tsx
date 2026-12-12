@@ -40,8 +40,8 @@ Sentry.init({
   ],
 });
 
-// Product analytics (PostHog Cloud). No-op unless the site build injected the
-// PostHog project/site configuration (prod/beta only) — see lib/analytics.ts.
+// Product analytics. No-op unless the site build injected the
+// analytics project/site configuration (prod/beta only) — see lib/analytics.ts.
 initAnalytics();
 
 // Recover from a stale dynamic-import chunk after a deploy. A still-open tab can

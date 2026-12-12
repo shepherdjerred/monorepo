@@ -110,7 +110,7 @@ describe("ops ingest", () => {
     expect(Object.keys(all.facets).toSorted()).toEqual(
       [...FACET_KEYS].toSorted(),
     );
-    expect(all.facets.posthog?.sites).toHaveLength(14);
+    expect(all.facets.analytics?.sites).toHaveLength(14);
 
     const renovate = await fixture.ops.facet("renovate");
     expect(renovate.stale).toBe(false);

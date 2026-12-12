@@ -130,8 +130,8 @@ shared visual primitives:
 | `/code-review` | `src/client/ops/pages/code-review-page.tsx` | `monorepo` facet `codeReview` + `pr-code-review-*` presets: pool health and coordinator figures, 7d gate-outcome breakdown, range-aware assignment/outcome charts, and expandable per-provider weight, share, attempt-outcome, and cooldown detail |
 | `/services/ci` | CI service view                             | Woodpecker queue counts, Kueue admission counts, monorepo workflows and recent runs, and finish estimates for running workflows and required PR CI                                                                                                 |
 | `/renovate`    | `src/client/ops/pages/renovate-page.tsx`    | `renovate` facet + velocity presets: ranked backlog with urgency, effort, bake date, evidence, and bundle PR status, plus tracker `?tab=` queues and `?expand=` version-delta drawers                                                              |
-| `/product`     | `src/client/ops/pages/product-page.tsx`     | `product` snapshot section + `posthog` facet: 24h/7d traffic KPIs, conversion funnels with step retention, site traffic & Core Web Vitals (`p75` LCP/INP, exceptions, rageclicks), and top pages/referrers                                         |
-| `/the-storm`   | `src/client/ops/pages/the-storm-page.tsx`   | `minecraft`, `storm-brain`, and `storm-forum` service health, `ts-mc.net` slice of the `posthog` facet, player, Storm Brain, and `target="minecraft"` namespace presets, filtered signals/changes, `/promotion` link                               |
+| `/product`     | `src/client/ops/pages/product-page.tsx`     | `product` snapshot section + `analytics` facet: 24h/7d traffic KPIs, conversion funnels with step retention, site traffic & Core Web Vitals (`p75` LCP/INP, exceptions, rageclicks), and top pages/referrers                                       |
+| `/the-storm`   | `src/client/ops/pages/the-storm-page.tsx`   | `minecraft`, `storm-brain`, and `storm-forum` service health, `ts-mc.net` slice of the `analytics` facet, player, Storm Brain, and `target="minecraft"` namespace presets, filtered signals/changes, `/promotion` link                             |
 | `/reports`     | `src/client/reports/reports-page.tsx`       | `ReportRun` + archived `DigestRun` + incident `EmailOutbox` ledger: 14-stream 30d Pacific schedule matrix, URL-synced unified feed, and `/reports/{runs/:id,digests/:kind/:periodKey,mail/:id}` inspectors                                         |
 
 These pages share the **Visuals Kit** (`src/client/visuals/`), drawn on the
@@ -360,7 +360,7 @@ signal ids, kinds, and metric ids, so they are also the fixtures to import in
 client tests. Both carry a week of changes, about ninety, so the Review and
 service timelines run past their cap. `FIXTURE_OPS_FACETS`
 (`src/test-fixtures/ops-facets.ts`) provides schema-validated sample payloads
-across all 13 `OpsFacets` keys (`renovate`, `github`, `posthog`, `bugsink`,
+across all 13 `OpsFacets` keys (`renovate`, `github`, `analytics`, `bugsink`,
 `flags`, `tracker`, `cloudflare`, `tailscale`, `golink`, `monorepo`, `cluster`,
 `observability`, `temporal`); `src/dev.ts` attaches it to the local fixture
 ingest and the unit, route, and SQLite integration suites share it. While

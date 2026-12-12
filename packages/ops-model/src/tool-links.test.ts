@@ -53,9 +53,6 @@ describe("tool links", () => {
     for (const link of CONSOLE_LINKS) {
       expect(new URL(link.url).protocol).toBe("https:");
     }
-    expect(CONSOLE_LINKS.find((link) => link.id === "posthog")?.url).toBe(
-      "https://us.posthog.com/project/549883",
-    );
     expect(CONSOLE_LINKS.find((link) => link.id === "analytics")).toEqual({
       id: "analytics",
       label: "Analytics",
@@ -73,7 +70,7 @@ describe("tool links", () => {
       "https://analytics.tailnet-1a49.ts.net/events?siteKey=ts-mc",
     );
     expect(analyticsLink("Web analytics", "events")).toEqual({
-      kind: "posthog",
+      kind: "analytics",
       label: "Web analytics",
       url: "https://analytics.tailnet-1a49.ts.net/events",
     });

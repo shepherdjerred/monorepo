@@ -1277,6 +1277,6 @@ describe("SQLite ops facets, cache, and change retention", () => {
     expect(Object.keys(coldAll.facets).toSorted()).toEqual(
       [...FACET_KEYS].toSorted(),
     );
-    expect(coldAll.facets.posthog?.sites).toHaveLength(14);
+    expect(coldAll.facets.analytics?.sites).toHaveLength(14);
   });
 });

@@ -2,4 +2,3 @@ tree-sitter-cli
 neovim
 eslint
 typescript
-@posthog/cli

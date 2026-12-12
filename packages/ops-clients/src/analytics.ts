@@ -1,8 +1,8 @@
 import { createTRPCClient, httpLink } from "@trpc/client";
 import type { AppRouter } from "@shepherdjerred/analytics/trpc-contract";
 import {
-  PostHogFacetSchema,
-  type PostHogFacet,
+  AnalyticsFacetSchema,
+  type AnalyticsFacet,
 } from "@shepherdjerred/ops-model/facets.ts";
 import {
   createTrpcFetch,
@@ -40,7 +40,7 @@ export class AnalyticsClient {
   }
 
   /** Fetch the full product analytics ops facet in a single in-cluster call. */
-  async opsFacet(input?: OpsFacetRequest): Promise<PostHogFacet> {
+  async opsFacet(input?: OpsFacetRequest): Promise<AnalyticsFacet> {
     let raw: unknown;
     try {
       raw = await this.#client.opsFacet.query(input);
@@ -50,7 +50,7 @@ export class AnalyticsClient {
       }
       throw error;
     }
-    const parsed = PostHogFacetSchema.safeParse(raw);
+    const parsed = AnalyticsFacetSchema.safeParse(raw);
     if (!parsed.success) {
       throw new UpstreamError(
         "analytics",

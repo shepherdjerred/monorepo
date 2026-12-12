@@ -50,7 +50,7 @@ Environment variables are strictly for credentials and bootstrap (`src/infrastru
 Exposed at `/trpc` on the admin listener (`src/server/router.ts`):
 
 - `overview` — Windowed traffic totals, daily buckets, per-site vitals/traffic, top pages, and top referrers
-- `opsFacet` — Ops summary facet (`PostHogFacetSchema`) consumed by Hub and Overview funnels
+- `opsFacet` — Ops summary facet (`AnalyticsFacetSchema`) consumed by Hub and Overview funnels
 - `dashboardList` / `dashboard` — Built-in dashboard metadata and computed tiles (`stat`, `trend`, `funnel`, `retention`, `table`)
 - `trends` / `funnel` / `retention` / `schema` — Interactive explorer queries and event catalog
 - `friction` — Top `$rageclick` / `$dead_click` hotspots with affected sessions

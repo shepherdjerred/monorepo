@@ -44,7 +44,7 @@ repository report-rendering constraints. Non-core Discord message budgets are
 user promises; preserve pagination, mention safety, and stable formatting.
 
 Server analytics use the documented privacy-scoped identity and event schemas.
-Source capture success does not prove PostHog stored the event.
+Source capture success does not prove analytics stored the event.
 
 ## Delivery
 

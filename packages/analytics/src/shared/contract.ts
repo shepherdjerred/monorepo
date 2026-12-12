@@ -99,7 +99,7 @@ export const OverviewOutputSchema = z.object({
 });
 export type OverviewOutput = z.infer<typeof OverviewOutputSchema>;
 
-/** Ops facet input (output uses `@shepherdjerred/ops-model/facets.ts` PostHogFacetSchema). */
+/** Ops facet input (output uses `@shepherdjerred/ops-model/facets.ts` AnalyticsFacetSchema). */
 export const OpsFacetInputSchema = z
   .object({
     siteKeys: z.array(z.string().min(1)).optional(),

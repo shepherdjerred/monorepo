@@ -88,7 +88,7 @@ export function volumeMetrics(readings: VolumeReadings): FixtureMetric[] {
       [m.bugsinkUnresolved, "Unresolved errors", reading(38)],
     ]),
     ...placed("product", "probes", [[m.probesDown, "Probes down", reading(0)]]),
-    ...placed("product", "posthog", [
+    ...placed("product", "analytics", [
       [m.pageviews24h, "Pageviews (24h)", reading(9412)],
     ]),
     ...placed("ai", "ai", [

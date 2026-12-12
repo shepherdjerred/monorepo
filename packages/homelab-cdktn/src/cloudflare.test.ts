@@ -317,6 +317,7 @@ describe("cloudflare records and redirects", () => {
         .filter(([, record]) => "for_each" in record || "count" in record)
         .map(([name]) => name),
     ).toEqual(["dmarc_report"]);
+    // The retired PostHog CNAME is absent from the desired configuration.
     expect(records?.["sjer_red_cname_posthog"]).toBeUndefined();
     // SRV repeats its priority at the top level, as the provider reads it.
     expect(records?.["sjer_red_srv_pop3s"]).toEqual({

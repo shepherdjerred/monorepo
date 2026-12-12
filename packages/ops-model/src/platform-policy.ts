@@ -17,7 +17,6 @@ export const TofuStackSchema = z.enum([
   "github",
   "google",
   "openai",
-  "posthog",
   "seaweedfs",
   "tailscale",
 ]);

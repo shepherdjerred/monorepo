@@ -114,14 +114,14 @@ export function ScoutServiceView({
         range={range}
         charts={SCOUT_CHARTS}
       />
-      <FacetSection facetKey="posthog" label="Scout Analytics">
-        {(posthog) => {
-          const sites = posthog.sites.filter(
+      <FacetSection facetKey="analytics" label="Scout Analytics">
+        {(analytics) => {
+          const sites = analytics.sites.filter(
             (s) =>
               s.host.includes("scout") ||
               (s.siteKey?.includes("scout") ?? false),
           );
-          const funnels = posthog.funnels.filter(
+          const funnels = analytics.funnels.filter(
             (f) =>
               f.id.includes("scout") || f.name.toLowerCase().includes("scout"),
           );

@@ -41,7 +41,6 @@ describe("passthrough registry", () => {
     ["woodpecker", "woodpecker-cli", []],
     ["git-spice", "git-spice", []],
     ["spice", "git-spice", []],
-    ["posthog", "posthog-cli", []],
     ["grafana", "gcx", []],
     ["prom", "gcx", ["metrics"]],
     ["loki", "gcx", ["logs"]],
@@ -58,7 +57,6 @@ describe("passthrough registry", () => {
 
   test("injects environment defaults", () => {
     expect(invocation("gh").env["GH_REPO"]).toBe("shepherdjerred/monorepo");
-    expect(invocation("posthog").env["POSTHOG_CLI_PROJECT_ID"]).toBe("549883");
     expect(invocation("argocd").env["ARGOCD_SERVER"]).toBe(
       "argocd.tailnet-1a49.ts.net",
     );
@@ -90,9 +88,6 @@ describe("passthrough registry", () => {
     const ghEnv = buildPassthroughInvocation("gh", [], {
       GH_REPO: "owner/repo",
     });
-    const posthogEnv = buildPassthroughInvocation("posthog", [], {
-      POSTHOG_CLI_PROJECT_ID: "123",
-    });
     const ghFlag = buildPassthroughInvocation(
       "gh",
       ["--repo", "owner/repo"],
@@ -110,7 +105,6 @@ describe("passthrough registry", () => {
       ARGOCD_SERVER: "other.example",
     });
     expect(ghEnv?.env["GH_REPO"]).toBe("owner/repo");
-    expect(posthogEnv?.env["POSTHOG_CLI_PROJECT_ID"]).toBe("123");
     expect(ghFlag?.env["GH_REPO"]).toBeUndefined();
     expect(
       buildPassthroughInvocation("gh", ["-Rowner/repo", "pr", "view"], {})?.env[
@@ -843,13 +837,13 @@ describe("shim recursion and stdin options", () => {
     // Toolkit shim that would fail loudly if mise ever resolved back into it.
     await writeExecutable(
       customShimDir,
-      "posthog-cli",
+      "woodpecker-cli",
       "#!/bin/sh\nprintf 'RECURSED_INTO_TOOLKIT_SHIM\\n' >&2\nexit 99\n",
     );
-    // Simulate mise shim fallback: strip its own dir from PATH and exec the next posthog-cli.
+    // Simulate mise shim fallback: strip its own dir from PATH and exec the next woodpecker-cli.
     await writeExecutable(
       miseShimDir,
-      "posthog-cli",
+      "woodpecker-cli",
       `#!/bin/sh
 NEW_PATH=""
 OLD_IFS="$IFS"
@@ -862,12 +856,12 @@ done
 IFS="$OLD_IFS"
 PATH="$NEW_PATH"
 export PATH
-exec posthog-cli "$@"
+exec woodpecker-cli "$@"
 `,
     );
     await writeExecutable(
       realBinDir,
-      "posthog-cli",
+      "woodpecker-cli",
       String.raw`#!/bin/sh
 printf 'args:%s\npath:%s\n' "$*" "$PATH"
 `,
@@ -882,19 +876,19 @@ printf 'args:%s\npath:%s\n' "$*" "$PATH"
       "/bin",
     ].join(path.delimiter);
 
-    expect(lookupExecutable("posthog-cli", compositePath, customHome)).toBe(
-      path.join(miseShimDir, "posthog-cli"),
+    expect(lookupExecutable("woodpecker-cli", compositePath, customHome)).toBe(
+      path.join(miseShimDir, "woodpecker-cli"),
     );
 
     const entrypoint = path.resolve(import.meta.dir, "../../src/index.ts");
     const proc = Bun.spawnSync(
-      [process.execPath, entrypoint, "posthog", "--version"],
+      [process.execPath, entrypoint, "woodpecker", "--version"],
       {
         env: {
           ...Bun.env,
           HOME: customHome,
           PATH: compositePath,
-          POSTHOG_CLI_API_KEY: "phx_synthetic",
+          WOODPECKER_TOKEN: "synthetic-token",
         },
         stdin: "ignore",
         stdout: "pipe",

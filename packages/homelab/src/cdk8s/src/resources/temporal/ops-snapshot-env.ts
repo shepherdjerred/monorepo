@@ -47,9 +47,5 @@ export function opsSnapshotEnv(
           ),
         }
       : {}),
-    POSTHOG_PERSONAL_API_KEY: EnvValue.fromSecretValue({
-      secret,
-      key: "POSTHOG_PERSONAL_API_KEY",
-    }),
   };
 }

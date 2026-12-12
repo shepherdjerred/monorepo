@@ -17,7 +17,7 @@ $script:AgentScrubbed = @(
         ForEach-Object { $_, '_API_KEY' -join '' }
 ) + @(
     'OP_SERVICE_ACCOUNT_TOKEN', 'BUGSINK_TOKEN', ('GRAFANA', '_API_KEY' -join ''), 'DISCORD_USER_TOKEN',
-    'DISCORD_BOT_TOKEN', ('POSTHOG_CLI', '_API_KEY' -join ''), 'ARGOCD_AUTH_TOKEN', 'WOODPECKER_TOKEN',
+    'DISCORD_BOT_TOKEN', 'ARGOCD_AUTH_TOKEN', 'WOODPECKER_TOKEN',
     'CF_API_TOKEN', 'CLOUDFLARE_API_TOKEN'
 )
 

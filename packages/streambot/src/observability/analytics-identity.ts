@@ -8,7 +8,7 @@ const RowSchema = z.strictObject({ analytics_id: z.uuid() });
 const CountSchema = z.strictObject({ total: z.number() });
 
 /**
- * Maps a Discord user id to a random UUID that is the only thing ever sent to PostHog. The
+ * Maps a Discord user id to a random UUID that is the only thing ever sent to analytics. The
  * mapping lives in Streambot's state directory and never leaves the process. Lookups are
  * synchronous (bun:sqlite) behind a bounded cache, and the table is capped so an abusive id
  * stream cannot grow it without limit; past the cap no new pseudonym is minted.

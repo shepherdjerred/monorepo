@@ -1,4 +1,4 @@
-import { PostHogFacetSchema } from "@shepherdjerred/ops-model/facets.ts";
+import { AnalyticsFacetSchema } from "@shepherdjerred/ops-model/facets.ts";
 import { describe, expect, it } from "vitest";
 import { normalizeNativeEvent } from "#domain/normalize.ts";
 import { BUILTIN_DASHBOARDS } from "#shared/dashboards.ts";
@@ -17,7 +17,7 @@ describe("in-memory analytics repository & fixture seed", () => {
     expect(sites).toHaveLength(14);
 
     const facet = await repo.getOpsFacet(undefined, now);
-    const parsedFacet = PostHogFacetSchema.safeParse(facet);
+    const parsedFacet = AnalyticsFacetSchema.safeParse(facet);
     expect(parsedFacet.success).toBe(true);
     expect(facet.sites.length).toBeGreaterThanOrEqual(14);
     expect(facet.totalPageviews24h).toBeGreaterThan(0);

@@ -1,4 +1,4 @@
-import { PostHogFacetSchema } from "@shepherdjerred/ops-model/facets.ts";
+import { AnalyticsFacetSchema } from "@shepherdjerred/ops-model/facets.ts";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { seedAnalyticsFixture } from "#infrastructure/memory/fixture-seed.ts";
@@ -52,7 +52,7 @@ describe("analytics admin app (HTTP + tRPC)", () => {
     expect(facetRes.status).toBe(200);
     const facetEnvelope = TrpcResultEnvelopeSchema.parse(facetRes.body);
     expect(
-      PostHogFacetSchema.parse(facetEnvelope.result.data).totalPageviews24h,
+      AnalyticsFacetSchema.parse(facetEnvelope.result.data).totalPageviews24h,
     ).toBeGreaterThan(0);
 
     const dashListRes = await trpcQuery(server.app, "dashboardList");

@@ -93,10 +93,10 @@ export const SERIES_PRESET_IDS = [
   "delivery-outcomes",
   "argocd-sync-status",
   "argocd-health-status",
-  // Product / PostHog / Gaming / Media
-  "posthog-pageviews-by-site",
-  "posthog-dau-by-site",
-  "posthog-lcp-p75",
+  // Product / Analytics / Gaming / Media
+  "analytics-pageviews-by-site",
+  "analytics-dau-by-site",
+  "analytics-lcp-p75",
   "scout-guilds",
   "scout-matches",
   "scout-riot-requests",

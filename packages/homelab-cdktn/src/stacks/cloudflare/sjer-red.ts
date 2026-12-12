@@ -114,8 +114,8 @@ function settings(stack: TerraformStack, zone: Zone): void {
     value: Token.asAny("off"),
   });
 
-  // First-party analytics (`t.sjer.red`) derives visitor city and region from
-  // Cloudflare's CF-IPCity / CF-Region request headers instead of GeoIP lookup.
+  // First-party analytics (`t.sjer.red`) derives visitor country and city from
+  // Cloudflare's CF-IPCountry / CF-IPCity request headers. Region is not read.
   new ManagedTransforms(stack, "sjer_red_managed_transforms", {
     zoneId: zone.id,
     managedRequestHeaders: [

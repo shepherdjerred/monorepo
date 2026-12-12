@@ -24,7 +24,7 @@ vi.doMock("#src/database/index.ts", () => ({
 }));
 
 // Stubbed so concurrent-install tests can assert call counts without
-// touching the real product analytics singleton (network/PostHog init).
+// touching the real product analytics singleton (network/analytics init).
 const guildLifecycleModule = await import("#src/analytics/guild-lifecycle.ts");
 const captureGuildInstalled =
   vi.fn<typeof guildLifecycleModule.captureGuildInstalled>();

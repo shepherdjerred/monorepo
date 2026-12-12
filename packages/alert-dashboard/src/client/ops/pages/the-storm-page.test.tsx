@@ -70,8 +70,8 @@ function buildStormSnapshot(): SnapshotResponse {
 }
 
 describe("TheStormPage", () => {
-  it("extracts ts-mc.net traffic and player activation funnel from PostHog facet", () => {
-    const summary = selectStormAnalytics(FIXTURE_OPS_FACETS.posthog ?? null);
+  it("extracts ts-mc.net traffic and player activation funnel from Analytics facet", () => {
+    const summary = selectStormAnalytics(FIXTURE_OPS_FACETS.analytics ?? null);
     expect(summary).not.toBeNull();
     expect(summary?.pageviews24h).toBe(960);
     expect(summary?.dau24h).toBe(294);
@@ -84,12 +84,12 @@ describe("TheStormPage", () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
-    const posthogEnvelope: OpsFacetResponse<"posthog"> = {
-      key: "posthog",
+    const analyticsEnvelope: OpsFacetResponse<"analytics"> = {
+      key: "analytics",
       generatedAt: INSTANT,
       receivedAt: INSTANT,
       stale: false,
-      data: FIXTURE_OPS_FACETS.posthog ?? null,
+      data: FIXTURE_OPS_FACETS.analytics ?? null,
     };
     const stormChanges: readonly ChangeView[] = [
       {
@@ -104,7 +104,7 @@ describe("TheStormPage", () => {
       },
     ];
     queryClient.setQueryData(opsKeys.snapshot(), buildStormSnapshot());
-    queryClient.setQueryData(opsKeys.facet("posthog"), posthogEnvelope);
+    queryClient.setQueryData(opsKeys.facet("analytics"), analyticsEnvelope);
     queryClient.setQueryData(
       [...opsKeys.all, "changes", "storm"],
       stormChanges,

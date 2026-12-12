@@ -7,7 +7,7 @@ import type { AuthenticatedScoutClient } from "#src/scout-client/access/authenti
 import { deviceWindowLimiter } from "./rate-limit.ts";
 
 // The desktop client's product events (`SCOUT_DESKTOP_EVENTS_PATH`). The client
-// never talks to PostHog: it posts a closed, bounded event here as an
+// never talks to analytics: it posts a closed, bounded event here as an
 // authenticated device, and the backend forwards it under the device owner's
 // privacy-scoped identity.
 

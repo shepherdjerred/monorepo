@@ -63,23 +63,23 @@ export const bugsinkProjectDigestedEvents = new Gauge({
   registers: [register],
 });
 
-export const posthogSitePageviews24h = new Gauge({
-  name: "posthog_site_pageviews_24h",
-  help: "PostHog pageviews over the last 24 hours by site and host",
+export const analyticsSitePageviews24h = new Gauge({
+  name: "analytics_site_pageviews_24h",
+  help: "Pageviews over the last 24 hours by site and host",
   labelNames: ["site", "host"] as const,
   registers: [register],
 });
 
-export const posthogSiteDau24h = new Gauge({
-  name: "posthog_site_dau_24h",
-  help: "PostHog distinct daily active users over the last 24 hours by site and host",
+export const analyticsSiteDau24h = new Gauge({
+  name: "analytics_site_dau_24h",
+  help: "Distinct daily active users over the last 24 hours by site and host",
   labelNames: ["site", "host"] as const,
   registers: [register],
 });
 
-export const posthogSiteLcpP75Ms = new Gauge({
-  name: "posthog_site_lcp_p75_ms",
-  help: "PostHog 24-hour p75 Largest Contentful Paint in milliseconds by site and host",
+export const analyticsSiteLcpP75Ms = new Gauge({
+  name: "analytics_site_lcp_p75_ms",
+  help: "24-hour p75 Largest Contentful Paint in milliseconds by site and host",
   labelNames: ["site", "host"] as const,
   registers: [register],
 });

@@ -4,7 +4,7 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "build": "bun build ./src/http.ts ./src/prometheus.ts ./src/graphql.ts ./src/kubernetes.ts ./src/alertmanager.ts ./src/bugsink.ts ./src/github.ts ./src/renovate.ts ./src/tracker.ts ./src/posthog.ts ./src/analytics.ts ./src/loki.ts ./src/tempo.ts ./src/woodpecker.ts ./src/cloudflare.ts ./src/tailscale.ts ./src/golink.ts ./src/web-insights/site-match.ts ./src/web-insights/gsc-auth.ts ./src/web-insights/gsc-client.ts ./src/web-insights/gsc-schemas.ts ./src/web-insights/bing-client.ts ./src/web-insights/edge-bots.ts ./src/web-insights/edge-client.ts ./src/web-insights/edge-queries.ts ./src/web-insights/edge-schemas.ts ./src/web-insights/edge-types.ts ./src/web-insights/psi.ts ./src/web-insights/crux.ts --target bun --outdir dist",
+    "build": "bun build ./src/http.ts ./src/prometheus.ts ./src/graphql.ts ./src/kubernetes.ts ./src/alertmanager.ts ./src/bugsink.ts ./src/github.ts ./src/renovate.ts ./src/tracker.ts ./src/analytics.ts ./src/loki.ts ./src/tempo.ts ./src/woodpecker.ts ./src/cloudflare.ts ./src/tailscale.ts ./src/golink.ts ./src/web-insights/site-match.ts ./src/web-insights/gsc-auth.ts ./src/web-insights/gsc-client.ts ./src/web-insights/gsc-schemas.ts ./src/web-insights/bing-client.ts ./src/web-insights/edge-bots.ts ./src/web-insights/edge-client.ts ./src/web-insights/edge-queries.ts ./src/web-insights/edge-schemas.ts ./src/web-insights/edge-types.ts ./src/web-insights/psi.ts ./src/web-insights/crux.ts --target bun --outdir dist",
     "lint": "oxlint-run .",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",

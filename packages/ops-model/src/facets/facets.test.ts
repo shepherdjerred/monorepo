@@ -13,7 +13,7 @@ import {
   ObservabilityFacetSchema,
   OpsFacetsSchema,
   parseOpsFacets,
-  PostHogFacetSchema,
+  AnalyticsFacetSchema,
   RenovateFacetSchema,
   RenovateImpactLevelSchema,
   RenovateItemSchema,
@@ -30,8 +30,10 @@ import {
   SnapshotSchema,
 } from "@shepherdjerred/ops-model/snapshot.ts";
 
+type CurrentFacetsInput = Omit<OpsFacetsInput, "posthog">;
+
 function sampleDeliveryFacets(): Pick<
-  Required<OpsFacetsInput>,
+  Required<CurrentFacetsInput>,
   "renovate" | "github" | "monorepo"
 > {
   return {
@@ -200,11 +202,11 @@ function sampleDeliveryFacets(): Pick<
 }
 
 function sampleProductFacets(): Pick<
-  Required<OpsFacetsInput>,
-  "posthog" | "bugsink" | "flags" | "tracker"
+  Required<CurrentFacetsInput>,
+  "analytics" | "bugsink" | "flags" | "tracker"
 > {
   return {
-    posthog: {
+    analytics: {
       totalPageviews24h: 1840,
       totalDau24h: 310,
       totalWau7d: 1420,
@@ -331,7 +333,7 @@ function sampleProductFacets(): Pick<
 }
 
 function sampleNetworkFacets(): Pick<
-  Required<OpsFacetsInput>,
+  Required<CurrentFacetsInput>,
   "cloudflare" | "tailscale" | "golink"
 > {
   return {
@@ -406,7 +408,7 @@ function sampleNetworkFacets(): Pick<
 }
 
 function samplePlatformFacets(): Pick<
-  Required<OpsFacetsInput>,
+  Required<CurrentFacetsInput>,
   "cluster" | "observability" | "temporal"
 > {
   return {
@@ -570,7 +572,7 @@ function samplePlatformFacets(): Pick<
   };
 }
 
-function sampleFacets(): Required<OpsFacetsInput> {
+function sampleFacets(): Required<CurrentFacetsInput> {
   return {
     ...sampleDeliveryFacets(),
     ...sampleProductFacets(),
@@ -584,7 +586,7 @@ describe("Hub 2.0 OpsFacets schemas", () => {
     expect(FACET_KEYS).toEqual([
       "renovate",
       "github",
-      "posthog",
+      "analytics",
       "bugsink",
       "flags",
       "tracker",
@@ -667,9 +669,19 @@ describe("Hub 2.0 OpsFacets schemas", () => {
     expect(withFacets.facets?.temporal?.scheduleSummary.total).toBe(16);
 
     expect(OpsFacetsSchema.parse({})).toEqual({});
+    const stored = sampleFacets().analytics;
+    expect(OpsFacetsSchema.parse({ posthog: stored })).toEqual({
+      analytics: stored,
+    });
+    expect(
+      OpsFacetsSchema.parse({ posthog: stored, analytics: stored }),
+    ).toEqual({
+      analytics: stored,
+    });
+    expect(FacetKeySchema.parse("posthog")).toBe("analytics");
     expect(RenovateFacetSchema).toBe(FACET_SCHEMAS.renovate);
     expect(GitHubFacetSchema).toBe(FACET_SCHEMAS.github);
-    expect(PostHogFacetSchema).toBe(FACET_SCHEMAS.posthog);
+    expect(AnalyticsFacetSchema).toBe(FACET_SCHEMAS.analytics);
     expect(BugsinkFacetSchema).toBe(FACET_SCHEMAS.bugsink);
     expect(FlagsFacetSchema).toBe(FACET_SCHEMAS.flags);
     expect(TrackerFacetSchema).toBe(FACET_SCHEMAS.tracker);

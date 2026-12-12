@@ -1,7 +1,7 @@
 import { Section, State, StatusGlyph } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { findSection } from "@shepherdjerred/ops-model/assemble.ts";
-import type { PostHogFacet } from "@shepherdjerred/ops-model/facets.ts";
+import type { AnalyticsFacet } from "@shepherdjerred/ops-model/facets.ts";
 import type { Severity } from "@shepherdjerred/ops-model/severity.ts";
 import type {
   Metric,
@@ -29,7 +29,7 @@ import { StaleNotice } from "#client/stale-notice.tsx";
 import type { SeriesRange } from "#shared/ops-schema";
 import "#styles/product.css";
 
-import { ProductPostHogSections } from "./product-sections.tsx";
+import { ProductAnalyticsSections } from "./product-sections.tsx";
 
 export type LcpBadge = {
   readonly label: "Good" | "Needs improvement" | "Poor" | "No data";
@@ -65,41 +65,43 @@ export function computeStepRetention(
     : Math.min(100, Math.max(0, Math.round((current / previous) * 100)));
 }
 
-function posthogKpi(
+function analyticsKpi(
   id: string,
   label: string,
   value: number | null,
   severity: Severity,
 ): Metric {
-  return { id, label, value, unit: "count", severity, source: "posthog" };
+  return { id, label, value, unit: "count", severity, source: "analytics" };
 }
 
-function buildHeadlineMetrics(posthog: PostHogFacet | null): readonly Metric[] {
-  const baseSeverity: Severity = posthog === null ? "unknown" : "ok";
-  const exceptions = posthog?.totalExceptions24h ?? null;
+function buildHeadlineMetrics(
+  analytics: AnalyticsFacet | null,
+): readonly Metric[] {
+  const baseSeverity: Severity = analytics === null ? "unknown" : "ok";
+  const exceptions = analytics?.totalExceptions24h ?? null;
   const exceptionSeverity: Severity =
     exceptions === null ? "unknown" : exceptions > 0 ? "warning" : "ok";
   return [
-    posthogKpi(
-      "posthog.pageviews.24h",
+    analyticsKpi(
+      "analytics.pageviews.24h",
       "24h pageviews",
-      posthog?.totalPageviews24h ?? null,
+      analytics?.totalPageviews24h ?? null,
       baseSeverity,
     ),
-    posthogKpi(
-      "posthog.dau.24h",
+    analyticsKpi(
+      "analytics.dau.24h",
       "24h active users (DAU)",
-      posthog?.totalDau24h ?? null,
+      analytics?.totalDau24h ?? null,
       baseSeverity,
     ),
-    posthogKpi(
-      "posthog.wau.7d",
+    analyticsKpi(
+      "analytics.wau.7d",
       "7d weekly active users (WAU)",
-      posthog?.totalWau7d ?? null,
+      analytics?.totalWau7d ?? null,
       baseSeverity,
     ),
-    posthogKpi(
-      "posthog.exceptions.24h",
+    analyticsKpi(
+      "analytics.exceptions.24h",
       "24h client exceptions",
       exceptions,
       exceptionSeverity,
@@ -111,23 +113,23 @@ export function ProductPageView({
   range,
   onRangeChange,
   snapshot,
-  posthog,
+  analytics,
 }: {
   readonly range: SeriesRange;
   readonly onRangeChange: (next: SeriesRange) => void;
   readonly snapshot: SnapshotResponse | null;
-  readonly posthog: PostHogFacet | null;
+  readonly analytics: AnalyticsFacet | null;
 }): React.JSX.Element {
   const productSection =
     snapshot === null ? null : findSection(snapshot, "product");
-  const kpis = buildHeadlineMetrics(posthog);
+  const kpis = buildHeadlineMetrics(analytics);
 
   return (
     <>
       <PageHeading title="Product" meta="Web analytics & vitals">
         <ExternalLinkButton
           link={{
-            kind: "posthog",
+            kind: "analytics",
             label: "Analytics",
             url: APP_HOSTS.analytics,
           }}
@@ -151,20 +153,20 @@ export function ProductPageView({
       >
         <div className="chart-grid">
           <SeriesChart
-            preset="posthog-pageviews-by-site"
+            preset="analytics-pageviews-by-site"
             range={range}
             mode="stacked-area"
             title="Pageviews by site (24h rolling)"
             syncKey="product"
           />
           <SeriesChart
-            preset="posthog-dau-by-site"
+            preset="analytics-dau-by-site"
             range={range}
             title="Daily active users by site"
             syncKey="product"
           />
           <SeriesChart
-            preset="posthog-lcp-p75"
+            preset="analytics-lcp-p75"
             range={range}
             threshold={{ value: 2500, label: "CWV good 2.5s", tone: "warning" }}
             title="Web Vitals p75 LCP"
@@ -192,11 +194,11 @@ export function ProductPageView({
           />
         </div>
       </Section>
-      {posthog === null ? (
+      {analytics === null ? (
         <State kind="empty">No analytics facet has been ingested yet.</State>
       ) : (
-        <ProductPostHogSections
-          posthog={posthog}
+        <ProductAnalyticsSections
+          analytics={analytics}
           classifyLcp={classifyLcpMs}
           computeRetention={computeStepRetention}
         />
@@ -218,20 +220,20 @@ export function ProductPageView({
 export function ProductPage(): React.JSX.Element {
   const [range, setRange] = useRange("7d");
   const snapshotState = Loaded.fromQuery(useQuery(snapshotQuery()));
-  const posthogState = Loaded.fromQuery(useQuery(facetQuery("posthog")));
+  const analyticsState = Loaded.fromQuery(useQuery(facetQuery("analytics")));
 
   const snapshot = Loaded.getOrElse(snapshotState, null);
-  const posthogEnvelope = Loaded.getOrElse(posthogState, null);
+  const analyticsEnvelope = Loaded.getOrElse(analyticsState, null);
   const degradedErrors = [
     ...(snapshotState.status === "degraded" ? snapshotState.errors : []),
-    ...(posthogState.status === "degraded" ? posthogState.errors : []),
+    ...(analyticsState.status === "degraded" ? analyticsState.errors : []),
   ];
 
   return (
     <main className="product-scope">
       <title>Product · Hub</title>
       <StaleNotice errors={degradedErrors} />
-      {snapshotState.status === "error" && posthogState.status === "error" ? (
+      {snapshotState.status === "error" && analyticsState.status === "error" ? (
         isSnapshotUnavailable(snapshotState.errors[0].error) ? (
           <State kind="empty">
             No ops snapshot has been ingested yet. The Temporal ops-snapshot
@@ -247,7 +249,7 @@ export function ProductPage(): React.JSX.Element {
           range={range}
           onRangeChange={setRange}
           snapshot={snapshot}
-          posthog={posthogEnvelope?.data ?? null}
+          analytics={analyticsEnvelope?.data ?? null}
         />
       )}
     </main>

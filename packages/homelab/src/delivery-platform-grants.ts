@@ -31,7 +31,6 @@ export const DELIVERY_PLATFORM_ITEMS = {
   "cloudflare-tokens-tofu-credentials": {
     itemId: "rzxdklctncniksfcywoypt3fs4",
   },
-  "posthog-tofu-credentials": { itemId: "yh3xvqemmr4ic2up5zluo2rkcq" },
   // DOCKERHUB_USERNAME, the repository-scoped DOCKERHUB_MANAGEMENT_TOKEN PAT and
   // the stack's state passphrase; never the account login dockerhub-tokens needs.
   "dockerhub-tofu-credentials": { itemId: "w7ix43s3kakrjd5zjemaszm4v4" },
@@ -61,7 +60,6 @@ const providerSecrets: Readonly<Record<string, Secret>> = {
   anthropic: "anthropic-tofu-credentials",
   discord: "discord-tofu-credentials",
   "cloudflare-tokens": "cloudflare-tokens-tofu-credentials",
-  posthog: "posthog-tofu-credentials",
   dockerhub: "dockerhub-tofu-credentials",
 };
 const discord: Readonly<Record<string, Secret>> = {
@@ -97,7 +95,7 @@ export function deliveryTofuGrants(rawStack: unknown): DeliveryPlatformGrant[] {
           : stack === "arr" && source === "SONARR_API_KEY"
             ? "sonarr-api-credentials"
             : secret,
-      key: source === "POSTHOG_CLI_API_KEY" ? "POSTHOG_API_KEY" : source,
+      key: source,
     })),
     ...Object.values(definition.secretObject?.entries ?? {}).map((source) => {
       const owner = discord[source];

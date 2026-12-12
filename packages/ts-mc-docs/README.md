@@ -70,9 +70,9 @@ replaces Starlight's 404 with the forum's error page.
 
 ## Analytics
 
-`public/posthog.js` is the managed PostHog snippet, wired in
-`astro.config.ts` and verified by
-`scripts/checks/check-analytics-sites.ts` (registry key `ts-mc-docs`).
+The docs head loads `https://t.sjer.red/t.js` for `docs.ts-mc.net`
+(`data-site` `ts-mc-docs`). `scripts/checks/check-analytics-sites.ts` checks
+that tag against the registry.
 
 ## Develop
 

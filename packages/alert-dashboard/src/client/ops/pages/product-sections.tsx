@@ -7,11 +7,11 @@ import {
   Chip,
 } from "@shepherdjerred/console-ui";
 import type {
-  PostHogFacet,
-  PostHogFunnel,
-  PostHogSite,
-  PostHogTopPage,
-  PostHogTopReferrer,
+  AnalyticsFacet,
+  AnalyticsFunnel,
+  AnalyticsSite,
+  AnalyticsTopPage,
+  AnalyticsTopReferrer,
 } from "@shepherdjerred/ops-model/facets.ts";
 import { analyticsDashboardUrl } from "@shepherdjerred/ops-model/tool-links.ts";
 import { useMemo, type ReactNode } from "react";
@@ -34,7 +34,7 @@ function FunnelCard({
   funnel,
   computeRetention,
 }: {
-  readonly funnel: PostHogFunnel;
+  readonly funnel: AnalyticsFunnel;
   readonly computeRetention: (
     current: number,
     previous: number | null,
@@ -133,7 +133,7 @@ function tableCol<T>(
 
 function buildSiteColumns(
   classifyLcp: (value: number | null) => LcpClassification,
-): readonly DataTableColumn<PostHogSite>[] {
+): readonly DataTableColumn<AnalyticsSite>[] {
   return [
     tableCol(
       "host",
@@ -234,7 +234,7 @@ function buildSiteColumns(
   ];
 }
 
-const TOP_PAGE_COLUMNS: readonly DataTableColumn<PostHogTopPage>[] = [
+const TOP_PAGE_COLUMNS: readonly DataTableColumn<AnalyticsTopPage>[] = [
   tableCol(
     "page",
     "Page",
@@ -260,7 +260,7 @@ const TOP_PAGE_COLUMNS: readonly DataTableColumn<PostHogTopPage>[] = [
   ),
 ];
 
-const TOP_REFERRER_COLUMNS: readonly DataTableColumn<PostHogTopReferrer>[] = [
+const TOP_REFERRER_COLUMNS: readonly DataTableColumn<AnalyticsTopReferrer>[] = [
   tableCol(
     "referrer",
     "External referrer",
@@ -280,12 +280,12 @@ const TOP_REFERRER_COLUMNS: readonly DataTableColumn<PostHogTopReferrer>[] = [
   ),
 ];
 
-export function ProductPostHogSections({
-  posthog,
+export function ProductAnalyticsSections({
+  analytics,
   classifyLcp,
   computeRetention,
 }: {
-  readonly posthog: PostHogFacet;
+  readonly analytics: AnalyticsFacet;
   readonly classifyLcp: (value: number | null) => LcpClassification;
   readonly computeRetention: (
     current: number,
@@ -298,10 +298,10 @@ export function ProductPostHogSections({
   );
   return (
     <>
-      {posthog.funnels.length === 0 ? null : (
+      {analytics.funnels.length === 0 ? null : (
         <SectionBlock title="Conversion funnels">
           <div className="product-funnel-grid">
-            {posthog.funnels.map((funnel) => (
+            {analytics.funnels.map((funnel) => (
               <FunnelCard
                 key={funnel.id}
                 funnel={funnel}
@@ -316,7 +316,7 @@ export function ProductPostHogSections({
         actions={
           <ExternalLinkButton
             link={{
-              kind: "posthog",
+              kind: "analytics",
               label: "Website Metrics",
               url: analyticsDashboardUrl("website-metrics"),
             }}
@@ -326,7 +326,7 @@ export function ProductPostHogSections({
         <DataTable
           caption="Analytics sites traffic and Core Web Vitals"
           hideCaption
-          rows={posthog.sites}
+          rows={analytics.sites}
           rowKey={(site) => site.host}
           rowLabel={(site) => site.host}
           columns={siteColumns}
@@ -342,7 +342,7 @@ export function ProductPostHogSections({
         <div className="product-split-grid">
           <DataTable
             caption="Top pages (24h)"
-            rows={posthog.topPages}
+            rows={analytics.topPages}
             rowKey={(row) => `${row.host}${row.path}`}
             columns={TOP_PAGE_COLUMNS}
             defaultSort={{ key: "pageviews", direction: "descending" }}
@@ -351,7 +351,7 @@ export function ProductPostHogSections({
           />
           <DataTable
             caption="Top external referrers (24h)"
-            rows={posthog.topReferrers}
+            rows={analytics.topReferrers}
             rowKey={(row) => row.referrer}
             columns={TOP_REFERRER_COLUMNS}
             defaultSort={{ key: "pageviews", direction: "descending" }}

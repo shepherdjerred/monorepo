@@ -209,10 +209,11 @@ JavaScript, XenForo's horizontal scroller keeps every tab reachable. The add-on'
 `storm_forum.less` styles the More tab, and `styles/frame.less` keeps the 4 px
 corner on the selected and open tabs.
 
-The production portal loads the managed PostHog snippet from `assets/posthog.js`.
-Other forum pages, beta and localhost do not load portal analytics. Replay and
-autocapture mask rendered text and attributes, including player names and post
-snippets. Campaign links use `utm_source`, `utm_medium`, `utm_campaign`, and
+The production portal loads `assets/analytics.js`, which injects
+`https://t.sjer.red/t.js` only on `ts-mc.net` and only when the browser sends
+neither Do Not Track nor Global Privacy Control. Other forum pages, beta, and
+localhost do not load portal analytics. Campaign links use `utm_source`,
+`utm_medium`, `utm_campaign`, and
 `utm_content` to distinguish creatives. The shared browser adapter records
 `storm_server_address_copied` only after a successful clipboard write, with
 `edition`, `field` (`address` or `port`), and `surface`. Address copies measure

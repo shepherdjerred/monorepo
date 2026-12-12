@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
-import type { PostHogFacet } from "@shepherdjerred/ops-model/facets.ts";
+import type { AnalyticsFacet } from "@shepherdjerred/ops-model/facets.ts";
 import { AnalyticsClient } from "./analytics.ts";
 import { UpstreamError } from "./http.ts";
 import { fakeFetch, sequence } from "./test-support/fake-fetch.ts";
 
-const SAMPLE_FACET: PostHogFacet = {
+const SAMPLE_FACET: AnalyticsFacet = {
   totalPageviews24h: 570,
   totalDau24h: 130,
   totalWau7d: 490,

@@ -173,7 +173,7 @@ export type ProductAnalyticsTransport = {
  * Who a desktop client event is about: the device owner, never their Discord
  * account id. The id is only an input to a one-way digest scoped to this site,
  * so one person is one analytics identity across their devices and the
- * Discord id cannot be recovered from PostHog.
+ * Discord id cannot be recovered from analytics.
  */
 export type DesktopAnalyticsOwner = { ownerId: string };
 

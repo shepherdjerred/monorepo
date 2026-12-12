@@ -9,9 +9,9 @@ import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { allSignals, rankSignals } from "@shepherdjerred/ops-model/assemble.ts";
 import type {
-  PostHogFacet,
-  PostHogFunnel,
-  PostHogSite,
+  AnalyticsFacet,
+  AnalyticsFunnel,
+  AnalyticsSite,
 } from "@shepherdjerred/ops-model/facets.ts";
 import { worstSeverity } from "@shepherdjerred/ops-model/severity.ts";
 import type {
@@ -79,7 +79,7 @@ function stormChangesQuery() {
   });
 }
 
-function isStormSite(site: PostHogSite): boolean {
+function isStormSite(site: AnalyticsSite): boolean {
   const host = site.host.toLowerCase();
   const key = site.siteKey?.toLowerCase() ?? "";
   return (
@@ -90,7 +90,7 @@ function isStormSite(site: PostHogSite): boolean {
   );
 }
 
-function isStormFunnel(funnel: PostHogFunnel): boolean {
+function isStormFunnel(funnel: AnalyticsFunnel): boolean {
   return (
     funnel.id.toLowerCase().includes("storm") ||
     funnel.name.toLowerCase().includes("storm")
@@ -98,8 +98,8 @@ function isStormFunnel(funnel: PostHogFunnel): boolean {
 }
 
 export type StormAnalyticsSummary = {
-  readonly sites: readonly PostHogSite[];
-  readonly funnels: readonly PostHogFunnel[];
+  readonly sites: readonly AnalyticsSite[];
+  readonly funnels: readonly AnalyticsFunnel[];
   readonly pageviews24h: number;
   readonly dau24h: number;
   readonly wau7d: number;
@@ -107,15 +107,15 @@ export type StormAnalyticsSummary = {
   readonly dailySeries7d: readonly number[];
 };
 
-/** Extracts `ts-mc.net` / Storm analytics from the PostHog facet. */
+/** Extracts `ts-mc.net` / Storm analytics from the Analytics facet. */
 export function selectStormAnalytics(
-  posthog: PostHogFacet | null,
+  analytics: AnalyticsFacet | null,
 ): StormAnalyticsSummary | null {
-  if (posthog === null) {
+  if (analytics === null) {
     return null;
   }
-  const matchedSites = posthog.sites.filter((site) => isStormSite(site));
-  const matchedFunnels = posthog.funnels.filter((funnel) =>
+  const matchedSites = analytics.sites.filter((site) => isStormSite(site));
+  const matchedFunnels = analytics.funnels.filter((funnel) =>
     isStormFunnel(funnel),
   );
   if (matchedSites.length === 0 && matchedFunnels.length === 0) {
@@ -183,7 +183,7 @@ function StormAnalyticsPanel({
       value: analytics.pageviews24h,
       unit: "count",
       severity: "ok",
-      source: "posthog",
+      source: "analytics",
     },
     {
       id: "storm.dau.24h",
@@ -191,7 +191,7 @@ function StormAnalyticsPanel({
       value: analytics.dau24h,
       unit: "count",
       severity: "ok",
-      source: "posthog",
+      source: "analytics",
     },
     {
       id: "storm.wau.7d",
@@ -199,7 +199,7 @@ function StormAnalyticsPanel({
       value: analytics.wau7d,
       unit: "count",
       severity: "ok",
-      source: "posthog",
+      source: "analytics",
     },
     {
       id: "storm.lcp.p75",
@@ -210,7 +210,7 @@ function StormAnalyticsPanel({
         analytics.p75LcpMs !== null && analytics.p75LcpMs > 2500
           ? "warning"
           : "ok",
-      source: "posthog",
+      source: "analytics",
     },
   ];
   const primaryFunnel = analytics.funnels[0];
@@ -251,13 +251,13 @@ export function TheStormPageView({
   range,
   onRangeChange,
   snapshot,
-  posthog,
+  analytics,
   changes,
 }: {
   readonly range: SeriesRange;
   readonly onRangeChange: (next: SeriesRange) => void;
   readonly snapshot: SnapshotResponse | null;
-  readonly posthog: PostHogFacet | null;
+  readonly analytics: AnalyticsFacet | null;
   readonly changes: Loaded<readonly ChangeView[]>;
 }): React.JSX.Element {
   const stormSignals =
@@ -274,7 +274,7 @@ export function TheStormPageView({
     snapshot === null
       ? "unknown"
       : worstSeverity(stormSignals.map((signal) => signal.severity));
-  const analytics = selectStormAnalytics(posthog);
+  const stormAnalytics = selectStormAnalytics(analytics);
 
   return (
     <>
@@ -303,15 +303,15 @@ export function TheStormPageView({
         />
         <ExternalLinkButton
           link={{
-            kind: "posthog",
+            kind: "analytics",
             label: "Storm analytics",
             url: analyticsDashboardUrl("storm-product"),
           }}
         />
       </nav>
       <StormServiceCards signals={stormSignals} />
-      {analytics === null ? null : (
-        <StormAnalyticsPanel analytics={analytics} />
+      {stormAnalytics === null ? null : (
+        <StormAnalyticsPanel analytics={stormAnalytics} />
       )}
       <Section
         title="Players, Storm Brain & cluster resources"
@@ -386,13 +386,13 @@ export function TheStormPageView({
 export function TheStormPage(): React.JSX.Element {
   const [range, setRange] = useRange("7d");
   const snapshotState = Loaded.fromQuery(useQuery(snapshotQuery()));
-  const posthogState = Loaded.fromQuery(useQuery(facetQuery("posthog")));
+  const analyticsState = Loaded.fromQuery(useQuery(facetQuery("analytics")));
   const changesState = Loaded.fromQuery(useQuery(stormChangesQuery()));
 
   return (
     <main className="product-scope">
       <title>The Storm · Hub</title>
-      {snapshotState.status === "error" && posthogState.status === "error" ? (
+      {snapshotState.status === "error" && analyticsState.status === "error" ? (
         isSnapshotUnavailable(snapshotState.errors[0].error) ? (
           <State kind="empty">
             No ops snapshot has been ingested yet. The Temporal ops-snapshot
@@ -406,12 +406,12 @@ export function TheStormPage(): React.JSX.Element {
       ) : (
         <>
           <FacetStatus state={snapshotState} label="Ops snapshot" />
-          <FacetStatus state={posthogState} label="Analytics" />
+          <FacetStatus state={analyticsState} label="Analytics" />
           <TheStormPageView
             range={range}
             onRangeChange={setRange}
             snapshot={Loaded.getOrElse(snapshotState, null)}
-            posthog={Loaded.getOrElse(posthogState, null)?.data ?? null}
+            analytics={Loaded.getOrElse(analyticsState, null)?.data ?? null}
             changes={changesState}
           />
         </>

@@ -21,7 +21,7 @@ const InfraDeploymentSpecSchema = z.object({
   }),
 });
 
-const OPS_SECRETS = ["OPS_INGEST_TOKEN", "POSTHOG_PERSONAL_API_KEY"] as const;
+const OPS_SECRETS = ["OPS_INGEST_TOKEN"] as const;
 
 function resources(): TemporalResource[] {
   return synthesizeTemporalResources(".test-synth-temporal-ops-snapshot");

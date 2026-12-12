@@ -7,7 +7,7 @@
 setopt no_nomatch
 
 # Agent hosts route credentialed CLIs (talosctl, argocd, gcx, woodpecker-cli,
-# temporal, posthog-cli) through toolkit shims ahead of mise and Homebrew. The
+# temporal) through toolkit shims ahead of mise and Homebrew. The
 # directory exists only on agent hosts. The coding-agent wrappers in
 # ~/.local/share/agent-bin (see agent-exec there) go first on every machine.
 # Login shells reorder PATH afterwards (/etc/zprofile's path_helper, then

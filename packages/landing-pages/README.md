@@ -23,7 +23,7 @@ The root lists the items and is not indexed. `404.astro` covers unknown paths.
 1. Create `src/pages/<item>/index.astro` and keep the item's layout, CSS,
    fonts, scripts and images in `src/items/<item>/`.
 2. Render through `src/layouts/Base.astro` with `pageKey="<item>"`. It sets
-   the head metadata, the optional share image, and the PostHog tracker.
+   the head metadata, the optional share image, and the analytics tracker.
 3. Add any third-party tracker as `public/<item>/<name>.js`, gated on the
    `public.ts-mc.net` hostname and the `/<item>/` path prefix. Allow its hosts
    in `landingPagesCsp` (`packages/homelab/.../s3-static-sites/sites.ts`) and
@@ -33,9 +33,11 @@ The root lists the items and is not indexed. `404.astro` covers unknown paths.
 
 ## Tracking
 
-`public/posthog.js` is the host tracker. Every event carries
-`site_key: "landing-pages"` and the item's `page_key`. Campaign parameters
-(`utm_*`, Pinterest `epik`) stay in the URL, and PostHog records them as-is.
+`src/layouts/Base.astro` loads the first-party tracker from
+`https://t.sjer.red/t.js`. Every event carries `site_key: "landing-pages"` and
+the item's `page_key` from the `pageKey` attribute. The client copies `utm_*`
+onto the event. `scripts/checks/check-analytics-sites.ts` checks the tag
+against `config/analytics-sites.json`.
 
 The Storm pages share:
 
@@ -47,7 +49,7 @@ The Storm pages share:
   the Java version stops matching the server image, the Discord invite stops
   matching the docs config, or the BedrockConnect DNS addresses stop matching
   the docs join page.
-- PostHog events `storm_server_address_copied` and `storm_edition_selected`
+- analytics events `storm_server_address_copied` and `storm_edition_selected`
   (`edition`), plus `storm_discord_clicked`, `storm_docs_clicked`,
   `storm_join_steps_clicked` and `storm_console_steps_clicked` (`placement`).
 
@@ -59,7 +61,7 @@ Control set. It sends `pagevisit`, one `lead` the first time an address is
 copied, and one `custom` `storm_discord_clicked`. The about page does not load
 the advertiser tag.
 
-Both pages report `page_key: "the-storm"`. Tell them apart in PostHog by path,
+Both pages report `page_key: "the-storm"`. Tell them apart in analytics by path,
 or by `placement`: every about-page value starts with `about-`. Visits to
 `https://join.ts-mc.net/` carry that host and the path `/`, with any campaign
 parameters, and the same `site_key`.
@@ -100,7 +102,7 @@ headings stand alone, with no label above them and no tag line.
 The separate layout and stylesheet use forest and charcoal surfaces, local
 Outfit, native FAQ disclosures, and one responsive hero screenshot. It supports
 light and dark color preferences, reduced motion, and forced colors, and keeps
-the existing address-card and PostHog behavior without loading Pinterest.
+the existing address-card and analytics behavior without loading Pinterest.
 
 Astro drops the whitespace when a line of text ends just before an inline
 element or expression on the next line, so those lines end with `{" "}`.

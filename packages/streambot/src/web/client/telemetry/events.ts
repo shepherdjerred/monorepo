@@ -8,7 +8,7 @@ import { routePattern, type RoutePattern } from "./privacy.ts";
 
 /**
  * The browser's product events. Each builder returns a closed property set — enums, buckets and
- * route patterns only — so no title, query, URL, name or Discord id can reach PostHog from here.
+ * route patterns only — so no title, query, URL, name or Discord id can reach analytics from here.
  */
 export type TelemetryEvent =
   | {

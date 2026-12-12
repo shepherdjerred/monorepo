@@ -60,7 +60,7 @@ public interface ProductAnalytics {
   void interaction(UUID player, Action action);
 
   /**
-   * A named game event a player caused, sent under its own PostHog event name. Properties are
+   * A named game event a player caused, sent under its own analytics event name. Properties are
    * bounded game facts (ids, counts, outcomes); never names, chat or anything typed.
    */
   enum GameEvent {

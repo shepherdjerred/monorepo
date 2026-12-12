@@ -458,7 +458,7 @@ export function buildFixtureIngest(input: FixtureIngestInput): OpsIngest {
 
 /**
  * A realistic, ops-model-valid ingest body: every section populated, one
- * source (PostHog) failed so the product section renders `unknown`.
+ * source (Analytics) failed so the product section renders `unknown`.
  */
 export function fixtureOpsIngest(generatedAt: string): OpsIngest {
   const now = Temporal.Instant.from(generatedAt);
@@ -467,6 +467,6 @@ export function fixtureOpsIngest(generatedAt: string): OpsIngest {
     signals: signals(now),
     metrics: metrics(),
     changes: changes(now),
-    failedSources: { posthog: "PostHog query timed out" },
+    failedSources: { analytics: "Analytics query timed out" },
   });
 }

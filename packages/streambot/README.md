@@ -245,7 +245,7 @@ spans share that trace id.
 ### Usage analytics
 
 When the feature flag `streambot-usage-analytics-enabled` is on (default on),
-Streambot sends pseudonymous usage events to PostHog Cloud:
+Streambot sends pseudonymous usage events to first-party analytics:
 `streambot_play_requested` (surface, outcome, placement, batch, web-only
 selection kind), `streambot_command_used` (web action, outcome, code; plays are
 covered by the play event), `streambot_web_signed_in`,
@@ -266,25 +266,21 @@ destination, such as `bun run smoke` or the CI in-image smoke, sets
 
 ### Browser telemetry
 
-The web remote (`src/web/client/telemetry/`) loads `posthog-js` only on
-`streambot.sjer.red`, after `/api/me` returns a non-null `analyticsId`, and only
-when the browser sends neither Do Not Track nor Global Privacy Control;
-otherwise nothing is downloaded or sent. It identifies with that `analyticsId`,
-keeps its cookie on `streambot.sjer.red` alone, and talks only to the
-`j.sjer.red` proxy, whose public identity lives in
-`src/web/shared/analytics-site.json` (checked against
+The web remote (`src/web/client/telemetry/`) loads the bundled first-party
+analytics client only on `streambot.sjer.red`, after `/api/me` returns a
+non-null `analyticsId`, and only when the browser sends neither Do Not Track
+nor Global Privacy Control; otherwise nothing is sent. It identifies with that
+`analyticsId` and talks only to `https://t.sjer.red`, whose public identity
+lives in `src/web/shared/analytics-site.json` (checked against
 `config/analytics-sites.json` by `scripts/checks/check-analytics-sites.ts`).
 It sends only explicit events with closed properties: `$pageview` (route
 pattern only, such as `/album/:id`), `streambot_result_chosen` (`kind`,
 `rank_bucket`, `offered` — which of Listen and Watch the row showed — and
 `button`) and `streambot_error_shown` (`code` from the shared
 API code list or the client's own, else `other`; `surface`), plus page leave
-and web vitals. Autocapture, rage clicks, dead clicks and heatmaps are off,
-because autocapture records a clicked link's `href` whatever the masking
-settings say. `before_send` rewrites every URL, absolute or relative, to a
-route pattern (other sites keep only their origin) and drops titles, element
-text and labels. Session replay masks every text node and input and blanks
-every attribute but layout ones, so recorded links have an empty `href`.
+and web vitals. Same-site URLs become their origin plus a route pattern;
+external URLs become their origin only. Titles, element text, and labels are
+dropped.
 
 Browser errors go to the server's own Bugsink project. `/api/me` carries
 `bugsink: { dsn, release, environment }`, the values the server itself reports
@@ -296,11 +292,11 @@ the category of click breadcrumbs, and carry the last API Reference as the
 `reference` tag.
 
 The Content-Security-Policy (`src/web/server/http/csp.ts`) is computed once at
-start. On the production origin it allows scripts only from
-`https://j.sjer.red/static/` and `https://j.sjer.red/array/<project token>/`
-and connections to `https://j.sjer.red`; on any other origin, where the client
-never loads the tracker, it allows neither. The public Bugsink origin is added
-to `connect-src` only when `/api/me` hands out a DSN.
+start. Scripts stay `'self'` because the analytics client is bundled. On the
+production origin `connect-src` includes `https://t.sjer.red`; on any other
+origin, where the client never loads the tracker, that origin is absent. The
+public Bugsink origin is added to `connect-src` only when `/api/me` hands out
+a DSN.
 
 ## Music discovery and playlists
 

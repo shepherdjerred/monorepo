@@ -20,7 +20,7 @@ export const SOURCE_IDS = [
   "tracker",
   "experiments",
   "bugsink",
-  "posthog",
+  "analytics",
   "probes",
   "logs",
   "traces",
@@ -29,11 +29,17 @@ export const SOURCE_IDS = [
   "ai",
 ] as const;
 
-// Stored snapshots and recorded Activity payloads retain Linear during retention.
-export const LEGACY_SOURCE_IDS = ["linear"] as const;
+// Stored snapshots and recorded Activity payloads retain retired ids during retention.
+export const LEGACY_SOURCE_IDS = ["linear", "posthog"] as const;
 export const SourceIdSchema = z
   .enum([...SOURCE_IDS, ...LEGACY_SOURCE_IDS])
-  .transform((source) => (source === "linear" ? ("tracker" as const) : source));
+  .transform((source) =>
+    source === "linear"
+      ? ("tracker" as const)
+      : source === "posthog"
+        ? ("analytics" as const)
+        : source,
+  );
 export type SourceId = z.infer<typeof SourceIdSchema>;
 export type SourceInputId = z.input<typeof SourceIdSchema>;
 
@@ -73,7 +79,7 @@ export const LINK_KINDS = [
   "github",
   "tracker",
   "bugsink",
-  "posthog",
+  "analytics",
   "woodpecker",
   "temporal",
   "registry",
@@ -85,8 +91,14 @@ export const LINK_KINDS = [
 
 export const LinkSchema = z.strictObject({
   kind: z
-    .enum([...LINK_KINDS, "linear"])
-    .transform((kind) => (kind === "linear" ? ("tracker" as const) : kind)),
+    .enum([...LINK_KINDS, "linear", "posthog"])
+    .transform((kind) =>
+      kind === "linear"
+        ? ("tracker" as const)
+        : kind === "posthog"
+          ? ("analytics" as const)
+          : kind,
+    ),
   label: z.string().min(1),
   url: z.url({ protocol: /^https?$/ }),
 });
@@ -139,7 +151,11 @@ export const MetricSchema = z.strictObject({
   id: z
     .string()
     .min(1)
-    .transform((id) => id.replace(/^linear\.issues\./u, "tracker.issues.")),
+    .transform((id) =>
+      id
+        .replace(/^linear\.issues\./u, "tracker.issues.")
+        .replace(/^posthog\./u, "analytics."),
+    ),
   label: z.string().min(1),
   /** `null` means the source answered but has no value (not a failure). */
   value: z.number().nullable(),
