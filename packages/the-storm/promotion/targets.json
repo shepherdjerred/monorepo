@@ -103,7 +103,7 @@
       "action": "bump",
       "content": "directory",
       "minimumIntervalSeconds": 86400,
-      "notes": "Use Bump server on the existing approved listing and report its response. Use a 24-hour operational minimum and honor any longer native cooldown.",
+      "notes": "Open https://minecraftserver.buzz/dashboard and find the approved The Storm row. Inspect its native Bump server button in preview. The public listing and Edit server page lack a bump control. For an eligible run, use the dashboard button and verify the public listing's updated last_bumped_at watermark. Use a 24-hour operational minimum and honor any longer native cooldown.",
       "discordInviteSurface": "minecraftserver-buzz"
     },
     {
