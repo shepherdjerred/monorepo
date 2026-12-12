@@ -100,6 +100,7 @@
     "test:maps": "bun run test:maps-python && bun --no-install --bun vitest run tools/maps --exclude '**/.cache/**' --config ../../vitest.config.ts",
     "bots:generate": "bun scripts/bots/generate-personalities.ts",
     "bots:dataset": "uv run --project tools/learning --locked python scripts/bots/learning/dataset.py",
+    "bots:movement-baseline": "uv run --project tools/learning --locked python tools/learning/movement/baseline.py",
     "bots:benchmark": "bun scripts/bots/benchmark.ts",
     "bots:match": "bun scripts/bots/match.ts",
     "bots:stuck": "bun scripts/bots/stuck.ts",

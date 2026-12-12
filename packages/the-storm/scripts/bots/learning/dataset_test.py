@@ -1,11 +1,16 @@
 """Meaningful data gates: leakage, provenance, alignment and recurrent resets."""
 
+import gzip
+import hashlib
 import json
+import subprocess
+import sys
+import tempfile
 import unittest
 from io import StringIO
 from pathlib import Path
 
-from dataset import Controls, action, action_counts, features, read, sequences, split_matches
+from dataset import Controls, action, action_counts, features, movement_sequences, read, sequences, split_matches
 
 
 def fixture(inputs: list[str]) -> str:
@@ -28,6 +33,65 @@ def human(tick: int, sequence: int | None = None, ack: int | None = None) -> str
 
 
 class DatasetTest(unittest.TestCase):
+    def test_movement_export_can_train_without_attack_labels(self) -> None:
+        storm = Path(__file__).resolve().parents[3]
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            recordings = root / "recordings"
+            recordings.mkdir()
+            verified = {}
+            for index in range(10):
+                match = f"00000000-0000-0000-0000-{index + 100:012d}"
+                rows = [f"N\t{tick}\tp1\t65\t0\t0\tfalse\tfalse\t1\t-1\t-1\tMISSING"
+                        for tick in range(1, 5)]
+                original = fixture(rows).replace("00000000-0000-0000-0000-000000000001", match)
+                marked = original.replace("X\t12\t", "E\t0\tcapabilities\tmatch\tserver-input-v1\n"
+                                          "E\t1\tserver-input\tp1\tpresent\nX\t12\t")
+                path = recordings / f"{match}.rwfrec.gz"
+                path.write_bytes(gzip.compress(marked.encode(), mtime=0))
+                verified[match] = hashlib.sha256(path.read_bytes()).hexdigest()
+            reviewed = root / "verified.json"
+            reviewed.write_text(json.dumps(verified), encoding="utf-8")
+            output = root / "movement"
+            subprocess.run(
+                [sys.executable, str(storm / "scripts/bots/learning/dataset.py"), "export",
+                 str(recordings), "--source", "server-movement",
+                 "--verified-manifest", str(reviewed), "--output", str(output)],
+                check=True, capture_output=True, text=True,
+            )
+            result = subprocess.run(
+                [sys.executable, str(storm / "tools/learning/movement/baseline.py"), str(output),
+                 "--epochs", "1"], check=True, capture_output=True, text=True,
+            )
+            report = json.loads(result.stdout)
+            self.assertEqual(report["train_samples"], 32)
+            self.assertEqual(report["test"]["samples"], 4)
+            self.assertEqual(set(report["test"]["accuracy"]), {"move", "jump", "sneak", "sprint"})
+
+    def test_server_movement_uses_preceding_observation_and_masks_buttons(self) -> None:
+        inputs = [f"N\t{tick}\tp1\t65\t0\t0\tfalse\tfalse\t1\t-1\t-1\tMISSING"
+                  for tick in (0, 1, 2, 3, 5, 6, 8, 9)]
+        original = fixture(inputs)
+        marked = original.replace("X\t12\t", "E\t0\tcapabilities\tmatch\tserver-input-v1\n"
+                                  "E\t2\tserver-input\tp1\tpresent\n"
+                                  "E\t7\tserver-input\tp1\tabsent\nX\t12\t")
+        record = read(StringIO(marked))
+        chunks, counts = movement_sequences(record, verified=True)
+        self.assertEqual([[sample["tick"] for sample in chunk["samples"]] for chunk in chunks],
+                         [[2, 3], [5, 6]])
+        sample = chunks[0]["samples"][0]
+        self.assertEqual(sample["observation_tick"], 1)
+        self.assertEqual(sample["action"], {"move": 7, "jump": 0, "sneak": 0, "sprint": 1})
+        self.assertEqual(counts["no_server_movement_label"], 4)
+        self.assertEqual(sequences(record)[0], [])
+        self.assertEqual(movement_sequences(record, verified=False)[0], [])
+        self.assertEqual(movement_sequences(read(StringIO(original)), verified=True)[0], [])
+
+        automated = marked.replace("X\t12\t", human(10).replace("HUMAN", "AUTOMATED") + "\nX\t12\t")
+        self.assertEqual(movement_sequences(read(StringIO(automated)), verified=True)[0], [])
+        stopped = marked.replace("RED\tLAST_TEAM_STANDING", "-\tSTOPPED")
+        self.assertEqual(movement_sequences(read(StringIO(stopped)), verified=True)[0], [])
+
     def test_original_map_identity_and_four_team_outcomes_are_preserved(self) -> None:
         text = fixture([human(0), human(1)]).replace("\tyard\t", "\tcors-path\t")
         text = text.replace("\tRED\t", "\tPURPLE\t").replace("\tBLUE\t", "\tGREEN\t")

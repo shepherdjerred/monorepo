@@ -2971,6 +2971,24 @@ reports movement controls for a combatant and when that evidence goes away.
 An observed neutral state is valid. A client that never reported movement
 does not supply a movement label merely by being on the roster.
 
+To export movement labels from ordinary clients, review the original match
+recordings and provide a JSON object mapping match IDs to the SHA-256 hashes
+of recordings verified as genuine play. Keep this file and the recordings
+in private storage. The exporter audits older, unverified, scripted, and
+incomplete recordings separately. It pairs each eligible input with the
+preceding tick's fair observation, splits at gaps, and keeps whole matches
+together across train, validation, and test.
+
+```bash
+bun run bots:dataset inspect <recordings> --source server-movement --verified-manifest <reviewed.json>
+bun run bots:dataset export <recordings> --source server-movement --verified-manifest <reviewed.json> --output <movement-dataset>
+bun run bots:movement-baseline <movement-dataset>
+```
+
+The baseline reports held-out movement accuracy and compares it with the
+most frequent label in training for each action. Its dataset has no attack
+or use targets and is separate from the exact-control Trooper dataset.
+
 `O` uses `plugin/modules/rwfbots/src/main/resources/rwf-combat-v1.tsv` as the
 language-neutral order and normalization contract. It contains own state,
 visible targets, decaying last-seen sightings and local terrain rays. Current
