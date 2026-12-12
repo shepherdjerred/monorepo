@@ -492,12 +492,16 @@ describe("toolkit analytics Pinterest and validation", () => {
     Reflect.deleteProperty(oldServerResponse, "installAttributionAvailable");
     Reflect.deleteProperty(oldServerResponse, "adMetricsScope");
     Reflect.deleteProperty(oldServerResponse, "trafficSiteKey");
+    Reflect.deleteProperty(oldServerResponse, "observedScoutPinterestInstalls");
     Reflect.deleteProperty(oldServerResponse.summary, "trafficAvailable");
     for (const row of oldServerResponse.campaigns) {
       Reflect.deleteProperty(row, "trafficAvailable");
     }
     expect(formatPinterestMarkdown(oldServerResponse)).toContain(
       "**Pinterest-tagged sessions (all sites):** unavailable",
+    );
+    expect(formatPinterestMarkdown(oldServerResponse)).not.toContain(
+      "Self-reported Scout Pinterest install events",
     );
     const siteMarkdown = formatPinterestMarkdown({
       ...pinJson,

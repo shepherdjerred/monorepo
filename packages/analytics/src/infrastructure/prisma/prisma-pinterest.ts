@@ -36,6 +36,7 @@ export async function prismaGetPinterestAttribution(
     utmEventsRes,
     dailyEventsRes,
     totalEventsRes,
+    observedInstallsRes,
   ] = await Promise.all([
     pool.query<{
       entity_id: string;
@@ -139,6 +140,19 @@ export async function prismaGetPinterestAttribution(
            ${eventSiteFilter} ${eventCampaignFilter}`,
       eventParams,
     ),
+    pool.query<{ installs: string }>(
+      `SELECT COUNT(*) AS installs
+         FROM "resolved_events"
+         WHERE "occurred_at" >= $1 AND "occurred_at" <= $2
+           AND "stage" = 'prod' AND "site_key" = 'scout-prod'
+           AND "source" = 'scout-backend'
+           AND "event" = 'guild_install_attributed'
+           AND "utm_source" = 'pinterest'
+           AND "properties"->'pinterest_attribution_version' = '1'::jsonb
+           ${eventSiteFilter} ${eventCampaignFilter}
+         `,
+      eventParams,
+    ),
   ]);
 
   const utmMap = new Map(
@@ -196,6 +210,12 @@ export async function prismaGetPinterestAttribution(
     adMetricsScope: input.campaignId === undefined ? "account" : "campaign",
     trafficSiteKey: input.siteKey ?? null,
     installAttributionAvailable: false,
+    observedScoutPinterestInstalls:
+      input.campaignId === undefined
+        ? {
+            total: toNumber(observedInstallsRes.rows[0]?.installs),
+          }
+        : null,
     summary: {
       impressions: campaigns.reduce((s, r) => s + r.impressions, 0),
       clicks: totalClicks,

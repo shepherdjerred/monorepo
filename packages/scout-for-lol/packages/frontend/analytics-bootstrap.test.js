@@ -28,6 +28,8 @@ async function runBootstrap({
   sessionStorageInitial = {},
   cookie = "",
   navigator = {},
+  search = "",
+  windowDoNotTrack,
 }) {
   const source = await readFile(
     new URL("public/analytics-bootstrap.js", import.meta.url),
@@ -77,6 +79,7 @@ async function runBootstrap({
   };
 
   const window = {
+    doNotTrack: windowDoNotTrack,
     localStorage,
     sessionStorage,
     async fetch(url, options) {
@@ -92,6 +95,7 @@ async function runBootstrap({
     location: {
       origin: "https://beta.scout-for-lol.com",
       pathname: "/getting-started",
+      search,
     },
   };
 
@@ -101,6 +105,7 @@ async function runBootstrap({
     HTMLScriptElement,
     JSON,
     Object,
+    URLSearchParams,
     document,
     navigator,
     window,
@@ -125,6 +130,47 @@ const DEFAULT_DATASET = {
   analyticsSiteDomain: "beta.scout-for-lol.com",
   analyticsCaptureFriction: "true",
 };
+
+test("stores a bounded Pinterest touch only after a successful privacy-enabled bootstrap", async () => {
+  const ctx = await runBootstrap({
+    dataset: DEFAULT_DATASET,
+    sessionPayload: { result: { data: { user: null } } },
+    search: "?utm_source=Pinterest&utm_campaign=winter-ads&click_id=private",
+  });
+  await ctx.fetchDone;
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const touch = JSON.parse(ctx.sessionStorage.getItem("scout_install_touch"));
+  expect(touch).toEqual({
+    source: "pinterest",
+    observedAt: expect.any(Number),
+    owner: null,
+  });
+  expect(JSON.stringify(touch)).not.toContain("private");
+  expect(JSON.stringify(touch)).not.toContain("winter-ads");
+});
+
+test("a later privacy signal clears a previously stored touch", async () => {
+  const ctx = await runBootstrap({
+    dataset: DEFAULT_DATASET,
+    sessionPayload: { result: { data: { user: null } } },
+    navigator: { globalPrivacyControl: true },
+    sessionStorageInitial: { scout_install_touch: "old" },
+  });
+  expect(ctx.sessionStorage.getItem("scout_install_touch")).toBeNull();
+  expect(ctx.fetchCalls).toHaveLength(0);
+});
+
+test("window DNT is honored even when navigator DNT is off", async () => {
+  const ctx = await runBootstrap({
+    dataset: DEFAULT_DATASET,
+    sessionPayload: { result: { data: { user: null } } },
+    navigator: { doNotTrack: "0" },
+    windowDoNotTrack: "1",
+    sessionStorageInitial: { scout_install_touch: "old" },
+  });
+  expect(ctx.sessionStorage.getItem("scout_install_touch")).toBeNull();
+  expect(ctx.fetchCalls).toHaveLength(0);
+});
 
 test("reconciles stale signed-in identity before loading first-party /t.js and replays queued captures", async () => {
   const ctx = await runBootstrap({
