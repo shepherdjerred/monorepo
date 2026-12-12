@@ -8,12 +8,14 @@ import org.bukkit.persistence.PersistentDataType;
 final class GiftClaims {
   private GiftClaims() {}
 
-  static boolean claim(PersistentDataContainer playerData, String npcId, long worldDay) {
+  static boolean deliverOnce(
+      PersistentDataContainer playerData, String npcId, long worldDay, Runnable delivery) {
     var key = new NamespacedKey("thestorm", "npc_gift/" + npcId);
     var previous = playerData.get(key, PersistentDataType.LONG);
     if (previous != null && previous >= worldDay) {
       return false;
     }
+    delivery.run();
     playerData.set(key, PersistentDataType.LONG, worldDay);
     return true;
   }

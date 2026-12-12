@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.npcs.domain.geo.Rotation;
 import com.shepherdjerred.thestorm.npcs.domain.geo.Spot;
 import com.shepherdjerred.thestorm.npcs.domain.geo.Vec3;
 import com.shepherdjerred.thestorm.npcs.domain.npc.Mount;
+import com.shepherdjerred.thestorm.npcs.domain.npc.NpcAppearance;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcDefinition;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcPose;
 import com.shepherdjerred.thestorm.npcs.domain.npc.Skin;
@@ -87,7 +88,8 @@ public final class NpcAdmissionE2EPlugin extends JavaPlugin {
         Set.of(),
         Optional.empty(),
         Optional.empty(),
-        Optional.empty());
+        Optional.empty(),
+        NpcAppearance.EMPTY);
   }
 
   private Expected seed(NpcDefinition definition, boolean stamped) {

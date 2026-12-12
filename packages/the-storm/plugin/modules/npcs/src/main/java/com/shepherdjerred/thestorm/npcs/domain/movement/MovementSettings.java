@@ -5,12 +5,13 @@ package com.shepherdjerred.thestorm.npcs.domain.movement;
  *
  * @param speed blocks per tick; 0.2 looks like walking, and more looks like sliding
  * @param arriveDistance how close counts as having arrived, in blocks
- * @param stuckTicks ticks without getting closer to the next waypoint before the NPC gives up and
- *     teleports to its destination
- * @param pathAttempts ticks to wait for the navigator to find a path before teleporting
- * @param maxReplans how many more paths to request when a path ends short of the destination
+ * @param stuckTicks ticks without making progress before requesting another path
+ * @param pathAttempts ticks to wait for the navigator to find a path before requesting another
+ * @param maxReplans how many more paths to request before abandoning the leg
  * @param dwellMinTicks the shortest pause between wander or patrol legs
  * @param dwellMaxTicks the longest pause between wander or patrol legs
+ * @param guardPatrolDwellMinTicks the shortest pause at a watch stop
+ * @param guardPatrolDwellMaxTicks the longest pause at a watch stop
  */
 public record MovementSettings(
     double speed,
@@ -19,7 +20,9 @@ public record MovementSettings(
     int pathAttempts,
     int maxReplans,
     int dwellMinTicks,
-    int dwellMaxTicks) {
+    int dwellMaxTicks,
+    int guardPatrolDwellMinTicks,
+    int guardPatrolDwellMaxTicks) {
 
   /** The fastest step that still reads as walking. */
   public static final double MAX_SPEED = 0.2;
@@ -44,6 +47,10 @@ public record MovementSettings(
     if (dwellMinTicks < 0 || dwellMaxTicks < dwellMinTicks) {
       throw new IllegalArgumentException(
           "need 0 <= dwellMinTicks <= dwellMaxTicks: " + dwellMinTicks + ", " + dwellMaxTicks);
+    }
+    if (guardPatrolDwellMinTicks < 1 || guardPatrolDwellMaxTicks < guardPatrolDwellMinTicks) {
+      throw new IllegalArgumentException(
+          "need 1 <= guardPatrolDwellMinTicks <= guardPatrolDwellMaxTicks");
     }
   }
 }

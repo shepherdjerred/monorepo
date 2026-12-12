@@ -25,6 +25,34 @@ places:
     z: 39.5
     yaw: 180.0
     pitch: 0.0
+  rowan-engineer-workshop:
+    world: minecraft:overworld
+    x: -54.5
+    y: 69
+    z: -6.5
+    yaw: 0.0
+    pitch: 0.0
+  rowan-workshop-road:
+    world: minecraft:overworld
+    x: -84.5
+    y: 71
+    z: 12.5
+    yaw: -90.0
+    pitch: 0.0
+  pip-north-road-cabin:
+    world: minecraft:overworld
+    x: -6.5
+    y: 67
+    z: -39.5
+    yaw: -90.0
+    pitch: 0.0
+  pip-north-road:
+    world: minecraft:overworld
+    x: 10.5
+    y: 63
+    z: -22.5
+    yaw: 180.0
+    pitch: 0.0
   pip-watch:
     world: minecraft:overworld
     x: 36.5
@@ -136,6 +164,18 @@ schedules:
     shelter: rowan-cottage-inside
     slots:
       - from: "06:00"
+        to: "11:30"
+        activity: wander home 5
+      - from: "11:30"
+        to: "12:30"
+        activity: stay rowan-workshop-road
+      - from: "12:30"
+        to: "17:30"
+        activity: stay rowan-engineer-workshop
+      - from: "17:30"
+        to: "18:30"
+        activity: stay rowan-workshop-road
+      - from: "18:30"
         to: "19:30"
         activity: wander home 5
       - from: "19:30"
@@ -148,6 +188,15 @@ schedules:
     shelter: home
     slots:
       - from: "06:00"
+        to: "07:00"
+        activity: stay pip-north-road
+      - from: "07:00"
+        to: "10:30"
+        activity: stay pip-north-road-cabin
+      - from: "10:30"
+        to: "11:30"
+        activity: stay pip-north-road
+      - from: "11:30"
         to: "19:30"
         activity: patrol home pip-watch pip-east-road pip-east-jct pip-shop-bridge pip-shop-plaza pip-shop-bridge pip-east-jct pip-east-road pip-watch
       - from: "19:30"

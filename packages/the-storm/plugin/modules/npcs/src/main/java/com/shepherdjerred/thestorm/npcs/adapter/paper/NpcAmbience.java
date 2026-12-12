@@ -79,7 +79,7 @@ final class NpcAmbience {
   void tick(long tick) {
     deliverDueReplies(tick);
     emitParticles();
-    offerSpontaneousGifts();
+    offerSpontaneousGifts(tick);
     if (!triggerBanter(tick)) {
       triggerBark(tick);
     }
@@ -100,11 +100,17 @@ final class NpcAmbience {
       return;
     }
     var worldDay = AmbientDirector.worldDay(player.getWorld().getFullTime());
-    if (GiftClaims.claim(player.getPersistentDataContainer(), gift.npcId(), worldDay)) {
-      deliverGift(player, npc.get(), gift);
-    } else {
+    if (!offerGift(player, npc.get(), gift, worldDay)) {
       player.sendMessage(HouseStyle.info(npc.get().name(), Component.text(gift.claimedMessage())));
     }
+  }
+
+  private boolean offerGift(Player player, NpcDefinition npc, Gift gift, long worldDay) {
+    return GiftClaims.deliverOnce(
+        player.getPersistentDataContainer(),
+        gift.npcId(),
+        worldDay,
+        () -> deliverGift(player, npc, gift));
   }
 
   private void deliverGift(Player player, NpcDefinition npc, Gift gift) {
@@ -143,7 +149,10 @@ final class NpcAmbience {
       var line = HouseStyle.info(npc.get().name(), Component.text(speech.line()));
       nearbyHumans(feet.get(), config.chatterRadius()).stream()
           .filter(player -> reply.audience().contains(player.getUniqueId()))
-          .forEach(player -> player.sendMessage(line));
+          .forEach(player -> {
+            player.sendMessage(line);
+            director.markHeard(player.getUniqueId(), tick);
+          });
     }
   }
 
@@ -201,7 +210,7 @@ final class NpcAmbience {
     }
   }
 
-  private void offerSpontaneousGifts() {
+  private void offerSpontaneousGifts(long tick) {
     for (var gift : config.gifts().values()) {
       if (!gift.spontaneous() || !world.available(gift.npcId())) {
         continue;
@@ -212,9 +221,9 @@ final class NpcAmbience {
         continue;
       }
       var worldDay = AmbientDirector.worldDay(feet.get().getWorld().getFullTime());
-      for (var player : nearbyHumans(feet.get(), config.giftProximityRadius())) {
-        if (GiftClaims.claim(player.getPersistentDataContainer(), gift.npcId(), worldDay)) {
-          deliverGift(player, npc.get(), gift);
+      for (var player : unquietHumans(feet.get(), config.giftProximityRadius(), tick)) {
+        if (offerGift(player, npc.get(), gift, worldDay)) {
+          director.markHeard(player.getUniqueId(), tick);
           break;
         }
       }

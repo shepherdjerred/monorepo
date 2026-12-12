@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.npcs.domain.content.ContentCompiler.Located;
 import com.shepherdjerred.thestorm.npcs.domain.content.ContentFile.NpcEntry;
 import com.shepherdjerred.thestorm.npcs.domain.geo.Spot;
 import com.shepherdjerred.thestorm.npcs.domain.npc.Mount;
+import com.shepherdjerred.thestorm.npcs.domain.npc.NpcAppearance;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcDefinition;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcPose;
 import com.shepherdjerred.thestorm.npcs.domain.npc.Skin;
@@ -106,7 +107,8 @@ final class NpcCompiler {
             roles,
             schedule,
             dialogue,
-            trainer));
+            trainer,
+            NpcAppearance.EMPTY));
   }
 
   private Optional<Mount> mount(String value) {

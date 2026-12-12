@@ -1,0 +1,237 @@
+# Exact surveyed Spawn work sites, keyed by NPC id.
+jobs:
+  hale:
+    kind: wheat
+    from: "06:00"
+    to: "19:00"
+    station:
+      {
+        world: "minecraft:overworld",
+        x: 38.5,
+        y: 63,
+        z: 46.5,
+        yaw: -90,
+        pitch: 48,
+      }
+    blocks:
+      - { x: 39, y: 63, z: 46, expected: "minecraft:wheat[age=7]" }
+      - { x: 39, y: 63, z: 45, expected: "minecraft:wheat[age=7]" }
+      - { x: 38, y: 63, z: 45, expected: "minecraft:wheat[age=7]" }
+      - { x: 38, y: 63, z: 44, expected: "minecraft:wheat[age=7]" }
+  bryn:
+    kind: timber
+    from: "06:00"
+    to: "19:30"
+    station:
+      {
+        world: "minecraft:overworld",
+        x: -107.5,
+        y: 71,
+        z: -5.5,
+        yaw: 90,
+        pitch: 48,
+      }
+    blocks:
+      - { x: -109, y: 71, z: -6, expected: "minecraft:spruce_log[axis=y]" }
+      - { x: -109, y: 72, z: -6, expected: "minecraft:spruce_log[axis=y]" }
+      - { x: -109, y: 73, z: -6, expected: "minecraft:spruce_log[axis=y]" }
+      - { x: -109, y: 74, z: -6, expected: "minecraft:spruce_log[axis=y]" }
+      - { x: -109, y: 75, z: -6, expected: "minecraft:spruce_log[axis=y]" }
+      - { x: -109, y: 76, z: -6, expected: "minecraft:spruce_log[axis=y]" }
+      - { x: -109, y: 77, z: -6, expected: "minecraft:spruce_log[axis=y]" }
+      - { x: -109, y: 78, z: -6, expected: "minecraft:spruce_log[axis=y]" }
+      - {
+          x: -110,
+          y: 77,
+          z: -6,
+          expected: "minecraft:spruce_leaves[distance=1,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -109,
+          y: 77,
+          z: -7,
+          expected: "minecraft:spruce_leaves[distance=1,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -109,
+          y: 77,
+          z: -5,
+          expected: "minecraft:spruce_leaves[distance=1,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -108,
+          y: 77,
+          z: -6,
+          expected: "minecraft:spruce_leaves[distance=1,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -111,
+          y: 78,
+          z: -7,
+          expected: "minecraft:spruce_leaves[distance=3,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -111,
+          y: 78,
+          z: -6,
+          expected: "minecraft:spruce_leaves[distance=2,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -111,
+          y: 78,
+          z: -5,
+          expected: "minecraft:spruce_leaves[distance=3,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -110,
+          y: 78,
+          z: -8,
+          expected: "minecraft:spruce_leaves[distance=3,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -110,
+          y: 78,
+          z: -7,
+          expected: "minecraft:spruce_leaves[distance=2,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -110,
+          y: 78,
+          z: -6,
+          expected: "minecraft:spruce_leaves[distance=1,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -110,
+          y: 78,
+          z: -5,
+          expected: "minecraft:spruce_leaves[distance=2,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -110,
+          y: 78,
+          z: -4,
+          expected: "minecraft:spruce_leaves[distance=3,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -109,
+          y: 78,
+          z: -8,
+          expected: "minecraft:spruce_leaves[distance=2,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -109,
+          y: 78,
+          z: -7,
+          expected: "minecraft:spruce_leaves[distance=1,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -109,
+          y: 78,
+          z: -5,
+          expected: "minecraft:spruce_leaves[distance=1,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -109,
+          y: 78,
+          z: -4,
+          expected: "minecraft:spruce_leaves[distance=2,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -108,
+          y: 78,
+          z: -8,
+          expected: "minecraft:spruce_leaves[distance=3,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -108,
+          y: 78,
+          z: -7,
+          expected: "minecraft:spruce_leaves[distance=2,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -108,
+          y: 78,
+          z: -6,
+          expected: "minecraft:spruce_leaves[distance=1,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -108,
+          y: 78,
+          z: -5,
+          expected: "minecraft:spruce_leaves[distance=2,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -108,
+          y: 78,
+          z: -4,
+          expected: "minecraft:spruce_leaves[distance=3,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -107,
+          y: 78,
+          z: -7,
+          expected: "minecraft:spruce_leaves[distance=3,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -107,
+          y: 78,
+          z: -6,
+          expected: "minecraft:spruce_leaves[distance=2,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -107,
+          y: 78,
+          z: -5,
+          expected: "minecraft:spruce_leaves[distance=3,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -110,
+          y: 79,
+          z: -6,
+          expected: "minecraft:spruce_leaves[distance=2,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -109,
+          y: 79,
+          z: -7,
+          expected: "minecraft:spruce_leaves[distance=2,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -109,
+          y: 79,
+          z: -6,
+          expected: "minecraft:spruce_leaves[distance=1,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -109,
+          y: 79,
+          z: -5,
+          expected: "minecraft:spruce_leaves[distance=2,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -108,
+          y: 79,
+          z: -6,
+          expected: "minecraft:spruce_leaves[distance=2,persistent=false,waterlogged=false]",
+        }
+      - {
+          x: -109,
+          y: 80,
+          z: -6,
+          expected: "minecraft:spruce_leaves[distance=2,persistent=false,waterlogged=false]",
+        }
+  cole:
+    kind: ore
+    from: "06:00"
+    to: "20:00"
+    station:
+      {
+        world: "minecraft:overworld",
+        x: -26.5,
+        y: 68,
+        z: 147.5,
+        yaw: -90,
+        pitch: 48,
+      }
+    blocks:
+      - { x: -26, y: 68, z: 147, expected: "minecraft:coal_ore" }

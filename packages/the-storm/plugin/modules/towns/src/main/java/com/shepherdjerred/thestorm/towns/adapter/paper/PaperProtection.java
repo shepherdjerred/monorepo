@@ -163,6 +163,22 @@ final class PaperProtection implements Protection {
     return land instanceof Land.HeritageLand && serverHistoricalLiftLand(land);
   }
 
+  @Override
+  public boolean mayWorkSpawnResource(Location location) {
+    requireMainThread();
+    return serverSpawnResourceLand(guard.land(location));
+  }
+
+  static boolean serverSpawnResourceLand(Land land) {
+    return land instanceof Land.HeritageLand(var site, var editors, var underlying)
+        && site.kind() == com.shepherdjerred.thestorm.towns.domain.heritage.HeritageSite.Kind.SERVER
+        && site.id().equals("spawn")
+        && site.editors().isEmpty()
+        && editors.isEmpty()
+        && (underlying instanceof Land.Wilderness
+            || (underlying instanceof Land.RegionLand(var region) && region.id().equals("spawn")));
+  }
+
   static boolean publicShopLift(Land land, UUID owner) {
     return land.underlyingLand() instanceof Land.ParcelLand(var parcel)
         && parcel.definition().kind().isShop()

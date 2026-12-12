@@ -180,8 +180,7 @@ public final class CitizensBodies implements NpcBodies, Listener {
     entity.setCustomNameVisible(true);
     var equipment = entity.getEquipment();
     if (equipment == null) throw new IllegalStateException("NPC lacks equipment");
-    equipment.setItemInMainHand(
-        new ItemStack(definition.roles().contains("guard") ? Material.IRON_SWORD : Material.AIR));
+    NpcEquipment.apply(equipment, definition);
     entity.addScoreboardTag("storm_scripted_npc");
     entity.addScoreboardTag("thestorm_npc_" + definition.id());
     pose(entity, definition.pose());
@@ -413,15 +412,18 @@ public final class CitizensBodies implements NpcBodies, Listener {
   @Override
   public void navigate(LivingEntity entity, Location destination) {
     var targetNpc = liveMountedHorse(entity).orElseGet(() -> require(entity));
-    var current = targetNpc.getNavigator().getTargetAsLocation();
-    if (targetNpc.getNavigator().isNavigating()
+    var navigator = targetNpc.getNavigator();
+    var current = navigator.getTargetAsLocation();
+    if (navigator.isNavigating()
         && current != null
         && current.getWorld().equals(destination.getWorld())
         && current.distanceSquared(destination) < 0.0001) return;
     if (Objects.equals(targetNpc.getEntity(), entity)) {
       targetNpc.getOrAddTrait(SleepTrait.class).setSleeping(null);
     }
-    targetNpc.getNavigator().setTarget(destination);
+    // The walker's retry budget owns stuck recovery for both riders and foot traffic.
+    navigator.getDefaultParameters().stuckAction(null).destinationTeleportMargin(-1);
+    navigator.setTarget(destination);
   }
 
   @Override

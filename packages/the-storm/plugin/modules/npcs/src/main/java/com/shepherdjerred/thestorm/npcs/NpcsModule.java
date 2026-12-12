@@ -27,6 +27,7 @@ import com.shepherdjerred.thestorm.npcs.domain.config.NpcsConfig;
 import com.shepherdjerred.thestorm.npcs.domain.content.Content;
 import com.shepherdjerred.thestorm.npcs.domain.content.ContentProblem;
 import com.shepherdjerred.thestorm.npcs.domain.content.ContentRules;
+import com.shepherdjerred.thestorm.npcs.domain.work.ProfessionFile;
 import com.shepherdjerred.thestorm.shops.app.ServerShops;
 import com.shepherdjerred.thestorm.tracks.app.Track;
 import com.shepherdjerred.thestorm.tracks.app.TrackLevels;
@@ -89,7 +90,8 @@ public final class NpcsModule implements StormModule {
                 () -> source(dataDirectory, rules(server)),
                 context.compute().executor(),
                 new JooqNpcStateStore(context.database()),
-                ambience),
+                ambience,
+                Optional.of(context.loadConfig("npcs-professions.yml", ProfessionFile.class))),
             NpcsPaper.Hooks.paper(context, config));
     context
         .services()

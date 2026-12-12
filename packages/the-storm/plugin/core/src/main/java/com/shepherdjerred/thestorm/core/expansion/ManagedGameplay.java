@@ -40,6 +40,7 @@ public final class ManagedGameplay implements AutoCloseable {
   public static final String GAME_ANNOUNCEMENTS = "the-storm-game-announcements-enabled";
   public static final String GRAVE_LABELS = "the-storm-grave-labels-enabled";
   public static final String SEASONAL_EVENTS = "the-storm-seasonal-events-enabled";
+  public static final String NPC_PROFESSIONS = "the-storm-npc-professions-enabled";
   private final BiFunction<String, UUID, CompletableFuture<Boolean>> reader;
   private final Runnable stop;
   private final InstantSource time;

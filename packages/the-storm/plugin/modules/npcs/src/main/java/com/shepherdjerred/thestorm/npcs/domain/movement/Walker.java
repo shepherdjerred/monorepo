@@ -20,11 +20,14 @@ public record Walker(Intent intent, int stop, Phase phase) {
     /** At the destination until {@code until} (a tick; {@link Long#MAX_VALUE} for good). */
     record Resting(long until) implements Phase {}
 
+    /** Resting somewhere short of the current destination after exhausting the path budget. */
+    record Blocked(long until) implements Phase {}
+
     /**
      * Waiting for the navigator to find a path to {@code target}.
      *
      * @param attempts ticks already spent waiting
-     * @param replans paths already requested after earlier ones fell short
+     * @param replans paths already requested since this leg began
      */
     record Planning(Vec3 target, int attempts, int replans) implements Phase {}
 
@@ -32,12 +35,17 @@ public record Walker(Intent intent, int stop, Phase phase) {
      * Walking {@code waypoints} towards {@code target}.
      *
      * @param next the index of the waypoint being walked to
-     * @param best the closest the NPC has been to that waypoint
-     * @param progressAt the tick it last got closer
-     * @param replans paths already requested after earlier ones fell short
+     * @param lastProgress the last position at which the NPC made progress
+     * @param progressAt the tick it last moved
+     * @param replans paths already requested since this leg began
      */
     record Following(
-        Vec3 target, List<Vec3> waypoints, int next, double best, long progressAt, int replans)
+        Vec3 target,
+        List<Vec3> waypoints,
+        int next,
+        Vec3 lastProgress,
+        long progressAt,
+        int replans)
         implements Phase {
 
       public Following {
@@ -55,12 +63,12 @@ public record Walker(Intent intent, int stop, Phase phase) {
     return switch (phase) {
       case Phase.Planning(var target, var _, var _) -> Optional.of(target);
       case Phase.Following(var target, var _, var _, var _, var _, var _) -> Optional.of(target);
-      case Phase.Resting _ -> Optional.empty();
+      case Phase.Resting _, Phase.Blocked _ -> Optional.empty();
     };
   }
 
   /** Whether the NPC is on its way somewhere, as opposed to resting. */
   public boolean moving() {
-    return !(phase instanceof Phase.Resting);
+    return phase instanceof Phase.Planning || phase instanceof Phase.Following;
   }
 }

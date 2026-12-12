@@ -75,7 +75,6 @@ final class PathFollowerTest {
             assertThat(position.distance(to)).isLessThanOrEqualTo(MOVEMENT.speed() + 1.0e-9);
             position = to;
           }
-          case Move.Teleport(var to, var _) -> position = to;
           default -> {}
         }
       }
@@ -123,29 +122,26 @@ final class PathFollowerTest {
     assertThat(sim.tick).isBetween(20L, 25L);
     assertThat(sim.moves.getFirst()).isEqualTo(new Move.ReleaseNavigator());
     assertThat(sim.moves.getLast()).isEqualTo(new Move.Settle(SHOP.rotation(), NpcPose.STANDING));
-    assertThat(sim.moves).noneMatch(Move.Teleport.class::isInstance);
     var firstStep = (Move.Step) sim.moves.get(1);
     assertThat(firstStep.facing().yaw()).isCloseTo(0f, within(1.0e-3f));
   }
 
   @Test
-  void waitsForTheNavigatorThenTeleportsWhenNoPathComes() {
+  void retriesMissingPathsThenPausesBeforeTryingTheStationAgain() {
     var start =
         follower.start(new Intent.Stand(SHOP, NpcPose.STANDING), new At(ORIGIN, Rotation.SOUTH), 0);
-    var walker = start.walker();
-    for (var t = 1; t < MOVEMENT.pathAttempts(); t++) {
-      var tick = follower.tick(walker, seen(t, ORIGIN));
-      assertThat(tick.moves()).isEmpty();
-      walker = tick.walker();
-      assertThat(walker.phase()).isEqualTo(new Phase.Planning(SHOP.position(), t, 0));
-    }
-    var gaveUp = follower.tick(walker, seen(MOVEMENT.pathAttempts(), ORIGIN));
-    assertThat(gaveUp.moves())
-        .containsExactly(
-            new Move.ReleaseNavigator(),
-            new Move.Teleport(SHOP.position(), new Rotation(0, 0)),
-            new Move.Settle(SHOP.rotation(), NpcPose.STANDING));
-    assertThat(gaveUp.walker().moving()).isFalse();
+    var sim = new Sim(follower, start.walker(), ORIGIN, from -> Optional.empty());
+    sim.runUntilResting(50);
+    assertThat(sim.tick).isEqualTo((long) MOVEMENT.pathAttempts() * (1 + MOVEMENT.maxReplans()));
+    assertThat(sim.moves)
+        .filteredOn(Move.ReleaseNavigator.class::isInstance)
+        .hasSize(1 + MOVEMENT.maxReplans());
+    assertThat(sim.moves.getLast()).isEqualTo(new Move.Settle(Rotation.SOUTH, NpcPose.STANDING));
+    assertThat(sim.position).isEqualTo(ORIGIN);
+    var blocked = (Phase.Blocked) sim.walker.phase();
+    assertThat(blocked.until() - sim.tick).isBetween(20L, 40L);
+    var retry = follower.tick(sim.walker, seen(blocked.until(), ORIGIN));
+    assertThat(retry.walker().phase()).isEqualTo(new Phase.Planning(SHOP.position(), 0, 0));
   }
 
   @Test
@@ -157,7 +153,7 @@ final class PathFollowerTest {
   }
 
   @Test
-  void teleportsWhenTheEntityStopsMoving() {
+  void releasesTheStalledPathAndRequestsAnother() {
     var start =
         follower.start(new Intent.Stand(SHOP, NpcPose.STANDING), new At(ORIGIN, Rotation.SOUTH), 0);
     var following =
@@ -171,10 +167,25 @@ final class PathFollowerTest {
       walker = tick.walker();
     }
     var stuck = follower.tick(walker, seen(1 + MOVEMENT.stuckTicks(), ORIGIN));
-    assertThat(stuck.moves())
-        .first()
-        .isEqualTo(new Move.Teleport(SHOP.position(), new Rotation(0, 0)));
-    assertThat(stuck.walker().phase()).isEqualTo(new Phase.Resting(Long.MAX_VALUE));
+    assertThat(stuck.moves()).containsExactly(new Move.ReleaseNavigator());
+    assertThat(stuck.walker().phase()).isEqualTo(new Phase.Planning(SHOP.position(), 0, 1));
+  }
+
+  @Test
+  void walkingAroundAnObstacleCountsAsProgress() {
+    var start =
+        follower.start(new Intent.Stand(SHOP, NpcPose.STANDING), new At(ORIGIN, Rotation.SOUTH), 0);
+    var walker =
+        follower
+            .tick(start.walker(), seen(1, ORIGIN, new Path(List.of(SHOP.position()), true)))
+            .walker();
+    for (var tick = 2; tick < 2 * MOVEMENT.stuckTicks(); tick++) {
+      var feet = ORIGIN.plus(new Vec3((tick - 1) * MOVEMENT.speed(), 0, 0));
+      var moving = follower.tick(walker, seen(tick, feet));
+      assertThat(moving.moves()).singleElement().isInstanceOf(Move.Step.class);
+      walker = moving.walker();
+    }
+    assertThat(walker.phase()).isInstanceOf(Phase.Following.class);
   }
 
   @Test
@@ -194,7 +205,6 @@ final class PathFollowerTest {
             });
     sim.runUntilResting(200);
     assertThat(sim.position).isEqualTo(far.position());
-    assertThat(sim.moves).noneMatch(Move.Teleport.class::isInstance);
     assertThat(sim.moves).filteredOn(Move.ReleaseNavigator.class::isInstance).hasSize(3);
   }
 
@@ -210,12 +220,13 @@ final class PathFollowerTest {
             ORIGIN,
             from -> Optional.of(straight(from, from.towards(far.position(), 2), false)));
     sim.runUntilResting(200);
-    // One path plus maxReplans more, 2 blocks each, then a teleport the rest of the way.
+    // One path plus maxReplans more, 2 blocks each.
     assertThat(sim.moves)
         .filteredOn(Move.ReleaseNavigator.class::isInstance)
         .hasSize(1 + MOVEMENT.maxReplans());
-    assertThat(sim.moves).filteredOn(Move.Teleport.class::isInstance).hasSize(1);
-    assertThat(sim.position).isEqualTo(far.position());
+    assertThat(sim.walker.phase()).isInstanceOf(Phase.Blocked.class);
+    assertThat(sim.position.distance(ORIGIN))
+        .isCloseTo(2.0 * (1 + MOVEMENT.maxReplans()), within(1.0e-9));
   }
 
   @Test
@@ -265,7 +276,6 @@ final class PathFollowerTest {
     var start = follower.start(new Intent.Wander(center, 6), new At(ORIGIN, Rotation.SOUTH), 0);
     var sim = new Sim(follower, start.walker(), ORIGIN, from -> Optional.empty());
     sim.runUntilResting(50);
-    assertThat(sim.moves).noneMatch(Move.Teleport.class::isInstance);
     assertThat(sim.position).isEqualTo(ORIGIN);
   }
 
@@ -275,7 +285,6 @@ final class PathFollowerTest {
     var start = follower.start(new Intent.Pursue(target), new At(ORIGIN, Rotation.SOUTH), 0);
     var sim = new Sim(follower, start.walker(), ORIGIN, from -> Optional.empty());
     sim.runUntilResting(50);
-    assertThat(sim.moves).noneMatch(Move.Teleport.class::isInstance);
     assertThat(sim.position).isEqualTo(ORIGIN);
   }
 
@@ -285,7 +294,6 @@ final class PathFollowerTest {
     var start = follower.start(new Intent.Flee(target), new At(ORIGIN, Rotation.SOUTH), 0);
     var sim = new Sim(follower, start.walker(), ORIGIN, from -> Optional.empty());
     sim.runUntilResting(50);
-    assertThat(sim.moves).noneMatch(Move.Teleport.class::isInstance);
     assertThat(sim.position).isEqualTo(ORIGIN);
   }
 
@@ -316,6 +324,41 @@ final class PathFollowerTest {
       tick = next.tick;
     }
     assertThat(visited).containsExactly(0, 1, 2, 0);
+  }
+
+  @Test
+  void watchUsesShorterStopsAndSkipsOneAfterExhaustingItsPathBudget() {
+    var watch = follower.forWatch();
+    var a = spot(0.5, 64, 2.5);
+    var b = spot(2.5, 64, 2.5);
+    var intent = new Intent.Patrol(List.of(a, b));
+    var start = watch.start(intent, new At(a.position(), Rotation.SOUTH), 0);
+    var arrived = (Phase.Resting) start.walker().phase();
+    assertThat(arrived.until()).isBetween(5L, 10L);
+    var next = watch.tick(start.walker(), seen(arrived.until(), a.position()));
+    var sim = new Sim(watch, next.walker(), a.position(), from -> Optional.empty());
+    sim.tick = arrived.until();
+    sim.runUntilResting(50);
+    assertThat(sim.walker.stop()).isEqualTo(1);
+    assertThat(sim.position).isEqualTo(a.position());
+    var blocked = (Phase.Blocked) sim.walker.phase();
+    var resumed = watch.tick(sim.walker, seen(blocked.until(), a.position()));
+    assertThat(resumed.walker().stop()).isZero();
+    assertThat(resumed.walker().phase()).isInstanceOf(Phase.Resting.class);
+  }
+
+  @Test
+  void patrolStartsAtTheClosestStopAndResumesTheInterruptedLeg() {
+    var a = spot(0.5, 64, 2.5);
+    var b = spot(12.5, 64, 2.5);
+    var intent = new Intent.Patrol(List.of(a, b));
+    var origin = new At(new Vec3(10.5, 64, 0.5), Rotation.SOUTH);
+    var start = follower.start(intent, origin, 0);
+    assertThat(start.walker().pathTarget()).contains(b.position());
+    var current = new At(new Vec3(3.5, 64, 2.5), Rotation.SOUTH);
+    var resumed = follower.resume(start.walker(), intent, current, 50);
+    assertThat(resumed.walker().pathTarget()).contains(b.position());
+    assertThat(resumed.walker().phase()).isEqualTo(new Phase.Planning(b.position(), 0, 0));
   }
 
   @Test
@@ -401,13 +444,13 @@ final class PathFollowerTest {
   @Test
   void settingsRejectSlidingSpeeds() {
     org.assertj.core.api.Assertions.assertThatThrownBy(
-            () -> new MovementSettings(0.3, 0.3, 1, 1, 0, 0, 0))
+            () -> new MovementSettings(0.3, 0.3, 1, 1, 0, 0, 0, 5, 10))
         .isInstanceOf(IllegalArgumentException.class);
     org.assertj.core.api.Assertions.assertThatThrownBy(
-            () -> new MovementSettings(0.2, 0.1, 1, 1, 0, 0, 0))
+            () -> new MovementSettings(0.2, 0.1, 1, 1, 0, 0, 0, 5, 10))
         .isInstanceOf(IllegalArgumentException.class);
     org.assertj.core.api.Assertions.assertThatThrownBy(
-            () -> new MovementSettings(0.2, 0.3, 1, 1, 0, 5, 4))
+            () -> new MovementSettings(0.2, 0.3, 1, 1, 0, 5, 4, 5, 10))
         .isInstanceOf(IllegalArgumentException.class);
   }
 }
