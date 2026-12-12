@@ -94,6 +94,9 @@ val libs = the<VersionCatalogsExtension>().named("libs")
 
 dependencies {
   testImplementation(libs.findLibrary("archunit").get())
+  implementation(libs.findLibrary("sentry").get())
+  compileOnly(libs.findLibrary("log4j-core").get())
+  testImplementation(libs.findLibrary("log4j-core").get())
   compileOnly(libs.findLibrary("coreprotect").get()) { isTransitive = false }
   add(e2e.compileOnlyConfigurationName, libs.findLibrary("worldedit-core").get())
   add(e2e.compileOnlyConfigurationName, libs.findLibrary("worldedit-bukkit").get())
