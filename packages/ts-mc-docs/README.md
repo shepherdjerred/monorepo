@@ -37,6 +37,11 @@ mirrors read the same `guides/field-guides.yml` resource in the Essentials
 module that supplies in-game books and links for `/docs`. Edit that resource
 to update either surface.
 
+The event calendar at `/calendar/` uses the dates and activities in The Storm's
+`server/owned/plugins/TheStorm/seasonal.yml`. The site generation step writes
+the public calendar data to `.cache/seasonal-calendar.json`. Calendar changes
+rebuild the site, and the page displays dates in Pacific time.
+
 The `world_downloads.md` filename is intentionally underscore-delimited:
 it preserves the old MkDocs URL (`/world_downloads/`).
 

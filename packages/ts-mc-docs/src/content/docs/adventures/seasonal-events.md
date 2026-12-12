@@ -1,14 +1,11 @@
 ---
 title: Seasonal events
-description: Knock on doors, hunt for hidden collectibles and work together during Stormnight and the Winter Vigil.
+description: Find out how to join The Storm’s seasonal activities, track your progress and earn rewards.
 ---
 
 Seasonal events bring doors, hidden collectibles and server-wide goals to the main world around spawn. Type `/seasonal` during an event to see what is running and how far you have got.
 
-| Event        | Dates                 | What to expect                                                    |
-| ------------ | --------------------- | ----------------------------------------------------------------- |
-| Stormnight   | October 25–31         | Trick-or-treat doors, a jack-o'-lantern hunt and candy from mobs  |
-| Winter Vigil | December 24–January 1 | A new advent door each day, a present hunt and lighting the Vigil |
+[Browse the event calendar](/calendar/) for dates and activities.
 
 - **Doors:** right-click a participating door near spawn. Stormnight doors give a treat (or a trick) once a day; Winter Vigil advent doors open one more each day and give a gift once per event.
 - **Hunts:** right-click the floating collectibles around town. Rewards unlock as you find more, and `/seasonal top <hunt>` shows who has found the most.
