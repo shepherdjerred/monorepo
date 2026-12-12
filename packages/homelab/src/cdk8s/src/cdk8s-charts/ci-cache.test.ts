@@ -1,3 +1,4 @@
+import { expectErrorsEgress } from "@shepherdjerred/homelab/cdk8s/src/testing/errors-egress-assertion.ts";
 import { beforeEach, expect, test } from "vitest";
 import { App } from "cdk8s";
 import { z } from "zod";
@@ -37,4 +38,7 @@ test("an activated ci-cache service renders its liskov-scheduled workload", () =
     manifests.find((manifest) => manifest.kind === "Deployment"),
   );
   expect(deploymentText).toContain("liskov");
+  expectErrorsEgress(
+    manifests.find((manifest) => manifest.kind === "NetworkPolicy"),
+  );
 });
