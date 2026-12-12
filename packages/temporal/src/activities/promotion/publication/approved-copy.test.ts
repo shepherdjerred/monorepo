@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   promotionContent,
+  promotionManifest,
   promotionTarget,
 } from "#activities/promotion/manifest.ts";
 import {
@@ -75,6 +76,32 @@ it("injects each Discord outreach target's own surface invite and rejects mismat
   ).rejects.toThrow("exactly match");
 });
 
+it("provides both editions' joining details and the surface invite in every Discord ad", async () => {
+  const adTargets = promotionManifest.targets.filter(
+    (target) =>
+      target.discord !== undefined && target.discord.slash === undefined,
+  );
+  expect(adTargets.length).toBeGreaterThan(0);
+  for (const target of adTargets) {
+    const variants = await approvedDiscordCopy(target);
+    expect(variants).toHaveLength(3);
+    for (const copy of variants) {
+      const javaLine = copy
+        .split("\n")
+        .find((line) => line.includes("Java Edition"));
+      expect(javaLine?.split(" ")).toContain("ts-mc.net");
+      expect(copy).toMatch(/Bedrock Edition[^\n]*mc\.ts-mc\.net[^\n]*19132/);
+      expect(copy).toContain("https://docs.ts-mc.net/join/");
+      expect(copy).toContain(`Discord: ${resolveTargetDiscordInvite(target)}`);
+      expect(copy).not.toContain("30004");
+      expect(copy.length).toBeLessThanOrEqual(2000);
+    }
+  }
+  expect(
+    await approvedDiscordCopy(promotionTarget("disboard-native-bump")),
+  ).toEqual([]);
+});
+
 it("renders target-specific invites in directory promotionContent and leaves Reddit on join.ts-mc.net", async () => {
   const pmcTarget = promotionTarget("pmc");
   const pmcContent = await promotionContent(pmcTarget);
@@ -86,6 +113,7 @@ it("renders target-specific invites in directory promotionContent and leaves Red
   const redditContent = await promotionContent(
     promotionTarget("reddit-mcservers"),
   );
-  expect(redditContent).toContain("https://join.ts-mc.net/");
-  expect(redditContent).not.toContain("discord.gg/");
+  expect(redditContent.match(/https?:\/\/[^)\s]+/g)).toEqual([
+    "https://join.ts-mc.net/",
+  ]);
 });
