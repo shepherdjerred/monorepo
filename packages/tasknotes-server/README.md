@@ -7,12 +7,12 @@ Bun + Hono server implementing the Facet sync contract (`/api/v1/sync`), LLM-fri
 - `POST /api/v1/sync` — Todoist-style incremental delta pull (`sync_token`) and
   batched command execution (`commands`) with `temp_id_mapping`, `sync_status`,
   and `ProcessedCommand` UUID idempotency across tasks, projects, sections,
-  labels, reminders, and saved filters.
+  labels, and saved filters.
 - `GET /api/v1/workspace` — Single-request context snapshot returning `server_time`, `today`, `principal`, active `projects`, `sections`, `labels`, `filters`, and `task_counts` (`open`, `completed`, `overdue`, `due_today`).
 - `GET /api/v1/openapi.json` — OpenAPI 3.1.0 specification covering all `/api/v1/*` routes, schemas, enums, and bearer authentication.
 - `POST /api/v1/mcp` — Stateless Streamable HTTP Model Context Protocol (MCP) JSON-RPC 2.0 endpoint (`initialize`, `ping`, `tools/list`, `tools/call`) exposing structured tools over `FacetStore`.
 - `/api/v1/tasks`, `/api/v1/projects`, `/api/v1/sections`, `/api/v1/labels`,
-  `/api/v1/reminders`, and `/api/v1/filters` — typed REST endpoints (`GET /`, `GET /:id`, `POST /`, `PATCH|PUT|POST /:id`, `DELETE /:id`) over the same `FacetStore`.
+  and `/api/v1/filters` — typed REST endpoints (`GET /`, `GET /:id`, `POST /`, `PATCH|PUT|POST /:id`, `DELETE /:id`) over the same `FacetStore`.
   - `GET /api/v1/tasks` supports filtering by `project_id`, `section_id` (or `none`), `parent_id` (or `none`), `label_id`, `completed`, `priority` (`P1`–`P4`), `due_date`, `due_before`, `due_on_or_before`, `due_after`, `due_on_or_after`, `deadline_before`, `deadline_after`, `overdue`, `tz`, `q`, `limit`, and `offset`.
   - Task lifecycle & batch routes: `POST /api/v1/tasks/:id/close`, `POST /api/v1/tasks/:id/reopen`, `POST /api/v1/tasks/:id/restore`, `POST /api/v1/tasks/move`, and `POST /api/v1/tasks/reschedule`.
   - Task comments: `GET /api/v1/tasks/:id/comments`, `POST /api/v1/tasks/:id/comments`, `DELETE /api/v1/tasks/:id/comments/:commentId`, and private attachment bytes at `GET /api/v1/tasks/:taskId/comments/:commentId/file`.

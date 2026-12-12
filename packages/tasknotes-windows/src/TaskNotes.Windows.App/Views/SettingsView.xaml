@@ -55,15 +55,6 @@
                 <Button Click="EnableBackgroundSync_Click" Content="Enable background sync" />
                 <Button Click="DisableBackgroundSync_Click" Content="Disable background sync" />
             </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Click="EnableReminders_Click" Content="Enable Windows reminders" />
-                <Button Click="DisableReminders_Click" Content="Disable reminders on this device" />
-            </StackPanel>
-            <TextBlock
-                x:Name="ReminderStatusText"
-                AutomationProperties.LiveSetting="Polite"
-                TextWrapping="Wrap" />
-            <TextBlock Text="Reminders use Windows notifications when running the packaged MSIX app. Delivery depends on Windows permissions and power settings." TextWrapping="Wrap" />
             <TextBox
                 x:Name="HotkeyTextBox"
                 AutomationProperties.AutomationId="TaskNotes.Settings.Hotkey"

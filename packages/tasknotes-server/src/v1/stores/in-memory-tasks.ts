@@ -59,7 +59,6 @@ export function createEmptyBackingState(): InMemoryBackingState {
     projects: new Map(),
     sections: new Map(),
     labels: new Map(),
-    reminders: new Map(),
     filters: new Map(),
     processedCommands: new Map(),
     apiTokens: new Map(),
@@ -78,7 +77,6 @@ export async function runWithInMemorySavepoint<T>(
   const projectsSnap = structuredClone(state.projects);
   const sectionsSnap = structuredClone(state.sections);
   const labelsSnap = structuredClone(state.labels);
-  const remindersSnap = structuredClone(state.reminders);
   const filtersSnap = structuredClone(state.filters);
   const commandsSnap = structuredClone(state.processedCommands);
   const tokensSnap = structuredClone(state.apiTokens);
@@ -97,7 +95,6 @@ export async function runWithInMemorySavepoint<T>(
     restoreMap(state.projects, projectsSnap);
     restoreMap(state.sections, sectionsSnap);
     restoreMap(state.labels, labelsSnap);
-    restoreMap(state.reminders, remindersSnap);
     restoreMap(state.filters, filtersSnap);
     restoreMap(state.processedCommands, commandsSnap);
     restoreMap(state.apiTokens, tokensSnap);
@@ -121,17 +118,120 @@ function validateInMemoryLabelIds(
   return deduped;
 }
 
+const PARENT_PROJECT_INVARIANT_ERROR =
+  "The moved task and its parent must share a project and cannot form a cycle.";
+
+function validateInMemoryParentChain(
+  ctx: InMemorySecondaryCtx,
+  userId: string,
+  options: {
+    taskId: string | undefined;
+    effectiveProjectId: string | undefined;
+    effectiveParentId: string;
+  },
+): void {
+  const seen = new Set<string>(
+    options.taskId === undefined ? [] : [options.taskId],
+  );
+  let cursor: string | undefined = options.effectiveParentId;
+  while (cursor !== undefined && cursor !== "") {
+    if (seen.has(cursor)) {
+      throw new TypeError(PARENT_PROJECT_INVARIANT_ERROR);
+    }
+    seen.add(cursor);
+    const parent = ctx.tasks.get(cursor);
+    const projectMismatch =
+      options.effectiveProjectId !== undefined &&
+      parent?.value.project_id !== options.effectiveProjectId;
+    if (
+      parent?.userId !== userId ||
+      parent.value.is_deleted ||
+      projectMismatch
+    ) {
+      throw new TypeError(PARENT_PROJECT_INVARIANT_ERROR);
+    }
+    cursor = parent.value.parent_id;
+  }
+}
+
+function validateInMemoryNoCrossProjectChildren(
+  ctx: InMemorySecondaryCtx,
+  userId: string,
+  taskId: string,
+  newProjectId: string,
+): void {
+  for (const entry of ctx.tasks.values()) {
+    const isCrossProjectChild =
+      entry.userId === userId &&
+      !entry.value.is_deleted &&
+      entry.value.parent_id === taskId &&
+      entry.value.project_id !== newProjectId;
+    if (isCrossProjectChild) {
+      throw new TypeError(PARENT_PROJECT_INVARIANT_ERROR);
+    }
+  }
+}
+
+function validateInMemoryTaskHierarchy(
+  ctx: InMemorySecondaryCtx,
+  userId: string,
+  refs: {
+    taskId?: string | undefined;
+    projectId: string | undefined;
+    parentId?: string | null | undefined;
+    currentProjectId?: string | undefined;
+    currentParentId?: string | undefined;
+  },
+): void {
+  const effectiveProjectId = refs.projectId ?? refs.currentProjectId;
+  const effectiveParentId =
+    refs.parentId === undefined ? refs.currentParentId : refs.parentId;
+
+  if (
+    effectiveParentId !== undefined &&
+    effectiveParentId !== null &&
+    effectiveParentId !== ""
+  ) {
+    validateInMemoryParentChain(ctx, userId, {
+      taskId: refs.taskId,
+      effectiveProjectId,
+      effectiveParentId,
+    });
+  }
+
+  if (
+    refs.taskId !== undefined &&
+    refs.projectId !== undefined &&
+    refs.projectId !== refs.currentProjectId
+  ) {
+    validateInMemoryNoCrossProjectChildren(
+      ctx,
+      userId,
+      refs.taskId,
+      refs.projectId,
+    );
+  }
+}
+
 function validateInMemoryTaskRefs(
   ctx: InMemorySecondaryCtx,
   userId: string,
   refs: {
+    taskId?: string | undefined;
     projectId: string | undefined;
     sectionId: string | null | undefined;
+    parentId?: string | null | undefined;
     currentProjectId?: string | undefined;
     currentSectionId?: string | undefined;
+    currentParentId?: string | undefined;
+    skipHierarchyCheck?: boolean | undefined;
   },
 ): void {
-  if (refs.projectId === undefined && refs.sectionId === undefined) {
+  if (
+    refs.projectId === undefined &&
+    refs.sectionId === undefined &&
+    refs.parentId === undefined
+  ) {
     return;
   }
   if (refs.projectId !== undefined) {
@@ -160,6 +260,12 @@ function validateInMemoryTaskRefs(
       );
     }
   }
+  if (
+    refs.skipHierarchyCheck !== true &&
+    (refs.projectId !== undefined || refs.parentId !== undefined)
+  ) {
+    validateInMemoryTaskHierarchy(ctx, userId, refs);
+  }
 }
 
 export function createInMemoryTask(
@@ -169,6 +275,7 @@ export function createInMemoryTask(
   validateInMemoryTaskRefs(ctx, data.userId, {
     projectId: data.projectId,
     sectionId: data.sectionId,
+    parentId: data.parentId,
   });
   const labelIds =
     data.labelIds === undefined
@@ -213,10 +320,14 @@ export function updateInMemoryTask(
     return null;
   }
   validateInMemoryTaskRefs(ctx, options.userId, {
+    taskId: id,
     projectId: options.data.projectId,
     sectionId: options.data.sectionId,
+    parentId: options.data.parentId,
     currentProjectId: entry.value.project_id,
     currentSectionId: entry.value.section_id,
+    currentParentId: entry.value.parent_id,
+    skipHierarchyCheck: options.data.skipHierarchyCheck,
   });
   const validated: UpdateTaskInput =
     options.data.labelIds === undefined

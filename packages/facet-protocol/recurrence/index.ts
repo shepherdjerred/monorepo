@@ -346,6 +346,64 @@ export function parseRRule(rule: string): ParsedRRule | null {
   return parseRule(rule);
 }
 
+const CIVIL_DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+export function isValidCivilDay(value: string): boolean {
+  const match = CIVIL_DAY_RE.exec(value);
+  if (match === null) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const probe = new Date(0);
+  probe.setUTCFullYear(year, month - 1, day);
+  return (
+    probe.getUTCFullYear() === year &&
+    probe.getUTCMonth() === month - 1 &&
+    probe.getUTCDate() === day
+  );
+}
+
+/**
+ * Canonical cross-platform effective civil day for a task in `viewerTimeZone`.
+ *
+ * When `due_datetime` is present and parses to a valid instant, converting that
+ * instant into `viewerTimeZone` always wins over `due_date`. Otherwise, a valid
+ * `YYYY-MM-DD` prefix from `due_date` is returned, or `null` if undated.
+ */
+export function effectiveCivilDay(
+  task: {
+    due_date?: string | null | undefined;
+    due_datetime?: string | null | undefined;
+  },
+  viewerTimeZone: string,
+): string | null {
+  if (
+    task.due_datetime !== undefined &&
+    task.due_datetime !== null &&
+    task.due_datetime !== ""
+  ) {
+    const instant = new Date(task.due_datetime);
+    if (!Number.isNaN(instant.getTime())) {
+      const clock = localClock(instant, viewerTimeZone);
+      const year = String(clock.getUTCFullYear()).padStart(4, "0");
+      const month = String(clock.getUTCMonth() + 1).padStart(2, "0");
+      const day = String(clock.getUTCDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    }
+  }
+  if (
+    task.due_date !== undefined &&
+    task.due_date !== null &&
+    task.due_date.length >= 10
+  ) {
+    const prefix = task.due_date.slice(0, 10);
+    if (isValidCivilDay(prefix)) {
+      return prefix;
+    }
+  }
+  return null;
+}
+
 function stepOccurrence(anchor: Date, parsed: ParsedRRule): Date {
   let nextDate: Date;
   switch (parsed.freq) {

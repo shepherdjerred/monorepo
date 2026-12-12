@@ -93,6 +93,9 @@ public final class FacetStore {
     }
     public var searchQuery: String = ""
     public var searchFocusedRequest: Int = 0
+    public var browseFocusedRequest: Int = 0
+    public var pendingCaptureText: String?
+    public var pendingSearchQuery: String?
     public var showsInspector: Bool = false
     #if os(iOS)
         internal var bulkScheduleRequest: FacetBulkScheduleRequest?

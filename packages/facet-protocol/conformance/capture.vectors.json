@@ -1,0 +1,542 @@
+{
+  "schemaVersion": 1,
+  "kind": "capture",
+  "context": {
+    "today": "2026-12-05",
+    "timeZone": "America/Los_Angeles",
+    "defaultProjectId": "proj-inbox"
+  },
+  "fixtures": {
+    "projects": [
+      {
+        "id": "proj-inbox",
+        "name": "Inbox",
+        "color": "charcoal",
+        "is_inbox": true
+      },
+      {
+        "id": "proj-home",
+        "name": "Home",
+        "color": "green"
+      },
+      {
+        "id": "proj-launch",
+        "name": "Product Launch",
+        "color": "blue"
+      },
+      {
+        "id": "proj-today-plan",
+        "name": "Project Today Plan",
+        "color": "grape"
+      }
+    ],
+    "sections": [
+      {
+        "id": "sec-kitchen",
+        "project_id": "proj-home",
+        "name": "Kitchen",
+        "section_order": 1
+      }
+    ],
+    "labels": [
+      {
+        "id": "lbl-deep-work",
+        "name": "deep-work",
+        "color": "teal",
+        "item_order": 1
+      }
+    ]
+  },
+  "vectors": [
+    {
+      "id": "tomorrow_with_time",
+      "description": "Relative day with 12-hour wall-clock time sets due_date, UTC due_datetime, due_timezone, and due_string",
+      "input": "Pay rent tomorrow 4pm",
+      "expected": {
+        "title": "Pay rent",
+        "project_id": "proj-inbox",
+        "section_id": null,
+        "priority": "P4",
+        "due_date": "2026-12-06",
+        "due_datetime": "2026-12-07T00:00:00.000Z",
+        "due_timezone": "America/Los_Angeles",
+        "due_string": "tomorrow",
+        "deadline": null,
+        "recurrence_rule": null,
+        "recurrence_basis": null,
+        "label_ids": [],
+        "new_labels": [],
+        "unresolved_project": null
+      }
+    },
+    {
+      "id": "this_weekend_on_saturday",
+      "description": "On Saturday 2026-12-05, 'this weekend' advances to next Saturday 2026-12-12",
+      "input": "Clean garage this weekend",
+      "expected": {
+        "title": "Clean garage",
+        "project_id": "proj-inbox",
+        "section_id": null,
+        "priority": "P4",
+        "due_date": "2026-12-12",
+        "due_datetime": null,
+        "due_timezone": "America/Los_Angeles",
+        "due_string": "this weekend",
+        "deadline": null,
+        "recurrence_rule": null,
+        "recurrence_basis": null,
+        "label_ids": [],
+        "new_labels": [],
+        "unresolved_project": null
+      }
+    },
+    {
+      "id": "next_week_from_saturday",
+      "description": "On Saturday 2026-12-05, 'next week' resolves to upcoming Monday 2026-12-07",
+      "input": "Plan sprint next week",
+      "expected": {
+        "title": "Plan sprint",
+        "project_id": "proj-inbox",
+        "section_id": null,
+        "priority": "P4",
+        "due_date": "2026-12-07",
+        "due_datetime": null,
+        "due_timezone": "America/Los_Angeles",
+        "due_string": "next week",
+        "deadline": null,
+        "recurrence_rule": null,
+        "recurrence_basis": null,
+        "label_ids": [],
+        "new_labels": [],
+        "unresolved_project": null
+      }
+    },
+    {
+      "id": "next_mon_from_saturday",
+      "description": "On Saturday 2026-12-05, 'next mon' skips upcoming Monday to 2026-12-14",
+      "input": "Book dentist next mon",
+      "expected": {
+        "title": "Book dentist",
+        "project_id": "proj-inbox",
+        "section_id": null,
+        "priority": "P4",
+        "due_date": "2026-12-14",
+        "due_datetime": null,
+        "due_timezone": "America/Los_Angeles",
+        "due_string": "next mon",
+        "deadline": null,
+        "recurrence_rule": null,
+        "recurrence_basis": null,
+        "label_ids": [],
+        "new_labels": [],
+        "unresolved_project": null
+      }
+    },
+    {
+      "id": "cat_sat_default_parse",
+      "description": "Without literal_spans opt-out, 'sat' is recognized as Saturday 2026-12-12",
+      "input": "The cat sat on the mat",
+      "expected": {
+        "title": "The cat on the mat",
+        "project_id": "proj-inbox",
+        "section_id": null,
+        "priority": "P4",
+        "due_date": "2026-12-12",
+        "due_datetime": null,
+        "due_timezone": "America/Los_Angeles",
+        "due_string": "sat",
+        "deadline": null,
+        "recurrence_rule": null,
+        "recurrence_basis": null,
+        "label_ids": [],
+        "new_labels": [],
+        "unresolved_project": null
+      }
+    },
+    {
+      "id": "cat_sat_literal_span_opt_out",
+      "description": "With range-scoped literal_spans on [8, 11), 'sat' stays in the title and no due date is set",
+      "input": "The cat sat on the mat",
+      "literal_spans": [
+        {
+          "start": 8,
+          "end": 11,
+          "text": "sat"
+        }
+      ],
+      "expected": {
+        "title": "The cat sat on the mat",
+        "project_id": "proj-inbox",
+        "section_id": null,
+        "priority": "P4",
+        "due_date": null,
+        "due_datetime": null,
+        "due_timezone": null,
+        "due_string": null,
+        "deadline": null,
+        "recurrence_rule": null,
+        "recurrence_basis": null,
+        "label_ids": [],
+        "new_labels": [],
+        "unresolved_project": null
+      }
+    },
+    {
+      "id": "recurrence_scheduled_every_week",
+      "description": "Scheduled weekly recurrence auto-anchors due_date to today",
+      "input": "Water plants every week",
+      "expected": {
+        "title": "Water plants",
+        "project_id": "proj-inbox",
+        "section_id": null,
+        "priority": "P4",
+        "due_date": "2026-12-05",
+        "due_datetime": null,
+        "due_timezone": "America/Los_Angeles",
+        "due_string": null,
+        "deadline": null,
+        "recurrence_rule": "FREQ=WEEKLY",
+        "recurrence_basis": "Scheduled",
+        "label_ids": [],
+        "new_labels": [],
+        "unresolved_project": null
+      }
+    },
+    {
+      "id": "recurrence_completion_every_bang",
+      "description": "every! 3 days produces Completion basis with FREQ=DAILY;INTERVAL=3 anchored to today",
+      "input": "Change filter every! 3 days",
+      "expected": {
+        "title": "Change filter",
+        "project_id": "proj-inbox",
+        "section_id": null,
+        "priority": "P4",
+        "due_date": "2026-12-05",
+        "due_datetime": null,
+        "due_timezone": "America/Los_Angeles",
+        "due_string": null,
+        "deadline": null,
+        "recurrence_rule": "FREQ=DAILY;INTERVAL=3",
+        "recurrence_basis": "Completion",
+        "label_ids": [],
+        "new_labels": [],
+        "unresolved_project": null
+      }
+    },
+    {
+      "id": "recurrence_weekday_list",
+      "description": "Comma-separated weekday recurrence produces FREQ=WEEKLY;BYDAY=MO,WE",
+      "input": "Standup every mon, wed",
+      "expected": {
+        "title": "Standup",
+        "project_id": "proj-inbox",
+        "section_id": null,
+        "priority": "P4",
+        "due_date": "2026-12-05",
+        "due_datetime": null,
+        "due_timezone": "America/Los_Angeles",
+        "due_string": null,
+        "deadline": null,
+        "recurrence_rule": "FREQ=WEEKLY;BYDAY=MO,WE",
+        "recurrence_basis": "Scheduled",
+        "label_ids": [],
+        "new_labels": [],
+        "unresolved_project": null
+      }
+    },
+    {
+      "id": "recurrence_weekday_does_not_swallow_and",
+      "description": "'every mon and eat' must only consume 'every mon' and preserve 'and eat' in title",
+      "input": "Run every mon and eat",
+      "expected": {
+        "title": "Run and eat",
+        "project_id": "proj-inbox",
+        "section_id": null,
+        "priority": "P4",
+        "due_date": "2026-12-05",
+        "due_datetime": null,
+        "due_timezone": "America/Los_Angeles",
+        "due_string": null,
+        "deadline": null,
+        "recurrence_rule": "FREQ=WEEKLY;BYDAY=MO",
+        "recurrence_basis": "Scheduled",
+        "label_ids": [],
+        "new_labels": [],
+        "unresolved_project": null
+      }
+    },
+    {
+      "id": "deadline_iso_date",
+      "description": "Brace-wrapped ISO civil date sets deadline without setting due_date",
+      "input": "File taxes {2026-12-31}",
+      "expected": {
+        "title": "File taxes",
+        "project_id": "proj-inbox",
+        "section_id": null,
+        "priority": "P4",
+        "due_date": null,
+        "due_datetime": null,
+        "due_timezone": null,
+        "due_string": null,
+        "deadline": "2026-12-31",
+        "recurrence_rule": null,
+        "recurrence_basis": null,
+        "label_ids": [],
+        "new_labels": [],
+        "unresolved_project": null
+      }
+    },
+    {
+      "id": "deadline_weekday_name",
+      "description": "Brace-wrapped weekday name resolves relative to today (Saturday 2026-12-05 -> Friday 2026-12-11)",
+      "input": "Submit report {Friday}",
+      "expected": {
+        "title": "Submit report",
+        "project_id": "proj-inbox",
+        "section_id": null,
+        "priority": "P4",
+        "due_date": null,
+        "due_datetime": null,
+        "due_timezone": null,
+        "due_string": null,
+        "deadline": "2026-12-11",
+        "recurrence_rule": null,
+        "recurrence_basis": null,
+        "label_ids": [],
+        "new_labels": [],
+        "unresolved_project": null
+      }
+    },
+    {
+      "id": "priority_p1",
+      "description": "p1 token sets priority P1",
+      "input": "Fix prod p1",
+      "expected": {
+        "title": "Fix prod",
+        "project_id": "proj-inbox",
+        "section_id": null,
+        "priority": "P1",
+        "due_date": null,
+        "due_datetime": null,
+        "due_timezone": null,
+        "due_string": null,
+        "deadline": null,
+        "recurrence_rule": null,
+        "recurrence_basis": null,
+        "label_ids": [],
+        "new_labels": [],
+        "unresolved_project": null
+      }
+    },
+    {
+      "id": "priority_bang_1",
+      "description": "!1 alias sets priority P1",
+      "input": "Fix prod !1",
+      "expected": {
+        "title": "Fix prod",
+        "project_id": "proj-inbox",
+        "section_id": null,
+        "priority": "P1",
+        "due_date": null,
+        "due_datetime": null,
+        "due_timezone": null,
+        "due_string": null,
+        "deadline": null,
+        "recurrence_rule": null,
+        "recurrence_basis": null,
+        "label_ids": [],
+        "new_labels": [],
+        "unresolved_project": null
+      }
+    },
+    {
+      "id": "priority_first_token_wins",
+      "description": "When multiple priority tokens appear, the first token wins and subsequent ones remain literal",
+      "input": "Task p1 p3",
+      "expected": {
+        "title": "Task p3",
+        "project_id": "proj-inbox",
+        "section_id": null,
+        "priority": "P1",
+        "due_date": null,
+        "due_datetime": null,
+        "due_timezone": null,
+        "due_string": null,
+        "deadline": null,
+        "recurrence_rule": null,
+        "recurrence_basis": null,
+        "label_ids": [],
+        "new_labels": [],
+        "unresolved_project": null
+      }
+    },
+    {
+      "id": "project_unquoted",
+      "description": "#Home assigns existing project proj-home",
+      "input": "Mow lawn #Home",
+      "expected": {
+        "title": "Mow lawn",
+        "project_id": "proj-home",
+        "section_id": null,
+        "priority": "P4",
+        "due_date": null,
+        "due_datetime": null,
+        "due_timezone": null,
+        "due_string": null,
+        "deadline": null,
+        "recurrence_rule": null,
+        "recurrence_basis": null,
+        "label_ids": [],
+        "new_labels": [],
+        "unresolved_project": null
+      }
+    },
+    {
+      "id": "project_quoted_multi_word",
+      "description": "Quoted multi-word project #\"Product Launch\" resolves proj-launch",
+      "input": "Ship v2 #\"Product Launch\"",
+      "expected": {
+        "title": "Ship v2",
+        "project_id": "proj-launch",
+        "section_id": null,
+        "priority": "P4",
+        "due_date": null,
+        "due_datetime": null,
+        "due_timezone": null,
+        "due_string": null,
+        "deadline": null,
+        "recurrence_rule": null,
+        "recurrence_basis": null,
+        "label_ids": [],
+        "new_labels": [],
+        "unresolved_project": null
+      }
+    },
+    {
+      "id": "project_extracted_before_date_words",
+      "description": "#project is extracted before date words so 'Today' inside #\"Project Today Plan\" is not stripped as a due date",
+      "input": "Review #\"Project Today Plan\"",
+      "expected": {
+        "title": "Review",
+        "project_id": "proj-today-plan",
+        "section_id": null,
+        "priority": "P4",
+        "due_date": null,
+        "due_datetime": null,
+        "due_timezone": null,
+        "due_string": null,
+        "deadline": null,
+        "recurrence_rule": null,
+        "recurrence_basis": null,
+        "label_ids": [],
+        "new_labels": [],
+        "unresolved_project": null
+      }
+    },
+    {
+      "id": "project_and_section",
+      "description": "#Home/Kitchen assigns both project_id and section_id",
+      "input": "Wipe counters #Home/Kitchen",
+      "expected": {
+        "title": "Wipe counters",
+        "project_id": "proj-home",
+        "section_id": "sec-kitchen",
+        "priority": "P4",
+        "due_date": null,
+        "due_datetime": null,
+        "due_timezone": null,
+        "due_string": null,
+        "deadline": null,
+        "recurrence_rule": null,
+        "recurrence_basis": null,
+        "label_ids": [],
+        "new_labels": [],
+        "unresolved_project": null
+      }
+    },
+    {
+      "id": "label_at_sigil",
+      "description": "@deep-work resolves existing label lbl-deep-work",
+      "input": "Write RFC @deep-work",
+      "expected": {
+        "title": "Write RFC",
+        "project_id": "proj-inbox",
+        "section_id": null,
+        "priority": "P4",
+        "due_date": null,
+        "due_datetime": null,
+        "due_timezone": null,
+        "due_string": null,
+        "deadline": null,
+        "recurrence_rule": null,
+        "recurrence_basis": null,
+        "label_ids": ["lbl-deep-work"],
+        "new_labels": [],
+        "unresolved_project": null
+      }
+    },
+    {
+      "id": "label_percent_sigil",
+      "description": "%deep-work alias resolves existing label lbl-deep-work",
+      "input": "Write RFC %deep-work",
+      "expected": {
+        "title": "Write RFC",
+        "project_id": "proj-inbox",
+        "section_id": null,
+        "priority": "P4",
+        "due_date": null,
+        "due_datetime": null,
+        "due_timezone": null,
+        "due_string": null,
+        "deadline": null,
+        "recurrence_rule": null,
+        "recurrence_basis": null,
+        "label_ids": ["lbl-deep-work"],
+        "new_labels": [],
+        "unresolved_project": null
+      }
+    },
+    {
+      "id": "unresolved_project_falls_back_to_default",
+      "description": "Unknown #BrandNewProj records unresolved_project warning and falls back to default project without creating a project",
+      "input": "Plan trip #BrandNewProj",
+      "expected": {
+        "title": "Plan trip",
+        "project_id": "proj-inbox",
+        "section_id": null,
+        "priority": "P4",
+        "due_date": null,
+        "due_datetime": null,
+        "due_timezone": null,
+        "due_string": null,
+        "deadline": null,
+        "recurrence_rule": null,
+        "recurrence_basis": null,
+        "label_ids": [],
+        "new_labels": [],
+        "unresolved_project": "BrandNewProj"
+      }
+    },
+    {
+      "id": "new_label_created_on_demand",
+      "description": "Unknown @brand-new-lbl queues creation in new_labels",
+      "input": "Draft blog @brand-new-lbl",
+      "expected": {
+        "title": "Draft blog",
+        "project_id": "proj-inbox",
+        "section_id": null,
+        "priority": "P4",
+        "due_date": null,
+        "due_datetime": null,
+        "due_timezone": null,
+        "due_string": null,
+        "deadline": null,
+        "recurrence_rule": null,
+        "recurrence_basis": null,
+        "label_ids": [],
+        "new_labels": ["brand-new-lbl"],
+        "unresolved_project": null
+      }
+    }
+  ]
+}

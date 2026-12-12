@@ -77,7 +77,7 @@ let package = Package(
         ),
         .testTarget(
             name: "TaskNotesKitTests",
-            dependencies: ["TaskNotesKit", "TaskNotesTestSupport"],
+            dependencies: ["TaskNotesKit", "TaskNotesFacetUI", "TaskNotesTestSupport"],
             resources: [],
             swiftSettings: authoredSwiftSettings + [.defaultIsolation(nil)]
         ),

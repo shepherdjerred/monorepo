@@ -1,7 +1,9 @@
 import { Priority, type SyncResponse } from "@shepherdjerred/facet-protocol";
-import { describe, expect, test } from "vitest";
+import { describe, expect, expectTypeOf, test } from "vitest";
+import type { z } from "zod";
 import { task } from "#workspace/fixtures.ts";
 import { applyLocal } from "./local-projection.ts";
+import { SyncResponseSchema } from "./sync-response.ts";
 import {
   commandFailure,
   emptyWorkspace,
@@ -13,6 +15,10 @@ import {
   taskRescheduleCommand,
   taskUpdateCommand,
 } from "./sync.ts";
+import {
+  createWorkspace,
+  parseStoredWorkspaceRecord,
+} from "./workspace-storage.ts";
 
 function requestUrl(input: RequestInfo | URL): string {
   if (typeof input === "string") return input;
@@ -29,7 +35,6 @@ function response(overrides: Partial<SyncResponse>): SyncResponse {
     projects: [],
     sections: [],
     labels: [],
-    reminders: [],
     filters: [],
     ...overrides,
   };
@@ -202,5 +207,49 @@ describe("sync", () => {
     expect(calls[0]?.headers.has("authorization")).toBe(false);
     expect(calls[1]?.headers.get("authorization")).toBe("Bearer fct_secret");
     expect(calls[1]?.url).toBe("https://tasks.example/api/v1/sync");
+  });
+});
+
+describe("sync protocol parity", () => {
+  test("matches the generated SyncResponse protocol type and ignores legacy reminders", () => {
+    expectTypeOf<
+      z.output<typeof SyncResponseSchema>
+    >().branded.toEqualTypeOf<SyncResponse>();
+
+    const parsed = SyncResponseSchema.parse({
+      ...response({ full_sync: true }),
+      reminders: [{ id: "legacy-reminder" }],
+    });
+    expect("reminders" in parsed).toBe(false);
+
+    const record = createWorkspace(true, "2026-12-05T00:00:00.000Z");
+    const legacyRecord = {
+      ...record,
+      base: { ...record.base, reminders: [{ id: "old-1" }] },
+      data: { ...record.data, reminders: [{ id: "old-1" }] },
+      outbox: [
+        {
+          queued: {
+            uuid: "legacy-rem",
+            command: { type: "ReminderAdd", args: { task_id: "t-1" } },
+          },
+          createdAt: "2026-12-05T00:00:00.000Z",
+        },
+        {
+          queued: taskAddCommand(
+            { title: "Keep me", project_id: "local-inbox" },
+            { uuid: "keep-1", tempId: "tmp-1" },
+          ),
+          createdAt: "2026-12-05T00:00:00.000Z",
+        },
+      ],
+    };
+    const migrated = parseStoredWorkspaceRecord(legacyRecord);
+    expect(migrated).toBeDefined();
+    expect(migrated !== undefined && "reminders" in migrated.base).toBe(false);
+    expect(migrated !== undefined && "reminders" in migrated.data).toBe(false);
+    expect(migrated?.outbox.map((entry) => entry.queued.uuid)).toEqual([
+      "keep-1",
+    ]);
   });
 });

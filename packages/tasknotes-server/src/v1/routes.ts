@@ -8,16 +8,13 @@ import {
   CreateFilterBodySchema,
   CreateLabelBodySchema,
   CreateProjectBodySchema,
-  CreateReminderBodySchema,
   CreateSectionBodySchema,
   UpdateFilterBodySchema,
   UpdateLabelBodySchema,
   UpdateProjectBodySchema,
-  UpdateReminderBodySchema,
   UpdateSectionBodySchema,
 } from "./rest-schemas.ts";
 import { SyncRequestSchema } from "./schemas.ts";
-import { parseNullableDateForUpdate } from "./sync-parsers.ts";
 import { executeSync } from "./sync.ts";
 import { buildWorkspaceSnapshot, TimeZoneParamSchema } from "./task-query.ts";
 import {
@@ -243,38 +240,6 @@ function mountSecondaryCollections(app: Hono, store: FacetStore): void {
         isDeleted: d.is_deleted,
       }),
     remove: (s, id, userId) => s.deleteLabel(id, userId),
-  });
-
-  mountCollectionRoutes(app, store, {
-    basePath: "/api/v1/reminders",
-    entityName: "Reminder",
-    createSchema: CreateReminderBodySchema,
-    updateSchema: UpdateReminderBodySchema,
-    list: (s, userId, c) =>
-      s.listReminders({
-        userId,
-        taskId: c.req.query("task_id"),
-        includeDeleted: false,
-      }),
-    get: (s, id, userId) => s.getReminder(id, userId),
-    create: (s, userId, d) =>
-      s.createReminder({
-        id: d.id,
-        userId,
-        taskId: d.task_id,
-        reminderType: d.reminder_type,
-        minuteOffset: d.minute_offset,
-        dueDatetime: parseNullableDateForUpdate(d.due_datetime),
-      }),
-    update: (s, id, userId, d) =>
-      s.updateReminder(id, userId, {
-        reminderType: d.reminder_type,
-        minuteOffset: d.minute_offset,
-        dueDatetime: parseNullableDateForUpdate(d.due_datetime),
-        isNotified: d.is_notified,
-        isDeleted: d.is_deleted,
-      }),
-    remove: (s, id, userId) => s.deleteReminder(id, userId),
   });
 
   mountCollectionRoutes(app, store, {

@@ -94,17 +94,59 @@ export function documentTarget(
   return webIndexExists(root) ? index : null;
 }
 
-function fileResponse(file: Bun.BunFile, method: string): Response {
-  const contentType = file.type === "" ? "application/octet-stream" : file.type;
-  if (method === "HEAD") {
-    return new Response(null, {
-      headers: {
-        "content-type": contentType,
-        "content-length": String(file.size),
-      },
-    });
+export const WEB_UI_CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self' https:",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+const NO_CACHE_FILES = new Set([
+  "index.html",
+  "facet-sw.js",
+  "facet.webmanifest",
+]);
+
+function cacheControlForTarget(root: string, target: string): string {
+  const rel = path.relative(root, target).split(path.sep).join("/");
+  if (rel.startsWith("assets/")) {
+    return "public, max-age=31536000, immutable";
   }
-  return new Response(file, { headers: { "content-type": contentType } });
+  if (NO_CACHE_FILES.has(rel)) {
+    return "no-cache";
+  }
+  return "public, max-age=3600";
+}
+
+function fileResponse(
+  root: string,
+  target: string,
+  file: Bun.BunFile,
+  method: string,
+): Response {
+  const contentType = file.type === "" ? "application/octet-stream" : file.type;
+  const headers: Record<string, string> = {
+    "content-type": contentType,
+    "content-security-policy": WEB_UI_CSP,
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY",
+    "referrer-policy": "no-referrer",
+    "cache-control": cacheControlForTarget(root, target),
+  };
+  if (method === "HEAD") {
+    headers["content-length"] = String(file.size);
+    return new Response(null, { headers });
+  }
+  return new Response(file, { headers });
 }
 
 export function mountWebUi(app: Hono, root: string): void {
@@ -117,6 +159,6 @@ export function mountWebUi(app: Hono, root: string): void {
     const target = documentTarget(root, c.req.path);
     return target === null
       ? c.text("Not found", 404)
-      : fileResponse(Bun.file(target), c.req.method);
+      : fileResponse(root, target, Bun.file(target), c.req.method);
   });
 }

@@ -41,8 +41,16 @@ extension FacetStore {
     internal var listPresentationTasks: [Task] {
         let inactive = inactiveProjectIDs
         let active = localStore.tasks.filter { !inactive.contains($0.project_id) }
-        guard !completionRows.isEmpty else { return active }
-        return active.map { task in
+        return applyingCompletionHold(to: active)
+    }
+
+    internal var completedListPresentationTasks: [Task] {
+        applyingCompletionHold(to: localStore.tasks)
+    }
+
+    private func applyingCompletionHold(to source: [Task]) -> [Task] {
+        guard !completionRows.isEmpty else { return source }
+        return source.map { task in
             guard !task.is_deleted, let row = completionRow(for: task.id), row.holdsPosition else {
                 return task
             }

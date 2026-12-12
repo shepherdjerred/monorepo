@@ -97,7 +97,6 @@ model Task {
   syncSeq        BigInt      @default(0)
   labels         TaskLabel[]
   comments       TaskComment[]
-  reminders      Reminder[]
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
 
@@ -141,22 +140,6 @@ model TaskLabel {
   label   Label  @relation(fields: [labelId], references: [id])
 
   @@id([taskId, labelId])
-}
-
-model Reminder {
-  id           String    @id @default(uuid())
-  taskId       String
-  task         Task      @relation(fields: [taskId], references: [id])
-  reminderType String
-  minuteOffset Int?
-  dueDatetime  DateTime? @db.Timestamptz
-  isNotified   Boolean   @default(false)
-  isDeleted    Boolean   @default(false)
-  syncSeq      BigInt    @default(0)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-
-  @@index([taskId, syncSeq])
 }
 
 model Filter {

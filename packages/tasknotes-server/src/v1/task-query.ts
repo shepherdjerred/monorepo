@@ -1,3 +1,4 @@
+import { effectiveCivilDay } from "@shepherdjerred/facet-protocol/recurrence";
 import { z } from "zod";
 import { Priority, type Task } from "../protocol/generated.ts";
 import type { AuthPrincipal } from "./auth-types.ts";
@@ -53,25 +54,10 @@ export function civilDateInZone(instant: Date, timeZone: string): string {
 }
 
 export function effectiveTaskCivilDueDate(
-  task: Task,
-  fallbackZone: string,
+  task: Pick<Task, "due_date" | "due_datetime">,
+  viewerTimeZone: string,
 ): string | null {
-  if (task.due_date !== undefined && task.due_date !== "") {
-    return task.due_date;
-  }
-  if (task.due_datetime !== undefined && task.due_datetime !== "") {
-    const dt = new Date(task.due_datetime);
-    if (!Number.isNaN(dt.getTime())) {
-      const zone =
-        task.due_timezone !== undefined &&
-        task.due_timezone !== "" &&
-        isValidTimeZone(task.due_timezone)
-          ? task.due_timezone
-          : fallbackZone;
-      return civilDateInZone(dt, zone);
-    }
-  }
-  return null;
+  return effectiveCivilDay(task, viewerTimeZone);
 }
 
 function matchesPlacementAndStatus(task: Task, query: TaskListQuery): boolean {

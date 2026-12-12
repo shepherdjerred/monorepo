@@ -45,7 +45,7 @@ extension FacetTaskListView {
         FacetFlatListSpec(
             heading: "Completed",
             subtitle: "Finished tasks",
-            tasks: store.completedTasks(from: store.listPresentationTasks),
+            tasks: store.completedTasks(from: store.completedListPresentationTasks),
             showProjectBadge: true,
             allowInlineCompose: false,
             emptyTitle: "No completed tasks yet",

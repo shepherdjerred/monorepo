@@ -32,7 +32,7 @@ internal static class FacetBackgroundRegistration
         Report(
             enabled
                 ? "Background sync is enabled after Facet closes; Windows background permission is required."
-                : "Background sync is disabled; opted-in local reminders can still be maintained."
+                : "Background sync is disabled."
         );
     }
 
@@ -104,8 +104,7 @@ internal static class FacetBackgroundRegistration
             return;
         bool authorized = HasAuthorizedSync(settings);
         bool synchronize = SyncRequested && authorized;
-        bool maintainReminders = FacetReminderDelivery.Enabled && authorized;
-        if (!synchronize && !maintainReminders)
+        if (!synchronize)
         {
             Disable();
             return;
@@ -124,7 +123,7 @@ internal static class FacetBackgroundRegistration
             Report("Windows background permission is unavailable. Open Facet to synchronize.");
             return;
         }
-        bool requiresNetwork = synchronize && !maintainReminders;
+        const bool requiresNetwork = true;
         bool existing = BackgroundTaskRegistration.AllTasks.Values.Any(task =>
             task.Name == TaskName
         );
@@ -166,9 +165,7 @@ internal static class FacetBackgroundRegistration
         }
         ApplicationData.Current.LocalSettings.Values[EnabledKey] = true;
         Report(
-            maintainReminders
-                ? "Windows will synchronize tasks and maintain scheduled reminders in the background."
-                : "Windows will synchronize tasks when background execution and network access are available."
+            "Windows will synchronize tasks when background execution and network access are available."
         );
     }
 

@@ -15,6 +15,7 @@ import {
   resolveRequestUserId,
   summarizePrincipal,
 } from "./request-context.ts";
+import type { WhoamiResponse } from "../protocol/generated.ts";
 import type { FacetStore } from "./types.ts";
 
 export const CreateApiTokenBodySchema = z.object({
@@ -132,13 +133,14 @@ export function mountTokenAndAuditRoutes(app: Hono, store: FacetStore): void {
     if (!resolvedUser.ok) {
       return resolvedUser.response;
     }
-    return c.json({
+    const response: WhoamiResponse = {
       authenticated: true,
       principal: summarizePrincipal(
         getRequestPrincipal(c),
         resolvedUser.userId,
       ),
-    });
+    };
+    return c.json(response);
   });
 
   app.post("/api/v1/tokens", async (c) => {

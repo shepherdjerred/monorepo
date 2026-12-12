@@ -93,7 +93,7 @@ extension FacetQuickCaptureParser {
             let name = substring(in: text, range: match.range(at: 2)).lowercased()
             if let targetWeekday = weekdayMap[name] {
                 let rawPhrase = substring(in: text, range: match.range).trimmingCharacters(
-                    in: .whitespaces
+                    in: .whitespacesAndNewlines
                 )
                 replaceRange(match.range, in: &text)
                 let resolved = upcomingWeekday(
@@ -214,5 +214,32 @@ extension FacetQuickCaptureParser {
         text.replaceSubrange(
             token.startIndex..<token.endIndex,
             with: String(repeating: "\u{000C}", count: token.utf16.count))
+    }
+
+    internal static func frequencyCode(for unit: String) -> String {
+        let table = ["day": "DAILY", "week": "WEEKLY", "month": "MONTHLY"]
+        return table[unit] ?? "YEARLY"
+    }
+
+    internal static func parseWeekdayRRuleCodes(_ phrase: String) -> [String] {
+        let tokens = phrase.lowercased().components(
+            separatedBy: CharacterSet.alphanumerics.inverted
+        )
+        let mapping: [String: String] = [
+            "mon": "MO", "monday": "MO",
+            "tue": "TU", "tues": "TU", "tuesday": "TU",
+            "wed": "WE", "wednesday": "WE",
+            "thu": "TH", "thur": "TH", "thurs": "TH", "thursday": "TH",
+            "fri": "FR", "friday": "FR",
+            "sat": "SA", "saturday": "SA",
+            "sun": "SU", "sunday": "SU",
+        ]
+        var codes: [String] = []
+        for token in tokens where token != "and" && !token.isEmpty {
+            if let code = mapping[token], !codes.contains(code) {
+                codes.append(code)
+            }
+        }
+        return codes
     }
 }

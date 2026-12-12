@@ -48,7 +48,6 @@ function snapshot(overrides: Partial<SyncResponse> = {}): SyncResponse {
     ],
     sections: [],
     labels: [],
-    reminders: [],
     filters: [],
     ...overrides,
   };
@@ -69,7 +68,14 @@ const RequestSchema = z.object({
 
 function whoami(scopes: string[]) {
   return Response.json({
-    principal: { kind: "api_token", user_id: "fixture-user", scopes },
+    authenticated: true,
+    principal: {
+      kind: "api_token",
+      user_id: "fixture-user",
+      actor_kind: "agent",
+      actor_name: "fixture",
+      scopes,
+    },
   });
 }
 

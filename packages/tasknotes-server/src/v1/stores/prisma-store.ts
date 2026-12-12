@@ -3,7 +3,6 @@ import type {
   Filter,
   Label,
   Project,
-  Reminder,
   Section,
   Task,
 } from "../../protocol/generated.ts";
@@ -16,18 +15,16 @@ import type {
   ListMutationsFilter,
   MutationPage,
 } from "../auth-types.ts";
-import { sanitizeSavepointName } from "./prisma-helpers.ts";
+import {
+  lockExistingPrismaUser,
+  sanitizeSavepointName,
+} from "./prisma-helpers.ts";
 import {
   createPrismaFilter,
-  createPrismaReminder,
   deletePrismaFilter,
-  deletePrismaReminder,
   getPrismaFilter,
-  getPrismaReminder,
   listPrismaFilters,
-  listPrismaReminders,
   updatePrismaFilter,
-  updatePrismaReminder,
 } from "./prisma-reminders-filters.ts";
 import {
   createPrismaLabel,
@@ -197,6 +194,10 @@ export class PrismaFacetStore implements V1.FacetStore {
       }
       return { id: user.id, email: user.email, name: user.name };
     });
+  }
+
+  async lockUser(userId: string): Promise<void> {
+    await lockExistingPrismaUser(this.prisma, userId);
   }
 
   async getSyncSequence(userId: string): Promise<bigint> {
@@ -371,30 +372,6 @@ export class PrismaFacetStore implements V1.FacetStore {
   }
   listLabels(filter: V1.ListLabelsFilter): Promise<Label[]> {
     return listPrismaLabels(this.secondaryCtx(), filter);
-  }
-
-  createReminder(data: V1.CreateReminderInput): Promise<Reminder> {
-    return this.inTx((tx) => createPrismaReminder(tx.secondaryCtx(), data));
-  }
-  updateReminder(
-    id: string,
-    userId: string,
-    data: V1.UpdateReminderInput,
-  ): Promise<Reminder | null> {
-    return this.inTx((tx) =>
-      updatePrismaReminder(tx.secondaryCtx(), id, userId, data),
-    );
-  }
-  deleteReminder(id: string, userId: string): Promise<boolean> {
-    return this.inTx((tx) =>
-      deletePrismaReminder(tx.secondaryCtx(), id, userId),
-    );
-  }
-  getReminder(id: string, userId?: string): Promise<Reminder | null> {
-    return getPrismaReminder(this.secondaryCtx(), id, userId);
-  }
-  listReminders(filter: V1.ListRemindersFilter): Promise<Reminder[]> {
-    return listPrismaReminders(this.secondaryCtx(), filter);
   }
 
   createFilter(data: V1.CreateFilterInput): Promise<Filter> {

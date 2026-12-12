@@ -134,9 +134,6 @@ export type SyncCommand =
   | { type: "LabelAdd"; args: LabelAddArgs }
   | { type: "LabelUpdate"; args: LabelUpdateArgs }
   | { type: "LabelDelete"; args: LabelDeleteArgs }
-  | { type: "ReminderAdd"; args: ReminderAddArgs }
-  | { type: "ReminderUpdate"; args: ReminderUpdateArgs }
-  | { type: "ReminderDelete"; args: ReminderDeleteArgs }
   | { type: "FilterAdd"; args: FilterAddArgs }
   | { type: "FilterUpdate"; args: FilterUpdateArgs }
   | { type: "FilterDelete"; args: FilterDeleteArgs };
@@ -145,36 +142,6 @@ export interface QueuedCommand {
   uuid: string;
   temp_id?: string;
   command: SyncCommand;
-}
-
-export interface Reminder {
-  id: string;
-  task_id: string;
-  reminder_type: string;
-  minute_offset?: number;
-  due_datetime?: string;
-  is_notified: boolean;
-  is_deleted: boolean;
-  updated_at: string;
-}
-
-export interface ReminderAddArgs {
-  task_id: string;
-  reminder_type: string;
-  minute_offset?: number;
-  due_datetime?: string;
-}
-
-export interface ReminderDeleteArgs {
-  id: string;
-}
-
-export interface ReminderUpdateArgs {
-  id: string;
-  reminder_type?: string;
-  minute_offset?: number;
-  due_datetime?: string;
-  is_notified?: boolean;
 }
 
 export interface Section {
@@ -260,7 +227,6 @@ export interface SyncResponse {
   projects: Project[];
   sections: Section[];
   labels: Label[];
-  reminders: Reminder[];
   filters: Filter[];
 }
 
@@ -345,4 +311,19 @@ export interface TaskUpdateArgs {
   deadline?: string;
   recurrence_basis?: RecurrenceBasis;
   restore_deleted?: boolean;
+}
+
+export interface WhoamiPrincipal {
+  kind: string;
+  user_id: string;
+  actor_kind: string;
+  actor_name: string;
+  scopes: string[];
+  token_id?: string;
+  token_prefix?: string;
+}
+
+export interface WhoamiResponse {
+  authenticated: boolean;
+  principal: WhoamiPrincipal;
 }

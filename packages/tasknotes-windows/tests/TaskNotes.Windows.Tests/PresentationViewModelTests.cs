@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using TaskNotes.Windows.Host;
 using TaskNotes.Windows.Presentation;
@@ -114,7 +113,7 @@ namespace TaskNotes.Windows.Tests
             Assert.AreEqual("Already saved", retained.Title);
         }
 
-        /// <summary>Typed field controls retain exact values and extensions, freeze workflows, and validate reminder drafts.</summary>
+        /// <summary>Typed field controls retain exact values and extensions and freeze workflows.</summary>
         [TestMethod]
         public async Task TypedEditorFieldsPreserveExtensionsAndValidateOnlyChanges()
         {
@@ -129,7 +128,7 @@ namespace TaskNotes.Windows.Tests
             var properties =
                 System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(
                     """
-                    {"timeEstimate":31.625,"completedDate":"2026-10-03","blockedBy":[{"uid":"one","reltype":"STARTTOSTART"}],"completeInstances":["2026-10-03"],"skippedInstances":["2026-10-04"],"attachments":["[[a.pdf]]"],"reminders":[{"id":"original","type":"relative","relatedTo":"due","offset":"-PT15M","vendor":{"exact":9007199254740993}}]}
+                    {"timeEstimate":31.625,"completedDate":"2026-10-03","blockedBy":[{"uid":"one","reltype":"STARTTOSTART"}],"completeInstances":["2026-10-03"],"skippedInstances":["2026-10-04"],"attachments":["[[a.pdf]]"]}
                     """
                 );
             TaskItem task = CreateTask("task", "open") with
@@ -146,10 +145,6 @@ namespace TaskNotes.Windows.Tests
             Assert.AreEqual("2026-10-03", editor.CompleteInstances);
             Assert.AreEqual("2026-10-04", editor.SkippedInstances);
             Assert.AreEqual("[[a.pdf]]", editor.Attachments);
-            Assert.IsTrue(editor.Reminders.Single().IsEditable);
-            Assert.AreEqual("", editor.Reminders.Single().ExistingValueWarning);
-            Assert.HasCount(2, editor.Reminders.Single().TypeChoices);
-            Assert.HasCount(2, editor.Reminders.Single().RelatedToChoices);
             store.Publish(
                 store.State with
                 {
@@ -176,14 +171,6 @@ namespace TaskNotes.Windows.Tests
             editor.CompleteInstances = "2026-10-05";
             editor.SkippedInstances = "";
             editor.Attachments = "[[a.pdf]]\n[[b.pdf]]";
-            var originalRow = editor.Reminders.Single();
-            Assert.AreEqual("relative", originalRow.Type);
-            originalRow.RelatedTo = "scheduled";
-            originalRow.Offset = "-PT30M";
-            editor.AddReminder();
-            var added = editor.Reminders.Last();
-            added.Type = "absolute";
-            added.AbsoluteTime = "2026-10-05T10:00:00Z";
             Assert.IsTrue(editor.IsDirty);
             Assert.IsTrue(await editor.SaveAsync(TestContext.CancellationToken));
             var changed = store.LastEdit!.ChangedProperties!;
@@ -197,135 +184,11 @@ namespace TaskNotes.Windows.Tests
                 "STARTTOSTART",
                 changed["blockedBy"][0].GetProperty("reltype").GetString()
             );
-            Assert.AreEqual(
-                "scheduled",
-                changed["reminders"][0].GetProperty("relatedTo").GetString()
-            );
-            Assert.AreEqual(
-                "9007199254740993",
-                changed["reminders"][0].GetProperty("vendor").GetProperty("exact").GetRawText()
-            );
-            Assert.AreEqual(added.Id, changed["reminders"][1].GetProperty("id").GetString());
-            editor.RemoveReminder(added);
-            Assert.HasCount(1, editor.Reminders);
-            Assert.IsTrue(editor.IsDirty);
-            editor.RemoveReminder(added);
-            editor.Reminders.Single().Type = "unsupported";
-            _ = await Assert.ThrowsExactlyAsync<ArgumentException>(() =>
-                editor.SaveAsync(TestContext.CancellationToken)
-            );
             editor.Discard();
             editor.Clear();
             Assert.AreEqual("", editor.Attachments);
             Assert.AreEqual("", editor.CompleteInstances);
-            Assert.IsEmpty(editor.Reminders);
             Assert.AreEqual("New label", editor.StatusChoices.Single().Label);
-            var opaque = new ReminderEditorRow(
-                System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>("42")
-            );
-            Assert.IsFalse(opaque.IsEditable);
-            Assert.AreEqual(
-                "Unsupported existing reminder is preserved.",
-                opaque.ExistingValueWarning
-            );
-            var unknown = new ReminderEditorRow(
-                System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(
-                    "{\"type\":\"vendor\",\"relatedTo\":\"custom\"}"
-                )
-            );
-            Assert.AreEqual("vendor", unknown.TypeChoices[^1].Value);
-            Assert.AreEqual("custom", unknown.RelatedToChoices[^1].Value);
-        }
-
-        /// <summary>Actual saved conversions remove the previous kind's fields and preserve reminder identities and extensions.</summary>
-        [TestMethod]
-        [DataRow(true)]
-        [DataRow(false)]
-        public async Task ReminderKindConversionProducesOneCompleteKind(bool toAbsolute)
-        {
-            JsonElement properties = ReminderProperties(toAbsolute ? "relative" : "absolute");
-            TestTaskNotesStore store = new();
-            using var editor = new TaskEditorViewModel(store, new TestDispatcher());
-            editor.Load(CreateTask("task", "open") with { Properties = properties });
-            var row = editor.Reminders[0];
-            row.Type = toAbsolute ? "absolute" : "relative";
-            if (toAbsolute)
-                row.AbsoluteTime = "2026-10-05T10:00:00Z";
-            Assert.IsTrue(await editor.SaveAsync(TestContext.CancellationToken));
-            JsonElement reminders = store.LastEdit!.ChangedProperties!["reminders"];
-            Assert.AreEqual(3, reminders.GetArrayLength());
-            JsonElement converted = reminders[0];
-            Assert.AreEqual("original", converted.GetProperty("id").GetString());
-            Assert.AreEqual(row.Type, converted.GetProperty("type").GetString());
-            Assert.AreEqual("Preserve this", converted.GetProperty("description").GetString());
-            foreach (string key in new[] { "vendor", "extension" })
-                Assert.AreEqual(
-                    properties.GetProperty("reminders")[0].GetProperty(key).GetRawText(),
-                    converted.GetProperty(key).GetRawText()
-                );
-            for (int index = 1; index < 3; index++)
-                Assert.AreEqual(
-                    properties.GetProperty("reminders")[index].GetRawText(),
-                    reminders[index].GetRawText()
-                );
-            if (toAbsolute)
-            {
-                Assert.IsFalse(converted.TryGetProperty("relatedTo", out _));
-                Assert.IsFalse(converted.TryGetProperty("offset", out _));
-                Assert.AreEqual(
-                    row.AbsoluteTime,
-                    converted.GetProperty("absoluteTime").GetString()
-                );
-            }
-            else
-            {
-                Assert.IsFalse(converted.TryGetProperty("absoluteTime", out _));
-                Assert.AreEqual("due", converted.GetProperty("relatedTo").GetString());
-                Assert.AreEqual("-PT15M", converted.GetProperty("offset").GetString());
-            }
-        }
-
-        /// <summary>A cancelled kind change remains unchanged, and ordinary same-kind edits retain all other reminder data.</summary>
-        [TestMethod]
-        [DataRow("relative")]
-        [DataRow("absolute")]
-        public async Task SameReminderKindKeepsExistingSaveBehavior(string type)
-        {
-            JsonElement properties = ReminderProperties(type);
-            TestTaskNotesStore store = new();
-            using var editor = new TaskEditorViewModel(store, new TestDispatcher());
-            editor.Load(CreateTask("task", "open") with { Properties = properties });
-            var row = editor.Reminders[0];
-            row.Type = type == "absolute" ? "relative" : "absolute";
-            row.Type = type;
-            editor.Title = "Other field";
-            Assert.IsTrue(await editor.SaveAsync(TestContext.CancellationToken));
-            Assert.IsFalse(store.LastEdit!.ChangedProperties!.ContainsKey("reminders"));
-            string field = type == "absolute" ? "absoluteTime" : "offset";
-            string value = type == "absolute" ? "2026-10-05T10:00:00Z" : "-PT30M";
-            if (type == "absolute")
-                row.AbsoluteTime = value;
-            else
-                row.Offset = value;
-            Assert.IsTrue(await editor.SaveAsync(TestContext.CancellationToken));
-            JsonElement reminders = store.LastEdit.ChangedProperties!["reminders"];
-            JsonElement original = properties.GetProperty("reminders")[0];
-            foreach (var property in original.EnumerateObject())
-                Assert.AreEqual(
-                    property.Name == field
-                        ? JsonSerializer.Serialize(value)
-                        : property.Value.GetRawText(),
-                    reminders[0].GetProperty(property.Name).GetRawText()
-                );
-            Assert.AreEqual(
-                original.EnumerateObject().Count(),
-                reminders[0].EnumerateObject().Count()
-            );
-            Assert.AreEqual(
-                properties.GetProperty("reminders")[1].GetRawText(),
-                reminders[1].GetRawText()
-            );
-            Assert.AreEqual("42", reminders[2].GetRawText());
         }
 
         /// <summary>Raw-only rules survive ordinary editor saves after simple replacement is refused.</summary>
@@ -359,19 +222,6 @@ namespace TaskNotes.Windows.Tests
             Assert.AreEqual(raw, editor.Recurrence);
             Assert.AreEqual(raw, store.LastEdit!.Recurrence);
             Assert.IsFalse(store.LastEdit.ChangedProperties!.ContainsKey("recurrence"));
-        }
-
-        private static JsonElement ReminderProperties(string type)
-        {
-            string fields =
-                type == "relative"
-                    ? "\"relatedTo\":\"due\",\"offset\":\"-PT15M\""
-                    : "\"absoluteTime\":\"2026-10-04T10:00:00Z\"";
-            return JsonSerializer.Deserialize<JsonElement>(
-                $$"""
-                {"reminders":[{"id":"original","type":"{{type}}",{{fields}},"description":"Preserve this","vendor":{"exact":9007199254740993},"extension":[true,null,{"x":1}]},{"id":"other","type":"absolute","absoluteTime":"2026-10-04T12:00:00Z","unknown":false},42]}
-                """
-            );
         }
 
         /// <summary>Checks fixed, scoped, decoded, and rejected routes.</summary>

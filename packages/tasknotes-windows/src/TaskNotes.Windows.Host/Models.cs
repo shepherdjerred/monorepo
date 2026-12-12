@@ -143,16 +143,6 @@ namespace TaskNotes.Windows.Host
         bool IsSectionColumn = false
     );
 
-    /// <summary>A scheduled reminder firing computed from synced tasks and reminders.</summary>
-    public sealed record FacetScheduledReminder(
-        string NotificationId,
-        string TaskId,
-        string Title,
-        string ReminderId,
-        DateTimeOffset FireAt,
-        string? Description
-    );
-
     /// <summary>An immutable UI-facing reading of the serialized synchronization store.</summary>
     public sealed record TaskNotesState
     {
@@ -249,9 +239,6 @@ namespace TaskNotes.Windows.Host
 
         /// <summary>Gets projected Todoist-style Kanban board columns for the current scope.</summary>
         public IReadOnlyList<FacetBoardColumnSnapshot> BoardColumns { get; init; } = [];
-
-        /// <summary>Gets upcoming reminder firings derived from active tasks and reminders.</summary>
-        public IReadOnlyList<FacetScheduledReminder> ScheduledReminders { get; init; } = [];
 
         /// <summary>Gets the synced saved views (`Filter` entities).</summary>
         public IReadOnlyList<SavedViewDefinition> SavedViews { get; init; } = [];

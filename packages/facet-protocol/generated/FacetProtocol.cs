@@ -209,31 +209,6 @@ public sealed record Label(
     [property: JsonPropertyName("is_deleted")] bool IsDeleted
 );
 
-/// <summary>Generated protocol record Reminder.</summary>
-/// <param name="Id">Wire field <c>id</c>.</param>
-/// <param name="TaskId">Wire field <c>task_id</c>.</param>
-/// <param name="ReminderType">Wire field <c>reminder_type</c>.</param>
-/// <param name="MinuteOffset">Wire field <c>minute_offset</c>.</param>
-/// <param name="DueDatetime">Wire field <c>due_datetime</c>.</param>
-/// <param name="IsNotified">Wire field <c>is_notified</c>.</param>
-/// <param name="IsDeleted">Wire field <c>is_deleted</c>.</param>
-/// <param name="UpdatedAt">Wire field <c>updated_at</c>.</param>
-[GeneratedCode("facet-protocol", "0.1.0")]
-public sealed record Reminder(
-    [property: JsonPropertyName("id")] string Id,
-    [property: JsonPropertyName("task_id")] string TaskId,
-    [property: JsonPropertyName("reminder_type")] string ReminderType,
-    [property: JsonPropertyName("minute_offset")]
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    int? MinuteOffset,
-    [property: JsonPropertyName("due_datetime")]
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? DueDatetime,
-    [property: JsonPropertyName("is_notified")] bool IsNotified,
-    [property: JsonPropertyName("is_deleted")] bool IsDeleted,
-    [property: JsonPropertyName("updated_at")] string UpdatedAt
-);
-
 /// <summary>Generated protocol record Filter.</summary>
 /// <param name="Id">Wire field <c>id</c>.</param>
 /// <param name="UserId">Wire field <c>user_id</c>.</param>
@@ -638,53 +613,6 @@ public sealed record LabelDeleteArgs(
     [property: JsonPropertyName("id")] string Id
 );
 
-/// <summary>Generated protocol record ReminderAddArgs.</summary>
-/// <param name="TaskId">Wire field <c>task_id</c>.</param>
-/// <param name="ReminderType">Wire field <c>reminder_type</c>.</param>
-/// <param name="MinuteOffset">Wire field <c>minute_offset</c>.</param>
-/// <param name="DueDatetime">Wire field <c>due_datetime</c>.</param>
-[GeneratedCode("facet-protocol", "0.1.0")]
-public sealed record ReminderAddArgs(
-    [property: JsonPropertyName("task_id")] string TaskId,
-    [property: JsonPropertyName("reminder_type")] string ReminderType,
-    [property: JsonPropertyName("minute_offset")]
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    int? MinuteOffset = null,
-    [property: JsonPropertyName("due_datetime")]
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? DueDatetime = null
-);
-
-/// <summary>Generated protocol record ReminderUpdateArgs.</summary>
-/// <param name="Id">Wire field <c>id</c>.</param>
-/// <param name="ReminderType">Wire field <c>reminder_type</c>.</param>
-/// <param name="MinuteOffset">Wire field <c>minute_offset</c>.</param>
-/// <param name="DueDatetime">Wire field <c>due_datetime</c>.</param>
-/// <param name="IsNotified">Wire field <c>is_notified</c>.</param>
-[GeneratedCode("facet-protocol", "0.1.0")]
-public sealed record ReminderUpdateArgs(
-    [property: JsonPropertyName("id")] string Id,
-    [property: JsonPropertyName("reminder_type")]
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? ReminderType = null,
-    [property: JsonPropertyName("minute_offset")]
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    int? MinuteOffset = null,
-    [property: JsonPropertyName("due_datetime")]
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? DueDatetime = null,
-    [property: JsonPropertyName("is_notified")]
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    bool? IsNotified = null
-);
-
-/// <summary>Generated protocol record ReminderDeleteArgs.</summary>
-/// <param name="Id">Wire field <c>id</c>.</param>
-[GeneratedCode("facet-protocol", "0.1.0")]
-public sealed record ReminderDeleteArgs(
-    [property: JsonPropertyName("id")] string Id
-);
-
 /// <summary>Generated protocol record FilterAddArgs.</summary>
 /// <param name="Name">Wire field <c>name</c>.</param>
 /// <param name="Query">Wire field <c>query</c>.</param>
@@ -784,7 +712,6 @@ public sealed record CommandStatus(
 /// <param name="Projects">Wire field <c>projects</c>.</param>
 /// <param name="Sections">Wire field <c>sections</c>.</param>
 /// <param name="Labels">Wire field <c>labels</c>.</param>
-/// <param name="Reminders">Wire field <c>reminders</c>.</param>
 /// <param name="Filters">Wire field <c>filters</c>.</param>
 [GeneratedCode("facet-protocol", "0.1.0")]
 public sealed record SyncResponse(
@@ -796,8 +723,39 @@ public sealed record SyncResponse(
     [property: JsonPropertyName("projects")] IReadOnlyList<Project> Projects,
     [property: JsonPropertyName("sections")] IReadOnlyList<Section> Sections,
     [property: JsonPropertyName("labels")] IReadOnlyList<Label> Labels,
-    [property: JsonPropertyName("reminders")] IReadOnlyList<Reminder> Reminders,
     [property: JsonPropertyName("filters")] IReadOnlyList<Filter> Filters
+);
+
+/// <summary>Generated protocol record WhoamiPrincipal.</summary>
+/// <param name="Kind">Wire field <c>kind</c>.</param>
+/// <param name="UserId">Wire field <c>user_id</c>.</param>
+/// <param name="ActorKind">Wire field <c>actor_kind</c>.</param>
+/// <param name="ActorName">Wire field <c>actor_name</c>.</param>
+/// <param name="Scopes">Wire field <c>scopes</c>.</param>
+/// <param name="TokenId">Wire field <c>token_id</c>.</param>
+/// <param name="TokenPrefix">Wire field <c>token_prefix</c>.</param>
+[GeneratedCode("facet-protocol", "0.1.0")]
+public sealed record WhoamiPrincipal(
+    [property: JsonPropertyName("kind")] string Kind,
+    [property: JsonPropertyName("user_id")] string UserId,
+    [property: JsonPropertyName("actor_kind")] string ActorKind,
+    [property: JsonPropertyName("actor_name")] string ActorName,
+    [property: JsonPropertyName("scopes")] IReadOnlyList<string> Scopes,
+    [property: JsonPropertyName("token_id")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? TokenId = null,
+    [property: JsonPropertyName("token_prefix")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? TokenPrefix = null
+);
+
+/// <summary>Generated protocol record WhoamiResponse.</summary>
+/// <param name="Authenticated">Wire field <c>authenticated</c>.</param>
+/// <param name="Principal">Wire field <c>principal</c>.</param>
+[GeneratedCode("facet-protocol", "0.1.0")]
+public sealed record WhoamiResponse(
+    [property: JsonPropertyName("authenticated")] bool Authenticated,
+    [property: JsonPropertyName("principal")] WhoamiPrincipal Principal
 );
 
 /// <summary>Generated protocol discriminated union SyncCommand.</summary>
@@ -891,21 +849,6 @@ public abstract record SyncCommand
     /// <param name="Args">Command arguments payload.</param>
     [GeneratedCode("facet-protocol", "0.1.0")]
     public sealed record LabelDelete(LabelDeleteArgs Args) : SyncCommand;
-
-    /// <summary>SyncCommand variant ReminderAdd.</summary>
-    /// <param name="Args">Command arguments payload.</param>
-    [GeneratedCode("facet-protocol", "0.1.0")]
-    public sealed record ReminderAdd(ReminderAddArgs Args) : SyncCommand;
-
-    /// <summary>SyncCommand variant ReminderUpdate.</summary>
-    /// <param name="Args">Command arguments payload.</param>
-    [GeneratedCode("facet-protocol", "0.1.0")]
-    public sealed record ReminderUpdate(ReminderUpdateArgs Args) : SyncCommand;
-
-    /// <summary>SyncCommand variant ReminderDelete.</summary>
-    /// <param name="Args">Command arguments payload.</param>
-    [GeneratedCode("facet-protocol", "0.1.0")]
-    public sealed record ReminderDelete(ReminderDeleteArgs Args) : SyncCommand;
 
     /// <summary>SyncCommand variant FilterAdd.</summary>
     /// <param name="Args">Command arguments payload.</param>
@@ -1021,15 +964,6 @@ public sealed class SyncCommandJsonConverter : JsonConverter<SyncCommand>
             "LabelDelete" => new SyncCommand.LabelDelete(
                 DeserializeArgs<LabelDeleteArgs>(argsElement, commandType, options)
             ),
-            "ReminderAdd" => new SyncCommand.ReminderAdd(
-                DeserializeArgs<ReminderAddArgs>(argsElement, commandType, options)
-            ),
-            "ReminderUpdate" => new SyncCommand.ReminderUpdate(
-                DeserializeArgs<ReminderUpdateArgs>(argsElement, commandType, options)
-            ),
-            "ReminderDelete" => new SyncCommand.ReminderDelete(
-                DeserializeArgs<ReminderDeleteArgs>(argsElement, commandType, options)
-            ),
             "FilterAdd" => new SyncCommand.FilterAdd(
                 DeserializeArgs<FilterAddArgs>(argsElement, commandType, options)
             ),
@@ -1138,21 +1072,6 @@ public sealed class SyncCommandJsonConverter : JsonConverter<SyncCommand>
                 break;
             case SyncCommand.LabelDelete variant:
                 writer.WriteString("type", "LabelDelete");
-                writer.WritePropertyName("args");
-                JsonSerializer.Serialize(writer, variant.Args, options);
-                break;
-            case SyncCommand.ReminderAdd variant:
-                writer.WriteString("type", "ReminderAdd");
-                writer.WritePropertyName("args");
-                JsonSerializer.Serialize(writer, variant.Args, options);
-                break;
-            case SyncCommand.ReminderUpdate variant:
-                writer.WriteString("type", "ReminderUpdate");
-                writer.WritePropertyName("args");
-                JsonSerializer.Serialize(writer, variant.Args, options);
-                break;
-            case SyncCommand.ReminderDelete variant:
-                writer.WriteString("type", "ReminderDelete");
                 writer.WritePropertyName("args");
                 JsonSerializer.Serialize(writer, variant.Args, options);
                 break;

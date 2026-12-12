@@ -4,7 +4,6 @@ import {
   type Label,
   type Project,
   type QueuedCommand,
-  type Reminder,
   type Section,
   type SyncCommand,
   type Task,
@@ -305,29 +304,5 @@ function collectionProjection(
       };
     case "FilterDelete":
       return { ...data, filters: deleteItem(data.filters, command.args.id) };
-    case "ReminderAdd": {
-      const reminder: Reminder = {
-        id,
-        updated_at: now,
-        is_deleted: false,
-        is_notified: false,
-        ...command.args,
-      };
-      return { ...data, reminders: [...data.reminders, reminder] };
-    }
-    case "ReminderUpdate":
-      return {
-        ...data,
-        reminders: patchItem(data.reminders, command.args.id, (item) => ({
-          ...item,
-          ...command.args,
-          updated_at: now,
-        })),
-      };
-    case "ReminderDelete":
-      return {
-        ...data,
-        reminders: deleteItem(data.reminders, command.args.id),
-      };
   }
 }

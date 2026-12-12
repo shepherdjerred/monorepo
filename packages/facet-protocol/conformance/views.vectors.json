@@ -1,0 +1,603 @@
+{
+  "schemaVersion": 1,
+  "kind": "views",
+  "context": {
+    "today": "2026-12-05",
+    "timeZone": "America/Los_Angeles"
+  },
+  "fixtures": {
+    "projects": [
+      {
+        "id": "proj-inbox",
+        "name": "Inbox",
+        "color": "charcoal",
+        "child_order": 0,
+        "is_inbox": true
+      },
+      {
+        "id": "proj-work",
+        "name": "Work",
+        "color": "blue",
+        "child_order": 1
+      },
+      {
+        "id": "proj-work-sub",
+        "name": "Backend",
+        "color": "teal",
+        "parent_id": "proj-work",
+        "child_order": 0
+      },
+      {
+        "id": "proj-archived",
+        "name": "Legacy",
+        "color": "grey",
+        "child_order": 2,
+        "is_archived": true
+      },
+      {
+        "id": "proj-archived-sub",
+        "name": "Legacy Sub",
+        "color": "grey",
+        "parent_id": "proj-archived",
+        "child_order": 0
+      }
+    ],
+    "sections": [
+      {
+        "id": "sec-todo",
+        "project_id": "proj-work",
+        "name": "To Do",
+        "section_order": 1
+      },
+      {
+        "id": "sec-doing",
+        "project_id": "proj-work",
+        "name": "Doing",
+        "section_order": 2
+      },
+      {
+        "id": "sec-archived",
+        "project_id": "proj-work",
+        "name": "Old Archive",
+        "section_order": 3,
+        "is_archived": true
+      },
+      {
+        "id": "sec-deleted",
+        "project_id": "proj-work",
+        "name": "Removed",
+        "section_order": 4,
+        "is_deleted": true
+      }
+    ],
+    "labels": [
+      {
+        "id": "lbl-focus",
+        "name": "focus",
+        "color": "teal",
+        "item_order": 1
+      }
+    ],
+    "filters": [
+      {
+        "id": "flt-focus-high",
+        "name": "High Focus",
+        "query": "(p1 | p2) & @focus",
+        "color": "red",
+        "item_order": 1
+      }
+    ],
+    "tasks": [
+      {
+        "id": "t-overdue-untimed",
+        "project_id": "proj-work",
+        "section_id": "sec-todo",
+        "title": "Overdue untimed",
+        "priority": "P2",
+        "child_order": 1,
+        "due_date": "2026-12-03",
+        "label_ids": [],
+        "created_at": "2026-12-01T09:00:00.000Z",
+        "updated_at": "2026-12-01T09:00:00.000Z"
+      },
+      {
+        "id": "t-overdue-timed",
+        "project_id": "proj-work",
+        "section_id": "sec-todo",
+        "title": "Overdue timed across UTC midnight",
+        "priority": "P1",
+        "child_order": 2,
+        "due_date": "2026-12-05",
+        "due_datetime": "2026-12-05T07:30:00.000Z",
+        "due_timezone": "America/Los_Angeles",
+        "label_ids": ["lbl-focus"],
+        "created_at": "2026-12-01T10:00:00.000Z",
+        "updated_at": "2026-12-01T10:00:00.000Z"
+      },
+      {
+        "id": "t-today-work",
+        "project_id": "proj-work",
+        "section_id": "sec-doing",
+        "title": "Deploy v2",
+        "priority": "P1",
+        "child_order": 1,
+        "due_date": "2026-12-05",
+        "label_ids": ["lbl-focus"],
+        "created_at": "2026-12-01T11:00:00.000Z",
+        "updated_at": "2026-12-01T11:00:00.000Z"
+      },
+      {
+        "id": "t-inbox-today",
+        "project_id": "proj-inbox",
+        "title": "Buy groceries",
+        "priority": "P3",
+        "child_order": 1,
+        "due_date": "2026-12-05",
+        "label_ids": [],
+        "created_at": "2026-12-01T12:00:00.000Z",
+        "updated_at": "2026-12-01T12:00:00.000Z"
+      },
+      {
+        "id": "t-inbox-tomorrow",
+        "project_id": "proj-inbox",
+        "title": "Evening run",
+        "priority": "P2",
+        "child_order": 2,
+        "due_date": "2026-12-06",
+        "due_datetime": "2026-12-07T01:00:00.000Z",
+        "due_timezone": "America/Los_Angeles",
+        "label_ids": ["lbl-focus"],
+        "created_at": "2026-12-01T13:00:00.000Z",
+        "updated_at": "2026-12-01T13:00:00.000Z"
+      },
+      {
+        "id": "t-inbox-recurring",
+        "project_id": "proj-inbox",
+        "title": "Undated recurring habit",
+        "priority": "P4",
+        "child_order": 3,
+        "is_recurring": true,
+        "recurrence_rule": "FREQ=WEEKLY",
+        "recurrence_basis": "Scheduled",
+        "label_ids": [],
+        "created_at": "2026-12-01T14:00:00.000Z",
+        "updated_at": "2026-12-01T14:00:00.000Z"
+      },
+      {
+        "id": "t-work-plus10",
+        "project_id": "proj-work",
+        "title": "Quarterly review",
+        "priority": "P4",
+        "child_order": 1,
+        "due_date": "2026-12-15",
+        "label_ids": [],
+        "created_at": "2026-12-01T15:00:00.000Z",
+        "updated_at": "2026-12-01T15:00:00.000Z"
+      },
+      {
+        "id": "t-work-archived-sec",
+        "project_id": "proj-work",
+        "section_id": "sec-archived",
+        "title": "Task in archived section",
+        "priority": "P3",
+        "child_order": 2,
+        "label_ids": [],
+        "created_at": "2026-12-01T16:00:00.000Z",
+        "updated_at": "2026-12-01T16:00:00.000Z"
+      },
+      {
+        "id": "t-work-deleted-sec",
+        "project_id": "proj-work",
+        "section_id": "sec-deleted",
+        "title": "Task in deleted section",
+        "priority": "P4",
+        "child_order": 3,
+        "label_ids": [],
+        "created_at": "2026-12-01T17:00:00.000Z",
+        "updated_at": "2026-12-01T17:00:00.000Z"
+      },
+      {
+        "id": "t-work-sub-proj",
+        "project_id": "proj-work-sub",
+        "title": "Nested active project task",
+        "priority": "P3",
+        "child_order": 1,
+        "due_date": "2026-12-06",
+        "label_ids": ["lbl-focus"],
+        "created_at": "2026-12-01T18:00:00.000Z",
+        "updated_at": "2026-12-01T18:00:00.000Z"
+      },
+      {
+        "id": "t-subtask-open",
+        "project_id": "proj-work",
+        "section_id": "sec-doing",
+        "parent_id": "t-today-work",
+        "title": "Open subtask",
+        "priority": "P1",
+        "child_order": 1,
+        "due_date": "2026-12-05",
+        "label_ids": ["lbl-focus"],
+        "created_at": "2026-12-01T19:00:00.000Z",
+        "updated_at": "2026-12-01T19:00:00.000Z"
+      },
+      {
+        "id": "t-subtask-done",
+        "project_id": "proj-work",
+        "section_id": "sec-doing",
+        "parent_id": "t-today-work",
+        "title": "Completed subtask",
+        "priority": "P1",
+        "child_order": 2,
+        "completed": true,
+        "completed_at": "2026-12-05T20:00:00.000Z",
+        "label_ids": [],
+        "created_at": "2026-12-01T20:00:00.000Z",
+        "updated_at": "2026-12-05T20:00:00.000Z"
+      },
+      {
+        "id": "t-archived-open",
+        "project_id": "proj-archived",
+        "title": "Open task in archived project",
+        "priority": "P1",
+        "child_order": 1,
+        "due_date": "2026-12-05",
+        "label_ids": ["lbl-focus"],
+        "created_at": "2026-12-01T21:00:00.000Z",
+        "updated_at": "2026-12-01T21:00:00.000Z"
+      },
+      {
+        "id": "t-archived-sub-open",
+        "project_id": "proj-archived-sub",
+        "title": "Open task in child of archived project",
+        "priority": "P1",
+        "child_order": 1,
+        "due_date": "2026-12-05",
+        "label_ids": ["lbl-focus"],
+        "created_at": "2026-12-01T22:00:00.000Z",
+        "updated_at": "2026-12-01T22:00:00.000Z"
+      },
+      {
+        "id": "t-done-active",
+        "project_id": "proj-work",
+        "title": "Completed active project task",
+        "priority": "P2",
+        "child_order": 10,
+        "completed": true,
+        "completed_at": "2026-12-05T12:00:00.000Z",
+        "label_ids": [],
+        "created_at": "2026-12-01T23:00:00.000Z",
+        "updated_at": "2026-12-05T12:00:00.000Z"
+      },
+      {
+        "id": "t-done-archived",
+        "project_id": "proj-archived",
+        "title": "Completed archived project task",
+        "priority": "P3",
+        "child_order": 11,
+        "completed": true,
+        "completed_at": "2026-12-05T16:00:00.000Z",
+        "label_ids": [],
+        "created_at": "2026-12-02T00:00:00.000Z",
+        "updated_at": "2026-12-05T16:00:00.000Z"
+      },
+      {
+        "id": "t-deleted",
+        "project_id": "proj-inbox",
+        "title": "Deleted task",
+        "priority": "P1",
+        "child_order": 12,
+        "due_date": "2026-12-05",
+        "is_deleted": true,
+        "label_ids": ["lbl-focus"],
+        "created_at": "2026-12-02T01:00:00.000Z",
+        "updated_at": "2026-12-02T01:00:00.000Z"
+      }
+    ]
+  },
+  "views": [
+    {
+      "id": "today",
+      "description": "Today view separates overdue (including timed task crossing UTC midnight into 2026-12-04 PST) from due today, excluding subtasks and archived projects",
+      "request": {
+        "view": "today"
+      },
+      "expected": {
+        "groups": [
+          {
+            "id": "overdue",
+            "title": "Overdue",
+            "overdue": true,
+            "task_ids": ["t-overdue-untimed", "t-overdue-timed"]
+          },
+          {
+            "id": "today",
+            "title": "Due today",
+            "overdue": false,
+            "civil_date": "2026-12-05",
+            "task_ids": ["t-today-work", "t-inbox-today"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "inbox",
+      "description": "Inbox lists top-level open tasks in Inbox ordered by child_order, including undated recurring tasks",
+      "request": {
+        "view": "inbox"
+      },
+      "expected": {
+        "groups": [
+          {
+            "id": "inbox",
+            "title": "Inbox",
+            "overdue": false,
+            "task_ids": [
+              "t-inbox-today",
+              "t-inbox-tomorrow",
+              "t-inbox-recurring"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "upcoming_offset_0",
+      "description": "Upcoming (offset=0) emits overdue plus 28 daily buckets starting today (29 total groups); non-empty groups cover overdue, today, tomorrow (including UTC-midnight timed task + nested active project task), and +10d",
+      "request": {
+        "view": "upcoming",
+        "offset": 0
+      },
+      "expected": {
+        "total_groups": 29,
+        "non_empty_only": true,
+        "groups": [
+          {
+            "id": "overdue",
+            "title": "Overdue",
+            "overdue": true,
+            "task_ids": ["t-overdue-untimed", "t-overdue-timed"]
+          },
+          {
+            "id": "upcoming.2026-12-05",
+            "overdue": false,
+            "civil_date": "2026-12-05",
+            "task_ids": ["t-today-work", "t-inbox-today"]
+          },
+          {
+            "id": "upcoming.2026-12-06",
+            "overdue": false,
+            "civil_date": "2026-12-06",
+            "task_ids": ["t-work-sub-proj", "t-inbox-tomorrow"]
+          },
+          {
+            "id": "upcoming.2026-12-15",
+            "overdue": false,
+            "civil_date": "2026-12-15",
+            "task_ids": ["t-work-plus10"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "project_work_section_manual",
+      "description": "Project view grouped by section and sorted manually places tasks in archived/deleted sections under 'No section'",
+      "request": {
+        "view": "project",
+        "project_id": "proj-work",
+        "grouping": "section",
+        "sort": "manual"
+      },
+      "expected": {
+        "groups": [
+          {
+            "id": "project.proj-work.none",
+            "title": "No section",
+            "overdue": false,
+            "section_id": null,
+            "task_ids": [
+              "t-work-plus10",
+              "t-work-archived-sec",
+              "t-work-deleted-sec"
+            ]
+          },
+          {
+            "id": "project.proj-work.section.sec-todo",
+            "title": "To Do",
+            "overdue": false,
+            "section_id": "sec-todo",
+            "task_ids": ["t-overdue-untimed", "t-overdue-timed"]
+          },
+          {
+            "id": "project.proj-work.section.sec-doing",
+            "title": "Doing",
+            "overdue": false,
+            "section_id": "sec-doing",
+            "task_ids": ["t-today-work"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "project_work_priority_grouped",
+      "description": "Project view grouped by priority and sorted by priority emits non-empty P1..P4 groups",
+      "request": {
+        "view": "project",
+        "project_id": "proj-work",
+        "grouping": "priority",
+        "sort": "priority"
+      },
+      "expected": {
+        "groups": [
+          {
+            "id": "project.proj-work.P1",
+            "title": "Priority 1",
+            "overdue": false,
+            "task_ids": ["t-today-work", "t-overdue-timed"]
+          },
+          {
+            "id": "project.proj-work.P2",
+            "title": "Priority 2",
+            "overdue": false,
+            "task_ids": ["t-overdue-untimed"]
+          },
+          {
+            "id": "project.proj-work.P3",
+            "title": "Priority 3",
+            "overdue": false,
+            "task_ids": ["t-work-archived-sec"]
+          },
+          {
+            "id": "project.proj-work.P4",
+            "title": "No priority",
+            "overdue": false,
+            "task_ids": ["t-work-plus10", "t-work-deleted-sec"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "label_focus",
+      "description": "Label view includes active top-level open tasks carrying @focus across active nested projects, excluding subtasks and archived projects",
+      "request": {
+        "view": "label",
+        "label_id": "lbl-focus"
+      },
+      "expected": {
+        "groups": [
+          {
+            "id": "label.lbl-focus",
+            "title": "focus",
+            "overdue": false,
+            "task_ids": [
+              "t-today-work",
+              "t-work-sub-proj",
+              "t-overdue-timed",
+              "t-inbox-tomorrow"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "filter_focus_high",
+      "description": "Saved filter '(p1 | p2) & @focus' matches active top-level open P1/P2 tasks with @focus",
+      "request": {
+        "view": "filter",
+        "filter_id": "flt-focus-high"
+      },
+      "expected": {
+        "groups": [
+          {
+            "id": "filter.flt-focus-high",
+            "title": "High Focus",
+            "overdue": false,
+            "task_ids": ["t-today-work", "t-overdue-timed", "t-inbox-tomorrow"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "completed_history",
+      "description": "Completed view shows top-level completed tasks including archived project history, sorted by completed_at DESC, excluding completed subtasks",
+      "request": {
+        "view": "completed"
+      },
+      "expected": {
+        "groups": [
+          {
+            "id": "completed",
+            "title": "Completed",
+            "overdue": false,
+            "task_ids": ["t-done-archived", "t-done-active"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "board_project_section",
+      "description": "Project section board uses the same columns as section-grouped project view",
+      "request": {
+        "view": "board",
+        "board_scope": "project_section",
+        "project_id": "proj-work",
+        "grouping": "section",
+        "sort": "manual"
+      },
+      "expected": {
+        "groups": [
+          {
+            "id": "project.proj-work.none",
+            "title": "No section",
+            "overdue": false,
+            "section_id": null,
+            "task_ids": [
+              "t-work-plus10",
+              "t-work-archived-sec",
+              "t-work-deleted-sec"
+            ]
+          },
+          {
+            "id": "project.proj-work.section.sec-todo",
+            "title": "To Do",
+            "overdue": false,
+            "section_id": "sec-todo",
+            "task_ids": ["t-overdue-untimed", "t-overdue-timed"]
+          },
+          {
+            "id": "project.proj-work.section.sec-doing",
+            "title": "Doing",
+            "overdue": false,
+            "section_id": "sec-doing",
+            "task_ids": ["t-today-work"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "board_global_priority",
+      "description": "Global priority board groups all active top-level open tasks across active projects by P1..P4",
+      "request": {
+        "view": "board",
+        "board_scope": "global_priority",
+        "grouping": "priority",
+        "sort": "manual"
+      },
+      "expected": {
+        "groups": [
+          {
+            "id": "board.priority.P1",
+            "title": "Priority 1",
+            "overdue": false,
+            "task_ids": ["t-today-work", "t-overdue-timed"]
+          },
+          {
+            "id": "board.priority.P2",
+            "title": "Priority 2",
+            "overdue": false,
+            "task_ids": ["t-overdue-untimed", "t-inbox-tomorrow"]
+          },
+          {
+            "id": "board.priority.P3",
+            "title": "Priority 3",
+            "overdue": false,
+            "task_ids": [
+              "t-inbox-today",
+              "t-work-sub-proj",
+              "t-work-archived-sec"
+            ]
+          },
+          {
+            "id": "board.priority.P4",
+            "title": "No priority",
+            "overdue": false,
+            "task_ids": [
+              "t-work-plus10",
+              "t-inbox-recurring",
+              "t-work-deleted-sec"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

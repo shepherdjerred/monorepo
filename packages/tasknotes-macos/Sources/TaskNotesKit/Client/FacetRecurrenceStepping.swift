@@ -79,7 +79,27 @@ extension FacetRecurrenceCodec {
             guard later > next else { return nil }
             next = later
         }
-        return timed ? zone.date(from: utc.dateComponents(parts, from: next)) : next
+        return timed
+            ? resolveWallClockDate(utc.dateComponents(parts, from: next), in: zone, parts: parts)
+            : next
+    }
+
+    private static func resolveWallClockDate(
+        _ wallComponents: DateComponents,
+        in zone: Calendar,
+        parts: Set<Calendar.Component>
+    ) -> Date? {
+        guard let candidate = zone.date(from: wallComponents) else { return nil }
+        // On DST fall-back, pick the earlier instant if it maps to the same local wall clock.
+        let beforeOffset = zone.timeZone.secondsFromGMT(for: candidate.addingTimeInterval(-7_200))
+        let atOffset = zone.timeZone.secondsFromGMT(for: candidate)
+        if beforeOffset > atOffset {
+            let earlier = candidate.addingTimeInterval(TimeInterval(atOffset - beforeOffset))
+            if zone.dateComponents(parts, from: earlier) == wallComponents {
+                return earlier
+            }
+        }
+        return candidate
     }
 
     private static func stepOccurrence(_ anchor: Date, _ draft: FacetRecurrenceDraft) -> Date {
@@ -107,67 +127,6 @@ extension FacetRecurrenceCodec {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
         return calendar
-    }
-
-    internal static func parseCompactDate(_ raw: String, endOfDay: Bool) -> Date? {
-        let digitsOnly = raw.uppercased().replacingOccurrences(of: "Z", with: "")
-        let calendar = utcCalendar()
-        if let tIndex = digitsOnly.firstIndex(of: "T") {
-            let datePart = String(digitsOnly[..<tIndex])
-            let timePart = String(digitsOnly[digitsOnly.index(after: tIndex)...])
-            if let built = parseCompactDateTimeParts(
-                datePart: datePart,
-                timePart: timePart,
-                calendar: calendar
-            ) {
-                return built
-            }
-        }
-        let cleanDate = raw.replacingOccurrences(of: "-", with: "")
-        if cleanDate.count == 8,
-            let year = Int(cleanDate.prefix(4)),
-            let month = Int(cleanDate.dropFirst(4).prefix(2)),
-            let day = Int(cleanDate.suffix(2))
-        {
-            return calendar.date(
-                from: DateComponents(
-                    timeZone: .gmt,
-                    year: year,
-                    month: month,
-                    day: day,
-                    hour: endOfDay ? 23 : 0,
-                    minute: endOfDay ? 59 : 0,
-                    second: endOfDay ? 59 : 0
-                )
-            )
-        }
-        return ViewerCalendar.parseISO8601(raw)
-    }
-
-    private static func parseCompactDateTimeParts(
-        datePart: String,
-        timePart: String,
-        calendar: Calendar
-    ) -> Date? {
-        guard datePart.count == 8, timePart.count == 6,
-            let year = Int(datePart.prefix(4)),
-            let month = Int(datePart.dropFirst(4).prefix(2)),
-            let day = Int(datePart.suffix(2)),
-            let hour = Int(timePart.prefix(2)),
-            let minute = Int(timePart.dropFirst(2).prefix(2)),
-            let second = Int(timePart.suffix(2))
-        else { return nil }
-        return calendar.date(
-            from: DateComponents(
-                timeZone: .gmt,
-                year: year,
-                month: month,
-                day: day,
-                hour: hour,
-                minute: minute,
-                second: second
-            )
-        )
     }
 
     private static func resolveAnchorDate(

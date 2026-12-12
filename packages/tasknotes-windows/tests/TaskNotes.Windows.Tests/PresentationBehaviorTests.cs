@@ -50,14 +50,19 @@ namespace TaskNotes.Windows.Tests
         [DataRow("tasknotes://upcoming", "upcoming")]
         [DataRow("tasknotes://browse", "browse")]
         [DataRow("tasknotes://completed", "completed")]
-        [DataRow("tasknotes://kanban", "kanban")]
+        [DataRow("tasknotes://board", "board")]
+        [DataRow("tasknotes://kanban", "board")]
         [DataRow("tasknotes://settings", "settings")]
         [DataRow("tasknotes://search?q=ship+windows", "search")]
         [DataRow("tasknotes://quick-add?text=ship+windows", "quick-add")]
         [DataRow("tasknotes://tasks/task%201", "tasks")]
         [DataRow("tasknotes://projects/Windows%20App", "projects")]
         [DataRow("tasknotes://contexts/desktop", "contexts")]
+        [DataRow("tasknotes://label/focus", "tags")]
+        [DataRow("tasknotes://labels/focus", "tags")]
         [DataRow("tasknotes://tags/quality", "tags")]
+        [DataRow("tasknotes://filter/high-priority", "saved-views")]
+        [DataRow("tasknotes://filters/high-priority", "saved-views")]
         [DataRow("tasknotes://saved-views/view%201", "saved-views")]
         // The singular hosts the macOS and iOS clients emit.
         [DataRow("tasknotes://task/Tasks%2Fplan.md", "tasks")]
@@ -77,7 +82,11 @@ namespace TaskNotes.Windows.Tests
         [DataRow("tasknotes://task")]
         [DataRow("tasknotes://project")]
         [DataRow("tasknotes://context")]
+        [DataRow("tasknotes://label")]
+        [DataRow("tasknotes://labels")]
         [DataRow("tasknotes://tag")]
+        [DataRow("tasknotes://filter")]
+        [DataRow("tasknotes://filters")]
         [DataRow("tasknotes://view")]
         [DataRow("tasknotes://unsupported")]
         [DataRow("tasknotes://pomodoro")]
@@ -86,6 +95,62 @@ namespace TaskNotes.Windows.Tests
         {
             _ = Assert.ThrowsExactly<ArgumentException>(() =>
                 ActivationRouteParser.Parse(new Uri(uri, UriKind.Absolute))
+            );
+        }
+
+        /// <summary>Decodes URI entity identifiers once so literal percent-escapes such as %2F survive navigation.</summary>
+        [TestMethod]
+        [DataRow("tasknotes://saved-views/view%252F1", "saved-views", "view%2F1", "saved:view%2F1")]
+        [DataRow(
+            "tasknotes://filter/team%252Fops",
+            "saved-views",
+            "team%2Fops",
+            "saved:team%2Fops"
+        )]
+        [DataRow("tasknotes://projects/R%252FD", "projects", "R%2FD", "project:R%2FD")]
+        [DataRow("tasknotes://contexts/a%252Fb", "contexts", "a%2Fb", "context:a%2Fb")]
+        [DataRow("tasknotes://tags/x%252Fy", "tags", "x%2Fy", "tag:x%2Fy")]
+        public void ActivationDecodesEntityIdsOnceWithoutDoubleDecodingLiteralPercentEscapes(
+            string uri,
+            string expectedAction,
+            string expectedValue,
+            string expectedNavRoute
+        )
+        {
+            ActivationRoute route = ActivationRouteParser.Parse(new Uri(uri, UriKind.Absolute));
+            Assert.AreEqual(expectedAction, route.Action);
+            Assert.AreEqual(expectedValue, route.Value);
+            Assert.AreEqual(expectedNavRoute, route.ToNavigationRoute());
+
+            NavigationRoute parsed = NavigationRoute.Parse(route.ToNavigationRoute()!);
+            Assert.AreEqual(expectedValue, parsed.Query?.Scope);
+        }
+
+        /// <summary>Maps non-scoped and non-navigation activations consistently.</summary>
+        [TestMethod]
+        public void ActivationToNavigationRouteCoversAllActions()
+        {
+            Assert.AreEqual(
+                "today",
+                ActivationRouteParser
+                    .Parse(new Uri("tasknotes://today", UriKind.Absolute))
+                    .ToNavigationRoute()
+            );
+            Assert.AreEqual(
+                "board",
+                ActivationRouteParser
+                    .Parse(new Uri("tasknotes://kanban", UriKind.Absolute))
+                    .ToNavigationRoute()
+            );
+            Assert.IsNull(
+                ActivationRouteParser
+                    .Parse(new Uri("tasknotes://search?q=ops", UriKind.Absolute))
+                    .ToNavigationRoute()
+            );
+            Assert.IsNull(
+                ActivationRouteParser
+                    .Parse(new Uri("tasknotes://tasks/t1", UriKind.Absolute))
+                    .ToNavigationRoute()
             );
         }
 

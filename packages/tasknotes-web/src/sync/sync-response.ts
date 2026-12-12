@@ -1,54 +1,48 @@
-import {
-  Priority,
-  RecurrenceBasis,
-  type SyncResponse,
-} from "@shepherdjerred/facet-protocol";
+import { Priority, RecurrenceBasis } from "@shepherdjerred/facet-protocol";
 import { z } from "zod";
 
 const PrioritySchema = z.enum(Priority);
 
-const TaskSchema = z.looseObject({
+const TaskCommentSchema = z.object({
+  id: z.string(),
+  body: z.string(),
+  created_at: z.string(),
+  file_name: z.exactOptional(z.string()),
+});
+
+const TaskSchema = z.object({
   id: z.string(),
   user_id: z.string(),
   project_id: z.string(),
-  section_id: z.string().optional(),
-  parent_id: z.string().optional(),
+  section_id: z.exactOptional(z.string()),
+  parent_id: z.exactOptional(z.string()),
   title: z.string(),
   description: z.string(),
   priority: PrioritySchema,
   child_order: z.number(),
-  due_date: z.string().optional(),
-  due_datetime: z.string().optional(),
-  due_timezone: z.string().optional(),
-  due_string: z.string().optional(),
-  deadline: z.string().optional(),
+  due_date: z.exactOptional(z.string()),
+  due_datetime: z.exactOptional(z.string()),
+  due_timezone: z.exactOptional(z.string()),
+  due_string: z.exactOptional(z.string()),
   is_recurring: z.boolean(),
-  recurrence_rule: z.string().optional(),
-  recurrence_basis: z.enum(RecurrenceBasis).optional(),
+  recurrence_rule: z.exactOptional(z.string()),
   label_ids: z.array(z.string()),
   completed: z.boolean(),
-  completed_at: z.string().optional(),
+  completed_at: z.exactOptional(z.string()),
   is_deleted: z.boolean(),
   created_at: z.string(),
   updated_at: z.string(),
-  comments: z
-    .array(
-      z.object({
-        id: z.string(),
-        body: z.string(),
-        created_at: z.string(),
-        file_name: z.string().optional(),
-      }),
-    )
-    .optional(),
+  comments: z.exactOptional(z.array(TaskCommentSchema)),
+  deadline: z.exactOptional(z.string()),
+  recurrence_basis: z.exactOptional(z.enum(RecurrenceBasis)),
 });
 
-const ProjectSchema = z.looseObject({
+const ProjectSchema = z.object({
   id: z.string(),
   user_id: z.string(),
   name: z.string(),
   color: z.string(),
-  parent_id: z.string().optional(),
+  parent_id: z.exactOptional(z.string()),
   child_order: z.number(),
   is_inbox: z.boolean(),
   is_favorite: z.boolean(),
@@ -58,7 +52,7 @@ const ProjectSchema = z.looseObject({
   updated_at: z.string(),
 });
 
-const SectionSchema = z.looseObject({
+const SectionSchema = z.object({
   id: z.string(),
   project_id: z.string(),
   user_id: z.string(),
@@ -70,7 +64,7 @@ const SectionSchema = z.looseObject({
   updated_at: z.string(),
 });
 
-const LabelSchema = z.looseObject({
+const LabelSchema = z.object({
   id: z.string(),
   user_id: z.string(),
   name: z.string(),
@@ -80,18 +74,7 @@ const LabelSchema = z.looseObject({
   is_deleted: z.boolean(),
 });
 
-const ReminderSchema = z.looseObject({
-  id: z.string(),
-  task_id: z.string(),
-  reminder_type: z.string(),
-  minute_offset: z.number().optional(),
-  due_datetime: z.string().optional(),
-  is_notified: z.boolean(),
-  is_deleted: z.boolean(),
-  updated_at: z.string(),
-});
-
-const FilterSchema = z.looseObject({
+const FilterSchema = z.object({
   id: z.string(),
   user_id: z.string(),
   name: z.string(),
@@ -107,17 +90,13 @@ export const WorkspaceResourcesSchema = z.object({
   projects: z.array(ProjectSchema),
   sections: z.array(SectionSchema),
   labels: z.array(LabelSchema),
-  reminders: z.array(ReminderSchema),
   filters: z.array(FilterSchema),
 });
 
-const SyncBodySchema = WorkspaceResourcesSchema.extend({
+export const SyncResponseSchema = z.object({
+  ...WorkspaceResourcesSchema.shape,
   sync_token: z.string(),
   full_sync: z.boolean(),
   temp_id_mapping: z.record(z.string(), z.string()),
   sync_status: z.record(z.string(), z.string()),
-});
-
-export const SyncResponseSchema = z.custom<SyncResponse>((value) => {
-  return SyncBodySchema.safeParse(value).success;
 });

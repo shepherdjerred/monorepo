@@ -13,7 +13,6 @@ const SyncResponseSchema = z.object({
   projects: z.array(z.record(z.string(), z.unknown())),
   sections: z.array(z.record(z.string(), z.unknown())),
   labels: z.array(z.record(z.string(), z.unknown())),
-  reminders: z.array(z.record(z.string(), z.unknown())),
   filters: z.array(z.record(z.string(), z.unknown())),
 });
 

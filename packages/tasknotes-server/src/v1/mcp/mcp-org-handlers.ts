@@ -4,15 +4,12 @@ import {
   CreateFilterBodySchema,
   CreateLabelBodySchema,
   CreateProjectBodySchema,
-  CreateReminderBodySchema,
   CreateSectionBodySchema,
   UpdateFilterBodySchema,
   UpdateLabelBodySchema,
   UpdateProjectBodySchema,
-  UpdateReminderBodySchema,
   UpdateSectionBodySchema,
 } from "../rest-schemas.ts";
-import { parseNullableDateForUpdate } from "../sync-parsers.ts";
 import { parseNullablePair } from "../task-routes.ts";
 import { EntityNotFoundError, type FacetStore } from "../types.ts";
 
@@ -23,7 +20,7 @@ export type McpExecCtx = {
 };
 
 const ManageOrgToolSchema = z.object({
-  entity_type: z.enum(["project", "section", "label", "reminder", "filter"]),
+  entity_type: z.enum(["project", "section", "label", "filter"]),
   operation: z.enum(["create", "update", "delete"]),
   id: z.string().min(1).optional(),
   data: z.record(z.string(), z.unknown()).default({}),
@@ -40,7 +37,6 @@ async function executeOrgDelete(
     project: () => ctx.store.deleteProject(id, ctx.userId),
     section: () => ctx.store.deleteSection(id, ctx.userId),
     label: () => ctx.store.deleteLabel(id, ctx.userId),
-    reminder: () => ctx.store.deleteReminder(id, ctx.userId),
     filter: () => ctx.store.deleteFilter(id, ctx.userId),
   };
   const ok = await handlers[entityType]();
@@ -85,17 +81,6 @@ const ORG_CREATORS: Record<
       color: d.color,
       itemOrder: d.item_order,
       isFavorite: d.is_favorite,
-    });
-  },
-  reminder: async (ctx, raw) => {
-    const d = CreateReminderBodySchema.parse(raw);
-    return await ctx.store.createReminder({
-      id: d.id,
-      userId: ctx.userId,
-      taskId: d.task_id,
-      reminderType: d.reminder_type,
-      minuteOffset: d.minute_offset,
-      dueDatetime: parseNullableDateForUpdate(d.due_datetime),
     });
   },
   filter: async (ctx, raw) => {
@@ -160,20 +145,6 @@ const ORG_UPDATERS: Record<
     });
     if (updated === null) {
       throw new EntityNotFoundError("Label", id);
-    }
-    return updated;
-  },
-  reminder: async (ctx, id, raw) => {
-    const d = UpdateReminderBodySchema.parse(raw);
-    const updated = await ctx.store.updateReminder(id, ctx.userId, {
-      reminderType: d.reminder_type,
-      minuteOffset: d.minute_offset,
-      dueDatetime: parseNullableDateForUpdate(d.due_datetime),
-      isNotified: d.is_notified,
-      isDeleted: d.is_deleted,
-    });
-    if (updated === null) {
-      throw new EntityNotFoundError("Reminder", id);
     }
     return updated;
   },

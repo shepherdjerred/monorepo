@@ -2,7 +2,6 @@ import type {
   Filter,
   Label,
   Project,
-  Reminder,
   Section,
   Task,
 } from "../../protocol/generated.ts";
@@ -43,7 +42,6 @@ export type InMemoryEntityMaps = {
   projects: Map<string, StoredEntry<Project>>;
   sections: Map<string, StoredEntry<Section>>;
   labels: Map<string, StoredEntry<Label>>;
-  reminders: Map<string, StoredEntry<Reminder>>;
   filters: Map<string, StoredEntry<Filter>>;
 };
 

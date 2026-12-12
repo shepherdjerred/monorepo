@@ -144,8 +144,7 @@ extension FacetLocalStore {
             return true
         case .taskComplete, .taskUncomplete, .projectAdd, .projectUpdate, .projectDelete,
             .sectionAdd, .sectionUpdate, .sectionDelete, .labelAdd, .labelUpdate, .labelDelete,
-            .filterAdd, .filterUpdate, .filterDelete, .reminderAdd, .reminderUpdate,
-            .reminderDelete:
+            .filterAdd, .filterUpdate, .filterDelete:
             return false
         }
     }
@@ -174,8 +173,7 @@ extension FacetLocalStore {
             .projectAdd,
             .projectUpdate,
             .projectDelete, .sectionAdd, .sectionUpdate, .sectionDelete, .labelAdd, .labelUpdate,
-            .labelDelete, .filterAdd, .filterUpdate, .filterDelete, .reminderAdd, .reminderUpdate,
-            .reminderDelete:
+            .labelDelete, .filterAdd, .filterUpdate, .filterDelete:
             return false
         }
     }
@@ -257,8 +255,7 @@ extension FacetLocalStore {
             replayMetadata(queued.command, id: newId)
         case .taskAdd, .taskUpdate, .taskDelete, .taskComplete, .taskUncomplete, .taskReorder,
             .taskReschedule, .taskMove,
-            .projectAdd, .sectionAdd, .sectionUpdate, .reminderAdd, .reminderUpdate,
-            .reminderDelete:
+            .projectAdd, .sectionAdd, .sectionUpdate:
             break
         }
     }
@@ -285,7 +282,7 @@ extension FacetLocalStore {
         case .taskAdd, .taskUpdate, .taskDelete, .taskComplete, .taskUncomplete, .taskReorder,
             .taskReschedule, .taskMove, .projectAdd, .projectDelete, .projectUpdate, .sectionAdd,
             .sectionDelete,
-            .sectionUpdate, .labelAdd, .filterAdd, .reminderAdd, .reminderUpdate, .reminderDelete:
+            .sectionUpdate, .labelAdd, .filterAdd:
             break
         }
     }

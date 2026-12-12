@@ -1,7 +1,21 @@
 namespace TaskNotes.Windows.Presentation
 {
     /// <summary>A parsed tasknotes activation that does not depend on WinUI.</summary>
-    public sealed record ActivationRoute(string Action, string? Value, string? Query);
+    public sealed record ActivationRoute(string Action, string? Value, string? Query)
+    {
+        /// <summary>Maps a navigation activation to its shell route without re-decoding <see cref="Value"/>.</summary>
+        public string? ToNavigationRoute() =>
+            Action switch
+            {
+                "inbox" or "today" or "upcoming" or "browse" or "completed" or "settings" => Action,
+                "board" or "kanban" => "board",
+                "projects" when Value is not null => $"project:{Value}",
+                "contexts" when Value is not null => $"context:{Value}",
+                "tags" when Value is not null => $"tag:{Value}",
+                "saved-views" when Value is not null => $"saved:{Value}",
+                _ => null,
+            };
+    }
 
     /// <summary>Parses every supported tasknotes URI into a portable activation.</summary>
     public static class ActivationRouteParser
@@ -30,16 +44,12 @@ namespace TaskNotes.Windows.Presentation
                 "UPCOMING" => new ActivationRoute("upcoming", value, query),
                 "BROWSE" => new ActivationRoute("browse", value, query),
                 "COMPLETED" => new ActivationRoute("completed", value, query),
-                "KANBAN" => new ActivationRoute("kanban", value, query),
+                "BOARD" or "KANBAN" => new ActivationRoute("board", value, query),
                 "SETTINGS" => new ActivationRoute("settings", value, query),
                 "SEARCH" => new ActivationRoute("search", value, query),
                 "QUICK-ADD" => new ActivationRoute("quick-add", value, query),
-                // The singular hosts are the cross-client vocabulary the macOS and
-                // iOS clients emit (TaskNotesKit/TaskNotesURL.swift: task, project,
-                // context, tag, view), so links they hand off must resolve here for
-                // activation.deep-links parity to hold. The plural spellings are
-                // this client's own and stay accepted for the links its end-to-end
-                // scenarios already produce.
+                // Singular and plural entity hosts match the cross-platform vocabulary
+                // emitted by Apple, Web, and Windows clients.
                 "TASK" or "TASKS" when value is not null => new ActivationRoute(
                     "tasks",
                     Uri.UnescapeDataString(value),
@@ -55,16 +65,10 @@ namespace TaskNotes.Windows.Presentation
                     Uri.UnescapeDataString(value),
                     query
                 ),
-                "TAG" or "TAGS" when value is not null => new ActivationRoute(
-                    "tags",
-                    Uri.UnescapeDataString(value),
-                    query
-                ),
-                "VIEW" or "SAVED-VIEWS" when value is not null => new ActivationRoute(
-                    "saved-views",
-                    Uri.UnescapeDataString(value),
-                    query
-                ),
+                "LABEL" or "LABELS" or "TAG" or "TAGS" when value is not null =>
+                    new ActivationRoute("tags", Uri.UnescapeDataString(value), query),
+                "FILTER" or "FILTERS" or "VIEW" or "SAVED-VIEWS" when value is not null =>
+                    new ActivationRoute("saved-views", Uri.UnescapeDataString(value), query),
                 "DIAGNOSTICS" => new ActivationRoute("diagnostics", value, query),
                 _ => throw new ArgumentException(
                     $"Unsupported TaskNotes route '{action}'.",

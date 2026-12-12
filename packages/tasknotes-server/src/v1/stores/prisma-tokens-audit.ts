@@ -113,7 +113,13 @@ function parseFieldChanges(value: unknown): Record<string, FieldChange> {
 }
 
 export async function recordPrismaMutation(
-  prisma: PrismaDb,
+  prisma: {
+    mutationEvent: {
+      create: (args: {
+        data: Prisma.MutationEventUncheckedCreateInput;
+      }) => PromiseLike<unknown>;
+    };
+  },
   params: {
     userId: string;
     syncSeq: bigint;

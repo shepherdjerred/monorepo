@@ -90,6 +90,10 @@
                 }
             }
             .onChange(of: store.searchFocusedRequest) { showSearch() }
+            .onChange(of: store.browseFocusedRequest) {
+                browsePath = []
+                selectedTab = .browse
+            }
             .onChange(of: store.destination) { previous, current in
                 guard store.resolvedDestination(previous) != current else { return }
                 if !searchState.isShowingCollection(in: store) {
@@ -109,20 +113,24 @@
                     selectedTab = .browse
                 }
             }
-            .sheet(isPresented: $searching) {
-                FacetWorkspaceSearch(store: store, session: searchState) { destination in
-                    searchOriginTab = selectedTab
-                    searchOriginPath = browsePath
-                    searching = false
-                    store.destination = destination
-                    if ![.section(.today), .section(.upcoming), .section(.inbox)].contains(
-                        destination)
-                    {
-                        browsePath = [destination]
-                        selectedTab = .browse
+            .sheet(
+                isPresented: $searching,
+                onDismiss: { searchState.path = [] },
+                content: {
+                    FacetWorkspaceSearch(store: store, session: searchState) { destination in
+                        searchOriginTab = selectedTab
+                        searchOriginPath = browsePath
+                        searching = false
+                        store.destination = destination
+                        if ![.section(.today), .section(.upcoming), .section(.inbox)].contains(
+                            destination)
+                        {
+                            browsePath = [destination]
+                            selectedTab = .browse
+                        }
                     }
                 }
-            }
+            )
             .sheet(item: $store.bulkScheduleRequest) { request in
                 FacetBulkScheduleSheet(store: store, request: request)
             }
@@ -203,6 +211,7 @@
                 selectedTab = searchOriginTab
                 if selectedTab != .browse || !browsePath.isEmpty { store.destination = origin }
             }
+            searchState.applySearchRequest(from: store)
             searching = true
         }
     }

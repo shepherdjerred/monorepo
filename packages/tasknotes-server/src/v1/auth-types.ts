@@ -19,7 +19,6 @@ export const MutationEntityTypeSchema = z.enum([
   "project",
   "section",
   "label",
-  "reminder",
   "filter",
 ]);
 export type MutationEntityType = z.infer<typeof MutationEntityTypeSchema>;
