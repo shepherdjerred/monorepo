@@ -101,6 +101,8 @@ const CLUSTER_PLATFORM_INVENTORY = [
   "scheduling.k8s.io/v1/PriorityClass/argocd/infrastructure-critical",
   "scheduling.k8s.io/v1/PriorityClass/argocd/service-standard",
   "scheduling.k8s.io/v1/PriorityClass/argocd/batch-low",
+  "scheduling.k8s.io/v1/PriorityClass/argocd/ci-ram-pool-reclaim",
+  "scheduling.k8s.io/v1/PriorityClass/argocd/ci-step",
   ...psaNamespaces.map((namespace) => `v1/Namespace/argocd/${namespace}`),
   "tailscale.com/v1alpha1/ProxyClass/argocd/standard",
   "tailscale.com/v1alpha1/ProxyClass/argocd/medium",
@@ -112,6 +114,9 @@ const CLUSTER_PLATFORM_INVENTORY = [
   "apps/v1/DaemonSet/node-tuning/cpu-power-cap",
   "networking.k8s.io/v1/NetworkPolicy/node-tuning/cpu-power-cap-netpol",
   "v1/ConfigMap/kube-system/coredns",
+  "v1/ServiceAccount/node-tuning/ci-ram-pool",
+  "apps/v1/DaemonSet/node-tuning/ci-ram-pool",
+  "networking.k8s.io/v1/NetworkPolicy/node-tuning/ci-ram-pool-netpol",
   ...["openebs", "prometheus", "minecraft-tsmc", "velero", "seaweedfs"].map(
     (namespace) =>
       `onepassword.com/v1/OnePasswordItem/${namespace}/dockerhub-pull-${namespace}`,
@@ -130,6 +135,7 @@ const prometheusRules: readonly [namespace: string, name: string][] = [
   ["prometheus", "zfs-monitoring"],
   ["prometheus", "smartctl"],
   ["prometheus", "nvme"],
+  ["prometheus", "ci-ram-pool"],
   ["media", "qbittorrent"],
   ["media", "media"],
   ["s3-static-sites", "static-sites"],

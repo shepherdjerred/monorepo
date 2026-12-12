@@ -617,7 +617,7 @@ describe("CI pod guard", () => {
       "'woodpecker-ci.org/task-uuid' in object.metadata.labels",
     );
     expect(expressions[1]).toContain(
-      "object.spec.priorityClassName == 'batch-low'",
+      "object.spec.priorityClassName in ['ci-step', 'batch-low']",
     );
     for (const expression of expressions.slice(2)) {
       for (const resource of CI_BOUNDED_RESOURCES) {

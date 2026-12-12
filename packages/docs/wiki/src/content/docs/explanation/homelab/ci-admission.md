@@ -82,20 +82,30 @@ So the queues together, plus the requests of pods outside Kueue, decide
 whether an admitted pod can start at once. Outside Kueue sit buildkitd, the
 Woodpecker agents and the node daemons, about 1.9 CPU and 7Gi.
 
-Memory has no slack to give. Every queue, those resident requests and any
-RAM workspace pool must fit liskov's 91.49Gi of allocatable memory. That is
-liskov's 123.5 GiB less the kubelet's reservations. Those reservations hold
-the 16 GiB ZFS ARC, the kernel, the kubelet and the eviction margin. The
-memory outside pods already reaches them under load, so they cannot shrink.
+liskov has 91.49Gi of allocatable memory: its 123.5 GiB less the kubelet's
+reservations. Those reservations hold the 16 GiB ZFS ARC, the kernel, the
+kubelet and the eviction margin. The memory outside pods already reaches them
+under load, so they cannot shrink.
 
-CPU carries a small, stated overcommit of 2 CPU. Every queue full at once,
-plus the resident requests, needs 30.93 of liskov's 29 allocatable CPU.
-Three verify pods with every reserve full still fit, at 28.93. Only the
-last 2 CPU of small pods beside them can be oversubscribed, and only while
-every reserve is full. That never happened in the 7 days to 2026-12-04:
-the reserves together held at most 3.5 of their 6 CPU. A pod admitted past
-allocatable would wait in the scheduler, not on the node. Every CI pod runs
-at `batch-low`, which never preempts, so nothing running is evicted for it.
+Memory carries a stated overcommit of 8.25Gi, for the RAM workspace pool
+below. The pool holds 13Gi outside every container, and three verify pods
+need about 62Gi of compute memory; beside the pool, only about 51.25Gi fits.
+To keep the overcommit that small, the maintenance queue holds exactly its
+worker's request (500m, 1Gi) and the gate queue its four 128Mi gate pods.
+With the compute queue full, the other reserves then get 9.25Gi at the
+scheduler. When they hold more, an admitted pod waits Pending in the
+scheduler until CI pods finish. Over the 7 days to 2026-12-04 that happened
+for 16.7% of active CI time, mostly a Delivery Job (8Gi) beside light pods,
+so Delivery's reserve is soft while the compute queue is full.
+
+CPU carries a stated overcommit of 1.75 CPU. Every queue full at once, plus
+the resident requests, needs 30.44 of liskov's 29 allocatable CPU, and 30.65
+once the RAM workspace agents run. Three verify pods with every reserve full
+still fit, at 28.44. Only the last 1.5 CPU of small pods beside them can be
+oversubscribed, and only while every reserve is full. That never happened in
+the 7 days to 2026-12-04: the reserves together held at most 3.5 of their
+CPU. A pod admitted past allocatable waits in the scheduler, not on the
+node. CI pods never preempt, so nothing running is evicted for them.
 
 The overcommit is stated in the budget, not left as slack. The fit test
 requires each stated value to cover what every queue full at once needs,
@@ -145,8 +155,7 @@ Four is the smallest slot count that meets a one-minute start. Replaying the
 same 72 hours of light-check arrivals, three slots left the 90th percentile
 waiting 77 seconds, and four cut it to 19. The reserve's CPU came out of the
 compute queue. Its ephemeral storage and 2Gi of its memory came from node
-slack instead. That keeps room in the compute queue for a browser pod beside
-three verify pods.
+slack instead, so the compute queue gave up only 6Gi of memory for it.
 
 ### Why the light queue lends nothing
 
@@ -333,6 +342,120 @@ It does not establish an SSD endurance improvement by itself.
 That requires successful builds, measured physical writes, and representative
 production workload observations.
 
+## Why the RAM workspace pool takes compute memory
+
+liskov also carries a second ZFS pool, `zfspv-pool-ram`, that lives entirely in
+memory. It exists to hold the workspaces whose writes wear the CI pool drive
+most: verify's build outputs alone are hundreds of gigabytes a day, rebuilt by
+every run and thrown away with the workspace.
+
+Talos offers no way to put a block device in RAM. liskov's kernel is built
+without zram or the RAM disk driver, and Talos loads only modules signed at its
+own build. So a privileged DaemonSet, `ci-ram-pool` in `node-tuning`, creates
+the pool at boot on a sparse 24 GiB file inside a 25 GiB tmpfs, using the
+host's own `zpool` the way the OpenEBS node plugin does. The file takes memory
+only for blocks ZFS has written and not freed: `autotrim` punches freed blocks
+back out of it, and zstd-1 compression stores verify's new outputs in about
+60% of their size. The pool uses 4 KiB sectors, the size of a memory page, so
+every freed block releases whole pages; with 512-byte sectors a freed block
+could share its page with live data and keep it. The tmpfs is a gibibyte
+larger than the file, so ZFS answers a full pool with ENOSPC to the writer
+instead of faulting on its own vdev, and `failmode=continue` returns errors
+rather than blocking.
+
+ZFS opens a file vdev from its own kernel threads, which look the path up in
+the host's mount namespace rather than the pod's, so the tmpfs has to be the
+host's mount. Three choices make it so:
+
+- **Talos owns the directory.** kubelet runs in its own mount namespace, where
+  `/var/mnt` is read-only, so it cannot create the mount point the way a
+  `DirectoryOrCreate` hostPath asks it to. A Talos user volume of the
+  `directory` type creates `/var/mnt/ci-ram-pool` at boot instead, and the pod
+  mounts it as `Directory`: a node without it fails the mount loudly rather
+  than half-working.
+- **The pool directory is a Bidirectional mount of its own.** containerd
+  resolves the bind in the host's namespace, where `/var` is shared, so a tmpfs
+  the pod mounts on it propagates to the host. It sits outside the pod's view
+  of the host root, which is read-only and only receives mounts: a tmpfs
+  mounted there would stay in the pod. The host's tmpfs is still visible
+  through that view.
+- **The host root is read-only and receives the host's mounts.** The pod runs
+  the host's own `zpool` through `chroot`, sees the tmpfs where ZFS does, and
+  can write nothing else on the host. Because host unmounts reach it too, it
+  never pins a stale copy of a CI workspace mount that would make
+  `zfs destroy` fail as busy. This is how the OpenEBS node plugin already
+  mounts the host on liskov.
+
+The pod does not take the propagation on trust: before it creates or imports
+the pool, it requires the tmpfs in PID 1's mount table, the host's own. ZFS
+can then reopen the vdev whenever it needs to, and the tmpfs and the pool
+outlive the pod; only a reboot unmounts them. The alternatives were weaker: a
+kubelet extra mount changes only kubelet's view and restarts it, and leaving
+the hostPath type unset relies on containerd silently creating a missing
+directory.
+
+That memory belongs to no container, so neither kubelet nor Kueue can see it.
+ZFS writes the vdev from kernel threads, which charge the root cgroup, not the
+pod's. The DaemonSet's pod therefore requests the budget's `ramPool` memory,
+13Gi, and the Kueue configuration test charges it beside every queue and the
+requests resident outside Kueue. Together they exceed liskov's allocatable
+memory by the budget's stated overcommit (see "How the budget fits liskov"),
+which the test holds to within half a GiB of the real need.
+
+The pod only fails, never repairs, when it finds a tmpfs it cannot trust. A
+tmpfs of the wrong size would take the 24 GiB sparse vdev and fault the pool
+with ENOSPC under load; a vdev that does not import belongs to a destroyed
+or foreign pool. Neither can be fixed from a pod. A pod started after the
+tmpfs exists is given a bind of the tmpfs itself, so its `umount` drops only
+that bind, and only an unmount in the host's mount namespace, or a reboot,
+removes the tmpfs. The liskov runbook has that unmount.
+
+The queues overcommit liskov's memory, so after a reboot CI pods can fill the
+node before the pool's pod schedules, and a pod that waited for CI to drain
+could wait through a whole busy day. The pod therefore gets the one priority
+class that may preempt, and only CI: Woodpecker's step pods run at `ci-step`,
+the lowest class in the cluster, and the pool's `ci-ram-pool-reclaim` sits just above
+it. Delivery's stage Jobs, which fail rather than retry, and mc-sandbox pods
+stay at `batch-low`, above the pool, so it can never take their memory, nor any
+service's. The cost is one failed CI workflow or two right after a reboot. If
+preemption still cannot free the memory, the pod stays Pending and CI keeps
+using NVMe workspaces.
+
+The 13Gi covers the measured p90 occupancy (12.3 GiB: the pool's own golden
+workspace plus two verifies and the smaller lanes), not the 24 GiB the pool
+may fill. Neither way of making the two agree works. A file the size of the
+reservation leaves too little free space for any 12Gi workspace claim once
+the golden takes its share, because the storage driver admits a claim only
+when the pool reports its full size free. Reserving the whole 24 GiB would
+raise the stated memory overcommit from 8.25Gi to 19.25Gi, more than the
+other reserves' share of the node could absorb.
+So the pool may briefly hold more than it reserves, and
+`CIRamPoolOverReservation` records it when that lasts 15 minutes.
+
+What the pool holds is measured on the tmpfs, not in ZFS. ZFS's used space
+leaves out freed blocks that autotrim has not yet punched back out of the
+vdev: it skips extents under 32 KiB, which interleaved small files such as
+`node_modules` leave behind, and it batches the rest over minutes. An explicit
+`zpool trim` returns most of that, but not the smallest extents: in a test on
+liskov, small-file churn left 0.69 times the live data resident after a full
+trim. Those pages stay until ZFS reuses the space or a reboot recreates the
+pool, so routing judges the pool full on the tmpfs's used bytes. Any excess lands on CI, never on
+the pool: kubelet evicts pods that exceed their requests, and the pool's pod
+uses almost nothing against its own.
+
+Turning RAM workspaces off is a routing switch, not a capacity rollback. With
+the flag off, new workspaces go back to NVMe, but the 13Gi carve, the pool and
+its memory stay. Giving the memory back means reverting the carve and the pool,
+then destroying the pool by hand, because removing its DaemonSet deletes
+nothing on the node. The liskov runbook has the steps.
+
+The pool does not survive a reboot. It is never imported at boot
+(`cachefile=none`), and the DaemonSet creates a new, empty one. It never
+destroys or recreates a pool that exists: any state but ONLINE fails the pod
+loudly and leaves the pool for an operator, and `CIRamPoolUnavailable` fires.
+The pool is exempt from the weekly scrub and the general pool-capacity alerts;
+its contents are disposable, and its own alerts watch its space.
+
 ## Workspaces do not accumulate
 
 Each workflow gets a workspace claim on the `ci-workspace` storage class. The
@@ -403,6 +526,9 @@ kubelet eviction, whatever the queue says.
 - Agent pool routing:
   `packages/woodpecker-config-extension/src/pipeline/routing.ts`
 - Workspace class: `misc/storage/storage-classes.ts`
+- RAM workspace pool: `resources/ci-ram-pool.ts`, its alerts in
+  `resources/monitoring/monitoring/rules/storage/ci-ram-pool.ts`, and the
+  runbook in `packages/homelab/src/talos/liskov/README.md`
 - Golden workspace clone policy:
   `resources/woodpecker/workspace-clone-policy.ts`
 - Golden refresh and snapshot:
