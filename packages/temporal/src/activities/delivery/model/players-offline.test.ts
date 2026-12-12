@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { EvidenceInputSchema } from "@shepherdjerred/delivery/contract";
 import { artifact, detail, recipe } from "#lib/delivery/model/testing.ts";
 import type { CommandResult } from "#activities/homelab/mining-reset-kubectl.ts";
 import {
@@ -36,7 +37,9 @@ function pod(ready: boolean) {
   return {
     status: {
       phase: "Running",
-      containerStatuses: [{ name: "minecraft-tsmc", ready }],
+      containerStatuses: [
+        { name: "minecraft-tsmc", ready, state: { running: {} } },
+      ],
     },
   };
 }
@@ -52,6 +55,10 @@ function effects(pods: unknown[], reply: CommandResult) {
   const calls: string[] = [];
   const recorded: PlayersOfflineEffects = {
     record: async (_current, key, status, receipt) => {
+      for (const item of receipt.evidence ?? []) {
+        const wire: unknown = await Response.json(item).json();
+        EvidenceInputSchema.parse(wire);
+      }
       calls.push(
         [
           `record ${key} ${status}`,
@@ -88,18 +95,110 @@ describe("players-offline step", () => {
     ]);
   });
 
-  test("a sleeping or unready server has nobody to disconnect", async () => {
-    for (const pods of [[], [pod(false)]]) {
-      const run = effects(pods, EMPTY);
+  test("an absent server has nobody to disconnect", async () => {
+    const run = effects([], EMPTY);
+    expect(await runPlayersOfflineStep(current(), KEY, run.effects)).toEqual({
+      waiting: false,
+    });
+    expect(run.calls).toEqual([
+      `record ${KEY} running`,
+      "pods",
+      `record ${KEY} succeeded | {"adapter":"players-offline","server":"asleep","online":0}`,
+    ]);
+  });
+
+  test("an unready server with a player still holds the restart", async () => {
+    const run = effects(
+      [pod(false)],
+      listed("There are 1 of a max of 20 players online: A\n"),
+    );
+    expect(await runPlayersOfflineStep(current(), KEY, run.effects)).toEqual({
+      waiting: true,
+    });
+    expect(run.calls.at(-1)).toBe(
+      `record ${KEY} running | ${KEY}: waiting for 1 player(s) to leave`,
+    );
+  });
+
+  test("an unready server with an unanswered console remains gated", async () => {
+    const run = effects([pod(false)], listed("", 1));
+    expect(await runPlayersOfflineStep(current(), KEY, run.effects)).toEqual({
+      waiting: true,
+    });
+    expect(run.calls.at(-1)).toContain("console did not answer");
+  });
+
+  test("an unready server may pass after its console confirms zero players", async () => {
+    const run = effects([pod(false)], EMPTY);
+    expect(await runPlayersOfflineStep(current(), KEY, run.effects)).toEqual({
+      waiting: false,
+    });
+    expect(run.calls.at(-1)).toBe(
+      `record ${KEY} succeeded | {"adapter":"players-offline","server":"serving","online":0,"maximum":20}`,
+    );
+  });
+
+  test.each(["waiting", "terminated"])(
+    "a container known to be %s has no connected players",
+    async (state) => {
+      const run = effects(
+        [
+          {
+            status: {
+              phase: "Pending",
+              containerStatuses: [
+                {
+                  name: "minecraft-tsmc",
+                  ready: false,
+                  state: { [state]: {} },
+                },
+              ],
+            },
+          },
+        ],
+        listed("", 1),
+      );
       expect(await runPlayersOfflineStep(current(), KEY, run.effects)).toEqual({
         waiting: false,
       });
-      expect(run.calls).toEqual([
-        `record ${KEY} running`,
-        "pods",
-        `record ${KEY} succeeded | {"adapter":"players-offline","server":"asleep","online":0}`,
-      ]);
-    }
+      expect(run.calls).toContain(
+        `record ${KEY} succeeded | {"adapter":"players-offline","server":"stopped","online":0}`,
+      );
+      expect(run.calls.some((call) => call.startsWith("exec"))).toBe(false);
+    },
+  );
+
+  test("an unknown Pod state cannot prove the server stopped", async () => {
+    const run = effects(
+      [
+        {
+          status: {
+            phase: "Unknown",
+            containerStatuses: [
+              { name: "minecraft-tsmc", ready: false, state: { waiting: {} } },
+            ],
+          },
+        },
+      ],
+      listed("", 1),
+    );
+    expect(await runPlayersOfflineStep(current(), KEY, run.effects)).toEqual({
+      waiting: true,
+    });
+  });
+
+  test("missing container status cannot prove the server stopped", async () => {
+    const run = effects([{ status: { phase: "Pending" } }], listed("", 1));
+    expect(await runPlayersOfflineStep(current(), KEY, run.effects)).toEqual({
+      waiting: true,
+    });
+  });
+
+  test("multiple Pod observations fail instead of assuming an empty server", async () => {
+    const run = effects([pod(false), pod(true)], EMPTY);
+    await expect(
+      runPlayersOfflineStep(current(), KEY, run.effects),
+    ).rejects.toThrow("Expected at most one server Pod");
   });
 
   test("online players hold the restart and name their count", async () => {

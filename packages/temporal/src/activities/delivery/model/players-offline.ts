@@ -14,9 +14,21 @@ const CONTAINER = "minecraft-tsmc";
 const PodSchema = z.object({
   status: z
     .object({
-      phase: z.string(),
+      phase: z.enum(["Pending", "Running", "Succeeded", "Failed", "Unknown"]),
       containerStatuses: z
-        .array(z.object({ name: z.string(), ready: z.boolean() }))
+        .array(
+          z.object({
+            name: z.string(),
+            ready: z.boolean(),
+            state: z
+              .object({
+                running: z.looseObject({}).optional(),
+                waiting: z.looseObject({}).optional(),
+                terminated: z.looseObject({}).optional(),
+              })
+              .optional(),
+          }),
+        )
         .optional(),
     })
     .optional(),
@@ -108,23 +120,28 @@ const external: PlayersOfflineEffects = {
   console: kubectl,
 };
 
-/** A server with no ready container has nobody connected to it. */
-function serving(pods: unknown[]): boolean {
-  return pods.some((input) => {
-    const { status } = PodSchema.parse(input);
-    return (
-      status?.phase === "Running" &&
-      status.containerStatuses?.some(
-        (container) => container.name === CONTAINER && container.ready,
-      ) === true
-    );
-  });
+/** Readiness can fail while a server still has connected players. */
+function serverState(pods: unknown[]): "asleep" | "stopped" | "unknown" {
+  if (pods.length === 0) return "asleep";
+  if (pods.length !== 1) throw new Error("Expected at most one server Pod");
+  const { status } = PodSchema.parse(pods[0]);
+  const state = status?.containerStatuses?.find(
+    (container) => container.name === CONTAINER,
+  )?.state;
+  if (
+    status?.phase !== "Unknown" &&
+    state?.running === undefined &&
+    (state?.waiting !== undefined) !== (state?.terminated !== undefined)
+  )
+    return "stopped";
+  return "unknown";
 }
 
 /**
  * The players-offline gate. The sync that follows restarts the server, so the
- * step waits until nobody is connected: a sleeping or unready server is empty,
- * and a serving one must report zero players on its console. While players
+ * step waits until nobody is connected: an absent Pod or a container known to
+ * be stopped is empty; otherwise the console must report zero. Readiness alone
+ * cannot prove existing connections are gone. While players
  * are online the running stage names their count, and the executor asks again
  * on its next tick; the empty reading is the step's evidence. A player who
  * joins between that reading and the restart is disconnected by it, as every
@@ -149,9 +166,14 @@ export async function runPlayersOfflineStep(
   };
   let reading;
   try {
-    reading = serving(await effects.pods())
-      ? { server: "serving" as const, ...(await readPlayers(effects.console)) }
-      : { server: "asleep" as const, online: 0 };
+    const state = serverState(await effects.pods());
+    reading =
+      state === "unknown"
+        ? {
+            server: "serving" as const,
+            ...(await readPlayers(effects.console)),
+          }
+        : { server: state, online: 0 };
   } catch (error) {
     if (error instanceof ConsoleUnanswered) return await wait(error.message);
     throw error;

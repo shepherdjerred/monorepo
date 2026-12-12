@@ -341,9 +341,12 @@ only backup.
 Before that sync, the server sub-recipe's `players-offline` step runs
 `rcon-cli list` in `minecraft-tsmc-0`. The Delivery worker holds a Role
 limited to that pod for this. The public Query feed omits hidden staff, so the
-gate reads the console instead. A sleeping or unready server counts as empty.
-While anyone is connected, or the console does not answer, the step waits and
-asks again each tick. An unknown reply fails it.
+gate reads the console instead. An absent Pod or a container known to be stopped
+counts as empty. Readiness alone does not prove that connected players have
+left: while the server is running, or its state is unknown, the gate checks the
+console even if the Pod is unready. While anyone is connected, or the console
+does not answer, the step waits and asks again each tick. An unknown reply fails
+it.
 
 Rollbacks of TSMC stay refused.
 
