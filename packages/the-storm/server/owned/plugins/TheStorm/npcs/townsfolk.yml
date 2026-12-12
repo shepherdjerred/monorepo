@@ -29,7 +29,7 @@ places:
     world: minecraft:overworld
     x: -54.5
     y: 69
-    z: -6.5
+    z: -5.5
     yaw: 0.0
     pitch: 0.0
   rowan-workshop-road:
@@ -41,7 +41,7 @@ places:
     pitch: 0.0
   pip-north-road-cabin:
     world: minecraft:overworld
-    x: -6.5
+    x: -5.5
     y: 67
     z: -39.5
     yaw: -90.0

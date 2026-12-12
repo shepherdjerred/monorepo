@@ -7,17 +7,17 @@ jobs:
     station:
       {
         world: "minecraft:overworld",
-        x: 38.5,
-        y: 63,
-        z: 46.5,
-        yaw: -90,
+        x: 54.5,
+        y: 66,
+        z: 38.5,
+        yaw: 180,
         pitch: 48,
       }
     blocks:
-      - { x: 39, y: 63, z: 46, expected: "minecraft:wheat[age=7]" }
-      - { x: 39, y: 63, z: 45, expected: "minecraft:wheat[age=7]" }
-      - { x: 38, y: 63, z: 45, expected: "minecraft:wheat[age=7]" }
-      - { x: 38, y: 63, z: 44, expected: "minecraft:wheat[age=7]" }
+      - { x: 54, y: 66, z: 37, expected: "minecraft:wheat[age=7]" }
+      - { x: 53, y: 66, z: 37, expected: "minecraft:wheat[age=7]" }
+      - { x: 53, y: 66, z: 38, expected: "minecraft:wheat[age=7]" }
+      - { x: 52, y: 66, z: 38, expected: "minecraft:wheat[age=7]" }
   bryn:
     kind: timber
     from: "06:00"

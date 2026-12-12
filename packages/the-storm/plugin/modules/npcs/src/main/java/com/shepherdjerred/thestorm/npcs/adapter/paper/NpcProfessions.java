@@ -13,6 +13,7 @@ import com.shepherdjerred.thestorm.npcs.domain.work.ProfessionFile;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import org.bukkit.Chunk;
 import org.bukkit.FluidCollisionMode;
@@ -30,7 +31,8 @@ final class NpcProfessions {
   private static final int WORK_TICKS = 40;
   private static final int RETRY_TICKS = 100;
   private static final int FLAG_REFRESH_TICKS = 600;
-  private static final double STATION_TOLERANCE = 0.6;
+  // The native navigator can finish a path just over a block before the requested point.
+  private static final double STATION_TOLERANCE = 1.5;
 
   private static final List<BlockFace> NEIGHBORS =
       List.of(
@@ -41,7 +43,7 @@ final class NpcProfessions {
           BlockFace.WEST,
           BlockFace.EAST);
 
-  private record Progress(long tick, int elapsed) {}
+  private record Progress(long tick, int elapsed, Spot standingPoint) {}
 
   private final ModuleContext context;
   private final Protection protection;
@@ -123,9 +125,9 @@ final class NpcProfessions {
       retryAfter.put(npc, tick + RETRY_TICKS);
       return Optional.empty();
     }
+    var standingPoint = workingPosition(npc, elapsed, job, worker);
     if (elapsed % SWING_INTERVAL == 0) {
-      var eyes = Mannequins.position(worker.getEyeLocation());
-      var facing = Rotation.looking(eyes, anchor.center());
+      var facing = standingPoint.rotation();
       worker.setRotation(facing.yaw(), facing.pitch());
       worker.swingMainHand();
     }
@@ -134,8 +136,15 @@ final class NpcProfessions {
       if (!finish(npc, job, chunk, worker)) retryAfter.put(npc, tick + RETRY_TICKS);
       return Optional.empty();
     }
-    progress.put(npc, new Progress(tick, elapsed));
-    return Optional.of(job.station());
+    progress.put(npc, new Progress(tick, elapsed, standingPoint));
+    return Optional.of(standingPoint);
+  }
+
+  private Spot workingPosition(String npc, int elapsed, Job job, LivingEntity worker) {
+    if (elapsed != 0) return Objects.requireNonNull(progress.get(npc)).standingPoint();
+    var eyes = Mannequins.position(worker.getEyeLocation());
+    var facing = Rotation.looking(eyes, job.anchor().center());
+    return new Spot(job.station().world(), Mannequins.position(worker.getLocation()), facing);
   }
 
   private int uninterruptedWorkTicks(String npc, long tick) {

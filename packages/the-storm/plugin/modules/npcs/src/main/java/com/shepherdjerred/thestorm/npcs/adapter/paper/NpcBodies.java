@@ -47,7 +47,7 @@ public interface NpcBodies {
 
   /**
    * Whether {@code entity} has reached {@code destination}: horizontal <= 0.9 and |dy| <= 1.0 when
-   * mounted, or 3D distance <= 0.2 when on foot.
+   * mounted, or an exact or confirmed near completion when on foot.
    */
   boolean hasArrived(LivingEntity entity, Location destination);
 
