@@ -5,10 +5,26 @@ import TaskNotesKit
 internal struct FacetPriorityCheckboxView: View {
     let priority: Priority
     let isChecked: Bool
-    var size: CGFloat = FacetNativeStyle.checkboxSize
+    let baseSize: CGFloat
 
+    @ScaledMetric private var scaledSize: CGFloat
     @State private var hovering = false
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
+
+    init(
+        priority: Priority,
+        isChecked: Bool,
+        size: CGFloat = FacetNativeStyle.checkboxSize
+    ) {
+        self.priority = priority
+        self.isChecked = isChecked
+        self.baseSize = size
+        _scaledSize = ScaledMetric(wrappedValue: size, relativeTo: .body)
+    }
+
+    private var effectiveSize: CGFloat {
+        min(max(scaledSize, baseSize), baseSize * 1.65)
+    }
 
     private var ringColor: Color {
         FacetNativeStyle.priorityColor(priority)
@@ -27,6 +43,7 @@ internal struct FacetPriorityCheckboxView: View {
     }
 
     var body: some View {
+        let renderSize = effectiveSize
         let glyph = ZStack {
             Circle()
                 .fill(
@@ -47,12 +64,12 @@ internal struct FacetPriorityCheckboxView: View {
 
             if isChecked {
                 Image(systemName: "checkmark")
-                    .font(.system(size: size * 0.52, weight: .bold))
+                    .font(.system(size: renderSize * 0.52, weight: .bold))
                     .foregroundStyle(FacetNativeStyle.color(FacetDesignTokens.light.surfaces.check))
             } else {
                 #if os(macOS)
                     Image(systemName: "checkmark")
-                        .font(.system(size: size * 0.48, weight: .bold))
+                        .font(.system(size: renderSize * 0.48, weight: .bold))
                         .foregroundStyle(ringColor.opacity(0.65))
                         .opacity(hovering ? 1 : 0)
                         .animation(
@@ -62,7 +79,7 @@ internal struct FacetPriorityCheckboxView: View {
                 #endif
             }
         }
-        .frame(width: size, height: size)
+        .frame(width: renderSize, height: renderSize)
         #if os(macOS)
             .onHover { hovering = $0 }
         #endif

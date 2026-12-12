@@ -55,7 +55,7 @@ describe("standalone acceptance descriptor", () => {
       schemaVersion: 1,
       runId,
       scenario: "standalone-production",
-      composition: "FacetTaskNotesStore",
+      composition: "FacetSyncStore",
       completed: true,
       assertions: manifest.scenarios["standalone-production"],
     };

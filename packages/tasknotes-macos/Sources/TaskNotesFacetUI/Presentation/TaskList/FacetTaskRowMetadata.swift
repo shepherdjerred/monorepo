@@ -60,7 +60,9 @@ extension FacetTaskRowView {
         )
         switch windowModel.destination {
         case .section(.today) where dueDay == store.calendar.today: return nil
-        case .section(.upcoming): return nil
+        case .section(.upcoming):
+            guard let dueDay, dueDay < store.calendar.today else { return nil }
+            return dueDay
         case .section, .board, .project, .filter, .label: return dueDay
         }
     }
@@ -87,19 +89,38 @@ extension FacetTaskRowView {
             || !taskLabels.isEmpty || commentCount > 0 || task.deadline != nil
 
         if hasLeftMeta || projectObj != nil {
-            HStack(spacing: 8) {
-                dueMetadataItem(dueCivil: dueCivil, formattedTime: formattedTime)
-                deadlineMetadataItem(hasLeadingDue: dueCivil != nil || formattedTime != nil)
-                subtasksMetadataItem(subtaskList: subtaskList)
-                commentMetadataItem(commentCount: commentCount)
-                ForEach(taskLabels) { item in
-                    Text("@\(item.name)")
-                        .font(.caption)
-                        .foregroundStyle(FacetNativeStyle.swatchColor(item.color))
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) {
+                    dueMetadataItem(dueCivil: dueCivil, formattedTime: formattedTime)
+                    deadlineMetadataItem(hasLeadingDue: false)
+                    subtasksMetadataItem(subtaskList: subtaskList)
+                    commentMetadataItem(commentCount: commentCount)
+                    ForEach(taskLabels) { item in
+                        Text("@\(item.name)")
+                            .font(.caption)
+                            .foregroundStyle(FacetNativeStyle.swatchColor(item.color))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if let projectObj {
+                        projectTrailingIndicator(projectObj)
+                    }
                 }
-                Spacer(minLength: 8)
-                if let projectObj {
-                    projectTrailingIndicator(projectObj)
+            } else {
+                HStack(spacing: 8) {
+                    dueMetadataItem(dueCivil: dueCivil, formattedTime: formattedTime)
+                    deadlineMetadataItem(hasLeadingDue: dueCivil != nil || formattedTime != nil)
+                    subtasksMetadataItem(subtaskList: subtaskList)
+                    commentMetadataItem(commentCount: commentCount)
+                    ForEach(taskLabels) { item in
+                        Text("@\(item.name)")
+                            .font(.caption)
+                            .foregroundStyle(FacetNativeStyle.swatchColor(item.color))
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 8)
+                    if let projectObj {
+                        projectTrailingIndicator(projectObj)
+                    }
                 }
             }
         }
@@ -116,9 +137,11 @@ extension FacetTaskRowView {
             HStack(spacing: 3) {
                 Image(systemName: "flag.checkered")
                 Text(dueBadgeLabel(for: deadline))
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .font(.caption)
             .foregroundStyle(FacetNativeStyle.textSecondary)
+            .accessibilityElement(children: .combine)
             .accessibilityLabel("Deadline \(deadline)")
         }
     }
@@ -126,11 +149,15 @@ extension FacetTaskRowView {
     @ViewBuilder
     private func commentMetadataItem(commentCount: Int) -> some View {
         if commentCount > 0 {
-            Label(String(commentCount), systemImage: "bubble.left")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .accessibilityLabel(
-                    commentCount == 1 ? "1 comment" : "\(commentCount) comments")
+            HStack(spacing: 3) {
+                Image(systemName: "bubble.left")
+                Text(String(commentCount))
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(
+                commentCount == 1 ? "1 comment" : "\(commentCount) comments")
         }
     }
 
@@ -139,7 +166,8 @@ extension FacetTaskRowView {
             Text(projectObj.name)
                 .font(.caption)
                 .foregroundStyle(FacetNativeStyle.textSecondary)
-                .lineLimit(1)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                .fixedSize(horizontal: false, vertical: true)
             if projectObj.is_inbox {
                 Image(systemName: "tray")
                     .font(.caption2)
@@ -169,6 +197,7 @@ extension FacetTaskRowView {
             HStack(spacing: 3) {
                 Image(systemName: task.is_recurring ? "repeat" : "calendar")
                 Text(label)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .font(.caption)
             .foregroundStyle(dueColor)
@@ -176,6 +205,7 @@ extension FacetTaskRowView {
             HStack(spacing: 3) {
                 Image(systemName: task.is_recurring ? "repeat" : "clock")
                 Text(formattedTime)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .font(.caption)
             .foregroundStyle(FacetNativeStyle.dueDateColor(.today))

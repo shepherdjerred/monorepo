@@ -397,6 +397,11 @@ namespace TaskNotes.Windows.Presentation
                 Projects = SplitValues(Projects),
                 Contexts = SplitValues(Contexts),
                 Tags = SplitValues(Tags),
+                SectionId =
+                    SectionId is null && original.SectionId is not null ? string.Empty : SectionId,
+                Deadline =
+                    Deadline is null && original.Deadline is not null ? string.Empty : Deadline,
+                RecurrenceBasis = BlankAsNull(RecurrenceBasis),
                 ChangedProperties = changes,
                 BodyChanged = bodyChanged,
             };
@@ -649,6 +654,8 @@ namespace TaskNotes.Windows.Presentation
                 }
             }
             ReconcileResolvedRecovery();
+            RefreshSubtasksAndComments();
+            NotifyFacetPropertiesChanged();
             OnPropertyChanged(nameof(StatusChoices));
             OnPropertyChanged(nameof(PriorityChoices));
             OnPropertyChanged(nameof(StatusColorWarning));

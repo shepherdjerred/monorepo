@@ -8,7 +8,9 @@ internal struct FacetProjectHeaderBar: View {
     let windowModel: FacetWindowModel
     let onPresentModal: (FacetPresentedEntityModal) -> Void
 
-    @State private var showingDisplayPopover = false
+    #if os(macOS)
+        @State private var showingDisplayPopover = false
+    #endif
     @State private var confirmingDeleteProject = false
 
     init(
@@ -27,16 +29,15 @@ internal struct FacetProjectHeaderBar: View {
         let proj = store.project(for: projectId)
         Group {
             #if os(iOS)
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         projectTitle(proj)
                         Spacer()
                         if let proj, !proj.is_inbox { projectOverflowMenu(proj) }
                     }
                     HStack {
-                        layoutPicker
-                        Spacer()
                         addSection
+                        Spacer()
                     }
                 }
             #else
@@ -106,24 +107,6 @@ internal struct FacetProjectHeaderBar: View {
         }
     #endif
 
-    private var layoutPicker: some View {
-        Picker(
-            "Layout",
-            selection: Binding(
-                get: { store.layout(forProject: projectId) },
-                set: { store.setLayout($0, forProject: projectId) }
-            )
-        ) {
-            ForEach(FacetProjectLayout.allCases, id: \.self) { mode in
-                Label(mode.title, systemImage: mode.systemImage).tag(mode)
-            }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .frame(maxWidth: 150)
-        .accessibilityIdentifier(AccessibilityIdentifier.TaskList.viewMode)
-    }
-
     private var addSection: some View {
         Button {
             onPresentModal(.addSection(projectId: projectId))
@@ -138,22 +121,7 @@ internal struct FacetProjectHeaderBar: View {
             Button("Add Section…") { onPresentModal(.addSection(projectId: proj.id)) }
             Button("Organize Tasks…") { onPresentModal(.organizeTasks(proj.id)) }
             #if os(iOS)
-                Picker(
-                    "Sort by",
-                    selection: Binding(
-                        get: { store.projectSort(proj.id) },
-                        set: { store.projectSorts[proj.id] = $0.rawValue })
-                ) {
-                    ForEach(FacetProjectSort.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }
-                Picker(
-                    "Group by",
-                    selection: Binding(
-                        get: { store.projectGrouping(proj.id) },
-                        set: { store.projectGroups[proj.id] = $0.rawValue })
-                ) {
-                    ForEach(FacetProjectGrouping.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }
+                Button("Display Options…") { windowModel.showsDisplaySheet = true }
             #endif
             Button("Edit Project…") {
                 onPresentModal(.editProject(proj))

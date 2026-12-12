@@ -34,7 +34,7 @@ final class FacetMobileUITests: XCTestCase {
             tabs.buttons.allElementsBoundByIndex.map(\.label),
             ["Inbox", "Today", "Upcoming", "Browse"])
         app.buttons[AccessibilityIdentifier.TaskList.newTask].tap()
-        let field = app.textFields[AccessibilityIdentifier.QuickAdd.field]
+        let field = app.textViews[AccessibilityIdentifier.QuickAdd.field]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         if app.buttons["Continue"].exists { app.buttons["Continue"].tap() }
         field.typeText("Book studio tomorrow p1")
@@ -74,7 +74,7 @@ final class FacetMobileUITests: XCTestCase {
         XCTAssertTrue(app.buttons[ViewerCalendar().today].isSelected)
         app.buttons["Next week"].tap()
         app.buttons[AccessibilityIdentifier.TaskList.newTask].tap()
-        let field = app.textFields[AccessibilityIdentifier.QuickAdd.field]
+        let field = app.textViews[AccessibilityIdentifier.QuickAdd.field]
         field.typeText("Review route")
         app.buttons["Add Task"].tap()
         app.buttons["facet.quickAdd.close"].tap()
@@ -104,7 +104,7 @@ final class FacetMobileUITests: XCTestCase {
     func testCompleteTwoRowsAndUndoTheLastOne() {
         let app = launch()
         app.buttons[AccessibilityIdentifier.TaskList.newTask].tap()
-        let field = app.textFields[AccessibilityIdentifier.QuickAdd.field]
+        let field = app.textViews[AccessibilityIdentifier.QuickAdd.field]
         for title in ["Buy oranges", "Pack lunch"] {
             field.typeText(title)
             app.buttons["Add Task"].tap()
@@ -130,7 +130,7 @@ final class FacetMobileUITests: XCTestCase {
         let quickAdd = app.buttons[AccessibilityIdentifier.TaskList.newTask]
         XCTAssertTrue(target.waitForExistence(timeout: 5))
         quickAdd.press(forDuration: 0.6, thenDragTo: target)
-        let field = app.textFields[AccessibilityIdentifier.QuickAdd.field]
+        let field = app.textViews[AccessibilityIdentifier.QuickAdd.field]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("Pick up prints")
         app.buttons["Add Task"].tap()
@@ -156,7 +156,7 @@ final class FacetMobileUITests: XCTestCase {
         ].firstMatch
         XCTAssertTrue(section.waitForExistence(timeout: 5))
         section.buttons["Add task"].tap()
-        let field = app.textFields[AccessibilityIdentifier.QuickAdd.field]
+        let field = app.textViews[AccessibilityIdentifier.QuickAdd.field]
         field.typeText("Order paper")
         app.buttons["Add Task"].tap()
         app.buttons["facet.quickAdd.close"].tap()
@@ -212,7 +212,7 @@ extension FacetMobileUITests {
     func testEditNotesAndAttachLabelFromTaskDetail() {
         let app = launch()
         app.buttons[AccessibilityIdentifier.TaskList.newTask].tap()
-        let field = app.textFields[AccessibilityIdentifier.QuickAdd.field]
+        let field = app.textViews[AccessibilityIdentifier.QuickAdd.field]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         if app.buttons["Continue"].exists { app.buttons["Continue"].tap() }
         field.typeText("Plan weekend walk")

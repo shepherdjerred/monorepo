@@ -231,6 +231,24 @@ namespace TaskNotes.Windows.Host
         /// <summary>Gets every tag/label in use.</summary>
         public IReadOnlyList<string> Tags { get; init; } = [];
 
+        /// <summary>Gets active projects ordered in DFS parent-child hierarchy.</summary>
+        public IReadOnlyList<FacetProjectSummary> ProjectEntities { get; init; } = [];
+
+        /// <summary>Gets active sections ordered by <c>section_order</c>.</summary>
+        public IReadOnlyList<FacetSectionSummary> SectionEntities { get; init; } = [];
+
+        /// <summary>Gets active labels ordered by <c>item_order</c>.</summary>
+        public IReadOnlyList<FacetLabelSummary> LabelEntities { get; init; } = [];
+
+        /// <summary>Gets the active Inbox task count for sidebar badge display.</summary>
+        public int InboxCount { get; init; }
+
+        /// <summary>Gets the active Today (overdue + due today) task count for sidebar badge display.</summary>
+        public int TodayCount { get; init; }
+
+        /// <summary>Gets the active Upcoming task count for sidebar badge display.</summary>
+        public int UpcomingCount { get; init; }
+
         /// <summary>Open workflow choices.</summary>
         public IReadOnlyList<WorkflowChoice> StatusChoices { get; init; } = [];
 

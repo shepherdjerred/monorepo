@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using TaskNotes.Windows.Host;
 using TaskNotes.Windows.Presentation;
 
 namespace TaskNotes.Windows.App.Views
@@ -25,6 +26,7 @@ namespace TaskNotes.Windows.App.Views
         );
 
         private bool _settingTaskSounds;
+        private bool _settingAppearance;
         private bool _syncingToken;
 
         /// <summary>Initializes the compiled settings view.</summary>
@@ -48,7 +50,9 @@ namespace TaskNotes.Windows.App.Views
         }
 
         internal event RoutedEventHandler? SaveRequested;
+        internal event RoutedEventHandler? DisconnectRequested;
         internal event Action<bool>? TaskSoundsChanged;
+        internal event Action<FacetAppearancePreference>? AppearanceChanged;
         internal event RoutedEventHandler? EnableBackgroundSyncRequested;
         internal event RoutedEventHandler? DisableBackgroundSyncRequested;
         internal event RoutedEventHandler? ApplyHotkeyRequested;
@@ -66,6 +70,24 @@ namespace TaskNotes.Windows.App.Views
             _settingTaskSounds = true;
             TaskSoundsToggle.IsOn = enabled;
             _settingTaskSounds = false;
+        }
+
+        internal void SetAppearance(FacetAppearancePreference appearance)
+        {
+            _settingAppearance = true;
+            try
+            {
+                string tag = appearance.ToString();
+                AppearanceComboBox.SelectedItem = AppearanceComboBox
+                    .Items.OfType<ComboBoxItem>()
+                    .FirstOrDefault(item =>
+                        string.Equals(item.Tag as string, tag, StringComparison.OrdinalIgnoreCase)
+                    );
+            }
+            finally
+            {
+                _settingAppearance = false;
+            }
         }
 
         internal void SyncTokenFromViewModel()
@@ -133,6 +155,22 @@ namespace TaskNotes.Windows.App.Views
                 TaskSoundsChanged?.Invoke(TaskSoundsToggle.IsOn);
         }
 
+        private void Appearance_SelectionChanged(object sender, SelectionChangedEventArgs args)
+        {
+            _ = sender;
+            _ = args;
+            if (
+                !_settingAppearance
+                && AppearanceComboBox.SelectedItem is ComboBoxItem { Tag: string tag }
+                && Enum.TryParse(tag, ignoreCase: true, out FacetAppearancePreference pref)
+            )
+            {
+                if (ViewModel is not null)
+                    ViewModel.Appearance = pref;
+                AppearanceChanged?.Invoke(pref);
+            }
+        }
+
         private void EnableBackgroundSync_Click(object sender, RoutedEventArgs args) =>
             EnableBackgroundSyncRequested?.Invoke(sender, args);
 
@@ -141,6 +179,9 @@ namespace TaskNotes.Windows.App.Views
 
         private void Save_Click(object sender, RoutedEventArgs eventArgs) =>
             SaveRequested?.Invoke(sender, eventArgs);
+
+        private void Disconnect_Click(object sender, RoutedEventArgs eventArgs) =>
+            DisconnectRequested?.Invoke(sender, eventArgs);
 
         private void ApplyHotkey_Click(object sender, RoutedEventArgs eventArgs) =>
             ApplyHotkeyRequested?.Invoke(sender, eventArgs);

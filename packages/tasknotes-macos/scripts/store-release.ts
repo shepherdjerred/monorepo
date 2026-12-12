@@ -180,16 +180,28 @@ await run([
 const app = join(archive, "Products/Applications", `${name}.app`);
 await validateBundle(app, identity);
 if (platform === "ios") {
-  const extensions = await readdir(join(app, "PlugIns"));
-  if (extensions.length !== 1 || extensions[0] !== "TasksWidget.appex")
+  const expectedExtensions: ReadonlyArray<readonly [string, string]> = [
+    ["FacetShareExtension.appex", `${identity}.ShareExtension`],
+    ["TasksWidget.appex", `${identity}.TasksWidget`],
+  ];
+  const extensions = (await readdir(join(app, "PlugIns"))).toSorted();
+  if (
+    extensions.length !== expectedExtensions.length ||
+    expectedExtensions.some(
+      ([bundleName], index) => extensions[index] !== bundleName,
+    )
+  ) {
     throw new Error(
-      "Registered widget extension is missing or unexpected code was bundled.",
+      `Registered iOS extensions do not match expected set (found: ${extensions.join(", ")}).`,
     );
-  await validateBundle(
-    join(app, "PlugIns/TasksWidget.appex"),
-    identity + ".TasksWidget",
-    true,
-  );
+  }
+  for (const [bundleName, extensionIdentity] of expectedExtensions) {
+    await validateBundle(
+      join(app, "PlugIns", bundleName),
+      extensionIdentity,
+      true,
+    );
+  }
 }
 if (dryRun)
   console.log(

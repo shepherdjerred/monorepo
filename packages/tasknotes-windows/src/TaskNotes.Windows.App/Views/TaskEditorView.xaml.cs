@@ -1,13 +1,16 @@
+using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using TaskNotes.Windows.Host;
 using TaskNotes.Windows.Presentation;
+using Windows.Storage;
+using Windows.Storage.Pickers;
 using RepeatFrequency = TaskNotes.Windows.Host.RecurrenceFrequency;
 
 namespace TaskNotes.Windows.App.Views
 {
-    /// <summary>Compiled task-inspector view over the portable editor model.</summary>
+    /// <summary>Compiled 2-pane Task Detail drawer over the portable editor model.</summary>
     public sealed partial class TaskEditorView : UserControl
     {
         /// <summary>Identifies the portable view-model dependency property.</summary>
@@ -22,13 +25,18 @@ namespace TaskNotes.Windows.App.Views
         private Func<Func<Task>, Task<bool>>? _execute;
         private Func<string, string, Task<bool>>? _confirm;
         private Action<string>? _showValidation;
+        private Func<nint>? _windowHandleProvider;
         private bool _synchronizingControls;
         private readonly RecurrenceCodec _recurrenceEditor = RecurrenceCodec.Shared;
         private RecurrenceControlDraft? _recurrenceDraft;
         private RecurrenceOwner? _recurrenceOwner;
         private long _recurrenceRequest;
+        private string? _pendingAttachmentName;
+        private byte[]? _pendingAttachmentBytes;
 
-        /// <summary>Initializes the compiled editor view.</summary>
+        internal event RoutedEventHandler? CloseRequested;
+
+        /// <summary>Initializes the compiled Task Detail view.</summary>
         public TaskEditorView()
         {
             InitializeComponent();
@@ -46,7 +54,8 @@ namespace TaskNotes.Windows.App.Views
             UiOperationQueue operations,
             Func<Func<Task>, Task<bool>> execute,
             Func<string, string, Task<bool>> confirm,
-            Action<string> showValidation
+            Action<string> showValidation,
+            Func<nint>? windowHandleProvider = null
         )
         {
             _operations = operations ?? throw new ArgumentNullException(nameof(operations));
@@ -54,6 +63,7 @@ namespace TaskNotes.Windows.App.Views
             _confirm = confirm ?? throw new ArgumentNullException(nameof(confirm));
             _showValidation = showValidation
                 ?? throw new ArgumentNullException(nameof(showValidation));
+            _windowHandleProvider = windowHandleProvider;
         }
 
         internal void Load(TaskItem task)
@@ -62,10 +72,8 @@ namespace TaskNotes.Windows.App.Views
             Visibility = Visibility.Visible;
             EditorFields.IsEnabled = true;
             EmptyInspector.Visibility = Visibility.Collapsed;
-            SynchronizeDates();
-            Run("load-dependency-relationships", () =>
-                RequireViewModel().LoadDependencyMetadataAsync()
-            );
+            DetailBodyGrid.Visibility = Visibility.Visible;
+            SynchronizeControls();
         }
 
         internal void Refresh(TaskNotesState state)
@@ -74,21 +82,15 @@ namespace TaskNotes.Windows.App.Views
             if (viewModel.IsDirty || viewModel.IsCommitting)
                 return;
             if (viewModel.TaskId is not string taskId)
-            {
                 return;
-            }
             TaskItem? current = state.AllTasks.SingleOrDefault(task =>
                 string.Equals(task.Id, taskId, StringComparison.Ordinal)
                 && task.ProfileId == viewModel.ProfileId
             );
             if (current is null)
-            {
                 Clear();
-            }
-            else if (!viewModel.IsDirty)
-            {
+            else
                 Load(current);
-            }
         }
 
         internal void Clear()
@@ -96,102 +98,40 @@ namespace TaskNotes.Windows.App.Views
             _recurrenceRequest++;
             _recurrenceDraft = null;
             _recurrenceOwner = null;
+            _pendingAttachmentName = null;
+            _pendingAttachmentBytes = null;
+            PendingAttachmentLabel.Text = string.Empty;
             RequireViewModel().Clear();
             EditorFields.IsEnabled = false;
             EmptyInspector.Visibility = Visibility.Visible;
-        }
-
-        private void AddDependency_Click(object sender, RoutedEventArgs e)
-        {
-            _ = sender;
-            _ = e;
-            RequireViewModel().AddDependency();
-        }
-
-        private static Visibility VisibleWhen(bool visible) =>
-            visible ? Visibility.Visible : Visibility.Collapsed;
-
-        private void DependencyRelation_SelectionChanged(
-            object sender,
-            SelectionChangedEventArgs args
-        )
-        {
-            if (
-                _synchronizingControls
-                || args.AddedItems.Count == 0
-                || sender
-                    is not ComboBox
-                    {
-                        DataContext: DependencyEditorRow row,
-                        SelectedValue: string relationship
-                    }
-            )
-                return;
-            var model = RequireViewModel();
-            var choice = model.CaptureDependencyRelationChoice(row, relationship);
-            if (choice is null)
-                return;
-            if (model.ApplyDependencyRelationChoice(choice, row, relationship))
-                CommitField("blockedBy", () =>
-                    ReferenceEquals(ViewModel, model)
-                    && model.OwnsDependencyRelationChoice(choice, row)
-                );
-        }
-
-        private void ReplaceDependencyList_Click(object sender, RoutedEventArgs e)
-        {
-            _ = sender;
-            _ = e;
-            RequireViewModel().ReplaceDependencyList();
-        }
-
-        private void RetryDependencies_Click(object sender, RoutedEventArgs e)
-        {
-            _ = sender;
-            _ = e;
-            Run("reload-dependency-relationships", () =>
-                RequireViewModel().LoadDependencyMetadataAsync()
-            );
-        }
-
-        private void RemoveDependency_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is FrameworkElement { DataContext: DependencyEditorRow row })
-            {
-                RequireViewModel().RemoveDependency(row);
-                CommitField("blockedBy");
-            }
+            DetailBodyGrid.Visibility = Visibility.Collapsed;
         }
 
         internal async Task<bool> ConfirmDiscardAsync()
         {
             TaskEditorViewModel viewModel = RequireViewModel();
             if (await FlushAsync())
-            {
                 return true;
-            }
             bool discard = await RequireConfirm()(
-                "Discard this draft?",
+                "Discard unsaved edits?",
                 viewModel.NeedsObservation
-                        ? "The action was applied, but its result could not be observed. Cancel to refresh or review recovery in Settings. Continue only clears this inspector's retained draft."
+                        ? "The change was applied, but its result could not be observed. Refresh or check Settings."
                     : viewModel.RecoveryActionId is not null
-                        ? "This submitted action has an uncertain result. Review its exact action in Settings recovery. Continue clears the inspector draft; it does not retire or resubmit the action."
-                    : "The draft could not be saved. Cancel to keep editing or Retry. Discard clears the draft without changing the vault."
+                        ? "This change has an uncertain result. Review parked changes in Settings."
+                    : "Your edits could not be saved. Cancel to keep editing, or Continue to discard."
             );
             if (discard)
-            {
                 viewModel.Discard();
-            }
             return discard;
         }
 
         internal async Task<bool> FlushAsync()
         {
-            var viewModel = RequireViewModel();
+            TaskEditorViewModel viewModel = RequireViewModel();
             if (!viewModel.IsLoaded)
                 return true;
             bool saved = false;
-            var execute = _execute
+            Func<Func<Task>, Task<bool>> execute = _execute
                 ?? throw new InvalidOperationException("Initialize the editor executor.");
             bool executed = await execute(async () => saved = await viewModel.SaveAsync());
             return executed
@@ -200,6 +140,35 @@ namespace TaskNotes.Windows.App.Views
                 && !viewModel.NeedsObservation
                 && viewModel.RecoveryActionId is null;
         }
+
+        private void PreviousTask_Click(object sender, RoutedEventArgs args)
+        {
+            _ = sender;
+            _ = args;
+            NavigateSibling(-1);
+        }
+
+        private void NextTask_Click(object sender, RoutedEventArgs args)
+        {
+            _ = sender;
+            _ = args;
+            NavigateSibling(1);
+        }
+
+        private void NavigateSibling(int delta)
+        {
+            TaskEditorViewModel viewModel = RequireViewModel();
+            if (viewModel.AdjacentVisibleTask(delta) is not TaskItem target)
+                return;
+            Run("navigate-detail-sibling", async () =>
+            {
+                if (await ConfirmDiscardAsync())
+                    Load(target);
+            });
+        }
+
+        private void Close_Click(object sender, RoutedEventArgs args) =>
+            CloseRequested?.Invoke(sender, args);
 
         private void Field_Blur(object sender, RoutedEventArgs args)
         {
@@ -225,23 +194,34 @@ namespace TaskNotes.Windows.App.Views
                 _ = DispatcherQueue.TryEnqueue(() => CommitField(field));
         }
 
-        private void CommitField(string field, Func<bool>? owns = null)
+        private void Project_SelectionChanged(object sender, SelectionChangedEventArgs args)
         {
-            var viewModel = RequireViewModel();
+            _ = sender;
+            _ = args;
+            if (_synchronizingControls || !RequireViewModel().IsLoaded)
+                return;
+            string selected = ProjectPicker.SelectedValue as string ?? string.Empty;
+            RequireViewModel().Projects = selected;
+            CommitField("projects");
+        }
+
+        private void CommitField(string field)
+        {
+            TaskEditorViewModel viewModel = RequireViewModel();
             if (!viewModel.IsLoaded || _synchronizingControls)
                 return;
             Run("commit-editor-field", async () =>
             {
-                if (owns is not null && !owns())
-                    return;
                 if (!await viewModel.CommitFieldAsync(field))
+                {
                     RequireValidation()(
                         viewModel.CommitError
                             ?? viewModel.ValidationError
-                            ?? "This draft needs attention before it can be saved."
+                            ?? "This task edit needs attention before saving."
                     );
+                }
                 if (
-                    field is "recurrence" or "scheduled" or "dateCreated"
+                    field is "recurrence" or "due"
                     && ReferenceEquals(ViewModel, viewModel)
                     && viewModel.IsLoaded
                 )
@@ -249,51 +229,120 @@ namespace TaskNotes.Windows.App.Views
             });
         }
 
-        private void BodyDone_Click(object sender, RoutedEventArgs args)
+        private void SubtaskToggle_Click(object sender, RoutedEventArgs args)
+        {
+            _ = args;
+            if (sender is FrameworkElement { Tag: TaskItem subtask })
+                Run("toggle-subtask", () => RequireViewModel().ToggleSubtaskAsync(subtask));
+        }
+
+        private void NewSubtask_KeyDown(object sender, KeyRoutedEventArgs args)
+        {
+            _ = sender;
+            if (args.Key == global::Windows.System.VirtualKey.Enter)
+            {
+                args.Handled = true;
+                SubmitSubtask();
+            }
+        }
+
+        private void AddSubtask_Click(object sender, RoutedEventArgs args)
         {
             _ = sender;
             _ = args;
-            CommitField("body");
+            SubmitSubtask();
         }
 
-        private void RemoveProjects_Click(object sender, RoutedEventArgs args)
+        private void SubmitSubtask()
         {
-            _ = args;
-            var model = RequireViewModel();
-            model.Projects = RemoveToken(model.ProjectsTokens, sender);
-            CommitField("projects");
+            string title = NewSubtaskBox.Text.Trim();
+            if (title.Length == 0)
+                return;
+            NewSubtaskBox.Text = string.Empty;
+            Run("add-subtask", async () => _ = await RequireViewModel().AddSubtaskAsync(title));
         }
 
-        private void RemoveContexts_Click(object sender, RoutedEventArgs args)
+        private void AttachFile_Click(object sender, RoutedEventArgs args)
+        {
+            _ = sender;
+            _ = args;
+            if (_windowHandleProvider is null)
+                return;
+            Run("pick-attachment", async () =>
+            {
+                FileOpenPicker picker = new();
+                picker.FileTypeFilter.Add("*");
+                WinRT.Interop.InitializeWithWindow.Initialize(picker, _windowHandleProvider());
+                StorageFile? file = await picker.PickSingleFileAsync();
+                if (file is null)
+                    return;
+                byte[] bytes = await File.ReadAllBytesAsync(file.Path);
+                _pendingAttachmentName = file.Name;
+                _pendingAttachmentBytes = bytes;
+                PendingAttachmentLabel.Text = file.Name;
+            });
+        }
+
+        private void AddComment_Click(object sender, RoutedEventArgs args)
+        {
+            _ = sender;
+            _ = args;
+            string body = NewCommentBox.Text.Trim();
+            string? fileName = _pendingAttachmentName;
+            byte[]? bytes = _pendingAttachmentBytes;
+            if (body.Length == 0 && fileName is null)
+                return;
+            NewCommentBox.Text = string.Empty;
+            _pendingAttachmentName = null;
+            _pendingAttachmentBytes = null;
+            PendingAttachmentLabel.Text = string.Empty;
+            Run("add-comment", async () =>
+                _ = await RequireViewModel().AddCommentAsync(body, fileName, bytes)
+            );
+        }
+
+        private void DeleteComment_Click(object sender, RoutedEventArgs args)
         {
             _ = args;
-            var model = RequireViewModel();
-            model.Contexts = RemoveToken(model.ContextsTokens, sender);
-            CommitField("contexts");
+            if (sender is FrameworkElement { Tag: string commentId })
+                Run("delete-comment", () => RequireViewModel().DeleteCommentAsync(commentId));
+        }
+
+        private void OpenAttachment_Click(object sender, RoutedEventArgs args)
+        {
+            _ = args;
+            if (
+                sender is not FrameworkElement { Tag: FacetCommentItem comment }
+                || !comment.HasAttachment
+            )
+                return;
+            Run("open-attachment", async () =>
+            {
+                byte[] bytes = await RequireViewModel().DownloadAttachmentAsync(comment.Id);
+                string safeName = Path.GetFileName(comment.FileName ?? "attachment.bin");
+                string tempDir = Path.Combine(Path.GetTempPath(), "facet-attachments");
+                _ = Directory.CreateDirectory(tempDir);
+                string filePath = Path.Combine(tempDir, $"{comment.Id}-{safeName}");
+                await File.WriteAllBytesAsync(filePath, bytes);
+                StorageFile file = await StorageFile.GetFileFromPathAsync(filePath);
+                _ = await global::Windows.System.Launcher.LaunchFileAsync(file);
+            });
         }
 
         private void RemoveTags_Click(object sender, RoutedEventArgs args)
         {
             _ = args;
-            var model = RequireViewModel();
-            model.Tags = RemoveToken(model.TagsTokens, sender);
-            CommitField("tags");
-        }
-
-        private static string RemoveToken(IReadOnlyList<string> values, object sender) =>
-            sender is FrameworkElement { Tag: string token }
-                ? string.Join(", ", values.Where(value => value != token))
-                : throw new InvalidOperationException("The token action has no value.");
-
-        private void Discard_Click(object sender, RoutedEventArgs args)
-        {
-            _ = sender;
-            _ = args;
-            RequireViewModel().Discard();
-            SynchronizeDates();
-            Run("reload-dependency-relationships", () =>
-                RequireViewModel().LoadDependencyMetadataAsync()
-            );
+            if (sender is FrameworkElement { Tag: string token })
+            {
+                TaskEditorViewModel model = RequireViewModel();
+                model.Tags = string.Join(
+                    ", ",
+                    model.TagsTokens.Where(value =>
+                        !string.Equals(value, token, StringComparison.Ordinal)
+                    )
+                );
+                CommitField("tags");
+            }
         }
 
         private void Token_TextChanged(
@@ -307,9 +356,8 @@ namespace TaskNotes.Windows.App.Views
                 || !RequireViewModel().IsLoaded
             )
                 return;
-            SetTokens((string)sender.Tag, sender.Text);
-            sender.ItemsSource = RequireViewModel()
-                .TokenSuggestions((string)sender.Tag, sender.Text);
+            RequireViewModel().Tags = sender.Text;
+            sender.ItemsSource = RequireViewModel().TokenSuggestions("tags", sender.Text);
         }
 
         private void Token_QuerySubmitted(
@@ -334,26 +382,8 @@ namespace TaskNotes.Windows.App.Views
                 );
             }
             sender.Text = text;
-            SetTokens((string)sender.Tag, text);
-            CommitField((string)sender.Tag);
-        }
-
-        private void SetTokens(string field, string value)
-        {
-            switch (field)
-            {
-                case "projects":
-                    RequireViewModel().Projects = value;
-                    break;
-                case "contexts":
-                    RequireViewModel().Contexts = value;
-                    break;
-                case "tags":
-                    RequireViewModel().Tags = value;
-                    break;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(field));
-            }
+            RequireViewModel().Tags = text;
+            CommitField("tags");
         }
 
         private void Date_Changed(
@@ -364,25 +394,25 @@ namespace TaskNotes.Windows.App.Views
             _ = args;
             if (_synchronizingControls || !RequireViewModel().IsLoaded)
                 return;
-            string? value = sender.Date?.ToString(
-                "yyyy-MM-dd",
-                System.Globalization.CultureInfo.InvariantCulture
-            );
+            string? value = sender.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             string field = (string)sender.Tag;
             if (field == "due")
                 RequireViewModel().Due = value;
-            else
-                RequireViewModel().Scheduled = value;
+            else if (field == "deadline")
+                RequireViewModel().Deadline = value;
             CommitField(field);
         }
 
-        private void SynchronizeDates()
+        private void SynchronizeControls()
         {
             _synchronizingControls = true;
             try
             {
-                DuePicker.Date = CivilDate(RequireViewModel().Due);
-                ScheduledPicker.Date = CivilDate(RequireViewModel().Scheduled);
+                TaskEditorViewModel model = RequireViewModel();
+                ProjectPicker.SelectedValue =
+                    model.ProjectsTokens.Count > 0 ? model.ProjectsTokens[0] : null;
+                DuePicker.Date = CivilDate(model.Due);
+                DeadlinePicker.Date = CivilDate(model.Deadline);
                 SynchronizeRecurrence();
             }
             finally
@@ -395,9 +425,9 @@ namespace TaskNotes.Windows.App.Views
             DateOnly.TryParseExact(
                 value,
                 "yyyy-MM-dd",
-                System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.None,
-                out var date
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out DateOnly date
             )
                 ? new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Local))
                 : null;
@@ -405,57 +435,34 @@ namespace TaskNotes.Windows.App.Views
         private sealed record RecurrenceOwner(
             TaskEditorViewModel Model,
             string? TaskId,
-            string? ProfileId,
             string? Rule,
-            string? Scheduled,
-            string DateCreated
+            string? Due
         );
-
-        private RecurrenceOwner CaptureRecurrenceOwner()
-        {
-            var model = RequireViewModel();
-            return new(
-                model,
-                model.TaskId,
-                model.ProfileId,
-                model.Recurrence,
-                model.Scheduled,
-                model.DateCreated
-            );
-        }
-
-        private bool MatchesRecurrenceOwner(RecurrenceOwner owner) =>
-            ReferenceEquals(ViewModel, owner.Model)
-            && owner.Model.IsLoaded
-            && owner.Model.TaskId == owner.TaskId
-            && owner.Model.ProfileId == owner.ProfileId
-            && owner.Model.Recurrence == owner.Rule
-            && owner.Model.Scheduled == owner.Scheduled
-            && owner.Model.DateCreated == owner.DateCreated;
-
-        private void EnableRecurrenceControls(bool enabled) =>
-            RecurrenceControls.IsEnabled = enabled;
 
         private void SynchronizeRecurrence()
         {
-            RecurrenceOwner owner = CaptureRecurrenceOwner();
+            TaskEditorViewModel model = RequireViewModel();
+            RecurrenceOwner owner = new(model, model.TaskId, model.Recurrence, model.Due);
             long request = ++_recurrenceRequest;
             _recurrenceDraft = null;
             _recurrenceOwner = null;
-            EnableRecurrenceControls(false);
+            RecurrenceControls.IsEnabled = false;
             Run("project-recurrence-controls", async () =>
             {
-                var projection = await _recurrenceEditor.ProjectAsync(
-                    owner.Rule ?? "",
-                    owner.Scheduled,
-                    owner.DateCreated,
+                RecurrenceProjection projection = await _recurrenceEditor.ProjectAsync(
+                    owner.Rule ?? string.Empty,
+                    owner.Due,
+                    string.Empty,
                     DateOnly
                         .FromDateTime(DateTime.Now)
-                        .ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
+                        .ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
                 );
-                if (request != _recurrenceRequest || !MatchesRecurrenceOwner(owner))
+                if (request != _recurrenceRequest || !MatchesOwner(owner))
                     return;
-                var draft = RecurrenceControlDraft.FromProjection(owner.Rule, projection);
+                RecurrenceControlDraft draft = RecurrenceControlDraft.FromProjection(
+                    owner.Rule,
+                    projection
+                );
                 _recurrenceDraft = draft;
                 _recurrenceOwner = owner;
                 _synchronizingControls = true;
@@ -467,9 +474,9 @@ namespace TaskNotes.Windows.App.Views
                             .Single(item => (string)item.Tag == FrequencyTag(draft.Frequency))
                         : null;
                     RecurrenceInterval.Value = draft.CanEdit ? draft.Interval : 1;
-                    foreach (var day in RecurrenceDays.Children.OfType<CheckBox>())
+                    foreach (CheckBox day in RecurrenceDays.Children.OfType<CheckBox>())
                         day.IsChecked = draft.Days.Contains(WeekdayChoice((string)day.Tag));
-                    EnableRecurrenceControls(draft.CanEdit);
+                    RecurrenceControls.IsEnabled = draft.CanEdit;
                 }
                 finally
                 {
@@ -478,10 +485,17 @@ namespace TaskNotes.Windows.App.Views
             });
         }
 
+        private bool MatchesOwner(RecurrenceOwner owner) =>
+            ReferenceEquals(ViewModel, owner.Model)
+            && owner.Model.IsLoaded
+            && owner.Model.TaskId == owner.TaskId
+            && owner.Model.Recurrence == owner.Rule
+            && owner.Model.Due == owner.Due;
+
         private static string FrequencyTag(RepeatFrequency? frequency) =>
             frequency switch
             {
-                null => "",
+                null => string.Empty,
                 RepeatFrequency.Daily => "DAILY",
                 RepeatFrequency.Weekly => "WEEKLY",
                 RepeatFrequency.Monthly => "MONTHLY",
@@ -520,25 +534,12 @@ namespace TaskNotes.Windows.App.Views
             if (
                 _recurrenceDraft is not { } draft
                 || _recurrenceOwner is not { } owner
-                || !MatchesRecurrenceOwner(owner)
+                || !MatchesOwner(owner)
+                || !draft.CanEdit
+                || RecurrenceFrequency.SelectedItem is not ComboBoxItem { Tag: string tag }
             )
-            {
-                SynchronizeRecurrence();
-                RequireValidation()("Repeat controls are refreshing; review them before applying.");
                 return;
-            }
-            if (!draft.CanEdit)
-            {
-                RequireValidation()(
-                    "Edit the full recurrence below, or clear it before choosing a new repeat schedule."
-                );
-                return;
-            }
-            if (RecurrenceFrequency.SelectedItem is not ComboBoxItem { Tag: string tag })
-            {
-                RequireValidation()("Choose a frequency.");
-                return;
-            }
+
             RepeatFrequency? frequency = FrequencyChoice(tag);
             double interval = RecurrenceInterval.Value;
             DayOfWeek[] days =
@@ -550,7 +551,7 @@ namespace TaskNotes.Windows.App.Views
                         .ToArray()
                     : [];
             long request = ++_recurrenceRequest;
-            EnableRecurrenceControls(false);
+            RecurrenceControls.IsEnabled = false;
             Run("apply-recurrence-controls", async () =>
             {
                 try
@@ -561,23 +562,14 @@ namespace TaskNotes.Windows.App.Views
                         interval,
                         days
                     );
-                    if (request != _recurrenceRequest || !MatchesRecurrenceOwner(owner))
+                    if (request != _recurrenceRequest || !MatchesOwner(owner))
                         return;
                     owner.Model.Recurrence = rule;
-                    if (!await owner.Model.CommitFieldAsync("recurrence"))
-                        RequireValidation()(
-                            owner.Model.CommitError
-                                ?? owner.Model.ValidationError
-                                ?? "This draft needs attention before it can be saved."
-                        );
+                    _ = await owner.Model.CommitFieldAsync("recurrence");
                 }
                 finally
                 {
-                    if (
-                        request == _recurrenceRequest
-                        && ReferenceEquals(ViewModel, owner.Model)
-                        && owner.Model.IsLoaded
-                    )
+                    if (request == _recurrenceRequest && owner.Model.IsLoaded)
                         SynchronizeRecurrence();
                 }
             });
@@ -589,9 +581,7 @@ namespace TaskNotes.Windows.App.Views
             _ = eventArgs;
             TaskEditorViewModel viewModel = RequireViewModel();
             if (!viewModel.IsLoaded)
-            {
                 return;
-            }
             Run("save-editor", async () =>
             {
                 if (!await viewModel.SaveAsync())
@@ -609,21 +599,16 @@ namespace TaskNotes.Windows.App.Views
             _ = eventArgs;
             TaskEditorViewModel viewModel = RequireViewModel();
             if (!viewModel.IsLoaded)
-            {
                 return;
-            }
             Run("delete-editor-task", async () =>
             {
                 string? task = viewModel.TaskId;
-                string? profile = viewModel.ProfileId;
                 if (!await FlushAsync())
                     return;
                 if (await RequireConfirm()("Delete task?", $"Delete '{viewModel.Title}'?"))
                 {
-                    if (viewModel.TaskId != task || viewModel.ProfileId != profile)
-                        throw new ArgumentException(
-                            "The inspector owner changed while deletion was open. Review the original task before deleting it."
-                        );
+                    if (viewModel.TaskId != task)
+                        return;
                     await viewModel.DeleteAsync();
                     Clear();
                 }

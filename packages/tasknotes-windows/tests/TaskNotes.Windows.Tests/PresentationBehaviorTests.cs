@@ -350,10 +350,7 @@ namespace TaskNotes.Windows.Tests
             Assert.AreEqual("token", settings.Token);
             settings.ServerUrl = "https://offline.example";
             Assert.IsFalse(await settings.SaveAndSyncAsync(TestContext.CancellationToken));
-            Assert.AreEqual(
-                "TaskNotes could not connect to this server.",
-                settings.ValidationError
-            );
+            Assert.AreEqual("Facet could not connect to this server.", settings.ValidationError);
             await settings.RetryParkedAsync("one", TestContext.CancellationToken);
             await settings.DiscardParkedAsync("one", TestContext.CancellationToken);
             Assert.AreEqual(2, store.ParkedCount);
@@ -446,6 +443,12 @@ namespace TaskNotes.Windows.Tests
             {
                 serverUrl = savedUrl;
                 token = savedToken;
+            }
+
+            public void Clear()
+            {
+                serverUrl = null;
+                token = null;
             }
         }
 

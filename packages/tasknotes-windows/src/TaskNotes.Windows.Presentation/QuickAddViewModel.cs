@@ -64,6 +64,7 @@ namespace TaskNotes.Windows.Presentation
                     if (!string.IsNullOrWhiteSpace(value))
                         _ = OwningProfile;
                     _inputGeneration++;
+                    OnPropertyChanged(nameof(HighlightTokens));
                     OnPropertyChanged(nameof(CanSubmit));
                     OnPropertyChanged(nameof(HasDraft));
                 }

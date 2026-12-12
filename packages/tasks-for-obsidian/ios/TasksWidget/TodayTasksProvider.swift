@@ -1,8 +1,9 @@
+import TaskNotesKit
 import WidgetKit
 
 struct TodayTasksEntry: TimelineEntry {
     let date: Date
-    let data: WidgetData
+    let data: FacetWidgetDay
     let isStale: Bool
 }
 
@@ -17,7 +18,7 @@ struct TodayTasksProvider: TimelineProvider {
             completion(TodayTasksEntry(date: now, data: .placeholder, isStale: false))
             return
         }
-        let data = WidgetDataEnvelope.load()?.projection(for: now)
+        let data = FacetWidgetAppGroup.loadEnvelope()?.projection(for: now)
         completion(TodayTasksEntry(date: now, data: data ?? .empty, isStale: data == nil))
     }
 
@@ -25,7 +26,7 @@ struct TodayTasksProvider: TimelineProvider {
     {
         let calendar = Calendar.gregorianLocal
         let now = Date.now
-        guard let envelope = WidgetDataEnvelope.load() else {
+        guard let envelope = FacetWidgetAppGroup.loadEnvelope() else {
             let entry = TodayTasksEntry(date: now, data: .empty, isStale: true)
             let nextUpdate = calendar.date(byAdding: .minute, value: 15, to: now) ?? now
             completion(Timeline(entries: [entry], policy: .after(nextUpdate)))
@@ -39,7 +40,7 @@ struct TodayTasksProvider: TimelineProvider {
                 break
             }
             let entryDate = offset == 0 ? now : day
-            guard let data = envelope.projection(for: day, calendar: calendar) else {
+            guard let data = envelope.projection(for: day, timeZone: calendar.timeZone) else {
                 let entry = TodayTasksEntry(date: entryDate, data: .empty, isStale: true)
                 if offset == 0 {
                     let nextUpdate = calendar.date(byAdding: .minute, value: 15, to: now) ?? now

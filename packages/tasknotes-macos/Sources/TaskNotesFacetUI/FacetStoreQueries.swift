@@ -428,6 +428,7 @@ extension FacetStore {
     }
 
     internal static func sortTasks(_ lhs: Task, _ rhs: Task) -> Bool {
+        if lhs.completed != rhs.completed { return !lhs.completed }
         let lhsWeight = priorityRank(lhs.priority)
         let rhsWeight = priorityRank(rhs.priority)
         if lhs.child_order != rhs.child_order { return lhs.child_order < rhs.child_order }

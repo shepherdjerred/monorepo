@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Window
+    x:Class="TaskNotes.Windows.App.Windows.QuickAddWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:TaskNotes.Windows.App.Views"
+    Title="Quick Add — Facet">
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+    <Grid
+        x:Name="QuickAddRoot"
+        Padding="16"
+        AutomationProperties.AutomationId="TaskNotes.QuickAdd.Dialog"
+        RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <views:QuickAddView x:Name="Composer" />
+        </ScrollViewer>
+        <Grid Grid.Row="1" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button
+                Grid.Column="1"
+                Click="Cancel_Click"
+                Content="Cancel" />
+            <Button
+                x:Name="AddAnotherButton"
+                Grid.Column="2"
+                Click="AddAnother_Click"
+                Content="Add &amp; add another" />
+            <Button
+                x:Name="AddButton"
+                Grid.Column="3"
+                Click="Add_Click"
+                Content="Add task"
+                Style="{StaticResource AccentButtonStyle}" />
+        </Grid>
+    </Grid>
+</Window>

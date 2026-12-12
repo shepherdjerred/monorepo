@@ -14,9 +14,11 @@
     "check:ios-native-deps": "bun scripts/check-ios-native-deps.ts",
     "ios:native:generate": "ios/ci_scripts/mise-native.sh exec -- xcodegen generate --spec ios/project.yml --project ios",
     "ios:native:archive": "bun ../tasknotes-macos/scripts/store-release.ts --ios",
+    "ios:build-number": "bun scripts/resolve-ios-build-number.ts",
     "ios:logs": "bun scripts/ios-logs.ts",
-    "lint:swift": "if [ -d /Applications/Xcode.app/Contents/Developer ]; then export DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\"; fi; swiftlint lint --strict --quiet --config ../tasknotes-macos/.swiftlint.yml ios/Facet ios/TasksForObsidian ios/TasksWidget ios/FacetUITests ios/FacetPresentationTests",
-    "format:swift:check": "DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\" xcrun swift-format lint --strict --configuration ../tasknotes-macos/.swift-format --recursive ios/Facet ios/TasksForObsidian ios/TasksWidget ios/FacetUITests ios/FacetPresentationTests",
+    "lint:swift": "if [ -d /Applications/Xcode.app/Contents/Developer ]; then export DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\"; fi; swiftlint lint --strict --quiet --config ../tasknotes-macos/.swiftlint.yml ios/Facet ios/TasksForObsidian ios/TasksWidget ios/ShareExtension ios/FacetUITests ios/FacetPresentationTests",
+    "format:swift": "DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\" xcrun swift-format format --in-place --configuration ../tasknotes-macos/.swift-format --recursive ios/Facet ios/TasksForObsidian ios/TasksWidget ios/ShareExtension ios/FacetUITests ios/FacetPresentationTests",
+    "format:swift:check": "DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\" xcrun swift-format lint --strict --configuration ../tasknotes-macos/.swift-format --recursive ios/Facet ios/TasksForObsidian ios/TasksWidget ios/ShareExtension ios/FacetUITests ios/FacetPresentationTests",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
   "devDependencies": {

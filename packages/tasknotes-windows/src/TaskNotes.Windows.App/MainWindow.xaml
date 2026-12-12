@@ -12,7 +12,7 @@
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
-    <Grid x:Name="RootGrid">
+    <Grid x:Name="RootGrid" KeyDown="RootGrid_KeyDown">
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator
                 Key="N"
@@ -25,6 +25,10 @@
             <KeyboardAccelerator
                 Key="F"
                 Invoked="SearchAccelerator_Invoked"
+                Modifiers="Control" />
+            <KeyboardAccelerator
+                Key="K"
+                Invoked="CommandPaletteAccelerator_Invoked"
                 Modifiers="Control" />
             <KeyboardAccelerator
                 Key="Z"
@@ -53,16 +57,47 @@
             IsPaneOpen="True"
             IsSettingsVisible="False"
             ItemInvoked="Navigation_ItemInvoked"
-            OpenPaneLength="220"
+            OpenPaneLength="244"
             PaneDisplayMode="Auto">
             <NavigationView.MenuItems>
+                <NavigationViewItem
+                    x:Name="AddTaskNavigationItem"
+                    AutomationProperties.Name="Add task"
+                    Foreground="{ThemeResource FacetBrandBrush}"
+                    SelectsOnInvoked="False"
+                    Tag="action:quick-add">
+                    <NavigationViewItem.Icon>
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            Foreground="{ThemeResource FacetBrandBrush}"
+                            Glyph="&#xE710;" />
+                    </NavigationViewItem.Icon>
+                    <NavigationViewItem.Content>
+                        <TextBlock
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource FacetBrandBrush}"
+                            Text="Add task" />
+                    </NavigationViewItem.Content>
+                </NavigationViewItem>
+                <NavigationViewItem
+                    x:Name="SearchNavigationItem"
+                    Content="Search"
+                    SelectsOnInvoked="False"
+                    Tag="action:search">
+                    <NavigationViewItem.Icon>
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE721;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <NavigationViewItem
                     x:Name="InboxNavigationItem"
                     Content="Inbox"
                     Tag="inbox">
                     <NavigationViewItem.Icon>
-                        <SymbolIcon Symbol="Mail" />
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE715;" />
                     </NavigationViewItem.Icon>
+                    <NavigationViewItem.InfoBadge>
+                        <InfoBadge x:Name="InboxBadge" Visibility="Collapsed" />
+                    </NavigationViewItem.InfoBadge>
                 </NavigationViewItem>
                 <NavigationViewItem
                     x:Name="TodayNavigationItem"
@@ -70,23 +105,29 @@
                     IsSelected="True"
                     Tag="today">
                     <NavigationViewItem.Icon>
-                        <SymbolIcon Symbol="CalendarDay" />
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE787;" />
                     </NavigationViewItem.Icon>
+                    <NavigationViewItem.InfoBadge>
+                        <InfoBadge x:Name="TodayBadge" Visibility="Collapsed" />
+                    </NavigationViewItem.InfoBadge>
                 </NavigationViewItem>
                 <NavigationViewItem
                     x:Name="UpcomingNavigationItem"
                     Content="Upcoming"
                     Tag="upcoming">
                     <NavigationViewItem.Icon>
-                        <SymbolIcon Symbol="Calendar" />
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8BF;" />
                     </NavigationViewItem.Icon>
+                    <NavigationViewItem.InfoBadge>
+                        <InfoBadge x:Name="UpcomingBadge" Visibility="Collapsed" />
+                    </NavigationViewItem.InfoBadge>
                 </NavigationViewItem>
                 <NavigationViewItem
                     x:Name="BrowseNavigationItem"
-                    Content="Browse"
+                    Content="Filters &amp; Labels"
                     Tag="browse">
                     <NavigationViewItem.Icon>
-                        <SymbolIcon Symbol="AllApps" />
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE71C;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem
@@ -94,60 +135,63 @@
                     Content="Completed"
                     Tag="completed">
                     <NavigationViewItem.Icon>
-                        <SymbolIcon Symbol="Accept" />
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE73E;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem
                     x:Name="BoardNavigationItem"
-                    Content="Board"
+                    Content="Priority Board"
                     Tag="board">
                     <NavigationViewItem.Icon>
-                        <SymbolIcon Symbol="View" />
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xF0E2;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItemSeparator />
                 <NavigationViewItem
-                    x:Name="SavedViewsNavigationItem"
-                    Content="Saved views"
-                    SelectsOnInvoked="False">
+                    x:Name="FavoritesNavigationItem"
+                    Content="Favorites"
+                    IsExpanded="True"
+                    SelectsOnInvoked="False"
+                    Visibility="Collapsed">
                     <NavigationViewItem.Icon>
-                        <SymbolIcon Symbol="Favorite" />
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE734;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem
                     x:Name="ProjectsNavigationItem"
-                    Content="Projects"
+                    Content="My Projects"
+                    IsExpanded="True"
                     SelectsOnInvoked="False">
                     <NavigationViewItem.Icon>
-                        <SymbolIcon Symbol="Folder" />
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8B7;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem
-                    x:Name="ContextsNavigationItem"
-                    Content="Contexts"
+                    x:Name="LabelsNavigationItem"
+                    Content="Labels"
                     SelectsOnInvoked="False">
                     <NavigationViewItem.Icon>
-                        <SymbolIcon Symbol="Contact" />
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8EC;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem
-                    x:Name="TagsNavigationItem"
-                    Content="Tags"
+                    x:Name="SavedViewsNavigationItem"
+                    Content="Filters"
                     SelectsOnInvoked="False">
                     <NavigationViewItem.Icon>
-                        <SymbolIcon Symbol="Tag" />
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE71C;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
                 <NavigationViewItem Content="Settings" Tag="settings">
                     <NavigationViewItem.Icon>
-                        <SymbolIcon Symbol="Setting" />
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE713;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.FooterMenuItems>
             <NavigationView.Content>
-                <Grid Padding="16,12">
+                <Grid Padding="20,14">
                     <views:TaskListWorkspaceView
                         x:Name="TaskWorkspace"
                         EditorViewModel="{x:Bind _taskEditor, Mode=OneWay}"

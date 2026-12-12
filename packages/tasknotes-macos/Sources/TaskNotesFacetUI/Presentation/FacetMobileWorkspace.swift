@@ -12,16 +12,26 @@
 
     internal struct FacetMobileWorkspace: View {
         @Bindable var store: FacetStore
+        var isExternalModalPresented: Bool = false
         let onPresentModal: (FacetPresentedEntityModal) -> Void
 
         @State private var captureRegions = FacetCaptureDropRegions()
         @GestureState private var dragOffset = CGSize.zero
         @State private var selectedTab: FacetMobileTab = .today
-        @State private var browsePath: [FacetDestination] = []
+        @State internal var browsePath: [FacetDestination] = []
         @State private var searching = false
+        @State internal var pendingDeleteLabel: TaskNotesKit.Label?
+        @State internal var pendingDeleteFilter: Filter?
         @State private var searchState = FacetWorkspaceSearchState()
         @State private var searchOriginTab = FacetMobileTab.today
         @State private var searchOriginPath: [FacetDestination] = []
+        @Environment(\.accessibilityReduceMotion) private var reducedMotion
+
+        private var anySheetPresented: Bool {
+            store.showsCapture || store.showsInspector || store.showsSettings || searching
+                || store.showsDisplaySheet || store.bulkScheduleRequest != nil
+                || isExternalModalPresented
+        }
 
         var body: some View {
             ZStack(alignment: .bottomTrailing) {
@@ -72,6 +82,13 @@
                 .highPriorityGesture(captureDrag)
                 .padding(.trailing, FacetNativeStyle.mobileCapturePadding)
                 .padding(.bottom, 68)
+                .opacity(anySheetPresented ? 0 : 1)
+                .allowsHitTesting(!anySheetPresented)
+                .accessibilityHidden(anySheetPresented)
+                .animation(
+                    reducedMotion ? nil : .easeOut(duration: 0.16),
+                    value: anySheetPresented
+                )
                 .accessibilityLabel("Quick Add Task")
                 .accessibilityIdentifier(AccessibilityIdentifier.TaskList.newTask)
             }
@@ -131,6 +148,9 @@
                     }
                 }
             )
+            .sheet(isPresented: $store.showsDisplaySheet) {
+                FacetMobileDisplaySheet(destination: store.destination, store: store)
+            }
             .sheet(item: $store.bulkScheduleRequest) { request in
                 FacetBulkScheduleSheet(store: store, request: request)
             }
@@ -200,8 +220,15 @@
             }
         }
 
-        fileprivate var searchButton: some ToolbarContent {
-            ToolbarItem(placement: .topBarTrailing) {
+        internal var searchButton: some ToolbarContent {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if store.destination != .section(.completed) && store.destination != .board {
+                    Button("Display", systemImage: "slider.horizontal.3") {
+                        store.showsDisplaySheet = true
+                    }
+                    .accessibilityLabel("Display")
+                    .accessibilityIdentifier(AccessibilityIdentifier.TaskList.viewMode)
+                }
                 if searchState.isShowingCollection(in: store) {
                     Button("Back to Search", systemImage: "arrow.uturn.backward") { showSearch() }
                 } else {
@@ -210,7 +237,7 @@
             }
         }
 
-        private func showSearch() {
+        internal func showSearch() {
             if searchState.isShowingCollection(in: store), let origin = searchState.origin {
                 searchState.openedCollection = nil
                 browsePath = searchOriginPath
@@ -219,159 +246,6 @@
             }
             searchState.applySearchRequest(from: store)
             searching = true
-        }
-    }
-
-    extension FacetMobileWorkspace {
-        fileprivate var mobileBrowseTab: some View {
-            NavigationStack(path: $browsePath) {
-                List {
-                    SwiftUI.Section {
-                        Button("Search", systemImage: "magnifyingglass", action: showSearch)
-                    }
-                    if !store.favoriteProjects.isEmpty || !store.favoriteLabels.isEmpty
-                        || !store.favoriteFilters.isEmpty
-                    {
-                        SwiftUI.Section("Favorites") {
-                            ForEach(store.favoriteProjects) { project in
-                                NavigationLink(value: FacetDestination.project(id: project.id)) {
-                                    Label(project.name, systemImage: "number")
-                                }
-                            }
-                            ForEach(store.favoriteLabels) { label in
-                                NavigationLink(value: FacetDestination.label(id: label.id)) {
-                                    Label(label.name, systemImage: "tag")
-                                }
-                            }
-                            ForEach(store.favoriteFilters) { filter in
-                                NavigationLink(value: FacetDestination.filter(id: filter.id)) {
-                                    Label(
-                                        filter.name,
-                                        systemImage: "line.3.horizontal.decrease.circle")
-                                }
-                            }
-                        }
-                    }
-
-                    SwiftUI.Section {
-                        ForEach(store.userProjects) { proj in
-                            NavigationLink(value: FacetDestination.project(id: proj.id)) {
-                                HStack {
-                                    Circle()
-                                        .fill(FacetNativeStyle.swatchColor(proj.color))
-                                        .frame(width: 10, height: 10)
-                                    Text(proj.name)
-                                    Spacer()
-                                    Text("\(store.openTaskCount(inProject: proj.id))")
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                            .padding(.leading, CGFloat(store.projectPath(proj).count - 1) * 12)
-                            .contextMenu {
-                                Button("Edit Project…") { onPresentModal(.editProject(proj)) }
-                                Button("Archive Project") { store.archive(proj, archived: true) }
-                            }
-                        }
-                        FacetArchivedProjects(store: store)
-                    } header: {
-                        HStack {
-                            Text("My Projects")
-                            Spacer()
-                            Button {
-                                onPresentModal(.addProject)
-                            } label: {
-                                Image(systemName: "plus")
-                            }
-                            .accessibilityLabel("Add project")
-                        }
-                    }
-
-                    SwiftUI.Section {
-                        ForEach(store.activeLabels) { item in
-                            NavigationLink(value: FacetDestination.label(id: item.id)) {
-                                Label("@\(item.name)", systemImage: "tag")
-                            }
-                            .contextMenu {
-                                Button("Edit Label…") { onPresentModal(.editLabel(item)) }
-                            }
-                        }
-                    } header: {
-                        HStack {
-                            Text("Labels")
-                            Spacer()
-                            Button {
-                                onPresentModal(.addLabel)
-                            } label: {
-                                Image(systemName: "plus")
-                            }
-                            .accessibilityLabel("Add label")
-                        }
-                    }
-
-                    SwiftUI.Section {
-                        ForEach(store.activeFilters) { filterItem in
-                            NavigationLink(value: FacetDestination.filter(id: filterItem.id)) {
-                                Label(
-                                    filterItem.name,
-                                    systemImage: "line.3.horizontal.decrease.circle"
-                                )
-                            }
-                            .contextMenu {
-                                Button("Edit Filter…") { onPresentModal(.editFilter(filterItem)) }
-                            }
-                        }
-                    } header: {
-                        HStack {
-                            Text("Filters")
-                            Spacer()
-                            Button {
-                                onPresentModal(.addFilter)
-                            } label: {
-                                Image(systemName: "plus")
-                            }
-                            .accessibilityLabel("Add filter")
-                        }
-                    }
-                    SwiftUI.Section("Views") {
-                        NavigationLink(value: FacetDestination.board) {
-                            Label("Priority Board", systemImage: "rectangle.split.3x1")
-                        }
-                        NavigationLink(value: FacetDestination.section(.completed)) {
-                            Label("Completed", systemImage: "checkmark.circle")
-                        }
-                    }
-                }
-                .navigationDestination(for: FacetDestination.self) { target in
-                    browseDestinationPage(target)
-                }
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Settings", systemImage: "gearshape") { store.showsSettings = true }
-                    }
-                }
-                .navigationTitle("Browse")
-                .refreshable {
-                    await store.syncNow()
-                }
-            }
-        }
-
-        private func browseDestinationPage(
-            _ target: FacetDestination
-        ) -> some View {
-            FacetTaskListView(
-                store: store,
-                onSelectTask: { task in
-                    store.selectedTaskId = task.id
-                    store.showsInspector = true
-                },
-                onPresentModal: onPresentModal
-            )
-            .toolbar { searchButton }
-            .navigationBarTitleDisplayMode(.inline)
-            .onAppear {
-                store.destination = target
-            }
         }
     }
 #endif

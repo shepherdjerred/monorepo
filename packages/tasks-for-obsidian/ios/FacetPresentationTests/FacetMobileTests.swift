@@ -109,4 +109,46 @@ struct FacetMobileTests {
         #expect(implicit?.due_date == day)
         #expect(explicit?.due_date == store.calendar.addingDays(1))
     }
+
+    @Test(
+        "Widget projection separates overdue from today and excludes subtasks and archived projects"
+    )
+    func widgetProjectionSeparatesOverdueAndExcludesSubtasks() throws {
+        let fixedNow = try #require(ViewerCalendar.parseISO8601("2026-06-15T10:00:00Z"))
+        let calendar = ViewerCalendar(today: "2026-06-15", timeZone: .gmt, instant: fixedNow)
+        let store = FacetStore(
+            localStore: FacetLocalStore(),
+            tokenStore: InMemoryTokenStore(),
+            calendar: calendar,
+            isIsolatedLaunch: true
+        )
+        let active = store.createProject(name: "Active", color: "moss", isFavorite: false)
+        let archived = store.createProject(name: "Archived", color: "grey", isFavorite: false)
+        store.archive(archived, archived: true)
+
+        let parent = store.localStore.addTask(
+            FacetTaskDraft(title: "Today item", projectId: active.id, dueDate: "2026-06-15")
+        )
+        _ = store.localStore.addTask(
+            FacetTaskDraft(title: "Overdue item", projectId: active.id, dueDate: "2026-06-12")
+        )
+        _ = store.localStore.addTask(
+            FacetTaskDraft(
+                title: "Subtask item",
+                projectId: active.id,
+                parentId: parent.id,
+                dueDate: "2026-06-15"
+            )
+        )
+        _ = store.localStore.addTask(
+            FacetTaskDraft(title: "Archived item", projectId: archived.id, dueDate: "2026-06-15")
+        )
+
+        let envelopeBytes = try #require(store.widgetEnvelope())
+        let decoded = try JSONDecoder().decode(FacetWidgetEnvelope.self, from: envelopeBytes)
+        let day = try #require(decoded.projection(for: fixedNow, timeZone: .gmt))
+        #expect(day.stats.overdue == 1)
+        #expect(day.stats.today == 1)
+        #expect(day.stats.total == 2)
+    }
 }

@@ -1,3 +1,4 @@
+using TaskNotes.Windows.Host;
 using TaskNotes.Windows.Presentation;
 
 namespace TaskNotes.Windows.App
@@ -12,6 +13,7 @@ namespace TaskNotes.Windows.App
         private const string WindowWidthKey = "window-width";
         private const string WindowHeightKey = "window-height";
         private const string TaskSoundsKey = "task-sounds";
+        private const string AppearanceKey = "appearance";
 
         internal static ShellPreferences Load(IDictionary<string, object> values)
         {
@@ -19,16 +21,31 @@ namespace TaskNotes.Windows.App
             int version = ValueOrDefault(values, SchemaVersionKey, CurrentSchemaVersion);
             if (version != CurrentSchemaVersion)
             {
-                throw new InvalidDataException($"Unsupported TaskNotes settings schema {version}.");
+                throw new InvalidDataException($"Unsupported Facet settings schema {version}.");
+            }
+
+            string rawAppearance = ValueOrDefault(
+                values,
+                AppearanceKey,
+                FacetAppearancePreference.System.ToString()
+            );
+            if (
+                !Enum.TryParse(rawAppearance, ignoreCase: true, out FacetAppearancePreference theme)
+            )
+            {
+                throw new InvalidDataException(
+                    $"Facet setting '{AppearanceKey}' has an unsupported theme value '{rawAppearance}'."
+                );
             }
 
             ShellPreferences preferences = new(
                 ValueOrDefault(values, NavigationKey, "today"),
-                ValueOrDefault(values, InspectorKey, true),
+                ValueOrDefault(values, InspectorKey, false),
                 ValueOrDefault(values, HotkeyKey, "Ctrl+Alt+N"),
                 ValueOrDefault(values, WindowWidthKey, 1240d),
                 ValueOrDefault(values, WindowHeightKey, 820d),
-                ValueOrDefault(values, TaskSoundsKey, true)
+                ValueOrDefault(values, TaskSoundsKey, true),
+                theme
             );
             Validate(preferences);
             return preferences;
@@ -46,6 +63,7 @@ namespace TaskNotes.Windows.App
             values[WindowWidthKey] = preferences.WindowWidth;
             values[WindowHeightKey] = preferences.WindowHeight;
             values[TaskSoundsKey] = preferences.TaskSounds;
+            values[AppearanceKey] = preferences.Appearance.ToString();
         }
 
         private static T ValueOrDefault<T>(
@@ -61,7 +79,7 @@ namespace TaskNotes.Windows.App
             return stored is T value
                 ? value
                 : throw new InvalidDataException(
-                    $"TaskNotes setting '{key}' has the wrong value type."
+                    $"Facet setting '{key}' has the wrong value type."
                 );
         }
 
@@ -71,13 +89,13 @@ namespace TaskNotes.Windows.App
             if (preferences.WindowWidth is < 800 or > 3840)
             {
                 throw new InvalidDataException(
-                    "TaskNotes window width must be between 800 and 3840 pixels."
+                    "Facet window width must be between 800 and 3840 pixels."
                 );
             }
             if (preferences.WindowHeight is < 600 or > 2160)
             {
                 throw new InvalidDataException(
-                    "TaskNotes window height must be between 600 and 2160 pixels."
+                    "Facet window height must be between 600 and 2160 pixels."
                 );
             }
         }

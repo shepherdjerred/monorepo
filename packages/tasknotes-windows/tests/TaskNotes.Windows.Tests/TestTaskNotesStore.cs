@@ -240,6 +240,179 @@ namespace TaskNotes.Windows.Tests
             CancellationToken cancellationToken = default
         ) => RecordParkedAsync();
 
+        internal int DisconnectCount { get; private set; }
+        internal int EntityMutationCount { get; private set; }
+        internal int SubtaskCount { get; private set; }
+        internal int CommentCount { get; private set; }
+        internal Func<bool, CancellationToken, Task>? DisconnectHandler { get; set; }
+        internal Func<
+            string,
+            string,
+            CancellationToken,
+            Task<byte[]>
+        >? DownloadHandler { get; set; }
+
+        public Task<string> CreateProjectAsync(
+            string name,
+            string? color = null,
+            bool isFavorite = false,
+            string? parentId = null,
+            CancellationToken cancellationToken = default
+        )
+        {
+            EntityMutationCount++;
+            return Task.FromResult("proj-test");
+        }
+
+        public Task UpdateProjectAsync(
+            string projectId,
+            string? name = null,
+            string? color = null,
+            bool? isFavorite = null,
+            string? parentId = null,
+            bool? isArchived = null,
+            CancellationToken cancellationToken = default
+        )
+        {
+            EntityMutationCount++;
+            return Task.CompletedTask;
+        }
+
+        public Task DeleteProjectAsync(
+            string projectId,
+            CancellationToken cancellationToken = default
+        )
+        {
+            EntityMutationCount++;
+            return Task.CompletedTask;
+        }
+
+        public Task<string> CreateSectionAsync(
+            string projectId,
+            string name,
+            double? sectionOrder = null,
+            CancellationToken cancellationToken = default
+        )
+        {
+            EntityMutationCount++;
+            return Task.FromResult("sec-test");
+        }
+
+        public Task UpdateSectionAsync(
+            string sectionId,
+            string? name = null,
+            double? sectionOrder = null,
+            bool? isArchived = null,
+            CancellationToken cancellationToken = default
+        )
+        {
+            EntityMutationCount++;
+            return Task.CompletedTask;
+        }
+
+        public Task DeleteSectionAsync(
+            string sectionId,
+            CancellationToken cancellationToken = default
+        )
+        {
+            EntityMutationCount++;
+            return Task.CompletedTask;
+        }
+
+        public Task<string> CreateLabelAsync(
+            string name,
+            string? color = null,
+            bool isFavorite = false,
+            CancellationToken cancellationToken = default
+        )
+        {
+            EntityMutationCount++;
+            return Task.FromResult("lbl-test");
+        }
+
+        public Task UpdateLabelAsync(
+            string labelId,
+            string? name = null,
+            string? color = null,
+            bool? isFavorite = null,
+            CancellationToken cancellationToken = default
+        )
+        {
+            EntityMutationCount++;
+            return Task.CompletedTask;
+        }
+
+        public Task DeleteLabelAsync(string labelId, CancellationToken cancellationToken = default)
+        {
+            EntityMutationCount++;
+            return Task.CompletedTask;
+        }
+
+        public Task MoveTasksAsync(
+            IReadOnlyList<string> taskIds,
+            string targetProjectId,
+            string? targetSectionId = null,
+            string? targetParentId = null,
+            double? childOrder = null,
+            CancellationToken cancellationToken = default
+        )
+        {
+            EntityMutationCount++;
+            return Task.CompletedTask;
+        }
+
+        public Task<string> AddSubtaskAsync(
+            string parentTaskId,
+            string title,
+            CancellationToken cancellationToken = default
+        )
+        {
+            SubtaskCount++;
+            return Task.FromResult("sub-test");
+        }
+
+        public Task<FacetCommentItem> AddCommentAsync(
+            string taskId,
+            string body,
+            string? fileName = null,
+            byte[]? attachmentBytes = null,
+            CancellationToken cancellationToken = default
+        )
+        {
+            CommentCount++;
+            return Task.FromResult(
+                new FacetCommentItem("cmt-test", body, "2026-10-08T00:00:00Z", fileName)
+            );
+        }
+
+        public Task DeleteCommentAsync(
+            string taskId,
+            string commentId,
+            CancellationToken cancellationToken = default
+        )
+        {
+            CommentCount++;
+            return Task.CompletedTask;
+        }
+
+        public Task<byte[]> DownloadAttachmentAsync(
+            string taskId,
+            string commentId,
+            CancellationToken cancellationToken = default
+        ) =>
+            DownloadHandler?.Invoke(taskId, commentId, cancellationToken)
+            ?? Task.FromResult(new byte[] { 1, 2, 3 });
+
+        public Task DisconnectAsync(
+            bool allowDiscardPendingOutbox = false,
+            CancellationToken cancellationToken = default
+        )
+        {
+            DisconnectCount++;
+            return DisconnectHandler?.Invoke(allowDiscardPendingOutbox, cancellationToken)
+                ?? Task.CompletedTask;
+        }
+
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
         private Task RecordParkedAsync()

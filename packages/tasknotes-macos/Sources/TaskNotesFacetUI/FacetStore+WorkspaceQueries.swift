@@ -2,6 +2,16 @@ import Foundation
 public import TaskNotesKit
 
 extension FacetStore {
+    public var todayShortDateSubtitle: String {
+        let monthDay = calendar.instant.formatted(
+            Date.FormatStyle(timeZone: calendar.timeZone).month(.abbreviated).day()
+        )
+        let weekday = calendar.instant.formatted(
+            Date.FormatStyle(timeZone: calendar.timeZone).weekday(.wide)
+        )
+        return "\(monthDay) · \(weekday)"
+    }
+
     public func upcomingWeekSlots(for windowModel: FacetWindowModel) -> [FacetUpcomingDaySlot] {
         var slots: [FacetUpcomingDaySlot] = []
         let gregorian = calendar.gregorianCalendar

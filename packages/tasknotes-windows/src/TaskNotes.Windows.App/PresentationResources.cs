@@ -31,6 +31,7 @@ internal static class PresentationResources
         var tokens = PresentationTokens.Bundled();
         resources["ConfiguredColorConverter"] = new ConfiguredColorConverter();
         resources["DueToneBrushConverter"] = new DueToneBrushConverter();
+        resources["BoolToVisibilityConverter"] = new BoolToVisibilityConverter();
         resources["FacetRowPadding"] = new Thickness(
             tokens.Number("spacing", "sm"),
             tokens.Number("desktop", "rowVerticalPadding"),

@@ -10,21 +10,18 @@ namespace TaskNotes.Windows.E2E
         private const int DefaultTimeoutSeconds = 30;
         private readonly OwnedPackageLifetime _ownership;
         private readonly string _runId;
-        private readonly StandaloneMarkdownReader _markdown;
 
         internal AutomationElement Window { get; private set; }
 
         private UiAutomationSession(
             OwnedPackageLifetime ownership,
             string runId,
-            AutomationElement window,
-            StandaloneMarkdownReader markdown
+            AutomationElement window
         )
         {
             _ownership = ownership;
             _runId = runId;
             Window = window;
-            _markdown = markdown;
         }
 
         internal static async Task<UiAutomationSession> LaunchStandaloneAsync(
@@ -39,7 +36,6 @@ namespace TaskNotes.Windows.E2E
                 executable,
                 descriptorPath
             );
-            StandaloneMarkdownReader? markdown = null;
             try
             {
                 ownership.Activate();
@@ -47,24 +43,12 @@ namespace TaskNotes.Windows.E2E
                     () => WaitForStandaloneWindow(ownership, descriptor.RunId, cancellationToken),
                     cancellationToken
                 );
-                markdown = await StandaloneMarkdownReader.CreateAsync(
-                    descriptor,
-                    cancellationToken
-                );
                 ownership.RequireWindow(window, descriptor.RunId);
-                return new UiAutomationSession(ownership, descriptor.RunId, window, markdown);
+                return new UiAutomationSession(ownership, descriptor.RunId, window);
             }
             catch
             {
-                try
-                {
-                    if (markdown is not null)
-                        await markdown.DisposeAsync();
-                }
-                finally
-                {
-                    await ownership.DisposeAsync();
-                }
+                await ownership.DisposeAsync();
                 throw;
             }
         }
@@ -100,64 +84,6 @@ namespace TaskNotes.Windows.E2E
         internal void RequireOwnedWindow()
         {
             _ownership.RequireWindow(Window, _runId);
-        }
-
-        internal async Task<JsonElement?> ReadPropertiesAsync(
-            string filename,
-            CancellationToken cancellation
-        )
-        {
-            RequireOwnedWindow();
-            var properties = await _markdown.ReadAsync(filename, cancellation);
-            RequireOwnedWindow();
-            return properties;
-        }
-
-        internal async Task WaitForPropertyAsync(
-            string filename,
-            string field,
-            string expected,
-            CancellationToken cancellation
-        )
-        {
-            using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(
-                cancellation
-            );
-            timeout.CancelAfter(TimeSpan.FromSeconds(DefaultTimeoutSeconds));
-            while (true)
-            {
-                var properties = await ReadPropertiesAsync(filename, timeout.Token);
-                if (
-                    properties is JsonElement document
-                    && document.TryGetProperty(field, out var value)
-                )
-                {
-                    if (value.ValueKind != JsonValueKind.String)
-                        throw new AssertFailedException(
-                            "A fixture scalar has an unexpected core type."
-                        );
-                    if (value.GetString() == expected)
-                    {
-                        await WaitForMutationSettlementAsync(timeout.Token);
-                        return;
-                    }
-                }
-                await Task.Delay(TimeSpan.FromMilliseconds(100), timeout.Token);
-            }
-        }
-
-        internal async Task WaitForMutationSettlementAsync(CancellationToken cancellation)
-        {
-            using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(
-                cancellation
-            );
-            timeout.CancelAfter(TimeSpan.FromSeconds(DefaultTimeoutSeconds));
-            while (!await _markdown.HasSettledAsync(timeout.Token))
-            {
-                RequireOwnedWindow();
-                await Task.Delay(TimeSpan.FromMilliseconds(50), timeout.Token);
-            }
-            RequireOwnedWindow();
         }
 
         internal AutomationElement WaitForAutomationId(
@@ -594,14 +520,7 @@ namespace TaskNotes.Windows.E2E
 
         public async ValueTask DisposeAsync()
         {
-            try
-            {
-                await _markdown.DisposeAsync();
-            }
-            finally
-            {
-                await _ownership.DisposeAsync();
-            }
+            await _ownership.DisposeAsync();
         }
 
         private static AutomationElement WaitForElement(

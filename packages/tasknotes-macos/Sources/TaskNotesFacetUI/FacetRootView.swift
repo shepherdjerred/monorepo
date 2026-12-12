@@ -52,6 +52,7 @@ public struct FacetRootView: View {
             #else
                 FacetMobileWorkspace(
                     store: store,
+                    isExternalModalPresented: presentedModal != nil,
                     onPresentModal: { presentedModal = $0 }
                 )
             #endif

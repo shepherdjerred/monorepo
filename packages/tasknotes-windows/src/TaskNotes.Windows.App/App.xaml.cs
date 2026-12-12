@@ -96,13 +96,13 @@ namespace TaskNotes.Windows.App
                     services.AddSingleton<IUiDispatcher>(_ => new WinUiDispatcher(
                         DispatcherQueue.GetForCurrentThread()
                             ?? throw new InvalidOperationException(
-                                "TaskNotes must be composed on the WinUI thread."
+                                "Facet must be composed on the WinUI thread."
                             )
                     ));
                     services.AddSingleton(provider => new UiOperationQueue(
                         DispatcherQueue.GetForCurrentThread()
                             ?? throw new InvalidOperationException(
-                                "TaskNotes must be composed on the WinUI thread."
+                                "Facet must be composed on the WinUI thread."
                             ),
                         provider.GetRequiredService<ILogger<UiOperationQueue>>()
                     ));
@@ -286,7 +286,7 @@ namespace TaskNotes.Windows.App
             if (!dispatcher.TryEnqueue(() => scheduled.SetResult(operation())))
             {
                 throw new InvalidOperationException(
-                    "The TaskNotes UI dispatcher rejected activation work."
+                    "The Facet UI dispatcher rejected activation work."
                 );
             }
             Task operationTask = await scheduled.Task.ConfigureAwait(false);
@@ -324,14 +324,14 @@ namespace TaskNotes.Windows.App
         [LoggerMessage(
             EventId = 1001,
             Level = LogLevel.Critical,
-            Message = "TaskNotes encountered an unhandled UI exception."
+            Message = "Facet encountered an unhandled UI exception."
         )]
         private static partial void LogUnhandledUiException(ILogger logger, Exception exception);
 
         [LoggerMessage(
             EventId = 1002,
             Level = LogLevel.Critical,
-            Message = "TaskNotes encountered an unhandled process exception."
+            Message = "Facet encountered an unhandled process exception."
         )]
         private static partial void LogUnhandledProcessException(
             ILogger logger,
@@ -341,7 +341,7 @@ namespace TaskNotes.Windows.App
         [LoggerMessage(
             EventId = 1003,
             Level = LogLevel.Critical,
-            Message = "TaskNotes detected an unobserved task exception."
+            Message = "Facet detected an unobserved task exception."
         )]
         private static partial void LogUnobservedTaskException(ILogger logger, Exception exception);
     }

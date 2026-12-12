@@ -64,8 +64,25 @@ namespace TaskNotes.Windows.App
                 _uiOperations,
                 RunUiOperationAsync,
                 ConfirmAsync,
-                ShowValidationMessage
+                ShowValidationMessage,
+                () => WinRT.Interop.WindowNative.GetWindowHandle(this)
             );
+            BoardDestination.TaskInvoked += TaskWorkspace_TaskInvoked;
+            BoardDestination.CompletionToggled += (task, completed) =>
+                _uiOperations.Run("board-complete", () =>
+                    RunUiOperationAsync(() => Store.SetCompletionAsync(task.Id, completed))
+                );
+            BoardDestination.AddSectionRequested += (_, _) =>
+            {
+                if (CurrentProjectId() is string pid)
+                    _uiOperations.Run("add-section-board", () => CreateSectionForProjectAsync(pid));
+            };
+            BoardDestination.SwitchToListRequested += (_, _) =>
+            {
+                ViewModel.IsBoardLayout = false;
+                BoardDestination.Visibility = Visibility.Collapsed;
+                TaskWorkspace.Visibility = Visibility.Visible;
+            };
             TaskWorkspace.RefreshRequested += Refresh_Click;
             TaskWorkspace.SearchChanged += SearchBox_TextChanged;
             TaskWorkspace.SearchSubmitted += SearchBox_QuerySubmitted;
@@ -74,12 +91,14 @@ namespace TaskNotes.Windows.App
             TaskWorkspace.QueryChanged += query =>
                 _uiOperations.Run("change-filter", () => ApplyQueryAsync(query));
             TaskWorkspace.InlineAddRequested += InlineAdd_Click;
-            TaskWorkspace.InspectorRequested += Inspector_Click;
             TaskWorkspace.ScheduleTaskRequested += ScheduleTask_Click;
             TaskWorkspace.SaveViewRequested += SaveView_Click;
-            TaskWorkspace.NewTaskRequested += NewTask_Click;
             TaskWorkspace.CompleteSelectedRequested += CompleteSelected_Click;
             TaskWorkspace.ScheduleSelectedRequested += ScheduleSelected_Click;
+            TaskWorkspace.MoveSelectedRequested += (_, _) =>
+                _uiOperations.Run("move-selected", () =>
+                    MoveTasksInteractiveAsync(TaskWorkspace.SelectedTaskRows())
+                );
             TaskWorkspace.PrioritizeSelectedRequested += PrioritizeSelected_Click;
             TaskWorkspace.DeleteSelectedRequested += DeleteSelected_Click;
             TaskWorkspace.UndoRequested += Undo_Click;
@@ -87,8 +106,32 @@ namespace TaskNotes.Windows.App
             TaskWorkspace.TaskInvoked += TaskWorkspace_TaskInvoked;
             TaskWorkspace.EditTaskRequested += EditTask_Click;
             TaskWorkspace.DeleteTaskRequested += DeleteTask_Click;
-            TaskWorkspace.MoveStatusRequested += MoveStatus_Click;
+            TaskWorkspace.MoveTaskRequested += (sender, _) =>
+            {
+                if (sender is FrameworkElement element && TaskFromElement(element) is TaskItem task)
+                    _uiOperations.Run("move-task", () => MoveTasksInteractiveAsync([task]));
+            };
+            TaskWorkspace.RescheduleOverdueRequested += RescheduleOverdueRequested;
+            TaskWorkspace.UpcomingDaySelected += civilDate =>
+                TaskWorkspace.OpenInlineComposer($" {civilDate}");
+            TaskWorkspace.SwitchToBoardRequested += (_, _) =>
+            {
+                ViewModel.IsBoardLayout = true;
+                TaskWorkspace.Visibility = Visibility.Collapsed;
+                BoardDestination.Visibility = Visibility.Visible;
+            };
+            TaskWorkspace.AddSectionRequested += (_, _) =>
+            {
+                if (CurrentProjectId() is string pid)
+                    _uiOperations.Run("add-section-list", () => CreateSectionForProjectAsync(pid));
+            };
             SettingsDestination.SaveRequested += SaveSettings_Click;
+            SettingsDestination.DisconnectRequested += DisconnectSettings_Click;
+            SettingsDestination.AppearanceChanged += appearance =>
+            {
+                _settings.SaveAppearance(appearance);
+                ApplyAppearance(appearance);
+            };
             SettingsDestination.EnableBackgroundSyncRequested += EnableBackgroundSync_Click;
             SettingsDestination.DisableBackgroundSyncRequested += DisableBackgroundSync_Click;
             SettingsDestination.ApplyHotkeyRequested += RegisterHotkey_Click;
@@ -101,8 +144,8 @@ namespace TaskNotes.Windows.App
             SettingsDestination.RetryParkedRequested += RetryParked_Click;
             SettingsDestination.DiscardParkedRequested += DiscardParked_Click;
 #if TASKNOTES_E2E
-            Title = "TaskNotes E2E";
-            AppTitleBar.Title = "TaskNotes E2E";
+            Title = "Facet E2E";
+            AppTitleBar.Title = "Facet E2E";
 #endif
             ExtendsContentIntoTitleBar = true;
             SetTitleBar(AppTitleBar);
@@ -254,10 +297,7 @@ namespace TaskNotes.Windows.App
                     break;
 #endif
                 default:
-                    throw new ArgumentException(
-                        $"Unsupported TaskNotes route '{route}'.",
-                        nameof(uri)
-                    );
+                    throw new ArgumentException($"Unsupported Facet route '{route}'.", nameof(uri));
             }
             Activate();
         }
@@ -283,6 +323,7 @@ namespace TaskNotes.Windows.App
             }
             _taskSounds = shell.TaskSounds;
             SettingsDestination.SetTaskSounds(_taskSounds);
+            ApplyAppearance(shell.Appearance);
             if (_taskSounds)
                 PrepareNativeFeedback();
             AppWindow.Resize(
@@ -326,9 +367,11 @@ namespace TaskNotes.Windows.App
                     SettingsDestination.Hotkey.Trim(),
                     AppWindow.Size.Width,
                     AppWindow.Size.Height,
-                    _taskSounds
+                    _taskSounds,
+                    _appearance
                 )
             );
+            CloseQuickAddWindow();
             ReleaseResources();
             ViewModel.Dispose();
             _settingsViewModel.Dispose();
@@ -358,7 +401,7 @@ namespace TaskNotes.Windows.App
             SettingsDestination.ConnectionStatus = _settingsViewModel.StatusMessage;
             TaskWorkspace.SetSavedNotice(ViewModel.SavedNotice, ViewModel.SavedMaintenance);
             SettingsDestination.SetBackgroundStatus(FacetBackgroundRegistration.Status);
-            UpdateDynamicNavigation(state);
+            UpdateSidebarBadgesAndEntities(state);
             TaskWorkspace.Editor.Refresh(state);
         }
 
@@ -370,7 +413,7 @@ namespace TaskNotes.Windows.App
             _ = sender;
             if (args.InvokedItemContainer?.Tag is not string destination)
                 return;
-            _uiOperations.Run("navigate", () => NavigateAsync(destination));
+            _uiOperations.Run("navigate", () => HandleDestinationOrActionAsync(destination));
         }
 
         private async Task NavigateAsync(string destination)
@@ -395,16 +438,18 @@ namespace TaskNotes.Windows.App
             }
             if (ViewModel.Route.Destination == PresentationDestination.Board)
             {
+                ViewModel.IsBoardLayout = false;
                 BoardDestination.Visibility = Visibility.Visible;
                 _query = ViewModel.CurrentQuery;
                 return;
             }
+            ViewModel.IsBoardLayout = false;
             TaskWorkspace.Visibility = Visibility.Visible;
             _query = ViewModel.CurrentQuery with
             {
                 Search = retainSearch ? TaskWorkspace.SearchText : string.Empty,
             };
-            TaskWorkspace.SetDestination(ViewModel.Route.Title, ViewModel.Route.Subtitle);
+            TaskWorkspace.SetDestination(ViewModel.HeaderTitle, ViewModel.Route.Subtitle);
             await ApplyQueryAsync(_query);
         }
 
@@ -456,13 +501,6 @@ namespace TaskNotes.Windows.App
             _uiOperations.Run("change-group", () =>
                 ApplyQueryAsync(_query with { Group = Enum.Parse<TaskGroupChoice>(raw) })
             );
-        }
-
-        private void NewTask_Click(object sender, RoutedEventArgs e)
-        {
-            _ = sender;
-            _ = e;
-            _uiOperations.Run("open-quick-add", () => ShowQuickAddAsync(string.Empty));
         }
 
         private void Completion_Click(object sender, RoutedEventArgs e)
@@ -641,20 +679,6 @@ namespace TaskNotes.Windows.App
             });
         }
 
-        private void Inspector_Click(object sender, RoutedEventArgs e)
-        {
-            _ = sender;
-            _ = e;
-            _uiOperations.Run("toggle-inspector", async () =>
-            {
-                if (
-                    !TaskWorkspace.InspectorVisible
-                    || await TaskWorkspace.Editor.ConfirmDiscardAsync()
-                )
-                    TaskWorkspace.InspectorVisible = !TaskWorkspace.InspectorVisible;
-            });
-        }
-
         private void ScheduleTask_Click(object sender, RoutedEventArgs e)
         {
             _ = e;
@@ -692,37 +716,6 @@ namespace TaskNotes.Windows.App
                         TaskWorkspace.TrackPendingRemoval(task.Id);
                         _ = await RunUiOperationAsync(() => Store.DeleteTaskAsync(task.Id));
                     }
-                });
-            }
-        }
-
-        private void MoveStatus_Click(object sender, RoutedEventArgs e)
-        {
-            _ = e;
-            if (sender is FrameworkElement element && TaskFromElement(element) is TaskItem task)
-            {
-                _uiOperations.Run("move-status", async () =>
-                {
-                    ComboBox choices = new()
-                    {
-                        ItemsSource = Store.State.StatusChoices,
-                        DisplayMemberPath = "Label",
-                        SelectedValuePath = "Value",
-                        SelectedValue = task.Status,
-                    };
-                    ContentDialog dialog = new()
-                    {
-                        XamlRoot = RootGrid.XamlRoot,
-                        Title = "Move task to status",
-                        Content = choices,
-                        PrimaryButtonText = "Move",
-                        CloseButtonText = "Cancel",
-                    };
-                    if (
-                        await dialog.ShowAsync() == ContentDialogResult.Primary
-                        && choices.SelectedValue is string status
-                    )
-                        _ = await RunUiOperationAsync(() => Store.SetStatusAsync(task.Id, status));
                 });
             }
         }
@@ -936,7 +929,6 @@ namespace TaskNotes.Windows.App
                     if (
                         !DispatcherQueue.TryEnqueue(() =>
                         {
-                            Activate();
                             _uiOperations.Run("global-quick-add", () =>
                                 ShowQuickAddAsync(string.Empty)
                             );
@@ -971,26 +963,6 @@ namespace TaskNotes.Windows.App
             _globalHotkey.Clear();
             SettingsDestination.Hotkey = _globalHotkey.Binding;
             SettingsDestination.HotkeyStatus = _globalHotkey.Status;
-        }
-
-        private void UpdateDynamicNavigation(TaskNotesState state)
-        {
-            PopulateNavigationGroup(
-                SavedViewsNavigationItem,
-                state.SavedViews.Select(view => (view.Name, $"saved:{view.Id}"))
-            );
-            PopulateNavigationGroup(
-                ProjectsNavigationItem,
-                state.Projects.Select(project => (project, $"project:{project}"))
-            );
-            PopulateNavigationGroup(
-                ContextsNavigationItem,
-                state.Contexts.Select(context => (context, $"context:{context}"))
-            );
-            PopulateNavigationGroup(
-                TagsNavigationItem,
-                state.Tags.Select(tag => (tag, $"tag:{tag}"))
-            );
         }
 
         private static void PopulateNavigationGroup(
@@ -1099,14 +1071,14 @@ namespace TaskNotes.Windows.App
         [LoggerMessage(
             EventId = 1100,
             Level = LogLevel.Critical,
-            Message = "Unexpected TaskNotes UI operation failure."
+            Message = "Unexpected Facet UI operation failure."
         )]
         private static partial void LogUnexpectedUiOperation(ILogger logger, Exception exception);
 
         [LoggerMessage(
             EventId = 1101,
             Level = LogLevel.Warning,
-            Message = "TaskNotes UI operation returned an expected boundary failure."
+            Message = "Facet UI operation returned an expected boundary failure."
         )]
         private static partial void LogExpectedUiOperationFailure(ILogger logger);
 

@@ -1,5 +1,5 @@
 import SwiftUI
-import TaskNotesKit
+public import TaskNotesKit
 
 enum FacetProjectSort: String, CaseIterable {
     case manual = "Manual order"
@@ -36,6 +36,26 @@ extension FacetStore {
 
     func projectGrouping(_ id: String) -> FacetProjectGrouping {
         FacetProjectGrouping(rawValue: preference(for: id, values: projectGroups)) ?? .section
+    }
+
+    public func showsCompleted(for destination: FacetDestination) -> Bool {
+        showCompletedViews.contains(resolvedDestination(destination).identity)
+    }
+
+    public func setShowsCompleted(_ enabled: Bool, for destination: FacetDestination) {
+        let key = resolvedDestination(destination).identity
+        if enabled {
+            showCompletedViews.insert(key)
+        } else {
+            showCompletedViews.remove(key)
+        }
+    }
+
+    internal func tasksForListPresentation(destination: FacetDestination) -> [Task] {
+        guard showsCompleted(for: destination) else {
+            return openListPresentationTasks
+        }
+        return listPresentationTasks.filter { !$0.is_deleted && $0.parent_id == nil }
     }
 
     func displayedProjectGroups(_ id: String, tasks: [Task]) -> [FacetTaskGroup] {

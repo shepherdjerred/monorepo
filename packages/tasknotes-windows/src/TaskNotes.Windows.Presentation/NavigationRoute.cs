@@ -50,39 +50,34 @@ namespace TaskNotes.Windows.Presentation
                 ),
                 "board" => new(
                     route,
-                    "Board",
-                    "Move tasks through status columns",
+                    "Priority Board",
+                    "Organize tasks across priority columns",
                     new TaskListQuery(TaskListKind.Board),
                     PresentationDestination.Board
                 ),
                 "inbox" => Tasks(
                     route,
                     "Inbox",
-                    "Active tasks without a project or date",
+                    "Active tasks waiting to be organized",
                     new TaskListQuery(TaskListKind.Inbox)
                 ),
-                "today" => Tasks(
-                    route,
-                    "Today",
-                    "Due, planned, overdue, and recurring today",
-                    TaskListQuery.Today
-                ),
+                "today" => Tasks(route, "Today", "Overdue and due today", TaskListQuery.Today),
                 "upcoming" => Tasks(
                     route,
                     "Upcoming",
-                    "Future tasks and recurring occurrences",
+                    "Scheduled tasks across upcoming days",
                     new TaskListQuery(TaskListKind.Upcoming)
                 ),
                 "browse" => Tasks(
                     route,
-                    "Browse",
-                    "Search and organize the complete active task corpus",
+                    "Filters & Labels",
+                    "Browse filters, labels, and all active tasks",
                     new TaskListQuery(TaskListKind.Browse)
                 ),
                 "completed" => Tasks(
                     route,
                     "Completed",
-                    "Search completed and cancelled tasks",
+                    "Recently completed tasks grouped by day",
                     new TaskListQuery(TaskListKind.Completed)
                 ),
                 _ when route.StartsWith("project:", StringComparison.Ordinal) => Scoped(
@@ -106,7 +101,7 @@ namespace TaskNotes.Windows.Presentation
                     6
                 ),
                 _ => throw new ArgumentException(
-                    $"Unsupported TaskNotes route '{route}'.",
+                    $"Unsupported Facet route '{route}'.",
                     nameof(route)
                 ),
             };
@@ -118,16 +113,11 @@ namespace TaskNotes.Windows.Presentation
             if (scope.Length == 0)
             {
                 throw new ArgumentException(
-                    $"Scoped TaskNotes route '{route}' has no value.",
+                    $"Scoped Facet route '{route}' has no value.",
                     nameof(route)
                 );
             }
-            return Tasks(
-                route,
-                scope,
-                "Filtered with the shared TaskNotes core",
-                new TaskListQuery(kind, scope)
-            );
+            return Tasks(route, scope, "Filtered in Facet", new TaskListQuery(kind, scope));
         }
 
         private static NavigationRoute Tasks(
