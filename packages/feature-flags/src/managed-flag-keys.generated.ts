@@ -406,6 +406,7 @@ export const THE_STORM_BOOLEAN_FLAG_KEYS = [
   "the-storm-stargates-enabled",
   "the-storm-grave-labels-enabled",
   "the-storm-game-announcements-enabled",
+  "the-storm-client-surfaces-enabled",
   "the-storm-seasonal-events-enabled",
   "the-storm-seasonal-presence-enabled",
   "the-storm-survival-enabled",
