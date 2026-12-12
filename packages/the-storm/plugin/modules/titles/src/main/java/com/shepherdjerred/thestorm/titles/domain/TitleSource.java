@@ -10,5 +10,7 @@ public enum TitleSource {
   ADVANCEMENT,
   QUEST,
   ARENA,
-  PERMISSION
+  PERMISSION,
+  /** Played on The Storm before its 2026 revival (the legacy roster or a staff grant). */
+  LEGACY
 }

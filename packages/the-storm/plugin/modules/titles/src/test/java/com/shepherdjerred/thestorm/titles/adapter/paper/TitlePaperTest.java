@@ -10,10 +10,16 @@ import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
+import com.shepherdjerred.thestorm.core.players.KnownPlayer;
+import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.schedule.PaperScheduler;
 import com.shepherdjerred.thestorm.quests.app.QuestCompletions;
+import com.shepherdjerred.thestorm.returning.app.LegacyPlayers;
+import com.shepherdjerred.thestorm.returning.domain.LegacyGrant;
+import com.shepherdjerred.thestorm.returning.domain.LegacyProfile;
 import com.shepherdjerred.thestorm.skills.app.BlockMove;
 import com.shepherdjerred.thestorm.skills.app.BlockPosition;
 import com.shepherdjerred.thestorm.skills.app.RankedSkillPlayer;
@@ -24,6 +30,7 @@ import com.shepherdjerred.thestorm.skills.app.SkillSignals;
 import com.shepherdjerred.thestorm.skills.domain.Experience;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.titles.adapter.db.JooqTitleStore;
+import com.shepherdjerred.thestorm.titles.domain.CustomTitleText;
 import com.shepherdjerred.thestorm.titles.domain.TitleCatalog;
 import com.shepherdjerred.thestorm.titles.domain.TitleUnlock;
 import java.nio.file.Path;
@@ -36,10 +43,14 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
@@ -88,6 +99,8 @@ final class TitlePaperTest {
   private SkillSignals skillSignals;
   private StubSkillLevels skillLevels;
   private StubQuests quests;
+  private Set<UUID> legacyPlayers;
+  private AtomicBoolean legacyTitlesFlag;
   private JooqTitleStore store;
   private TitleRuntime runtime;
   private TitleMenu menu;
@@ -111,6 +124,21 @@ final class TitlePaperTest {
     quests = new StubQuests();
     services.provide(QuestCompletions.class, quests);
     now = new AtomicReference<>(FIRST_DAY);
+    legacyPlayers = ConcurrentHashMap.newKeySet();
+    services.provide(LegacyPlayers.class, new StubLegacyPlayers(legacyPlayers));
+    legacyTitlesFlag = new AtomicBoolean(true);
+    services.provide(
+        ManagedGameplay.class,
+        new ManagedGameplay(
+            (key, actor) ->
+                ManagedGameplay.LEGACY_TITLES.equals(key)
+                    ? CompletableFuture.completedFuture(legacyTitlesFlag.get())
+                    : CompletableFuture.failedFuture(
+                        new IllegalStateException("unexpected " + key)),
+            () -> {},
+            true,
+            now::get));
+    services.provide(PlayerDirectory.class, new OnlineDirectory());
 
     var context =
         new ModuleContext(
@@ -389,7 +417,10 @@ final class TitlePaperTest {
     var ascendant = TitleCatalog.byId("ascendant").orElseThrow();
     var prefix =
         new TitleText(ZONE)
-            .prefix(ascendant, java.util.Optional.of(new TitleUnlock(LATER_DAY, true)));
+            .prefix(
+                ascendant,
+                java.util.Optional.empty(),
+                java.util.Optional.of(new TitleUnlock(LATER_DAY, true)));
 
     assertThat(PLAIN.serialize(MINI.deserialize(prefix))).isEqualTo("Ascendant");
     assertThat(hoverText(prefix))
@@ -455,6 +486,237 @@ final class TitlePaperTest {
     assertThat(PLAIN.serialize(one.subtitle())).isEqualTo("Apprentice Miner");
   }
 
+  @Test
+  void aLegacyPlayerHoldsOgFromTheirFirstJoinQuietly() {
+    var id = UUID.randomUUID();
+    legacyPlayers.add(id);
+    var player = new PlayerMock(server, "Mae", id);
+    server.addPlayer(player);
+    until(() -> runtime.unlockOf(id, TitleCatalog.OG_ID).isPresent());
+    settle();
+
+    assertThat(runtime.unlockOf(id, TitleCatalog.OG_ID)).hasValue(new TitleUnlock(FIRST_DAY, true));
+    assertThat(messages(player)).noneMatch(line -> line.contains("Unlocked title"));
+
+    commands.set(player, TitleCatalog.OG_ID);
+    until(() -> shownPrefix(player).equals("OG"));
+    assertThat(hoverText(registeredPrefix.get().prefix(id)))
+        .isEqualTo("OG\nPlayed on The Storm before 2026\nEarned before Mar 14, 2026");
+  }
+
+  @Test
+  void catalogHelpAndRegisteredOgCommandsKeepStaffResetRestricted() {
+    var paper =
+        io.papermc.paper.command.brigadier.Commands.class.cast(
+            java.lang.reflect.Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class<?>[] {io.papermc.paper.command.brigadier.Commands.class},
+                (proxy, method, arguments) -> Set.of("title")));
+    commands.register(runtime.context().commands(paper));
+    var catalog = runtime.context().services().require(CatalogCommands.class);
+    var entry = catalog.catalog().find("title").orElseThrow();
+    var usage = entry.usage().stream().map(usageLine -> usageLine.syntax()).toList();
+    assertThat(usage).contains("/title og <text>", "/title og reset");
+    assertThat(usage).doesNotContain("/title og reset <player>");
+    var root = catalog.registered(entry).orElseThrow();
+    var og = requireNonNull(root.getChild("og"));
+    assertThat(og.getChild("text")).isNotNull();
+    var resetPlayer = requireNonNull(requireNonNull(og.getChild("reset")).getChild("player"));
+    var player = join("Regular");
+    var staff = join("Operator");
+    staff.setOp(true);
+    var regularSource =
+        io.papermc.paper.command.brigadier.CommandSourceStack.class.cast(
+            java.lang.reflect.Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class<?>[] {io.papermc.paper.command.brigadier.CommandSourceStack.class},
+                (proxy, method, arguments) -> player));
+    var staffSource =
+        io.papermc.paper.command.brigadier.CommandSourceStack.class.cast(
+            java.lang.reflect.Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class<?>[] {io.papermc.paper.command.brigadier.CommandSourceStack.class},
+                (proxy, method, arguments) -> staff));
+    assertThat(resetPlayer.getRequirement().test(regularSource)).isFalse();
+    assertThat(resetPlayer.getRequirement().test(staffSource)).isTrue();
+  }
+
+  @Test
+  void aLegacyPlayerRewordsOgAndItShowsInThePrefixListAndMenu() throws Exception {
+    var player = legacyJoin("Ned");
+    var id = player.getUniqueId();
+
+    commands.customizeOg(player, "  It's Me & You!  ");
+    until(() -> shownPrefix(player).equals("It's Me & You!"));
+
+    assertThat(runtime.equippedId(id)).isEqualTo(TitleCatalog.OG_ID);
+    assertThat(store.equipped(id).get(5, TimeUnit.SECONDS)).contains(TitleCatalog.OG_ID);
+    assertThat(store.customText(id).get(5, TimeUnit.SECONDS))
+        .contains(new CustomTitleText("It's Me & You!"));
+    assertThat(messages(player)).contains("[Titles]: Your OG title now reads It's Me & You!.");
+    var prefix = registeredPrefix.get().prefix(id);
+    assertThat(hoverText(prefix))
+        .isEqualTo("It's Me & You!\nPlayed on The Storm before 2026\nEarned before Mar 14, 2026");
+    // The wording keeps OG's own style, and '&' is shown, not read as a colour code.
+    var style =
+        requireNonNull(
+            styleOfText(
+                MINI.deserialize(prefix),
+                "It's Me & You!",
+                net.kyori.adventure.text.format.Style.empty()));
+    assertThat(style.color()).isEqualTo(net.kyori.adventure.text.format.NamedTextColor.GOLD);
+    assertThat(style.decoration(net.kyori.adventure.text.format.TextDecoration.BOLD))
+        .isEqualTo(net.kyori.adventure.text.format.TextDecoration.State.TRUE);
+
+    commands.list(player);
+    var listed = new ArrayList<String>();
+    until(() -> {
+      listed.addAll(messages(player));
+      return listed.stream().anyMatch(line -> line.contains("It's Me & You! (og)"));
+    });
+
+    menu.open(player, 0);
+    until(() -> {
+      var open = player.getOpenInventory().getTopInventory();
+      return open != null && open.getHolder() instanceof TitleMenuHolder;
+    });
+    var top = player.getOpenInventory().getTopInventory();
+    var holder = (TitleMenuHolder) requireNonNull(top.getHolder());
+    int ogSlot =
+        holder.titleSlots().entrySet().stream()
+            .filter(entry -> entry.getValue().equals(TitleCatalog.OG_ID))
+            .map(Map.Entry::getKey)
+            .findFirst()
+            .orElseThrow();
+    var name = requireNonNull(requireNonNull(top.getItem(ogSlot)).getItemMeta().displayName());
+    assertThat(PLAIN.serialize(name)).isEqualTo("It's Me & You!");
+  }
+
+  @Test
+  void formattingInTheWordingIsRefusedAndNothingIsSaved() throws Exception {
+    var player = legacyJoin("Oz");
+    var id = player.getUniqueId();
+
+    for (var attempt :
+        List.of("<red>x", "<hover:show_text:'x'>y", "a\\b", "§cRed", "abcdefghijklmnopq")) {
+      commands.customizeOg(player, attempt);
+    }
+    settle();
+
+    assertThat(messages(player))
+        .containsExactly(
+            "[Titles]: Titles can use letters, numbers, spaces and ' & ! ? . - only; remove \"<\".",
+            "[Titles]: Titles can use letters, numbers, spaces and ' & ! ? . - only; remove \"<\".",
+            "[Titles]: Titles can use letters, numbers, spaces and ' & ! ? . - only; remove \"\\\".",
+            "[Titles]: Titles can use letters, numbers, spaces and ' & ! ? . - only; remove \"§\".",
+            "[Titles]: Titles are at most 16 characters; that one has 17.");
+    assertThat(store.customText(id).get(5, TimeUnit.SECONDS)).isEmpty();
+    commands.set(player, TitleCatalog.OG_ID);
+    until(() -> shownPrefix(player).equals("OG"));
+    assertThat(registeredPrefix.get().prefix(id)).doesNotContain("red").doesNotContain("'x'");
+  }
+
+  @Test
+  void aPlayerAndStaffCanResetTheWording() throws Exception {
+    var player = legacyJoin("Pia");
+    var id = player.getUniqueId();
+    commands.customizeOg(player, "First");
+    until(() -> shownPrefix(player).equals("First"));
+
+    commands.resetOg(player);
+    until(() -> shownPrefix(player).equals("OG"));
+    assertThat(store.customText(id).get(5, TimeUnit.SECONDS)).isEmpty();
+
+    commands.customizeOg(player, "Second");
+    until(() -> shownPrefix(player).equals("Second"));
+    messages(player);
+
+    var helper = join("Quin");
+    commands.resetOgFor(helper, "Pia");
+    settle();
+    assertThat(messages(helper))
+        .containsExactly("[Titles]: You do not have permission to reset other titles.");
+    assertThat(shownPrefix(player)).isEqualTo("Second");
+
+    var staff = join("Rex");
+    staff.setOp(true);
+    commands.resetOgFor(staff, "Pia");
+    until(() -> shownPrefix(player).equals("OG"));
+    settle();
+    assertThat(messages(staff)).containsExactly("[Titles]: Reset Pia's OG title to OG.");
+    assertThat(messages(player)).containsExactly("[Titles]: Staff reset your OG title to OG.");
+    assertThat(store.customText(id).get(5, TimeUnit.SECONDS)).isEmpty();
+
+    commands.resetOgFor(staff, "Pia");
+    settle();
+    assertThat(messages(staff)).containsExactly("[Titles]: Pia has no custom OG title.");
+  }
+
+  @Test
+  void aPlayerWhoIsNotLegacyCannotUseOg() throws Exception {
+    var player = join("Sid");
+
+    commands.customizeOg(player, "Faker");
+    settle();
+
+    assertThat(messages(player))
+        .containsExactly(
+            "[Titles]: The OG title is for players who played on The Storm before 2026.");
+    assertThat(runtime.unlockOf(player.getUniqueId(), TitleCatalog.OG_ID)).isEmpty();
+    assertThat(store.customText(player.getUniqueId()).get(5, TimeUnit.SECONDS)).isEmpty();
+  }
+
+  @Test
+  void withTheFlagOffOgIsNeitherUnlockedNorCustomisable() throws Exception {
+    legacyTitlesFlag.set(false);
+    var id = UUID.randomUUID();
+    legacyPlayers.add(id);
+    var player = new PlayerMock(server, "Tam", id);
+    server.addPlayer(player);
+    until(() -> runtime.unlockOf(id, "newcomer").isPresent());
+    settle();
+    messages(player);
+
+    assertThat(runtime.unlockOf(id, TitleCatalog.OG_ID)).isEmpty();
+    commands.customizeOg(player, "Still Here");
+    settle();
+    assertThat(messages(player))
+        .containsExactly("[Titles]: The OG title is not available right now.");
+    assertThat(store.customText(id).get(5, TimeUnit.SECONDS)).isEmpty();
+  }
+
+  private PlayerMock legacyJoin(String name) {
+    var id = UUID.randomUUID();
+    legacyPlayers.add(id);
+    var player = new PlayerMock(server, name, id);
+    server.addPlayer(player);
+    until(() -> runtime.unlockOf(id, TitleCatalog.OG_ID).isPresent());
+    settle();
+    messages(player);
+    return player;
+  }
+
+  /** The effective style of the text in {@code component} whose content is {@code content}. */
+  private static net.kyori.adventure.text.format.@Nullable Style styleOfText(
+      Component component, String content, net.kyori.adventure.text.format.Style inherited) {
+    var style =
+        component
+            .style()
+            .merge(
+                inherited,
+                net.kyori.adventure.text.format.Style.Merge.Strategy.IF_ABSENT_ON_TARGET);
+    if (component instanceof TextComponent text && text.content().equals(content)) {
+      return style;
+    }
+    for (var child : component.children()) {
+      var found = styleOfText(child, content, style);
+      if (found != null) {
+        return found;
+      }
+    }
+    return null;
+  }
+
   private PlayerMock join(String name) {
     var player = server.addPlayer(name);
     until(() -> runtime.unlockOf(player.getUniqueId(), "newcomer").isPresent());
@@ -493,6 +755,40 @@ final class TitlePaperTest {
     }
     for (var child : component.children()) {
       collectHovered(child, hovered, out);
+    }
+  }
+
+  private record StubLegacyPlayers(Set<UUID> legacy) implements LegacyPlayers {
+    @Override
+    public boolean isLegacy(UUID player) {
+      return legacy.contains(player);
+    }
+
+    @Override
+    public Optional<LegacyProfile> profile(UUID player) {
+      return Optional.empty();
+    }
+
+    @Override
+    public Optional<LegacyGrant> grant(UUID player) {
+      return Optional.empty();
+    }
+  }
+
+  /** Finds players among those online, as the real directory finds anyone who has joined. */
+  private final class OnlineDirectory implements PlayerDirectory {
+    @Override
+    public CompletableFuture<Optional<KnownPlayer>> byName(String name) {
+      return CompletableFuture.completedFuture(
+          Optional.ofNullable(server.getPlayerExact(name))
+              .map(found -> new KnownPlayer(found.getUniqueId(), found.getName(), now.get())));
+    }
+
+    @Override
+    public CompletableFuture<Optional<KnownPlayer>> byId(UUID uuid) {
+      return CompletableFuture.completedFuture(
+          Optional.ofNullable(server.getPlayer(uuid))
+              .map(found -> new KnownPlayer(found.getUniqueId(), found.getName(), now.get())));
     }
   }
 

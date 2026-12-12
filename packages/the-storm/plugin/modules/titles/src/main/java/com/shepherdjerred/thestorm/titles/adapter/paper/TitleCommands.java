@@ -1,15 +1,19 @@
 package com.shepherdjerred.thestorm.titles.adapter.paper;
 
 import static com.mojang.brigadier.arguments.StringArgumentType.getString;
+import static com.mojang.brigadier.arguments.StringArgumentType.greedyString;
 import static com.mojang.brigadier.arguments.StringArgumentType.word;
 
 import com.mojang.brigadier.Command;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.titles.domain.CustomTitleText;
 import com.shepherdjerred.thestorm.titles.domain.TitleCatalog;
 import com.shepherdjerred.thestorm.titles.domain.TitleProgressSnapshot;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
@@ -20,7 +24,10 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-/** {@code /title} (alias {@code /titles}) Brigadier command tree. */
+/**
+ * {@code /title} (alias {@code /titles}) Brigadier command tree, including {@code /title og <text>}
+ * and {@code /title og reset [player]} for the legacy OG title.
+ */
 final class TitleCommands {
 
   private final TitleRuntime runtime;
@@ -37,6 +44,7 @@ final class TitleCommands {
             .executes(ctx -> openMenu(ctx.getSource().getSender()))
             .then(Commands.literal("list").executes(ctx -> list(ctx.getSource().getSender())))
             .then(Commands.literal("clear").executes(ctx -> clear(ctx.getSource().getSender())))
+            .then(og())
             .then(
                 Commands.literal("set")
                     .then(
@@ -45,6 +53,66 @@ final class TitleCommands {
                             .executes(
                                 ctx -> set(ctx.getSource().getSender(), getString(ctx, "id")))))
             .build());
+  }
+
+  private LiteralArgumentBuilder<CommandSourceStack> og() {
+    return Commands.literal(TitleCatalog.OG_ID)
+        .executes(ctx -> ogUsage(ctx.getSource().getSender()))
+        .then(
+            Commands.literal("reset")
+                .executes(ctx -> resetOg(ctx.getSource().getSender()))
+                .then(
+                    Commands.argument("player", word())
+                        .requires(
+                            source -> source.getSender().hasPermission(TitlePermissions.ADMIN))
+                        .suggests((_, builder) -> suggestOnline(builder))
+                        .executes(ctx ->
+                            resetOgFor(ctx.getSource().getSender(), getString(ctx, "player")))))
+        .then(
+            Commands.argument("text", greedyString())
+                .executes(ctx -> customizeOg(ctx.getSource().getSender(), getString(ctx, "text"))));
+  }
+
+  int ogUsage(CommandSender sender) {
+    sender.sendMessage(
+        HouseStyle.info(
+            "Titles",
+            Component.text(
+                "Usage: /title og <text> to reword your OG title (up to "
+                    + CustomTitleText.MAX_LENGTH
+                    + " characters), /title og reset to change it back.")));
+    return Command.SINGLE_SUCCESS;
+  }
+
+  int customizeOg(CommandSender sender, String text) {
+    if (!(sender instanceof Player player)) {
+      sender.sendMessage(
+          HouseStyle.error("Titles", Component.text("Only players can reword the OG title.")));
+      return Command.SINGLE_SUCCESS;
+    }
+    runtime.customize(player, text);
+    return Command.SINGLE_SUCCESS;
+  }
+
+  int resetOg(CommandSender sender) {
+    if (!(sender instanceof Player player)) {
+      sender.sendMessage(
+          HouseStyle.error("Titles", Component.text("Name a player: /title og reset <player>.")));
+      return Command.SINGLE_SUCCESS;
+    }
+    runtime.resetCustom(player);
+    return Command.SINGLE_SUCCESS;
+  }
+
+  int resetOgFor(CommandSender sender, String name) {
+    if (!sender.hasPermission(TitlePermissions.ADMIN)) {
+      sender.sendMessage(
+          HouseStyle.error(
+              "Titles", Component.text("You do not have permission to reset other titles.")));
+      return Command.SINGLE_SUCCESS;
+    }
+    runtime.resetCustomFor(sender, name);
+    return Command.SINGLE_SUCCESS;
   }
 
   int openMenu(CommandSender sender) {
@@ -115,7 +183,7 @@ final class TitleCommands {
       boolean isEquipped = def.id().equals(active);
       var line =
           Component.text(" - ", NamedTextColor.DARK_GRAY)
-              .append(text.styled(def))
+              .append(runtime.styled(player.getUniqueId(), def))
               .append(Component.text(" (" + def.id() + ") ", NamedTextColor.GRAY));
       var unlock = runtime.unlockOf(player.getUniqueId(), def.id());
       if (unlock.isPresent()) {
@@ -134,6 +202,16 @@ final class TitleCommands {
       }
       player.sendMessage(line);
     }
+  }
+
+  private CompletableFuture<Suggestions> suggestOnline(SuggestionsBuilder builder) {
+    String remaining = builder.getRemainingLowerCase();
+    for (var online : runtime.context().plugin().getServer().getOnlinePlayers()) {
+      if (online.getName().toLowerCase(Locale.ROOT).startsWith(remaining)) {
+        builder.suggest(online.getName());
+      }
+    }
+    return builder.buildFuture();
   }
 
   private CompletableFuture<Suggestions> suggestTitleIds(SuggestionsBuilder builder) {

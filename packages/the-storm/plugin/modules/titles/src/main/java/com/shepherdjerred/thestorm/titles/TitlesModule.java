@@ -14,9 +14,10 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Unlockable player chat titles powered by skills, power level, tracks, playtime, advancements,
- * quests, arena milestones, and staff permissions (rechecked when LuckPerms recalculates a player).
- * Records when each title was first held, tells the player about new unlocks, and registers with
- * chat's {@code PrefixRegistry}. Reads {@code titles.yml}.
+ * quests, arena milestones, staff permissions (rechecked when LuckPerms recalculates a player), and
+ * legacy (OG) status from the returning module's {@code LegacyPlayers}, whose OG title its holders
+ * may reword. Records when each title was first held, tells the player about new unlocks, and
+ * registers with chat's {@code PrefixRegistry}. Reads {@code titles.yml}.
  */
 public final class TitlesModule implements StormModule {
 

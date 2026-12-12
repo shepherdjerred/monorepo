@@ -108,8 +108,13 @@ final class PlayerResetStoresTest {
       var titles = new com.shepherdjerred.thestorm.titles.adapter.db.JooqTitleStore(database);
       await(titles.setEquipped(player, "newcomer"));
       await(titles.recordUnlocks(player, java.util.Set.of("newcomer"), Instant.EPOCH, true));
+      await(
+          titles.setCustomText(
+              player,
+              new com.shepherdjerred.thestorm.titles.domain.CustomTitleText("Old Guard"),
+              Instant.EPOCH));
       await(titles.reset(player));
-      for (var table : List.of("titles_equipped", "titles_unlocks")) {
+      for (var table : List.of("titles_equipped", "titles_unlocks", "titles_custom")) {
         int rows = await(database.read(dsl -> dsl.fetchCount(org.jooq.impl.DSL.table(table))));
         assertThat(rows).as(table).isZero();
       }

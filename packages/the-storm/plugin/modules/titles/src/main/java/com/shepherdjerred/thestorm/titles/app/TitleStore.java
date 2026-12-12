@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.titles.app;
 
+import com.shepherdjerred.thestorm.titles.domain.CustomTitleText;
 import com.shepherdjerred.thestorm.titles.domain.TitleUnlock;
 import java.time.Instant;
 import java.util.Map;
@@ -31,6 +32,18 @@ public interface TitleStore {
   CompletableFuture<Void> recordUnlocks(
       UUID playerId, Set<String> titleIds, Instant at, boolean backfilled);
 
-  /** Deletes the player's equipped title and unlock history, returning them to first-join state. */
+  /** {@code playerId}'s own wording for the OG title, if they set one. */
+  CompletableFuture<Optional<CustomTitleText>> customText(UUID playerId);
+
+  /** Saves {@code text} as {@code playerId}'s OG title wording, replacing any earlier one. */
+  CompletableFuture<Void> setCustomText(UUID playerId, CustomTitleText text, Instant at);
+
+  /** Removes {@code playerId}'s OG title wording; false if they had none. */
+  CompletableFuture<Boolean> clearCustomText(UUID playerId);
+
+  /**
+   * Deletes the player's equipped title, unlock history and OG title wording, returning them to
+   * first-join state.
+   */
   CompletableFuture<Void> reset(UUID playerId);
 }

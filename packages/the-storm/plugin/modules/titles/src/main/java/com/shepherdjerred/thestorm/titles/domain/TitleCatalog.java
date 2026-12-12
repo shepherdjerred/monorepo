@@ -16,6 +16,9 @@ public final class TitleCatalog {
 
   public static final String DEFAULT_ID = "newcomer";
 
+  /** The legacy title a holder may reword with {@link CustomTitleText}. */
+  public static final String OG_ID = "og";
+
   private static final List<TitleDefinition> ALL = buildCatalog();
   private static final Map<String, TitleDefinition> BY_ID = indexById(ALL);
   private static final Set<String> PERMISSION_NODES = permissionNodes(ALL);
@@ -56,6 +59,7 @@ public final class TitleCatalog {
       case QUEST -> snapshot.activity().completedQuests() >= meta.threshold();
       case ARENA -> snapshot.activity().bestArenaWave() >= meta.threshold();
       case PERMISSION -> snapshot.permissions().contains(meta.requirementKey());
+      case LEGACY -> snapshot.legacy();
     };
   }
 
@@ -157,6 +161,12 @@ public final class TitleCatalog {
     addQuestAndArenaTitles(titles);
     addSkillTitles(titles);
     addPermissionTitles(titles);
+    titles.add(
+        globalTitle(
+            OG_ID,
+            "OG",
+            "<gold><bold>OG</bold></gold>",
+            new TitleMeta(TitleSource.LEGACY, "Played on The Storm before 2026", "", 0)));
     return List.copyOf(titles);
   }
 

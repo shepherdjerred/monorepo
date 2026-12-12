@@ -5,14 +5,20 @@ import com.shepherdjerred.thestorm.arena.app.ArenaEvents;
 import com.shepherdjerred.thestorm.arena.app.ArenaNotification;
 import com.shepherdjerred.thestorm.arena.app.ArenaRecords;
 import com.shepherdjerred.thestorm.chat.app.PrefixRegistry;
+import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.Humans;
+import com.shepherdjerred.thestorm.core.players.KnownPlayer;
+import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
+import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.quests.app.QuestCompletions;
+import com.shepherdjerred.thestorm.returning.app.LegacyPlayers;
 import com.shepherdjerred.thestorm.skills.app.SkillLevelUp;
 import com.shepherdjerred.thestorm.skills.app.SkillLevels;
 import com.shepherdjerred.thestorm.skills.app.SkillSignals;
 import com.shepherdjerred.thestorm.titles.app.TitleStore;
+import com.shepherdjerred.thestorm.titles.domain.CustomTitleText;
 import com.shepherdjerred.thestorm.titles.domain.TitleCatalog;
 import com.shepherdjerred.thestorm.titles.domain.TitleDefinition;
 import com.shepherdjerred.thestorm.titles.domain.TitleProgressSnapshot;
@@ -26,6 +32,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -38,6 +45,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.ToIntFunction;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Statistic;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -54,6 +62,12 @@ import org.jspecify.annotations.Nullable;
  * new and announces it. Checks for one player run one at a time, so two triggers never announce the
  * same title twice. Progress restored on join is recorded quietly as backfilled; progress earned
  * while online is announced.
+ *
+ * <p>The OG title belongs to legacy players while the {@link ManagedGameplay#LEGACY_TITLES} flag is
+ * on for them. If the flag cannot be read, the legacy source counts as still loading: an OG title
+ * already recorded stays shown and equippable, and nothing new is unlocked until the flag answers.
+ * Holders may reword it with {@code /title og <text>}; the wording is always rendered as plain
+ * text.
  */
 public final class TitleRuntime implements Listener {
 
@@ -69,6 +83,8 @@ public final class TitleRuntime implements Listener {
   private final ConcurrentHashMap<UUID, String> equippedIds = new ConcurrentHashMap<>();
   private final ConcurrentHashMap<UUID, String> shownIds = new ConcurrentHashMap<>();
   private final ConcurrentHashMap<UUID, Long> revisions = new ConcurrentHashMap<>();
+  private final ConcurrentHashMap<UUID, CustomTitleText> customTexts = new ConcurrentHashMap<>();
+  private final ConcurrentHashMap<UUID, Long> customRevisions = new ConcurrentHashMap<>();
   private final ConcurrentHashMap<UUID, Map<String, TitleUnlock>> unlocks =
       new ConcurrentHashMap<>();
   private final ConcurrentHashMap<UUID, TitleProgressSnapshot> checked = new ConcurrentHashMap<>();
@@ -157,6 +173,17 @@ public final class TitleRuntime implements Listener {
     return shownIds.getOrDefault(playerId, TitleCatalog.DEFAULT_ID);
   }
 
+  /** {@code definition}'s name as {@code playerId} shows it, with their OG wording if any. */
+  Component styled(UUID playerId, TitleDefinition definition) {
+    return text.styled(definition, custom(playerId, definition));
+  }
+
+  private Optional<CustomTitleText> custom(UUID playerId, TitleDefinition definition) {
+    return TitleCatalog.OG_ID.equals(definition.id())
+        ? Optional.ofNullable(customTexts.get(playerId))
+        : Optional.empty();
+  }
+
   /** When {@code playerId} first held {@code titleId}, once recorded. */
   public Optional<TitleUnlock> unlockOf(UUID playerId, String titleId) {
     return Optional.ofNullable(unlocks.getOrDefault(playerId, Map.of()).get(titleId));
@@ -198,27 +225,38 @@ public final class TitleRuntime implements Listener {
       refreshPrefix(playerId);
     }
     long expectedRevision = revisions.computeIfAbsent(playerId, ignored -> 0L);
+    long expectedCustom = customRevisions.computeIfAbsent(playerId, ignored -> 0L);
     var _ =
         store
             .equipped(playerId)
+            .thenCombine(store.customText(playerId), Loaded::new)
             .whenCompleteAsync(
-                (equipped, failure) -> {
+                (loaded, failure) -> {
                   if (failure != null) {
                     context.logger().warn("Failed to load title for {}", playerId, failure);
                     return;
                   }
+                  if (Long.valueOf(expectedCustom).equals(customRevisions.get(playerId))) {
+                    loaded.custom().ifPresent(custom -> customTexts.put(playerId, custom));
+                  }
                   if (Long.valueOf(expectedRevision).equals(revisions.get(playerId))) {
-                    applyEquipped(playerId, equipped.orElse(null));
+                    applyEquipped(playerId, loaded.equipped().orElse(null));
+                  } else {
+                    refreshPrefix(playerId);
                   }
                 },
                 context.scheduler().mainThread());
   }
+
+  private record Loaded(Optional<String> equipped, Optional<CustomTitleText> custom) {}
 
   public void evict(UUID playerId) {
     activePrefixes.remove(playerId);
     equippedIds.remove(playerId);
     shownIds.remove(playerId);
     revisions.remove(playerId);
+    customTexts.remove(playerId);
+    customRevisions.remove(playerId);
     unlocks.remove(playerId);
     checked.remove(playerId);
     checks.remove(playerId);
@@ -295,7 +333,6 @@ public final class TitleRuntime implements Listener {
     int playtime = playtimeHours(player);
     int advancements = advancementCounter.applyAsInt(player);
     int seenWave = arenaWaves.getOrDefault(id, 0);
-    var loading = Set.copyOf(pending);
     var permissions = new LinkedHashSet<String>();
     for (var node : TitleCatalog.permissionNodes()) {
       if (player.hasPermission(node)) {
@@ -303,16 +340,236 @@ public final class TitleRuntime implements Listener {
       }
     }
     return skillSnapshot(id)
+        .thenCombine(bestArenaWave(id), Progress::new)
         .thenCombine(
-            bestArenaWave(id),
-            (skills, bestWave) ->
-                new TitleProgressSnapshot(
-                    skills,
-                    tracks,
-                    new TitleProgressSnapshot.ActivitySnapshot(
-                        playtime, quests, Math.max(bestWave, seenWave), advancements),
-                    permissions,
-                    loading));
+            legacyStanding(id),
+            (progress, legacy) -> {
+              var loading = new HashSet<>(pending);
+              if (legacy.isEmpty()) {
+                loading.add(TitleSource.LEGACY);
+              }
+              return new TitleProgressSnapshot(
+                  progress.skills(),
+                  tracks,
+                  new TitleProgressSnapshot.ActivitySnapshot(
+                      playtime, quests, Math.max(progress.bestWave(), seenWave), advancements),
+                  permissions,
+                  legacy.orElse(false),
+                  loading);
+            });
+  }
+
+  private record Progress(TitleProgressSnapshot.SkillSnapshot skills, int bestWave) {}
+
+  /**
+   * Whether {@code playerId} holds the legacy titles: a legacy player with the flag on for them.
+   * Empty while the flag cannot be read, so the legacy source counts as still loading.
+   */
+  private CompletableFuture<Optional<Boolean>> legacyStanding(UUID playerId) {
+    var legacy = context.services().find(LegacyPlayers.class);
+    if (legacy.isEmpty() || !legacy.orElseThrow().isLegacy(playerId)) {
+      return CompletableFuture.completedFuture(Optional.of(false));
+    }
+    return legacyTitlesEnabled(playerId)
+        .handle((enabled, failure) -> {
+          if (failure != null) {
+            context
+                .logger()
+                .warn("Could not read the legacy titles flag for {}", playerId, failure);
+            return Optional.empty();
+          }
+          return Optional.of(enabled);
+        });
+  }
+
+  private CompletableFuture<Boolean> legacyTitlesEnabled(UUID playerId) {
+    var gameplay = context.services().require(ManagedGameplay.class);
+    var cached = gameplay.cachedEnabled(ManagedGameplay.LEGACY_TITLES, playerId);
+    if (cached.isPresent()) {
+      return CompletableFuture.completedFuture(cached.orElseThrow());
+    }
+    return gameplay.enabled(ManagedGameplay.LEGACY_TITLES, playerId);
+  }
+
+  /** Who may reword the OG title. */
+  private enum OgAccess {
+    ALLOWED,
+    NOT_LEGACY,
+    UNAVAILABLE
+  }
+
+  private CompletableFuture<OgAccess> ogAccess(UUID playerId) {
+    var legacy = context.services().find(LegacyPlayers.class);
+    if (legacy.isEmpty()) {
+      return CompletableFuture.completedFuture(OgAccess.UNAVAILABLE);
+    }
+    if (!legacy.orElseThrow().isLegacy(playerId)) {
+      return CompletableFuture.completedFuture(OgAccess.NOT_LEGACY);
+    }
+    return legacyTitlesEnabled(playerId)
+        .thenApply(enabled -> enabled ? OgAccess.ALLOWED : OgAccess.UNAVAILABLE);
+  }
+
+  /**
+   * {@code /title og <text>}: saves {@code input} as the player's OG wording and equips the OG
+   * title, once they are shown to hold it and the text is valid.
+   */
+  public void customize(Player player, String input) {
+    var id = player.getUniqueId();
+    var _ =
+        ogAccess(id)
+            .whenCompleteAsync(
+                (access, failure) -> {
+                  if (!player.isOnline()) {
+                    return;
+                  }
+                  if (failure != null) {
+                    context.logger().warn("Could not check the OG title for {}", id, failure);
+                    error(player, "Could not check the OG title right now; try again soon.");
+                    return;
+                  }
+                  switch (access) {
+                    case NOT_LEGACY ->
+                        error(
+                            player,
+                            "The OG title is for players who played on The Storm before 2026.");
+                    case UNAVAILABLE -> error(player, "The OG title is not available right now.");
+                    case ALLOWED -> {
+                      switch (CustomTitleText.parse(input)) {
+                        case Result.Err<CustomTitleText, String>(var problem) ->
+                            error(player, problem);
+                        case Result.Ok<CustomTitleText, String>(var custom) ->
+                            saveCustom(player, custom);
+                      }
+                    }
+                  }
+                },
+                context.scheduler().mainThread());
+  }
+
+  private void saveCustom(Player player, CustomTitleText custom) {
+    var id = player.getUniqueId();
+    var _ =
+        store
+            .setCustomText(id, custom, context.time().instant())
+            .thenCompose(ignored -> store.setEquipped(id, TitleCatalog.OG_ID))
+            .whenCompleteAsync(
+                (ignored, failure) -> {
+                  if (failure != null) {
+                    context.logger().warn("Failed to save the OG title for {}", id, failure);
+                    if (player.isOnline()) {
+                      error(player, "Could not save your title; try again.");
+                    }
+                    return;
+                  }
+                  if (!player.isOnline()) {
+                    return;
+                  }
+                  customRevisions.merge(id, 1L, Long::sum);
+                  revisions.merge(id, 1L, Long::sum);
+                  customTexts.put(id, custom);
+                  applyEquipped(id, TitleCatalog.OG_ID);
+                  var og = TitleCatalog.byId(TitleCatalog.OG_ID).orElseThrow();
+                  player.sendMessage(
+                      HouseStyle.success(
+                          "Titles",
+                          Component.text("Your OG title now reads ")
+                              .append(styled(id, og))
+                              .append(Component.text("."))));
+                  reconcile(player, false);
+                },
+                context.scheduler().mainThread());
+  }
+
+  /** {@code /title og reset}: the player's OG title reads "OG" again. */
+  public void resetCustom(Player player) {
+    var id = player.getUniqueId();
+    var _ =
+        store
+            .clearCustomText(id)
+            .whenCompleteAsync(
+                (removed, failure) -> {
+                  if (failure != null) {
+                    context.logger().warn("Failed to reset the OG title for {}", id, failure);
+                    if (player.isOnline()) {
+                      error(player, "Could not reset your title; try again.");
+                    }
+                    return;
+                  }
+                  forgetCustom(id);
+                  if (player.isOnline()) {
+                    player.sendMessage(
+                        HouseStyle.info(
+                            "Titles",
+                            Component.text(
+                                Boolean.TRUE.equals(removed)
+                                    ? "Your OG title reads OG again."
+                                    : "Your OG title already reads OG.")));
+                  }
+                },
+                context.scheduler().mainThread());
+  }
+
+  /** Staff {@code /title og reset <player>}: clears another player's OG wording. */
+  public void resetCustomFor(CommandSender staff, String name) {
+    var _ =
+        context
+            .services()
+            .require(PlayerDirectory.class)
+            .byName(name)
+            .thenCompose(found ->
+                found.isEmpty()
+                    ? CompletableFuture.completedFuture(Optional.<StaffReset>empty())
+                    : store
+                        .clearCustomText(found.orElseThrow().uuid())
+                        .thenApply(
+                            removed -> Optional.of(new StaffReset(found.orElseThrow(), removed))))
+            .whenCompleteAsync(
+                (outcome, failure) -> {
+                  if (failure != null) {
+                    context.logger().warn("Failed to reset the OG title of {}", name, failure);
+                    error(staff, "Could not reset that title; nothing was changed.");
+                    return;
+                  }
+                  if (outcome.isEmpty()) {
+                    error(staff, name + " has not joined The Storm.");
+                    return;
+                  }
+                  var reset = outcome.orElseThrow();
+                  var target = reset.player();
+                  if (!reset.removed()) {
+                    staff.sendMessage(
+                        HouseStyle.info(
+                            "Titles",
+                            Component.text(target.lastName() + " has no custom OG title.")));
+                    return;
+                  }
+                  forgetCustom(target.uuid());
+                  staff.sendMessage(
+                      HouseStyle.success(
+                          "Titles",
+                          Component.text("Reset " + target.lastName() + "'s OG title to OG.")));
+                  var online = context.plugin().getServer().getPlayer(target.uuid());
+                  if (online != null) {
+                    online.sendMessage(
+                        HouseStyle.info(
+                            "Titles", Component.text("Staff reset your OG title to OG.")));
+                  }
+                },
+                context.scheduler().mainThread());
+  }
+
+  private record StaffReset(KnownPlayer player, boolean removed) {}
+
+  private void forgetCustom(UUID playerId) {
+    customRevisions.merge(playerId, 1L, Long::sum);
+    if (customTexts.remove(playerId) != null) {
+      refreshPrefix(playerId);
+    }
+  }
+
+  private static void error(CommandSender sender, String message) {
+    sender.sendMessage(HouseStyle.error("Titles", Component.text(message)));
   }
 
   private CompletableFuture<Void> runCheck(
@@ -408,7 +665,7 @@ public final class TitleRuntime implements Listener {
         HouseStyle.success(
             "Titles",
             Component.text("Equipped title ")
-                .append(text.styled(definition))
+                .append(styled(id, definition))
                 .append(Component.text("."))));
   }
 
@@ -482,7 +739,9 @@ public final class TitleRuntime implements Listener {
       definition = TitleCatalog.defaultTitle();
     }
     shownIds.put(playerId, definition.id());
-    activePrefixes.put(playerId, text.prefix(definition, unlockOf(playerId, definition.id())));
+    activePrefixes.put(
+        playerId,
+        text.prefix(definition, custom(playerId, definition), unlockOf(playerId, definition.id())));
   }
 
   private CompletableFuture<TitleProgressSnapshot.SkillSnapshot> skillSnapshot(UUID playerId) {

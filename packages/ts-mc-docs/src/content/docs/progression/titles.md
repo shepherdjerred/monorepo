@@ -17,6 +17,7 @@ Titles unlock automatically when you reach milestones across server progression 
 - **Quests**: Complete 5 and 20 [quests](/adventures/quests-and-npcs/).
 - **Mob Arena**: Reach waves 10 and 50 in [Mob Arena](/games/mob-arena/).
 - **Staff**: Storm staff hold the **Staff** title while they are on the team. It goes back to Newcomer in chat if they step down.
+- **OG**: Players who played on The Storm before 2026 hold the **OG** title, and can reword it (see [The OG title](#the-og-title)).
 
 When you earn a title while playing, the name appears on screen with a chime, and a chat message lists it with an **[Equip]** button you can click to wear it straight away. Only you see this. Earning several titles at once shows how many you unlocked.
 
@@ -32,13 +33,23 @@ If you no longer meet a title's requirement, chat shows **Newcomer** in its plac
 
 Use `/title` to view and switch between any titles you have unlocked:
 
-| Command           | Action                                                               |
-| ----------------- | -------------------------------------------------------------------- |
-| `/title`          | Open the titles menu: every title, its requirement, and unlock date. |
-| `/title list`     | List all titles you have unlocked, with their unlock dates.          |
-| `/title set <id>` | Equip an unlocked title as your chat prefix.                         |
-| `/title clear`    | Clear your equipped title from chat.                                 |
+| Command            | Action                                                               |
+| ------------------ | -------------------------------------------------------------------- |
+| `/title`           | Open the titles menu: every title, its requirement, and unlock date. |
+| `/title list`      | List all titles you have unlocked, with their unlock dates.          |
+| `/title set <id>`  | Equip an unlocked title as your chat prefix.                         |
+| `/title clear`     | Clear your equipped title from chat.                                 |
+| `/title og <text>` | Reword your OG title and wear it (OG players only).                  |
+| `/title og reset`  | Change your OG title back to **OG**.                                 |
 
 Switching titles is free and instant—you can change or clear your active title whenever you like without losing any unlocked titles.
+
+## The OG title
+
+If you played on The Storm before 2026, you hold the **OG** title from your first login on the revived server. It shows as **OG** until you reword it with `/title og <text>`, which also equips it. Your wording keeps the OG title's gold style and shows everywhere the title does: chat, the hover card, `/title list`, and the `/title` menu.
+
+Wording can be 1 to 16 characters of letters, numbers, single spaces, and `' & ! ? . -`. Colour codes and formatting are not allowed. `/title og reset` changes it back to **OG**, and staff can reset wording that breaks the server rules.
+
+If you played before 2026 but do not hold the title, open a `/ticket` so staff can check the old world archives.
 
 See [progression commands](/commands/progression/) for related commands.

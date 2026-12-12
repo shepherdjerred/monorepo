@@ -1,10 +1,12 @@
 package com.shepherdjerred.thestorm.titles.adapter.db;
 
+import static com.shepherdjerred.thestorm.titles.adapter.db.generated.Tables.TITLES_CUSTOM;
 import static com.shepherdjerred.thestorm.titles.adapter.db.generated.Tables.TITLES_EQUIPPED;
 import static com.shepherdjerred.thestorm.titles.adapter.db.generated.Tables.TITLES_UNLOCKS;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.titles.app.TitleStore;
+import com.shepherdjerred.thestorm.titles.domain.CustomTitleText;
 import com.shepherdjerred.thestorm.titles.domain.TitleCatalog;
 import com.shepherdjerred.thestorm.titles.domain.TitleUnlock;
 import java.time.Instant;
@@ -16,7 +18,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.jspecify.annotations.Nullable;
 
-/** jOOQ-backed persistence for each player's equipped title and unlock history. */
+/** jOOQ-backed persistence for each player's equipped title, unlock history and OG wording. */
 public final class JooqTitleStore implements TitleStore {
 
   private final StormDatabase database;
@@ -99,12 +101,50 @@ public final class JooqTitleStore implements TitleStore {
   }
 
   @Override
+  public CompletableFuture<Optional<CustomTitleText>> customText(UUID playerId) {
+    var id = playerId.toString();
+    return database.read(dsl ->
+        Optional.ofNullable(
+                dsl.select(TITLES_CUSTOM.TEXT)
+                    .from(TITLES_CUSTOM)
+                    .where(TITLES_CUSTOM.PLAYER_ID.eq(id))
+                    .fetchOne(TITLES_CUSTOM.TEXT))
+            .map(CustomTitleText::new));
+  }
+
+  @Override
+  public CompletableFuture<Void> setCustomText(UUID playerId, CustomTitleText text, Instant at) {
+    var id = playerId.toString();
+    var millis = at.toEpochMilli();
+    return database
+        .write(dsl ->
+            dsl.insertInto(TITLES_CUSTOM)
+                .set(TITLES_CUSTOM.PLAYER_ID, id)
+                .set(TITLES_CUSTOM.TEXT, text.value())
+                .set(TITLES_CUSTOM.SET_AT, millis)
+                .onConflict(TITLES_CUSTOM.PLAYER_ID)
+                .doUpdate()
+                .set(TITLES_CUSTOM.TEXT, text.value())
+                .set(TITLES_CUSTOM.SET_AT, millis)
+                .execute())
+        .thenAccept(ignored -> {});
+  }
+
+  @Override
+  public CompletableFuture<Boolean> clearCustomText(UUID playerId) {
+    var id = playerId.toString();
+    return database.write(
+        dsl -> dsl.deleteFrom(TITLES_CUSTOM).where(TITLES_CUSTOM.PLAYER_ID.eq(id)).execute() > 0);
+  }
+
+  @Override
   public CompletableFuture<Void> reset(UUID playerId) {
     var id = playerId.toString();
     return database
         .write(dsl -> {
           dsl.deleteFrom(TITLES_EQUIPPED).where(TITLES_EQUIPPED.PLAYER_ID.eq(id)).execute();
           dsl.deleteFrom(TITLES_UNLOCKS).where(TITLES_UNLOCKS.PLAYER_ID.eq(id)).execute();
+          dsl.deleteFrom(TITLES_CUSTOM).where(TITLES_CUSTOM.PLAYER_ID.eq(id)).execute();
           return true;
         })
         .thenAccept(ignored -> {});
