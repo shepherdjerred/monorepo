@@ -7,9 +7,6 @@ Tracks unlock abilities you buy with crystals. `/perks` opens the tracks menu: e
 
 To use chat instead (on Bedrock, for example), `/perks text` lists your levels and next prices, and `/perks info <track>` shows a track's levels. Buy its next level with `/perks buy <track>`; repeat the command within 30 seconds to confirm.
 
-<div><storm-media data-manifest="/media/perks-overview/media.json"><figure><img alt="The perks overview shows your level and the next price for every track." src="/media/perks-overview/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>The perks overview shows your level and the next price for every track.</figcaption></figure></storm-media></div>
-<p><a href="/media/perks-overview/annotated.webp" download>Download annotated image</a></p>
-
 <div><storm-media data-manifest="/media/perks-mechanic/media.json"><figure><img alt="The Mechanic detail lists the builds unlocked at each level." src="/media/perks-mechanic/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>The Mechanic detail lists the builds unlocked at each level.</figcaption></figure></storm-media></div>
 <p><a href="/media/perks-mechanic/annotated.webp" download>Download annotated image</a></p>
 
@@ -26,6 +23,6 @@ Choose Shopkeeper to trade, Mechanic to build interactive structures, Spellcaste
 
 Compare levels in the [track reference](/progression/track-levels/) before buying.
 
-The base prices for levels I–V are 1,000, 2,500, 5,000, 10,000 and 20,000 crystals. The first track uses those prices; tracks started second through fourth cost 1.5, 2 and 3 times the base respectively. Check `/perks` for your actual next price and any purchase restrictions.
+The base prices for levels I–V are 200, 400, 1,000, 2,000 and 4,000 crystals. Later tracks cost 1.5, 2 or 3 times the base, in the order you start them. Check `/perks` for your next price and any purchase restrictions.
 
 For practical unlocks, see [mechanisms](/progression/mechanisms/), [spells](/progression/spells/), and [Stargates](/progression/stargates/). The track description shown in game is a summary; the mechanism and spell guides list their configured levels.

@@ -375,6 +375,48 @@ Storm's player spawn is the existing windmill entrance at `(68.5,69,66.5)`.
 Borders are declared in `owned/plugins/TheStorm/world.yml`. `world` and `map2`
 have circular borders of radius 7000 and 12000.
 
+## Crystal conversion
+
+Hold automatic selection for `minecraft/tsmc` before merging the cutover.
+Allow `minecraft/sandbox` to qualify the exact candidate. Verify Delivery's
+declared production configuration includes the maintenance startup probe,
+then start a deployment of that exact qualified version set with the current
+production generation. This applies the probe in the same restart as the
+candidate. Resolve pending crystal payments and active shop recoveries while
+the current server can still settle them.
+
+The candidate pauses before starting Paper if its bundled request matches the
+existing save's world identity and the conversion receipt is absent. The
+normal retained-volume restart provides the stopped mount in the new pod.
+Check the pod's image digest against Delivery and wait for the conversion
+message before running maintenance inside that pod. Keep the plan and SQLite
+preimage in the pod's separate `/backups` mount while preparing them, then copy
+both to restricted, independent operator storage and verify the copied hashes
+before applying.
+
+```bash
+cd /opt/the-storm
+python3 -m maintenance.economy_rebalance --data /data --candidate /plugins/TheStorm.jar --image "$CANDIDATE_IMAGE" --plan /backups/crystals.json
+python3 -m maintenance.economy_rebalance --data /data --candidate /plugins/TheStorm.jar --image "$CANDIDATE_IMAGE" --plan /backups/crystals.json --preserve
+```
+
+Review the old and new totals and verify the exported copies. Apply the same
+plan with `--apply` in place of `--preserve`. The command locks the stopped
+world and checks the source database, candidate jar, and exact image
+reference. The transaction adjusts wallets through the ledger, converts
+indexed listings, board rewards and unpaid seasonal cash, and commits the
+receipt. Paper starts when it observes that receipt. If the apply response
+was interrupted, check for the matching receipt before retrying. Repeat the
+exact apply command only while Paper is still stopped. Shops use the receipt
+to reconcile visible prices, and skills use it to settle gifts earned before
+conversion.
+
+Keep market rental admission closed until wallet, shop price and claim checks
+pass. The preimage supports rollback before the candidate starts. After the
+candidate writes world prices, repair forward or recover the database and
+world together through the authorized backup procedure. Restore automatic
+selection after the exact deployment passes live checks.
+
 ## Rollback
 
 An image rollback is the same retained-volume restart: the previous image

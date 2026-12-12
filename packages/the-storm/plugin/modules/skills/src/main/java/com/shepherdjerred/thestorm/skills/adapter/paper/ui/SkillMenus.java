@@ -74,7 +74,7 @@ public final class SkillMenus {
                   }
                   int unclaimed =
                       failure == null
-                          ? (int) claims.stream().filter(c -> !c.isClaimed()).count()
+                          ? (int) claims.stream().filter(giftsView.unclaimed(player)).count()
                           : 0;
                   renderOverview(player, unclaimed);
                 },
@@ -99,6 +99,10 @@ public final class SkillMenus {
 
   public void openGifts(Player player) {
     giftsView.open(player);
+  }
+
+  void recoverGiftClaims(Player player) {
+    giftsView.joined(player);
   }
 
   public void openPreferences(Player player) {

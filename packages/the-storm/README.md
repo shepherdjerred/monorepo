@@ -1716,15 +1716,17 @@ hours.
 ## Command travel
 
 `/spawn`, `/home`, `/back`, `/warp`, `/tpa`, `/tpahere`, and `/rtp` each have
-a flat crystal price and their own cooldown. The cooldown starts on arrival.
-A cancelled or failed trip records nothing. `/tpa` and `/tpahere` charge the
-requester only after accept. RTP is free for the first seven days and still
-waits out its cooldown. Leaving spawn skips the warmup. Elytra, happy ghasts,
-and ordinary routes are the intended regular transport.
+a base crystal price and their own cooldown. Paid world-spawn routes use the
+warp rate. Each paid arrival adds 10 crystals to the payer's next paid trip,
+up to 50 extra across all commands. The surcharge resets after 20 minutes
+without a paid arrival. The command cooldown starts on arrival.
 
-`/tpinfo [category]` lists each command's price, cooldown, and whether it is
-ready. A successful wilderness search sends one LiveMap link. A failed search
-can be tried again immediately, up to six passes before it gives up.
+Both TPA directions charge the requester. RTP is free for the first seven days
+and still has a cooldown. Stargates and vanilla travel are free. Leaving spawn
+skips the warmup. `/tpinfo [category]` shows the current price, cooldown,
+readiness and time until the surcharge resets. A successful wilderness search
+sends one LiveMap link. A failed search can be tried again immediately, up to
+six passes before it gives up.
 
 Right-clicking a bed saves one respawn home named `bed`. It does not count
 toward the three-home limit, and the last bed replaces it, including a bed in
@@ -1759,15 +1761,14 @@ payment, refund, and delivery-confirmation flow. The starter compass uses a
 complimentary path that skips the quote, the charge, the warmup, and the RTP
 cooldown. QoL supplies RTP's destination search and existing first-seen
 timestamp. The landing chunk remains held through delivery. A successful
-command trip records that command's cooldown and clears the charge in the same
-database transaction. Prices live in `essentials.yml`; `rtp.yml` owns search
-and landing settings. The search throttle starts only after a successful
-arrival.
+command trip records its cooldown, timestamps any paid arrival, and clears the
+charge in the same database transaction. Cancelled, refunded and free trips
+leave the paid arrival history untouched. Prices live in `essentials.yml`.
+`rtp.yml` owns search and landing settings.
 
-Migration preserves each player's longest existing Essentials cooldown and
-starts the rolling history empty once: the old aggregates cannot reconstruct
-individual completed trips. Pending charges remain recoverable. Legacy RTP
-refunds keep their original ledger keys and finish before shared travel opens.
+Migration preserves existing cooldowns and starts the paid arrival history
+empty. Pending charges remain recoverable. Legacy RTP refunds keep their
+original ledger keys and finish before shared travel opens.
 
 ## AI staff
 

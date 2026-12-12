@@ -46,7 +46,7 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 550
+      - crystals 60
       - points 1
       - reputation townsfolk 1
 
@@ -89,6 +89,6 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 550
+      - crystals 60
       - points 1
       - reputation townsfolk 1

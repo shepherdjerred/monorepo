@@ -51,6 +51,10 @@ final class EssentialsConfigTest {
 
     assertThat(config.teleports().warmup()).isEqualTo(Duration.ofSeconds(3));
     assertThat(config.teleports().pricing().rtpFreeFor()).isEqualTo(Duration.ofDays(7));
+    var ramp = config.teleports().pricing().ramp();
+    assertThat(ramp.resetAfter()).isEqualTo(Duration.ofMinutes(20));
+    assertThat(ramp.crystalsPerTrip()).isEqualTo(10);
+    assertThat(ramp.maximumSurcharge()).isEqualTo(50);
     assertThat(config.teleports().pricing().prices().of(TeleportKind.HOME).cost()).isEqualTo(25);
     assertThat(config.homeLimit()).isPositive();
     assertThat(config.afkTimeout()).isEqualTo(Duration.ofMinutes(15));

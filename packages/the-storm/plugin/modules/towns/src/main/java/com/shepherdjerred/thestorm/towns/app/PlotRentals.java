@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.function.Predicate;
 import java.util.random.RandomGenerator;
 
 /** Manual prepayment with a durable wallet intention; no recurring debits. Main thread only. */
@@ -29,7 +30,11 @@ public final class PlotRentals {
   private final Set<UUID> settlingPayments = new HashSet<>();
 
   public record Dependencies(
-      InstantSource time, RandomGenerator random, Executor mainThread, RentalGate gate) {}
+      InstantSource time,
+      RandomGenerator random,
+      Executor mainThread,
+      RentalGate gate,
+      Predicate<UUID> shopkeeperQualified) {}
 
   public PlotRentals(ParcelBook book, LeaseStore store, Wallets wallets, Dependencies runtime) {
     this.book = book;
@@ -85,6 +90,9 @@ public final class PlotRentals {
     var definition = book.byId(id);
     if (definition.isEmpty() || definition.get().kind() != ParcelKind.RENTAL_SHOP) {
       return java.util.Optional.of("That plot is not a rental.");
+    }
+    if (!renew && !runtime.shopkeeperQualified().test(player)) {
+      return java.util.Optional.of("Reach Shopkeeper II to rent a market plot.");
     }
     if (!renew && !book.prepared(id)) {
       return java.util.Optional.of("Staff have not prepared that plot's recovery baseline yet.");

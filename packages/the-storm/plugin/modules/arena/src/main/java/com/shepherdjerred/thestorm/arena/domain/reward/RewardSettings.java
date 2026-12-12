@@ -6,8 +6,7 @@ import com.shepherdjerred.thestorm.arena.domain.wave.WaveKind;
 /**
  * Crystal rewards, as in 2015: from {@code firstWave} on, every cleared boss wave pays each fighter
  * still standing, up to a cap per player per game. Both the payout and the cap scale with the arena
- * tier's reward multiplier, so harder tiers are worth more. Plus a vault-style bonus at milestone
- * waves.
+ * tier's reward multiplier, so harder tiers are worth more. Daily milestone bonuses are flat.
  *
  * @param firstWave the first wave that can pay
  * @param perBossWave crystals per cleared boss wave, before the tier's reward multiplier

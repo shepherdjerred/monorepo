@@ -95,7 +95,7 @@ events:
               weight: 15,
               reward: { type: item, material: COOKIE, amount: 6 },
             }
-          - { kind: TREAT, weight: 14, reward: { type: crystals, amount: 50 } }
+          - { kind: TREAT, weight: 14, reward: { type: crystals, amount: 10 } }
           - {
               kind: TREAT,
               weight: 8,
@@ -138,15 +138,15 @@ events:
           - finds: 3
             rewards:
               - { type: item, material: PUMPKIN_PIE, amount: 4 }
-              - { type: crystals, amount: 100 }
+              - { type: crystals, amount: 20 }
           - finds: 6
             rewards:
-              - { type: crystals, amount: 300 }
+              - { type: crystals, amount: 60 }
               - { type: spellScroll, spell: haste, amount: 2 }
               - { type: spellBook, spell: fear }
           - finds: 12
             rewards:
-              - { type: crystals, amount: 1000 }
+              - { type: crystals, amount: 200 }
               - { type: shards, amount: 3 }
               - { type: item, material: CARVED_PUMPKIN, amount: 1 }
       - type: drops
@@ -238,7 +238,7 @@ events:
               weight: 12,
               reward: { type: item, material: CAMPFIRE, amount: 2 },
             }
-          - { kind: TREAT, weight: 14, reward: { type: crystals, amount: 75 } }
+          - { kind: TREAT, weight: 14, reward: { type: crystals, amount: 15 } }
           - {
               kind: TREAT,
               weight: 8,
@@ -279,15 +279,15 @@ events:
           - finds: 5
             rewards:
               - { type: item, material: COOKIE, amount: 16 }
-              - { type: crystals, amount: 150 }
+              - { type: crystals, amount: 30 }
           - finds: 10
             rewards:
-              - { type: crystals, amount: 400 }
+              - { type: crystals, amount: 80 }
               - { type: spellScroll, spell: dawn, amount: 2 }
               - { type: spellBook, spell: frostbolt }
           - finds: 15
             rewards:
-              - { type: crystals, amount: 1000 }
+              - { type: crystals, amount: 200 }
               - { type: shards, amount: 3 }
               - { type: item, material: JUKEBOX, amount: 1 }
       - type: goal
@@ -322,13 +322,13 @@ events:
           - at: 250
             rewards:
               - { type: item, material: COOKIE, amount: 8 }
-              - { type: crystals, amount: 100 }
+              - { type: crystals, amount: 20 }
           - at: 750
             rewards:
-              - { type: crystals, amount: 250 }
+              - { type: crystals, amount: 50 }
               - { type: shards, amount: 1 }
           - at: 1500
             rewards:
-              - { type: crystals, amount: 500 }
+              - { type: crystals, amount: 100 }
               - { type: shards, amount: 2 }
               - { type: spellScroll, spell: dawn, amount: 2 }

@@ -1,11 +1,14 @@
 package com.shepherdjerred.thestorm.economy;
 
+import static com.shepherdjerred.thestorm.economy.adapter.db.generated.Tables.ECONOMY_REBALANCE_RECEIPT;
+
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.economy.adapter.db.JooqEconomyStatsRead;
 import com.shepherdjerred.thestorm.economy.adapter.db.JooqLedgerStore;
 import com.shepherdjerred.thestorm.economy.adapter.paper.EconomyPaper;
 import com.shepherdjerred.thestorm.economy.app.ConfiguredMoneyFormatter;
+import com.shepherdjerred.thestorm.economy.app.CrystalRebalance;
 import com.shepherdjerred.thestorm.economy.app.EconomyStatsRead;
 import com.shepherdjerred.thestorm.economy.app.LedgerWallets;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
@@ -13,6 +16,7 @@ import com.shepherdjerred.thestorm.economy.app.PlayerLeaderboard;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
 import com.shepherdjerred.thestorm.economy.domain.EconomyConfig;
 import com.shepherdjerred.thestorm.economy.domain.TransferRules;
+import java.time.Instant;
 
 /**
  * The economy: balances in every currency, the transfer ledger, the starting balance and the money
@@ -30,6 +34,14 @@ public final class EconomyModule implements StormModule {
   public void enable(ModuleContext context) {
     var config = context.loadConfig("economy.yml", EconomyConfig.class);
     context.database().migrate(id(), EconomyModule.class.getClassLoader());
+    var cutover =
+        context
+            .database()
+            .read(dsl ->
+                dsl.selectFrom(ECONOMY_REBALANCE_RECEIPT)
+                    .where(ECONOMY_REBALANCE_RECEIPT.ID.eq(1))
+                    .fetchOptional(row -> Instant.ofEpochMilli(row.getAppliedAt())));
+    context.services().provide(CrystalRebalance.class, cutover::copy);
     var store = new JooqLedgerStore(context.database(), context.time(), TransferRules.standard());
     context
         .services()

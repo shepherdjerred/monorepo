@@ -25,8 +25,8 @@ import java.util.regex.Pattern;
  * @param upgradeWave an upgrade wave: {wave}
  * @param waveCleared a wave was cleared: {wave}
  * @param reward to a player paid for a wave: {amount}, {wave}
- * @param vaultOpened to a player whose milestone vault opened: {wave}
- * @param vaultAlreadyOpened to a player who opened that vault today already: {wave}
+ * @param dailyBonus to a player paid the daily milestone bonus: {amount}, {wave}
+ * @param dailyBonusAlreadyEarned to a player who earned the bonus earlier today: {wave}
  * @param vaultDelivered to a player given their vault loot after leaving
  * @param died a fighter died: {player}, {wave}
  * @param victory the final wave was cleared: {arena}, {wave}
@@ -53,8 +53,8 @@ public record Messages(
     String upgradeWave,
     String waveCleared,
     String reward,
-    String vaultOpened,
-    String vaultAlreadyOpened,
+    String dailyBonus,
+    String dailyBonusAlreadyEarned,
     String vaultDelivered,
     String died,
     String victory,
@@ -127,8 +127,8 @@ public record Messages(
     templates.put(NoticeKind.UPGRADE_WAVE, upgradeWave);
     templates.put(NoticeKind.WAVE_CLEARED, waveCleared);
     templates.put(NoticeKind.REWARD, reward);
-    templates.put(NoticeKind.VAULT_OPENED, vaultOpened);
-    templates.put(NoticeKind.VAULT_ALREADY_OPENED, vaultAlreadyOpened);
+    templates.put(NoticeKind.DAILY_BONUS, dailyBonus);
+    templates.put(NoticeKind.DAILY_BONUS_ALREADY_EARNED, dailyBonusAlreadyEarned);
     templates.put(NoticeKind.VAULT_DELIVERED, vaultDelivered);
     templates.put(NoticeKind.DIED, died);
     templates.put(NoticeKind.VICTORY, victory);

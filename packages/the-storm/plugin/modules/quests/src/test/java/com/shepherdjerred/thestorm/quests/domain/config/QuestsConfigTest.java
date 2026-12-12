@@ -23,7 +23,7 @@ final class QuestsConfigTest {
     assertThat(config.board().npc()).isEqualTo("quest-board");
     assertThat(config.party().activeSeconds()).isEqualTo(60);
     assertThat(config.mainWorld()).isEqualTo("world");
-    assertThat(config.budget().limit(10)).isEqualTo(100 + 25 * 10);
+    assertThat(config.budget().limit(10)).isEqualTo(30 + 2 * 10);
   }
 
   @Test

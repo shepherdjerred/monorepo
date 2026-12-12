@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.arena.adapter.db;
 
 import static com.shepherdjerred.thestorm.arena.adapter.db.generated.Tables.ARENA_BEST_WAVES;
+import static com.shepherdjerred.thestorm.arena.adapter.db.generated.Tables.ARENA_CRYSTAL_REWARDS;
 import static com.shepherdjerred.thestorm.arena.adapter.db.generated.Tables.ARENA_PENDING_REWARDS;
 import static com.shepherdjerred.thestorm.arena.adapter.db.generated.Tables.ARENA_SNAPSHOTS;
 import static com.shepherdjerred.thestorm.arena.adapter.db.generated.Tables.ARENA_SURVIVAL_CREDITS;
@@ -28,6 +29,9 @@ public final class JooqPlayerReset {
           dsl.deleteFrom(ARENA_SNAPSHOTS).where(ARENA_SNAPSHOTS.PLAYER.eq(id)).execute();
           dsl.deleteFrom(ARENA_BEST_WAVES).where(ARENA_BEST_WAVES.PLAYER.eq(id)).execute();
           dsl.deleteFrom(ARENA_VAULT_CLAIMS).where(ARENA_VAULT_CLAIMS.PLAYER.eq(id)).execute();
+          dsl.deleteFrom(ARENA_CRYSTAL_REWARDS)
+              .where(ARENA_CRYSTAL_REWARDS.PLAYER.eq(id))
+              .execute();
           dsl.deleteFrom(ARENA_PENDING_REWARDS)
               .where(ARENA_PENDING_REWARDS.PLAYER.eq(id))
               .execute();

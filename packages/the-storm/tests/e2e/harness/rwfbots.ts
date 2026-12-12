@@ -246,7 +246,7 @@ export async function wallet(
 }
 
 /** Every new player's crystals, which Red Warfare never touches. */
-const startingCrystals = 500;
+const startingCrystals = 100;
 
 /**
  * Waits up to 20 s for `bot` to hold `credits` Red Warfare credits, then

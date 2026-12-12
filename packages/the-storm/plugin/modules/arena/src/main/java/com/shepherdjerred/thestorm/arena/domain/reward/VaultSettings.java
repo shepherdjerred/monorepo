@@ -9,11 +9,10 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The vault-style bonus: reaching the end of a milestone wave opens a vault for each fighter, once
- * per player per milestone per day. What it holds is given after the player leaves the arena.
+ * The daily crystal bonus for completing a milestone wave, once per player per milestone.
  *
  * @param zone the time zone whose midnight starts a new day, such as {@code America/New_York}
- * @param milestones the waves that open a vault
+ * @param milestones the waves that pay the daily bonus
  */
 public record VaultSettings(String zone, List<VaultMilestone> milestones) {
 
@@ -37,7 +36,7 @@ public record VaultSettings(String zone, List<VaultMilestone> milestones) {
     return milestones.stream().filter(milestone -> milestone.wave() == wave).findFirst();
   }
 
-  /** The vault day {@code instant} falls on. */
+  /** The reward day {@code instant} falls on. */
   public LocalDate day(Instant instant) {
     return instant.atZone(ZoneId.of(zone)).toLocalDate();
   }

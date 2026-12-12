@@ -101,8 +101,8 @@ final class ShopTradingTest extends ShopsFixture {
     var stone = world.getBlockAt(0, 64, 0);
     stone.setType(Material.STONE);
 
-    // Reynold's sells coal at 3 crystals each; paying 4 each would print crystals.
-    var event = write(root, signOn(stone), "Admin Shop", "16", "S 64", "coal");
+    // Reynold's sells 16 coal for 80 crystals.
+    var event = write(root, signOn(stone), "Admin Shop", "16", "S 96", "coal");
 
     assertThat(event.isCancelled()).isTrue();
     assertThat(messages(root)).singleElement().asString().contains("Reynold's Supplies");

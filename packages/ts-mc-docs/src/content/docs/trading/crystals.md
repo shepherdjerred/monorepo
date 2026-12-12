@@ -3,7 +3,7 @@ title: Crystals
 description: Check your balance and pay another player.
 ---
 
-Crystals are the survival currency. You can use them for player shops, towns, and other activities around the server.
+Crystals are the survival currency. Earn them through quests, milestone gifts, Mob Arena, and sales to NPCs and other players. Spend them at shops, on paid teleports or track levels, or to rent a market plot.
 
 - `/balance` shows your balances.
 - `/pay <player> <amount>` sends crystals to another player. Check the name and amount before sending.

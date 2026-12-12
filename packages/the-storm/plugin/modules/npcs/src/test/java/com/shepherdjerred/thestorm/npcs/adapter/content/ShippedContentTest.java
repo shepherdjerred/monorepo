@@ -143,7 +143,10 @@ final class ShippedContentTest {
     var braxton = content.npc("braxton").orElseThrow();
     assertThat(braxton.roles()).containsExactly("banker");
     var greet = content.dialogue(braxton).orElseThrow().nodes().get("greet");
-    assertThat(java.util.Objects.requireNonNull(greet).text()).contains("/shop braxtons-exchange");
+    assertThat(java.util.Objects.requireNonNull(greet).options())
+        .anyMatch(option ->
+            option.effect() instanceof OptionEffect.RunAction(var action)
+                && action.equals("shops.braxtons_exchange"));
     assertThat(braxton.trainer()).isEmpty();
   }
 

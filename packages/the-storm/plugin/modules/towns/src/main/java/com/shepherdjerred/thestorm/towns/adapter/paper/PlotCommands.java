@@ -136,7 +136,9 @@ final class PlotCommands {
   private int list(CommandSender sender) {
     var plots =
         parts.parcels().definitions().stream()
-            .map(def -> new ListedPlot(def, parts.parcels().lease(def.id())))
+            .map(def ->
+                new ListedPlot(
+                    def, parts.parcels().lease(def.id()), parts.parcels().prepared(def.id())))
             .toList();
     var owners =
         plots.stream().flatMap(plot -> plot.owners().stream()).collect(toUnmodifiableSet());
@@ -165,7 +167,7 @@ final class PlotCommands {
     return Command.SINGLE_SUCCESS;
   }
 
-  private record ListedPlot(ParcelDefinition definition, Optional<Lease> lease) {
+  private record ListedPlot(ParcelDefinition definition, Optional<Lease> lease, boolean prepared) {
     Set<UUID> owners() {
       return lease.map(value -> Set.of(value.owner())).orElseGet(definition::owners);
     }
@@ -189,7 +191,12 @@ final class PlotCommands {
                   + plot.lease()
                       .map(value ->
                           "Paid through " + value.paidThrough() + "; seven-day grace follows.")
-                      .orElseGet(() -> "Use /plot rent " + def.id() + ".")));
+                      .orElseGet(() ->
+                          plot.prepared()
+                              ? "Shopkeeper II can use /plot rent "
+                                  + def.id()
+                                  + " when rentals are open."
+                              : "Staff are preparing this plot.")));
     }
   }
 

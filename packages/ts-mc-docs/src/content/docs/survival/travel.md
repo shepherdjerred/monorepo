@@ -17,17 +17,14 @@ At your shelter, use `/sethome` to save a home and `/home` to return. Right-clic
 
 Use `/spawn` to return to the windmill, `/back` to return to your previous location, or `/tpa <player>` to ask to visit another player. `/tpahere <player>` asks them to come to you; the other player must accept. Friends can also share homes (`/home share <name> on`) and skip the question for `/tpa` (`/friend settings tpa on`); see [friends commands](/commands/friends/).
 
-These commands have crystal prices and separate cooldowns. Run `/tpinfo` or `/tpinfo home` to see your current price, cooldown, and readiness. Random teleport is free for your first seven days, but its cooldown still applies. A failed or cancelled trip does not charge you. Walking, boats, mounts, and elytra are useful ways to explore between teleports.
-
-<div><storm-media data-manifest="/media/travel-prices/media.json"><figure><img alt="Use /tpinfo to check the configured price and cooldown for each kind of travel." src="/media/travel-prices/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Use /tpinfo to check the configured price and cooldown for each kind of travel.</figcaption></figure></storm-media></div>
-<p><a href="/media/travel-prices/annotated.webp" download>Download annotated image</a></p>
+Paid trips raise the price of your next command teleport. Run `/tpinfo` or `/tpinfo home` to see your fare, cooldown and when the surcharge resets. Stargates, walking, boats, mounts and elytra are free.
 
 Teleporting is blocked during a combat tag. See [PvP and safety](/survival/pvp/) before heading out.
 
 ## If a trip does not work
 
 - Check `/bal` for your balance and `/tpinfo` for prices and cooldown readiness. Each travel category has its own cooldown.
-- Stay still during the warmup. Moving a block or taking damage cancels the trip; a cancelled trip does not charge you.
+- Stay still during the warmup. Moving a block or taking damage cancels the trip. You pay only for completed trips.
 - Wait until your combat tag ends. Land permissions can also prevent teleporting into a destination.
 - If `/home` takes you to a bed instead of your shelter, use `/homes` to see your saved homes and `/home home` for the default home.
 - For a player request, make sure the other player accepts it. See [teleport requests](/survival/advanced/teleport-requests/).

@@ -196,7 +196,7 @@ commands:
     summary: "Check teleport prices, cooldowns and rules."
     usage:
       - syntax: "/tpinfo"
-        does: "Show every teleport's price and cooldown."
+        does: "Show teleport prices, cooldowns, and when your surcharge resets."
       - syntax: "/tpinfo <spawn|home|tpa|tpahere|back|warp|rtp>"
         does: "Show details for one teleport."
 

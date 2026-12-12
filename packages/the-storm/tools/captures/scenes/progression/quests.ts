@@ -116,8 +116,8 @@ export default defineCaptureScene({
       );
     await context.action("clear-overlays");
     await handIn(context);
-    await context.feedback("750");
-    await context.playerCommand("balance", "Balance: 1,250 crystals");
+    await context.feedback("575");
+    await context.playerCommand("balance", "Balance: 1,075 crystals");
     await context.action("chat-open");
     await context.capture(presentation(shots, "quest-completion-reward"));
     await context.action("close");

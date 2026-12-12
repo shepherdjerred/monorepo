@@ -3,8 +3,8 @@ title: NPC shops
 description: Understand server-run shop catalogs and how they differ from player shops.
 ---
 
-Server-run shop catalogs are separate from player chest shops. Catalog offers can allow buying, selling, or both, and some have daily limits.
+Talk to a shopkeeper in Spawn Town and choose their shop option to see what they buy and sell. Each catalog lists prices in crystals for the quantity shown. Daily limits apply per player and reset at midnight Pacific time.
 
-`/shop` shows your player chest-shop count and limit; it does not open a catalog for players. For now, use player shops to trade.
+John at the Town Blacksmith buys ingots. Reynold buys supplies such as coal and oak logs, Bobert buys baking ingredients, and Justy buys carrots and potatoes. Braxton accepts individual emeralds. Uncraft emerald blocks before trading with him.
 
-For trading available through player signs, see [Player shops](/trading/shops/).
+Diamonds trade through player shops. The economy uses **100 crystals per diamond** as a benchmark, and each player shop sets its own prices. Use `/shop` to check your own chest-shop count and limit. [Player shops](/trading/shops/)

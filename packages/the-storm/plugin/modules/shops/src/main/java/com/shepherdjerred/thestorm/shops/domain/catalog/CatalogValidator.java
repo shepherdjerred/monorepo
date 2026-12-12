@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.shops.domain.catalog;
 
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.shops.domain.price.PlayerTradedGoods;
 import java.util.List;
 import java.util.function.Predicate;
 
@@ -28,7 +29,19 @@ public final class CatalogValidator {
             new UniqueIdsRule(),
             new UniqueItemsRule(),
             new KnownItemsRule(isItem),
+            CatalogValidator::playerTradeOnly,
             new NoArbitrageRule()));
+  }
+
+  private static List<CatalogProblem> playerTradeOnly(List<CatalogFile> files) {
+    return files.stream()
+        .map(CatalogFile::catalog)
+        .flatMap(catalog ->
+            catalog.entries().stream()
+                .filter(entry -> PlayerTradedGoods.contains(entry.itemKey()))
+                .<CatalogProblem>map(
+                    entry -> new CatalogProblem.PlayerTradeOnly(catalog.id(), entry.itemKey())))
+        .toList();
   }
 
   /** The catalogs in file order, or every problem found. */

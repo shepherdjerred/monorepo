@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.skills.adapter.paper.ui;
 
+import com.shepherdjerred.thestorm.skills.domain.MilestoneCatalog.MilestoneReward;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import java.util.Map;
 import org.bukkit.inventory.Inventory;
@@ -132,14 +133,14 @@ public sealed interface SkillMenuHolder extends InventoryHolder
   }
 
   final class Gifts implements SkillMenuHolder {
-    private final Map<Integer, String> giftSlots;
+    private final Map<Integer, MilestoneReward> giftSlots;
     private @Nullable Inventory inventory;
 
-    public Gifts(Map<Integer, String> giftSlots) {
+    public Gifts(Map<Integer, MilestoneReward> giftSlots) {
       this.giftSlots = Map.copyOf(giftSlots);
     }
 
-    public Map<Integer, String> giftSlots() {
+    public Map<Integer, MilestoneReward> giftSlots() {
       return giftSlots;
     }
 

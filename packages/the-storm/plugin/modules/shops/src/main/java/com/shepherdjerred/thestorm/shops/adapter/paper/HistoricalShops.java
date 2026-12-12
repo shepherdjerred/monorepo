@@ -205,19 +205,20 @@ final class HistoricalShops implements Listener {
     }
     var item = historicalItem(entry, material.orElseThrow(), chest);
     var shop =
-        new SignShop(
-            registry.reserveId(),
-            ShopBlocks.pos(sign),
-            Optional.of(ShopBlocks.pos(chest)),
-            staffCustody(entry)
-                ? new ShopOwner.Admin(true)
-                : new ShopOwner.Player(entry.owner(), entry.ownerName()),
-            entry.quantity(),
-            entry.details().buysFromPlayer()
-                ? ShopPrices.sellOnly(entry.price())
-                : ShopPrices.buyOnly(entry.price()),
-            Optional.of(item),
-            java.time.Instant.ofEpochMilli(time.instant().toEpochMilli()));
+        blocks.convertLegacyPrices(
+            new SignShop(
+                registry.reserveId(),
+                ShopBlocks.pos(sign),
+                Optional.of(ShopBlocks.pos(chest)),
+                staffCustody(entry)
+                    ? new ShopOwner.Admin(true)
+                    : new ShopOwner.Player(entry.owner(), entry.ownerName()),
+                entry.quantity(),
+                entry.details().buysFromPlayer()
+                    ? ShopPrices.sellOnly(entry.price())
+                    : ShopPrices.buyOnly(entry.price()),
+                Optional.of(item),
+                java.time.Instant.ofEpochMilli(time.instant().toEpochMilli())));
     var pending = new PendingImport(entry, sign, chest, shop);
     var loop = offers.check(shop);
     if (loop.isPresent()) {

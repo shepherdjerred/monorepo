@@ -10,76 +10,76 @@ greeting: >-
 entries:
   - item: dandelion
     quantity: 4
-    buy: 8
+    buy: 12
     sell: 2
-    dailyLimit: 256
+    dailyLimit: 4
   - item: poppy
     quantity: 4
-    buy: 8
+    buy: 12
     sell: 2
-    dailyLimit: 256
+    dailyLimit: 4
   - item: blue_orchid
     quantity: 4
-    buy: 12
+    buy: 20
     sell: 4
-    dailyLimit: 128
+    dailyLimit: 4
   - item: allium
     quantity: 4
-    buy: 12
+    buy: 20
     sell: 4
-    dailyLimit: 128
+    dailyLimit: 4
   - item: azure_bluet
     quantity: 4
-    buy: 8
+    buy: 12
     sell: 2
-    dailyLimit: 256
+    dailyLimit: 4
   - item: cornflower
     quantity: 4
-    buy: 8
+    buy: 12
     sell: 2
-    dailyLimit: 256
+    dailyLimit: 4
   - item: oxeye_daisy
     quantity: 4
-    buy: 8
+    buy: 12
     sell: 2
-    dailyLimit: 256
+    dailyLimit: 4
   - item: red_tulip
     quantity: 4
-    buy: 8
+    buy: 12
     sell: 2
-    dailyLimit: 256
+    dailyLimit: 4
   - item: lily_of_the_valley
     quantity: 4
-    buy: 12
+    buy: 20
     sell: 4
-    dailyLimit: 128
+    dailyLimit: 4
   - item: sunflower
     quantity: 2
-    buy: 12
+    buy: 18
     sell: null
     dailyLimit: null
   - item: lilac
     quantity: 2
-    buy: 12
+    buy: 18
     sell: null
     dailyLimit: null
   - item: lily_pad
     quantity: 4
-    buy: 12
+    buy: 20
     sell: null
     dailyLimit: null
   - item: moss_block
     quantity: 8
-    buy: 24
+    buy: 36
     sell: null
     dailyLimit: null
   - item: cherry_sapling
     quantity: 1
-    buy: 20
+    buy: 30
     sell: null
     dailyLimit: null
   - item: flower_pot
     quantity: 1
-    buy: 6
+    buy: 10
     sell: null
     dailyLimit: null

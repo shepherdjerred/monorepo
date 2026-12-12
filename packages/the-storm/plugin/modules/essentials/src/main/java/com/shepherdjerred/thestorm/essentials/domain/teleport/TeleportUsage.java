@@ -2,14 +2,16 @@ package com.shepherdjerred.thestorm.essentials.domain.teleport;
 
 import java.time.Instant;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 
-/** One cooldown per teleport kind, recorded only after a successful arrival. */
-public record TeleportUsage(Map<TeleportKind, Instant> cooldownUntil) {
-  public static final TeleportUsage EMPTY = new TeleportUsage(Map.of());
+/** Per-kind cooldowns and recent paid arrivals, most recent first. */
+public record TeleportUsage(Map<TeleportKind, Instant> cooldownUntil, List<Instant> paidArrivals) {
+  public static final TeleportUsage EMPTY = new TeleportUsage(Map.of(), List.of());
 
   public TeleportUsage {
     cooldownUntil = Map.copyOf(cooldownUntil);
+    paidArrivals = List.copyOf(paidArrivals);
   }
 
   public Instant until(TeleportKind kind) {
@@ -24,6 +26,6 @@ public record TeleportUsage(Map<TeleportKind, Instant> cooldownUntil) {
     if (existing == null || until.isAfter(existing)) {
       next.put(kind, until);
     }
-    return new TeleportUsage(next);
+    return new TeleportUsage(next, paidArrivals);
   }
 }

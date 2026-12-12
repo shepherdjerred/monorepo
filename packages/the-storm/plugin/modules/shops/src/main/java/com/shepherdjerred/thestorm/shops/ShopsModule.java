@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.shops;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
+import com.shepherdjerred.thestorm.economy.app.CrystalRebalance;
 import com.shepherdjerred.thestorm.shops.adapter.content.CatalogDirectory;
 import com.shepherdjerred.thestorm.shops.adapter.db.JooqShopStatsRead;
 import com.shepherdjerred.thestorm.shops.adapter.db.JooqShopStore;
@@ -13,7 +14,9 @@ import com.shepherdjerred.thestorm.shops.app.ShutdownDrain;
 import com.shepherdjerred.thestorm.shops.domain.config.ShopsConfig;
 import com.shepherdjerred.thestorm.shops.domain.shop.SignShop;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.jspecify.annotations.Nullable;
@@ -33,7 +36,8 @@ public final class ShopsModule implements StormModule {
   private @Nullable ShutdownDrain drain;
   private @Nullable ComponentLogger logger;
 
-  private record Loaded(List<SignShop> shops, long lastId, List<Long> pending) {}
+  private record Loaded(
+      List<SignShop> shops, long lastId, List<Long> pending, Optional<Instant> priceCutover) {}
 
   @Override
   public String id() {
@@ -97,17 +101,20 @@ public final class ShopsModule implements StormModule {
     var shops = store.loadShops();
     var lastId = store.lastShopId();
     var pending = store.pendingHistoricalShops();
+    var priceCutover = context.services().require(CrystalRebalance.class).appliedAt();
     var _ =
         CompletableFuture.allOf(
                 shops,
                 lastId,
                 pending,
+                priceCutover,
                 context
                     .services()
                     .require(com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry.class)
                     .epochs()
                     .loaded())
-            .thenApply(ignored -> new Loaded(shops.join(), lastId.join(), pending.join()))
+            .thenApply(ignored ->
+                new Loaded(shops.join(), lastId.join(), pending.join(), priceCutover.join()))
             .whenCompleteAsync(
                 (loaded, failure) -> {
                   if (!context.plugin().isEnabled()) {
@@ -123,7 +130,7 @@ public final class ShopsModule implements StormModule {
                     registry.initialize(loaded.shops(), loaded.lastId());
                     closeInterrupted(context, registry, loaded.pending());
                     registry.publishReady();
-                    installed.reconcile().run();
+                    installed.reconcile().accept(loaded.priceCutover());
                     context.logger().info("Indexed {} world shops", registry.all().size());
                   } catch (RuntimeException error) {
                     registry.suspend();

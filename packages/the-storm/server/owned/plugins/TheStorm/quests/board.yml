@@ -22,14 +22,14 @@ templates:
     accept: Good hunting.
     decline: The bounty stays up until midnight.
     finish: The Watch thanks you. Here's the bounty.
-    baseReward: 40
+    baseReward: 15
     targets:
       - {
           id: ZOMBIE,
           difficulty: 1.0,
           min: 8,
           max: 16,
-          reward: 4,
+          reward: 1,
           minutes: 0.5,
         }
       - {
@@ -37,7 +37,7 @@ templates:
           difficulty: 1.2,
           min: 6,
           max: 12,
-          reward: 5,
+          reward: 1,
           minutes: 0.6,
         }
       - {
@@ -45,7 +45,7 @@ templates:
           difficulty: 1.0,
           min: 6,
           max: 12,
-          reward: 4,
+          reward: 1,
           minutes: 0.5,
         }
       - {
@@ -53,7 +53,7 @@ templates:
           difficulty: 1.5,
           min: 4,
           max: 8,
-          reward: 7,
+          reward: 2,
           minutes: 0.8,
         }
   night-watch:
@@ -64,23 +64,23 @@ templates:
     accept: Stay out of the dark if you can help it. You can't, can you.
     decline: Maybe someone braver will take it.
     finish: The night's a little safer. Here's your pay.
-    baseReward: 40
+    baseReward: 20
     targets:
       - {
           id: ENDERMAN,
           difficulty: 2.0,
           min: 2,
           max: 5,
-          reward: 15,
+          reward: 3,
           minutes: 1.5,
         }
-      - { id: WITCH, difficulty: 2.5, min: 1, max: 3, reward: 20, minutes: 2.0 }
+      - { id: WITCH, difficulty: 2.5, min: 1, max: 3, reward: 4, minutes: 2 }
       - {
           id: DROWNED,
           difficulty: 1.5,
           min: 4,
           max: 8,
-          reward: 8,
+          reward: 2,
           minutes: 0.8,
         }
   provisions:
@@ -91,39 +91,39 @@ templates:
     accept: Nat will be glad of it.
     decline: I'll leave it on the board.
     finish: That'll keep the tavern going. Here's your pay.
-    baseReward: 40
+    baseReward: 11
     targets:
       - {
           id: WHEAT,
           difficulty: 0.2,
           min: 16,
-          max: 48,
+          max: 32,
           reward: 1,
-          minutes: 0.15,
+          minutes: 0.25,
         }
       - {
           id: CARROT,
           difficulty: 0.2,
           min: 16,
-          max: 48,
+          max: 32,
           reward: 1,
-          minutes: 0.15,
+          minutes: 0.25,
         }
       - {
           id: POTATO,
           difficulty: 0.2,
           min: 16,
-          max: 48,
+          max: 32,
           reward: 1,
-          minutes: 0.15,
+          minutes: 0.25,
         }
-      - { id: BREAD, difficulty: 0.4, min: 8, max: 24, reward: 2, minutes: 0.3 }
+      - { id: BREAD, difficulty: 0.4, min: 6, max: 12, reward: 2, minutes: 0.6 }
       - {
           id: COOKED_BEEF,
           difficulty: 0.5,
           min: 8,
           max: 16,
-          reward: 3,
+          reward: 2,
           minutes: 0.5,
         }
   timber:
@@ -134,31 +134,31 @@ templates:
     accept: The builders will thank you.
     decline: The wood won't chop itself.
     finish: Good, solid timber. Here's your pay.
-    baseReward: 40
+    baseReward: 11
     targets:
       - {
           id: OAK_LOG,
           difficulty: 0.2,
           min: 16,
-          max: 48,
+          max: 32,
           reward: 1,
-          minutes: 0.1,
+          minutes: 0.25,
         }
       - {
           id: SPRUCE_LOG,
           difficulty: 0.2,
           min: 16,
-          max: 48,
+          max: 32,
           reward: 1,
-          minutes: 0.1,
+          minutes: 0.25,
         }
       - {
           id: BIRCH_LOG,
           difficulty: 0.2,
           min: 16,
-          max: 48,
+          max: 32,
           reward: 1,
-          minutes: 0.1,
+          minutes: 0.25,
         }
   ore-run:
     period: daily
@@ -168,32 +168,39 @@ templates:
     accept: Mind the lava down there.
     decline: The forge can wait. A little.
     finish: Thomas will be pleased. Here's your pay.
-    baseReward: 40
+    baseReward: 12
     targets:
-      - { id: COAL, difficulty: 0.3, min: 16, max: 32, reward: 2, minutes: 0.2 }
+      - {
+          id: COAL,
+          difficulty: 0.3,
+          min: 16,
+          max: 32,
+          reward: 1,
+          minutes: 0.35,
+        }
       - {
           id: IRON_INGOT,
           difficulty: 1.0,
           min: 8,
-          max: 16,
-          reward: 6,
+          max: 14,
+          reward: 2,
           minutes: 0.6,
         }
       - {
           id: REDSTONE,
           difficulty: 0.5,
           min: 16,
-          max: 32,
-          reward: 2,
-          minutes: 0.3,
+          max: 28,
+          reward: 1,
+          minutes: 0.4,
         }
       - {
           id: LAPIS_LAZULI,
           difficulty: 0.6,
           min: 8,
-          max: 24,
-          reward: 3,
-          minutes: 0.4,
+          max: 20,
+          reward: 1,
+          minutes: 0.45,
         }
   guard-duty:
     period: weekly
@@ -203,23 +210,23 @@ templates:
     accept: The Watch is counting on you this week.
     decline: Someone else will have to stand the watch.
     finish: A week's guard duty, done. The Watch pays well.
-    baseReward: 150
+    baseReward: 22
     targets:
       - {
           id: ZOMBIE,
           difficulty: 1.0,
-          min: 40,
-          max: 60,
-          reward: 6,
-          minutes: 0.5,
+          min: 24,
+          max: 45,
+          reward: 1,
+          minutes: 0.8,
         }
       - {
           id: SKELETON,
           difficulty: 1.2,
-          min: 30,
-          max: 50,
-          reward: 7,
-          minutes: 0.6,
+          min: 24,
+          max: 45,
+          reward: 1,
+          minutes: 0.9,
         }
   supply-run:
     period: weekly
@@ -229,29 +236,29 @@ templates:
     accept: Take your time. Well, a week of it.
     decline: The stores will stay empty, then.
     finish: The stores are full again. Here's your pay.
-    baseReward: 150
+    baseReward: 14
     targets:
       - {
           id: IRON_INGOT,
           difficulty: 1.0,
           min: 32,
           max: 48,
-          reward: 5,
-          minutes: 0.6,
+          reward: 1,
+          minutes: 0.65,
         }
       - {
           id: GOLD_INGOT,
           difficulty: 1.5,
           min: 16,
           max: 24,
-          reward: 8,
-          minutes: 1.0,
+          reward: 2,
+          minutes: 1.3,
         }
       - {
-          id: DIAMOND,
-          difficulty: 6.0,
-          min: 3,
-          max: 6,
-          reward: 60,
-          minutes: 6.0,
+          id: COPPER_INGOT,
+          difficulty: 0.9,
+          min: 32,
+          max: 48,
+          reward: 1,
+          minutes: 0.65,
         }

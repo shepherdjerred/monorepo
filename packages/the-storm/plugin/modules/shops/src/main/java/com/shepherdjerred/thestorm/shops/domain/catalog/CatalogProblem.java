@@ -15,6 +15,9 @@ public sealed interface CatalogProblem {
   /** No item has this key in the running game. */
   record UnknownItem(String catalog, String item) implements CatalogProblem {}
 
+  /** The catalog lists an item reserved for the player market. */
+  record PlayerTradeOnly(String catalog, String item) implements CatalogProblem {}
+
   /**
    * Some catalog pays more per item than another charges, so players could buy from one and sell to
    * the other forever.
@@ -34,6 +37,8 @@ public sealed interface CatalogProblem {
       case DuplicateItem(var catalog, var item) -> catalog + " lists " + item + " more than once";
       case UnknownItem(var catalog, var item) ->
           catalog + " lists " + item + ", which is not an item";
+      case PlayerTradeOnly(var catalog, var item) ->
+          catalog + " lists " + item + ", which trades only in player shops";
       case Arbitrage(var item, var sellingTo, var buyingFrom) ->
           sellingTo
               + " pays more per "
