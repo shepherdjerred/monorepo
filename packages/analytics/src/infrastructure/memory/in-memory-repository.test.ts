@@ -5,6 +5,9 @@ import { normalizeNativeEvent } from "#domain/normalize.ts";
 import { buildSitesCatalog } from "#domain/sites-config.ts";
 import { BUILTIN_DASHBOARDS } from "#shared/dashboards.ts";
 import { seedAnalyticsFixture } from "./fixture-seed.ts";
+import { makeFixtureEvent } from "./fixture-web-events.ts";
+import { SqlParamBuilder } from "#infrastructure/prisma/prisma-sql-helpers.ts";
+import { PinterestAttributionOutputSchema } from "#shared/ingest-contract.ts";
 import {
   runPostHogImport,
   type FetchLike,
@@ -62,6 +65,176 @@ const mockPostHogFetch: FetchLike = (_input, init) => {
   return Promise.resolve(Response.json({ columns: [], results: [] }));
 };
 
+describe("Pinterest attribution", () => {
+  it("counts only Pinterest-tagged traffic across sites even without campaign mappings", async () => {
+    const now = new Date("2026-12-05T18:00:00Z");
+    const repo = createInMemoryAnalyticsRepository();
+    const event = (
+      siteKey: string,
+      distinctId: string,
+      utmSource: string,
+      utmCampaign: string | null,
+    ) =>
+      makeFixtureEvent({
+        occurredAt: new Date(now.getTime() - 60_000),
+        siteKey,
+        distinctId,
+        event: "$pageview",
+        sessionId: distinctId,
+        utmSource,
+        utmCampaign,
+      });
+    await repo.ingestEvents(
+      [
+        event("ts-mc", "storm", "Pinterest", null),
+        event("scout-prod", "scout", "pinterest", "mapped"),
+        event("scout-prod", "mixed", "Pinterest", null),
+        makeFixtureEvent({
+          occurredAt: now,
+          siteKey: "scout-prod",
+          distinctId: "mixed",
+          sessionId: "mixed",
+          event: "get_started_click",
+          utmSource: "Pinterest",
+        }),
+        event("scout-prod", "unrelated", "google", "mapped"),
+        event("ts-mc", "other", "newsletter", "other"),
+      ],
+      [],
+    );
+    await repo.upsertPinterestSync({
+      entities: [
+        {
+          entityType: "campaign",
+          entityId: "mapped-id",
+          name: "Mapped",
+          status: "ACTIVE",
+          utmCampaign: "mapped",
+        },
+        {
+          entityType: "campaign",
+          entityId: "unmapped-id",
+          name: "Unmapped",
+          status: "ACTIVE",
+        },
+      ],
+      dailyMetrics: [
+        {
+          day: "2026-12-05",
+          entityType: "campaign",
+          entityId: "mapped-id",
+          impressions: 10,
+          clicks: 1,
+          outboundClicks: 1,
+          spendMicros: 1_000_000,
+          conversions: 0,
+        },
+        {
+          day: "2026-12-06",
+          entityType: "campaign",
+          entityId: "mapped-id",
+          impressions: 100,
+          clicks: 10,
+          outboundClicks: 10,
+          spendMicros: 9_000_000,
+          conversions: 0,
+        },
+        {
+          day: "2026-12-05",
+          entityType: "campaign",
+          entityId: "orphan",
+          impressions: 100,
+          clicks: 10,
+          outboundClicks: 10,
+          spendMicros: 9_000_000,
+          conversions: 0,
+        },
+      ],
+    });
+
+    const all = await repo.getPinterestAttribution({ days: 1 }, now);
+    expect(all.summary.sessions).toBe(3);
+    expect(PinterestAttributionOutputSchema.safeParse(all).success).toBe(true);
+    const legacy = PinterestAttributionOutputSchema.parse({
+      ...all,
+      adMetricsScope: undefined,
+      trafficSiteKey: undefined,
+      installAttributionAvailable: undefined,
+      summary: { ...all.summary, trafficAvailable: undefined },
+    });
+    expect(legacy.installAttributionAvailable).toBe(false);
+    expect(legacy.adMetricsScope).toBe("unknown");
+    expect(legacy.trafficSiteKey).toBeNull();
+    expect(legacy.summary.trafficAvailable).toBe(false);
+    expect(all.installAttributionAvailable).toBe(false);
+    expect(all.summary.trafficAvailable).toBe(true);
+    expect(all.adMetricsScope).toBe("account");
+    expect(all.trafficSiteKey).toBeNull();
+    expect(all.summary.blendedCpiUsd).toBeNull();
+    expect(all.summary.impressions).toBe(10);
+    expect(all.daily[0]?.impressions).toBe(10);
+    expect(all.daily[0]?.sessions).toBe(3);
+    expect(
+      all.campaigns.find((c) => c.entityId === "mapped-id")?.sessions,
+    ).toBe(1);
+    expect(
+      all.campaigns.find((c) => c.entityId === "unmapped-id")?.trafficAvailable,
+    ).toBe(false);
+    const scout = await repo.getPinterestAttribution(
+      { days: 1, siteKey: "scout-prod" },
+      now,
+    );
+    expect(scout.summary.sessions).toBe(2);
+    expect(scout.trafficSiteKey).toBe("scout-prod");
+    expect(scout.adMetricsScope).toBe("account");
+    expect(scout.summary.impressions).toBe(10);
+    const mapped = await repo.getPinterestAttribution(
+      { days: 1, campaignId: "mapped-id" },
+      now,
+    );
+    expect(mapped.summary.sessions).toBe(1);
+    expect(mapped.adMetricsScope).toBe("campaign");
+    expect(mapped.daily[0]?.sessions).toBe(1);
+    const unmapped = await repo.getPinterestAttribution(
+      { days: 1, campaignId: "unmapped-id" },
+      now,
+    );
+    expect(unmapped.summary.trafficAvailable).toBe(false);
+    expect(unmapped.daily[0]?.trafficAvailable).toBe(false);
+
+    const dash = await repo.getDashboard(
+      { id: "paid-acquisition", days: 1, stage: "prod" },
+      now,
+    );
+    const campaignTile = dash.tiles.find(
+      (tile) => tile.id === "campaigns_table",
+    );
+    expect(
+      campaignTile?.kind === "table" &&
+        campaignTile.rows.find((row) => row["name"] === "Unmapped")?.[
+          "sessions"
+        ],
+    ).toBeNull();
+    expect(JSON.stringify(dash)).not.toContain("Guild Installs");
+    const funnel = dash.tiles.find((tile) => tile.id === "paid_funnel");
+    expect(
+      funnel?.kind === "funnel" && funnel.data.steps.map((step) => step.count),
+    ).toEqual([2, 1]);
+  });
+
+  it("builds a case-insensitive exact filter without changing exact semantics", () => {
+    const sql = new SqlParamBuilder();
+    expect(
+      sql.filterPredicate({
+        key: "utm_source",
+        operator: "exact_ci",
+        value: " Pinterest ",
+      }),
+    ).toBe('LOWER(TRIM("utm_source")) = $1');
+    expect(sql.values).toEqual(["pinterest"]);
+  });
+});
+
 describe("in-memory analytics repository & fixture seed", () => {
   it("seeds all 14 sites and serves valid opsFacet, all 6 dashboards, friction, timeline, and attribution", async () => {
     const now = new Date("2026-12-05T18:00:00.000Z");
@@ -108,7 +281,7 @@ describe("in-memory analytics repository & fixture seed", () => {
 
     const pinterest = await repo.getPinterestAttribution({ days: 30 }, now);
     expect(pinterest.campaigns).toHaveLength(1);
-    expect(pinterest.campaigns[0]?.guildInstalls).toBe(3);
+    expect(pinterest.installAttributionAvailable).toBe(false);
     expect(pinterest.summary.spendUsd).toBeGreaterThan(0);
 
     const ai = await repo.getAiReferrals(
