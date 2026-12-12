@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.essentials.adapter.files.FieldGuides;
 import com.shepherdjerred.thestorm.essentials.adapter.files.SavedRespawn;
 import com.shepherdjerred.thestorm.essentials.app.AfkTracker;
 import com.shepherdjerred.thestorm.essentials.app.GuardRegistry;
@@ -91,7 +92,8 @@ public final class EssentialsPaper {
    * spawn is unsafe. An unloaded existing spawn is checked asynchronously with logins held closed.
    */
   public static EssentialsPaper start(
-      ModuleContext context, EssentialsConfig config, App app, HomeSignals homes) {
+      ModuleContext context, Content content, App app, HomeSignals homes) {
+    var config = content.config();
     var server = context.plugin().getServer();
     var runtime =
         new PaperRuntime(
@@ -223,6 +225,7 @@ public final class EssentialsPaper {
                     config.kits().starterKit())),
             app.afk());
     var utilityCommands = new PlayerUtilityCommands(server, app.sealed());
+    var docsCommands = new DocsCommands(content.guides(), app.sealed());
     var moderationCommands =
         new ModerationCommands(runtime, app.moderation(), app.players(), context);
     context
@@ -235,6 +238,7 @@ public final class EssentialsPaper {
               tpaCommands.register(commands);
               teleportInfo.register(commands);
               playerCommands.register(commands);
+              docsCommands.register(commands);
               utilityCommands.register(commands);
               maintenance.register(commands);
               moderationCommands.register(commands);
@@ -246,6 +250,7 @@ public final class EssentialsPaper {
         List.of(
             spawnPreparation,
             maintenance,
+            new FieldGuideGuard(),
             new TeleportListener(
                 runtime, flow, new TeleportListener.Places(back, safe, destinations, beds)),
             new BedListener(
@@ -281,6 +286,9 @@ public final class EssentialsPaper {
             backfill);
     return new EssentialsPaper(listeners, tasks, flow, permissions, staff);
   }
+
+  /** Configuration and bundled field guides loaded at module enable. */
+  public record Content(EssentialsConfig config, FieldGuides guides) {}
 
   /** Stops everything started here except commands, which Paper keeps until shutdown. */
   public void stop() {

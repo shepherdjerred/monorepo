@@ -1,6 +1,7 @@
 import { getCollection } from "astro:content";
 import { z } from "astro/zod";
 import { expandCommandLists, loadCommandCatalog } from "./command-catalog.ts";
+import { expandFieldGuides, loadFieldGuides } from "./field-guides.ts";
 
 export interface StormDocRecord {
   slug: string;
@@ -63,8 +64,11 @@ function resolveSection(slug: string): string {
 export async function collectStormDocs(
   origin: string,
 ): Promise<StormDocRecord[]> {
-  const raw: unknown = await getCollection("docs");
-  const catalog = await loadCommandCatalog();
+  const [raw, catalog, topics] = await Promise.all([
+    getCollection("docs"),
+    loadCommandCatalog(),
+    loadFieldGuides(),
+  ]);
   return z
     .array(StormDocSchema)
     .parse(raw)
@@ -74,7 +78,10 @@ export async function collectStormDocs(
         slug,
         title: entry.data.title,
         description: (entry.data.description ?? "").trim(),
-        body: expandCommandLists(entry.body ?? "", catalog).trim(),
+        body: expandFieldGuides(
+          expandCommandLists(entry.body ?? "", catalog),
+          topics,
+        ).trim(),
         section: resolveSection(slug),
         htmlUrl: slug === "index" ? `${origin}/` : `${origin}/${slug}/`,
         markdownUrl: `${origin}/${slug}.md`,

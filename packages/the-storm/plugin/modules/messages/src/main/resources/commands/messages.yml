@@ -44,7 +44,6 @@ commands:
       - syntax: "/website"
         does: "Show a clickable link to ts-mc.net."
   - name: wiki
-    aliases: [docs]
     category: start
     page: help-and-tickets
     audience: player
