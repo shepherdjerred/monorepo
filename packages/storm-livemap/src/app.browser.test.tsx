@@ -56,7 +56,7 @@ describe("Storm LiveMap Concept C UI", () => {
 
     const worldTrigger =
       document.querySelector<HTMLButtonElement>(".c-world-cap");
-    expect(worldTrigger?.textContent).toContain("2015 Map (/spawn)");
+    expect(worldTrigger?.textContent).toContain("Hearthland (/spawn)");
 
     act(() => {
       worldTrigger?.click();

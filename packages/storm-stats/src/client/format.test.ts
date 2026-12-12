@@ -120,8 +120,8 @@ describe("duration and numeric formatters", () => {
     expect(formatPlatform("bedrock", "bedrock")).toBe("Bedrock");
     expect(formatPlatform("bedrock", "1.21.130")).toBe("Bedrock 1.21.130");
     expect(formatWorldLabel("frontier")).toBe("Frontier");
-    expect(formatWorldLabel("world")).toBe("Spawn (Main Map 1)");
-    expect(formatWorldLabel("map2")).toBe("Main Map 2");
+    expect(formatWorldLabel("world")).toBe("Hearthland (Spawn)");
+    expect(formatWorldLabel("map2")).toBe("Farreach");
     expect(formatWorldLabel("skylands")).toBe("Skylands");
     expect(formatWorldLabel("rwf")).toBe("Search and Destroy");
     expect(formatModeLabel("rwf")).toBe("Search and Destroy");

@@ -7,7 +7,7 @@ import type {
 export const DEFAULT_MOCK_MAPS: readonly MapSummary[] = [
   {
     id: "frontier",
-    name: "2026 Map",
+    name: "Frontier",
     sorting: 1,
     startPos: { x: 0, y: 65, z: 0 },
     perspectiveView: true,
@@ -16,7 +16,7 @@ export const DEFAULT_MOCK_MAPS: readonly MapSummary[] = [
   },
   {
     id: "world",
-    name: "2015 Map (/spawn)",
+    name: "Hearthland (/spawn)",
     sorting: 2,
     startPos: { x: 68, y: 69, z: 66 },
     perspectiveView: true,
@@ -25,7 +25,7 @@ export const DEFAULT_MOCK_MAPS: readonly MapSummary[] = [
   },
   {
     id: "map2",
-    name: "2016 Map",
+    name: "Farreach",
     sorting: 3,
     startPos: { x: 0, y: 66, z: 0 },
     perspectiveView: true,

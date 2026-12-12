@@ -28,8 +28,8 @@ export const WorldBucketSchema = z.enum(WORLD_BUCKETS);
 
 export const WORLD_LABELS: Readonly<Record<WorldBucket, string>> = {
   frontier: "Frontier",
-  world: "Spawn (Main Map 1)",
-  map2: "Main Map 2",
+  world: "Hearthland (Spawn)",
+  map2: "Farreach",
   skylands: "Skylands",
   world_nether: "The Nether",
   world_the_end: "The End",

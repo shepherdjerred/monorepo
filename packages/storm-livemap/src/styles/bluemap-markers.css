@@ -35,6 +35,12 @@
   transform: scale(1.08);
 }
 
+/* The default POI is 50px with its tip at (25, 45); graves use a 30px icon. */
+.storm-grave .bm-marker-poi-icon {
+  width: 30px;
+  height: 30px;
+}
+
 .bm-marker-poi-label {
   padding: 3px 9px;
   border-radius: 999px;

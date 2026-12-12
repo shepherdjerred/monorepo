@@ -44,7 +44,7 @@ Values for a level 50 monster. Every value changes continuously; the table sampl
 
 ## Where it applies
 
-- Applies in Spawn, Frontier, Main Map 2, Skylands, and the Nether.
+- Applies in Hearthland, Frontier, Farreach, Skylands, and the Nether.
 - Does not apply in Creative, minigames, Mob Arena, or the End.
 - Bosses, PvP, and environmental hazards keep their normal rules.
 

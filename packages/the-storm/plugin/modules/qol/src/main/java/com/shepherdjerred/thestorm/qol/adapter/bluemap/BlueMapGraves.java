@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.qol.adapter.bluemap;
 
+import com.flowpowered.math.vector.Vector2i;
 import com.flowpowered.math.vector.Vector3d;
 import com.google.common.html.HtmlEscapers;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
@@ -91,6 +92,8 @@ public final class BlueMapGraves {
             .label(label)
             .detail(HtmlEscapers.htmlEscaper().escape(label))
             .position(new Vector3d(pos.x() + 0.5, pos.y(), pos.z() + 0.5))
+            .styleClasses("storm-grave")
+            .anchor(new Vector2i(15, 27))
             .build());
   }
 }

@@ -17,7 +17,7 @@ destinations:
     world: skylands
     arrival: spawn
   - id: map2
-    label: Main Map 2
+    label: Farreach
     description: "The restored 2016 main world"
     world: map2
     arrival: spawn
