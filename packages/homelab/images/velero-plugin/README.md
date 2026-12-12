@@ -11,6 +11,14 @@ and the first transfer failure reach the native backup or restore caller.
 Diagnostic fields contain byte counts and error classes, without raw cloud
 error messages or endpoints.
 
+The Velero server supplies the Errors DSN to this plugin. Snapshot and
+encrypted object-store failures report only fixed operation names, never
+provider messages, object names, request data, or credentials. Ordinary
+reports are asynchronous and bounded; a panic gets a two-second bounded
+attempt before it is rethrown. At shutdown the plugin waits at most three
+seconds for queued reports; reports beyond the concurrency limit are dropped.
+Errors does not change backup outcomes.
+
 S3 restores freeze the object size and ETag before sending bytes. A mid-body
 unexpected EOF or connection reset can reopen that same conditional object at
 the exact forwarded offset, at most three times. Each range must match the
