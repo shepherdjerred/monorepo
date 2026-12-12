@@ -64,7 +64,15 @@ public final class ShopsModule implements StormModule {
                   .collect(java.util.stream.Collectors.joining(","));
             });
     var installed =
-        ShopsPaper.install(context, config, new ShopsPaper.State(registry, store, catalogs));
+        ShopsPaper.install(
+            context,
+            config,
+            new ShopsPaper.State(
+                registry,
+                store,
+                catalogs,
+                new com.shepherdjerred.thestorm.shops.adapter.db.JooqTradeNoticeStore(
+                    context.database())));
     context.services().provide(ServerShops.class, installed.serverShops());
     context.services().provide(ShopStatsRead.class, new JooqShopStatsRead(context.database()));
     com.shepherdjerred.thestorm.shops.adapter.paper.HistoricalShopOperations.install(

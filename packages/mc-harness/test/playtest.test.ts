@@ -176,52 +176,52 @@ describe("published Storm image profiles", () => {
     },
   );
 
-  it("enables skylands only for images whose frozen config lists it", () => {
-    const input = publishedStorm();
-    const image = `${input.publishedArtifact.uri}@${input.publishedArtifact.digest}`;
-    // The historical snapshot stands for today's production image.
-    const current = input.publishedConfig.yaml
-      .split("\n")
-      .filter((line) => line.startsWith("  "))
-      .map((line) => line.trim().replace(/: false$/u, ""));
-    expect(current).not.toContain("skylands");
+  it.each(["skylands", "settings"])(
+    "enables %s only for images whose frozen config lists it",
+    (module) => {
+      const input = publishedStorm();
+      const image = `${input.publishedArtifact.uri}@${input.publishedArtifact.digest}`;
+      // The historical snapshot stands for today's production image.
+      const current = input.publishedConfig.yaml
+        .split("\n")
+        .filter((line) => line.startsWith("  "))
+        .map((line) => line.trim().replace(/: false$/u, ""));
+      expect(current).not.toContain(module);
 
-    const before = stormImageConfig(image, frozenConfig(current));
-    expect(before.enabledModules).not.toContain("skylands");
-    expect(before.enabledModules).toContain("towns");
-    expect(
-      stormModuleConfig(
-        input.publishedConfig.yaml,
-        before.enabledModules,
-        before.moduleKeys,
-      ),
-    ).not.toContain("skylands");
+      const before = stormImageConfig(image, frozenConfig(current));
+      expect(before.enabledModules).not.toContain(module);
+      expect(before.enabledModules).toContain("towns");
+      expect(
+        stormModuleConfig(
+          input.publishedConfig.yaml,
+          before.enabledModules,
+          before.moduleKeys,
+        ),
+      ).not.toContain(module);
 
-    const after = stormImageConfig(
-      image,
-      frozenConfig([...current, "skylands"]),
-    );
-    expect(after.enabledModules).toContain("skylands");
-    const withStargates = stormImageConfig(
-      image,
-      frozenConfig([...current, "skylands", "stargates"]),
-    );
-    expect(withStargates.enabledModules).not.toContain("stargates");
-    expect(
-      stormModuleConfig(
-        frozenConfig([...current, "skylands", "stargates"]).yaml,
-        withStargates.enabledModules,
-        withStargates.moduleKeys,
-      ),
-    ).toContain("  stargates: false");
-    expect(
-      stormModuleConfig(
-        frozenConfig([...current, "skylands"]).yaml,
-        after.enabledModules,
-        after.moduleKeys,
-      ),
-    ).toContain("  skylands: true");
-  });
+      const after = stormImageConfig(image, frozenConfig([...current, module]));
+      expect(after.enabledModules).toContain(module);
+      const withStargates = stormImageConfig(
+        image,
+        frozenConfig([...current, module, "stargates"]),
+      );
+      expect(withStargates.enabledModules).not.toContain("stargates");
+      expect(
+        stormModuleConfig(
+          frozenConfig([...current, module, "stargates"]).yaml,
+          withStargates.enabledModules,
+          withStargates.moduleKeys,
+        ),
+      ).toContain("  stargates: false");
+      expect(
+        stormModuleConfig(
+          frozenConfig([...current, module]).yaml,
+          after.enabledModules,
+          after.moduleKeys,
+        ),
+      ).toContain(`  ${module}: true`);
+    },
+  );
 
   it("requires a schema snapshot for each published image digest", () => {
     expect(() =>
@@ -264,6 +264,7 @@ describe("profiles and staging", () => {
     expect(stormConfig?.kind).toBe("storm-config");
     if (stormConfig?.kind === "storm-config") {
       expect(stormConfig.modules).toContain("creative");
+      expect(stormConfig.modules).toContain("settings");
     }
     expect(storm.staged.map((entry) => entry.target)).toEqual([
       "MCBridge.jar",

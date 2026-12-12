@@ -108,6 +108,11 @@ public final class DiscordModule implements StormModule {
             new PendingLinks(LINK_CODE_LIFETIME),
             context.time(),
             context.random());
+    com.shepherdjerred.thestorm.discord.app.DiscordSettings.bind(
+        context
+            .services()
+            .require(com.shepherdjerred.thestorm.core.settings.SettingsRegistry.class),
+        links);
     var welcomeStore = new JooqHostWelcomeStore(context.database());
     var _ =
         links

@@ -20,6 +20,7 @@ import com.shepherdjerred.thestorm.shops.app.ShopStore;
 import com.shepherdjerred.thestorm.shops.app.ShopTexts;
 import com.shepherdjerred.thestorm.shops.app.ShutdownDrain;
 import com.shepherdjerred.thestorm.shops.app.TradeEngine;
+import com.shepherdjerred.thestorm.shops.app.TradeNotices;
 import com.shepherdjerred.thestorm.shops.domain.catalog.Catalog;
 import com.shepherdjerred.thestorm.shops.domain.config.ShopsConfig;
 import com.shepherdjerred.thestorm.shops.domain.shop.CreationRules;
@@ -163,7 +164,24 @@ public final class ShopsPaper {
             context.time(),
             context.logger());
     var settings = config.chestShops();
-    var notices = new OwnerNoticesListener(server, state.store(), replies, settings.summaryLines());
+    var tradeNotices = new TradeNotices(state.noticeStore());
+    var _ =
+        tradeNotices
+            .load()
+            .whenComplete((loaded, failure) -> {
+              if (failure != null) {
+                logger.error("Shop trade message settings could not be loaded", failure);
+              }
+            });
+    TradeNoticeSettings.bind(
+        services.require(com.shepherdjerred.thestorm.core.settings.SettingsRegistry.class),
+        tradeNotices);
+    var notices =
+        new OwnerNoticesListener(
+            server,
+            state.store(),
+            replies,
+            new OwnerNoticesListener.Notices(tradeNotices, settings.summaryLines()));
     var blocks =
         new ShopBlocks(
             plugin,
@@ -292,6 +310,7 @@ public final class ShopsPaper {
         player -> {
           state.registry().reset(player);
           usage.reset(player);
+          tradeNotices.forget(player);
         });
   }
 
@@ -302,5 +321,9 @@ public final class ShopsPaper {
    * @param store storage
    * @param catalogs the validated NPC catalogs
    */
-  public record State(ShopRegistry registry, ShopStore store, List<Catalog> catalogs) {}
+  public record State(
+      ShopRegistry registry,
+      ShopStore store,
+      List<Catalog> catalogs,
+      com.shepherdjerred.thestorm.shops.app.TradeNoticeStore noticeStore) {}
 }

@@ -33,6 +33,11 @@ public final class SkillsPaper {
     var runtime = installListeners(context, levels, config, levelUps);
     var menus = context.services().require(SkillMenus.class);
     var commands = new SkillsCommands(runtime, menus);
+    SkillSettings.bind(
+        context
+            .services()
+            .require(com.shepherdjerred.thestorm.core.settings.SettingsRegistry.class),
+        runtime);
     context
         .lifecycle()
         .registerEventHandler(

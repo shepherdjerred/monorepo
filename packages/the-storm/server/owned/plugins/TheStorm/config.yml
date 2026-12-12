@@ -40,4 +40,6 @@ modules:
   rwfbots: true
   advancements: true
   titles: true
+  # /settings over every module's player preferences; holds no state of its own.
+  settings: true
   stats: true

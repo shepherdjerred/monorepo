@@ -288,7 +288,9 @@ public final class SkillMenus {
     fx.onMenuClick(player);
     var _ =
         runtime
-            .updatePreferences(player.getUniqueId(), updated)
+            .updatePreferences(
+                player.getUniqueId(),
+                prefs -> java.util.Objects.requireNonNull(nextPreferences(prefs, rawSlot)))
             .whenCompleteAsync(
                 (_, failure) -> {
                   if (!player.isOnline()) {

@@ -1,0 +1,5 @@
+settings:
+  teleport_requests_loading: "Teleport request settings are still loading."
+  teleport_requests_failed: "Your teleport request setting is not saved yet."
+  teleport_requests_on: "Players can send you teleport requests again."
+  teleport_requests_off: "Teleport requests to you are now off. /tptoggle turns them on."

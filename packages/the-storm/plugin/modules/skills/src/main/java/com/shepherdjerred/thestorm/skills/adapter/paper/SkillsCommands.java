@@ -384,14 +384,13 @@ final class SkillsCommands {
       return Command.SINGLE_SUCCESS;
     }
     var id = player.getUniqueId();
-    var current = runtime.preferences(id);
-    if (current.skillsEnabled() == enabled) {
+    if (runtime.skillsAlreadySet(id, enabled)) {
       player.sendMessage(SkillSay.info("Skills are already " + (enabled ? "on." : "off.")));
       return Command.SINGLE_SUCCESS;
     }
     var _ =
         runtime
-            .updatePreferences(id, current.withSkillsEnabled(enabled))
+            .updatePreferences(id, current -> current.withSkillsEnabled(enabled))
             .whenCompleteAsync(
                 (_, failure) -> {
                   if (!player.isOnline()) {

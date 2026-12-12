@@ -170,6 +170,11 @@ public final class ChatService {
     recent.put(sender, RecentMessage.of(text, time.instant()));
   }
 
+  /** The channel a new player talks in. */
+  public ChannelKey defaultFocus() {
+    return config.defaultChannelKey();
+  }
+
   /** {@code player}'s preferences. */
   public ChatProfile profile(UUID player) {
     var profile = profiles.get(player);

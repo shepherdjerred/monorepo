@@ -45,6 +45,7 @@ final class ModulesTest {
           "rwfbots",
           "safety",
           "seasonal",
+          "settings",
           "shards",
           "shops",
           "skills",
@@ -84,7 +85,7 @@ final class ModulesTest {
     var config = ConfigFiles.load(SHIPPED_CONFIG, PluginConfig.class);
     var registered = ModuleRegistry.ids(Modules.all());
 
-    assertThat(registered).hasSize(34);
+    assertThat(registered).hasSize(35);
     assertThat(config.modules().keySet()).containsExactlyInAnyOrderElementsOf(registered);
     assertThat(
             config.modules().entrySet().stream()

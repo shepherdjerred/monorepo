@@ -26,6 +26,7 @@ describe("The Storm plugin", () => {
       "reset",
       "rwf",
       "safety",
+      "settings",
       "tickets",
       "towns",
       "tracks",

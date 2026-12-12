@@ -685,7 +685,7 @@ Every module implements `StormModule` and is listed in `dist`'s `Modules`
 (a test fails if one is missing). `plugins/TheStorm/config.yml` must name every
 module under `modules:` with `true` or `false`; a missing or unknown key stops
 the plugin. The repository owns that file; the plugin never writes it.
-The shipped `config.yml` registers 34 modules and enables all of them. Every
+The shipped `config.yml` registers 35 modules and enables all of them. Every
 module must also declare its player-reset cleanup or explicitly declare itself
 stateless; startup fails if a module is omitted. This includes `creative` (the recovered plot world, which must already be loaded
 with generator `TheStorm:creative`, and whose CoreProtect block and WorldEdit
@@ -742,6 +742,36 @@ copied into another module's stored roles, and never grants management powers.
 first, then other visible online players, then (for commands that accept
 offline players) offline friends, filtering everyone through
 `PlayerVisibility.visibleTo`.
+
+## Player settings
+
+[`contracts/player-settings.json`](contracts/player-settings.json) defines the
+preferences exposed in `/settings`. Each entry names its key (`chat.messages`),
+owning module, category, type (`bool`, `enum` with labelled choices, or `int`
+with `min` and `max`), default, label, description, and any required permission.
+The contract also declares which preferences can be edited from a future account
+website. Core bundles the file and validates it at startup. Unknown or missing
+fields, a default outside its type, or a key outside its module's namespace
+stop the plugin from starting.
+
+Modules keep their own storage and commands. While enabling, each one binds
+its keys to `core.settings.SettingsRegistry` with a `SettingBinding` that
+reads and writes through the same service its commands use, so `/msgtoggle`,
+`/tptoggle`, `/shop toggle`, `/pvp`, `/sort` and `/settings` always agree.
+After every module has enabled, the plugin completes the registry, which stops
+startup if an enabled module left a key unbound or a key is bound for a module
+that is off. A module whose config also names a default (`chat.yml`'s
+`defaultChannel`, `qol.yml`'s sort defaults) checks it against the catalog with
+`requireDefault`. Bindings explain when a preference is unavailable. For example,
+Discord messages require a linked account and announcement switches require the
+player to be online. Shortcuts open dedicated screens such as `/title`.
+
+The `settings` module adds `/settings` (a chest menu of categories), `/settings
+<key> [value]` and `/settings reset <key>`, with tab completion limited to the
+settings the player has permission for. Menus use the shared
+`core.ui.menu.Menus` for inventory handling, pagination and back navigation.
+`core.ui.dialog.Dialogs` asks for numbers, text and confirmations with at most
+two buttons, so Geyser can show them as Bedrock forms.
 
 ## Skylands
 

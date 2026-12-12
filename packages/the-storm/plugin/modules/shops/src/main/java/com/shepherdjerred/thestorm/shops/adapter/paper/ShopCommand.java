@@ -174,8 +174,7 @@ final class ShopCommand {
       sender.sendMessage(Replies.error("Only players receive shop trade messages."));
       return 0;
     }
-    var muted = notices.toggleQuiet(player.getUniqueId());
-    player.sendMessage(Replies.info("Shop trade messages are " + (muted ? "off" : "on") + "."));
+    notices.toggle(player.getUniqueId());
     return Command.SINGLE_SUCCESS;
   }
 

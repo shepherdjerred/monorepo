@@ -59,6 +59,17 @@ public record ModuleContext(
           com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry.class,
           new com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry());
     }
+    if (services.find(com.shepherdjerred.thestorm.core.settings.SettingsRegistry.class).isEmpty()) {
+      services.provide(
+          com.shepherdjerred.thestorm.core.settings.SettingsRegistry.class,
+          com.shepherdjerred.thestorm.core.settings.SettingsRegistry.bundled(
+              scheduler.mainThread()));
+    }
+    if (services.find(com.shepherdjerred.thestorm.core.ui.menu.Menus.class).isEmpty()) {
+      services.provide(
+          com.shepherdjerred.thestorm.core.ui.menu.Menus.class,
+          new com.shepherdjerred.thestorm.core.ui.menu.Menus(plugin, scheduler));
+    }
   }
 
   /** Loads {@code plugins/TheStorm/<fileName>}, which the repository owns. */

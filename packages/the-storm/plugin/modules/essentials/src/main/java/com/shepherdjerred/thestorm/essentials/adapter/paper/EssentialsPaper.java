@@ -78,8 +78,13 @@ public final class EssentialsPaper {
    * @param homes players' homes
    * @param back {@code /back} history
    * @param kitClaims kit claims
+   * @param tpaToggles who turned teleport requests off
    */
-  public record Stores(HomeStore homes, BackStore back, KitClaimStore kitClaims) {}
+  public record Stores(
+      HomeStore homes,
+      BackStore back,
+      KitClaimStore kitClaims,
+      com.shepherdjerred.thestorm.essentials.app.store.TpaToggleStore tpaToggles) {}
 
   /**
    * Registers everything. Throws if the configured kits name unknown items or enchantments, or the
@@ -149,6 +154,27 @@ public final class EssentialsPaper {
             context.time(),
             teleports.tpaRules(),
             com.shepherdjerred.thestorm.core.players.IgnoreLookup.from(context.services()));
+    var tpaToggles =
+        new com.shepherdjerred.thestorm.essentials.app.TpaToggles(
+            tpa, app.stores().tpaToggles(), context.scheduler().mainThread());
+    var _ =
+        tpaToggles
+            .load()
+            .whenComplete((loaded, failure) -> {
+              if (failure != null) {
+                context
+                    .logger()
+                    .error("essentials could not load teleport request settings", failure);
+              }
+            });
+    context
+        .services()
+        .provide(com.shepherdjerred.thestorm.essentials.app.TpaToggles.class, tpaToggles);
+    TeleportRequestSettings.bind(
+        context
+            .services()
+            .require(com.shepherdjerred.thestorm.core.settings.SettingsRegistry.class),
+        tpaToggles);
     var staff =
         new StaffPaper(
             context,
@@ -184,7 +210,8 @@ public final class EssentialsPaper {
                         .services()
                         .require(com.shepherdjerred.thestorm.core.expansion.ManagedGameplay.class)),
                 context.services(),
-                staff.tools()));
+                staff.tools(),
+                tpaToggles));
     var teleportInfo = new TeleportInfoCommands(runtime, flow);
     var playerCommands =
         new PlayerCommands(

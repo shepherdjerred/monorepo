@@ -37,4 +37,16 @@ public record Identity(
   public Identity toggleSpy() {
     return new Identity(nickname, messages, replies, !socialSpy);
   }
+
+  public Identity withMessages(boolean on) {
+    return new Identity(nickname, on, replies, socialSpy);
+  }
+
+  public Identity withReplies(boolean on) {
+    return new Identity(nickname, messages, on, socialSpy);
+  }
+
+  public Identity withSocialSpy(boolean on) {
+    return new Identity(nickname, messages, replies, on);
+  }
 }

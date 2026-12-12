@@ -1,11 +1,11 @@
 package com.shepherdjerred.thestorm.shops.adapter.paper;
 
 import com.shepherdjerred.thestorm.shops.app.ShopStore;
+import com.shepherdjerred.thestorm.shops.app.TradeNotices;
+import com.shepherdjerred.thestorm.shops.domain.ShopsCopy;
 import com.shepherdjerred.thestorm.shops.domain.trade.OwnerSummary;
 import com.shepherdjerred.thestorm.shops.domain.trade.TradeRecord;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 import org.bukkit.Server;
 import org.bukkit.event.EventHandler;
@@ -23,26 +23,40 @@ final class OwnerNoticesListener implements Listener {
   private final ShopStore store;
   private final Replies replies;
   private final int summaryLines;
-  private final Set<UUID> quiet = new HashSet<>();
+  private final TradeNotices preferences;
 
-  OwnerNoticesListener(Server server, ShopStore store, Replies replies, int summaryLines) {
+  /**
+   * How owners hear about trades.
+   *
+   * @param preferences who turned trade messages off
+   * @param summaryLines the most trades one join summary lists
+   */
+  record Notices(TradeNotices preferences, int summaryLines) {}
+
+  OwnerNoticesListener(Server server, ShopStore store, Replies replies, Notices notices) {
     this.server = server;
     this.store = store;
     this.replies = replies;
-    this.summaryLines = summaryLines;
+    this.summaryLines = notices.summaryLines();
+    this.preferences = notices.preferences();
   }
 
-  /** Turns trade messages off, or back on. Returns true when they are now muted. */
-  boolean toggleQuiet(UUID owner) {
-    if (!quiet.add(owner)) {
-      quiet.remove(owner);
-      return false;
-    }
-    return true;
+  /** {@code /shop toggle}: flips trade messages for {@code owner} and tells them once saved. */
+  void toggle(UUID owner) {
+    replies.whenDone(
+        preferences.toggle(owner),
+        owner,
+        on ->
+            replies.tell(
+                owner,
+                Replies.info(
+                    on
+                        ? ShopsCopy.settingsTradeNoticesOn()
+                        : ShopsCopy.settingsTradeNoticesOff())));
   }
 
   boolean tellOwnerIfOnline(UUID owner, TradeRecord trade) {
-    if (quiet.contains(owner)) {
+    if (!preferences.notices(owner)) {
       return true;
     }
     var player = server.getPlayer(owner);
@@ -65,7 +79,7 @@ final class OwnerNoticesListener implements Listener {
           if (player == null || !player.isOnline()) {
             return;
           }
-          if (quiet.contains(owner)) {
+          if (!preferences.notices(owner)) {
             List<Long> ids = pending.stream().map(ShopStore.PendingTrade::id).toList();
             replies.noticeAcknowledgement(store.markNotified(owner, ids), owner);
             return;

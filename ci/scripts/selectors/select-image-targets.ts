@@ -113,11 +113,11 @@ export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
       // The site table's hostnames and buckets.
       "packages/homelab/src/platform-model.json",
       "packages/homelab/src/platform-model.ts",
-      // the-storm-server's context is packages/the-storm, but its Dockerfile
-      // reads only these two trees: the plugin sources (TheStorm.jar) and
-      // server/ (Dockerfile, pinned jar manifest, config bundle).
+      // the-storm-server's Dockerfile copies the plugin sources, server
+      // bundle, and player settings contract from packages/the-storm.
       "packages/the-storm/plugin/",
       "packages/the-storm/server/",
+      "packages/the-storm/contracts/player-settings.json",
       "packages/the-storm/public-status.json",
       // The Dockerfile also reads these named contexts during plugin compilation
       // and the storm-livemap UI build stage.

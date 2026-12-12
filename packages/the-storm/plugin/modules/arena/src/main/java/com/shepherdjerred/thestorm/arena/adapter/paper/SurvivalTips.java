@@ -263,6 +263,15 @@ final class SurvivalTips {
         player, "Survival tips: " + setting + ". /survival guide keeps every topic available.");
   }
 
+  /** Applies a saved on/off choice to a player in this run, without saving it again. */
+  void applyEnabled(UUID player, boolean enabled) {
+    var state = states.get(player);
+    if (state == null) return;
+    state.enabled = enabled;
+    state.active = null;
+    state.next = Instant.MIN;
+  }
+
   void leave(UUID player) {
     states.remove(player);
   }

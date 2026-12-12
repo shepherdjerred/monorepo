@@ -157,6 +157,13 @@ public final class MessagesModule implements StormModule {
     var announced =
         ads.messages().isEmpty() ? Set.of(Channel.TIPS, Channel.GAMES) : Set.of(Channel.values());
     var toggles = new ToggleCommands(preferences, announced);
+    com.shepherdjerred.thestorm.messages.adapter.paper.AnnouncementSettings.bind(
+        context
+            .services()
+            .require(com.shepherdjerred.thestorm.core.settings.SettingsRegistry.class),
+        context.plugin().getServer(),
+        preferences,
+        announced);
     var motdCommand = new MotdCommand(joinMotd);
     var listCommand = new ListCommand(context.plugin().getServer(), hostPresence);
     var linkCommands = new ServerLinkCommands(config.serverLinks());

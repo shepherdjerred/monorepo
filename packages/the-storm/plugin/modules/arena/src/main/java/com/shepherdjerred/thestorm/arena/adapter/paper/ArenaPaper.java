@@ -222,6 +222,11 @@ public final class ArenaPaper {
                         app.settlementStore(), module.services(), hooks.chunks())))
             .toList();
     context.presence(arenas);
+    SurvivalTipSettings.bind(
+        module.services().require(com.shepherdjerred.thestorm.core.settings.SettingsRegistry.class),
+        app.survivalProgress(),
+        arenas,
+        module.scheduler().mainThread());
     var commands = new ArenaCommands(context, arenas, content.classes(), app.leaderboard());
     module
         .lifecycle()

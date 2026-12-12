@@ -51,6 +51,11 @@ val generateLegacyItemKeys = tasks.register<GenerateLegacyItemKeys>("generateLeg
 sourceSets.main { java.srcDir(generateLegacyItemKeys.flatMap { it.destination }) }
 tasks.compileJava { dependsOn(generateLegacyItemKeys) }
 
+// The player settings catalog is shared with the account website; core bundles and validates it.
+tasks.processResources {
+  from(rootProject.file("../contracts/player-settings.json")) { into("contracts") }
+}
+
 val libs = the<VersionCatalogsExtension>().named("libs")
 
 fun lib(alias: String) = libs.findLibrary(alias).get()

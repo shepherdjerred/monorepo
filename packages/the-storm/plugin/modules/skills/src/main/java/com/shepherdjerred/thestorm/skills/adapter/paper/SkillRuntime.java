@@ -21,12 +21,15 @@ import com.shepherdjerred.thestorm.skills.domain.SkillsConfig;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import net.kyori.adventure.text.Component;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -112,6 +115,8 @@ public final class SkillRuntime implements Listener {
   private final Map<UUID, SkillProgress> onlineProgress = new HashMap<>();
   private final Map<UUID, Map<Skill, SkillLoadout>> onlineLoadouts = new HashMap<>();
   private final Map<UUID, SkillPreferences> onlinePreferences = new HashMap<>();
+  private final Map<UUID, CompletableFuture<SkillPreferences>> preferenceWrites = new HashMap<>();
+  private final Set<UUID> hintsPending = new HashSet<>();
   private final List<XpMultiplier> xpMultipliers = new ArrayList<>();
   private final List<ActivityGuard> activityGuards = new ArrayList<>();
   private final List<Consumer<Player>> quitHooks = new ArrayList<>();
@@ -239,6 +244,14 @@ public final class SkillRuntime implements Listener {
     return onlinePreferences.getOrDefault(playerId, SkillPreferences.defaults());
   }
 
+  /** A known master-switch value with no queued preference writes that might change it. */
+  boolean skillsAlreadySet(UUID playerId, boolean enabled) {
+    var saved = onlinePreferences.get(playerId);
+    return saved != null
+        && saved.skillsEnabled() == enabled
+        && !preferenceWrites.containsKey(playerId);
+  }
+
   public CompletableFuture<SkillLoadout> updateLoadout(
       UUID playerId, Skill skill, SkillLoadout loadout) {
     return stores
@@ -255,18 +268,38 @@ public final class SkillRuntime implements Listener {
             context.scheduler().mainThread());
   }
 
+  /**
+   * {@code playerId}'s preferences: the loaded copy while they are online, otherwise the stored
+   * row.
+   */
+  public CompletableFuture<SkillPreferences> storedPreferences(UUID playerId) {
+    var loaded = onlinePreferences.get(playerId);
+    if (loaded != null) {
+      return CompletableFuture.completedFuture(loaded);
+    }
+    return stores.preferences().get(playerId);
+  }
+
   public CompletableFuture<SkillPreferences> updatePreferences(
-      UUID playerId, SkillPreferences preferences) {
-    return stores
-        .preferences()
-        .save(playerId, preferences)
-        .whenCompleteAsync(
-            (saved, failure) -> {
-              if (failure == null && saved != null) {
-                onlinePreferences.put(playerId, saved);
-              }
-            },
-            context.scheduler().mainThread());
+      UUID playerId, UnaryOperator<SkillPreferences> change) {
+    var previous = preferenceWrites.get(playerId);
+    var current =
+        previous == null
+            ? storedPreferences(playerId)
+            : previous.exceptionallyCompose(failure -> storedPreferences(playerId));
+    var write =
+        current
+            .thenCompose(prefs -> stores.preferences().save(playerId, change.apply(prefs)))
+            .whenCompleteAsync(
+                (saved, failure) -> {
+                  if (failure == null && context.plugin().getServer().getPlayer(playerId) != null) {
+                    onlinePreferences.put(playerId, saved);
+                  }
+                },
+                context.scheduler().mainThread());
+    preferenceWrites.put(playerId, write);
+    var _ = write.whenComplete((saved, failure) -> preferenceWrites.remove(playerId, write));
+    return write;
   }
 
   /** Awards skill XP after survival, sealed-world, activity-guard, and multiplier checks. */
@@ -357,15 +390,18 @@ public final class SkillRuntime implements Listener {
     }
     player.sendMessage(message);
     // Only a loaded row may be rewritten, or the defaults would replace the player's choices.
-    if (!prefs.hintShown() && onlinePreferences.containsKey(id)) {
+    if (!prefs.hintShown() && onlinePreferences.containsKey(id) && hintsPending.add(id)) {
       player.sendMessage(SkillSay.quietHint());
-      var shown = prefs.withHintShown(true);
-      onlinePreferences.put(id, shown);
+      onlinePreferences.put(id, prefs.withHintShown(true));
       var _ =
-          updatePreferences(id, shown)
-              .exceptionally(failure -> {
-                context.logger().error("Could not record the skills hint for {}", id, failure);
-                return shown;
+          updatePreferences(id, current -> current.withHintShown(true))
+              .whenComplete((saved, failure) -> {
+                hintsPending.remove(id);
+                if (failure != null) {
+                  onlinePreferences.computeIfPresent(
+                      id, (_, current) -> current.withHintShown(false));
+                  context.logger().error("Could not record the skills hint for {}", id, failure);
+                }
               });
     }
   }

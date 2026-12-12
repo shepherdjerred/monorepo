@@ -23,6 +23,7 @@ import com.shepherdjerred.thestorm.rwf.RwfModule;
 import com.shepherdjerred.thestorm.rwfbots.RwfBotsModule;
 import com.shepherdjerred.thestorm.safety.SafetyModule;
 import com.shepherdjerred.thestorm.seasonal.SeasonalModule;
+import com.shepherdjerred.thestorm.settings.SettingsModule;
 import com.shepherdjerred.thestorm.shards.ShardsModule;
 import com.shepherdjerred.thestorm.shops.ShopsModule;
 import com.shepherdjerred.thestorm.skills.SkillsModule;
@@ -49,8 +50,8 @@ import java.util.List;
  * and Destroy), skills and seasonal post through discord when it is on, so they come after it;
  * arena and rwf also need economy. Rwfbots provides rwf's bot roster and so comes after rwf. World
  * loads before qol, which teleports into those worlds. Advancements awards milestones the other
- * modules have already saved. Stats comes last, sampling sessions and progression across the
- * enabled gameplay modules.
+ * modules have already saved. Settings reads the registry every module binds while enabling. Stats
+ * comes last, sampling sessions and progression across the enabled gameplay modules.
  */
 final class Modules {
 
@@ -91,6 +92,7 @@ final class Modules {
         new ResetModule(),
         new AdvancementsModule(),
         new TitlesModule(),
+        new SettingsModule(),
         new StatsModule());
   }
 }

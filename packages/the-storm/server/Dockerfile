@@ -15,6 +15,7 @@
 FROM gradle:9.9.3-jdk25-corretto@sha256:8f879ee19c2dd5152fe3d96915ddc7c5afa7100e4baecfe7637322aa7100fa37 AS plugin
 WORKDIR /src
 COPY plugin/ plugin/
+COPY contracts/player-settings.json contracts/player-settings.json
 COPY public-status.json public-status.json
 # The world module verifies its managed rollout key during compilation.
 # `managed-flags` is a BuildKit named context supplied by Bake.
@@ -140,6 +141,7 @@ RUN set -eu; \
   grep -qx 'main: com.shepherdjerred.thestorm.TheStormPlugin' /tmp/paper-plugin.yml; \
   unzip -l /plugins/TheStorm.jar contracts/content-moderation.json > /dev/null; \
   unzip -l /plugins/TheStorm.jar contracts/evidence-contract.json > /dev/null; \
+  unzip -l /plugins/TheStorm.jar contracts/player-settings.json > /dev/null; \
   unzip -p /plugins/MCBridge.jar paper-plugin.yml > /tmp/mcbridge-plugin.yml; \
   grep -qx 'name: MCBridge' /tmp/mcbridge-plugin.yml; \
   grep -Fxq "api-version: \"$paper_version\"" /tmp/mcbridge-plugin.yml; \

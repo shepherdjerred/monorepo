@@ -100,7 +100,15 @@ public final class EssentialsModule implements StormModule {
                       moderation.forget(player);
                       players.forget(player);
                       staff.forget(player.toString());
-                    }));
+                    })
+                    .thenRunAsync(
+                        () ->
+                            context
+                                .services()
+                                .require(
+                                    com.shepherdjerred.thestorm.essentials.app.TpaToggles.class)
+                                .forget(player),
+                        context.scheduler().mainThread()));
     context
         .services()
         .provide(
@@ -145,7 +153,8 @@ public final class EssentialsModule implements StormModule {
         new EssentialsPaper.Stores(
             new JooqHomeStore(database, historicalReady),
             new JooqBackStore(database),
-            new JooqKitClaimStore(database));
+            new JooqKitClaimStore(database),
+            new com.shepherdjerred.thestorm.essentials.adapter.db.JooqTpaToggleStore(database));
     var homeSignals = new HomeSignals();
     context.services().provide(HomeStore.class, stores.homes());
     context.services().provide(HomeSignals.class, homeSignals);

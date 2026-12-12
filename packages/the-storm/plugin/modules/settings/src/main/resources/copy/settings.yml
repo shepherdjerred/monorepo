@@ -1,0 +1,39 @@
+# Player-facing copy for the settings module.
+label: "Settings"
+
+command:
+  description: "Browse and change your settings"
+  permission: "Use /settings to see and change your settings"
+
+menu:
+  title: "Settings"
+  category_title: "Settings • {category}"
+  open_category: "Click to open"
+  open_shortcut: "Click to open /{command}"
+  now: "Now: {value}"
+  click_next: "Click: {value}"
+  click_slider: "Click to choose a number"
+  right_click_reset: "Right-click: back to {value}"
+  unavailable: "Not available: {reason}"
+  reset_category: "Reset {category}"
+  reset_category_lore: "Put every setting here back to its default"
+
+dialog:
+  slider_title: "{setting}"
+  slider_body: "{description} Choose a value from {min} to {max}."
+  reset_title: "Reset {category}?"
+  reset_body: "Every {category} setting goes back to its default."
+  reset_confirm: "Reset"
+  save: "Save"
+
+reply:
+  players_only: "Only players have settings."
+  unknown: "There is no setting called {key}. Type /settings to browse them."
+  shown: "{setting}: {value}. {description}"
+  changed: "{setting} is now {value}."
+  reset: "{setting} is back to {value}."
+  category_reset: "{category} settings are back to their defaults."
+  category_reset_failed: "Some {category} settings could not be reset."
+  busy: "Your last change is still saving."
+  failed: "That setting could not be saved. Try again in a moment."
+  unavailable: "{setting} is not available: {reason}"
