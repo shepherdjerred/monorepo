@@ -90,6 +90,7 @@ COPY server/maintenance/startup.py /opt/the-storm/world-retirement.py
 COPY server/maintenance/skylands.py /opt/the-storm/skylands-startup.py
 COPY server/maintenance/files.py server/maintenance/skylands.py /opt/the-storm/maintenance/
 COPY server/maintenance/economy_rebalance.py /opt/the-storm/maintenance/
+COPY server/economy-rebalance-startup.json /bundle/economy-rebalance-startup.json
 COPY server/maintenance/skylands_transfer.py /opt/the-storm/skylands-transfer.py
 COPY server/skylands-transfer.json /bundle/skylands-transfer.json
 COPY --chmod=0755 server/storm-entrypoint.sh /usr/local/bin/storm-entrypoint

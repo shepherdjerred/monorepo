@@ -377,29 +377,41 @@ have circular borders of radius 7000 and 12000.
 
 ## Crystal conversion
 
-Qualify the candidate and arrange an authorized offline mount of the existing
-save. Resolve pending crystal payments and active shop recovery operations
-before taking the world offline. Keep the plan and its rollback preimage on
-the operator mount. The maintenance command locks the stopped world and binds
-the plan to the database and the candidate plugin jar.
+Hold automatic selection for `minecraft/tsmc` before merging the cutover.
+Allow `minecraft/sandbox` to qualify the exact candidate, and verify that the
+production StatefulSet has its maintenance startup probe before selecting the
+candidate through Delivery. Resolve pending crystal payments and active shop
+recoveries while the current server can still settle them.
+
+The candidate pauses before starting Paper if its bundled request matches the
+existing save's world identity and the conversion receipt is absent. The
+normal retained-volume restart provides the stopped mount in the new pod.
+Check the pod's image digest against Delivery and wait for the conversion
+message before running maintenance inside that pod. Keep the plan and SQLite
+preimage in the pod's separate `/backups` mount while preparing them, then copy
+both to restricted, independent operator storage and verify the copied hashes
+before applying.
 
 ```bash
 cd /opt/the-storm
-python3 -m maintenance.economy_rebalance --data /data --candidate /plugins/TheStorm.jar --image "$CANDIDATE_IMAGE" --plan /operator/crystals.json
-python3 -m maintenance.economy_rebalance --data /data --candidate /plugins/TheStorm.jar --image "$CANDIDATE_IMAGE" --plan /operator/crystals.json --apply
+python3 -m maintenance.economy_rebalance --data /data --candidate /plugins/TheStorm.jar --image "$CANDIDATE_IMAGE" --plan /backups/crystals.json
+python3 -m maintenance.economy_rebalance --data /data --candidate /plugins/TheStorm.jar --image "$CANDIDATE_IMAGE" --plan /backups/crystals.json --preserve
 ```
 
-Review the old and new totals before applying. The apply transaction adjusts
-wallets through the ledger, converts indexed listings, board rewards and
-unpaid seasonal cash, and writes the cutover receipt. Repeat the exact command
-to verify a committed receipt after an interrupted response. On startup,
-shops reconcile visible prices against the cutover receipt and skills use it
-to settle gifts already awarded at the time of conversion.
+Review the old and new totals and verify the exported copies. Apply the same
+plan with `--apply` in place of `--preserve`. The command locks the stopped
+world and checks the source database, candidate jar, and exact image
+reference. The transaction adjusts wallets through the ledger, converts
+indexed listings, board rewards and unpaid seasonal cash, and commits the
+receipt. Repeat the exact apply command to check an interrupted response.
+Paper starts when it observes the receipt. Shops use it to reconcile visible
+prices, and skills use it to settle gifts earned before conversion.
 
-Keep admissions closed until wallet, shop price and claim checks pass. The
-stopped-save database preimage supports rollback before the candidate runs.
-After the candidate writes world prices, repair forward or recover the database
-and world together through the authorized backup procedure.
+Keep market rental admission closed until wallet, shop price and claim checks
+pass. The preimage supports rollback before the candidate starts. After the
+candidate writes world prices, repair forward or recover the database and
+world together through the authorized backup procedure. Restore automatic
+selection after the exact deployment passes live checks.
 
 ## Rollback
 
