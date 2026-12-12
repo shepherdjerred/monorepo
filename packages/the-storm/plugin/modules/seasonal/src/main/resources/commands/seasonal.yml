@@ -1,6 +1,7 @@
 # The seasonal broadcast subcommand is reserved for the server console.
 commands:
   - name: seasonal
+    aliases: [calendar, cal, events]
     category: progression
     page: progression
     audience: player
