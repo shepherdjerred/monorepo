@@ -415,13 +415,15 @@ export async function reconcileAgentDelivery(
 
 export async function syncAgentDelivery(): Promise<AgentDeliverySyncResult> {
   const deliveryApiUrl = nonEmpty(Bun.env["DELIVERY_API_URL"]);
-  const deliveryToken = nonEmpty(Bun.env["DELIVERY_EXECUTOR_TOKEN"]);
+  const deliveryToken =
+    nonEmpty(Bun.env["DELIVERY_READ_TOKEN"]) ??
+    nonEmpty(Bun.env["DELIVERY_EXECUTOR_TOKEN"]);
   const agentsApiUrl = nonEmpty(Bun.env["AGENTS_API_URL"]);
   const agentsToken = nonEmpty(Bun.env["AGENTS_SCHEDULER_TOKEN"]);
 
   if (deliveryApiUrl === undefined || deliveryToken === undefined) {
     throw ApplicationFailure.nonRetryable(
-      "Delivery bootstrap is missing (DELIVERY_API_URL / DELIVERY_EXECUTOR_TOKEN)",
+      "Delivery bootstrap is missing (DELIVERY_API_URL / DELIVERY_READ_TOKEN)",
       "DeliveryBootstrapMissing",
     );
   }

@@ -682,4 +682,38 @@ describe("Brim HTTP compatibility routes", () => {
     expect(expiredOverview.quotas[0]?.status).toBe("not_reporting");
     expect(expiredOverview.quotaHistory).toHaveLength(0);
   });
+
+  it("auto-registers an ended agent stub on plans.upsert and returns batched countsByKey on agents.list", async () => {
+    const repository = new InMemoryAgentsRepository();
+    const server = createAgentsServer({
+      repository,
+      tokens: TOKENS,
+      now: () => TEST_TIME,
+    });
+
+    const planKey = "antigravity:historical-plan-session";
+    const upsertRes = await server.app.request("/trpc/plans.upsert", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${TOKENS.device}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        agentKey: planKey,
+        title: "Historical Plan",
+        sourcePath: "/Users/jerred/.gemini/brain/historical/plan.md",
+        machineId: "macbook-m4",
+        s3Key: "plans/v1/macbook-m4/historical.md",
+        sha256: "b".repeat(64),
+        bytes: 128,
+      }),
+    });
+    expect(upsertRes.status).toBe(200);
+
+    const listed = await repository.listAgents({ limit: 20 });
+    const stub = listed.items.find((item) => item.key === planKey);
+    expect(stub?.status).toBe("ended");
+    expect(stub?.harness).toBe("antigravity");
+    expect(listed.countsByKey[planKey]?.plans).toBe(1);
+  });
 });

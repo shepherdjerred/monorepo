@@ -179,15 +179,17 @@ export async function openBrimArchive(options: {
       machineId: ":cluster-reader",
       sinceDays: null,
     });
-    const results = await scanHistorySources(sources, historyPaths);
-    const failedSources = results.filter((result) => result.error !== null);
-    if (failedSources.length > 0) {
-      throw new Error(
-        `Archive indexing failed for ${failedSources.map((source) => source.source).join(", ")}`,
-      );
+    for (const source of sources) {
+      const results = await scanHistorySources([source], historyPaths);
+      const failedSources = results.filter((result) => result.error !== null);
+      if (failedSources.length > 0) {
+        throw new Error(
+          `Archive indexing failed for ${failedSources.map((entry) => entry.source).join(", ")}`,
+        );
+      }
+      await index.ingest(results);
+      source.commitScan?.();
     }
-    await index.ingest(results);
-    for (const source of sources) source.commitScan?.();
 
     const mirrorIndex = await readMirrorIndex(mirror.mirrorIndex);
     if (mirrorIndex === null) {
@@ -218,8 +220,12 @@ export async function openBrimArchive(options: {
     await writePrivateFile(statusPath, JSON.stringify(next));
     status = next;
     if (report.errors.length > 0) {
+      const detail = report.errors
+        .map((entry) => `${entry.machineId}: ${entry.message}`)
+        .join("; ")
+        .slice(0, 500);
       throw new Error(
-        `Archive pull failed for ${String(report.errors.length)} devices`,
+        `Archive pull failed for ${String(report.errors.length)} devices: ${detail}`,
       );
     }
     return status;

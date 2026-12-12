@@ -3,7 +3,6 @@ import {
   AgentHarnessSchema,
   AgentStatusSchema,
   KNOWN_AGENT_HARNESSES,
-  type AgentProfile,
   type AgentStatus,
 } from "#shared/contract.ts";
 import {
@@ -21,7 +20,7 @@ import {
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
 import { AgentRow } from "#client/components/agent-row.tsx";
@@ -196,21 +195,6 @@ export function FleetPage(): React.JSX.Element {
     trpc.agents.list.queryOptions(buildFleetListQueryInput(search)),
   );
 
-  const visibleItems = listQuery.data?.items ?? [];
-  const profileQueries = useQueries({
-    queries: visibleItems.map((agent) => ({
-      ...trpc.agents.byKey.queryOptions({ key: agent.key }),
-      staleTime: 30_000,
-    })),
-  });
-
-  const profilesByKey = new Map<string, AgentProfile>();
-  for (const query of profileQueries) {
-    if (query.data !== undefined) {
-      profilesByKey.set(query.data.agent.key, query.data);
-    }
-  }
-
   function updateSearch(patch: Partial<FleetSearch>): void {
     void navigate({
       to: "/",
@@ -358,7 +342,7 @@ export function FleetPage(): React.JSX.Element {
                           <AgentRow
                             key={agent.key}
                             agent={agent}
-                            profile={profilesByKey.get(agent.key)}
+                            counts={list.countsByKey[agent.key]}
                           />
                         ))}
                       </ul>
@@ -371,7 +355,7 @@ export function FleetPage(): React.JSX.Element {
                         <AgentRow
                           key={agent.key}
                           agent={agent}
-                          profile={profilesByKey.get(agent.key)}
+                          counts={list.countsByKey[agent.key]}
                         />
                       ))}
                     </ul>

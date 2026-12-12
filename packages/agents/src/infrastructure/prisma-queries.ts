@@ -1,5 +1,6 @@
 import {
   AgentStatusSchema,
+  type AgentLinkCounts,
   type AgentRecord,
   type DiscoverHit,
   type LinksByRefInput,
@@ -22,7 +23,50 @@ import {
   toAgentRecord,
   toLink,
 } from "#infrastructure/prisma-mapping.ts";
-import { sortAgentsByLiveness } from "#infrastructure/repository.ts";
+import {
+  accumulateLinkKindCount,
+  emptyAgentLinkCounts,
+  sortAgentsByLiveness,
+} from "#infrastructure/repository.ts";
+
+async function fetchPrismaCountsByKey(
+  prisma: PrismaClient,
+  page: readonly { readonly id: string; readonly key: string }[],
+): Promise<Record<string, AgentLinkCounts>> {
+  const countsByKey: Record<string, AgentLinkCounts> = {};
+  if (page.length === 0) return countsByKey;
+  const idToKey = new Map<string, string>();
+  for (const row of page) {
+    idToKey.set(row.id, row.key);
+    countsByKey[row.key] = emptyAgentLinkCounts();
+  }
+  const ids = [...idToKey.keys()];
+  const [linkGroups, planGroups] = await Promise.all([
+    prisma.agentLink.groupBy({
+      by: ["agentId", "kind"],
+      where: { agentId: { in: ids } },
+      _count: { _all: true },
+    }),
+    prisma.agentPlan.groupBy({
+      by: ["agentId"],
+      where: { agentId: { in: ids } },
+      _count: { _all: true },
+    }),
+  ]);
+  for (const group of linkGroups) {
+    const key = idToKey.get(group.agentId);
+    const entry = key === undefined ? undefined : countsByKey[key];
+    if (entry !== undefined) {
+      accumulateLinkKindCount(entry, group.kind, group._count._all);
+    }
+  }
+  for (const group of planGroups) {
+    const key = idToKey.get(group.agentId);
+    const entry = key === undefined ? undefined : countsByKey[key];
+    if (entry !== undefined) entry.plans += group._count._all;
+  }
+  return countsByKey;
+}
 
 export async function listPrismaAgents(
   prisma: PrismaClient,
@@ -85,10 +129,12 @@ export async function listPrismaAgents(
   const hasMore = rows.length > limit;
   const page = hasMore ? rows.slice(0, limit) : rows;
   const last = page.at(-1);
+  const countsByKey = await fetchPrismaCountsByKey(prisma, page);
   return {
     items: page.map((row) => toAgentRecord(row)),
     nextCursor: hasMore && last !== undefined ? last.key : null,
     total,
+    countsByKey,
   };
 }
 

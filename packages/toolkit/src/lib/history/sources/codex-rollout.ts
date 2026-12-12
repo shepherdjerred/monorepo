@@ -8,6 +8,7 @@ import {
   parseConversationEnvelope,
 } from "#lib/history/query/messages.ts";
 import { parseRecord, stringValue } from "#lib/history/query/text.ts";
+import { textLines } from "#lib/history/sources/jsonl.ts";
 import {
   createStagedScanner,
   failedScanResult,
@@ -156,7 +157,6 @@ async function readRollout(
   file: string,
   maxCharacters = Number.POSITIVE_INFINITY,
 ): Promise<Rollout> {
-  const raw = await Bun.file(file).text();
   const state: RolloutState = {
     messages: [],
     createdAt: null,
@@ -165,14 +165,16 @@ async function readRollout(
     workspace: null,
     gitBranch: null,
   };
-  for (const [index, line] of raw.split("\n").entries()) {
+  let lineNumber = 0;
+  for await (const line of textLines(file)) {
+    lineNumber += 1;
     if (line.trim().length === 0) continue;
     let value: unknown;
     try {
       value = JSON.parse(line);
     } catch (error: unknown) {
       throw new Error(
-        `Malformed Codex rollout line ${String(index + 1)} in ${file}`,
+        `Malformed Codex rollout line ${String(lineNumber)} in ${file}`,
         { cause: error },
       );
     }

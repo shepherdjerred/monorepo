@@ -182,6 +182,17 @@ describe("Hub Agents client module", () => {
       items: [SAMPLE_AGENT],
       nextCursor: null,
       total: 1,
+      countsByKey: {
+        [SAMPLE_AGENT.key]: {
+          issues: 0,
+          incidents: 0,
+          prs: 1,
+          deliveries: 1,
+          artifacts: 0,
+          traces: 0,
+          plans: 0,
+        },
+      },
     };
     const { container: fleetContainer } = await mountHub(
       "/agents",

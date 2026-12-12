@@ -62,6 +62,7 @@ import {
 } from "#infrastructure/in-memory-search.ts";
 import {
   AgentNotFoundError,
+  buildPlanFallbackEnvelope,
   type AgentsRepository,
 } from "#infrastructure/repository.ts";
 
@@ -317,7 +318,6 @@ export class InMemoryAgentsRepository implements AgentsRepository {
     const stored = this.#agentsByKey.get(key);
     return Promise.resolve(stored === undefined ? null : toAgentRecord(stored));
   };
-
   getAgentProfile = (key: AgentKey): Promise<AgentProfile | null> => {
     const stored = this.#agentsByKey.get(key);
     if (stored === undefined) return Promise.resolve(null);
@@ -334,7 +334,6 @@ export class InMemoryAgentsRepository implements AgentsRepository {
       }),
     );
   };
-
   listAgents = (input: ListAgentsInput) =>
     Promise.resolve(listInMemoryAgents(this.#snapshotState(), input));
   resolveTarget = (target: string) =>
@@ -347,7 +346,6 @@ export class InMemoryAgentsRepository implements AgentsRepository {
     readonly limit: number;
   }): Promise<DiscoverHit[]> =>
     Promise.resolve(searchInMemoryEntities(this.#snapshotState(), options));
-
   sweepStale = (
     staleAfterSeconds: number,
     now: Date,
@@ -365,7 +363,6 @@ export class InMemoryAgentsRepository implements AgentsRepository {
     }
     return Promise.resolve({ sweptCount: sweptKeys.length, sweptKeys });
   };
-
   countByStatus = (): Promise<Readonly<Record<AgentStatus, number>>> => {
     const counts: Record<AgentStatus, number> = {
       active: 0,
@@ -445,9 +442,13 @@ export class InMemoryAgentsRepository implements AgentsRepository {
   };
 
   upsertPlan = (input: UpsertPlanInput, now: Date) => {
-    const agent = this.#agentsByKey.get(input.agentKey);
-    if (agent === undefined)
-      return Promise.reject(new AgentNotFoundError(input.agentKey));
+    const envelope = AgentEnvelopeSchema.parse(
+      buildPlanFallbackEnvelope(input),
+    );
+    const agent =
+      this.#agentsByKey.get(input.agentKey) ??
+      this.#upsertAgentInternal({ envelope, status: "ended", observedAt: now })
+        .stored;
     const key = `${agent.id}\u0000${input.sourcePath}`;
     const plan = buildPlanRecord(agent, input, this.#plans.get(key), now);
     this.#plans.set(key, plan);
@@ -456,23 +457,21 @@ export class InMemoryAgentsRepository implements AgentsRepository {
 
   findPlanById = (id: string) =>
     Promise.resolve([...this.#plans.values()].find((p) => p.id === id) ?? null);
-
   findPlanByAgentAndPath = (agentKey: AgentKey, sourcePath: string) => {
     const agent = this.#agentsByKey.get(agentKey);
-    return Promise.resolve(
+    const plan =
       agent === undefined
         ? null
-        : (this.#plans.get(`${agent.id}\u0000${sourcePath}`) ?? null),
-    );
+        : this.#plans.get(`${agent.id}\u0000${sourcePath}`);
+    return Promise.resolve(plan ?? null);
   };
-
   listPlans = (input: ListPlansInput) => {
     const { missing, agentId } = this.#lookupAgentFilter(input.agentKey);
-    return Promise.resolve(
-      missing ? [] : filterInMemoryPlans(this.#plans.values(), agentId, input),
-    );
+    const plans = missing
+      ? []
+      : filterInMemoryPlans(this.#plans.values(), agentId, input);
+    return Promise.resolve(plans);
   };
-
   getBrimCollector = () => Promise.resolve(this.#brim.collector());
   publishMacBook = (pub: MacBookPublication, now: Date) => {
     this.#brim.publish(pub, now);
