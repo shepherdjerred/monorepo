@@ -3,8 +3,10 @@ package com.shepherdjerred.thestorm.seasonal.adapter.paper;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalStore;
 import com.shepherdjerred.thestorm.seasonal.domain.SeasonEvent;
 import com.shepherdjerred.thestorm.seasonal.domain.SeasonalCopy;
+import com.shepherdjerred.thestorm.titles.app.TitleGrants;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -17,10 +19,53 @@ final class Deliveries {
 
   private final SeasonalRuntime runtime;
   private final RewardGiver giver;
+  private final Optional<TitleGrants> titles;
+  private final java.util.Set<String> titleDeliveries =
+      java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-  Deliveries(SeasonalRuntime runtime, RewardGiver giver) {
+  Deliveries(SeasonalRuntime runtime, RewardGiver giver, Optional<TitleGrants> titles) {
     this.runtime = runtime;
     this.giver = giver;
+    this.titles = titles;
+  }
+
+  Deliveries(SeasonalRuntime runtime, RewardGiver giver) {
+    this(runtime, giver, Optional.empty());
+  }
+
+  void deliverTitles(UUID player) {
+    titles.ifPresent(grants -> {
+      var _ =
+          runtime
+              .store()
+              .pendingTitles(player)
+              .thenAccept(awards -> {
+                for (var award : awards) {
+                  var titleId = "seasonal_" + award.eventId() + "_" + award.year();
+                  var flight = player + "/" + titleId;
+                  if (!titleDeliveries.add(flight)) continue;
+                  var future =
+                      grants
+                          .grantSeasonal(player, titleId, award.eventTitle(), award.earnedAt())
+                          .thenCompose(ignored ->
+                              runtime
+                                  .store()
+                                  .titleDelivered(player, award, runtime.time().instant()));
+                  var _ = future.whenComplete((ignored, failure) -> titleDeliveries.remove(flight));
+                  var _ =
+                      future.exceptionally(failure -> {
+                        runtime
+                            .logger()
+                            .error("Seasonal title {} could not be delivered", titleId, failure);
+                        return null;
+                      });
+                }
+              })
+              .exceptionally(failure -> {
+                runtime.logger().error("Seasonal titles could not be loaded", failure);
+                return null;
+              });
+    });
   }
 
   /** Gives {@code player} every reward waiting for them. Main thread. */

@@ -254,7 +254,7 @@ final class SurvivalRewardsTest {
             List.of(new Prize(1, 1, List.of(new Reward.Item("BREAD", 2)))));
     var event =
         new SeasonEvent(
-            "winter_vigil", "Vigil", "winter", "12-24", "01-01", COPY, List.of(contest));
+            "winter_vigil", "Vigil", "winter", "12-24", "01-01", COPY, "", "", 0, List.of(contest));
     var config = new SeasonalConfig("world", "America/Los_Angeles", List.of(event));
     var time = InstantSource.fixed(NOW);
     var logger = ComponentLogger.logger("seasonal-test");

@@ -41,7 +41,9 @@ final class Elevators {
     }
     var destination = PaperGrid.at(player);
     destination.setY(landing.feet().y());
-    player.teleport(destination, PlayerTeleportEvent.TeleportCause.PLUGIN);
+    if (player.teleport(destination, PlayerTeleportEvent.TeleportCause.PLUGIN)) {
+      kit.actions().emit(player.getUniqueId(), "lift");
+    }
     var floor = grid.signAt(landing.sign()).map(view -> view.line(0).strip()).orElse("");
     Replies.info(
         player,

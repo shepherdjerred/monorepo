@@ -1,25 +1,12 @@
 import { describe, expect, onTestFinished } from "vitest";
-import { z } from "zod";
 import { test } from "#e2e/fixtures.ts";
+import { newcomerSpawn } from "#e2e/harness/spawn.ts";
 import {
   connectBot,
   disconnectBot,
   waitForMessage,
   waitUntil,
 } from "#e2e/harness/bot.ts";
-
-const { newcomerSpawn } = z
-  .object({ newcomerSpawn: z.object({ x: z.number(), z: z.number() }) })
-  .parse(
-    Bun.YAML.parse(
-      await Bun.file(
-        new URL(
-          "../../../server/owned/plugins/TheStorm/essentials.yml",
-          import.meta.url,
-        ),
-      ).text(),
-    ),
-  );
 
 describe("restored homes", () => {
   test("a missing native bed becomes an ordinary bed home and respawn", async ({

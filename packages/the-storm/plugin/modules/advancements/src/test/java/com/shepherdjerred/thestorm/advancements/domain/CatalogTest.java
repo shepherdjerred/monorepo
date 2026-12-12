@@ -75,6 +75,8 @@ final class CatalogTest {
             Catalog.all().stream()
                 .map(AdvancementDef::path)
                 .filter(path -> path.startsWith("d_spells/") && !path.equals("d_spells/first"))
+                .filter(path -> !path.startsWith("d_spells/variety/"))
+                .filter(path -> !path.startsWith("d_spells/foci/"))
                 .map(path -> path.substring("d_spells/".length())))
         .containsExactlyInAnyOrder(
             java.util.Arrays.stream(SpellKind.values()).map(SpellKind::id).toArray(String[]::new));

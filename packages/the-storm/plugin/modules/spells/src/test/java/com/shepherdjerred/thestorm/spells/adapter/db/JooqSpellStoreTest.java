@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.spells.adapter.db;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.spells.app.FocusReceipts;
 import com.shepherdjerred.thestorm.spells.domain.FocusKey;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
 import com.shepherdjerred.thestorm.spells.domain.Waypoint;
@@ -55,6 +56,23 @@ final class JooqSpellStoreTest {
   private static TemporaryBlock block(int x, String placed) {
     return new TemporaryBlock(
         new BlockKey(WORLD, x, 64, -3), "minecraft:air", placed, NOW.plusSeconds(x));
+  }
+
+  @Test
+  void confirmedFocusReceiptsPersistAndResetWithoutCountingPendingBindings() throws Exception {
+    var receipts = new FocusReceipts(database);
+    var focus = new FocusKey(ALICE, SpellKind.MARK);
+    await(store.saveFocus(focus, 1));
+    assertThat(await(receipts.count(ALICE))).isZero();
+    await(receipts.record(focus));
+    await(receipts.record(focus));
+    assertThat(await(receipts.count(ALICE))).isEqualTo(1);
+    database.close();
+    reopen();
+    receipts = new FocusReceipts(database);
+    assertThat(await(receipts.count(ALICE))).isEqualTo(1);
+    await(store.reset(ALICE));
+    assertThat(await(receipts.count(ALICE))).isZero();
   }
 
   @Test

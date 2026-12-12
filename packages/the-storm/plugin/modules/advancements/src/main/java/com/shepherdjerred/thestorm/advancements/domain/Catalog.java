@@ -66,6 +66,27 @@ public final class Catalog {
               "minecraft:knowledge_book",
               "minecraft:written_book"
             }));
+    child(
+        out,
+        "a_survival/quest/5",
+        "a_survival/quest/1",
+        new Copy(
+            "A growing journal", "Finish five story, side, or track quests.", "minecraft:book"));
+    child(
+        out,
+        "a_survival/quest/20",
+        "a_survival/quest/10",
+        new Copy(
+            "A seasoned traveller",
+            "Finish twenty story, side, or track quests.",
+            "minecraft:map"));
+    for (var milestone : QuestMilestones.definitions()) {
+      child(
+          out,
+          "a_survival/journal/" + milestone.id(),
+          "a_survival",
+          new Copy(milestone.title(), milestone.description(), milestone.icon()));
+    }
     chain(
         out,
         "a_survival",
@@ -119,6 +140,26 @@ public final class Catalog {
               "minecraft:nether_star",
               "minecraft:heart_of_the_sea"
             }));
+    child(
+        out,
+        "a_survival/shard_weapon",
+        "a_survival",
+        new Copy("Storm blade", "Upgrade a weapon with Storm Shards.", "minecraft:diamond_sword"));
+    child(
+        out,
+        "a_survival/shard_armor",
+        "a_survival",
+        new Copy(
+            "Storm armor", "Upgrade armor with Storm Shards.", "minecraft:diamond_chestplate"));
+    child(
+        out,
+        "a_survival/stormforged",
+        "a_survival",
+        new Copy(
+            "Stormforged",
+            "Upgrade both a weapon and armor with Storm Shards.",
+            "minecraft:nether_star"));
+    survivalAdditions(out);
 
     root(
         out,
@@ -155,6 +196,21 @@ public final class Catalog {
     skill(out, "exploration", "Exploration", "minecraft:compass");
     skill(out, "seafaring", "Seafaring", "minecraft:trident");
     skill(out, "trading", "Trading", "minecraft:emerald");
+    for (var count : new int[] {5, 10, 20}) {
+      child(
+          out,
+          "c_skills/breadth/50_" + count,
+          "c_skills",
+          new Copy(
+              "Broad horizons: " + count,
+              "Reach level 50 in " + count + " skills.",
+              "minecraft:experience_bottle"));
+    }
+    child(
+        out,
+        "c_skills/breadth/250_5",
+        "c_skills",
+        new Copy("Many talents", "Reach level 250 in five skills.", "minecraft:experience_bottle"));
 
     root(
         out,
@@ -166,6 +222,26 @@ public final class Catalog {
         "d_spells/first",
         "d_spells",
         new Copy("I choose you", "Cast a spell.", "minecraft:blaze_rod"));
+    for (var count : new int[] {5, 20, 50}) {
+      child(
+          out,
+          "d_spells/variety/" + count,
+          "d_spells",
+          new Copy(
+              "Spell repertoire: " + count,
+              "Cast " + count + " distinct spells.",
+              "minecraft:enchanted_book"));
+    }
+    for (var count : new int[] {5, 20}) {
+      child(
+          out,
+          "d_spells/foci/" + count,
+          "d_spells",
+          new Copy(
+              "Spellbinder: " + count,
+              "Bind " + count + " distinct spell focuses.",
+              "minecraft:blaze_rod"));
+    }
     spell(out, "mark", new Copy("A Pokemon Center", "Cast Mark.", "minecraft:compass"));
     spell(out, "recall", new Copy("Teleport", "Cast Recall.", "minecraft:ender_pearl"));
     spell(out, "haste", new Copy("Agility", "Cast Haste.", "minecraft:sugar"));
@@ -447,7 +523,275 @@ public final class Catalog {
         "f_search/killstreak",
         "f_search",
         new Copy("Care package inbound", "Earn a killstreak reward.", "minecraft:tnt"));
+    child(
+        out,
+        "e_arena/wave/5",
+        "e_arena",
+        new Copy("First checkpoint", "Clear wave five.", "minecraft:shield"));
+    child(
+        out,
+        "e_arena/wave/50",
+        "e_arena",
+        new Copy("Half a hundred", "Clear wave fifty.", "minecraft:diamond_sword"));
+    child(
+        out,
+        "f_search/matches/10",
+        "f_search",
+        new Copy("Getting established", "Play ten matches.", "minecraft:compass"));
+    child(
+        out,
+        "f_search/matches/50",
+        "f_search",
+        new Copy("Battle tested", "Play fifty matches.", "minecraft:iron_chestplate"));
+    child(
+        out,
+        "f_search/assists/5",
+        "f_search",
+        new Copy("Team player", "Get five assists.", "minecraft:lead"));
+    child(
+        out,
+        "f_search/assists/25",
+        "f_search",
+        new Copy("Covering fire", "Get twenty-five assists.", "minecraft:bow"));
+    gameAdditions(out);
     return out;
+  }
+
+  private static void survivalAdditions(List<AdvancementDef> out) {
+    for (var world : List.of("world", "frontier", "map2", "skylands")) {
+      var name =
+          switch (world) {
+            case "world" -> "Spawn";
+            case "map2" -> "Main Map 2";
+            case "frontier" -> "Frontier";
+            case "skylands" -> "Skylands";
+            default -> throw new IllegalStateException(world);
+          };
+      child(
+          out,
+          "a_survival/worlds/" + world,
+          "a_survival",
+          new Copy("Visit " + name, "Visit " + name + ".", "minecraft:map"));
+    }
+    child(
+        out,
+        "a_survival/worlds/all",
+        "a_survival",
+        new Copy("Explorer", "Visit all four survival worlds.", "minecraft:filled_map"));
+    child(
+        out,
+        "a_survival/creative_plot",
+        "a_survival",
+        new Copy("Room to create", "Claim a creative plot.", "minecraft:grass_block"));
+    for (var count : new int[] {1, 3, 5}) {
+      child(
+          out,
+          "a_survival/gates/" + count,
+          "a_survival",
+          new Copy(
+              "Gate builder: " + count, "Build " + count + " Stargates.", "minecraft:obsidian"));
+    }
+    for (var count : new int[] {1, 10, 50}) {
+      child(
+          out,
+          "a_survival/gate_trips/" + count,
+          "a_survival",
+          new Copy(
+              "Stargate journeys: " + count,
+              "Complete " + count + " Stargate journeys.",
+              "minecraft:ender_eye"));
+    }
+
+    child(
+        out,
+        "a_survival/shop/open",
+        "a_survival",
+        new Copy("Open for business", "Create a player shop.", "minecraft:chest"));
+    shopAdditions(out);
+  }
+
+  private static void shopAdditions(List<AdvancementDef> out) {
+    for (var kind : List.of("customer", "merchant", "partners", "materials")) {
+      var counts =
+          switch (kind) {
+            case "customer", "merchant" -> List.of(1, 10, 50);
+            case "partners" -> List.of(5, 10);
+            default -> List.of(5, 20);
+          };
+      for (var count : counts) {
+        child(
+            out,
+            "a_survival/shop/" + kind + "/" + count,
+            "a_survival",
+            new Copy(
+                "Market " + kind + " " + count,
+                "Reach " + count + " in player shop " + kind + ".",
+                "minecraft:emerald"));
+      }
+    }
+    child(
+        out,
+        "a_survival/shop/barter",
+        "a_survival",
+        new Copy("Barterer", "Buy and sell at player shops.", "minecraft:gold_ingot"));
+    child(
+        out,
+        "a_survival/shop/merchants/10",
+        "a_survival",
+        new Copy("Market Regular", "Trade with ten different merchants.", "minecraft:emerald"));
+    child(
+        out,
+        "a_survival/community/camp",
+        "a_survival",
+        new Copy("Settler", "Found a camp.", "minecraft:campfire"));
+    child(
+        out,
+        "a_survival/community/charter",
+        "a_survival",
+        new Copy("Founder", "Charter a camp into a town.", "minecraft:bell"));
+    child(
+        out,
+        "a_survival/community/steward",
+        "a_survival",
+        new Copy("Steward", "Invite a player who joins your town.", "minecraft:lead"));
+    mechanicAdditions(out);
+  }
+
+  private static void mechanicAdditions(List<AdvancementDef> out) {
+    for (var action :
+        List.of(
+            "cooking_pot",
+            "hidden_switch",
+            "lift",
+            "bridge",
+            "door",
+            "gate",
+            "sign_copy",
+            "painting",
+            "moving",
+            "decorator",
+            "sort_container",
+            "bank_deposit",
+            "organizer")) {
+      var name =
+          switch (action) {
+            case "cooking_pot" -> "Cook with a cooking pot.";
+            case "hidden_switch" -> "Use a hidden switch.";
+            case "lift" -> "Ride a lift.";
+            case "bridge" -> "Operate a bridge.";
+            case "door" -> "Operate a moving door.";
+            case "gate" -> "Operate a moving gate.";
+            case "sign_copy" -> "Copy a sign.";
+            case "painting" -> "Change a painting.";
+            case "moving" -> "Use a lift, bridge, moving door and gate.";
+            case "decorator" -> "Copy a sign and change a painting.";
+            case "sort_container" -> "Sort a container manually.";
+            case "bank_deposit" -> "Deposit items from a bank to its shelves.";
+            case "organizer" -> "Sort a container and deposit items to shelves.";
+            default -> throw new IllegalStateException(action);
+          };
+      child(
+          out,
+          "a_survival/mechanics/" + action,
+          "a_survival",
+          new Copy("Mechanic: " + action.replace('_', ' '), name, "minecraft:redstone"));
+    }
+  }
+
+  private static void gameAdditions(List<AdvancementDef> out) {
+    for (var kind : List.of("arms", "defuses", "explosions")) {
+      for (var count : List.of(1, 10, 50)) {
+        child(
+            out,
+            "f_search/" + kind + "/" + count,
+            "f_search",
+            new Copy(
+                "Objective " + kind + " " + count,
+                "Earn " + count + " bomb " + kind + ".",
+                "minecraft:tnt"));
+      }
+    }
+    child(
+        out,
+        "f_search/maps",
+        "f_search",
+        new Copy("Cartographer", "Play five different maps.", "minecraft:map"));
+    child(
+        out,
+        "f_search/kits",
+        "f_search",
+        new Copy("Tactician", "Win with three different kits.", "minecraft:chest"));
+    child(
+        out,
+        "e_arena/classes",
+        "e_arena",
+        new Copy(
+            "Versatile",
+            "Clear wave thirty with three different classes.",
+            "minecraft:armor_stand"));
+    for (var boss :
+        List.of(
+            "parched_king",
+            "gale_sovereign",
+            "hexmaster",
+            "heartwood",
+            "warlord_gorrak",
+            "ravager",
+            "colossus",
+            "warden")) {
+      var name =
+          switch (boss) {
+            case "parched_king" -> "Parched King";
+            case "gale_sovereign" -> "Gale Sovereign";
+            case "hexmaster" -> "Hexmaster";
+            case "heartwood" -> "Heartwood";
+            case "warlord_gorrak" -> "Warlord Gorrak";
+            case "ravager" -> "Ravager";
+            case "colossus" -> "Colossus";
+            case "warden" -> "Warden";
+            default -> throw new IllegalStateException(boss);
+          };
+      child(
+          out,
+          "e_arena/boss/" + boss,
+          "e_arena",
+          new Copy(name, "Defeat " + name + " in the Colosseum.", "minecraft:netherite_sword"));
+    }
+    child(
+        out,
+        "a_survival/monsters/kills_10",
+        "a_survival",
+        new Copy(
+            "Monster Hunter",
+            "Defeat 10 levelled monsters in fair combat.",
+            "minecraft:iron_sword"));
+    child(
+        out,
+        "a_survival/monsters/kills_100",
+        "a_survival/monsters/kills_10",
+        new Copy(
+            "Stormbane",
+            "Defeat 100 levelled monsters in fair combat.",
+            "minecraft:diamond_sword"));
+    child(
+        out,
+        "a_survival/monsters/level_10",
+        "a_survival",
+        new Copy("A Worthy Foe", "Defeat a level 10 monster in fair combat.", "minecraft:shield"));
+    child(
+        out,
+        "a_survival/monsters/level_25",
+        "a_survival/monsters/level_10",
+        new Copy(
+            "Danger Rising", "Defeat a level 25 monster in fair combat.", "minecraft:diamond"));
+    child(
+        out,
+        "a_survival/monsters/level_50",
+        "a_survival/monsters/level_25",
+        new Copy(
+            "Eye of the Storm",
+            "Defeat a level 50 monster in fair combat.",
+            "minecraft:nether_star"));
   }
 
   private static void track(List<AdvancementDef> out, String id, String name, String icon) {

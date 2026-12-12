@@ -10,4 +10,9 @@ dependencies {
   implementation(project(":spells"))
   implementation(project(":rwf"))
   implementation(project(":essentials"))
+  implementation(project(":shops"))
+  implementation(project(":mechanics"))
+  implementation(project(":qol"))
+  implementation(project(":creative"))
+  implementation(project(":mobs"))
 }

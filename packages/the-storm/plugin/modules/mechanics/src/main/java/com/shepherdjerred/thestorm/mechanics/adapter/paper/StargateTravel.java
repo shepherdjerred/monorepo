@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.essentials.app.TeleportGuards;
 import com.shepherdjerred.thestorm.essentials.app.TeleportTravel;
 import com.shepherdjerred.thestorm.mechanics.app.StargateAccess;
 import com.shepherdjerred.thestorm.mechanics.app.StargateBook;
+import com.shepherdjerred.thestorm.mechanics.app.StargateMilestones;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Direction;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Pos;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.Stargate;
@@ -101,7 +102,7 @@ final class StargateTravel {
                     new TeleportTravel.Landing(
                         location,
                         release,
-                        () -> {},
+                        () -> context.services().require(StargateMilestones.class).travelled(id),
                         StargateMount.transport(
                             mount,
                             context

@@ -114,23 +114,96 @@ final class JooqSeasonalStoreTest {
     var ref = new ActivityRef("winter_vigil", 2026, "presents");
     var tiers = List.of(new HuntTier(2, COOKIES), new HuntTier(3, CRYSTALS));
 
-    var first = store.find(new SeasonalStore.HuntVisit(ref, ALICE, "p1", tiers, T0)).join();
-    var repeat = store.find(new SeasonalStore.HuntVisit(ref, ALICE, "p1", tiers, T0)).join();
-    var second = store.find(new SeasonalStore.HuntVisit(ref, ALICE, "p2", tiers, T0)).join();
-    var third = store.find(new SeasonalStore.HuntVisit(ref, ALICE, "p3", tiers, T0)).join();
+    var first =
+        store
+            .find(new SeasonalStore.HuntVisit(ref, ALICE, "p1", tiers, T0, 0, ref.eventId()))
+            .join();
+    var repeat =
+        store
+            .find(new SeasonalStore.HuntVisit(ref, ALICE, "p1", tiers, T0, 0, ref.eventId()))
+            .join();
+    var second =
+        store
+            .find(new SeasonalStore.HuntVisit(ref, ALICE, "p2", tiers, T0, 0, ref.eventId()))
+            .join();
+    var third =
+        store
+            .find(new SeasonalStore.HuntVisit(ref, ALICE, "p3", tiers, T0, 0, ref.eventId()))
+            .join();
 
     assertThat(first).isEqualTo(new SeasonalStore.HuntFind(true, 1, List.of()));
     assertThat(repeat).isEqualTo(new SeasonalStore.HuntFind(false, 1, List.of()));
     assertThat(second.reached()).extracting(HuntTier::finds).containsExactly(2);
     assertThat(third.reached()).extracting(HuntTier::finds).containsExactly(3);
     assertThat(store.finds(ALICE, ref).join()).containsExactlyInAnyOrder("p1", "p2", "p3");
-    assertThat(store.find(new SeasonalStore.HuntVisit(ref, BOB, "p1", tiers, T0)).join().finds())
+    assertThat(
+            store
+                .find(new SeasonalStore.HuntVisit(ref, BOB, "p1", tiers, T0, 0, ref.eventId()))
+                .join()
+                .finds())
         .isEqualTo(1);
     assertThat(store.leaders(ref, SeasonalStore.Board.FINDS, 10).join())
         .containsExactly(new SeasonalStore.Leader(ALICE, 3), new SeasonalStore.Leader(BOB, 1));
     assertThat(store.takePending(ALICE, T0).join())
         .extracting(SeasonalStore.Claim::rewardKey)
         .containsExactly("hunt/presents/2", "hunt/presents/3");
+  }
+
+  @Test
+  void completionCreatesOneDurableYearSpecificTitleAward() {
+    var ref = new ActivityRef("winter_vigil", 2026, "presents");
+    store
+        .find(new SeasonalStore.HuntVisit(ref, ALICE, "one", List.of(), T0, 2, ref.eventId()))
+        .join();
+    assertThat(store.pendingTitles(ALICE).join()).isEmpty();
+    store
+        .find(new SeasonalStore.HuntVisit(ref, ALICE, "two", List.of(), T0, 2, ref.eventId()))
+        .join();
+    var award = new SeasonalStore.TitleAward("winter_vigil", 2026, T0);
+    assertThat(store.pendingTitles(ALICE).join()).containsExactly(award);
+    store
+        .find(new SeasonalStore.HuntVisit(ref, ALICE, "two", List.of(), T0, 2, ref.eventId()))
+        .join();
+    assertThat(store.pendingTitles(ALICE).join()).containsExactly(award);
+    store.titleDelivered(ALICE, award, T0).join();
+    assertThat(store.pendingTitles(ALICE).join()).isEmpty();
+    var next = new ActivityRef("winter_vigil", 2027, "presents");
+    store
+        .find(new SeasonalStore.HuntVisit(next, ALICE, "one", List.of(), T0, 1, next.eventId()))
+        .join();
+    assertThat(store.pendingTitles(ALICE).join())
+        .containsExactly(new SeasonalStore.TitleAward("winter_vigil", 2027, T0));
+    store.reset(ALICE).join();
+    assertThat(store.pendingTitles(ALICE).join()).isEmpty();
+  }
+
+  @Test
+  void goalContributionCompletionIsRecordedOnlyOnCrossing() {
+    var ref = new ActivityRef("winter_vigil", 2026, "light");
+    var goal =
+        new Activity.Goal(
+            "light",
+            "Light",
+            new Metric.BlocksPlaced(Set.of("LANTERN")),
+            1,
+            List.of(new GoalTier(20, COOKIES)));
+    store
+        .tally(
+            List.of(
+                new SeasonalStore.TallyBatch(
+                    ref, Map.of(ALICE, 4L), Optional.of(goal), 5, "Winter Vigil")),
+            T0)
+        .join();
+    assertThat(store.pendingTitles(ALICE).join()).isEmpty();
+    store
+        .tally(
+            List.of(
+                new SeasonalStore.TallyBatch(
+                    ref, Map.of(ALICE, 1L), Optional.of(goal), 5, "Winter Vigil")),
+            T0)
+        .join();
+    assertThat(store.pendingTitles(ALICE).join())
+        .containsExactly(new SeasonalStore.TitleAward("winter_vigil", 2026, T0, "Winter Vigil"));
   }
 
   @Test
@@ -240,7 +313,9 @@ final class JooqSeasonalStoreTest {
     door(new Doors(doors, new DoorSchedule.Daily(1)), ALICE, 0, "2026-10-28");
     door(new Doors(doors, new DoorSchedule.Daily(1)), BOB, 0, "2026-10-28");
     store
-        .find(new SeasonalStore.HuntVisit(hunt, ALICE, "l1", List.of(new HuntTier(1, COOKIES)), T0))
+        .find(
+            new SeasonalStore.HuntVisit(
+                hunt, ALICE, "l1", List.of(new HuntTier(1, COOKIES)), T0, 0, hunt.eventId()))
         .join();
 
     store.reset(ALICE).join();

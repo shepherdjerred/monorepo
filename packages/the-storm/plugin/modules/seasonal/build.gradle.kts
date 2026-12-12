@@ -9,6 +9,7 @@ dependencies {
   implementation(project(":spells"))
   implementation(project(":shards"))
   implementation(project(":mobs"))
+  implementation(project(":titles"))
 }
 
 tasks.test {

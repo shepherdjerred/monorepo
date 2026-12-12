@@ -157,13 +157,23 @@ public final class SpellsPaper {
             // Spells batch 1
             SpellsPaper::openWorkbench);
     var items = new SpellItems(context.plugin(), config);
+    var focusSupport =
+        new Binder.FocusSupport(
+            hooks.casts(),
+            context.services().require(com.shepherdjerred.thestorm.spells.app.FocusReceipts.class));
+    var focusRecovery = new FocusReceiptRecovery(items, state, focusSupport, async);
     var flow =
         new CastFlow(
             Spells.create(config.spells(), tools),
             config.spells(),
             tools,
             new CastFlow.Dependencies(context.scheduler(), context.analytics(), hooks.casts()));
-    var binder = new Binder(items, state, config.spells(), new Binder.Storage(store, async));
+    var binder =
+        new Binder(
+            items,
+            state,
+            config.spells(),
+            new Binder.Wiring(new Binder.Storage(store, async), focusSupport));
     var plugins = server.getPluginManager();
     plugins.registerEvents(new CastListener(items, state, flow, say), context.plugin());
     plugins.registerEvents(new DiscoveryListener(items, say, context.random()), context.plugin());
@@ -206,12 +216,14 @@ public final class SpellsPaper {
     binds.listeners().forEach(listener -> plugins.registerEvents(listener, context.plugin()));
     plugins.registerEvents(new BuffHooksListener(lastingParts), context.plugin());
     var bindsTicker = context.scheduler().repeatOnMainThread(SERVER_TICK, SERVER_TICK, binds::tick);
-    load(store, tools, async);
+    plugins.registerEvents(focusRecovery, context.plugin());
+    load(store, tools, async, focusRecovery);
     return new SpellsPaper(tools, items, List.of(repeating, lastingTicker, bindsTicker));
   }
 
   /** Reserves leftover blocks, then loads Marks and binds before casting opens. */
-  private static void load(SpellStore store, Toolbox tools, Async async) {
+  private static void load(
+      SpellStore store, Toolbox tools, Async async, FocusReceiptRecovery focusRecovery) {
     Consumer<Throwable> failed =
         failure -> {
           async
@@ -234,6 +246,7 @@ public final class SpellsPaper {
                           foci -> {
                             tools.state().foci().restore(foci);
                             tools.state().markReady();
+                            tools.server().getOnlinePlayers().forEach(focusRecovery::recover);
                           },
                           failed);
                     },

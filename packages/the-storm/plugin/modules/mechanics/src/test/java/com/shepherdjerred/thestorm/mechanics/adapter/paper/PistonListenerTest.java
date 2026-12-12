@@ -108,7 +108,8 @@ final class PistonListenerTest {
             new Guard(protection),
             new PaperScheduler(plugin),
             new SealedWorlds(),
-            new AuditedBlockChanges(change -> {}));
+            new AuditedBlockChanges(change -> {}),
+            new com.shepherdjerred.thestorm.mechanics.app.MechanicActions());
     listener = new PistonListener(kit);
   }
 

@@ -40,6 +40,7 @@ public final class JooqSpellStore implements SpellStore {
         .write(dsl -> {
           dsl.deleteFrom(SPELLS_MARK).where(SPELLS_MARK.PLAYER_ID.eq(id)).execute();
           dsl.deleteFrom(SPELLS_FOCUS).where(SPELLS_FOCUS.PLAYER_ID.eq(id)).execute();
+          dsl.execute("DELETE FROM spells_focus_receipt WHERE player_id = ?", id);
           return true;
         })
         .thenAccept(ignored -> {});

@@ -39,6 +39,12 @@ public final class JooqShopStore implements ShopStore {
   private static final String CATALOG = "catalog";
 
   private final StormDatabase database;
+  private final com.shepherdjerred.thestorm.shops.app.ShopSignals signals =
+      new com.shepherdjerred.thestorm.shops.app.ShopSignals();
+
+  public com.shepherdjerred.thestorm.shops.app.ShopSignals signals() {
+    return signals;
+  }
 
   public JooqShopStore(StormDatabase database) {
     this.database = database;
@@ -52,10 +58,17 @@ public final class JooqShopStore implements ShopStore {
 
   @Override
   public CompletableFuture<Long> saveShop(SignShop shop) {
-    return database.write(dsl -> {
-      insertShop(dsl, shop);
-      return shop.id();
-    });
+    return database
+        .write(dsl -> {
+          insertShop(dsl, shop);
+          return shop.id();
+        })
+        .thenApply(id -> {
+          if (shop.owner() instanceof ShopOwner.Player(var owner, var _)) {
+            signals.changed(owner);
+          }
+          return id;
+        });
   }
 
   @Override
@@ -251,34 +264,54 @@ public final class JooqShopStore implements ShopStore {
 
   @Override
   public CompletableFuture<Long> recordTrade(TradeRecord trade, boolean ownerNotified) {
-    return database.write(dsl -> {
-      var record = dsl.newRecord(SHOPS_TRADE);
-      switch (trade.site()) {
-        case TradeSite.Chest(var shopId, var owner) -> {
-          record.setSource(CHEST);
-          record.setShopId(Math.toIntExact(shopId));
-          record.setOwnerId(owner.toString());
-        }
-        case TradeSite.Admin(var shopId) -> {
-          record.setSource(ADMIN);
-          record.setShopId(Math.toIntExact(shopId));
-        }
-        case TradeSite.Catalog(var catalogId) -> {
-          record.setSource(CATALOG);
-          record.setCatalogId(catalogId);
-        }
-      }
-      record.setCustomerId(trade.customer().toString());
-      record.setCustomerName(trade.customerName());
-      record.setDirection(trade.direction().id());
-      record.setItemMaterial(trade.material());
-      record.setQuantity(trade.quantity());
-      record.setPrice(trade.price());
-      record.setAt(trade.at().toEpochMilli());
-      record.setOwnerNotified(ownerNotified ? 1 : 0);
-      record.store();
-      return record.getId().longValue();
-    });
+    return database
+        .write(dsl -> {
+          var record = dsl.newRecord(SHOPS_TRADE);
+          switch (trade.site()) {
+            case TradeSite.Chest(var shopId, var owner, var _) -> {
+              record.setSource(CHEST);
+              record.setShopId(Math.toIntExact(shopId));
+              record.setOwnerId(owner.toString());
+            }
+            case TradeSite.Admin(var shopId) -> {
+              record.setSource(ADMIN);
+              record.setShopId(Math.toIntExact(shopId));
+            }
+            case TradeSite.Catalog(var catalogId) -> {
+              record.setSource(CATALOG);
+              record.setCatalogId(catalogId);
+            }
+          }
+          record.setCustomerId(trade.customer().toString());
+          record.setCustomerName(trade.customerName());
+          record.setDirection(trade.direction().id());
+          record.setItemMaterial(trade.material());
+          record.setQuantity(trade.quantity());
+          record.setPrice(trade.price());
+          record.setAt(trade.at().toEpochMilli());
+          record.setOwnerNotified(ownerNotified ? 1 : 0);
+          record.store();
+          if (trade.site() instanceof TradeSite.Chest(var _, var _, var kind)) {
+            var ownerKind =
+                org.jooq.impl.DSL.field(org.jooq.impl.DSL.name("owner_kind"), String.class);
+            if (kind != TradeSite.OwnerKind.UNKNOWN) {
+              dsl.update(SHOPS_TRADE)
+                  .set(ownerKind, kind.name().toLowerCase(java.util.Locale.ROOT))
+                  .where(SHOPS_TRADE.ID.eq(record.getId()))
+                  .execute();
+            }
+          }
+          return record.getId().longValue();
+        })
+        .thenApply(id -> {
+          if (trade.site() instanceof TradeSite.Chest(var _, var owner, var kind)
+              && kind == TradeSite.OwnerKind.PLAYER
+              && !owner.equals(trade.customer())) {
+            signals.changed(trade.customer());
+            signals.changed(owner);
+          }
+          return id;
+        });
   }
 
   @Override
@@ -416,7 +449,8 @@ public final class JooqShopStore implements ShopStore {
           case CHEST ->
               new TradeSite.Chest(
                   requireColumn(record.getShopId()),
-                  UUID.fromString(requireColumn(record.getOwnerId())));
+                  UUID.fromString(requireColumn(record.getOwnerId())),
+                  tradeOwnerKind(record));
           case ADMIN -> new TradeSite.Admin(requireColumn(record.getShopId()));
           case CATALOG -> new TradeSite.Catalog(requireColumn(record.getCatalogId()));
           default -> throw new IllegalStateException("unknown trade source " + record.getSource());
@@ -430,6 +464,18 @@ public final class JooqShopStore implements ShopStore {
         record.getQuantity(),
         record.getPrice(),
         Instant.ofEpochMilli(record.getAt()));
+  }
+
+  private static TradeSite.OwnerKind tradeOwnerKind(ShopsTradeRecord record) {
+    var kind = record.get("owner_kind", String.class);
+    if (kind == null) {
+      return TradeSite.OwnerKind.UNKNOWN;
+    }
+    return switch (kind) {
+      case "player" -> TradeSite.OwnerKind.PLAYER;
+      case "town" -> TradeSite.OwnerKind.TOWN;
+      default -> throw new IllegalStateException("unknown trade owner kind " + kind);
+    };
   }
 
   private static String kind(AccountId account) {

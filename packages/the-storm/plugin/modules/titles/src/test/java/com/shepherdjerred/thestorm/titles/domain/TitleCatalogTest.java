@@ -70,6 +70,34 @@ final class TitleCatalogTest {
   }
 
   @Test
+  void newQuestAndArenaTitlesUnlockAtTheirExactThresholds() {
+    var below = snapshot(Map.of(), 0, Map.of(), activity(0, 49, 24, 0));
+    assertThat(TitleCatalog.unlockedIds(below)).doesNotContain("questkeeper", "arena_veteran");
+
+    var reached = snapshot(Map.of(), 0, Map.of(), activity(0, 50, 25, 0));
+    assertThat(TitleCatalog.unlockedIds(reached)).contains("questkeeper", "arena_veteran");
+  }
+
+  @Test
+  void seasonalTitleRequiresDurableGrant() {
+    var id = "seasonal_winter_vigil_2026";
+    var title = TitleCatalog.byId(id).orElseThrow();
+    assertThat(title.displayName()).isEqualTo("Winter Vigil 2026");
+    assertThat(TitleCatalog.holds(title, TitleProgressSnapshot.empty(), Set.of())).isFalse();
+    assertThat(TitleCatalog.holds(title, TitleProgressSnapshot.empty(), Set.of(id))).isTrue();
+    assertThat(TitleCatalog.heldIds(TitleProgressSnapshot.empty(), Set.of(id))).contains(id);
+    assertThat(TitleCatalog.byId("seasonal_<red>_2026")).isEmpty();
+    var named = TitleCatalog.byId("seasonal_winter_vigil_2026", "Winter's <Vigil>").orElseThrow();
+    assertThat(named.displayName()).isEqualTo("Winter's <Vigil> 2026");
+    assertThat(named.miniMessage()).contains("\\<Vigil>");
+    assertThat(
+            TitleCatalog.byId("seasonal_winter_vigil_2026", "<red>Event")
+                .orElseThrow()
+                .miniMessage())
+        .contains("\\<red>");
+  }
+
+  @Test
   void newlyUnlockedIsEveryUnrecordedUnlockInCatalogOrderEvenAcrossSeveralThresholds() {
     // A jump past two thresholds at once reports both; a level between thresholds reports none.
     var jumped = snapshot(Map.of("mining", 500), 500, Map.of(), activity(0, 0, 0, 0));

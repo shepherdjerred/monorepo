@@ -116,6 +116,8 @@ final class HiddenSwitchListener implements Listener {
     }
     if (flipped == 0) {
       Replies.error(player, Feature.HIDDEN_SWITCH, "No lever or button beside the switch sign.");
+    } else {
+      kit.actions().emit(player.getUniqueId(), "hidden_switch");
     }
   }
 

@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.mobs.adapter.db.JooqBeginnerTimeStore;
 import com.shepherdjerred.thestorm.mobs.app.BeginnerStatus;
+import com.shepherdjerred.thestorm.mobs.app.FairMobKills;
 import com.shepherdjerred.thestorm.mobs.app.MobLevels;
 import com.shepherdjerred.thestorm.mobs.domain.config.MobsConfig;
 import com.shepherdjerred.thestorm.mobs.domain.level.LevelCalculator;
@@ -39,18 +40,22 @@ public final class MobsPaper {
   private final BeginnerProtection beginner;
   private final BeginnerLuckListener beginnerListener;
   private final MobCombatMechanics combat;
+  private final FairMobKills kills;
+
+  private record RuntimeServices(
+      BeginnerLuckListener beginnerListener, MobCombatMechanics combat, FairMobKills kills) {}
 
   private MobsPaper(
       List<Listener> listeners,
       LevelApplier levels,
       BeginnerProtection beginner,
-      BeginnerLuckListener beginnerListener,
-      MobCombatMechanics combat) {
+      RuntimeServices runtime) {
     this.listeners = List.copyOf(listeners);
     this.levels = levels;
     this.beginner = beginner;
-    this.beginnerListener = beginnerListener;
-    this.combat = combat;
+    this.beginnerListener = runtime.beginnerListener();
+    this.combat = runtime.combat();
+    this.kills = runtime.kills();
   }
 
   /**
@@ -110,6 +115,8 @@ public final class MobsPaper {
                             com.shepherdjerred.thestorm.core.protection.HostileMobProtection.class),
                 beginner,
                 config.beginnerLuck()));
+    var kills = new FairMobKills(context);
+    context.services().provide(FairMobKills.class, kills);
     beginner.observeChanges(id -> {
       var player = server.getPlayer(id);
       if (player != null) beginnerListener.nearby(player.getLocation());
@@ -121,7 +128,7 @@ public final class MobsPaper {
                 levels,
                 hooks.loot(),
                 context.random(),
-                new StrengthListener.Rules(sealed, config.exclusions())),
+                new StrengthListener.Rules(sealed, config.exclusions(), kills)),
             beginnerListener,
             combat,
             new NpcDamageGuard(sealed, beginner::protectsFromNpcs));
@@ -136,7 +143,8 @@ public final class MobsPaper {
     beginnerListener.refreshLoaded();
     beginner.start();
     combat.start();
-    return new MobsPaper(listeners, levels, beginner, beginnerListener, combat);
+    return new MobsPaper(
+        listeners, levels, beginner, new RuntimeServices(beginnerListener, combat, kills));
   }
 
   /** The port other modules use. */
@@ -156,7 +164,7 @@ public final class MobsPaper {
   }
 
   public java.util.concurrent.CompletableFuture<Void> reset(java.util.UUID player) {
-    return beginner.reset(player);
+    return beginner.reset(player).thenCompose(ignored -> kills.reset(player));
   }
 
   private static void requireKnownNames(MobsConfig config) {
