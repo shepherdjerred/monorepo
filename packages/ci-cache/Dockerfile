@@ -25,6 +25,8 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/ci-cache'
 
 FROM deps AS client-build
+ARG VERSION=dev
+ENV VITE_RELEASE=${VERSION}
 COPY --parents \
   tsconfig.base.json \
   packages/ci-cache/package.json \
@@ -33,6 +35,7 @@ COPY --parents \
   packages/ci-cache/index.html \
   packages/ci-cache/client \
   packages/console-client \
+  packages/bugsink-config \
   packages/console-ui \
   packages/loaded \
   packages/ops-model \

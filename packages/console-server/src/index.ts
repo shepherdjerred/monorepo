@@ -41,3 +41,7 @@ export {
   type ConsoleTRPCOptions,
 } from "./trpc.ts";
 export { cacheControlFor } from "./static.ts";
+export {
+  reportConsoleError,
+  runWithConsoleErrorReporting,
+} from "./error-reporting.ts";

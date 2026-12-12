@@ -27,6 +27,8 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/alert-dashboard'
 
 FROM deps AS build
+ARG VERSION=dev
+ENV VITE_RELEASE=${VERSION}
 # The workspace packages below export TypeScript source. Vite follows their
 # export maps and bundles console-client and console-ui into the browser app.
 # The bundle includes Incidents pages, so generate its Prisma client here.
@@ -36,6 +38,7 @@ COPY --parents \
   packages/agents \
   packages/alert-dashboard \
   packages/console-client \
+  packages/bugsink-config \
   packages/console-ui \
   packages/incidents \
   packages/oxlint-config \
@@ -81,6 +84,7 @@ COPY --parents \
   tsconfig.base.json \
   packages/agent-identity \
   packages/console-server \
+  packages/bugsink-config \
   packages/loaded \
   packages/experiments/src \
   packages/flags \
@@ -106,6 +110,8 @@ RUN cd packages/alert-dashboard && CHECKPOINT_DISABLE=1 bunx --no-install --trus
  && cd ../incidents && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
  && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
 WORKDIR /app/packages/alert-dashboard
+ARG VERSION=dev
+ENV VERSION=${VERSION}
 ENV NODE_ENV=production HOME=/tmp
 # The Prisma CLI runs at container start (migrations); keep its update-check
 # telemetry (checkpoint.prisma.io) off so it never attempts denied egress.

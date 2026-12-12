@@ -27,7 +27,9 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/mail'
 
 FROM deps AS build
-COPY --parents tsconfig.base.json packages/mail packages/console-ui packages/console-client packages/console-server packages/oxlint-config packages/feature-flags packages/ops-model packages/loaded ./
+ARG VERSION=dev
+ENV VITE_RELEASE=${VERSION}
+COPY --parents tsconfig.base.json packages/mail packages/console-ui packages/console-client packages/console-server packages/bugsink-config packages/oxlint-config packages/feature-flags packages/ops-model packages/loaded ./
 RUN cd packages/mail && bun run build
 
 FROM base AS prod-deps
@@ -42,7 +44,7 @@ RUN bun /tools/complete-bin-links.ts node_modules/.bun
 FROM base AS runtime
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 COPY --from=build --exclude=node_modules /app/packages/mail /app/packages/mail
-COPY --parents packages/console-server packages/feature-flags packages/ops-model ./
+COPY --parents packages/console-server packages/bugsink-config packages/feature-flags packages/ops-model ./
 WORKDIR /app/packages/mail
 ARG VERSION=dev
 ENV VERSION=${VERSION}
