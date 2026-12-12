@@ -12,4 +12,12 @@ $data['tui'].set_Item('theme', [System.Text.Json.Nodes.JsonValue]::Create($Theme
 $options = [System.Text.Json.JsonSerializerOptions]::new()
 $options.WriteIndented = $true
 $options.Encoder = [System.Text.Encodings.Web.JavaScriptEncoder]::UnsafeRelaxedJsonEscaping
-[IO.File]::WriteAllText($path, $data.ToJsonString($options) + "`n", [Text.UTF8Encoding]::new($false))
+$temp = Join-Path (Split-Path -Parent $path) ('.muse-settings-' + [Guid]::NewGuid().ToString('N') + '.tmp')
+try {
+    [IO.File]::WriteAllText($temp, $data.ToJsonString($options) + "`n", [Text.UTF8Encoding]::new($false))
+    $acl = Get-Acl -LiteralPath $path
+    Set-Acl -LiteralPath $temp -AclObject $acl
+    [IO.File]::Replace($temp, $path, [System.Management.Automation.Language.NullString]::Value)
+} finally {
+    if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) }
+}

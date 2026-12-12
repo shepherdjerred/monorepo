@@ -104,11 +104,10 @@ the shared denylist source, then regenerate) and re-run the script.
 
 ## New-machine bootstrap
 
-1. `chezmoi apply` (installs the managed policy after prompting for sudo;
-   `~/.claude/settings.json` remains ignored).
-2. Seed user settings: `cp settings.user-reference.json ~/.claude/settings.json` (then `chmod 600`).
-3. Start Claude Code; adjust `model` / `effortLevel` freely — they stay local.
-4. Log in to GitHub CLI (`gh auth login --hostname github.com --git-protocol https --web`)
+1. `chezmoi apply` merges user settings and installs the managed policy after
+   prompting for sudo. Existing user settings are preserved.
+2. Start Claude Code; adjust `model` / `effortLevel` freely — they stay local.
+3. Log in to GitHub CLI (`gh auth login --hostname github.com --git-protocol https --web`)
    and switch git-spice to CLI auth (`git-spice auth login --refresh`, then
    choose **CLI**) so git, `gh`, and `git-spice` share the same keyring login.
 

@@ -365,6 +365,33 @@ test("AGENT_SAFE overrides persisted bypass defaults and preserves selected safe
   expect(() =>
     codex.run({ AGENT_SAFE: "1" }, ["-c", 'sandbox_mode="danger-full-access"']),
   ).toThrow("conflicts with AGENT_SAFE");
+  expect(
+    codex.run({ AGENT_SAFE: "1" }, ["--", "Explain sandbox_mode"]).args,
+  ).toEqual([
+    "--ask-for-approval",
+    "on-request",
+    "--sandbox",
+    "read-only",
+    "--",
+    "Explain sandbox_mode",
+  ]);
+  expect(
+    codex.run({ AGENT_SAFE: "1" }, ["Explain sandbox_mode"]).args.at(-1),
+  ).toBe("Explain sandbox_mode");
+  const kimi = await createHarness("kimi");
+  for (const flag of ["--auto", "-y", "--yolo"]) {
+    expect(() => kimi.run({ AGENT_SAFE: "1" }, [flag])).toThrow(
+      "conflicts with AGENT_SAFE",
+    );
+  }
+  // Bun consumes a leading `--` before passing arguments to the test inspector.
+  expect(kimi.run({ AGENT_SAFE: "1" }, ["--", "--auto"]).args).toEqual([
+    "--auto",
+  ]);
+  const muse = await createHarness("muse");
+  expect(() => muse.run({ AGENT_SAFE: "1" }, ["--disable-sandbox"])).toThrow(
+    "conflicts with AGENT_SAFE",
+  );
   const cursor = await createHarness("cursor-agent");
   expect(() => cursor.run({ AGENT_SAFE: "1" })).toThrow("refusing launch");
 });

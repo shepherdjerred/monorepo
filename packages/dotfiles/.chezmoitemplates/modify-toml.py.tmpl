@@ -39,7 +39,12 @@ def active_lines(lines):
                 end = line.find(delimiter, index)
                 if end < 0:
                     break
-                if delimiter == '"""' and end > 0 and line[end - 1] == "\\":
+                slash_count = 0
+                previous = end - 1
+                while previous >= 0 and line[previous] == "\\":
+                    slash_count += 1
+                    previous -= 1
+                if delimiter == '"""' and slash_count % 2:
                     index = end + 3
                     continue
                 delimiter = None
@@ -112,7 +117,7 @@ def find_section_bounds(lines, section):
         return 0, end, True
 
     header_re = re.compile(
-        r"^\s*\[" + re.escape(section) + r"\]\s*(#.*)?$"
+        r"^\s*\[\s*(?:" + re.escape(section) + r'|"' + re.escape(section) + r'"|\x27' + re.escape(section) + r"\x27)\s*\]\s*(#.*)?$"
     )
     start = -1
     end = len(lines)
@@ -128,9 +133,77 @@ def find_section_bounds(lines, section):
     return start + 1, end, True
 
 
+def edit_inline_table(lines, section, key, value):
+    """Edit an existing single-line inline table while retaining sibling text."""
+    if not section:
+        return None
+    section_name = re.escape(section)
+    section_re = re.compile(r'^(\s*(?:' + section_name + r'|"' + section_name + r'"|\x27' + section_name + r'\x27)\s*=\s*)\{(.*)\}(\s*(?:#.*)?)$')
+    key_name = re.escape(key)
+    key_re = re.compile(r'^\s*(?:' + key_name + r'|"' + key_name + r'"|\x27' + key_name + r'\x27)\s*=')
+    active = active_lines(lines)
+    end = find_section_bounds(lines, "")[1]
+    for idx in range(end):
+        if not active[idx]:
+            continue
+        match = section_re.match(lines[idx])
+        if not match:
+            continue
+        inner = match.group(2)
+        entries = []
+        start = 0
+        quote = None
+        escaped = False
+        depth = 0
+        for pos, char in enumerate(inner):
+            if quote:
+                if escaped:
+                    escaped = False
+                elif quote == '"' and char == "\\":
+                    escaped = True
+                elif char == quote:
+                    quote = None
+            elif char in ('"', "'"):
+                quote = char
+            elif char in "[{":
+                depth += 1
+            elif char in "]}":
+                depth -= 1
+            elif char == "," and depth == 0:
+                entries.append(inner[start:pos])
+                start = pos + 1
+        entries.append(inner[start:])
+        found = [i for i, entry in enumerate(entries) if key_re.match(entry)]
+        if found:
+            position = found[0]
+            if value is None:
+                entries.pop(position)
+            else:
+                old = entries[position]
+                old_value = old[key_re.match(old).end():].strip()
+                current = parse_toml("value = " + old_value)["value"]
+                desired = parse_toml("value = " + value)["value"]
+                if type(current) is type(desired) and current == desired:
+                    return False
+                leading = old[:len(old) - len(old.lstrip())]
+                entries[position] = leading + key + " = " + value
+        elif value is None:
+            return False
+        elif len(entries) == 1 and not entries[0].strip():
+            entries[0] = " " + key + " = " + value + " "
+        else:
+            entries.append(" " + key + " = " + value + " ")
+        lines[idx] = match.group(1) + "{" + ",".join(entries) + "}" + match.group(3)
+        return True
+    return None
+
 def set_key(lines, section, key, value):
+    inline = edit_inline_table(lines, section, key, value)
+    if inline is not None:
+        return inline
     body_start, body_end, exists = find_section_bounds(lines, section)
-    key_re = re.compile(r"^(\s*)" + re.escape(key) + r"\s*=(.*)$")
+    name = re.escape(key)
+    key_re = re.compile(r"^(\s*)(?:" + name + r'|"' + name + r'"|\x27' + name + r"\x27)\s*=(.*)$")
     assignment = f"{key} = {value}"
 
     if not exists:
@@ -146,10 +219,21 @@ def set_key(lines, section, key, value):
             continue
         match = key_re.match(lines[idx])
         if match:
-            current_val = strip_inline_comment(match.group(2))
-            if current_val == value:
+            current_val = match.group(2)
+            last = idx
+            while True:
+                try:
+                    current = parse_toml("value = " + current_val)["value"]
+                    break
+                except ValueError:
+                    last += 1
+                    if last >= body_end:
+                        raise ValueError("could not locate complete TOML value")
+                    current_val += "\n" + lines[last]
+            desired = parse_toml("value = " + value)["value"]
+            if type(current) is type(desired) and current == desired:
                 return False
-            lines[idx] = f"{match.group(1)}{assignment}"
+            lines[idx:last + 1] = [f"{match.group(1)}{assignment}"]
             return True
 
     insert_at = body_end
@@ -164,10 +248,14 @@ def set_key(lines, section, key, value):
 
 
 def remove_key(lines, section, key):
+    inline = edit_inline_table(lines, section, key, None)
+    if inline is not None:
+        return inline
     body_start, body_end, exists = find_section_bounds(lines, section)
     if not exists:
         return False
-    key_re = re.compile(r"^\s*" + re.escape(key) + r"\s*=")
+    name = re.escape(key)
+    key_re = re.compile(r"^\s*(?:" + name + r'|"' + name + r'"|\x27' + name + r"\x27)\s*=")
     changed = False
     active = active_lines(lines)
     for idx in range(body_end - 1, body_start - 1, -1):

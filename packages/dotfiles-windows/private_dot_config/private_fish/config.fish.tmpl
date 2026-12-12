@@ -57,7 +57,15 @@ function __agent_exec
     set bypass
     set -l expect_mode 0
     set -l has_mode 0
+    set -l expect_config 0
     for arg in $rest
+      if test $expect_config = 1
+        if string match -qr -- 'approval_policy|sandbox_mode' "$arg"
+          echo "$arg conflicts with AGENT_SAFE Codex settings" >&2; return 2
+        end
+        set expect_config 0
+        continue
+      end
       if test $expect_mode = 1
         if not contains -- "$arg" default manual plan auto dontAsk acceptEdits
           echo "Unsafe permission mode for AGENT_SAFE: $arg" >&2; return 2
@@ -66,7 +74,9 @@ function __agent_exec
         continue
       end
       switch "$arg"
-        case '--dangerously-*' --always-approve '--always-approve=*' --yolo '--yolo=*' --force '--force=*'
+        case --
+          break
+        case '--dangerously-*' --always-approve '--always-approve=*' --yolo '--yolo=*' --force '--force=*' --disable-sandbox '--disable-sandbox=*'
           echo "$arg conflicts with AGENT_SAFE" >&2; return 2
         case --permission-mode
           set has_mode 1; set expect_mode 1; continue
@@ -77,18 +87,29 @@ function __agent_exec
             echo 'Unsafe permission mode for AGENT_SAFE' >&2; return 2
           end
       end
+      if test "$name" = kimi; and contains -- "$arg" --auto -y
+        echo "$arg conflicts with AGENT_SAFE" >&2; return 2
+      end
+      if test "$name" = kimi; and string match -q -- '--auto=*' "$arg"
+        echo "$arg conflicts with AGENT_SAFE" >&2; return 2
+      end
       if test "$name" = agy; and string match -q -- '--settings' "$arg"; or test "$name" = agy; and string match -q -- '--settings=*' "$arg"; or test "$name" = agy; and string match -q -- '--sandbox=*' "$arg"
         echo "$arg conflicts with AGENT_SAFE session settings" >&2; return 2
       end
       if test "$name" = codex
         switch "$arg"
-          case -a --ask-for-approval '--ask-for-approval=*' -s --sandbox '--sandbox=*' '*approval_policy*' '*sandbox_mode*'
+          case -c --config
+            set expect_config 1; continue
+          case -a --ask-for-approval '--ask-for-approval=*' -s --sandbox '--sandbox=*' '-c*approval_policy*' '-c*sandbox_mode*' '--config=*approval_policy*' '--config=*sandbox_mode*'
             echo "$arg conflicts with AGENT_SAFE Codex settings" >&2; return 2
         end
       end
     end
     if test $expect_mode = 1
       echo 'Missing permission mode' >&2; return 2
+    end
+    if test $expect_config = 1
+      echo 'Missing Codex config value' >&2; return 2
     end
     switch "$name"
       case agy
@@ -121,6 +142,10 @@ command -q agy; and function agy --wraps agy; __agent_exec agy --dangerously-ski
 # Not __agent_exec: the only install is cursor-agent.cmd, which fish cannot
 # see, and a shell script in front of node.exe drops keyboard input in Herdr.
 function cursor-agent --description 'Cursor agent CLI'
+    if test "$AGENT_SAFE" = 1
+        echo 'AGENT_SAFE cannot override Cursor persistent bypass settings; refusing launch' >&2
+        return 2
+    end
     set -l versions (cygpath -u "$LOCALAPPDATA/cursor-agent/versions")
     set -l best ""
     set -l best_key -1
