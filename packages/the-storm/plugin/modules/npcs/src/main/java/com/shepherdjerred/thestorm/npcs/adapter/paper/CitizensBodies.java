@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.npcs.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.npcs.domain.config.NpcsConfig;
 import com.shepherdjerred.thestorm.npcs.domain.geo.ChunkKey;
 import com.shepherdjerred.thestorm.npcs.domain.movement.Observation.Travel;
@@ -65,7 +66,7 @@ public final class CitizensBodies implements NpcBodies, Listener {
   private static final double FOOT_ARRIVE_DISTANCE = 0.2;
   private static final double MAX_AUTHORED_RANGE = 192;
 
-  private final Plugin plugin;
+  private final Scheduler scheduler;
   private final Server server;
   private final ComponentLogger logger;
   private final NpcKeys keys;
@@ -75,8 +76,8 @@ public final class CitizensBodies implements NpcBodies, Listener {
   private @Nullable Consumer<LivingEntity> rebind;
   private @Nullable LivingEntity relocatingRider;
 
-  public CitizensBodies(Plugin plugin, NpcKeys keys, NpcsConfig config) {
-    this.plugin = plugin;
+  public CitizensBodies(Plugin plugin, Scheduler scheduler, NpcKeys keys, NpcsConfig config) {
+    this.scheduler = scheduler;
     this.server = plugin.getServer();
     this.logger = plugin.getComponentLogger();
     this.keys = keys;
@@ -119,22 +120,18 @@ public final class CitizensBodies implements NpcBodies, Listener {
     var id = npc.getUniqueId();
     var entityId = body.getEntityId();
     // Citizens creates the body during Paper's EntitiesLoadEvent, after its entity list was built.
-    server
-        .getScheduler()
-        .runTask(
-            plugin,
-            () -> {
-              var currentRegistry = registry;
-              var current = currentRegistry == null ? null : currentRegistry.getByUniqueId(id);
-              if (current != null
-                  && current.isSpawned()
-                  && current.getEntity() instanceof LivingEntity restored
-                  && restored.getEntityId() == entityId
-                  && restored.isValid()
-                  && !restored.isDead()) {
-                callback.accept(restored);
-              }
-            });
+    scheduler.runOnMainThread(() -> {
+      var currentRegistry = registry;
+      var current = currentRegistry == null ? null : currentRegistry.getByUniqueId(id);
+      if (current != null
+          && current.isSpawned()
+          && current.getEntity() instanceof LivingEntity restored
+          && restored.getEntityId() == entityId
+          && restored.isValid()
+          && !restored.isDead()) {
+        callback.accept(restored);
+      }
+    });
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
