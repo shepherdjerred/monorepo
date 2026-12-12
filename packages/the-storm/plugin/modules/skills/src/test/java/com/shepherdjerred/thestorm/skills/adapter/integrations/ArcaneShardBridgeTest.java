@@ -62,6 +62,19 @@ final class ArcaneShardBridgeTest {
   }
 
   @Test
+  void bookRewardIsStillUsableWhenSpellsAreOff() {
+    var reward =
+        harness
+            .runtime
+            .treasureMaterializer()
+            .materialize(
+                new TreasureTable.TreasureDrop("spellbook", 1, TreasureTable.DropKind.SPELLBOOK),
+                RandomGenerator.getDefault());
+
+    assertThat(reward.getType()).isEqualTo(Material.ENCHANTED_BOOK);
+  }
+
+  @Test
   void shardUpgradesAwardArcanaAndRepairXpAndWireStormGuardsAndRelics() {
     var world = harness.server.getWorld("world");
     var alice = harness.playerIn(world, "Alice");

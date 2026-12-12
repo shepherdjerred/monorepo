@@ -74,7 +74,7 @@ public final class QuestsModule implements StormModule {
             config.board().npc(),
             mainWorld.getKey().asString());
     var content = requireValid(ContentLoader.load(context.dataDirectory(), rules));
-    var spells = services.require(SpellScrolls.class);
+    var spells = services.find(SpellScrolls.class);
     for (var quest : content.quests().values()) {
       var actions = new java.util.ArrayList<Action>();
       actions.addAll(quest.onAccept());
@@ -83,7 +83,10 @@ public final class QuestsModule implements StormModule {
       for (var action : actions) {
         if (action instanceof Action.Custom(var hook, var argument)
             && hook.equals("spellbook")
-            && !spells.discoverableSpellIds().contains(argument)) {
+            && !spells
+                .orElseThrow(() -> new IllegalStateException("Quest spellbooks require spells"))
+                .discoverableSpellIds()
+                .contains(argument)) {
           throw new IllegalStateException(
               "Quest " + quest.id() + " names a non-discoverable spell: " + argument);
         }
@@ -137,7 +140,7 @@ public final class QuestsModule implements StormModule {
     service.onAction(
         "spellbook",
         (player, id) -> {
-          var book = spells.book(id, 1).orElseThrow();
+          var book = spells.orElseThrow().book(id, 1).orElseThrow();
           for (var overflow : player.getInventory().addItem(book).values()) {
             player
                 .getWorld()

@@ -67,7 +67,26 @@ final class SpellBookRewardTest {
     giver.validate("event", reward);
     assertThatThrownBy(() -> giver.validate("event", new Reward.SpellBook("haste")))
         .isInstanceOf(IllegalStateException.class);
-    giver.give(player, new SeasonalStore.Claim("event", 2026, "hunt", List.of(reward)));
+    var claim = new SeasonalStore.Claim("event", 2026, "hunt", List.of(reward));
+    giver.give(player, giver.prepare(claim));
     assertThat(player.getInventory().contains(Material.WRITTEN_BOOK)).isTrue();
+  }
+
+  @Test
+  void failedBookPreparationDoesNotDeliverEarlierItems() {
+    var server = MockBukkit.mock();
+    var player = server.addPlayer();
+    var giver =
+        new RewardGiver(
+            new RewardGiver.Ports(Optional.empty(), Optional.empty(), Optional.empty()));
+    var claim =
+        new SeasonalStore.Claim(
+            "event",
+            2026,
+            "hunt",
+            List.of(new Reward.Item("DIAMOND", 1), new Reward.SpellBook("fear")));
+    assertThatThrownBy(() -> giver.prepare(claim))
+        .isInstanceOf(java.util.NoSuchElementException.class);
+    assertThat(player.getInventory().contains(Material.DIAMOND)).isFalse();
   }
 }

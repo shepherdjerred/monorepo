@@ -124,6 +124,14 @@ public final class ArcaneShardBridge {
     for (var id : scrolls.discoverableSpellIds()) {
       tiers.put(id, scrolls.tier(id).orElseThrow());
     }
-    return ScrollDraw.pick(tiers, rng).flatMap(chosen -> scrolls.book(chosen, amount));
+    var chosen =
+        ScrollDraw.pick(tiers, rng)
+            .orElseThrow(
+                () -> new IllegalStateException("No discoverable spells for skill rewards"));
+    return Optional.of(
+        scrolls
+            .book(chosen, amount)
+            .orElseThrow(
+                () -> new IllegalStateException("Missing skill reward spellbook: " + chosen)));
   }
 }

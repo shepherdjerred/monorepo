@@ -70,9 +70,7 @@ public final class TreasureMaterializer {
               .create(drop.amount(), rng)
               .orElseGet(() -> namedRelic(Material.PAPER, "Ancient Spell Scroll", drop.amount()));
       case SPELLBOOK ->
-          spellbookFactory
-              .create(drop.amount(), rng)
-              .orElseThrow(() -> new IllegalStateException("spellbook reward unavailable"));
+          spellbookFactory.create(drop.amount(), rng).orElseGet(() -> enchantedBook(rng));
       case STORM_SHARD ->
           stormShardFactory
               .create(drop.amount())
