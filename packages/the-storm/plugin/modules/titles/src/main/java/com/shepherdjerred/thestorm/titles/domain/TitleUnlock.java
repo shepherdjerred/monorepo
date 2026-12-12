@@ -5,8 +5,7 @@ import java.time.Instant;
 /**
  * When a player first held a title.
  *
- * @param unlockedAt when the unlock was recorded
- * @param backfilled whether the title was already held when first checked, so it was really earned
- *     at or before {@code unlockedAt}
+ * @param unlockedAt when the title was earned, or when it was observed if the date is unknown
+ * @param backfilled whether {@code unlockedAt} is an observation and the earn date is unknown
  */
 public record TitleUnlock(Instant unlockedAt, boolean backfilled) {}

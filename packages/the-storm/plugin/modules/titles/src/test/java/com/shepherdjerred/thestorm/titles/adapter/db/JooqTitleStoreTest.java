@@ -7,7 +7,7 @@ import com.shepherdjerred.thestorm.titles.domain.TitleCatalog;
 import com.shepherdjerred.thestorm.titles.domain.TitleUnlock;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
@@ -46,22 +46,32 @@ final class JooqTitleStoreTest {
       var later = Instant.parse("2026-02-01T00:00:00Z");
 
       assertThat(store.unlocks(player).get(5, TimeUnit.SECONDS)).isEmpty();
-      store.recordUnlocks(player, Set.of(), first, false).get(5, TimeUnit.SECONDS);
+      store.recordUnlocks(player, Map.of()).get(5, TimeUnit.SECONDS);
       assertThat(store.unlocks(player).get(5, TimeUnit.SECONDS)).isEmpty();
 
       store
-          .recordUnlocks(player, Set.of("newcomer", "traveler"), first, true)
+          .recordUnlocks(
+              player,
+              Map.of(
+                  "newcomer", new TitleUnlock(first, false),
+                  "traveler", new TitleUnlock(later, true)))
           .get(5, TimeUnit.SECONDS);
       store
-          .recordUnlocks(player, Set.of("traveler", "veteran"), later, false)
+          .recordUnlocks(
+              player,
+              Map.of(
+                  "traveler", new TitleUnlock(first, false),
+                  "veteran", new TitleUnlock(later, false)))
           .get(5, TimeUnit.SECONDS);
-      store.recordUnlocks(other, Set.of("newcomer"), later, false).get(5, TimeUnit.SECONDS);
+      store
+          .recordUnlocks(other, Map.of("newcomer", new TitleUnlock(later, false)))
+          .get(5, TimeUnit.SECONDS);
 
       assertThat(store.unlocks(player).get(5, TimeUnit.SECONDS))
           .containsOnly(
-              java.util.Map.entry("newcomer", new TitleUnlock(first, true)),
-              java.util.Map.entry("traveler", new TitleUnlock(first, true)),
-              java.util.Map.entry("veteran", new TitleUnlock(later, false)));
+              Map.entry("newcomer", new TitleUnlock(first, false)),
+              Map.entry("traveler", new TitleUnlock(later, true)),
+              Map.entry("veteran", new TitleUnlock(later, false)));
 
       store.setEquipped(player, "veteran").get(5, TimeUnit.SECONDS);
       store.reset(player).get(5, TimeUnit.SECONDS);

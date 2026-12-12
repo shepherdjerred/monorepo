@@ -505,10 +505,11 @@ announced to that player alone with an on-screen title, a sound and an
 `[Equip]` chat line. A title whose source is still loading (tracks or quests
 right after join) is neither unlocked nor locked yet.
 
-The prefix carries a hover card with the title's requirement and unlock date
-("Earned before" for backfilled rows). `titles.yml` sets the `timezone` those
-dates use; it is required. An equipped title the player no longer holds shows
-as Newcomer without changing the stored choice.
+Newcomer records the player's first join without an unlock notice. The chat
+hover, title menu, and title list show the earn date or "Date unknown" for
+titles whose date could not be established. `titles.yml` sets the required
+`timezone` for display. An equipped title the player no longer holds shows as
+Newcomer without changing the stored choice.
 
 Permission titles are held while the player has their node. The module
 registers each node with default `false`, so operator status alone never grants

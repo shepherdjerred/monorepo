@@ -22,9 +22,9 @@ When you earn a title while playing, the name appears on screen with a chime, an
 
 ## Unlock dates
 
-The server remembers when you first earned each title. Hover over a title in chat to see what it is for and the day it was earned, shown in Pacific time. The `/title` menu and `/title list` show the same date for every title you have unlocked.
+Newcomer is earned when you first join. For other titles, the unlock date is the day you first met the requirement. Hover over a title in chat to see its requirement and earn date. The `/title` menu and `/title list` use the same dates, shown in Pacific time.
 
-Titles you already held when unlock dates started being recorded, and progress restored when you log in, show **Earned before** the day the server first saw them, because the real day is earlier and unknown.
+Titles show **Date unknown** when the server can confirm you held them but has no record of the day you earned them.
 
 If you no longer meet a title's requirement, chat shows **Newcomer** in its place. Your choice is kept, so the title returns when you earn it again.
 
