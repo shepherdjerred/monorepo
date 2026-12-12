@@ -385,7 +385,7 @@ public final class SpellFlight implements Listener {
         || (event.hasChangedBlock()
             && parts.guard().denial(player, ProtectedAction.BUILD, to).isPresent())) {
       event.setCancelled(true);
-      player.sendActionBar(Component.text(SpellsCopy.castSpiritTethered()));
+      parts.say().actionBar(player, Component.text(SpellsCopy.castSpiritTethered()));
     }
   }
 

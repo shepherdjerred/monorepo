@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.compute.ComputePool;
+import com.shepherdjerred.thestorm.core.hud.Hud;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.core.world.BlockChanges;
@@ -108,6 +109,10 @@ final class PaperContext {
 
   Server server() {
     return plugin.getServer();
+  }
+
+  Hud hud() {
+    return services.require(Hud.class);
   }
 
   Scheduler scheduler() {

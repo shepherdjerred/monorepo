@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.quests.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.hud.ActionBarChannel;
+import com.shepherdjerred.thestorm.core.hud.ActionBarChannel.Source;
 import com.shepherdjerred.thestorm.core.protection.Decision;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.protection.Protection;
@@ -48,6 +50,7 @@ final class PaperWorld implements QuestWorld {
       NpcDirectory npcs,
       NpcMarkers markers,
       SidebarDisplay sidebars,
+      ActionBarChannel actionBars,
       String mainWorld,
       Duration spawnedMobLife) {}
 
@@ -143,7 +146,7 @@ final class PaperWorld implements QuestWorld {
 
   @Override
   public void actionBar(UUID player, Component message) {
-    player(player).ifPresent(found -> found.sendActionBar(message));
+    player(player).ifPresent(found -> parts.actionBars().show(found, Source.QUEST, message));
   }
 
   @Override

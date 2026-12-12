@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.essentials.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.hud.ActionBarChannel.Source;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.result.Result;
@@ -105,7 +106,16 @@ final class ReturnListener implements Listener {
   private void place(Player player) {
     var waiting = pending.remove(player.getUniqueId());
     if (waiting == null || !player.isOnline()) return;
-    ReturnToken.place(player, ReturnToken.item(player, waiting.death(), waiting.later()));
+    if (!ReturnToken.place(player, ReturnToken.item(player, waiting.death(), waiting.later()))) {
+      context
+          .hud()
+          .actionBars()
+          .show(
+              player,
+              Source.INVENTORY,
+              Component.text(
+                  "Your inventory is full, so " + ReturnToken.NAME + " was dropped at your feet."));
+    }
   }
 
   @EventHandler

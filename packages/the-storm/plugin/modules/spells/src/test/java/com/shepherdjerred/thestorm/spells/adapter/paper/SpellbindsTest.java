@@ -6,7 +6,6 @@ import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
 import java.time.Duration;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
@@ -50,7 +49,7 @@ final class SpellbindsTest {
           harness.clock,
           new Targets(Set.of()),
           guard,
-          new Harm(guard, state, harness.clock, Optional.of(SpellbindsTest::serverDamage)),
+          harness.harm(guard, state, SpellbindsTest::serverDamage),
           SpellsPaper.fx(harness.config),
           state,
           new SealedWorlds());

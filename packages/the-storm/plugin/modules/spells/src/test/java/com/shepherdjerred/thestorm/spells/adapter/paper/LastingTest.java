@@ -10,7 +10,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
@@ -49,8 +48,7 @@ final class LastingTest {
   private final Harness harness = new Harness();
   private final SpellState state = new SpellState();
   private final Guard guard = new Guard(harness.protection);
-  private final Harm harm =
-      new Harm(guard, state, harness.clock, Optional.of(LastingTest::serverDamage));
+  private final Harm harm = harness.harm(guard, state, LastingTest::serverDamage);
   private final SealedWorlds sealed = new SealedWorlds();
   private final Lasting lasting =
       new Lasting(

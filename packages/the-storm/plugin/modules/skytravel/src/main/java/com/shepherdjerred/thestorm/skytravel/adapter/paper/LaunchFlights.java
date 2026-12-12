@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.skytravel.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
+import com.shepherdjerred.thestorm.core.hud.ActionBarChannel.Source;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.qol.app.CombatStatus;
@@ -120,8 +121,13 @@ public final class LaunchFlights implements Listener {
         || pending.containsKey(id)
         || committing.containsKey(id)
         || !canLaunch(player, tower.orElseThrow())) {
-      player.sendActionBar(
-          Component.text("Stand on the launch pad, out of combat, to use this beacon."));
+      context
+          .hud()
+          .actionBars()
+          .show(
+              player,
+              Source.TRAVEL,
+              Component.text("Stand on the launch pad, out of combat, to use this beacon."));
       return;
     }
     var request = new Pending(tower.orElseThrow(), context.time().instant(), false, ++serial);
@@ -146,7 +152,10 @@ public final class LaunchFlights implements Listener {
     if (failure != null) context.logger().error("Invalid launch flag evaluation", failure);
     if (failure != null || !Boolean.TRUE.equals(allowed) || !canLaunch(player, request.tower())) {
       pending.remove(id);
-      player.sendActionBar(Component.text("This beacon is unavailable."));
+      context
+          .hud()
+          .actionBars()
+          .show(player, Source.TRAVEL, Component.text("This beacon is unavailable."));
       return;
     }
     pending.put(
@@ -156,11 +165,16 @@ public final class LaunchFlights implements Listener {
             context.time().instant().plusSeconds(config.countdownSeconds()),
             true,
             ++serial));
-    player.sendActionBar(
-        Component.text(
-            "Launching in "
-                + config.countdownSeconds()
-                + " seconds — step off the pad to cancel."));
+    context
+        .hud()
+        .actionBars()
+        .show(
+            player,
+            Source.TRAVEL,
+            Component.text(
+                "Launching in "
+                    + config.countdownSeconds()
+                    + " seconds — step off the pad to cancel."));
   }
 
   private boolean canLaunch(Player player, LaunchConfig.Tower tower) {
@@ -266,7 +280,11 @@ public final class LaunchFlights implements Listener {
       if (lease.phase() != FlightLease.Phase.DESCENT) {
         persist(lease.phase(FlightLease.Phase.DESCENT));
         player.setGliding(false);
-        player.sendActionBar(Component.text("Updraft fading — land within 30 seconds."));
+        context
+            .hud()
+            .actionBars()
+            .show(
+                player, Source.TRAVEL, Component.text("Updraft fading — land within 30 seconds."));
       }
       return;
     }

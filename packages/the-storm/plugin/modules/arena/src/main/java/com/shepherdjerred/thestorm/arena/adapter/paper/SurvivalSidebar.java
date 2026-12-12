@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.hud.SidebarSlots.Owner;
 import io.papermc.paper.scoreboard.numbers.NumberFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -15,7 +16,7 @@ import org.bukkit.scoreboard.Scoreboard;
 
 /** Round and currency remain visible; class details belong in the optional class menu. */
 final class SurvivalSidebar {
-  private record Board(Scoreboard original, Scoreboard owned, Objective objective) {}
+  private record Board(Scoreboard owned, Objective objective) {}
 
   private record Row(String label, NumberFormat number) {}
 
@@ -44,7 +45,6 @@ final class SurvivalSidebar {
   }
 
   private Board create(Player player) {
-    var original = player.getScoreboard();
     var board =
         java.util.Objects.requireNonNull(runner.context().server().getScoreboardManager())
             .getNewScoreboard();
@@ -52,8 +52,8 @@ final class SurvivalSidebar {
         board.registerNewObjective(
             runner.id(), Criteria.DUMMY, Component.text(runner.world().definition().name()));
     objective.setDisplaySlot(DisplaySlot.SIDEBAR);
-    player.setScoreboard(board);
-    return new Board(original, board, objective);
+    runner.context().hud().sidebars().show(player, Owner.ARENA, board);
+    return new Board(board, objective);
   }
 
   private List<Row> rows() {
@@ -87,7 +87,6 @@ final class SurvivalSidebar {
 
   void leave(Player player) {
     var board = boards.remove(player.getUniqueId());
-    if (board != null && player.getScoreboard().equals(board.owned()))
-      player.setScoreboard(board.original());
+    if (board != null) runner.context().hud().sidebars().hide(player, Owner.ARENA, board.owned());
   }
 }

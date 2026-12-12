@@ -103,7 +103,7 @@ final class SurvivalBoss {
   }
 
   void tick(Instant now, Collection<Player> fighters, Collection<Player> audience) {
-    this.audience = java.util.List.copyOf(audience);
+    syncAudience(audience);
     charged = false;
     var max = entity.getAttribute(Attribute.MAX_HEALTH);
     if (max == null) {
@@ -171,9 +171,19 @@ final class SurvivalBoss {
     basic(target, now);
   }
 
+  private void syncAudience(Collection<Player> current) {
+    for (var player : audience) {
+      if (!current.contains(player)) {
+        viewers.remove(player.getUniqueId());
+        world.bossBars().hide(player, bar);
+      }
+    }
+    audience = java.util.List.copyOf(current);
+  }
+
   private void show(Player player) {
+    world.bossBars().show(player, bar);
     if (!viewers.add(player.getUniqueId())) return;
-    player.showBossBar(bar);
     if (id.equals("gale-sovereign"))
       Texts.info(
           player,
@@ -418,7 +428,7 @@ final class SurvivalBoss {
     viewers.forEach(id -> {
       var player = entity.getServer().getPlayer(id);
       if (player != null) {
-        player.hideBossBar(bar);
+        world.bossBars().hide(player, bar);
       }
     });
     viewers.clear();

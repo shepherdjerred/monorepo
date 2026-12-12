@@ -36,7 +36,11 @@ final class CircleBordersTest {
 
   private CircleBorders borders() {
     return new CircleBorders(
-        List.of(new CircleEdge("skylands", 0, 0, 3000)), Runnable::run, display);
+        List.of(new CircleEdge("skylands", 0, 0, 3000)),
+        Runnable::run,
+        display,
+        new com.shepherdjerred.thestorm.core.hud.ActionBarChannel(
+            java.time.InstantSource.system(), _ -> true));
   }
 
   private PlayerMoveEvent move(double fromX, double fromZ, double toX, double toZ) {

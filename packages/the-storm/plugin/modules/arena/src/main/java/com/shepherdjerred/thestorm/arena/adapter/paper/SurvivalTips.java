@@ -92,7 +92,7 @@ final class SurvivalTips {
               .context()
               .logFailure(
                   progress.tip(player.getUniqueId(), active.key()), "remember survival tutorial");
-      } else player.sendActionBar(net.kyori.adventure.text.Component.text(caption(active)));
+      }
       return;
     }
     if (blocked || now.isBefore(state.next) || runner.hud().busy(player)) return;

@@ -3,6 +3,8 @@ package com.shepherdjerred.thestorm.world.adapter.paper;
 import static java.util.Objects.requireNonNull;
 
 import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent;
+import com.shepherdjerred.thestorm.core.hud.ActionBarChannel;
+import com.shepherdjerred.thestorm.core.hud.ActionBarChannel.Source;
 import com.shepherdjerred.thestorm.world.domain.CircleEdge;
 import com.shepherdjerred.thestorm.world.domain.EdgeWalls;
 import java.util.HashMap;
@@ -45,15 +47,21 @@ final class CircleBorders implements Listener {
   private final Map<String, CircleEdge> edges = new HashMap<>();
   private final Executor mainThread;
   private final WallDisplay display;
+  private final ActionBarChannel actionBars;
   private final EdgeWalls walls = new EdgeWalls();
   private final Set<UUID> returning = new HashSet<>();
 
-  CircleBorders(List<CircleEdge> edges, Executor mainThread, WallDisplay display) {
+  CircleBorders(
+      List<CircleEdge> edges,
+      Executor mainThread,
+      WallDisplay display,
+      ActionBarChannel actionBars) {
     for (var edge : edges) {
       this.edges.put(edge.world(), edge);
     }
     this.mainThread = mainThread;
     this.display = display;
+    this.actionBars = actionBars;
   }
 
   /**
@@ -69,7 +77,7 @@ final class CircleBorders implements Listener {
     var to = event.getTo();
     if (!allows(from, to)) {
       event.setCancelled(true);
-      event.getPlayer().sendActionBar(EDGE);
+      actionBars.show(event.getPlayer(), Source.BORDER, EDGE);
       showWall(event.getPlayer(), from);
       return;
     }
@@ -80,7 +88,7 @@ final class CircleBorders implements Listener {
   public void onTeleport(PlayerTeleportEvent event) {
     if (!inside(event.getTo())) {
       event.setCancelled(true);
-      event.getPlayer().sendActionBar(EDGE);
+      actionBars.show(event.getPlayer(), Source.BORDER, EDGE);
     }
   }
 
@@ -120,7 +128,7 @@ final class CircleBorders implements Listener {
     vehicle.teleport(back);
     vehicle.setVelocity(new Vector());
     for (var rider : riders) {
-      rider.sendActionBar(EDGE);
+      actionBars.show(rider, Source.BORDER, EDGE);
       showWall(rider, back);
     }
   }
@@ -226,7 +234,7 @@ final class CircleBorders implements Listener {
               destination.setYaw(now.getYaw());
               destination.setPitch(now.getPitch());
               player.teleport(destination);
-              player.sendActionBar(EDGE);
+              actionBars.show(player, Source.BORDER, EDGE);
             },
             mainThread)
         .exceptionally(failure -> {

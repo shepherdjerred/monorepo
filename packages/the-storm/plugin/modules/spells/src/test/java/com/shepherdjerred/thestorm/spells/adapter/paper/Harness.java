@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.spells.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.config.ConfigFiles;
+import com.shepherdjerred.thestorm.core.hud.ActionBarChannel;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.core.world.AuditedBlockChanges;
@@ -13,6 +14,7 @@ import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.Executor;
 import org.bukkit.plugin.Plugin;
 import org.mockbukkit.mockbukkit.MockBukkit;
@@ -31,10 +33,15 @@ final class Harness implements AutoCloseable {
               SpellsConfigFile.class)
           .require("spells.yml");
   final Clock clock = new Clock();
+  final Say say = new Say(config.label(), new ActionBarChannel(clock, _ -> true));
   final Async async = new Async(new InlineScheduler(), plugin.getComponentLogger());
   final FakeProtection protection = new FakeProtection();
   final List<AuditedBlockChanges.Change> recordedChanges = new ArrayList<>();
   final AuditedBlockChanges changes = new AuditedBlockChanges(recordedChanges::add);
+
+  Harm harm(Guard guard, SpellState state, Harm.Hurter hurter) {
+    return new Harm(new Harm.Parts(guard, state, clock, say), Optional.of(hurter));
+  }
 
   @Override
   public void close() {

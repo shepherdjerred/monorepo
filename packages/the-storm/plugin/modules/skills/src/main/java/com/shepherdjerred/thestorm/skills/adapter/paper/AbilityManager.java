@@ -283,7 +283,7 @@ public final class AbilityManager implements Listener {
     for (var running : runningMap.values()) {
       running.ticker().cancel();
       if (running.bossBar() != null) {
-        player.hideBossBar(running.bossBar());
+        runtime.context().hud().bossBars().hide(player, running.bossBar());
       }
       if (now.isBefore(running.span().end())) {
         AbilityEffects.clear(
@@ -369,7 +369,7 @@ public final class AbilityManager implements Listener {
             1.0f,
             BossBar.Color.BLUE,
             BossBar.Overlay.PROGRESS);
-    player.showBossBar(bar);
+    runtime.context().hud().bossBars().show(player, bar);
     return bar;
   }
 
@@ -416,7 +416,7 @@ public final class AbilityManager implements Listener {
   private void stopRunning(Player player, Skill skill, RunningAbility running) {
     running.ticker().cancel();
     if (running.bossBar() != null) {
-      player.hideBossBar(running.bossBar());
+      runtime.context().hud().bossBars().hide(player, running.bossBar());
     }
     var map = active.get(player.getUniqueId());
     if (map != null) {

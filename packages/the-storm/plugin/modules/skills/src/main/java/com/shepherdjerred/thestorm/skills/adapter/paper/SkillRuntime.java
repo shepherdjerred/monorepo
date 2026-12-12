@@ -132,8 +132,8 @@ public final class SkillRuntime implements Listener {
     this.stores = stores;
     this.config = config;
     this.hooks = hooks;
-    this.hud = new SkillHud(context.time(), this::preferences);
-    this.fx = new SkillFx(this::preferences);
+    this.hud = new SkillHud(context.hud().actionBars(), this::preferences);
+    this.fx = new SkillFx(context.hud(), this::preferences);
     this.blockBreakGuard = hooks.blockBreakGuard();
     this.stormItemGuard = hooks.stormItemGuard();
   }

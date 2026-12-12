@@ -1957,7 +1957,12 @@ final class MatchRunner implements MatchView, MatchEvents {
 
     private void sound(MatchEffect.Sound sound) {
       for (var id : sound.to()) {
-        withEntity(id, player -> Sounds.playTo(player, sound.cue(), features.bombEffects()));
+        withEntity(
+            id,
+            player -> {
+              if (parts.context().hud().sounds(player.getUniqueId()))
+                Sounds.playTo(player, sound.cue(), features.bombEffects());
+            });
       }
     }
 

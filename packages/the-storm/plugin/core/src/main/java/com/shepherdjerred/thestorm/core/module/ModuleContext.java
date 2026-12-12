@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.compute.ComputePool;
 import com.shepherdjerred.thestorm.core.config.ConfigFiles;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.core.hud.Hud;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import io.papermc.paper.command.brigadier.Commands;
 import io.papermc.paper.plugin.lifecycle.event.LifecycleEventManager;
@@ -70,6 +71,13 @@ public record ModuleContext(
           com.shepherdjerred.thestorm.core.ui.menu.Menus.class,
           new com.shepherdjerred.thestorm.core.ui.menu.Menus(plugin, scheduler));
     }
+    if (services.find(Hud.class).isEmpty()) {
+      services.provide(Hud.class, new Hud(plugin, scheduler, time, database));
+    }
+  }
+
+  public Hud hud() {
+    return services.require(Hud.class);
   }
 
   /** Loads {@code plugins/TheStorm/<fileName>}, which the repository owns. */

@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
@@ -32,8 +31,7 @@ final class HarmTest {
   private final Harness harness = new Harness();
   private final FakeProtection protection = new FakeProtection();
   private final SpellState state = new SpellState();
-  private final Harm harm =
-      new Harm(new Guard(protection), state, harness.clock, Optional.of(this::serverDamage));
+  private final Harm harm = harness.harm(new Guard(protection), state, this::serverDamage);
   private final List<String> extras = new ArrayList<>();
 
   private PlayerMock caster;
@@ -205,7 +203,9 @@ final class HarmTest {
     caster.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, 400, 0));
     var listener =
         new SpellEffectsListener(
-            state, harness.clock, new Targets(Set.of()), new Guard(protection));
+            new SpellEffectsListener.Parts(
+                state, harness.clock, new Targets(Set.of()), new Guard(protection)),
+            harm);
 
     listener.onQuit(
         new PlayerQuitEvent(caster, Component.empty(), PlayerQuitEvent.QuitReason.DISCONNECTED));

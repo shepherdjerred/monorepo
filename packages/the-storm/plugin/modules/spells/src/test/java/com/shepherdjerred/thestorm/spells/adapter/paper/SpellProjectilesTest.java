@@ -43,15 +43,14 @@ final class SpellProjectilesTest {
   private SpellProjectiles projectiles() {
     var guard = new Guard(harness.protection);
     var harm =
-        new Harm(
+        harness.harm(
             guard,
             new SpellState(),
-            harness.clock,
-            Optional.of((target, amount, source) -> {
+            (target, amount, source) -> {
               hurts.add(new Hurt(target, amount, source));
               target.setHealth(Math.max(0, target.getHealth() - amount));
               return true;
-            }));
+            });
     var created =
         new SpellProjectiles(
             harm,

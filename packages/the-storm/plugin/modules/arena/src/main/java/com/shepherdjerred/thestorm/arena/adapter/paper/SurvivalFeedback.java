@@ -37,6 +37,7 @@ final class SurvivalFeedback {
   }
 
   void play(Player player, Cue cue) {
+    if (!runner.context().hud().sounds(player.getUniqueId())) return;
     var now = runner.context().time().instant();
     if (now.isBefore(next.getOrDefault(player.getUniqueId(), Instant.MIN))) return;
     next.put(player.getUniqueId(), now.plusMillis(200));
@@ -59,7 +60,9 @@ final class SurvivalFeedback {
           .runOnMainThreadLater(
               java.time.Duration.ofMillis(i * 150L),
               () -> {
-                if (player.isOnline() && runner.isFighter(player.getUniqueId()))
+                if (player.isOnline()
+                    && runner.isFighter(player.getUniqueId())
+                    && runner.context().hud().sounds(player.getUniqueId()))
                   player.playSound(Places.at(player), Sound.BLOCK_NOTE_BLOCK_PLING, .65f, pitch);
               });
     }

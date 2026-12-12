@@ -96,7 +96,8 @@ final class ReturnToken {
     return Optional.of(new Location(world, x, y, z, yaw, pitch));
   }
 
-  static void place(Player player, ItemStack item) {
+  /** Places the item, returning false when it had to be dropped. */
+  static boolean place(Player player, ItemStack item) {
     var inventory = player.getInventory();
     for (var slot = 0; slot < inventory.getSize(); slot++) {
       if (marked(inventory.getItem(slot))) inventory.setItem(slot, null);
@@ -104,11 +105,10 @@ final class ReturnToken {
     var empty = emptySlot(inventory);
     if (empty == -1) {
       player.getWorld().dropItem(Positions.current(player), item);
-      player.sendActionBar(
-          Component.text("Your inventory is full, so " + NAME + " was dropped at your feet."));
-      return;
+      return false;
     }
     inventory.setItem(empty, item);
+    return true;
   }
 
   static void remove(Player player) {

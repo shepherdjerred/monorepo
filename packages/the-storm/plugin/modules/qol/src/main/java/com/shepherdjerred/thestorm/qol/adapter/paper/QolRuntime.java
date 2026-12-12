@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.qol.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.hud.ActionBarChannel;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import java.time.InstantSource;
 import java.util.concurrent.CompletableFuture;
@@ -15,8 +16,14 @@ import org.bukkit.Server;
  * @param scheduler main-thread scheduling
  * @param time the clock
  * @param logger the module logger
+ * @param actionBars shared action-bar channel
  */
-record QolRuntime(Server server, Scheduler scheduler, InstantSource time, ComponentLogger logger) {
+record QolRuntime(
+    Server server,
+    Scheduler scheduler,
+    InstantSource time,
+    ComponentLogger logger,
+    ActionBarChannel actionBars) {
 
   /**
    * Runs {@code then} on the main thread with the result of {@code future}. If the future fails, or

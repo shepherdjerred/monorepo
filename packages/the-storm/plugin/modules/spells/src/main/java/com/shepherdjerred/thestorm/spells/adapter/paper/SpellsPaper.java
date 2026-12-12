@@ -88,10 +88,10 @@ public final class SpellsPaper {
     var state = new SpellState();
     var protection = hooks.protection();
     var guard = new Guard(protection);
-    var say = new Say(config.label());
+    var say = new Say(config.label(), context.hud().actionBars());
     var waypoints = new Waypoints(store, async);
     var targets = new Targets(immune(config));
-    var harm = new Harm(guard, state, context.time());
+    var harm = new Harm(guard, state, context.time(), say);
     var changes = context.services().require(BlockChanges.class);
     var fx = fx(config);
     var blocks =
@@ -168,7 +168,9 @@ public final class SpellsPaper {
     plugins.registerEvents(new CastListener(items, state, flow, say), context.plugin());
     plugins.registerEvents(harm, context.plugin());
     plugins.registerEvents(
-        new SpellEffectsListener(state, context.time(), targets, guard), context.plugin());
+        new SpellEffectsListener(
+            new SpellEffectsListener.Parts(state, context.time(), targets, guard), harm),
+        context.plugin());
     plugins.registerEvents(new TemporaryBlockGuard(tools.blocks()), context.plugin());
     plugins.registerEvents(new WorldLoadListener(tools.blocks()), context.plugin());
     plugins.registerEvents(new CraftingGuard(items), context.plugin());

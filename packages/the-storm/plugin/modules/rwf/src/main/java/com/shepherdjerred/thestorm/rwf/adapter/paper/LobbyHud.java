@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.hud.BossBarTracker;
 import com.shepherdjerred.thestorm.rwf.domain.lobby.LobbyStatus;
 import java.time.Duration;
 import java.util.HashSet;
@@ -37,17 +38,15 @@ final class LobbyHud {
           Component.text("Waiting for players"), 0, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);
   private final Set<UUID> viewers = new HashSet<>();
   private final Consumer<LobbyStatus> also;
-
-  LobbyHud(Server server) {
-    this(server, status -> {});
-  }
+  private final BossBarTracker tracker;
 
   /**
    * @param also hears every status the bar is drawn for: the sidebar's lobby board
    */
-  LobbyHud(Server server, Consumer<LobbyStatus> also) {
+  LobbyHud(Server server, Consumer<LobbyStatus> also, BossBarTracker tracker) {
     this.server = server;
     this.also = also;
+    this.tracker = tracker;
   }
 
   /** The shared bar, for tests and diagnostics. */
@@ -62,12 +61,12 @@ final class LobbyHud {
 
   void show(Player player) {
     viewers.add(player.getUniqueId());
-    player.showBossBar(bar);
+    tracker.show(player, bar);
   }
 
   void hide(Player player) {
     viewers.remove(player.getUniqueId());
-    player.hideBossBar(bar);
+    tracker.hide(player, bar);
   }
 
   /** Nobody sees the bar any more: the match went live, ended or stopped. */
@@ -75,7 +74,7 @@ final class LobbyHud {
     for (var id : List.copyOf(viewers)) {
       var player = server.getPlayer(id);
       if (player != null) {
-        player.hideBossBar(bar);
+        tracker.hide(player, bar);
       }
     }
     viewers.clear();

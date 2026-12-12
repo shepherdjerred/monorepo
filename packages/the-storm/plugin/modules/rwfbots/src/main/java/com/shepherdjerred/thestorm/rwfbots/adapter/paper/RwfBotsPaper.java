@@ -170,7 +170,8 @@ public final class RwfBotsPaper {
                 loop,
                 module.scheduler(),
                 module.time(),
-                module.logger()));
+                module.logger(),
+                module.hud().actionBars()));
     roster.bonding(bonds);
     bonds.start();
     var stimuli =

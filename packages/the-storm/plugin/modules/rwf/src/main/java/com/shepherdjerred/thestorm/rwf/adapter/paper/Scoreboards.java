@@ -4,6 +4,8 @@
 // packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.hud.SidebarSlots;
+import com.shepherdjerred.thestorm.core.hud.SidebarSlots.Owner;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityEffect;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.TeamColor;
 import com.shepherdjerred.thestorm.rwf.domain.lobby.LobbyStatus;
@@ -83,6 +85,7 @@ final class Scoreboards {
   private record View(Optional<TeamColor> team, boolean medic) {}
 
   private final Server server;
+  private final SidebarSlots slots;
   private final Scoreboard neutral;
   private final Map<TeamColor, Scoreboard> boards = new EnumMap<>(TeamColor.class);
   private final Map<TeamColor, Scoreboard> medics = new EnumMap<>(TeamColor.class);
@@ -97,8 +100,9 @@ final class Scoreboards {
     static final Looks PLAIN = new Looks(false, Optional.empty());
   }
 
-  Scoreboards(Server server) {
+  Scoreboards(Server server, SidebarSlots slots) {
     this.server = server;
+    this.slots = slots;
     this.neutral = board(false);
     for (var color : TeamColor.values()) {
       boards.put(color, board(false));
@@ -243,14 +247,14 @@ final class Scoreboards {
   /** The player sees the neutral match board, as in the lobby. */
   void show(Player player) {
     views.put(player.getUniqueId(), new View(Optional.empty(), false));
-    player.setScoreboard(neutral);
+    slots.show(player, Owner.RWF, neutral);
   }
 
-  /** The player is out: back to the server's board, off every team. */
+  /** The player is out: restore their earlier board and remove every match team assignment. */
   void hide(Player player) {
     unassign(player);
-    views.remove(player.getUniqueId());
-    player.setScoreboard(server.getScoreboardManager().getMainScoreboard());
+    var view = views.remove(player.getUniqueId());
+    if (view != null) slots.hide(player, Owner.RWF, boardOf(view));
   }
 
   /**
@@ -264,7 +268,7 @@ final class Scoreboards {
         new Seat(player.getName(), color, bot, look.invisible(), look.disguise()));
     var view = new View(Optional.of(color), medic);
     views.put(player.getUniqueId(), view);
-    player.setScoreboard(boardOf(view));
+    slots.show(player, Owner.RWF, boardOf(view));
     reseat(seats.get(player.getUniqueId()));
   }
 

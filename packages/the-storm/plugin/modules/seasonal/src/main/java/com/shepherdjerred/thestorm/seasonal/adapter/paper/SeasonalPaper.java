@@ -95,7 +95,7 @@ public final class SeasonalPaper implements Listener {
             context.logger(),
             sealed);
     var deliveries = new Deliveries(runtime, giver);
-    var bars = new GoalBars(runtime);
+    var bars = new GoalBars(runtime, context.hud().bossBars());
     var contributions = new Contributions(runtime, bars, deliveries);
     var hunts = new HuntDisplays(runtime, contributions, deliveries);
     var kills = new OrdinaryKills(sealed);

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.world.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.hud.ActionBarChannel;
 import com.shepherdjerred.thestorm.world.app.ListedWorlds;
 import com.shepherdjerred.thestorm.world.app.WildWorld;
 import com.shepherdjerred.thestorm.world.app.WildWorlds;
@@ -50,12 +51,16 @@ public final class WorldPaper {
 
   /** The listener that keeps players inside circular borders, when the config has any. */
   public static java.util.Optional<org.bukkit.event.Listener> circles(
-      Server server, WorldConfig config, java.util.concurrent.Executor mainThread) {
+      Server server,
+      WorldConfig config,
+      java.util.concurrent.Executor mainThread,
+      ActionBarChannel actionBars) {
     var edges = config.borders().stream().flatMap(spec -> spec.circle().stream()).toList();
     if (edges.isEmpty()) {
       return java.util.Optional.empty();
     }
-    return java.util.Optional.of(new CircleBorders(edges, mainThread, WallDisplay.paper(server)));
+    return java.util.Optional.of(
+        new CircleBorders(edges, mainThread, WallDisplay.paper(server), actionBars));
   }
 
   private static World requireLoaded(Server server, WorldSpec spec) {

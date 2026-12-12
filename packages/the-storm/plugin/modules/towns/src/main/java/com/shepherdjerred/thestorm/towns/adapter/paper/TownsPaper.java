@@ -280,7 +280,12 @@ public final class TownsPaper {
             spawnComfort,
             new AreaNotices(
                 new AreaNotices.Parts(
-                    state, loaded.spawnSites(), sealed, areaModes, context.time())),
+                    state,
+                    loaded.spawnSites(),
+                    sealed,
+                    areaModes,
+                    context.time(),
+                    context.hud().actionBars())),
             lockListener,
             new LockHeld(lockListener),
             new LockSettingsListener(

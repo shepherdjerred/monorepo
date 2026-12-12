@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.skills.adapter.paper.ui;
 
+import com.shepherdjerred.thestorm.core.hud.Hud;
 import com.shepherdjerred.thestorm.skills.domain.SkillPreferences;
 import java.util.UUID;
 import java.util.function.Function;
@@ -10,9 +11,11 @@ import org.bukkit.entity.Player;
 /** Audio and particle feedback for skill abilities, level-ups, gifts, and milestones. */
 public final class SkillFx {
 
+  private final Hud hud;
   private final Function<UUID, SkillPreferences> preferencesLookup;
 
-  public SkillFx(Function<UUID, SkillPreferences> preferencesLookup) {
+  public SkillFx(Hud hud, Function<UUID, SkillPreferences> preferencesLookup) {
+    this.hud = hud;
     this.preferencesLookup = preferencesLookup;
   }
 
@@ -81,7 +84,9 @@ public final class SkillFx {
 
   private void playIfEnabled(Player player, Sound sound, float volume, float pitch) {
     var loc = player.getLocation();
-    if (loc != null && preferencesLookup.apply(player.getUniqueId()).soundsEnabled()) {
+    if (loc != null
+        && hud.sounds(player.getUniqueId())
+        && preferencesLookup.apply(player.getUniqueId()).soundsEnabled()) {
       player.playSound(loc, sound, volume, pitch);
     }
   }

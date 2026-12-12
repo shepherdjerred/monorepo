@@ -36,7 +36,8 @@ final class SpyFriendlyFireTest {
   @BeforeEach
   void start() {
     server = MockBukkit.mock(RwfServerMock.create());
-    boards = new Scoreboards(server);
+    boards =
+        new Scoreboards(server, new com.shepherdjerred.thestorm.core.hud.SidebarSlots(_ -> true));
   }
 
   @AfterEach

@@ -34,9 +34,10 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 /**
- * {@code /quests} (the journal), {@code /quests track|abandon <quest>}, {@code /quests top}, and
- * for administrators ({@value #ADMIN}) {@code /quests admin reset|complete <player> <quest>} and
- * {@code /quests admin stage <player> <quest> <stage>}. Administration works on online players.
+ * {@code /quests} (the journal), {@code /quests track|abandon <quest>}, {@code /quests untrack},
+ * {@code /quests top}, and for administrators ({@value #ADMIN}) {@code /quests admin reset|complete
+ * <player> <quest>} and {@code /quests admin stage <player> <quest> <stage>}. Administration works
+ * on online players.
  */
 final class QuestCommands {
 
@@ -80,6 +81,9 @@ final class QuestCommands {
                     activeQuest()
                         .executes(context ->
                             track(context.getSource().getSender(), getString(context, QUEST)))))
+        .then(
+            Commands.literal("untrack")
+                .executes(context -> untrack(context.getSource().getSender())))
         .then(
             Commands.literal("abandon")
                 .then(
@@ -299,6 +303,15 @@ final class QuestCommands {
       if (available(player)) {
         wiring.service().track(player.getUniqueId(), quest);
       }
+    } else {
+      sender.sendMessage(error("Only players track quests."));
+    }
+    return Command.SINGLE_SUCCESS;
+  }
+
+  private int untrack(CommandSender sender) {
+    if (sender instanceof Player player) {
+      if (available(player)) wiring.service().untrack(player.getUniqueId());
     } else {
       sender.sendMessage(error("Only players track quests."));
     }

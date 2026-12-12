@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.qol.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.hud.ActionBarChannel.Source;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.qol.app.CombatTracker;
@@ -98,7 +99,9 @@ final class CombatListener implements Listener {
   @EventHandler(priority = EventPriority.MONITOR)
   void onDeath(PlayerDeathEvent event) {
     if (!com.shepherdjerred.thestorm.core.players.Humans.isHuman(event.getEntity())) return;
-    tracker.clear(event.getEntity().getUniqueId());
+    var player = event.getEntity().getUniqueId();
+    tracker.clear(player);
+    runtime.actionBars().clear(player, Source.COMBAT);
   }
 
   /** First, so the death (and its grave) happens before anything else handles the logout. */
@@ -130,16 +133,25 @@ final class CombatListener implements Listener {
     for (var ended : tracker.sweep()) {
       var player = runtime.server().getPlayer(ended);
       if (player != null) {
-        player.sendActionBar(Component.text("You are no longer in combat.", NamedTextColor.GREEN));
+        runtime
+            .actionBars()
+            .show(
+                player,
+                Source.COMBAT,
+                Component.text("You are no longer in combat.", NamedTextColor.GREEN));
       }
     }
     for (var tagged : tracker.tagged()) {
       var player = runtime.server().getPlayer(tagged);
       var remaining = tracker.remaining(tagged);
       if (player != null && remaining.isPresent()) {
-        player.sendActionBar(
-            Component.text(
-                "In combat: " + DurationText.of(remaining.orElseThrow()), NamedTextColor.RED));
+        runtime
+            .actionBars()
+            .show(
+                player,
+                Source.COMBAT,
+                Component.text(
+                    "In combat: " + DurationText.of(remaining.orElseThrow()), NamedTextColor.RED));
       }
     }
   }

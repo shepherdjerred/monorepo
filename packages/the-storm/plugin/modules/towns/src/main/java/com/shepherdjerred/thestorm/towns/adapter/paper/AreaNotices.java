@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.towns.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.hud.ActionBarChannel;
+import com.shepherdjerred.thestorm.core.hud.ActionBarChannel.Source;
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
@@ -55,7 +57,8 @@ final class AreaNotices implements Listener {
       Set<String> spawnSites,
       SealedWorlds sealed,
       AreaMessageModes modes,
-      InstantSource time) {
+      InstantSource time,
+      ActionBarChannel actionBars) {
     Parts {
       spawnSites = Set.copyOf(spawnSites);
     }
@@ -160,7 +163,7 @@ final class AreaNotices implements Listener {
     }
   }
 
-  private static void show(Player player, AreaNotice notice, AreaMessageMode mode) {
+  private void show(Player player, AreaNotice notice, AreaMessageMode mode) {
     switch (mode) {
       case CHAT -> player.sendMessage(HouseStyle.info(LABEL, Component.text(notice.line())));
       case TITLE ->
@@ -169,7 +172,10 @@ final class AreaNotices implements Listener {
                   Component.text(notice.title(), HouseStyle.BRAND),
                   Component.text(notice.subtitle(), NamedTextColor.GRAY),
                   TIMES));
-      case ACTIONBAR -> player.sendActionBar(Component.text(notice.line(), HouseStyle.BRAND));
+      case ACTIONBAR ->
+          parts
+              .actionBars()
+              .show(player, Source.AREA, Component.text(notice.line(), HouseStyle.BRAND));
       case OFF -> {
         // No message to render.
       }
