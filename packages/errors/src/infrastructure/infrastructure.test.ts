@@ -8,7 +8,10 @@ import {
   dispatchPendingOutbox,
   renderOutboxAlertEmail,
 } from "#infrastructure/mail-outbox.ts";
-import { CANONICAL_PROJECTS } from "#infrastructure/seed-projects.ts";
+import {
+  assertCanonicalProjectIdentities,
+  CANONICAL_PROJECTS,
+} from "#infrastructure/seed-projects.ts";
 import { normalizeIgnoredItemType } from "#infrastructure/telemetry.ts";
 import { createTrackerIssueClient } from "#infrastructure/tracker-client.ts";
 
@@ -422,6 +425,65 @@ describe("renderOutboxAlertEmail", () => {
 });
 
 describe("getProjectAuth and normalizeIgnoredItemType", () => {
+  it("quarantines only conflicting canonical IDs and keeps other projects ingesting", async () => {
+    const reports: number[][] = [];
+    const repo = createInMemoryErrorsRepository({
+      onCanonicalProjectConflicts: (conflicts) =>
+        reports.push(conflicts.map((entry) => entry.id)),
+    });
+    const original = {
+      id: 101,
+      slug: "occupied",
+      name: "Occupied",
+      publicKey: "key-one",
+    };
+    const desired = { ...original, slug: "desired" };
+    const safe = { id: 102, slug: "safe", name: "Safe", publicKey: "key-two" };
+    await repo.seedCanonicalProjects([original]);
+    expect(await repo.seedCanonicalProjects([desired, safe])).toBe(1);
+    expect(reports).toEqual([[], [101]]);
+    expect(await repo.getProjectAuth(101)).toBeNull();
+    const event = normalizeSentryEventPayload({
+      event_id: "event-1",
+      message: "failure",
+    });
+    expect(
+      await repo.ingestEvent({
+        projectId: 101,
+        publicKey: "key-one",
+        normalizedEvent: event,
+      }),
+    ).toEqual({ status: "unauthorized" });
+    const result = await repo.ingestEvent({
+      projectId: 102,
+      publicKey: "key-two",
+      normalizedEvent: event,
+    });
+    expect(result.status).toBe("accepted");
+  });
+
+  it("rejects canonical project ID, slug and public key collisions", () => {
+    const seed = {
+      id: 18,
+      slug: "tracker",
+      name: "Tracker",
+      publicKey: "public-key",
+    };
+    expect(() =>
+      assertCanonicalProjectIdentities([seed], [seed]),
+    ).not.toThrow();
+    for (const conflicting of [
+      { ...seed, slug: "other" },
+      { ...seed, id: 19 },
+      { ...seed, publicKey: "wrong-key" },
+      { id: 19, slug: "other", publicKey: seed.publicKey },
+    ]) {
+      expect(() =>
+        assertCanonicalProjectIdentities([seed], [conflicting]),
+      ).toThrow("Canonical Errors project identity conflict");
+    }
+  });
+
   it("returns minimal project auth fields or null when missing", async () => {
     const repo = createInMemoryErrorsRepository();
     await repo.seedCanonicalProjects();

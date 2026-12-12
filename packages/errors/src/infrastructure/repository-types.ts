@@ -28,6 +28,9 @@ export type RepositoryUrlOptions = {
   readonly legacyIngestOrigin?: string | undefined;
   readonly consolePublicOrigin?: string | undefined;
   readonly now?: (() => Date) | undefined;
+  readonly onCanonicalProjectConflicts?:
+    | ((conflicts: readonly CanonicalProjectSeed[]) => void)
+    | undefined;
 };
 
 export type IngestEventInput = {

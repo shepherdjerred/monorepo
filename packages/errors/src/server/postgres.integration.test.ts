@@ -69,7 +69,7 @@ async function verifySeedRetentionAndOutbox(repo: ErrorsRepository): Promise<{
   readonly issueId: string;
 }> {
   const firstSeed = await repo.seedCanonicalProjects();
-  expect(firstSeed).toBe(15);
+  expect(firstSeed).toBe(CANONICAL_PROJECTS.length);
 
   const secondSeed = await repo.seedCanonicalProjects();
   expect(secondSeed).toBe(0);
@@ -367,5 +367,55 @@ describe("errors PostgreSQL 18 integration", () => {
       .parse(await trpcRes.json());
     expect(trpcOverview.result.data).toEqual(overview);
     expect(trpcIssues.result.data.items.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("quarantines conflicting project IDs after each repository restart without affecting other projects", async () => {
+    if (prisma === undefined)
+      throw new Error("Prisma client was not initialized");
+    const original = {
+      id: 9101,
+      slug: "occupied-test",
+      name: "Occupied",
+      publicKey: "collision-test-key",
+    };
+    const desired = { ...original, slug: "desired-test" };
+    const safe = {
+      id: 9102,
+      slug: "safe-test",
+      name: "Safe",
+      publicKey: "safe-test-key",
+    };
+    const first = createPrismaErrorsRepository(prisma);
+    await first.seedCanonicalProjects([original]);
+    for (let restart = 0; restart < 2; restart += 1) {
+      const conflicts: number[] = [];
+      const repo = createPrismaErrorsRepository(prisma, {
+        onCanonicalProjectConflicts: (entries) =>
+          conflicts.push(...entries.map((entry) => entry.id)),
+      });
+      await repo.seedCanonicalProjects([desired, safe]);
+      expect(conflicts).toEqual([9101]);
+      expect(await repo.getProjectAuth(9101)).toBeNull();
+      expect(await repo.getProjectAuth(9102)).toMatchObject({
+        slug: "safe-test",
+      });
+      const event = normalizeSentryEventPayload({
+        event_id: `safe-${String(restart)}`,
+        message: "safe",
+      });
+      expect(
+        await repo.ingestEvent({
+          projectId: 9101,
+          publicKey: original.publicKey,
+          normalizedEvent: event,
+        }),
+      ).toEqual({ status: "unauthorized" });
+      const accepted = await repo.ingestEvent({
+        projectId: 9102,
+        publicKey: safe.publicKey,
+        normalizedEvent: event,
+      });
+      expect(accepted.status).toBe("accepted");
+    }
   });
 });

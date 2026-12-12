@@ -58,15 +58,31 @@ await initFeatureFlags({
 const behavior = behaviorConfig(config.ENVIRONMENT, flagsDisabled);
 initializeTelemetry(config, await behavior.value("telemetryEnabled"));
 
+const metrics = createErrorsMetrics();
+const onCanonicalProjectConflicts = (
+  conflicts: readonly { id: number; slug: string }[],
+) => {
+  metrics.canonicalProjectConflicts.set(conflicts.length);
+  if (conflicts.length > 0) {
+    console.error(
+      JSON.stringify({
+        message: "errors_canonical_projects_quarantined",
+        projects: conflicts.map(({ id, slug }) => ({ id, slug })),
+      }),
+    );
+  }
+};
 const repo = hasDatabaseUrl
   ? createPrismaErrorsRepository(createDatabase(config.DATABASE_URL), {
       publicIngestOrigin: config.PUBLIC_INGEST_ORIGIN,
       consolePublicOrigin: config.CONSOLE_PUBLIC_ORIGIN,
+      onCanonicalProjectConflicts,
     })
   : createInMemoryErrorsRepository({
       publicIngestOrigin: config.PUBLIC_INGEST_ORIGIN,
       consolePublicOrigin: config.CONSOLE_PUBLIC_ORIGIN,
       healthy: () => false,
+      onCanonicalProjectConflicts,
     });
 
 const mailClient =
@@ -84,7 +100,6 @@ const trackerClient = createTrackerIssueClient({
   publicUrl: config.TRACKER_PUBLIC_URL,
 });
 
-const metrics = createErrorsMetrics();
 const sharedRateLimiter = createIngestRateLimiter();
 
 let outboxFlushInFlight = false;
@@ -123,6 +138,17 @@ function triggerOutboxFlush(): void {
     }
   })();
 }
+
+// Verify the canonical DSNs before listening; conflicting IDs are quarantined
+// while unaffected projects remain available and an independent alert fires.
+const seededCount = await repo.seedCanonicalProjects();
+console.warn(
+  JSON.stringify({
+    message: "errors_canonical_projects_seeded",
+    inserted: seededCount,
+  }),
+);
+triggerOutboxFlush();
 
 const ingestServer =
   config.ERRORS_INGEST_PORT === undefined
@@ -175,23 +201,3 @@ console.warn(
     ingestPort: ingestServer?.port ?? null,
   }),
 );
-
-void (async () => {
-  try {
-    const seededCount = await repo.seedCanonicalProjects();
-    console.warn(
-      JSON.stringify({
-        message: "errors_canonical_projects_seeded",
-        inserted: seededCount,
-      }),
-    );
-    triggerOutboxFlush();
-  } catch (error) {
-    console.warn(
-      JSON.stringify({
-        message: "errors_canonical_projects_seed_failed",
-        error: error instanceof Error ? error.message : "unknown",
-      }),
-    );
-  }
-})();
