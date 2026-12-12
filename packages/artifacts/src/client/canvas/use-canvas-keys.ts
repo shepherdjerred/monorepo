@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useShortcuts } from "#client/shell/shortcuts.ts";
 import type { CanvasCamera } from "./use-camera.ts";
 import { ZOOM_STEP } from "./use-camera.ts";
@@ -71,7 +71,7 @@ export function useCanvasKeys(keys: Keys): void {
     {
       key: "f",
       run: () => {
-        if (keys.onlyId !== null) void navigate(`/a/${keys.onlyId}`);
+        if (keys.onlyId !== null) void navigate({ href: `/a/${keys.onlyId}` });
       },
     },
     {

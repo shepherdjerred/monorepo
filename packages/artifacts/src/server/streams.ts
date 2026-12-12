@@ -12,7 +12,7 @@ import type { Caller } from "#application/types.ts";
 import type { ChangeHub, HubMessage } from "#infrastructure/change-hub.ts";
 import { reportError } from "#infrastructure/log.ts";
 import { CLEANUP_EVENT } from "#application/maintenance.ts";
-import type { AppVariables } from "./uploads-route.ts";
+import type { AppHostEnv } from "./uploads-route.ts";
 
 /** Below Bun's idle timeout, so an idle stream stays open. */
 export const HEARTBEAT_MS = 8000;
@@ -78,70 +78,90 @@ type Plan = {
   close?: () => void;
 };
 
+/** Yielded when a heartbeat passed with nothing to send. */
+const IDLE = Symbol("idle");
+
 /**
- * One SSE connection. It subscribes to the hub first and only then computes
- * its first messages, so a change landing in between is queued, never lost.
- * Messages only wake the client: ids and counters, never a token or a body.
+ * One live connection, transport aside. It subscribes to the hub first and
+ * only then computes its first messages, so a change landing in between is
+ * queued, never lost. Messages only wake the client: ids and counters, never
+ * a token or a body. It ends when `signal` aborts or the hub stops.
  */
+async function* follow(
+  options: StreamOptions,
+  kind: keyof StreamStats,
+  plan: Plan,
+  signal: AbortSignal,
+): AsyncGenerator<LiveMessage | typeof IDLE> {
+  const heartbeatMs = options.heartbeatMs ?? HEARTBEAT_MS;
+  void options.hub.start();
+  const queue: HubMessage[] = [];
+  const state = { open: true };
+  const isOpen = () => state.open && !signal.aborted;
+  const waiter = createWaiter(heartbeatMs);
+  const close = () => {
+    state.open = false;
+    waiter.wake();
+  };
+  const unsubscribe = options.hub.subscribe({
+    message(message) {
+      if (queue.length >= MAX_QUEUED)
+        queue.splice(0, queue.length, RESYNC_NOTICE);
+      else queue.push(message);
+      waiter.wake();
+    },
+    closed: close,
+  });
+  signal.addEventListener("abort", close, { once: true });
+  options.stats[kind] += 1;
+  try {
+    for (const message of await plan.first()) yield message;
+    while (isOpen()) {
+      const notice = queue.shift();
+      if (notice === undefined) {
+        await waiter.idle();
+        if (queue.length > 0 || !isOpen()) continue;
+        yield IDLE;
+        await plan.tick?.();
+        continue;
+      }
+      const messages =
+        notice.type === "resync" ? [RESYNC] : await plan.translate(notice);
+      for (const message of messages) yield message;
+    }
+  } finally {
+    unsubscribe();
+    signal.removeEventListener("abort", close);
+    options.stats[kind] -= 1;
+    plan.close?.();
+  }
+}
+
+/** One SSE connection (`/api/feedback/stream`, `/api/events/stream`). */
 function runStream(
   c: Context,
   options: StreamOptions,
   kind: keyof StreamStats,
   plan: Plan,
 ) {
-  const heartbeatMs = options.heartbeatMs ?? HEARTBEAT_MS;
-  void options.hub.start();
   return streamSSE(c, async (stream) => {
-    const queue: HubMessage[] = [];
-    const state = { open: true };
-    const isOpen = () => state.open;
-    const waiter = createWaiter(heartbeatMs);
-    const close = () => {
-      state.open = false;
-      waiter.wake();
-    };
-    const unsubscribe = options.hub.subscribe({
-      message(message) {
-        if (queue.length >= MAX_QUEUED)
-          queue.splice(0, queue.length, RESYNC_NOTICE);
-        else queue.push(message);
-        waiter.wake();
-      },
-      closed: close,
-    });
+    const aborted = new AbortController();
     stream.onAbort(() => {
-      unsubscribe();
-      close();
+      aborted.abort();
     });
-    options.stats[kind] += 1;
-    try {
-      let first = true;
-      const write = async (message: LiveMessage) => {
-        await stream.writeSSE({
-          event: message.type,
-          data: JSON.stringify(message),
-          ...(first ? { retry: 3000 } : {}),
-        });
-        first = false;
-      };
-      for (const message of await plan.first()) await write(message);
-      while (isOpen() && !stream.aborted) {
-        const notice = queue.shift();
-        if (notice === undefined) {
-          await waiter.idle();
-          if (queue.length > 0 || !isOpen()) continue;
-          await stream.write(": heartbeat\n\n");
-          await plan.tick?.();
-          continue;
-        }
-        const messages =
-          notice.type === "resync" ? [RESYNC] : await plan.translate(notice);
-        for (const message of messages) await write(message);
+    let first = true;
+    for await (const item of follow(options, kind, plan, aborted.signal)) {
+      if (stream.aborted) break;
+      if (item === IDLE) {
+        await stream.write(": heartbeat\n\n");
+        continue;
       }
-    } finally {
-      unsubscribe();
-      options.stats[kind] -= 1;
-      plan.close?.();
+      await stream.writeSSE({
+        event: item.type,
+        data: JSON.stringify(item),
+        ...(first ? { retry: 3000 } : {}),
+      });
+      first = false;
     }
   });
 }
@@ -225,10 +245,7 @@ function createMembership(
   };
 }
 
-function registerFeedbackStream(
-  app: Hono<{ Variables: AppVariables }>,
-  options: StreamOptions,
-) {
+function registerFeedbackStream(app: Hono<AppHostEnv>, options: StreamOptions) {
   const { services } = options;
   const touchMs = options.touchMs ?? TOUCH_MS;
   app.get("/api/feedback/stream", async (c) => {
@@ -342,62 +359,88 @@ function waiterChange(
   ];
 }
 
-function registerEventsStream(
-  app: Hono<{ Variables: AppVariables }>,
+/** The board an events stream follows, or null for every board. */
+async function eventsBoardId(
+  services: Services,
+  slug: string | undefined,
+): Promise<string | null> {
+  if (slug === undefined) return null;
+  const board = await services.deps.db.board.findUnique({ where: { slug } });
+  if (board === null) throw new ArtifactsError("NOT_FOUND", "Board not found");
+  return board.id;
+}
+
+/** What the UI's change stream sends: `resync` first, then each change. */
+function eventsPlan(services: Services, boardId: string | null): Plan {
+  return {
+    first: () => Promise.resolve([RESYNC]),
+    translate: async (notice) => {
+      if (notice.type === "waiter") return waiterChange(notice, boardId);
+      if (notice.kind === CLEANUP_EVENT) return [];
+      if (boardId !== null && notice.boardId !== boardId) return [];
+      const row = await services.deps.db.event.findUnique({
+        where: { seq: BigInt(notice.seq) },
+      });
+      if (row === null) return [];
+      const messages: LiveMessage[] = [
+        {
+          type: "change",
+          boardId: row.boardId,
+          kind: row.kind,
+          entityId: row.entityId,
+          seq: notice.seq,
+        },
+      ];
+      const payload = EventPayloadSchema.parse(row.payload);
+      if (
+        row.kind === "board.changed" &&
+        row.boardId !== null &&
+        payload.revision !== undefined
+      )
+        messages.push({
+          type: "board",
+          boardId: row.boardId,
+          revision: payload.revision,
+        });
+      return messages;
+    },
+  };
+}
+
+/**
+ * The UI's change stream as the `events.live` tRPC subscription; the same
+ * messages as `/api/events/stream`, whose SSE route stays until its request
+ * count (`artifacts_http_request_duration_seconds_count{route="/api/events/stream"}`)
+ * has been zero across a release.
+ */
+export async function* liveEvents(
   options: StreamOptions,
-) {
+  board: string | undefined,
+  signal: AbortSignal,
+): AsyncGenerator<LiveMessage> {
+  const boardId = await eventsBoardId(options.services, board);
+  for await (const item of follow(
+    options,
+    "events",
+    eventsPlan(options.services, boardId),
+    signal,
+  ))
+    if (item !== IDLE) yield item;
+}
+
+function registerEventsStream(app: Hono<AppHostEnv>, options: StreamOptions) {
   const { services } = options;
   app.get("/api/events/stream", async (c) => {
     const slug = c.req.query("board");
-    let boardId: string | null = null;
-    if (slug !== undefined) {
-      const parsedSlug = BoardSlugSchema.safeParse(slug);
-      if (!parsedSlug.success) throw parsedSlug.error;
-      const board = await services.deps.db.board.findUnique({
-        where: { slug: parsedSlug.data },
-      });
-      if (board === null)
-        throw new ArtifactsError("NOT_FOUND", "Board not found");
-      boardId = board.id;
-    }
-    return runStream(c, options, "events", {
-      first: () => Promise.resolve([RESYNC]),
-      translate: async (notice) => {
-        if (notice.type === "waiter") return waiterChange(notice, boardId);
-        if (notice.kind === CLEANUP_EVENT) return [];
-        if (boardId !== null && notice.boardId !== boardId) return [];
-        const row = await services.deps.db.event.findUnique({
-          where: { seq: BigInt(notice.seq) },
-        });
-        if (row === null) return [];
-        const messages: LiveMessage[] = [
-          {
-            type: "change",
-            boardId: row.boardId,
-            kind: row.kind,
-            entityId: row.entityId,
-            seq: notice.seq,
-          },
-        ];
-        const payload = EventPayloadSchema.parse(row.payload);
-        if (
-          row.kind === "board.changed" &&
-          row.boardId !== null &&
-          payload.revision !== undefined
-        )
-          messages.push({
-            type: "board",
-            boardId: row.boardId,
-            revision: payload.revision,
-          });
-        return messages;
-      },
-    });
+    const parsedSlug =
+      slug === undefined ? undefined : BoardSlugSchema.parse(slug);
+    const boardId = await eventsBoardId(services, parsedSlug);
+    return runStream(c, options, "events", eventsPlan(services, boardId));
   });
 }
 
 export function registerStreamRoutes(
-  app: Hono<{ Variables: AppVariables }>,
+  app: Hono<AppHostEnv>,
   options: StreamOptions,
 ) {
   registerFeedbackStream(app, options);

@@ -62,19 +62,27 @@ Content-Security-Policy.
 
 ## Server
 
-`src/index.ts` boots one `Bun.serve` listener (`idleTimeout` 60 s,
-`maxRequestBodySize` the per-file limit) whose `fetch` routes on `Host`:
+`src/index.ts` starts one listener through the console server kit
+(`@shepherdjerred/console-server`, `src/server/runtime.ts`; `idleTimeout`
+60 s, `maxRequestBodySize` the per-file limit). The app host is the console
+app; the kit's `otherHosts` hands the content and internal hosts to their own
+handlers before any of its built-ins run:
 
-- **App** (`ARTIFACTS_APP_ORIGIN`): the UI, `/trpc`, `/api/uploads`,
-  `/api/feedback/stream`, `/api/events/stream`, `/agent/*`. Login gate, CSRF
-  rules (`src/domain/csrf.ts`), no CORS. Every response carries the app
+- **App** (`ARTIFACTS_APP_ORIGIN`): the kit's request log, request histogram
+  (`artifacts_http_request_duration_seconds`), secure headers, tRPC mount,
+  client files and SPA fallback, plus `/api/uploads`, `/api/feedback/stream`,
+  `/api/events/stream` and `/agent/*`. The Tailscale login names the viewer
+  (`tailscaleLogin`); a login gate and the CSRF rules (`src/domain/csrf.ts`)
+  run as the kit's `middleware`, in front of every route and file. No
+  CORS. Every response carries the app
   Content-Security-Policy (`appPolicy` in `src/domain/csp.ts`: `'self'` plus the
   content origin for images, media, fetches and frames; `frame-ancestors 'none'`).
   `/_t/*` and `/_p/*` are 404, and it never reads object bytes: only
   `src/server/content-host.ts` calls `ObjectStore.read`/`readRange`.
 - **Probes on both public hosts:** `GET|HEAD /healthz` and `/readyz` answer
-  before the login gate and CSRF checks (`src/server/health.ts`), with the
-  internal host's body and the host's own headers. `/readyz` runs `SELECT 1`.
+  before the login gate and CSRF checks, with the host's own headers: the
+  kit's `ok`/`ready` text on the app host, the internal host's JSON body on the
+  content host (`src/server/health.ts`). `/readyz` runs `SELECT 1`.
   Every other route stays gated.
 - **Content** (`ARTIFACTS_CONTENT_ORIGIN`): `GET|HEAD|OPTIONS` of
   `/_t/<token>/*`, `/_bridge/*`, `/_viewer/*`. Every response, whatever its
@@ -84,7 +92,8 @@ Content-Security-Policy.
   self-hosted viewer at their token root.
 - **Internal** (any other `Host`): `/healthz`, `/readyz`, `/metrics` and
   `/trpc/maintenance.*`. A request carrying `Tailscale-User-Login` came through
-  an ingress proxy and is refused.
+  an ingress proxy and is refused. Its `/metrics` is the hand-written families
+  followed by the kit's registry, so Prometheus scrapes both.
 
 ```text
 src/shared/      contract.ts (wire contract), procedures.ts (tRPC schemas)
@@ -134,8 +143,22 @@ deployment.
 ## Review UI
 
 `src/client` is a React 19 / Vite single-page app on the console look
-(`@shepherdjerred/console-ui`, TanStack Query, tRPC over
-`/trpc`). `vite build` writes `dist/client`, which the app host serves.
+(`@shepherdjerred/console-ui`), on the console client kit
+(`@shepherdjerred/console-client`): code-based TanStack Router routes
+(`src/client/router.tsx`) whose search parameters are Zod-validated
+(`src/client/search.ts`; an invalid value is dropped), and tRPC over `/trpc`
+through `@trpc/tanstack-react-query`. Live updates follow the `events.live`
+tRPC subscription (SSE through the console client's `httpSubscriptionLink`):
+`resync` on every (re)connect, then the same change messages as
+`/api/events/stream`. `vite build` writes `dist/client`, which the app host
+serves.
+
+`/api/events/stream` stays for clients still on it (a browser tab loaded
+before the subscription shipped). Delete it once
+`artifacts_http_request_duration_seconds_count{route="/api/events/stream"}`
+has stayed at zero across a full release. `/api/feedback/stream` (agents) and
+`/api/uploads` (file uploads) are not part of this migration and stay plain
+HTTP.
 
 | Route               | Shows                                                                                   |
 | ------------------- | --------------------------------------------------------------------------------------- |

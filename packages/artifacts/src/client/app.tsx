@@ -1,3 +1,4 @@
+import { RouterLink, routerHrefLink } from "@shepherdjerred/console-client";
 import {
   ButtonLink,
   ConsoleShell,
@@ -6,22 +7,34 @@ import {
   SidebarGroup,
   SidebarItem,
   State,
-  type SidebarLinkProps,
 } from "@shepherdjerred/console-ui";
+import {
+  Outlet,
+  useMatches,
+  useParams,
+  type AnyRouter,
+} from "@tanstack/react-router";
 import { InboxIcon, KeyboardIcon } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link, Route, Routes, useMatch } from "react-router";
-import { BoardPage } from "./pages/board.tsx";
-import { FocusedPage } from "./pages/focused.tsx";
-import { InboxPage } from "./pages/inbox.tsx";
-import { OutlinePage } from "./pages/outline.tsx";
+import { z } from "zod";
 import { CURRENT_APP, SWITCHER_APPS } from "./shell/app-nav.ts";
 import { ShellContext } from "./shell/shell-context.tsx";
 import { ShortcutSheet } from "./shell/shortcut-sheet.tsx";
 import { useShortcuts } from "./shell/shortcuts.ts";
 import { themeStore } from "./shell/theme.ts";
 
-function NotFound(): React.JSX.Element {
+/** The route ids of the full-bleed pages and the inbox. */
+export const ROUTE = {
+  inbox: "/",
+  focused: "/a/$artifactId",
+  board: "/b/$slug",
+  outline: "/b/$slug/outline",
+} as const;
+
+const ShellParamsSchema = z.object({ slug: z.string().optional() });
+const RouteIdSchema = z.string().optional();
+
+export function NotFound(): React.JSX.Element {
   return (
     <main id="content" tabIndex={-1}>
       <title>Not found · Artifacts</title>
@@ -29,7 +42,9 @@ function NotFound(): React.JSX.Element {
       <State
         kind="empty"
         action={
-          <ButtonLink render={<Link to="/" />}>Back to the inbox</ButtonLink>
+          <ButtonLink render={<RouterLink href="/" />}>
+            Back to the inbox
+          </ButtonLink>
         }
       >
         There is nothing at this address.
@@ -38,34 +53,20 @@ function NotFound(): React.JSX.Element {
   );
 }
 
-function routerLink(close: (() => void) | undefined) {
-  return function renderLink({
-    href,
-    className,
-    "aria-current": ariaCurrent,
-    children,
-  }: SidebarLinkProps) {
-    return (
-      <Link
-        to={href}
-        className={className}
-        aria-current={ariaCurrent}
-        onClick={close}
-      >
-        {children}
-      </Link>
-    );
-  };
-}
-
+/**
+ * The root route's layout. The canvas and the focused view are full-bleed:
+ * their own floating nav replaces the shell. The inbox, the outline and the
+ * not-found page sit in the console shell.
+ */
 export function App(): React.JSX.Element {
   const [sheet, setSheet] = useState(false);
-  const board = useMatch("/b/:slug");
-  const focused = useMatch("/a/:artifactId");
-  const inbox = useMatch("/");
-  // The canvas and the focused view are full-bleed: their own floating nav
-  // replaces the shell. The inbox and the outline sit in the console shell.
-  const fullBleed = board !== null || focused !== null;
+  // The deepest matched route; the tree is not registered globally.
+  const leaf = useMatches<AnyRouter, string | undefined>({
+    select: (matches) => RouteIdSchema.parse(matches.at(-1)?.routeId),
+  });
+  const { slug } = ShellParamsSchema.parse(useParams({ strict: false }));
+  const board = leaf === ROUTE.board;
+  const fullBleed = board || leaf === ROUTE.focused;
   const shell = useMemo(
     () => ({
       openShortcuts: () => {
@@ -85,33 +86,21 @@ export function App(): React.JSX.Element {
   const openSheet = (): void => {
     setSheet(true);
   };
-  const routes = (
-    <Routes>
-      <Route path="/" element={<InboxPage />} />
-      <Route path="/a/:artifactId" element={<FocusedPage />} />
-      <Route path="/b/:slug" element={<BoardPage />} />
-      <Route path="/b/:slug/outline" element={<OutlinePage />} />
-      <Route path="*" element={<NotFound />} />
-    </Routes>
-  );
 
   return (
     <ShellContext value={shell}>
       {fullBleed ? (
         <>
-          {board?.params.slug === undefined ? (
+          {board && slug !== undefined ? (
+            <RouterLink className="ui-skip-link" href={`/b/${slug}/outline`}>
+              Review this board as a list
+            </RouterLink>
+          ) : (
             <a className="ui-skip-link" href="#content">
               Skip to content
             </a>
-          ) : (
-            <Link
-              className="ui-skip-link"
-              to={`/b/${board.params.slug}/outline`}
-            >
-              Review this board as a list
-            </Link>
           )}
-          {routes}
+          <Outlet />
         </>
       ) : (
         <ConsoleShell
@@ -125,8 +114,13 @@ export function App(): React.JSX.Element {
                 href="/"
                 label="Inbox"
                 icon={InboxIcon}
-                current={inbox !== null}
-                renderLink={routerLink(close)}
+                current={leaf === ROUTE.inbox}
+                renderLink={(props) =>
+                  routerHrefLink({
+                    ...props,
+                    ...(close === undefined ? {} : { onClick: close }),
+                  })
+                }
               />
             </SidebarGroup>
           )}
@@ -151,7 +145,7 @@ export function App(): React.JSX.Element {
             </button>
           }
         >
-          {routes}
+          <Outlet />
         </ConsoleShell>
       )}
       <ShortcutSheet

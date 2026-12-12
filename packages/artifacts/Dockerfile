@@ -29,9 +29,9 @@ RUN bun install --frozen-lockfile --filter '@shepherdjerred/artifacts'
 # Each workspace dependency's directory is in this COPY and in the runtime
 # stage's.
 FROM deps AS build
-# console-ui and ops-model export the TypeScript source and stylesheet the
-# client build bundles.
-COPY --parents tsconfig.base.json packages/artifacts packages/agent-identity packages/console-ui packages/ops-model packages/config packages/feature-flags packages/oxlint-config packages/loaded ./
+# console-ui, console-client and ops-model export the TypeScript source and
+# stylesheet the client build bundles; console-server runs from source.
+COPY --parents tsconfig.base.json packages/artifacts packages/agent-identity packages/console-ui packages/console-client packages/console-server packages/ops-model packages/config packages/feature-flags packages/oxlint-config packages/loaded ./
 RUN cd packages/artifacts && bun run generate && bun run build
 
 FROM base AS prod-deps
@@ -46,7 +46,7 @@ RUN bun /tools/complete-bin-links.ts node_modules/.bun
 FROM base AS runtime
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 COPY --from=build --exclude=node_modules /app/packages/artifacts /app/packages/artifacts
-COPY --parents tsconfig.base.json packages/agent-identity packages/config packages/feature-flags ./
+COPY --parents tsconfig.base.json packages/agent-identity packages/config packages/console-server packages/feature-flags ./
 # The build stage generated the client (it is gitignored). Running the CLI
 # again here, with `--trust`, fetches the engines `migrate deploy` needs at
 # container start. Prisma records per-run state under $HOME; keep it out of the

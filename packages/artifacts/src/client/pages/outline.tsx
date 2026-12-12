@@ -5,7 +5,9 @@ import {
   State,
 } from "@shepherdjerred/console-ui";
 import { noop } from "#client/lib/noop.ts";
-import { Link, useParams } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
+import { useParams } from "@tanstack/react-router";
+import { slugOf } from "#client/search.ts";
 import { useCreateThread } from "#client/data/mutations.ts";
 import { useLiveUpdates } from "#client/data/live.ts";
 import { useBoard, useBoardThreads } from "#client/data/queries.ts";
@@ -19,7 +21,7 @@ import { KIND_LABEL } from "#client/canvas/placeholder.tsx";
  * list, every action a plain button or link in reading order.
  */
 export function OutlinePage(): React.JSX.Element {
-  const { slug = "" } = useParams();
+  const slug = slugOf(useParams({ strict: false }));
   useLiveUpdates(slug);
   const board = useBoard(slug);
   const threads = useBoardThreads(slug);
@@ -59,7 +61,7 @@ export function OutlinePage(): React.JSX.Element {
       <HeaderBar
         title={board.data.board.title}
         actions={
-          <ButtonLink render={<Link to={`/b/${slug}?view=canvas`} />}>
+          <ButtonLink render={<RouterLink href={`/b/${slug}?view=canvas`} />}>
             Visual board
           </ButtonLink>
         }
@@ -74,7 +76,11 @@ export function OutlinePage(): React.JSX.Element {
           const own = all.filter((thread) => thread.artifactId === id);
           return [
             <li key={id} data-testid="outline-frame">
-              <Section title={<Link to={`/a/${id}`}>{artifact.title}</Link>}>
+              <Section
+                title={
+                  <RouterLink href={`/a/${id}`}>{artifact.title}</RouterLink>
+                }
+              >
                 <div className="ui-section-body ar-outline-body">
                   <p className="ui-muted">
                     {KIND_LABEL[artifact.kind]}

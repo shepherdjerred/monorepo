@@ -1,10 +1,11 @@
 ---
 title: Console stack reference
-description: The one library stack of the eleven first-party ops consoles, its Rust and fixed-protocol exceptions, the shared Bun catalog, and the check that holds each console to it.
+description: The one library stack of the first-party ops consoles, its Rust and fixed-protocol exceptions, the shared Bun catalog, and the check that holds each console to it.
 ---
 
-The eleven first-party ops consoles share one stack: Hub, Delivery, Tracker,
-Errors, Mail, Flags, Feeds, Go link, Charts, CI cache and Test engine. The shared look is
+The first-party ops consoles share one stack: Hub, Delivery, Tracker, Errors,
+Mail, Flags, Feeds, Go link, Charts, CI cache, Test engine, Agents, Analytics
+and Artifacts. The shared look is
 [`@shepherdjerred/console-ui`](/reference/console-ui/); this page lists the
 libraries underneath it. [Why the consoles share one stack](/explanation/homelab/hosted-service-model/#one-stack-for-the-consoles)
 gives the reasoning.
@@ -39,7 +40,8 @@ gives the reasoning.
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
 | Rust server            | Charts, CI cache                                                                                                                                                                           | The server cannot serve tRPC or use Prisma. The client uses TanStack Query over REST with Zod. `rusqlite` stays |
 | Fixed outside protocol | Sentry envelope ingest, SMTP, the Google Reader API, the Alertmanager webhook, the Helm repository, the Turborepo, Gradle and sccache caches, Go link redirects, health probes, `/metrics` | The endpoint keeps its REST or wire format; everything around it is tRPC                                        |
-| File upload            | Tracker attachments                                                                                                                                                                        | Plain HTTP                                                                                                      |
+| File upload            | Tracker attachments, Artifacts uploads                                                                                                                                                     | Plain HTTP                                                                                                      |
+| Other origins          | Artifacts' sandboxed content host and its in-cluster internal host                                                                                                                         | Served beside the console app through console-server's `otherHosts`, with their own headers and routes          |
 
 ## Banned alternatives
 

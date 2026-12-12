@@ -2,6 +2,7 @@ export {
   createConsoleServer,
   type ConsoleServer,
   type ConsoleServerOptions,
+  type FetchHandler,
   type RequestLogLine,
 } from "./server.ts";
 export {

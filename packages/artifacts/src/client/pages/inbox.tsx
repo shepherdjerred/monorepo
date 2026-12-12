@@ -9,16 +9,18 @@ import {
 } from "@shepherdjerred/console-ui";
 import { ArchiveIcon, ArchiveRestoreIcon, PinIcon } from "lucide-react";
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import {
+  RouterLink,
+  useRouteSearch,
+  useSearchUpdate,
+} from "@shepherdjerred/console-client";
 import type { InboxBoard } from "#client/data/api.ts";
 import { useArchive, useSetKeep } from "#client/data/mutations.ts";
 import { useInbox } from "#client/data/queries.ts";
 import { useLiveUpdates } from "#client/data/live.ts";
 import { expiryNote } from "#client/lib/expiry.ts";
 import { formatAge, formatBytes } from "#client/lib/format.ts";
-
-export type InboxTab = "review" | "active" | "kept" | "archived";
-const TABS: readonly InboxTab[] = ["review", "active", "kept", "archived"];
+import { inboxSearch, type InboxTab } from "#client/search.ts";
 
 export function inTab(board: InboxBoard, tab: InboxTab): boolean {
   const archived = board.archivedAt !== null;
@@ -57,9 +59,12 @@ function Row({
   return (
     <tr data-testid="inbox-row">
       <th scope="row" className="ui-fill" data-label="Board">
-        <Link className="ui-row-link ui-truncate" to={`/b/${board.slug}`}>
+        <RouterLink
+          className="ui-row-link ui-truncate"
+          href={`/b/${board.slug}`}
+        >
           {board.title}
-        </Link>
+        </RouterLink>
       </th>
       <td data-label="Artifacts">
         {board.artifactCount}{" "}
@@ -135,9 +140,8 @@ export function InboxPage(): React.JSX.Element {
   useLiveUpdates();
   const inbox = useInbox();
   const archive = useArchive();
-  const [params, setParams] = useSearchParams();
-  const requested = params.get("tab");
-  const tab = TABS.find((candidate) => candidate === requested) ?? "review";
+  const tab = useRouteSearch(inboxSearch).tab ?? "review";
+  const updateSearch = useSearchUpdate();
   const [confirm, setConfirm] = useState<InboxBoard | null>(null);
 
   const boards = inbox.data?.boards ?? [];
@@ -158,9 +162,10 @@ export function InboxPage(): React.JSX.Element {
             label="Show"
             value={tab}
             onChange={(next) => {
-              setParams(next === "review" ? {} : { tab: next }, {
-                replace: true,
-              });
+              updateSearch(
+                { tab: next === "review" ? undefined : next },
+                { replace: true },
+              );
             }}
             options={[
               {

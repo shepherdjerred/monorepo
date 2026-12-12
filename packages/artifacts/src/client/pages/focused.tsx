@@ -2,7 +2,12 @@ import { pageType } from "@shepherdjerred/console-ui/page-type.ts";
 import { HeaderBar, State } from "@shepherdjerred/console-ui";
 import type { ThreadView } from "@shepherdjerred/artifacts/procedures";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import {
+  useRouteSearch,
+  useSearchUpdate,
+} from "@shepherdjerred/console-client";
+import { useNavigate, useParams } from "@tanstack/react-router";
+import { artifactIdOf, focusedSearch } from "#client/search.ts";
 import { useCreateThread, useSetResolved } from "#client/data/mutations.ts";
 import { useLiveUpdates } from "#client/data/live.ts";
 import { pinsOf } from "#client/lib/pins.ts";
@@ -145,11 +150,12 @@ function useFocusedShortcuts(options: {
 }
 
 export function FocusedPage(): React.JSX.Element {
-  const { artifactId = "" } = useParams();
+  const artifactId = artifactIdOf(useParams({ strict: false }));
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+  const { v } = useRouteSearch(focusedSearch);
+  const updateSearch = useSearchUpdate();
   const { artifact, sorted, shown, version, all, siblings, siblingIndex } =
-    useFocusedData(artifactId, Number(params.get("v")));
+    useFocusedData(artifactId, v ?? Number.NaN);
   useLiveUpdates(artifact.data?.boardSlug);
 
   const [filter, setFilter] = useThreadFilter();
@@ -209,10 +215,10 @@ export function FocusedPage(): React.JSX.Element {
 
   const showVersion = useCallback(
     (number: number) => {
-      setParams({ v: String(number) }, { replace: true });
+      updateSearch({ v: String(number) }, { replace: true });
       setPlacement(null);
     },
-    [setParams],
+    [updateSearch],
   );
 
   const selectSibling = useCallback(
@@ -221,7 +227,7 @@ export function FocusedPage(): React.JSX.Element {
       setPlacement(null);
       setDiffMode(false);
       setDiffBaseNumber(undefined);
-      void navigate(`/a/${targetId}`);
+      void navigate({ href: `/a/${targetId}` });
     },
     [artifactId, navigate],
   );

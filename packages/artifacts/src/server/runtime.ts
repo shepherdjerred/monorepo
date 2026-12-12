@@ -1,4 +1,9 @@
 import {
+  createConsoleRegistry,
+  createConsoleServer,
+  type ConsoleServer,
+} from "@shepherdjerred/console-server";
+import {
   createContentCatalog,
   type ContentCatalog,
 } from "#application/content-catalog.ts";
@@ -8,12 +13,13 @@ import type { ArtifactsAgentsReporter } from "#infrastructure/agents-registry.ts
 import type { ChangeHub } from "#infrastructure/change-hub.ts";
 import type { Settings } from "#infrastructure/config.ts";
 import type { Database } from "#infrastructure/database.ts";
+import { reportError } from "#infrastructure/log.ts";
 import { createMetrics } from "#infrastructure/metrics.ts";
 import {
   meterObjectStore,
   type ObjectStore,
 } from "#infrastructure/object-store.ts";
-import { createAppHandler } from "./app-host.ts";
+import { appHostOptions } from "./app-host.ts";
 import { databaseReady } from "./health.ts";
 import {
   buildBridge,
@@ -33,6 +39,10 @@ export type RuntimeInput = {
   hub: ChangeHub;
   appOrigin: string;
   contentOrigin: string;
+  /** Where `start()` listens; tests never listen. */
+  listen?: { hostname: string; port: number };
+  /** The largest request body read; uploads stream up to the file ceiling. */
+  maxRequestBodySize?: number;
   clientRoot?: string;
   heartbeatMs?: number;
   /** Replaces the database-backed catalog, for tests of the content host. */
@@ -44,14 +54,17 @@ export type RuntimeInput = {
 };
 
 export type Runtime = {
-  fetch: (request: Request) => Promise<Response> | Response;
+  /** The one listener: the app host on the console kit, the others beside it. */
+  server: ConsoleServer;
+  fetch: (request: Request) => Promise<Response>;
   services: Services;
   stats: StreamStats;
 };
 
-/** Wires the use cases and the three host classes into one `fetch`. */
+/** Wires the use cases and the three host classes onto one console server. */
 export async function createRuntime(input: RuntimeInput): Promise<Runtime> {
   const metrics = createMetrics();
+  const registry = createConsoleRegistry("artifacts");
   const store = meterObjectStore(input.store, metrics);
   const tokens = createTokenCache();
   const services = createServices({
@@ -67,19 +80,6 @@ export async function createRuntime(input: RuntimeInput): Promise<Runtime> {
   const stats: StreamStats = { feedback: 0, events: 0 };
   const operatorLogins = () => input.settings.value("operatorLogins");
   const bridge = input.bridge ?? (await buildBridge(input.appOrigin));
-  const app = createAppHandler({
-    services,
-    store,
-    hub: input.hub,
-    stats,
-    metrics,
-    origins: { app: input.appOrigin, content: input.contentOrigin },
-    operatorLogins,
-    ...(input.clientRoot === undefined ? {} : { clientRoot: input.clientRoot }),
-    ...(input.heartbeatMs === undefined
-      ? {}
-      : { heartbeatMs: input.heartbeatMs }),
-  });
   const content = createContentHandler({
     catalog: input.catalog ?? createContentCatalog(input.db),
     store,
@@ -96,15 +96,48 @@ export async function createRuntime(input: RuntimeInput): Promise<Runtime> {
     hub: input.hub,
     stats,
     metrics,
+    registry,
+  });
+  // The content host serves untrusted bytes under its own sandbox headers and
+  // the internal host is the in-cluster surface, so both answer alone; the
+  // app host is the console app.
+  const otherHost = routeByHost({
+    appHost: hostOf(input.appOrigin),
+    contentHost: hostOf(input.contentOrigin),
+    content,
+    internal,
+  });
+  const server = createConsoleServer({
+    name: "artifacts",
+    hostname: input.listen?.hostname ?? "127.0.0.1",
+    port: input.listen?.port ?? 0,
+    ...(input.maxRequestBodySize === undefined
+      ? {}
+      : { maxRequestBodySize: input.maxRequestBodySize }),
+    metrics: { registry },
+    otherHosts: otherHost,
+    ...appHostOptions({
+      services,
+      store,
+      hub: input.hub,
+      stats,
+      metrics,
+      origins: { app: input.appOrigin, content: input.contentOrigin },
+      operatorLogins,
+      ...(input.clientRoot === undefined
+        ? {}
+        : { clientRoot: input.clientRoot }),
+      ...(input.heartbeatMs === undefined
+        ? {}
+        : { heartbeatMs: input.heartbeatMs }),
+    }),
+    onError: (error) => {
+      reportError(error);
+    },
   });
   return {
-    fetch: routeByHost({
-      appHost: hostOf(input.appOrigin),
-      contentHost: hostOf(input.contentOrigin),
-      app,
-      content,
-      internal,
-    }),
+    server,
+    fetch: async (request) => server.fetch(request),
     services,
     stats,
   };

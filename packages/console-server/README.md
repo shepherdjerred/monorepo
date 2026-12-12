@@ -64,7 +64,7 @@ server.start();
 
 | Concern  | Behaviour                                                                                                                                                                                                                                                                                                                                                              |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Order    | Secure headers, request middleware, identity, `/healthz`, `/readyz`, `/metrics`, tRPC, client files, then the app's `routes(app)`, then the SPA fallback.                                                                                                                                                                                                              |
+| Order    | `otherHosts`, then secure headers, request middleware, identity, the app's `middleware(app)`, `/healthz`, `/readyz`, `/metrics`, tRPC, client files, then the app's `routes(app)`, then the SPA fallback.                                                                                                                                                              |
 | Health   | `/healthz` is `200 ok`. `/readyz` is `200 ready` only when every `health.ready` check resolves `true`; a throwing check is reported and counts as not ready (`503 not ready`).                                                                                                                                                                                         |
 | Metrics  | `/metrics` renders the registry (`createConsoleRegistry(name)`: `service=<name>` label, process metrics prefixed `<name>_`). Every request lands in `<name>_http_request_duration_seconds{method,route,status}`; `route` is the Hono route pattern, `static`/`spa` for files and `unmatched` for an unclaimed 404. `metrics.collect` refreshes gauges before a scrape. |
 | Logs     | One JSON line per request (`level`, `message: "http_request"`, `service`, `requestId`, `traceId` when tracing, `method`, `path`, `route`, `status`, `durationMs`); probes and scrapes are not logged. `x-request-id` is echoed or generated.                                                                                                                           |
@@ -72,6 +72,19 @@ server.start();
 | Errors   | An unhandled error logs `request_failed`, goes to `onError` and answers `500 {"error":"Internal server error"}`. tRPC `INTERNAL_SERVER_ERROR`s go to `onError` too. Sentry or the errors console stay the app's choice.                                                                                                                                                |
 | Static   | `staticDir` is served with `@hono/bun`'s `serveStatic`: `assets/*` cached `immutable` for a year (a missing one is `404`, never the shell), `index.html` `no-cache`, other root files an hour. `spaFallback` (default on) answers any other GET with `index.html`; turn it off when unknown paths mean something (Go link's redirects).                                |
 | Shutdown | `stop()` ends live tRPC subscriptions, lets in-flight requests drain, then runs `onShutdown`.                                                                                                                                                                                                                                                                          |
+
+Three options exist for an app that needs more than one console origin or a
+gate in front of everything (Artifacts, `packages/artifacts/src/server/runtime.ts`):
+
+- `middleware(app)` registers the app's middleware ahead of every built-in
+  route: a login gate that also covers the client files, response headers,
+  a body limit on `/trpc`. A gate lets `/healthz` and `/readyz` through itself.
+- `otherHosts(request)` claims a request for another origin on the same
+  listener (a sandboxed content host, the in-cluster service name) and returns
+  the handler that alone answers it: no secure headers, log, identity or
+  built-in route touches it. `server.fetch(request, peerAddress)` answers as
+  the listener does, so tests reach every host through it.
+- `maxRequestBodySize` raises or lowers Bun's 128 MiB body ceiling.
 
 ## Identity
 

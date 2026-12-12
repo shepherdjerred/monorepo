@@ -37,7 +37,7 @@ const settings = behaviorConfig("development", {
   },
 });
 const hub = createChangeHub(config.DATABASE_URL);
-const { server } = await startServer({
+const { listening } = await startServer({
   config,
   db: createDatabase(config.DATABASE_URL),
   store: memoryObjectStore(),
@@ -45,4 +45,4 @@ const { server } = await startServer({
   hub,
 });
 void hub.start();
-logEvent("artifacts_dev_listening", { port: server.port ?? 0 });
+logEvent("artifacts_dev_listening", { port: listening.port ?? 0 });
