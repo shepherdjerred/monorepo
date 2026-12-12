@@ -1,5 +1,6 @@
 import { ApiObject, type Chart } from "cdk8s";
 import {
+  MEDIA_RESTORE_NAMESPACE,
   PVC_BACKUP_POLICY,
   pvcBackupPolicyKey,
 } from "@shepherdjerred/homelab/cdk8s/src/backup-policy/pvc-backup-policy.ts";
@@ -167,6 +168,14 @@ export function createPvcBackupAdmissionPolicies(chart: Chart): void {
         },
       ],
       validations: [
+        {
+          // A restored source still carries explicit labels, including when a
+          // broad selector would accidentally include another application's PVC.
+          expression: `object.metadata.namespace != '${MEDIA_RESTORE_NAMESPACE}' || variables.excluded`,
+          message:
+            "Only classified Media recovery copies are permitted in the restore namespace",
+          reason: "Forbidden",
+        },
         {
           expression:
             "variables.included || variables.excluded || variables.explicitLabels",

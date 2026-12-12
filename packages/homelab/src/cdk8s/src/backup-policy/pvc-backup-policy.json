@@ -384,6 +384,60 @@
     "reason": "Tautulli configuration and history"
   },
   {
+    "namespace": "media-restore-68b9fb7f",
+    "name": "bazarr-pvc",
+    "backup": "disabled",
+    "reason": "Isolated Media recovery copy of bazarr-pvc with its source retained in scheduled backups"
+  },
+  {
+    "namespace": "media-restore-68b9fb7f",
+    "name": "maintainerr-pvc",
+    "backup": "disabled",
+    "reason": "Isolated Media recovery copy of maintainerr-pvc with its source retained in scheduled backups"
+  },
+  {
+    "namespace": "media-restore-68b9fb7f",
+    "name": "pgdata-media-postgresql-0",
+    "backup": "disabled",
+    "reason": "Isolated Media recovery copy of pgdata-media-postgresql-0 with its source retained in scheduled backups"
+  },
+  {
+    "namespace": "media-restore-68b9fb7f",
+    "name": "prowlarr-pvc",
+    "backup": "disabled",
+    "reason": "Isolated Media recovery copy of prowlarr-pvc with its source retained in scheduled backups"
+  },
+  {
+    "namespace": "media-restore-68b9fb7f",
+    "name": "radarr-pvc",
+    "backup": "disabled",
+    "reason": "Isolated Media recovery copy of radarr-pvc with its source retained in scheduled backups"
+  },
+  {
+    "namespace": "media-restore-68b9fb7f",
+    "name": "recyclarr-pvc",
+    "backup": "disabled",
+    "reason": "Isolated Media recovery copy of recyclarr-pvc with its source retained in scheduled backups"
+  },
+  {
+    "namespace": "media-restore-68b9fb7f",
+    "name": "seerr-pvc",
+    "backup": "disabled",
+    "reason": "Isolated Media recovery copy of seerr-pvc with its source retained in scheduled backups"
+  },
+  {
+    "namespace": "media-restore-68b9fb7f",
+    "name": "sonarr-pvc",
+    "backup": "disabled",
+    "reason": "Isolated Media recovery copy of sonarr-pvc with its source retained in scheduled backups"
+  },
+  {
+    "namespace": "media-restore-68b9fb7f",
+    "name": "tautulli-pvc",
+    "backup": "disabled",
+    "reason": "Isolated Media recovery copy of tautulli-pvc with its source retained in scheduled backups"
+  },
+  {
     "namespace": "minecraft-tsmc-restore",
     "name": "datadir-minecraft-tsmc-0",
     "backup": "disabled",

@@ -16,10 +16,16 @@ export type PvcBackupPolicyEntry = z.infer<typeof PvcBackupPolicyEntrySchema>;
 export type PvcBackupLabels = {
   "velero.io/backup": "enabled" | "disabled";
   "velero.io/exclude-from-backup": "false" | "true";
+  "backup.sjer.red/media-recovery"?: "legacy";
 };
 
 export const PVC_BACKUP_POLICY =
   PvcBackupPolicySchema.parse(rawPvcBackupPolicy);
+
+export const MEDIA_RESTORE_NAMESPACE = "media-restore-68b9fb7f";
+export const MEDIA_RESTORE_CLAIMS = PVC_BACKUP_POLICY.filter(
+  (entry) => entry.namespace === MEDIA_RESTORE_NAMESPACE,
+).map((entry) => entry.name);
 
 export function pvcBackupPolicyKey(namespace: string, name: string): string {
   return `${namespace}/${name}`;
@@ -57,7 +63,15 @@ export function getPvcBackupLabels(
   entry: PvcBackupPolicyEntry,
 ): PvcBackupLabels {
   const enabled = entry.backup === "enabled";
+  // PostgreSQL is selected by the operator's cluster-name label. The other
+  // eight source claims need a selector separate from Plex and qBittorrent.
+  const legacy =
+    enabled &&
+    entry.namespace === "media" &&
+    entry.name !== "pgdata-media-postgresql-0" &&
+    MEDIA_RESTORE_CLAIMS.includes(entry.name);
   return {
+    ...(legacy ? { "backup.sjer.red/media-recovery": "legacy" } : {}),
     "velero.io/backup": enabled ? "enabled" : "disabled",
     "velero.io/exclude-from-backup": enabled ? "false" : "true",
   };
