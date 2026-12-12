@@ -97,6 +97,7 @@ class FakeTransport extends CaptureTransport {
   failResource = false;
   failPlayer = false;
   corruptTerrain = false;
+  mismatch: "inventory" | "gameMode" | null = null;
   restored = false;
   override world<T extends z.ZodType>(
     schema: T,
@@ -114,7 +115,13 @@ class FakeTransport extends CaptureTransport {
         ? { ...terrain, palette: ["minecraft:dirt"] }
         : terrain,
       "capture-player": this.restored
-        ? checkpoint
+        ? {
+            ...checkpoint,
+            ...(this.mismatch === "inventory"
+              ? { inventory: "different" }
+              : {}),
+            ...(this.mismatch === "gameMode" ? { gameMode: "CREATIVE" } : {}),
+          }
         : { ...checkpoint, inventory: "demo", gameMode: "CREATIVE" },
       "capture-player-restore": { restored: true },
     };
@@ -270,6 +277,9 @@ describe("capture recovery", () => {
       await rm(root, { recursive: true, force: true });
     }
   });
+});
+
+describe("capture restoration", () => {
   it("replays durable compensation in reverse order and restores terrain before the original inventory", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "capture-recovery-"));
     const directory = path.join(root, "run");
@@ -354,6 +364,30 @@ describe("capture recovery", () => {
       await rm(root, { recursive: true, force: true });
     }
   });
+  it.each([
+    ["inventory", "inventory"],
+    ["gameMode", "game mode"],
+  ] as const)(
+    "identifies a mismatched restored %s without reporting values",
+    async (field, label) => {
+      const root = await mkdtemp(path.join(os.tmpdir(), "capture-recovery-"));
+      const directory = path.join(root, "run");
+      try {
+        const run = fixture();
+        await initializeRun(directory, run);
+        const transport = new FakeTransport("live", "test");
+        transport.mismatch = field;
+        await expect(
+          restoreScene(directory, scene, run, driver(transport)),
+        ).rejects.toThrow(
+          `Player restoration differs from checkpoint: ${label}`,
+        );
+        expect(run.checkpoint).toEqual(checkpoint);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
 });
 
 describe("capture failure diagnostics", () => {
