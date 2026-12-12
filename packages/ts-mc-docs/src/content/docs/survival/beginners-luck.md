@@ -35,7 +35,7 @@ The change is slow at first, fastest around 9 hours, and slow again near the end
 
 ## Where it applies
 
-Monster protection works in the survival worlds: Spawn, Frontier, Main Map 2, Skylands, and the Nether. It does not apply in Creative, minigames, Mob Arena, or the End. Bosses keep their full strength.
+Monster protection works in the survival worlds: Hearthland, Frontier, Farreach, Skylands, and the Nether. It does not apply in Creative, minigames, Mob Arena, or the End. Bosses keep their full strength.
 
 Friends near you fight the same weaker monsters, but they take their usual damage.
 

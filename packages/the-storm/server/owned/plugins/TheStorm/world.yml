@@ -5,7 +5,7 @@
 # sleepPercentage is the share of awake players who must be in a bed to skip
 # the night, on every overworld. Entering a bed is the only vote.
 
-sleepPercentage: 50
+sleepPercentage: 25
 # Border diameters. Every listed world has a circle centered at 0,0. The
 # native square uses the same diameter; the world module enforces the disc.
 # Near the circle each player sees a vanilla border wall cornered on it that

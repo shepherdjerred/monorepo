@@ -139,6 +139,60 @@ it("places returning and first-time players at the imported map's selected landi
   });
 });
 
+it("retains the required Spawn Town identity outside the capture world border", () => {
+  const spawn: [number, number, number] = [68.5, 69, 66.5];
+  const entry = {
+    kind: "capture-content" as const,
+    content: "towns" as const,
+    source: "unused",
+    target: "unused",
+    spawn,
+    sha256: "a".repeat(64),
+  };
+  const source = `claims: {worlds: [world, frontier]}
+regions:
+  - id: spawn
+    name: Spawn
+    profile: SAFE
+    areas: {chunks: [], cuboids: []}
+    allow: []
+    mobSpawns: {limited: true, allow: [CUSTOM]}
+  - id: arena
+    name: Arena`;
+  const result = Bun.YAML.parse(captureConfig(source, entry));
+  expect(result).toEqual({
+    claims: { worlds: ["world", "skylands"] },
+    regions: [
+      {
+        id: "spawn",
+        name: "Spawn",
+        profile: "SAFE",
+        allow: [],
+        mobSpawns: { limited: true, allow: ["CUSTOM"] },
+        areas: {
+          chunks: [],
+          cuboids: [
+            {
+              world: "world",
+              from: { x: 29_000_000, y: 0, z: 29_000_000 },
+              to: { x: 29_000_000, y: 0, z: 29_000_000 },
+            },
+          ],
+        },
+      },
+    ],
+  });
+  expect(() =>
+    captureConfig("claims: {worlds: []}\nregions: []", entry),
+  ).toThrow("exactly one spawn");
+  expect(() =>
+    captureConfig(
+      "claims: {worlds: []}\nregions: [{id: spawn}, {id: spawn}]",
+      entry,
+    ),
+  ).toThrow("exactly one spawn");
+});
+
 it("requires imported RWF terrain and resolves the full milestone service graph", () => {
   const source = {
     sha256: "a".repeat(64),

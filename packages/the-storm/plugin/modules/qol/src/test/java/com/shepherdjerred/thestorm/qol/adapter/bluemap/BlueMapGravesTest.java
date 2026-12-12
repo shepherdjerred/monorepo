@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
+import com.flowpowered.math.vector.Vector2i;
 import com.flowpowered.math.vector.Vector3d;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
@@ -81,6 +82,8 @@ final class BlueMapGravesTest {
       assertThat(marker.getPosition()).isEqualTo(new Vector3d(-2.5, 61, 9.5));
       assertThat(marker.getLabel()).contains("Alice &amp; Bob", "-3, 61, 9");
       assertThat(((POIMarker) marker).getDetail()).contains("Alice &amp; Bob");
+      assertThat(((POIMarker) marker).getStyleClasses()).contains("storm-grave");
+      assertThat(((POIMarker) marker).getAnchor()).isEqualTo(new Vector2i(15, 27));
       assertThat(graves(otherMap).getMarkers()).isEmpty();
       registry.put(new GraveContents(grave, List.of()));
       tick.run();
