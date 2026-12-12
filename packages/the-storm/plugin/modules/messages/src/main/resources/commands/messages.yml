@@ -8,6 +8,14 @@ commands:
     usage:
       - syntax: "/forum link <code>"
         does: "Redeem the private code from the forum's Link Minecraft page."
+  - name: games
+    category: games
+    page: games
+    audience: player
+    summary: "Discover and join minigames."
+    usage:
+      - syntax: "/games"
+        does: "Open the minigame menu."
   - name: motd
     category: start
     page: help-and-tickets
