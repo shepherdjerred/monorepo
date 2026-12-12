@@ -40,13 +40,13 @@ for (const viewport of [PHONE, DESKTOP]) {
 }
 
 for (const colorScheme of ["light", "dark"] as const) {
-  test(`the gallery and its dialog have zero axe violations in ${colorScheme} mode`, async ({
-    page,
-  }) => {
-    await page.emulateMedia({ colorScheme });
-    for (const viewport of [DESKTOP, PHONE]) {
-      await page.setViewportSize(viewport);
-      for (const path of KIT_PATHS) {
+  for (const viewport of [DESKTOP, PHONE]) {
+    for (const path of KIT_PATHS) {
+      test(`the gallery ${path} has zero axe violations at ${String(viewport.width)}px in ${colorScheme} mode`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme });
+        await page.setViewportSize(viewport);
         await gotoLoadedPage(page, path);
         // Legacy mode: the sandboxed email preview frame cannot run axe's
         // cross-frame scripts, so axe checks the frame as one element.
@@ -54,8 +54,13 @@ for (const colorScheme of ["light", "dark"] as const) {
           await violations(new AxeBuilder({ page }).setLegacyMode(true)),
           path,
         ).toEqual([]);
-      }
+      });
     }
+  }
+  test(`the gallery dialog has zero axe violations in ${colorScheme} mode`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme });
     await page.setViewportSize(DESKTOP);
     await gotoLoadedPage(page, "/kit");
     await page.getByRole("button", { name: "Delete link…" }).click();
