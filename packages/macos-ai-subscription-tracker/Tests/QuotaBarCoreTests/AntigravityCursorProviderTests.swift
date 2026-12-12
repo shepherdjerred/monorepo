@@ -29,6 +29,45 @@ final class AntigravityCursorProviderTests: XCTestCase {
     XCTAssertEqual(snapshot.sourceTimestamp, now)
   }
 
+  func testAntigravityDisabledFiveHourWindowsHaveNoUsageOrReset() throws {
+    let source = try XCTUnwrap(String(data: fixture("antigravity-success"), encoding: .utf8))
+    let data = Data(
+      source
+        .replacingOccurrences(
+          of:
+            "\"remaining_fraction\": 0.4,\n              \"reset_time\": \"2026-08-30T22:00:00Z\"",
+          with: "\"disabled\": true,\n              \"remaining_fraction\": 0"
+        )
+        .replacingOccurrences(
+          of:
+            "\"remaining_fraction\": 0.65,\n              \"reset_time\": \"2026-08-30T23:00:00Z\"",
+          with: "\"disabled\": true"
+        )
+        .utf8)
+    let snapshot = try AntigravityProvider.parse(data: data)
+    for index in [0, 2] {
+      XCTAssertNil(snapshot.windows[index].usedPercent)
+      XCTAssertNil(snapshot.windows[index].resetAt)
+    }
+    XCTAssertEqual(try XCTUnwrap(snapshot.windows[1].usedPercent), 25, accuracy: 0.0001)
+    XCTAssertEqual(try XCTUnwrap(snapshot.windows[3].usedPercent), 10, accuracy: 0.0001)
+    XCTAssertNotNil(snapshot.windows[1].resetAt)
+    XCTAssertNotNil(snapshot.windows[3].resetAt)
+  }
+
+  func testAntigravityStillRejectsInvalidEnabledAndWeeklyWindows() throws {
+    let source = try XCTUnwrap(String(data: fixture("antigravity-success"), encoding: .utf8))
+    let missingEnabledReset = source.replacingOccurrences(
+      of: ",\n              \"reset_time\": \"2026-08-30T22:00:00Z\"", with: "")
+    XCTAssertThrowsError(try AntigravityProvider.parse(data: Data(missingEnabledReset.utf8)))
+    let invalidEnabledFraction = source.replacingOccurrences(
+      of: "\"remaining_fraction\": 0.4", with: "\"remaining_fraction\": 1.5")
+    XCTAssertThrowsError(try AntigravityProvider.parse(data: Data(invalidEnabledFraction.utf8)))
+    let disabledWeekly = source.replacingOccurrences(
+      of: "\"remaining_fraction\": 0.75", with: "\"disabled\": true, \"remaining_fraction\": 0.75")
+    XCTAssertThrowsError(try AntigravityProvider.parse(data: Data(disabledWeekly.utf8)))
+  }
+
   func testAntigravityRejectsAmbiguousMissingAndMalformedResponses() {
     let changedCommand = Data(
       #"{"status":"SUCCESS","command":{"name":"chat","data":{"groups":[]}},"num_turns":0}"#
