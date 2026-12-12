@@ -793,8 +793,10 @@ recorded keeps ownership. A sync stage that was recorded but whose request
 never reached an operation (a pre-sync guard refused, AI-884) settles only when
 the Application is quiescent, its last operation carries an earlier request and
 finished before the sync stage started, and its `spec.source` is either the
-last synced history entry or exactly this deployment's selected chart; any
-other source keeps ownership.
+last synced history entry or exactly this deployment's own apply-safety body
+(its selected chart, or for a Git source the body the recipe renders over the
+frozen selection: the archive's commit and every Kustomize image override at
+its frozen digest); any other source keeps ownership.
 
 The automatic reader also supports the declared first Artifacts release whose
 sync never reached ArgoCD. It verifies the frozen chart, the exact Application
