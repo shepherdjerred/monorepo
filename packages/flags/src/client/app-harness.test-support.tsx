@@ -20,6 +20,11 @@ export async function settle(): Promise<void> {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
+  // React Query loads the editor and diff through dynamic imports. Keep those
+  // imports in the test's act boundary so teardown cannot unregister their mocks.
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
 }
 
 /** jsdom has no `matchMedia`; the top bar asks whether the sidebar shows. */
