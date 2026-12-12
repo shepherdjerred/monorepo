@@ -13,6 +13,10 @@ import {
   type CatchupRange,
 } from "./posthog-catchup.ts";
 import { createPostgresCatchupReader } from "./posthog-catchup-postgres.ts";
+import {
+  createControlledPosthogExport,
+  waitForControlledPosthogExport,
+} from "./posthog-catchup-controlled.ts";
 
 export type PreflightArgs = {
   readonly runId: string;
@@ -60,6 +64,20 @@ export function parsePreflightArgs(args: readonly string[]): PreflightArgs {
   )
     throw new Error("invalid export interval");
   return { runId, range: { start, end }, projectId };
+}
+
+/** Controlled creation has no caller-provided export run. */
+export function parseControlledArgs(
+  args: readonly string[],
+): Omit<PreflightArgs, "runId"> {
+  if (args.includes("--run-id"))
+    throw new Error("run id is not allowed when creating an export");
+  const { runId: _unused, ...options } = parsePreflightArgs([
+    "--run-id",
+    "00000000-0000-0000-0000-000000000000",
+    ...args,
+  ]);
+  return options;
 }
 
 async function closePreflight(
@@ -145,10 +163,29 @@ export async function runPosthogCatchupPreflight(
   }
 }
 
+/** Create, await and compare in one process so the request is known to the caller. */
+export async function runControlledPosthogCatchup(
+  options: Omit<PreflightArgs, "runId"> & {
+    readonly apiKey: string;
+    readonly pool: Pool;
+    readonly signal: AbortSignal;
+    readonly onCreated: (runId: string) => void;
+    readonly fetchFn?: FetchLike;
+    readonly catalog?: ResolvedSitesCatalog;
+    readonly delay?: (signal: AbortSignal) => Promise<void>;
+  },
+) {
+  const runId = await createControlledPosthogExport(options);
+  options.onCreated(runId);
+  await waitForControlledPosthogExport({ ...options, runId });
+  const summary = await runPosthogCatchupPreflight({ ...options, runId });
+  return { ...summary, requestControlled: true as const };
+}
+
 if (import.meta.main) {
   if (Bun.argv.length === 3 && Bun.argv[2] === "--help") {
     process.stdout.write(
-      "Usage: bun run --cwd packages/analytics catchup:posthog --run-id UUID --start UTC --end UTC [--project-id ID]\n",
+      "Usage: bun run --cwd packages/analytics catchup:posthog [--create | --run-id UUID] --start UTC --end UTC [--project-id ID]\n",
     );
     process.exit(0);
   }
@@ -161,12 +198,39 @@ if (import.meta.main) {
     databaseUrl === ""
   )
     throw new Error("POSTHOG_CLI_API_KEY and DATABASE_URL are required");
-  const args = parsePreflightArgs(Bun.argv.slice(2));
+  const creating = Bun.argv[2] === "--create";
+  const args = creating
+    ? parseControlledArgs(Bun.argv.slice(3))
+    : parsePreflightArgs(Bun.argv.slice(2));
   const pool = new Pool({ connectionString: databaseUrl, max: 2 });
   try {
-    const summary = await runPosthogCatchupPreflight({ ...args, apiKey, pool });
+    let summary: Awaited<ReturnType<typeof runPosthogCatchupPreflight>>;
+    if (creating) {
+      // A lost or interrupted POST may still have created an export. Print the
+      // returned identifier before waiting so an operator can inspect it.
+      const signal = AbortSignal.timeout(15 * 60 * 1000);
+      summary = await runControlledPosthogCatchup({
+        ...args,
+        apiKey,
+        pool,
+        signal,
+        onCreated: (runId) =>
+          process.stdout.write(
+            `${JSON.stringify({ status: "created", runId })}\n`,
+          ),
+      });
+    } else if ("runId" in args && typeof args.runId === "string") {
+      summary = await runPosthogCatchupPreflight({
+        ...args,
+        runId: args.runId,
+        apiKey,
+        pool,
+      });
+    } else {
+      throw new Error("missing export run id");
+    }
     process.stdout.write(
-      `${JSON.stringify({ ...summary, mode: "read-only", note: "PostHog status does not prove the export model, filters, or requested bounds." })}\n`,
+      `${JSON.stringify({ ...summary, mode: "read-only", requestControlled: creating, note: "PostHog status does not prove the export model, filters, or requested bounds." })}\n`,
     );
   } finally {
     await pool.end();
