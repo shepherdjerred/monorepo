@@ -1,5 +1,8 @@
 package com.shepherdjerred.thestorm.npcs.adapter.paper;
 
+import com.shepherdjerred.thestorm.npcs.domain.geo.ChunkKey;
+import com.shepherdjerred.thestorm.npcs.domain.movement.Observation.Travel;
+import com.shepherdjerred.thestorm.npcs.domain.npc.Mount;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcDefinition;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcPose;
 import com.shepherdjerred.thestorm.npcs.domain.reconcile.Reconciler.Spawned;
@@ -7,7 +10,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
 import org.bukkit.Location;
 import org.bukkit.Server;
 import org.bukkit.entity.Entity;
@@ -43,7 +49,7 @@ final class TestBodies implements NpcBodies {
   }
 
   @Override
-  public void start(Runnable reconcile) {
+  public void start(Runnable reconcile, Consumer<LivingEntity> rebind) {
     reconcile.run();
   }
 
@@ -62,8 +68,28 @@ final class TestBodies implements NpcBodies {
   }
 
   @Override
-  public LivingEntity spawn(NpcDefinition definition) {
+  public Set<ChunkKey> occupiedChunks(Set<String> active) {
+    var riders =
+        all().stream()
+            .filter(body -> read(body).map(Spawned::npc).filter(active::contains).isPresent());
+    var mounts =
+        mountsByOwner.entrySet().stream()
+            .filter(entry -> active.contains(entry.getKey()))
+            .map(Map.Entry::getValue);
+    return HeldChunks.occupiedBy(Stream.concat(riders, mounts));
+  }
+
+  @Override
+  public LivingEntity spawn(NpcDefinition definition, Location home) {
     return mannequins.spawn(definition);
+  }
+
+  @Override
+  public Optional<String> placementProblem(Location at, Mount mount) {
+    // MockBukkit has block materials but no terrain collision shape implementation.
+    return at.getBlock().getType().isAir()
+        ? Optional.empty()
+        : Optional.of("body clearance is blocked");
   }
 
   @Override
@@ -113,8 +139,10 @@ final class TestBodies implements NpcBodies {
   }
 
   @Override
-  public void track(LivingEntity entity, String home) {
-    entity.getPersistentDataContainer().set(keys.home(), PersistentDataType.STRING, home);
+  public void track(LivingEntity entity, NpcDefinition definition) {
+    entity
+        .getPersistentDataContainer()
+        .set(keys.home(), PersistentDataType.STRING, definition.home().toString());
   }
 
   @Override
@@ -124,8 +152,18 @@ final class TestBodies implements NpcBodies {
   }
 
   @Override
-  public void navigate(LivingEntity entity, Location destination) {
+  public void suspend(LivingEntity entity) {
+    remove(entity);
+  }
+
+  @Override
+  public void navigate(LivingEntity entity, Location destination, boolean authored, Mount mount) {
     teleport(entity, destination);
+  }
+
+  @Override
+  public Travel travel(LivingEntity entity, boolean planning) {
+    return Travel.STOPPED;
   }
 
   @Override

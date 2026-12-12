@@ -67,20 +67,20 @@ places:
   east-road-west:
     world: minecraft:overworld
     x: 36.5
-    y: 67
+    y: 68
     z: 6.5
     yaw: -90.0
     pitch: 0.0
   east-road-east:
     world: minecraft:overworld
-    x: 74.5
+    x: 75.5
     y: 66
     z: 8.5
     yaw: 90.0
     pitch: 0.0
   west-road-east:
     world: minecraft:overworld
-    x: -46.5
+    x: -43.5
     y: 66
     z: 0.5
     yaw: 90.0

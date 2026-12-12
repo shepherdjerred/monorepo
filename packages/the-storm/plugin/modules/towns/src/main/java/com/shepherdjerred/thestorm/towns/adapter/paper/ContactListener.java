@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.towns.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.world.NpcGiftDrops;
 import com.shepherdjerred.thestorm.towns.domain.land.Land;
 import com.shepherdjerred.thestorm.towns.domain.protection.Act;
 import com.shepherdjerred.thestorm.towns.domain.protection.Action;
@@ -137,14 +138,15 @@ final class ContactListener implements Listener {
 
   /**
    * Items lying on someone's land belong to that land: only players who may open its containers
-   * pick them up, except that anyone may pick up what they dropped themselves, their death drops
-   * included.
+   * pick them up. A player may also pick up their own drops, including death drops, and NPC gifts
+   * reserved for them.
    */
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
   void onPickup(PlayerAttemptPickupItemEvent event) {
     var player = event.getPlayer();
     var item = event.getItem();
-    if (player.getUniqueId().equals(item.getThrower())) {
+    if (player.getUniqueId().equals(item.getThrower())
+        || NpcGiftDrops.isFor(item, player.getUniqueId())) {
       return;
     }
     var land = guard.land(item);
@@ -168,6 +170,7 @@ final class ContactListener implements Listener {
     var item = event.getEntity();
     if (death == null
         || item.getThrower() != null
+        || NpcGiftDrops.isGift(item)
         || death.tick() != server.getCurrentTick()
         || !Guard.world(death.at()).equals(item.getWorld())
         || death.at().distance(item.getLocation()) > DROP_REACH) {
