@@ -135,11 +135,12 @@ final class ActivityRulesTest {
             new Reward.Item("DIAMOND", 2),
             new Reward.Crystals(500),
             new Reward.SpellScroll("blink", 3),
+            new Reward.SpellBook("fear"),
             new Reward.Shards(4));
 
     var encoded = Reward.encodeAll(rewards);
 
-    assertThat(encoded).isEqualTo("item:DIAMOND:2;crystals:500;scroll:blink:3;shards:4");
+    assertThat(encoded).isEqualTo("item:DIAMOND:2;crystals:500;scroll:blink:3;book:fear;shards:4");
     assertThat(Reward.decodeAll(encoded)).isEqualTo(rewards);
     assertThatThrownBy(() -> Reward.decode("tokens:5"))
         .isInstanceOf(IllegalArgumentException.class);

@@ -95,6 +95,16 @@ final class SpellItemsTest {
   }
 
   @Test
+  void booksTeachOnlyDiscoverySpellsAndRemainDistinctFromScrolls() {
+    var book = items.book("blink", 1).orElseThrow();
+    assertThat(items.identify(book)).contains(new SpellIdentity.Book(SpellKind.BLINK));
+    assertThat(book.isSimilar(items.scrollOf(SpellKind.BLINK, 1))).isFalse();
+    assertThat(items.book("mark", 1)).isEmpty();
+    assertThat(items.book("missing", 1)).isEmpty();
+    assertThat(items.discoverableSpellIds()).contains("blink").doesNotContain("mark");
+  }
+
+  @Test
   void scrollStacksAreBounded() {
     assertThatThrownBy(() -> items.scrollOf(SpellKind.MARK, 0))
         .isInstanceOf(IllegalArgumentException.class);

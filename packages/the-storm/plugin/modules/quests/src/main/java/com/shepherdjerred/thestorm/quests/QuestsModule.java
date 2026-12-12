@@ -35,6 +35,8 @@ import com.shepherdjerred.thestorm.quests.domain.content.Collections;
 import com.shepherdjerred.thestorm.quests.domain.content.ContentCheck;
 import com.shepherdjerred.thestorm.quests.domain.content.ContentProblem;
 import com.shepherdjerred.thestorm.quests.domain.content.QuestContent;
+import com.shepherdjerred.thestorm.quests.domain.model.Action;
+import com.shepherdjerred.thestorm.spells.app.SpellScrolls;
 import com.shepherdjerred.thestorm.tracks.app.TrackLevels;
 import java.util.List;
 import net.luckperms.api.LuckPermsProvider;
@@ -72,6 +74,21 @@ public final class QuestsModule implements StormModule {
             config.board().npc(),
             mainWorld.getKey().asString());
     var content = requireValid(ContentLoader.load(context.dataDirectory(), rules));
+    var spells = services.require(SpellScrolls.class);
+    for (var quest : content.quests().values()) {
+      var actions = new java.util.ArrayList<Action>();
+      actions.addAll(quest.onAccept());
+      actions.addAll(quest.rewards());
+      quest.stages().values().forEach(stage -> actions.addAll(stage.onComplete()));
+      for (var action : actions) {
+        if (action instanceof Action.Custom(var hook, var argument)
+            && hook.equals("spellbook")
+            && !spells.discoverableSpellIds().contains(argument)) {
+          throw new IllegalStateException(
+              "Quest " + quest.id() + " names a non-discoverable spell: " + argument);
+        }
+      }
+    }
     // Fail module enable before players join if an enabled board period has no templates.
     var _ =
         new BoardQuests.Pool(
@@ -117,6 +134,17 @@ public final class QuestsModule implements StormModule {
                 context.logger(),
                 context.analytics()),
             ink);
+    service.onAction(
+        "spellbook",
+        (player, id) -> {
+          var book = spells.book(id, 1).orElseThrow();
+          for (var overflow : player.getInventory().addItem(book).values()) {
+            player
+                .getWorld()
+                .dropItemNaturally(
+                    java.util.Objects.requireNonNull(player.getLocation()), overflow);
+          }
+        });
     services
         .require(com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry.class)
         .register(id(), player -> store.reset(player).thenRun(() -> service.forget(player)));

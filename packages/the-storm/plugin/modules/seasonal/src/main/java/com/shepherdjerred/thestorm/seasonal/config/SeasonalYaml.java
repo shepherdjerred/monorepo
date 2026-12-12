@@ -56,6 +56,7 @@ public final class SeasonalYaml {
     @JsonSubTypes.Type(value = Reward.Item.class, name = "item"),
     @JsonSubTypes.Type(value = Reward.Crystals.class, name = "crystals"),
     @JsonSubTypes.Type(value = Reward.SpellScroll.class, name = "spellScroll"),
+    @JsonSubTypes.Type(value = Reward.SpellBook.class, name = "spellBook"),
     @JsonSubTypes.Type(value = Reward.Shards.class, name = "shards")
   })
   interface RewardMixIn {}

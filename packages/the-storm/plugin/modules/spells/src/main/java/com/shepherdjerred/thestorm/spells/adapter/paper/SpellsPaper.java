@@ -166,6 +166,7 @@ public final class SpellsPaper {
     var binder = new Binder(items, state, config.spells(), new Binder.Storage(store, async));
     var plugins = server.getPluginManager();
     plugins.registerEvents(new CastListener(items, state, flow, say), context.plugin());
+    plugins.registerEvents(new DiscoveryListener(items, say, context.random()), context.plugin());
     plugins.registerEvents(harm, context.plugin());
     plugins.registerEvents(
         new SpellEffectsListener(state, context.time(), targets, guard), context.plugin());

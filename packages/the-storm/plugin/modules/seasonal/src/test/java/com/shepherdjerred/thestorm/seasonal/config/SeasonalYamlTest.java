@@ -68,6 +68,8 @@ final class SeasonalYamlTest {
     assertThat(trickOrTreat.doors()).hasSize(11);
     assertThat(trickOrTreat.schedule()).isEqualTo(new DoorSchedule.Daily(11));
     assertThat(stormnight.activities(Activity.Hunt.class).getFirst().items()).hasSize(12);
+    assertThat(stormnight.activities(Activity.Hunt.class).getFirst().tiers().get(1).rewards())
+        .contains(new Reward.SpellBook("fear"));
     assertThat(stormnight.activities(Activity.Drops.class)).hasSize(1);
 
     var vigil = config.event("winter_vigil").orElseThrow();
@@ -78,6 +80,7 @@ final class SeasonalYamlTest {
     assertThat(advent.doors()).hasSize(9);
     var presents = vigil.activities(Activity.Hunt.class).getFirst();
     assertThat(presents.items()).hasSize(15);
+    assertThat(presents.tiers().get(1).rewards()).contains(new Reward.SpellBook("frostbolt"));
     assertThat(presents.display()).isInstanceOf(HuntDisplay.Item.class);
     var light = vigil.activities(Activity.Goal.class).getFirst();
     assertThat(light.target()).isEqualTo(1500);

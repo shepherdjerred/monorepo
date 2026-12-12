@@ -13,4 +13,7 @@ sealed interface SpellIdentity {
 
   /** A single-use scroll anyone can read. */
   record Scroll(SpellKind spell) implements SpellIdentity {}
+
+  /** A consumable book that teaches a spell permanently. */
+  record Book(SpellKind spell) implements SpellIdentity {}
 }

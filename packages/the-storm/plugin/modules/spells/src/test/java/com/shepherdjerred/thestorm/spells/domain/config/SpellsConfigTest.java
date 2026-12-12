@@ -86,6 +86,16 @@ final class SpellsConfigTest {
   }
 
   @Test
+  void eachTierHasOnlyThreeSpellsGrantedByTraining() {
+    var byTier =
+        parse(shipped).spells().all().values().stream()
+            .filter(entry -> entry.enabled() && !entry.learned())
+            .collect(groupingBy(SpellEntry::tier));
+    assertThat(byTier).containsOnlyKeys(1, 2, 3, 4, 5);
+    byTier.values().forEach(entries -> assertThat(entries).hasSize(3));
+  }
+
+  @Test
   void theQuestSpellsStayQuestOnly() {
     var learned =
         parse(shipped).spells().all().entrySet().stream()

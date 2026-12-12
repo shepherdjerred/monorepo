@@ -4,14 +4,15 @@
 # against the server at enable.
 #
 # Spells are items. `/spells bind <spell>` gives a reusable focus for a spell
-# you know (Spellcaster tier from the tracks module; quest-only spells also
-# need thestorm.spells.learned.<id>). Right-click to cast; a focus cast
+# you know (Spellcaster tier from the tracks module; discovered spells also
+# need thestorm.spells.learned.<id>). Spellbooks teach these permanently.
+# Right-click to cast; a focus cast
 # consumes its reagents. Administrators hand out single-use scrolls with
 # `/spells scroll <spell> <player> [amount]`: anyone can read one, and the
 # scroll is the cost.
 #
 # tier: Spellcaster level I..V (1..5) a focus needs.
-# learned: quest-only; also needs thestorm.spells.learned.<id>.
+# learned: requires thestorm.spells.learned.<id>, granted by discovering a book.
 # reagents: material name -> amount consumed per focus cast.
 # cooldownSeconds / cooldownGroup: spells in one group share one cooldown and
 #   one native cooldown overlay on their items.
@@ -83,7 +84,7 @@ spells:
   firenova:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10 }
     cooldownSeconds: 30
     cooldownGroup: firenova
@@ -97,7 +98,7 @@ spells:
   cripple:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10 }
     cooldownSeconds: 20
     cooldownGroup: cripple
@@ -111,7 +112,7 @@ spells:
   confusion:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10 }
     cooldownSeconds: 45
     cooldownGroup: confusion
@@ -125,7 +126,7 @@ spells:
   roar:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 15 }
     cooldownSeconds: 45
     cooldownGroup: roar
@@ -139,7 +140,7 @@ spells:
   silence:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10 }
     cooldownSeconds: 60
     cooldownGroup: silence
@@ -153,7 +154,7 @@ spells:
   dowse:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10 }
     cooldownSeconds: 10
     cooldownGroup: dowse
@@ -196,7 +197,7 @@ spells:
   wall:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 15, GLOWSTONE_DUST: 2 }
     cooldownSeconds: 30
     cooldownGroup: wall
@@ -235,7 +236,7 @@ spells:
   stealth:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, GLOWSTONE_DUST: 4 }
     cooldownSeconds: 90
     cooldownGroup: stealth
@@ -267,7 +268,7 @@ spells:
   forcepush:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2 }
     cooldownSeconds: 20
     cooldownGroup: forcepush
@@ -281,7 +282,7 @@ spells:
   disarm:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2 }
     cooldownSeconds: 30
     cooldownGroup: disarm
@@ -295,7 +296,7 @@ spells:
   shadowstep:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2 }
     cooldownSeconds: 20
     cooldownGroup: shadowstep
@@ -309,7 +310,7 @@ spells:
   divine:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 32, LAPIS_LAZULI: 12 }
     cooldownSeconds: 120
     cooldownGroup: divine
@@ -339,7 +340,7 @@ spells:
   dawn:
     enabled: true
     tier: 3
-    learned: false
+    learned: true
     reagents: { REDSTONE: 30, LAPIS_LAZULI: 10, AMETHYST_SHARD: 2 }
     cooldownSeconds: 300
     cooldownGroup: sky
@@ -353,7 +354,7 @@ spells:
   dusk:
     enabled: true
     tier: 3
-    learned: false
+    learned: true
     reagents: { REDSTONE: 30, LAPIS_LAZULI: 10, AMETHYST_SHARD: 2 }
     cooldownSeconds: 300
     cooldownGroup: sky
@@ -447,7 +448,7 @@ spells:
   purge:
     enabled: true
     tier: 4
-    learned: false
+    learned: true
     reagents: { REDSTONE: 20, LAPIS_LAZULI: 10, AMETHYST_SHARD: 2 }
     cooldownSeconds: 90
     cooldownGroup: purge
@@ -525,7 +526,7 @@ spells:
   glimmer:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 5, GLOWSTONE_DUST: 1 }
     cooldownSeconds: 60
     cooldownGroup: glimmer
@@ -543,7 +544,7 @@ spells:
   snare:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, STRING: 2 }
     cooldownSeconds: 20
     cooldownGroup: snare
@@ -557,7 +558,7 @@ spells:
   pebble:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 5, COBBLESTONE: 2 }
     cooldownSeconds: 3
     cooldownGroup: pebble
@@ -571,7 +572,7 @@ spells:
   bubble:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, PRISMARINE_SHARD: 1 }
     cooldownSeconds: 45
     cooldownGroup: bubble
@@ -589,7 +590,7 @@ spells:
   lullaby:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, WHITE_WOOL: 1 }
     cooldownSeconds: 60
     cooldownGroup: lullaby
@@ -607,7 +608,7 @@ spells:
   enderpocket:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, ENDER_PEARL: 1 }
     cooldownSeconds: 60
     cooldownGroup: enderpocket
@@ -621,7 +622,7 @@ spells:
   ember:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, BLAZE_POWDER: 1 }
     cooldownSeconds: 6
     cooldownGroup: ember
@@ -639,7 +640,7 @@ spells:
   frostbolt:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, SNOWBALL: 4 }
     cooldownSeconds: 6
     cooldownGroup: frostbolt
@@ -665,7 +666,7 @@ spells:
   swap:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, ENDER_PEARL: 1 }
     cooldownSeconds: 30
     cooldownGroup: swap
@@ -679,7 +680,7 @@ spells:
   quake:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 15, GLOWSTONE_DUST: 2 }
     cooldownSeconds: 25
     cooldownGroup: quake
@@ -697,7 +698,7 @@ spells:
   pillar:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2, COBBLESTONE: 8 }
     cooldownSeconds: 20
     cooldownGroup: pillar
@@ -722,7 +723,7 @@ spells:
   charm:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2, GOLD_NUGGET: 4 }
     cooldownSeconds: 60
     cooldownGroup: charm
@@ -736,7 +737,7 @@ spells:
   fear:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2, BONE: 2 }
     cooldownSeconds: 45
     cooldownGroup: fear
@@ -750,7 +751,7 @@ spells:
   rally:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 15, GLOWSTONE_DUST: 2 }
     cooldownSeconds: 90
     cooldownGroup: rally
@@ -764,7 +765,7 @@ spells:
   transfuse:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2 }
     cooldownSeconds: 30
     cooldownGroup: transfuse
@@ -779,7 +780,7 @@ spells:
   harvest:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 15, BONE_MEAL: 4 }
     cooldownSeconds: 60
     cooldownGroup: harvest
@@ -793,7 +794,7 @@ spells:
   dome:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 20, GLOWSTONE_DUST: 2, GLASS: 8 }
     cooldownSeconds: 120
     cooldownGroup: dome
@@ -807,7 +808,7 @@ spells:
   stairway:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 15, GLOWSTONE_DUST: 2, COBBLESTONE: 8 }
     cooldownSeconds: 30
     cooldownGroup: stairway
@@ -821,7 +822,7 @@ spells:
   echo:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 15, GLOWSTONE_DUST: 4 }
     cooldownSeconds: 60
     cooldownGroup: echo
@@ -835,7 +836,7 @@ spells:
   levitate:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2, PHANTOM_MEMBRANE: 1 }
     cooldownSeconds: 30
     cooldownGroup: levitate
@@ -850,7 +851,7 @@ spells:
   thornskin:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, CACTUS: 2 }
     cooldownSeconds: 60
     cooldownGroup: thornskin
@@ -864,7 +865,7 @@ spells:
   frostwalk:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, PACKED_ICE: 1 }
     cooldownSeconds: 60
     cooldownGroup: frostwalk
@@ -879,7 +880,7 @@ spells:
   hex:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2, FERMENTED_SPIDER_EYE: 1 }
     cooldownSeconds: 40
     cooldownGroup: hex
@@ -893,7 +894,7 @@ spells:
   mist:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, GLOWSTONE_DUST: 4 }
     cooldownSeconds: 90
     cooldownGroup: mist
@@ -911,7 +912,7 @@ spells:
   spores:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2, BROWN_MUSHROOM: 2 }
     cooldownSeconds: 30
     cooldownGroup: spores
@@ -933,7 +934,7 @@ spells:
   pixie:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2, BROWN_MUSHROOM: 1 }
     cooldownSeconds: 120
     cooldownGroup: pixie
@@ -948,7 +949,7 @@ spells:
   skyhook:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2, STRING: 4 }
     cooldownSeconds: 12
     cooldownGroup: skyhook
@@ -962,7 +963,7 @@ spells:
   wallcrawl:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2, SPIDER_EYE: 1 }
     cooldownSeconds: 60
     cooldownGroup: wallcrawl
@@ -976,7 +977,7 @@ spells:
   surge:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, GLOWSTONE_DUST: 2, PRISMARINE_SHARD: 2 }
     cooldownSeconds: 15
     cooldownGroup: surge
@@ -991,7 +992,7 @@ spells:
   staticfield:
     enabled: true
     tier: 3
-    learned: false
+    learned: true
     reagents: { REDSTONE: 15, AMETHYST_SHARD: 1, COPPER_INGOT: 2 }
     cooldownSeconds: 60
     cooldownGroup: staticfield
@@ -1009,7 +1010,7 @@ spells:
   hailstorm:
     enabled: true
     tier: 3
-    learned: false
+    learned: true
     reagents: { REDSTONE: 20, AMETHYST_SHARD: 2, SNOWBALL: 8 }
     cooldownSeconds: 45
     cooldownGroup: hailstorm
@@ -1023,7 +1024,7 @@ spells:
   whirlpool:
     enabled: true
     tier: 3
-    learned: false
+    learned: true
     reagents: { REDSTONE: 15, AMETHYST_SHARD: 2, PRISMARINE_CRYSTALS: 2 }
     cooldownSeconds: 45
     cooldownGroup: whirlpool
@@ -1038,7 +1039,7 @@ spells:
   cyclone:
     enabled: true
     tier: 3
-    learned: false
+    learned: true
     reagents: { REDSTONE: 15, AMETHYST_SHARD: 1, FEATHER: 4 }
     cooldownSeconds: 40
     cooldownGroup: cyclone
@@ -1056,7 +1057,7 @@ spells:
   thunderstep:
     enabled: true
     tier: 3
-    learned: false
+    learned: true
     reagents: { REDSTONE: 15, AMETHYST_SHARD: 2 }
     cooldownSeconds: 25
     cooldownGroup: thunderstep
@@ -1071,7 +1072,7 @@ spells:
   flamewreath:
     enabled: true
     tier: 3
-    learned: false
+    learned: true
     reagents: { REDSTONE: 15, AMETHYST_SHARD: 1, BLAZE_POWDER: 2 }
     cooldownSeconds: 60
     cooldownGroup: flamewreath
@@ -1085,7 +1086,7 @@ spells:
   cauterize:
     enabled: true
     tier: 3
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, AMETHYST_SHARD: 1 }
     cooldownSeconds: 60
     cooldownGroup: cauterize
@@ -1099,7 +1100,7 @@ spells:
   emberwalk:
     enabled: true
     tier: 3
-    learned: false
+    learned: true
     reagents: { REDSTONE: 15, AMETHYST_SHARD: 2, MAGMA_CREAM: 2 }
     cooldownSeconds: 90
     cooldownGroup: emberwalk
@@ -1115,7 +1116,7 @@ spells:
   gravitywell:
     enabled: true
     tier: 3
-    learned: false
+    learned: true
     reagents: { REDSTONE: 20, AMETHYST_SHARD: 2, ENDER_PEARL: 2 }
     cooldownSeconds: 45
     cooldownGroup: gravitywell
@@ -1130,7 +1131,7 @@ spells:
   displace:
     enabled: true
     tier: 3
-    learned: false
+    learned: true
     reagents: { REDSTONE: 15, AMETHYST_SHARD: 2, ENDER_PEARL: 1 }
     cooldownSeconds: 45
     cooldownGroup: displace
@@ -1144,7 +1145,7 @@ spells:
   bulwark:
     enabled: true
     tier: 3
-    learned: false
+    learned: true
     reagents: { REDSTONE: 20, AMETHYST_SHARD: 2, COBBLESTONE: 16 }
     cooldownSeconds: 60
     cooldownGroup: bulwark
@@ -1166,7 +1167,7 @@ spells:
   mirrorimage:
     enabled: true
     tier: 3
-    learned: false
+    learned: true
     reagents: { REDSTONE: 15, AMETHYST_SHARD: 2, GLASS_PANE: 4 }
     cooldownSeconds: 60
     cooldownGroup: mirrorimage
@@ -1191,7 +1192,7 @@ spells:
   barkskin:
     enabled: true
     tier: 3
-    learned: false
+    learned: true
     reagents: { REDSTONE: 15, AMETHYST_SHARD: 1, OAK_LOG: 4 }
     cooldownSeconds: 90
     cooldownGroup: barkskin
@@ -1212,7 +1213,7 @@ spells:
   lifebloom:
     enabled: true
     tier: 3
-    learned: false
+    learned: true
     reagents: { REDSTONE: 20, AMETHYST_SHARD: 2, BONE_MEAL: 8 }
     cooldownSeconds: 90
     cooldownGroup: lifebloom
@@ -1227,7 +1228,7 @@ spells:
   sentinel:
     enabled: true
     tier: 3
-    learned: false
+    learned: true
     reagents: { REDSTONE: 20, AMETHYST_SHARD: 2, ARROW: 8 }
     cooldownSeconds: 90
     cooldownGroup: sentinel
@@ -1245,7 +1246,7 @@ spells:
   swarm:
     enabled: true
     tier: 3
-    learned: false
+    learned: true
     reagents: { REDSTONE: 20, AMETHYST_SHARD: 2, HONEYCOMB: 2 }
     cooldownSeconds: 90
     cooldownGroup: swarm
@@ -1263,7 +1264,7 @@ spells:
   banish:
     enabled: true
     tier: 3
-    learned: false
+    learned: true
     reagents: { REDSTONE: 20, AMETHYST_SHARD: 2 }
     cooldownSeconds: 60
     cooldownGroup: banish
@@ -1277,7 +1278,7 @@ spells:
   overcharge:
     enabled: true
     tier: 3
-    learned: false
+    learned: true
     reagents: { REDSTONE: 15, AMETHYST_SHARD: 1, COPPER_INGOT: 2 }
     cooldownSeconds: 30
     cooldownGroup: overcharge
@@ -1292,7 +1293,7 @@ spells:
   repel:
     enabled: true
     tier: 3
-    learned: false
+    learned: true
     reagents: { REDSTONE: 15, AMETHYST_SHARD: 1 }
     cooldownSeconds: 60
     cooldownGroup: repel
@@ -1310,7 +1311,7 @@ spells:
   shatter:
     enabled: true
     tier: 3
-    learned: false
+    learned: true
     reagents: { REDSTONE: 15, AMETHYST_SHARD: 2 }
     cooldownSeconds: 30
     cooldownGroup: shatter
@@ -1328,7 +1329,7 @@ spells:
   astral:
     enabled: true
     tier: 4
-    learned: false
+    learned: true
     reagents: { REDSTONE: 20, AMETHYST_SHARD: 2, PHANTOM_MEMBRANE: 2 }
     cooldownSeconds: 300
     cooldownGroup: astral
@@ -1343,7 +1344,7 @@ spells:
   rift:
     enabled: true
     tier: 4
-    learned: false
+    learned: true
     reagents: { REDSTONE: 30, AMETHYST_SHARD: 4, ENDER_PEARL: 4 }
     cooldownSeconds: 300
     cooldownGroup: rift
@@ -1361,7 +1362,7 @@ spells:
   glacier:
     enabled: true
     tier: 4
-    learned: false
+    learned: true
     reagents: { REDSTONE: 30, AMETHYST_SHARD: 4, PACKED_ICE: 8 }
     cooldownSeconds: 120
     cooldownGroup: glacier
@@ -1387,7 +1388,7 @@ spells:
   sanctuary:
     enabled: true
     tier: 4
-    learned: false
+    learned: true
     reagents: { REDSTONE: 40, AMETHYST_SHARD: 4, GOLD_INGOT: 2 }
     cooldownSeconds: 300
     cooldownGroup: sanctuary
@@ -1405,7 +1406,7 @@ spells:
   stormshield:
     enabled: true
     tier: 4
-    learned: false
+    learned: true
     reagents: { REDSTONE: 20, AMETHYST_SHARD: 2, BREEZE_ROD: 1 }
     cooldownSeconds: 120
     cooldownGroup: stormshield
@@ -1423,7 +1424,7 @@ spells:
   whirlwind:
     enabled: true
     tier: 4
-    learned: false
+    learned: true
     reagents: { REDSTONE: 20, AMETHYST_SHARD: 2, BREEZE_ROD: 1 }
     cooldownSeconds: 45
     cooldownGroup: whirlwind
@@ -1441,7 +1442,7 @@ spells:
   vortex:
     enabled: true
     tier: 4
-    learned: false
+    learned: true
     reagents: { REDSTONE: 30, AMETHYST_SHARD: 2, BREEZE_ROD: 2 }
     cooldownSeconds: 90
     cooldownGroup: vortex
@@ -1459,7 +1460,7 @@ spells:
   soullink:
     enabled: true
     tier: 4
-    learned: false
+    learned: true
     reagents: { REDSTONE: 30, AMETHYST_SHARD: 4, SOUL_SAND: 4 }
     cooldownSeconds: 120
     cooldownGroup: soullink
@@ -1477,7 +1478,7 @@ spells:
   plague:
     enabled: true
     tier: 4
-    learned: false
+    learned: true
     reagents: { REDSTONE: 30, AMETHYST_SHARD: 4, ROTTEN_FLESH: 8 }
     cooldownSeconds: 120
     cooldownGroup: plague
@@ -1499,7 +1500,7 @@ spells:
   earthguard:
     enabled: true
     tier: 4
-    learned: false
+    learned: true
     reagents: { REDSTONE: 40, AMETHYST_SHARD: 4, IRON_BLOCK: 1 }
     cooldownSeconds: 600
     cooldownGroup: earthguard
@@ -1513,7 +1514,7 @@ spells:
   skyfall:
     enabled: true
     tier: 4
-    learned: false
+    learned: true
     reagents:
       { REDSTONE: 30, AMETHYST_SHARD: 2, BREEZE_ROD: 2, PHANTOM_MEMBRANE: 1 }
     cooldownSeconds: 180
@@ -1529,7 +1530,7 @@ spells:
   tether:
     enabled: true
     tier: 2
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, IRON_CHAIN: 1 }
     cooldownSeconds: 30
     cooldownGroup: tether
@@ -1547,7 +1548,7 @@ spells:
   stasis:
     enabled: true
     tier: 4
-    learned: false
+    learned: true
     reagents: { REDSTONE: 30, AMETHYST_SHARD: 4, CLOCK: 1 }
     cooldownSeconds: 120
     cooldownGroup: stasis
@@ -1565,7 +1566,7 @@ spells:
   phoenix:
     enabled: true
     tier: 4
-    learned: false
+    learned: true
     reagents: { REDSTONE: 40, AMETHYST_SHARD: 6, GHAST_TEAR: 1 }
     cooldownSeconds: 1800
     cooldownGroup: phoenix
@@ -1589,7 +1590,7 @@ spells:
   meteor:
     enabled: true
     tier: 4
-    learned: false
+    learned: true
     reagents: { REDSTONE: 30, AMETHYST_SHARD: 4, FIRE_CHARGE: 2 }
     cooldownSeconds: 90
     cooldownGroup: meteor
@@ -1608,7 +1609,7 @@ spells:
   seismic:
     enabled: true
     tier: 4
-    learned: false
+    learned: true
     reagents: { REDSTONE: 30, AMETHYST_SHARD: 4 }
     cooldownSeconds: 90
     cooldownGroup: seismic
@@ -1644,7 +1645,7 @@ spells:
   eyeofstorm:
     enabled: true
     tier: 5
-    learned: false
+    learned: true
     reagents: { REDSTONE: 40, AMETHYST_SHARD: 4, BREEZE_ROD: 2 }
     cooldownSeconds: 240
     cooldownGroup: eyeofstorm
@@ -1663,7 +1664,7 @@ spells:
   singularity:
     enabled: true
     tier: 5
-    learned: false
+    learned: true
     reagents: { REDSTONE: 50, AMETHYST_SHARD: 6, ENDER_EYE: 2 }
     cooldownSeconds: 300
     cooldownGroup: singularity
@@ -1690,7 +1691,7 @@ spells:
   starfall:
     enabled: true
     tier: 5
-    learned: false
+    learned: true
     reagents: { REDSTONE: 50, AMETHYST_SHARD: 6, GLOWSTONE_DUST: 16 }
     cooldownSeconds: 300
     cooldownGroup: starfall
@@ -1708,7 +1709,7 @@ spells:
   colossus:
     enabled: true
     tier: 5
-    learned: false
+    learned: true
     reagents: { REDSTONE: 50, AMETHYST_SHARD: 6 }
     cooldownSeconds: 600
     cooldownGroup: colossus
@@ -1727,7 +1728,7 @@ spells:
   maelstrom:
     enabled: true
     tier: 5
-    learned: false
+    learned: true
     reagents: { REDSTONE: 50, AMETHYST_SHARD: 6, NAUTILUS_SHELL: 2 }
     cooldownSeconds: 300
     cooldownGroup: maelstrom
@@ -1753,7 +1754,7 @@ spells:
   timestop:
     enabled: true
     tier: 5
-    learned: false
+    learned: true
     reagents: { REDSTONE: 60, AMETHYST_SHARD: 8, CLOCK: 2 }
     cooldownSeconds: 900
     cooldownGroup: timestop
@@ -1771,7 +1772,7 @@ spells:
   aegis:
     enabled: true
     tier: 5
-    learned: false
+    learned: true
     reagents: { REDSTONE: 50, AMETHYST_SHARD: 6, GOLD_BLOCK: 1 }
     cooldownSeconds: 600
     cooldownGroup: aegis
@@ -1789,7 +1790,7 @@ spells:
   inferno:
     enabled: true
     tier: 5
-    learned: false
+    learned: true
     reagents: { REDSTONE: 50, AMETHYST_SHARD: 6, BLAZE_ROD: 2 }
     cooldownSeconds: 300
     cooldownGroup: inferno
@@ -1805,7 +1806,7 @@ spells:
   avalanche:
     enabled: true
     tier: 5
-    learned: false
+    learned: true
     reagents: { REDSTONE: 50, AMETHYST_SHARD: 6, SNOW_BLOCK: 16 }
     cooldownSeconds: 300
     cooldownGroup: avalanche
@@ -1832,7 +1833,7 @@ spells:
   yggdrasil:
     enabled: true
     tier: 5
-    learned: false
+    learned: true
     reagents: { REDSTONE: 50, AMETHYST_SHARD: 6, BONE_MEAL: 32 }
     cooldownSeconds: 600
     cooldownGroup: yggdrasil
@@ -1861,7 +1862,7 @@ spells:
   wyrmfire:
     enabled: true
     tier: 5
-    learned: false
+    learned: true
     reagents: { REDSTONE: 50, AMETHYST_SHARD: 6, DRAGON_BREATH: 1 }
     cooldownSeconds: 300
     cooldownGroup: wyrmfire
@@ -1879,7 +1880,7 @@ spells:
   exodus:
     enabled: true
     tier: 5
-    learned: false
+    learned: true
     reagents: { REDSTONE: 60, AMETHYST_SHARD: 8, ENDER_PEARL: 8 }
     cooldownSeconds: 1800
     cooldownGroup: exodus
@@ -1897,7 +1898,7 @@ spells:
   deathmark:
     enabled: true
     tier: 5
-    learned: false
+    learned: true
     reagents: { REDSTONE: 40, AMETHYST_SHARD: 6, BONE_BLOCK: 2 }
     cooldownSeconds: 180
     cooldownGroup: deathmark
@@ -1915,7 +1916,7 @@ spells:
   stormlord:
     enabled: true
     tier: 5
-    learned: false
+    learned: true
     reagents: { REDSTONE: 60, AMETHYST_SHARD: 8, BREEZE_ROD: 4 }
     cooldownSeconds: 1200
     cooldownGroup: stormlord
@@ -1934,7 +1935,7 @@ spells:
   spark:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 5 }
     cooldownSeconds: 4
     cooldownGroup: spark
@@ -1952,7 +1953,7 @@ spells:
   featherfall:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, FEATHER: 1 }
     cooldownSeconds: 60
     cooldownGroup: featherfall
@@ -1966,7 +1967,7 @@ spells:
   gills:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, DRIED_KELP: 4 }
     cooldownSeconds: 90
     cooldownGroup: gills
@@ -1984,7 +1985,7 @@ spells:
   owleyes:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, GLOW_BERRIES: 2 }
     cooldownSeconds: 120
     cooldownGroup: owleyes
@@ -1998,7 +1999,7 @@ spells:
   kindle:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 5, COAL: 1 }
     cooldownSeconds: 5
     cooldownGroup: kindle
@@ -2016,7 +2017,7 @@ spells:
   mend:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, BONE_MEAL: 4 }
     cooldownSeconds: 30
     cooldownGroup: mend
@@ -2030,7 +2031,7 @@ spells:
   gust:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, FEATHER: 1 }
     cooldownSeconds: 10
     cooldownGroup: gust
@@ -2048,7 +2049,7 @@ spells:
   magnet:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, IRON_NUGGET: 4 }
     cooldownSeconds: 20
     cooldownGroup: magnet
@@ -2066,7 +2067,7 @@ spells:
   pathfinder:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, LAPIS_LAZULI: 2 }
     cooldownSeconds: 60
     cooldownGroup: pathfinder
@@ -2084,7 +2085,7 @@ spells:
   lastrites:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, BONE: 2 }
     cooldownSeconds: 120
     cooldownGroup: lastrites
@@ -2102,7 +2103,7 @@ spells:
   sounding:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 5 }
     cooldownSeconds: 5
     cooldownGroup: sounding
@@ -2120,7 +2121,7 @@ spells:
   barometer:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 5, COPPER_INGOT: 1 }
     cooldownSeconds: 30
     cooldownGroup: barometer
@@ -2135,7 +2136,7 @@ spells:
   tremor:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, FLINT: 2 }
     cooldownSeconds: 30
     cooldownGroup: tremor
@@ -2153,7 +2154,7 @@ spells:
   chill:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, SNOWBALL: 2 }
     cooldownSeconds: 15
     cooldownGroup: chill
@@ -2171,7 +2172,7 @@ spells:
   stoneskin:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, STONE: 4 }
     cooldownSeconds: 90
     cooldownGroup: stoneskin
@@ -2185,7 +2186,7 @@ spells:
   scaffold:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, STICK: 4 }
     cooldownSeconds: 20
     cooldownGroup: scaffold
@@ -2203,7 +2204,7 @@ spells:
   bridge:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 15, OAK_PLANKS: 4 }
     cooldownSeconds: 20
     cooldownGroup: bridge
@@ -2221,7 +2222,7 @@ spells:
   workbench:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 5, OAK_PLANKS: 1 }
     cooldownSeconds: 5
     cooldownGroup: workbench
@@ -2235,7 +2236,7 @@ spells:
   whistle:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 5, BONE: 1 }
     cooldownSeconds: 30
     cooldownGroup: whistle
@@ -2254,7 +2255,7 @@ spells:
   dash:
     enabled: true
     tier: 1
-    learned: false
+    learned: true
     reagents: { REDSTONE: 10, FEATHER: 1 }
     cooldownSeconds: 8
     cooldownGroup: dash

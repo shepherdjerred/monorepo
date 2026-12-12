@@ -22,7 +22,7 @@
 # BLOCKS_PLACED {materials}, ITEMS_CRAFTED {materials}, MOBS_KILLED {mobs},
 # DELIVERED {materials} (handed in with /seasonal deliver).
 # Rewards (`type`): item {material, amount}, crystals {amount},
-# spellScroll {spell, amount}, shards {amount}.
+# spellScroll {spell, amount}, spellBook {spell}, shards {amount}.
 mainWorld: world
 timeZone: America/Los_Angeles
 events:
@@ -143,6 +143,7 @@ events:
             rewards:
               - { type: crystals, amount: 300 }
               - { type: spellScroll, spell: haste, amount: 2 }
+              - { type: spellBook, spell: fear }
           - finds: 12
             rewards:
               - { type: crystals, amount: 1000 }
@@ -283,6 +284,7 @@ events:
             rewards:
               - { type: crystals, amount: 400 }
               - { type: spellScroll, spell: dawn, amount: 2 }
+              - { type: spellBook, spell: frostbolt }
           - finds: 15
             rewards:
               - { type: crystals, amount: 1000 }

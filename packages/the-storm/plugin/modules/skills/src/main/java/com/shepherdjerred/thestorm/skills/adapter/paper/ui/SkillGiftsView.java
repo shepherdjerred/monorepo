@@ -156,6 +156,7 @@ final class SkillGiftsView {
                   + "."));
       return;
     }
+    var items = materializeReward(reward);
     var _ =
         storeOpt
             .orElseThrow()
@@ -174,25 +175,35 @@ final class SkillGiftsView {
                     open(player);
                     return;
                   }
-                  deliverReward(player, reward);
+                  deliverReward(player, reward, items);
                   open(player);
                 },
                 runtime.context().scheduler().mainThread());
   }
 
-  private void deliverReward(Player player, MilestoneCatalog.MilestoneReward reward) {
+  private List<ItemStack> materializeReward(MilestoneCatalog.MilestoneReward reward) {
     var rng = runtime.context().random();
     var materializer = runtime.treasureMaterializer();
+    var items = new ArrayList<ItemStack>();
     for (var item : reward.items()) {
       var kind =
           item.stormShard()
               ? TreasureTable.DropKind.STORM_SHARD
-              : (item.spellScroll()
-                  ? TreasureTable.DropKind.SPELL_SCROLL
-                  : TreasureTable.DropKind.MATERIAL);
-      var stack =
+              : (item.spellbook()
+                  ? TreasureTable.DropKind.SPELLBOOK
+                  : item.spellScroll()
+                      ? TreasureTable.DropKind.SPELL_SCROLL
+                      : TreasureTable.DropKind.MATERIAL);
+      items.add(
           materializer.materialize(
-              new TreasureTable.TreasureDrop(item.itemKey(), item.amount(), kind), rng);
+              new TreasureTable.TreasureDrop(item.itemKey(), item.amount(), kind), rng));
+    }
+    return items;
+  }
+
+  private void deliverReward(
+      Player player, MilestoneCatalog.MilestoneReward reward, List<ItemStack> items) {
+    for (var stack : items) {
       var overflow = player.getInventory().addItem(stack);
       var dropLoc = player.getLocation();
       if (dropLoc != null) {

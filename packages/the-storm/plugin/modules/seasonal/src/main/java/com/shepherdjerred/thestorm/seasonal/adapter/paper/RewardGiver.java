@@ -59,7 +59,7 @@ final class RewardGiver {
     };
   }
 
-  private void validate(String event, Reward reward) {
+  void validate(String event, Reward reward) {
     switch (reward) {
       case Reward.Item(var material, var _) -> PaperNames.item(material);
       case Reward.Crystals _ -> {
@@ -78,6 +78,17 @@ final class RewardGiver {
           throw new IllegalStateException(event + " names an unknown spell: " + spell);
         }
       }
+      case Reward.SpellBook(var spell) -> {
+        var spells =
+            ports
+                .scrolls()
+                .orElseThrow(() ->
+                    new IllegalStateException(
+                        event + " gives spellbooks but the spells module is off"));
+        if (!spells.discoverableSpellIds().contains(spell)) {
+          throw new IllegalStateException(event + " names a non-discoverable spell: " + spell);
+        }
+      }
       case Reward.Shards _ -> {
         if (ports.shards().isEmpty()) {
           throw new IllegalStateException(event + " gives shards but the shards module is off");
@@ -94,6 +105,8 @@ final class RewardGiver {
             hand(player, new ItemStack(PaperNames.item(material), amount));
         case Reward.SpellScroll(var spell, var amount) ->
             hand(player, ports.scrolls().orElseThrow().scroll(spell, amount).orElseThrow());
+        case Reward.SpellBook(var spell) ->
+            hand(player, ports.scrolls().orElseThrow().book(spell, 1).orElseThrow());
         case Reward.Shards(var amount) -> hand(player, ports.shards().orElseThrow().create(amount));
         case Reward.Crystals _ -> {}
       }

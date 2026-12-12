@@ -85,7 +85,9 @@ final class CastListener implements Listener {
     var player = event.getPlayer();
     pending.remove(player.getUniqueId());
     if (!(identity.get() instanceof SpellIdentity.Scroll scroll)) {
-      event.setCancelled(true);
+      if (identity.get() instanceof SpellIdentity.Focus) {
+        event.setCancelled(true);
+      }
       return;
     }
     flow.prepare(player, scroll.spell(), CastMode.SCROLL)

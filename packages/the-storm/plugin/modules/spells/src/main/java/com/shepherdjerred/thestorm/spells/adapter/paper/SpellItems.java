@@ -44,6 +44,7 @@ final class SpellItems implements SpellScrolls {
 
   static final String FOCUS = "focus";
   static final String SCROLL = "scroll";
+  static final String BOOK = "book";
 
   private static final Material BASE = Material.PAPER;
   private static final MiniMessage MINI = MiniMessage.miniMessage();
@@ -96,6 +97,18 @@ final class SpellItems implements SpellScrolls {
     item.setData(DataComponentTypes.CONSUMABLE, consumable(scroll));
     item.editPersistentDataContainer(pdc -> pdc.set(formKey, PersistentDataType.STRING, SCROLL));
     item.setAmount(amount);
+    return item;
+  }
+
+  private ItemStack bookOf(SpellKind spell, int amount) {
+    var item = scrollOf(spell, amount);
+    item.unsetData(DataComponentTypes.USE_COOLDOWN);
+    item.setData(DataComponentTypes.ITEM_MODEL, Key.key("minecraft:enchanted_book"));
+    item.setData(DataComponentTypes.ITEM_NAME, Component.text("Spellbook: " + spell.id()));
+    item.setData(
+        DataComponentTypes.LORE,
+        ItemLore.lore(List.of(label("Read to learn this spell permanently"))));
+    item.editPersistentDataContainer(pdc -> pdc.set(formKey, PersistentDataType.STRING, BOOK));
     return item;
   }
 
@@ -182,6 +195,9 @@ final class SpellItems implements SpellScrolls {
     if (SCROLL.equals(form)) {
       return Optional.of(new SpellIdentity.Scroll(spell));
     }
+    if (BOOK.equals(form)) {
+      return Optional.of(new SpellIdentity.Book(spell));
+    }
     if (FOCUS.equals(form)) {
       return Optional.of(focusIdentity(spell, pdc));
     }
@@ -202,6 +218,21 @@ final class SpellItems implements SpellScrolls {
     return Arrays.stream(SpellKind.values())
         .map(SpellKind::id)
         .collect(Collectors.toUnmodifiableSet());
+  }
+
+  @Override
+  public Set<String> discoverableSpellIds() {
+    return config.spells().all().entrySet().stream()
+        .filter(entry -> entry.getValue().enabled() && entry.getValue().learned())
+        .map(entry -> entry.getKey().id())
+        .collect(Collectors.toUnmodifiableSet());
+  }
+
+  @Override
+  public Optional<ItemStack> book(String spellId, int amount) {
+    return SpellKind.byId(spellId)
+        .filter(spell -> discoverableSpellIds().contains(spell.id()))
+        .map(spell -> bookOf(spell, amount));
   }
 
   @Override

@@ -3,12 +3,14 @@ package com.shepherdjerred.thestorm.spells.adapter.paper;
 import com.shepherdjerred.thestorm.spells.app.SpellScrolls;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
 import com.shepherdjerred.thestorm.tracks.app.Track;
+import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Player;
 import org.bukkit.permissions.Permissible;
+import org.bukkit.persistence.PersistentDataType;
 
 /**
- * Reads a player's access from permissions: their Spellcaster level (the tracks module grants
- * {@code thestorm.track.spellcaster.<level>} and every lower level) and the quest-only spells they
- * have learned ({@code thestorm.spells.learned.<id>}).
+ * Reads a player's Spellcaster tier from track permissions and discoveries from player data.
+ * Previously granted learned permissions are still recognized.
  */
 final class Access {
 
@@ -27,7 +29,16 @@ final class Access {
     return 0;
   }
 
-  static boolean learned(Permissible player, SpellKind spell) {
-    return player.hasPermission(SpellScrolls.learnedPermission(spell.id()));
+  static boolean learned(Player player, SpellKind spell) {
+    return player.getPersistentDataContainer().has(discoveryKey(spell), PersistentDataType.BOOLEAN)
+        || player.hasPermission(SpellScrolls.learnedPermission(spell.id()));
+  }
+
+  static void learn(Player player, SpellKind spell) {
+    player.getPersistentDataContainer().set(discoveryKey(spell), PersistentDataType.BOOLEAN, true);
+  }
+
+  private static NamespacedKey discoveryKey(SpellKind spell) {
+    return new NamespacedKey("thestorm", "learned_spells/" + spell.id());
   }
 }

@@ -42,6 +42,7 @@ final class SeasonalText {
           amount == 1
               ? SeasonalCopy.rewardScroll(amount, named(spell))
               : SeasonalCopy.rewardScrolls(amount, named(spell));
+      case Reward.SpellBook(var spell) -> "a " + named(spell) + " spellbook";
       case Reward.Shards(var amount) ->
           amount == 1 ? SeasonalCopy.rewardShard(amount) : SeasonalCopy.rewardShards(amount);
     };

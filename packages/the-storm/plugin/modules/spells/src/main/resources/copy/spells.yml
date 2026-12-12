@@ -45,7 +45,7 @@ compass:
 
 item:
   focus_tier: "Spellcaster {tier}"
-  focus_tier_quest: "Spellcaster {tier} · learned in a quest"
+  focus_tier_quest: "Spellcaster {tier} · requires discovery"
   costs_nothing: "Costs nothing"
   costs_reagents: "Costs {reagents}"
   cooldown: "Cooldown {duration}"
@@ -55,7 +55,7 @@ command:
   list_header_player: "Spells (yours in green):"
   list_header_all: "Spells (all):"
   list_status: "Spellcaster {tier}"
-  list_status_quest: "Spellcaster {tier}, quest"
+  list_status_quest: "Spellcaster {tier}, discovery"
   list_page: "Page {page} of {pages}."
   list_next: "Page {page} of {pages}. Next: /spells list {next}"
   list_no_page: "There is no page {page}; the list has {pages}."
@@ -65,7 +65,7 @@ command:
   bind_delivery_failed: "The focus could not be delivered. Free an inventory slot and try again."
   bind_progress: "Binding your focus..."
   info_cost_nothing: "nothing"
-  info_learned_suffix: " (learned in a quest)"
+  info_learned_suffix: " (requires discovery)"
   info_disabled_suffix: " · disabled"
   info_summary: "Spellcaster {tier}{learned} · costs {cost} · cooldown {cooldown}{disabled}"
 
