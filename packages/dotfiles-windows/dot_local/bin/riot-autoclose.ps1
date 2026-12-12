@@ -1,7 +1,16 @@
 # Dismisses the Riot Client window while a Riot game is running, and for a short
 # while after it exits (Riot re-opens the window then). Closes only the Riot
 # Client UI; RiotClientServices, Vanguard and the game are left alone.
+param([switch]$Scheduled)
+
 $ErrorActionPreference = 'Stop'
+
+$taskHostProcess = $null
+if ($Scheduled) {
+    # Task Scheduler can stop wscript without stopping its PowerShell child.
+    $taskHostProcess = (Get-Process -Id $PID).Parent
+    if ($taskHostProcess.ProcessName -ne 'wscript') { throw 'The watcher launcher is no longer running.' }
+}
 
 $gameProcesses = 'League of Legends', 'LeagueClientUx', 'VALORANT-Win64-Shipping'
 $uiProcess = 'Riot Client'
@@ -16,7 +25,7 @@ $lastGameSeen = [datetime]::MinValue
 $closeRequested = @{} # pid -> when CloseMainWindow was sent
 
 try {
-    while ($true) {
+    while (-not $taskHostProcess -or -not $taskHostProcess.HasExited) {
         if (Get-Process -Name $gameProcesses -ErrorAction SilentlyContinue) {
             $lastGameSeen = [datetime]::UtcNow
         }

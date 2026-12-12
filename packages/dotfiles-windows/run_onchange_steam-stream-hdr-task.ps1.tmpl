@@ -1,0 +1,22 @@
+$ErrorActionPreference = 'Stop'
+
+# Registers the logon task that runs ~/.local/bin/steam-stream-hdr.ps1.
+# Script hashes: {{ include "dot_local/bin/steam-stream-hdr.ps1" | sha256sum }} {{ include "dot_local/bin/hdr.ps1" | sha256sum }}
+# Launcher hash: {{ include "dot_local/bin/run-hidden-powershell.wsf" | sha256sum }}
+$name = 'SteamStreamHdr'
+$script = '{{ .chezmoi.homeDir }}/.local/bin/steam-stream-hdr.ps1'
+$launcher = '{{ .chezmoi.homeDir }}/.local/bin/run-hidden-powershell.wsf'
+$pwsh = (Get-Command pwsh).Source
+
+$action = New-ScheduledTaskAction -Execute (Join-Path $env:WINDIR 'System32/wscript.exe') `
+    -Argument "//B //NoLogo `"$launcher`" `"$pwsh`" `"$script`""
+$triggers = @(
+    New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
+    New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1)
+)
+$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+    -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -StartWhenAvailable
+
+Stop-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+Register-ScheduledTask -TaskName $name -Action $action -Trigger $triggers -Settings $settings -Force | Out-Null
+Start-ScheduledTask -TaskName $name

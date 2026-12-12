@@ -135,6 +135,30 @@ Flags: `--dry-run`, `--all`, `--include-machine`, `--wsl` (also runs
 `~/bin/update.ts` inside `Ubuntu-24.04`), `--skip-chezmoi`, `--skip-winget`,
 `--skip-toolkit`, `--source <dir>`.
 
+## Steam Deck streaming
+
+Steam Remote Play captures an HDR desktop poorly, and the stream looks
+washed out on the Deck. The `SteamStreamHdr` logon task
+(`run_onchange_steam-stream-hdr-task.ps1.tmpl`) runs
+`~/.local/bin/steam-stream-hdr.ps1`, which follows Steam's
+`logs/streaming_log.txt`. On `Streaming started to` it turns Windows HDR off.
+On `Encoding complete`, or a Steam restart, it turns HDR back on for exactly
+the displays it turned off. It records those displays in
+`%LOCALAPPDATA%\steam-stream-hdr\hdr-off-displays.json` before changing them,
+so a crash or reboot mid-stream still restores them. Its trace is
+`watcher.log` beside that file.
+
+Games cannot output HDR while Windows HDR is off, so a game launched during
+a stream renders SDR. Its own HDR setting is left alone and applies again
+once Windows HDR is back on.
+
+`~/.local/bin/hdr.ps1` is the HDR control it uses, through the Windows 11 24H2
+DisplayConfig HDR API: `hdr.ps1` prints each display's HDR state, and
+`hdr.ps1 off` and `hdr.ps1 on` set it by hand.
+
+Steam streams the Windows lock screen, so a locked PC is unlocked from the
+Deck: press Steam + X for the keyboard and type the PIN.
+
 ## Herdr app
 
 `~/.config/herdr-app` carries the same customizations as the Macs: the `mine`
@@ -217,6 +241,12 @@ never touches `RiotClientServices`, Vanguard or the game.
 `run_onchange_riot-autoclose-task.ps1.tmpl` registers it as the logon task
 `RiotClientAutoClose`; remove it with
 `Unregister-ScheduledTask RiotClientAutoClose`.
+
+Both `RiotClientAutoClose` and `SteamStreamHdr` use
+`~/.local/bin/run-hidden-powershell.wsf` to hide the console and report
+PowerShell's exit code to Task Scheduler. They start at sign-in and check
+every minute for an exited watcher. To pause a watcher, disable its task
+before stopping it.
 
 ## Brim sync
 
