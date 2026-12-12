@@ -624,6 +624,12 @@
     "reason": "Hub Incidents PostgreSQL database"
   },
   {
+    "namespace": "alert-dashboard",
+    "name": "pgdata-security-postgresql-0",
+    "backup": "enabled",
+    "reason": "Hub Security PostgreSQL database"
+  },
+  {
     "namespace": "artifacts",
     "name": "pgdata-artifacts-postgresql-0",
     "backup": "enabled",

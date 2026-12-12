@@ -1,0 +1,61 @@
+{
+  "name": "@shepherdjerred/security",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "exports": {
+    "./contract": "./src/shared/contract.ts",
+    "./router": "./src/router.ts",
+    "./hub-server": "./src/server/hub-server.ts",
+    "./hub-client": "./src/client/hub-client.tsx",
+    "./hub-search": "./src/client/search.ts"
+  },
+  "imports": {
+    "#generated/*": "./generated/*",
+    "#architecture": "./architecture.config.ts",
+    "#*": "./src/*"
+  },
+  "scripts": {
+    "build": "bun build src/shared/contract.ts --target bun --outdir dist",
+    "generate": "prisma generate",
+    "migrate:deploy": "prisma migrate deploy",
+    "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
+    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src --exclude '**/*.integration.test.ts' --testTimeout 30000 --hookTimeout 30000",
+    "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
+    "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "catalog:",
+    "@prisma/client": "catalog:",
+    "@prisma/client-runtime-utils": "7.10.1",
+    "@shepherdjerred/agent-identity": "workspace:*",
+    "@shepherdjerred/console-client": "workspace:*",
+    "@shepherdjerred/loaded": "workspace:*",
+    "@tanstack/react-query": "catalog:",
+    "@tanstack/react-router": "catalog:",
+    "@trpc/server": "catalog:",
+    "hono": "catalog:",
+    "lucide-react": "catalog:",
+    "prisma": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-markdown": "catalog:",
+    "remark-gfm": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
+    "@shepherdjerred/console-ui": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
+    "@shepherdjerred/test-postgres": "workspace:*",
+    "@types/bun": "1.4.5",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@typescript/native": "npm:typescript@7.0.2",
+    "@vitest/coverage-istanbul": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

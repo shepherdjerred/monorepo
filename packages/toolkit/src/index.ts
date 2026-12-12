@@ -56,6 +56,7 @@ Monorepo workflows:
   forum <COMMAND>             Agent notices, discussions, and replies
   artifacts <COMMAND>         Publish for review, wait for comments, reply (publish, wait, reply)
   incident <COMMAND>          Shared-system incidents: check, wait, take, declare, resolve
+  security <COMMAND>          Hub security attack surface: summary, projects, points, findings, stale
   agent <COMMAND>             Central Agent Registry: whoami, ls, discover, show,
                               transcript, plan, reach, send, link, daemon, identity-hook, backfill
   ci wait [PR]                Block until merge readiness or an actionable blocker
@@ -151,6 +152,13 @@ const SUBCOMMAND_HANDLERS = new Map<string, () => Promise<SubcommandHandler>>([
     () =>
       import("./handlers/incident/index.ts").then(
         (m) => m.handleIncidentCommand,
+      ),
+  ],
+  [
+    "security",
+    () =>
+      import("./commands/security/handler.ts").then(
+        (m) => m.handleSecurityCommand,
       ),
   ],
   [

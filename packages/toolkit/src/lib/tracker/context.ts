@@ -20,11 +20,12 @@ export type IdentityOptions = {
 export async function sessionActor(
   options: IdentityOptions,
   config: ToolkitConfig,
+  env: Readonly<Record<string, string | undefined>> = Bun.env,
 ): Promise<ActorEnvelope> {
-  const model = await claudeModel(Bun.env);
+  const model = await claudeModel(env);
   return detectActor(
     {
-      ...Bun.env,
+      ...env,
       ...(options["actor-key"] === undefined
         ? {}
         : { TRACKER_ACTOR_KEY: options["actor-key"] }),
