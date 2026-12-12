@@ -1,0 +1,213 @@
+dialog.public-mats-dialog:modal {
+  display: flex;
+  flex-direction: column;
+  width: min(64rem, 96vw);
+  max-height: 92dvh;
+  padding: 0;
+  color: var(--text-primary);
+  background: #22211c;
+  border: 1px solid #786b51;
+  border-radius: 0.45rem;
+}
+.public-mats-dialog .dialog-body {
+  min-height: 0;
+  overflow: auto;
+  gap: 0.45rem;
+}
+.public-mats-dialog .dialog-body > * {
+  flex-shrink: 0;
+}
+.roster-seats {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.65rem;
+}
+.roster-seats button {
+  flex: 1 1 9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.46rem;
+  min-width: 0;
+  min-height: 3rem;
+  text-align: start;
+  padding: 0.35rem 0.5rem;
+  color: #e7d9bc;
+  border: 1px solid #5c5546;
+  border-radius: 0.23rem;
+  background: #26261f;
+  cursor: pointer;
+}
+.roster-seats button[aria-pressed="true"] {
+  border-color: #d2af69;
+  background: #443d2e;
+}
+.roster-seat-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: grid;
+  font: 500 0.69rem/1.15 var(--font-sans);
+}
+.roster-seat-label strong {
+  font: 600 0.86rem/1.1 var(--font-display);
+}
+.roster-crest {
+  flex: none;
+  width: 1.8rem;
+  height: 1.8rem;
+  object-fit: contain;
+}
+.roster-hand-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  margin-inline-start: auto;
+}
+.roster-hand-count :is(img, svg) {
+  width: 1rem;
+  height: 1rem;
+  object-fit: contain;
+}
+.public-mats-dialog h2 {
+  margin: 0.7rem 0 0.3rem;
+  font: 600 1.1rem/1.15 var(--font-display);
+  color: #eddbb4;
+}
+.roster-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  margin: 0 0 0.4rem;
+}
+.roster-controls label,
+.roster-controls nav {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  font-size: 0.85rem;
+}
+.roster-controls button,
+.roster-controls select {
+  min-height: 2.2rem;
+  border: 1px solid #756549;
+  border-radius: 0.23rem;
+  background: #29271e;
+  color: #efe2c8;
+  padding: 0.2rem 0.5rem;
+  font: inherit;
+  cursor: pointer;
+}
+.roster-controls button[aria-pressed="true"] {
+  background: #554732;
+  border-color: #b79a64;
+}
+.roster-ability {
+  margin: 0.6rem 0;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+.roster-ability strong {
+  color: #e9d7b0;
+}
+.roster-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1.2rem;
+  margin: 0.65rem 0;
+  color: var(--text-secondary);
+  font-size: 0.83rem;
+}
+.roster-counts div,
+.roster-counts dt {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.roster-counts :is(img, svg) {
+  width: 1.1rem;
+  height: 1.1rem;
+  object-fit: contain;
+}
+.roster-counts dd {
+  margin: 0;
+  color: #eecc89;
+  font-weight: 700;
+}
+.roster-earned-cards {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.roster-earned-cards .tabletop-card {
+  width: min(12rem, 100%);
+}
+.physical-column-label {
+  display: none;
+}
+.schematic .physical-column-label {
+  display: block;
+  position: absolute;
+  inset: 37% 0 auto;
+  color: #f4e1b7;
+  font: bold 2.2cqw/1.2 var(--font-sans);
+  text-align: center;
+}
+.faction-star-reserve {
+  position: absolute;
+  inset: 4.5% auto auto 10.5%;
+  display: flex;
+  gap: 0.15cqw;
+  pointer-events: none;
+}
+.faction-star-reserve i {
+  font:
+    900 3.6cqw/1 Georgia,
+    serif;
+  color: var(--wood);
+  -webkit-text-stroke: 0.1cqw #392c21;
+  filter: drop-shadow(0 0.24cqw 0.12cqw #342818);
+}
+.strategic-ribbon .roster-open {
+  gap: 0.12rem;
+}
+.strategic-ribbon .roster-open svg {
+  flex: none;
+}
+@media (max-width: 600px) {
+  .public-mats-dialog .dialog-body {
+    padding: 0.7rem;
+  }
+  .roster-counts {
+    gap: 0.45rem 0.7rem;
+  }
+  .strategic-ribbon .roster-open svg {
+    width: 0.55rem;
+  }
+  .roster-seats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .roster-seats button {
+    display: grid;
+    grid-template: "crest name" auto "count name" auto / 1.6rem minmax(0, 1fr);
+    gap: 0.1rem 0.34rem;
+    align-content: center;
+  }
+  .roster-seat-label {
+    grid-area: name;
+  }
+  .roster-hand-count {
+    grid-area: count;
+    margin: auto;
+    font-size: 0.74rem;
+  }
+  .roster-crest {
+    grid-area: crest;
+    justify-self: center;
+    width: 1.2rem;
+    height: 1.2rem;
+  }
+}

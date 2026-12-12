@@ -1,0 +1,225 @@
+.dialog-inspection-layer {
+  position: fixed;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+  z-index: 120;
+}
+.dialog-inspection-layer .scythe-inspection[data-locked="true"] {
+  pointer-events: auto;
+}
+.scythe-inspection {
+  position: fixed;
+  z-index: 120;
+  box-sizing: border-box;
+  inline-size: max-content;
+  max-inline-size: min(14.5rem, calc(100vw - 0.75rem));
+  max-block-size: min(50dvh, 20rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.38rem 0.48rem;
+  border: 1px solid #847454;
+  border-radius: 0.27rem;
+  background: #202728;
+  color: #f0e8d6;
+  box-shadow: 0 0.19rem 0.65rem #0007;
+  font:
+    400 0.78rem/1.37 system-ui,
+    sans-serif;
+  text-align: start;
+  white-space: normal;
+}
+.scythe-inspection > header {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+}
+.scythe-inspection > header h3 {
+  flex: 1;
+  margin: 0;
+  color: #f4dfb2;
+  font:
+    700 0.9rem/1.15 Georgia,
+    serif;
+}
+.scythe-inspection .inspection-thumb {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  object-fit: contain;
+}
+.scythe-inspection > p {
+  margin: 0.24rem 0 0.08rem;
+  color: inherit;
+  white-space: pre-line;
+}
+.scythe-inspection > p:empty {
+  display: none;
+}
+.scythe-inspection .inspection-items {
+  list-style: disc outside;
+  margin: 0.25rem 0 0.08rem;
+  padding-inline-start: 1.1rem;
+}
+.inspection-items > li {
+  display: list-item;
+  margin-block: 0.12rem;
+}
+.inspection-items > li::marker {
+  color: #d7bd87;
+}
+.inspection-symbol-word {
+  white-space: nowrap;
+}
+.scythe-inspection .inspection-inline-icon {
+  display: inline-block;
+  width: 1.16em;
+  height: 1.16em;
+  object-fit: contain;
+  margin-inline-end: 0.2em;
+  vertical-align: -0.2em;
+  pointer-events: none;
+}
+/* The first uncovered Produce benefit on the 1619 × 638 Industrial mat. */
+.inspection-produce-icon {
+  background-size: calc(1619 / 51 * 100%) calc(638 / 51 * 100%);
+  background-position: calc(519 / (1619 - 51) * 100%)
+    calc(120 / (638 - 51) * 100%);
+  border-radius: 18%;
+}
+[data-inspectable][role="term"] {
+  cursor: help;
+}
+.scythe-inspection button.inspection-term,
+.tabletop-card .inspection-term {
+  display: inline;
+  font: inherit;
+  line-height: inherit;
+  text-align: inherit;
+  letter-spacing: inherit;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: #f6d48e;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.15em;
+  cursor: help;
+}
+.scythe-inspection
+  .inspection-term:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  text-decoration-style: solid;
+}
+.tabletop-card .card-paper .inspection-term {
+  color: inherit;
+  text-decoration-color: #977746;
+}
+.tabletop-card .inspection-term:is(:hover, :focus-visible) {
+  text-decoration-style: solid;
+}
+.scythe-inspection .inspection-action {
+  display: inline-block;
+  width: auto;
+  border: 0;
+  background: transparent;
+  color: #f6d48e;
+  padding: 0.15rem 0;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.scythe-inspection :focus-visible {
+  outline: 2px solid #e9cd83;
+  outline-offset: 1px;
+}
+@media (pointer: coarse) {
+  .scythe-inspection {
+    font-size: 0.82rem;
+  }
+}
+dialog.art-viewer:modal {
+  width: min(35rem, calc(100vw - 1rem));
+  max-inline-size: calc(100vw - 1rem);
+  max-block-size: 87dvh;
+  max-height: min(87dvh, 43rem);
+}
+.art-viewer-face {
+  padding: 0.45rem 0.7rem;
+  overflow: auto;
+}
+dialog.art-viewer:modal:has(.deck-objective, .deck-encounter) {
+  width: min(54rem, 113dvh, calc(100vw - 0.65rem));
+  max-height: 91dvh;
+}
+dialog.art-viewer:has(.deck-combat, .deck-factory) {
+  width: min(18.5rem, 90vw);
+}
+.art-viewer .tabletop-card {
+  width: 100%;
+  max-width: 100%;
+  margin: 0.6rem auto;
+  box-sizing: border-box;
+  transform: none;
+}
+.art-viewer .deck-combat {
+  width: min(100%, 37dvh);
+}
+.art-viewer .deck-combat .card-illustration {
+  height: 100%;
+}
+.art-viewer .deck-combat img {
+  height: 100%;
+  object-fit: contain;
+}
+.art-viewer .card-paper p {
+  font: inherit;
+  margin: 0.2rem 0;
+}
+.scythe-inspection .inspection-lock {
+  color: #e4c78a;
+}
+.scythe-inspection[data-locked="false"] {
+  pointer-events: none;
+}
+.scythe-inspection[data-locked="false"] .inspection-lock {
+  visibility: hidden;
+}
+.inspection-dwell-ring {
+  --track: #212622dc;
+  --fill: #ffe4a5;
+  appearance: none;
+  position: fixed;
+  z-index: 121;
+  width: 14.5px;
+  height: 14.5px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  border: 1px solid #594e3a;
+  border-radius: 50%;
+  background: conic-gradient(var(--fill) var(--charge, 0deg), var(--track) 0);
+  mask-image: radial-gradient(
+    closest-side,
+    transparent calc(100% - 3px),
+    #000 calc(100% - 2.5px)
+  );
+}
+.inspection-dwell-ring::-webkit-progress-bar,
+.inspection-dwell-ring::-webkit-progress-value {
+  background: transparent;
+}
+.inspection-dwell-ring::-moz-progress-bar {
+  background: transparent;
+}
+@media (forced-colors: active) {
+  .inspection-dwell-ring {
+    forced-color-adjust: none;
+    --track: Canvas;
+    --fill: Highlight;
+    border-color: CanvasText;
+  }
+}
