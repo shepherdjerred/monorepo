@@ -22,6 +22,7 @@ import {
 } from "#infrastructure/forum/baseline-inspector.ts";
 import { createApp } from "./app.ts";
 import { githubAuthenticatedTransport } from "#infrastructure/upstream-source.ts";
+import { createRevisionCatalogReader } from "#infrastructure/acquisition/revision-catalog.ts";
 import { createTrustedProxyAddresses } from "#infrastructure/ingress/proxy.ts";
 import { createWorkerRecoveryReader } from "#infrastructure/worker-pool/recovery-observation.ts";
 import { createChangeListener } from "#infrastructure/change-feed/listener.ts";
@@ -106,6 +107,11 @@ const app = createApp({
   ciOrigin: bootstrap.WOODPECKER_URL,
   ciRepositoryId: bootstrap.WOODPECKER_REPO_ID,
   upstreamFetch: githubAuthenticatedTransport(bootstrap.DELIVERY_GH_TOKEN),
+  revisionCatalog: createRevisionCatalogReader({
+    ciOrigin: bootstrap.WOODPECKER_URL,
+    repositoryId: bootstrap.WOODPECKER_REPO_ID,
+    ciToken: bootstrap.WOODPECKER_TOKEN,
+  }),
   qualifyBuild: createQualifier({
     origin: bootstrap.WOODPECKER_URL,
     repositoryId: bootstrap.WOODPECKER_REPO_ID,

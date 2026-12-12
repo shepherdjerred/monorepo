@@ -34,7 +34,10 @@ export function createTestApp(
   delivery: Delivery,
   config: TestConfig,
   sourceRevision?: string,
-  extras: { drain?: Drain; load?: RequestLoad } = {},
+  extras: { drain?: Drain; load?: RequestLoad } & Pick<
+    AppOptions,
+    "upstreamFetch" | "revisionCatalog"
+  > = {},
 ) {
   return createApp({
     ...(sourceRevision === undefined ? {} : { sourceRevision }),
