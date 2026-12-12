@@ -125,7 +125,9 @@ describe("onboarding", () => {
     });
     await disconnectBot(admitted);
   });
+});
 
+describe("arrival welcome", () => {
   test("first-joiners see two choices before opening the biome picker", async ({
     server,
   }) => {
