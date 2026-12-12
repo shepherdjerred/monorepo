@@ -6,13 +6,27 @@ use ci_cache::config::Config;
 use ci_cache::evictor::spawn_background_workers;
 use ci_cache::{AppState, build_router, smoke};
 use tracing_subscriber::EnvFilter;
+use tracing_subscriber::prelude::*;
+
+mod reporting;
 
 fn init_tracing() {
     let filter =
         EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info,ci_cache=info"));
-    let _ = tracing_subscriber::fmt()
-        .with_env_filter(filter)
-        .json()
+    let _ = tracing_subscriber::registry()
+        .with(filter)
+        .with(tracing_subscriber::fmt::layer().json())
+        .with(
+            sentry::integrations::tracing::layer()
+                .event_filter(|metadata| {
+                    if *metadata.level() == tracing::Level::ERROR {
+                        sentry::integrations::tracing::EventFilter::Event
+                    } else {
+                        sentry::integrations::tracing::EventFilter::Ignore
+                    }
+                })
+                .span_filter(|_| false),
+        )
         .try_init();
 }
 
@@ -43,6 +57,7 @@ async fn shutdown_signal() {
 
 #[tokio::main]
 async fn main() -> ExitCode {
+    let _reporting = reporting::start();
     init_tracing();
 
     let args: Vec<String> = std::env::args().skip(1).collect();
