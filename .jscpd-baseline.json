@@ -2332,10 +2332,6 @@
       "clones": 1,
       "tokens": 73
     },
-    "packages/temporal/src/activities/dpp-pokeemerald-data-refresh.ts|packages/temporal/src/activities/scout/scout-showcase-refresh.ts": {
-      "clones": 1,
-      "tokens": 103
-    },
     "packages/temporal/src/activities/glitter/corpus/glitter-corpus-recovery.ts|packages/temporal/src/activities/glitter/corpus/glitter-corpus-snapshot.ts": {
       "clones": 2,
       "tokens": 194
