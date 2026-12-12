@@ -2,6 +2,7 @@ import {
   parseRecord,
   stringValue,
 } from "@shepherdjerred/toolkit/lib/history/query/text.ts";
+import { textLines } from "#lib/history/sources/jsonl.ts";
 import type { UsageEventEntry } from "@shepherdjerred/toolkit/lib/history/types.ts";
 import {
   catalogCost,
@@ -269,16 +270,17 @@ function applyCodexRolloutLine(
 async function parseCodexRolloutFile(
   filePath: string,
 ): Promise<CodexRolloutAccumulator> {
-  const raw = await Bun.file(filePath).text();
   const accumulator: CodexRolloutAccumulator = {
     threadId: null,
     currentModel: null,
     tokenCountEvents: [],
     tokenUsageRecordEvents: [],
   };
-  raw.split("\n").forEach((line, index) => {
-    applyCodexRolloutLine(accumulator, line, filePath, index + 1);
-  });
+  let lineNumber = 0;
+  for await (const line of textLines(filePath)) {
+    lineNumber += 1;
+    applyCodexRolloutLine(accumulator, line, filePath, lineNumber);
+  }
   return accumulator;
 }
 

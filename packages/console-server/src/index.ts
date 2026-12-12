@@ -8,6 +8,7 @@ export {
   identityOf,
   peerAddressOf,
   requestIdOf,
+  setRequestIdleTimeout,
   type ConsoleBindings,
   type ConsoleEnv,
 } from "./context.ts";
