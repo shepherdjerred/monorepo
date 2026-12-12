@@ -416,16 +416,22 @@ open, or ownership a settled deployment kept. The
 [Delivery README](packages/delivery/README.md#operations) lists their metrics
 and thresholds.
 
-| Alert                            | Meaning                                                                                                                                               |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DeliveryRecoveryRequired`       | A recovery-required deployment of the alert's `environment` holds the [dispatch barrier](packages/delivery/src/infrastructure/execution/admission.ts) |
-| `DeliveryQueueStalled`           | A queued deployment of the alert's `environment` has waited past the stall threshold, counting requests a newer set revision superseded               |
-| `DeliveryRecoveryIntentsPending` | A recovery intent or producer restoration has stayed pending for over an hour; see [Close a stale recovery intent](#close-a-stale-recovery-intent)    |
-| `DeliveryPlatformLockStranded`   | A settled deployment of the alert's `environment` that is not running still holds the shared-resources platform lock                                  |
-| `DeliveryStaleOwnershipReleased` | The dispatch sweep released a lock or active pointer of the alert's `kind` that a settled deployment kept                                             |
+| Alert                            | Meaning                                                                                                                                            |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DeliveryRecoveryRequired`       | A recovery-required deployment of the alert's `environment` still holds its locks. Check the `self_hosted` label for its scope.                    |
+| `DeliveryQueueStalled`           | A queued deployment of the alert's `environment` has waited past the stall threshold, counting requests a newer set revision superseded            |
+| `DeliveryRecoveryIntentsPending` | A recovery intent or producer restoration has stayed pending for over an hour; see [Close a stale recovery intent](#close-a-stale-recovery-intent) |
+| `DeliveryPlatformLockStranded`   | A settled deployment of the alert's `environment` that is not running still holds the shared-resources platform lock                               |
+| `DeliveryStaleOwnershipReleased` | The dispatch sweep released a lock or active pointer of the alert's `kind` that a settled deployment kept                                          |
 
-A `self_hosted="true"` holder makes every claim answer `BUSY`. Any other holder
-stops every self-hosted deployment, including `delivery-control-plane`.
+A `self_hosted="true"` holder makes other claims answer `BUSY` under the
+[global dispatch barrier (D8)](packages/delivery/src/infrastructure/execution/admission.ts).
+A `self_hosted="false"` holder keeps its target locked. If it also holds the
+shared platform lock, claims that need that lock wait. The
+[independent control-plane upgrade](packages/delivery/src/infrastructure/control-plane/lifecycle.ts)
+waits for all recovery ownership to clear. Check
+`DeliveryContentBarrierStuck` separately when a content recovery holds its
+journaled producer barrier.
 
 1. Find the recovery-required deployments:
 
@@ -444,8 +450,8 @@ stops every self-hosted deployment, including `delivery-control-plane`.
 2. Recover each one with
    [Recover a deployment that requires recovery](#recover-a-deployment-that-requires-recovery).
    A worker deployment uses `toolkit deploy workers recover` instead; see the
-   [toolkit README](packages/toolkit/README.md#delivery). Dispatch resumes on
-   the next claim once the last holder settles.
+   [toolkit README](packages/toolkit/README.md#delivery). Affected deployments
+   can claim again after their blockers clear.
 3. If `DeliveryPlatformLockStranded` fires, confirm the holder from a
    [read-only Delivery database session](/how-to/connect-to-a-homelab-database/#read-only-session):
 

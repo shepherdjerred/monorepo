@@ -411,16 +411,25 @@ test("stalled-dispatch alerts fire on held targets, queue age and stranded platf
   }
 });
 
-test("recovery commands and the dispatch barrier are named in the alert", () => {
+test("the recovery alert describes the lock scope for each holder and names the recovery commands", () => {
   const rule = deliveryAlertRules(true).find(
     (candidate) => candidate.alert === "DeliveryRecoveryRequired",
+  );
+  expect(unescapeHelm(rule?.annotations.summary ?? "")).toBe(
+    "{{ $labels.environment }} requires Delivery recovery",
   );
   expect(rule?.annotations.message).toContain(
     "toolkit deploy recover <DEPLOYMENT_ID>",
   );
   expect(rule?.annotations.message).toContain("--operation-id");
   expect(rule?.annotations.message).toContain("toolkit deploy workers recover");
-  expect(rule?.annotations.message).toContain("dispatch barrier");
+  const message = unescapeHelm(rule?.annotations.message ?? "");
+  expect(message).toContain(
+    '{{ if eq $labels.self_hosted "true" }}It holds the global dispatch barrier (D8).',
+  );
+  expect(message).toContain(
+    "{{ else }}It holds the affected target. If it holds the shared platform lock",
+  );
 });
 
 test("the stale ownership alert names the audit action that identifies the leaking deployment", () => {
