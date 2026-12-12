@@ -198,9 +198,11 @@ destination needs an explicit landing in its world. Creative's configured landin
 must match its entry point, and travel uses the inventory-isolated creative entry
 service. The server evaluates the managed
 `the-storm-stargates-enabled` flag at startup and fails closed if it cannot
-evaluate it; a flag change requires a restart. The welcome-plaza gate is configured
-for protected Spawn with an approved interior exception. Place and verify the
-reviewed plaza and its destination landings before enabling the flag.
+evaluate it. A flag or gate config change requires a restart. The World Gate in
+the east court off Welcome Plaza has an approved interior exception in Spawn.
+When moving a server gate, place the new frame and controls before releasing its
+coordinates. Test travel at the new site before removing the old frame. Keep
+the before-edit snapshots and previous release available for rollback.
 Until the gate registry loads, the plugin cannot distinguish stored gates from
 ordinary blocks. It therefore blocks sign edits, edits to obsidian, portal blocks,
 signs and buttons, and portal travel across all worlds. If loading fails, the

@@ -294,7 +294,7 @@ announcements:
       # Worlds, travel, graves & LiveMap
       - "Lost in the rain? <#4DCCC4>/spawn</#4DCCC4> brings you back to the windmill to start fresh."
       - "Every survival world is permanent. Visit other maps with <#4DCCC4>/worlds</#4DCCC4>, or jump into the wild with <#4DCCC4>/rtp</#4DCCC4>."
-      - "Want to hop between worlds without commands? Right-click the sign on the Welcome Plaza Stargate to pick a destination, press the button, and walk through."
+      - "The World Gate is east of Welcome Plaza. Use the sign to choose a world, press the button, and walk through."
       - "Exploring Skylands? Stand on a launch tower pad out of combat and press the stone button to soar between floating islands — beacons are marked on <#4DCCC4>/map</#4DCCC4>."
       - "Save up to three named spots with <#4DCCC4>/sethome</#4DCCC4> (like <#4DCCC4>/sethome base</#4DCCC4>), return with <#4DCCC4>/home</#4DCCC4> or <#4DCCC4>/back</#4DCCC4>, and check prices and cooldowns with <#4DCCC4>/tpinfo</#4DCCC4>."
       - "Meet up with a friend using <#4DCCC4>/tpa</#4DCCC4> or <#4DCCC4>/tpahere</#4DCCC4>, check your coordinates with <#4DCCC4>/coords</#4DCCC4>, or check latency with <#4DCCC4>/ping</#4DCCC4>."

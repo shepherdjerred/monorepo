@@ -84,8 +84,15 @@ for (const choice of choices) {
   });
 }
 
+// The about page exposes both addresses when JavaScript is unavailable.
 // Phones and tablets can only run Bedrock, so open there for them.
-if (/Android|iPhone|iPad|iPod/u.test(navigator.userAgent)) select("bedrock");
+select(
+  /Android|iPhone|iPad|iPod/u.test(navigator.userAgent) ? "bedrock" : "java",
+);
+const editionControls = connect.querySelector<HTMLElement>(
+  "[data-edition-controls]",
+);
+if (editionControls !== null) editionControls.hidden = false;
 
 const label = copyButton.textContent;
 let reset: ReturnType<typeof setTimeout> | undefined;

@@ -4,10 +4,10 @@ Static Astro site served at `https://public.ts-mc.net` from the `landing-pages`
 bucket. It is the shared host for landing and campaign pages, such as ad
 destinations, across projects. Each page is an _item_.
 
-| Item        | URL                                         | Purpose                                          |
-| ----------- | ------------------------------------------- | ------------------------------------------------ |
-| `the-storm` | `https://public.ts-mc.net/the-storm/`       | Pinterest ad destination for The Storm           |
-| `the-storm` | `https://public.ts-mc.net/the-storm/about/` | Server details for visitors from community posts |
+| Item        | URL                                         | Purpose                                           |
+| ----------- | ------------------------------------------- | ------------------------------------------------- |
+| `the-storm` | `https://public.ts-mc.net/the-storm/`       | Pinterest ad destination for The Storm            |
+| `the-storm` | `https://public.ts-mc.net/the-storm/about/` | Connection help for visitors from community posts |
 
 `https://join.ts-mc.net/` is the about page's own address and the link for
 community posts. The static-site origin serves the page there with HTTP 200,
@@ -86,21 +86,16 @@ metric-matched fallbacks, so text paints immediately without a later shift.
 
 ## The Storm about page
 
-The about page is for visitors who arrive from community posts and want the
-facts before joining. It presents The Storm as vanilla survival with
-quality-of-life features. Claims and automatic locks are the primary
-protections; towns, quests, the economy, skills, and minigames are optional.
-Its facts and FAQ link to the owning player docs rather than duplicating full
-reference material.
+The about page gives visitors from community posts the Discord invite, server
+addresses, and connection steps on the first screen. The edition switcher
+and address copy button enhance the two sets of instructions when JavaScript
+is available. The console disclosure covers Switch, Xbox, and PlayStation.
+The first-session guide and the rules link to their owning player docs.
 
-Copy is sentence case and reads like the player docs: full sentences, "you"
-and "we", and facts taken from the docs page each answer links to. Section
-headings stand alone, with no label above them and no tag line.
-
-The separate layout and stylesheet use forest and charcoal surfaces, local
-Outfit, native FAQ disclosures, and one responsive hero screenshot. It supports
-light and dark color preferences, reduced motion, and forced colors, and keeps
-the existing address-card and PostHog behavior without loading Pinterest.
+The layout pairs a January 2015 spawn screenshot with the connection card on
+desktop. On smaller screens the card and Discord invite come before the image.
+The page uses local Outfit and supports light and dark color preferences and
+forced colors.
 
 Astro drops the whitespace when a line of text ends just before an inline
 element or expression on the next line, so those lines end with `{" "}`.

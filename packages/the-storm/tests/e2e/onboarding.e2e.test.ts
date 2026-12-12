@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { Bot } from "mineflayer";
 import { describe, expect } from "vitest";
+import { z } from "zod";
 import { test } from "./fixtures.ts";
 import { serverLogs } from "#e2e/harness/external/files.ts";
 import {
@@ -13,6 +14,20 @@ import {
 function username(prefix: string): string {
   return `${prefix}_${randomBytes(4).toString("hex")}`;
 }
+
+const WelcomeDialogPacketSchema = z.object({
+  dialog: z.object({
+    data: z.object({
+      value: z.object({
+        actions: z.object({
+          value: z.object({
+            value: z.tuple([z.unknown(), z.unknown()]),
+          }),
+        }),
+      }),
+    }),
+  }),
+});
 
 describe("onboarding", () => {
   test("new players receive iron tools and sixteen cooked porkchops", async ({
@@ -111,7 +126,7 @@ describe("onboarding", () => {
     await disconnectBot(admitted);
   });
 
-  test("first-joiners get the biome dialog and no welcome chat", async ({
+  test("first-joiners see two choices before opening the biome picker", async ({
     server,
   }) => {
     const arrival: string[] = [];
@@ -124,13 +139,37 @@ describe("onboarding", () => {
         arrival.push(line);
       },
       prepare: (bot) => {
-        bot._client.on("packet", (_data: unknown, meta: { name: string }) => {
-          if (meta.name === "show_dialog") dialogs.push(meta.name);
+        bot._client.on("packet", (data: unknown, meta: { name: string }) => {
+          if (meta.name === "show_dialog") dialogs.push(data);
         });
       },
     });
     try {
-      await waitUntil("biome dialog", () => dialogs.length > 0);
+      await waitUntil("welcome dialog", () => dialogs.length > 0);
+      const welcome = JSON.stringify(dialogs[0]);
+      expect(welcome).toContain("Welcome to The Storm");
+      expect(welcome).toContain("Explore Spawn");
+      expect(welcome).toContain("Pick a Biome");
+      expect(welcome).not.toContain("Find a safe spot in");
+
+      expect(WelcomeDialogPacketSchema.safeParse(dialogs[0]).success).toBe(
+        true,
+      );
+
+      await waitUntil("Travel Compass delivered", () =>
+        newcomer.inventory.slots
+          .slice(36, 45)
+          .some((item) => item?.name === "compass"),
+      );
+      const slot = newcomer.inventory.slots
+        .slice(36, 45)
+        .findIndex((item) => item?.name === "compass");
+      newcomer.setQuickBarSlot(slot);
+      newcomer.activateItem();
+      await waitUntil("compass opens biome picker", () => dialogs.length > 1);
+      newcomer.deactivateItem();
+      expect(JSON.stringify(dialogs[1])).toContain("Pick a Biome");
+      expect(JSON.stringify(dialogs[1])).toContain("Find a safe spot in");
       const seen = [...arrival, ...(await collectMessages(newcomer, 2000))];
       const shown = (pattern: RegExp) =>
         seen.some((line) => pattern.test(line));
@@ -161,7 +200,7 @@ describe("onboarding", () => {
         });
       },
     });
-    await waitUntil("biome dialog", () => dialogs.length > 0);
+    await waitUntil("welcome dialog", () => dialogs.length > 0);
     expect(
       firstArrival.some((line) => line.includes("Welcome to The Storm")),
     ).toBe(false);
@@ -174,6 +213,11 @@ describe("onboarding", () => {
       username: name,
       onMessage: (line) => {
         returningArrival.push(line);
+      },
+      prepare: (bot) => {
+        bot._client.on("packet", (_data: unknown, meta: { name: string }) => {
+          if (meta.name === "show_dialog") dialogs.push(meta.name);
+        });
       },
     });
     try {
@@ -190,6 +234,7 @@ describe("onboarding", () => {
           line.includes("Use your compass to choose a biome"),
         ),
       ).toBe(false);
+      expect(dialogs).toHaveLength(1);
     } finally {
       await disconnectBot(again);
     }
@@ -261,7 +306,7 @@ describe("player reset", () => {
     await waitUntil("first starter kit", () =>
       first.inventory.items().some((item) => item.name === "cooked_porkchop"),
     );
-    await waitUntil("first-join biome dialog", () => dialogs === 1);
+    await waitUntil("first-join welcome dialog", () => dialogs === 1);
     expect(dialogs).toBe(1);
     await rcon.command(
       `item replace entity ${name} hotbar.0 with minecraft:diamond 3`,
@@ -305,9 +350,9 @@ describe("player reset", () => {
     await waitUntil("replacement starter kit", () =>
       fresh.inventory.items().some((item) => item.name === "cooked_porkchop"),
     );
-    // The kit and the biome dialog arrive independently after the join; wait
+    // The kit and the welcome dialog arrive independently after the join; wait
     // for the dialog rather than assuming it precedes the kit.
-    await waitUntil("replayed biome dialog", () => dialogs >= 2);
+    await waitUntil("replayed welcome dialog", () => dialogs >= 2);
     expect(dialogs).toBe(2);
     expect(
       fresh.inventory.items().some((item) => item.name === "diamond"),

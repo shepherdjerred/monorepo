@@ -99,9 +99,9 @@ answers twice, and staff can force any entry onto any ticket with
 
 ## Join chat stays quiet
 
-Essentials sends a new player to the windmill and gives them the starter kit.
-The biome dialog is the welcome. The agent's onboarding lines are disabled, so
-a join does not add a staff greeting. `/guide` still opens the welcome book.
+Essentials sends new players to Welcome Plaza with a starter kit. The welcome
+dialog offers Explore Spawn and Pick a Biome. The agent's onboarding lines are
+disabled, leaving that dialog as the greeting. `/guide` opens the welcome book.
 
 ## Anomaly alerts watch the brain, not the game
 

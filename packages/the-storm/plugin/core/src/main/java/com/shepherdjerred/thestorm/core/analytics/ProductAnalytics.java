@@ -74,7 +74,7 @@ public interface ProductAnalytics {
     RWF_KILLSTREAK_USED("rwf_killstreak_used"),
     /** A human bought a kit. */
     RWF_KIT_PURCHASED("rwf_kit_purchased"),
-    /** A human was shown the first-arrival biome dialog. */
+    /** A human was shown the arrival welcome or opened the picker from their compass. */
     ARRIVAL_DIALOG_SHOWN("arrival_dialog_shown"),
     /** A random teleport landed a player in wilderness. */
     RTP_COMPLETED("rtp_completed"),

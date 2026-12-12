@@ -7,15 +7,13 @@ This walkthrough takes you from Spawn to a small protected shelter. Java and Bed
 
 ## 1. Join and get ready
 
-Follow the [joining guide](/join/) for your edition. You arrive beside the windmill in Spawn with iron tools, food, a white bed, a welcome book, and a Travel Compass. You receive the starter kit once; `/kit` lists what it holds. You also start with 500 crystals, the server's currency.
+Follow the [joining guide](/join/) for your edition. You arrive at Welcome Plaza, facing the path into Spawn. Your starter kit includes iron tools, food, a bed, a welcome book, and a Travel Compass.
 
-To use a command in this guide, open the in-game chat, type it exactly as shown including the `/`, and send it. On a keyboard, press **T** to open chat; on a controller or touch screen, use your chat button. Replies appear in chat. You can reopen the welcome book with `/guide`.
+Select **Explore Spawn** to start on foot. **Pick a Biome** opens the Travel Compass menu when you’re ready to head into the wilderness.
 
-The welcome screen offers a choice of biome (a type of landscape). Select **Explore Spawn** for now so you can choose your safety settings before leaving town.
+To use a command, open chat with **T** or your device’s chat button. Type the command as shown, including the `/`, and send it. `/guide` opens the current welcome book.
 
-![The first page of The Storm's in-game welcome book, with early survival tips.](/screenshots/welcome-guide.webp)
-
-Use `/guide` for the current welcome book. A starter book saved in your inventory can contain older instructions.
+Your starter kit comes once. `/kit` lists what’s in it, and `/bal` shows your 500 starter crystals.
 
 ## 2. Choose your safety settings
 

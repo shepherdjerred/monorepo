@@ -7,7 +7,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 
-/** Shows the biome dialog the first time this module sees a player. */
+/** Gives new players their compass and shows their welcome after arrival. */
 final class JoinListener implements Listener {
 
   private final QolStore store;
@@ -42,9 +42,8 @@ final class JoinListener implements Listener {
                   var profile = ensured.profile();
                   compass.loaded(
                       player, profile.starterRtpCharges(), profile.starterCompassStowed());
-                  if (ensured.created() && compass.pending(player)) {
-                    if (player.hasPlayedBefore()) dialog.show(player);
-                    else placements.whenReady(player, dialog::show);
+                  if (ensured.created() && !player.hasPlayedBefore() && compass.pending(player)) {
+                    placements.whenReady(player, dialog::showWelcome);
                   }
                 },
                 context.scheduler().mainThread());

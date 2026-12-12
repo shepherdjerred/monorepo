@@ -26,7 +26,7 @@ export default defineCaptureScene({
     await context.use();
     await context.waitFor(
       "biome chooser",
-      (s) => s.connected && s.screen === "Welcome to The Storm!",
+      (s) => s.connected && s.screen === "Pick a Biome",
     );
     await context.capture(presentation(shots, "starter-compass"));
     await context.action("close");
