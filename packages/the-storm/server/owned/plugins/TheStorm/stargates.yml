@@ -12,19 +12,19 @@ serverGates:
     allowPreservedPortal: true
     destinations:
       - {
-          label: "2026",
+          label: Frontier,
           world: frontier,
           kind: WORLD,
           landing: { x: 16, y: 64, z: 0 },
         }
       - {
-          label: "2015",
+          label: Hearthland,
           world: world,
           kind: WORLD,
           landing: { x: 68, y: 69, z: 66 },
         }
       - {
-          label: "2016",
+          label: Farreach,
           world: map2,
           kind: WORLD,
           landing: { x: 0, y: 70, z: 9 },

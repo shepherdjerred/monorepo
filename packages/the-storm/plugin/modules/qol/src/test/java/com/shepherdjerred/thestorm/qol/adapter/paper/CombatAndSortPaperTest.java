@@ -301,7 +301,7 @@ final class CombatAndSortPaperTest {
     var alice = harness.playerAt("Alice", 0, 0);
     var bob = harness.playerAt("Bob", 2, 0);
 
-    assertThat(harness.world.getGameRuleValue(GameRules.PLAYERS_SLEEPING_PERCENTAGE)).isEqualTo(50);
+    assertThat(harness.world.getGameRuleValue(GameRules.PLAYERS_SLEEPING_PERCENTAGE)).isEqualTo(25);
 
     harness.afk.away.add(bob.getUniqueId());
     harness.server.getScheduler().performTicks(21);

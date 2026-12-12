@@ -48,7 +48,7 @@ final class WorldPaperTest {
     assertThat(server.getWorlds())
         .allSatisfy(world ->
             assertThat(world.getGameRuleValue(GameRules.PLAYERS_SLEEPING_PERCENTAGE))
-                .isEqualTo(50));
+                .isEqualTo(25));
   }
 
   @Test

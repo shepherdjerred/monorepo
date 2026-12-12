@@ -5,7 +5,9 @@ description: Find a place to build and travel between homes, players, and worlds
 
 Use `/rtp` to find a random wilderness location in Frontier, or `/worlds` to choose a destination. Your Travel Compass offers a biome choice for 15 free trips. Move it anywhere in your inventory, or drop it to put it away and use `/travelcompass` to get it back with the same trips. See [worlds](/survival/worlds/) for the destinations and their borders.
 
-![The travel menu offers Frontier, Skylands, and Main Map 2.](/screenshots/worlds-menu.webp)
+![An earlier travel menu offers Frontier, Skylands, and Main Map 2.](/screenshots/worlds-menu.webp)
+
+This earlier screenshot calls Farreach "Main Map 2"; the current menu uses Farreach.
 
 <div><storm-media data-manifest="/media/starter-compass/media.json"><figure><img alt="The Travel Compass opens the server&apos;s biome chooser." src="/media/starter-compass/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Right-click the Travel Compass to choose a biome for a wilderness trip.</figcaption></figure></storm-media></div>
 <p><a href="/media/starter-compass/annotated.webp" download>Download annotated image</a></p>

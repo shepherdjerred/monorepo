@@ -41,7 +41,7 @@ final class QolConfigTest {
     assertThat(config.graves().policy().expireAfter()).isEqualTo(Duration.ofDays(7));
     assertThat(config.combat().tagFor()).isEqualTo(Duration.ofSeconds(15));
     assertThat(config.combat().killOnLogout()).isTrue();
-    assertThat(config.sleep().percent()).isEqualTo(50);
+    assertThat(config.sleep().percent()).isEqualTo(25);
     assertThat(config.sort().sneakPunch()).isTrue();
     assertThat(config.sort().sortTime()).isEqualTo(QolConfig.Sort.When.CLOSE);
     assertThat(config.bank().limits().linkRadius()).isEqualTo(64);
@@ -59,8 +59,8 @@ final class QolConfigTest {
         "searchRadius: 4|searchRadius: 9|searchRadius",
         "tagFor: PT15S|tagFor: PT0S|tagFor",
         "{player} logged out|Someone logged out|{player}",
-        "percent: 50|percent: -1|percent",
-        "percent: 50|percent: 101|percent",
+        "percent: 25|percent: -1|percent",
+        "percent: 25|percent: 101|percent",
         "sneakPunch: true|sneakPunch: sometimes|sneakPunch",
       })
   void badValuesAreRejected(String from, String to, String mentioned) throws IOException {

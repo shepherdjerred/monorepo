@@ -18,7 +18,7 @@ export default [
   {
     schema: 1,
     name: "worlds-menu",
-    alt: "The Travel menu offers Frontier, Skylands, and Main Map 2.",
+    alt: "The Travel menu offers Frontier, Skylands, and Farreach.",
     caption:
       "Use /worlds to choose an available world, and /spawn to return to main spawn.",
     annotations: [],

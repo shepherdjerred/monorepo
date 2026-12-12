@@ -21,7 +21,7 @@ final class WorldConfigTest {
                 err -> {
                   throw new AssertionError(err.toString());
                 });
-    assertThat(config.sleepPercentage()).isEqualTo(50);
+    assertThat(config.sleepPercentage()).isEqualTo(25);
     assertThat(config.ambient())
         .isEqualTo(new AmbientConfig(false, "world", 68, 69, 66, 24, 8, "America/Los_Angeles"));
     assertThat(config.merchant())
@@ -68,7 +68,8 @@ final class WorldConfigTest {
           assertThat(border.centerZ()).isZero();
           assertThat(border.shape()).isEqualTo("circle");
         });
-    assertThat(SleepFraction.skips(1, 2, config.sleepPercentage())).isTrue();
+    assertThat(SleepFraction.skips(1, 4, config.sleepPercentage())).isTrue();
+    assertThat(SleepFraction.skips(1, 5, config.sleepPercentage())).isFalse();
   }
 
   @Test
