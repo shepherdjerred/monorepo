@@ -1,12 +1,12 @@
 /**
  * Regenerate committed spoken-feedback clips using the same OpenAI voice as the assistant.
- * Requires OPENAI_API_KEY. The WAVs are committed assets, not build outputs.
+ * Requires OpenAI credentials. The WAVs are committed assets, not build outputs.
  *
  *   bun run scripts/voice-feedback-generate.ts [--phrase hey-streambot|hey-scout]
  *
  */
 import path from "node:path";
-import { z } from "zod";
+import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
 import {
   synthesizeVoiceAnswer,
   VOICE_SPEECH_SAMPLE_RATE,
@@ -58,7 +58,8 @@ Usage:
 const phrase = resolveVoiceWakePhrase(values.phrase);
 const lines = FEEDBACK_LINES[phrase.slug];
 const assetsDir = DESTINATIONS[phrase.slug];
-const apiKey = z.string().min(1).parse(Bun.env["OPENAI_API_KEY"]);
+const apiKey = providerCredentialsFromEnv().openai?.apiKey;
+if (apiKey === undefined) throw new Error("OpenAI credentials are required");
 
 for (const line of lines) {
   const pcm = await synthesizeVoiceAnswer({
