@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./error-reporting": "./src/error-reporting.ts",
     "./testing": "./src/testing.tsx"
   },
   "scripts": {
@@ -16,6 +17,8 @@
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit"
   },
   "dependencies": {
+    "@sentry/browser": "^11.18.0",
+    "@shepherdjerred/bugsink-config": "workspace:*",
     "@tanstack/react-query": "^5.101.2",
     "@tanstack/react-router": "1.170.46",
     "@trpc/client": "^11.18.0",

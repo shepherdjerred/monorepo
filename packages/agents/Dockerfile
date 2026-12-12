@@ -27,11 +27,14 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/agents'
 
 FROM deps AS build
+ARG VERSION=dev
+ENV VITE_RELEASE=${VERSION}
 COPY --parents \
   tsconfig.base.json \
   packages/agents \
   packages/agent-identity \
   packages/console-client \
+  packages/bugsink-config \
   packages/console-ui \
   packages/oxlint-config \
   packages/loaded \
@@ -54,6 +57,7 @@ COPY --parents \
   tsconfig.base.json \
   packages/agent-identity \
   packages/console-server \
+  packages/bugsink-config \
   packages/llm-models \
   packages/toolkit \
   ./
