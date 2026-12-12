@@ -22,10 +22,12 @@ struct ClaudeCredentialFile: Decodable {
   var credentialCandidates: [TokenValue] {
     var candidates: [TokenValue] = []
     if let claudeAiOauth { candidates.append(claudeAiOauth.value) }
-    if let token = accessToken ?? accessTokenSnake {
+    for token in [accessToken, accessTokenSnake].compactMap({ $0 }) {
       candidates.append(TokenValue(accessToken: token, expiresAt: nil))
     }
-    return candidates
+    return candidates.filter {
+      !$0.accessToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
   }
 }
 

@@ -1,6 +1,7 @@
 import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { signingIdentity } from "./signing-identity.ts";
 
 const packageRoot = resolve(import.meta.dir, "..");
 const appPath = join(packageRoot, "dist", "QuotaBar.app");
@@ -116,38 +117,4 @@ function runCapture(command: string[]) {
   });
   if (result.exitCode !== 0) process.exit(result.exitCode);
   return result.stdout.toString().trim();
-}
-
-function signingIdentity(): string {
-  const configuredIdentity = Bun.env.QUOTABAR_CODESIGN_IDENTITY;
-  if (configuredIdentity !== undefined) {
-    if (configuredIdentity.trim().length === 0)
-      throw new Error("QUOTABAR_CODESIGN_IDENTITY cannot be empty.");
-    return configuredIdentity;
-  }
-
-  const identities = runCapture([
-    "security",
-    "find-identity",
-    "-v",
-    "-p",
-    "codesigning",
-  ])
-    .split("\n")
-    .flatMap((line) => {
-      const match =
-        /^\s*\d+\)\s+([0-9A-F]{40})\s+\"Developer ID Application:/.exec(line);
-      if (match === null) return [];
-      const identity = match[1];
-      return identity === undefined ? [] : [identity];
-    });
-
-  if (identities.length > 1) {
-    throw new Error(
-      "Multiple Developer ID Application identities are installed; set " +
-        "QUOTABAR_CODESIGN_IDENTITY to the intended identity hash.",
-    );
-  }
-
-  return identities[0] ?? "-";
 }

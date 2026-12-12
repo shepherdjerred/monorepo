@@ -487,6 +487,7 @@
         "@shepherdjerred/feeds#generate",
         "@shepherdjerred/golink#generate",
         "@shepherdjerred/incidents#generate",
+        "@shepherdjerred/oxlint-config#build",
         "@shepherdjerred/test-engine#generate",
         "@shepherdjerred/tracker#generate",
         "@shepherdjerred/media#generate",

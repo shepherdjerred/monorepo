@@ -134,8 +134,22 @@ public struct AntigravityProvider: UsageProvider {
       guard let bucket = buckets[specification.bucketKey] else {
         throw QuotaError.unsupportedResponse(.antigravity)
       }
-      guard bucket.remainingFraction.isFinite, 0...1 ~= bucket.remainingFraction,
-        let resetAt = ISO8601.parse(bucket.resetTime)
+      if bucket.disabled == true {
+        guard specification.window == "5h" else {
+          throw QuotaError.unsupportedResponse(.antigravity)
+        }
+        return try UsageWindow.validated(
+          id: "antigravity-\(specification.id)",
+          label: specification.label,
+          kind: .modelScoped(model: specification.model),
+          usedPercent: nil,
+          resetAt: nil,
+          sourceTimestamp: now
+        )
+      }
+      guard let remainingFraction = bucket.remainingFraction,
+        remainingFraction.isFinite, 0...1 ~= remainingFraction,
+        let resetTime = bucket.resetTime, let resetAt = ISO8601.parse(resetTime)
       else {
         throw QuotaError.unsupportedResponse(.antigravity)
       }
@@ -143,7 +157,7 @@ public struct AntigravityProvider: UsageProvider {
         id: "antigravity-\(specification.id)",
         label: specification.label,
         kind: .modelScoped(model: specification.model),
-        usedPercent: (1 - bucket.remainingFraction) * 100,
+        usedPercent: (1 - remainingFraction) * 100,
         resetAt: resetAt.timeIntervalSince1970 == 0 ? nil : resetAt,
         sourceTimestamp: now
       )
@@ -213,12 +227,14 @@ private struct AntigravityGroup: Decodable {
 private struct AntigravityBucket: Decodable {
   let name: String
   let window: String
-  let remainingFraction: Double
-  let resetTime: String
+  let remainingFraction: Double?
+  let resetTime: String?
+  let disabled: Bool?
 
   enum CodingKeys: String, CodingKey {
     case name
     case window
+    case disabled
     case remainingFraction = "remaining_fraction"
     case resetTime = "reset_time"
   }
