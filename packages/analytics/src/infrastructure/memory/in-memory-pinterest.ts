@@ -221,12 +221,41 @@ export function inMemoryPinterestAttribution(
   const hasCampaignMapping =
     input.campaignId === undefined ||
     campaigns.some((campaign) => campaign.utmCampaign != null);
+  let observedInstalls = 0;
+  for (const event of filterWindowEvents(store, {
+    start,
+    end: now,
+    stage: "prod",
+    siteKey: input.siteKey,
+  })) {
+    if (
+      event.siteKey !== "scout-prod" ||
+      event.source !== "scout-backend" ||
+      event.event !== "guild_install_attributed" ||
+      event.utmSource !== "pinterest" ||
+      event.properties["pinterest_attribution_version"] !== 1 ||
+      (input.campaignId !== undefined &&
+        !campaigns.some(
+          (campaign) =>
+            campaign.utmCampaign != null &&
+            campaign.utmCampaign === event.utmCampaign,
+        ))
+    )
+      continue;
+    observedInstalls += 1;
+  }
 
   return {
     windowDays: input.days,
     adMetricsScope: input.campaignId === undefined ? "account" : "campaign",
     trafficSiteKey: input.siteKey ?? null,
     installAttributionAvailable: false,
+    observedScoutPinterestInstalls:
+      input.campaignId === undefined
+        ? {
+            total: observedInstalls,
+          }
+        : null,
     summary: {
       impressions: campaignRows.reduce((s, r) => s + r.impressions, 0),
       clicks: totalClicks,

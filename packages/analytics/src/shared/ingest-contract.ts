@@ -265,6 +265,13 @@ export const PinterestAttributionOutputSchema = z.object({
   adMetricsScope: z.enum(["account", "campaign", "unknown"]).default("unknown"),
   trafficSiteKey: z.string().nullable().default(null),
   installAttributionAvailable: z.boolean().default(false),
+  // Public ingest does not authenticate event provenance; these are self-reported signals.
+  observedScoutPinterestInstalls: z
+    .object({
+      total: NonNegativeIntSchema,
+    })
+    .nullable()
+    .default(null),
   summary: PinterestAttributionMetricsSchema.extend({
     blendedCpcUsd: z.number().nullable(),
     blendedCpiUsd: z.number().nullable(),

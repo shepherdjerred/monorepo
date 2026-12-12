@@ -40,6 +40,11 @@ export const AttributionSurfaceSchema = z.enum([
 
 /** How long the Discord round trip itself may take. */
 export const INSTALL_ATTRIBUTION_TOKEN_TTL_MS = 15 * 60 * 1000;
+export const INSTALL_TOUCH_TTL_MS = 30 * 60 * 1000;
+export const InstallTouchSchema = z.object({
+  source: z.literal("pinterest"),
+  observedAt: z.number().int().nonnegative(),
+});
 /**
  * How long a consumed token waits for the gateway. Much longer than the TTL:
  * the TTL bounds the browser round trip, this bounds a delayed `guildCreate`
@@ -122,6 +127,7 @@ async function tryAttributeInstall(params: {
   tokenCreatedAt: Date;
   surface: AttributionSurface;
   timing: AttributionTiming;
+  utmSource: string | null;
   now: Date;
 }): Promise<AttributeResult> {
   const result = await params.db.$transaction(async (db) => {
@@ -185,6 +191,12 @@ async function tryAttributeInstall(params: {
     properties: {
       attribution_surface: params.surface,
       attribution_timing: params.timing,
+      ...(params.utmSource === "pinterest"
+        ? {
+            utm_source: "pinterest" as const,
+            pinterest_attribution_version: 1 as const,
+          }
+        : {}),
     },
   });
   return "attributed";
@@ -199,6 +211,19 @@ export type CompleteInstallAttributionResult =
       surface: AttributionSurface;
     };
 
+function freshTouch(
+  touch: z.infer<typeof InstallTouchSchema> | undefined,
+  now: Date,
+) {
+  if (
+    touch === undefined ||
+    touch.observedAt > now.getTime() ||
+    now.getTime() - touch.observedAt > INSTALL_TOUCH_TTL_MS
+  )
+    return;
+  return touch;
+}
+
 /**
  * Consume the token the browser brought back from Discord and, when the
  * gateway has already created the `GuildInstall` row, complete the join.
@@ -210,12 +235,14 @@ export async function completeInstallAttribution(
     state: string;
     guildId: DiscordGuildId | undefined;
     discordId: DiscordAccountId;
+    touch?: z.infer<typeof InstallTouchSchema> | undefined;
   },
   options?: AttributionOptions,
 ): Promise<CompleteInstallAttributionResult> {
   const db = options?.db ?? prisma;
   const analytics = options?.analytics ?? getProductAnalytics();
   const now = options?.now ?? new Date();
+  const validTouch = freshTouch(input.touch, now);
 
   // Single-use claim: expired, replayed, forged, and wrong-user tokens all
   // fail this WHERE clause and are indistinguishable to the caller.
@@ -252,6 +279,7 @@ export async function completeInstallAttribution(
     tokenCreatedAt: token.createdAt,
     surface: surface.data,
     timing: "after_gateway",
+    utmSource: validTouch?.source ?? null,
     now,
   });
   return {
@@ -300,6 +328,8 @@ export async function reconcilePendingInstallAttribution(
       tokenCreatedAt: token.createdAt,
       surface: surface.data,
       timing: "before_gateway",
+      // The browser is gone, so current privacy preferences cannot be checked.
+      utmSource: null,
       now,
     });
   } catch (error) {

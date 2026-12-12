@@ -476,6 +476,7 @@ describe("toolkit analytics Pinterest and validation", () => {
     Reflect.deleteProperty(oldServerResponse, "installAttributionAvailable");
     Reflect.deleteProperty(oldServerResponse, "adMetricsScope");
     Reflect.deleteProperty(oldServerResponse, "trafficSiteKey");
+    Reflect.deleteProperty(oldServerResponse, "observedScoutPinterestInstalls");
     Reflect.deleteProperty(oldServerResponse.summary, "trafficAvailable");
     for (const row of oldServerResponse.campaigns) {
       Reflect.deleteProperty(row, "trafficAvailable");
@@ -485,6 +486,9 @@ describe("toolkit analytics Pinterest and validation", () => {
     );
     expect(formatPinterestMarkdown(oldServerResponse)).toContain(
       "**Ad metrics scope:** unknown",
+    );
+    expect(formatPinterestMarkdown(oldServerResponse)).not.toContain(
+      "Self-reported Scout Pinterest install events",
     );
     const siteMarkdown = formatPinterestMarkdown({
       ...pinJson,

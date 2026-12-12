@@ -226,6 +226,11 @@ export function formatPinterestMarkdown(
     ...(data.installAttributionAvailable
       ? []
       : ["- Install attribution is unavailable."]),
+    ...(data.observedScoutPinterestInstalls == null
+      ? []
+      : [
+          `- **Self-reported Scout Pinterest install events:** ${formatCount(data.observedScoutPinterestInstalls.total)} (unverified public-ingest events; incomplete coverage, not a historical install total).`,
+        ]),
     "- Ad metrics reflect the last imported data and may be stale.",
   ];
 

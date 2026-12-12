@@ -13,6 +13,7 @@ import {
   type FetchLike,
 } from "#infrastructure/import-posthog.ts";
 import { createInMemoryAnalyticsRepository } from "./in-memory-repository.ts";
+import { buildPaidAcquisitionTiles } from "#infrastructure/dashboard-web-scout.ts";
 
 const HogqlBodySchema = z.object({
   query: z.object({ query: z.string() }),
@@ -64,6 +65,121 @@ const mockPostHogFetch: FetchLike = (_input, init) => {
   }
   return Promise.resolve(Response.json({ columns: [], results: [] }));
 };
+
+describe("Pinterest install event reporting", () => {
+  it("reports self-reported versioned install events separately from unavailable historical attribution", async () => {
+    const now = new Date("2026-12-05T18:00:00Z");
+    const repo = createInMemoryAnalyticsRepository();
+    const normalized = normalizeNativeEvent({
+      event: "guild_install_attributed",
+      distinctId: "normalized",
+      properties: {
+        site_key: "scout-prod",
+        stage: "prod",
+        source: "scout-backend",
+        utm_source: "pinterest",
+        utm_campaign: "winter",
+        pinterest_attribution_version: 1,
+      },
+    });
+    expect(normalized.status).toBe("accepted");
+    if (normalized.status !== "accepted") throw new Error("event was dropped");
+    expect(normalized.event.utmSource).toBe("pinterest");
+    expect(normalized.event.source).toBe("scout-backend");
+    expect(normalized.event.properties["pinterest_attribution_version"]).toBe(
+      1,
+    );
+    const base = {
+      occurredAt: now,
+      siteKey: "scout-prod",
+      event: "guild_install_attributed",
+      source: "scout-backend",
+      utmSource: "pinterest",
+      utmCampaign: "winter",
+      properties: { pinterest_attribution_version: 1 },
+    };
+    await repo.ingestEvents(
+      [
+        makeFixtureEvent({ ...base, distinctId: "versioned" }),
+        makeFixtureEvent({
+          ...base,
+          distinctId: "unlabeled",
+          utmCampaign: null,
+        }),
+        makeFixtureEvent({ ...base, distinctId: "old", properties: {} }),
+        makeFixtureEvent({
+          ...base,
+          distinctId: "wrong-source",
+          source: "web",
+        }),
+        makeFixtureEvent({
+          ...base,
+          distinctId: "wrong-site",
+          siteKey: "ts-mc",
+        }),
+        makeFixtureEvent({
+          ...base,
+          distinctId: "wrong-event",
+          event: "guild_installed",
+        }),
+        makeFixtureEvent({
+          ...base,
+          distinctId: "wrong-utm",
+          utmSource: "google",
+        }),
+        makeFixtureEvent({
+          ...base,
+          distinctId: "old-version",
+          properties: { pinterest_attribution_version: "1" },
+        }),
+      ],
+      [],
+    );
+    const result = await repo.getPinterestAttribution({ days: 1 }, now);
+    expect(result.installAttributionAvailable).toBe(false);
+    expect(result.summary.guildInstalls).toBe(0);
+    expect(result.observedScoutPinterestInstalls).toEqual({
+      total: 2,
+    });
+    const tiles = await buildPaidAcquisitionTiles(repo, 1, "prod", now);
+    const installTile = tiles.find(
+      (tile) => tile.id === "scout_pinterest_install_events",
+    );
+    expect(installTile?.description).toContain("Unverified public-ingest");
+    expect(installTile?.description).toContain("coverage is incomplete");
+    expect(installTile?.kind === "table" && installTile.rows).toEqual([
+      { events: 2 },
+    ]);
+    const unavailableTiles = await buildPaidAcquisitionTiles(
+      {
+        ...repo,
+        getPinterestAttribution: async () => ({
+          ...result,
+          observedScoutPinterestInstalls: null,
+        }),
+      },
+      1,
+      "prod",
+      now,
+    );
+    const unavailableTile = unavailableTiles.find(
+      (tile) => tile.id === "scout_pinterest_install_events",
+    );
+    expect(unavailableTile?.kind === "table" && unavailableTile.rows).toEqual([
+      { events: null },
+    ]);
+    const otherSite = await repo.getPinterestAttribution(
+      { days: 1, siteKey: "ts-mc" },
+      now,
+    );
+    expect(otherSite.observedScoutPinterestInstalls?.total).toBe(0);
+    const campaign = await repo.getPinterestAttribution(
+      { days: 1, campaignId: "missing" },
+      now,
+    );
+    expect(campaign.observedScoutPinterestInstalls).toBeNull();
+  });
+});
 
 describe("Pinterest attribution", () => {
   it("counts only Pinterest-tagged traffic across sites even without campaign mappings", async () => {

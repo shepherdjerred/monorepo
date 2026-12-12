@@ -79,6 +79,63 @@ describe("mintInstallAttributionToken", () => {
 });
 
 describe("completeInstallAttribution", () => {
+  test("emits a fresh Pinterest source only after a verified completion and gateway install", async () => {
+    await seedInstall();
+    const token = await mint();
+    const { analytics, capture } = createAnalyticsFixture();
+    await completeInstallAttribution(
+      {
+        state: token,
+        guildId: SERVER_ID,
+        discordId: INSTALLER,
+        touch: {
+          source: "pinterest",
+          observedAt: T0.getTime(),
+        },
+      },
+      { db: prisma, analytics, now: T_PLUS_5M },
+    );
+    expect(capture).toHaveBeenCalledWith(expect.anything(), {
+      event: "guild_install_attributed",
+      properties: {
+        attribution_surface: "guild_picker",
+        attribution_timing: "after_gateway",
+        utm_source: "pinterest",
+        pinterest_attribution_version: 1,
+      },
+    });
+  });
+
+  test("does not retain the source for delayed gateway reconciliation", async () => {
+    const token = await mint();
+    const { analytics, capture } = createAnalyticsFixture();
+    await completeInstallAttribution(
+      {
+        state: token,
+        guildId: SERVER_ID,
+        discordId: INSTALLER,
+        touch: {
+          source: "pinterest",
+          observedAt: T0.getTime(),
+        },
+      },
+      { db: prisma, analytics, now: T_PLUS_5M },
+    );
+    await seedInstall();
+    await reconcilePendingInstallAttribution(SERVER_ID, {
+      db: prisma,
+      analytics,
+      now: T_PLUS_6M,
+    });
+    expect(capture).toHaveBeenCalledWith(expect.anything(), {
+      event: "guild_install_attributed",
+      properties: {
+        attribution_surface: "guild_picker",
+        attribution_timing: "before_gateway",
+      },
+    });
+  });
+
   test("attributes when the gateway already created the install", async () => {
     const install = await seedInstall();
     const token = await mint();
