@@ -10,16 +10,21 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 
-/** Only the dedicated launcher supplies the session bootstrap; ordinary clients remain inert. */
+/** Recording is available in ordinary clients; the dedicated launcher enables preview tools. */
 public final class PreviewClient implements ClientModInitializer {
   public PreviewClient() {}
 
   @Override
   public void onInitializeClient() {
+    var recording = new RecordedControls();
+    recording.register();
     var file = System.getProperty("storm.client.session");
-    if (file == null) return;
+    if (file == null) {
+      ClientTickEvents.END_CLIENT_TICK.register(client -> recording.tick(client, false));
+      return;
+    }
     var session = readSession(file);
-    var actions = new ClientActions(session);
+    var actions = new ClientActions(session, recording);
     actions.startCaptures();
     var bridge = new LocalBridge(session, actions);
     ClientTickEvents.END_CLIENT_TICK.register(actions::tick);

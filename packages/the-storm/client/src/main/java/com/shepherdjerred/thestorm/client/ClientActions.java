@@ -26,11 +26,12 @@ final class ClientActions {
   private final FramePacing pacing;
   private final DocsCapture docs;
   private final ClientObservations observations = new ClientObservations();
-  private final RecordedControls recording = new RecordedControls();
+  private final RecordedControls recording;
   private int automationTicks;
 
-  ClientActions(Session session) {
+  ClientActions(Session session, RecordedControls recording) {
     this.session = session;
+    this.recording = recording;
     captures = new Captures(session.artifacts());
     videos = new VideoCapture(session.artifacts());
     duels = new DuelCapture(session.artifacts(), videos::marker);
