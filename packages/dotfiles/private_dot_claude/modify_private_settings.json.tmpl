@@ -1,2 +1,4 @@
 {{- $prefs := include "agent-policy/agent-preferences.json" | fromJson -}}
+{{- $script := joinPath .chezmoi.homeDir ".local/share/agent-statusline.mjs" -}}
+{{- $_ := set $prefs.claude.json.set.statusLine "command" (printf "bun %s claude" (quote $script)) -}}
 {{- template "modify-json.py.tmpl" $prefs.claude.json -}}

@@ -106,6 +106,17 @@ def split_lines(text):
     return lines, newline
 
 
+def section_pattern(section):
+    components = [re.escape(name) for name in section.split(".")]
+    return r"\s*\.\s*".join(rf"""(?:{name}|"{name}"|'{name}')""" for name in components)
+
+
+def section_node(root, section, create=False):
+    for name in section.split(".") if section else ():
+        root = root.setdefault(name, {}) if create else root.get(name, {})
+    return root
+
+
 def find_section_bounds(lines, section):
     active = active_lines(lines)
     if section == "":
@@ -116,9 +127,7 @@ def find_section_bounds(lines, section):
                 break
         return 0, end, True
 
-    header_re = re.compile(
-        r"^\s*\[\s*(?:" + re.escape(section) + r'|"' + re.escape(section) + r'"|\x27' + re.escape(section) + r"\x27)\s*\]\s*(#.*)?$"
-    )
+    header_re = re.compile(r"^\s*\[\s*" + section_pattern(section) + r"\s*\]\s*(#.*)?$")
     start = -1
     end = len(lines)
     for idx, line in enumerate(lines):
@@ -137,8 +146,7 @@ def edit_inline_table(lines, section, key, value):
     """Edit an existing single-line inline table while retaining sibling text."""
     if not section:
         return None
-    section_name = re.escape(section)
-    section_re = re.compile(r'^(\s*(?:' + section_name + r'|"' + section_name + r'"|\x27' + section_name + r'\x27)\s*=\s*)\{(.*)\}(\s*(?:#.*)?)$')
+    section_re = re.compile(r'^(\s*' + section_pattern(section) + r'\s*=\s*)\{(.*)\}(\s*(?:#.*)?)$')
     key_name = re.escape(key)
     key_re = re.compile(r'^\s*(?:' + key_name + r'|"' + key_name + r'"|\x27' + key_name + r'\x27)\s*=')
     active = active_lines(lines)
@@ -294,12 +302,11 @@ output = "" if not lines else newline.join(lines) + newline
 try:
     after = parse_toml(output)
     for entry in REMOVE:
-        node = before if entry["section"] == "" else before.get(entry["section"], {})
-        node.pop(entry["key"], None)
+        section_node(before, entry["section"]).pop(entry["key"], None)
     for key, value in TOP_LEVEL.items():
         before[key] = parse_toml(f"value = {value}")["value"]
     for section, entries in SECTIONS.items():
-        node = before.setdefault(section, {})
+        node = section_node(before, section, create=True)
         for key, value in entries.items():
             node[key] = parse_toml(f"value = {value}")["value"]
     if before != after:

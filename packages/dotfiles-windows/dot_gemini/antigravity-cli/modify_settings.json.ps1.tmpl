@@ -1,2 +1,4 @@
 {{- $prefs := include (joinPath (dir .chezmoi.sourceDir) "dotfiles" "agent-policy" "agent-preferences.json") | fromJson -}}
+{{- /* Antigravity's cmd.exe launcher passes quotes in the configured command literally. */ -}}
+{{- $_ := set $prefs.agy.json.set.statusLine "command" "agent-statusline.cmd agy" -}}
 {{- template "modify-json.ps1.tmpl" $prefs.agy.json -}}

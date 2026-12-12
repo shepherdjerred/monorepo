@@ -1,2 +1,4 @@
 {{- $prefs := include "agent-policy/agent-preferences.json" | fromJson -}}
+{{- $script := joinPath .chezmoi.homeDir ".local/share/agent-statusline.mjs" -}}
+{{- $_ := set (index $prefs.grok.toml.sections "ui.status_line") "command" (printf "bun %s grok" (quote $script) | toJson) -}}
 {{- template "modify-toml.py.tmpl" $prefs.grok.toml -}}

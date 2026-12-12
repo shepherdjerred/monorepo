@@ -88,6 +88,31 @@ function Strip-TomlInlineComment {
     return $ValueStr.Trim()
 }
 
+function Get-TomlSectionPattern {
+    param([string]$Section)
+    $parts = foreach ($component in $Section.Split('.')) {
+        $name = [regex]::Escape($component)
+        '(?:' + $name + '|"' + $name + '"|''' + $name + ''')'
+    }
+    return ($parts -join '\s*\.\s*')
+}
+
+function Get-TomlSectionNode {
+    param([System.Text.Json.Nodes.JsonNode]$Root, [AllowEmptyString()][string]$Section, [switch]$Create)
+    if ($Section -ne '') {
+        foreach ($name in $Section.Split('.')) {
+            $child = $Root.get_Item($name)
+            if ($null -eq $child) {
+                if (-not $Create) { return $null }
+                $child = [System.Text.Json.Nodes.JsonObject]::new()
+                $Root.set_Item($name, $child)
+            }
+            $Root = $child
+        }
+    }
+    return ,$Root
+}
+
 function Find-TomlSectionBounds {
     param(
         [Parameter(Mandatory)][AllowEmptyCollection()][AllowEmptyString()][System.Collections.Generic.List[string]]$Lines,
@@ -105,8 +130,7 @@ function Find-TomlSectionBounds {
         return @{ Start = 0; End = $end; Exists = $true }
     }
 
-    $name = [regex]::Escape($Section)
-    $headerPattern = '^\s*\[\s*(?:' + $name + '|"' + $name + '"|''' + $name + ''')\s*\]\s*(#.*)?$'
+    $headerPattern = '^\s*\[\s*' + (Get-TomlSectionPattern -Section $Section) + '\s*\]\s*(#.*)?$'
     $start = -1
     $end = $Lines.Count
     for ($i = 0; $i -lt $Lines.Count; $i++) {
@@ -135,8 +159,7 @@ function Edit-TomlInlineTable {
         [switch]$Remove
     )
     if ($Section -eq '') { return $null }
-    $name = [regex]::Escape($Section)
-    $sectionPattern = '^(\s*(?:' + $name + '|"' + $name + '"|''' + $name + ''')\s*=\s*)\{(.*)\}(\s*(?:#.*)?)$'
+    $sectionPattern = '^(\s*' + (Get-TomlSectionPattern -Section $Section) + '\s*=\s*)\{(.*)\}(\s*(?:#.*)?)$'
     $name = [regex]::Escape($Key)
     $keyPattern = '^\s*(?:' + $name + '|"' + $name + '"|''' + $name + ''')\s*='
     $active = Get-ActiveLines -Lines $Lines
@@ -313,8 +336,7 @@ if ($lines.Count -eq 0) {
     foreach ($entry in $removeList) {
         $item = $entry.AsObject()
         $section = $item['section'].GetValue[string]()
-        $node = $before
-        if ($section -ne '') { $node = $before.get_Item($section) }
+        $node = Get-TomlSectionNode -Root $before -Section $section
         if ($null -ne $node) { [void]$node.Remove($item['key'].GetValue[string]()) }
     }
     foreach ($prop in $topLevel.GetEnumerator()) {
@@ -322,11 +344,7 @@ if ($lines.Count -eq 0) {
         $before.set_Item($prop.Key, $parsed['value'].DeepClone())
     }
     foreach ($secProp in $sections.GetEnumerator()) {
-        $node = $before.get_Item($secProp.Key)
-        if ($null -eq $node) {
-            $before.set_Item($secProp.Key, [System.Text.Json.Nodes.JsonObject]::new())
-            $node = $before.get_Item($secProp.Key)
-        }
+        $node = Get-TomlSectionNode -Root $before -Section $secProp.Key -Create
         foreach ($kv in $secProp.Value.AsObject().GetEnumerator()) {
             $parsed = Read-Toml -Text ("value = " + $kv.Value.GetValue[string]())
             $node.set_Item($kv.Key, $parsed['value'].DeepClone())

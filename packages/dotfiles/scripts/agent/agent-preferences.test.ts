@@ -248,6 +248,44 @@ describe("agent preference modify scripts", () => {
   });
 });
 
+test("TOML manages nested sections and preserves their parent and siblings", async () => {
+  const policy = {
+    topLevel: {},
+    sections: { "ui.status_line": { enabled: "true" } },
+    remove: [{ section: "ui.status_line", key: "legacy" }],
+  };
+  const input =
+    '[ui]\ntheme = "keep"\n[ "ui" . \'status_line\' ] # keep header\nenabled = false\nlegacy = true\nextra = "keep"\n[ui.prompt]\nstyle = "keep"\n';
+  const result = await runModify("toml", policy, input);
+  expect(result.status, result.error).toBe(0);
+  expect(result.output).toContain("[ \"ui\" . 'status_line' ] # keep header");
+  expect(Bun.TOML.parse(result.output)).toEqual({
+    ui: {
+      theme: "keep",
+      status_line: { enabled: true, extra: "keep" },
+      prompt: { style: "keep" },
+    },
+  });
+  const again = await runModify("toml", policy, result.output);
+  expect(again.status, again.error).toBe(0);
+  expect(again.output).toBe(result.output);
+
+  const fresh = await runModify("toml", policy, "");
+  expect(fresh.status, fresh.error).toBe(0);
+  expect(Bun.TOML.parse(fresh.output)).toEqual({
+    ui: { status_line: { enabled: true } },
+  });
+  const inline = await runModify(
+    "toml",
+    policy,
+    'ui . "status_line" = { enabled = false, extra = "keep" }\n',
+  );
+  expect(inline.status, inline.error).toBe(0);
+  expect(Bun.TOML.parse(inline.output)).toEqual({
+    ui: { status_line: { enabled: true, extra: "keep" } },
+  });
+});
+
 test("static Codex settings match the shared preference policy", async () => {
   const policy = z
     .object({

@@ -1,2 +1,5 @@
 {{- $prefs := include (joinPath (dir .chezmoi.sourceDir) "dotfiles" "agent-policy" "agent-preferences.json") | fromJson -}}
+{{- /* Grok Build 1.x launches the configured command as a single executable path. */ -}}
+{{- $script := printf "%s/.local/bin/grok-statusline.cmd" (replace "\\" "/" .chezmoi.homeDir) -}}
+{{- $_ := set (index $prefs.grok.toml.sections "ui.status_line") "command" ($script | toJson) -}}
 {{- template "modify-toml.ps1.tmpl" $prefs.grok.toml -}}

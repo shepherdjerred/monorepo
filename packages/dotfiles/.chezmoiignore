@@ -118,6 +118,7 @@ AGENTS.md
 .config/muse
 .config/opencode
 .local/share/agent-bin
+.local/share/agent-statusline.mjs
 .local/share/toolkit
 .local/bin/hc-agent-status
 install-claude-managed-settings.sh
