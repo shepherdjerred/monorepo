@@ -280,7 +280,9 @@ async function main(args: readonly string[]): Promise<number> {
     "test:e2e",
     "test:browser",
     ...selectedPackages.map((name) => `--filter=${name}`),
-    "--concurrency=2",
+    // Browser suites can each start Chromium workers; avoid cross-package
+    // startup contention while preserving each suite's own worker settings.
+    "--concurrency=1",
     "--summarize",
   ]);
   if (e2eStatus !== 0) return e2eStatus;
