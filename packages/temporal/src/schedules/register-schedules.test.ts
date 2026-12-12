@@ -87,6 +87,23 @@ function findScheduleById(id: string) {
   return schedule;
 }
 
+test("weekly Storm drafting retires its bootstrap pause and preserves operator holds", () => {
+  const schedule = findScheduleById("the-storm-weekly-news");
+  expect(buildScheduleState(schedule, {})).toEqual({ paused: false });
+  expect(
+    buildScheduleState(
+      schedule,
+      {},
+      {
+        paused: true,
+        note: "Awaiting production Storm news scan and approval acceptance",
+      },
+    ),
+  ).toEqual({ paused: false });
+  const operatorHold = { paused: true, note: "Paused by operator" };
+  expect(buildScheduleState(schedule, {}, operatorHold)).toEqual(operatorHold);
+});
+
 test("Reddit outreach is registered on a five-minute interval and starts paused", () => {
   const schedule = findScheduleById("the-storm-reddit-outreach");
   expect(schedule).toMatchObject({

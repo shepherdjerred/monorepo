@@ -1,10 +1,35 @@
 import { expect, it } from "vitest";
 import {
+  initialPromotionExecutionHealth,
   PromotionExecutionHealthSchema,
   promotionExecutionStopped,
   promotionRetryAt,
   recordPromotionExecutionOutcome,
 } from "./execution-health.ts";
+
+it("stops only after failures on three consecutive Pacific days", () => {
+  let state = initialPromotionExecutionHealth;
+  for (const [index, at] of [
+    "2026-12-01T19:00:00Z",
+    "2026-12-02T01:00:00Z",
+    "2026-12-02T04:00:00Z",
+    "2026-12-02T19:00:00Z",
+  ].entries()) {
+    state = recordPromotionExecutionOutcome(state, {
+      occurrenceId: String(index),
+      outcome: "failure",
+      at,
+    });
+    expect(promotionExecutionStopped(state)).toBe(false);
+  }
+  state = recordPromotionExecutionOutcome(state, {
+    occurrenceId: "next-day",
+    outcome: "failure",
+    at: "2026-12-03T19:00:00Z",
+  });
+  expect(state.failedDays).toEqual(["2026-12-01", "2026-12-02", "2026-12-03"]);
+  expect(promotionExecutionStopped(state)).toBe(true);
+});
 
 it("keeps legacy counts without inferring failure days and resets calendar gaps", () => {
   let state = PromotionExecutionHealthSchema.parse({
