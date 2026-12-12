@@ -1,5 +1,13 @@
 # Command catalog for the messages module: MOTD, server links, the online list and announcement toggles.
 commands:
+  - name: games
+    category: games
+    page: games
+    audience: player
+    summary: "Discover and join minigames."
+    usage:
+      - syntax: "/games"
+        does: "Open the minigame menu."
   - name: motd
     category: start
     page: help-and-tickets

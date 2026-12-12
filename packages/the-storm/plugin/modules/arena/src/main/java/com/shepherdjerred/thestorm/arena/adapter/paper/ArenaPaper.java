@@ -45,6 +45,8 @@ public final class ArenaPaper {
   private final List<SettlementProvisioner> provisioners;
   private final ArenaEventHub events;
   private boolean stopped;
+  private java.util.Optional<com.shepherdjerred.thestorm.core.status.GameDiscovery> discovery =
+      java.util.Optional.empty();
 
   private ArenaPaper(
       Arenas arenas,
@@ -265,6 +267,33 @@ public final class ArenaPaper {
     snapshots.load(player -> arenas.arenaOf(player).isPresent());
     var started =
         new ArenaPaper(arenas, runners, listeners, clock, permissions, provisioners, events);
+    started.discovery =
+        module.services().find(com.shepherdjerred.thestorm.core.status.GameDiscovery.class);
+    started.discovery.ifPresent(directory ->
+        directory.register(
+            "arena",
+            () -> {
+              if (!arenas.isReady()) return List.of();
+              return arenas.all().stream()
+                  .map(runner -> {
+                    var status =
+                        runner
+                            .publicGame()
+                            .map(game ->
+                                game.phase().name().toLowerCase(java.util.Locale.ROOT)
+                                    + " · "
+                                    + game.players().size()
+                                    + " players"
+                                    + (game.progress().isEmpty() ? "" : " · " + game.progress()))
+                            .orElse("Waiting for players");
+                    return new com.shepherdjerred.thestorm.core.status.GameDiscovery.Game(
+                        "arena:" + runner.id(),
+                        runner.world().definition().name(),
+                        "arena join " + runner.id(),
+                        status);
+                  })
+                  .toList();
+            }));
     started.prepare(context);
     return started;
   }
@@ -364,6 +393,7 @@ public final class ArenaPaper {
   /** Stops every game (restoring everyone inside), the clock, listeners and permissions. */
   public void stop() {
     stopped = true;
+    discovery.ifPresent(directory -> directory.unregister("arena"));
     provisioners.forEach(SettlementProvisioner::stop);
     runners.forEach(runner -> runner.world().cancelPreload());
     arenas.stopAll();
