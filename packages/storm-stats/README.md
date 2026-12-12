@@ -50,6 +50,44 @@ Operational behavior is resolved via `@shepherdjerred/config` and `@shepherdjerr
 
 ### Staff-Only Diagnostics (`/api/staff/*`, `:7421` only)
 
+The public site's Moderation page uses the XenForo session and the forum's
+dedicated permission-checked proxy for every evidence request. Its backend
+reads these endpoints from the private staff listener. Requests and responses
+are not cached; the public listener does not expose the data. The page is
+read-only and moderation actions remain in the game.
+
+- `GET /api/staff/moderation` — recent Safety and moderation records
+- `GET /api/staff/players/:id/moderation` — a player's records, client brands,
+  inferred standing, lifetime mining and recent diamond mining samples
+- `GET /api/staff/evidence/:event/chunks/:chunk` — bounded part of an archived
+  large Safety record; unavailable until every source chunk has arrived
+
+Client brands are self-reported, not a complete mod list. Mining time is
+estimated from intervals between eligible block breaks, capped at 30 seconds
+per interval; the 7-day rate divides diamond ore blocks by that estimate.
+Creative, minigame and non-survival-world activity is excluded. Recently
+observed player-placed ore is excluded; placements from before a server restart
+may be unknown. Small samples, abilities and mining styles can make rates
+misleading; they do not prove cheating. Lifetime mining totals are separate
+vanilla snapshots and include all recorded modes.
+
+The game-side exporter backfills retained Safety and moderation journals, then
+continues sending new records through its durable Stats outbox. Data that the
+source did not retain cannot be reconstructed. Stats retains replicated
+records until a source-specific account reset; reset markers remove the
+corresponding data, including affected actor records, and suppress late events
+using each source's transaction-ordered sequence watermark rather than event
+timestamps. Mutes known only from current state are recorded as observations, not
+as historical start times. Standing is inferred from retained actions and may
+differ from current server state, including external bans.
+
+The moderation list uses bounded summaries; the full original JSON for each
+record is available a part at a time. Large Safety records are transmitted
+and stored in bounded chunks. No chunks are exposed
+until all source chunks have arrived, and resets remove pending chunks as well
+as completed records. The evidence endpoints remain behind XenForo permission
+checks rather than a presentation-only flag.
+
 - `GET /api/staff/network` — `StaffNetworkResponse`
 - `GET /api/staff/bounces` — `StaffBouncesResponse`
 - `GET /api/staff/query` — `StaffQueryResponse` (`search`, `activityGroup`, `platform`, `primaryGroup`, `countryCode`, `joinAddress`, `town`, `minActiveHours`, `maxActiveHours`, `minSessions`, `minActivityIndex`, `seenWithinDays`, `registeredWithinDays`, `hasBounces`, `online`, `sort`, `order`, `limit`)

@@ -100,5 +100,5 @@ public interface StatsStore {
   CompletableFuture<Void> recordSkinLookup(
       UUID player, @Nullable String textureHash, Instant attemptedAt);
 
-  CompletableFuture<Void> resetPlayer(UUID playerUuid);
+  CompletableFuture<Void> resetPlayer(UUID playerUuid, Instant at);
 }

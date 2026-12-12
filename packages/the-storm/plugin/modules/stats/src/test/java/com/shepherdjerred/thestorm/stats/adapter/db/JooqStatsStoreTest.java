@@ -78,8 +78,38 @@ final class JooqStatsStoreTest {
     assertThat(store.hiddenOnLiveMap().join()).containsExactlyInAnyOrder(ALICE, BOB);
     assertThat(store.hideOnLiveMap(ALICE, false).join()).isFalse();
     assertThat(store.hiddenOnLiveMap().join()).containsExactly(BOB);
-    store.resetPlayer(BOB).join();
+    store.resetPlayer(BOB, Instant.parse("2026-01-01T00:00:00Z")).join();
     assertThat(store.hiddenOnLiveMap().join()).isEmpty();
+  }
+
+  @Test
+  void resetRecordsSourceHighWaterInsteadOfEventTimestamp() {
+    var store = new JooqStatsStore(database);
+    database
+        .write(dsl -> {
+          dsl.execute(
+              """
+              INSERT INTO stats_mining_sample
+              (event_id, player_uuid, player_name, world, started_at, ended_at,
+               diamond_ore, other_blocks, active_ms, placed_ore_excluded)
+              VALUES (?, ?, 'Alice', 'world', '2026-01-02T00:00:00Z',
+                      '2026-01-02T00:00:00Z', 1, 0, 0, 0)
+              """,
+              UUID.randomUUID().toString(),
+              ALICE.toString());
+          return true;
+        })
+        .join();
+    store.resetPlayer(ALICE, Instant.parse("2026-01-01T00:00:00Z")).join();
+    var reset =
+        database
+            .read(dsl ->
+                dsl.fetch(
+                        "SELECT source_sequence FROM stats_mining_reset WHERE player = ?",
+                        ALICE.toString())
+                    .getFirst())
+            .join();
+    assertThat(reset.get("source_sequence", Long.class)).isEqualTo(1L);
   }
 
   @Test
@@ -232,7 +262,7 @@ final class JooqStatsStoreTest {
     var names = store.knownPlayerNames().get();
     assertThat(names).containsEntry(ALICE, "Alice").containsEntry(BOB, "Bob");
 
-    store.resetPlayer(ALICE).get();
+    store.resetPlayer(ALICE, Instant.parse("2026-11-22T12:00:00Z")).get();
     assertThat(store.readPlayerCounters(ALICE).get())
         .isEqualTo(com.shepherdjerred.thestorm.stats.app.StatsStore.PlayerCounters.EMPTY);
     assertThat(store.knownPlayerNames().get()).doesNotContainKey(ALICE).containsEntry(BOB, "Bob");
@@ -275,7 +305,7 @@ final class JooqStatsStoreTest {
     assertThat(untracked.journey()).isNull();
     assertThat(untracked.firstPlayedAt()).isNull();
 
-    store.resetPlayer(ALICE).get();
+    store.resetPlayer(ALICE, Instant.parse("2026-11-22T12:00:00Z")).get();
     assertThat(store.readJourney(ALICE).get()).isEmpty();
   }
 
@@ -324,7 +354,7 @@ final class JooqStatsStoreTest {
         .containsEntry(ALICE, new StatsStore.Skin(SKIN_A, attempted.plusSeconds(1)))
         .containsEntry(BOB, new StatsStore.Skin(null, attempted));
 
-    store.resetPlayer(ALICE).get();
+    store.resetPlayer(ALICE, Instant.parse("2026-11-22T12:00:00Z")).get();
     assertThat(store.readSkin(ALICE).get()).isEqualTo(StatsStore.Skin.UNKNOWN);
     assertThat(store.readSkins().get()).containsOnlyKeys(BOB);
   }

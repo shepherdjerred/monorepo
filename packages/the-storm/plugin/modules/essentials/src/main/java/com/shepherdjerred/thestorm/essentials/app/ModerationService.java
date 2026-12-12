@@ -12,7 +12,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 /**
  * Kicks and bans. Every action is appended to the audit log first; only once the append succeeds
@@ -25,6 +27,7 @@ public final class ModerationService {
   private final InstantSource time;
   private final Map<UUID, Standing> standings = new ConcurrentHashMap<>();
   private final CompletableFuture<Void> loaded;
+  private CompletableFuture<Void> tail;
   private volatile boolean ready;
 
   private ModerationService(ModerationLogStore log, InstantSource time) {
@@ -36,6 +39,7 @@ public final class ModerationService {
               entries.forEach(this::apply);
               ready = true;
             });
+    this.tail = loaded;
   }
 
   /**
@@ -73,8 +77,34 @@ public final class ModerationService {
    * Appends {@code entry} to the log once it has loaded, then applies it in memory. Fails if the
    * append fails, and then nothing changes.
    */
-  public CompletableFuture<Void> record(AuditEntry entry) {
-    return loaded.thenCompose(ready -> log.append(entry)).thenRun(() -> apply(entry));
+  public synchronized CompletableFuture<Void> record(AuditEntry entry) {
+    tail = continueIfReady().thenCompose(ignored -> log.append(entry)).thenRun(() -> apply(entry));
+    return tail;
+  }
+
+  /** Runs an account reset and rebuilds all affected standings from the retained journal. */
+  public synchronized CompletableFuture<Void> reset(Supplier<CompletableFuture<Void>> reset) {
+    tail =
+        continueIfReady()
+            .thenCompose(ignored -> {
+              ready = false;
+              return reset
+                  .get()
+                  .thenCompose(done -> log.all())
+                  .thenAccept(entries -> {
+                    standings.clear();
+                    entries.forEach(this::apply);
+                    ready = true;
+                  });
+            });
+    return tail;
+  }
+
+  private CompletableFuture<Void> continueIfReady() {
+    return tail.handle((done, failure) -> {
+      if (failure != null && !ready) throw new CompletionException(failure);
+      return (Void) null;
+    });
   }
 
   /** The ban in force on {@code player} once the log has loaded. For the login check. */

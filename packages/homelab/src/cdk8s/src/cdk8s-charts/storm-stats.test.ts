@@ -165,6 +165,19 @@ test("an activated service renders its multi-port workload, PVC, and network pol
           from: [
             {
               namespaceSelector: {
+                matchLabels: { "kubernetes.io/metadata.name": "storm-forum" },
+              },
+              podSelector: {
+                matchLabels: { app: "storm-forum", component: "web" },
+              },
+            },
+          ],
+          ports: [{ port: 7421, protocol: "TCP" }],
+        },
+        {
+          from: [
+            {
+              namespaceSelector: {
                 matchLabels: { "kubernetes.io/metadata.name": "prometheus" },
               },
             },
