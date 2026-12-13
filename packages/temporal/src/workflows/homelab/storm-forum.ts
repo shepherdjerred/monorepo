@@ -1,5 +1,6 @@
 import {
   ActivityCancellationType,
+  patched,
   proxyActivities,
 } from "@temporalio/workflow";
 import type {
@@ -32,4 +33,7 @@ export async function maintainStormForumWorkflow(
   stage: ForumStage,
 ): Promise<void> {
   await activities(stage).maintainStormForum();
+  if (patched("storm-forum-error-import-v1")) {
+    await activities(stage).importStormForumErrors();
+  }
 }
