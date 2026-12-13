@@ -5,6 +5,51 @@ export type CanonicalProjectSeed = {
   readonly publicKey: string;
 };
 
+export class CanonicalProjectConflictError extends Error {
+  constructor(slug: string, id: number) {
+    super(
+      `Canonical Errors project identity conflict: ${slug} (${String(id)})`,
+    );
+    this.name = "CanonicalProjectConflictError";
+  }
+}
+
+/** A canonical DSN must never silently address a different existing project. */
+export function assertCanonicalProjectIdentities(
+  seeds: readonly CanonicalProjectSeed[],
+  projects: readonly Pick<CanonicalProjectSeed, "id" | "slug" | "publicKey">[],
+): void {
+  const conflict = findCanonicalProjectConflicts(seeds, projects)[0];
+  if (conflict !== undefined) {
+    throw new CanonicalProjectConflictError(conflict.slug, conflict.id);
+  }
+}
+
+/** Return only seeds whose IDs cannot be safely routed to their declared project. */
+export function findCanonicalProjectConflicts(
+  seeds: readonly CanonicalProjectSeed[],
+  projects: readonly Pick<CanonicalProjectSeed, "id" | "slug" | "publicKey">[],
+): CanonicalProjectSeed[] {
+  const conflicts: CanonicalProjectSeed[] = [];
+  for (const seed of seeds) {
+    const matching = projects.filter(
+      (project) =>
+        project.id === seed.id ||
+        project.slug === seed.slug ||
+        project.publicKey === seed.publicKey,
+    );
+    if (
+      matching.length !== 1 ||
+      matching[0]?.id !== seed.id ||
+      matching[0].slug !== seed.slug ||
+      matching[0].publicKey !== seed.publicKey
+    ) {
+      conflicts.push(seed);
+    }
+  }
+  return conflicts;
+}
+
 function joinPublicKey(left16: string, right16: string): string {
   return `${left16}${right16}`;
 }
@@ -104,5 +149,125 @@ export const CANONICAL_PROJECTS: readonly CanonicalProjectSeed[] = [
     slug: "scout-desktop-client",
     name: "Scout desktop client",
     publicKey: joinPublicKey("b8bedd02e8cf4166", "92a4b550ab76bfc1"),
+  },
+  {
+    id: 18,
+    slug: "tracker",
+    name: "Tracker",
+    publicKey: joinPublicKey("5ea9915ab9634c00", "974ab227acc47c7e"),
+  },
+  {
+    id: 19,
+    slug: "golink",
+    name: "Golink",
+    publicKey: joinPublicKey("baf62c99f1654ba0", "a602031b354ca4d3"),
+  },
+  {
+    id: 20,
+    slug: "the-storm",
+    name: "The Storm",
+    publicKey: joinPublicKey("9eff368596be4b3d", "bc8b0116e92ff2dc"),
+  },
+  {
+    id: 21,
+    slug: "delivery",
+    name: "Delivery",
+    publicKey: joinPublicKey("07285f0ba934411f", "8e6402c748b2d365"),
+  },
+  {
+    id: 22,
+    slug: "storm-brain",
+    name: "Storm Brain",
+    publicKey: joinPublicKey("2f83d0f9d435493a", "8e22bfcfbcb6db3f"),
+  },
+  {
+    id: 23,
+    slug: "storm-stats",
+    name: "Storm Stats",
+    publicKey: joinPublicKey("5ef536cf7dda4a7f", "bc325038973f8374"),
+  },
+  {
+    id: 24,
+    slug: "storm-forum",
+    name: "Storm Forum",
+    publicKey: joinPublicKey("0eed63cec1dd4ba1", "beb01de80c3d9436"),
+  },
+  {
+    id: 25,
+    slug: "artifacts",
+    name: "Artifacts",
+    publicKey: joinPublicKey("c87b47830d9148cc", "840deb371d159205"),
+  },
+  {
+    id: 26,
+    slug: "flags",
+    name: "Flags",
+    publicKey: joinPublicKey("17e7d46b1f724a77", "97dd3f2f4bb12353"),
+  },
+  {
+    id: 27,
+    slug: "analytics",
+    name: "Analytics",
+    publicKey: joinPublicKey("8c0c295663c742de", "a50ac3311b5a9517"),
+  },
+  {
+    id: 28,
+    slug: "experiments",
+    name: "Experiments",
+    publicKey: joinPublicKey("eecf81cb169b4d2b", "8bc000d1fa211a44"),
+  },
+  {
+    id: 29,
+    slug: "mail",
+    name: "Mail",
+    publicKey: joinPublicKey("d6331ba09fdc4cba", "aa14f88f1ce7c8f9"),
+  },
+  {
+    id: 30,
+    slug: "agents",
+    name: "Agents",
+    publicKey: joinPublicKey("8f7335cd64e1416b", "bdfdc2ec6fa1b671"),
+  },
+  {
+    id: 40,
+    slug: "hub",
+    name: "Hub",
+    publicKey: joinPublicKey("2a8abe289fff4fe1", "83bb9c642f9f12fd"),
+  },
+  {
+    id: 41,
+    slug: "feeds",
+    name: "Feeds",
+    publicKey: joinPublicKey("3acbef2bbdad474e", "83425a05b0a7033f"),
+  },
+  {
+    id: 42,
+    slug: "charts",
+    name: "Charts",
+    publicKey: joinPublicKey("fab44c6c7b5346f1", "af1ef2cd88f2a612"),
+  },
+  {
+    id: 43,
+    slug: "ci-cache",
+    name: "CI Cache",
+    publicKey: joinPublicKey("405c4ee693144119", "8ca0044e5fa076d8"),
+  },
+  {
+    id: 44,
+    slug: "arcade",
+    name: "Arcade",
+    publicKey: joinPublicKey("af3c39a8bec2453f", "95cd7d6d76b62ad1"),
+  },
+  {
+    id: 45,
+    slug: "woodpecker-config-extension",
+    name: "Woodpecker config extension",
+    publicKey: joinPublicKey("0713744a497b424e", "879ea7b88157323a"),
+  },
+  {
+    id: 46,
+    slug: "velero-plugin",
+    name: "Velero plugin",
+    publicKey: joinPublicKey("16d9bbdb84cc470c", "b4e7cb0de5cf0f93"),
   },
 ];

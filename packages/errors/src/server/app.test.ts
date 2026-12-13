@@ -66,6 +66,82 @@ async function setupHarness(options?: {
 }
 
 describe("ingest-app and admin-app HTTP surfaces", () => {
+  it("accepts a launcher-service envelope with header-based Sentry authentication", async () => {
+    const { ingestApp } = await setupHarness();
+    const project = CANONICAL_PROJECTS.find(
+      (item) => item.slug === "glitter-boys-launcher",
+    );
+    if (project === undefined) throw new Error("Launcher project missing");
+    const response = await ingestApp.request(
+      `http://ingest.local/api/${String(project.id)}/envelope/`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-sentry-envelope",
+          "X-Sentry-Auth": `Sentry sentry_version=7,sentry_key=${project.publicKey},sentry_client=glitter-boys/test`,
+        },
+        body: [
+          "{}",
+          JSON.stringify({ type: "event" }),
+          JSON.stringify({
+            level: "error",
+            message: "launch failed",
+            fingerprint: ["launch", "filesystem"],
+          }),
+          "",
+        ].join("\n"),
+      },
+    );
+    expect(response.status).toBe(200);
+  });
+
+  it("quarantines a conflicted project for event and non-event envelopes without disabling other projects", async () => {
+    const metrics = createErrorsMetrics();
+    const repo = createInMemoryErrorsRepository({
+      onCanonicalProjectConflicts: (conflicts) =>
+        metrics.canonicalProjectConflicts.set(conflicts.length),
+    });
+    const occupied = {
+      id: 101,
+      slug: "occupied",
+      name: "Occupied",
+      publicKey: "key-one",
+    };
+    const desired = { ...occupied, slug: "desired" };
+    const safe = { id: 102, slug: "safe", name: "Safe", publicKey: "key-two" };
+    await repo.seedCanonicalProjects([occupied]);
+    await repo.seedCanonicalProjects([desired, safe]);
+    const app = createIngestApp({ repo, metrics });
+    const send = (id: number, key: string, type: string) =>
+      app.request(`http://ingest.local/api/${String(id)}/envelope/`, {
+        method: "POST",
+        body: [
+          JSON.stringify({
+            dsn: `https://${key}@logging.sjer.red/${String(id)}`,
+          }),
+          JSON.stringify({ type }),
+          JSON.stringify(
+            type === "event"
+              ? { event_id: "event-1", message: "error" }
+              : { sid: "test", status: "ok" },
+          ),
+        ].join("\n"),
+      });
+    const conflictEvent = await send(101, "key-one", "event");
+    const conflictSession = await send(101, "key-one", "session");
+    const safeEvent = await send(102, "key-two", "event");
+    const safeSession = await send(102, "key-two", "session");
+    const health = await app.request("http://ingest.local/healthz");
+    expect(conflictEvent.status).toBe(401);
+    expect(conflictSession.status).toBe(401);
+    expect(safeEvent.status).toBe(200);
+    expect(safeSession.status).toBe(200);
+    expect(health.status).toBe(200);
+    expect(await metrics.register.metrics()).toContain(
+      'errors_canonical_project_conflicts{service="errors"} 1',
+    );
+  });
+
   it("isolates public ingest-app to /healthz and /api/:projectId/envelope(/)", async () => {
     const { ingestApp } = await setupHarness();
 
