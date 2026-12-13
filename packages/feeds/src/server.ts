@@ -94,6 +94,7 @@ export type StartServerOptions = {
   readonly env?: NodeJS.ProcessEnv | undefined;
   readonly shouldRefresh?: (() => Promise<boolean>) | undefined;
   readonly fetchFeed?: CreateFeedsPollerDeps["fetchFeed"] | undefined;
+  readonly reportError?: ((error: unknown) => void) | undefined;
 };
 
 async function evaluateRefreshFlag(): Promise<boolean> {
@@ -120,6 +121,7 @@ async function startOptionalReaderServer(options: {
   readonly poller: FeedsPoller;
   readonly metrics: FeedsMetrics;
   readonly consoleServer: ReturnType<typeof Bun.serve>;
+  readonly reportError?: ((error: unknown) => void) | undefined;
 }): Promise<ReturnType<typeof Bun.serve> | undefined> {
   const {
     readerPort,
@@ -129,6 +131,7 @@ async function startOptionalReaderServer(options: {
     poller,
     metrics,
     consoleServer,
+    reportError,
   } = options;
   if (readerPort === undefined || reader === undefined) {
     return undefined;
@@ -138,6 +141,7 @@ async function startOptionalReaderServer(options: {
     poller,
     reader,
     metrics,
+    reportError,
   });
   let readerServer: ReturnType<typeof Bun.serve>;
   try {
@@ -209,6 +213,7 @@ export async function startServer(
       reader,
       peerAddress,
       metrics,
+      reportError: options.reportError,
       ...(clientReady ? { clientRoot } : {}),
     });
     const server = Bun.serve({
@@ -233,6 +238,7 @@ export async function startServer(
       poller,
       metrics,
       consoleServer: server,
+      reportError: options.reportError,
     });
 
     console.warn(`feeds listening on :${String(server.port)}`);

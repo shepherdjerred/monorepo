@@ -45,6 +45,7 @@ export type FeedsReaderAppDependencies = {
   readonly reader: ReaderCredentialsConfig;
   readonly metrics?: FeedsMetrics | undefined;
   readonly nowSeconds?: (() => number) | undefined;
+  readonly reportError?: ((error: unknown) => void) | undefined;
 };
 
 export type FeedsConsoleAppDependencies = {
@@ -56,6 +57,7 @@ export type FeedsConsoleAppDependencies = {
   readonly clientRoot?: string | undefined;
   readonly metrics?: FeedsMetrics | undefined;
   readonly nowSeconds?: (() => number) | undefined;
+  readonly reportError?: ((error: unknown) => void) | undefined;
 };
 
 const EntriesQueryParamsSchema = z.strictObject({
@@ -78,7 +80,11 @@ async function parseJsonPayload(request: Request): Promise<unknown> {
   }
 }
 
-function registerFeedsErrorBoundary(app: Hono, surface: FeedsSurface): void {
+function registerFeedsErrorBoundary(
+  app: Hono,
+  surface: FeedsSurface,
+  reportError?: (error: unknown) => void,
+): void {
   app.onError((caught, c) => {
     if (caught instanceof HTTPException) {
       return c.json({ error: caught.message }, caught.status);
@@ -86,6 +92,7 @@ function registerFeedsErrorBoundary(app: Hono, surface: FeedsSurface): void {
     if (caught instanceof ZodError) {
       return c.json({ error: "invalid request" }, 400);
     }
+    reportError?.(caught);
     console.error(
       JSON.stringify({
         level: "error",
@@ -172,7 +179,7 @@ export function createFeedsReaderApp(
 ): Hono {
   const metrics = dependencies.metrics ?? createFeedsMetrics();
   const app = new Hono();
-  registerFeedsErrorBoundary(app, "reader");
+  registerFeedsErrorBoundary(app, "reader", dependencies.reportError);
   attachRequestMetrics(app, metrics, "reader", false);
   app.get("/healthz", (c) => c.text("ok"));
   app.route(
@@ -336,7 +343,7 @@ export function createFeedsConsoleApp(
   const metrics = dependencies.metrics ?? createFeedsMetrics();
   const app = new Hono();
 
-  registerFeedsErrorBoundary(app, "console");
+  registerFeedsErrorBoundary(app, "console", dependencies.reportError);
   attachRequestMetrics(app, metrics, "console", clientRoot !== undefined);
 
   app.get("/healthz", (c) => c.text("ok"));
