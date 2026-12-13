@@ -86,22 +86,7 @@ final class WatchVoiceNoteRecorder {
             let noteID = UUID().uuidString.lowercased()
             let fileURL = directoryURL.appendingPathComponent("\(noteID).m4a")
 
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playAndRecord, mode: .spokenAudio)
-            try session.setActive(true)
-
-            let settings: [String: Any] = [
-                AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
-                AVSampleRateKey: 24_000,
-                AVNumberOfChannelsKey: 1,
-                AVEncoderBitRateKey: 48_000,
-                AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
-            ]
-            let newRecorder = try AVAudioRecorder(url: fileURL, settings: settings)
-            newRecorder.isMeteringEnabled = true
-            guard newRecorder.prepareToRecord(), newRecorder.record() else {
-                throw WatchVoiceNoteRecorderError.failedToStart
-            }
+            let newRecorder = try Self.makeStartedRecorder(at: fileURL)
 
             recorder = newRecorder
             activeRecordingID = noteID
@@ -124,6 +109,26 @@ final class WatchVoiceNoteRecorder {
             deactivateAudioSession()
             return false
         }
+    }
+
+    private static func makeStartedRecorder(at fileURL: URL) throws -> AVAudioRecorder {
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.playAndRecord, mode: .spokenAudio)
+        try session.setActive(true)
+
+        let settings: [String: Any] = [
+            AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
+            AVSampleRateKey: 24_000,
+            AVNumberOfChannelsKey: 1,
+            AVEncoderBitRateKey: 48_000,
+            AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
+        ]
+        let newRecorder = try AVAudioRecorder(url: fileURL, settings: settings)
+        newRecorder.isMeteringEnabled = true
+        guard newRecorder.prepareToRecord(), newRecorder.record() else {
+            throw WatchVoiceNoteRecorderError.failedToStart
+        }
+        return newRecorder
     }
 
     func stopAndSave() throws -> URL {
