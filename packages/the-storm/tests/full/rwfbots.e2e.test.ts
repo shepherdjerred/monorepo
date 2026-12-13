@@ -324,9 +324,7 @@ function watchLobby(match: Match): LobbyWatch {
         const name = seen.groups?.["name"] ?? "";
         const kit = seen.groups?.["kit"] ?? "";
         const kits = watch.kits.get(name) ?? [];
-        if (kits.at(-1) !== kit) {
-          kits.push(kit);
-        }
+        if (kits.at(-1) !== kit) kits.push(kit);
         watch.kits.set(name, kits);
       }
       for (const [name, sample] of await sampleLobby(match)) {
