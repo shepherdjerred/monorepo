@@ -7,6 +7,7 @@ export const MovieImportProgressSchema = z.discriminatedUnion("state", [
     state: z.literal("blocked"),
     reason: z.enum([
       "staging_conflict",
+      "catalog_verification",
       "plex_verification",
       "processing_window_expired",
       "request_verification",

@@ -167,6 +167,20 @@ test("a blocked upgrade keeps the current copy ready and the completed transfer 
   expect(html).not.toMatch(/upgrade in progress/iu);
 });
 
+test("a changed movie catalog reports verification instead of a staging error", () => {
+  const html = renderToStaticMarkup(
+    <MediaProgress
+      visibility={fixture()}
+      importProgress={{ state: "blocked", reason: "catalog_verification" }}
+    />,
+  );
+  expect(html).toContain("Import blocked");
+  expect(html).toContain(
+    "The movie’s catalog details changed. Media will check again.",
+  );
+  expect(html).not.toContain("A staging file needs recovery.");
+});
+
 test("a partially playable collection names only the visible episode count", () => {
   const value = fixture();
   value.playback = {

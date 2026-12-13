@@ -24,6 +24,17 @@ import { CanonicalIdentitySchema } from "#shared/acquisition/identity.ts";
 import { QualityRulesSchema } from "#shared/api.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 
+export function movieAssessmentCanonicalHash(
+  canonical: MovieReleaseAssessment["canonical"],
+  metadata: Pick<MovieReleaseAssessment, "runtimeMinutes" | "originalLanguage">,
+) {
+  return identityHash({
+    canonical: canonicalSemantics(canonical),
+    runtimeMinutes: metadata.runtimeMinutes,
+    originalLanguage: metadata.originalLanguage,
+  });
+}
+
 /** Read under the caller's canonical/target locks when establishing acquisition authority. */
 export async function movieAssessmentContext(
   tx: Prisma.TransactionClient,
@@ -69,10 +80,7 @@ export async function movieAssessmentContext(
     media: target.media,
     canonical,
     ...metadata,
-    canonicalHash: identityHash({
-      canonical: canonicalSemantics(canonical),
-      ...metadata,
-    }),
+    canonicalHash: movieAssessmentCanonicalHash(canonical, metadata),
     profile: {
       id: snapshot.profileId,
       version: snapshot.version,
@@ -117,11 +125,8 @@ async function assertCurrent(
   if (
     candidateDigest(release) !== value.sourceHash ||
     current.canonicalHash !== value.canonicalHash ||
-    identityHash({
-      canonical: canonicalSemantics(value.canonical),
-      runtimeMinutes: value.runtimeMinutes,
-      originalLanguage: value.originalLanguage,
-    }) !== value.canonicalHash ||
+    movieAssessmentCanonicalHash(value.canonical, value) !==
+      value.canonicalHash ||
     identityHash(current.profile) !== identityHash(value.profile)
   )
     throw assessmentChanged(

@@ -3,6 +3,10 @@ import type { Prisma } from "#generated/prisma/client.ts";
 import { StoredTorrentObservationSchema } from "#integrations/qbittorrent.ts";
 import { GenerationsSchema } from "#shared/file-plan.ts";
 import type { MovieImportProgress } from "#shared/visibility/import-progress.ts";
+import {
+  readChangedMovieCatalogs,
+  type HeldMovieImport,
+} from "./import-catalog.ts";
 
 type Scope = { mediaId: string; edition: string };
 
@@ -63,9 +67,18 @@ export async function readMovieImportProgress(
       mediaId: true,
       edition: true,
       generation: true,
-      target: { select: { generation: true } },
+      target: {
+        select: {
+          generation: true,
+          editionRootId: true,
+          automationEpoch: true,
+        },
+      },
       attempt: {
         select: {
+          mediaIds: true,
+          releaseId: true,
+          identityEvidence: true,
           state: true,
           generations: true,
           operationId: true,
@@ -91,27 +104,24 @@ export async function readMovieImportProgress(
         row.generation
     )
       return [];
-    if (attempt.state === "downloading") {
-      const { torrent } = attempt;
-      // A completed transfer stays recorded for this attempt even when its
-      // speed and ETA can no longer be reported as current.
-      if (
-        torrent === null ||
-        !torrent.owned ||
-        torrent.ownershipEpoch !== recoveryEpoch ||
-        torrent.state !== "seeding" ||
-        torrent.observedAt === null ||
-        torrent.observedAt.getTime() > now ||
-        torrent.observation === null ||
-        CompletionObservation.parse(torrent.observation).torrent.progress !== 1
-      )
-        return [];
-    }
+    // Completion remains recorded even after speed and ETA cease to be current.
+    const { torrent } = attempt;
+    const complete = () =>
+      torrent?.owned === true &&
+      torrent.ownershipEpoch === recoveryEpoch &&
+      torrent.state === "seeding" &&
+      torrent.observedAt !== null &&
+      torrent.observedAt.getTime() <= now &&
+      torrent.observation !== null &&
+      CompletionObservation.parse(torrent.observation).torrent.progress === 1;
+    if (attempt.state === "downloading" && !complete()) return [];
     return [
       {
         key: importProgressKey(row),
         mediaId: row.mediaId,
         operationId: attempt.coordinatorOperationId ?? attempt.operationId,
+        reservation: row,
+        complete,
         state: attempt.state === "imported" ? "importing" : "checking",
       } as const,
     ];
@@ -119,11 +129,19 @@ export async function readMovieImportProgress(
   if (current.length === 0) return progress;
   const operations = await tx.operation.findMany({
     where: { id: { in: current.map((row) => row.operationId) } },
-    select: { id: true, targetId: true, status: true, result: true },
+    select: {
+      id: true,
+      targetId: true,
+      status: true,
+      result: true,
+      kind: true,
+      payload: true,
+    },
   });
   const byId = new Map(
     operations.map((operation) => [operation.id, operation]),
   );
+  const held: HeldMovieImport[] = [];
   for (const row of current) {
     const operation = byId.get(row.operationId);
     if (operation?.targetId !== row.mediaId) continue;
@@ -136,6 +154,16 @@ export async function readMovieImportProgress(
       reason !== null &&
       reason !== "" &&
       reason !== "movie_staging_checkpoint";
+    const { reservation } = row;
+    if (
+      reason === "movie_file_operation_conflict" &&
+      reservation.attempt.state === "validating" &&
+      reservation.attempt.coordinatorOperationId === operation.id &&
+      reservation.target.editionRootId === reservation.mediaId &&
+      reservation.target.automationEpoch === recoveryEpoch &&
+      row.complete()
+    )
+      held.push({ key: row.key, reservation, operation });
     progress.set(
       row.key,
       blocked
@@ -143,5 +171,7 @@ export async function readMovieImportProgress(
         : { state: row.state },
     );
   }
+  for (const key of await readChangedMovieCatalogs(tx, held))
+    progress.set(key, { state: "blocked", reason: "catalog_verification" });
   return progress;
 }
