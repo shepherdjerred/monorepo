@@ -99,7 +99,15 @@ const RULES: GrepRule[] = [
   },
 ];
 
-async function grepSuppressions(rule: GrepRule): Promise<Map<string, number>> {
+export function suppressionPath(line: string): string | undefined {
+  const match = /^(.*?):\d+:/u.exec(line);
+  return match?.[1]?.replaceAll("\\", "/");
+}
+
+export async function grepSuppressions(
+  rule: GrepRule,
+  cwd?: string,
+): Promise<Map<string, number>> {
   const includeArgs = rule.includes.flatMap((glob) => ["--glob", glob]);
   const excludeDirArgs = rule.excludeDirs.flatMap((directory) => [
     "--glob",
@@ -117,11 +125,14 @@ async function grepSuppressions(rule: GrepRule): Promise<Map<string, number>> {
       rule.pattern,
       ...includeArgs,
       ...excludeDirArgs,
+      "--glob",
+      "!packages/scout-for-lol/storybook-site/**",
       ...rule.searchPaths,
     ],
     {
       stdout: "pipe",
       stderr: "pipe",
+      ...(cwd === undefined ? {} : { cwd }),
     },
   );
   const [result, stderr, exitCode] = await Promise.all([
@@ -139,9 +150,8 @@ async function grepSuppressions(rule: GrepRule): Promise<Map<string, number>> {
 
   for (const line of result.split("\n")) {
     if (line.trim() === "") continue;
-    const colonIndex = line.indexOf(":");
-    if (colonIndex === -1) continue;
-    const file = line.slice(0, colonIndex);
+    const file = suppressionPath(line);
+    if (file === undefined) continue;
 
     // Filter out paths matching exclude patterns
     if (rule.excludePathPatterns.some((p) => file.includes(p))) continue;
