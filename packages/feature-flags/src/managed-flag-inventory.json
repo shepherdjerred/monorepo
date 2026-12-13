@@ -4046,6 +4046,30 @@
       "thresholdRollouts": []
     },
     {
+      "key": "storm-account-enabled",
+      "owner": "storm",
+      "namespace": "storm",
+      "source": "storm-account",
+      "purpose": "Allow players to sign into Storm Account and edit synchronized player settings on the web.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "the-storm-web-settings-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-settings",
+      "purpose": "Expose the in-game Storm Account sign-in link and synchronize player settings with the account service.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "storm-stats-ingest-enabled",
       "owner": "storm",
       "namespace": "storm",
