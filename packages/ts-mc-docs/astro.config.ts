@@ -11,7 +11,16 @@ export default defineConfig({
   // Starlight 0.43 stopped forcing `:where()` scoping; keep the specificity
   // these overrides and custom styles were written against.
   scopedStyleStrategy: "where",
-  vite: { cacheDir: createAstroCacheDir() },
+  vite: {
+    cacheDir: createAstroCacheDir(),
+    define: process.env["TURBO_HASH"]
+      ? {
+          "import.meta.env.PUBLIC_BUGSINK_RELEASE": JSON.stringify(
+            `ts-mc-docs@turbo:${process.env["TURBO_HASH"]}`,
+          ),
+        }
+      : {},
+  },
   devToolbar: { enabled: false },
   server: { host: "127.0.0.1", port: 18797, strictPort: true },
   build: {

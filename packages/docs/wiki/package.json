@@ -19,6 +19,7 @@
     "deploy": "bun ../../../scripts/release/deploy-site.ts wiki-sjer-red"
   },
   "dependencies": {
+    "@shepherdjerred/bugsink-config": "workspace:*",
     "@astrojs/check": "^0.9.10",
     "@astrojs/markdown-satteri": "0.4.10",
     "@astrojs/sitemap": "^3.7.3",

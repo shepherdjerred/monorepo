@@ -23,6 +23,15 @@ const analyticsRegistry = z
 const analyticsProjectToken = analyticsRegistry.projectToken;
 
 export default defineConfig({
+  vite: {
+    define: process.env["TURBO_HASH"]
+      ? {
+          "import.meta.env.PUBLIC_BUGSINK_RELEASE": JSON.stringify(
+            `wiki-sjer-red@turbo:${process.env["TURBO_HASH"]}`,
+          ),
+        }
+      : {},
+  },
   // Starlight 0.43 stopped forcing `:where()` scoping; keep the specificity
   // these overrides and custom styles were written against.
   scopedStyleStrategy: "where",
@@ -44,6 +53,7 @@ export default defineConfig({
     }),
     sitemap(),
     starlight({
+      components: { Head: "./src/components/Head.astro" },
       customCss: ["./src/styles/custom.css"],
       description:
         "A terse, visual map of Jerred's monorepo, infrastructure, and engineering decisions.",

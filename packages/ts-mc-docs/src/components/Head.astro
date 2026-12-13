@@ -36,4 +36,13 @@ const imageAlt = calendarPage
 <link rel="manifest" href="/storm/brand/site.webmanifest" />
 <script>
   import "../media.ts";
+  import { initStaticBrowserErrors } from "@shepherdjerred/bugsink-config/browser";
+  initStaticBrowserErrors({
+    dsn: "https://9eff368596be4b3dbc8b0116e92ff2dc@logging.sjer.red/20",
+    service: "ts-mc-docs",
+    hostname: location.hostname,
+    allowedHosts: ["docs.ts-mc.net"],
+    production: import.meta.env.PROD,
+    release: import.meta.env.PUBLIC_BUGSINK_RELEASE,
+  });
 </script>

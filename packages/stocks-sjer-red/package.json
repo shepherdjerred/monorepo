@@ -14,6 +14,7 @@
     "deploy": "bun ../../scripts/release/deploy-site.ts stocks-sjer-red"
   },
   "dependencies": {
+    "@shepherdjerred/bugsink-config": "workspace:*",
     "@astrojs/check": "^0.9.8",
     "@tailwindcss/vite": "^4.2.4",
     "astro": "^7.3.3",

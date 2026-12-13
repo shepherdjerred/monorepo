@@ -129,16 +129,18 @@ import "@fontsource-variable/lora";
     <script>
       import * as Sentry from "@sentry/browser";
       import { bugsinkBrowserOptions } from "@shepherdjerred/bugsink-config";
+      import { sanitizeBrowserStackFrames } from "@shepherdjerred/bugsink-config/browser";
       // astro.config.ts defines PUBLIC_BUGSINK_RELEASE from Turbo's build task
       // hash (sjer-red@turbo:<hash>); bugsinkBrowserOptions narrows the
       // untyped value to `string | undefined`.
-      Sentry.init(
-        bugsinkBrowserOptions({
+      Sentry.init({
+        ...bugsinkBrowserOptions({
           dsn: "https://41fb03e17fb24ceb98a910ad7dea3572@bugsink.sjer.red/2",
           environment: import.meta.env.MODE,
           release: import.meta.env.PUBLIC_BUGSINK_RELEASE,
         }),
-      );
+        beforeSend: sanitizeBrowserStackFrames,
+      });
     </script>
   </head>
   <body>

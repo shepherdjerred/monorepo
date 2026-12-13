@@ -56,3 +56,15 @@ const { title, description = "jerred's personal hardware portfolio." } =
     </main>
   </body>
 </html>
+
+<script>
+  import { initStaticBrowserErrors } from "@shepherdjerred/bugsink-config/browser";
+  initStaticBrowserErrors({
+    dsn: "https://41fb03e17fb24ceb98a910ad7dea3572@logging.sjer.red/2",
+    service: "stocks-sjer-red",
+    hostname: location.hostname,
+    allowedHosts: ["stocks.sjer.red"],
+    production: import.meta.env.PROD,
+    release: import.meta.env.PUBLIC_BUGSINK_RELEASE,
+  });
+</script>
