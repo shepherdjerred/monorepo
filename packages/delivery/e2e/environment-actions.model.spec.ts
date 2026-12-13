@@ -72,7 +72,7 @@ test("a locked environment says recovery is required and refuses every request",
   const rollbacks = main
     .getByRole("region", { name: "Rollback candidates" })
     .getByRole("button", { name: ROLLBACK_BUTTONS });
-  expect(await rollbacks.count()).toBeGreaterThan(0);
+  await expect.poll(() => rollbacks.count()).toBeGreaterThan(0);
   for (const button of await rollbacks.all())
     await expect(button).toBeDisabled();
   await expectNoHorizontalOverflow(page);

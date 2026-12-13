@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "applications": {
+    "arcade": "@arcade/backend",
+    "delivery": "@shepherdjerred/delivery",
+    "golink": "@shepherdjerred/golink",
+    "tracker": "@shepherdjerred/tracker",
+    "media": "@shepherdjerred/media",
+    "alert-dashboard": "@shepherdjerred/alert-dashboard",
+    "storm-brain": "@shepherdjerred/storm-brain",
+    "storm-forum": "@shepherdjerred/storm-forum",
+    "tasknotes-server": "tasknotes-server",
+    "starlight-karma-bot": "starlight-karma-bot",
+    "streambot": "@shepherdjerred/streambot",
+    "temporal-worker": "@shepherdjerred/temporal",
+    "scout-for-lol": "@scout-for-lol/backend",
+    "woodpecker-config-extension": "@shepherdjerred/woodpecker-config-extension",
+    "flags": "@shepherdjerred/flags",
+    "storm-stats": "@shepherdjerred/storm-stats",
+    "mail": "@shepherdjerred/mail",
+    "feeds": "@shepherdjerred/feeds",
+    "charts": "@shepherdjerred/charts",
+    "ci-cache": "@shepherdjerred/ci-cache",
+    "errors": "@shepherdjerred/errors",
+    "artifacts": "@shepherdjerred/artifacts",
+    "experiments": "@shepherdjerred/experiments",
+    "analytics": "@shepherdjerred/analytics",
+    "test-engine": "@shepherdjerred/test-engine",
+    "agents": "@shepherdjerred/agents"
+  },
+  "infrastructure": [
+    "caddy-s3proxy",
+    "glitter-boys-launcher",
+    "redlib",
+    "the-storm-server",
+    "velero-plugin",
+    "zfs-driver"
+  ]
+}

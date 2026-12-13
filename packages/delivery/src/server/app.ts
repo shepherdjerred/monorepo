@@ -54,6 +54,8 @@ import {
 } from "./metrics.ts";
 import { registerArtifactRoutes } from "./artifact-routes.ts";
 import { registerQualificationRoutes } from "./qualification-routes.ts";
+import { registerImageRefreshRoutes } from "./image-refresh/image-refresh-routes.ts";
+import type { ImageRefreshRouteDependencies } from "./image-refresh/image-refresh-routes.ts";
 import type { UpstreamFetch } from "#infrastructure/upstream-artifact.ts";
 import { registerOwnershipRoute } from "./ownership-route.ts";
 import { registerRecoveryRoute } from "./recovery-route.ts";
@@ -88,6 +90,8 @@ type Options = {
   qualifyBuild: (
     input: QualificationRequest,
   ) => Promise<"pending" | "verified" | "failed">;
+  imageRefresh?: ImageRefreshRouteDependencies;
+  imageRefreshReady?: () => boolean | Promise<boolean>;
 };
 /**
  * A request that failed validation names each failing field path and rule,
@@ -234,6 +238,12 @@ export function createApp(options: Options) {
     options.inspectMinecraftRecovery,
   );
   registerQualificationRoutes(app, delivery, options.qualifyBuild);
+  registerImageRefreshRoutes(
+    app,
+    delivery,
+    options.imageRefresh,
+    options.imageRefreshReady,
+  );
   registerArtifactRoutes(app, delivery, {
     repositoryId: options.ciRepositoryId,
     qualifyBuild: options.qualifyBuild,
@@ -453,6 +463,7 @@ export function createApp(options: Options) {
         CONFLICT: 409,
         BUSY: 409,
         INVALID: 400,
+        SOURCE_SUPERSEDED: 409,
       } as const;
       return c.json(
         {

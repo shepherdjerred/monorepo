@@ -162,6 +162,19 @@ describe("Renovate lookup ranking", () => {
     ]);
   });
 
+  test("retains XenForo as a manual reminder with an explicit blocker", () => {
+    const inventory = lookup([
+      dependency("xenforo", {
+        datasource: "custom.xenforo",
+        updates: [update("xenforo")],
+      }),
+    ]);
+    const candidates = rank(inventory.targets);
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0]?.targets[0]?.packageName).toBe("xenforo");
+    expect(candidates[0]?.blockers.join(" ")).toContain("reminder only");
+  });
+
   test("preserves exact targets, group membership and candidate ID independently of lookup ordering", () => {
     const inventory = lookup(
       [dependency("react", { updates: [update("react-monorepo")] })],

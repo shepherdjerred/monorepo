@@ -26,6 +26,7 @@
  *
  * Usage: register-ci-service-build.ts
  */
+import { lstat } from "node:fs/promises";
 import { createDeliveryClient } from "../../../packages/delivery/src/shared/client.ts";
 import { DeliveryClientError } from "../../../packages/delivery/src/shared/client-error.ts";
 import type {
@@ -58,6 +59,7 @@ import {
 } from "./update-ci-image-pin-core.ts";
 
 const CI_SERVICE = "ci";
+const VERIFIER_SERVICE = "ci-image-refresh-verifier";
 const REPO_ROOT = new URL("../../..", import.meta.url).pathname.replace(
   /\/$/,
   "",
@@ -87,6 +89,19 @@ type CiComponentFill =
 
 type PinReader = (path: string) => Promise<string>;
 
+async function pinExists(path: string) {
+  try {
+    const entry = await lstat(`${REPO_ROOT}/${path}`);
+    if (!entry.isFile())
+      throw new Error(`Verifier pin is not a regular file: ${path}`);
+    return true;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT")
+      return false;
+    throw error;
+  }
+}
+
 /**
  * The pinned image of every component the v2 catalog declares for `ci`, in
  * catalog order. A component without a CI image pin cannot reach R0, so it
@@ -97,7 +112,15 @@ export async function pinnedCiImages(
   read: PinReader = async (path) =>
     await Bun.file(`${REPO_ROOT}/${path}`).text(),
 ): Promise<PinnedCiImage[]> {
-  const service = catalogService(CI_SERVICE, catalog);
+  return pinnedServiceImages(CI_SERVICE, catalog, read);
+}
+
+async function pinnedServiceImages(
+  serviceId: string,
+  catalog: CatalogCore | undefined,
+  read: PinReader,
+): Promise<PinnedCiImage[]> {
+  const service = catalogService(serviceId, catalog);
   if (service === undefined)
     throw new Error("The Delivery catalog declares no ci service");
   if (service.components.length === 0)
@@ -126,6 +149,28 @@ export async function pinnedCiImages(
   );
 }
 
+/** Bootstrap only when both verifier pin files are genuinely absent. */
+export async function pinnedVerifierImages(
+  input: {
+    catalog?: CatalogCore;
+    exists?: (path: string) => Promise<boolean>;
+    read?: PinReader;
+  } = {},
+): Promise<PinnedCiImage[]> {
+  const definition = ciImageDefinition("ci-image-refresh-verifier");
+  const exists = input.exists ?? pinExists;
+  const [stateExists, digestExists] = await Promise.all([
+    exists(definition.stateFile),
+    exists(definition.digestFile),
+  ]);
+  if (!stateExists && !digestExists) return [];
+  if (!stateExists || !digestExists)
+    throw new Error("Verifier pin state and digest must both exist");
+  const read =
+    input.read ?? ((path: string) => Bun.file(`${REPO_ROOT}/${path}`).text());
+  return pinnedServiceImages(VERIFIER_SERVICE, input.catalog, read);
+}
+
 async function unlessMissing(
   lookup: () => Promise<ArtifactVersion>,
 ): Promise<ArtifactVersion | undefined> {
@@ -144,11 +189,12 @@ async function planCiServiceBuild(
     CiServiceClient,
     "latestQualifiedArtifact" | "findQualifiedArtifact"
   >,
+  serviceId: string,
 ): Promise<CiComponentFill[]> {
   const fills: CiComponentFill[] = [];
   for (const image of pins) {
     const identity = {
-      serviceId: CI_SERVICE,
+      serviceId,
       component: image.component,
       kind: "image",
     } as const;
@@ -180,11 +226,12 @@ function ciServiceBuild(
   fills: readonly CiComponentFill[],
   context: CiBuildContext,
   manifests: ReadonlyMap<string, string>,
+  serviceId: string,
 ): PublishBuild {
   const prefix = pipelinePrefix(context);
   return {
-    requestId: `${prefix}/ci/pinned-images`,
-    serviceId: CI_SERVICE,
+    requestId: `${prefix}/${serviceId}/pinned-images`,
+    serviceId,
     sourceRevision: context.sourceRevision,
     ciUrl: context.ciUrl,
     verifiedAt: context.verifiedAt,
@@ -218,8 +265,10 @@ export async function registerCiServiceBuild(input: {
   readonly client: CiServiceClient;
   readonly inspect: ManifestInspector;
   readonly pins: readonly PinnedCiImage[];
+  readonly serviceId?: string;
 }): Promise<{ buildId: string; artifacts: string[] }> {
-  const fills = await planCiServiceBuild(input.pins, input.client);
+  const serviceId = input.serviceId ?? CI_SERVICE;
+  const fills = await planCiServiceBuild(input.pins, input.client, serviceId);
   const manifests = new Map<string, string>();
   for (const fill of fills)
     if (fill.kind === "new")
@@ -228,7 +277,7 @@ export async function registerCiServiceBuild(input: {
         await input.inspect(`${fill.image.uri}@${fill.image.pin.digest}`),
       );
   const registered = await input.client.publish(
-    ciServiceBuild(fills, input.context, manifests),
+    ciServiceBuild(fills, input.context, manifests, serviceId),
   );
   console.log(
     `Registered ci pins (${fills
@@ -261,12 +310,22 @@ async function main(): Promise<void> {
     baseUrl: requireEnv("DELIVERY_URL"),
     token: requireEnv("DELIVERY_API_TOKEN"),
   });
+  const context = ciBuildContextFromEnv();
   await registerCiServiceBuild({
-    context: ciBuildContextFromEnv(),
+    context,
     client,
     inspect: inspectManifest,
     pins: await pinnedCiImages(),
   });
+  const verifierPins = await pinnedVerifierImages();
+  if (verifierPins.length > 0)
+    await registerCiServiceBuild({
+      context,
+      client,
+      inspect: inspectManifest,
+      pins: verifierPins,
+      serviceId: VERIFIER_SERVICE,
+    });
 }
 
 if (import.meta.main) {

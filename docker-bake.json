@@ -8,19 +8,19 @@
     },
     "app": {
       "targets": [
-        "alert-dashboard",
-        "tracker",
+        "arcade",
         "delivery",
         "golink",
+        "tracker",
         "media",
+        "alert-dashboard",
+        "storm-brain",
+        "storm-forum",
         "tasknotes-server",
         "starlight-karma-bot",
         "streambot",
         "temporal-worker",
         "scout-for-lol",
-        "arcade",
-        "storm-brain",
-        "storm-forum",
         "woodpecker-config-extension",
         "flags",
         "storm-stats",
@@ -78,29 +78,21 @@
       "dockerfile": "packages/storm-livemap/Dockerfile",
       "target": "dist"
     },
-    "alert-dashboard": {
+    "arcade": {
       "inherits": [
         "_app"
       ],
-      "dockerfile": "packages/alert-dashboard/Dockerfile",
+      "dockerfile": "packages/arcade/Dockerfile",
+      "contexts": {
+        "arcade-spaghetti": "target:_arcade-spaghetti",
+        "arcade-dolphin": "target:_arcade-dolphin",
+        "arcade-emerald-abi": "target:_arcade-emerald-abi"
+      },
       "tags": [
-        "alert-dashboard:dev"
+        "arcade:dev"
       ],
       "cache-from": [
-        "type=registry,ref=docker.io/shepherdjerred/alert-dashboard:buildcache"
-      ],
-      "cache-to": []
-    },
-    "tracker": {
-      "inherits": [
-        "_app"
-      ],
-      "dockerfile": "packages/tracker/Dockerfile",
-      "tags": [
-        "tracker:dev"
-      ],
-      "cache-from": [
-        "type=registry,ref=docker.io/shepherdjerred/tracker:buildcache"
+        "type=registry,ref=docker.io/shepherdjerred/arcade:buildcache"
       ],
       "cache-to": []
     },
@@ -130,6 +122,19 @@
       ],
       "cache-to": []
     },
+    "tracker": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/tracker/Dockerfile",
+      "tags": [
+        "tracker:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/tracker:buildcache"
+      ],
+      "cache-to": []
+    },
     "media": {
       "inherits": [
         "_app"
@@ -140,6 +145,45 @@
       ],
       "cache-from": [
         "type=registry,ref=docker.io/shepherdjerred/media:buildcache"
+      ],
+      "cache-to": []
+    },
+    "alert-dashboard": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/alert-dashboard/Dockerfile",
+      "tags": [
+        "alert-dashboard:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/alert-dashboard:buildcache"
+      ],
+      "cache-to": []
+    },
+    "storm-brain": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/storm-brain/Dockerfile",
+      "tags": [
+        "storm-brain:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/storm-brain:buildcache"
+      ],
+      "cache-to": []
+    },
+    "storm-forum": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/storm-forum/Dockerfile",
+      "tags": [
+        "storm-forum:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/storm-forum:buildcache"
       ],
       "cache-to": []
     },
@@ -210,50 +254,6 @@
       "args": {
         "CONTRACT_HASH": "dev"
       }
-    },
-    "arcade": {
-      "inherits": [
-        "_app"
-      ],
-      "dockerfile": "packages/arcade/Dockerfile",
-      "contexts": {
-        "arcade-spaghetti": "target:_arcade-spaghetti",
-        "arcade-dolphin": "target:_arcade-dolphin",
-        "arcade-emerald-abi": "target:_arcade-emerald-abi"
-      },
-      "tags": [
-        "arcade:dev"
-      ],
-      "cache-from": [
-        "type=registry,ref=docker.io/shepherdjerred/arcade:buildcache"
-      ],
-      "cache-to": []
-    },
-    "storm-brain": {
-      "inherits": [
-        "_app"
-      ],
-      "dockerfile": "packages/storm-brain/Dockerfile",
-      "tags": [
-        "storm-brain:dev"
-      ],
-      "cache-from": [
-        "type=registry,ref=docker.io/shepherdjerred/storm-brain:buildcache"
-      ],
-      "cache-to": []
-    },
-    "storm-forum": {
-      "inherits": [
-        "_app"
-      ],
-      "dockerfile": "packages/storm-forum/Dockerfile",
-      "tags": [
-        "storm-forum:dev"
-      ],
-      "cache-from": [
-        "type=registry,ref=docker.io/shepherdjerred/storm-forum:buildcache"
-      ],
-      "cache-to": []
     },
     "woodpecker-config-extension": {
       "inherits": [

@@ -38,7 +38,7 @@ describe("CI grant catalog", () => {
   test("every Secret in the real cdk8s CI boundary names a literal item", async () => {
     const source = await Bun.file(
       new URL(
-        "../../../packages/homelab/src/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts",
+        "../../../packages/homelab/src/cdk8s/src/resources/argo-applications/ci/ci-credential-items.ts",
         import.meta.url,
       ),
     ).text();

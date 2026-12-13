@@ -15,6 +15,9 @@ function evidenceSummary(sourceKind: BuildSourceKind) {
     case "ci": {
       return "CI verification";
     }
+    case "image-refresh": {
+      return "Verified image refresh Job";
+    }
     case "upstream": {
       return "Original upstream bytes verified";
     }

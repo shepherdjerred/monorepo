@@ -85,7 +85,12 @@ function healthProbeSmoke(packageDir: string, port: number): string {
 
 const commands: Record<string, SmokeCommand> = {
   delivery: {
-    command: spaProbeSmoke("delivery", 17_353),
+    command: [
+      "set -eu",
+      "cd /app/packages/delivery",
+      `bun -e 'const { readFile } = await import("node:fs/promises"); const { IMAGE_REFRESH_POLICY_IMPLEMENTATIONS } = await import("./src/infrastructure/image-refresh/image-refresh-source-policy.ts"); for (const [, specifier] of IMAGE_REFRESH_POLICY_IMPLEMENTATIONS) await readFile(new URL(import.meta.resolve(specifier)));'`,
+      spaProbeSmoke("delivery", 17_353),
+    ].join("\n"),
     env: {
       DATABASE_URL: "postgresql://smoke:smoke@127.0.0.1:15432/delivery",
       HOST: "127.0.0.1",
@@ -549,12 +554,13 @@ if (import.meta.main) {
   }
   if (target === "scout-for-lol") {
     const expectedContractHash = Bun.env["EXPECTED_CONTRACT_HASH"];
+    const actualContractHash = Bun.env["CONTRACT_HASH"];
     if (
       expectedContractHash !== undefined &&
-      Bun.env["CONTRACT_HASH"] !== expectedContractHash
+      actualContractHash !== expectedContractHash
     ) {
       throw new Error(
-        `Scout contract hash mismatch: expected ${expectedContractHash}, found ${String(Bun.env["CONTRACT_HASH"])}`,
+        `Scout contract hash mismatch: expected ${expectedContractHash}, found ${String(actualContractHash)}`,
       );
     }
   }

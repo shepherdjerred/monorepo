@@ -1,5 +1,5 @@
 import { asRecord } from "../../../scripts/lib/json.ts";
-import { classifyRuntimeChange } from "./application-image-runtime.ts";
+import { classifyRuntimeChange } from "./smoke/image-runtime-change.ts";
 import { ciImageDefinition, type CiImageName } from "./build-ci-image-core.ts";
 
 const DIGEST_PATTERN = /^sha256:[\da-f]{64}$/;

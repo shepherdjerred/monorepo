@@ -62,6 +62,8 @@ RUN bun /tools/complete-bin-links.ts node_modules/.bun
 FROM base AS runtime
 COPY --from=native-tools /usr/local/bin/kubectl /usr/local/bin/kubectl
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
+COPY package.json bun.lock bunfig.toml /app/
+COPY ci/scripts/selectors/select-image-targets-lockfile.ts /app/ci/scripts/selectors/
 COPY --from=build --exclude=node_modules /app/packages/delivery /app/packages/delivery
 COPY --parents packages/config packages/feature-flags packages/ops-model packages/ops-clients packages/version-catalog ./
 # Prisma's CLI records per-run state under $HOME; keep it out of the layer.

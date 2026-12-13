@@ -162,6 +162,8 @@ test("semantic navigation is keyboard reachable and responsive", async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/alerts");
+  // Wait for the client-rendered shell before testing its first keyboard stop.
+  await expect(page.locator("main h1")).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(
     page.getByRole("link", { name: "Skip to content" }),

@@ -1,13 +1,11 @@
-import { asRecord } from "../../../scripts/lib/json.ts";
+import { asRecord, parseStringArray } from "../../../scripts/lib/json.ts";
 import { TransientError } from "../../../scripts/lib/transient-error.ts";
 import {
   bakeFailureIsTransient,
-  retryTransientBuildx,
   type BuildxCommandResult,
 } from "./bake-retry.ts";
-import { parseStringArray } from "../migration-core.ts";
-import { APPLICATION_IMAGE_TARGETS } from "./image-targets.ts";
 import type { PushOutcome } from "./bake-image-push-types.ts";
+import { classifyRuntimeChange } from "./smoke/image-runtime-change.ts";
 
 export type ImageCommandExecutor = (
   command: readonly string[],
@@ -21,7 +19,6 @@ export function sourceLabelVerifier(
   return override ?? (async (image) => assertImageSourceLabel(image, executor));
 }
 
-const applicationImageTargets = new Set(APPLICATION_IMAGE_TARGETS);
 const monorepoSource = "https://github.com/shepherdjerred/monorepo";
 const sourceLabel = "org.opencontainers.image.source";
 
@@ -248,24 +245,6 @@ export async function imageRuntimeFingerprint(
   throw new Error(`Unclassified failure inspecting ${image}: ${detail}`);
 }
 
-export async function classifyRuntimeChange(
-  options: {
-    readonly image: string;
-    readonly pinnedDigest: string;
-    readonly candidateFingerprint: string;
-  },
-  getRuntimeFingerprint: (image: string) => Promise<string | undefined>,
-): Promise<"content-unchanged" | "pin-unresolvable-bumped" | "bumped"> {
-  const { image, pinnedDigest, candidateFingerprint } = options;
-  const oldFingerprint = await getRuntimeFingerprint(
-    `${image}@${pinnedDigest}`,
-  );
-  if (oldFingerprint === undefined) return "pin-unresolvable-bumped";
-  return oldFingerprint === candidateFingerprint
-    ? "content-unchanged"
-    : "bumped";
-}
-
 /** Classify a pushed candidate's runtime against the original it would replace. */
 export async function runtimeOutcome(
   options: {
@@ -294,6 +273,7 @@ export async function runtimeOutcome(
 export const EXACT_SMOKE_HARNESS: readonly string[] = [
   "ci/application-image-smoke.Dockerfile",
   "ci/scripts/images/application-image-runtime.ts",
+  "ci/scripts/images/smoke/application-image-smoke.ts",
 ];
 
 /**
@@ -313,43 +293,4 @@ export async function exactSmokeHarnessChanged(
     throw new TypeError(`${report} must list changedPaths`);
   }
   return changed.some((path) => EXACT_SMOKE_HARNESS.includes(path));
-}
-
-export async function runExactCandidateSmoke(
-  options: {
-    readonly target: string;
-    readonly candidate: string;
-    readonly contractHash: string;
-  },
-  executor: ImageCommandExecutor,
-  environment: Readonly<Record<string, string | undefined>>,
-): Promise<void> {
-  const { target, candidate, contractHash } = options;
-  if (!applicationImageTargets.has(target)) {
-    throw new Error(`Exact candidate smoke is not defined for ${target}`);
-  }
-  const exitCode = await retryTransientBuildx(() =>
-    executor(
-      [
-        "docker",
-        "buildx",
-        "build",
-        "--builder",
-        "ci",
-        "--file",
-        "ci/application-image-smoke.Dockerfile",
-        "--build-arg",
-        `CANDIDATE_IMAGE=${candidate}`,
-        "--build-arg",
-        `SMOKE_TARGET=${target}`,
-        "--build-arg",
-        `EXPECTED_CONTRACT_HASH=${contractHash}`,
-        ".",
-      ],
-      environment,
-    ),
-  );
-  if (exitCode !== 0) {
-    throw new Error(`Exact-digest smoke failed for ${target} (${candidate})`);
-  }
 }

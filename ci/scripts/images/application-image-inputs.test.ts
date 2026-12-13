@@ -35,6 +35,13 @@ describe("application image inputs", () => {
     expect(bake.target["streambot"]?.tags).toEqual([
       "docker.io/shepherdjerred/streambot:candidate-commit",
     ]);
+    expect(
+      renderBakeConfig({
+        PUSH_IMAGES: "true",
+        GIT_SHA: "commit",
+        CANDIDATE_ID: "commit-42",
+      }).target["streambot"]?.tags,
+    ).toEqual(["docker.io/shepherdjerred/streambot:candidate-commit-42"]);
   });
 
   test("pins and verifies yt-dlp release assets for both architectures", async () => {
@@ -190,7 +197,9 @@ describe("application image runtime and smoke contracts", () => {
     }
     expect(new Set(versions)).toEqual(new Set(["0.21.0"]));
   });
+});
 
+describe("application image runtime inputs", () => {
   test("keeps Storm Forum PHP-FPM in the foreground with stderr logging", async () => {
     const dockerfile = await read("packages/storm-forum/Dockerfile");
     const fpmConfig = await read("packages/storm-forum/runtime/fpm.conf");

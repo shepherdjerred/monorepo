@@ -7,6 +7,7 @@ export class DeliveryError extends Error {
       | "FORBIDDEN"
       | "UNAUTHORIZED"
       | "INVALID"
+      | "SOURCE_SUPERSEDED"
       | "PAUSED"
       /**
        * A dependency Delivery reads through is briefly unreachable, such as

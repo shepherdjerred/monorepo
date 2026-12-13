@@ -115,6 +115,8 @@ export function LibraryAll({ user }: { user: MediaUser }) {
           setParams(libraryViewSearch(next), {
             replace: true,
             preventScrollReset: true,
+            // Commit the new view before another control reads it.
+            flushSync: true,
           });
         }}
       />

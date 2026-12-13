@@ -45,6 +45,7 @@ COPY ci/scripts/swiftlint/pins.json ci/scripts/swiftlint/verify-capabilities.sh 
 COPY packages/tasknotes-macos/.swiftlint.yml packages/tasknotes-macos/.swiftlint-appkit-baseline.json /opt/swiftlint/contract/
 RUN chmod 755 /opt/swiftlint/swiftlint \
     && ln -s /opt/swiftlint/swiftlint /usr/local/bin/swiftlint \
+    && python3 /swiftlint-input/producer.py verify-runtime-dependencies \
     && version="$(python3 -c 'import json; print(json.load(open("/opt/swiftlint/contract/pins.json"))["version"])')" \
     && bash /opt/swiftlint/contract/verify-capabilities.sh /usr/local/bin/swiftlint /opt/swiftlint/contract/.swiftlint.yml "$version"
 RUN python3 /swiftlint-input/producer.py export-runtime
@@ -151,3 +152,22 @@ RUN curl -LsSf "https://astral.sh/uv/${UV_VERSION}/install.sh" | sh
 # if it's absent, Bun degrades gracefully to network fetches.
 
 CMD ["bash"]
+
+# This target is built separately with the provisioned public verification
+# key. The base image target and existing CI builds never require that key.
+FROM docker.io/aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb AS image-refresh-trivy
+FROM base AS image-refresh-verifier
+COPY --from=image-refresh-trivy /usr/local/bin/trivy /usr/local/bin/trivy
+COPY ci/ci-image/image-refresh-verifier.mjs /opt/image-refresh/verifier.mjs
+COPY ci/ci-image/image-refresh-run.sh ci/ci-image/image-refresh-run.mjs /opt/image-refresh/
+RUN ln -s "$(mise which bun)" /usr/local/bin/image-refresh-bun
+# BuildKit secrets are not cache keys. The producer fingerprints the tracked
+# public key and passes that fingerprint here so key rotation rebuilds this layer.
+ARG IMAGE_REFRESH_INPUT_FINGERPRINT
+RUN --mount=type=secret,id=image_refresh_public_key,required=true \
+    test -n "$IMAGE_REFRESH_INPUT_FINGERPRINT" \
+    && install -m 0444 /run/secrets/image_refresh_public_key /opt/image-refresh/attestation-public.pem \
+    && bun -e 'const s = require("node:fs").readFileSync("/opt/image-refresh/attestation-public.pem", "utf8"); if (!/^-----BEGIN PUBLIC KEY-----\n[A-Za-z0-9+/=\n]+\n-----END PUBLIC KEY-----\n?$/.test(s)) throw new Error("image refresh key must be public PEM"); const k = require("node:crypto").createPublicKey(s); if (k.asymmetricKeyType !== "ed25519") throw new Error("image refresh key must be Ed25519")'
+
+# Keep the default build identical to the ordinary base target.
+FROM base AS final

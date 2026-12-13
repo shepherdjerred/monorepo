@@ -41,6 +41,11 @@ import {
   retainXenforoSecurityNotices,
   XENFORO_SECURITY_UNAVAILABLE,
 } from "./xenforo-security.ts";
+import {
+  checkPlutoniumArtifact,
+  mergeArtifactCheck,
+  type ArtifactCheck,
+} from "./plutonium-artifact.ts";
 
 const OWNER = "shepherdjerred";
 const REPOSITORY = "monorepo";
@@ -180,7 +185,7 @@ async function collectRenovateRanking(
   signal: AbortSignal | undefined,
   scannedAt: Date,
   previous: RenovateRankingSnapshot | undefined,
-): Promise<RenovateRankingSnapshot> {
+): Promise<{ snapshot: RenovateRankingSnapshot; artifact: ArtifactCheck }> {
   const repoDir = path.join(temp, "repo");
   const run = createLookupCommandRunner(temp, signal);
   safeHeartbeat({ phase: "clone-main" });
@@ -251,10 +256,11 @@ async function collectRenovateRanking(
     phase: "collect-evidence",
     targets: inventory.targets.length,
   });
-  const [advisories, releases, xenforoSecurity] = await Promise.all([
+  const [advisories, releases, xenforoSecurity, artifact] = await Promise.all([
     readRenovateAdvisories(inventory.targets, fetch, signal),
     readReleaseEvidence(inventory.targets, github, signal),
     readXenforoSecurity(repoDir, signal === undefined ? {} : { signal }),
+    checkPlutoniumArtifact(repoDir, { signal }),
   ]);
   signal?.throwIfAborted();
   if (releases.failed.length > 0) {
@@ -292,17 +298,21 @@ async function collectRenovateRanking(
       ...(xenforoSecurity.candidates ?? []),
     ].sort(compareRankedRenovateUpdates),
   });
-  return retainXenforoSecurityNotices(
-    ranking,
-    previous,
-    xenforoSecurity.reviewedThrough,
-  );
+  return {
+    snapshot: RenovateRankingSnapshotSchema.parse(
+      mergeArtifactCheck(
+        retainXenforoSecurityNotices(ranking, previous, xenforoSecurity.reviewedThrough),
+        artifact,
+      ),
+    ),
+    artifact,
+  };
 }
 
 export async function rankRenovateUpdates(
   scannedAt: Date,
   previous?: RenovateRankingSnapshot,
-): Promise<RenovateRankingSnapshot> {
+): Promise<{ snapshot: RenovateRankingSnapshot; artifact: ArtifactCheck }> {
   const temp = await mkdtemp(path.join(tmpdir(), "renovate-ranking-"));
   const signal = activityCancellationSignalOrUndefined();
   const heartbeat = setInterval(() => {

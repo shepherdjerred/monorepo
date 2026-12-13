@@ -1,6 +1,11 @@
 import type { Prisma } from "#generated/prisma/client.ts";
+import { DeliveryError } from "#domain/error.ts";
 import type { Transaction } from "#infrastructure/delivery-data.ts";
-import { composeAutomatic, pipelineOriginSelect } from "./automatic.ts";
+import {
+  composeAutomatic,
+  liveSet,
+  pipelineOriginSelect,
+} from "./automatic.ts";
 
 type BuildRow = Prisma.BuildGetPayload<object>;
 
@@ -52,6 +57,31 @@ async function supersededInPipeline(tx: Transaction, build: BuildRow) {
   return newer !== null;
 }
 
+/** A refresh is anchored to its verified push; a later push must always win. */
+async function supersededRefresh(tx: Transaction, build: BuildRow) {
+  if (build.pipelineNumber === null || build.registrationSequence === null)
+    throw new Error("Image refresh is missing its source order key");
+  const newer = await tx.build.findFirst({
+    where: {
+      serviceId: build.serviceId,
+      repositoryId: build.repositoryId,
+      status: "verified",
+      OR: [
+        {
+          sourceKind: { in: ["ci", "image-refresh"] },
+          pipelineNumber: { gt: build.pipelineNumber },
+        },
+        {
+          sourceKind: "image-refresh",
+          pipelineNumber: build.pipelineNumber,
+          registrationSequence: { gt: build.registrationSequence },
+        },
+      ],
+    },
+  });
+  return newer !== null;
+}
+
 /**
  * One pipeline registers several builds for a service: each acquisition and
  * the grouped CI publication after them. Keying all of them on the pipeline
@@ -64,6 +94,40 @@ function pipelineKey(build: BuildRow, pipelineNumber: number) {
   return { major: pipelineNumber, minor: build.registrationSequence };
 }
 
+/** Called only after settlement locks and verifies every frozen source selection. */
+export async function composeGuardedImageRefresh(
+  tx: Transaction,
+  build: BuildRow,
+) {
+  if (
+    build.sourceKind !== "image-refresh" ||
+    build.pipelineNumber === null ||
+    build.registrationSequence === null
+  )
+    throw new Error("Image refresh lacks its source identity");
+  const live = await liveSet(tx, build.serviceId);
+  if (live?.orderMajor == null)
+    throw new Error("Image refresh has no ordered baseline");
+  if (
+    live.orderMajor >= build.pipelineNumber &&
+    live.orderMinor !== null &&
+    build.registrationSequence <= live.orderMinor
+  )
+    throw new DeliveryError(
+      "CONFLICT",
+      "Image refresh observation order does not advance its baseline",
+    );
+  return composeAutomatic(tx, {
+    serviceId: build.serviceId,
+    ...(await ciOutputs(tx, build)),
+    orderKey: {
+      major: Math.max(live.orderMajor, build.pipelineNumber),
+      minor: build.registrationSequence,
+    },
+    qualifiedBuildId: build.id,
+  });
+}
+
 /**
  * The automatic set a verified build composes (R0, R2, B4). CI and
  * acquisition builds key on their pipeline number, then their registration
@@ -74,6 +138,19 @@ function pipelineKey(build: BuildRow, pipelineNumber: number) {
  */
 export async function composeVerifiedBuild(tx: Transaction, build: BuildRow) {
   switch (build.sourceKind) {
+    case "image-refresh": {
+      if (build.pipelineNumber === null)
+        throw new Error(
+          "Image refresh is missing its verified source pipeline number",
+        );
+      if (await supersededRefresh(tx, build)) return null;
+      return composeAutomatic(tx, {
+        serviceId: build.serviceId,
+        ...(await ciOutputs(tx, build)),
+        orderKey: pipelineKey(build, build.pipelineNumber),
+        qualifiedBuildId: build.id,
+      });
+    }
     case "ci": {
       if (build.pipelineNumber === null)
         throw new Error("CI build is missing its pipeline number");

@@ -21,6 +21,7 @@ import {
   V1VolumeMount,
 } from "@kubernetes/client-node";
 import { z } from "zod";
+import { normalizeKubernetesVolumeDefaults } from "@shepherdjerred/ops-model/kubernetes-volumes.ts";
 import { canonicalJson } from "homelab/scripts/canonical-json.ts";
 import {
   DELIVERY_STAGE_LOCAL_QUEUE,
@@ -455,18 +456,7 @@ export function normalizePod(input: unknown): unknown {
         });
       });
   }
-  pod["volumes"] = z
-    .array(z.record(z.string(), z.unknown()))
-    .parse(pod["volumes"])
-    .map((volume) => {
-      for (const field of ["secret", "projected", "configMap"]) {
-        if (volume[field] === undefined) continue;
-        const source = z.record(z.string(), z.unknown()).parse(volume[field]);
-        if (source["defaultMode"] === 420) delete source["defaultMode"];
-        volume[field] = source;
-      }
-      return volume;
-    });
+  pod["volumes"] = normalizeKubernetesVolumeDefaults(pod["volumes"]);
   return normalizeFieldReferences(pod);
 }
 
