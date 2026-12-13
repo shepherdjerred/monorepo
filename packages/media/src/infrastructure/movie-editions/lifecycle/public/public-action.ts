@@ -48,7 +48,7 @@ export async function applyMovieActionV4(
     throw movieCommandConflict();
   const epoch = await commandAutomationEpoch(tx);
   const renewal = ["remove", "restore", "select_release"].includes(action);
-  if (renewal && epoch < 0)
+  if ((renewal || action === "reconfirm") && epoch < 0)
     throw new MediaError(
       "runtime_protected",
       "Media automation is paused",

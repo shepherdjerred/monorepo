@@ -1,6 +1,7 @@
 import type { MediaActor } from "#application/auth.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import { requireOwner } from "#application/errors.ts";
+import { readOperationActivity } from "./visibility/operation-activity.ts";
 import type { MediaApplication } from "#application/ports.ts";
 import type { MovieLifecycleApplicationV4 } from "#application/movie-lifecycle-ports-v4.ts";
 import type { MovieEditionScope } from "#shared/movie-editions/registry.ts";
@@ -13,11 +14,7 @@ import { readMovieTargetContextV4 } from "./movie-editions/lifecycle/target-view
 import { PrismaMediaCommands } from "./commands.ts";
 import type { MediaCommandSettings } from "./command-base.ts";
 import type { Database } from "./database.ts";
-import {
-  RequestListSchema,
-  OperationListSchema,
-  UserListSchema,
-} from "#shared/api.ts";
+import { RequestListSchema, UserListSchema } from "#shared/api.ts";
 import { ReleaseListSchema } from "#shared/api.ts";
 import {
   captureVisibilityPlexAccess,
@@ -329,53 +326,8 @@ export class PrismaMediaApplication
     return readLegacyActivity(this.db, actor, query);
   }
 
-  async activity(actor: MediaActor) {
-    const operations = await this.db.operation.findMany({
-      where: actor.role === "owner" ? {} : { userId: actor.id },
-      orderBy: { updatedAt: "desc" },
-      take: 100,
-      select: {
-        id: true,
-        kind: true,
-        targetId: true,
-        status: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
-    const mediaTargets = operations.filter((operation) =>
-      [
-        "reconcile_media",
-        "acquire_release",
-        "restore_media",
-        "retain_media",
-        "acquire_subtitles",
-        "refresh_catalog",
-        "expand_catalog_requests",
-      ].includes(operation.kind),
-    );
-    const media = await this.db.mediaItem.findMany({
-      where: {
-        id: {
-          in: mediaTargets.flatMap((operation) =>
-            operation.targetId === null ? [] : [operation.targetId],
-          ),
-        },
-      },
-      select: { id: true },
-    });
-    const ids = new Set(media.map((item) => item.id));
-    return OperationListSchema.parse(
-      operations.map((operation) => ({
-        ...operation,
-        mediaId:
-          mediaTargets.includes(operation) &&
-          operation.targetId !== null &&
-          ids.has(operation.targetId)
-            ? operation.targetId
-            : null,
-      })),
-    );
+  activity(actor: MediaActor) {
+    return readOperationActivity(this.db, actor);
   }
 
   removals(actor: MediaActor) {

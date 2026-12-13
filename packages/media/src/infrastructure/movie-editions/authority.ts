@@ -4,6 +4,7 @@ import type {
   MovieEditionChoice,
 } from "#generated/prisma/client.ts";
 import { MediaError } from "#application/errors.ts";
+import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import {
   MovieEditionChoiceAuditSchema,
   MovieEditionBirthAuthoritySchema,
@@ -15,6 +16,7 @@ import {
 import type { MovieEditionReason } from "#shared/movie-editions/fulfillment.ts";
 import {
   movieChoiceSubject,
+  movieChoiceAudit,
   movieSourceSection,
   lockMovieChoiceIdentities,
   type MovieChoiceAccess,
@@ -30,6 +32,41 @@ function protectedChoice(reason: MovieEditionReason) {
 
 /** No target creation or generation renewal. Effects hold the complete scope locks first. */
 export async function readMovieChoice(
+  tx: Prisma.TransactionClient,
+  input: Parameters<typeof inspectMovieChoice>[1],
+) {
+  const result = await inspectMovieChoice(tx, input);
+  return result.status === "reconfirmation"
+    ? protectedChoice("movie_edition_choice_changed")
+    : result;
+}
+
+/** Only the owner who made this personal choice can acknowledge a newly populated server account. */
+export async function reviewMovieChoice(
+  tx: Prisma.TransactionClient,
+  input: Parameters<typeof inspectMovieChoice>[1] & { actorId: string },
+) {
+  const result = await inspectMovieChoice(tx, input);
+  if (result.status !== "reconfirmation" || result.actor.id !== input.actorId)
+    return null;
+  const authority = movieChoiceAudit(result.identity, input.access);
+  return {
+    ...result,
+    authority,
+    confirmation: identityHash({
+      requestId: result.request.id,
+      version: result.request.version,
+      choiceId: result.choice.id,
+      actorId: result.actor.id,
+      plexAccountId: result.actor.plexAccountId,
+      server: authority.serverMachineId,
+      home: authority.homeUserId,
+      account: authority.serverAccountId,
+    }),
+  };
+}
+
+async function inspectMovieChoice(
   tx: Prisma.TransactionClient,
   input: {
     requestId: string;
@@ -90,6 +127,14 @@ export async function readMovieChoice(
     mediaSectionId: movieSourceSection(media.externalIds),
   });
   if (identity.status === "protected") return identity;
+  if (identity.status === "reconfirmation")
+    return {
+      status: identity.status,
+      identity,
+      actor: identity.actor,
+      request,
+      choice,
+    };
   return {
     status: "authorized" as const,
     request,
@@ -143,7 +188,6 @@ async function currentChoiceIdentity(
     });
     if (
       current.mapping?.homeUserId !== audit.homeUserId ||
-      current.mapping.serverAccountId !== audit.serverAccountId ||
       (audit.mode === "managed_owner") !==
         (choice.actorId !== choice.subjectUserId) ||
       current.mapping.kind !== (audit.mode === "self" ? "account" : "managed")
@@ -154,6 +198,19 @@ async function currentChoiceIdentity(
         "Authorized movie acquisition has no mapping freshness guard",
       );
     current.freshness.assertActive();
+    if (current.mapping.serverAccountId !== audit.serverAccountId) {
+      if (
+        audit.serverAccountId === null &&
+        audit.mode === "self" &&
+        current.actor.role === "owner"
+      )
+        return {
+          status: "reconfirmation" as const,
+          ...current,
+          freshness: current.freshness,
+        };
+      return protectedChoice("movie_edition_choice_changed");
+    }
     return {
       status: "authorized" as const,
       ...current,

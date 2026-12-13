@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { MediaUser } from "#shared/contract.ts";
 import type { MovieTargetContextV4 } from "#shared/movie-editions/lifecycle/public-v4.ts";
 import type { MovieEditionKey } from "#shared/movie-editions/registry.ts";
@@ -138,6 +138,7 @@ function MovieEditionTargetV4({
   context: MovieTargetContextV4;
   action: MovieLifecycleControllerV4;
 }) {
+  const reviewId = useId();
   if (context.access === "protection_only")
     return (
       <>
@@ -149,6 +150,7 @@ function MovieEditionTargetV4({
       </>
     );
   const discovery = movieDiscoveryCopy(context);
+  const confirmation = context.reconfirmation;
   return (
     <div className={cx("edition")}>
       <header className={cx("editionHead")}>
@@ -188,6 +190,29 @@ function MovieEditionTargetV4({
       <MovieEditionFilesV4 context={context} />
       <MovieEditionProgressV4 context={context} />
       <h4 className={cx("subhead")}>What you can do with this edition</h4>
+      {confirmation !== undefined &&
+        context.allowedActions.includes("reconfirm") && (
+          <Callout
+            tone="warn"
+            action={
+              <Button
+                aria-describedby={reviewId}
+                disabled={action.blocked || user.restricted}
+                onClick={() => {
+                  action.submit(context, { action: "reconfirm", confirmation });
+                }}
+              >
+                Reconfirm this edition
+              </Button>
+            }
+          >
+            <span id={reviewId}>
+              Plex now identifies your account on this server. Confirm your
+              request for {context.title} ({context.editionLabel}) to resume
+              automatic searches. Your current files and settings stay the same.
+            </span>
+          </Callout>
+        )}
       <MovieProtectiveControlsV4 context={context} action={action} />
       {(context.allowedActions.includes("restore") ||
         context.allowedActions.includes("retry")) && (

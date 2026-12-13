@@ -41,6 +41,19 @@ const rank = <Candidate extends RankedCandidate>(
     { ...right, id: right.releaseId },
   );
 
+// Older checkpoints saved availability on the listing alone. Restore it for
+// immediate ranking and comparisons with delayed candidates alike.
+function restoreListing<Candidate extends RankedCandidate>(
+  listing: Listing<Candidate>,
+) {
+  const { candidate, seeders } = listing;
+  return candidate !== undefined &&
+    candidate.seeders === undefined &&
+    seeders !== undefined
+    ? { ...listing, candidate: { ...candidate, seeders } }
+    : listing;
+}
+
 /** Durable discovery state contains only digests, deadlines and assessment references. */
 export class CandidateSearchProgress<Candidate extends RankedCandidate> {
   readonly exhausted: Set<ProviderId>;
@@ -66,7 +79,10 @@ export class CandidateSearchProgress<Candidate extends RankedCandidate> {
     this.round = paging?.round ?? 1;
     this.pages = [...(paging?.pages ?? [])];
     this.listings = new Map(
-      paging?.listings.map((listing) => [listing.digest, listing]),
+      paging?.listings.map((listing) => [
+        listing.digest,
+        restoreListing(listing),
+      ]),
     );
     this.startedAt = paging?.startedAt ?? startWindowAt;
     this.retries = new Map(

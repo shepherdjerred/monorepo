@@ -2,7 +2,8 @@ import { expect, test } from "vitest";
 import { grantTestRequesterAccess } from "#testing/authority.ts";
 import { automationTestHarness } from "#testing/automation.ts";
 import { queueLifecycleNotifications } from "./events.ts";
-import { createOutboxActivities } from "#automation/store.ts";
+import { createNotificationActivities } from "#automation/notifications.ts";
+import { createOutboxActivities, queueOperation } from "#automation/store.ts";
 import { mappedPublicationFixture } from "#automation/publication-proof/test-fixture.ts";
 import { retentionPlexContext } from "#automation/retention/fixtures/plex.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
@@ -153,6 +154,99 @@ test("completed removal delivery is opt-in while per-item history remains idempo
       where: { userId: data.user.id },
     }),
   ).toBe(1);
+});
+
+test("ordinary automatic retries retain progress but only page owners for distinct actionable failures", async () => {
+  const db = database();
+  const data = await fixture("123", { kind: "episode" });
+  await db.notificationPreference.create({
+    data: { userId: data.user.id, emailEnabled: true },
+  });
+  const owner = await db.mediaUser.create({
+    data: {
+      plexAccountId: crypto.randomUUID(),
+      displayName: "Owner",
+      role: "owner",
+      email: "owner@intervention.fixture",
+      emailVerifiedAt: new Date(),
+      notificationPreference: { create: { emailEnabled: true } },
+    },
+  });
+  const outbox = createOutboxActivities(db, async () => {
+    throw new Error("No dispatch in producer test");
+  });
+  const finish = async (reason: string, userId?: string) => {
+    const operationId = await db.$transaction((tx) =>
+      queueOperation(tx, {
+        key: crypto.randomUUID(),
+        kind: "reconcile_media",
+        targetId: data.media.id,
+        ...(userId === undefined ? {} : { userId }),
+        payload: { mediaId: data.media.id, generation: data.input.generation },
+      }),
+    );
+    await outbox.finishMediaOperation({
+      operationId,
+      status: "reconciling",
+      reason,
+    });
+    return operationId;
+  };
+  const notices = () =>
+    db.notificationDelivery.findMany({
+      where: {
+        event: { mediaId: data.media.id },
+        userId: { in: [data.user.id, owner.id] },
+      },
+      include: { event: true },
+    });
+  await finish("provider_deferred");
+  await finish("publication_authority_expired", data.user.id);
+  expect(await notices()).toHaveLength(0);
+  const operationId = await finish("torrent_ownership_conflict");
+  const first = await notices();
+  expect(first).toHaveLength(1);
+  expect(first[0]).toMatchObject({
+    userId: owner.id,
+    event: { kind: "system_intervention", payload: { operationId } },
+  });
+  await finish("torrent_ownership_conflict");
+  expect(await notices()).toEqual(first);
+  await finish("subtitle_path_requires_owner_review");
+  expect(await notices()).toHaveLength(2);
+
+  // A delivery queued by an older worker still references a per-operation event.
+  const legacyKey = `owner-intervention:${operationId}`;
+  await db.$transaction((tx) =>
+    queueLifecycleNotifications(tx, {
+      key: legacyKey,
+      operationId,
+      epoch: 0,
+      kind: "system_intervention",
+      items: [{ mediaId: data.media.id, generation: data.input.generation }],
+      ownerOnly: true,
+    }),
+  );
+  const pending = await db.notificationDelivery.findFirstOrThrow({
+    where: {
+      userId: owner.id,
+      event: { dedupeKey: { startsWith: legacyKey } },
+    },
+  });
+  const command = await db.operation.findFirstOrThrow({
+    where: { kind: "deliver_notification", targetId: pending.id },
+  });
+  expect(
+    await createNotificationActivities(context()).deliverMediaNotification({
+      operationId: command.id,
+      notificationId: pending.id,
+    }),
+  ).toMatchObject({ status: "failed" });
+  expect(
+    await db.notificationDeliveryAttempt.count({
+      where: { deliveryId: pending.id },
+    }),
+  ).toBe(0);
 });
 
 test("provider/storage interventions notify the owner once and retain the operation birth epoch", async () => {

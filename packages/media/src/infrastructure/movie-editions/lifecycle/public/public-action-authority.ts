@@ -13,6 +13,7 @@ import type { PublicationAuthorityReadBudget } from "#infrastructure/publication
 import { captureMovieOwnerPermissionV1 } from "#infrastructure/movie-editions/lifecycle/owner-permission.ts";
 import { plexBindingFreshness } from "#infrastructure/plex-binding/freshness.ts";
 import { requireMovieActionChoiceAccessV4 } from "./public-access.ts";
+import { reconfirmMovieChoice } from "./reconfirm.ts";
 
 export function movieHttpInvocationV4(budget: PublicationAuthorityReadBudget) {
   const observed = { wall: Date.now(), monotonic: performance.now() };
@@ -58,7 +59,10 @@ export async function authorizeMovieActionV4(
         access: requireMovieActionChoiceAccessV4(context.movieAccess),
       });
   const owner = subject.actor.role === "owner" && !subject.actor.restricted;
-  if (!owner && ["pin", "unpin", "remove", "select_release"].includes(action))
+  if (
+    !owner &&
+    ["pin", "unpin", "remove", "select_release", "reconfirm"].includes(action)
+  )
     throw new MediaError(
       "owner_required",
       "Only the owner may perform this action",
@@ -96,6 +100,17 @@ export async function authorizeMovieActionV4(
         "A current edition choice is required",
         403,
       );
+    if (input.command.action === "reconfirm") {
+      const freshness = await reconfirmMovieChoice(tx, {
+        actorId: actor.id,
+        requestId: request.id,
+        expectedScope: input.scope,
+        access: requireMovieActionChoiceAccessV4(context.movieAccess),
+        confirmation: input.command.confirmation,
+        budget: context.invocation.budget,
+      });
+      return { owner, freshness, request };
+    }
     const choice = await readMovieChoice(tx, {
       requestId: request.id,
       expectedScope: input.scope,

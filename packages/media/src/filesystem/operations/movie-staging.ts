@@ -14,42 +14,56 @@ import {
   assertExclusiveCopyReceipt,
   ExclusiveCopyReceiptSchema,
 } from "#filesystem/verification.ts";
-import { FileOperationConflict } from "#filesystem/operations-types.ts";
+import {
+  FileOperationConflict,
+  type MediaFileRoots,
+} from "#filesystem/operations-types.ts";
 import { exists } from "#filesystem/operations-io.ts";
 import { ContentProof } from "#filesystem/content-proof.ts";
+import {
+  MovieStagingRemountSchema,
+  reproveRemountedMovieCopy,
+} from "./movie-staging-remount.ts";
 
 export const MovieStagingJournalSchema = z.strictObject({
   copy: MovieStagingCopyStateSchema.optional(),
   receipt: ExclusiveCopyReceiptSchema.optional(),
   digest: MovieStagingDigestStateSchema.optional(),
   recoveryDigest: MovieStagingDigestStateSchema.optional(),
+  remount: MovieStagingRemountSchema.optional(),
 });
 type MovieStagingJournal = z.infer<typeof MovieStagingJournalSchema>;
-type FileIdentity = z.infer<typeof ExclusiveCopyReceiptSchema.shape.partial>;
+type CopyReceipt = z.infer<typeof ExclusiveCopyReceiptSchema>;
+type FileIdentity = CopyReceipt["partial"];
 
 export class MovieStagingCheckpoint extends Error {}
 
 type MoviePreparation = {
   source: string;
   staged: string;
+  roots: MediaFileRoots;
   checksum: string;
   state: MovieStagingJournal;
-  persist: (state: MovieStagingJournal) => Promise<void>;
+  persist: (
+    state: MovieStagingJournal,
+    validate?: () => Promise<void>,
+  ) => Promise<void>;
   checkpoint: (phase: string) => Promise<void>;
   beforeEffect: () => void;
   minimumFreeBytes?: number;
 };
 
 export async function prepareResumableMovie(input: MoviePreparation) {
-  const state = await prepareMovieCopy(input);
-  const { copy, receipt } = state;
+  const initial = await prepareMovieCopy(input);
+  const { copy, receipt } = initial;
   if (copy === undefined || receipt === undefined)
     throw new FileOperationConflict("Missing staged movie copy receipt");
   const partial = movieStagingPartialPath(input.staged, copy.scratchId);
   const recovering = await exists(input.staged);
-  const expected = await requireMovieCopy(input, state, {
+  const { state, expected } = await requireMovieCopy(input, initial, {
     partial,
     recovering,
+    copy,
     receipt,
   });
   const measured = await advanceMovieStagingDigest({
@@ -80,7 +94,11 @@ async function prepareMovieCopy(
   input: MoviePreparation,
 ): Promise<MovieStagingJournal> {
   if (input.state.receipt !== undefined) return input.state;
-  if ((await exists(input.staged)) || input.state.digest !== undefined)
+  if (
+    (await exists(input.staged)) ||
+    input.state.digest !== undefined ||
+    input.state.remount !== undefined
+  )
     throw new FileOperationConflict(
       "Unacknowledged staged artifact requires recovery",
     );
@@ -113,19 +131,21 @@ async function requireMovieCopy(
   {
     partial,
     recovering,
+    copy,
     receipt,
   }: {
     partial: string;
     recovering: boolean;
-    receipt: z.infer<typeof ExclusiveCopyReceiptSchema>;
+    copy: z.infer<typeof MovieStagingCopyStateSchema>;
+    receipt: CopyReceipt;
   },
-) {
-  if (!recovering) {
-    if (state.recoveryDigest !== undefined)
-      throw new FileOperationConflict("Previously staged movie disappeared");
-    await assertExclusiveCopyReceipt(input.source, partial, receipt);
-    return receipt.partial;
-  }
+): Promise<{ state: MovieStagingJournal; expected: FileIdentity }> {
+  if (!recovering)
+    return requireUnstagedMovieCopy(input, state, { copy, receipt, partial });
+  if (state.remount !== undefined)
+    throw new FileOperationConflict(
+      "Staged alias appeared during movie remount verification",
+    );
   const expected = await snapshotMovieStagingDigestFile(input.staged);
   if (
     state.digest?.status !== "verified" ||
@@ -141,7 +161,71 @@ async function requireMovieCopy(
     throw new FileOperationConflict(
       "Unacknowledged staged artifact requires recovery",
     );
-  return expected;
+  return { state, expected };
+}
+
+async function requireUnstagedMovieCopy(
+  input: MoviePreparation,
+  state: MovieStagingJournal,
+  {
+    copy,
+    receipt,
+    partial,
+  }: {
+    copy: z.infer<typeof MovieStagingCopyStateSchema>;
+    receipt: CopyReceipt;
+    partial: string;
+  },
+) {
+  if (state.recoveryDigest !== undefined)
+    throw new FileOperationConflict("Previously staged movie disappeared");
+  if (state.remount === undefined) {
+    try {
+      await assertExclusiveCopyReceipt(input.source, partial, receipt);
+      return { state, expected: receipt.partial };
+    } catch (error) {
+      if (!(error instanceof FileOperationConflict)) throw error;
+    }
+  }
+  const verify = (current: CopyReceipt) => async () => {
+    if (await exists(input.staged))
+      throw new FileOperationConflict(
+        "Staged alias appeared during movie remount verification",
+      );
+    await assertExclusiveCopyReceipt(input.source, partial, current);
+  };
+  input.beforeEffect();
+  const reproof = await reproveRemountedMovieCopy({
+    source: input.source,
+    partial,
+    roots: input.roots,
+    checksum: input.checksum,
+    copy,
+    receipt,
+    state: state.remount,
+    checkpoint: async () => {
+      await input.checkpoint("hashing");
+      input.beforeEffect();
+    },
+  });
+  if (reproof.status === "checkpoint") {
+    await input.persist(
+      { ...state, remount: reproof.state },
+      verify(reproof.state.receipt),
+    );
+    throw new MovieStagingCheckpoint();
+  }
+  const next: MovieStagingJournal = {
+    copy: {
+      phase: "copying",
+      scratchId: copy.scratchId,
+      ...reproof.receipt,
+    },
+    receipt: reproof.receipt,
+    digest: reproof.digest,
+  };
+  await input.persist(next, verify(reproof.receipt));
+  return { state: next, expected: reproof.receipt.partial };
 }
 
 async function requireMovieCopyAlias(

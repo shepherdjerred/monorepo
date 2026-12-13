@@ -41,6 +41,7 @@ import { personalTarget } from "./recipient.ts";
 import { composeInterestCheck } from "./interest-check.ts";
 import { retentionWarningText } from "./copy.ts";
 import { householdRetentionState } from "#infrastructure/request-interest/protection.ts";
+import { interventionCurrent } from "./intervention-policy.ts";
 
 export const ItemSchema = z.object({
   mediaId: z.string(),
@@ -157,6 +158,8 @@ async function batchMessage(
     movieAccess: context.movieAccess,
     captureFreshness: context.captureFreshness,
   });
+  if (!(await interventionCurrent(tx, delivery, batch, titles.length)))
+    return null;
   if (
     titles.length === 0 &&
     (!batch.ownerOnly || isReadiness(delivery.event.kind))

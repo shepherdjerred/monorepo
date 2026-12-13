@@ -5,6 +5,7 @@ import type { MovieInterventionNoticeV4 } from "#shared/movie-editions/intervent
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import type { Delivery } from "#automation/notifications/recipient.ts";
+import { readMovieRetryDispatchV4 } from "#automation/movie-editions/retry/dispatch.ts";
 
 export function movieInterventionCommand(operation: {
   id: string;
@@ -79,17 +80,11 @@ async function assertInterventionAttempt(
       attempt.coordinatorOperationId !== command.id
     ) {
       // A later genuine retry retains its original coordinator selection in that command's immutable capture.
-      const selected = z
-        .object({
-          movieRetryV1: z
-            .object({
-              attemptId: z.uuid(),
-              previousCoordinatorOperationId: z.uuid(),
-            })
-            .optional(),
-        })
-        .parse(command.payload);
-      if (selected.movieRetryV1?.attemptId !== attempt.id)
+      const selected = readMovieRetryDispatchV4(command, payload.source);
+      if (
+        selected?.kind === "plex_committed" ||
+        selected?.capture.attemptId !== attempt.id
+      )
         throw new Error(
           "Movie intervention lost its actual failed acquisition",
         );

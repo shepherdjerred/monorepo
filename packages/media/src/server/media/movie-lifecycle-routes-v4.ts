@@ -83,6 +83,7 @@ export function registerMovieLifecycleRoutesV4(
         async () => {
           if (
             input.command.action === "retry" ||
+            input.command.action === "reconfirm" ||
             input.command.action === "select_release"
           )
             await options.requireRequestsEnabled();

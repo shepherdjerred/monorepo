@@ -18,6 +18,7 @@ import {
   type MovieChoiceAccess,
 } from "#infrastructure/movie-editions/access.ts";
 import { lockMovieCommand } from "#infrastructure/movie-editions/locks.ts";
+import { reviewMovieChoice } from "#infrastructure/movie-editions/authority.ts";
 import { canReadMovie } from "#infrastructure/movie-editions/view.ts";
 import { runtimeAuthority } from "#infrastructure/handoff/authority.ts";
 import { snapshotMoviePublicationAssetV2 } from "#infrastructure/movie-editions/publication/snapshot.ts";
@@ -159,7 +160,16 @@ export async function readMovieTargetContextV4(
       monitoring: target.monitoring,
       libraryMonitoring: target.libraryMonitoring,
     },
-    allowedActions,
+    ...(await readChoiceActions(tx, {
+      actorId: actor.id,
+      owner,
+      controls,
+      admission,
+      scope,
+      access,
+      budget,
+      allowedActions,
+    })),
     reasons: admission.reasons,
     removalConfirmation: confirmation,
     currentAsset: moviePublicTargetAssetV4(
@@ -183,6 +193,44 @@ export async function readMovieTargetContextV4(
   });
   // A requester follows their edition's transfer, not how it was acquired.
   return owner ? context : memberMovieTarget(context);
+}
+
+async function readChoiceActions(
+  tx: Prisma.TransactionClient,
+  input: {
+    actorId: string;
+    owner: boolean;
+    controls: Awaited<ReturnType<typeof ownMovieControlsV4>>;
+    admission: Awaited<ReturnType<typeof movieTargetAdmissionV4>>;
+    scope: MovieEditionScope;
+    access: MovieChoiceAccess;
+    budget: PublicationAuthorityReadBudget;
+    allowedActions: string[];
+  },
+) {
+  const { owner, controls, admission, allowedActions } = input;
+  const own = controls.ownRequests[0];
+  if (
+    !owner ||
+    !controls.active ||
+    own === undefined ||
+    !admission.enabled ||
+    admission.reserved
+  )
+    return { allowedActions };
+  const review = await reviewMovieChoice(tx, {
+    actorId: input.actorId,
+    requestId: own.id,
+    expectedScope: input.scope,
+    access: input.access,
+    budget: input.budget,
+  });
+  if (review === null) return { allowedActions };
+  review.identity.freshness.assertActive();
+  return {
+    allowedActions: [...allowedActions, "reconfirm"],
+    reconfirmation: review.confirmation,
+  };
 }
 
 async function readMovieTargetPlaybackV4(
