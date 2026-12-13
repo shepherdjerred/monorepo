@@ -2743,6 +2743,21 @@
   "unreferenced": [
     "mvp_votes_enabled",
     "scout_durable_orchestration_enabled",
+    "the-storm-snd-bomb-effects-enabled",
+    "the-storm-snd-candidate-visits-enabled",
+    "the-storm-snd-carry-over-enabled",
+    "the-storm-snd-death-feed-enabled",
+    "the-storm-snd-enabled",
+    "the-storm-snd-host-settings-enabled",
+    "the-storm-snd-killstreaks-enabled",
+    "the-storm-snd-kits-enabled",
+    "the-storm-snd-match-flow-enabled",
+    "the-storm-snd-spectator-tools-enabled",
+    "the-storm-snd-stats-enabled",
+    "the-storm-snd-team-chat-enabled",
+    "the-storm-sndbots-bonding-enabled",
+    "the-storm-sndbots-chat-enabled",
+    "the-storm-sndbots-learning-enabled",
     "woodpecker-delivery-catalog-v2-enabled"
   ]
 }

@@ -267,33 +267,38 @@ public final class ArenaPaper {
         new ArenaPaper(arenas, runners, listeners, clock, permissions, provisioners, events);
     started.discovery =
         module.services().find(com.shepherdjerred.thestorm.core.status.GameDiscovery.class);
-    started.discovery.ifPresent(directory ->
-        directory.register(
-            "arena",
-            () -> {
-              if (!arenas.isReady()) return List.of();
-              return arenas.all().stream()
-                  .map(runner -> {
-                    var status =
-                        runner
-                            .publicGame()
-                            .map(game ->
-                                game.phase().name().toLowerCase(java.util.Locale.ROOT)
-                                    + " · "
-                                    + game.players().size()
-                                    + " players"
-                                    + (game.progress().isEmpty() ? "" : " · " + game.progress()))
-                            .orElse("Waiting for players");
-                    return new com.shepherdjerred.thestorm.core.status.GameDiscovery.Game(
-                        "arena:" + runner.id(),
-                        runner.world().definition().name(),
-                        "arena join " + runner.id(),
-                        status);
-                  })
-                  .toList();
-            }));
+    started.discovery.ifPresent(directory -> registerDiscovery(directory, arenas));
     started.prepare(context);
     return started;
+  }
+
+  private static void registerDiscovery(
+      com.shepherdjerred.thestorm.core.status.GameDiscovery directory, Arenas arenas) {
+    directory.register(
+        "arena",
+        () -> {
+          if (!arenas.isReady()) return List.of();
+          return arenas.all().stream().map(ArenaPaper::discoveryEntry).toList();
+        });
+  }
+
+  private static com.shepherdjerred.thestorm.core.status.GameDiscovery.Game discoveryEntry(
+      ArenaRunner runner) {
+    var status =
+        runner
+            .publicGame()
+            .map(game ->
+                game.phase().name().toLowerCase(java.util.Locale.ROOT)
+                    + " · "
+                    + game.players().size()
+                    + " players"
+                    + (game.progress().isEmpty() ? "" : " · " + game.progress()))
+            .orElse("Waiting for players");
+    return new com.shepherdjerred.thestorm.core.status.GameDiscovery.Game(
+        "arena:" + runner.id(),
+        runner.world().definition().name(),
+        "arena join " + runner.id(),
+        status);
   }
 
   private void prepare(PaperContext context) {
