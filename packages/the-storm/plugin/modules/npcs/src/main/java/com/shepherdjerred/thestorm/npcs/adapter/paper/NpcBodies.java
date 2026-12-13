@@ -30,7 +30,8 @@ public interface NpcBodies {
 
   LivingEntity spawn(NpcDefinition definition, Location home);
 
-  void dress(LivingEntity entity, NpcDefinition definition);
+  /** Applies the definition and returns the active body, which may change on rename. */
+  LivingEntity dress(LivingEntity entity, NpcDefinition definition);
 
   /** Checks the destination for the rider and its companion mount, when present. */
   default Optional<String> placementProblem(Location at, Mount mount) {

@@ -24,7 +24,9 @@ import org.bukkit.scheduler.BukkitRunnable;
 
 /** Seeds saved bodies before TheStorm enables, then verifies its real reconciliation path. */
 public final class NpcAdmissionE2EPlugin extends JavaPlugin {
-  private record Expected(NPC npc, UUID body, Location home) {}
+  private static final String NAME = "Admission NPC";
+
+  private record Expected(NPC npc, UUID body, Location home, boolean renamed) {}
 
   @Override
   public void onEnable() {
@@ -37,7 +39,7 @@ public final class NpcAdmissionE2EPlugin extends JavaPlugin {
       yaml.append(
           """
             %s:
-              name: Admission fixture
+              name: %s
               description: Reused saved body
               skin: none
               home: { world: "%s", x: %s, y: 68.0, z: -94.5, yaw: 90.0, pitch: 0.0 }
@@ -48,7 +50,7 @@ public final class NpcAdmissionE2EPlugin extends JavaPlugin {
               dialogue: none
               trainer: none
           """
-              .formatted(definition.id(), home.world(), home.position().x()));
+              .formatted(definition.id(), definition.name(), home.world(), home.position().x()));
       expected.add(seed(definition, stamped));
     }
     try {
@@ -78,7 +80,7 @@ public final class NpcAdmissionE2EPlugin extends JavaPlugin {
     var x = stamped ? 142.5 : 140.5;
     return new NpcDefinition(
         "fixture-admission-" + stamped,
-        "Admission fixture",
+        stamped ? NAME : NAME + " · Legacy title",
         "Reused saved body",
         new Skin.Default(),
         new Spot(world.getKey().asString(), new Vec3(x, 68, -94.5), new Rotation(90, 0)),
@@ -100,13 +102,15 @@ public final class NpcAdmissionE2EPlugin extends JavaPlugin {
       throw new IllegalStateException("Could not seed the saved NPC body");
     var body = Objects.requireNonNull(npc.getEntity()).getUniqueId();
     return new Expected(
-        npc, body, new Location(world, definition.home().position().x(), 68, -94.5));
+        npc, body, new Location(world, definition.home().position().x(), 68, -94.5), !stamped);
   }
 
   private static boolean admitted(Expected expected) {
     var body = expected.npc().getEntity();
     return body != null
         && expected.body().equals(body.getUniqueId())
-        && body.getLocation().distanceSquared(expected.home()) < 0.0001;
+        && body.getLocation().distanceSquared(expected.home()) < 0.0001
+        && expected.npc().getName().equals(NAME)
+        && (!expected.renamed() || body.getScoreboardTags().contains("storm_scripted_npc"));
   }
 }

@@ -505,7 +505,7 @@ final class NpcWorld {
       }
     }
     if (needsDress) {
-      parts.bodies().dress(entity, npc);
+      entity = parts.bodies().dress(entity, npc);
     }
     track(npc, entity);
     return true;
