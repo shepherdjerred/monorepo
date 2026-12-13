@@ -1,0 +1,257 @@
+# Recent attacks followed by an environmental death. The killer slot names the earlier attacker.
+pools:
+  "sequence.shot.fall":
+    plain:
+      - "{player} fell to their death after {killer} shot them."
+      - "An arrow from {killer} hit {player} before the fatal fall."
+      - "{player} survived {killer}'s arrow, then died on landing."
+      - "{player} was shot by {killer} shortly before falling to their death."
+    playful:
+      - "{player} lived through {killer}'s shot. The landing was another matter."
+      - "First {killer}'s arrow found {player}, then gravity did."
+      - "{killer} got the hit marker. The ground got {player}."
+    throwback:
+      - "The replay shows {player} surviving the arrow from {killer}. We'd have a much happier ending if the replay stopped there."
+
+  "sequence.shot.lava":
+    plain:
+      - "{player} died in lava after an arrow hit from {killer}."
+      - "{killer} shot {player} shortly before the lava killed them."
+      - "{player} survived {killer}'s shot and then succumbed to lava."
+    playful:
+      - "{killer} supplied the arrow. The lava supplied the heat. Poor {player}."
+      - "{player} came away from {killer}'s shot slightly pierced and from the lava thoroughly cooked."
+      - "{player}'s escape from {killer}'s arrow ended in molten rock."
+    throwback:
+      - "The arrow from {killer} looked like the worst part of {player}'s day for several entire seconds. Then the lava had a turn."
+
+  "sequence.shot.void":
+    plain:
+      - "{player} fell into the void after {killer} shot them."
+      - "{player} survived an arrow from {killer} before the void claimed them."
+      - "{killer} shot {player} shortly before they were lost to the void."
+    playful:
+      - "{killer} hit {player}. The void declined to catch them."
+      - "{player} had plenty of time to think about {killer}'s aim on the way out."
+      - "{player} outlived {killer}'s arrow and outfell the map."
+    throwback:
+      - "The search party has an arrow from {killer} and a last known position for {player}. Unfortunately the last known position is mostly a direction."
+
+  "sequence.shot.fire":
+    plain:
+      - "{player} burned to death after {killer} shot them."
+      - "{killer} landed an arrow on {player} before they died of burns."
+      - "{player} survived the arrow from {killer} but died from fire."
+    playful:
+      - "{player} had two problems: {killer}'s aim and an excess of flames."
+      - "{player} got a hole from {killer} and a very warm finish."
+      - "The arrow was {killer}'s part in this. The burning was {player}'s."
+    throwback:
+      - "{player} would like the record to show they walked away from {killer}'s arrow. The fire made that achievement fairly short-lived."
+
+  "sequence.shot.hot_floor":
+    plain:
+      - "{player} died on scorching ground after {killer} shot them."
+      - "{killer} hit {player} with an arrow before the hot ground killed them."
+      - "{player} survived a shot from {killer}, then died from heat underfoot."
+    playful:
+      - "{player} was pinned on the scorecard by {killer} and toasted by the floor."
+      - "For {player} the incoming arrow from {killer} was only the warm-up."
+      - "The ground under {player} was even less forgiving than {killer}'s aim."
+    throwback:
+      - "We checked the spot where {player} survived {killer}'s arrow. The floor itself is making a fairly persuasive case against standing there."
+
+  "sequence.shot.drowning":
+    plain:
+      - "{player} drowned after {killer} shot them."
+      - "An arrow from {killer} hit {player} shortly before they drowned."
+      - "{player} survived a shot by {killer} but ran out of air."
+    playful:
+      - "{killer} got a hit on {player}. The water took over from there."
+      - "{player} needed both cover from {killer} and a breath of air."
+      - "{player}'s last bubble came after {killer}'s last arrow."
+    throwback:
+      - "{player}'s plan to survive {killer}'s shot was successful if evaluated in isolation. The department of breathing has submitted its own report."
+
+  "sequence.shot.stalagmite":
+    plain:
+      - "{player} hit a stalagmite after {killer} shot them."
+      - "An arrow from {killer} struck {player} before their fatal dripstone landing."
+      - "{player} survived {killer}'s shot but landed on pointed dripstone."
+    playful:
+      - "{player} found one sharp point from {killer} and another in the floor."
+      - "{killer} pierced {player} first. The cave made the final point."
+      - "{player} was between {killer}'s arrow and some very sharp rock."
+    throwback:
+      - "When {player} complained about the number of sharp objects, we assumed they meant the arrows from {killer}. The cave floor would also like a mention."
+
+  "sequence.hit.fall":
+    plain:
+      - "{player} fell to their death after a hit from {killer}."
+      - "{killer} struck {player} shortly before the fatal fall."
+      - "{player} survived {killer}'s attack and then died on impact."
+      - "{player} died from a fall following a clash with {killer}."
+    playful:
+      - "{player} got past {killer} and as far as the floor."
+      - "{killer} left {player} standing. Gravity fixed that."
+      - "{player} weathered the hit from {killer}. The drop was another story."
+    throwback:
+      - "The judges scored {player}'s encounter with {killer} as survivable. They have been asked to stay for the landing before signing the form."
+
+  "sequence.hit.lava":
+    plain:
+      - "{player} died in lava after {killer} hit them."
+      - "A hit from {killer} preceded {player}'s fatal lava burn."
+      - "{player} survived {killer}'s attack before the lava claimed them."
+      - "{player} succumbed to lava following a clash with {killer}."
+    playful:
+      - "{player} had a run-in with {killer} and a worse one with lava."
+      - "{killer} started {player}'s troubles. Molten rock finished them."
+      - "{player} went from a heated exchange with {killer} to just heated."
+    throwback:
+      - "The incident report has two pages. The first concerns {player} and {killer}. The second is considerably warmer to the touch."
+
+  "sequence.hit.void":
+    plain:
+      - "{killer} hit {player} before they fell into the void."
+      - "{player} was lost to the void after an attack by {killer}."
+      - "{player} survived {killer}'s hit but fell out of the world."
+    playful:
+      - "{killer} got {player}'s attention. The void got the rest."
+      - "{player}'s fight with {killer} went off the map."
+      - "{player} had a rough exchange with {killer} followed by a very long descent."
+    throwback:
+      - "The arena for {player}'s fight with {killer} seems to have had a boundary. We've located the point where the report runs out of terrain."
+
+  "sequence.hit.fire":
+    plain:
+      - "{player} burned to death after an attack by {killer}."
+      - "{killer} hit {player} shortly before they died in flames."
+      - "{player} succumbed to fire following a blow from {killer}."
+    playful:
+      - "{player} got a hit from {killer} and a very warm farewell."
+      - "{player}'s encounter with {killer} was survivable right up until the flames."
+      - "{killer} was only part of {player}'s burning problem."
+    throwback:
+      - "Our reporter had just finished writing up the hit from {killer} when {player}'s situation developed into a story for the fire desk."
+
+  "sequence.hit.hot_floor":
+    plain:
+      - "{player} died on burning ground after a hit from {killer}."
+      - "{killer} struck {player} before the hot surface claimed them."
+      - "{player} survived {killer}'s attack but the ground burned them to death."
+    playful:
+      - "{player} kept one eye on {killer} and should've kept one on the floor."
+      - "{killer} presented a threat to {player} from above the ankles. The ground handled the rest."
+      - "{player} lived through {killer} and died from hot feet."
+    throwback:
+      - "{player}'s field notes describe the encounter with {killer} in detail. The last sentence is just the word 'floor' underlined several times."
+
+  "sequence.hit.drowning":
+    plain:
+      - "{player} drowned following a hit from {killer}."
+      - "{killer} struck {player} before they ran out of air."
+      - "{player} survived an attack from {killer} but didn't survive the water."
+    playful:
+      - "{player} could take a hit from {killer}. A breath would've been nice."
+      - "{killer} hurt {player} and the water held the last word."
+      - "{player} had time to count the hit from {killer} and then the bubbles."
+    throwback:
+      - "We asked {player} which part of the encounter with {killer} they'd do differently. They'd like the underwater portion to include a little more air."
+
+  "sequence.hit.stalagmite":
+    plain:
+      - "{player} landed on a stalagmite after being hit by {killer}."
+      - "{killer} struck {player} before pointed dripstone killed them."
+      - "{player} survived {killer}'s hit but fell onto a cave spike."
+    playful:
+      - "{killer} had a point to make. The cave floor finished it for {player}."
+      - "{player} got through a fight with {killer} and onto a stalagmite."
+      - "{player} found the footing after {killer}'s hit especially unforgiving."
+    throwback:
+      - "The examiner has put down two items in {player}'s file. One is an earlier hit from {killer}. The second is a diagram of a rather sharp landing site."
+
+  "sequence.knocked.fall":
+    plain:
+      - "{player} died in a fall after knockback from {killer}."
+      - "{killer} knocked {player} back before their fatal landing."
+      - "{player} took knockback from {killer}, then fell to their death."
+      - "{player} fell after {killer} sent them staggering."
+    playful:
+      - "{killer} handled the departure. {player} handled the landing."
+      - "{player} got a flying start courtesy of {killer}."
+      - "{killer} put distance between them. {player} ran out of altitude."
+    throwback:
+      - "The launch came courtesy of {killer}. {player}, who was only consulted about the landing, has a somewhat different opinion."
+
+  "sequence.knocked.lava":
+    plain:
+      - "{player} died in lava after {killer} knocked them back."
+      - "{killer} sent {player} staggering before the lava claimed them."
+      - "{player} took a knockback hit from {killer} and then burned in lava."
+    playful:
+      - "{killer} gave {player} a shove. The lava was a terrible reception committee."
+      - "{player} got moved by {killer} and melted by lava."
+      - "{killer} helped {player} relocate. The new address is extremely hot."
+    throwback:
+      - "We asked {player} about the relocation assistance provided by {killer}. Apparently the distance was fine and the destination was molten."
+
+  "sequence.knocked.void":
+    plain:
+      - "{player} was lost to the void after knockback from {killer}."
+      - "{killer} knocked {player} back before they fell out of the world."
+      - "{player} took a shove from {killer} and then fell into the void."
+    playful:
+      - "{killer} gave {player} a head start on a very long fall."
+      - "{player}'s trip courtesy of {killer} ended off the map."
+      - "After {killer}'s push, {player} discovered a distinct shortage of world."
+    throwback:
+      - "The good news for {player} is that {killer} didn't hit them hard enough to finish the fight. The bad news is written somewhere below the map."
+
+  "sequence.knocked.fire":
+    plain:
+      - "{player} burned to death after {killer} knocked them back."
+      - "{killer} sent {player} staggering before fire killed them."
+      - "{player} perished in flames following knockback from {killer}."
+    playful:
+      - "{player} went from pushed around by {killer} to roasted."
+      - "{killer} supplied {player} with momentum. Fire supplied the temperature."
+      - "{player} followed up a knockback from {killer} with a blaze of inglory."
+    throwback:
+      - "A witness would like to clarify that {killer} provided the push. The fire department is still handling the remainder of {player}'s statement."
+
+  "sequence.knocked.hot_floor":
+    plain:
+      - "{player} died on searing ground after knockback from {killer}."
+      - "{player} took a push from {killer} before the ground burned them."
+      - "{killer} sent {player} staggering before a hot surface claimed them."
+    playful:
+      - "{player} got some space from {killer} and some heat from below."
+      - "{killer} gave {player} a shove. The floor gave a scorching review."
+      - "{player}'s footwork after {killer}'s push got a little too hot."
+    throwback:
+      - "The lesson on recovering from knockback ended early for {player}. {killer} demonstrated the first half and the floor exceeded the recommended temperature."
+
+  "sequence.knocked.drowning":
+    plain:
+      - "{player} drowned after {killer} knocked them back."
+      - "{killer} sent {player} staggering shortly before they drowned."
+      - "{player} took knockback from {killer} before running out of air."
+    playful:
+      - "{killer} gave {player} a push and the water kept the appointment."
+      - "{player} lost footing to {killer} and breath to the water."
+      - "{player} needed an air pocket after that shove from {killer}."
+    throwback:
+      - "{killer} has confirmed delivering a push. What {player} would have appreciated at the other end was a ladder and a lungful of air."
+
+  "sequence.knocked.stalagmite":
+    plain:
+      - "{player} landed on dripstone after {killer} knocked them back."
+      - "{killer} gave {player} a shove before their fatal stalagmite landing."
+      - "{player} was knocked back by {killer} and then impaled on a stalagmite."
+    playful:
+      - "{killer} moved {player}. The stalagmite stopped them."
+      - "{player} got a push from {killer} and a pointed reception."
+      - "{killer} sent {player} the long way round to the sharp end."
+    throwback:
+      - "{player} is prepared to forgive {killer} for the knockback provided somebody has a word with the person responsible for sharpening the floor."

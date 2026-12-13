@@ -16,7 +16,7 @@ const OWNED_COPY_FILES = [
   "mobs.yml",
 ];
 
-const OWNED_COPY_DIRS = ["quests", "npcs", "rwfbots/personalities"];
+const OWNED_COPY_DIRS = ["deaths", "quests", "npcs", "rwfbots/personalities"];
 
 type CopyEntry = {
   source: string;

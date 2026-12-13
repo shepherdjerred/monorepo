@@ -7,6 +7,8 @@ import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.players.HostPresence;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.core.world.ArenaSessions;
+import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.messages.adapter.grim.HostTabList;
 import com.shepherdjerred.thestorm.messages.adapter.grim.SystemChatListener;
 import com.shepherdjerred.thestorm.messages.adapter.paper.Announcer;
@@ -27,6 +29,7 @@ import com.shepherdjerred.thestorm.messages.adapter.paper.ServerLinkCommands;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ToggleCommands;
 import com.shepherdjerred.thestorm.messages.app.GameAnnouncementRollout;
 import com.shepherdjerred.thestorm.messages.app.GameAnnouncements;
+import com.shepherdjerred.thestorm.messages.config.DeathCatalogConfig;
 import com.shepherdjerred.thestorm.messages.config.MessagesConfig;
 import com.shepherdjerred.thestorm.messages.config.PublicQueryContract;
 import com.shepherdjerred.thestorm.messages.domain.Channel;
@@ -72,8 +75,12 @@ public final class MessagesModule implements StormModule {
         .stateless(id());
     var config = context.loadConfig("messages.yml", MessagesConfig.class);
     RegistryChecks.requireEveryDamageTypeMapped();
-    RegistryChecks.requireEntityTypes(
-        config.deaths().mobs().groups().stream().flatMap(group -> group.types().stream()).toList());
+    var deathCatalog =
+        DeathCatalogConfig.combine(
+            DeathCatalogConfig.FILES.stream()
+                .map(file -> context.loadConfig(file, DeathCatalogConfig.class))
+                .toList());
+    RegistryChecks.requireEntityTypes(deathCatalog.mobTypes());
 
     var deaths = config.deaths();
     var commands = config.commands();
@@ -93,10 +100,17 @@ public final class MessagesModule implements StormModule {
                 .require(com.shepherdjerred.thestorm.core.status.PublicGameDirectory.class),
             hostPresence),
         new DeathMessageListener(
-            deaths.catalog(),
-            Component.text(deaths.unarmed()),
+            deathCatalog,
             deaths.spam().limiter(),
-            new DeathMessageListener.Sources(context.random(), context.time())),
+            new DeathMessageListener.Sources(context.random(), context.time()),
+            new DeathMessageListener.Survival(
+                context.services().require(SealedWorlds.class),
+                player ->
+                    context
+                        .services()
+                        .find(ArenaSessions.class)
+                        .map(arena -> arena.contains(player))
+                        .orElse(false))),
         new MotdListener(
             config.motd().stream()
                 .map(motd ->
