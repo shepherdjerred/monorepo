@@ -179,7 +179,9 @@ export function explicitSessionId(
   args: readonly string[],
 ): string | null {
   if (wrapperName === "codex" || wrapperName === "muse") {
-    return args[0] === "resume" ? validSessionId(args[1]) : null;
+    // The wrapper puts default flags (`--no-daemon -c …`) before the verb.
+    const verb = args.indexOf("resume");
+    return verb === -1 ? null : validSessionId(args[verb + 1]);
   }
   for (const [index, arg] of args.entries()) {
     if (arg === "--resume" || arg === "-r")
@@ -350,15 +352,47 @@ export function resolveMuse(ctx: ResolveContext): Promise<string | null> {
   return Promise.resolve(chooseOwnSession(created, ctx));
 }
 
+/**
+ * Codex records every thread and its working directory in SQLite; only root
+ * (`cli`) threads are resumable. The identity hook is not installed on every
+ * machine, so its record is used when present and the thread table otherwise.
+ */
+export async function resolveCodex(
+  ctx: ResolveContext,
+): Promise<string | null> {
+  const fromHook = await resolveFromIdentityRecord(ctx);
+  if (fromHook !== null) return fromHook;
+  let created: string[] = [];
+  try {
+    const db = new Database(path.join(ctx.home, ".codex", "state_5.sqlite"), {
+      readonly: true,
+    });
+    try {
+      created = db
+        .query<{ id: string }, [string, number]>(
+          "SELECT id FROM threads WHERE cwd = ? AND source = 'cli' AND archived = 0 AND created_at_ms >= ?",
+        )
+        .all(ctx.cwd, ctx.startedAtMs)
+        .map((row) => row.id);
+    } finally {
+      db.close();
+    }
+  } catch {
+    // No thread database yet.
+  }
+  return chooseOwnSession(created, ctx);
+}
+
 export function resolveSession(
   wrapperName: string,
   ctx: ResolveContext,
 ): Promise<string | null> {
   switch (wrapperName) {
     case "claude":
-    case "codex":
     case "cursor-agent":
       return resolveFromIdentityRecord(ctx);
+    case "codex":
+      return resolveCodex(ctx);
     case "agy":
       return resolveAgy(ctx);
     case "grok":
