@@ -75,8 +75,11 @@ final class RecordingsHitTest {
     var recordings = recordings(Optional.of(new Pseudonyms("salt")));
     recordings.start(live(), Samples.twoTeams(), Samples.T0);
 
-    assertThat(events).containsExactly(new RecordEvent(0, "capabilities", "match", "hits"));
-    assertThat(RecordCodec.event(events.getFirst())).isEqualTo("E\t0\tcapabilities\tmatch\thits\n");
+    assertThat(events)
+        .containsExactly(
+            new RecordEvent(0, "capabilities", "match", "hits,player-actions,server-input-v1"));
+    assertThat(RecordCodec.event(events.getFirst()))
+        .isEqualTo("E\t0\tcapabilities\tmatch\thits,player-actions,server-input-v1\n");
   }
 
   @Test

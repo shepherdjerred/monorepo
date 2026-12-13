@@ -5,6 +5,8 @@ import com.shepherdjerred.thestorm.rwf.domain.combat.AttackType;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.CombatantId;
 import com.shepherdjerred.thestorm.rwf.domain.map.BombSite;
 import com.shepherdjerred.thestorm.rwf.domain.match.MatchEvent;
+import com.shepherdjerred.thestorm.rwf.domain.record.RecordEvent;
+import io.papermc.paper.event.player.PlayerArmSwingEvent;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
@@ -44,6 +46,7 @@ final class PlayerListener implements Listener {
   private final Keys keys;
   private final BombMarkers bombs;
   private final Watchers watchers;
+  private final Recordings recordings;
 
   /**
    * What the listener needs.
@@ -67,7 +70,8 @@ final class PlayerListener implements Listener {
       PaperContext context,
       Keys keys,
       BombMarkers bombs,
-      Watchers watchers) {}
+      Watchers watchers,
+      Recordings recordings) {}
 
   PlayerListener(Parts parts) {
     this.runner = parts.runner();
@@ -79,6 +83,7 @@ final class PlayerListener implements Listener {
     this.keys = parts.keys();
     this.bombs = parts.bombs();
     this.watchers = parts.watchers();
+    this.recordings = parts.recordings();
   }
 
   private boolean inWorld(Player player) {
@@ -333,6 +338,37 @@ final class PlayerListener implements Listener {
   private static boolean rightClick(PlayerInteractEvent event) {
     return event.getAction() == Action.RIGHT_CLICK_AIR
         || event.getAction() == Action.RIGHT_CLICK_BLOCK;
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR)
+  void recordSwing(PlayerArmSwingEvent event) {
+    if (inWorld(event.getPlayer())) {
+      recordings.playerAction(
+          runner, event.getPlayer(), RecordEvent.PLAYER_SWING, event.getHand().name());
+    }
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR)
+  void recordInteraction(PlayerInteractEvent event) {
+    var hand = event.getHand();
+    if (hand != null && rightClick(event) && inWorld(event.getPlayer())) {
+      recordings.playerAction(
+          runner,
+          event.getPlayer(),
+          RecordEvent.PLAYER_INTERACT,
+          event.getAction().name() + ";" + hand.name());
+    }
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR)
+  void recordEntityInteraction(PlayerInteractEntityEvent event) {
+    if (inWorld(event.getPlayer())) {
+      recordings.playerAction(
+          runner,
+          event.getPlayer(),
+          RecordEvent.PLAYER_INTERACT,
+          "ENTITY;" + event.getHand().name());
+    }
   }
 
   /** Members touch no entity but an armed bomb, with the fuse. */
