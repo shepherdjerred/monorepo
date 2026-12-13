@@ -5,6 +5,8 @@ name: Vesper's Storm Curiosities
 greeting: >-
   Vesper tilts a lantern over a velvet cloth of relics and smithing trims.
   "Salvaged beyond the Storm walls. You won't find these at the general store."
+currency: CRYSTALS
+availability: always
 entries:
   - item: spyglass
     quantity: 1

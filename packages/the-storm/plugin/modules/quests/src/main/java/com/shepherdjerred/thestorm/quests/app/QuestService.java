@@ -95,6 +95,7 @@ public final class QuestService
   private final List<BiConsumer<UUID, String>> completions = new ArrayList<>();
   private final List<Consumer<Standing>> standings = new ArrayList<>();
   private final List<Consumer<QuestAchievements.Progress>> achievementListeners = new ArrayList<>();
+  private final List<Consumer<Completed>> completedQuests = new ArrayList<>();
   private final Map<UUID, CompletableFuture<Void>> loading = new HashMap<>();
   private final Map<UUID, CompletableFuture<Void>> saving = new HashMap<>();
   private final Map<UUID, Set<String>> deferredDiscoveries = new HashMap<>();
@@ -107,6 +108,7 @@ public final class QuestService
   private final Set<UUID> handinNoticeSent = new HashSet<>();
   private final Map<UUID, DeferredNotices> deferredNotices = new HashMap<>();
   private final Map<String, CustomAction> customActions = new HashMap<>();
+  private @Nullable TitleAwards titleAwards;
 
   public QuestService(Wiring wiring) {
     this(wiring, (source, state, context) -> source);
@@ -231,7 +233,11 @@ public final class QuestService
   private record DeferredNotices(Outcome outcome, Catalog catalog) {}
 
   private record PendingCommit(
-      Outcome outcome, List<PendingWorld> pending, Catalog catalog, boolean measured) {}
+      Outcome outcome,
+      List<PendingWorld> pending,
+      Catalog catalog,
+      boolean measured,
+      boolean ordinarySurvival) {}
 
   private static Set<UUID> handins(List<PendingWorld> pending) {
     var ids = new HashSet<UUID>();
@@ -412,7 +418,7 @@ public final class QuestService
     withContext(
         player,
         (state, context) -> {
-          if (state.active(quest).isEmpty()) {
+          if (state.active(quest).isEmpty() || !context.inSeason(quest)) {
             wiring.world().send(player, Notices.error("You don't have that quest."));
             return;
           }
@@ -469,15 +475,26 @@ public final class QuestService
       refresh(player);
       return Optional.empty();
     }
-    return Optional.of(
-        Journal.journal(
-            state,
-            catalog(state),
-            lookup,
-            new Journal.Content(
-                wiring.content().factions(),
-                wiring.collections(),
-                wiring.content().quests().keySet())));
+    return context(player, state)
+        .map(current ->
+            Journal.journal(
+                state,
+                current,
+                lookup,
+                new Journal.Content(
+                    wiring.content().factions(),
+                    wiring.collections(),
+                    wiring.content().quests().keySet())));
+  }
+
+  /** Active quest IDs offered in player command suggestions. */
+  public List<String> activeInSeason(UUID player) {
+    return state(player)
+        .flatMap(state -> context(player, state).map(current -> current.activeInSeason(state)))
+        .orElseGet(List::of)
+        .stream()
+        .map(quest -> quest.quest())
+        .toList();
   }
 
   /** Reveals authored collection entries after an eligible main-world pickup. */
@@ -707,6 +724,25 @@ public final class QuestService
   }
 
   @Override
+  public void awardTitlesWith(TitleAwards awards) {
+    if (titleAwards != null) {
+      throw new IllegalStateException("quest title awards are already installed");
+    }
+    var unknown =
+        wiring.content().awardedTitles().stream().filter(id -> !awards.exists(id)).toList();
+    if (!unknown.isEmpty()) {
+      throw new IllegalArgumentException(
+          "Quest content awards titles that titles.yml does not grant: " + unknown);
+    }
+    titleAwards = awards;
+  }
+
+  /** Who gives awarded titles, once the titles module installed it. */
+  Optional<TitleAwards> titleAwards() {
+    return Optional.ofNullable(titleAwards);
+  }
+
+  @Override
   public boolean completed(Player player, String quest) {
     return state(player.getUniqueId()).flatMap(state -> state.completion(quest)).isPresent();
   }
@@ -910,8 +946,12 @@ public final class QuestService
                     effect.quest(),
                     effect.action()))
             .toList();
+    var ordinarySurvival =
+        save.measured()
+            && outcome.effects().stream().anyMatch(Effect.Completed.class::isInstance)
+            && wiring.world().ordinarySurvival(player);
     if (after.equals(before) && pending.isEmpty()) {
-      if (save.measured()) measure(player, outcome, catalog);
+      if (save.measured()) measure(player, outcome, catalog, ordinarySurvival);
       effects(player, outcome, catalog);
       present(player, after);
       if (afterSave != null) {
@@ -933,7 +973,8 @@ public final class QuestService
                     persisted = failure == null;
                     saved(
                         player,
-                        new PendingCommit(outcome, pending, catalog, save.measured()),
+                        new PendingCommit(
+                            outcome, pending, catalog, save.measured(), ordinarySurvival),
                         failure);
                   } finally {
                     saving.remove(player, barrier);
@@ -967,7 +1008,9 @@ public final class QuestService
       sessions.put(player, committed.outcome().state());
     }
     publishAchievements(player, committed.outcome().state(), false);
-    if (committed.measured()) measure(player, committed.outcome(), committed.catalog());
+    if (committed.measured()) {
+      measure(player, committed.outcome(), committed.catalog(), committed.ordinarySurvival());
+    }
     if (handoverPending(player)) {
       deferredNotices.put(player, new DeferredNotices(committed.outcome(), committed.catalog()));
     } else {
@@ -1025,12 +1068,23 @@ public final class QuestService
   }
 
   @Override
+  public boolean hasQuest(String id) {
+    return content().quests().containsKey(id);
+  }
+
+  @Override
+  public Subscription onCompletion(Consumer<Completed> listener) {
+    completedQuests.add(listener);
+    return () -> completedQuests.remove(listener);
+  }
+
+  @Override
   public OptionalInt counted(UUID player) {
     var state = sessions.get(player);
     return state == null ? OptionalInt.empty() : OptionalInt.of(count(state));
   }
 
-  private void measure(UUID player, Outcome outcome, Catalog catalog) {
+  private void measure(UUID player, Outcome outcome, Catalog catalog, boolean ordinarySurvival) {
     var counted = false;
     for (var effect : outcome.effects()) {
       switch (effect) {
@@ -1038,6 +1092,8 @@ public final class QuestService
             wiring.analytics().interaction(player, ProductAnalytics.Action.QUEST_STARTED);
         case Effect.Completed(var id) -> {
           wiring.analytics().interaction(player, ProductAnalytics.Action.QUEST_COMPLETED);
+          var completion = new Completed(player, id, ordinarySurvival);
+          List.copyOf(completedQuests).forEach(listener -> listener.accept(completion));
           catalog
               .quest(id)
               .filter(QuestMilestone::worthTelling)
@@ -1261,9 +1317,7 @@ public final class QuestService
     wiring.world().markers(player, Markers.compute(state, context, Markers.npcs(state, context)));
     wiring
         .world()
-        .sidebar(
-            player,
-            Journal.sidebar(state, context.catalog(), lookup, wiring.config().sidebarLines()));
+        .sidebar(player, Journal.sidebar(state, context, lookup, wiring.config().sidebarLines()));
   }
 
   static String refusal(Refusal refusal) {

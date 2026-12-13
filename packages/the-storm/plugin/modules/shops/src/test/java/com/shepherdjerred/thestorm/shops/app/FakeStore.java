@@ -92,7 +92,7 @@ final class FakeStore implements ShopStore {
     var used = new HashMap<UsageKey, Integer>();
     for (var logged : trades) {
       var trade = logged.trade();
-      if (trade.site() instanceof TradeSite.Catalog(var catalog)
+      if (trade.site() instanceof TradeSite.Catalog(var catalog, var _)
           && trade.customer().equals(customer)
           && !trade.at().isBefore(since)) {
         used.merge(

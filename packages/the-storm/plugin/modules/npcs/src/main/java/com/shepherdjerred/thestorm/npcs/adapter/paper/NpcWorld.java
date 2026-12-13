@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.npcs.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.core.season.ActiveSeasons;
 import com.shepherdjerred.thestorm.npcs.app.MarkerService;
 import com.shepherdjerred.thestorm.npcs.app.NpcCatalog;
 import com.shepherdjerred.thestorm.npcs.domain.ambient.AmbientDirector;
@@ -8,6 +9,7 @@ import com.shepherdjerred.thestorm.npcs.domain.brain.Intent;
 import com.shepherdjerred.thestorm.npcs.domain.brain.NpcBrain;
 import com.shepherdjerred.thestorm.npcs.domain.config.NpcsConfig;
 import com.shepherdjerred.thestorm.npcs.domain.content.Content;
+import com.shepherdjerred.thestorm.npcs.domain.geo.Rotation;
 import com.shepherdjerred.thestorm.npcs.domain.geo.Spot;
 import com.shepherdjerred.thestorm.npcs.domain.geo.Vec3;
 import com.shepherdjerred.thestorm.npcs.domain.movement.Move;
@@ -31,6 +33,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -46,7 +50,10 @@ import org.jspecify.annotations.Nullable;
 /**
  * The live NPCs: one Citizens body per definition, kept in step with content and walked through the
  * day. Ordinary routines animate near players; threats and the walk back to duty also continue
- * without an observer. Main thread.
+ * without an observer. A seasonal NPC ({@code activeWhen: season:<event>}) is
+ * in the world only while its event runs: each think interval the world checks whether any seasonal
+ * NPC's event started or ended and reconciles, spawning or removing its body and markers. Main
+ * thread.
  */
 final class NpcWorld {
 
@@ -86,8 +93,14 @@ final class NpcWorld {
    * The Paper pieces the world drives.
    *
    * @param tickets the chunk tickets keeping NPC areas loaded
+   * @param seasons which seasonal events are running, for seasonal NPCs
    */
-  record Parts(Server server, NpcBodies bodies, HeldChunks tickets, ComponentLogger logger) {}
+  record Parts(
+      Server server,
+      NpcBodies bodies,
+      HeldChunks tickets,
+      ComponentLogger logger,
+      ActiveSeasons seasons) {}
 
   private final Parts parts;
   private final NpcCatalog catalog;
@@ -105,6 +118,7 @@ final class NpcWorld {
   private long tick;
   private boolean reconciled;
   private boolean checkingReload;
+  private Set<String> outOfSeason = Set.of();
 
   NpcWorld(Parts parts, NpcCatalog catalog, NpcsConfig config, PathFollower follower) {
     this.parts = parts;
@@ -149,6 +163,39 @@ final class NpcWorld {
 
   List<NpcDefinition> definitions() {
     return catalog.content().sortedNpcs();
+  }
+
+  /**
+   * The seasonal events {@code content} names that the registered calendar does not define. When
+   * there are none (or no calendar is registered yet), records the events for the calendar's
+   * checks, so reloaded content is checked like content loaded at enable.
+   */
+  Set<String> unknownSeasons(Content content) {
+    var unknown = parts.seasons().unknown(content.seasons());
+    if (unknown.isEmpty()) {
+      parts.seasons().reference("npcs", content.seasons());
+    }
+    return unknown;
+  }
+
+  /** Whether {@code npc} belongs in the world now: not dead until dawn, and in season. */
+  private boolean present(NpcDefinition npc) {
+    return !combat().awaitingDawn(npc.id()) && inSeason(npc);
+  }
+
+  private boolean inSeason(NpcDefinition npc) {
+    return npc.season().map(parts.seasons()::isActive).orElse(true);
+  }
+
+  /** The seasonal NPCs whose event is not running. */
+  private Set<String> outOfSeason(Content content) {
+    var absent = new TreeSet<String>();
+    for (var npc : content.npcs().values()) {
+      if (!inSeason(npc)) {
+        absent.add(npc.id());
+      }
+    }
+    return absent;
   }
 
   boolean isNavigator(Entity entity) {
@@ -331,8 +378,8 @@ final class NpcWorld {
             found.put(mannequin.getUniqueId(), mannequin);
           });
     }
-    var eligible =
-        content.npcs().values().stream().filter(npc -> !combat().awaitingDawn(npc.id())).toList();
+    outOfSeason = outOfSeason(content);
+    var eligible = content.npcs().values().stream().filter(this::present).toList();
     var plan = Reconciler.plan(eligible, spawned);
     for (var removal : plan.remove()) {
       var entity = found.get(removal.entity());
@@ -344,7 +391,8 @@ final class NpcWorld {
           .info("Removed {} NPC entity {} ({})", removal.reason(), removal.npc(), removal.entity());
     }
     for (var npc : new HashSet<>(live.keySet())) {
-      if (!content.npcs().containsKey(npc) || combat().awaitingDawn(npc)) {
+      var definition = content.npc(npc);
+      if (definition.isEmpty() || !present(definition.get())) {
         forget(npc);
       }
     }
@@ -406,6 +454,9 @@ final class NpcWorld {
     combat().tick();
     if (reconciled && tick % config.animation().thinkIntervalTicks() == 0) {
       retryPlacements();
+      if (!outOfSeason(catalog.content()).equals(outOfSeason)) {
+        parts.logger().info("NPCs, after a seasonal event started or ended: {}", reconcile());
+      }
     }
     for (var entry : live.values()) {
       if (!entry.entity.isValid()) {
@@ -469,11 +520,12 @@ final class NpcWorld {
   }
 
   private void adopt(LivingEntity entity, Spawned spawned) {
-    if (combat().awaitingDawn(spawned.npc())) {
+    var definition = catalog.content().npc(spawned.npc());
+    if (combat().awaitingDawn(spawned.npc())
+        || definition.filter(npc -> !inSeason(npc)).isPresent()) {
       parts.bodies().remove(entity);
       return;
     }
-    var definition = catalog.content().npc(spawned.npc());
     if (definition.isEmpty()) {
       parts.bodies().remove(entity);
       parts.logger().info("Removed ORPHAN NPC entity {} ({})", spawned.npc(), spawned.entity());

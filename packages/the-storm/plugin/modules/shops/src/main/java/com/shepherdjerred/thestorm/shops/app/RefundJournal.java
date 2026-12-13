@@ -38,7 +38,7 @@ public final class RefundJournal {
             new RefundFailure(
                 deal.payer().account(),
                 deal.payee().account(),
-                Money.crystals(0),
+                Money.zero(deal.price().currency()),
                 reason + "; refund committed: return held items only, do not transfer money",
                 held,
                 time.instant()));

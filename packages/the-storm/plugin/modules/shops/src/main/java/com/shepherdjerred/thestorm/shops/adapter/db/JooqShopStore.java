@@ -8,9 +8,11 @@ import static org.jooq.impl.DSL.sum;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.economy.app.AccountId;
+import com.shepherdjerred.thestorm.economy.app.CurrencyId;
 import com.shepherdjerred.thestorm.shops.adapter.db.generated.tables.records.ShopsShopRecord;
 import com.shepherdjerred.thestorm.shops.adapter.db.generated.tables.records.ShopsTradeRecord;
 import com.shepherdjerred.thestorm.shops.app.RefundFailure;
+import com.shepherdjerred.thestorm.shops.app.ShopCurrencies;
 import com.shepherdjerred.thestorm.shops.app.ShopStore;
 import com.shepherdjerred.thestorm.shops.domain.price.Price;
 import com.shepherdjerred.thestorm.shops.domain.price.ShopPrices;
@@ -277,7 +279,7 @@ public final class JooqShopStore implements ShopStore {
               record.setSource(ADMIN);
               record.setShopId(Math.toIntExact(shopId));
             }
-            case TradeSite.Catalog(var catalogId) -> {
+            case TradeSite.Catalog(var catalogId, var _) -> {
               record.setSource(CATALOG);
               record.setCatalogId(catalogId);
             }
@@ -287,6 +289,7 @@ public final class JooqShopStore implements ShopStore {
           record.setDirection(trade.direction().id());
           record.setItemMaterial(trade.material());
           record.setQuantity(trade.quantity());
+          record.setCurrency(ShopCurrencies.of(trade.site().currency()).key());
           record.setPrice(trade.price());
           record.setAt(trade.at().toEpochMilli());
           record.setOwnerNotified(ownerNotified ? 1 : 0);
@@ -379,6 +382,7 @@ public final class JooqShopStore implements ShopStore {
       record.setPayerId(id(failure.payer()));
       record.setPayeeKind(kind(failure.payee()));
       record.setPayeeId(id(failure.payee()));
+      record.setCurrency(failure.amount().currency().key());
       record.setAmount(failure.amount().amount());
       record.setReason(failure.reason());
       failure
@@ -452,7 +456,10 @@ public final class JooqShopStore implements ShopStore {
                   UUID.fromString(requireColumn(record.getOwnerId())),
                   tradeOwnerKind(record));
           case ADMIN -> new TradeSite.Admin(requireColumn(record.getShopId()));
-          case CATALOG -> new TradeSite.Catalog(requireColumn(record.getCatalogId()));
+          case CATALOG ->
+              new TradeSite.Catalog(
+                  requireColumn(record.getCatalogId()),
+                  ShopCurrencies.from(CurrencyId.fromKey(record.getCurrency())));
           default -> throw new IllegalStateException("unknown trade source " + record.getSource());
         };
     return new TradeRecord(

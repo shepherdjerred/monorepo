@@ -8,7 +8,7 @@ import java.util.concurrent.CompletableFuture;
  */
 public interface PermissionGrants {
 
-  /** The permission for title {@code id}. */
+  /** The legacy title grant retained when the titles module is disabled. */
   static String title(String id) {
     return "thestorm.titles." + id;
   }

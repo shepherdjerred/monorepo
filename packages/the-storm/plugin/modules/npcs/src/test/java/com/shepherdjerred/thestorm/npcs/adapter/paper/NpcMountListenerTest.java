@@ -59,7 +59,8 @@ final class NpcMountListenerTest {
         java.util.Set.of("guard"),
         base.schedule(),
         base.dialogue(),
-        base.trainer());
+        base.trainer(),
+        base.season());
   }
 
   @BeforeEach

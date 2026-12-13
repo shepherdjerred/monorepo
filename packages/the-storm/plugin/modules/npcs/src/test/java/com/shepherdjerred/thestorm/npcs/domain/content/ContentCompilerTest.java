@@ -45,7 +45,8 @@ final class ContentCompilerTest {
         List.of("trainer"),
         schedule,
         dialogue,
-        trainer);
+        trainer,
+        "always");
   }
 
   private static final ScheduleEntry DAY =
@@ -226,7 +227,8 @@ final class ContentCompilerTest {
             List.of("trainer", "trainer", "Bad"),
             "missing",
             "missing",
-            "farmer");
+            "farmer",
+            "season:Winter Vigil");
     assertThat(problems(new ContentFile(Map.of(), Map.of(), Map.of(), Map.of(), Map.of("x", bad))))
         .containsExactlyInAnyOrder(
             "npcs/f0.yml at npcs.x.name: name must be 1..48 characters",
@@ -240,7 +242,59 @@ final class ContentCompilerTest {
             "npcs/f0.yml at npcs.x.roles: role Bad: " + Ids.RULE,
             "npcs/f0.yml at npcs.x.schedule: schedule missing is not defined; write none for no schedule",
             "npcs/f0.yml at npcs.x.dialogue: dialogue missing is not defined; write none for no dialogue",
-            "npcs/f0.yml at npcs.x.trainer: trainer must be none or a track: [mechanic, shopkeeper]");
+            "npcs/f0.yml at npcs.x.trainer: trainer must be none or a track: [mechanic, shopkeeper]",
+            "npcs/f0.yml at npcs.x.activeWhen: activeWhen must be always or season:<event>, like"
+                + " season:winter_vigil: season:Winter Vigil");
+  }
+
+  @Test
+  void aSeasonalNpcNamesItsEvent() {
+    var base = npc("vanilla:slim/alex", "none", "none", "none");
+    var vigil =
+        new NpcEntry(
+            "Vigil Keeper",
+            "",
+            base.skin(),
+            base.home(),
+            base.pose(),
+            base.mount(),
+            List.of(),
+            "none",
+            "none",
+            "none",
+            "season:winter_vigil");
+    var content =
+        ok(
+            new ContentFile(
+                Map.of(), Map.of(), Map.of(), Map.of(), Map.of("keeper", vigil, "x", base)));
+
+    assertThat(content.npc("keeper").orElseThrow().season()).contains("winter_vigil");
+    assertThat(content.npc("x").orElseThrow().season()).isEmpty();
+    assertThat(content.seasons()).containsExactly("winter_vigil");
+    assertThat(
+            problems(
+                new ContentFile(
+                    Map.of(),
+                    Map.of(),
+                    Map.of(),
+                    Map.of(),
+                    Map.of(
+                        "keeper",
+                        new NpcEntry(
+                            "Vigil Keeper",
+                            "",
+                            base.skin(),
+                            base.home(),
+                            base.pose(),
+                            base.mount(),
+                            List.of(),
+                            "none",
+                            "none",
+                            "none",
+                            "winter_vigil")))))
+        .containsExactly(
+            "npcs/f0.yml at npcs.keeper.activeWhen: activeWhen must be always or season:<event>,"
+                + " like season:winter_vigil: winter_vigil");
   }
 
   @Test
@@ -411,7 +465,8 @@ final class ContentCompilerTest {
             List.of("guard"),
             "patrol",
             "none",
-            "none");
+            "none",
+            "season:winter_vigil");
     var boater =
         new NpcEntry(
             "Ferry",
@@ -423,7 +478,8 @@ final class ContentCompilerTest {
             List.of("dock"),
             "none",
             "none",
-            "none");
+            "none",
+            "always");
     var compiled =
         ok(
             new ContentFile(
@@ -436,6 +492,7 @@ final class ContentCompilerTest {
         .isEqualTo(
             new Mount.Horse(
                 Mount.Horse.Color.CHESTNUT, Mount.Horse.Style.WHITE, Mount.Horse.Armor.IRON));
+    assertThat(compiled.npc("rider").orElseThrow().season()).contains("winter_vigil");
     assertThat(compiled.npc("boater").orElseThrow().mount())
         .isEqualTo(new Mount.Boat(Mount.Boat.Wood.SPRUCE));
 
@@ -450,7 +507,8 @@ final class ContentCompilerTest {
             List.of(),
             "day",
             "none",
-            "none");
+            "none",
+            "always");
     var scheduledBoater =
         new NpcEntry(
             "Drift",
@@ -462,7 +520,8 @@ final class ContentCompilerTest {
             List.of(),
             "patrol",
             "none",
-            "none");
+            "none",
+            "always");
     assertThat(
             problems(
                 new ContentFile(

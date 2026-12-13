@@ -29,6 +29,11 @@ public record Money(CurrencyId currency, long amount) {
     return new Money(CurrencyId.RWF_CREDITS, amount);
   }
 
+  /** Festival Tokens (FT), the seasonal events' currency. */
+  public static Money festivalTokens(long amount) {
+    return new Money(CurrencyId.FESTIVAL_TOKENS, amount);
+  }
+
   public static Money zero(CurrencyId currency) {
     return new Money(currency, 0);
   }

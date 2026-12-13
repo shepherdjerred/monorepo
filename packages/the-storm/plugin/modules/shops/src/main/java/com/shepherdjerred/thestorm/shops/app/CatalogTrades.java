@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.shops.app;
 
 import static java.util.concurrent.CompletableFuture.completedFuture;
 
+import com.shepherdjerred.thestorm.core.season.ActiveSeasons;
 import com.shepherdjerred.thestorm.economy.app.AccountId;
 import com.shepherdjerred.thestorm.economy.app.Money;
 import com.shepherdjerred.thestorm.shops.domain.catalog.Catalog;
@@ -17,27 +18,40 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 
 /**
  * Trading with the NPC catalogs: the server account is always the other side, so stock and room
- * never run out; per-player daily limits cap how much a player moves each day. Main thread only.
+ * never run out; per-player daily limits cap how much a player moves each day. Each catalog trades
+ * in its own currency, and a seasonal catalog trades only while its event runs. Main thread only.
  */
 public final class CatalogTrades {
 
   private final Map<String, Catalog> catalogs;
   private final ChestShops.Wiring wiring;
   private final DailyUsage usage;
-  private final int maxLots;
+  private final Limits limits;
 
   /**
+   * Limits that govern access to and purchases from a catalog.
+   *
+   * @param maxLots the most trades one purchase may bundle
+   * @param seasons which seasonal events are running, for seasonal catalogs
+   */
+  public record Limits(int maxLots, ActiveSeasons seasons) {}
+
+  /**
+   * Creates the trading service for a validated catalog set.
+   *
    * @param catalogs the validated catalogs, in menu order
    * @param wiring the shared collaborators
    * @param usage today's counts per player, for the daily limits
-   * @param maxLots the most trades one purchase may bundle
+   * @param limits purchase and availability limits
    */
   public CatalogTrades(
-      List<Catalog> catalogs, ChestShops.Wiring wiring, DailyUsage usage, int maxLots) {
+      List<Catalog> catalogs, ChestShops.Wiring wiring, DailyUsage usage, Limits limits) {
     var byId = new LinkedHashMap<String, Catalog>();
     for (var catalog : catalogs) {
       if (byId.putIfAbsent(catalog.id(), catalog) != null) {
@@ -47,7 +61,7 @@ public final class CatalogTrades {
     this.catalogs = byId;
     this.wiring = wiring;
     this.usage = usage;
-    this.maxLots = maxLots;
+    this.limits = limits;
   }
 
   /**
@@ -77,7 +91,27 @@ public final class CatalogTrades {
   }
 
   public int maxLots() {
-    return maxLots;
+    return limits.maxLots();
+  }
+
+  /** Whether {@code catalog} is open now: always, or while its seasonal event runs. */
+  public boolean open(Catalog catalog) {
+    return catalog.season().map(limits.seasons()::isActive).orElse(true);
+  }
+
+  /** Seasonal catalogs currently available to players. */
+  public Set<String> openSeasonalCatalogIds() {
+    return catalogs.values().stream()
+        .filter(catalog -> catalog.season().isPresent() && open(catalog))
+        .map(Catalog::id)
+        .collect(Collectors.toUnmodifiableSet());
+  }
+
+  /** Every seasonal event a catalog waits for. */
+  public Set<String> seasons() {
+    var events = new TreeSet<String>();
+    catalogs.values().forEach(catalog -> catalog.season().ifPresent(events::add));
+    return events;
   }
 
   /**
@@ -95,8 +129,13 @@ public final class CatalogTrades {
 
   /** Trades {@code order.lots()} lots with the catalog. */
   public CompletableFuture<TradeOutcome> trade(Order order) {
-    if (order.lots() < 1 || order.lots() > maxLots) {
-      throw new IllegalArgumentException("lots must be 1.." + maxLots + ": " + order.lots());
+    if (order.lots() < 1 || order.lots() > maxLots()) {
+      throw new IllegalArgumentException("lots must be 1.." + maxLots() + ": " + order.lots());
+    }
+    if (!open(order.catalog())) {
+      return completedFuture(
+          new TradeOutcome.Refused(
+              new TradeProblem.ShopClosed("it opens only during its seasonal event.")));
     }
     var price = order.entry().prices().forDirection(order.direction());
     if (price.isEmpty()) {
@@ -108,7 +147,8 @@ public final class CatalogTrades {
         new Deal(
             order.direction(),
             quantity,
-            Money.crystals(price.orElseThrow().times(order.lots())),
+            ShopCurrencies.money(
+                order.catalog().currency(), price.orElseThrow().times(order.lots())),
             new Deal.Party(order.customer().account(), order.customerItems()),
             new Deal.Party(new AccountId.Server(), Holdings.UNLIMITED),
             "shop:catalog:"
@@ -191,7 +231,7 @@ public final class CatalogTrades {
   private void journal(Order order, int quantity, Money price) {
     var trade =
         new TradeRecord(
-            new TradeSite.Catalog(order.catalog().id()),
+            new TradeSite.Catalog(order.catalog().id(), order.catalog().currency()),
             order.customer().id(),
             order.customer().name(),
             order.direction(),

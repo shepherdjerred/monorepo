@@ -3,10 +3,12 @@ package com.shepherdjerred.thestorm.shops.app;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.shepherdjerred.thestorm.core.season.ActiveSeasons;
 import com.shepherdjerred.thestorm.economy.app.AccountId;
 import com.shepherdjerred.thestorm.economy.app.Money;
 import com.shepherdjerred.thestorm.shops.domain.catalog.Catalog;
 import com.shepherdjerred.thestorm.shops.domain.catalog.CatalogEntry;
+import com.shepherdjerred.thestorm.shops.domain.price.ShopCurrency;
 import com.shepherdjerred.thestorm.shops.domain.trade.Direction;
 import com.shepherdjerred.thestorm.shops.domain.trade.TradeProblem;
 import com.shepherdjerred.thestorm.shops.domain.trade.TradeRecord;
@@ -14,9 +16,11 @@ import com.shepherdjerred.thestorm.shops.domain.trade.TradeSite;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.time.ZoneId;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.slf4j.helpers.NOPLogger;
@@ -30,9 +34,26 @@ final class CatalogTradesTest {
   private static final CatalogEntry EMERALD =
       new CatalogEntry("emerald", 1, Optional.empty(), Optional.of(12L), OptionalInt.of(4));
   private static final Catalog CATALOG =
-      new Catalog("exchange", "Braxton's Exchange", "Hello.", List.of(COAL, EMERALD));
+      new Catalog(
+          "exchange",
+          "Braxton's Exchange",
+          "Hello.",
+          ShopCurrency.CRYSTALS,
+          "always",
+          List.of(COAL, EMERALD));
+
+  private static final Catalog VIGIL =
+      new Catalog(
+          "vigil-market",
+          "Vigil Market",
+          "Warm yourself.",
+          ShopCurrency.FESTIVAL_TOKENS,
+          "season:winter_vigil",
+          List.of(COAL));
 
   private final FakeWallets wallets = new FakeWallets();
+  private final ActiveSeasons seasons = new ActiveSeasons();
+  private final Set<String> running = new HashSet<>();
   private final FakeStore store = new FakeStore();
   private final ShopLocks locks = new ShopLocks();
   private final DailyUsage usage;
@@ -53,7 +74,21 @@ final class CatalogTradesTest {
             time,
             NOPLogger.NOP_LOGGER);
     usage = new DailyUsage(store, time, ZoneId.of("UTC"), Runnable::run);
-    trades = new CatalogTrades(List.of(CATALOG), wiring, usage, 16);
+    seasons.register(
+        new ActiveSeasons.Calendar() {
+          @Override
+          public Set<String> eventIds() {
+            return Set.of("winter_vigil");
+          }
+
+          @Override
+          public boolean isActive(String eventId) {
+            return running.contains(eventId);
+          }
+        });
+    trades =
+        new CatalogTrades(
+            List.of(CATALOG, VIGIL), wiring, usage, new CatalogTrades.Limits(16, seasons));
   }
 
   private TradeOutcome trade(CatalogEntry entry, Direction direction, int lots, Holdings items)
@@ -67,7 +102,8 @@ final class CatalogTradesTest {
   void findsCatalogsById() {
     assertThat(trades.catalog("exchange")).contains(CATALOG);
     assertThat(trades.catalog("nowhere")).isEmpty();
-    assertThat(trades.ids()).containsExactly("exchange");
+    assertThat(trades.ids()).containsExactlyInAnyOrder("exchange", "vigil-market");
+    assertThat(trades.seasons()).containsExactly("winter_vigil");
     assertThat(trades.maxLots()).isEqualTo(16);
   }
 
@@ -89,7 +125,7 @@ final class CatalogTradesTest {
           assertThat(logged.trade())
               .isEqualTo(
                   new TradeRecord(
-                      new TradeSite.Catalog("exchange"),
+                      new TradeSite.Catalog("exchange", ShopCurrency.CRYSTALS),
                       ALICE.id(),
                       "Alice",
                       Direction.BUY,
@@ -99,6 +135,28 @@ final class CatalogTradesTest {
                       NOW));
           assertThat(logged.notified()).isTrue();
         });
+  }
+
+  @Test
+  void aSeasonalTokenCatalogTradesOnlyWhileItsEventRunsAndChargesTokens() throws Exception {
+    wallets.set(ALICE.account(), 200);
+    var inventory = new FakeHoldings(0, 2304);
+    var order = new CatalogTrades.Order(VIGIL, COAL, Direction.BUY, 1, ALICE, inventory);
+
+    assertThat(trades.open(VIGIL)).isFalse();
+    assertThat(trades.open(CATALOG)).isTrue();
+    assertThat(trades.trade(order).get())
+        .isEqualTo(
+            new TradeOutcome.Refused(
+                new TradeProblem.ShopClosed("it opens only during its seasonal event.")));
+    assertThat(wallets.receipts()).isEmpty();
+
+    running.add("winter_vigil");
+    assertThat(trades.open(VIGIL)).isTrue();
+    assertThat(trades.trade(order).get()).isInstanceOf(TradeOutcome.Completed.class);
+    assertThat(wallets.receipts().getFirst().amount()).isEqualTo(Money.festivalTokens(48));
+    assertThat(store.trades.getLast().trade().site())
+        .isEqualTo(new TradeSite.Catalog("vigil-market", ShopCurrency.FESTIVAL_TOKENS));
   }
 
   @Test
@@ -130,7 +188,7 @@ final class CatalogTradesTest {
     store.trades.add(
         new FakeStore.Logged(
             new TradeRecord(
-                new TradeSite.Catalog("exchange"),
+                new TradeSite.Catalog("exchange", ShopCurrency.CRYSTALS),
                 ALICE.id(),
                 "Alice",
                 Direction.SELL,
@@ -198,7 +256,9 @@ final class CatalogTradesTest {
             InstantSource.fixed(NOW),
             NOPLogger.NOP_LOGGER);
 
-    assertThatThrownBy(() -> new CatalogTrades(List.of(CATALOG, CATALOG), wiring, usage, 1))
+    assertThatThrownBy(() ->
+            new CatalogTrades(
+                List.of(CATALOG, CATALOG), wiring, usage, new CatalogTrades.Limits(1, seasons)))
         .hasMessageContaining("exchange");
   }
 
@@ -234,7 +294,7 @@ final class CatalogTradesTest {
     store.trades.add(
         new FakeStore.Logged(
             new TradeRecord(
-                new TradeSite.Catalog("exchange"),
+                new TradeSite.Catalog("exchange", ShopCurrency.CRYSTALS),
                 ALICE.id(),
                 "Alice",
                 Direction.SELL,

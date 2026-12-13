@@ -12,7 +12,7 @@ import java.util.UUID;
  * @param direction which way the goods went, from the customer's side
  * @param material the item's material key
  * @param quantity how many items moved
- * @param price how many crystals moved
+ * @param price how much moved, in the site's currency
  * @param at when
  */
 public record TradeRecord(
@@ -27,7 +27,8 @@ public record TradeRecord(
 
   public TradeRecord {
     if (quantity < 1 || price < 1) {
-      throw new IllegalArgumentException("a trade moves at least one item and one crystal");
+      throw new IllegalArgumentException(
+          "a trade moves at least one item and one unit of currency");
     }
   }
 }

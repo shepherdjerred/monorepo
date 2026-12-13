@@ -35,6 +35,8 @@ import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** The quest service with an in-memory store, a scripted world and recorded rewards. */
 final class QuestServiceTest {
@@ -203,17 +205,55 @@ final class QuestServiceTest {
     store.saved.put(
         ALICE, PlayerQuests.empty(ALICE).withCompletion("smith", new Completion(1, WEDNESDAY)));
     var seen = new ArrayList<QuestCompletions.Standing>();
+    var completions = new ArrayList<QuestCompletions.Completed>();
     service.subscribe(seen::add);
-
-    join(ALICE);
-    service.accept(ALICE, "hunt", "captain");
-    service.event(ALICE, new QuestEvent.Killed("ZOMBIE"), List.of());
-    service.event(ALICE, new QuestEvent.Killed("ZOMBIE"), List.of());
+    try (var _ = service.onCompletion(completions::add)) {
+      join(ALICE);
+      service.accept(ALICE, "hunt", "captain");
+      service.event(ALICE, new QuestEvent.Killed("ZOMBIE"), List.of());
+      service.event(ALICE, new QuestEvent.Killed("ZOMBIE"), List.of());
+    }
 
     assertThat(seen)
         .containsExactly(
             new QuestCompletions.Standing(ALICE, 1, QuestCompletions.Standing.Origin.LOADED),
             new QuestCompletions.Standing(ALICE, 2, QuestCompletions.Standing.Origin.EARNED));
+    assertThat(completions).containsExactly(new QuestCompletions.Completed(ALICE, "hunt", true));
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void savedCompletionsKeepEligibilityFromBeforeTheWrite(boolean ordinarySurvival) {
+    var completed = new ArrayList<QuestCompletions.Completed>();
+    var standings = new ArrayList<QuestCompletions.Standing>();
+    service.subscribe(standings::add);
+    try (var _ = service.onCompletion(completed::add)) {
+      join(ALICE);
+      service.accept(ALICE, "hunt", "captain");
+      service.event(ALICE, new QuestEvent.Killed("ZOMBIE"), List.of());
+      if (!ordinarySurvival) {
+        world.ineligible.add(ALICE);
+      }
+      var save = new CompletableFuture<Void>();
+      store.deferredSave = Optional.of(save);
+      service.event(ALICE, new QuestEvent.Killed("ZOMBIE"), List.of());
+      assertThat(completed).isEmpty();
+      if (ordinarySurvival) {
+        world.online.remove(ALICE);
+        service.quit(ALICE);
+      } else {
+        world.ineligible.remove(ALICE);
+      }
+      save.complete(null);
+    }
+    assertThat(store.saved)
+        .hasEntrySatisfying(ALICE, saved -> assertThat(saved.completions()).containsKey("hunt"));
+    assertThat(standings)
+        .containsExactly(
+            new QuestCompletions.Standing(ALICE, 0, QuestCompletions.Standing.Origin.LOADED),
+            new QuestCompletions.Standing(ALICE, 1, QuestCompletions.Standing.Origin.EARNED));
+    assertThat(completed)
+        .containsExactly(new QuestCompletions.Completed(ALICE, "hunt", ordinarySurvival));
   }
 
   @Test
@@ -310,6 +350,33 @@ final class QuestServiceTest {
             "[Quests]: Well done.");
     assertThat(store.saved.get(ALICE)).isEqualTo(state(ALICE));
     assertThat(state(ALICE).completion("smith")).isPresent();
+  }
+
+  @Test
+  void theTitleAwardPortHandlesQuestRewardsAndAcceptsAnExistingGrant() {
+    var awarded = new ArrayList<String>();
+    service.awardTitlesWith(
+        new TitleAwards() {
+          @Override
+          public boolean exists(String titleId) {
+            return titleId.equals("smith");
+          }
+
+          @Override
+          public CompletableFuture<Boolean> award(UUID player, String titleId, String note) {
+            awarded.add(player + " " + titleId + " " + note);
+            return CompletableFuture.completedFuture(false);
+          }
+        });
+    join(ALICE);
+    service.accept(ALICE, "smith", "thomas");
+    world.carry(ALICE).give(IRON, 4);
+    service.handIn(ALICE, "thomas", Optional.of("smith"));
+
+    assertThat(awarded).containsExactly(ALICE + " smith quest:smith");
+    assertThat(rewards.granted).containsExactly("thestorm.spells.learned.blink", "custom.node");
+    assertThat(store.pending(ALICE).join())
+        .noneMatch(effect -> effect.action() instanceof Action.Title);
   }
 
   @Test

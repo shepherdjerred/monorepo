@@ -253,6 +253,7 @@ public final class TitleRuntime implements Listener {
   private void start(Player player, Optional<Instant> firstJoin) {
     var id = player.getUniqueId();
     playtimes.put(id, playtimeHours(player));
+    importLegacyGrants(player);
     loadPlayer(id);
     reconcile(player, true, firstJoin);
     context
@@ -265,6 +266,23 @@ public final class TitleRuntime implements Listener {
     for (var path : advancementTitles().keySet()) {
       if (advancementDone.test(player, path)) {
         awardAdvancementTitle(player, path, true);
+      }
+    }
+  }
+
+  /** Quietly preserves titles previously granted through LuckPerms. */
+  private void importLegacyGrants(Player player) {
+    for (var definition : TitleCatalog.all()) {
+      var permission = "thestorm.titles." + definition.id();
+      if (definition.meta().source() == TitleSource.GRANTED
+          && player.isPermissionSet(permission)
+          && player.hasPermission(permission)) {
+        var _ =
+            grant(player.getUniqueId(), definition.id(), context.time().instant(), true)
+                .exceptionally(failure -> {
+                  context.logger().error("Could not import legacy title {}", definition.id(), failure);
+                  return null;
+                });
       }
     }
   }
@@ -334,26 +352,48 @@ public final class TitleRuntime implements Listener {
       boolean seasonal) {}
 
   private CompletableFuture<Void> grant(GrantRequest request) {
+    return grantResult(request).thenAccept(ignored -> {});
+  }
+
+  /** Serializes configured grants with the player's other unlock checks. */
+  public CompletableFuture<Boolean> grantConfigured(UUID player, String titleId, String note) {
+    if (note.isBlank()) {
+      throw new IllegalArgumentException("a title grant needs a note");
+    }
+    return grantResult(new GrantRequest(player, titleId, context.time().instant(), false, null, false));
+  }
+
+  private CompletableFuture<Boolean> grantResult(GrantRequest request) {
     var definition = TitleCatalog.byId(request.title(), request.displayName()).orElseThrow();
     if (definition.meta().source() != TitleSource.GRANTED) {
       throw new IllegalArgumentException("Title is not grantable: " + request.title());
     }
     var main = context.scheduler().mainThread();
-    return checks.compute(
+    var result = new CompletableFuture<Boolean>();
+    checks.compute(
         request.player(),
         (key, running) ->
             (running == null
                     ? CompletableFuture.<Void>completedFuture(null)
                     : running.handle((value, failure) -> null))
-                .thenComposeAsync(ignored -> recordGrant(request, definition), main));
+                .thenComposeAsync(ignored -> recordGrant(request, definition), main)
+                .handle((added, failure) -> {
+                  if (failure == null) {
+                    result.complete(added);
+                  } else {
+                    result.completeExceptionally(failure);
+                  }
+                  return (Void) null;
+                }));
+    return result;
   }
 
-  private CompletableFuture<Void> recordGrant(GrantRequest request, TitleDefinition definition) {
+  private CompletableFuture<Boolean> recordGrant(GrantRequest request, TitleDefinition definition) {
     return store
         .unlocks(request.player())
         .thenCompose(recorded -> {
           if (recorded.containsKey(definition.id()) && !request.seasonal()) {
-            return CompletableFuture.completedFuture(null);
+            return CompletableFuture.completedFuture(false);
           }
           var unlock =
               recorded.getOrDefault(
@@ -367,8 +407,12 @@ public final class TitleRuntime implements Listener {
                       java.util.Objects.requireNonNull(request.displayName()),
                       request.at())
                   : store.recordUnlocks(request.player(), Map.of(definition.id(), unlock));
-          return save.thenRunAsync(
-              () -> showGrant(request, definition, unlock), context.scheduler().mainThread());
+          return save.thenApplyAsync(
+              ignored -> {
+                showGrant(request, definition, unlock);
+                return !recorded.containsKey(definition.id());
+              },
+              context.scheduler().mainThread());
         });
   }
 

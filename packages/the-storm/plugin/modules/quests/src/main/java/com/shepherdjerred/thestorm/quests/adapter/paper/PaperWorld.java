@@ -6,6 +6,8 @@ import com.shepherdjerred.thestorm.core.protection.Decision;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
+import com.shepherdjerred.thestorm.core.season.ActiveSeasons;
+import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.npcs.app.NpcDirectory;
 import com.shepherdjerred.thestorm.npcs.app.NpcMarkers;
 import com.shepherdjerred.thestorm.npcs.app.QuestMarker;
@@ -26,6 +28,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Server;
 import org.bukkit.entity.EntityType;
@@ -52,7 +55,9 @@ final class PaperWorld implements QuestWorld {
       SidebarDisplay sidebars,
       ActionBarChannel actionBars,
       String mainWorld,
-      Duration spawnedMobLife) {}
+      SealedWorlds sealed,
+      Duration spawnedMobLife,
+      ActiveSeasons seasons) {}
 
   private final Parts parts;
 
@@ -62,7 +67,8 @@ final class PaperWorld implements QuestWorld {
 
   @Override
   public Optional<Facts> facts(UUID player) {
-    return player(player).map(found -> new PaperFacts(found, parts.tracks(), parts.content()));
+    return player(player)
+        .map(found -> new PaperFacts(found, parts.tracks(), parts.content(), parts.seasons()));
   }
 
   @Override
@@ -70,6 +76,14 @@ final class PaperWorld implements QuestWorld {
     return Optional.ofNullable(parts.server().getPlayer(player))
         .filter(Player::isOnline)
         .filter(found -> found.getWorld().getName().equals(parts.mainWorld()));
+  }
+
+  @Override
+  public boolean ordinarySurvival(UUID player) {
+    return player(player)
+        .filter(found -> found.getGameMode() == GameMode.SURVIVAL)
+        .filter(found -> !parts.sealed().isSealed(found.getWorld()))
+        .isPresent();
   }
 
   @Override

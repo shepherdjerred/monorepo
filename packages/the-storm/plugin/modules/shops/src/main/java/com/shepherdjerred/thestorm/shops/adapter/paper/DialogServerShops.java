@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.shops.app.CatalogTrades;
 import com.shepherdjerred.thestorm.shops.app.Customer;
 import com.shepherdjerred.thestorm.shops.app.ServerShops;
+import com.shepherdjerred.thestorm.shops.app.ShopCurrencies;
 import com.shepherdjerred.thestorm.shops.app.ShopTexts;
 import com.shepherdjerred.thestorm.shops.app.TradeOutcome;
 import com.shepherdjerred.thestorm.shops.domain.catalog.Catalog;
@@ -92,6 +93,11 @@ final class DialogServerShops implements ServerShops {
         trades
             .catalog(catalogId)
             .orElseThrow(() -> new IllegalArgumentException("No shop catalog " + catalogId));
+    if (!trades.open(catalog)) {
+      player.sendMessage(
+          Replies.error(ShopTexts.outOfSeason(catalog.name(), catalog.season().orElseThrow())));
+      return;
+    }
     player.showDialog(menu(new Visit(catalog, shopkeeper.clone())));
     analytics.interaction(player.getUniqueId(), ProductAnalytics.Action.SHOP_OPENED);
   }
@@ -106,13 +112,18 @@ final class DialogServerShops implements ServerShops {
     return trades.ids();
   }
 
+  @Override
+  public Set<String> openSeasonalCatalogIds() {
+    return trades.openSeasonalCatalogIds();
+  }
+
   private Dialog menu(Visit visit) {
     var catalog = visit.catalog();
     var buttons =
         catalog.entries().stream()
             .map(entry ->
                 ActionButton.builder(Component.text(ShopTexts.entryLabel(entry)))
-                    .tooltip(Component.text(replies.texts().entryPrices(entry)))
+                    .tooltip(Component.text(texts(catalog).entryPrices(entry)))
                     .width(BUTTON_WIDTH)
                     .action(onClick(visit, player -> showEntry(player, visit, entry)))
                     .build())
@@ -158,7 +169,7 @@ final class DialogServerShops implements ServerShops {
                 ItemStack.of(material, Math.min(entry.quantity(), material.getMaxStackSize())))
             .description(DialogBody.plainMessage(Component.text(ShopTexts.entryLabel(entry))))
             .build());
-    body.add(DialogBody.plainMessage(Component.text(details(entry, allowances))));
+    body.add(DialogBody.plainMessage(Component.text(details(visit.catalog(), entry, allowances))));
     var inputs = new ArrayList<DialogInput>();
     if (trades.maxLots() > 1) {
       inputs.add(
@@ -193,9 +204,9 @@ final class DialogServerShops implements ServerShops {
                     .build()));
   }
 
-  private String details(CatalogEntry entry, Allowances allowances) {
+  private String details(Catalog catalog, CatalogEntry entry, Allowances allowances) {
     var lines = new ArrayList<String>();
-    lines.add(replies.texts().entryPrices(entry) + " for " + ShopTexts.entryLabel(entry) + ".");
+    lines.add(texts(catalog).entryPrices(entry) + " for " + ShopTexts.entryLabel(entry) + ".");
     if (entry.buy().isPresent()) {
       allowances.buy().ifPresent(left -> lines.add("You can buy " + left + " more today."));
     }
@@ -215,7 +226,11 @@ final class DialogServerShops implements ServerShops {
     return ActionButton.builder(Component.text(label))
         .tooltip(
             Component.text(
-                label + " " + ShopTexts.entryLabel(entry) + " for " + replies.texts().words(price)))
+                label
+                    + " "
+                    + ShopTexts.entryLabel(entry)
+                    + " for "
+                    + texts(visit.catalog()).words(price)))
         .action(
             DialogAction.customClick(
                 (view, audience) ->
@@ -273,11 +288,14 @@ final class DialogServerShops implements ServerShops {
         trades.trade(order),
         player.getUniqueId(),
         outcome -> {
+          var texts = texts(catalog);
           replies.outcome(
               player,
-              outcome,
-              itemName,
-              paid -> replies.texts().completed(direction, goods, paid, catalog.name()));
+              texts,
+              new Replies.Outcome(
+                  outcome,
+                  itemName,
+                  paid -> texts.completed(direction, goods, paid, catalog.name())));
           if (outcome instanceof TradeOutcome.Completed)
             analytics.interaction(
                 player.getUniqueId(),
@@ -315,6 +333,11 @@ final class DialogServerShops implements ServerShops {
     return player.isOnline()
         && Objects.equals(at.getWorld(), visit.at().getWorld())
         && at.distanceSquared(visit.at()) <= (double) maxDistance * maxDistance;
+  }
+
+  /** Shop texts with prices in {@code catalog}'s currency. */
+  private ShopTexts texts(Catalog catalog) {
+    return replies.texts().in(ShopCurrencies.of(catalog.currency()));
   }
 
   private static Customer customer(Player player) {

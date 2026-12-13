@@ -99,7 +99,8 @@ final class NpcBrainTest {
             Set.of("guard"),
             ordinary.schedule(),
             ordinary.dialogue(),
-            ordinary.trainer());
+            ordinary.trainer(),
+            Optional.empty());
     var danger = new Situation(TimeOfDay.of(17, 0), true, Optional.of(GATE), Optional.of(INN));
     assertThat(NpcBrain.decide(guard, Optional.of(DAY), PLACES, danger))
         .isEqualTo(new Intent.Pursue(GATE));

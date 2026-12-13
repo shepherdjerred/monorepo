@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.quests.domain.engine;
 import com.shepherdjerred.thestorm.quests.domain.model.Condition;
 import com.shepherdjerred.thestorm.quests.domain.state.PlayerQuests;
 import java.util.List;
+import java.util.Optional;
 
 /** Evaluates conditions against a player's quest state and the world. */
 public final class Conditions {
@@ -12,6 +13,19 @@ public final class Conditions {
   /** Whether every condition holds (true for none). */
   public static boolean all(List<Condition> conditions, PlayerQuests state, Facts facts) {
     return conditions.stream().allMatch(condition -> holds(condition, state, facts));
+  }
+
+  /** Whether every calendar condition holds, independent of the other acceptance requirements. */
+  static boolean inSeason(List<Condition> requirements, Facts facts) {
+    return requirements.stream().allMatch(condition -> season(condition, facts).orElse(true));
+  }
+
+  private static Optional<Boolean> season(Condition condition, Facts facts) {
+    return switch (condition) {
+      case Condition.SeasonActive(var event) -> Optional.of(facts.seasonActive(event));
+      case Condition.Not(var inner) -> season(inner, facts).map(active -> !active);
+      default -> Optional.empty();
+    };
   }
 
   /** Whether {@code condition} holds. */
@@ -28,6 +42,7 @@ public final class Conditions {
       case Condition.WeatherIs(var weather) -> facts.weather() == weather;
       case Condition.InRegion(var region) -> facts.inRegion(region);
       case Condition.HasPermission(var node) -> facts.hasPermission(node);
+      case Condition.SeasonActive(var event) -> facts.seasonActive(event);
       case Condition.Compare(var variable, var comparison, var value) ->
           comparison.test(state.variable(variable), value);
       case Condition.Not(var inner) -> !holds(inner, state, facts);

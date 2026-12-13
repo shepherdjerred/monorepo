@@ -6,10 +6,8 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
- * Saved story, side, and track quests. Daily, weekly, and hidden quests are not counted. Listeners
- * run on the main thread. A {@link Standing.Origin#LOADED} notice is the count restored on join. A
- * {@link Standing.Origin#EARNED} notice is a counted quest just completed. {@link #counted} is
- * empty while that player's quests are still loading.
+ * Saved quest completions. Listeners run on the main thread. Standing counts include story, side,
+ * and track quests, and a completion listener receives each named quest as it is saved.
  */
 public interface QuestCompletions {
 
@@ -17,6 +15,12 @@ public interface QuestCompletions {
 
   /** How many distinct story, side, and track quests {@code player} has saved, once loaded. */
   OptionalInt counted(UUID player);
+
+  /** Whether an authored quest with this identifier exists. */
+  boolean hasQuest(String id);
+
+  /** Subscribes to newly saved completions, including repeatable quests. */
+  Subscription onCompletion(Consumer<Completed> listener);
 
   /**
    * How many counted quests a player has saved.
@@ -47,6 +51,11 @@ public interface QuestCompletions {
     @Override
     void close();
   }
+
+  /**
+   * A saved completion with the player's survival eligibility when the quest outcome was decided.
+   */
+  record Completed(UUID player, String quest, boolean ordinarySurvival) {}
 
   /** Story, side, and track quests count. Board and hidden quests do not. */
   static boolean counts(Quest.Category category) {

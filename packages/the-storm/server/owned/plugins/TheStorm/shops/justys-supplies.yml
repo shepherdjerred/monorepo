@@ -5,6 +5,8 @@ name: Justy's Supplies
 greeting: >-
   Justy is sorting seed packets. "Plant something today. You'll thank yourself
   when the wind picks up."
+currency: CRYSTALS
+availability: always
 entries:
   - item: wheat_seeds
     quantity: 16

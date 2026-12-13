@@ -9,13 +9,13 @@ import com.shepherdjerred.thestorm.shops.domain.trade.Direction;
  *
  * @param direction which way the goods go, from the customer's side
  * @param quantity how many items
- * @param price how many crystals
+ * @param price how much, in the shop's currency (crystals, or a catalog's own)
  * @param customer the customer's wallet and inventory
  * @param shop the shop's wallet (its owner, or the server) and stock
  * @param reason the ledger reason, such as {@code shop:chest:12:buy}
  * @param goods the item, as the refund-failure log keeps it: a chest shop's serialized fingerprint
  *     or a catalog item key
- * @param tax crystals of {@code price} kept by the server; the payer still pays {@code price}
+ * @param tax the part of {@code price} kept by the server; the payer still pays {@code price}
  * @param sameAccountAllowed the owner is trading at their own shop, so only the tax moves
  */
 public record Deal(
@@ -42,7 +42,7 @@ public record Deal(
       throw new IllegalArgumentException("quantity must be positive: " + quantity);
     }
     if (price.amount() < 1) {
-      throw new IllegalArgumentException("a trade costs at least one crystal");
+      throw new IllegalArgumentException("a trade costs at least one unit of currency");
     }
     if (tax < 0 || tax > price.amount()) {
       throw new IllegalArgumentException("tax must be 0.." + price.amount() + ", not " + tax);
@@ -52,6 +52,16 @@ public record Deal(
   /** What the payee receives after tax. */
   public long net() {
     return price.amount() - tax;
+  }
+
+  /** {@link #tax()} in the trade's currency. */
+  public Money taxMoney() {
+    return Money.of(price.currency(), tax);
+  }
+
+  /** {@link #net()} in the trade's currency. */
+  public Money netMoney() {
+    return Money.of(price.currency(), net());
   }
 
   /** Who pays: the customer when buying, the shop when the customer sells. */

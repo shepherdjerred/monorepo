@@ -417,6 +417,7 @@ npcs:
     schedule: market-watch
     dialogue: town-watch
     trainer: none
+    activeWhen: always
   tavern-guard:
     name: Town Guard · Tavern Watch
     description: Defends the townsfolk from attackers and monsters
@@ -434,6 +435,7 @@ npcs:
     schedule: tavern-watch
     dialogue: town-watch
     trainer: none
+    activeWhen: always
   windmill-guard:
     name: Town Guard · Windmill Watch
     description: Defends the townsfolk from attackers and monsters
@@ -451,6 +453,7 @@ npcs:
     schedule: windmill-watch
     dialogue: town-watch
     trainer: none
+    activeWhen: always
   north-guard:
     name: Town Guard · North Watch
     description: Defends the townsfolk from attackers and monsters
@@ -468,6 +471,7 @@ npcs:
     schedule: north-watch
     dialogue: town-watch
     trainer: none
+    activeWhen: always
   southeast-guard:
     name: Town Guard · Southeast Watch
     description: Defends the townsfolk from attackers and monsters
@@ -485,6 +489,7 @@ npcs:
     schedule: southeast-watch
     dialogue: town-watch
     trainer: none
+    activeWhen: always
   gate-guard:
     name: Town Guard · Gate Watch
     description: Defends the south gate and Welcome Plaza approach
@@ -502,6 +507,7 @@ npcs:
     schedule: gate-watch
     dialogue: town-watch
     trainer: none
+    activeWhen: always
   shop-guard:
     name: Town Guard · North Market Watch
     description: Patrols the player shop avenues north of the bridge
@@ -519,6 +525,7 @@ npcs:
     schedule: shop-watch
     dialogue: town-watch
     trainer: none
+    activeWhen: always
   harbor-guard:
     name: Town Guard · Harbor Watch
     description: Keeps watch along the northern docks and piers
@@ -536,6 +543,7 @@ npcs:
     schedule: harbor-watch
     dialogue: town-watch
     trainer: none
+    activeWhen: always
   shop-outrider:
     name: Town Outrider · Shop Perimeter
     description: Rides the outer avenues around the Shop District
@@ -553,6 +561,7 @@ npcs:
     schedule: shop-perimeter
     dialogue: cavalry-watch
     trainer: none
+    activeWhen: always
   west-outrider:
     name: Town Outrider · West Perimeter
     description: Rides the western road and southern tavern bend
@@ -570,6 +579,7 @@ npcs:
     schedule: west-perimeter
     dialogue: cavalry-watch
     trainer: none
+    activeWhen: always
   east-outrider:
     name: Town Outrider · East Causeway
     description: Rides between the Colosseum, Shop Bridge, and East Watch
@@ -587,3 +597,4 @@ npcs:
     schedule: east-causeway
     dialogue: cavalry-watch
     trainer: none
+    activeWhen: always
