@@ -155,7 +155,8 @@ async function requireFrozenCompanionSource(
   app: string,
   read: (path: string) => Promise<unknown>,
 ) {
-  const frozen = FrozenApplication.parse(await read(`${app}?refresh=hard`));
+  const raw = await read(`${app}?refresh=hard`);
+  const frozen = FrozenApplication.parse(raw);
   if (
     frozen.operation != null ||
     ["Running", "Terminating"].includes(
@@ -165,9 +166,7 @@ async function requireFrozenCompanionSource(
     throw new Error(
       "Minecraft LiveMap pruning requires a settled, owned Application operation",
     );
-  if (
-    canonicalJson(release.source(frozen)) !== canonicalJson(frozen.spec.source)
-  )
+  if (canonicalJson(release.source(raw)) !== canonicalJson(frozen.spec.source))
     throw new Error(
       "Minecraft LiveMap pruning requires the exact frozen companion source",
     );
