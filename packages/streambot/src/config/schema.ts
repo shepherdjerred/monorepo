@@ -321,9 +321,9 @@ export const ConfigSchema = z.strictObject({
   analytics: z
     .strictObject({
       enabled: z.boolean().default(true),
-      posthog: z
+      destination: z
         .strictObject({
-          projectToken: z.string().regex(/^phc_[A-Za-z0-9]+$/u),
+          projectToken: z.string().regex(/^sjw_[A-Za-z0-9]+$/u),
           apiHost: z.url(),
         })
         .optional(),

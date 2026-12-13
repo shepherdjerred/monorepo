@@ -28,7 +28,7 @@ final class AnalyticsDeliveryTest {
     var requests = new CopyOnWriteArrayList<String>();
     var server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
     server.createContext(
-        "/batch/",
+        "/v1/capture",
         exchange -> {
           requests.add(
               new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
@@ -42,8 +42,8 @@ final class AnalyticsDeliveryTest {
       store.save(write()).get(5, TimeUnit.SECONDS);
       var bootstrap =
           new AnalyticsBootstrap(
-              URI.create("http://localhost:" + server.getAddress().getPort()), "phc_test", "beta");
-      try (var exporter = new AnalyticsExporter(store, new PostHogTransport(bootstrap))) {
+              URI.create("http://localhost:" + server.getAddress().getPort()), "sjw_test", "beta");
+      try (var exporter = new AnalyticsExporter(store, new NativeCaptureTransport(bootstrap))) {
         assertThatThrownBy(() -> exporter.flush().get(5, TimeUnit.SECONDS))
             .hasRootCauseMessage("Analytics capture returned HTTP 503");
         assertThat(store.pending().get(5, TimeUnit.SECONDS)).hasSize(1);
@@ -52,6 +52,7 @@ final class AnalyticsDeliveryTest {
         assertThat(requests).hasSize(2);
         assertThat(requests.get(0)).isEqualTo(requests.get(1));
         var body = JsonMapper.builder().build().readTree(requests.get(1));
+        assertThat(body.path("token").asString()).isEqualTo("sjw_test");
         var event = body.path("batch").get(0);
         assertThat(event.path("distinct_id").asString()).startsWith("the-storm:beta:player:");
         assertThat(event.path("properties").path("$geoip_disable").asBoolean()).isTrue();

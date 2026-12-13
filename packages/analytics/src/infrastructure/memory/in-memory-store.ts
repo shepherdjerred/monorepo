@@ -1,4 +1,3 @@
-import { timingSafeEqual } from "node:crypto";
 import type { NormalizedEvent, PersonAction } from "#domain/normalize.ts";
 import type { PropertyFilter } from "#shared/contract.ts";
 import type {
@@ -47,12 +46,6 @@ export function createInMemoryStore(): InMemoryStore {
     pinterestEntities: new Map(),
     pinterestMetrics: new Map(),
   };
-}
-
-export function safeTokenEquals(a: string, b: string): boolean {
-  const bufA = Buffer.from(a);
-  const bufB = Buffer.from(b);
-  return bufA.byteLength === bufB.byteLength && timingSafeEqual(bufA, bufB);
 }
 
 export function resolvePersonId(

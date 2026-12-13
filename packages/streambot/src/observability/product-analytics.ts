@@ -206,11 +206,11 @@ export function createAnalyticsTransport(destination: {
 export function usageAnalyticsTransport(
   analytics: Config["analytics"],
 ): UsageTransport | undefined {
-  const { enabled, posthog } = analytics;
-  if (posthog !== undefined) return createAnalyticsTransport(posthog);
+  const { enabled, destination } = analytics;
+  if (destination !== undefined) return createAnalyticsTransport(destination);
   if (enabled) {
     throw new Error(
-      "Usage analytics is enabled but POSTHOG_PROJECT_TOKEN and POSTHOG_API_HOST are not set",
+      "Usage analytics is enabled but ANALYTICS_WRITE_TOKEN and ANALYTICS_INGEST_URL are not set",
     );
   }
   return;

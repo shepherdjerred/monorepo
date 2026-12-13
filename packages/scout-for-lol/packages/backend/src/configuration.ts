@@ -174,7 +174,7 @@ export function parseProductAnalyticsConfiguration(
   }
 
   throw new Error(
-    `Complete analytics configuration is required in ${environment}: POSTHOG_PROJECT_TOKEN, POSTHOG_API_HOST, POSTHOG_SITE_KEY, POSTHOG_SITE_HOSTNAME`,
+    `Complete analytics configuration is required in ${environment}: ANALYTICS_WRITE_TOKEN, ANALYTICS_INGEST_URL, ANALYTICS_SITE_KEY, ANALYTICS_SITE_HOSTNAME`,
     { cause: parsed.error },
   );
 }
@@ -232,10 +232,10 @@ function computeConfiguration() {
       Bun.env.NODE_ENV === "test"
         ? undefined
         : parseProductAnalyticsConfiguration(environment, {
-            projectToken: getOptionalEnvVar("POSTHOG_PROJECT_TOKEN"),
-            apiHost: getOptionalEnvVar("POSTHOG_API_HOST"),
-            siteKey: getOptionalEnvVar("POSTHOG_SITE_KEY"),
-            siteHostname: getOptionalEnvVar("POSTHOG_SITE_HOSTNAME"),
+            projectToken: getOptionalEnvVar("ANALYTICS_WRITE_TOKEN"),
+            apiHost: getOptionalEnvVar("ANALYTICS_INGEST_URL"),
+            siteKey: getOptionalEnvVar("ANALYTICS_SITE_KEY"),
+            siteHostname: getOptionalEnvVar("ANALYTICS_SITE_HOSTNAME"),
           }),
     // Separate, default-off opt-in for the dev-only instant-login route
     // (/api/dev/login). `environment` defaults to "dev" when ENVIRONMENT is

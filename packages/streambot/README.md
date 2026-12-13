@@ -258,9 +258,9 @@ and no Discord id, name, guild, channel, title, query or URL is ever sent.
 `/api/me` exposes the same UUID as `analyticsId` for the browser tracker.
 Captures are counted in `streambot_analytics_events_total{event,outcome}`
 (`captured|dropped|disabled|failed`), never block or alter a request, and are
-flushed on graceful shutdown. The public project token and host come from
-`POSTHOG_PROJECT_TOKEN` and `POSTHOG_API_HOST` (set by the homelab chart);
-startup fails when the flag is on and they are absent. A run with no PostHog
+flushed on graceful shutdown. The public write token and ingest URL come from
+`ANALYTICS_WRITE_TOKEN` and `ANALYTICS_INGEST_URL` (set by the homelab chart);
+startup fails when the flag is on and they are absent. A run with no analytics
 destination, such as `bun run smoke` or the CI in-image smoke, sets
 `USAGE_ANALYTICS_ENABLED=false`.
 

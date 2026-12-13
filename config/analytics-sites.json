@@ -1,6 +1,6 @@
 {
   "provider": "first-party",
-  "projectToken": "phc_uHgQEjvzAfgawsBscWRWKdynJ2bFtpPAECMEwoLWSSXh",
+  "projectToken": "sjw_d68613bca4113bc11177ceed459fb035",
   "ingestHost": "https://t.sjer.red",
   "internalIngestUrl": "http://analytics-ingest.analytics.svc.cluster.local:7461",
   "sites": [
