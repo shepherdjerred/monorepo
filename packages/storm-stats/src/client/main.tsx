@@ -1,6 +1,10 @@
 import { StrictMode } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
+import {
+  initStaticBrowserErrors,
+  reportCaughtBrowserError,
+} from "@shepherdjerred/bugsink-config/browser";
 import "@shepherdjerred/storm-theme/styles.css";
 import "@shepherdjerred/storm-theme/site.css";
 import "@shepherdjerred/storm-theme/browser";
@@ -11,6 +15,14 @@ import "./styles/layout.css";
 import "./styles/components.css";
 import "./styles/domains.css";
 
+initStaticBrowserErrors({
+  dsn: "https://5ef536cf7dda4a7fbc325038973f8374@logging.sjer.red/23",
+  service: "storm-stats",
+  hostname: location.hostname,
+  allowedHosts: ["stats.ts-mc.net", "storm-stats.tailnet-1a49.ts.net"],
+  production: import.meta.env.PROD,
+  release: import.meta.env["VITE_RELEASE"],
+});
 function requireElement(selector: string): HTMLElement {
   const element = document.querySelector<HTMLElement>(selector);
   if (element === null) {
@@ -47,7 +59,9 @@ for (const picker of document.querySelectorAll<HTMLDetailsElement>(
   });
 }
 
-createRoot(requireElement("#root")).render(
+createRoot(requireElement("#root"), {
+  onCaughtError: reportCaughtBrowserError,
+}).render(
   <StrictMode>
     <App
       placeSectionNav={(nav) => createPortal(nav, subNav)}

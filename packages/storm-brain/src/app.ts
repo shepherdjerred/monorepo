@@ -26,6 +26,7 @@ export type BrainAppDependencies = {
   brain: BrainDependencies;
   logger: BrainLogger;
   metrics: BrainMetrics;
+  reportError?: (error: unknown, flow: string) => void;
 };
 
 type Flow = "classify" | "triage" | "moderate" | "welcome";
@@ -142,6 +143,13 @@ export function createBrainApp(
   dependencies: BrainAppDependencies,
 ): Hono {
   const app = new Hono();
+  app.onError((error, context) => {
+    dependencies.reportError?.(error, "http");
+    dependencies.logger.error("Brain request failed", {
+      error: error.message,
+    });
+    return context.text("brain error\n", 500);
+  });
 
   app.get("/livez", (context) => context.text("ok\n"));
   app.get("/readyz", (context) => context.json({ status: "ready" }));
@@ -331,6 +339,7 @@ async function decide<Request, Body>(
     return context.json(decided.response);
   } catch (error) {
     stopTimer();
+    dependencies.reportError?.(error, flow);
     if (error instanceof BrainUpstreamError) {
       if (error.usage !== undefined) {
         charge(flow, error.usage, dependencies.metrics);

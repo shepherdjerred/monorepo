@@ -30,7 +30,9 @@ RUN bun install --frozen-lockfile --filter '@shepherdjerred/storm-stats'
 # them, and runtime dependencies to the runtime stage's as well. The build-only
 # storm-theme is bundled into dist/client, assets included.
 FROM deps AS build
-COPY --parents tsconfig.base.json packages/storm-stats packages/storm-theme packages/config packages/feature-flags packages/oxlint-config packages/loaded ./
+ARG VERSION=dev
+ENV VITE_RELEASE=${VERSION}
+COPY --parents tsconfig.base.json packages/storm-stats packages/storm-theme packages/config packages/feature-flags packages/oxlint-config packages/loaded packages/bugsink-config ./
 RUN cd packages/storm-stats && bun run build
 
 FROM base AS prod-deps
@@ -45,7 +47,7 @@ RUN bun /tools/complete-bin-links.ts node_modules/.bun
 FROM base AS runtime
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 COPY --from=build --exclude=node_modules /app/packages/storm-stats /app/packages/storm-stats
-COPY --parents packages/config packages/feature-flags packages/loaded ./
+COPY --parents packages/config packages/feature-flags packages/loaded packages/bugsink-config ./
 WORKDIR /app/packages/storm-stats
 # The Bugsink release; declared after the build steps so it never busts caches.
 ARG VERSION=dev

@@ -16,6 +16,7 @@ import {
   createMojangSkinTexturePort,
 } from "./skin-textures.ts";
 import { StormStatsStore } from "./store.ts";
+import * as Sentry from "@sentry/bun";
 
 export type StormStatsRunningServer = {
   readonly port: number;
@@ -81,6 +82,9 @@ export async function startStormStatsServer(
     }
 
     const publicApp = createPublicApp({
+      reportError: (error) => {
+        Sentry.captureException(error);
+      },
       store,
       skinTextures,
       publicEnabled: () => behavior.value("publicEnabled"),
@@ -106,6 +110,9 @@ export async function startStormStatsServer(
     let adminServer: ReturnType<typeof Bun.serve> | undefined;
     if (bootstrap.adminPort !== undefined) {
       const staffApp = createStaffApp({
+        reportError: (error) => {
+          Sentry.captureException(error);
+        },
         store,
         skinTextures,
         publicEnabled: () => behavior.value("publicEnabled"),
@@ -132,6 +139,9 @@ export async function startStormStatsServer(
       bootstrap.ingestToken !== undefined
     ) {
       const ingestApp = createIngestApp({
+        reportError: (error) => {
+          Sentry.captureException(error);
+        },
         store,
         ingestToken: bootstrap.ingestToken,
         ingestEnabled: () => behavior.value("ingestEnabled"),

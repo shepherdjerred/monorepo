@@ -1,4 +1,13 @@
 import { startStormStatsServer } from "./server/index.ts";
+import * as Sentry from "@sentry/bun";
+import { privateServerErrorOptions } from "@shepherdjerred/bugsink-config/server";
+
+Sentry.init(
+  privateServerErrorOptions(
+    Bun.env["ENVIRONMENT"] ?? "production",
+    "Storm stats error (details redacted)",
+  ),
+);
 
 const running = await startStormStatsServer();
 
@@ -10,6 +19,7 @@ async function shutdown(signal: string): Promise<void> {
   shuttingDown = true;
   console.warn(`storm-stats received ${signal}; shutting down`);
   await running.stop();
+  await Sentry.close(2000);
   process.exit(0);
 }
 

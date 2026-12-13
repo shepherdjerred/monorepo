@@ -41,6 +41,25 @@ import {
 const FIXED_NOW = new Date("2026-11-22T20:00:00Z");
 const TEST_TOKEN = "storm-stats-unit-test-bearer-token-0001";
 
+test("reports unexpected request failures once while preserving the 500 response", async () => {
+  const store = StormStatsStore.open(":memory:");
+  const reported: Error[] = [];
+  const error = new Error("failed configuration");
+  try {
+    const app = createPublicApp({
+      store,
+      skinTextures: createTestSkinTextures(store),
+      publicEnabled: () => Promise.reject(error),
+      reportError: (failure) => reported.push(failure),
+    });
+    const response = await app.request("/api/v1/viewer");
+    expect(response.status).toBe(500);
+    expect(reported).toEqual([error]);
+  } finally {
+    store.close();
+  }
+});
+
 test("shared Zod contract aligns field-for-field with contracts/ingest-v1.json", () => {
   expect(INGEST_CONTRACT.schemaVersion).toBe(3);
   expect([...WORLD_BUCKETS]).toEqual(INGEST_CONTRACT.worlds);
