@@ -34,5 +34,5 @@ export function expandFieldGuides(
 }
 
 function markdownText(text: string): string {
-  return text.replace(/[\\`*_{}\[\]<>]/gu, "\\$&");
+  return text.replaceAll(/[\\`*_{}[\]<>]/gu, String.raw`\$&`);
 }

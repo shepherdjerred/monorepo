@@ -4,7 +4,8 @@
   "version": "1.0.0",
   "private": true,
   "imports": {
-    "#src/*": "./src/*"
+    "#src/*": "./src/*",
+    "#cache/*": "./.cache/*"
   },
   "scripts": {
     "generate": "bun scripts/generate-seasonal-calendar.ts",

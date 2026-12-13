@@ -1,11 +1,11 @@
 ---
-import { commandsOnPage, loadCommandCatalog } from "../command-catalog.ts";
+import { commandsOnPage, loadCommandCatalog } from "#src/command-catalog.ts";
 import CommandCard from "./CommandCard.astro";
 
-interface Props {
+type Props = {
   /** The commands/<page> slug whose player commands this lists. */
   page: string;
-}
+};
 
 const catalog = await loadCommandCatalog();
 const commands = commandsOnPage(catalog, Astro.props.page);

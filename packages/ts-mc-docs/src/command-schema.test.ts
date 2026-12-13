@@ -14,6 +14,9 @@ const player = {
 const parses = (entry: Record<string, unknown>): boolean =>
   CommandFileSchema.safeParse({ commands: [entry] }).success;
 
+const parsesCategory = (entry: Record<string, unknown>): boolean =>
+  CategoryFileSchema.safeParse({ categories: [entry] }).success;
+
 describe("CommandFileSchema", () => {
   test("accepts a player entry, and a staff entry without a page", () => {
     expect(parses(player)).toBe(true);
@@ -59,11 +62,11 @@ describe("CommandFileSchema", () => {
 describe("CategoryFileSchema", () => {
   test("requires a page on every category except staff", () => {
     const category = { id: "travel", title: "Travel", summary: "Go places" };
-    const parse = (entry: Record<string, unknown>): boolean =>
-      CategoryFileSchema.safeParse({ categories: [entry] }).success;
-    expect(parse({ ...category, page: "travel" })).toBe(true);
-    expect(parse(category)).toBe(false);
-    expect(parse({ ...category, id: "staff" })).toBe(true);
-    expect(parse({ ...category, id: "staff", page: "travel" })).toBe(false);
+    expect(parsesCategory({ ...category, page: "travel" })).toBe(true);
+    expect(parsesCategory(category)).toBe(false);
+    expect(parsesCategory({ ...category, id: "staff" })).toBe(true);
+    expect(parsesCategory({ ...category, id: "staff", page: "travel" })).toBe(
+      false,
+    );
   });
 });

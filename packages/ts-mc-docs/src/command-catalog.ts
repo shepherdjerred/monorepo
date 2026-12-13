@@ -6,41 +6,41 @@ import {
   STAFF_CATEGORY,
 } from "./command-schema.ts";
 
-export interface CatalogUsage {
+export type CatalogUsage = {
   syntax: string;
   does: string;
-}
+};
 
-export interface CatalogCommand {
+export type CatalogCommand = {
   name: string;
   aliases: readonly string[];
   category: string;
   page: string;
   summary: string;
   usage: readonly CatalogUsage[];
-}
+};
 
-export interface CatalogCategory {
+export type CatalogCategory = {
   id: string;
   title: string;
   summary: string;
   page: string;
   commands: readonly CatalogCommand[];
-}
+};
 
-export interface CatalogPage {
+export type CatalogPage = {
   slug: string;
   title: string;
-}
+};
 
-export interface CommandCatalog {
+export type CommandCatalog = {
   /** Player categories in /help order, each with its commands by name. */
   categories: readonly CatalogCategory[];
   /** Every player command, in catalog order. */
   commands: readonly CatalogCommand[];
   /** The commands/<slug> docs page for each slug a command or category names. */
   pages: ReadonlyMap<string, CatalogPage>;
-}
+};
 
 const COMMAND_PAGE_PREFIX = "commands/";
 
@@ -63,6 +63,124 @@ let cached: Promise<CommandCatalog> | undefined;
 export function loadCommandCatalog(): Promise<CommandCatalog> {
   cached ??= buildCatalog();
   return cached;
+}
+
+type ParsedCommandFile = {
+  id: string;
+  data: z.infer<typeof CommandFileSchema>;
+};
+
+type ParsedCommandEntry = ParsedCommandFile["data"]["commands"][number];
+type ParsedCategoryEntry = z.infer<
+  typeof CategoryFileSchema
+>["categories"][number];
+
+function buildCommandPages(
+  docs: readonly { id: string; data: { title: string } }[],
+): Map<string, CatalogPage> {
+  const pages = new Map<string, CatalogPage>();
+  for (const doc of docs) {
+    if (doc.id.startsWith(COMMAND_PAGE_PREFIX)) {
+      const slug = doc.id.slice(COMMAND_PAGE_PREFIX.length);
+      pages.set(slug, { slug, title: doc.data.title });
+    }
+  }
+  return pages;
+}
+
+function requirePage(
+  pages: ReadonlyMap<string, CatalogPage>,
+  slug: string,
+  owner: string,
+): void {
+  if (!pages.has(slug))
+    throw new Error(
+      `${owner} names docs page commands/${slug}, but src/content/docs/commands/${slug}.mdx does not exist`,
+    );
+}
+
+function claimCommandLabels(
+  labels: Map<string, string>,
+  fileId: string,
+  entry: ParsedCommandEntry,
+): void {
+  for (const commandLabel of [entry.name, ...(entry.aliases ?? [])]) {
+    const owner = labels.get(commandLabel);
+    if (owner !== undefined)
+      throw new Error(
+        `Command label /${commandLabel} is claimed by both ${owner} and ${fileId}`,
+      );
+    labels.set(commandLabel, fileId);
+  }
+}
+
+function toPlayerCommand(
+  entry: ParsedCommandEntry,
+  fileId: string,
+  categoryIds: ReadonlySet<string>,
+  pages: ReadonlyMap<string, CatalogPage>,
+): CatalogCommand | undefined {
+  if (!categoryIds.has(entry.category))
+    throw new Error(
+      `${fileId}: /${entry.name} names unknown category '${entry.category}'`,
+    );
+  if (entry.audience !== "player") return undefined;
+  if (entry.category === STAFF_CATEGORY)
+    throw new Error(
+      `${fileId}: player command /${entry.name} is in the staff category`,
+    );
+  if (entry.page === undefined)
+    throw new Error(`${fileId}: player command /${entry.name} has no page`);
+  requirePage(pages, entry.page, `${fileId}: /${entry.name}`);
+  return {
+    name: entry.name,
+    aliases: entry.aliases ?? [],
+    category: entry.category,
+    page: entry.page,
+    summary: entry.summary,
+    usage: entry.usage,
+  };
+}
+
+function collectPlayerCommands(
+  files: readonly ParsedCommandFile[],
+  categoryIds: ReadonlySet<string>,
+  pages: ReadonlyMap<string, CatalogPage>,
+): CatalogCommand[] {
+  const labels = new Map<string, string>();
+  const commands: CatalogCommand[] = [];
+  // Module files by name, entries in each file's own order: topic pages keep
+  // the order a module lists its commands in.
+  for (const file of files.toSorted((a, b) => a.id.localeCompare(b.id))) {
+    for (const entry of file.data.commands) {
+      claimCommandLabels(labels, file.id, entry);
+      const command = toPlayerCommand(entry, file.id, categoryIds, pages);
+      if (command !== undefined) commands.push(command);
+    }
+  }
+  return commands;
+}
+
+function buildCatalogCategories(
+  rawCategories: readonly ParsedCategoryEntry[],
+  commands: readonly CatalogCommand[],
+  pages: ReadonlyMap<string, CatalogPage>,
+): CatalogCategory[] {
+  const categories: CatalogCategory[] = [];
+  for (const category of rawCategories) {
+    if (category.page === undefined) continue;
+    requirePage(pages, category.page, `Category ${category.id}`);
+    categories.push({
+      id: category.id,
+      title: category.title,
+      summary: category.summary,
+      page: category.page,
+      commands: commands
+        .filter((command) => command.category === category.id)
+        .toSorted((a, b) => a.name.localeCompare(b.name)),
+    });
+  }
+  return categories;
 }
 
 async function buildCatalog(): Promise<CommandCatalog> {
@@ -88,75 +206,14 @@ async function buildCatalog(): Promise<CommandCatalog> {
       `Expected one command categories file, found ${categoryFiles.length.toString()}`,
     );
 
-  const pages = new Map<string, CatalogPage>();
-  for (const doc of docs) {
-    if (doc.id.startsWith(COMMAND_PAGE_PREFIX))
-      pages.set(doc.id.slice(COMMAND_PAGE_PREFIX.length), {
-        slug: doc.id.slice(COMMAND_PAGE_PREFIX.length),
-        title: doc.data.title,
-      });
-  }
-  const requirePage = (slug: string, owner: string): void => {
-    if (!pages.has(slug))
-      throw new Error(
-        `${owner} names docs page commands/${slug}, but src/content/docs/commands/${slug}.mdx does not exist`,
-      );
-  };
-
+  const pages = buildCommandPages(docs);
   const categoryIds = new Set(categoryFile.data.categories.map((c) => c.id));
-  const labels = new Map<string, string>();
-  const commands: CatalogCommand[] = [];
-  // Module files by name, entries in each file's own order: topic pages keep
-  // the order a module lists its commands in.
-  for (const file of files.toSorted((a, b) => a.id.localeCompare(b.id))) {
-    for (const entry of file.data.commands) {
-      for (const commandLabel of [entry.name, ...(entry.aliases ?? [])]) {
-        const owner = labels.get(commandLabel);
-        if (owner !== undefined)
-          throw new Error(
-            `Command label /${commandLabel} is claimed by both ${owner} and ${file.id}`,
-          );
-        labels.set(commandLabel, file.id);
-      }
-      if (!categoryIds.has(entry.category))
-        throw new Error(
-          `${file.id}: /${entry.name} names unknown category '${entry.category}'`,
-        );
-      if (entry.audience !== "player") continue;
-      if (entry.category === STAFF_CATEGORY)
-        throw new Error(
-          `${file.id}: player command /${entry.name} is in the staff category`,
-        );
-      if (entry.page === undefined)
-        throw new Error(
-          `${file.id}: player command /${entry.name} has no page`,
-        );
-      requirePage(entry.page, `${file.id}: /${entry.name}`);
-      commands.push({
-        name: entry.name,
-        aliases: entry.aliases ?? [],
-        category: entry.category,
-        page: entry.page,
-        summary: entry.summary,
-        usage: entry.usage,
-      });
-    }
-  }
-
-  const categories: CatalogCategory[] = [];
-  for (const category of categoryFile.data.categories) {
-    if (category.page === undefined) continue;
-    requirePage(category.page, `Category ${category.id}`);
-    categories.push({
-      id: category.id,
-      title: category.title,
-      summary: category.summary,
-      page: category.page,
-      commands: commands
-        .filter((command) => command.category === category.id)
-        .toSorted((a, b) => a.name.localeCompare(b.name)),
-    });
-  }
+  const commands = collectPlayerCommands(files, categoryIds, pages);
+  const categories = buildCatalogCategories(
+    categoryFile.data.categories,
+    commands,
+    pages,
+  );
   return { categories, commands, pages };
 }
 
@@ -185,8 +242,8 @@ export function expandCommandLists(
   catalog: CommandCatalog,
 ): string {
   const expanded = body
-    .replace(MDX_IMPORT, "")
-    .replace(COMMAND_LIST, (_match, page: string) =>
+    .replaceAll(MDX_IMPORT, "")
+    .replaceAll(COMMAND_LIST, (_match, page: string) =>
       commandMarkdownTable(commandsOnPage(catalog, page)),
     );
   if (expanded.includes("<CommandList"))
@@ -196,8 +253,11 @@ export function expandCommandLists(
   return expanded;
 }
 
+function escapeMarkdownCell(text: string): string {
+  return text.replaceAll("|", String.raw`\|`);
+}
+
 function commandMarkdownTable(commands: readonly CatalogCommand[]): string {
-  const cell = (text: string): string => text.replaceAll("|", "\\|");
   const rows = ["| Command | What it does |", "| --- | --- |"];
   for (const command of commands) {
     const aliases =
@@ -205,10 +265,12 @@ function commandMarkdownTable(commands: readonly CatalogCommand[]): string {
         ? ""
         : ` (${command.aliases.map((alias) => `\`/${alias}\``).join(", ")})`;
     rows.push(
-      `| **\`/${command.name}\`**${cell(aliases)} | ${cell(command.summary)} |`,
+      `| **\`/${command.name}\`**${escapeMarkdownCell(aliases)} | ${escapeMarkdownCell(command.summary)} |`,
     );
     for (const line of command.usage)
-      rows.push(`| \`${cell(line.syntax)}\` | ${cell(line.does)} |`);
+      rows.push(
+        `| \`${escapeMarkdownCell(line.syntax)}\` | ${escapeMarkdownCell(line.does)} |`,
+      );
   }
   return rows.join("\n");
 }

@@ -1,7 +1,7 @@
 ---
 import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
-import CommandCard from "../../components/CommandCard.astro";
-import { commandAnchor, loadCommandCatalog } from "../../command-catalog.ts";
+import CommandCard from "#src/components/CommandCard.astro";
+import { commandAnchor, loadCommandCatalog } from "#src/command-catalog.ts";
 
 const catalog = await loadCommandCatalog();
 const pageTitle = (slug: string): string => {
@@ -19,7 +19,7 @@ const searchIndex = JSON.stringify(
     summary: command.summary,
     usage: command.usage,
   })),
-).replaceAll("<", "\\u003c");
+).replaceAll("<", String.raw`\u003c`);
 ---
 
 <StarlightPage
@@ -42,20 +42,22 @@ const searchIndex = JSON.stringify(
 
   <search class="cmdSearch not-content" hidden data-command-search>
     <form action="/commands/all/" method="get">
-      <label for="cmd-q">Search commands</label>
-      <input
-        id="cmd-q"
-        name="q"
-        type="search"
-        autocomplete="off"
-        autocorrect="off"
-        autocapitalize="none"
-        spellcheck="false"
-        enterkeyhint="search"
-        aria-describedby="cmd-q-hint"
-        aria-keyshortcuts="/"
-        aria-controls="cmd-results"
-      />
+      <label for="cmd-q">
+        <span class="cmdSearch-label">Search commands</span>
+        <input
+          id="cmd-q"
+          name="q"
+          type="search"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="none"
+          spellcheck="false"
+          enterkeyhint="search"
+          aria-describedby="cmd-q-hint"
+          aria-keyshortcuts="/"
+          aria-controls="cmd-results"
+        />
+      </label>
       <p id="cmd-q-hint" class="cmdSearch-hint">
         Matches names, aliases, usage and descriptions. Press <kbd>/</kbd> to
         search.
@@ -105,14 +107,7 @@ const searchIndex = JSON.stringify(
 </StarlightPage>
 
 <script>
-  import {
-    rankCommands,
-    type SearchableCommand,
-  } from "../../command-search.ts";
-
-  interface IndexedCommand extends SearchableCommand {
-    id: string;
-  }
+  import { parseIndexedCommands, rankCommands } from "#src/command-search.ts";
 
   const ANNOUNCE_DELAY_MS = 400;
 
@@ -132,12 +127,11 @@ const searchIndex = JSON.stringify(
     results === null ||
     empty === null ||
     groups === null ||
-    indexJson === null ||
     indexJson === undefined
   )
     throw new Error("The command search markup is incomplete");
 
-  const commands = JSON.parse(indexJson) as IndexedCommand[];
+  const commands = parseIndexedCommands(indexJson);
   // Each row's home list, in page order, so clearing the search restores the
   // grouped view exactly.
   const rows = Array.from(
@@ -186,7 +180,7 @@ const searchIndex = JSON.stringify(
     );
     groups.hidden = true;
     results.hidden = ranked.length === 0;
-    empty.hidden = ranked.length !== 0;
+    empty.hidden = ranked.length > 0;
     announce(
       ranked.length === 1
         ? "1 command matches."
@@ -195,7 +189,7 @@ const searchIndex = JSON.stringify(
   };
 
   const writeQuery = (query: string): void => {
-    const url = new URL(window.location.href);
+    const url = new URL(globalThis.location.href);
     if (query.trim() === "") url.searchParams.delete("q");
     else url.searchParams.set("q", query);
     history.replaceState(history.state, "", url);
@@ -207,7 +201,7 @@ const searchIndex = JSON.stringify(
       target.closest("input, textarea, select, [contenteditable]") !== null);
 
   search.hidden = false;
-  input.value = new URLSearchParams(window.location.search).get("q") ?? "";
+  input.value = new URLSearchParams(globalThis.location.search).get("q") ?? "";
   apply(input.value);
 
   input.addEventListener("input", () => {
@@ -244,6 +238,9 @@ const searchIndex = JSON.stringify(
     border-radius: var(--storm-border-radius);
   }
   .cmdSearch label {
+    display: block;
+  }
+  .cmdSearch-label {
     display: block;
     margin-bottom: 6px;
     font-weight: bold;
