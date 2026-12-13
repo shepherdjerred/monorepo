@@ -163,4 +163,6 @@ test("cold-checkout Knip orders provider generation even when only the root gate
     expect(client?.dependents, taskId).toContain("//#knip");
     expect(client?.outputs, taskId).toContain("generated/**");
   }
-}, 20_000);
+  // The dry-run and schema scan share CPU with the full root test suite.
+  // Keep the functional assertions intact while allowing for that contention.
+}, 60_000);

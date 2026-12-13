@@ -121,7 +121,10 @@ async function collectAndSaveRanking(
   startedAt: Date,
 ) {
   try {
-    const ranking = await rankRenovateUpdates(startedAt);
+    const ranking = await rankRenovateUpdates(
+      startedAt,
+      await store.readRanking(),
+    );
     await store.writeRanking(ranking);
     return ranking;
   } catch (error: unknown) {

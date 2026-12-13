@@ -6,6 +6,7 @@ import {
   type GitHubReleaseHistory,
 } from "@shepherdjerred/ops-clients/github.ts";
 import {
+  compareRankedRenovateUpdates,
   RenovateRankingSnapshotSchema,
   type RenovateRankingSnapshot,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
@@ -35,6 +36,11 @@ import {
   type LookupTarget,
 } from "./ranking-report.ts";
 import { bunInstalledVersionResolver } from "./ranking-versions.ts";
+import {
+  readXenforoSecurity,
+  retainXenforoSecurityNotices,
+  XENFORO_SECURITY_UNAVAILABLE,
+} from "./xenforo-security.ts";
 
 const OWNER = "shepherdjerred";
 const REPOSITORY = "monorepo";
@@ -173,6 +179,7 @@ async function collectRenovateRanking(
   temp: string,
   signal: AbortSignal | undefined,
   scannedAt: Date,
+  previous: RenovateRankingSnapshot | undefined,
 ): Promise<RenovateRankingSnapshot> {
   const repoDir = path.join(temp, "repo");
   const run = createLookupCommandRunner(temp, signal);
@@ -244,9 +251,10 @@ async function collectRenovateRanking(
     phase: "collect-evidence",
     targets: inventory.targets.length,
   });
-  const [advisories, releases] = await Promise.all([
+  const [advisories, releases, xenforoSecurity] = await Promise.all([
     readRenovateAdvisories(inventory.targets, fetch, signal),
     readReleaseEvidence(inventory.targets, github, signal),
+    readXenforoSecurity(repoDir, signal === undefined ? {} : { signal }),
   ]);
   signal?.throwIfAborted();
   if (releases.failed.length > 0) {
@@ -256,10 +264,12 @@ async function collectRenovateRanking(
   }
   const advisoryWarnings = renovateAdvisoryWarnings(advisories.values());
   warnings.push(...advisoryWarnings);
+  if (xenforoSecurity.candidates === null)
+    warnings.push(XENFORO_SECURITY_UNAVAILABLE);
   const partialReleaseNotes = [...releases.evidence.values()].some(
     (item) => !item.complete,
   );
-  return RenovateRankingSnapshotSchema.parse({
+  const ranking = RenovateRankingSnapshotSchema.parse({
     scannedAt: scannedAt.toISOString(),
     baseSha,
     renovateVersion,
@@ -269,19 +279,29 @@ async function collectRenovateRanking(
     coverage:
       partialReleaseNotes ||
       inventory.incompleteLookups > 0 ||
-      advisoryWarnings.length > 0
+      advisoryWarnings.length > 0 ||
+      xenforoSecurity.candidates === null
         ? "partial"
         : "complete",
     warnings: warnings.sort(),
-    candidates: rankLookupTargets(inventory.targets, {
-      advisories,
-      releases: releases.evidence,
-    }),
+    candidates: [
+      ...rankLookupTargets(inventory.targets, {
+        advisories,
+        releases: releases.evidence,
+      }),
+      ...(xenforoSecurity.candidates ?? []),
+    ].sort(compareRankedRenovateUpdates),
   });
+  return retainXenforoSecurityNotices(
+    ranking,
+    previous,
+    xenforoSecurity.reviewedThrough,
+  );
 }
 
 export async function rankRenovateUpdates(
   scannedAt: Date,
+  previous?: RenovateRankingSnapshot,
 ): Promise<RenovateRankingSnapshot> {
   const temp = await mkdtemp(path.join(tmpdir(), "renovate-ranking-"));
   const signal = activityCancellationSignalOrUndefined();
@@ -289,7 +309,7 @@ export async function rankRenovateUpdates(
     safeHeartbeat({ phase: "ranking" });
   }, 15_000);
   try {
-    return await collectRenovateRanking(temp, signal, scannedAt);
+    return await collectRenovateRanking(temp, signal, scannedAt, previous);
   } finally {
     clearInterval(heartbeat);
     await rm(temp, { recursive: true, force: true });
