@@ -1,0 +1,647 @@
+{
+  "delivery": {
+    "kind": "components",
+    "components": {
+      "server": {
+        "kind": "project",
+        "project": "delivery",
+        "source": "packages/delivery/src/server/index.ts"
+      },
+      "browser": {
+        "kind": "project",
+        "project": "delivery",
+        "source": "packages/delivery/src/client/main.tsx"
+      },
+      "background-work": {
+        "kind": "unverified",
+        "reason": "Delivery execution and change-feed errors have not been verified end to end."
+      }
+    }
+  },
+  "arcade": {
+    "kind": "components",
+    "components": {
+      "backend": {
+        "kind": "project",
+        "project": "arcade",
+        "source": "packages/arcade/packages/backend/src/index.ts"
+      },
+      "browser": {
+        "kind": "project",
+        "project": "arcade",
+        "source": "packages/arcade/packages/frontend/src/main.tsx"
+      },
+      "game-engine-execution": {
+        "kind": "unverified",
+        "reason": "Discord game engines and media failure paths have not been exercised against Errors."
+      }
+    }
+  },
+  "scout-for-lol": {
+    "kind": "components",
+    "components": {
+      "backend": {
+        "kind": "project",
+        "project": "scout-for-lol",
+        "source": "packages/scout-for-lol/packages/backend/src/index.ts"
+      },
+      "web": {
+        "kind": "project",
+        "project": "scout-for-lol",
+        "source": "packages/scout-for-lol/packages/app/src/main.tsx"
+      },
+      "prod-and-beta-workers": {
+        "kind": "unverified",
+        "reason": "Retained and active Temporal worker pools have not each been exercised against Errors."
+      }
+    }
+  },
+  "tasknotes-server": {
+    "kind": "components",
+    "components": {
+      "api": {
+        "kind": "project",
+        "project": "tasknotes-api",
+        "source": "packages/tasknotes-server/src/bugsink.ts"
+      },
+      "deployed-api": {
+        "kind": "unverified",
+        "reason": "A controlled error has not been verified in the active TaskNotes API."
+      }
+    }
+  },
+  "starlight-karma-bot": {
+    "kind": "components",
+    "components": {
+      "bot": {
+        "kind": "project",
+        "project": "starlight",
+        "source": "packages/starlight-karma-bot/src/observability.ts"
+      },
+      "deployed-bot": {
+        "kind": "unverified",
+        "reason": "Current bot reporting has not been exercised against Errors."
+      }
+    }
+  },
+  "streambot": {
+    "kind": "components",
+    "components": {
+      "server": {
+        "kind": "project",
+        "project": "streambot",
+        "source": "packages/streambot/src/observability/bugsink.ts"
+      },
+      "browser": {
+        "kind": "project",
+        "project": "streambot",
+        "source": "packages/streambot/src/web/client/telemetry/bugsink.ts"
+      },
+      "voice-and-media-workers": {
+        "kind": "unverified",
+        "reason": "Voice and media worker failures have not been exercised against Errors."
+      }
+    }
+  },
+  "static-site-proxy": {
+    "kind": "excluded",
+    "reason": "Caddy reverse proxy for static archives, not a first-party application."
+  },
+  "sjer-red": {
+    "kind": "components",
+    "components": {
+      "browser": {
+        "kind": "project",
+        "project": "sjerred",
+        "source": "packages/sjer.red/src/layouts/BaseLayout.astro"
+      },
+      "published-site": {
+        "kind": "unverified",
+        "reason": "Current published browser reporting has not been verified end to end."
+      }
+    }
+  },
+  "resume": {
+    "kind": "excluded",
+    "reason": "The deployed artifact is a generated static PDF, with no application runtime (packages/resume/README.md)."
+  },
+  "webring": {
+    "kind": "components",
+    "components": {
+      "typedoc-browser": {
+        "kind": "unverified",
+        "reason": "Source reporting is bundled by packages/webring/scripts/build-docs.ts from packages/webring/scripts/docs-browser.ts; deployed behavior remains unverified."
+      }
+    }
+  },
+  "better-skill-capped": {
+    "kind": "components",
+    "components": {
+      "browser": {
+        "kind": "project",
+        "project": "better-skill-capped",
+        "source": "packages/better-skill-capped/src/main.tsx"
+      },
+      "published-site": {
+        "kind": "unverified",
+        "reason": "Current published browser reporting has not been verified end to end."
+      }
+    }
+  },
+  "glitter-boys-ppl": {
+    "kind": "components",
+    "components": {
+      "d3-browser": {
+        "kind": "unverified",
+        "reason": "Source reporting is bundled by packages/glitter/scripts/build.ts from packages/glitter/scripts/browser-errors.ts; deployed behavior remains unverified."
+      }
+    }
+  },
+  "cook": {
+    "kind": "components",
+    "components": {
+      "browser-scripts": {
+        "kind": "unverified",
+        "reason": "Source reporting is initialized in packages/cooklang-rich-preview/src/layouts/Layout.astro; deployed behavior remains unverified."
+      }
+    }
+  },
+  "stocks-sjer-red": {
+    "kind": "components",
+    "components": {
+      "browser": {
+        "kind": "project",
+        "project": "sjerred",
+        "source": "packages/stocks-sjer-red/src/layouts/Layout.astro"
+      },
+      "published-site": {
+        "kind": "unverified",
+        "reason": "Reporting is source-configured but not deployed or live verified."
+      }
+    }
+  },
+  "wiki-sjer-red": {
+    "kind": "components",
+    "components": {
+      "browser": {
+        "kind": "gap"
+      },
+      "published-site": {
+        "kind": "unverified",
+        "reason": "The published wiki has not been verified to report browser errors."
+      }
+    }
+  },
+  "buildkitd": {
+    "kind": "excluded",
+    "reason": "The BuildKit daemon is upstream infrastructure; its optional referenced verifier belongs to a separate first-party service."
+  },
+  "landing-pages": {
+    "kind": "components",
+    "components": {
+      "browser": {
+        "kind": "project",
+        "project": "the-storm",
+        "source": "packages/landing-pages/src/layouts/Base.astro"
+      },
+      "public-and-join-sites": {
+        "kind": "unverified",
+        "reason": "Both configured hostnames require deployed end-to-end checks."
+      }
+    }
+  },
+  "statically-typed": {
+    "kind": "excluded",
+    "reason": "The generated static page has no browser scripts, as enforced by packages/statically-typed/test/site.test.ts."
+  },
+  "scout-design-system": {
+    "kind": "components",
+    "components": {
+      "storybook-browser": {
+        "kind": "unverified",
+        "reason": "Storybook preview and manager source reporting is configured in packages/scout-for-lol/packages/design-system/.storybook; deployed behavior remains unverified."
+      }
+    }
+  },
+  "ts-mc-docs": {
+    "kind": "components",
+    "components": {
+      "browser": {
+        "kind": "project",
+        "project": "the-storm",
+        "source": "packages/ts-mc-docs/src/components/Head.astro"
+      },
+      "published-site": {
+        "kind": "unverified",
+        "reason": "Reporting is source-configured but not deployed or live verified."
+      }
+    }
+  },
+  "glitter-boys": {
+    "kind": "components",
+    "components": {
+      "starlight-browser": {
+        "kind": "unverified",
+        "reason": "Source reporting is configured in packages/glitter-boys/src/components/BrowserErrors.astro; deployed behavior remains unverified."
+      }
+    }
+  },
+  "cross-compilers": {
+    "kind": "excluded",
+    "reason": "Delivery publishes a static archive of compiler toolchains; it is not a hosted executable service (packages/delivery/registrations/v2/cross-compilers/prod/recipe.json)."
+  },
+  "temporal": {
+    "kind": "excluded",
+    "reason": "Upstream Temporal server and shared Caddy static proxy; first-party workers are separately inventoried under temporal-workers and delivery-control-plane."
+  },
+  "delivery-control-plane": {
+    "kind": "components",
+    "components": {
+      "worker-process-fatal-errors": {
+        "kind": "unverified",
+        "reason": "The three Delivery pollers configure the Temporal reporter for fatal process errors; delivery and transport have not been verified."
+      },
+      "activity-failures": {
+        "kind": "unverified",
+        "reason": "First, known terminal and nonretryable Activity failures emit payload-free events; deployed delivery remains unverified."
+      },
+      "stage-job-failures": {
+        "kind": "unverified",
+        "reason": "The Delivery worker observes terminal Job failures, including pre-Bun failures; deployed delivery remains unverified."
+      }
+    }
+  },
+  "pinchtab": {
+    "kind": "excluded",
+    "reason": "The PinchTab chart runs the upstream PinchTab image; temporal-worker is a release image reference, not a workload in this chart. First-party Temporal workers are inventoried separately."
+  },
+  "prometheus": {
+    "kind": "excluded",
+    "reason": "Upstream Prometheus stack and shared Caddy proxy; no first-party runtime image in this service."
+  },
+  "seaweedfs": {
+    "kind": "excluded",
+    "reason": "Upstream SeaweedFS and shared Caddy proxy; no first-party runtime image in this service."
+  },
+  "openebs": {
+    "kind": "excluded",
+    "reason": "Upstream OpenEBS ZFS driver with a narrowly scoped netcat timeout patch; see packages/homelab/images/zfs-driver/README.md."
+  },
+  "velero": {
+    "kind": "components",
+    "components": {
+      "velero-plugin": { "kind": "unverified", "reason": "Snapshot and object-store RPC wrappers plus stream panic reporting are source-configured; live network delivery and restore behavior remain unverified." }
+    }
+  },
+  "minecraft": {
+    "kind": "components",
+    "components": {
+      "tsmc-plugin": {
+        "kind": "project",
+        "project": "the-storm",
+        "source": "packages/the-storm/plugin/dist/src/main/java/com/shepherdjerred/thestorm/StormErrors.java"
+      },
+      "paper-server-and-sandbox": {
+        "kind": "unverified",
+        "reason": "Errors outside The Storm plugin and sandbox deployment have not been exercised."
+      }
+    }
+  },
+  "tracker": {
+    "kind": "components",
+    "components": {
+      "server": {
+        "kind": "project",
+        "project": "tracker",
+        "source": "packages/tracker/src/infrastructure/observability.ts"
+      },
+      "browser": {
+        "kind": "project",
+        "project": "tracker",
+        "source": "packages/tracker/src/client/main.tsx"
+      },
+      "event-streams": {
+        "kind": "unverified",
+        "reason": "Long-lived server event streams have not been exercised against Errors."
+      }
+    }
+  },
+  "storm-forum": {
+    "kind": "components",
+    "components": {
+      "worker": {
+        "kind": "project",
+        "project": "storm-forum",
+        "source": "packages/storm-forum/src/cli.ts"
+      },
+      "php-web": {
+        "kind": "unverified",
+        "reason": "Temporal imports bounded addon-origin XenForo error logs; errors originating outside its addon path are excluded and deployed delivery remains unverified."
+      },
+      "php-wrapped-addon-errors": { "kind": "gap" }
+    }
+  },
+  "glitter-boys-launcher": {
+    "kind": "components",
+    "components": {
+      "client-event-forwarder": {
+        "kind": "project",
+        "project": "glitter-boys-launcher",
+        "source": "packages/glitter-boys-launcher/crates/launcher-service/src/main.rs"
+      },
+      "service-failures": {
+        "kind": "unverified",
+        "reason": "Launcher service uses a scrubbed Sentry reporter; deployed behavior remains unverified."
+      },
+      "forwarding-live": {
+        "kind": "unverified",
+        "reason": "The Sentry envelope transport has not yet been deployed and exercised."
+      }
+    }
+  },
+  "temporal-workers": {
+    "kind": "components",
+    "components": {
+      "ordinary-workers": {
+        "kind": "unverified",
+        "reason": "Ordinary worker processes and Activity failures are source-configured; delivery has not been verified live."
+      },
+      "agent-promotion-renovate-sandbox-workers": {
+        "kind": "unverified",
+        "reason": "Pollers have scoped Errors egress and provider UID firewall blocks port 7371; runtime delivery and sandbox enforcement require live verification."
+      },
+      "workflow-task-failures": { "kind": "gap" },
+      "worker-pools": {
+        "kind": "unverified",
+        "reason": "Each active and retained worker pool requires live acceptance."
+      }
+    }
+  },
+  "ops-dashboard": {
+    "kind": "components",
+    "components": {
+      "server": {
+        "kind": "project",
+        "project": "hub",
+        "source": "packages/alert-dashboard/src/server/index.ts"
+      },
+      "browser": {
+        "kind": "project",
+        "project": "hub",
+        "source": "packages/alert-dashboard/src/client/main.tsx"
+      },
+      "promotion-browser": {
+        "kind": "project",
+        "project": "hub",
+        "source": "packages/alert-dashboard/src/client/promotion/main.tsx"
+      },
+      "reconciliation-workers": {
+        "kind": "unverified",
+        "reason": "Hub reconciliation and serialized background worker failures have not been exercised against Errors."
+      }
+    }
+  },
+  "storm-brain": {
+    "kind": "components",
+    "components": {
+      "server": {
+        "kind": "project",
+        "project": "storm-brain",
+        "source": "packages/storm-brain/src/index.ts"
+      },
+      "provider-failures": {
+        "kind": "unverified",
+        "reason": "Controlled provider and startup failures have not been checked in the deployed service."
+      }
+    }
+  },
+  "golink": {
+    "kind": "components",
+    "components": {
+      "server": {
+        "kind": "project",
+        "project": "golink",
+        "source": "packages/golink/src/infrastructure/telemetry.ts"
+      },
+      "browser": {
+        "kind": "project",
+        "project": "golink",
+        "source": "packages/golink/src/client/main.tsx"
+      },
+      "kubernetes-discovery": {
+        "kind": "unverified",
+        "reason": "Background Kubernetes discovery failures have not been verified against Errors."
+      }
+    }
+  },
+  "redlib": {
+    "kind": "excluded",
+    "reason": "Upstream Redlib built in a repository-owned image."
+  },
+  "woodpecker": {
+    "kind": "components",
+    "components": {
+      "config-extension": {
+        "kind": "project",
+        "project": "woodpecker-config-extension",
+        "source": "packages/woodpecker-config-extension/src/index.ts"
+      },
+      "pipeline-helper-images": {
+        "kind": "unverified",
+        "reason": "First-party pipeline helper images have not been audited for reporting."
+      }
+    }
+  },
+  "outbound-mail": {
+    "kind": "components",
+    "components": {
+      "server": {
+        "kind": "project",
+        "project": "mail",
+        "source": "packages/mail/src/index.ts"
+      },
+      "browser": {
+        "kind": "project",
+        "project": "mail",
+        "source": "packages/mail/src/client/main.tsx"
+      },
+      "smtp-and-relay": {
+        "kind": "unverified",
+        "reason": "SMTP and relay-loop failure reporting is configured but not verified end to end."
+      }
+    }
+  },
+  "flags": {
+    "kind": "components",
+    "components": {
+      "server": {
+        "kind": "project",
+        "project": "flags",
+        "source": "packages/flags/src/index.ts"
+      },
+      "browser": {
+        "kind": "project",
+        "project": "flags",
+        "source": "packages/flags/src/client/main.tsx"
+      },
+      "evaluation-listener": {
+        "kind": "unverified",
+        "reason": "The separate evaluation listener has not been exercised end to end against Errors."
+      }
+    }
+  },
+  "storm-stats": {
+    "kind": "components",
+    "components": {
+      "server": {
+        "kind": "project",
+        "project": "storm-stats",
+        "source": "packages/storm-stats/src/index.ts"
+      },
+      "browser": {
+        "kind": "project",
+        "project": "storm-stats",
+        "source": "packages/storm-stats/src/client/main.tsx"
+      },
+      "public-staff-and-ingest-listeners": {
+        "kind": "unverified",
+        "reason": "All three live listeners require controlled error checks."
+      }
+    }
+  },
+  "feeds": {
+    "kind": "components",
+    "components": {
+      "server": {
+        "kind": "project",
+        "project": "feeds",
+        "source": "packages/feeds/src/index.ts"
+      },
+      "browser": {
+        "kind": "project",
+        "project": "feeds",
+        "source": "packages/feeds/src/client/main.tsx"
+      },
+      "reader-listener": {
+        "kind": "unverified",
+        "reason": "Reader listener failures have not been checked end to end."
+      }
+    }
+  },
+  "charts": {
+    "kind": "components",
+    "components": {
+      "server": {
+        "kind": "project",
+        "project": "charts",
+        "source": "packages/charts/src/reporting.rs"
+      },
+      "browser": {
+        "kind": "unverified",
+        "reason": "Source reporting is configured in packages/charts/client/main.tsx; deployed behavior remains unverified."
+      },
+      "server-runtime": {
+        "kind": "unverified",
+        "reason": "Rust log and panic reporting have not been checked in production."
+      }
+    }
+  },
+  "ci-cache": {
+    "kind": "components",
+    "components": {
+      "server": {
+        "kind": "project",
+        "project": "ci-cache",
+        "source": "packages/ci-cache/src/reporting.rs"
+      },
+      "browser": {
+        "kind": "unverified",
+        "reason": "Source reporting is configured in packages/ci-cache/client/main.tsx; deployed behavior remains unverified."
+      },
+      "server-runtime": {
+        "kind": "unverified",
+        "reason": "Rust log and panic reporting have not been checked in production."
+      }
+    }
+  },
+  "errors": {
+    "kind": "excluded",
+    "reason": "Errors cannot depend on itself for failure reporting; independent Prometheus alerts cover availability, storage, PostgreSQL and notification backlog (packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/errors.ts)."
+  },
+  "artifacts": {
+    "kind": "components",
+    "components": {
+      "server": {
+        "kind": "project",
+        "project": "artifacts",
+        "source": "packages/artifacts/src/index.ts"
+      },
+      "browser": {
+        "kind": "project",
+        "project": "artifacts",
+        "source": "packages/artifacts/src/client/main.tsx"
+      },
+      "stream-and-maintenance": {
+        "kind": "unverified",
+        "reason": "Streaming and maintenance error paths have not been exercised in the deployed service."
+      }
+    }
+  },
+  "experiments": {
+    "kind": "components",
+    "components": {
+      "server": {
+        "kind": "project",
+        "project": "experiments",
+        "source": "packages/experiments/src/index.ts"
+      },
+      "browser": {
+        "kind": "project",
+        "project": "experiments",
+        "source": "packages/experiments/src/browser/standalone.tsx"
+      },
+      "internal-listener": {
+        "kind": "unverified",
+        "reason": "Internal listener failures have not been exercised against Errors."
+      }
+    }
+  },
+  "analytics": {
+    "kind": "components",
+    "components": {
+      "server": {
+        "kind": "project",
+        "project": "analytics",
+        "source": "packages/analytics/src/index.ts"
+      },
+      "browser": {
+        "kind": "project",
+        "project": "analytics",
+        "source": "packages/analytics/src/client/main.tsx"
+      },
+      "ingest-listener-and-site-seeding": {
+        "kind": "unverified",
+        "reason": "Ingest and background site-seeding failures have source coverage but lack live end-to-end proof."
+      }
+    }
+  },
+  "agents": {
+    "kind": "components",
+    "components": {
+      "server": {
+        "kind": "project",
+        "project": "agents",
+        "source": "packages/agents/src/index.ts"
+      },
+      "browser": {
+        "kind": "project",
+        "project": "agents",
+        "source": "packages/agents/src/client/main.tsx"
+      },
+      "brim-archive": {
+        "kind": "unverified",
+        "reason": "Archive initialization and background failures have not been exercised against Errors."
+      }
+    }
+  }
+}
