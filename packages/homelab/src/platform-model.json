@@ -32,6 +32,11 @@
   },
   "publicHostnames": [
     {
+      "hostname": "account.ts-mc.net",
+      "namespace": "storm-account",
+      "service": "storm-account"
+    },
+    {
       "hostname": "arcade.sjer.red",
       "namespace": "arcade",
       "service": "arcade-edge-bootstrap"
@@ -412,6 +417,11 @@
     {
       "host": "stash",
       "namespace": "stash",
+      "exposure": "ingress"
+    },
+    {
+      "host": "storm-account",
+      "namespace": "storm-account",
       "exposure": "ingress"
     },
     {

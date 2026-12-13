@@ -1,0 +1,56 @@
+{
+  "id": "storm-account/prod/2",
+  "definition": {
+    "kind": "kubernetes-application",
+    "application": {
+      "name": "storm-account",
+      "metadata": {
+        "labels": { "ci.sjer.red/managed-application": "true" },
+        "annotations": {
+          "argocd.argoproj.io/sync-options": "Prune=false",
+          "ci.sjer.red/application-lifecycle": "retain"
+        },
+        "finalizers": []
+      },
+      "project": "workloads",
+      "destination": {
+        "server": "https://kubernetes.default.svc",
+        "namespace": "storm-account"
+      },
+      "source": {
+        "repoURL": "https://charts.tailnet-1a49.ts.net",
+        "chart": "storm-account"
+      },
+      "syncOptions": ["CreateNamespace=true"],
+      "ignoreDifferences": [],
+      "revisionHistoryLimit": 5,
+      "lifecycle": "retain"
+    },
+    "chartComponent": "chart:storm-account",
+    "artifactParameters": {
+      "delivery.images.storm-account": {
+        "component": "image:storm-account",
+        "format": "reference"
+      }
+    },
+    "runner": { "service": "ci", "component": "image:ci-base" },
+    "steps": [
+      {
+        "kind": "apply-safety",
+        "instance": "application:storm-account",
+        "pointOfNoReturn": false
+      },
+      {
+        "kind": "sync",
+        "instance": "application:storm-account",
+        "pointOfNoReturn": false
+      }
+    ],
+    "oracle": {
+      "probes": [
+        { "url": "https://account.ts-mc.net/healthz", "expectedStatus": 200 }
+      ],
+      "tests": []
+    }
+  }
+}

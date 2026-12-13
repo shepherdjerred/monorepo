@@ -1,4 +1,5 @@
 import type { Chart } from "cdk8s";
+import { publicHostname, tailnetService } from "homelab/src/platform-model.ts";
 import { Size } from "cdk8s";
 import {
   Cpu,
@@ -15,6 +16,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
+  cloudflareTunnelIngressRule,
   dnsEgressRule,
   flagsEgress,
   nsPeer,
@@ -23,13 +25,7 @@ import {
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
-/**
- * Activation gate. While it is false the chart publishes an inactive marker
- * and the root renders no Argo Application, so nothing deploys. Activating the
- * service is a reviewed change of its own: see the wiki how-to "Add a hosted
- * service".
- */
-export const STORM_ACCOUNT_ACTIVE = false;
+export const STORM_ACCOUNT_ACTIVE = true;
 export const STORM_ACCOUNT_PUBLIC_PORT = 7424;
 export const STORM_ACCOUNT_INTERNAL_PORT = 7425;
 
@@ -92,19 +88,17 @@ export function createStormAccountDeployment(chart: Chart) {
       };
     },
     serviceName: "storm-account",
+    cloudflare: {
+      id: "storm-account-cf-tunnel",
+      hostname: publicHostname("account.ts-mc.net"),
+      probePath: "/healthz",
+    },
     tailscale: {
       probePath: "/healthz",
       hosts: [
         {
           id: "storm-account-ingress",
-          // A prepared service renders nothing, so the platform model cannot
-          // declare its tailnet name yet. Activation declares "storm-account" in
-          // platform-model.json and replaces this with tailnetService("storm-account").
-          host: {
-            host: "storm-account",
-            namespace: "storm-account",
-            exposure: "ingress",
-          },
+          host: tailnetService("storm-account"),
         },
       ],
     },
@@ -113,12 +107,23 @@ export function createStormAccountDeployment(chart: Chart) {
         name: "storm-account-app-netpol",
         selects: "app",
         ingress: [
+          cloudflareTunnelIngressRule([STORM_ACCOUNT_PUBLIC_PORT]),
           {
             from: [nsPeer("tailscale"), nsPeer("prometheus")],
             ports: [tcp(STORM_ACCOUNT_PUBLIC_PORT)],
           },
           {
-            from: [nsPeer("minecraft-tsmc")],
+            from: [
+              {
+                ...nsPeer("minecraft-tsmc"),
+                podSelector: {
+                  matchLabels: {
+                    "app.kubernetes.io/instance": "minecraft-tsmc",
+                    "app.kubernetes.io/name": "minecraft",
+                  },
+                },
+              },
+            ],
             ports: [tcp(STORM_ACCOUNT_INTERNAL_PORT)],
           },
         ],

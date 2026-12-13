@@ -4,6 +4,7 @@
     "arcade": "arcade/prod",
     "tasknotes": "tasknotes-server/prod",
     "tracker": "tracker/prod",
+    "storm-account": "storm-account/prod",
     "agents": "agents/prod",
     "experiments": "experiments/prod",
     "analytics": "analytics/prod",
@@ -966,14 +967,20 @@
     },
     {
       "id": "storm-account",
-      "rootReleaseExclusions": { "storm-account": "inactive" },
       "images": ["storm-account"],
       "charts": ["storm-account"],
       "title": "Storm Account",
       "kind": "product",
       "package": "storm-account",
       "namespaces": ["storm-account"],
-      "argoApps": []
+      "argoApps": ["storm-account"],
+      "deploy": [
+        {
+          "name": "default",
+          "versionKey": "shepherdjerred/storm-account",
+          "argoApp": "storm-account"
+        }
+      ]
     }
   ]
 }
