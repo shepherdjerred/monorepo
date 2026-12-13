@@ -58,14 +58,20 @@ switch (command) {
           importStormForumErrors: () =>
             reportForumActivity(
               () => importStormForumErrors(env.STORM_FORUM_STAGE),
-              Sentry.captureException,
+              (error) => {
+                Sentry.captureException(error);
+              },
             ),
           maintainStormForum: () =>
-            reportForumActivity(maintain, Sentry.captureException),
+            reportForumActivity(maintain, (error) => {
+              Sentry.captureException(error);
+            }),
           publishForumAnnouncement: (announcement: unknown) =>
             reportForumActivity(
               () => publishForumAnnouncement(announcement),
-              Sentry.captureException,
+              (error) => {
+                Sentry.captureException(error);
+              },
             ),
         } satisfies StormForumActivities,
         maxConcurrentActivityTaskExecutions: 1,

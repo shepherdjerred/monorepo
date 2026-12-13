@@ -12,7 +12,11 @@ Sentry.init(
 const server = await startServer(
   Number(Bun.env["PORT"] ?? "7430"),
   Bun.env["HOST"] ?? "0.0.0.0",
-  { reportError: (error) => Sentry.captureException(error) },
+  {
+    reportError: (error) => {
+      Sentry.captureException(error);
+    },
+  },
 );
 
 let stopping = false;

@@ -231,10 +231,11 @@ if (import.meta.main) {
         apiKey,
         pool,
         signal,
-        onCreated: (runId) =>
+        onCreated: (runId) => {
           process.stdout.write(
             `${JSON.stringify({ status: "created", runId })}\n`,
-          ),
+          );
+        },
       });
     } else if ("runId" in args && typeof args.runId === "string") {
       summary = await runPosthogCatchupPreflight({
