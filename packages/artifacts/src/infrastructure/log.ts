@@ -1,3 +1,5 @@
+import * as Sentry from "@sentry/bun";
+
 /**
  * One structured line to stderr. Callers pass ids and counts only: a content
  * token, comment body or path must never reach a log line.
@@ -15,6 +17,7 @@ export function reportError(
   context = "unexpected_error",
   fields: Record<string, string | number> = {},
 ) {
+  Sentry.captureException(error, { tags: { source: context } });
   console.error(
     JSON.stringify({
       message: context,

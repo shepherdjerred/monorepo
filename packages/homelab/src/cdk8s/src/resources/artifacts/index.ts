@@ -6,6 +6,7 @@ import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/comm
 import {
   AGENTS_ENDPOINT,
   ARTIFACTS_ENDPOINT,
+  ERRORS_INGEST_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
@@ -128,6 +129,9 @@ export function createArtifactsDeployment(
             ...dbEnv,
             ...bunServerEnv(ARTIFACTS_ENDPOINT.port),
             ENVIRONMENT: EnvValue.fromValue("production"),
+            BUGSINK_DSN: EnvValue.fromValue(
+              `http://c87b47830d9148cc840deb371d159205@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/25`,
+            ),
             ARTIFACTS_APP_ORIGIN: EnvValue.fromValue(appHost.origin),
             ARTIFACTS_CONTENT_ORIGIN: EnvValue.fromValue(contentHost.origin),
             // The same operator login Flags, Feeds and Delivery admit. Agents
@@ -190,6 +194,10 @@ export function createArtifactsDeployment(
           database.egress,
           seaweedfsEgress(),
           flagsEgress(),
+          {
+            to: [ERRORS_INGEST_ENDPOINT.peer()],
+            ports: [ERRORS_INGEST_ENDPOINT.tcp()],
+          },
           {
             to: [AGENTS_ENDPOINT.peer()],
             ports: [AGENTS_ENDPOINT.tcp()],

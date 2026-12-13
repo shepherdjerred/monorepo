@@ -173,7 +173,7 @@ describe("app host: isolation", () => {
     }
   });
 
-  it("lets only the content origin beyond 'self' and never evaluates script text", () => {
+  it("allows the content origin and error ingestion without evaluating script text", () => {
     const policy = appPolicy(CONTENT_ORIGIN);
     expect(policy).toContain("default-src 'self'");
     expect(policy).toContain("script-src 'self' 'wasm-unsafe-eval'");
@@ -186,9 +186,10 @@ describe("app host: isolation", () => {
     expect(policy.replaceAll("wasm-unsafe-eval", "")).not.toContain(
       "unsafe-eval",
     );
-    expect(policy.match(/https?:\/\/[^\s;]+/gu)).toEqual(
-      Array.from({ length: 4 }, () => CONTENT_ORIGIN),
-    );
+    expect(policy.match(/https?:\/\/[^\s;]+/gu)).toEqual([
+      CONTENT_ORIGIN, CONTENT_ORIGIN, CONTENT_ORIGIN,
+      "https://logging.sjer.red", CONTENT_ORIGIN,
+    ]);
   });
 
   it("answers a CORS preflight like any other cross-site request: refused", async () => {

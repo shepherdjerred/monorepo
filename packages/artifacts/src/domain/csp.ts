@@ -86,7 +86,7 @@ export function appPolicy(contentOrigin: string): string {
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: ${contentOrigin}`,
     `media-src ${contentOrigin} blob:`,
-    `connect-src 'self' ${contentOrigin}`,
+    `connect-src 'self' ${contentOrigin} https://logging.sjer.red`,
     `frame-src ${contentOrigin}`,
     "worker-src 'self' blob:",
     "object-src 'none'",

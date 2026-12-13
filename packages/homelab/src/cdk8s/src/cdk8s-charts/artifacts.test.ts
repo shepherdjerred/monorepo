@@ -1,3 +1,4 @@
+import { expectErrorsEgress } from "@shepherdjerred/homelab/cdk8s/src/testing/errors-egress-assertion.ts";
 import { beforeEach, expect, test } from "vitest";
 import { App } from "cdk8s";
 import { z } from "zod";
@@ -56,6 +57,33 @@ test("an activated service renders its workload", () => {
       "Ingress",
     ]),
   );
+});
+
+test("the service routes error reports to the Errors ingest listener", () => {
+  const manifests = render(true);
+  const deployment = manifests.find(({ kind }) => kind === "Deployment");
+  expect(deployment?.spec).toMatchObject({
+    template: {
+      spec: {
+        containers: expect.arrayContaining([
+          expect.objectContaining({
+            env: expect.arrayContaining([
+              {
+                name: "BUGSINK_DSN",
+                value:
+                  "http://c87b47830d9148cc840deb371d159205@errors-ingest.errors.svc.cluster.local:7371/25",
+              },
+            ]),
+          }),
+        ]),
+      },
+    },
+  });
+  const policy = manifests.find(
+    ({ kind, metadata }) =>
+      kind === "NetworkPolicy" && metadata?.name === "artifacts-app-netpol",
+  );
+  expectErrorsEgress(policy, true);
 });
 
 test("both tailnet hosts are Ingresses onto the one Service", () => {
