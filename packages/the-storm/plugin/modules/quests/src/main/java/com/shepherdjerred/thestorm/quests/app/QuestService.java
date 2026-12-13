@@ -41,6 +41,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import java.util.random.RandomGenerator;
@@ -91,6 +92,7 @@ public final class QuestService
   private final QuestTextRenderer textRenderer;
   private final Map<UUID, PlayerQuests> sessions = new HashMap<>();
   private final List<Consumer<QuestMilestone>> milestones = new ArrayList<>();
+  private final List<BiConsumer<UUID, String>> completions = new ArrayList<>();
   private final List<Consumer<Standing>> standings = new ArrayList<>();
   private final List<Consumer<QuestAchievements.Progress>> achievementListeners = new ArrayList<>();
   private final Map<UUID, CompletableFuture<Void>> loading = new HashMap<>();
@@ -985,6 +987,11 @@ public final class QuestService
     milestones.add(listener);
   }
 
+  /** The saved completion presented to the player, including side, hidden and board quests. */
+  public void onCompletion(BiConsumer<UUID, String> listener) {
+    completions.add(listener);
+  }
+
   @Override
   public QuestCompletions.Subscription subscribe(Consumer<Standing> listener) {
     standings.add(listener);
@@ -1087,6 +1094,10 @@ public final class QuestService
                   catalog));
         } else {
           executor.run(effect, catalog);
+          if (effect instanceof Effect.Completed(var quest)) {
+            var name = Journal.name(catalog, quest);
+            List.copyOf(completions).forEach(listener -> listener.accept(player, name));
+          }
         }
       }
     }

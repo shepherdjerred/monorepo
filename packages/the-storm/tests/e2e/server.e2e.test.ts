@@ -11,6 +11,7 @@ import {
   waitForTranslation,
   waitUntil,
 } from "./harness/bot.ts";
+import { setBrainMode } from "./harness/fake-brain.ts";
 import { paper } from "@shepherdjerred/mc-harness/pins.ts";
 import { botProtocol, botVersion } from "./harness/pins.ts";
 import {
@@ -24,6 +25,11 @@ import { serverLogs } from "#e2e/harness/external/files.ts";
 import type { ServerInfo } from "#e2e/harness/server.ts";
 
 const TimelineArgsSchema = z.tuple([z.literal("minecraft:day"), z.bigint()]);
+const ServerLinksSchema = z.object({
+  links: z.array(
+    z.object({ knownType: z.string().optional(), link: z.string() }),
+  ),
+});
 
 function blockArgs(block: Vec3): string {
   return `${block.x.toString()} ${block.y.toString()} ${block.z.toString()}`;
@@ -258,6 +264,144 @@ describe("disposable Paper 26.3 server", () => {
       await Promise.all([siteAgain, discordAgain]);
     } finally {
       await disconnectBot(visitor);
+    }
+  });
+  test("Java client gets typed links, live tab details and the Settings shortcut", async ({
+    rcon,
+    server,
+  }) => {
+    const username = `client_${randomBytes(3).toString("hex")}`;
+    const stats = `https://stats.ts-mc.net/player/${username}`;
+    const liveMap = `https://livemap.ts-mc.net/?follow=${username}`;
+    let links: z.infer<typeof ServerLinksSchema>["links"] = [];
+    let tab = "";
+    let shortcutRegistry = "";
+    let dialogOpened = false;
+    const player = await connectBot({
+      host: server.host,
+      port: server.gamePort,
+      username,
+      prepare: (client) => {
+        client._client.on("packet", (data: unknown, meta: { name: string }) => {
+          switch (meta.name) {
+            case "server_links":
+              links = ServerLinksSchema.parse(data).links;
+              break;
+            case "playerlist_header":
+              tab = JSON.stringify(data);
+              break;
+            case "registry_data": {
+              const registry = JSON.stringify(data);
+              if (registry.includes("thestorm:shortcuts")) {
+                shortcutRegistry = registry;
+              }
+              break;
+            }
+            case "show_dialog":
+              dialogOpened = true;
+              break;
+          }
+        });
+      },
+    });
+    try {
+      await waitUntil(
+        "personalized server links and live tab details",
+        () =>
+          links.some(({ link }) => link === stats) && tab.includes("World: "),
+      );
+      expect(links).toEqual(
+        expect.arrayContaining([
+          { knownType: "bug_report", link: "https://ts-mc.net/forums/bugs/" },
+          {
+            knownType: "support",
+            link: "https://docs.ts-mc.net/commands/help-and-tickets/",
+          },
+          {
+            knownType: "community_guidelines",
+            link: "https://ts-mc.net/forums/rules/",
+          },
+          {
+            knownType: "announcements",
+            link: "https://ts-mc.net/forums/news/",
+          },
+          { knownType: "feedback", link: "https://ts-mc.net/forums/feedback/" },
+          { knownType: "status", link: "https://stats.ts-mc.net/server" },
+          { link: stats },
+          { link: liveMap },
+        ]),
+      );
+      expect(tab).toMatch(/\d+\/20 online/u);
+      for (const command of [
+        "settings",
+        "help",
+        "worlds",
+        "quests",
+        "skills",
+      ]) {
+        expect(shortcutRegistry).toContain(`/shortcuts open ${command}`);
+      }
+
+      await rcon.command(`dialog show ${username} thestorm:shortcuts`);
+      await waitUntil("the shipped shortcuts dialog", () => dialogOpened);
+      // The native run_command action sends the same command packet as chat.
+      player.chat("/shortcuts open settings");
+      await waitUntil(
+        "Settings chest opened from the shortcut",
+        () => player.currentWindow !== null,
+      );
+      expect(JSON.stringify(player.currentWindow?.title)).toContain("Settings");
+    } finally {
+      await disconnectBot(player);
+    }
+  });
+  test("a disabled shortcut leaves the Settings command available", async ({
+    brain,
+    server,
+  }) => {
+    await setBrainMode(brain.port, "client-surfaces-disabled");
+    try {
+      let links = "";
+      let tab = "";
+      const player = await connectBot({
+        host: server.host,
+        port: server.gamePort,
+        username: `no_ui_${randomBytes(3).toString("hex")}`,
+        prepare: (client) => {
+          client._client.on(
+            "packet",
+            (data: unknown, meta: { name: string }) => {
+              if (meta.name === "server_links") links = JSON.stringify(data);
+              if (meta.name === "playerlist_header") tab = JSON.stringify(data);
+            },
+          );
+        },
+      });
+      try {
+        const blocked = waitForMessage(
+          player,
+          /The shortcuts are unavailable right now/u,
+        );
+        player.chat("/shortcuts open settings");
+        await blocked;
+        expect(player.currentWindow).toBeNull();
+        expect(links).toContain("https://ts-mc.net/");
+        expect(links).not.toContain("My Stats");
+        expect(tab).not.toContain("World: ");
+
+        player.chat("/settings");
+        await waitUntil(
+          "Settings chest opened by its command",
+          () => player.currentWindow !== null,
+        );
+        expect(JSON.stringify(player.currentWindow?.title)).toContain(
+          "Settings",
+        );
+      } finally {
+        await disconnectBot(player);
+      }
+    } finally {
+      await setBrainMode(brain.port, "ok");
     }
   });
 });

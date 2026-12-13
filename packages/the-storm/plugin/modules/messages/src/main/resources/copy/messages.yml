@@ -1,3 +1,11 @@
 settings:
   announcement_inactive: "The server is not showing {label} now."
   announcement_online: "Join the server to change {label}."
+client:
+  my_stats: "My Stats"
+  me_on_map: "Me on LiveMap"
+  shortcuts_disabled: "The shortcuts are unavailable right now. You can still type the commands."
+  town_prefix: "[{town}] "
+  online: "{count}/{capacity} online"
+  world: "World: {world}"
+  season: "Season: {events}"

@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.titles.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
+import com.shepherdjerred.thestorm.core.players.TabTitle;
 import com.shepherdjerred.thestorm.titles.app.TitleStore;
 import com.shepherdjerred.thestorm.titles.domain.TitlesConfig;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
@@ -17,6 +18,7 @@ public final class TitlesPaper {
     var commands = new TitleCommands(runtime, menu);
 
     runtime.install();
+    context.services().provide(TabTitle.class, runtime::prefix);
     context.plugin().getServer().getPluginManager().registerEvents(menuListener, context.plugin());
     context
         .lifecycle()

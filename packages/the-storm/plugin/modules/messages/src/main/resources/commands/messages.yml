@@ -16,6 +16,14 @@ commands:
     usage:
       - syntax: "/links"
         does: "List every official link."
+  - name: shortcuts
+    category: start
+    page: help-and-tickets
+    audience: player
+    summary: "Use The Storm's Java client shortcuts by command."
+    usage:
+      - syntax: "/shortcuts open <settings|help|worlds|quests|skills>"
+        does: "Open one of the screens available in Quick Actions."
   - name: plugins
     aliases: [pl]
     category: start
