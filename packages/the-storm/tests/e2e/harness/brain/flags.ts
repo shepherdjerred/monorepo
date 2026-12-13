@@ -30,7 +30,7 @@ export function stargatesEvaluation(
 export function expansionEvaluation(
   body: unknown,
   request: Request,
-  screeningEnabled: boolean,
+  flags: { screeningEnabled: boolean; clientSurfacesEnabled: boolean },
 ): Response | undefined {
   const expansion = z
     .strictObject({
@@ -46,6 +46,7 @@ export function expansionEvaluation(
         "the-storm-anticheat-corrections-enabled",
         "the-storm-game-announcements-enabled",
         "the-storm-grave-labels-enabled",
+        "the-storm-client-surfaces-enabled",
         "the-storm-seasonal-events-enabled",
       ]),
       context: z.strictObject({ user: z.uuid() }),
@@ -58,8 +59,10 @@ export function expansionEvaluation(
             "the-storm-ip-enforcement-enabled",
             "the-storm-anticheat-corrections-enabled",
           ].includes(expansion.data.key) &&
-          (screeningEnabled ||
-            expansion.data.key !== "the-storm-content-safety-enabled"),
+          (flags.screeningEnabled ||
+            expansion.data.key !== "the-storm-content-safety-enabled") &&
+          (flags.clientSurfacesEnabled ||
+            expansion.data.key !== "the-storm-client-surfaces-enabled"),
       })
     : undefined;
 }

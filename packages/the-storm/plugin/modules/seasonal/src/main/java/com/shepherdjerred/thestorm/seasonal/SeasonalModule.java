@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry;
+import com.shepherdjerred.thestorm.core.status.ActiveSeasons;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
 import com.shepherdjerred.thestorm.discord.app.SeasonalEvent;
 import com.shepherdjerred.thestorm.seasonal.adapter.db.JooqSeasonalStore;
@@ -59,6 +60,14 @@ public final class SeasonalModule implements StormModule {
     paper = started;
     var calendar = started.calendar();
     context.services().provide(SeasonalCalendar.class, calendar);
+    context
+        .services()
+        .provide(
+            ActiveSeasons.class,
+            () ->
+                calendar.active(calendar.today()).stream()
+                    .map(running -> running.event().title())
+                    .toList());
     context
         .services()
         .find(DiscordRelay.class)

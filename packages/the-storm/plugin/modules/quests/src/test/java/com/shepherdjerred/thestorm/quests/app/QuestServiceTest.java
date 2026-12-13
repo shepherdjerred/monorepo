@@ -337,6 +337,11 @@ final class QuestServiceTest {
 
   @Test
   void rewardsWaitForTheStateWriteAndFailedWritesDoNotPay() {
+    var completions = new ArrayList<String>();
+    service.onCompletion((player, name) -> {
+      assertThat(player).isEqualTo(ALICE);
+      completions.add(name);
+    });
     join(ALICE);
     service.accept(ALICE, "smith", "thomas");
     world.carry(ALICE).give(IRON, 4);
@@ -345,6 +350,7 @@ final class QuestServiceTest {
     store.deferredSave = Optional.of(failed);
     service.handIn(ALICE, "thomas", Optional.empty());
     assertThat(rewards.paid).isEmpty();
+    assertThat(completions).isEmpty();
     assertThat(world.actions).doesNotContain("take 4 IRON_INGOT", "give 2 GOLD_INGOT");
     assertThat(world.carry(ALICE).count(IRON)).isEqualTo(4);
     assertThat(service.state(ALICE)).isEmpty();
@@ -352,6 +358,7 @@ final class QuestServiceTest {
         .isEmpty();
     failed.completeExceptionally(new IllegalStateException("disk unavailable"));
     assertThat(rewards.paid).isEmpty();
+    assertThat(completions).isEmpty();
     assertThat(state(ALICE).completion("smith")).isEmpty();
     assertThat(world.carry(ALICE).count(IRON)).isEqualTo(4);
     assertThat(world.said(ALICE)).last().asString().contains("could not be saved");
@@ -362,6 +369,7 @@ final class QuestServiceTest {
     assertThat(rewards.paid).isEmpty();
     successful.complete(null);
     assertThat(state(ALICE).completion("smith")).isPresent();
+    assertThat(completions).containsExactly("Quest smith");
     assertThat(rewards.paid).containsExactly("100 quest:smith");
     assertThat(world.actions).contains("take 4 IRON_INGOT", "give 2 GOLD_INGOT");
   }
@@ -387,6 +395,20 @@ final class QuestServiceTest {
     successful.complete(null);
     assertThat(state(ALICE).tracked()).isEmpty();
     assertThat(world.said(ALICE)).anyMatch(line -> line.contains("Stopped tracking"));
+  }
+
+  @Test
+  void aSavedBoardCompletionNotifiesThePlayerWithTheGeneratedQuestName() {
+    var completions = new ArrayList<String>();
+    service.onCompletion((player, name) -> completions.add(name));
+    join(ALICE);
+    service.accept(ALICE, "daily-1", "board");
+    world.carry(ALICE).give(ItemMatch.of("COD"), 2);
+
+    service.handIn(ALICE, "board", Optional.of("daily-1"));
+
+    assertThat(state(ALICE).completion("daily-1")).isPresent();
+    assertThat(completions).containsExactly("Bounty: 2 Cod");
   }
 
   @Test

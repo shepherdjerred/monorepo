@@ -13,6 +13,18 @@ import org.junit.jupiter.api.Test;
 
 final class ManagedGameplayTest {
   @Test
+  void clientSurfacesWaitForTheirFirstDecisionAndHonorExplicitFalse() {
+    var actor = randomUUID();
+    var response = new CompletableFuture<Boolean>();
+    var gameplay = new ManagedGameplay((key, id) -> response, () -> {});
+
+    assertThat(gameplay.clientSurfacesEnabled(actor)).isFalse();
+    response.complete(false);
+    assertThat(gameplay.clientSurfaces(actor).join()).isFalse();
+    assertThat(gameplay.clientSurfacesEnabled(actor)).isFalse();
+  }
+
+  @Test
   void approvedDefaultsApplyOnlyToOutagesAndNeverOverrideFalse() {
     var actor = randomUUID();
     var response =

@@ -21,6 +21,7 @@ import com.shepherdjerred.thestorm.quests.adapter.db.JooqQuestStatsRead;
 import com.shepherdjerred.thestorm.quests.adapter.db.JooqQuestStore;
 import com.shepherdjerred.thestorm.quests.adapter.discord.QuestDiscordPosts;
 import com.shepherdjerred.thestorm.quests.adapter.luckperms.LuckPermsGrants;
+import com.shepherdjerred.thestorm.quests.adapter.paper.QuestCompletionTitles;
 import com.shepherdjerred.thestorm.quests.adapter.paper.QuestsPaper;
 import com.shepherdjerred.thestorm.quests.adapter.paper.Registries;
 import com.shepherdjerred.thestorm.quests.app.QuestAchievements;
@@ -149,6 +150,7 @@ public final class QuestsModule implements StormModule {
                     java.util.Objects.requireNonNull(player.getLocation()), overflow);
           }
         });
+    QuestCompletionTitles.install(context, service);
     services
         .require(com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry.class)
         .register(id(), player -> store.reset(player).thenRun(() -> service.forget(player)));

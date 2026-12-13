@@ -19,11 +19,13 @@ import org.jspecify.annotations.Nullable;
 /**
  * Registers the plugin datapack before worlds load. It keeps {@code minecraft:story/iron_tools}
  * ("Isn't It Iron Pick?") from toasting or announcing, because the starter kit hands every new
- * player an iron pickaxe, and it adds The Storm advancement tabs under {@code thestorm:}.
+ * player an iron pickaxe, and it adds The Storm advancements and client shortcuts under {@code
+ * thestorm:}.
  *
  * <p>Paper 26.2 compares plugin-pack titles while selecting datapacks, before the registry exists.
  * A second plugin pack makes that comparison throw, and the CI smoke image still runs that build,
- * so the tabs live in this one pack. Pinning it above vanilla only overrides {@code iron_tools}.
+ * so all custom entries live in this one pack. The shortcut tags are synced during configuration;
+ * the shortcut command applies the runtime rollout before opening a screen.
  */
 public final class TheStormBootstrap implements PluginBootstrap {
   private @Nullable SkylandsAssets skylandsAssets;

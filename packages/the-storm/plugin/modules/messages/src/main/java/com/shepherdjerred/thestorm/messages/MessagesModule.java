@@ -12,6 +12,8 @@ import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.messages.adapter.grim.HostTabList;
 import com.shepherdjerred.thestorm.messages.adapter.grim.SystemChatListener;
 import com.shepherdjerred.thestorm.messages.adapter.paper.Announcer;
+import com.shepherdjerred.thestorm.messages.adapter.paper.ClientShortcuts;
+import com.shepherdjerred.thestorm.messages.adapter.paper.ClientTabList;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ClientVersions;
 import com.shepherdjerred.thestorm.messages.adapter.paper.CommandBlocklistListener;
 import com.shepherdjerred.thestorm.messages.adapter.paper.DeathMessageListener;
@@ -90,6 +92,8 @@ public final class MessagesModule implements StormModule {
             .map(line -> HouseStyle.info("The Storm", line))
             .toList();
     var hostPresence = context.services().find(HostPresence.class).orElseGet(HostPresence::new);
+    var tabHeader = MiniText.parse(config.tab().header(), "tab.header");
+    var tabFooter = MiniText.parse(config.tab().footer(), "tab.footer");
     register(
         context,
         new PublicQueryListener(
@@ -119,17 +123,14 @@ public final class MessagesModule implements StormModule {
                         .append(MiniText.parse(motd.bottom(), "motd bottom")))
                 .toList(),
             hostPresence),
-        new PlayerPresentation(
-            MiniText.parse(config.tab().header(), "tab.header"),
-            MiniText.parse(config.tab().footer(), "tab.footer"),
-            joinMotd,
-            config.firstJoinMessage()),
+        new PlayerPresentation(tabHeader, tabFooter, joinMotd, config.firstJoinMessage()),
         new CommandBlocklistListener(
             commands.blocklist(ServerInfoCommands.labels(catalog)),
             commands.staffBypassPermission(),
             MiniText.parse(commands.blockedMessage(), "commands.blockedMessage")));
 
     registerServerLinks(context.plugin().getServer().getServerLinks(), config.serverLinks());
+    announcers.add(ClientTabList.start(context, tabHeader, tabFooter));
 
     var preferences = new PreferenceStore(context.plugin());
     if (context.plugin().getServer().getPluginManager().isPluginEnabled("GrimAC")) {
@@ -181,6 +182,7 @@ public final class MessagesModule implements StormModule {
     var motdCommand = new MotdCommand(joinMotd);
     var listCommand = new ListCommand(context.plugin().getServer(), hostPresence);
     var linkCommands = new ServerLinkCommands(config.serverLinks());
+    var shortcuts = new ClientShortcuts(context);
     var server = context.plugin().getServer();
     var serverInfo =
         new ServerInfoCommands(
@@ -195,6 +197,7 @@ public final class MessagesModule implements StormModule {
               motdCommand.register(registrar);
               listCommand.register(registrar);
               linkCommands.register(registrar);
+              shortcuts.register(registrar);
               serverInfo.register(registrar);
             });
   }

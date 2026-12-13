@@ -56,7 +56,8 @@ export type FakeBrainMode =
   | "ok"
   | "down"
   | "triage-down"
-  | "screening-disabled";
+  | "screening-disabled"
+  | "client-surfaces-disabled";
 
 type BrainState = {
   mode: FakeBrainMode;
@@ -187,7 +188,13 @@ async function control(request: Request, state: BrainState): Promise<Response> {
   }
   const seen = z
     .object({
-      mode: z.enum(["ok", "down", "triage-down", "screening-disabled"]),
+      mode: z.enum([
+        "ok",
+        "down",
+        "triage-down",
+        "screening-disabled",
+        "client-surfaces-disabled",
+      ]),
     })
     .safeParse(await request.json().catch(() => null));
   if (!seen.success) {
@@ -372,8 +379,10 @@ async function evaluateFlag(
   }
   const body: unknown = await request.json();
   const expanded =
-    expansionEvaluation(body, request, state.mode !== "screening-disabled") ??
-    stargatesEvaluation(body, request);
+    expansionEvaluation(body, request, {
+      screeningEnabled: state.mode !== "screening-disabled",
+      clientSurfacesEnabled: state.mode !== "client-surfaces-disabled",
+    }) ?? stargatesEvaluation(body, request);
   if (expanded !== undefined) return expanded;
   if (BotChatFlagSchema.safeParse(body).success) {
     return Response.json({ enabled: true });

@@ -10,7 +10,7 @@
     {
       "id": "notifications",
       "label": "Notifications",
-      "description": "Tips, ads, trade notices, teleport requests and Discord messages.",
+      "description": "Tips, ads, trade notices, teleport requests, Discord messages, quest titles and area messages.",
       "icon": "minecraft:bell"
     },
     {
@@ -258,6 +258,32 @@
       "label": "Discord messages",
       "description": "Send your minigame results to you on Discord. Link your account with /discord first.",
       "web": true
+    },
+    {
+      "key": "quests.completion_titles",
+      "module": "quests",
+      "category": "notifications",
+      "type": "bool",
+      "default": true,
+      "label": "Quest completion titles",
+      "description": "Show a title on screen when you complete a quest.",
+      "web": false
+    },
+    {
+      "key": "towns.area_messages",
+      "module": "towns",
+      "category": "notifications",
+      "type": "enum",
+      "values": [
+        { "id": "chat", "label": "Chat" },
+        { "id": "title", "label": "Title" },
+        { "id": "actionbar", "label": "Action bar" },
+        { "id": "off", "label": "Off" }
+      ],
+      "default": "chat",
+      "label": "Area messages",
+      "description": "Choose where to see town and wilderness messages as you travel.",
+      "web": false
     },
     {
       "key": "towns.pvp",

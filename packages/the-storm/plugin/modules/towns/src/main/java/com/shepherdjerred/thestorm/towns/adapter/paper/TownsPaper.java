@@ -35,8 +35,10 @@ import com.shepherdjerred.thestorm.tracks.app.TrackLevels;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.concurrent.Executor;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Server;
@@ -210,7 +212,17 @@ public final class TownsPaper {
             });
     services.provide(
         TownDirectory.class,
-        name -> state.named(name).map(town -> new NamedTown(town.id(), town.name())));
+        new TownDirectory() {
+          @Override
+          public Optional<NamedTown> named(String name) {
+            return state.named(name).map(town -> new NamedTown(town.id(), town.name()));
+          }
+
+          @Override
+          public Optional<NamedTown> membership(UUID player) {
+            return state.townOf(player).map(town -> new NamedTown(town.id(), town.name()));
+          }
+        });
     services.provide(
         com.shepherdjerred.thestorm.core.protection.ManagedTrades.class,
         location -> {
@@ -258,6 +270,7 @@ public final class TownsPaper {
                 context.logger()));
     var spawnComfort = new SpawnComfort(state, sealed, loaded.spawnSites());
     var areaModes = new AreaMessageModes(new NamespacedKey(plugin, "area_messages"));
+    areaModes.bind(context);
     List<Listener> listeners =
         List.of(
             new SpawnRegions(server, state, config),

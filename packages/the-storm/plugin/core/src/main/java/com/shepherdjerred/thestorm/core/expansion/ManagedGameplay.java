@@ -40,6 +40,7 @@ public final class ManagedGameplay implements AutoCloseable {
   public static final String GAME_ANNOUNCEMENTS = "the-storm-game-announcements-enabled";
   public static final String GRAVE_LABELS = "the-storm-grave-labels-enabled";
   public static final String SEASONAL_EVENTS = "the-storm-seasonal-events-enabled";
+  public static final String CLIENT_SURFACES = "the-storm-client-surfaces-enabled";
   private final BiFunction<String, UUID, CompletableFuture<Boolean>> reader;
   private final Runnable stop;
   private final InstantSource time;
@@ -98,8 +99,9 @@ public final class ManagedGameplay implements AutoCloseable {
                     HOST_PRESENCE,
                     GAME_ANNOUNCEMENTS,
                     GRAVE_LABELS,
-                    SEASONAL_EVENTS)
-                : Set.of(ASYNC_CHAT_MODERATION)));
+                    SEASONAL_EVENTS,
+                    CLIENT_SURFACES)
+                : Set.of(ASYNC_CHAT_MODERATION, CLIENT_SURFACES)));
   }
 
   public CompletableFuture<Boolean> enabled(String key, UUID actor) {
@@ -169,7 +171,10 @@ public final class ManagedGameplay implements AutoCloseable {
   }
 
   private static boolean retainsLastKnown(String key) {
-    return IP.equals(key) || ASYNC_CHAT_MODERATION.equals(key) || CONTENT_SAFETY.equals(key);
+    return IP.equals(key)
+        || ASYNC_CHAT_MODERATION.equals(key)
+        || CONTENT_SAFETY.equals(key)
+        || CLIENT_SURFACES.equals(key);
   }
 
   /** Last completed result, including an expired IP-enforcement decision while it refreshes. */
@@ -206,6 +211,26 @@ public final class ManagedGameplay implements AutoCloseable {
       return refresh.getNow(fallback);
     }
     return previous.orElse(fallback);
+  }
+
+  /** Evaluates the client presentation flag, retaining its declared default during an outage. */
+  public CompletableFuture<Boolean> clientSurfaces(UUID actor) {
+    return prime(
+        CLIENT_SURFACES,
+        actor,
+        true,
+        failure ->
+            System.getLogger(ManagedGameplay.class.getName())
+                .log(
+                    System.Logger.Level.WARNING,
+                    "Client surfaces flag provider unavailable",
+                    failure));
+  }
+
+  /** Client presentation starts only after a decision is available. */
+  public boolean clientSurfacesEnabled(UUID actor) {
+    var previous = lastKnownEnabled(CLIENT_SURFACES, actor).orElse(false);
+    return clientSurfaces(actor).exceptionally(failure -> previous).getNow(previous);
   }
 
   private CompletableFuture<Boolean> refresh(
