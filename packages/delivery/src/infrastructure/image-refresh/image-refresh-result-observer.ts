@@ -3,6 +3,7 @@ import { assertImageRefreshJob } from "@shepherdjerred/ops-model/image-refresh-j
 import { DeliveryError } from "#domain/error.ts";
 import type { ArtifactVersion } from "#shared/contract.ts";
 import { ImageRefreshPodMetadataSchema } from "./image-refresh-kubernetes-schema.ts";
+import { StaleImageRefreshSource } from "./image-refresh-verifier.ts";
 import {
   parseImageRefreshReceiptLog,
   validateImageRefreshReceipt,
@@ -42,6 +43,7 @@ export async function observeImageRefreshResult(input: {
   };
   readJob: (namespace: string, name: string) => Promise<unknown>;
   podName: string;
+  approvedRunnerImage: string;
   readPod: (namespace: string, name: string) => Promise<unknown>;
   readBoundedLogs: (namespace: string, name: string) => Promise<string>;
   verifySource: () => Promise<void>;
@@ -94,6 +96,10 @@ export async function observeImageRefreshResult(input: {
     throw new DeliveryError(
       "FORBIDDEN",
       "Image refresh result Pod does not match the attested Job",
+    );
+  if (intent.runnerImage !== input.approvedRunnerImage)
+    throw new StaleImageRefreshSource(
+      "Image refresh runner approval changed before settlement",
     );
   const receipt = validateImageRefreshReceipt(
     parseImageRefreshReceiptLog(

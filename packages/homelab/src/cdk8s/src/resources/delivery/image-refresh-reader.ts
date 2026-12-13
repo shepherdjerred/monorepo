@@ -90,6 +90,11 @@ export function attachImageRefreshRunnerTrust(
     metadata: { name, namespace: "delivery" },
     data: { "runner-image": runnerImage },
   });
+  // Delivery reads this file at startup, so a new approved digest must roll its pods.
+  deployment.podMetadata.addAnnotation(
+    "delivery.sjer.red/image-refresh-runner",
+    runnerImage,
+  );
   ApiObject.of(deployment).addJsonPatch(
     JsonPatch.add("/spec/template/spec/volumes/-", {
       name,

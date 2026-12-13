@@ -62,7 +62,6 @@ export function verifyFrozenIntent(raw, pem, expected) {
     !DIGEST.test(input.runnerImage) ||
     !Number.isSafeInteger(input.sourcePipelineNumber) ||
     input.sourcePipelineNumber <= 0 ||
-    typeof input.catalogV2 !== "boolean" ||
     !Array.isArray(input.originalArtifacts) ||
     !Array.isArray(input.targets) ||
     input.targets.length === 0 ||
@@ -87,7 +86,6 @@ export function verifyFrozenIntent(raw, pem, expected) {
     requestId: input.intentId,
     sourceRevision: input.sourceRevision,
     buildNumber: String(buildNumber),
-    catalogV2: input.catalogV2,
     originalArtifacts: input.originalArtifacts,
     targets: input.targets,
   };

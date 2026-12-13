@@ -39,7 +39,6 @@ export const ProtectedRefreshInputSchema = z
     requestId: z.uuid(),
     sourceRevision: z.string().regex(/^[a-f0-9]{40}$/u),
     buildNumber: z.string().regex(/^[1-9]\d*$/u),
-    catalogV2: z.boolean(),
     originalArtifacts: z.array(ArtifactVersionSchema),
     targets: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]*$/u)).min(1),
   })
@@ -100,7 +99,7 @@ export async function runProtectedImageRefresh(
 ) {
   const input = ProtectedRefreshInputSchema.parse(raw);
   const executor = dependencies.executor ?? execute;
-  const owners = publicationOwners(input.catalogV2 ? "v2" : "v1");
+  const owners = publicationOwners();
   const originals = qualifiedOriginals(input, owners);
   const targets = signedTargets(input, owners, originals);
   const head = await executor(["git", "rev-parse", "HEAD"]);

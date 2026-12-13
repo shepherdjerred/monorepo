@@ -18,6 +18,11 @@ import {
   createImageRefreshIntent,
 } from "./image-refresh-intents.ts";
 import { imageRefreshSourceArtifact } from "./image-refresh-baseline.ts";
+import { recoverTerminalImageRefresh } from "./image-refresh-terminal-recovery.ts";
+import {
+  ImageRefreshPolicyMismatch,
+  verifyFrozenImageRefreshPolicy,
+} from "./image-refresh-source-policy.ts";
 
 const context = useDeliveryFixture();
 const requestId = "00000000-0000-4000-8000-000000000001";
@@ -117,7 +122,6 @@ async function setup() {
       sourceCiUrl: "https://ci.example/repos/1/pipeline/100",
       sourcePipelineNumber: 100,
       runnerImage: `docker.io/shepherdjerred/ci-base@sha256:${"c".repeat(64)}`,
-      catalogV2: false,
       originalArtifacts: [original],
       targets: ["arcade"],
       state: "bound",
@@ -251,7 +255,6 @@ test("verified ancestor admission freezes source selection and composes after a 
       Promise.resolve({
         targets: ["arcade"],
         owners: {
-          registry: "v1",
           image: () => "arcade",
           imageActive: () => true,
           chart: (name: string) => name,
@@ -556,9 +559,9 @@ test("a pinned service releases the single active slot so another service can re
   const requestB = "00000000-0000-4000-8000-000000000002";
   const sourceB = await db.build.create({
     data: {
-      id: "birmel-source",
-      requestId: "birmel-source",
-      serviceId: "birmel",
+      id: "tracker-source",
+      requestId: "tracker-source",
+      serviceId: "tracker",
       sourceRevision: source,
       sourceKind: "ci",
       ciUrl: "https://ci.example/repos/1/pipeline/100",
@@ -569,10 +572,10 @@ test("a pinned service releases the single active slot so another service can re
       artifacts: {
         create: [
           {
-            id: "birmel-original",
-            component: "image:birmel",
+            id: "tracker-original",
+            component: "image:tracker",
             kind: "image",
-            uri: "docker.io/shepherdjerred/birmel",
+            uri: "docker.io/shepherdjerred/tracker",
             store: "docker-hub",
             digest: originalDigest,
             version: "1",
@@ -584,8 +587,8 @@ test("a pinned service releases the single active slot so another service can re
   await db.buildArtifactSelection.create({
     data: {
       buildId: sourceB.id,
-      component: "image:birmel",
-      artifactId: "birmel-original",
+      component: "image:tracker",
+      artifactId: "tracker-original",
     },
   });
   const baselineB = await db.$transaction((tx) =>
@@ -593,13 +596,13 @@ test("a pinned service releases the single active slot so another service can re
   );
   expect(baselineB).not.toBeNull();
   const originalB = await imageRefreshSourceArtifact(db, 1)(
-    { serviceId: "birmel", component: "image:birmel", kind: "image" },
+    { serviceId: "tracker", component: "image:tracker", kind: "image" },
     100,
     source,
   );
   const requestInput = {
     requestId: requestB,
-    serviceId: "birmel",
+    serviceId: "tracker",
     sourceRevision: source,
     sourceCiUrl: "https://ci.example/repos/1/pipeline/100",
   };
@@ -607,9 +610,8 @@ test("a pinned service releases the single active slot so another service can re
     Promise.resolve({
       sourcePipelineNumber: 100,
       runnerImage: `docker.io/shepherdjerred/ci-base@sha256:${"c".repeat(64)}`,
-      catalogV2: false,
       originalArtifacts: [originalB],
-      targets: ["birmel"],
+      targets: ["tracker"],
     });
   await expect(
     createImageRefreshIntent(
@@ -638,7 +640,7 @@ test("a pinned service releases the single active slot so another service can re
   );
   expect(admitted).toMatchObject({
     id: requestB,
-    serviceId: "birmel",
+    serviceId: "tracker",
     state: "requested",
   });
   await expect(
@@ -668,7 +670,7 @@ test("a pinned service releases the single active slot so another service can re
     data: { attestedPodUid: "pod-b" },
   });
   const scanB = {
-    image: "shepherdjerred/birmel",
+    image: "shepherdjerred/tracker",
     digest: refreshedDigest,
     platform: "linux/amd64" as const,
     osDetected: true,
@@ -685,12 +687,12 @@ test("a pinned service releases the single active slot so another service can re
         receipt: {
           requestId: requestB,
           sourceRevision: source,
-          targets: ["birmel"],
-          digests: { "shepherdjerred/birmel": refreshedDigest },
+          targets: ["tracker"],
+          digests: { "shepherdjerred/tracker": refreshedDigest },
           retained: [],
           osScans: [scanB],
         },
-        runtimeDigests: { "shepherdjerred/birmel": [originalDigest] },
+        runtimeDigests: { "shepherdjerred/tracker": [originalDigest] },
       }),
   });
   expect(result.state).toBe("succeeded");
@@ -699,9 +701,13 @@ test("a pinned service releases the single active slot so another service can re
     include: { build: true },
   });
   expect(published).toMatchObject({
-    component: "image:birmel",
+    component: "image:tracker",
     digest: refreshedDigest,
-    build: { serviceId: "birmel", sourceRevision: source, pipelineNumber: 100 },
+    build: {
+      serviceId: "tracker",
+      sourceRevision: source,
+      pipelineNumber: 100,
+    },
   });
   const arcade = await liveSet(db, "arcade");
   expect(
@@ -747,6 +753,75 @@ test("a stale source is fenced without creating a build", async () => {
   const result = await settleImageRefresh({
     ...input,
     observe: () => Promise.reject(new StaleImageRefreshSource()),
+  });
+  expect(result.state).toBe("superseded");
+  expect(
+    await db.build.count({ where: { imageRefreshIntentId: requestId } }),
+  ).toBe(0);
+});
+
+test("terminal recovery is owner-only, fenced against races, and creates no build", async () => {
+  const { db } = await setup();
+  let called = false;
+  const verify = async () => {
+    called = true;
+  };
+  await expect(
+    recoverTerminalImageRefresh(db, requestId, "other", verify),
+  ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  expect(called).toBe(false);
+  await expect(
+    recoverTerminalImageRefresh(db, requestId, testExecutor.id, async () => {
+      await db.imageRefreshIntent.update({
+        where: { id: requestId },
+        data: { attestedPodUid: "different-pod" },
+      });
+    }),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+  expect(
+    (
+      await db.imageRefreshIntent.findUniqueOrThrow({
+        where: { id: requestId },
+      })
+    ).state,
+  ).toBe("bound");
+  await expect(
+    recoverTerminalImageRefresh(db, requestId, testExecutor.id, verify),
+  ).resolves.toMatchObject({ state: "canceled" });
+  expect(
+    await db.build.count({ where: { imageRefreshIntentId: requestId } }),
+  ).toBe(0);
+});
+
+test("policy redeployment supersedes a bound intent, but unavailable evidence keeps it retryable", async () => {
+  const { db, input } = await setup();
+  const unavailable = new Error("source unavailable");
+  await expect(
+    settleImageRefresh({
+      ...input,
+      observe: async () => {
+        await verifyFrozenImageRefreshPolicy(async () => {
+          throw unavailable;
+        }, source);
+        return input.observe();
+      },
+    }),
+  ).rejects.toBe(unavailable);
+  expect(
+    (
+      await db.imageRefreshIntent.findUniqueOrThrow({
+        where: { id: requestId },
+      })
+    ).state,
+  ).toBe("bound");
+  const result = await settleImageRefresh({
+    ...input,
+    observe: async () => {
+      await verifyFrozenImageRefreshPolicy(async () => {
+        throw new ImageRefreshPolicyMismatch("bun.lock");
+      }, source);
+      return input.observe();
+    },
   });
   expect(result.state).toBe("superseded");
   expect(

@@ -88,7 +88,6 @@ export function createImageRefreshFreeze(input: {
     return {
       sourcePipelineNumber: source.pipelineNumber,
       runnerImage: input.approvedRunnerImage,
-      catalogV2: policy.owners.registry === "v2",
       originalArtifacts,
       targets,
     };

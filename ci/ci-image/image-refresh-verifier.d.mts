@@ -6,7 +6,6 @@ export function verifyFrozenIntent(
   requestId: string;
   sourceRevision: string;
   buildNumber: string;
-  catalogV2: boolean;
   originalArtifacts: unknown[];
   targets: string[];
 };

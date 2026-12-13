@@ -19,7 +19,6 @@ test("only a verified, settled, intent-bound refresh is accepted as Temporal wor
       sourceCiUrl,
       sourcePipelineNumber: 10,
       runnerImage: `docker.io/shepherdjerred/ci-base@sha256:${"c".repeat(64)}`,
-      catalogV2: false,
       originalArtifacts: [],
       targets: ["temporal-worker"],
       state: "bound",

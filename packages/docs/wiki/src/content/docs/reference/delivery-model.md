@@ -190,12 +190,18 @@ Every route is under `/api/v1`.
 | `GET /image-refresh/intents/:id`             | `read`    | None; the image refresh Workflow                       | [routes](packages/delivery/src/server/app.ts)               |
 | `POST /image-refresh/intents/:id/bind-job`   | `execute` | None; the owning image refresh Workflow                | [routes](packages/delivery/src/server/app.ts)               |
 | `POST /image-refresh/intents/:id/cancel`     | `execute` | None; the owning image refresh Workflow                | [routes](packages/delivery/src/server/app.ts)               |
+| `POST /image-refresh/intents/:id/recover-terminal` | `execute` | None; the owning machine executor; discards a verified terminal Job without publishing results | [routes](packages/delivery/src/server/app.ts) |
 | `POST /image-refresh/intents/:id/settle`     | `execute` | None; the owning image refresh Workflow                | [routes](packages/delivery/src/server/app.ts)               |
 
 The protected Job's `GET /image-refresh/intents/:id/authorized-job` is served
 only on Delivery's dedicated TLS listener. It uses the Job's projected
 service-account credential, not the ordinary API's machine credential
 ([Delivery server](packages/delivery/src/server/index.ts)).
+
+Terminal recovery verifies the bound Job's identity and terminal condition and,
+when present, the attested Pod's identity and ownership. A successful Job
+requires an attested terminal Pod. Recovery marks the intent canceled and does
+not publish its image results.
 
 ## Backups
 

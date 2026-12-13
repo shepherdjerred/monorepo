@@ -339,6 +339,22 @@ Use this procedure when the weekly refresh fails or stops making progress.
    Job to force a retry. Reconcile the original request and its native Job
    evidence first.
 
+5. If a bound Job is terminal but settlement cannot read its evidence, discard
+   that Job's results with the owning Delivery worker. Use the intent ID from
+   the Workflow memo and inspect the Job before starting recovery:
+
+   ```bash
+   toolkit temporal --namespace prod workflow start \
+     --workflow-id image-refresh-recovery/INTENT_ID/ATTEMPT \
+     --type recoverTerminalImageRefreshWorkflow --task-queue monorepo-workflows \
+     --input '"INTENT_ID"'
+   toolkit temporal --namespace prod workflow describe --workflow-id image-refresh-recovery/INTENT_ID/ATTEMPT
+   ```
+
+   Use a distinct attempt ID for each recovery request. Delivery checks the Job and any attested Pod before canceling the intent.
+   Recovery refuses an active or unverified Job and never publishes its images.
+   If the Job or Pod cannot be verified, restore its evidence and retry.
+
 ## Recover a deployment that requires recovery
 
 A deployment ends `recovery-required` after an ambiguous effect, an expired

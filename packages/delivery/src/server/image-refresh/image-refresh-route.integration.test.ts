@@ -1,8 +1,10 @@
 import { expect, test } from "vitest";
 import { useDeliveryHttp } from "#testing/delivery-http-fixture.ts";
 import { StaleImageRefreshSource } from "#infrastructure/image-refresh/image-refresh-verifier.ts";
+import { recoverTerminalImageRefresh } from "#infrastructure/image-refresh/image-refresh-terminal-recovery.ts";
 
-const context = useDeliveryHttp({
+let context: ReturnType<typeof useDeliveryHttp>;
+context = useDeliveryHttp({
   machineCredentials: [
     {
       token: "x".repeat(32),
@@ -25,7 +27,51 @@ const context = useDeliveryHttp({
       Promise.reject(new Error("A stale request must not freeze an inventory")),
     verifyJob: () => Promise.reject(new Error("Unexpected job verification")),
     services: () => Promise.resolve(["arcade", "delivery"]),
+    recoverTerminal: (id, principal) =>
+      recoverTerminalImageRefresh(
+        context.cluster.database,
+        id,
+        principal.id,
+        async () => {},
+      ),
   },
+});
+
+test("terminal recovery requires the owning machine executor", async () => {
+  const id = "00000000-0000-4000-8000-000000000002";
+  await context.cluster.database.imageRefreshIntent.create({
+    data: {
+      id,
+      serviceId: "arcade",
+      sourceRevision: "a".repeat(40),
+      sourceCiUrl: "https://ci.example/repos/1/pipeline/1",
+      sourcePipelineNumber: 1,
+      runnerImage: `docker.io/shepherdjerred/ci-base@sha256:${"c".repeat(64)}`,
+      originalArtifacts: [],
+      targets: ["arcade"],
+      requestedBy: "executor",
+      state: "bound",
+      jobUid: "job",
+    },
+  });
+  const path = `/api/v1/image-refresh/intents/${id}/recover-terminal`;
+  expect((await context.app.request(path, { method: "POST" })).status).toBe(
+    401,
+  );
+  expect(
+    (
+      await context.app.request(path, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${"y".repeat(32)}` },
+      })
+    ).status,
+  ).toBe(403);
+  const response = await context.app.request(path, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${"x".repeat(32)}` },
+  });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ state: "canceled" });
 });
 
 test("service discovery is read-only, authenticated, and bound to a valid source revision", async () => {
@@ -77,7 +123,6 @@ test("only the owner can discover an active intent for durable recovery", async 
       sourceCiUrl: "https://ci.example/repos/1/pipeline/1",
       sourcePipelineNumber: 1,
       runnerImage: `docker.io/shepherdjerred/ci-base@sha256:${"c".repeat(64)}`,
-      catalogV2: false,
       originalArtifacts: [],
       targets: ["arcade"],
       requestedBy: "executor",

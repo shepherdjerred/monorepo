@@ -211,7 +211,11 @@ async function observeJob(
   receipt: Receipt,
   { record, canceled }: RunControl,
 ): Promise<"succeeded" | "blocked"> {
-  await jobs.admitImageRefreshJob(id);
+  if ((await jobs.admitImageRefreshJob(id)) === null) {
+    if (canceled())
+      throw new CancelledFailure("Image refresh reconciled after cancellation");
+    return "blocked";
+  }
   record(
     `Watching image refresh Job ${receipt.namespace}/${receipt.name} (${receipt.uid})`,
   );
@@ -322,6 +326,13 @@ export async function runImageRefreshServiceWorkflow(
 
 function recordFleet(observation: string) {
   upsertMemo({ imageRefresh: { observation } });
+}
+
+/** Explicit operator recovery uses the same Delivery identity that owns the intent. */
+export async function recoverTerminalImageRefreshWorkflow(
+  intentId: string,
+): Promise<void> {
+  await delivery.recoverTerminalImageRefreshIntent(intentId);
 }
 
 /** Process each service independently while Delivery enforces global single-flight. */

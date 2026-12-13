@@ -27,6 +27,8 @@ import * as imageRefresh from "./ci/image-refresh.ts";
 export const runImageRefreshWorkflow = imageRefresh.runImageRefreshWorkflow;
 export const runImageRefreshServiceWorkflow =
   imageRefresh.runImageRefreshServiceWorkflow;
+export const recoverTerminalImageRefreshWorkflow =
+  imageRefresh.recoverTerminalImageRefreshWorkflow;
 export const runCiMaintenanceTick = ciMaintenance.runCiMaintenanceTick;
 export const runCiMaintenanceCoordinator =
   ciMaintenance.runCiMaintenanceCoordinator;

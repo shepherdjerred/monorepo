@@ -14,7 +14,6 @@ test("baked verifier accepts only the signed intent for this pod", () => {
     requestId: payload.intentId,
     sourceRevision: payload.sourceRevision,
     buildNumber: "1000100",
-    catalogV2: false,
     originalArtifacts: [],
     targets: payload.targets,
   });

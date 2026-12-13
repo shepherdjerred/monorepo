@@ -6,7 +6,6 @@ export const frozenImageRefreshShape = {
   runnerImage: z
     .string()
     .regex(/^docker\.io\/shepherdjerred\/ci-base@sha256:[a-f0-9]{64}$/u),
-  catalogV2: z.boolean(),
   originalArtifacts: z.array(ArtifactVersionSchema),
   targets: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]*$/u)).min(1),
 };

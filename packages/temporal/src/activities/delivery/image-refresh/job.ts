@@ -54,6 +54,19 @@ async function loadIntent(id: string) {
     throw new Error("Delivery returned a different image refresh intent");
   return intent;
 }
+async function recoverOnError<T, C>(
+  id: string,
+  canceled: C,
+  operation: () => Promise<T>,
+): Promise<T | C> {
+  try {
+    return await operation();
+  } catch (error) {
+    const current = await loadIntent(id).catch(() => null);
+    if (current?.state === "canceled") return canceled;
+    throw error;
+  }
+}
 function expected(intent: RefreshIntent) {
   return imageRefreshJobManifest({
     intentId: intent.id,
@@ -126,82 +139,88 @@ export const imageRefreshJobActivities = {
   },
   /** Only a persisted native Job binding permits the queue-label CAS. */
   async admitImageRefreshJob(id: string) {
-    const intent = await loadIntent(id);
-    if (
-      intent.state !== "bound" ||
-      intent.jobUid === null ||
-      intent.jobName === null ||
-      intent.jobNamespace !== namespace ||
-      intent.specFingerprint === null
-    )
-      throw new Error("Image refresh Job is not durably bound");
-    const found = await readJob(intent);
-    if (found === null)
-      throw new Error("Bound image refresh Job is absent; retain ownership");
-    const actual = receipt(intent, found);
-    if (
-      actual.uid !== intent.jobUid ||
-      actual.name !== intent.jobName ||
-      actual.specFingerprint !== intent.specFingerprint
-    )
-      throw new Error("Bound image refresh Job incarnation changed");
-    if (
-      found.metadata?.labels?.["kueue.x-k8s.io/queue-name"] ===
-      IMAGE_REFRESH_QUEUE
-    )
+    return await recoverOnError(id, null, async () => {
+      const intent = await loadIntent(id);
+      if (intent.state === "canceled") return null;
+      if (
+        intent.state !== "bound" ||
+        intent.jobUid === null ||
+        intent.jobName === null ||
+        intent.jobNamespace !== namespace ||
+        intent.specFingerprint === null
+      )
+        throw new Error("Image refresh Job is not durably bound");
+      const found = await readJob(intent);
+      if (found === null)
+        throw new Error("Bound image refresh Job is absent; retain ownership");
+      const actual = receipt(intent, found);
+      if (
+        actual.uid !== intent.jobUid ||
+        actual.name !== intent.jobName ||
+        actual.specFingerprint !== intent.specFingerprint
+      )
+        throw new Error("Bound image refresh Job incarnation changed");
+      if (
+        found.metadata?.labels?.["kueue.x-k8s.io/queue-name"] ===
+        IMAGE_REFRESH_QUEUE
+      )
+        return actual;
+      if (found.spec?.suspend !== true)
+        throw new Error("Unqueued image refresh Job is not suspended");
+      const resourceVersion = z
+        .string()
+        .min(1)
+        .parse(found.metadata?.resourceVersion);
+      await jobs().patchNamespacedJob(
+        {
+          namespace,
+          name: actual.name,
+          body: [
+            { op: "test", path: "/metadata/uid", value: actual.uid },
+            {
+              op: "test",
+              path: "/metadata/resourceVersion",
+              value: resourceVersion,
+            },
+            { op: "test", path: "/spec/suspend", value: true },
+            {
+              op: "add",
+              path: "/metadata/labels/kueue.x-k8s.io~1queue-name",
+              value: IMAGE_REFRESH_QUEUE,
+            },
+          ],
+        },
+        setHeaderOptions("Content-Type", PatchStrategy.JsonPatch),
+      );
       return actual;
-    if (found.spec?.suspend !== true)
-      throw new Error("Unqueued image refresh Job is not suspended");
-    const resourceVersion = z
-      .string()
-      .min(1)
-      .parse(found.metadata?.resourceVersion);
-    await jobs().patchNamespacedJob(
-      {
-        namespace,
-        name: actual.name,
-        body: [
-          { op: "test", path: "/metadata/uid", value: actual.uid },
-          {
-            op: "test",
-            path: "/metadata/resourceVersion",
-            value: resourceVersion,
-          },
-          { op: "test", path: "/spec/suspend", value: true },
-          {
-            op: "add",
-            path: "/metadata/labels/kueue.x-k8s.io~1queue-name",
-            value: IMAGE_REFRESH_QUEUE,
-          },
-        ],
-      },
-      setHeaderOptions("Content-Type", PatchStrategy.JsonPatch),
-    );
-    return actual;
+    });
   },
   async describeImageRefreshJob(id: string) {
-    const intent = await loadIntent(id);
-    if (intent.state !== "bound" || intent.jobUid === null)
-      throw new Error("Image refresh Job has no active binding");
-    const found = await readJob(intent);
-    if (found === null || receipt(intent, found).uid !== intent.jobUid)
-      throw new Error("Bound image refresh Job is absent or replaced");
-    const conditions = found.status?.conditions ?? [];
-    if (
-      conditions.some(
-        (condition) =>
-          condition.type === "Failed" && condition.status === "True",
+    return await recoverOnError(id, "canceled" as const, async () => {
+      const intent = await loadIntent(id);
+      if (intent.state === "canceled") return "canceled" as const;
+      if (intent.state !== "bound" || intent.jobUid === null)
+        throw new Error("Image refresh Job has no active binding");
+      const found = await readJob(intent);
+      if (found === null || receipt(intent, found).uid !== intent.jobUid)
+        throw new Error("Bound image refresh Job is absent or replaced");
+      const conditions = found.status?.conditions ?? [];
+      if (
+        conditions.some(
+          (condition) =>
+            condition.type === "Failed" && condition.status === "True",
+        )
       )
-    )
-      return "failed" as const;
-    if (
-      conditions.some(
-        (condition) =>
-          condition.type === "Complete" && condition.status === "True",
+        return "failed" as const;
+      if (
+        conditions.some(
+          (condition) =>
+            condition.type === "Complete" && condition.status === "True",
+        )
       )
-    )
-      return "complete" as const;
-    return "running" as const;
+        return "complete" as const;
+      return "running" as const;
+    });
   },
 };
 export type ImageRefreshJobActivities = typeof imageRefreshJobActivities;

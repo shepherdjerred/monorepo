@@ -41,6 +41,7 @@ export type ImageRefreshRouteDependencies = {
   freeze: (input: ImageRefreshIntentInput) => Promise<unknown>;
   verifyJob: (intent: Intent, receipt: ImageRefreshJobReceipt) => Promise<void>;
   settle?: (intentId: string, principal: Principal) => Promise<Intent>;
+  recoverTerminal?: (intentId: string, principal: Principal) => Promise<Intent>;
   services?: (sourceRevision: string) => Promise<string[]>;
 };
 function view(intent: Intent) {
@@ -178,6 +179,23 @@ export function registerImageRefreshRoutes(
       );
     return c.json(
       view(await dependencies.settle(Id.parse(c.req.param("id")), principal)),
+    );
+  });
+  app.post("/api/v1/image-refresh/intents/:id/recover-terminal", async (c) => {
+    const principal = c.get("principal");
+    executor(principal);
+    if (dependencies?.recoverTerminal === undefined)
+      throw new DeliveryError(
+        "PAUSED",
+        "Image refresh terminal recovery is unavailable",
+      );
+    return c.json(
+      view(
+        await dependencies.recoverTerminal(
+          Id.parse(c.req.param("id")),
+          principal,
+        ),
+      ),
     );
   });
 }

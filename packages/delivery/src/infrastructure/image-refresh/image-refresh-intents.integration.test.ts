@@ -24,7 +24,6 @@ const receipt = {
 const freeze = async () => ({
   sourcePipelineNumber: 1,
   runnerImage: `docker.io/shepherdjerred/ci-base@sha256:${"a".repeat(64)}`,
-  catalogV2: false,
   originalArtifacts: [],
   targets: ["delivery"],
 });

@@ -1,5 +1,6 @@
 import { App } from "cdk8s";
 import { expect, test } from "vitest";
+import { z } from "zod";
 import { createBuildkitdChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/buildkitd.ts";
 import { createDeliveryChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/delivery.ts";
 import { createDeliveryControlPlaneChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/delivery-control-plane.ts";
@@ -38,6 +39,31 @@ test("one qualified runner enables matching API trust, admission and BuildKit in
   for (const policy of policies)
     expect(JSON.stringify(policy)).toContain(image);
   expect(JSON.stringify(buildkit)).toContain("delivery-image-refresh-jobs");
+});
+
+test("rotating the approved runner changes the Delivery pod template", () => {
+  const images = ["a", "b"].map(
+    (value) => `docker.io/shepherdjerred/ci-base@sha256:${value.repeat(64)}`,
+  );
+  const templates = images.map((image) => {
+    resetProbeRegistry();
+    const deployment = createDeliveryChart(new App(), deliveryActivation(image))
+      .toJson()
+      .find((resource) => resource.kind === "Deployment");
+    expect(deployment).toMatchObject({
+      spec: {
+        template: {
+          metadata: {
+            annotations: { "delivery.sjer.red/image-refresh-runner": image },
+          },
+        },
+      },
+    });
+    return z
+      .object({ spec: z.object({ template: z.unknown() }) })
+      .parse(deployment).spec.template;
+  });
+  expect(templates[0]).not.toEqual(templates[1]);
 });
 
 test("unqualified runner cannot activate any of the protected charts", () => {

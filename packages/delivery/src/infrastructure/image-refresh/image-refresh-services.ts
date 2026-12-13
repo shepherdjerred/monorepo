@@ -1,4 +1,3 @@
-import type { OwnerRegistry } from "@shepherdjerred/ops-model/delivery-catalog/publication-owners.ts";
 import { assertImageRefreshJob } from "@shepherdjerred/ops-model/image-refresh-job.ts";
 import { z } from "zod";
 import { DeliveryError } from "#domain/error.ts";
@@ -8,7 +7,10 @@ import {
   createImageRefreshVerifier,
   StaleImageRefreshSource,
 } from "./image-refresh-verifier.ts";
-import { createImageRefreshSourcePolicy } from "./image-refresh-source-policy.ts";
+import {
+  createImageRefreshSourcePolicy,
+  verifyFrozenImageRefreshPolicy,
+} from "./image-refresh-source-policy.ts";
 import {
   createImageRefreshFreeze,
   imageRefreshServiceOwners,
@@ -22,19 +24,12 @@ import { observeImageRefreshResult } from "./image-refresh-result-observer.ts";
 import { ImageRefreshFrozenInputSchema } from "./image-refresh-intents.ts";
 import { settleImageRefresh } from "./image-refresh-settlement.ts";
 import { imageRefreshSourceArtifact } from "./image-refresh-baseline.ts";
+import {
+  recoverTerminalImageRefresh,
+  verifyTerminalImageRefreshJob,
+} from "./image-refresh-terminal-recovery.ts";
 
-export async function requireFrozenRegistry(
-  registry: () => Promise<OwnerRegistry>,
-  catalogV2: boolean,
-) {
-  const current = await registry();
-  if ((current === "v2") !== catalogV2)
-    throw new StaleImageRefreshSource(
-      "Image refresh publication catalog changed before settlement",
-    );
-}
-
-/** Assemble all production readers only once the exact runner and registry mode are trusted. */
+/** Assemble production readers only once the exact runner is trusted. */
 export function createImageRefreshServices(input: {
   delivery: Delivery;
   repositoryId: number;
@@ -45,7 +40,6 @@ export function createImageRefreshServices(input: {
   signingKey: string;
   registryCredentials: { username: string; token: string };
   kubernetesIdentityDirectory: string;
-  registry: () => Promise<OwnerRegistry>;
 }) {
   const source = createImageRefreshVerifier({
     origin: input.ciOrigin,
@@ -57,7 +51,6 @@ export function createImageRefreshServices(input: {
   const reader = createImageRefreshReader(input.kubernetesIdentityDirectory);
   const policy = createImageRefreshSourcePolicy({
     githubToken: input.githubToken,
-    registry: input.registry,
   });
   const services = async (sourceRevision: string) => {
     return imageRefreshServiceOwners(await policy(sourceRevision));
@@ -102,8 +95,7 @@ export function createImageRefreshServices(input: {
         if (
           intent.jobNamespace === null ||
           intent.jobName === null ||
-          intent.jobUid === null ||
-          intent.runnerImage !== input.approvedRunnerImage
+          intent.jobUid === null
         )
           throw new DeliveryError(
             "FORBIDDEN",
@@ -142,6 +134,8 @@ export function createImageRefreshServices(input: {
             "Image refresh Job has contradictory terminal conditions",
           );
         if (!failed) return null;
+        if (intent.runnerImage !== input.approvedRunnerImage)
+          return "superseded";
         try {
           await source.source({
             requestId: intent.id,
@@ -160,8 +154,7 @@ export function createImageRefreshServices(input: {
           intent.jobName === null ||
           intent.jobUid === null ||
           intent.attestedPodUid === null ||
-          intent.attestedPodName === null ||
-          intent.runnerImage !== input.approvedRunnerImage
+          intent.attestedPodName === null
         )
           throw new DeliveryError(
             "FORBIDDEN",
@@ -170,7 +163,6 @@ export function createImageRefreshServices(input: {
         const frozen = ImageRefreshFrozenInputSchema.parse({
           sourcePipelineNumber: intent.sourcePipelineNumber,
           runnerImage: intent.runnerImage,
-          catalogV2: intent.catalogV2,
           originalArtifacts: intent.originalArtifacts,
           targets: intent.targets,
         });
@@ -186,6 +178,7 @@ export function createImageRefreshServices(input: {
             attestedPodUid: intent.attestedPodUid,
           },
           podName: intent.attestedPodName,
+          approvedRunnerImage: input.approvedRunnerImage,
           ...reader,
           verifySource: async () => {
             await source.source({
@@ -193,7 +186,7 @@ export function createImageRefreshServices(input: {
               sourceRevision: intent.sourceRevision,
               sourceCiUrl: intent.sourceCiUrl,
             });
-            await requireFrozenRegistry(input.registry, intent.catalogV2);
+            await verifyFrozenImageRefreshPolicy(policy, intent.sourceRevision);
           },
           verifyDigest: createImageRefreshDigestVerifier(
             intent.id,
@@ -209,6 +202,13 @@ export function createImageRefreshServices(input: {
       freeze,
       verifyJob,
       settle,
+      recoverTerminal: (requestId: string, principal: Principal) =>
+        recoverTerminalImageRefresh(
+          input.delivery.database,
+          requestId,
+          principal.id,
+          (intent) => verifyTerminalImageRefreshJob(intent, reader),
+        ),
       services,
     },
     authorize,

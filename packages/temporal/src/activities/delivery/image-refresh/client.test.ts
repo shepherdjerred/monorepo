@@ -43,3 +43,52 @@ test("discovers services for the selected immutable source", async () => {
     expect.anything(),
   );
 });
+
+test("terminal recovery uses the Delivery owner credential and checks the exact result", async () => {
+  const id = "c0c988d5-1111-4111-8111-111111111111";
+  mock.request.mockResolvedValue({ id, state: "canceled" });
+  await activities.recoverTerminalImageRefreshIntent(id);
+  expect(mock.request).toHaveBeenLastCalledWith(
+    `image-refresh/intents/${id}/recover-terminal`,
+    expect.anything(),
+    {},
+  );
+  mock.request.mockResolvedValue({ id, state: "bound" });
+  await expect(
+    activities.recoverTerminalImageRefreshIntent(id),
+  ).rejects.toThrow("mismatched terminal recovery");
+  mock.request.mockResolvedValue({
+    id: "00000000-0000-4000-8000-000000000001",
+    state: "canceled",
+  });
+  await expect(
+    activities.recoverTerminalImageRefreshIntent(id),
+  ).rejects.toThrow("mismatched terminal recovery");
+});
+
+test("settlement recognizes terminal recovery and preserves errors without confirmed cancellation", async () => {
+  const id = "c0c988d5-1111-4111-8111-111111111111";
+  mock.request.mockResolvedValueOnce({ id, state: "canceled" });
+  await expect(activities.settleImageRefreshIntent(id)).resolves.toMatchObject({
+    state: "canceled",
+  });
+  const unavailable = new Error("source unavailable");
+  mock.request
+    .mockRejectedValueOnce(unavailable)
+    .mockResolvedValueOnce({ id, state: "canceled" });
+  await expect(activities.settleImageRefreshIntent(id)).resolves.toMatchObject({
+    state: "canceled",
+  });
+  mock.request
+    .mockRejectedValueOnce(unavailable)
+    .mockResolvedValueOnce({ id, state: "bound" });
+  await expect(activities.settleImageRefreshIntent(id)).rejects.toBe(
+    unavailable,
+  );
+  mock.request
+    .mockRejectedValueOnce(unavailable)
+    .mockRejectedValueOnce(new Error("read unavailable"));
+  await expect(activities.settleImageRefreshIntent(id)).rejects.toBe(
+    unavailable,
+  );
+});

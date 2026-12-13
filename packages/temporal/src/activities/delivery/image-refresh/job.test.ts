@@ -66,6 +66,35 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.request.mockResolvedValue(requested);
 });
+test("a recovered intent is blocked without reading or admitting its old Job", async () => {
+  mocks.request.mockResolvedValue({ ...bound, state: "canceled" });
+  await expect(activities.admitImageRefreshJob(id)).resolves.toBeNull();
+  await expect(activities.describeImageRefreshJob(id)).resolves.toBe(
+    "canceled",
+  );
+  expect(mocks.read).not.toHaveBeenCalled();
+  expect(mocks.patch).not.toHaveBeenCalled();
+});
+test("an in-flight Job read only becomes canceled after confirmed recovery", async () => {
+  const unavailable = new Error("Kubernetes unavailable");
+  mocks.request
+    .mockResolvedValueOnce(bound)
+    .mockResolvedValueOnce({ ...bound, state: "canceled" });
+  mocks.read.mockRejectedValueOnce(unavailable);
+  await expect(activities.describeImageRefreshJob(id)).resolves.toBe(
+    "canceled",
+  );
+  mocks.request.mockResolvedValueOnce(bound).mockResolvedValueOnce(bound);
+  mocks.read.mockRejectedValueOnce(unavailable);
+  await expect(activities.describeImageRefreshJob(id)).rejects.toBe(
+    unavailable,
+  );
+  mocks.request
+    .mockResolvedValueOnce(bound)
+    .mockResolvedValueOnce({ ...bound, state: "canceled" });
+  mocks.read.mockRejectedValueOnce(unavailable);
+  await expect(activities.admitImageRefreshJob(id)).resolves.toBeNull();
+});
 test("an uncertain create is not followed by a second create in readback", async () => {
   mocks.read
     .mockRejectedValueOnce({ code: 404 })

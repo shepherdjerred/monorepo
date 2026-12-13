@@ -12,7 +12,6 @@ const request = {
 };
 const runner = `docker.io/shepherdjerred/ci-base@sha256:${"b".repeat(64)}`;
 const owners = {
-  registry: "v2" as const,
   image: (name: string) => name,
   imageActive: () => true,
   chart: (name: string) => name,
@@ -72,7 +71,6 @@ test("freezes sorted source policy targets and independently qualified originals
   expect(frozen).toMatchObject({
     sourcePipelineNumber: 42,
     runnerImage: runner,
-    catalogV2: true,
     targets: ["delivery"],
   });
   expect(frozen.originalArtifacts.map((entry) => entry.component)).toEqual([

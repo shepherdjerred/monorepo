@@ -80,7 +80,11 @@ describe("refreshRenovateRanking", () => {
       ],
       candidates: [],
     };
-    dependencies.collect.mockResolvedValueOnce(ranking);
+    dependencies.collect.mockResolvedValueOnce({
+      snapshot: ranking,
+      artifact: { status: "matched" },
+    });
+    dependencies.writeRanking.mockResolvedValueOnce(ranking);
     const previous = {
       ...ranking,
       candidates: [bulletin],

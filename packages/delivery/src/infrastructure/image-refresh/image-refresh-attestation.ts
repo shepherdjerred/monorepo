@@ -192,7 +192,6 @@ export function createImageRefreshAuthorizer(input: {
         const frozen = ImageRefreshFrozenInputSchema.parse({
           sourcePipelineNumber: intent.sourcePipelineNumber,
           runnerImage: intent.runnerImage,
-          catalogV2: intent.catalogV2,
           originalArtifacts: intent.originalArtifacts,
           targets: intent.targets,
         });

@@ -5,7 +5,6 @@ export const imageRefreshAttestationFixture = {
   sourceCiUrl: "https://ci.example/repos/1/pipeline/100",
   sourcePipelineNumber: 100,
   runnerImage: `docker.io/shepherdjerred/ci-base@sha256:${"b".repeat(64)}`,
-  catalogV2: false,
   originalArtifacts: [],
   targets: ["delivery", "tracker"],
   job: {

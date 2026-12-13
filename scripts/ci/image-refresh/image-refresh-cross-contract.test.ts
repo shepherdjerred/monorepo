@@ -1,46 +1,62 @@
 import { generateKeyPairSync } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { expect, test } from "vitest";
-import services from "@shepherdjerred/ops-model/services.json" with { type: "json" };
 import catalog from "@shepherdjerred/ops-model/catalog-document.json" with { type: "json" };
 import targetDocument from "@shepherdjerred/ops-model/image-targets.json" with { type: "json" };
-import { createImageRefreshSourcePolicy } from "../../../packages/delivery/src/infrastructure/image-refresh/image-refresh-source-policy.ts";
+import imageRegistry from "@shepherdjerred/version-catalog/image-registry.json" with { type: "json" };
+import opsManifest from "../../../packages/ops-model/package.json" with { type: "json" };
+import versionManifest from "../../../packages/version-catalog/package.json" with { type: "json" };
+import {
+  createImageRefreshSourcePolicy,
+  IMAGE_REFRESH_POLICY_IMPLEMENTATIONS,
+} from "../../../packages/delivery/src/infrastructure/image-refresh/image-refresh-source-policy.ts";
 import { createImageRefreshFreeze } from "../../../packages/delivery/src/infrastructure/image-refresh/image-refresh-freeze.ts";
 import { signImageRefreshAttestation } from "../../../packages/delivery/src/shared/image-refresh/image-refresh-attestation.ts";
 import { verifyFrozenIntent } from "../../../ci/ci-image/image-refresh-verifier.mjs";
 import { runProtectedImageRefresh } from "./protected-image-refresh.ts";
 
 test.each([
-  { registry: "v2" as const, serviceId: "delivery", targets: ["delivery"] },
+  { serviceId: "delivery", targets: ["delivery"] },
   {
-    registry: "v1" as const,
-    serviceId: "storage",
-    targets: ["velero-plugin", "zfs-driver"],
+    serviceId: "velero-plugin",
+    targets: ["velero-plugin"],
   },
 ])(
   "frozen $serviceId subset survives signing, bootstrap verification, and runner target check",
-  async ({ registry, serviceId: requestedServiceId, targets }) => {
+  async ({ serviceId: requestedServiceId, targets }) => {
     const id = "c0c988d5-1111-4111-8111-111111111111";
     const sourceRevision = "a".repeat(40);
     const sourceCiUrl = "https://ci.example/repos/1/pipeline/42";
     const runnerImage = `docker.io/shepherdjerred/ci-base@sha256:${"b".repeat(64)}`;
     const policy = createImageRefreshSourcePolicy({
       githubToken: "fixture",
-      registry: () => Promise.resolve(registry),
-      fetch: (input) => {
+      fetch: async (input) => {
         const url =
           typeof input === "string"
             ? input
             : input instanceof URL
               ? input.href
               : input.url;
-        return Promise.resolve(
-          Response.json(
-            url.includes("image-targets.json")
-              ? targetDocument
-              : url.includes("services.json")
-                ? services
-                : catalog,
-          ),
+        const implementation = IMAGE_REFRESH_POLICY_IMPLEMENTATIONS.find(
+          ([path]) => new URL(url).pathname.endsWith(`/contents/${path}`),
+        );
+        if (implementation !== undefined)
+          return new Response(
+            await readFile(
+              new URL(import.meta.resolve(implementation[1])),
+              "utf8",
+            ),
+          );
+        return Response.json(
+          url.includes("image-targets.json")
+            ? targetDocument
+            : url.includes("image-registry.json")
+              ? imageRegistry
+              : url.includes("ops-model/package.json")
+                ? opsManifest
+                : url.includes("version-catalog/package.json")
+                  ? versionManifest
+                  : catalog,
         );
       },
     });

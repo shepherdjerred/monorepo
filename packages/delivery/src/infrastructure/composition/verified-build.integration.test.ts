@@ -25,7 +25,6 @@ async function verifiedBuild(
         requestedBy: "test",
         sourcePipelineNumber: pipeline,
         runnerImage: `docker.io/shepherdjerred/ci-base@sha256:${"a".repeat(64)}`,
-        catalogV2: false,
         originalArtifacts: [],
         targets: ["delivery"],
       },

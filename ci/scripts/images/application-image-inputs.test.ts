@@ -40,8 +40,8 @@ describe("application image inputs", () => {
         PUSH_IMAGES: "true",
         GIT_SHA: "commit",
         CANDIDATE_ID: "commit-42",
-      }).target["birmel"]?.tags,
-    ).toEqual(["docker.io/shepherdjerred/birmel:candidate-commit-42"]);
+      }).target["streambot"]?.tags,
+    ).toEqual(["docker.io/shepherdjerred/streambot:candidate-commit-42"]);
   });
 
   test("pins and verifies yt-dlp release assets for both architectures", async () => {

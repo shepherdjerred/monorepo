@@ -122,14 +122,26 @@ export const imageRefreshDeliveryActivities = {
     return intent;
   },
   async settleImageRefreshIntent(id: string): Promise<ImageRefreshIntent> {
-    const intent = await deliveryRequest(
-      `image-refresh/intents/${encodeURIComponent(id)}/settle`,
-      ImageRefreshIntent,
-      {},
-    );
+    let intent: ImageRefreshIntent;
+    try {
+      intent = await deliveryRequest(
+        `image-refresh/intents/${encodeURIComponent(id)}/settle`,
+        ImageRefreshIntent,
+        {},
+      );
+    } catch (error) {
+      // Recovery may cancel after settlement read the bound record but before
+      // its verifier returns. Only an authoritative matching readback fences it.
+      const current = await deliveryRequest(
+        `image-refresh/intents/${encodeURIComponent(id)}`,
+        ImageRefreshIntent,
+      ).catch(() => null);
+      if (current?.id === id && current.state === "canceled") return current;
+      throw error;
+    }
     if (
       intent.id !== id ||
-      !["succeeded", "failed", "superseded"].includes(intent.state)
+      !["succeeded", "failed", "superseded", "canceled"].includes(intent.state)
     )
       throw new Error(
         "Delivery returned a mismatched image refresh settlement",
@@ -146,6 +158,19 @@ export const imageRefreshDeliveryActivities = {
       throw new Error(
         "Delivery returned a mismatched image refresh cancellation",
       );
+    return intent;
+  },
+  async recoverTerminalImageRefreshIntent(
+    id: string,
+  ): Promise<ImageRefreshIntent> {
+    z.uuid().parse(id);
+    const intent = await deliveryRequest(
+      `image-refresh/intents/${encodeURIComponent(id)}/recover-terminal`,
+      ImageRefreshIntent,
+      {},
+    );
+    if (intent.id !== id || intent.state !== "canceled")
+      throw new Error("Delivery returned a mismatched terminal recovery");
     return intent;
   },
 };

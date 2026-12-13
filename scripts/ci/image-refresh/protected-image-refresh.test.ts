@@ -12,8 +12,8 @@ import { signImageRefreshAttestation } from "../../../packages/delivery/src/shar
 import { verifyFrozenIntent } from "../../../ci/ci-image/image-refresh-verifier.mjs";
 import { generateKeyPairSync } from "node:crypto";
 
-function original(name: string, catalogV2 = false): ArtifactVersion {
-  const owners = publicationOwners(catalogV2 ? "v2" : "v1");
+function original(name: string): ArtifactVersion {
+  const owners = publicationOwners();
   return {
     id: `artifact-${name}`,
     component: `image:${name}`,
@@ -35,9 +35,8 @@ const input = {
   requestId: "9e580702-7169-4bc1-952b-e05ca38e6699",
   sourceRevision: "a".repeat(40),
   buildNumber: "1000001",
-  catalogV2: false,
-  originalArtifacts: [original("birmel")],
-  targets: ["birmel"],
+  originalArtifacts: [original("streambot")],
+  targets: ["streambot"],
 };
 const mismatchExecutor: CommandExecutor = () =>
   Promise.resolve({ exitCode: 0, stdout: "b".repeat(40), stderr: "" });
@@ -78,7 +77,6 @@ test("signed server attestation produces the exact runner input", () => {
     sourceCiUrl: "https://ci.example/repos/1/pipeline/1",
     sourcePipelineNumber: 1,
     runnerImage: `docker.io/shepherdjerred/ci-base@sha256:${"b".repeat(64)}`,
-    catalogV2: input.catalogV2,
     originalArtifacts: input.originalArtifacts,
     targets: input.targets,
     job: {
@@ -118,25 +116,25 @@ test.each([
   {
     name: "unknown target",
     targets: ["unknown-target"],
-    artifacts: [original("birmel")],
+    artifacts: [original("streambot")],
     message: "Unknown signed image target",
   },
   {
     name: "missing original",
-    targets: ["birmel"],
+    targets: ["streambot"],
     artifacts: [],
     message: "lacks its original image",
   },
   {
     name: "extra original",
-    targets: ["birmel"],
-    artifacts: [original("birmel"), original("delivery")],
+    targets: ["streambot"],
+    artifacts: [original("streambot"), original("delivery")],
     message: "inventory differs",
   },
   {
     name: "duplicate target",
-    targets: ["birmel", "birmel"],
-    artifacts: [original("birmel")],
+    targets: ["streambot", "streambot"],
+    artifacts: [original("streambot")],
     message: "unique and sorted",
   },
   {
@@ -147,20 +145,20 @@ test.each([
   },
   {
     name: "mixed services",
-    targets: ["birmel", "delivery"],
-    artifacts: [original("birmel"), original("delivery")],
+    targets: ["delivery", "streambot"],
+    artifacts: [original("delivery"), original("streambot")],
     message: "one service",
   },
   {
     name: "wrong owner",
-    targets: ["birmel"],
-    artifacts: [{ ...original("birmel"), serviceId: "delivery" }],
+    targets: ["streambot"],
+    artifacts: [{ ...original("streambot"), serviceId: "delivery" }],
     message: "canonical owner",
   },
   {
     name: "duplicate original",
-    targets: ["birmel"],
-    artifacts: [original("birmel"), original("birmel")],
+    targets: ["streambot"],
+    artifacts: [original("streambot"), original("streambot")],
     message: "Duplicate image",
   },
 ])(
@@ -183,12 +181,12 @@ test.each([
 );
 
 test("rejects inactive recipes even when an original is provided", () => {
-  const owners = publicationOwners("v1");
+  const owners = publicationOwners();
   expect(() =>
     signedTargets(
       input,
       { ...owners, imageActive: () => false },
-      new Map([["birmel", original("birmel")]]),
+      new Map([["streambot", original("streambot")]]),
     ),
   ).toThrow("Inactive signed image target");
 });
@@ -201,7 +199,7 @@ test("accepts a signed multi-image subset only when every target has the same ow
   expect(
     signedTargets(
       { ...input, targets, originalArtifacts: [...originals.values()] },
-      publicationOwners("v1"),
+      publicationOwners(),
       originals,
     ),
   ).toEqual(targets);
@@ -257,7 +255,7 @@ test("refresh uses frozen request identity and returns the direct build receipt"
     push: async (args, dependencies) => {
       options = args;
       await dependencies?.writeDeliveryMetadata?.(
-        { "shepherdjerred/birmel": `sha256:${"a".repeat(64)}` },
+        { "shepherdjerred/streambot": `sha256:${"a".repeat(64)}` },
         [],
       );
     },
@@ -266,18 +264,18 @@ test("refresh uses frozen request identity and returns the direct build receipt"
     refresh: true,
     candidateId: input.requestId,
     commit: input.sourceRevision,
-    targets: ["birmel"],
+    targets: ["streambot"],
   });
-  expect(smoked).toEqual(["birmel"]);
+  expect(smoked).toEqual(["streambot"]);
   expect(result).toMatchObject({
     requestId: input.requestId,
     sourceRevision: input.sourceRevision,
-    digests: { "shepherdjerred/birmel": `sha256:${"a".repeat(64)}` },
+    digests: { "shepherdjerred/streambot": `sha256:${"a".repeat(64)}` },
   });
-  expect(result.targets).toEqual(["birmel"]);
+  expect(result.targets).toEqual(["streambot"]);
   expect(result.osScans).toEqual([
     {
-      image: "shepherdjerred/birmel",
+      image: "shepherdjerred/streambot",
       digest: `sha256:${"a".repeat(64)}`,
       platform: "linux/amd64",
       osDetected: true,

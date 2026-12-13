@@ -5,7 +5,6 @@ CREATE TABLE "ImageRefreshIntent" (
     "sourceCiUrl" TEXT NOT NULL,
     "sourcePipelineNumber" INTEGER NOT NULL,
     "runnerImage" TEXT NOT NULL,
-    "catalogV2" BOOLEAN NOT NULL,
     "originalArtifacts" JSONB NOT NULL,
     "targets" TEXT[] NOT NULL,
     "jobNamespace" TEXT,

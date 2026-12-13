@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { imageRefreshJobManifest } from "@shepherdjerred/ops-model/image-refresh-job.ts";
 import { observeImageRefreshResult } from "./image-refresh-result-observer.ts";
+import { StaleImageRefreshSource } from "./image-refresh-verifier.ts";
 
 test("accepts only a successful bound Job and the attested Pod, with independently verified digests", async () => {
   const id = "00000000-0000-4000-8000-000000000001";
@@ -69,6 +70,7 @@ test("accepts only a successful bound Job and the attested Pod, with independent
       attestedPodUid: "pod-uid",
     },
     podName: "job-pod",
+    approvedRunnerImage: runnerImage,
     readJob: async () => job,
     readPod: async () => pod,
     readBoundedLogs: async () =>
@@ -77,6 +79,12 @@ test("accepts only a successful bound Job and the attested Pod, with independent
     verifyDigest: vi.fn(async () => []),
   };
   await observeImageRefreshResult(input);
+  await expect(
+    observeImageRefreshResult({
+      ...input,
+      approvedRunnerImage: `docker.io/shepherdjerred/ci-base@sha256:${"d".repeat(64)}`,
+    }),
+  ).rejects.toBeInstanceOf(StaleImageRefreshSource);
   expect(input.verifyDigest).toHaveBeenCalledWith(
     "shepherdjerred/delivery",
     digest,
@@ -88,6 +96,13 @@ test("accepts only a successful bound Job and the attested Pod, with independent
   Object.assign(token!.projected!, { defaultMode: 384 });
   await expect(
     observeImageRefreshResult({ ...input, readJob: async () => forged }),
+  ).rejects.toThrow("pod specification");
+  await expect(
+    observeImageRefreshResult({
+      ...input,
+      approvedRunnerImage: `docker.io/shepherdjerred/ci-base@sha256:${"d".repeat(64)}`,
+      readJob: async () => forged,
+    }),
   ).rejects.toThrow("pod specification");
   await expect(
     observeImageRefreshResult({

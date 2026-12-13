@@ -17,7 +17,6 @@ const intent = {
   sourceCiUrl: "https://ci.example/repos/1/pipeline/1",
   sourcePipelineNumber: 1,
   runnerImage: `docker.io/shepherdjerred/ci-base@sha256:${"b".repeat(64)}`,
-  catalogV2: false,
   originalArtifacts: [],
   targets: ["delivery"],
   job: {

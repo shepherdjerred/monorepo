@@ -33,10 +33,7 @@ import { createEnrichment } from "#infrastructure/enrichment/enrichment.ts";
 import { createDrain } from "./drain.ts";
 import { createRequestLoad, MEMORY_WATCH_MS } from "./request-load.ts";
 import { createEndpointDrainObserver } from "#infrastructure/kubernetes/endpoint-reader.ts";
-import {
-  approvedImageRefreshRunner,
-  imageRefreshRegistryMode,
-} from "#infrastructure/image-refresh/image-refresh-config.ts";
+import { approvedImageRefreshRunner } from "#infrastructure/image-refresh/image-refresh-config.ts";
 import { createImageRefreshServices } from "#infrastructure/image-refresh/image-refresh-services.ts";
 
 const bootstrap = BootstrapSchema.parse(Bun.env);
@@ -92,7 +89,6 @@ const load = createRequestLoad();
 const approvedRunner = await approvedImageRefreshRunner(
   "/etc/delivery/image-refresh/runner-image",
 );
-const flagsUrl = bootstrap.FLAGS_URL;
 function signingKeyReady(key: string | undefined) {
   if (key === undefined) return false;
   try {
@@ -103,7 +99,6 @@ function signingKeyReady(key: string | undefined) {
 }
 const imageRefresh =
   approvedRunner === undefined ||
-  flagsUrl === undefined ||
   bootstrap.DELIVERY_IMAGE_REFRESH_SIGNING_KEY === undefined ||
   !signingKeyReady(bootstrap.DELIVERY_IMAGE_REFRESH_SIGNING_KEY) ||
   bootstrap.DELIVERY_IMAGE_REFRESH_REGISTRY_USERNAME === undefined ||
@@ -123,7 +118,6 @@ const imageRefresh =
           token: bootstrap.DELIVERY_IMAGE_REFRESH_REGISTRY_TOKEN,
         },
         kubernetesIdentityDirectory: "/var/run/delivery-image-refresh-reader",
-        registry: () => imageRefreshRegistryMode(flagsUrl),
       });
 const imageRefreshListener: {
   current: Awaited<ReturnType<typeof startImageRefreshTls>> | undefined;

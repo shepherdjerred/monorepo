@@ -69,6 +69,33 @@ test("weekly schedule is serialized and starts on the central workflow queue", (
   expect(IMAGE_REFRESH_SCHEDULE.initialPauseNote).toBeUndefined();
 });
 
+test("explicit terminal recovery dispatches the exact intent to the Delivery worker", async () => {
+  const env = await TestWorkflowEnvironment.createTimeSkipping();
+  const workflowWorker = await workflowWorkerFor(env);
+  const seen: string[] = [];
+  const deliveryWorker = await activityWorkerFor(env, TASK_QUEUES.DELIVERY, {
+    recoverTerminalImageRefreshIntent: (id: string) => {
+      seen.push(id);
+    },
+  });
+  const deliveryRun = deliveryWorker.run();
+  const id = "c0c988d5-1111-4111-8111-111111111111";
+  try {
+    await workflowWorker.runUntil(
+      env.client.workflow.execute("recoverTerminalImageRefreshWorkflow", {
+        workflowId: `image-refresh-recovery-${crypto.randomUUID()}`,
+        taskQueue: TASK_QUEUES.WORKFLOWS,
+        args: [id],
+      }),
+    );
+    expect(seen).toEqual([id]);
+  } finally {
+    deliveryWorker.shutdown();
+    await deliveryRun;
+    await env.teardown();
+  }
+}, 60_000);
+
 test("fleet continues after a blocked service and reports the blocked outcome", async () => {
   const env = await TestWorkflowEnvironment.createTimeSkipping();
   const seen: string[] = [];
@@ -109,6 +136,53 @@ test("fleet continues after a blocked service and reports the blocked outcome", 
       failure = error;
     }
     expect(failure).toMatchObject({
+      cause: { message: expect.stringContaining("svc-a") },
+    });
+    expect(seen).toEqual(["svc-a", "svc-b"]);
+  } finally {
+    repoWorker.shutdown();
+    deliveryWorker.shutdown();
+    await Promise.all([repoRun, deliveryRun]);
+    await env.teardown();
+  }
+}, 60_000);
+
+test("a recovery racing settlement blocks only that service and the fleet continues", async () => {
+  const env = await TestWorkflowEnvironment.createTimeSkipping();
+  const seen: string[] = [];
+  const services = new Map<string, string>();
+  const workflowWorker = await workflowWorkerFor(env);
+  const repoWorker = await sourceWorkerFor(
+    env,
+    fixtureSource.sourceRevision,
+    fixtureSource.sourceCiUrl,
+  );
+  const deliveryWorker = await activityWorkerFor(env, TASK_QUEUES.DELIVERY, {
+    ...defaultDelivery,
+    listImageRefreshServices: () => ["svc-a", "svc-b"],
+    createImageRefreshIntent: (input: {
+      requestId: string;
+      serviceId: string;
+    }) => {
+      seen.push(input.serviceId);
+      services.set(input.requestId, input.serviceId);
+      return { id: input.requestId, state: "requested", jobUid: null };
+    },
+    settleImageRefreshIntent: (id: string) => ({
+      state: services.get(id) === "svc-a" ? "canceled" : "succeeded",
+    }),
+  });
+  const repoRun = repoWorker.run();
+  const deliveryRun = deliveryWorker.run();
+  try {
+    await expect(
+      workflowWorker.runUntil(
+        env.client.workflow.execute("runImageRefreshWorkflow", {
+          workflowId: `image-refresh-recovery-race-${crypto.randomUUID()}`,
+          taskQueue: TASK_QUEUES.WORKFLOWS,
+        }),
+      ),
+    ).rejects.toMatchObject({
       cause: { message: expect.stringContaining("svc-a") },
     });
     expect(seen).toEqual(["svc-a", "svc-b"]);

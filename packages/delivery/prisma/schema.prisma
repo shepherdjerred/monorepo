@@ -69,7 +69,6 @@ model ImageRefreshIntent {
   sourceCiUrl    String
   sourcePipelineNumber Int
   runnerImage    String
-  catalogV2      Boolean
   originalArtifacts Json
   targets        String[]
   jobNamespace   String?

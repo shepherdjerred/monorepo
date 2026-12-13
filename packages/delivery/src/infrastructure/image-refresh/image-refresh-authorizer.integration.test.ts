@@ -63,7 +63,6 @@ test("authorizes only a bound Job matching the entire server-derived execution s
       sourceCiUrl: "https://ci.example/repos/1/pipeline/1",
       sourcePipelineNumber: 1,
       runnerImage,
-      catalogV2: false,
       originalArtifacts: [],
       targets: ["delivery"],
       jobNamespace: desired.metadata.namespace,
@@ -150,7 +149,6 @@ test("a Job created after cancellation remains unqueued and cannot bind or recei
       Promise.resolve({
         sourcePipelineNumber: 1,
         runnerImage,
-        catalogV2: false,
         originalArtifacts: [],
         targets: ["delivery"],
       }),
