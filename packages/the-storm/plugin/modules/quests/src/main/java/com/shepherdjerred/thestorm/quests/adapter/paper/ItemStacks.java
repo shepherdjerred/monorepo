@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.quests.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.item.FieldGuideItems;
 import com.shepherdjerred.thestorm.quests.domain.model.ItemFacts;
 import com.shepherdjerred.thestorm.quests.domain.model.ItemMatch;
 import io.papermc.paper.registry.RegistryAccess;
@@ -134,7 +135,7 @@ final class ItemStacks {
   }
 
   private static boolean matches(ItemStack stack, ItemMatch match) {
-    if (stack.getType().isAir()) {
+    if (stack.getType().isAir() || FieldGuideItems.isGuide(stack)) {
       return false;
     }
     if (!stack.getType().name().equals(match.material())) {

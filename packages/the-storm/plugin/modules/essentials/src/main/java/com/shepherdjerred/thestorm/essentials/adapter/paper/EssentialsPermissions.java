@@ -21,6 +21,7 @@ public final class EssentialsPermissions {
   static final String SET_WARP = PREFIX + "setwarp";
   static final String DEL_WARP = PREFIX + "delwarp";
   static final String RULES = PREFIX + "rules";
+  static final String DOCS = PREFIX + "docs";
   static final String GUIDE = PREFIX + "guide";
   static final String KIT = PREFIX + "kit";
   static final String AFK = PREFIX + "afk";
@@ -59,6 +60,7 @@ public final class EssentialsPermissions {
     add(BACK, "Use /back", PermissionDefault.TRUE);
     add(WARP, "Use /warp", PermissionDefault.TRUE);
     add(RULES, "Use /rules", PermissionDefault.TRUE);
+    add(DOCS, "Use /docs and receive field guides", PermissionDefault.TRUE);
     add(GUIDE, "Use /guide", PermissionDefault.TRUE);
     add(KIT, "Use /kit to read about the starter and minigame kits", PermissionDefault.TRUE);
     add(AFK, "Use /afk", PermissionDefault.TRUE);

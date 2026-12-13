@@ -15,6 +15,21 @@ commands:
       - syntax: "/help <command>"
         does: "Show a command's usage and aliases."
 
+  - name: docs
+    category: start
+    page: help-and-tickets
+    audience: player
+    summary: "Browse player documentation and pick up in-game field guides."
+    usage:
+      - syntax: "/docs"
+        does: "Open the interactive documentation book."
+      - syntax: "/docs list"
+        does: "List the topics in chat."
+      - syntax: "/docs <topic>"
+        does: "Show links for a topic in chat with open and copy actions."
+      - syntax: "/docs <topic> book"
+        does: "Get a guidebook for this topic."
+
   - name: guide
     aliases: [tutorial, gettingstarted]
     category: start

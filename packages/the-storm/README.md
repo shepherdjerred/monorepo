@@ -304,6 +304,14 @@ the same catalog, filtered by each command's own requirement and rollout.
 
 ## Essentials command surface
 
+`/docs` opens a documentation book with a contents page, website links,
+and guidebook pickup. `/docs list` and `/docs <topic>` show the same links
+in chat. `/docs <topic> book` gives a personal reading copy in survival.
+Players can move it within their inventory or drop it to discard it.
+Edit topic copy and links in
+`plugin/modules/essentials/src/main/resources/guides/field-guides.yml`.
+The docs site reads that same resource to publish the field guides.
+
 `/guide` opens the same welcome book delivered by the starter kit. It is optional
 and available to every player; successful opens record `guide_opened` analytics.
 The three shipped pages cover getting started, protecting a home, and finding

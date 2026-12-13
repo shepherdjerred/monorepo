@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.qol.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.item.FieldGuideItems;
 import com.shepherdjerred.thestorm.essentials.app.ReturnItems;
 import com.shepherdjerred.thestorm.qol.domain.sort.CategoryCatalog;
 import com.shepherdjerred.thestorm.qol.domain.sort.ItemColors;
@@ -58,12 +59,11 @@ final class InventorySorter {
     }
   }
 
-  /**
-   * The Travel Compass and the Return to Death Point item stay where their owner put them: sorting
-   * neither moves them within the inventory nor carries them into a container.
-   */
+  /** Keeps personal items in their existing slots, including during transfers to a container. */
   static boolean pinned(@Nullable ItemStack stack) {
-    return StarterCompass.marked(stack) || ReturnItems.isReturn(stack);
+    return StarterCompass.marked(stack)
+        || ReturnItems.isReturn(stack)
+        || FieldGuideItems.isGuide(stack);
   }
 
   private static @Nullable ItemStack[] arrange(@Nullable ItemStack[] contents) {

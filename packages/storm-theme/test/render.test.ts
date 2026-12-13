@@ -44,15 +44,21 @@ describe("calendar share cards", () => {
   });
   it("keeps the public docs title manifest aligned with actual pages", async () => {
     for (const [path, title] of Object.entries(docs)) {
-      const file =
+      const stem =
         path === "/"
-          ? "index.md"
+          ? "index"
           : path === "/survival/"
-            ? "survival/index.md"
-            : path.slice(1, -1) + ".md";
-      const body = await Bun.file(
-        new URL("../../ts-mc-docs/src/content/docs/" + file, import.meta.url),
-      ).text();
+            ? "survival/index"
+            : path.slice(1, -1);
+      const docsDirectory = new URL(
+        "../../ts-mc-docs/src/content/docs/",
+        import.meta.url,
+      );
+      const markdown = Bun.file(new URL(`${stem}.md`, docsDirectory));
+      const doc = (await markdown.exists())
+        ? markdown
+        : Bun.file(new URL(`${stem}.mdx`, docsDirectory));
+      const body = await doc.text();
       expect(body).toContain("title: " + title + "\n");
     }
   });
