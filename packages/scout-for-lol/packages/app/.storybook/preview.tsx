@@ -1,4 +1,5 @@
 import type { Preview } from "@storybook/react-vite";
+import { initStaticBrowserErrors } from "@shepherdjerred/bugsink-config/browser";
 import { scoutThemeGlobalTypes } from "@scout-for-lol/design-system/storybook/preview";
 import {
   withAppProviders,
@@ -10,6 +11,15 @@ import {
 // components are written in. Importing only the design-system CSS renders
 // every component off-token.
 import "#src/styles/global.css";
+
+initStaticBrowserErrors({
+  dsn: "https://337945d2208840dca4a573be311a1bbb@logging.sjer.red/1",
+  service: "scout-design-system-app",
+  hostname: location.hostname,
+  allowedHosts: ["design.scout-for-lol.com"],
+  production: import.meta.env.PROD,
+  release: import.meta.env["VITE_RELEASE"],
+});
 
 const preview: Preview = {
   // Outermost to innermost, mirroring main.tsx: theme, then data, then router.

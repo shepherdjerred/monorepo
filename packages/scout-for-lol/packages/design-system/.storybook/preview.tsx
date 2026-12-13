@@ -1,4 +1,5 @@
 import type { Decorator, Preview } from "@storybook/react-vite";
+import { initStaticBrowserErrors } from "@shepherdjerred/bugsink-config/browser";
 import { ScoutThemeProvider } from "#src/runtime/context.tsx";
 import {
   resolveScoutThemeGlobals,
@@ -6,6 +7,15 @@ import {
   seedScoutThemePreference,
 } from "#src/storybook/preview.ts";
 import "#styles/index.css";
+
+initStaticBrowserErrors({
+  dsn: "https://337945d2208840dca4a573be311a1bbb@logging.sjer.red/1",
+  service: "scout-design-system",
+  hostname: location.hostname,
+  allowedHosts: ["design.scout-for-lol.com"],
+  production: import.meta.env.PROD,
+  release: import.meta.env["VITE_RELEASE"],
+});
 
 // The toolbar picks a story's theme by writing the stored preference the
 // provider boots from, then remounting the provider through `key`. That is the

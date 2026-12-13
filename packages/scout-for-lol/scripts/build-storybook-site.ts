@@ -32,6 +32,10 @@ const appOutput = path.join(appDir, "storybook-static");
 // does not reuse a plain build's cache entry. This script is not turbo, but
 // Storybook still reads the same env.
 process.env["SCOUT_STORYBOOK_COMPOSED"] = "true";
+const turboHash = process.env["TURBO_HASH"];
+if (turboHash !== undefined && turboHash !== "") {
+  process.env["VITE_RELEASE"] = `scout-design-system@turbo:${turboHash}`;
+}
 await $`bun --no-install run build`.cwd(designSystemDir);
 await $`bun --no-install run build:storybook`.cwd(appDir);
 
@@ -39,6 +43,23 @@ await rm(outputDir, { recursive: true, force: true });
 await mkdir(outputDir, { recursive: true });
 await cp(designSystemOutput, outputDir, { recursive: true });
 await cp(appOutput, path.join(outputDir, "app"), { recursive: true });
+
+const errorsBuild = await Bun.build({
+  entrypoints: [path.join(designSystemDir, ".storybook/manager-errors.ts")],
+  outdir: outputDir,
+  naming: "errors.js",
+  target: "browser",
+  format: "iife",
+  define: {
+    STORYBOOK_RELEASE: JSON.stringify(process.env["VITE_RELEASE"] ?? ""),
+  },
+});
+if (!errorsBuild.success) {
+  throw new AggregateError(
+    errorsBuild.logs,
+    "Failed to build Storybook error reporting",
+  );
+}
 
 // Both builds emit the same 2,245 Scout assets, and every reference to them is
 // an absolute `/assets/scout/...` URL — so the copy under /app/ is never
