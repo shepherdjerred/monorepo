@@ -24,6 +24,7 @@ import type {
 } from "@shepherdjerred/media/movie-lifecycle";
 import type { SubtitleReplacementNetworkActivities } from "@shepherdjerred/media/subtitle-replacement";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { findWithSubtitleLease } from "#workflows/media/subtitle-provider.ts";
 
 const network = proxyActivities<
   SubtitleMaintenanceActivitiesV1 &
@@ -132,27 +133,21 @@ function subtitleInput(job: SubtitleMaintenanceJobV1) {
 async function maintain(job: SubtitleMaintenanceJobV1) {
   const { movieScope } = job;
   const input = subtitleInput(job);
-  let found =
+  const find = () =>
     movieScope === undefined
-      ? await network.findMediaSubtitles(input)
-      : await network.findMovieSubtitlesV4({
+      ? network.findMediaSubtitles(input)
+      : network.findMovieSubtitlesV4({
           ...input,
           schemaVersion: 4,
           scope: movieScope,
         });
+  let found = await findWithSubtitleLease(find);
   while (
     found.status === "waiting" &&
     found.reason === "subtitle_browser_pending"
   ) {
     await sleep("30 seconds");
-    found =
-      movieScope === undefined
-        ? await network.findMediaSubtitles(input)
-        : await network.findMovieSubtitlesV4({
-            ...input,
-            schemaVersion: 4,
-            scope: movieScope,
-          });
+    found = await findWithSubtitleLease(find);
   }
   if (found.status !== "found")
     return finish(

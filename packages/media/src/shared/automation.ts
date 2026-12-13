@@ -192,6 +192,8 @@ export type MediaNetworkActivities = PlexBindingActivities & {
     status: "found" | "waiting" | "obsolete" | "blocked";
     subtitleId: string | null;
     reason: string | null;
+    /** Only when no capable subtitle provider could be tried due to local pacing. */
+    retryAfterSeconds?: number;
   }>;
   evaluateMediaSeeding: (input: {
     operationId: string;

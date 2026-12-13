@@ -48,6 +48,8 @@ export type MovieNetworkActivitiesV4 = {
     status: "found" | "waiting" | "blocked" | "obsolete";
     subtitleId: string | null;
     reason: string | null;
+    /** Only when no capable subtitle provider could be tried due to local pacing. */
+    retryAfterSeconds?: number;
   }>;
   reconcileMovieIntentV4: (input: MovieReconcileOperationV4) => Promise<{
     status: "acquire" | "available" | "waiting" | "blocked" | "obsolete";
