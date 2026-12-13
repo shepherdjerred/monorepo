@@ -731,7 +731,7 @@ final class LockCommands {
     return true;
   }
 
-  private void openSettings(Player player) {
+  void openSettings(Player player) {
     var modes = service.modes().get(player.getUniqueId());
     LockSettingsMenu.open(
         player, new LockSettingsMenu.View(modes, parts.friends().count(player.getUniqueId())));

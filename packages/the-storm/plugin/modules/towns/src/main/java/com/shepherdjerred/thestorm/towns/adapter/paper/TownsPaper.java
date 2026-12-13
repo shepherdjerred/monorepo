@@ -341,6 +341,12 @@ public final class TownsPaper {
             locks,
             services.require(com.shepherdjerred.thestorm.economy.app.Wallets.class),
             new LockCommands.Parts(guard, kinds, placers, names, runtime, lockFriends));
+    var settingsMenus =
+        new TownSettingsMenus(
+            context,
+            state,
+            names,
+            new TownSettingsMenus.Actions(townCommands, lockCommands, plotCommands));
     var pvpCommands = new PvpCommands(loaded.pvp(), runtime);
     var regionCommands = new RegionCommands(state);
     var areaMessageCommands = new AreaMessageCommands(areaModes);
@@ -349,7 +355,7 @@ public final class TownsPaper {
         .registerEventHandler(
             LifecycleEvents.COMMANDS,
             event -> {
-              townCommands.register(context.commands(event.registrar()));
+              townCommands.register(context.commands(event.registrar()), settingsMenus);
               new CampCommands(
                       new CampCommands.Parts(
                           towns,

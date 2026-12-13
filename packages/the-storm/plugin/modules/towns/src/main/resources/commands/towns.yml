@@ -54,6 +54,8 @@ commands:
     usage:
       - syntax: "/town"
         does: "Show your town."
+      - syntax: "/town settings"
+        does: "Open town or camp settings, with links to the current claim, locks and plots."
       - syntax: "/town list [page]"
         does: "Browse the town directory."
       - syntax: "/town info [name]"
@@ -94,6 +96,8 @@ commands:
         does: "Show nearby claim borders for 60 seconds. Run it again to hide them."
       - syntax: "/claim auto [on|off]"
         does: "Check or change whether building next to your claims takes new land."
+      - syntax: "/claim settings"
+        does: "Open this chunk's settings for flags, trusted players, locks and plot information."
       - syntax: "/claim personal|shared"
         does: "Keep a camp chunk for you or open it to the camp."
       - syntax: "/claim trust|untrust <player>"
