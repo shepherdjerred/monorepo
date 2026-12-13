@@ -4,8 +4,7 @@
   "type": "module",
   "private": true,
   "imports": {
-    "#account/*": "./src/*",
-    "#contracts/*": "./contracts/*"
+    "#account/*": "./src/*"
   },
   "scripts": {
     "generate": "bun scripts/generate-contract.ts",

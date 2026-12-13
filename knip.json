@@ -98,6 +98,9 @@
         "*.ts"
       ]
     },
+    "packages/storm-account": {
+      "entry": ["src/server/index.ts"]
+    },
     "packages/artifacts": {
       "entry": [
         "playwright.config.ts",
