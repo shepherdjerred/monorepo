@@ -251,6 +251,13 @@ describe("platform model lookups", () => {
     expect(publicHostnameOfService("media-plex-service").hostname).toBe(
       "plex.sjer.red",
     );
+    expect(publicHostnameOfService("minecraft-tsmc-livemap").hostname).toBe(
+      "livemap.ts-mc.net",
+    );
+    expect(platformModel.publicRedirects).toContainEqual({
+      hostname: "bluemap.ts-mc.net",
+      targetHostname: "livemap.ts-mc.net",
+    });
     // Static sites and mail-policy hosts are routed to the static-site origin.
     expect(publicHostname("sjer.red")).toMatchObject(
       platformModel.staticSiteOrigin,
@@ -279,10 +286,7 @@ describe("platform model lookups", () => {
   test.each([
     ["an undeclared hostname", () => publicHostname("nowhere.sjer.red")],
     ["a Service with no hostname", () => publicHostnameOfService("nothing")],
-    [
-      "a Service with several hostnames",
-      () => publicHostnameOfService("minecraft-tsmc-bluemap"),
-    ],
+    ["an edge-only redirect", () => publicHostname("bluemap.ts-mc.net")],
     ["an undeclared static site", () => staticSite("nowhere.sjer.red")],
     ["an undeclared tailnet service", () => tailnetService("nowhere")],
     [

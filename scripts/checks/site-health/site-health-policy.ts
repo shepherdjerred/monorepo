@@ -80,6 +80,7 @@ export type PublicStaticSitePolicy = z.infer<
 export type SiteHealthPolicyEntry = z.infer<typeof SiteHealthPolicyEntrySchema>;
 
 export const PlatformModelSchema = z.object({
+  publicRedirects: z.array(z.object({ hostname: z.string().min(1) })),
   publicHostnames: z.array(
     z.object({
       hostname: z.string().min(1),
@@ -116,8 +117,8 @@ export function parseSiteHealthPolicy(
 
 /**
  * Fail-closed classification of every hostname declared in
- * `packages/homelab/src/platform-model.json` (`staticSites`, `aliases`, and
- * `publicHostnames`).
+ * `packages/homelab/src/platform-model.json` (`staticSites`, `aliases`,
+ * `publicHostnames`, and `publicRedirects`).
  */
 export const SITE_HEALTH_POLICY: readonly SiteHealthPolicyEntry[] =
   parseSiteHealthPolicy([
@@ -377,7 +378,7 @@ export const SITE_HEALTH_POLICY: readonly SiteHealthPolicyEntry[] =
     {
       kind: "non-web",
       hostname: "bluemap.ts-mc.net",
-      reason: "Third-party Minecraft BlueMap 3D world viewer",
+      reason: "Cloudflare redirect to LiveMap",
     },
     {
       kind: "non-web",
@@ -414,7 +415,7 @@ export const SITE_HEALTH_POLICY: readonly SiteHealthPolicyEntry[] =
     {
       kind: "non-web",
       hostname: "livemap.ts-mc.net",
-      reason: "Third-party Minecraft BlueMap 3D world viewer alias",
+      reason: "Minecraft LiveMap viewer and tile API served by the game server",
     },
     {
       kind: "non-web",
@@ -482,7 +483,7 @@ export function collectPlatformModelHostnames(
   model: PlatformModel,
 ): Set<string> {
   const hostnames = new Set<string>();
-  for (const route of model.publicHostnames) {
+  for (const route of [...model.publicHostnames, ...model.publicRedirects]) {
     hostnames.add(route.hostname);
   }
   for (const site of model.staticSites) {

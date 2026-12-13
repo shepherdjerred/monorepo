@@ -172,8 +172,8 @@ export const PLATFORM_FIXTURE_FACETS = {
         status: "healthy",
       },
       {
-        hostname: "bluemap.ts-mc.net",
-        service: "http://minecraft-tsmc-bluemap.minecraft-tsmc.svc:8100",
+        hostname: "livemap.ts-mc.net",
+        service: "http://minecraft-tsmc-livemap.minecraft-tsmc.svc:8100",
         status: "healthy",
       },
     ],

@@ -5129,6 +5129,21 @@
             "description": "Redirect www.ts-mc.net to ts-mc.net",
             "expression": "(http.host eq \"www.ts-mc.net\")",
             "ref": "www_ts_mc_net_to_apex"
+          },
+          {
+            "action": "redirect",
+            "action_parameters": {
+              "from_value": {
+                "preserve_query_string": true,
+                "status_code": 301,
+                "target_url": {
+                  "expression": "concat(\"https://livemap.ts-mc.net\", http.request.uri.path)"
+                }
+              }
+            },
+            "description": "Redirect bluemap.ts-mc.net to livemap.ts-mc.net",
+            "expression": "(http.host eq \"bluemap.ts-mc.net\")",
+            "ref": "bluemap_ts_mc_net_to_livemap_ts_mc_net"
           }
         ],
         "zone_id": "${cloudflare_zone.ts_mc_net.id}"

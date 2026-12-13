@@ -179,6 +179,7 @@
               "minecraft-tsmc",
               "minecraft-tsmc-bedrock",
               "minecraft-tsmc-bluemap",
+              "minecraft-tsmc-livemap",
               "minecraft-tsmc-rcon"
             ]
           },

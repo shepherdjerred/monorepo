@@ -26,6 +26,21 @@ DEFAULT_ENGINE_SCRIPT = (
 
 
 class LiveMapTests(unittest.TestCase):
+    def test_owned_paths_agree_on_the_persistent_webroot_and_listener(self):
+        config = SERVER / "owned/plugins/BlueMap"
+        self.assertIn('data: "/data/livemap"', (config / "core.conf").read_text())
+        self.assertIn('webroot: "/data/livemap/web"', (config / "webapp.conf").read_text())
+        for name in ("webserver.conf", "storages/file.conf"):
+            with self.subTest(config=name):
+                self.assertIn(
+                    'include required(file("/data/plugins/BlueMap/webapp.conf"))',
+                    (config / name).read_text(),
+                )
+        self.assertIn("webroot: ${app.webroot}", (config / "webserver.conf").read_text())
+        self.assertIn("port: 8100", (config / "webserver.conf").read_text())
+        self.assertIn('root: ${app.webroot}"/maps"', (config / "storages/file.conf").read_text())
+        self.assertIn(" /data/livemap/web ", (SERVER / "storm-entrypoint.sh").read_text())
+
     def setUp(self) -> None:
         self.scratch = tempfile.TemporaryDirectory()
         self.addCleanup(self.scratch.cleanup)

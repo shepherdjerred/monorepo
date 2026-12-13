@@ -1,4 +1,5 @@
 import type { TerraformStack } from "cdktn";
+import { platformModel, zoneOf } from "homelab/src/platform-model.ts";
 import {
   cname,
   edgePlaceholder,
@@ -7,6 +8,8 @@ import {
 } from "#src/stacks/cloudflare/records.ts";
 import {
   edgeRedirect,
+  edgeRedirects,
+  managedDomain,
   wwwToApexRule,
   zoneResource,
 } from "#src/stacks/cloudflare/zones.ts";
@@ -153,12 +156,27 @@ const WWW_APEX_REDIRECT_DOMAINS: readonly ManagedDomain[] = [
 
 /** Redirect `www.<domain>` to `https://<domain>` at the edge for active apex zones. */
 export function wwwApexRedirects(stack: TerraformStack, zones: Zones): void {
+  for (const { hostname } of platformModel.publicRedirects) {
+    if (!WWW_APEX_REDIRECT_DOMAINS.includes(managedDomain(zoneOf(hostname))))
+      throw new Error(`No dynamic redirect ruleset for ${hostname}`);
+  }
   for (const domain of WWW_APEX_REDIRECT_DOMAINS) {
     const zone = zones[domain];
     const prefix = zoneResource(domain);
-    const redirect = edgeRedirect(stack, `${prefix}_www_redirect`, zone.id, {
-      rulesetName: `www.${domain} to ${domain}`,
-      ...wwwToApexRule(domain),
+    const registeredRules = platformModel.publicRedirects
+      .filter(({ hostname }) => zoneOf(hostname) === domain)
+      .map(({ hostname, targetHostname }) => ({
+        ref: `${hostname.replaceAll(/[.-]/gu, "_")}_to_${targetHostname.replaceAll(/[.-]/gu, "_")}`,
+        description: `Redirect ${hostname} to ${targetHostname}`,
+        expression: `(http.host eq "${hostname}")`,
+        preserveQueryString: true,
+        targetUrl: {
+          expression: `concat("https://${targetHostname}", http.request.uri.path)`,
+        },
+      }));
+    const redirect = edgeRedirects(stack, `${prefix}_www_redirect`, zone.id, {
+      name: `www.${domain} to ${domain}`,
+      rules: [wwwToApexRule(domain), ...registeredRules],
     });
     wwwPlaceholders(stack, prefix, zone, redirect);
   }

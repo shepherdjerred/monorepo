@@ -7,12 +7,13 @@ import os
 import re
 import shutil
 import stat
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from contextlib import ExitStack, contextmanager
 from pathlib import Path, PurePosixPath
 
 WORKSPACE = ".storm-maintenance"
 DATABASE = "plugins/TheStorm/the-storm.db"
+RENDER_MOUNTS = {"bluemap", "livemap"}
 
 
 def regular_path(path: Path) -> None:
@@ -39,18 +40,23 @@ def checked_manifest(value: Mapping[str, str]) -> dict[str, str]:
     return dict(sorted(value.items()))
 
 
-def files(root: Path) -> dict[str, str]:
-    if root.is_symlink() or not root.is_dir():
-        raise ValueError("Expected an existing regular directory")
-    result = {}
+def volume_entries(root: Path) -> Iterator[tuple[Path, list[str], list[str]]]:
     for directory, directories, names in os.walk(root, followlinks=False):
         parent = Path(directory)
         for name in directories.copy():
             child = parent / name
             if child.is_mount():
-                if child != root / "bluemap":
+                if parent != root or name not in RENDER_MOUNTS:
                     raise ValueError("Unexpected nested mount in the world volume")
                 directories.remove(name)
+        yield parent, directories, names
+
+
+def files(root: Path) -> dict[str, str]:
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError("Expected an existing regular directory")
+    result = {}
+    for parent, directories, names in volume_entries(root):
         for name in directories + names:
             child = parent / name
             mode = child.lstat().st_mode
@@ -99,7 +105,12 @@ def stopped(root: Path):
     if root.is_symlink() or not (root / "world/level.dat").is_file():
         raise ValueError("Maintenance requires the expected existing world")
     with ExitStack() as stack:
-        for lock in sorted(root.rglob("session.lock")):
+        locks = (
+            directory / "session.lock"
+            for directory, directories, names in volume_entries(root)
+            if "session.lock" in names or "session.lock" in directories
+        )
+        for lock in sorted(locks):
             if lock.is_symlink() or not lock.is_file():
                 raise ValueError("World lock is not a regular file")
             handle = stack.enter_context(lock.open("r+b"))

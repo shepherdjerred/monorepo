@@ -48,7 +48,7 @@ describe("platform-sites derivation", () => {
     );
     expect(deriveSlugForHostname("ts-mc.net")).toBe("tsmc");
     expect(deriveSlugForHostname("docs.ts-mc.net")).toBe("tsmc-docs");
-    expect(deriveSlugForHostname("bluemap.ts-mc.net")).toBe("tsmc-bluemap");
+    expect(deriveSlugForHostname("livemap.ts-mc.net")).toBe("tsmc-livemap");
     expect(deriveSlugForHostname("glitter-boys.com")).toBe("glitter-boys");
     expect(deriveSlugForHostname("launcher.glitter-boys.com")).toBe(
       "glitter-boys-launcher",
@@ -98,7 +98,7 @@ describe("platform-sites derivation", () => {
     expect(shorts.has("scout")).toBe(true);
     expect(shorts.has("scout-beta")).toBe(true);
     expect(shorts.has("tsmc")).toBe(true);
-    expect(shorts.has("tsmc-bluemap")).toBe(true);
+    expect(shorts.has("tsmc-livemap")).toBe(true);
     expect(shorts.has("tsmc-join")).toBe(true);
     expect(shorts.has("bsc")).toBe(true);
     expect(shorts.has("go")).toBe(false);
@@ -108,12 +108,12 @@ describe("platform-sites derivation", () => {
       "pr-bot",
       "temporal-agent-tasks",
       "temporal-sleep",
-      "tsmc-livemap",
+      "tsmc-bluemap",
       "xcode-cloud-webhook",
     ]) {
       expect(shorts.has(excluded), excluded).toBe(false);
     }
-    expect(EXCLUDED_PLATFORM_HOSTNAMES.size).toBe(6);
+    expect(EXCLUDED_PLATFORM_HOSTNAMES.size).toBe(5);
   });
 });
 

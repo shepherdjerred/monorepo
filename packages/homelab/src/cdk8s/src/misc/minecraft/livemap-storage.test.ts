@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
-test("BlueMap migration preserves renders, resumes interruptions, and fences cleanup", async () => {
+test("LiveMap migration verifies stopped renders and resumes interruptions", async () => {
   const result = Bun.spawn(
     [
       "python3",
@@ -9,9 +9,9 @@ test("BlueMap migration preserves renders, resumes interruptions, and fences cle
       "unittest",
       "discover",
       "-s",
-      fileURLToPath(new URL("bluemap-storage/", import.meta.url)),
+      fileURLToPath(new URL("livemap-storage/", import.meta.url)),
       "-p",
-      "test_bluemap.py",
+      "test_livemap.py",
     ],
     { stdout: "pipe", stderr: "pipe" },
   );

@@ -42,11 +42,6 @@
       "service": "argocd-server"
     },
     {
-      "hostname": "bluemap.ts-mc.net",
-      "namespace": "minecraft-tsmc",
-      "service": "minecraft-tsmc-bluemap"
-    },
-    {
       "hostname": "bugsink.sjer.red",
       "namespace": "errors",
       "service": "errors-ingest"
@@ -69,7 +64,7 @@
     {
       "hostname": "livemap.ts-mc.net",
       "namespace": "minecraft-tsmc",
-      "service": "minecraft-tsmc-bluemap"
+      "service": "minecraft-tsmc-livemap"
     },
     {
       "hostname": "logging.sjer.red",
@@ -130,6 +125,12 @@
       "hostname": "xcode-cloud-webhook.sjer.red",
       "namespace": "temporal",
       "service": "temporal-worker-xcode-cloud-webhook"
+    }
+  ],
+  "publicRedirects": [
+    {
+      "hostname": "bluemap.ts-mc.net",
+      "targetHostname": "livemap.ts-mc.net"
     }
   ],
   "staticSites": [
@@ -334,7 +335,7 @@
       "exposure": "ingress"
     },
     {
-      "host": "minecraft-tsmc-bluemap",
+      "host": "minecraft-tsmc-livemap",
       "namespace": "minecraft-tsmc",
       "exposure": "ingress"
     },

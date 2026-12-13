@@ -106,7 +106,10 @@ export const RULES: readonly Rule[] = [
     name: "every public hostname has a proxied Cloudflare CNAME to the tunnel",
     violations: ({ definitions, openTofu }) => {
       const target = tunnelCnameTarget(definitions.model);
-      return definitions.publicHostnames
+      return [
+        ...definitions.publicHostnames,
+        ...definitions.model.publicRedirects,
+      ]
         .filter(
           (definition) =>
             !openTofu.tunnelRecords.some(
@@ -134,7 +137,10 @@ export const RULES: readonly Rule[] = [
     violations: ({ definitions, openTofu }) =>
       difference(
         openTofu.tunnelRecords.map((record) => record.fqdn),
-        definitions.publicHostnames.map((definition) => definition.hostname),
+        [
+          ...definitions.publicHostnames,
+          ...definitions.model.publicRedirects,
+        ].map((definition) => definition.hostname),
       ),
   },
   {

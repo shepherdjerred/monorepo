@@ -264,9 +264,10 @@ social image in `server/livemap/` match the player docs. It preserves the plugin
 artifact, `window.bluemap`/`window.BlueMap` JavaScript API, and upstream credits.
 Changed assets and translations use content hashes in their URLs so cached
 default branding cannot leak through.
-The entrypoint copies only these static files into `bluemap/web` on each boot;
-it never prunes that webroot or replaces settings, maps, or live data. Non-root
-installs use the runtime UID and volume group, including root-owned PVC mounts.
+On each boot, the entrypoint copies the bundled static files into
+`/data/livemap/web`. BlueMap owns settings, maps, and live data in that
+directory. Non-root installs use the runtime UID and volume group, including
+root-owned PVC mounts.
 Existing directories owned by another UID retain their ownership and permissions
 when the runtime user has write and search access. This includes the separate
 render volume root provisioned with Kubernetes `fsGroup` permissions.
@@ -277,17 +278,16 @@ map parallelism within the server's three-CPU request while leaving the main
 server thread at its normal priority. Monitor tick rate and container memory
 during bulk generation and rendering.
 
-LiveMap's generated files use the separate `minecraft-tsmc-bluemap` PVC mounted
-at `/data/bluemap`. The world PVC remains backed up; the render PVC is explicitly
-excluded because the maps can be rebuilt. The storage init container uses the
-same pinned upstream base as the server image and runs `bluemap_storage.py`
-before Paper starts.
-Its first run copies the original cache and verifies every file by SHA-256,
-leaving the original intact. Interrupted copies resume; later boots preserve
-new renders instead of copying the original over them. A restored world volume
-without a cache initializes a new render volume. After verifying the mounted
-maps, the maintenance operator can retire the original using the exact verified
-manifest. Removal refuses changes to the original and never selects world files.
+LiveMap's generated files use the separate `minecraft-tsmc-livemap` claim at
+`/data/livemap`. Scheduled Velero backups cover it and the world claim.
+On the first restart, the `migrate-livemap` init container mounts the original
+`minecraft-tsmc-bluemap` claim read-only. It copies that claim's root and seals a
+SHA-256 manifest before Paper starts. An interrupted copy resumes against the
+same manifest. Later boots check the receipt and preserve newer renders.
+The original claim and any original cache on the world volume remain intact.
+The webserver and file storage settings resolve the webapp path from the
+active image. An exact rollback of the chart and image restores the original
+webroot and tile path.
 
 `MCBridge.jar` is built from `plugin/bridge` alongside TheStorm.jar. It serves
 the mc-harness agent API on port 25580, which has no Service or ingress and is

@@ -132,11 +132,11 @@ it("classifies 58 included and 49 excluded PVCs, including the separate BlueMap 
   const keys = PVC_BACKUP_POLICY.map((entry) =>
     pvcBackupPolicyKey(entry.namespace, entry.name),
   );
-  expect(keys).toHaveLength(107);
-  expect(new Set(keys).size).toBe(107);
+  expect(keys).toHaveLength(108);
+  expect(new Set(keys).size).toBe(108);
   expect(
     PVC_BACKUP_POLICY.filter((entry) => entry.backup === "enabled"),
-  ).toHaveLength(58);
+  ).toHaveLength(59);
   expect(
     PVC_BACKUP_POLICY.filter((entry) => entry.backup === "disabled"),
   ).toHaveLength(49);
@@ -146,6 +146,9 @@ it("classifies 58 included and 49 excluded PVCs, including the separate BlueMap 
   expect(
     getPvcBackupPolicy("minecraft-tsmc", "minecraft-tsmc-bluemap").backup,
   ).toBe("disabled");
+  expect(
+    getPvcBackupPolicy("minecraft-tsmc", "minecraft-tsmc-livemap").backup,
+  ).toBe("enabled");
   expect(
     getPvcBackupPolicy("minecraft-tsmc", "datadir-minecraft-tsmc-0").backup,
   ).toBe("enabled");

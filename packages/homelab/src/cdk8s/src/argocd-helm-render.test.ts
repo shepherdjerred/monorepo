@@ -132,7 +132,15 @@ const PostgresOperatorConfigurationSchema = z.object({
 
 const MountedContainerSchema = z.object({
   name: z.string(),
-  volumeMounts: z.array(z.object({ name: z.string() })).optional(),
+  volumeMounts: z
+    .array(
+      z.object({
+        name: z.string(),
+        mountPath: z.string(),
+        readOnly: z.boolean().optional(),
+      }),
+    )
+    .optional(),
 });
 
 const MinecraftStatefulSetSchema = z.object({
@@ -148,7 +156,10 @@ const MinecraftStatefulSetSchema = z.object({
             name: z.string(),
             configMap: z.object({ name: z.string() }).optional(),
             persistentVolumeClaim: z
-              .object({ claimName: z.string() })
+              .object({
+                claimName: z.string(),
+                readOnly: z.boolean().optional(),
+              })
               .optional(),
           }),
         ),
@@ -528,11 +539,15 @@ function expectMinecraftStatefulSetMounts(outcomes: readonly RenderOutcome[]) {
   expect(pod.initContainers).toEqual(
     expect.arrayContaining([
       {
-        name: "migrate-bluemap",
+        name: "migrate-livemap",
         volumeMounts: [
-          { name: "datadir" },
-          { name: "bluemap" },
-          { name: "bluemap-migration" },
+          { name: "livemap-source", mountPath: "/source", readOnly: true },
+          { name: "livemap", mountPath: "/cache" },
+          {
+            name: "livemap-migration",
+            mountPath: "/migration",
+            readOnly: true,
+          },
         ],
       },
     ]),
@@ -540,14 +555,31 @@ function expectMinecraftStatefulSetMounts(outcomes: readonly RenderOutcome[]) {
   expect(pod.volumes).toEqual(
     expect.arrayContaining([
       {
-        name: "bluemap",
-        persistentVolumeClaim: { claimName: "minecraft-tsmc-bluemap" },
+        name: "livemap",
+        persistentVolumeClaim: { claimName: "minecraft-tsmc-livemap" },
       },
       {
-        name: "bluemap-migration",
-        configMap: { name: "minecraft-tsmc-bluemap-migration" },
+        name: "livemap-source",
+        persistentVolumeClaim: {
+          claimName: "minecraft-tsmc-bluemap",
+          readOnly: true,
+        },
+      },
+      {
+        name: "livemap-migration",
+        configMap: { name: "minecraft-tsmc-livemap-migration" },
       },
     ]),
+  );
+  const serverMounts = pod.containers.flatMap(
+    (container) => container.volumeMounts ?? [],
+  );
+  expect(serverMounts).toContainEqual({
+    name: "livemap",
+    mountPath: "/data/livemap",
+  });
+  expect(serverMounts.filter(({ name }) => name === "livemap-source")).toEqual(
+    [],
   );
   const claimNames = (workload.data.spec.volumeClaimTemplates ?? []).map(
     (claim) => claim.metadata.name,

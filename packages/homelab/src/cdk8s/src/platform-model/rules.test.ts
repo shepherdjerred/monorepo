@@ -38,6 +38,7 @@ const model = PlatformModelSchema.parse({
   publicHostnames: [
     { hostname: "app.example.com", namespace: "app", service: "app-web" },
   ],
+  publicRedirects: [],
   staticSites: [
     {
       hostname: "www.example.com",

@@ -399,7 +399,13 @@
     "namespace": "minecraft-tsmc",
     "name": "minecraft-tsmc-bluemap",
     "backup": "disabled",
-    "reason": "Reproducible BlueMap renders migrated intact from the backed-up world volume"
+    "reason": "Original render claim retained read-only for the LiveMap cutover"
+  },
+  {
+    "namespace": "minecraft-tsmc",
+    "name": "minecraft-tsmc-livemap",
+    "backup": "enabled",
+    "reason": "LiveMap tiles and renderer state copied from the retained render claim"
   },
   {
     "namespace": "minecraft-tsmc",

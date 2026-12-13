@@ -31,6 +31,7 @@ describe("site-health static checks (live repository)", () => {
 
 describe("checkInventoryCompleteness", () => {
   const sampleModel: PlatformModel = {
+    publicRedirects: [{ hostname: "old.example.test" }],
     publicHostnames: [
       { hostname: "api.example.test", namespace: "app", service: "api" },
     ],
@@ -57,6 +58,7 @@ describe("checkInventoryCompleteness", () => {
       expect.arrayContaining([
         expect.stringContaining("example.test"),
         expect.stringContaining("alias.example.test"),
+        expect.stringContaining("old.example.test"),
       ]),
     );
   });
@@ -182,6 +184,7 @@ describe("checkCloudflareTofuInvariants", () => {
       },
     };
     const model: PlatformModel = {
+      publicRedirects: [],
       publicHostnames: [],
       staticSites: [
         {

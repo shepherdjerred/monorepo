@@ -41,6 +41,12 @@ export const PublicHostnameSchema = z.strictObject({
 });
 export type PublicHostname = z.infer<typeof PublicHostnameSchema>;
 
+/** An edge-only permanent redirect to a public hostname, keeping path and query. */
+const PublicRedirectSchema = z.strictObject({
+  hostname: dnsName,
+  targetHostname: dnsName,
+});
+
 /**
  * A site served from a SeaweedFS bucket by the shared static-site origin.
  * `immutablePrefixes` are the bucket key prefixes that hold content-hashed
@@ -183,6 +189,9 @@ export const PlatformModelSchema = z
     publicHostnames: z
       .array(PublicHostnameSchema)
       .superRefine(unique((entry) => entry.hostname, "public hostname")),
+    publicRedirects: z
+      .array(PublicRedirectSchema)
+      .superRefine(unique((entry) => entry.hostname, "public redirect")),
     staticSites: z
       .array(StaticSiteSchema)
       .superRefine((sites, context) => {
@@ -211,6 +220,23 @@ export const PlatformModelSchema = z
       ),
   })
   .superRefine((model, context) => {
+    const servedHosts = new Set([
+      ...model.publicHostnames.map((entry) => entry.hostname),
+      ...model.staticSites.flatMap((site) => staticSiteHostnames(site)),
+      ...mailPolicyHosts.map((entry) => entry.hostname),
+    ]);
+    for (const redirect of model.publicRedirects) {
+      if (servedHosts.has(redirect.hostname))
+        context.addIssue({
+          code: "custom",
+          message: `Public redirect also has an origin: ${redirect.hostname}`,
+        });
+      if (!servedHosts.has(redirect.targetHostname))
+        context.addIssue({
+          code: "custom",
+          message: `Public redirect targets an unserved hostname: ${redirect.targetHostname}`,
+        });
+    }
     const tags = new Set(model.tailnet.tags);
     const undeclared = [
       ...model.tailnet.defaultProxyTags,
