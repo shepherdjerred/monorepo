@@ -5159,6 +5159,11 @@
       "rule": "any-accepted"
     },
     {
+      "dependent": "storm-account/prod",
+      "prerequisite": "tofu-cloudflare/prod",
+      "rule": "any-accepted"
+    },
+    {
       "dependent": "storm-brain/prod",
       "prerequisite": "1password/prod",
       "rule": "any-accepted"
@@ -5571,11 +5576,6 @@
     {
       "dependent": "tofu-cloudflare/prod",
       "prerequisite": "static-site-proxy/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "tofu-cloudflare/prod",
-      "prerequisite": "storm-account/prod",
       "rule": "any-accepted"
     },
     {

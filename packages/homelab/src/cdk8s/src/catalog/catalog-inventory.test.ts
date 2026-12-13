@@ -424,6 +424,19 @@ describe("catalog revisions", () => {
     expect(CATALOG_CORE.edges).toEqual(edges);
   });
 
+  test("Cloudflare DNS can publish the public hostname before Storm Account is accepted", () => {
+    expect(edges).toContainEqual({
+      dependent: "storm-account/prod",
+      prerequisite: "tofu-cloudflare/prod",
+      rule: "any-accepted",
+    });
+    expect(edges).not.toContainEqual({
+      dependent: "tofu-cloudflare/prod",
+      prerequisite: "storm-account/prod",
+      rule: "any-accepted",
+    });
+  });
+
   test("the assembled catalog satisfies the language-neutral and Delivery contracts", async () => {
     const document = await loadCatalogDocument(
       CATALOG_REVISIONS_DIRECTORY,
