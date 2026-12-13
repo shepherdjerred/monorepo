@@ -50,8 +50,10 @@ import {
 } from "#src/performance-config.ts";
 import { cleanupSupersededPr } from "#src/superseded-pr.ts";
 import { cleanupSupersededMain } from "#src/supersede/superseded-main.ts";
+import { parseSignedPayload, registerErrorBoundary } from "#src/errors.ts";
 
 export type AppOptions = {
+  readonly reportError?: ((error: unknown) => void) | undefined;
   readonly deliveryPublicationEnabled?: (branch: string) => Promise<boolean>;
   readonly maintenanceEnabled?: (manual: boolean) => Promise<boolean>;
   /** Admits the owner's manual `CI_EXTENDED_REQUEST` pipeline; off by default. */
@@ -217,7 +219,9 @@ async function authenticatedRequest(context: Context, options: AppOptions) {
     return context.json({ error: "invalid signature" }, 401);
   }
 
-  const parsed = ConfigExtensionRequestSchema.safeParse(JSON.parse(body));
+  const parsed = ConfigExtensionRequestSchema.safeParse(
+    parseSignedPayload(body),
+  );
   if (!parsed.success) {
     return context.json({ error: "malformed request" }, 400);
   }
@@ -337,6 +341,7 @@ async function extendedVerifyResponse(
 
 export function createApp(options: AppOptions): Hono {
   const app = new Hono();
+  registerErrorBoundary(app, options.reportError);
   const maintenanceEnabled =
     options.maintenanceEnabled ?? (() => Promise.resolve(false));
   const extendedVerifyEnabled =

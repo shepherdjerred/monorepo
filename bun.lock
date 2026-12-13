@@ -3213,6 +3213,8 @@
     "packages/woodpecker-config-extension": {
       "name": "@shepherdjerred/woodpecker-config-extension",
       "dependencies": {
+        "@sentry/bun": "^11.18.0",
+        "@shepherdjerred/bugsink-config": "workspace:*",
         "@shepherdjerred/config": "workspace:*",
         "@shepherdjerred/feature-flags": "workspace:*",
         "@shepherdjerred/version-catalog": "workspace:*",

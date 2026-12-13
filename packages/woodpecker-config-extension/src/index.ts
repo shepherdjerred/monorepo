@@ -1,4 +1,6 @@
 import type { KeyObject } from "node:crypto";
+import * as Sentry from "@sentry/bun";
+import { privateServerErrorOptions } from "@shepherdjerred/bugsink-config/server";
 import { createApp } from "#src/app.ts";
 import { fetchPublicKey } from "#src/signature.ts";
 import { createRawFetcher } from "#src/images.ts";
@@ -18,6 +20,13 @@ import { extendedVerifyConfig } from "#src/extended-config.ts";
 import { performanceConfig } from "#src/performance-config.ts";
 import { deliveryPublicationEnabled } from "#src/delivery-config.ts";
 import { requireGateImage } from "#src/gate-image.ts";
+
+Sentry.init(
+  privateServerErrorOptions(
+    Bun.env.NODE_ENV ?? "development",
+    "CI config extension error (details redacted)",
+  ),
+);
 
 function requireEnv(name: string): string {
   const value = Bun.env[name];
@@ -58,6 +67,9 @@ await initFeatureFlags({
   },
 });
 const app = createApp({
+  reportError: (error) => {
+    Sentry.captureException(error);
+  },
   deliveryPublicationEnabled,
   performanceOptions: performanceConfig,
   maintenanceEnabled: async (manual) => {
