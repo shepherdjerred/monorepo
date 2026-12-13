@@ -122,7 +122,7 @@ function ActorDirectory({ actors }: { actors: readonly ActorRecord[] }) {
             );
           }
           default: {
-            const exhaustive: never = directorySort;
+            const exhaustive: never = sort;
             return exhaustive;
           }
         }
