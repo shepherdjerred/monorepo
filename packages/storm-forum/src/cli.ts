@@ -1,4 +1,6 @@
 import { NativeConnection, Worker } from "@temporalio/worker";
+import * as Sentry from "@sentry/bun";
+import { privateServerErrorOptions } from "@shepherdjerred/bugsink-config/server";
 import {
   initFeatureFlags,
   shutdownFeatureFlags,
@@ -8,9 +10,11 @@ import { forumManifest, StageSchema } from "./config.ts";
 import { assembleBundle, releaseForum } from "./release.ts";
 import {
   createMaintainStormForum,
+  importStormForumErrors,
   publishForumAnnouncement,
 } from "./activities.ts";
 import { recoverForumRelease } from "./recovery.ts";
+import { reportForumActivity } from "./activity-reporting.ts";
 import type { StormForumActivities } from "./contracts.ts";
 const command = z.enum(["assemble", "release", "worker"]).parse(Bun.argv[2]);
 switch (command) {
@@ -27,6 +31,12 @@ switch (command) {
     break;
   }
   case "worker": {
+    Sentry.init(
+      privateServerErrorOptions(
+        Bun.env["STORM_FORUM_STAGE"] ?? "unknown",
+        "Forum activity error (details redacted)",
+      ),
+    );
     const env = z
       .object({
         STORM_FORUM_STAGE: StageSchema,
@@ -39,13 +49,24 @@ switch (command) {
       address: env.TEMPORAL_ADDRESS,
     });
     try {
+      const maintain = createMaintainStormForum(env.STORM_FORUM_STAGE);
       const worker = await Worker.create({
         connection,
         namespace: env.TEMPORAL_NAMESPACE,
         taskQueue: forumManifest.stages[env.STORM_FORUM_STAGE].taskQueue,
         activities: {
-          maintainStormForum: createMaintainStormForum(env.STORM_FORUM_STAGE),
-          publishForumAnnouncement,
+          importStormForumErrors: () =>
+            reportForumActivity(
+              () => importStormForumErrors(env.STORM_FORUM_STAGE),
+              Sentry.captureException,
+            ),
+          maintainStormForum: () =>
+            reportForumActivity(maintain, Sentry.captureException),
+          publishForumAnnouncement: (announcement: unknown) =>
+            reportForumActivity(
+              () => publishForumAnnouncement(announcement),
+              Sentry.captureException,
+            ),
         } satisfies StormForumActivities,
         maxConcurrentActivityTaskExecutions: 1,
       });
@@ -53,6 +74,7 @@ switch (command) {
     } finally {
       await connection.close();
       await shutdownFeatureFlags();
+      await Sentry.close(2000);
     }
 
     break;

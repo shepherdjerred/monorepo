@@ -16,6 +16,7 @@ import { resolveTheme } from "@shepherdjerred/storm-theme";
 import { updateMinecraftStatus } from "./minecraft.ts";
 import { InvalidForumAnnouncementError, runPhp } from "./process.ts";
 import { MAINTENANCE_MARKER } from "./maintenance.ts";
+import { importForumErrors } from "./error-import.ts";
 export function createMaintainStormForum(stage: Stage) {
   const config = createForumConfig(
     createFlagConfigSource(forumFlagOptions(stage)),
@@ -63,6 +64,15 @@ export function createMaintainStormForum(stage: Stage) {
       heartbeat("jobs");
       await runPhp(["cmd.php", "xf:run-jobs", "--max-execution-time", "50"]);
     }
+  }
+}
+
+export async function importStormForumErrors(stage: Stage): Promise<void> {
+  if (await Bun.file(MAINTENANCE_MARKER).exists()) return;
+  try {
+    await importForumErrors({ stage, dsn: Bun.env["BUGSINK_DSN"] });
+  } catch {
+    throw new Error("Forum error import failed; will retry");
   }
 }
 

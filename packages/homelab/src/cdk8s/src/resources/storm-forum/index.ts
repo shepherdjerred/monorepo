@@ -306,6 +306,11 @@ export function createStormForumChart(
                   value: TEMPORAL_CLUSTER_ADDRESS,
                 },
                 { name: "TEMPORAL_NAMESPACE", value: "prod" },
+                {
+                  name: "BUGSINK_DSN",
+                  value:
+                    "https://0eed63cec1dd4ba1beb01de80c3d9436@logging.sjer.red/24",
+                },
                 { name: "FEATURE_FLAGS_MODE", value: "flags" },
                 { name: "FLAGS_DEPLOYMENT", value: `storm/${release.stage}` },
                 {
