@@ -429,6 +429,11 @@ describe("toolkit incident wait dispatch budget", () => {
     hub.scheduler.advance(GRACE_MS);
     await vi.waitFor(() => {
       expect(spawns.calls).toHaveLength(1);
+      // The spawn is recorded before its failure releases the lease. Advance
+      // only after a waiter observes the release and arms the cooldown timer.
+      expect(
+        hub.logs.some((line) => line.includes("cooling down after 1")),
+      ).toBe(true);
     }, settle);
     hub.scheduler.advance(DISPATCH_RETRY_BASE_MS);
     await vi.waitFor(() => {
