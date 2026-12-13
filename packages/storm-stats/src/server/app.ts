@@ -35,6 +35,7 @@ const MAX_LOGGED_INGEST_ISSUES = 20;
 const SKIN_HEAD_FILE_PATTERN = /^([0-9a-f]{16,64})\.png$/u;
 
 export type ReadAppDependencies = {
+  readonly reportError?: (error: Error) => void;
   readonly store: StormStatsStore;
   readonly skinTextures: SkinTextureService;
   readonly publicEnabled: () => Promise<boolean>;
@@ -47,6 +48,7 @@ export type ReadAppDependencies = {
 };
 
 export type IngestAppDependencies = {
+  readonly reportError?: (error: Error) => void;
   readonly store: StormStatsStore;
   readonly ingestToken: string;
   readonly ingestEnabled: () => Promise<boolean>;
@@ -79,8 +81,12 @@ function attachRequestMetrics(
   });
 }
 
-function attachErrorHandler(app: Hono): void {
+function attachErrorHandler(
+  app: Hono,
+  reportError?: (error: Error) => void,
+): void {
   app.onError((error, c) => {
+    reportError?.(error);
     console.error(
       JSON.stringify({
         level: "error",
@@ -233,7 +239,7 @@ export function createPublicApp(deps: ReadAppDependencies): Hono {
   const clientRoot = deps.clientRoot ?? DEFAULT_CLIENT_ROOT;
   const nowFn = deps.now ?? (() => new Date());
 
-  attachErrorHandler(app);
+  attachErrorHandler(app, deps.reportError);
   attachRequestMetrics(app, metrics, "public");
   app.use("*", createStormStatsSecurityHeaders());
 
@@ -269,7 +275,7 @@ export function createStaffApp(deps: ReadAppDependencies): Hono {
   const clientRoot = deps.clientRoot ?? DEFAULT_CLIENT_ROOT;
   const nowFn = deps.now ?? (() => new Date());
 
-  attachErrorHandler(app);
+  attachErrorHandler(app, deps.reportError);
   attachRequestMetrics(app, metrics, "staff");
   app.use("*", createStormStatsSecurityHeaders());
 
@@ -326,7 +332,7 @@ export function createIngestApp(deps: IngestAppDependencies): Hono {
   const maxBytes = deps.maxBodyBytes ?? MAX_INGEST_BODY_BYTES;
   const nowFn = deps.now ?? (() => new Date());
 
-  attachErrorHandler(app);
+  attachErrorHandler(app, deps.reportError);
   attachRequestMetrics(app, metrics, "ingest");
 
   app.get("/healthz", (c) => c.text("ok", 200));

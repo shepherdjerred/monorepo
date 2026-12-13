@@ -53,6 +53,10 @@ export function createStormBrainDeployment(chart: Chart) {
         envVariables: {
           PORT: EnvValue.fromValue(String(BRAIN_PORT)),
           METRICS_PORT: EnvValue.fromValue(String(BRAIN_METRICS_PORT)),
+          ENVIRONMENT: EnvValue.fromValue("production"),
+          BUGSINK_DSN: EnvValue.fromValue(
+            "https://2f83d0f9d435493a8e22bfcfbcb6db3f@logging.sjer.red/22",
+          ),
           STORM_BRAIN_BEARER_TOKEN: EnvValue.fromSecretValue({
             secret: brainSecretRef,
             key: "STORM_BRAIN_BEARER_TOKEN",

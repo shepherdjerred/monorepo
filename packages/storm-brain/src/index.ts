@@ -1,4 +1,6 @@
 import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
+import * as Sentry from "@sentry/bun";
+import { privateServerErrorOptions } from "@shepherdjerred/bugsink-config/server";
 import { flagValueKind } from "@shepherdjerred/feature-flags/flag-value-schemas.ts";
 import { createBrainApp, createBrainLogger } from "./app.ts";
 import { createBrain } from "./brain.ts";
@@ -7,6 +9,12 @@ import { initBrainFlags, shutdownBrainFlags } from "./flags.ts";
 import { createBrainMetrics, createMetricsHandler } from "./metrics.ts";
 
 const logger = createBrainLogger();
+Sentry.init(
+  privateServerErrorOptions(
+    Bun.env["ENVIRONMENT"] ?? "production",
+    "Storm brain error (details redacted)",
+  ),
+);
 const metrics = createBrainMetrics();
 await initBrainFlags((message) => {
   logger.warn(`Feature flags failed to initialize: ${message}`);
@@ -31,6 +39,9 @@ const app = createBrainApp(config, {
   brain,
   logger,
   metrics,
+  reportError: (error, flow) => {
+    Sentry.captureException(error, { tags: { flow } });
+  },
 });
 
 const appServer = Bun.serve({ port: config.port, fetch: app.fetch });
@@ -50,6 +61,7 @@ async function shutdown(): Promise<void> {
   await shutdownBrainFlags();
   await appServer.stop();
   await metricsServer.stop();
+  await Sentry.close(2000);
 }
 
 process.on("SIGINT", () => {

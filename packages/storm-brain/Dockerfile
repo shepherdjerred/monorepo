@@ -38,6 +38,7 @@ COPY --parents \
   packages/llm-runtime \
   packages/llm-observability \
   packages/agent-identity \
+  packages/bugsink-config \
   packages/config \
   packages/s3-signed-request \
   packages/feature-flags \

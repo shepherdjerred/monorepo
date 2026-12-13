@@ -284,7 +284,9 @@ describe("storm-brain app", () => {
   });
 
   test("charges billed usage even when the upstream call fails", async () => {
+    const reports: string[] = [];
     const { app, metrics } = dependencies({
+      reportError: (_error, flow) => reports.push(flow),
       brain: {
         moderate: async () => {
           throw new BrainUpstreamError("unreachable", undefined);
@@ -302,6 +304,7 @@ describe("storm-brain app", () => {
     });
     const billed = await app.request("/v1/classify", post(classifyBody));
     expect(billed.status).toBe(502);
+    expect(reports).toEqual(["classify"]);
     expect(
       await counter(metrics, "storm_brain_cost_micros_total", {
         flow: "classify",
@@ -318,7 +321,9 @@ describe("storm-brain app", () => {
   });
 
   test("maps unexpected failures to 500", async () => {
+    const reports: string[] = [];
     const { app, metrics } = dependencies({
+      reportError: (_error, flow) => reports.push(flow),
       brain: {
         moderate: async () => {
           throw new Error("boom");
@@ -336,6 +341,7 @@ describe("storm-brain app", () => {
     });
     const response = await app.request("/v1/classify", post(classifyBody));
     expect(response.status).toBe(500);
+    expect(reports).toEqual(["classify"]);
     expect(
       await counter(metrics, "storm_brain_requests_total", {
         flow: "classify",

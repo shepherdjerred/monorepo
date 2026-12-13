@@ -2497,6 +2497,8 @@
       "name": "@shepherdjerred/storm-brain",
       "version": "1.0.0",
       "dependencies": {
+        "@sentry/bun": "^11.18.0",
+        "@shepherdjerred/bugsink-config": "workspace:*",
         "@shepherdjerred/config": "workspace:*",
         "@shepherdjerred/feature-flags": "workspace:*",
         "@shepherdjerred/llm-models": "workspace:*",
@@ -2579,6 +2581,8 @@
       "name": "@shepherdjerred/storm-stats",
       "version": "0.1.0",
       "dependencies": {
+        "@sentry/bun": "^11.18.0",
+        "@shepherdjerred/bugsink-config": "workspace:*",
         "@shepherdjerred/config": "workspace:*",
         "@shepherdjerred/feature-flags": "workspace:*",
         "@shepherdjerred/loaded": "workspace:*",

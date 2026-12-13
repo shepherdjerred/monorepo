@@ -19,6 +19,8 @@
     "lint": "oxlint-run . --max-warnings=0"
   },
   "dependencies": {
+    "@sentry/bun": "^11.18.0",
+    "@shepherdjerred/bugsink-config": "workspace:*",
     "@shepherdjerred/config": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",

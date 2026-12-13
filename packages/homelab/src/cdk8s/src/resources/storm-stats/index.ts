@@ -94,6 +94,9 @@ export function createStormStatsDeployment(chart: Chart) {
                 "/var/lib/storm-stats/storm-stats.sqlite",
               ),
               ENVIRONMENT: EnvValue.fromValue("production"),
+              BUGSINK_DSN: EnvValue.fromValue(
+                "http://5ef536cf7dda4a7fbc325038973f8374@errors-ingest.errors.svc.cluster.local:7371/23",
+              ),
               ...flagsEnv({ deployment: "storm/prod" }),
             },
           },
@@ -124,6 +127,7 @@ export function createStormStatsDeployment(chart: Chart) {
           egress: [
             dnsEgressRule(),
             flagsEgress(),
+            { to: [nsPeer("errors")], ports: [tcp(7371)] },
             // The head route fetches each skin PNG once from Mojang's texture
             // host (see mojang-textures.ts for the block and how to refresh it).
             {
