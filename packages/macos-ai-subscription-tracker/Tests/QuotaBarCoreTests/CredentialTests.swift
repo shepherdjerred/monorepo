@@ -75,6 +75,49 @@ final class CredentialTests: XCTestCase {
     XCTAssertEqual(credential.accessToken, "current-keychain-token")
   }
 
+  func testBlankClaudeCandidatesDoNotMaskExpiredOrCurrentCredentials() throws {
+    let root = try temporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let keychain = FakeKeychain()
+    keychain.seed(
+      Data(#"{"claudeAiOauth":{"accessToken":"  ","expiresAt":1}}"#.utf8),
+      service: "Claude Code-credentials"
+    )
+    let store = LocalCredentialStore(homeDirectory: root, claudeKeychain: keychain)
+    XCTAssertThrowsError(try store.credential(for: .claudeCode, rejecting: nil)) {
+      XCTAssertEqual($0 as? QuotaError, .credentialsMissing(.claudeCode))
+    }
+
+    try write(
+      #"{"claudeAiOauth":{"accessToken":"expired-file-token","expiresAt":1}}"#,
+      to: root.appendingPathComponent(".claude/.credentials.json")
+    )
+    XCTAssertThrowsError(try store.credential(for: .claudeCode, rejecting: nil)) {
+      XCTAssertEqual($0 as? QuotaError, .credentialsExpired(.claudeCode))
+    }
+
+    try write(
+      #"{"claudeAiOauth":{"accessToken":""},"accessToken":" ","access_token":"current-token"}"#,
+      to: root.appendingPathComponent(".claude/.credentials.json")
+    )
+    XCTAssertEqual(
+      try store.credential(for: .claudeCode, rejecting: nil).accessToken, "current-token")
+  }
+
+  func testMalformedClaudeCandidateStillFails() throws {
+    let root = try temporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let keychain = FakeKeychain()
+    keychain.seed(
+      Data(#"{"claudeAiOauth":{"accessToken":42}}"#.utf8),
+      service: "Claude Code-credentials"
+    )
+    let store = LocalCredentialStore(homeDirectory: root, claudeKeychain: keychain)
+    XCTAssertThrowsError(try store.credential(for: .claudeCode, rejecting: nil)) {
+      XCTAssertEqual($0 as? QuotaError, .malformedResponse(.claudeCode))
+    }
+  }
+
   func testExpiredOAuthDoesNotMaskFreshTopLevelToken() throws {
     let root = try temporaryDirectory()
     defer { try? FileManager.default.removeItem(at: root) }
