@@ -5,6 +5,7 @@ import type {
 } from "#lib/woodpecker/ci.ts";
 import { boundedLogs } from "./native-logs.ts";
 import { reviewEvidence, type ReviewEvidence } from "./review-evidence.ts";
+import { maintenanceKind, maintenanceSources } from "./maintenance.ts";
 
 const SecondsSchema = z.number().int().nonnegative();
 const InstallSchema = z.object({
@@ -58,13 +59,17 @@ const BootstrapSchema = z.object({
   elapsedSeconds: SecondsSchema,
 });
 
+type BootstrapEvidence = z.infer<typeof BootstrapSchema> & {
+  sourceIdentity?: "pipeline-commit-legacy";
+};
+
 type StepEvidence = {
   workflow: string;
   step: string;
   stepId: number;
   available: boolean;
   checkout: z.infer<typeof CheckoutSchema> | null;
-  bootstrap: z.infer<typeof BootstrapSchema>[];
+  bootstrap: BootstrapEvidence[];
   installs: z.infer<typeof InstallSchema>[];
 };
 export type LatencyEvidence = {
@@ -82,13 +87,36 @@ function diagnostic<T>(
     : null;
 }
 
+function validatedBootstrap(
+  toolchain: z.infer<typeof BootstrapSchema>,
+  expectedSource: string | null,
+  pipelineCommit: string,
+): BootstrapEvidence {
+  if (toolchain.sourceSha === expectedSource) return toolchain;
+  if (
+    expectedSource !== null &&
+    expectedSource !== pipelineCommit &&
+    toolchain.sourceSha === pipelineCommit
+  ) {
+    // Historical maintenance diagnostics named the pipeline tip, not the
+    // checkout. Retain timing but do not treat that source as checkout proof.
+    return { ...toolchain, sourceIdentity: "pipeline-commit-legacy" };
+  }
+  throw new Error("Bootstrap evidence identity mismatch");
+}
+
 /** Keep only typed measurements, never raw command output or exception text. */
 export function stepEvidence(
   lines: readonly string[],
   pipeline: WoodpeckerPipeline,
 ) {
+  const kind = maintenanceKind(pipeline);
+  const expectedSource =
+    kind === null || kind === "superseded"
+      ? pipeline.commit
+      : maintenanceSources(pipeline).source;
   let checkout: z.infer<typeof CheckoutSchema> | null = null;
-  const bootstrap: z.infer<typeof BootstrapSchema>[] = [];
+  const bootstrap: BootstrapEvidence[] = [];
   const installs: z.infer<typeof InstallSchema>[] = [];
   for (const line of lines) {
     const source = diagnostic(line, "CI_CHECKOUT_DIAGNOSTIC ", CheckoutSchema);
@@ -100,14 +128,14 @@ export function stepEvidence(
     const install = diagnostic(line, "CI_INSTALL_DIAGNOSTIC ", InstallSchema);
     if (install !== null) installs.push(install);
     if (source !== null) {
-      if (checkout !== null || source.sourceSha !== pipeline.commit)
+      if (checkout !== null || source.sourceSha !== expectedSource)
         throw new Error("Checkout evidence identity or uniqueness mismatch");
       checkout = source;
     }
     if (toolchain !== null) {
-      if (toolchain.sourceSha !== pipeline.commit)
-        throw new Error("Bootstrap evidence identity mismatch");
-      bootstrap.push(toolchain);
+      bootstrap.push(
+        validatedBootstrap(toolchain, expectedSource, pipeline.commit),
+      );
     }
   }
   return { checkout, bootstrap, installs };

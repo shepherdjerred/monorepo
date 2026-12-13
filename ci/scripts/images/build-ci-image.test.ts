@@ -4,6 +4,7 @@ import {
   builtImageDigest,
   ciImageBuildCommand,
   ciImageDefinition,
+  ciImageSourceCommit,
   ciImageSelftestCommand,
   ciImageSourceFingerprint,
   ciImageTags,
@@ -12,6 +13,39 @@ import {
 async function missingSource(): Promise<Uint8Array | undefined> {
   return;
 }
+
+test("binds image candidates to the verified maintenance checkout", () => {
+  const verified = "a".repeat(40);
+  const pipelineTip = "b".repeat(40);
+  const env = {
+    CI_COMMIT_SHA: pipelineTip,
+    CI_MAINTENANCE_SOURCE: verified,
+    CI_MAINTENANCE_KIND: "ci-images",
+    CI_PIPELINE_EVENT: "manual",
+  };
+  expect(ciImageSourceCommit(env, verified)).toBe(verified);
+  expect(() => ciImageSourceCommit(env, pipelineTip)).toThrow(
+    "checked-out commit",
+  );
+  expect(() =>
+    ciImageSourceCommit(
+      { ...env, CI_MAINTENANCE_KIND: "workspace-golden" },
+      verified,
+    ),
+  ).toThrow("manual ci-images");
+  expect(() =>
+    ciImageSourceCommit({ ...env, CI_PIPELINE_EVENT: "push" }, verified),
+  ).toThrow("manual ci-images");
+  expect(() =>
+    ciImageSourceCommit({ ...env, CI_MAINTENANCE_SOURCE: "bad" }, verified),
+  ).toThrow("full lowercase commit SHA");
+  expect(ciImageSourceCommit({ CI_COMMIT_SHA: pipelineTip }, pipelineTip)).toBe(
+    pipelineTip,
+  );
+  expect(() =>
+    ciImageSourceCommit({ CI_COMMIT_SHA: pipelineTip }, verified),
+  ).toThrow("checked-out commit");
+});
 
 test("tags only the content-addressed candidate", () => {
   expect(ciImageTags("docker.io/shepherdjerred/ci-playwright", "abc")).toEqual([

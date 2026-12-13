@@ -118,6 +118,28 @@ export type CiImageCandidate = {
   readonly digest: string;
 };
 
+/** Bind a candidate to the checkout, including maintenance's verified source. */
+export function ciImageSourceCommit(
+  env: Readonly<Record<string, string | undefined>>,
+  checkoutHead: string,
+): string {
+  const maintenanceSource = env["CI_MAINTENANCE_SOURCE"];
+  if (
+    maintenanceSource !== undefined &&
+    (env["CI_MAINTENANCE_KIND"] !== "ci-images" ||
+      env["CI_PIPELINE_EVENT"] !== "manual")
+  )
+    throw new Error(
+      "CI_MAINTENANCE_SOURCE requires a manual ci-images request",
+    );
+  const source = maintenanceSource ?? env["CI_COMMIT_SHA"];
+  if (source === undefined || !/^[\da-f]{40}$/u.test(source))
+    throw new Error("CI image source must be a full lowercase commit SHA");
+  if (checkoutHead !== source)
+    throw new Error("CI image source does not match the checked-out commit");
+  return source;
+}
+
 export async function ciImageSourceFingerprint(
   definition: CiImageDefinition,
   readSource: (path: string) => Promise<Uint8Array | undefined> = async (
