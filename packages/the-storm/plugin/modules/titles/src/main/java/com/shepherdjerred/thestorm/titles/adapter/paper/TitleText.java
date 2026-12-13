@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.titles.adapter.paper;
 
+import com.shepherdjerred.thestorm.titles.domain.CustomTitleText;
 import com.shepherdjerred.thestorm.titles.domain.TitleDefinition;
 import com.shepherdjerred.thestorm.titles.domain.TitleUnlock;
 import java.time.ZoneId;
@@ -28,6 +29,18 @@ final class TitleText {
     return MINI.deserialize(definition.miniMessage());
   }
 
+  /**
+   * {@code definition}'s name, or the player's own {@code custom} wording as plain text in the
+   * title's fixed style. The wording is a text component, never parsed as MiniMessage, so a
+   * serializer escapes any tag-like text it holds.
+   */
+  Component styled(TitleDefinition definition, Optional<CustomTitleText> custom) {
+    if (custom.isEmpty()) {
+      return styled(definition);
+    }
+    return Component.text(custom.orElseThrow().value(), styled(definition).compact().style());
+  }
+
   /** An exact earn date, or "Date unknown" when we only know the title was already held. */
   Component earned(TitleUnlock unlock) {
     var label =
@@ -36,12 +49,13 @@ final class TitleText {
   }
 
   /** The hover card: the styled title, how it is earned, and when this player earned it. */
-  Component hover(TitleDefinition definition, Optional<TitleUnlock> unlock) {
+  Component hover(
+      TitleDefinition definition, Optional<CustomTitleText> custom, Optional<TitleUnlock> unlock) {
     // The lines are siblings of the title, not its children: MiniMessage serializes a gradient
     // title as its own tag and drops anything appended to it.
     var card =
         Component.empty()
-            .append(styled(definition))
+            .append(styled(definition, custom))
             .append(Component.newline())
             .append(Component.text(definition.meta().requirementHint(), NamedTextColor.GRAY));
     if (unlock.isPresent()) {
@@ -55,10 +69,11 @@ final class TitleText {
    * serializer closes every tag it opens; the lenient one leaves them open, which would carry the
    * title's colour and hover onto the player's name and message.
    */
-  String prefix(TitleDefinition definition, Optional<TitleUnlock> unlock) {
+  String prefix(
+      TitleDefinition definition, Optional<CustomTitleText> custom, Optional<TitleUnlock> unlock) {
     return CLOSED.serialize(
         Component.empty()
-            .append(styled(definition))
-            .hoverEvent(HoverEvent.showText(hover(definition, unlock))));
+            .append(styled(definition, custom))
+            .hoverEvent(HoverEvent.showText(hover(definition, custom, unlock))));
   }
 }

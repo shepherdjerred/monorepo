@@ -15,3 +15,7 @@ commands:
         does: "Equip a title."
       - syntax: "/title clear"
         does: "Remove your title."
+      - syntax: "/title og <text>"
+        does: "Reword your OG title using up to 16 characters."
+      - syntax: "/title og reset"
+        does: "Restore the default wording for your OG title."
