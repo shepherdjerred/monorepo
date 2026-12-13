@@ -32,6 +32,8 @@ export const IMPORT_PROGRESS_COPY = {
 
 export const IMPORT_BLOCK_REASON = {
   staging_conflict: "A staging file needs recovery.",
+  catalog_verification:
+    "The movie’s catalog details changed. Media will check again.",
   plex_verification: "Plex verification needs attention.",
   processing_window_expired: "The import ran out of time to finish.",
   request_verification: "Media needs to verify the original request again.",

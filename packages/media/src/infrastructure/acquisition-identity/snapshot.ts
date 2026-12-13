@@ -104,6 +104,32 @@ export function fullSeriesNumberingDigest(
   });
 }
 
+/** Single canonical movie projection shared by acquisition and batched status reads. */
+export function movieCanonicalIdentity(
+  movie: Pick<
+    MediaItem,
+    "id" | "kind" | "version" | "tmdbId" | "title" | "year" | "externalIds"
+  >,
+) {
+  return CanonicalIdentitySchema.options[0].parse({
+    kind: movie.kind,
+    mediaId: movie.id,
+    mediaVersion: movie.version,
+    catalogDigest: identityHash({
+      references: canonicalReferences(movie).references,
+      id: movie.id,
+      kind: movie.kind,
+      tmdbId: movie.tmdbId,
+      title: movie.title,
+      year: movie.year,
+      catalogIdentity:
+        z
+          .object({ catalogIdentity: CatalogIdentitySchema.optional() })
+          .parse(movie.externalIds).catalogIdentity ?? null,
+    }),
+  });
+}
+
 export async function buildCanonicalIdentity(
   tx: Prisma.TransactionClient,
   mediaIds: readonly string[],
@@ -132,23 +158,7 @@ export async function buildCanonicalIdentity(
   const first = rows[0];
   if (first === undefined) throw new Error("Identity coverage absent");
   if (first.kind === "movie" && rows.length === 1)
-    return CanonicalIdentitySchema.parse({
-      kind: "movie",
-      mediaId: first.id,
-      mediaVersion: first.version,
-      catalogDigest: identityHash({
-        references: canonicalReferences(first).references,
-        id: first.id,
-        kind: first.kind,
-        tmdbId: first.tmdbId,
-        title: first.title,
-        year: first.year,
-        catalogIdentity:
-          z
-            .object({ catalogIdentity: CatalogIdentitySchema.optional() })
-            .parse(first.externalIds).catalogIdentity ?? null,
-      }),
-    });
+    return movieCanonicalIdentity(first);
   const series =
     first.parent?.kind === "series" ? first.parent : first.parent?.parent;
   if (
