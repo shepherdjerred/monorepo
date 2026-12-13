@@ -74,7 +74,40 @@ describe("event-only PostgreSQL catch-up", () => {
             headers: { location: "https://bucket.s3.amazonaws.com/fixture" },
           }),
         );
-      return Promise.resolve(new Response(bytes));
+      if (calls === 3) return Promise.resolve(new Response(bytes));
+      if (calls === 4)
+        return Promise.resolve(
+          Response.json({
+            columns: [
+              "id",
+              "batch_export_on_demand_id",
+              "data_interval_start",
+              "data_interval_end",
+              "status",
+              "records_completed",
+            ],
+            results: [
+              [
+                runId,
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                range.start,
+                range.end,
+                "Completed",
+                1,
+              ],
+            ],
+          }),
+        );
+      if (calls === 5)
+        return Promise.resolve(
+          Response.json({
+            columns: ["id", "model", "filters", "deleted", "source_id"],
+            results: [
+              ["bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "events", null, 0, null],
+            ],
+          }),
+        );
+      throw new Error("unexpected request");
     };
     const catalog: ResolvedSitesCatalog = {
       sites: [],
@@ -106,7 +139,8 @@ describe("event-only PostgreSQL catch-up", () => {
       missing: 1,
       conflict: 0,
       ambiguous: 0,
-      scopeVerified: false,
+      scopeVerified: true,
+      sourceCompletenessVerified: false,
     });
     const stored = await pool.query<{ count: string }>(
       "SELECT count(*)::text AS count FROM events WHERE insert_id = $1",
