@@ -58,6 +58,15 @@ const EXCLUDED_SITEMAP_PATHS = new Set([
 ]);
 
 export default defineConfig({
+  vite: {
+    define: process.env["TURBO_HASH"]
+      ? {
+          "import.meta.env.PUBLIC_BUGSINK_RELEASE": JSON.stringify(
+            `landing-pages@turbo:${process.env["TURBO_HASH"]}`,
+          ),
+        }
+      : {},
+  },
   devToolbar: { enabled: false },
   output: "static",
   site: "https://public.ts-mc.net",

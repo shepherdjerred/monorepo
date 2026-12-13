@@ -69,3 +69,15 @@ const jsonLdText =
     <slot />
   </body>
 </html>
+
+<script>
+  import { initStaticBrowserErrors } from "@shepherdjerred/bugsink-config/browser";
+  initStaticBrowserErrors({
+    dsn: "https://9eff368596be4b3dbc8b0116e92ff2dc@logging.sjer.red/20",
+    service: "landing-pages",
+    hostname: location.hostname,
+    allowedHosts: ["public.ts-mc.net", "join.ts-mc.net"],
+    production: import.meta.env.PROD,
+    release: import.meta.env.PUBLIC_BUGSINK_RELEASE,
+  });
+</script>

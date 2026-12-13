@@ -12,6 +12,7 @@
     "deploy": "bun ../../scripts/release/deploy-site.ts landing-pages"
   },
   "dependencies": {
+    "@shepherdjerred/bugsink-config": "workspace:*",
     "@astrojs/check": "^0.9.10",
     "@astrojs/sitemap": "^3.7.3",
     "@fontsource-variable/lora": "^5.3.0",
