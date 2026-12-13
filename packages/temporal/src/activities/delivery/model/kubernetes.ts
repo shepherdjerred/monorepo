@@ -12,11 +12,9 @@ import type {
   EvidenceInput,
 } from "@shepherdjerred/delivery/contract";
 import { canonicalJson } from "homelab/scripts/canonical-json.ts";
-import { ManagedResourcesSchema } from "homelab/scripts/argocd/argocd-apply-safety.ts";
-import {
-  hasLiveLegacyMediaIngresses,
-  MEDIA_INGRESS_PRUNE_FLAG,
-} from "homelab/scripts/argocd/argocd-media-ingress-prunes.ts";
+import { MEDIA_INGRESS_PRUNE_FLAG } from "homelab/scripts/argocd/argocd-media-ingress-prunes.ts";
+import { livemapSyncPrunes } from "#lib/delivery/livemap/prune.ts";
+import { renderedRelease } from "#lib/delivery/retired-route-prune.ts";
 import { childSyncTimeoutSeconds } from "homelab/scripts/argocd/argocd-child-sync-timeout.ts";
 import { CHILD_SYNC_TIMEOUT_FLOORS } from "homelab/scripts/argocd/argocd.ts";
 import {
@@ -53,6 +51,7 @@ import {
 } from "./worker-rollout.ts";
 import { forumBaselineFence } from "./forum-bundle.ts";
 import { minecraftChartReadUri } from "./minecraft-upgrade.ts";
+import { settledRouteRetirement } from "#lib/delivery/model/route-retirement-readback.ts";
 import {
   EVIDENCE_SUMMARY_LIMIT,
   restoreWrittenBody,
@@ -368,12 +367,12 @@ async function waitForReadback(
       throw new Error("Application incarnation changed while waiting");
     incarnation = progress.uid;
     if (progress.settled) {
-      if (progress.mediaIngressRetirement !== true) return progress;
-      const clean = await settledMediaIngressRetirement(
+      const clean = await settledRouteRetirement({
         rendered,
         requestId,
-        progress,
-      );
+        previous: progress,
+        read: argoRequest,
+      });
       if (clean !== null) return clean;
     }
     Context.current().heartbeat({ requestId, attempt });
@@ -382,33 +381,6 @@ async function waitForReadback(
   throw new Error(
     `Timed out waiting for ${rendered.name} to settle Synced and Healthy`,
   );
-}
-
-async function settledMediaIngressRetirement(
-  rendered: RenderedApplication,
-  requestId: string,
-  previous: Extract<ReturnType<typeof applicationProgress>, { settled: true }>,
-) {
-  const app = encodeURIComponent(rendered.name);
-  const refreshed = applicationProgress(
-    await argoRequest(`${app}?refresh=hard`),
-    rendered,
-    requestId,
-  );
-  if (refreshed.uid !== previous.uid)
-    throw new Error("Application incarnation changed while waiting");
-  if (!refreshed.settled) return null;
-  if (
-    refreshed.operationId !== previous.operationId ||
-    refreshed.mediaIngressRetirement !== true
-  )
-    throw new Error(
-      "Owned Media ingress prune operation changed while waiting",
-    );
-  const managed = ManagedResourcesSchema.parse(
-    await argoRequest(`${app}/managed-resources`),
-  ).items;
-  return hasLiveLegacyMediaIngresses(managed) ? null : refreshed;
 }
 
 /**
@@ -459,7 +431,14 @@ async function syncOwned(
   if (!before.requested) {
     let prune: Awaited<ReturnType<typeof syncPruneDecision>>;
     try {
-      prune = await syncPruneDecision(current, recipe, rendered, raw);
+      const livemapRetirementRequested = await livemapSyncPrunes(
+        renderedRelease(rendered),
+        argoRequest,
+      );
+      prune = await syncPruneDecision(current, recipe, rendered, {
+        application: raw,
+        livemapRetirementRequested,
+      });
     } catch (error) {
       return await settleRefusedSyncGuard(
         { current, rendered, key, operationId: requestId },

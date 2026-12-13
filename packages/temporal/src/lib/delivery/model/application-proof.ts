@@ -9,7 +9,15 @@ import {
 } from "homelab/scripts/argocd/argocd-media-ingress-prunes.ts";
 
 const InfoSchema = z.array(z.object({ name: z.string(), value: z.string() }));
-const PendingOperation = z.object({ info: InfoSchema });
+const OperationSync = z
+  .object({
+    prune: z.boolean().optional(),
+    revision: z.string().optional(),
+  })
+  .loose();
+const PendingOperation = z
+  .object({ info: InfoSchema, sync: OperationSync.optional() })
+  .loose();
 const ObservedSchema = z.object({
   metadata: z.object({
     name: z.string(),
@@ -46,7 +54,12 @@ const ObservedSchema = z.object({
             "Error",
           ]),
           message: z.string().optional(),
-          operation: z.object({ info: InfoSchema.default([]) }),
+          operation: z
+            .object({
+              info: InfoSchema.default([]),
+              sync: OperationSync.optional(),
+            })
+            .loose(),
           syncResult: z.object({ revision: z.string() }).optional(),
         })
         .optional(),
@@ -55,7 +68,12 @@ const ObservedSchema = z.object({
 });
 
 export type ApplicationProgress =
-  | { settled: false; uid: string; requested: boolean }
+  | {
+      settled: false;
+      uid: string;
+      requested: boolean;
+      livemapRetirement?: true;
+    }
   | {
       settled: true;
       uid: string;
@@ -65,6 +83,7 @@ export type ApplicationProgress =
       /** OutOfSync resources that are only waiting to be pruned. Never pruned here. */
       prunePending: readonly string[];
       mediaIngressRetirement?: true;
+      livemapRetirement?: true;
     };
 
 function requestOf(info: z.infer<typeof InfoSchema>, name: string) {
@@ -105,6 +124,46 @@ function pendingMediaIngressRetirement(
     pending.success &&
     requestOf(pending.data.info, "ci.sjer.red/request-id") === requestId &&
     isMediaIngressRetirement(pending.data.info, desired, applicationUid)
+  );
+}
+
+function isLivemapRetirementScope(
+  desired: Pick<
+    RenderedApplication,
+    "name" | "environmentId" | "revision" | "source" | "body"
+  >,
+  sync: z.infer<typeof OperationSync> | undefined,
+): boolean {
+  return (
+    desired.name === "minecraft-tsmc-companion" &&
+    desired.environmentId === "minecraft/tsmc" &&
+    desired.body.spec.destination.namespace === "minecraft-tsmc" &&
+    desired.source.chart === "minecraft-tsmc-companion" &&
+    desired.source.targetRevision === desired.revision &&
+    desired.body.spec.ignoreDifferences.length === 0 &&
+    sync?.revision === desired.revision &&
+    sync.prune === true
+  );
+}
+
+function pendingLivemapRetirement(
+  operation: unknown,
+  desired: RenderedApplication,
+  requestId: string,
+): boolean {
+  const pending = PendingOperation.safeParse(operation);
+  return (
+    pending.success &&
+    requestOf(pending.data.info, "ci.sjer.red/request-id") === requestId &&
+    isLivemapRetirementScope(desired, pending.data.sync)
+  );
+}
+
+function pendingOwnedRequest(operation: unknown, requestId: string): boolean {
+  const pending = PendingOperation.safeParse(operation);
+  return (
+    pending.success &&
+    requestOf(pending.data.info, "ci.sjer.red/request-id") === requestId
   );
 }
 
@@ -180,6 +239,32 @@ function settledPrunePending(
     : null;
 }
 
+function pendingProgress(
+  observed: ReturnType<typeof requireRenderedSource>,
+  desired: RenderedApplication,
+  requestId: string,
+): ApplicationProgress {
+  const livemapRetirement = pendingLivemapRetirement(
+    observed.operation,
+    desired,
+    requestId,
+  );
+  return {
+    settled: false,
+    uid: observed.metadata.uid,
+    requested:
+      pendingOwnedRequest(observed.operation, requestId) ||
+      pendingMediaIngressRetirement(
+        observed.operation,
+        desired,
+        requestId,
+        observed.metadata.uid,
+      ) ||
+      livemapRetirement,
+    ...(livemapRetirement ? { livemapRetirement: true } : {}),
+  };
+}
+
 /**
  * Readback of the owned Application (A2): it is Delivery's for this
  * environment, carries exactly the rendered source, and its last operation
@@ -198,16 +283,7 @@ export function applicationProgress(
     state === undefined ||
     requestOf(state.operation.info, "ci.sjer.red/request-id") !== requestId
   )
-    return {
-      settled: false,
-      uid: observed.metadata.uid,
-      requested: pendingMediaIngressRetirement(
-        observed.operation,
-        desired,
-        requestId,
-        observed.metadata.uid,
-      ),
-    };
+    return pendingProgress(observed, desired, requestId);
   if (state.phase === "Failed" || state.phase === "Error")
     throw new Error(
       `Owned sync of ${desired.name} ended ${state.phase}: ${state.message ?? "no message"}`,
@@ -221,6 +297,9 @@ export function applicationProgress(
     desired,
     observed.metadata.uid,
   );
+  const livemapRetirement =
+    requestOf(state.operation.info, "ci.sjer.red/request-id") === requestId &&
+    isLivemapRetirementScope(desired, state.operation.sync);
   const prunePending = settledPrunePending(observed, mediaIngressRetirement);
   if (
     operationId === null ||
@@ -244,5 +323,6 @@ export function applicationProgress(
     revision: desired.revision,
     prunePending,
     ...(mediaIngressRetirement ? { mediaIngressRetirement: true } : {}),
+    ...(livemapRetirement ? { livemapRetirement: true } : {}),
   };
 }
