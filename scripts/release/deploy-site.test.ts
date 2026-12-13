@@ -163,6 +163,9 @@ test("credential-free validation selects the same reviewed source and rejects un
   ]);
   expect(valid.status, valid.stderr).toBe(0);
   expect(valid.stdout).toContain("ts-mc-docs");
+  expect(valid.stdout).toContain(
+    "+++ build: (packages/ts-mc-docs) bun --no-install run build\n",
+  );
   const invalid = await runSiteCommand("scripts/release/check-site-build.ts", [
     "unknown-target",
   ]);
