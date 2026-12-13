@@ -24,13 +24,17 @@ type RefreshPorts = {
   server: { serverUrl: string; serverMachineId: string };
 };
 
-function fresh(verifiedAt: Date | null): boolean {
+// A grant valid at observation can expire before Files checks the next checkpoint.
+function coversInvocation(
+  verifiedAt: Date | null,
+  expiresAtMs: number,
+): boolean {
   const verified = verifiedAt?.getTime();
   const now = Date.now();
   return (
     verified !== undefined &&
     verified <= now &&
-    now - verified <= REQUESTER_ACCESS_MAX_AGE_MS
+    verified + REQUESTER_ACCESS_MAX_AGE_MS > Math.max(now, expiresAtMs)
   );
 }
 
@@ -66,7 +70,7 @@ export function requesterAccessRefresher(
       const mapping = user.plexIdentity;
       budget.consume(mapping === null ? 1 : 2);
       if (user.restricted || mapping?.kind !== "account") continue;
-      if (fresh(mapping.verifiedAt)) continue;
+      if (coversInvocation(mapping.verifiedAt, freshness.expiresAtMs)) continue;
       const credential = await db.credential.findUnique({
         where: { userId_kind: { userId, kind: "plex" } },
       });
@@ -136,7 +140,7 @@ async function refreshManagedProfiles(
     });
     budget.consume(mapping === null ? 0 : 1);
     if (mapping?.kind !== "managed") continue;
-    if (fresh(mapping.verifiedAt)) continue;
+    if (coversInvocation(mapping.verifiedAt, freshness.expiresAtMs)) continue;
     const actor = await db.mediaUser.findUniqueOrThrow({
       where: { id: sponsor.actorId },
     });

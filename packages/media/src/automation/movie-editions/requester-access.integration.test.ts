@@ -271,6 +271,47 @@ test("unattended movie search, submission and observation renew five-minute acce
   }
 });
 
+test.each([
+  { remaining: 60_001, mode: "allowed", renew: false, status: "ready" },
+  { remaining: 60_000, mode: "allowed", renew: true, status: "ready" },
+  { remaining: 10_000, mode: "allowed", renew: true, status: "ready" },
+  { remaining: 10_000, mode: "revoked", renew: true, status: "blocked" },
+] as const)(
+  "movie observation with $remaining ms of $mode access before the Files handoff",
+  async ({ remaining, mode, renew, status }) => {
+    const f = await submitted();
+    try {
+      const execution = testPlexBindingExecution();
+      const verifiedAt = new Date(
+        execution.observed.wall + remaining - 300_000,
+      );
+      await f.db.plexIdentityMapping.update({
+        where: { userId: f.source.user.id },
+        data: { verifiedAt },
+      });
+      f.state.mode = mode;
+      const result = await f.movie.observeMovieAcquisitionV4(
+        f.attemptInput,
+        execution,
+      );
+      expect(result.status).toBe(status);
+      expect(f.calls.includes("/api/v2/resources")).toBe(renew);
+      const mapping = await f.db.plexIdentityMapping.findUniqueOrThrow({
+        where: { userId: f.source.user.id },
+      });
+      if (mode === "revoked") expect(mapping.verifiedAt).toBeNull();
+      else if (renew)
+        expect(mapping.verifiedAt?.getTime()).toBeGreaterThanOrEqual(
+          execution.observed.wall,
+        );
+      else expect(mapping.verifiedAt).toEqual(verifiedAt);
+      expect(f.source.wire.additions()).toBe(1);
+    } finally {
+      await f.close();
+    }
+  },
+);
+
 test.each(["revoked", "mismatch", "restricted"] as const)(
   "movie requester renewal fails closed for %s access",
   async (mode) => {
