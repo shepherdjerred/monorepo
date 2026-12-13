@@ -1,10 +1,15 @@
 package com.shepherdjerred.thestorm.npcs.adapter.paper;
 
+import com.shepherdjerred.thestorm.npcs.domain.geo.ChunkKey;
+import com.shepherdjerred.thestorm.npcs.domain.movement.Observation.Travel;
+import com.shepherdjerred.thestorm.npcs.domain.npc.Mount;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcDefinition;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcPose;
 import com.shepherdjerred.thestorm.npcs.domain.reconcile.Reconciler.Spawned;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Consumer;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
@@ -13,27 +18,41 @@ import org.bukkit.entity.LivingEntity;
  * Entity and navigation boundary; production uses Citizens, tests supply server-independent bodies.
  */
 public interface NpcBodies {
-  /** Starts reconciliation after the body's registry is ready. */
-  void start(Runnable reconcile);
+  /** Starts reconciliation when ready and reports current bodies restored by chunk loads. */
+  void start(Runnable reconcile, Consumer<LivingEntity> rebind);
 
   boolean ready();
 
   List<LivingEntity> all();
 
-  LivingEntity spawn(NpcDefinition definition);
+  /** Current chunks of active story NPCs and their spawned companion mounts. */
+  Set<ChunkKey> occupiedChunks(Set<String> active);
+
+  LivingEntity spawn(NpcDefinition definition, Location home);
 
   void dress(LivingEntity entity, NpcDefinition definition);
+
+  /** Checks the destination for the rider and its companion mount, when present. */
+  default Optional<String> placementProblem(Location at, Mount mount) {
+    return NpcPlacement.problem(at, mount).map(NpcPlacement.Problem::toString);
+  }
 
   Optional<Spawned> read(Entity entity);
 
   Optional<String> savedHome(LivingEntity entity);
 
-  /** Records the assigned home and gives Storm's dawn ledger sole control over respawning. */
-  void track(LivingEntity entity, String home);
+  /** Records the assigned home and restores a recreated body's per-entity metadata. */
+  void track(LivingEntity entity, NpcDefinition definition);
 
   void remove(LivingEntity entity);
 
-  void navigate(LivingEntity entity, Location destination);
+  /** Removes an unsafe body from the world while retaining its registry identity for retry. */
+  void suspend(LivingEntity entity);
+
+  void navigate(LivingEntity entity, Location destination, boolean authored, Mount mount);
+
+  /** Observes an active Citizens route, including the time it is still being planned. */
+  Travel travel(LivingEntity entity, boolean planning);
 
   void stop(LivingEntity entity);
 

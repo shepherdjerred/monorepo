@@ -15,7 +15,7 @@ public sealed interface Mount {
   /** Stands and walks on foot. */
   record None() implements Mount {}
 
-  /** Rides a tamed, saddled horse that can be damaged in combat. */
+  /** Rides a tamed horse that can be damaged in combat. */
   record Horse(Color color, Style style, Armor armor) implements Mount {
 
     public enum Color {

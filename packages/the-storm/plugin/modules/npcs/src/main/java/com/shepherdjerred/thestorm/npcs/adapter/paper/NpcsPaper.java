@@ -65,7 +65,8 @@ public final class NpcsPaper {
           HeldChunks.paper(server, context.services().require(ChunkTickets.class)),
           new PaperDialogPresenter(
               server, context.scheduler(), Duration.ofMinutes(config.dialog().lifetimeMinutes())),
-          new CitizensBodies(context.plugin(), NpcKeys.of(context.plugin()), config));
+          new CitizensBodies(
+              context.plugin(), context.scheduler(), NpcKeys.of(context.plugin()), config));
     }
   }
 
@@ -110,7 +111,7 @@ public final class NpcsPaper {
     var ambience = new NpcAmbience(parts.ambience(), world, parts.catalog(), context.random());
     ambience.registerGiftActions(parts.actions());
     world.attachAmbience(ambience);
-    hooks.bodies().start(world::reconcileWhenReady);
+    hooks.bodies().start(world::reconcileWhenReady, world::bodyLoaded);
     server
         .getPluginManager()
         .registerEvents(new NpcListener(world, talk, markers, server.getPluginManager()), plugin);

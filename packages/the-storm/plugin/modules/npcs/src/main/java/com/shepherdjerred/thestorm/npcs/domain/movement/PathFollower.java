@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.npcs.domain.brain.Intent;
 import com.shepherdjerred.thestorm.npcs.domain.brain.NpcBrain;
 import com.shepherdjerred.thestorm.npcs.domain.geo.Rotation;
 import com.shepherdjerred.thestorm.npcs.domain.geo.Vec3;
+import com.shepherdjerred.thestorm.npcs.domain.movement.Observation.Travel;
 import com.shepherdjerred.thestorm.npcs.domain.movement.Walker.Phase;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcPose;
 import java.util.ArrayList;
@@ -11,13 +12,8 @@ import java.util.List;
 import java.util.random.RandomGenerator;
 
 /**
- * Walks NPCs to where their {@link Intent} wants them, one tick at a time.
- *
- * <p>An NPC first asks the navigator for a path ({@link Phase.Planning}), then steps along its
- * waypoints at {@link MovementSettings#speed()} ({@link Phase.Following}), then rests ({@link
- * Phase.Resting}). It never gets lost for long: a navigator that finds no path, a path that keeps
- * ending short, or a step that makes no progress can end an authored routine with a teleport to its
- * destination. Wandering, fleeing and pursuit instead stop and retry without teleporting.
+ * Schedules trips and observes the navigator walking them. A blocked trip waits where it ended and
+ * retries the destination. Only physical arrival advances a patrol or settles into a pose.
  *
  * <p>Randomness (wander points and pauses) comes from the injected generator, so a seeded one
  * replays exactly.
@@ -68,11 +64,16 @@ public final class PathFollower {
     if (walker.intent().equals(intent)) {
       return new Tick(walker, List.of());
     }
-    var release =
-        walker.pathTarget().isPresent()
-            ? List.<Move>of(new Move.ReleaseNavigator())
-            : List.<Move>of();
+    var release = walker.moving() ? List.<Move>of(new Move.ReleaseNavigator()) : List.<Move>of();
     return depart(intent, 0, at, now).after(release);
+  }
+
+  /** Pauses an active trip and keeps its destination for when walking can resume. */
+  public static Tick pause(Walker walker, long now) {
+    return walker
+        .pathTarget()
+        .map(target -> waitAt(walker, new Phase.Retrying(target, now)))
+        .orElseGet(() -> new Tick(walker, List.of()));
   }
 
   /**
@@ -88,6 +89,13 @@ public final class PathFollower {
   public Tick tick(Walker walker, Observation seen) {
     return switch (walker.phase()) {
       case Phase.Resting(var until) -> rest(walker, until, seen);
+      case Phase.Retrying(var target, var at) ->
+          seen.tick() < at
+              ? new Tick(walker, List.of())
+              : request(
+                  walker.intent(),
+                  walker.stop(),
+                  planning(target, seen.position(), seen.tick(), 0));
       case Phase.Planning planning -> plan(walker, planning, seen);
       case Phase.Following following -> follow(walker, following, seen);
     };
@@ -115,90 +123,65 @@ public final class PathFollower {
   }
 
   private Tick plan(Walker walker, Phase.Planning planning, Observation seen) {
-    var path = seen.path().filter(found -> !found.waypoints().isEmpty());
-    if (path.isPresent()) {
-      var waypoints = path.get().waypoints();
-      var following =
-          new Phase.Following(
-              planning.target(),
-              waypoints,
-              0,
-              seen.position().distance(waypoints.getFirst()),
-              seen.tick(),
-              planning.replans());
-      return follow(new Walker(walker.intent(), walker.stop(), following), following, seen)
-          .after(List.of(new Move.ReleaseNavigator()));
+    var travel = seen.travel();
+    // Citizens' direct movement has no path nodes. Observed progress still starts the walk.
+    if (travel == Travel.PLANNING
+        && progressed(seen, planning.target(), planning.startDistance())) {
+      travel = Travel.WALKING;
     }
-    if (planning.attempts() + 1 >= settings.pathAttempts()) {
-      return giveUp(walker, planning.target(), seen).after(List.of(new Move.ReleaseNavigator()));
-    }
-    var waiting =
-        new Phase.Planning(planning.target(), planning.attempts() + 1, planning.replans());
-    return new Tick(new Walker(walker.intent(), walker.stop(), waiting), List.of());
+    return switch (travel) {
+      case ARRIVED -> finish(walker, seen);
+      case WALKING ->
+          new Tick(
+              new Walker(
+                  walker.intent(),
+                  walker.stop(),
+                  new Phase.Following(
+                      planning.target(), planning.startDistance(), planning.replans())),
+              List.of());
+      case STOPPED -> retry(walker, planning.target(), seen.tick());
+      case PLANNING ->
+          seen.tick() < planning.deadline()
+              ? new Tick(walker, List.of())
+              : retry(walker, planning.target(), seen.tick());
+    };
   }
 
   private Tick follow(Walker walker, Phase.Following following, Observation seen) {
-    var waypoint = following.waypoints().get(following.next());
-    var distance = seen.position().distance(waypoint);
-    var facing = Rotation.heading(seen.position(), waypoint, seen.facing());
-    if (distance <= settings.speed()) {
-      return reachWaypoint(walker, following, seen, new Move.Step(waypoint, facing));
-    }
-    var progressed = distance < following.best() - PROGRESS_EPSILON;
-    if (!progressed && seen.tick() - following.progressAt() >= settings.stuckTicks()) {
-      return giveUp(walker, following.target(), seen);
-    }
-    var next =
-        new Phase.Following(
-            following.target(),
-            following.waypoints(),
-            following.next(),
-            progressed ? distance : following.best(),
-            progressed ? seen.tick() : following.progressAt(),
-            following.replans());
-    var step = new Move.Step(seen.position().towards(waypoint, settings.speed()), facing);
-    return new Tick(new Walker(walker.intent(), walker.stop(), next), List.of(step));
+    if (seen.travel() == Travel.ARRIVED) return finish(walker, seen);
+    if (seen.travel() != Travel.STOPPED) return new Tick(walker, List.of());
+    var target = following.target();
+    return progressed(seen, target, following.startDistance())
+            && following.replans() < settings.maxReplans()
+        ? request(
+            walker.intent(),
+            walker.stop(),
+            planning(target, seen.position(), seen.tick(), following.replans() + 1))
+        : retry(walker, target, seen.tick());
   }
 
-  private Tick reachWaypoint(
-      Walker walker, Phase.Following following, Observation seen, Move.Step step) {
-    var reached = following.next() + 1;
-    if (reached < following.waypoints().size()) {
-      var next =
-          new Phase.Following(
-              following.target(),
-              following.waypoints(),
-              reached,
-              step.to().distance(following.waypoints().get(reached)),
-              seen.tick(),
-              following.replans());
-      return new Tick(new Walker(walker.intent(), walker.stop(), next), List.of(step));
-    }
-    if (step.to().distance(following.target()) <= settings.arriveDistance()) {
-      return arrive(walker.intent(), walker.stop(), step.facing(), seen.tick())
-          .after(List.of(step));
-    }
-    if (following.replans() >= settings.maxReplans()) {
-      return giveUp(walker, following.target(), seen).after(List.of(step));
-    }
-    var replanning = new Phase.Planning(following.target(), 0, following.replans() + 1);
-    return new Tick(new Walker(walker.intent(), walker.stop(), replanning), List.of(step));
+  private static boolean progressed(Observation seen, Vec3 target, double startDistance) {
+    return seen.position().distance(target) < startDistance - PROGRESS_EPSILON;
   }
 
-  /**
-   * Stops walking. Content places are known to be standable, so the NPC teleports there; a random
-   * wander point may be inside a wall, so a wandering NPC instead rests where it is and picks
-   * another point later.
-   */
-  private Tick giveUp(Walker walker, Vec3 target, Observation seen) {
-    if (walker.intent() instanceof Intent.Wander
-        || walker.intent() instanceof Intent.Pursue
-        || walker.intent() instanceof Intent.Flee) {
-      return arrive(walker.intent(), walker.stop(), seen.facing(), seen.tick());
-    }
-    var facing = Rotation.heading(seen.position(), target, seen.facing());
-    return arrive(walker.intent(), walker.stop(), facing, seen.tick())
-        .after(List.of(new Move.Teleport(target, facing)));
+  private Tick finish(Walker walker, Observation seen) {
+    return arrive(walker.intent(), walker.stop(), seen.facing(), seen.tick())
+        .after(List.of(new Move.ReleaseNavigator()));
+  }
+
+  private Tick retry(Walker walker, Vec3 target, long now) {
+    var pause = Math.max(1, settings.dwellMinTicks());
+    // A random point can be unusable terrain. Choose a new one after the pause.
+    return waitAt(
+        walker,
+        walker.intent() instanceof Intent.Wander
+            ? new Phase.Resting(now + pause)
+            : new Phase.Retrying(target, now + pause));
+  }
+
+  private static Tick waitAt(Walker walker, Phase phase) {
+    return new Tick(
+        new Walker(walker.intent(), walker.stop(), phase), List.of(new Move.ReleaseNavigator()));
   }
 
   private Tick depart(Intent intent, int stop, At at, long now) {
@@ -206,9 +189,22 @@ public final class PathFollower {
     if (at.position().distance(target) <= settings.arriveDistance()) {
       return arrive(intent, stop, at.facing(), now);
     }
+    return request(intent, stop, planning(target, at.position(), now, 0))
+        .after(List.of(new Move.Settle(at.facing(), NpcPose.STANDING)));
+  }
+
+  private Phase.Planning planning(Vec3 target, Vec3 position, long now, int replans) {
+    return new Phase.Planning(
+        target, now + settings.pathAttempts(), position.distance(target), replans);
+  }
+
+  private static Tick request(Intent intent, int stop, Phase.Planning phase) {
+    var authored =
+        intent instanceof Intent.Stand
+            || intent instanceof Intent.Sleep
+            || intent instanceof Intent.Patrol;
     return new Tick(
-        new Walker(intent, stop, new Phase.Planning(target, 0, 0)),
-        List.of(new Move.Settle(at.facing(), NpcPose.STANDING)));
+        new Walker(intent, stop, phase), List.of(new Move.Navigate(phase.target(), authored)));
   }
 
   private Tick arrive(Intent intent, int stop, Rotation facing, long now) {

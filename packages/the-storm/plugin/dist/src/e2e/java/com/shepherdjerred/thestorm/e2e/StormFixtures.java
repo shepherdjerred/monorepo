@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.e2e;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -11,7 +12,9 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
 import org.bukkit.WorldType;
+import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.Bisected;
+import org.bukkit.block.data.type.Bed;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.event.EventHandler;
@@ -224,19 +227,102 @@ public final class StormFixtures extends JavaPlugin implements Listener {
     if (files == null || files.length == 0) {
       throw new IllegalStateException("Missing fixture source " + new File(content, "npcs"));
     }
-    for (var name : Arrays.stream(files).sorted().toList()) {
-      var npcs = yaml("npcs/" + name);
-      var homes = section(npcs, "npcs");
-      for (var id : homes.getKeys(false)) {
-        var home = section(homes, id + ".home");
-        // Day schedules wander up to six blocks from home; the void must not swallow them.
+    var contentFiles = Arrays.stream(files).sorted().map(name -> yaml("npcs/" + name)).toList();
+    var homes =
+        contentFiles.stream()
+            .map(contentFile -> section(contentFile, "npcs"))
+            .flatMap(npcs -> npcs.getKeys(false).stream().map(id -> section(npcs, id)))
+            .toList();
+    // Build the broad wander floors before cutting clearance for individual stations.
+    for (var npc : homes) {
+      if (!mount(npc).startsWith("boat:")) {
+        var home = section(npc, "home");
         floor(home.getDouble("x"), home.getDouble("y"), home.getDouble("z"), WANDER_FLOOR_RADIUS);
-        stand(home);
       }
-      var places = section(npcs, "places");
-      for (var id : places.getKeys(false)) {
-        stand(section(places, id));
+    }
+    var beds = new HashSet<String>();
+    contentFiles.forEach(contentFile -> collectNpcBeds(contentFile, beds));
+    contentFiles.forEach(contentFile -> prepareNpcStations(contentFile, beds));
+    homes.forEach(this::prepareNpcHome);
+  }
+
+  private static void collectNpcBeds(YamlConfiguration contentFile, Set<String> beds) {
+    var schedules = section(contentFile, "schedules");
+    for (var id : schedules.getKeys(false)) {
+      for (var slot : section(schedules, id).getMapList("slots")) {
+        if (slot.get("activity") instanceof String activity && activity.startsWith("sleep ")) {
+          beds.add(activity.substring("sleep ".length()));
+        }
       }
+    }
+  }
+
+  private void prepareNpcStations(YamlConfiguration contentFile, Set<String> beds) {
+    var places = section(contentFile, "places");
+    for (var id : places.getKeys(false)) {
+      var point = section(places, id);
+      npcFooting(point);
+      if (beds.contains(id)) {
+        bed(point);
+      }
+    }
+  }
+
+  private void prepareNpcHome(ConfigurationSection npc) {
+    var home = section(npc, "home");
+    var mount = mount(npc);
+    if (mount.startsWith("boat:")) {
+      mountBerth(home, true);
+      return;
+    }
+    if (mount.startsWith("horse:")) {
+      mountBerth(home, false);
+    }
+    npcFooting(home);
+  }
+
+  private static String mount(ConfigurationSection npc) {
+    return Objects.requireNonNull(npc.getString("mount"), "NPC fixture mount");
+  }
+
+  private void npcFooting(ConfigurationSection point) {
+    stand(point);
+    var exactY = point.getDouble("y");
+    var y = (int) Math.floor(exactY);
+    var fraction = exactY - y;
+    var x = (int) Math.floor(point.getDouble("x"));
+    var z = (int) Math.floor(point.getDouble("z"));
+    if (fraction == 0.5) {
+      block(x, y, z, Material.STONE_SLAB);
+    } else if (fraction == 0.9375) {
+      block(x, y, z, Material.DIRT_PATH);
+    }
+  }
+
+  private void mountBerth(ConfigurationSection point, boolean boat) {
+    var x = (int) Math.floor(point.getDouble("x"));
+    var y = (int) Math.floor(point.getDouble("y"));
+    var z = (int) Math.floor(point.getDouble("z"));
+    for (var dx = -1; dx <= 1; dx++) {
+      for (var dz = -1; dz <= 1; dz++) {
+        block(x + dx, y, z + dz, boat ? Material.WATER : Material.AIR);
+        for (var dy = 1; dy <= 3; dy++) {
+          block(x + dx, y + dy, z + dz, Material.AIR);
+        }
+      }
+    }
+  }
+
+  private void bed(ConfigurationSection point) {
+    var x = (int) Math.floor(point.getDouble("x"));
+    var y = (int) Math.floor(point.getDouble("y"));
+    var z = (int) Math.floor(point.getDouble("z"));
+    block(x, y - 1, z + 1, Material.STONE);
+    for (var part : Bed.Part.values()) {
+      var bed = (Bed) Material.WHITE_BED.createBlockData();
+      bed.setFacing(BlockFace.SOUTH);
+      bed.setPart(part);
+      world.getBlockAt(x, y, z + (part == Bed.Part.HEAD ? 1 : 0)).setBlockData(bed, false);
     }
   }
 

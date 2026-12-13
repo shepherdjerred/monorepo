@@ -7,11 +7,8 @@ import com.shepherdjerred.thestorm.npcs.domain.npc.NpcPose;
 /** What the adapter should do to the NPC's entity this tick. */
 public sealed interface Move {
 
-  /** Walk one step: move to {@code to}, facing {@code facing}. */
-  record Step(Vec3 to, Rotation facing) implements Move {}
-
-  /** Jump straight to {@code to}: the NPC is stuck or the navigator found no way. */
-  record Teleport(Vec3 to, Rotation facing) implements Move {}
+  /** Ask the navigator to walk to a destination. Authored trips may use a wider search. */
+  record Navigate(Vec3 destination, boolean authored) implements Move {}
 
   /** Hold {@code pose} facing {@code facing}, on arriving or setting off. */
   record Settle(Rotation facing, NpcPose pose) implements Move {}
@@ -19,6 +16,6 @@ public sealed interface Move {
   /** Turn to {@code facing} without moving, such as to look at a nearby player. */
   record Face(Rotation facing) implements Move {}
 
-  /** The path is known or abandoned; the navigator can go. */
+  /** Stop following the current path. */
   record ReleaseNavigator() implements Move {}
 }

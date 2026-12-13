@@ -5,11 +5,11 @@ package com.shepherdjerred.thestorm.npcs.domain.movement;
  *
  * @param speed blocks per tick; 0.2 looks like walking, and more looks like sliding
  * @param arriveDistance how close counts as having arrived, in blocks
- * @param stuckTicks ticks without getting closer to the next waypoint before the NPC gives up and
- *     teleports to its destination
- * @param pathAttempts ticks to wait for the navigator to find a path before teleporting
- * @param maxReplans how many more paths to request when a path ends short of the destination
- * @param dwellMinTicks the shortest pause between wander or patrol legs
+ * @param stuckTicks stationary ticks before Citizens cancels navigation
+ * @param pathAttempts ticks to wait for the navigator to find a path before retrying
+ * @param maxReplans immediate retries allowed when a partial path advances toward the destination
+ * @param dwellMinTicks the shortest pause between wander or patrol legs, also used for blocked
+ *     trips
  * @param dwellMaxTicks the longest pause between wander or patrol legs
  */
 public record MovementSettings(

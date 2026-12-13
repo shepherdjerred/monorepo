@@ -1,28 +1,32 @@
 package com.shepherdjerred.thestorm.npcs.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.npcs.app.MarkerService;
 import com.shepherdjerred.thestorm.npcs.app.NpcCatalog;
 import com.shepherdjerred.thestorm.npcs.domain.ambient.AmbientDirector;
 import com.shepherdjerred.thestorm.npcs.domain.brain.Intent;
 import com.shepherdjerred.thestorm.npcs.domain.brain.NpcBrain;
 import com.shepherdjerred.thestorm.npcs.domain.config.NpcsConfig;
-import com.shepherdjerred.thestorm.npcs.domain.geo.Rotation;
+import com.shepherdjerred.thestorm.npcs.domain.content.Content;
 import com.shepherdjerred.thestorm.npcs.domain.geo.Spot;
 import com.shepherdjerred.thestorm.npcs.domain.geo.Vec3;
 import com.shepherdjerred.thestorm.npcs.domain.movement.Move;
 import com.shepherdjerred.thestorm.npcs.domain.movement.Observation;
+import com.shepherdjerred.thestorm.npcs.domain.movement.Observation.Travel;
 import com.shepherdjerred.thestorm.npcs.domain.movement.PathFollower;
 import com.shepherdjerred.thestorm.npcs.domain.movement.Walker;
 import com.shepherdjerred.thestorm.npcs.domain.npc.Mount;
 import com.shepherdjerred.thestorm.npcs.domain.npc.MountWatch;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcDefinition;
 import com.shepherdjerred.thestorm.npcs.domain.reconcile.Reconciler;
+import com.shepherdjerred.thestorm.npcs.domain.reconcile.Reconciler.Assigned;
 import com.shepherdjerred.thestorm.npcs.domain.reconcile.Reconciler.Spawned;
 import com.shepherdjerred.thestorm.npcs.domain.schedule.TimeOfDay;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -41,8 +45,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The live NPCs: one Citizens body per definition, kept in step with content and walked through the
- * day. Only NPCs in loaded chunks with a player nearby move; the rest stand still, so the per-tick
- * cost is bounded by what players can see. Main thread.
+ * day. Ordinary routines animate near players; threats and the walk back to duty also continue
+ * without an observer. Main thread.
  */
 final class NpcWorld {
 
@@ -62,7 +66,7 @@ final class NpcWorld {
   }
 
   /** What a reconcile did, for logs and {@code /stormnpc reload}. */
-  record Report(int spawned, int updated, int kept, int removed) {
+  record Report(int spawned, int updated, int kept, int removed, int pending) {
 
     @Override
     public String toString() {
@@ -73,7 +77,8 @@ final class NpcWorld {
           + kept
           + " unchanged, "
           + removed
-          + " removed";
+          + " removed"
+          + (pending == 0 ? "" : ", " + pending + " awaiting safe placement");
     }
   }
 
@@ -89,6 +94,7 @@ final class NpcWorld {
   private final NpcsConfig config;
   private final PathFollower follower;
   private final Map<String, Live> live = new HashMap<>();
+  private final Map<String, String> pendingPlacement = new HashMap<>();
   private @Nullable MarkerEntities displays;
   private @Nullable MarkerService markers;
   private Function<String, List<UUID>> listeners = npc -> List.of();
@@ -98,6 +104,7 @@ final class NpcWorld {
   private final MountWatch mounts = new MountWatch();
   private long tick;
   private boolean reconciled;
+  private boolean checkingReload;
 
   NpcWorld(Parts parts, NpcCatalog catalog, NpcsConfig config, PathFollower follower) {
     this.parts = parts;
@@ -209,10 +216,63 @@ final class NpcWorld {
 
   /** Where {@code npc} lives. */
   Location homeLocation(NpcDefinition npc) {
-    var home = npc.home();
-    var world = parts.server().getWorld(Mannequins.requireKey(home.world()));
-    if (world == null) throw new IllegalStateException("NPC world is not loaded: " + home.world());
-    return Mannequins.location(world, home.position(), home.rotation());
+    return location(npc.home());
+  }
+
+  private Location location(Spot spot) {
+    var world = parts.server().getWorld(Mannequins.requireKey(spot.world()));
+    if (world == null) throw new IllegalStateException("NPC world is not loaded: " + spot.world());
+    return Mannequins.location(world, spot.position(), spot.rotation());
+  }
+
+  Optional<String> pendingPlacement(String id) {
+    return Optional.ofNullable(pendingPlacement.get(id));
+  }
+
+  /** Check the proposed terrain before replacing the catalog or moving any body. */
+  Result<Report, List<String>> reload(Content proposed) {
+    var current = catalog.content().chunks();
+    var staged = new HashSet<>(current);
+    staged.addAll(proposed.chunks());
+    List<String> problems = new ArrayList<>();
+    var approved = false;
+    checkingReload = true;
+    try {
+      parts.tickets().hold(staged);
+      for (var npc : proposed.sortedNpcs()) {
+        checkPlace(problems, npc, "home", npc.home());
+        var places = new LinkedHashSet<String>();
+        proposed
+            .schedule(npc)
+            .ifPresent(schedule -> {
+              schedule.shelter().ifPresent(places::add);
+              schedule.slots().forEach(slot -> places.addAll(slot.activity().places()));
+            });
+        places.remove(NpcBrain.HOME);
+        for (var place : places) {
+          checkPlace(problems, npc, place, Objects.requireNonNull(proposed.places().get(place)));
+        }
+      }
+      approved = problems.isEmpty();
+    } finally {
+      checkingReload = false;
+      if (!approved) {
+        parts.tickets().hold(current);
+      }
+    }
+    if (!problems.isEmpty()) {
+      return Result.err(List.copyOf(problems));
+    }
+    catalog.replace(proposed);
+    return Result.ok(reconcile());
+  }
+
+  private void checkPlace(List<String> problems, NpcDefinition npc, String place, Spot spot) {
+    var at = location(spot);
+    parts
+        .bodies()
+        .placementProblem(at, npc.mount())
+        .ifPresent(problem -> problems.add(npc.id() + " " + place + " " + spot + ": " + problem));
   }
 
   /** The loaded NPC id of {@code entity}, if it is one of ours. */
@@ -248,6 +308,7 @@ final class NpcWorld {
 
   private void recordDismount(Live entry, Entity mount) {
     if (entry.entity.isValid() && parts.bodies().pauseRemount(entry.entity)) {
+      pause(entry);
       mounts.dismounted(entry.npc.id(), AmbientDirector.worldDay(mount.getWorld().getFullTime()));
     }
   }
@@ -287,35 +348,55 @@ final class NpcWorld {
         forget(npc);
       }
     }
-    for (var assigned : plan.keep()) {
-      track(assigned.definition(), requireFound(found, assigned.entity()));
-    }
-    for (var assigned : plan.update()) {
-      var entity = requireFound(found, assigned.entity());
-      parts.bodies().dress(entity, assigned.definition());
-      track(assigned.definition(), entity);
-    }
+    pendingPlacement
+        .keySet()
+        .removeIf(id -> !content.npcs().containsKey(id) || combat().awaitingDawn(id));
+    var kept = applyAssignments(found, plan.keep(), false);
+    var updated = applyAssignments(found, plan.update(), true);
+    var placed = 0;
     for (var definition : plan.spawn()) {
-      track(definition, parts.bodies().spawn(definition));
+      if (spawnAtHome(definition)) {
+        placed++;
+      }
     }
-    // Do not remove saved legacy entities until every replacement has spawned successfully.
-    for (var world : parts.server().getWorlds()) parts.bodies().removeLegacy(world.getEntities());
+    removeLegacyIfPlaced();
     reconciled = true;
-    return new Report(
-        plan.spawn().size(), plan.update().size(), plan.keep().size(), plan.remove().size());
+    return new Report(placed, updated, kept, plan.remove().size(), pendingPlacement.size());
+  }
+
+  private int applyAssignments(
+      Map<UUID, LivingEntity> found, List<Assigned> assignments, boolean needsDress) {
+    var applied = 0;
+    for (var assigned : assignments) {
+      if (activate(assigned.definition(), requireFound(found, assigned.entity()), needsDress)) {
+        applied++;
+      }
+    }
+    return applied;
   }
 
   /** Entities loaded with a chunk: adopt our NPCs, drop strays and leftovers. */
   void entitiesLoaded(List<Entity> entities) {
-    if (!ready() || !reconciled) return;
-    parts.bodies().removeLegacy(entities);
+    if (!ready() || !reconciled || checkingReload) return;
+    if (pendingPlacement.isEmpty()) {
+      parts.bodies().removeLegacy(entities);
+    }
     for (var entity : entities) {
       if (displays != null && displays.isMarker(entity)) {
         entity.remove();
         continue;
       }
-      parts.bodies().read(entity).ifPresent(spawned -> adopt((LivingEntity) entity, spawned));
+      if (entity instanceof LivingEntity body) {
+        bodyLoaded(body);
+      }
     }
+  }
+
+  void bodyLoaded(LivingEntity body) {
+    if (!ready() || !reconciled || checkingReload || !body.isValid() || body.isDead()) {
+      return;
+    }
+    parts.bodies().read(body).ifPresent(spawned -> adopt(body, spawned));
   }
 
   /** Advances every nearby NPC by one tick. */
@@ -323,9 +404,11 @@ final class NpcWorld {
     if (!ready()) return;
     tick++;
     combat().tick();
+    if (reconciled && tick % config.animation().thinkIntervalTicks() == 0) {
+      retryPlacements();
+    }
     for (var entry : live.values()) {
       if (!entry.entity.isValid()) {
-        respawnIfKilled(entry);
         continue;
       }
       animate(entry);
@@ -335,6 +418,9 @@ final class NpcWorld {
       if (ambience != null) {
         ambience.tick(tick);
       }
+    }
+    if (reconciled) {
+      parts.tickets().holdOccupied(parts.bodies().occupiedChunks(live.keySet()));
     }
   }
 
@@ -348,7 +434,13 @@ final class NpcWorld {
       }
       var day = AmbientDirector.worldDay(entry.entity.getWorld().getFullTime());
       if (mounts.shouldRemount(id, parts.bodies().mounted(entry.entity), day)) {
-        parts.bodies().remount(entry.entity, entry.npc);
+        var at = parts.bodies().feet(entry.entity);
+        if (parts.bodies().placementProblem(at, entry.npc.mount()).isEmpty()) {
+          pause(entry);
+          parts.bodies().remount(entry.entity, entry.npc);
+        } else {
+          mounts.dismounted(id, day - 1);
+        }
       }
     }
   }
@@ -367,6 +459,7 @@ final class NpcWorld {
     }
     parts.tickets().releaseAll();
     live.clear();
+    pendingPlacement.clear();
   }
 
   /** Every live NPC's entity, for {@code /npc tp} and {@code /npc list}. */
@@ -394,29 +487,75 @@ final class NpcWorld {
       parts.logger().info("Removed DUPLICATE NPC entity {} ({})", spawned.npc(), spawned.entity());
       return;
     }
-    if (!spawned.fingerprint().equals(definition.get().fingerprint())) {
-      parts.bodies().dress(entity, definition.get());
+    var npc = definition.get();
+    activate(npc, entity, !spawned.fingerprint().equals(npc.fingerprint()));
+  }
+
+  private boolean activate(NpcDefinition npc, LivingEntity entity, boolean needsDress) {
+    var at = parts.bodies().feet(entity);
+    var mount = needsDress || parts.bodies().mounted(entity) ? npc.mount() : new Mount.None();
+    var safeHere =
+        at.getWorld().getKey().asString().equals(npc.home().world())
+            && parts.bodies().placementProblem(at, mount).isEmpty();
+    var sameHome =
+        parts.bodies().savedHome(entity).filter(npc.home().toString()::equals).isPresent();
+    if (!reconciled || !sameHome || !safeHere || pendingPlacement.containsKey(npc.id())) {
+      if (!returnHome(npc, entity, at, safeHere)) {
+        return false;
+      }
     }
-    track(definition.get(), entity);
+    if (needsDress) {
+      parts.bodies().dress(entity, npc);
+    }
+    track(npc, entity);
+    return true;
+  }
+
+  private boolean returnHome(
+      NpcDefinition npc, LivingEntity entity, Location at, boolean safeHere) {
+    var home = homeLocation(npc);
+    var problem = parts.bodies().placementProblem(home, npc.mount());
+    if (problem.isPresent()) {
+      if (safeHere) {
+        bind(npc, entity);
+      } else {
+        forget(npc.id());
+        parts.bodies().suspend(entity);
+      }
+      deferPlacement(npc, problem.get());
+      return false;
+    }
+    parts.bodies().stop(entity);
+    if (at.equals(home)) {
+      return true;
+    }
+    if (!parts.bodies().teleport(entity, home)) {
+      throw new IllegalStateException("could not move NPC " + npc.id() + " to its new home");
+    }
+    var entry = live.get(npc.id());
+    if (entry != null) {
+      entry.walker = null;
+    }
+    return true;
   }
 
   private void track(NpcDefinition npc, LivingEntity entity) {
+    pendingPlacement.remove(npc.id());
+    parts.bodies().track(entity, npc);
+    bind(npc, entity);
+  }
+
+  private void bind(NpcDefinition npc, LivingEntity entity) {
     entity.setInvulnerable(false);
     if (entity instanceof Player player) player.setGameMode(GameMode.SURVIVAL);
     var entry = live.get(npc.id());
-    var previousHome =
-        entry == null ? parts.bodies().savedHome(entity) : Optional.of(entry.npc.home().toString());
-    if (entry == null
-        || (previousHome.isPresent() && !previousHome.get().equals(npc.home().toString()))) {
-      parts.bodies().stop(entity);
-      if (!parts.bodies().teleport(entity, homeLocation(npc))) {
-        throw new IllegalStateException("could not move NPC " + npc.id() + " to its new home");
-      }
-    }
-    parts.bodies().track(entity, npc.home().toString());
     if (entry == null) {
       live.put(npc.id(), new Live(npc, entity));
     } else {
+      if (entry.entity.getEntityId() == entity.getEntityId()
+          && entry.npc.fingerprint().equals(npc.fingerprint())) {
+        return;
+      }
       entry.npc = npc;
       entry.entity = entity;
       entry.walker = null;
@@ -433,6 +572,7 @@ final class NpcWorld {
     interrupt(npc);
     combat().forget(npc);
     mounts.forget(npc);
+    pendingPlacement.remove(npc);
     var removed = live.remove(npc);
     if (removed != null && removed.entity.isValid()) parts.bodies().stop(removed.entity);
     if (displays != null) {
@@ -445,12 +585,41 @@ final class NpcWorld {
     forget(npc);
   }
 
-  private void respawnIfKilled(Live entry) {
-    if (!entry.entity.isDead() || combat().awaitingDawn(entry.npc.id())) return;
-    var home = entry.npc.home();
-    var chunk = home.chunk();
-    if (homeLocation(entry.npc).getWorld().isChunkLoaded(chunk.x(), chunk.z())) {
-      track(entry.npc, parts.bodies().spawn(entry.npc));
+  private boolean spawnAtHome(NpcDefinition npc) {
+    var home = homeLocation(npc);
+    var problem = parts.bodies().placementProblem(home, npc.mount());
+    if (problem.isPresent()) {
+      deferPlacement(npc, problem.get());
+      return false;
+    }
+    track(npc, parts.bodies().spawn(npc, home));
+    return true;
+  }
+
+  private void deferPlacement(NpcDefinition npc, String problem) {
+    if (!problem.equals(pendingPlacement.put(npc.id(), problem))) {
+      parts.logger().warn("NPC {} home {} is unavailable: {}", npc.id(), npc.home(), problem);
+    }
+  }
+
+  private void retryPlacements() {
+    if (pendingPlacement.isEmpty()) return;
+    for (var id : List.copyOf(pendingPlacement.keySet())) {
+      var npc = catalog.content().npc(id).orElseThrow();
+      var entry = live.get(id);
+      if (entry == null || !entry.entity.isValid()) {
+        spawnAtHome(npc);
+      } else {
+        var current = parts.bodies().read(entry.entity).orElseThrow();
+        activate(npc, entry.entity, !current.fingerprint().equals(npc.fingerprint()));
+      }
+    }
+    removeLegacyIfPlaced();
+  }
+
+  private void removeLegacyIfPlaced() {
+    if (pendingPlacement.isEmpty()) {
+      for (var world : parts.server().getWorlds()) parts.bodies().removeLegacy(world.getEntities());
     }
   }
 
@@ -459,9 +628,8 @@ final class NpcWorld {
     var nearest = nearestPlayer(feet, config.animation().playerRadius());
     var threat = combat().threat(entry.npc, entry.entity);
     if (threat.isPresent()) entry.returningToDuty = true;
-    if (nearest.isEmpty() && threat.isEmpty()) {
-      parts.bodies().stop(entry.entity);
-      if (entry.returningToDuty) resumeOffscreen(entry, feet);
+    if (nearest.isEmpty() && threat.isEmpty() && !entry.returningToDuty) {
+      pause(entry);
       return;
     }
     var position = Mannequins.position(feet);
@@ -480,60 +648,38 @@ final class NpcWorld {
     if (shouldReconsider(walker, thinkingNow(entry.npc), threat.isPresent())) {
       var decided = decide(entry, walker, feet, threat);
       walker = decided.walker();
+      entry.walker = walker;
       apply(entry, decided.moves());
     }
     var activeWalker = Objects.requireNonNull(walker, "guard decision supplies a walker");
-    // The intent walker owns dwell/arrival/recovery; Citizens owns the actual route and movement.
-    var targetOpt = activeWalker.pathTarget();
-    var observedPosition = observedPosition(entry, position, facing, targetOpt);
-    var path = targetOpt.map(target -> new Observation.Path(List.of(target), true));
     var watcher =
         nearest
             .filter(player -> feetOf(player).distance(feet) <= config.animation().lookRadius())
             .map(player -> Mannequins.position(player.getEyeLocation()));
+    var travel = observeTravel(entry, activeWalker);
     var ticked =
-        follower.tick(activeWalker, new Observation(tick, observedPosition, facing, path, watcher));
+        follower.tick(activeWalker, new Observation(tick, position, facing, travel, watcher));
     entry.walker = ticked.walker();
     apply(entry, ticked.moves());
-    if (entry.returningToDuty && threat.isEmpty() && !ticked.walker().moving()) {
+    if (entry.returningToDuty
+        && threat.isEmpty()
+        && ticked.walker().phase() instanceof Walker.Phase.Resting) {
       entry.returningToDuty = false;
     }
     if (displays != null) displays.follow(entry.npc.id(), entry.entity.getLocation());
   }
 
-  private Vec3 observedPosition(
-      Live entry, Vec3 position, Rotation facing, Optional<Vec3> targetOpt) {
-    if (targetOpt.isPresent()) {
-      var target = targetOpt.get();
-      var targetLoc = Mannequins.location(entry.entity.getWorld(), target, facing);
-      if (parts.bodies().hasArrived(entry.entity, targetLoc)) {
-        return target;
-      }
+  private Travel observeTravel(Live entry, Walker walker) {
+    var target = walker.pathTarget();
+    if (target.isEmpty()) return Travel.STOPPED;
+    if (parts.bodies().hasArrived(entry.entity, destination(entry, target.get()))) {
+      return Travel.ARRIVED;
     }
-    return position;
+    return parts.bodies().travel(entry.entity, walker.phase() instanceof Walker.Phase.Planning);
   }
 
   static boolean shouldAttend(Optional<Player> listener, Optional<? extends LivingEntity> threat) {
     return listener.isPresent() && threat.isEmpty();
-  }
-
-  /** Do not strand a responder in a chunk that is about to unload with the last player. */
-  private void resumeOffscreen(Live entry, Location feet) {
-    var duty = routine(entry.npc, feet, Optional.empty());
-    var station =
-        switch (duty) {
-          case Intent.Stand(var spot, var _) -> spot;
-          case Intent.Sleep(var bed) -> bed;
-          case Intent.Wander(var center, var _) -> center;
-          case Intent.Patrol(var route) -> route.getFirst();
-          case Intent.Flee _, Intent.Pursue _ ->
-              throw new IllegalStateException("no threat at rest");
-        };
-    if (moveTo(entry, station.position(), station.rotation())) {
-      entry.walker = null;
-      entry.returningToDuty = false;
-      parts.bodies().pose(entry.entity, NpcBrain.restingPose(duty));
-    }
   }
 
   static boolean shouldReconsider(@Nullable Walker walker, boolean scheduled, boolean threatened) {
@@ -554,16 +700,21 @@ final class NpcWorld {
   }
 
   /**
-   * Stops and faces {@code player} while they talk. A walk in progress is dropped, and planned
-   * afresh from here once the conversation ends, so waiting never counts as being stuck.
+   * Stops and faces {@code player} while they talk. The trip resumes from here after the
+   * conversation ends, so waiting never counts as being stuck.
    */
   private void attend(Live entry, PathFollower.At at, Player player) {
+    pause(entry);
+    apply(entry, PathFollower.face(at, Mannequins.position(player.getEyeLocation())));
+  }
+
+  private void pause(Live entry) {
     var walker = entry.walker;
     if (walker != null && walker.moving()) {
-      parts.bodies().stop(entry.entity);
-      entry.walker = null;
+      var paused = PathFollower.pause(walker, tick);
+      entry.walker = paused.walker();
+      apply(entry, paused.moves());
     }
-    apply(entry, PathFollower.face(at, Mannequins.position(player.getEyeLocation())));
   }
 
   private boolean thinkingNow(NpcDefinition npc) {
@@ -635,16 +786,8 @@ final class NpcWorld {
     var entity = entry.entity;
     for (var move : moves) {
       switch (move) {
-        case Move.Step(var to, var facing) -> {
-          var walker = Objects.requireNonNull(entry.walker, "movement has a walker");
-          var target = walker.pathTarget().orElse(to);
-          parts.bodies().navigate(entity, Mannequins.location(entity.getWorld(), target, facing));
-        }
-        case Move.Teleport(var to, var facing) -> moveTo(entry, to, facing);
+        case Move.Navigate(var target, var authored) -> navigate(entry, target, authored);
         case Move.Settle(var facing, var pose) -> {
-          if (entry.walker != null && !entry.walker.moving()) {
-            parts.bodies().stop(entity);
-          }
           entity.setRotation(facing.yaw(), facing.pitch());
           parts.bodies().pose(entity, pose);
         }
@@ -654,13 +797,23 @@ final class NpcWorld {
     }
   }
 
-  private boolean moveTo(Live entry, Vec3 to, Rotation facing) {
-    var target = Mannequins.location(entry.entity.getWorld(), to, facing);
-    if (!parts.bodies().teleport(entry.entity, target)) return false;
-    if (displays != null) {
-      displays.follow(entry.npc.id(), entry.entity.getLocation());
+  private static Location destination(Live entry, Vec3 target) {
+    return new Location(entry.entity.getWorld(), target.x(), target.y(), target.z());
+  }
+
+  private void navigate(Live entry, Vec3 target, boolean authored) {
+    var destination = destination(entry, target);
+    var mount = parts.bodies().mounted(entry.entity) ? entry.npc.mount() : new Mount.None();
+    if (authored) {
+      var problem = parts.bodies().placementProblem(destination, mount);
+      if (problem.isPresent()) {
+        parts
+            .logger()
+            .debug("Story NPC {} cannot walk to {}: {}", entry.npc.id(), target, problem.get());
+        return;
+      }
     }
-    return true;
+    parts.bodies().navigate(entry.entity, destination, authored, mount);
   }
 
   private static LivingEntity requireFound(Map<UUID, LivingEntity> found, UUID entity) {

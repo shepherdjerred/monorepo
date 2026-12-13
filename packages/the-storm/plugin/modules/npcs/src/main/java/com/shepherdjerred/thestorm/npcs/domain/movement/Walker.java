@@ -2,7 +2,6 @@ package com.shepherdjerred.thestorm.npcs.domain.movement;
 
 import com.shepherdjerred.thestorm.npcs.domain.brain.Intent;
 import com.shepherdjerred.thestorm.npcs.domain.geo.Vec3;
-import java.util.List;
 import java.util.Optional;
 
 /**
@@ -20,47 +19,30 @@ public record Walker(Intent intent, int stop, Phase phase) {
     /** At the destination until {@code until} (a tick; {@link Long#MAX_VALUE} for good). */
     record Resting(long until) implements Phase {}
 
-    /**
-     * Waiting for the navigator to find a path to {@code target}.
-     *
-     * @param attempts ticks already spent waiting
-     * @param replans paths already requested after earlier ones fell short
-     */
-    record Planning(Vec3 target, int attempts, int replans) implements Phase {}
+    /** Waiting for the navigator to find a path before {@code deadline}. */
+    record Planning(Vec3 target, long deadline, double startDistance, int replans)
+        implements Phase {}
 
     /**
-     * Walking {@code waypoints} towards {@code target}.
-     *
-     * @param next the index of the waypoint being walked to
-     * @param best the closest the NPC has been to that waypoint
-     * @param progressAt the tick it last got closer
-     * @param replans paths already requested after earlier ones fell short
+     * Following a real path. The initial distance determines whether a short path made progress.
      */
-    record Following(
-        Vec3 target, List<Vec3> waypoints, int next, double best, long progressAt, int replans)
-        implements Phase {
+    record Following(Vec3 target, double startDistance, int replans) implements Phase {}
 
-      public Following {
-        waypoints = List.copyOf(waypoints);
-        if (next < 0 || next >= waypoints.size()) {
-          throw new IllegalArgumentException(
-              "waypoint " + next + " of " + waypoints.size() + " does not exist");
-        }
-      }
-    }
+    /** Waiting in place before another attempt at the same destination. */
+    record Retrying(Vec3 target, long at) implements Phase {}
   }
 
   /** The destination the navigator should find a path to, while one is wanted. */
   public Optional<Vec3> pathTarget() {
     return switch (phase) {
-      case Phase.Planning(var target, var _, var _) -> Optional.of(target);
-      case Phase.Following(var target, var _, var _, var _, var _, var _) -> Optional.of(target);
-      case Phase.Resting _ -> Optional.empty();
+      case Phase.Planning(var target, var _, var _, var _) -> Optional.of(target);
+      case Phase.Following(var target, var _, var _) -> Optional.of(target);
+      case Phase.Resting _, Phase.Retrying _ -> Optional.empty();
     };
   }
 
-  /** Whether the NPC is on its way somewhere, as opposed to resting. */
+  /** Whether the navigator has an active trip. */
   public boolean moving() {
-    return !(phase instanceof Phase.Resting);
+    return phase instanceof Phase.Planning || phase instanceof Phase.Following;
   }
 }

@@ -1,6 +1,9 @@
 package com.shepherdjerred.thestorm.npcs.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.npcs.domain.config.NpcsConfig;
+import com.shepherdjerred.thestorm.npcs.domain.geo.ChunkKey;
+import com.shepherdjerred.thestorm.npcs.domain.movement.Observation.Travel;
 import com.shepherdjerred.thestorm.npcs.domain.npc.Mount;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcDefinition;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcPose;
@@ -10,8 +13,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Consumer;
 import net.citizensnpcs.api.CitizensAPI;
+import net.citizensnpcs.api.ai.event.CancelReason;
+import net.citizensnpcs.api.ai.event.NavigationCancelEvent;
 import net.citizensnpcs.api.event.CitizensEnableEvent;
+import net.citizensnpcs.api.event.DespawnReason;
+import net.citizensnpcs.api.event.NPCDespawnEvent;
+import net.citizensnpcs.api.event.NPCSpawnEvent;
+import net.citizensnpcs.api.event.NPCTeleportEvent;
+import net.citizensnpcs.api.event.SpawnReason;
 import net.citizensnpcs.api.npc.NPC;
 import net.citizensnpcs.api.npc.NPCRegistry;
 import net.citizensnpcs.api.trait.trait.MobType;
@@ -22,6 +34,7 @@ import net.citizensnpcs.trait.SkinTrait;
 import net.citizensnpcs.trait.SleepTrait;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -32,6 +45,7 @@ import org.bukkit.entity.Horse;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
@@ -50,30 +64,114 @@ public final class CitizensBodies implements NpcBodies, Listener {
   private static final double MOUNTED_ARRIVE_HORIZONTAL = 0.9;
   private static final double MOUNTED_ARRIVE_VERTICAL = 1.0;
   private static final double FOOT_ARRIVE_DISTANCE = 0.2;
+  private static final double MAX_AUTHORED_RANGE = 192;
 
+  private final Scheduler scheduler;
   private final Server server;
+  private final ComponentLogger logger;
   private final NpcKeys keys;
   private final NpcsConfig config;
   private @Nullable NPCRegistry registry;
   private @Nullable Runnable reconcile;
+  private @Nullable Consumer<LivingEntity> rebind;
   private @Nullable LivingEntity relocatingRider;
 
-  public CitizensBodies(Plugin plugin, NpcKeys keys, NpcsConfig config) {
+  public CitizensBodies(Plugin plugin, Scheduler scheduler, NpcKeys keys, NpcsConfig config) {
+    this.scheduler = scheduler;
     this.server = plugin.getServer();
+    this.logger = plugin.getComponentLogger();
     this.keys = keys;
     this.config = config;
     server.getPluginManager().registerEvents(this, plugin);
   }
 
   @Override
-  public void start(Runnable action) {
+  public void start(Runnable action, Consumer<LivingEntity> onChunkLoad) {
     reconcile = action;
+    rebind = onChunkLoad;
     reconcileIfReady();
   }
 
   @EventHandler
   public void onCitizensReady(CitizensEnableEvent event) {
     reconcileIfReady();
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  void onSpawn(NPCSpawnEvent event) {
+    var npc = event.getNPC();
+    var id = stormId(npc);
+    if (id != null) {
+      logger.debug("Story NPC {} spawned: {} at {}", id, event.getReason(), event.getLocation());
+    }
+    String mountOwner = npc.data().get(MOUNT_OWNER);
+    var spawnedBody = npc.getEntity();
+    if (mountOwner != null && spawnedBody != null) {
+      tagMount(spawnedBody, mountOwner);
+    }
+    if (event.getReason() == SpawnReason.CHUNK_LOAD && npc.data().has(OWNER)) {
+      rebindAfterSpawn(npc);
+    }
+  }
+
+  private void rebindAfterSpawn(NPC npc) {
+    var callback = rebind;
+    if (callback == null || !(npc.getEntity() instanceof LivingEntity body)) return;
+    var id = npc.getUniqueId();
+    var entityId = body.getEntityId();
+    // Citizens creates the body during Paper's EntitiesLoadEvent, after its entity list was built.
+    scheduler.runOnMainThread(() -> {
+      var currentRegistry = registry;
+      var current = currentRegistry == null ? null : currentRegistry.getByUniqueId(id);
+      if (current != null
+          && current.isSpawned()
+          && current.getEntity() instanceof LivingEntity restored
+          && restored.getEntityId() == entityId
+          && restored.isValid()
+          && !restored.isDead()) {
+        callback.accept(restored);
+      }
+    });
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  void onDespawn(NPCDespawnEvent event) {
+    var npc = event.getNPC();
+    var id = stormId(npc);
+    if (id == null) return;
+    var reason = event.getReason();
+    if (reason == DespawnReason.CHUNK_UNLOAD || reason == DespawnReason.WORLD_UNLOAD) {
+      logger.info("Story NPC {} despawned: {} at {}", id, reason, npc.getStoredLocation());
+    } else {
+      logger.debug("Story NPC {} despawned: {} at {}", id, reason, npc.getStoredLocation());
+    }
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  void onTeleport(NPCTeleportEvent event) {
+    var id = stormId(event.getNPC());
+    if (id != null) {
+      logger.debug("Story NPC {} teleported from {} to {}", id, event.getFrom(), event.getTo());
+    }
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR)
+  void onNavigationCancelled(NavigationCancelEvent event) {
+    var navigator = event.getNavigator();
+    var id = stormId(navigator.getNPC());
+    var reason = event.getCancelReason();
+    if (id != null && reason != CancelReason.PLUGIN && reason != CancelReason.REPLACE) {
+      logger.debug(
+          "Story NPC {} navigation cancelled: {} to {}",
+          id,
+          reason,
+          navigator.getTargetAsLocation());
+    }
+  }
+
+  private static @Nullable String stormId(NPC npc) {
+    String owner = npc.data().get(OWNER);
+    return owner != null ? owner : npc.data().get(MOUNT_OWNER);
   }
 
   private void reconcileIfReady() {
@@ -105,13 +203,26 @@ public final class CitizensBodies implements NpcBodies, Listener {
   }
 
   @Override
-  public LivingEntity spawn(NpcDefinition definition) {
+  public Set<ChunkKey> occupiedChunks(Set<String> active) {
+    var result = new ArrayList<Entity>();
+    for (var npc : registry()) {
+      var owner = stormId(npc);
+      if (owner != null && active.contains(owner) && npc.isSpawned()) {
+        var entity = npc.getEntity();
+        if (entity != null) result.add(entity);
+      }
+    }
+    return HeldChunks.occupiedBy(result.stream());
+  }
+
+  @Override
+  public LivingEntity spawn(NpcDefinition definition, Location home) {
     var npc =
         owned(definition.id())
             .orElseGet(() -> registry().createNPC(EntityType.PLAYER, definition.name()));
     npc.data().setPersistent(OWNER, definition.id());
     configure(npc, definition);
-    if (!npc.isSpawned() && !npc.spawn(location(definition))) {
+    if (!npc.isSpawned() && !npc.spawn(home)) {
       throw new IllegalStateException("Citizens could not spawn " + definition.id());
     }
     var entity = body(npc);
@@ -133,18 +244,13 @@ public final class CitizensBodies implements NpcBodies, Listener {
     return Optional.empty();
   }
 
-  private Location location(NpcDefinition definition) {
-    var world = server.getWorld(Mannequins.requireKey(definition.home().world()));
-    if (world == null) throw new IllegalStateException("NPC world is not loaded");
-    return Mannequins.location(world, definition.home().position(), definition.home().rotation());
-  }
-
   private void configure(NPC npc, NpcDefinition definition) {
     npc.setName(definition.name());
     npc.setProtected(false);
     npc.data().setPersistent(NPC.Metadata.REMOVE_FROM_PLAYERLIST, true);
     npc.data().setPersistent(NPC.Metadata.REMOVE_FROM_TABLIST, true);
     npc.data().setPersistent(NPC.Metadata.SILENT, true);
+    disableNavigationTeleports(npc);
     npc.getNavigator()
         .getDefaultParameters()
         .speedModifier((float) (config.movement().speed() / 0.2))
@@ -175,6 +281,13 @@ public final class CitizensBodies implements NpcBodies, Listener {
   public void dress(LivingEntity entity, NpcDefinition definition) {
     var npc = require(entity);
     configure(npc, definition);
+    applyAppearance(entity, definition);
+    pose(entity, definition.pose());
+    syncMount(npc, definition, feet(entity));
+    npc.data().setPersistent(FINGERPRINT, definition.fingerprint());
+  }
+
+  private void applyAppearance(LivingEntity entity, NpcDefinition definition) {
     entity.getPersistentDataContainer().set(keys.npc(), PersistentDataType.STRING, definition.id());
     entity.customName(Component.text(definition.name(), NamedTextColor.WHITE));
     entity.setCustomNameVisible(true);
@@ -184,9 +297,6 @@ public final class CitizensBodies implements NpcBodies, Listener {
         new ItemStack(definition.roles().contains("guard") ? Material.IRON_SWORD : Material.AIR));
     entity.addScoreboardTag("storm_scripted_npc");
     entity.addScoreboardTag("thestorm_npc_" + definition.id());
-    pose(entity, definition.pose());
-    syncMount(npc, definition, location(definition));
-    npc.data().setPersistent(FINGERPRINT, definition.fingerprint());
   }
 
   private void syncMount(NPC riderNpc, NpcDefinition definition, Location at) {
@@ -267,6 +377,7 @@ public final class CitizensBodies implements NpcBodies, Listener {
     horseNpc.data().setPersistent(NPC.Metadata.REMOVE_FROM_PLAYERLIST, true);
     horseNpc.data().setPersistent(NPC.Metadata.SILENT, true);
     horseNpc.data().setPersistent(NPC.Metadata.RESPAWN_DELAY, -1);
+    disableNavigationTeleports(horseNpc);
     horseNpc
         .getNavigator()
         .getDefaultParameters()
@@ -276,7 +387,8 @@ public final class CitizensBodies implements NpcBodies, Listener {
         .stationaryTicks(config.movement().stuckTicks());
     var modifiers = horseNpc.getOrAddTrait(HorseModifiers.class);
     modifiers.setTamed(true);
-    modifiers.setSaddle(new ItemStack(Material.SADDLE));
+    // A saddle hands vanilla control to the player-shaped rider instead of the horse navigator.
+    modifiers.setSaddle(null);
     modifiers.setColor(Horse.Color.valueOf(horse.color().name()));
     modifiers.setStyle(Horse.Style.valueOf(horse.style().name()));
     modifiers.setArmor(horseArmor(horse.armor()));
@@ -295,11 +407,7 @@ public final class CitizensBodies implements NpcBodies, Listener {
     }
     var mountEntity = mountNpc.getEntity();
     if (mountEntity != null) {
-      // Protection and spells treat the mount as a story NPC, like its rider, not as livestock.
-      mountEntity.addScoreboardTag("storm_scripted_npc");
-      mountEntity
-          .getPersistentDataContainer()
-          .set(keys.mount(), PersistentDataType.STRING, riderId);
+      tagMount(mountEntity, riderId);
     }
     var mountTrait = riderNpc.getOrAddTrait(MountTrait.class);
     mountTrait.setMountedOn(mountNpc.getUniqueId());
@@ -311,6 +419,12 @@ public final class CitizensBodies implements NpcBodies, Listener {
         && riderEntity.getVehicle() == null) {
       mountEntity.addPassenger(riderEntity);
     }
+  }
+
+  private void tagMount(Entity mountEntity, String riderId) {
+    // Protection and spells recognize the mount's current Bukkit body as part of the story NPC.
+    mountEntity.addScoreboardTag("storm_scripted_npc");
+    mountEntity.getPersistentDataContainer().set(keys.mount(), PersistentDataType.STRING, riderId);
   }
 
   private static @Nullable ItemStack horseArmor(Mount.Horse.Armor armor) {
@@ -394,10 +508,29 @@ public final class CitizensBodies implements NpcBodies, Listener {
   }
 
   @Override
-  public void track(LivingEntity entity, String home) {
+  public void track(LivingEntity entity, NpcDefinition definition) {
     var data = require(entity).data();
-    data.setPersistent(HOME, home);
+    data.setPersistent(HOME, definition.home().toString());
     data.setPersistent(NPC.Metadata.RESPAWN_DELAY, -1);
+    if (definition.mount() instanceof Mount.Horse) {
+      mountOwned(definition.id()).ifPresent(CitizensBodies::clearHorseSaddle);
+    }
+    // The Citizens definition stamp outlives the Bukkit body and its equipment and tags.
+    var marker = entity.getPersistentDataContainer().get(keys.npc(), PersistentDataType.STRING);
+    if (!definition.id().equals(marker)) {
+      applyAppearance(entity, definition);
+    }
+  }
+
+  /** Clears saved and physical saddles on companions admitted from earlier Citizens saves. */
+  static void clearHorseSaddle(NPC npc) {
+    npc.getOrAddTrait(HorseModifiers.class).setSaddle(null);
+    if (npc.getEntity() instanceof Horse horse) {
+      var inventory = horse.getInventory();
+      if (inventory.getSaddle() != null) {
+        inventory.setSaddle(null);
+      }
+    }
   }
 
   @Override
@@ -411,17 +544,72 @@ public final class CitizensBodies implements NpcBodies, Listener {
   }
 
   @Override
-  public void navigate(LivingEntity entity, Location destination) {
-    var targetNpc = liveMountedHorse(entity).orElseGet(() -> require(entity));
-    var current = targetNpc.getNavigator().getTargetAsLocation();
-    if (targetNpc.getNavigator().isNavigating()
-        && current != null
-        && current.getWorld().equals(destination.getWorld())
-        && current.distanceSquared(destination) < 0.0001) return;
+  public void suspend(LivingEntity entity) {
+    var rider = require(entity);
+    String id = rider.data().get(OWNER);
+    if (id != null) {
+      mountOwned(id).filter(NPC::isSpawned).ifPresent(CitizensBodies::despawn);
+    }
+    despawn(rider);
+  }
+
+  private static void despawn(NPC npc) {
+    if (!npc.despawn(DespawnReason.PLUGIN)) {
+      throw new IllegalStateException("Citizens could not suspend " + npc.getName());
+    }
+  }
+
+  @Override
+  public void navigate(LivingEntity entity, Location destination, boolean authored, Mount mount) {
+    var targetNpc = navigatorNpc(entity);
+    disableNavigationTeleports(targetNpc);
     if (Objects.equals(targetNpc.getEntity(), entity)) {
       targetNpc.getOrAddTrait(SleepTrait.class).setSleeping(null);
     }
-    targetNpc.getNavigator().setTarget(destination);
+    var navigator = targetNpc.getNavigator();
+    var feet = feet(entity);
+    if (authored && NpcPlacement.clearFinalStep(feet, destination, mount)) {
+      navigator.setStraightLineTarget(destination);
+      return;
+    }
+    var defaults = navigator.getDefaultParameters();
+    var previousRange = defaults.range();
+    var configuredRange = config.navigator().followRange();
+    var routeRange =
+        authored ? authoredRange(configuredRange, feet.distance(destination)) : configuredRange;
+    // Citizens copies defaults before creating the route. Keep the wider range local to this trip.
+    defaults.range((float) routeRange);
+    try {
+      navigator.setTarget(destination);
+    } finally {
+      defaults.range(previousRange);
+    }
+  }
+
+  static double authoredRange(double configuredRange, double distance) {
+    return Math.clamp(
+        Math.ceil(distance) + configuredRange / 2, configuredRange, MAX_AUTHORED_RANGE);
+  }
+
+  private static void disableNavigationTeleports(NPC npc) {
+    npc.data().setPersistent(NPC.Metadata.DISABLE_DEFAULT_STUCK_ACTION, true);
+    npc.getNavigator().getDefaultParameters().stuckAction(null).destinationTeleportMargin(-1);
+  }
+
+  @Override
+  public Travel travel(LivingEntity entity, boolean planning) {
+    var navigator = navigatorNpc(entity).getNavigator();
+    if (!navigator.isNavigating()) return Travel.STOPPED;
+    if (!planning) return Travel.WALKING;
+    var strategy = navigator.getPathStrategy();
+    var path = strategy == null ? null : strategy.getPath();
+    return path == null || !path.iterator().hasNext() ? Travel.PLANNING : Travel.WALKING;
+  }
+
+  private NPC navigatorNpc(LivingEntity entity) {
+    return mountedCompanion(entity)
+        .filter(mount -> mount.getEntity() instanceof Horse)
+        .orElseGet(() -> require(entity));
   }
 
   @Override
@@ -504,20 +692,25 @@ public final class CitizensBodies implements NpcBodies, Listener {
   }
 
   private Optional<Entity> mountedVehicle(LivingEntity entity) {
+    return mountedCompanion(entity).map(NPC::getEntity);
+  }
+
+  private Optional<NPC> mountedCompanion(LivingEntity entity) {
     var vehicle = entity.getVehicle();
-    if (vehicle == null || !vehicle.isValid() || riderOf(vehicle).isEmpty()) {
+    if (vehicle == null || !vehicle.isValid()) {
       return Optional.empty();
     }
     if (vehicle instanceof LivingEntity living && living.isDead()) {
       return Optional.empty();
     }
-    return Optional.of(vehicle);
+    String owner = require(entity).data().get(OWNER);
+    return mountOwned(owner).filter(mount -> isCurrentVehicle(mount, vehicle));
   }
 
-  private Optional<NPC> liveMountedHorse(LivingEntity entity) {
-    return mountedVehicle(entity)
-        .filter(LivingEntity.class::isInstance)
-        .map(vehicle -> registry().getNPC(vehicle));
+  /** Paper may expose the same live vehicle through a wrapper without Citizens metadata. */
+  static boolean isCurrentVehicle(NPC companion, Entity vehicle) {
+    var body = companion.getEntity();
+    return companion.isSpawned() && body != null && body.getEntityId() == vehicle.getEntityId();
   }
 
   private NPC require(Entity entity) {
