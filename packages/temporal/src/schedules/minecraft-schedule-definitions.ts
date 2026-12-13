@@ -103,6 +103,19 @@ export const MINECRAFT_SCHEDULES = schedulesInNamespace("prod", [
       "Awaiting real-server recovery rehearsal and live plugin acceptance",
   },
   {
+    id: "the-storm-seasonal-fountain",
+    workflowType: "runStormFountainReconciliationWorkflow",
+    args: [],
+    timing: { kind: "interval", every: "15 minutes" },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    catchupWindow: "5 minutes",
+    workflowExecutionTimeout: "5 minutes",
+    memo: "Reconcile the approved Winter Vigil lantern or original Spawn Town fountain when Paper is available",
+    initialPauseNote:
+      "Awaiting approval of the Spawn Town lantern placement and live Paper acceptance",
+  },
+  {
     id: "the-storm-rwf-recording-archive",
     workflowType: "runRwfRecordingArchiveWorkflow",
     args: [],
