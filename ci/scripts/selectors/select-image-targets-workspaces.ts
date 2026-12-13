@@ -99,6 +99,7 @@ export const PARTIAL_WORKSPACE_SOURCE_INPUTS: Readonly<
       "packages/the-storm/server/owned/plugins/TheStorm/plot-reconcile.json",
       "packages/the-storm/server/owned/plugins/TheStorm/fountain-reconcile.json",
       "packages/the-storm/server/owned/plugins/TheStorm/rwf-archive.json",
+      "packages/the-storm/server/owned/plugins/TheStorm/seasonal.yml",
     ],
     "packages/homelab": [
       "packages/homelab/package.json",

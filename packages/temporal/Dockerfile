@@ -80,6 +80,7 @@ COPY --parents \
   packages/the-storm/server/owned/plugins/TheStorm/plot-reconcile.json \
   packages/the-storm/server/owned/plugins/TheStorm/fountain-reconcile.json \
   packages/the-storm/server/owned/plugins/TheStorm/rwf-archive.json \
+  packages/the-storm/server/owned/plugins/TheStorm/seasonal.yml \
   packages/homelab/src/domain-registry.ts \
   packages/homelab/src/domain-registry.json \
   packages/homelab/src/node-addresses.ts \
@@ -574,6 +575,7 @@ COPY --parents \
   packages/the-storm/server/owned/plugins/TheStorm/plot-reconcile.json \
   packages/the-storm/server/owned/plugins/TheStorm/fountain-reconcile.json \
   packages/the-storm/server/owned/plugins/TheStorm/rwf-archive.json \
+  packages/the-storm/server/owned/plugins/TheStorm/seasonal.yml \
   packages/homelab/src/domain-registry.ts \
   packages/homelab/src/domain-registry.json \
   packages/homelab/src/node-addresses.ts \
