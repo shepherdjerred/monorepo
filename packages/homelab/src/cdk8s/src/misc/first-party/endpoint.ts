@@ -154,6 +154,15 @@ export const FLAGS_EVALUATION_ENDPOINT = defineEndpoint({
   portName: "eval",
 });
 
+/** Storm Account's cluster-only settings listener for Paper. */
+export const STORM_ACCOUNT_INTERNAL_ENDPOINT = defineEndpoint({
+  namespace: "storm-account",
+  app: "storm-account",
+  service: "storm-account-internal",
+  port: 7425,
+  portName: "internal",
+});
+
 /** Feeds's Tailscale listing console and authenticated refresh API (`resources/feeds`). */
 export const FEEDS_ENDPOINT = defineEndpoint({
   namespace: "feeds",

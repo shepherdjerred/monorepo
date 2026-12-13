@@ -420,6 +420,13 @@
       }
     }
   },
+  "storm-account": {
+    "kind": "components",
+    "components": {
+      "server": { "kind": "gap" },
+      "browser": { "kind": "gap" }
+    }
+  },
   "golink": {
     "kind": "components",
     "components": {

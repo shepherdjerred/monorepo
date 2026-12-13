@@ -21,6 +21,7 @@ import {
   FLAGS_EVALUATION_ENDPOINT,
   FLAGS_MANAGEMENT_ENDPOINT,
   ERRORS_INGEST_ENDPOINT,
+  STORM_ACCOUNT_INTERNAL_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 
 export const FLAGS_ACTIVE = true;
@@ -162,7 +163,10 @@ export function createFlagsDeployment(chart: Chart) {
             ports: [tcp(FLAGS_HTTP_PORT)],
           },
           {
-            from: CONSUMER_NAMESPACES.map((namespace) => nsPeer(namespace)),
+            from: [
+              ...CONSUMER_NAMESPACES.map((namespace) => nsPeer(namespace)),
+              STORM_ACCOUNT_INTERNAL_ENDPOINT.peer(),
+            ],
             ports: [tcp(FLAGS_EVALUATION_PORT)],
           },
         ],

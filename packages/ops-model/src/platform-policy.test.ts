@@ -12,6 +12,10 @@ test("root selection uses canonical chart owners and excludes upstream, inactive
     parseCatalog({ ...SERVICE_CATALOG, deliveryDelegations: {} }),
   ).rootReleaseCharts();
   expect(charts).toContainEqual({ name: "apps", serviceId: "gitops" });
+  expect(charts).toContainEqual({
+    name: "storm-account",
+    serviceId: "storm-account",
+  });
   expect(charts).toContainEqual({ name: "temporal", serviceId: "temporal" });
   for (const name of [
     "minecraft",
@@ -31,8 +35,11 @@ test("root selection uses canonical chart owners and excludes upstream, inactive
   expect(delegated).toEqual(charts.filter((chart) => chart.name !== "arcade"));
   const activated = new ServiceIndex().rootReleaseCharts();
   expect(Object.keys(SERVICE_CATALOG.deliveryDelegations ?? {})).toHaveLength(
-    31,
+    32,
   );
+  expect(SERVICE_CATALOG.deliveryDelegations).toMatchObject({
+    "storm-account": "storm-account/prod",
+  });
   for (const name of Object.keys(SERVICE_CATALOG.deliveryDelegations ?? {}))
     expect(activated.map((chart) => chart.name)).not.toContain(name);
 });

@@ -10,6 +10,7 @@ import {
   Service,
 } from "cdk8s-plus-31";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
+import { STORM_ACCOUNT_INTERNAL_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
   bunServerEnv,
   flagsEnv,
@@ -27,7 +28,6 @@ import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/version
 
 export const STORM_ACCOUNT_ACTIVE = true;
 export const STORM_ACCOUNT_PUBLIC_PORT = 7424;
-export const STORM_ACCOUNT_INTERNAL_PORT = 7425;
 
 export function createStormAccountDeployment(chart: Chart) {
   const web = new FirstPartyWebService(chart, "storm-account-web-service", {
@@ -69,7 +69,7 @@ export function createStormAccountDeployment(chart: Chart) {
           envVariables: {
             ...bunServerEnv(STORM_ACCOUNT_PUBLIC_PORT),
             STORM_ACCOUNT_INTERNAL_PORT: EnvValue.fromValue(
-              String(STORM_ACCOUNT_INTERNAL_PORT),
+              String(STORM_ACCOUNT_INTERNAL_ENDPOINT.port),
             ),
             STORM_ACCOUNT_PUBLIC_ORIGIN: EnvValue.fromValue(
               "https://account.ts-mc.net",
@@ -124,7 +124,7 @@ export function createStormAccountDeployment(chart: Chart) {
                 },
               },
             ],
-            ports: [tcp(STORM_ACCOUNT_INTERNAL_PORT)],
+            ports: [STORM_ACCOUNT_INTERNAL_ENDPOINT.tcp()],
           },
         ],
         egress: [dnsEgressRule(), flagsEgress()],
@@ -134,13 +134,21 @@ export function createStormAccountDeployment(chart: Chart) {
   const container = web.deployment.containers[0];
   if (container === undefined)
     throw new Error("Storm Account is missing its server container");
-  container.addPort({ name: "internal", number: STORM_ACCOUNT_INTERNAL_PORT });
+  container.addPort({
+    name: STORM_ACCOUNT_INTERNAL_ENDPOINT.portName,
+    number: STORM_ACCOUNT_INTERNAL_ENDPOINT.port,
+  });
   new Service(chart, "storm-account-internal-service", {
-    metadata: { name: "storm-account-internal" },
+    metadata: { name: STORM_ACCOUNT_INTERNAL_ENDPOINT.service },
     selector: Pods.select(chart, "storm-account-internal-selector", {
-      labels: { app: "storm-account" },
+      labels: { app: STORM_ACCOUNT_INTERNAL_ENDPOINT.app },
     }),
-    ports: [{ name: "internal", port: STORM_ACCOUNT_INTERNAL_PORT }],
+    ports: [
+      {
+        name: STORM_ACCOUNT_INTERNAL_ENDPOINT.portName,
+        port: STORM_ACCOUNT_INTERNAL_ENDPOINT.port,
+      },
+    ],
   });
   return web;
 }

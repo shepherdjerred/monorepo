@@ -11,6 +11,7 @@ import {
 import {
   ANALYTICS_INGEST_ENDPOINT,
   ERRORS_INGEST_ENDPOINT,
+  STORM_ACCOUNT_INTERNAL_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { MOJANG_TEXTURES_CIDR } from "@shepherdjerred/homelab/cdk8s/src/misc/mojang-textures.ts";
 import { BRAIN_PORT } from "@shepherdjerred/homelab/cdk8s/src/resources/storm-brain/index.ts";
@@ -53,7 +54,7 @@ export const COREPROTECT_ADDRESSES = [
  * - First-party Errors ingest, for The Storm's asynchronous error reporting.
  * - storm-stats ingest (`STORM_STATS_INGEST_URL`), for the stats outbox.
  * - storm-brain (`brainUrl` in the safety and agent configs).
- * - Private Storm Forum Minecraft account linking.
+ * - Private Storm Forum account linking and Storm Account settings.
  * - TCP 443 to public addresses: Mojang session and profile services, Xbox
  *   and Geyser for Bedrock players, Discord, and plugin update checks. These
  *   addresses cannot be listed ahead of time.
@@ -101,11 +102,11 @@ export function createMinecraftTsmcEgress(chart: Chart): void {
       ],
     },
   });
-  // The Forum admits account-link requests only from Paper. The rest of the
-  // namespace (including maintenance Jobs) does not need this route.
-  const forumLink = `${NAMESPACE}-forum-link-egress`;
-  new KubeNetworkPolicy(chart, forumLink, {
-    metadata: { name: forumLink, namespace: NAMESPACE },
+  // The Forum and Storm Account admit these requests only from Paper.
+  // Maintenance Jobs do not need either route.
+  const paperAccounts = `${NAMESPACE}-forum-link-egress`;
+  new KubeNetworkPolicy(chart, paperAccounts, {
+    metadata: { name: paperAccounts, namespace: NAMESPACE },
     spec: {
       podSelector: {
         matchLabels: {
@@ -125,6 +126,10 @@ export function createMinecraftTsmcEgress(chart: Chart): void {
             },
           ],
           ports: [tcp(FORUM_MINECRAFT_LINK_PORT)],
+        },
+        {
+          to: [STORM_ACCOUNT_INTERNAL_ENDPOINT.peer()],
+          ports: [STORM_ACCOUNT_INTERNAL_ENDPOINT.tcp()],
         },
       ],
     },

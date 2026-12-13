@@ -90,6 +90,7 @@ describe("deployed registry derived from the service catalog", () => {
         "scout-for-lol prod shepherdjerred/scout-for-lol/prod scout-prod",
         "starlight-karma-bot beta shepherdjerred/starlight-karma-bot/beta starlight-karma-bot-beta",
         "starlight-karma-bot prod shepherdjerred/starlight-karma-bot/prod starlight-karma-bot-prod",
+        "storm-account default shepherdjerred/storm-account storm-account",
         "storm-brain default shepherdjerred/storm-brain storm-brain",
         "storm-stats default shepherdjerred/storm-stats storm-stats",
         "streambot default shepherdjerred/streambot media",

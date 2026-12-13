@@ -98,8 +98,9 @@ describe("minecraft-tsmc egress", () => {
     expect(peers(3000)).toEqual(["storm-brain"]);
   });
 
-  it("allows only Paper to reach the Forum account-link port", () => {
+  it("allows only Paper to reach Forum account linking and Storm Account settings", () => {
     expect(rulesFor(8083)).toEqual([]);
+    expect(rulesFor(7425)).toEqual([]);
     expect(egressPolicies()).toContainEqual(
       expect.objectContaining({
         metadata: {
@@ -129,6 +130,19 @@ describe("minecraft-tsmc egress", () => {
                 },
               ],
               ports: [{ port: 8083, protocol: "TCP" }],
+            },
+            {
+              to: [
+                {
+                  namespaceSelector: {
+                    matchLabels: {
+                      "kubernetes.io/metadata.name": "storm-account",
+                    },
+                  },
+                  podSelector: { matchLabels: { app: "storm-account" } },
+                },
+              ],
+              ports: [{ port: 7425, protocol: "TCP" }],
             },
           ],
         },

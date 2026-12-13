@@ -368,6 +368,11 @@ export const SITE_HEALTH_POLICY: readonly SiteHealthPolicyEntry[] =
       hostname: "streambot.sjer.red",
       htmlEntrypoint: "packages/streambot/src/web/client/index.html",
     },
+    {
+      kind: "hidden-dynamic",
+      hostname: "account.ts-mc.net",
+      htmlEntrypoint: "packages/storm-account/index.html",
+    },
 
     // Non-web services, webhooks, APIs, third-party apps, retired hosts
     {
