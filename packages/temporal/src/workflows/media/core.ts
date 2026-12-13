@@ -29,6 +29,7 @@ import { stageAcquisition } from "./acquisition/staging.ts";
 import { publishAcquisitionFiles } from "./series-pack/publication-flow.ts";
 import { rollbackPublishedSeriesPack } from "./series-pack/bounded-publication.ts";
 import { waitForEpisodeProviders } from "./provider-search.ts";
+import { findWithSubtitleLease } from "./subtitle-provider.ts";
 import * as catalog from "./catalog-refresh.ts";
 import { verifyCanonicalAndRetireAlias } from "./acquisition/overlap.ts";
 import {
@@ -287,7 +288,9 @@ async function acquireSubtitles(
   input: SubtitleInput,
 ): Promise<MediaWorkflowResult> {
   for (let poll = 0; poll < 28; poll++) {
-    const result = await network.findMediaSubtitles(input);
+    const result = await findWithSubtitleLease(() =>
+      network.findMediaSubtitles(input),
+    );
     if (result.status === "found") {
       if (result.subtitleId === null)
         throw new Error("Found subtitles require an asset identity");

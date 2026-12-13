@@ -14,6 +14,7 @@ import type {
   MediaFileActivities,
 } from "@shepherdjerred/media/automation";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { findWithSubtitleLease } from "#workflows/media/subtitle-provider.ts";
 import {
   finishMovieOperationV4,
   recoverableMovieOperationV4,
@@ -78,7 +79,9 @@ export function acquireMovieSubtitlesV4Workflow(
 
 async function acquireSubtitles(input: Input): Promise<MediaWorkflowResult> {
   for (let poll = 0; poll < 28; poll++) {
-    const found = await network.findMovieSubtitlesV4(input);
+    const found = await findWithSubtitleLease(() =>
+      network.findMovieSubtitlesV4(input),
+    );
     if (found.status === "found") {
       if (found.subtitleId === null)
         throw new Error("Movie captions omitted their actual candidate ID");

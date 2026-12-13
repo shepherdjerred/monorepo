@@ -113,6 +113,84 @@ async function replay(...handles: WorkflowHandle[]) {
     );
 }
 
+test.each([
+  { delays: [30], reason: null, movie: false },
+  { delays: [34, 30], reason: "matching_subtitles_not_found", movie: true },
+  { delays: [], reason: "rate-limited", movie: false },
+  { delays: [3600], reason: "subtitle_provider_busy", movie: true },
+  {
+    delays: Array.from({ length: 12 }, () => 5),
+    reason: "subtitle_provider_busy",
+    movie: false,
+  },
+])(
+  "subtitle lease timers preserve the job and finish on $reason (movie=$movie)",
+  async ({ delays, reason, movie }) => {
+    const mediaId = crypto.randomUUID();
+    const selected: SubtitleMaintenanceJobV1 = movie
+      ? {
+          ...job,
+          movieScope: { mediaId, rootMediaId: mediaId, edition: "default" },
+        }
+      : job;
+    const seen: { operationId: string; movie: boolean }[] = [];
+    const effects: string[] = [];
+    const finished: Finished[] = [];
+    const find: MediaNetworkActivities["findMediaSubtitles"] = async (
+      input,
+    ) => {
+      const delay = delays[seen.length];
+      seen.push({ operationId: input.operationId, movie: "scope" in input });
+      if (delay === undefined && reason === null)
+        return { status: "found", subtitleId: "candidate", reason: null };
+      return {
+        status: "waiting",
+        reason: delay === undefined ? reason : "subtitle_provider_busy",
+        subtitleId: null,
+        retryAfterSeconds: delay ?? 30,
+      };
+    };
+    await withWorkers(
+      {
+        ...networkForJobs([selected], find, finished),
+        findMovieSubtitlesV4: find,
+      },
+      speechAndInstall(effects),
+      async (environment) => {
+        const parent = await startPlanner(environment);
+        await parent.result();
+        const child = childHandle(environment, selected);
+        await child.result();
+        expect(effects).toEqual(
+          reason === null
+            ? [`measure:${job.operationId}`, `install:${job.operationId}`]
+            : [],
+        );
+        expect(seen).toEqual(
+          Array.from({ length: delays.length + 1 }, () => ({
+            operationId: job.operationId,
+            movie,
+          })),
+        );
+        expect(finished).toEqual([
+          { operationId: job.operationId, status: "completed", reason },
+        ]);
+        const history = await child.fetchHistory();
+        expect(
+          history.events?.flatMap((event) => {
+            const timer = event.timerStartedEventAttributes;
+            return timer
+              ? [Number(timer.startToFireTimeout?.seconds?.toString())]
+              : [];
+          }),
+        ).toEqual(delays);
+        await replay(parent, child);
+      },
+    );
+  },
+  60_000,
+);
+
 test.each([false, true])(
   "actual maintenance job measures speech before install, blocked=%s, and both histories replay",
   async (blocked) => {
