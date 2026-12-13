@@ -30,6 +30,8 @@ export const INCIDENTS_FLAG_KEYS = {
   dispatchLeaseSeconds: "alert-dashboard-incidents-dispatch-lease-seconds",
   takeoverSpawnEnabled: "alert-dashboard-incidents-takeover-spawn-enabled",
   takeoverProvider: "alert-dashboard-incidents-takeover-provider",
+  takeoverModelTier: "alert-dashboard-incidents-takeover-model-tier",
+  takeoverEffort: "alert-dashboard-incidents-takeover-effort",
 } as const satisfies Record<keyof IncidentsSettings, string>;
 
 export const DEFAULT_INCIDENTS_SETTINGS: IncidentsSettings = {
@@ -44,6 +46,8 @@ export const DEFAULT_INCIDENTS_SETTINGS: IncidentsSettings = {
     INCIDENTS_FLAG_KEYS.takeoverSpawnEnabled,
   ),
   takeoverProvider: "auto",
+  takeoverModelTier: "flagship",
+  takeoverEffort: "high",
 };
 
 const FLAG_ONLY = ["flag", "default"] as const;
@@ -94,6 +98,18 @@ const DEFINITION = {
     default: D.takeoverProvider,
     names: { flag: K.takeoverProvider },
   },
+  takeoverModelTier: {
+    schema: flagValueSchema(K.takeoverModelTier),
+    sources: FLAG_ONLY,
+    default: D.takeoverModelTier,
+    names: { flag: K.takeoverModelTier },
+  },
+  takeoverEffort: {
+    schema: flagValueSchema(K.takeoverEffort),
+    sources: FLAG_ONLY,
+    default: D.takeoverEffort,
+    names: { flag: K.takeoverEffort },
+  },
 } as const;
 
 /** Hub's flag source for these keys. */
@@ -108,6 +124,8 @@ export function incidentsFlagSource(): ConfigSource {
       dispatchLeaseSeconds: flagValueKind(K.dispatchLeaseSeconds),
       takeoverSpawnEnabled: "boolean",
       takeoverProvider: flagValueKind(K.takeoverProvider),
+      takeoverModelTier: flagValueKind(K.takeoverModelTier),
+      takeoverEffort: flagValueKind(K.takeoverEffort),
     },
   });
 }
@@ -146,6 +164,8 @@ export function createIncidentsFlagReader(
         dispatchLeaseSeconds,
         takeoverSpawnEnabled,
         takeoverProvider,
+        takeoverModelTier,
+        takeoverEffort,
       ] = await Promise.all([
         resolver.value("enabled"),
         resolver.value("autoOpenAlertmanager"),
@@ -154,6 +174,8 @@ export function createIncidentsFlagReader(
         resolver.value("dispatchLeaseSeconds"),
         resolver.value("takeoverSpawnEnabled"),
         resolver.value("takeoverProvider"),
+        resolver.value("takeoverModelTier"),
+        resolver.value("takeoverEffort"),
       ]);
       return {
         enabled,
@@ -163,6 +185,8 @@ export function createIncidentsFlagReader(
         dispatchLeaseSeconds,
         takeoverSpawnEnabled,
         takeoverProvider,
+        takeoverModelTier,
+        takeoverEffort,
       };
     },
   };

@@ -121,6 +121,10 @@ export type IncidentsSettings = {
   readonly dispatchLeaseSeconds: number;
   readonly takeoverSpawnEnabled: boolean;
   readonly takeoverProvider: string;
+  /** Launch profile tier carried on the dispatch lease (e.g. "flagship"). */
+  readonly takeoverModelTier: string;
+  /** Reasoning effort carried on the dispatch lease (e.g. "high"). */
+  readonly takeoverEffort: string;
 };
 
 export type DomainContext = {

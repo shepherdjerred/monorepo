@@ -118,6 +118,30 @@ describe("declare and dedupe", () => {
 });
 
 describe("command", () => {
+  it("refuses a dispatch based on a stale timeline revision", async () => {
+    const h = createHarness();
+    const declared = await h.call("declare", DECLARE, IncidentDetailSchema);
+    await h.call(
+      "postUpdate",
+      {
+        actor: AGENT,
+        ref: declared.id,
+        expectedRevision: declared.revision,
+        body: "Updated",
+      },
+      IncidentDetailSchema,
+    );
+    const error = await h.fail("take", {
+      actor: AGENT,
+      ref: declared.id,
+      dispatch: true,
+      expectedRevision: declared.revision,
+    });
+    expect(error.data.code).toBe("CONFLICT");
+    expect(
+      StaleRevisionSchema.parse(error.data.incident).incident.revision,
+    ).toBe(1);
+  });
   it("lets exactly one of many concurrent takers win", async () => {
     const h = createHarness();
     await h.call("declare", DECLARE, IncidentDetailSchema);

@@ -439,6 +439,7 @@ export const JoinInputSchema = z
 export const TakeCommandInputSchema = z
   .object({
     ...Mutation,
+    expectedRevision: z.number().int().nonnegative().optional(),
     dispatch: z.boolean().default(false),
     force: z.boolean().default(false),
     note: Note.optional(),
@@ -453,6 +454,10 @@ export const TakeCommandResultSchema = z.discriminatedUnion("outcome", [
     leaseExpiresAt: z.iso.datetime(),
     /** Agent provider the spawner should start (from the module's flags). */
     provider: z.string(),
+    /** Launch model tier for the spawned session (flag; absent from older Hubs). */
+    modelTier: z.string().optional(),
+    /** Reasoning effort for the spawned session (flag; absent from older Hubs). */
+    effort: z.string().optional(),
   }),
   z.object({
     outcome: z.literal("taken"),
