@@ -27,6 +27,8 @@ import type { MovieEditionKey } from "#shared/movie-editions/registry.ts";
 import { createMovieNetworkFacetV4 } from "#automation/movie-editions/activities.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import { planSubtitleTargetV1 } from "#automation/subtitle-maintenance/planning.ts";
+import { queueCurrentSubtitleTargets } from "#automation/subtitles/queue.ts";
+import { createSubtitleActivities } from "#automation/subtitles.ts";
 
 const h = automationTestHarness();
 const directories: string[] = [];
@@ -44,6 +46,7 @@ afterEach(async () => {
 async function fixture(
   options: {
     bytes?: Uint8Array;
+    edition?: MovieEditionKey;
     beforeInspection?: (
       f: Awaited<ReturnType<typeof movieFilesV4Fixture>>,
     ) => Promise<void>;
@@ -52,6 +55,7 @@ async function fixture(
   const db = h.database();
   const f = await movieFilesV4Fixture(db, h.context(), await h.fixture(), {
     bytes: options.bytes ?? bytes,
+    ...(options.edition === undefined ? {} : { edition: options.edition }),
     releaseGroup: "GROUP",
   });
   directories.push(f.files.directory);
@@ -130,6 +134,145 @@ const forcedTarget = {
   audio: "any" as const,
 };
 
+test("the default edition's scoped caption jobs also cover the generic sweep", async () => {
+  const f = await fixture({ edition: "default" });
+  expect(await f.queue()).toBeGreaterThan(0);
+  expect(
+    await f.db.$transaction((tx) =>
+      queueCurrentSubtitleTargets(tx, { assetId: f.assetId, epoch: 0 }),
+    ),
+  ).toBe(0);
+});
+
+async function competingJobs() {
+  const f = await fixture({
+    edition: "default",
+    bytes: await movieVideoFixture(1920, []),
+  });
+  await f.db.$transaction((tx) =>
+    queueCurrentSubtitleTargets(tx, { assetId: f.assetId, epoch: 0 }),
+  );
+  const generic = await f.db.operation.findFirstOrThrow({
+    where: {
+      targetId: f.assetId,
+      kind: "acquire_subtitles",
+      payload: { path: ["language"], equals: "en" },
+    },
+  });
+  const input = z
+    .object({
+      assetId: z.string(),
+      operationId: z.string(),
+      language: z.string(),
+      targetAuthority: z.string(),
+      hearingImpaired: z.literal("any"),
+    })
+    .parse(generic.payload);
+  await f.queue();
+  const scoped = await f.inputs();
+  const movie = scoped.find((row) => row.language === input.language);
+  if (movie === undefined) throw new Error("Missing scoped movie job");
+  return { f, input, movie };
+}
+
+test("a previously queued generic job yields to scoped movie work before using a provider", async () => {
+  const { f, input, movie } = await competingJobs();
+  await f.db.mediaProvider.upsert({
+    where: { id: "opensubtitles" },
+    create: { id: "opensubtitles", enabled: true },
+    update: { enabled: true },
+  });
+  const lookup = vi.fn(() => Promise.resolve(null));
+  const activity = createSubtitleActivities(f.context, {
+    opensubtitles: lookup,
+  });
+  expect(await activity.findMediaSubtitles(input)).toMatchObject({
+    status: "obsolete",
+    reason: "subtitle_target_changed",
+  });
+  expect(lookup).not.toHaveBeenCalled();
+  const where = { id: movie.operationId };
+  await f.db.operation.update({
+    where,
+    data: {
+      status: "reconciling",
+      result: { reason: "runtime_protected" },
+    },
+  });
+  expect(await activity.findMediaSubtitles(input)).toMatchObject({
+    status: "waiting",
+  });
+  expect(lookup).toHaveBeenCalledTimes(1);
+  await claimSubtitleDownload(
+    f.context,
+    {
+      language: movie.language,
+      operationId: movie.operationId,
+      assetIdV1: f.assetId,
+      query: "Movie",
+      sourceFilename: "Movie.mkv",
+    },
+    "subf2m",
+    "candidate",
+  );
+  expect(await activity.findMediaSubtitles(input)).toMatchObject({
+    status: "obsolete",
+  });
+  expect(lookup).toHaveBeenCalledTimes(1);
+});
+
+test("concurrent movie and generic lookups can only claim a provider candidate once", async () => {
+  const { f, input, movie } = await competingJobs();
+  const claim = (operationId: string, candidate = "same") =>
+    claimSubtitleDownload(
+      f.context,
+      {
+        ...input,
+        operationId,
+        assetIdV1: f.assetId,
+        query: "Movie",
+        sourceFilename: "Movie.mkv",
+      },
+      "subf2m",
+      candidate,
+    );
+  const ids = [input.operationId, movie.operationId];
+  const outcomes = await Promise.allSettled(ids.map((id) => claim(id)));
+  expect(outcomes.filter((o) => o.status === "fulfilled")).toHaveLength(1);
+  expect(outcomes).toContainEqual(
+    expect.objectContaining({
+      status: "rejected",
+      reason: expect.objectContaining({ kind: "outcome-unknown" }),
+    }),
+  );
+  const winner = ids[outcomes.findIndex((o) => o.status === "fulfilled")];
+  const other = ids.find((id) => id !== winner);
+  if (winner === undefined || other === undefined)
+    throw new Error("Missing download contenders");
+  await f.db.operation.update({
+    where: { id: winner },
+    data: { status: "reconciling" },
+  });
+  await expect(claim(other)).rejects.toMatchObject({ kind: "outcome-unknown" });
+  // A maintenance search can finish as unavailable after the download request.
+  await f.db.operation.update({
+    where: { id: winner },
+    data: { status: "completed" },
+  });
+  await expect(claim(other)).rejects.toMatchObject({ kind: "outcome-unknown" });
+  expect(
+    await f.db.applicationEvent.count({
+      where: {
+        kind: "subtitle_download_requested",
+        OR: ids.map((id) => ({
+          payload: { path: ["operationId"], equals: id },
+        })),
+      },
+    }),
+  ).toBe(1);
+  await expect(claim(other, "different")).resolves.toBeUndefined();
+});
+
 test("a native movie download with no confirmed outcome keeps scheduled maintenance from issuing a second search", async () => {
   const f = await fixture();
   await f.queue();
@@ -176,7 +319,10 @@ test("a native movie download with no confirmed outcome keeps scheduled maintena
   });
   expect(
     await f.db.applicationEvent.count({
-      where: { kind: "subtitle_maintenance_search" },
+      where: {
+        kind: "subtitle_maintenance_search",
+        payload: { path: ["assetId"], equals: f.assetId },
+      },
     }),
   ).toBe(0);
 });

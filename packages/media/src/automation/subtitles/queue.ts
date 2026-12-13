@@ -1,7 +1,11 @@
 import type { Prisma } from "#generated/prisma/client.ts";
 import { subtitleAccepted } from "#domain/subtitle-quality.ts";
 import { queueOperation } from "#automation/store.ts";
-import { currentSubtitleWork, nativeSubtitleKey } from "./authority.ts";
+import {
+  currentSubtitleWork,
+  nativeSubtitleKey,
+  scopedMovieJobPending,
+} from "./authority.ts";
 
 /** Transactional enqueue only; network/files remain behind their final authority gates. */
 export async function queueCurrentSubtitleTargets(
@@ -56,7 +60,8 @@ export async function queueCurrentSubtitleTargets(
     );
     if (
       (await tx.operation.findUnique({ where: { idempotencyKey: key } })) !==
-      null
+        null ||
+      (await scopedMovieJobPending(tx, work.asset, target, input.epoch))
     )
       continue;
     await queueOperation(tx, {

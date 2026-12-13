@@ -96,7 +96,7 @@ async function wantedTargetCovered(
     where: { idempotencyKey },
     select: { id: true, status: true, result: true },
   });
-  if (native === null || native.status === "completed") return false;
+  if (native === null) return false;
   if (native.status === "queued" || native.status === "running") return true;
   // A runtime fence may have stopped the native job before it made any claim.
   if (native.status === "reconciling")
