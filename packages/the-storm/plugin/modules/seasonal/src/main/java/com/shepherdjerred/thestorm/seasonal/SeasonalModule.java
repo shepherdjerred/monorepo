@@ -1,6 +1,5 @@
 package com.shepherdjerred.thestorm.seasonal;
 
-import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry;
@@ -16,9 +15,6 @@ import com.shepherdjerred.thestorm.seasonal.domain.FountainProtocol;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
-import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -33,10 +29,8 @@ public final class SeasonalModule implements StormModule {
   private static final DateTimeFormatter UNTIL =
       DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH);
 
-  /** The kill switch is one server-wide decision, read for the system actor. */
-  private static final UUID SYSTEM_ACTOR = new UUID(0L, 0L);
-
   private @Nullable SeasonalPaper paper;
+  private @Nullable SeasonalIntegrations integrations;
 
   @Override
   public String id() {
@@ -56,9 +50,10 @@ public final class SeasonalModule implements StormModule {
     var layout = context.loadConfig("winter-vigil-fountain.json", FountainLayout.class);
     var protocol = context.loadConfig("fountain-reconcile.json", FountainProtocol.class);
     var content = new SeasonalPaper.Content(config, layout, protocol);
-    var started = SeasonalPaper.start(context, content, store, killSwitch(context));
+    var started = SeasonalPaper.start(context, content, store);
     paper = started;
     var calendar = started.calendar();
+    integrations = SeasonalIntegrations.start(context.services(), config, calendar);
     context.services().provide(SeasonalCalendar.class, calendar);
     context
         .services()
@@ -77,33 +72,14 @@ public final class SeasonalModule implements StormModule {
 
   @Override
   public void disable() {
+    if (integrations != null) {
+      integrations.stop();
+      integrations = null;
+    }
     if (paper != null) {
       paper.stop();
       paper = null;
     }
-  }
-
-  /**
-   * Reads {@code the-storm-seasonal-events-enabled} through the shared rollout reader without
-   * blocking; during a Flags outage the declared default (on) applies. Null without a reader.
-   */
-  private static @Nullable Supplier<CompletableFuture<Boolean>> killSwitch(ModuleContext context) {
-    var gameplay = context.services().find(ManagedGameplay.class);
-    if (gameplay.isEmpty()) {
-      return null;
-    }
-    var managed = gameplay.orElseThrow();
-    return () ->
-        managed.enabledOrDefault(
-            ManagedGameplay.SEASONAL_EVENTS,
-            SYSTEM_ACTOR,
-            true,
-            failure ->
-                context
-                    .logger()
-                    .warn(
-                        "Flag provider unavailable for {}; using default true",
-                        ManagedGameplay.SEASONAL_EVENTS));
   }
 
   private static List<SeasonalEvent> running(SeasonalCalendar calendar) {

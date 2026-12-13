@@ -1,0 +1,10 @@
+id: heartstorm
+name: Heartstorm Gift Stall
+greeting: Spend Festival Tokens on flowers and gifts for someone in town.
+currency: FESTIVAL_TOKENS
+availability: season:heartstorm
+entries:
+  - { item: poppy, quantity: 4, buy: 2, sell: null, dailyLimit: 16 }
+  - { item: pink_tulip, quantity: 4, buy: 3, sell: null, dailyLimit: 16 }
+  - { item: pink_candle, quantity: 8, buy: 6, sell: null, dailyLimit: 24 }
+  - { item: decorated_pot, quantity: 1, buy: 12, sell: null, dailyLimit: 2 }

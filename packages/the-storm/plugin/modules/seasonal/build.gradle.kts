@@ -5,10 +5,13 @@ plugins { id("storm.jooq-conventions") }
 // levels from mobs when it is enabled.
 dependencies {
   implementation(project(":discord"))
+  implementation(project(":messages"))
   implementation(project(":economy"))
   implementation(project(":spells"))
   implementation(project(":shards"))
   implementation(project(":mobs"))
+  implementation(project(":quests"))
+  implementation(project(":skills"))
   implementation(project(":titles"))
 }
 

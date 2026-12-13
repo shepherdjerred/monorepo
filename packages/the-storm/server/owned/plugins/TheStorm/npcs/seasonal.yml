@@ -1,0 +1,84 @@
+# The seasonal calendar shows these visitors only while their event is active.
+places: {}
+skins: {}
+schedules: {}
+dialogues:
+  seasonal-chick-keeper:
+    title: Mera the Chick Keeper
+    start: greet
+    nodes:
+      greet:
+        text: My chickens need feed and bedding. I could also tell you about the egg hunt if you're headed back into town.
+        next: none
+        options:
+          - label: How do I hunt for eggs?
+            then: goto:eggs
+          - label: Browse the Thaw Market
+            then: action:shops.open.thaw-festival
+          - label: See you soon
+            then: close
+      eggs:
+        text: Look for blue eggs floating around Spawn. Right-click each one and check your finds with /seasonal.
+        next: none
+        options:
+          - label: I'll look for them
+            then: close
+  seasonal-beekeeper:
+    title: Perry the Beekeeper
+    start: greet
+    nodes:
+      greet:
+        text: All those new flowers are doing the bees good. I could use another pair of hives for the new colonies.
+        next: none
+        options:
+          - label: Where can I get honeycomb?
+            then: goto:honeycomb
+          - label: I'll see what I can do
+            then: close
+      honeycomb:
+        text: Light a campfire under a full bee nest before you use shears. Then craft a hive with three honeycomb and six planks.
+        next: none
+        options:
+          - label: Thanks for the tip
+            then: close
+npcs:
+  seasonal-chick-keeper:
+    name: Mera · Chick Keeper
+    description: Raises chickens during Thaw Festival
+    skin: vanilla:slim/ari
+    home:
+      {
+        world: "minecraft:overworld",
+        x: -3.5,
+        y: 64.0,
+        z: 59.5,
+        yaw: 180.0,
+        pitch: 0.0,
+      }
+    pose: standing
+    mount: none
+    roles: [quest-giver]
+    schedule: none
+    dialogue: seasonal-chick-keeper
+    trainer: none
+    activeWhen: season:thaw_festival
+  seasonal-beekeeper:
+    name: Perry · Beekeeper
+    description: Helps new bee colonies settle during Bloomstorm
+    skin: vanilla:wide/zuri
+    home:
+      {
+        world: "minecraft:overworld",
+        x: -26.5,
+        y: 64.0,
+        z: 47.5,
+        yaw: 180.0,
+        pitch: 0.0,
+      }
+    pose: standing
+    mount: none
+    roles: [quest-giver]
+    schedule: none
+    dialogue: seasonal-beekeeper
+    trainer: none
+    activeWhen: season:bloomstorm

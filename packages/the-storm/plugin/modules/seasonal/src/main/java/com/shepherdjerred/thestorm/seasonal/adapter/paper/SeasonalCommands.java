@@ -243,6 +243,13 @@ final class SeasonalCommands {
                   name, SeasonalText.number(progress.tally()), progress.rank())
               : SeasonalCopy.commandContestUnranked(name);
       case Activity.Drops _ -> SeasonalCopy.commandDrops(name);
+      case Activity.XpBoost boost ->
+          boost.appliesOn(today)
+              ? SeasonalCopy.commandBoost(name, Double.toString(boost.factor()))
+              : SeasonalCopy.commandBoostWeekend(name);
+      case Activity.Quests _ -> SeasonalCopy.commandQuests(name);
+      case Activity.Npc _ -> name;
+      case Activity.Shop shop -> SeasonalCopy.commandShop(name, shop.catalog());
     };
   }
 
@@ -269,7 +276,8 @@ final class SeasonalCommands {
         switch (activity) {
           case Activity.Hunt _ -> Optional.of(SeasonalStore.Board.FINDS);
           case Activity.Goal _, Activity.Contest _ -> Optional.of(SeasonalStore.Board.TALLY);
-          case Activity.Doors _, Activity.Drops _ -> Optional.<SeasonalStore.Board>empty();
+          case Activity.Doors _, Activity.Drops _, Activity.XpBoost _, Activity.Content _ ->
+              Optional.<SeasonalStore.Board>empty();
         };
     if (board.isEmpty()) {
       SeasonalText.info(sender, LABEL, SeasonalCopy.commandNoBoard(activity.name()));

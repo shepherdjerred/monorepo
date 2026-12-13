@@ -62,7 +62,8 @@ final class SpellBookRewardTest {
         };
     var giver =
         new RewardGiver(
-            new RewardGiver.Ports(Optional.empty(), Optional.of(spells), Optional.empty()));
+            new RewardGiver.Ports(
+                Optional.empty(), Optional.of(spells), Optional.empty(), Optional.empty()));
     var reward = new Reward.SpellBook("fear");
     giver.validate("event", reward);
     assertThatThrownBy(() -> giver.validate("event", new Reward.SpellBook("haste")))
@@ -78,7 +79,8 @@ final class SpellBookRewardTest {
     var player = server.addPlayer();
     var giver =
         new RewardGiver(
-            new RewardGiver.Ports(Optional.empty(), Optional.empty(), Optional.empty()));
+            new RewardGiver.Ports(
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()));
     var claim =
         new SeasonalStore.Claim(
             "event",

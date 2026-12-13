@@ -38,6 +38,8 @@ final class SeasonalText {
       case Reward.Item(var material, var amount) ->
           SeasonalCopy.rewardItem(amount, named(material));
       case Reward.Crystals(var amount) -> SeasonalCopy.rewardCrystals(number(amount));
+      case Reward.Tokens(var amount) -> SeasonalCopy.rewardTokens(number(amount));
+      case Reward.Title(var id) -> SeasonalCopy.rewardTitle(named(id.replace('-', '_')));
       case Reward.SpellScroll(var spell, var amount) ->
           amount == 1
               ? SeasonalCopy.rewardScroll(amount, named(spell))

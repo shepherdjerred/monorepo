@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.npcs.app.ContentSource;
 import com.shepherdjerred.thestorm.npcs.app.DialogPresenter;
 import com.shepherdjerred.thestorm.npcs.app.DialogueRegistry;
 import com.shepherdjerred.thestorm.npcs.app.MarkerService;
+import com.shepherdjerred.thestorm.npcs.app.NpcActions;
 import com.shepherdjerred.thestorm.npcs.app.NpcCatalog;
 import com.shepherdjerred.thestorm.npcs.app.NpcStateStore;
 import com.shepherdjerred.thestorm.npcs.app.NpcTalk;
@@ -16,6 +17,7 @@ import com.shepherdjerred.thestorm.npcs.app.Trainer;
 import com.shepherdjerred.thestorm.npcs.domain.ambient.AmbienceConfig;
 import com.shepherdjerred.thestorm.npcs.domain.config.NpcsConfig;
 import com.shepherdjerred.thestorm.npcs.domain.movement.PathFollower;
+import com.shepherdjerred.thestorm.shops.app.ServerShops;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.time.Duration;
 import java.util.Optional;
@@ -92,6 +94,10 @@ public final class NpcsPaper {
             parts.catalog(),
             config,
             new PathFollower(config.movement(), context.random()));
+    context
+        .services()
+        .find(ServerShops.class)
+        .ifPresent(shops -> registerShops(shops, parts.actions(), world));
     var displays = new MarkerEntities(plugin, keys, config.markers(), world::location);
     var markers = new MarkerService(parts.catalog(), displays);
     world.attach(displays, markers);
@@ -152,5 +158,16 @@ public final class NpcsPaper {
         },
         combat::reset,
         world::location);
+  }
+
+  private static void registerShops(ServerShops shops, NpcActions actions, NpcWorld world) {
+    for (var catalog : shops.catalogIds()) {
+      actions.register(
+          "shops.open." + catalog,
+          (player, npc) ->
+              world
+                  .location(npc.id())
+                  .ifPresent(location -> shops.open(player, catalog, location)));
+    }
   }
 }

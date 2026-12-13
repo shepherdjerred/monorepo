@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.seasonal.domain.Reward;
 import com.shepherdjerred.thestorm.seasonal.domain.SeasonalConfig;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.MonthDay;
 import org.junit.jupiter.api.Test;
 
 final class SeasonalYamlTest {
@@ -64,7 +65,19 @@ final class SeasonalYamlTest {
     assertThat(config.mainWorld()).isEqualTo("world");
     assertThat(config.events())
         .extracting(event -> event.id())
-        .containsExactly("stormnight", "winter_vigil");
+        .containsExactly(
+            "heartstorm",
+            "green_gale",
+            "thaw_festival",
+            "bloomstorm",
+            "solstice",
+            "skyfire",
+            "deepwater_derby",
+            "harvest_moon",
+            "hearthfeast",
+            "stormnight",
+            "winter_vigil",
+            "deep_freeze");
     var stormnight = config.event("stormnight").orElseThrow();
     assertThat(stormnight.theme()).isEqualTo("halloween");
     var trickOrTreat = stormnight.activities(Activity.Doors.class).getFirst();
@@ -85,10 +98,17 @@ final class SeasonalYamlTest {
     assertThat(presents.items()).hasSize(15);
     assertThat(presents.tiers().get(1).rewards()).contains(new Reward.SpellBook("frostbolt"));
     assertThat(presents.display()).isInstanceOf(HuntDisplay.Item.class);
+    assertThat(presents.tiers().getLast().rewards())
+        .contains(new Reward.Tokens(24), new Reward.Title("vigil_keeper"));
     var light = vigil.activities(Activity.Goal.class).getFirst();
     assertThat(light.target()).isEqualTo(1500);
     assertThat(light.metric()).isInstanceOf(Metric.BlocksPlaced.class);
     assertThat(light.tiers().getLast().rewards()).contains(new Reward.Shards(2));
+    assertThat(vigil.activities(Activity.Shop.class))
+        .containsExactly(new Activity.Shop("vigil_market", "Winter Vigil Market", "winter-vigil"));
+    var freeze = config.event("deep_freeze").orElseThrow();
+    assertThat(freeze.activities(Activity.XpBoost.class))
+        .containsExactly(new Activity.XpBoost("winter_training", "Winter Training", 1.5, true));
   }
 
   @Test
@@ -102,6 +122,23 @@ final class SeasonalYamlTest {
     assertThat(config.runningOn(LocalDate.of(2027, 1, 1)).getFirst().occurrence().year())
         .isEqualTo(2026);
     assertThat(running(config, LocalDate.of(2026, 11, 1))).isEmpty();
+    assertThat(running(config, LocalDate.of(2027, 1, 15))).containsExactly("deep_freeze");
+    assertThat(running(config, LocalDate.of(2027, 1, 22))).isEmpty();
+  }
+
+  @Test
+  void everyShippedEventUsesOnlyItsInclusiveAuthoredDays() {
+    var config = SeasonalYaml.load(SHIPPED);
+    for (var event : config.events()) {
+      var start = MonthDay.parse("--" + event.firstDay()).atYear(2026);
+      var last = MonthDay.parse("--" + event.lastDay()).atYear(2026);
+      var end = last.isBefore(start) ? last.plusYears(1) : last;
+      assertThat(running(config, start.minusDays(1))).doesNotContain(event.id());
+      assertThat(running(config, end.plusDays(1))).doesNotContain(event.id());
+      for (var day : start.datesUntil(end.plusDays(1)).toList()) {
+        assertThat(running(config, day)).containsExactly(event.id());
+      }
+    }
   }
 
   @Test
@@ -121,11 +158,22 @@ final class SeasonalYamlTest {
   }
 
   @Test
+  void parsesQuestAndNpcActivitiesAndRejectsBrokenReferences() {
+    var content =
+        VALID
+            + "      - {type: quests, id: gifts, name: Gift delivery, quests: [gift-delivery]}\n"
+            + "      - {type: npc, id: guide, name: Vigil Keeper, npc: vigil-keeper}\n";
+    assertThat(SeasonalYaml.parse("seasonal.yml", content).isOk()).isTrue();
+    assertRejected(content.replace("[gift-delivery]", "[gift-delivery, gift-delivery]"));
+    assertRejected(content.replace("npc: vigil-keeper", "npc: Wrong ID"));
+  }
+
+  @Test
   void rejectsUnknownKeysVariantsAndMissingFields() {
     assertRejected(VALID + "extra: true\n");
     assertRejected(VALID.replace("type: daily", "type: weekly"));
     assertRejected(VALID.replace("source: CROPS_HARVESTED", "source: CAKES_EATEN"));
-    assertRejected(VALID.replace("{type: crystals, amount: 5}", "{type: tokens, amount: 5}"));
+    assertRejected(VALID.replace("{type: crystals, amount: 5}", "{type: points, amount: 5}"));
     assertRejected(VALID.replace("{type: crystals, amount: 5}", "{amount: 5}"));
     assertRejected(VALID.replace("    theme: halloween\n", ""));
     assertRejected(VALID.replace("forum: {title: t, body: b}", "forum: {title: t}"));

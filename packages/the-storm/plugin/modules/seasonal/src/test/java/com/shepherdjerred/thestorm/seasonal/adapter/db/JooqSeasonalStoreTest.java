@@ -80,7 +80,7 @@ final class JooqSeasonalStoreTest {
     assertThat(door(new Doors(ref, daily), BOB, 0, "2026-10-28"))
         .isEqualTo(DoorRules.Status.GRANTED);
 
-    var pending = store.takePending(ALICE, T0).join();
+    var pending = store.pending(ALICE).join();
     assertThat(pending)
         .extracting(SeasonalStore.Claim::rewardKey)
         .containsExactlyInAnyOrder(
@@ -144,7 +144,7 @@ final class JooqSeasonalStoreTest {
         .isEqualTo(1);
     assertThat(store.leaders(ref, SeasonalStore.Board.FINDS, 10).join())
         .containsExactly(new SeasonalStore.Leader(ALICE, 3), new SeasonalStore.Leader(BOB, 1));
-    assertThat(store.takePending(ALICE, T0).join())
+    assertThat(store.pending(ALICE).join())
         .extracting(SeasonalStore.Claim::rewardKey)
         .containsExactly("hunt/presents/2", "hunt/presents/3");
   }
@@ -234,7 +234,7 @@ final class JooqSeasonalStoreTest {
     assertThat(late.rewarded()).containsExactly(BOB);
     assertThat(tally(ref, goal, Map.of(BOB, 1L)).rewarded()).isEmpty();
 
-    assertThat(store.takePending(ALICE, T0).join())
+    assertThat(store.pending(ALICE).join())
         .extracting(SeasonalStore.Claim::rewardKey)
         .containsExactly("goal/light/20");
     assertThat(store.total(ref).join()).isEqualTo(24);
@@ -286,10 +286,10 @@ final class JooqSeasonalStoreTest {
         .extracting(award -> award.standing().player(), award -> award.standing().rank())
         .containsExactly(tuple(ALICE, 1), tuple(BOB, 1));
     assertThat(again.settledNow()).isFalse();
-    assertThat(store.takePending(BOB, T0).join())
+    assertThat(store.pending(BOB).join())
         .extracting(SeasonalStore.Claim::rewardKey)
         .containsExactly("contest/ice_fishing/1");
-    assertThat(store.takePending(CARA, T0).join()).isEmpty();
+    assertThat(store.pending(CARA).join()).isEmpty();
   }
 
   @Test
@@ -297,13 +297,19 @@ final class JooqSeasonalStoreTest {
     var ref = new ActivityRef("stormnight", 2026, "trick_or_treat");
     door(new Doors(ref, new DoorSchedule.Daily(1)), ALICE, 0, "2026-10-28");
 
-    var taken = store.takePending(ALICE, T0).join();
-    assertThat(taken).hasSize(1);
-    assertThat(store.takePending(ALICE, T0).join()).isEmpty();
+    var pending = store.pending(ALICE).join();
+    assertThat(pending).hasSize(1);
+    assertThat(store.pending(ALICE).join()).isEqualTo(pending);
+    var claim = pending.getFirst();
+    var first = store.take(ALICE, claim, T0);
+    var second = store.take(ALICE, claim, T0);
+    assertThat(first.join()).isTrue();
+    assertThat(second.join()).isFalse();
+    assertThat(store.pending(ALICE).join()).isEmpty();
 
-    store.release(ALICE, taken).join();
+    store.release(ALICE, pending).join();
     restart();
-    assertThat(store.takePending(ALICE, T0).join()).isEqualTo(taken);
+    assertThat(store.pending(ALICE).join()).isEqualTo(pending);
   }
 
   @Test
@@ -322,8 +328,8 @@ final class JooqSeasonalStoreTest {
 
     assertThat(store.progress(ALICE, doors).join().doors()).isEmpty();
     assertThat(store.finds(ALICE, hunt).join()).isEmpty();
-    assertThat(store.takePending(ALICE, T0).join()).isEmpty();
-    assertThat(store.takePending(BOB, T0).join()).hasSize(1);
+    assertThat(store.pending(ALICE).join()).isEmpty();
+    assertThat(store.pending(BOB).join()).hasSize(1);
   }
 
   /** One doors activity in one occurrence. */

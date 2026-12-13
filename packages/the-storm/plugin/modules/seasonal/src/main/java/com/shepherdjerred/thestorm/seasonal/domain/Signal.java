@@ -9,8 +9,8 @@ public sealed interface Signal {
   /** A fully grown crop broken by a player. */
   record CropHarvested(String material) implements Signal {}
 
-  /** A fishing rod reeled in an item. */
-  record FishCaught(String material) implements Signal {}
+  /** A fishing rod reeled in an item, possibly from water where precipitation is snow. */
+  record FishCaught(String material, boolean coldWater) implements Signal {}
 
   /** A block placed by a player. */
   record BlockPlaced(String material) implements Signal {}
@@ -26,6 +26,9 @@ public sealed interface Signal {
 
   /** A new collectible found in one of this event's hunts. */
   record HuntFound() implements Signal {}
+
+  /** A named quest completion saved by the quest module. */
+  record QuestCompleted(String quest) implements Signal {}
 
   /** Items handed in with {@code /seasonal deliver}. */
   record Delivered(String material, int amount) implements Signal {}

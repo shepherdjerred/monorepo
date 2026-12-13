@@ -29,3 +29,51 @@ granted:
     name: City Guard
     miniMessage: "<blue>City Guard</blue>"
     hint: Complete Ready for Battle
+  - id: vigil_keeper
+    name: Vigil Keeper
+    miniMessage: "<aqua>Vigil Keeper</aqua>"
+    hint: Find every hidden present during Winter Vigil
+  - id: frost_angler
+    name: Frost Angler
+    miniMessage: "<blue>Frost Angler</blue>"
+    hint: Place first in the Deep Freeze Fishing Derby
+  - id: heartfinder
+    name: Heartfinder
+    miniMessage: "<light_purple>Heartfinder</light_purple>"
+    hint: Find every hidden heart during Heartstorm
+  - id: cloverkeeper
+    name: Cloverkeeper
+    miniMessage: "<green>Cloverkeeper</green>"
+    hint: Find every hidden clover during Green Gale
+  - id: eggsleuth
+    name: Eggsleuth
+    miniMessage: "<yellow>Eggsleuth</yellow>"
+    hint: Find every hidden egg during Thaw Festival
+  - id: bloomkeeper
+    name: Bloomkeeper
+    miniMessage: "<green>Bloomkeeper</green>"
+    hint: Contribute to the final planting goal during Bloomstorm
+  - id: sunward
+    name: Sunward
+    miniMessage: "<gold>Sunward</gold>"
+    hint: Bring Martha sunflowers during Solstice
+  - id: skyfire_champion
+    name: Skyfire Champion
+    miniMessage: "<red>Skyfire Champion</red>"
+    hint: Place first in the Skyfire Rocket Crafting Contest
+  - id: deepwater_champion
+    name: Deepwater Champion
+    miniMessage: "<aqua>Deepwater Champion</aqua>"
+    hint: Place first in the Deepwater Derby
+  - id: harvester
+    name: Harvester
+    miniMessage: "<gold>Harvester</gold>"
+    hint: Contribute to the final Harvest Moon crop milestone
+  - id: feast_maker
+    name: Feast Maker
+    miniMessage: "<gold>Feast Maker</gold>"
+    hint: Complete Bobert's Hearthfeast Bakery Order
+  - id: lantern_hunter
+    name: Lantern Hunter
+    miniMessage: "<gold>Lantern Hunter</gold>"
+    hint: Find every lost jack-o'-lantern during Stormnight

@@ -1,0 +1,196 @@
+# Seasonal orders use the same calendar as event activities and shops.
+factions: {}
+variables: {}
+regions: {}
+hooks: {}
+templates: {}
+quests:
+  heartstorm-flowers-for-the-bakery:
+    name: Flowers for the Bakery
+    giver: nat
+    category: side
+    repeat: daily
+    estimatedMinutes: 10
+    requirements: [season heartstorm]
+    text:
+      offer: Bobert is setting a Heartstorm table outside the bakery. Could you take him some flowers?
+      accept: Find four poppies and four pink tulips, then bring them straight to Bobert.
+      decline: No rush. Let me know if you have time later.
+      finish: Bobert has the flowers. The bakery will look lovely.
+      summary: Carry a Heartstorm bouquet from Nat's tavern to Bobert's bakery.
+      questions: []
+    start: bouquet
+    stages:
+      bouquet:
+        journal: Deliver four poppies and four pink tulips to Bobert outside the bakery.
+        waiting: I'm saving space for four poppies and four pink tulips.
+        complete: The flowers will go next to the bread. Thank you.
+        objectives:
+          - deliver bobert 4 POPPY
+          - deliver bobert 4 PINK_TULIP
+        onComplete: []
+        next: [{ to: complete, when: [], label: none }]
+        timeLimit: none
+    onAccept: []
+    rewards:
+      - crystals 80
+  heartstorm-cookies-for-the-tavern:
+    name: Cookies for the Tavern
+    giver: bobert
+    category: side
+    repeat: daily
+    estimatedMinutes: 10
+    requirements: [season heartstorm]
+    text:
+      offer: Nat's setting a Heartstorm table too. Could you bring the tavern sixteen cookies?
+      accept: Nat will take sixteen cookies. You can bake them or bring a batch you already have.
+      decline: I'll leave the tray here in case you change your mind.
+      finish: The tavern has its cookies. Come by for a rest once your deliveries are done.
+      summary: Bring a batch of Heartstorm cookies to Nat at the tavern.
+      questions: []
+    start: bring-cookies
+    stages:
+      bring-cookies:
+        journal: Deliver sixteen cookies to Nat at the tavern.
+        waiting: The tray on my counter could use sixteen cookies.
+        complete: Just enough for everyone by the fireplace. Thank you.
+        objectives: [deliver nat 16 COOKIE]
+        onComplete: []
+        next: [{ to: complete, when: [], label: none }]
+        timeLimit: none
+    onAccept: []
+    rewards:
+      - crystals 80
+  thaw-festival-feed-the-flock:
+    name: Feed the Flock
+    giver: seasonal-chick-keeper
+    category: side
+    repeat: daily
+    estimatedMinutes: 10
+    requirements: [season thaw_festival]
+    text:
+      offer: The young chickens have eaten all the seed I put out this morning. Could you bring some more?
+      accept: Bring me sixteen wheat seeds for feed and two hay bales for bedding.
+      decline: We'll carry on for now. Come back if you find spare seed.
+      finish: The feed and bedding will see them through tonight.
+      summary: Help Mera prepare feed and bedding for her chicks.
+      questions: []
+    start: feed
+    stages:
+      feed:
+        journal: Give Mera sixteen wheat seeds and two hay bales.
+        waiting: I still need sixteen wheat seeds and two hay bales.
+        complete: There should be enough feed for even the smallest chick now.
+        objectives:
+          - deliver seasonal-chick-keeper 16 WHEAT_SEEDS
+          - deliver seasonal-chick-keeper 2 HAY_BLOCK
+        onComplete: []
+        next: [{ to: complete, when: [], label: none }]
+        timeLimit: none
+    onAccept: []
+    rewards:
+      - crystals 100
+  bloomstorm-hives-for-bloom:
+    name: Hives for the Bloom
+    giver: seasonal-beekeeper
+    category: side
+    repeat: daily
+    estimatedMinutes: 20
+    requirements: [season bloomstorm]
+    text:
+      offer: The bees have plenty of flowers this week. I'm running out of places for new colonies to settle.
+      accept: Build two beehives and bring them to me. Use a lit campfire under a full nest before shearing honeycomb.
+      decline: That's all right. Planting flowers still helps.
+      finish: These hives will give the new colonies a place to settle.
+      summary: Craft two beehives and deliver them to Perry.
+      questions: []
+    start: craft-hives
+    stages:
+      craft-hives:
+        journal: Craft two beehives from planks and honeycomb.
+        waiting: I can use two new beehives when you're ready.
+        complete: Those will do. Bring them over when you're ready.
+        objectives: [craft 2 BEEHIVE]
+        onComplete: []
+        next: [{ to: deliver-hives, when: [], label: none }]
+        timeLimit: none
+      deliver-hives:
+        journal: Deliver the two beehives to Perry.
+        waiting: Keep the entrance clear so the bees can get in.
+        complete: I'll set them up near the new flowers.
+        objectives: [deliver seasonal-beekeeper 2 BEEHIVE]
+        onComplete: []
+        next: [{ to: complete, when: [], label: none }]
+        timeLimit: none
+    onAccept: []
+    rewards:
+      - crystals 180
+  solstice-sunflowers:
+    name: Sunflowers for Solstice
+    giver: martha
+    category: side
+    repeat: once
+    estimatedMinutes: 10
+    requirements: [season solstice]
+    text:
+      offer: I want to line the windmill with sunflowers to mark the longest days. Can you spare six?
+      accept: Bring six sunflowers. You can find them growing wild or get them from the sunrise doors.
+      decline: Come back before Solstice is over if you find any.
+      finish: They'll catch the light all evening. Thank you.
+      summary: Bring Martha six sunflowers to earn the Sunward title.
+      questions: []
+    start: sunflowers
+    stages:
+      sunflowers:
+        journal: Deliver six sunflowers to Martha at the windmill.
+        waiting: Six sunflowers would be just enough for this year's display.
+        complete: These will brighten up the windmill for Solstice.
+        objectives: [deliver martha 6 SUNFLOWER]
+        onComplete: []
+        next: [{ to: complete, when: [], label: none }]
+        timeLimit: none
+    onAccept: []
+    rewards:
+      - title sunward
+  hearthfeast-bakery-order:
+    name: Hearthfeast Bakery Order
+    giver: bobert
+    category: side
+    repeat: daily
+    estimatedMinutes: 20
+    requirements: [season hearthfeast]
+    text:
+      offer: The Hearthfeast table is filling up. Can you handle a fresh order of bread, cookies, and pie?
+      accept: Bake sixteen bread, sixteen cookies, and four pumpkin pies. Bring the order to me outside the bakery.
+      decline: That's fine. I'll keep the order open.
+      finish: Fresh bread, sweet cookies, and enough pie to share. You can take a seat now.
+      summary: Craft and deliver a fresh order for Bobert's Hearthfeast table.
+      questions: []
+    start: bake
+    stages:
+      bake:
+        journal: Craft sixteen bread, sixteen cookies, and four pumpkin pies.
+        waiting: The last trays are yours to fill.
+        complete: Everything is baked. Now carry the full order to Bobert.
+        objectives:
+          - craft 16 BREAD
+          - craft 16 COOKIE
+          - craft 4 PUMPKIN_PIE
+        onComplete: []
+        next: [{ to: deliver-feast, when: [], label: none }]
+        timeLimit: none
+      deliver-feast:
+        journal: Deliver sixteen bread, sixteen cookies, and four pumpkin pies to Bobert.
+        waiting: The bread and the pies go here. I'll save room for the cookies.
+        complete: The order is complete. Thank you for baking for everyone.
+        objectives:
+          - deliver bobert 16 BREAD
+          - deliver bobert 16 COOKIE
+          - deliver bobert 4 PUMPKIN_PIE
+        onComplete: []
+        next: [{ to: complete, when: [], label: none }]
+        timeLimit: none
+    onAccept: []
+    rewards:
+      - crystals 180
+      - title feast_maker

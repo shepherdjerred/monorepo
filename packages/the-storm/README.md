@@ -2005,21 +2005,26 @@ workflow) and a list of typed `activities`:
 | `goal`    | Feed a server-wide counter shown in a boss bar.                                                                                                                            | Every player at or above `minContribution` earns each tier reached |
 | `contest` | Score a per-player metric.                                                                                                                                                 | Prizes by rank after the event ends; ties share a rank             |
 | `drops`   | Kill ordinary mobs.                                                                                                                                                        | A chance at a themed item, higher for levelled mobs                |
+| `xpBoost` | Earn skill XP while the event is active, optionally on weekends only.                                                                                                      | The configured multiplier                                          |
+| `quests`  | Take seasonal quests named in `quests` and check them in `/quests`.                                                                                                        | The quest's configured rewards                                     |
+| `npc`     | Find a seasonal visitor named by `npc` in Spawn.                                                                                                                           | Dialogue, quests, or a shop                                        |
+| `shop`    | Use `/shop <catalog>` to open the seasonal market.                                                                                                                         | Purchases paid in Festival Tokens                                  |
 
 Goals and contests count one metric: crops harvested, fish caught, hunt finds,
 blocks placed, items crafted or mobs killed (each optionally limited to named
-materials or mobs), or items handed in with `/seasonal deliver`. A counted
-block broken again in the same session takes its placement back. Rewards are
-items, crystals, spell scrolls or Storm Shards. Contributions require survival
-mode outside sealed creative and minigame worlds.
+materials or mobs), completed quests, or items handed in with `/seasonal deliver`.
+A counted block broken again in the same session takes its placement back.
+Rewards include items, crystals, spell scrolls, Storm Shards, Festival Tokens
+and granted titles. Contributions require survival mode outside sealed creative
+and minigame worlds.
 
 Progress lives in SQLite (`db/migration/seasonal`): door visits, hunt finds,
 per-player tallies (a goal's total is their sum), contest settlements and
 reward claims. Every grant is a claim keyed by event, year, player and reward,
 recorded in the same write transaction that decided it, so a repeat is a no-op.
 Claims hold their encoded rewards and wait for an online survival inventory.
-Keyed crystal transfers complete before physical rewards and receipt messages.
-A failed payment leaves the claim pending for its next delivery, and a return
+Keyed currency transfers and title grants complete before physical rewards
+and receipt messages. A failed payment leaves the claim pending, and a return
 from a temporary inventory retries deferred rewards after the restore finishes.
 Door visits moved from
 player persistent data (`thestorm:seasonal_<event>`); those per-day keys are no
@@ -2052,8 +2057,17 @@ Restore and verify the fountain before shipping a revised snapshot.
 `/seasonal top <activity>` shows a hunt, goal or contest leaderboard, and
 `/seasonal deliver` hands in the held stack. The console-only
 `/seasonal broadcast <event> <reminder|start|lastDay>` sends the event's
-in-game announcement. Other modules read the running events through the
-`SeasonalCalendar` port.
+in-game announcement. The `ActiveSeasons` port makes seasonal catalog, quest and
+NPC availability follow the same calendar and kill switch. Festival Tokens
+carry over between events. The Winter Vigil Market is available through
+`/shop winter-vigil` while Winter Vigil is active.
+
+With `the-storm-seasonal-presence-enabled` on, an active event supplies the
+server-list MOTD's second line, a line in the player tab footer, and a banner
+on join and `/motd`. The server list reads the calendar at ping time. Online
+players' tabs refresh on joins, seasonal broadcasts, and observed flag changes.
+The ordinary presentation resumes on the next read or refresh after the event
+closes or either seasonal flag is disabled.
 
 The `the-storm-seasonal-events-enabled` flag is a kill switch, read server-wide
 through the shared `ManagedGameplay` rollout reader when the module enables and

@@ -333,6 +333,11 @@ public final class DiscordRelay {
     seasonalEvents.add(events);
   }
 
+  /** Posts a saved community-goal milestone to the existing game relay. Main thread. */
+  public void onSeasonalGoalMilestone(String event, String milestone) {
+    post("**" + DiscordText.forDiscord(event) + "** · " + DiscordText.forDiscord(milestone));
+  }
+
   /**
    * Sends {@code text} (Discord markdown, already escaped) to the server owner by direct message
    * with push notifications on. Independent of host presence and its waking hours; mentions stay

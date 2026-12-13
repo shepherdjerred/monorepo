@@ -1,0 +1,10 @@
+id: thaw-festival
+name: Thaw Market
+greeting: Spend Festival Tokens on chick supplies and spring decorations.
+currency: FESTIVAL_TOKENS
+availability: season:thaw_festival
+entries:
+  - { item: hay_block, quantity: 2, buy: 3, sell: null, dailyLimit: 8 }
+  - { item: flower_pot, quantity: 4, buy: 4, sell: null, dailyLimit: 12 }
+  - { item: yellow_candle, quantity: 8, buy: 6, sell: null, dailyLimit: 24 }
+  - { item: blue_egg, quantity: 4, buy: 8, sell: null, dailyLimit: 12 }

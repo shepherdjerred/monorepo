@@ -1,5 +1,8 @@
 package com.shepherdjerred.thestorm.npcs.adapter.paper;
 
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
 import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.config.ConfigFiles;
@@ -28,6 +31,7 @@ import com.shepherdjerred.thestorm.npcs.domain.content.ContentProblem;
 import com.shepherdjerred.thestorm.npcs.domain.content.ContentRules;
 import com.shepherdjerred.thestorm.npcs.domain.dialogue.Screen;
 import com.shepherdjerred.thestorm.npcs.domain.geo.ChunkKey;
+import com.shepherdjerred.thestorm.shops.app.ServerShops;
 import com.shepherdjerred.thestorm.tracks.app.PurchaseProblem;
 import com.shepherdjerred.thestorm.tracks.app.Quote;
 import com.shepherdjerred.thestorm.tracks.app.Track;
@@ -68,6 +72,7 @@ public class NpcsTestPlugin extends JavaPlugin {
   final Set<ChunkKey> occupiedTickets = new HashSet<>();
   @Nullable TestBodies bodies;
   @Nullable ActionRegistry actions;
+  final ServerShops shops = mock(ServerShops.class);
   private @Nullable StormDatabase database;
   @Nullable ActiveSeasons seasons;
   private NpcsPaper.@Nullable Installed installed;
@@ -98,6 +103,8 @@ public class NpcsTestPlugin extends JavaPlugin {
             getComponentLogger(),
             com.shepherdjerred.thestorm.core.analytics.ProductAnalytics.disabled());
     seasons = context.services().require(ActiveSeasons.class);
+    when(shops.catalogIds()).thenReturn(Set.of("winter-vigil"));
+    context.services().provide(ServerShops.class, shops);
     var content = load(data);
     var catalog = new NpcCatalog(content);
     var ambience = loadAmbience(data, content);

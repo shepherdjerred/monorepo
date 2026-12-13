@@ -1,0 +1,26 @@
+id: winter-vigil
+name: Winter Vigil Market
+greeting: Spend Festival Tokens on supplies for the Vigil and keepsakes for your town.
+currency: FESTIVAL_TOKENS
+availability: season:winter_vigil
+entries:
+  - item: lantern
+    quantity: 8
+    buy: 4
+    sell: null
+    dailyLimit: 24
+  - item: soul_lantern
+    quantity: 8
+    buy: 6
+    sell: null
+    dailyLimit: 24
+  - item: light_blue_candle
+    quantity: 12
+    buy: 6
+    sell: null
+    dailyLimit: 36
+  - item: red_shulker_box
+    quantity: 1
+    buy: 30
+    sell: null
+    dailyLimit: 1

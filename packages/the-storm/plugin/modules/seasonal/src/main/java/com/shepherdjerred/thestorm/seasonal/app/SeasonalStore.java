@@ -20,8 +20,8 @@ import java.util.concurrent.CompletableFuture;
  * Seasonal progress and reward claims. Every decision that could grant twice (a door visit, a hunt
  * find, a goal tier, a contest result) is made and recorded in one write transaction, and each
  * reward is recorded as a claim keyed by event, year, player and reward key, so a repeat is a
- * no-op. Claims are delivered separately: {@link #takePending} hands over a player's undelivered
- * claims once. Futures complete off the main thread.
+ * no-op. Claims stay pending while durable rewards settle. {@link #take} hands over one claim once
+ * for the physical delivery. Futures complete off the main thread.
  */
 public interface SeasonalStore {
 
@@ -45,10 +45,13 @@ public interface SeasonalStore {
   CompletableFuture<Settlement> settleContest(
       ActivityRef ref, Activity.Contest contest, Instant at);
 
-  /** Marks the player's pending claims delivered and returns them. */
-  CompletableFuture<List<Claim>> takePending(UUID player, Instant at);
+  /** Reads the player's undelivered claims without reserving them. */
+  CompletableFuture<List<Claim>> pending(UUID player);
 
-  /** Returns claims {@link #takePending} handed over that could not be delivered after all. */
+  /** Marks this claim delivered if it is still pending and reports whether this caller won. */
+  CompletableFuture<Boolean> take(UUID player, Claim claim, Instant at);
+
+  /** Returns claims {@link #take} handed over that could not be delivered after all. */
   CompletableFuture<Void> release(UUID player, List<Claim> claims);
 
   /** The player's progress in one activity. */

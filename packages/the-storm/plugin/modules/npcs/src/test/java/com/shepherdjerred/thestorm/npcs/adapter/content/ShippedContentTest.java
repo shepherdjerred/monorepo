@@ -228,7 +228,9 @@ final class ShippedContentTest {
           files
               .map(file -> file.getFileName().toString())
               .filter(name -> name.endsWith(".yml"))
-              .map(name -> "shops." + name.replace(".yml", "").replace('-', '_'))
+              .map(name -> name.substring(0, name.length() - ".yml".length()))
+              .flatMap(id ->
+                  java.util.stream.Stream.of("shops." + id.replace('-', '_'), "shops.open." + id))
               .collect(Collectors.toUnmodifiableSet());
     }
     var shopActions =
@@ -241,7 +243,11 @@ final class ShippedContentTest {
             .filter(action -> action.startsWith("shops."))
             .collect(Collectors.toUnmodifiableSet());
     assertThat(shopActions)
-        .contains("shops.storm_curiosities", "shops.travellers_outfitter")
+        .contains(
+            "shops.storm_curiosities",
+            "shops.travellers_outfitter",
+            "shops.open.thaw-festival",
+            "shops.open.winter-vigil")
         .allMatch(catalogs::contains);
   }
 

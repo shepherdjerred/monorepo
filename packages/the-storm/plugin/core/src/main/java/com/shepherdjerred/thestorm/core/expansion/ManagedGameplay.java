@@ -41,6 +41,8 @@ public final class ManagedGameplay implements AutoCloseable {
   public static final String GRAVE_LABELS = "the-storm-grave-labels-enabled";
   public static final String SEASONAL_EVENTS = "the-storm-seasonal-events-enabled";
   public static final String CLIENT_SURFACES = "the-storm-client-surfaces-enabled";
+  public static final String SEASONAL_PRESENCE = "the-storm-seasonal-presence-enabled";
+
   private final BiFunction<String, UUID, CompletableFuture<Boolean>> reader;
   private final Runnable stop;
   private final InstantSource time;
@@ -100,7 +102,8 @@ public final class ManagedGameplay implements AutoCloseable {
                     GAME_ANNOUNCEMENTS,
                     GRAVE_LABELS,
                     SEASONAL_EVENTS,
-                    CLIENT_SURFACES)
+                    CLIENT_SURFACES,
+                    SEASONAL_PRESENCE)
                 : Set.of(ASYNC_CHAT_MODERATION, CLIENT_SURFACES)));
   }
 
