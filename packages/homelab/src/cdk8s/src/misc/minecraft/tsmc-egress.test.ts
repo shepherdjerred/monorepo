@@ -88,6 +88,7 @@ describe("minecraft-tsmc egress", () => {
 
   it("reaches the in-cluster services The Storm calls on their own ports", () => {
     expect(peers(7361)).toEqual(["flags"]);
+    expect(peers(7371)).toEqual(["errors"]);
     expect(peers(7461)).toEqual(["analytics"]);
     expect(peers(7422)).toEqual(["storm-stats"]);
     expect(peers(3000)).toEqual(["storm-brain"]);

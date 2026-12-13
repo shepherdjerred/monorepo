@@ -355,6 +355,8 @@ export function createMinecraftTsmcApp(chart: Chart) {
       EXISTING_OPS_FILE: "SYNCHRONIZE",
       FLAGS_URL: FLAGS_EVALUATION_URL,
       FLAGS_DEPLOYMENT: "minecraft/tsmc",
+      THESTORM_ERRORS_DSN:
+        "http://9eff368596be4b3dbc8b0116e92ff2dc@errors-ingest.errors.svc.cluster.local:7371/20",
       POSTHOG_API_HOST: ANALYTICS_INGEST_ENDPOINT.url,
       POSTHOG_PROJECT_TOKEN: analytics.projectToken,
       CFG_PROXY_PROTOCOL: "true",

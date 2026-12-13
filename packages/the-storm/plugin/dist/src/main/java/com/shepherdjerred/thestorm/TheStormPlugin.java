@@ -62,6 +62,7 @@ public final class TheStormPlugin extends JavaPlugin {
   private @Nullable AnalyticsPaper analytics;
   private @Nullable PlayerVisibilityControl visibility;
   private @Nullable Hud hud;
+  private @Nullable StormErrors errors;
   private com.shepherdjerred.thestorm.core.expansion.@Nullable ManagedGameplay gameplay;
 
   /**
@@ -73,6 +74,12 @@ public final class TheStormPlugin extends JavaPlugin {
    */
   @Override
   public void onEnable() {
+    try {
+      errors =
+          StormErrors.start(System.getenv("THESTORM_ERRORS_DSN"), getPluginMeta().getVersion());
+    } catch (RuntimeException | LinkageError error) {
+      getComponentLogger().warn("Error reporting failed to start", error);
+    }
     try {
       enableModules();
     } catch (RuntimeException e) {
@@ -233,6 +240,10 @@ public final class TheStormPlugin extends JavaPlugin {
     if (database != null) {
       database.close();
       database = null;
+    }
+    if (errors != null) {
+      errors.close();
+      errors = null;
     }
   }
 
