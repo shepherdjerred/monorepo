@@ -29,7 +29,9 @@ RUN bun install --frozen-lockfile --filter '@shepherdjerred/feeds'
 # Add each workspace dependency's directory to this COPY and to the runtime
 # stage's as the service gains them.
 FROM deps AS build
-COPY --parents tsconfig.base.json packages/feeds packages/feature-flags packages/oxlint-config packages/console-ui packages/ops-model packages/loaded ./
+ARG VERSION=dev
+ENV VITE_RELEASE=${VERSION}
+COPY --parents tsconfig.base.json packages/feeds packages/feature-flags packages/bugsink-config packages/oxlint-config packages/console-ui packages/ops-model packages/loaded ./
 RUN cd packages/feeds && bun run generate && bun run build
 
 FROM base AS prod-deps
@@ -44,7 +46,7 @@ RUN bun /tools/complete-bin-links.ts node_modules/.bun
 FROM base AS runtime
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 COPY --from=build --exclude=node_modules /app/packages/feeds /app/packages/feeds
-COPY --parents tsconfig.base.json packages/feature-flags ./
+COPY --parents tsconfig.base.json packages/feature-flags packages/bugsink-config ./
 # Prisma's CLI records per-run state under $HOME; keep it out of the layer.
 RUN cd packages/feeds && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
  && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
