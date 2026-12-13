@@ -22,8 +22,9 @@ export const MINECRAFT_SCHEDULES = schedulesInNamespace("prod", [
     catchupWindow: "1 hour",
     workflowExecutionTimeout: "3 days",
     memo: "Review eight days of monorepo commits for private Storm player news drafts",
-    initialPauseNote:
+    retiredPauseNotes: [
       "Awaiting production Storm news scan and approval acceptance",
+    ],
   },
   {
     id: "the-storm-news-publication",
