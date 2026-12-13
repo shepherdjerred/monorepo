@@ -17,7 +17,7 @@ export class ChangeQueue {
     afterSequence: number,
   ): Promise<Change[] | null> {
     const changes = this.store.pending(afterSequence);
-    if (changes.length > 0 || seconds === 0 || request.aborted) return changes;
+    if (seconds === 0 || request.aborted || changes.length > 0) return changes;
     if (this.#waiting >= 16) return null;
     this.#waiting++;
     try {

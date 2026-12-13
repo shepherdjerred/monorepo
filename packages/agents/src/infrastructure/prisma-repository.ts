@@ -86,7 +86,7 @@ export function createPrismaAgentsRepository(
           observedAt,
         });
         const links =
-          (input.createOnly === true && !created) ||
+          (!created && input.createOnly === true) ||
           input.links === undefined ||
           input.links.length === 0
             ? []

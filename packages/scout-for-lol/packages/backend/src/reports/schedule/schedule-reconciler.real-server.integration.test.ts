@@ -67,7 +67,7 @@ async function resolveTemporalExecutable(): Promise<string> {
     const version = /^temporal version (\S+)/u.exec(
       result.stdout.toString(),
     )?.[1];
-    if (result.exitCode !== 0 || version !== pin)
+    if (version !== pin || result.exitCode !== 0)
       throw new Error(`CI_PREINSTALLED_TEMPORAL must be Temporal CLI ${pin}`);
     return preinstalled;
   }

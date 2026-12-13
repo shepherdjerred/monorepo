@@ -263,7 +263,7 @@ export class VoiceAudioMixer {
           : this.enqueueAssistant(opus, owner, isClosed);
       },
       setSpeaking: (value) => {
-        if (isClosed() || value === speaking) return;
+        if (value === speaking || isClosed()) return;
         speaking = value;
         this.assistantSpeakers = Math.max(
           0,

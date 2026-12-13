@@ -160,11 +160,11 @@ export async function planReplacement(
 ) {
   const { rollout, reason } = observation;
   if (
+    rollout === null ||
+    reason === undefined ||
     runtime.mode !== "active" ||
     !runtime.ownershipConfirmed ||
-    rollout === null ||
     rollout.accepted ||
-    reason === undefined ||
     !currentTarget(rollout.target)
   )
     return null;

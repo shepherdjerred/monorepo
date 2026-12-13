@@ -171,8 +171,8 @@ function restoreNetworkViolations(fleet: Fleet): string[] {
   const [policy] = policies;
   if (
     empty &&
-    policies.length === 1 &&
     policy !== undefined &&
+    policies.length === 1 &&
     Object.keys(policy.podSelector).length === 0 &&
     policy.policyTypes.includes("Ingress") &&
     policy.policyTypes.includes("Egress") &&

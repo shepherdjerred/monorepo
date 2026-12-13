@@ -56,8 +56,8 @@ function underRoot(root: string, candidate: string): string | undefined {
   const absolute = path.resolve(root, candidate);
   const relative = path.relative(root, absolute);
   if (
-    relative.length === 0 ||
     relative === ".." ||
+    relative.length === 0 ||
     relative.startsWith(`..${path.sep}`) ||
     path.isAbsolute(relative)
   ) {

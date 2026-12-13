@@ -61,8 +61,8 @@ function read(
         )
           attrs = { "prefixed-name": "u/the_storm_mc" };
         if (
-          url.endsWith("/submit/") &&
           !missingFlair &&
+          url.endsWith("/submit/") &&
           selector.startsWith("community-author-flair")
         )
           attrs = { username: posterUsername };

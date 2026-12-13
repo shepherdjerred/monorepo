@@ -130,7 +130,7 @@ export function dispatchGate(
   }
   if (attempts >= MAX_AUTO_DISPATCH_ATTEMPTS)
     return { kind: "exhausted", attempts };
-  if (attempts > 0 && lastEndAt !== null) {
+  if (lastEndAt !== null && attempts > 0) {
     const backoff = Math.min(
       DISPATCH_RETRY_BASE_MS * 2 ** (attempts - 1),
       DISPATCH_RETRY_MAX_MS,

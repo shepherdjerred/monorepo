@@ -240,11 +240,11 @@ export function toGitHubRepoInfo(meta: z.infer<typeof RestRepoMetaSchema>): {
   const parts = meta.full_name.split("/");
   const [owner, name] = parts;
   if (
-    parts.length !== 2 ||
     owner === undefined ||
     owner === "" ||
     name === undefined ||
-    name === ""
+    name === "" ||
+    parts.length !== 2
   ) {
     throw new UpstreamError("github", "repository full_name is invalid");
   }

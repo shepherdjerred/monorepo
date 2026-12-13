@@ -6,8 +6,7 @@ import {
   bunServerIntegration,
   httpIntegration,
 } from "@sentry/bun";
-import type { DataCollection, Integration } from "@sentry/core";
-import type { ErrorEvent } from "@sentry/core";
+import type { DataCollection, ErrorEvent, Integration } from "@sentry/core";
 import { bugsinkDataCollection } from "./index.ts";
 
 let reportingDsn: string | undefined;

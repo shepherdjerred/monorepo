@@ -230,7 +230,7 @@ export class InMemoryAgentsRepository implements AgentsRepository {
     now: Date,
   ): Promise<RegisterAgentOutput> {
     const existing = this.#agentsByKey.get(input.agent.key);
-    if (input.createOnly === true && existing !== undefined) {
+    if (existing !== undefined && input.createOnly === true) {
       return Promise.resolve(unchangedRegistration(toAgentRecord(existing)));
     }
     const observedAt = parseTimestamp(input.observedAt, now);

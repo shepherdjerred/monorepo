@@ -35,8 +35,8 @@ export function parsePreflightArgs(args: readonly string[]): PreflightArgs {
     const value = args[i + 1];
     if (
       name === undefined ||
-      !["--run-id", "--start", "--end", "--project-id"].includes(name) ||
       value === undefined ||
+      !["--run-id", "--start", "--end", "--project-id"].includes(name) ||
       value.startsWith("--") ||
       values.has(name)
     )
@@ -50,11 +50,11 @@ export function parsePreflightArgs(args: readonly string[]): PreflightArgs {
   const projectId = Number(project);
   if (
     runId === undefined ||
+    start === undefined ||
+    end === undefined ||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(
       runId,
     ) ||
-    start === undefined ||
-    end === undefined ||
     !/^[1-9]\d*$/u.test(project) ||
     !Number.isSafeInteger(projectId)
   )

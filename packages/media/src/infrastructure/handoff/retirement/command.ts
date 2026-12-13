@@ -56,8 +56,8 @@ function protectedState(): never {
 function freshObservation(lease: LegacyWriterLease | null, epoch: number) {
   const proof = QuiescenceEvidenceSchema.safeParse(lease?.observation);
   if (
-    !proof.success ||
     lease === null ||
+    !proof.success ||
     lease.recoveryEpoch !== epoch ||
     lease.configurationDigest !== proof.data.configurationDigest ||
     lease.targetsDigest !== proof.data.targetsDigest ||

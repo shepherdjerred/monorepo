@@ -93,7 +93,7 @@ function evaluateAdmission(pvc: SimulatedPvc): {
   const explicitLabels = enabledPair || disabledPair;
 
   const failedReasons: string[] = [];
-  if (pvc.namespace === "media-restore-68b9fb7f" && !excluded)
+  if (!excluded && pvc.namespace === "media-restore-68b9fb7f")
     failedReasons.push("outside-restore");
   if (!(included || excluded || explicitLabels)) {
     failedReasons.push("unclassified");

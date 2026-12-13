@@ -52,8 +52,8 @@ export function requireAcceptedSelfHealingSource(
   const recipe = matches[0];
   let accepted: ReturnType<typeof renderApplication> | null = null;
   if (
-    matches.length === 1 &&
     recipe !== undefined &&
+    matches.length === 1 &&
     detail.previousAcceptedConfiguration !== null &&
     detail.previousAcceptedVersionSet !== null
   ) {

@@ -224,10 +224,10 @@ export async function lookupMavenMetadata(
     ctx.candidate.targetVersion.trim();
   const [groupId, artifactId] = parts;
   if (
-    parts.length !== 2 ||
     groupId === undefined ||
     artifactId === undefined ||
-    version === ""
+    version === "" ||
+    parts.length !== 2
   )
     return {};
   const registryUrl = `https://central.sonatype.com/artifact/${encodeURIComponent(groupId)}/${encodeURIComponent(artifactId)}/${encodeURIComponent(version)}`;

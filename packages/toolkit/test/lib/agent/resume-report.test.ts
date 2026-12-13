@@ -58,7 +58,7 @@ describe("encodeResumeFrame", () => {
     ].join(":");
     const mac =
       "27c46296042001419fb7e2cace60549f806785a572ad5cda784824282bcaf3b3";
-    expect(frame).toBe(`\u001B]7577;${body}:mac=${mac}\u001B\\`);
+    expect(frame).toBe(`\u{1B}]7577;${body}:mac=${mac}\u{1B}\\`);
   });
 
   test("rejects values hc would refuse", () => {

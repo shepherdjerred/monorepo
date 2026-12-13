@@ -358,8 +358,8 @@ function deriveEnrichmentReason(
   synthesisSucceeded: boolean,
 ): RenovateEnrichmentReason {
   if (
-    evidence.evidenceSource !== "none" &&
     !synthesisSucceeded &&
+    evidence.evidenceSource !== "none" &&
     (evidence.reason === undefined ||
       evidence.reason === "notes-found" ||
       evidence.reason === "truncated")

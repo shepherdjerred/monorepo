@@ -48,8 +48,8 @@ function restoreListing<Candidate extends RankedCandidate>(
 ) {
   const { candidate, seeders } = listing;
   return candidate !== undefined &&
-    candidate.seeders === undefined &&
-    seeders !== undefined
+    seeders !== undefined &&
+    candidate.seeders === undefined
     ? { ...listing, candidate: { ...candidate, seeders } }
     : listing;
 }
