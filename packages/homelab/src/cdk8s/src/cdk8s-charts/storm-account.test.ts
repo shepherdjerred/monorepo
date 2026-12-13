@@ -55,6 +55,12 @@ test("an activated service renders its workload", () => {
                     "kubernetes.io/metadata.name": "minecraft-tsmc",
                   },
                 },
+                podSelector: {
+                  matchLabels: {
+                    "app.kubernetes.io/instance": "minecraft-tsmc",
+                    "app.kubernetes.io/name": "minecraft",
+                  },
+                },
               },
             ],
             ports: [{ port: 7425, protocol: "TCP" }],

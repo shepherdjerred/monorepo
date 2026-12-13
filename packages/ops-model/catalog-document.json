@@ -2906,17 +2906,29 @@
       ],
       "ops": {
         "kind": "product",
-        "namespaces": ["storm-account"]
+        "namespaces": ["storm-account"],
+        "argoApps": ["storm-account"]
       },
       "legacy": {
-        "rootReleaseExclusions": {
-          "storm-account": "inactive"
-        },
-        "charts": ["storm-account"]
+        "deploy": [
+          {
+            "name": "default",
+            "versionKey": "shepherdjerred/storm-account",
+            "argoApp": "storm-account"
+          }
+        ]
       }
     }
   ],
   "environments": [
+    {
+      "id": "storm-account/prod",
+      "role": "durable",
+      "approvalPolicy": "none",
+      "automatic": true,
+      "recipeRevisionId": "storm-account/prod/2",
+      "configurationRevisionId": "storm-account/prod/1"
+    },
     {
       "id": "delivery/prod",
       "role": "durable",
@@ -3382,7 +3394,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "argocd/prod/2",
-      "configurationRevisionId": "argocd/prod/31"
+      "configurationRevisionId": "argocd/prod/32"
     },
     {
       "id": "tofu-anthropic/prod",
@@ -5112,6 +5124,41 @@
       "rule": "any-accepted"
     },
     {
+      "dependent": "storm-account/prod",
+      "prerequisite": "1password/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "storm-account/prod",
+      "prerequisite": "argocd/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "storm-account/prod",
+      "prerequisite": "cloudflare-operator/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "storm-account/prod",
+      "prerequisite": "cluster-admission/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "storm-account/prod",
+      "prerequisite": "cluster-platform/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "storm-account/prod",
+      "prerequisite": "openebs/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "storm-account/prod",
+      "prerequisite": "prometheus/prod",
+      "rule": "any-accepted"
+    },
+    {
       "dependent": "storm-brain/prod",
       "prerequisite": "1password/prod",
       "rule": "any-accepted"
@@ -5528,6 +5575,11 @@
     },
     {
       "dependent": "tofu-cloudflare/prod",
+      "prerequisite": "storm-account/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "tofu-cloudflare/prod",
       "prerequisite": "storm-forum/prod",
       "rule": "any-accepted"
     },
@@ -5677,6 +5729,7 @@
       "arcade": "arcade/prod",
       "tasknotes": "tasknotes-server/prod",
       "tracker": "tracker/prod",
+      "storm-account": "storm-account/prod",
       "agents": "agents/prod",
       "experiments": "experiments/prod",
       "analytics": "analytics/prod",

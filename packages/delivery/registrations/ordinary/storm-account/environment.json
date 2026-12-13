@@ -1,0 +1,10 @@
+{
+  "id": "storm-account/prod",
+  "serviceId": "storm-account",
+  "name": "prod",
+  "application": "storm-account",
+  "pipelineRevisionId": "storm-account/prod/1",
+  "configurationRevision": "storm-account/prod/1",
+  "configuration": {},
+  "automatic": true
+}

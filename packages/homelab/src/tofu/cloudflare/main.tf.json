@@ -4547,6 +4547,14 @@
         "type": "MX",
         "zone_id": "${cloudflare_zone.ts_mc_net.id}"
       },
+      "ts_mc_net_cname_account": {
+        "content": "3cbdc9a6-9e79-412d-8fe1-60117fecd4d3.cfargotunnel.com",
+        "name": "account",
+        "proxied": true,
+        "ttl": 1,
+        "type": "CNAME",
+        "zone_id": "${cloudflare_zone.ts_mc_net.id}"
+      },
       "ts_mc_net_cname_apex": {
         "content": "3cbdc9a6-9e79-412d-8fe1-60117fecd4d3.cfargotunnel.com",
         "name": "ts-mc.net",
