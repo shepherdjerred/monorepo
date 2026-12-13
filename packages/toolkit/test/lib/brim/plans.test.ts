@@ -143,7 +143,8 @@ describe("brim plan-file encryption & registration", () => {
     let failFirstNotFound = true;
 
     const agentsClient = {
-      register: async (input: RegisterAgentExpandedInput) => {
+      async register(input: RegisterAgentExpandedInput) {
+        expect(this).toBe(agentsClient);
         registeredAgents.push(input);
         return makeMockRegisterOutput(input, {
           machineId: "karpathy",
@@ -204,6 +205,7 @@ describe("brim plan-file encryption & registration", () => {
       registered: 1,
     });
     expect(registeredAgents).toHaveLength(1);
+    expect(registeredAgents[0]).toMatchObject({ createOnly: true });
     expect(upserted).toHaveLength(1);
 
     const expectedHash = sha256Hex(markdownV1);
