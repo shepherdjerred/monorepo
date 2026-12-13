@@ -129,8 +129,26 @@
       "properties": {
         "name": { "$ref": "#/$defs/componentName" },
         "producer": { "enum": ["first-party", "acquisition", "reference"] },
-        "source": { "$ref": "#/$defs/componentSource" }
+        "source": { "$ref": "#/$defs/componentSource" },
+        "optional": { "const": true }
       },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "optional": { "const": true } },
+            "required": ["optional"]
+          },
+          "then": {
+            "properties": {
+              "producer": { "const": "reference" },
+              "source": {
+                "type": "object",
+                "properties": { "mode": { "const": "pinned" } }
+              }
+            }
+          }
+        }
+      ],
       "oneOf": [
         {
           "type": "object",

@@ -3,6 +3,7 @@ import {
   DELIVERY_ENVIRONMENT_ANNOTATION,
   RESOURCES_FINALIZER,
   helmParameters,
+  helmValues,
   renderApplication,
 } from "./application-render.ts";
 import { RecipeDefinitionSchema } from "./recipe-contract.ts";
@@ -74,6 +75,36 @@ function archive(version: string) {
     },
   };
 }
+
+test("optional references are omitted until selected and then use the frozen digest", () => {
+  const definition = recipe({
+    artifactParameters: {
+      "delivery.imageRefreshRunner": {
+        component: "image:kubectl",
+        format: "reference",
+        optional: true,
+      },
+    },
+  });
+  if (definition.kind !== "kubernetes-application") throw new Error("kind");
+  expect(helmValues(definition, {}, {}).parameters).toEqual({});
+  expect(helmValues(definition, {}, artifacts).parameters).toEqual({
+    "delivery.imageRefreshRunner": `docker.io/bitnami/kubectl@${digest("b")}`,
+  });
+  expect(() =>
+    helmValues(definition, { "delivery.imageRefreshRunner": "mutable" }, {}),
+  ).toThrow(/artifact parameter binds/u);
+  expect(() =>
+    helmValues(
+      definition,
+      {
+        "helm.valuesObject":
+          '{"delivery":{"imageRefreshRunner":"unqualified"}}',
+      },
+      {},
+    ),
+  ).toThrow(/artifact parameter binds/u);
+});
 
 describe("renderApplication (T2)", () => {
   test("renders the recipe body, values object, parameters in their formats and ownership", () => {
