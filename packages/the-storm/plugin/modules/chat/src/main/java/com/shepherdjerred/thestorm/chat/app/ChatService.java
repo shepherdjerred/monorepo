@@ -47,6 +47,7 @@ public final class ChatService {
   private final LineTemplate privateTemplate;
   private final LineTemplate externalTemplate;
   private final Map<UUID, ChatProfile> profiles = new ConcurrentHashMap<>();
+  private final Map<UUID, ChatProfile> storedProfiles = new ConcurrentHashMap<>();
   private final Map<UUID, Mute> mutes = new ConcurrentHashMap<>();
   private final Map<UUID, RecentMessage> recent = new ConcurrentHashMap<>();
   private final Map<UUID, Correspondent> lastCorrespondent = new ConcurrentHashMap<>();
@@ -77,6 +78,7 @@ public final class ChatService {
         .loadAll(time.instant(), config.defaultChannelKey())
         .thenAccept(snapshot -> {
           snapshot.profiles().forEach(profiles::putIfAbsent);
+          snapshot.profiles().forEach(storedProfiles::putIfAbsent);
           snapshot.mutes().forEach(mutes::putIfAbsent);
           ready = true;
         });
@@ -85,6 +87,7 @@ public final class ChatService {
   /** Evicts an account after its durable chat state has been erased. */
   public void forget(UUID player) {
     profiles.remove(player);
+    storedProfiles.remove(player);
     mutes.remove(player);
     recent.remove(player);
     lastCorrespondent.remove(player);
@@ -265,6 +268,29 @@ public final class ChatService {
   /** Lets {@code player} receive {@code channel} again. */
   public Result<ChatProfile, ProfileError> show(UUID player, ChannelKey channel) {
     return update(player, profile -> profile.show(channel));
+  }
+
+  /** The last channel preferences that storage committed. */
+  public ChatProfile storedProfile(UUID player) {
+    return storedProfiles.getOrDefault(player, ChatProfile.fresh(config.defaultChannelKey()));
+  }
+
+  /**
+   * Sets the absolute visibility value and waits for persistence, including retries of a failed
+   * save.
+   */
+  public CompletableFuture<Void> setChannelVisibility(
+      UUID player, ChannelKey channel, boolean shown) {
+    return updateProfile(
+            player,
+            current -> {
+              var next = shown ? current.show(channel) : current.hide(channel);
+              return Result.<ChatProfile, ProfileError>ok(
+                  next instanceof Result.Ok<ChatProfile, ProfileError>(var profile)
+                      ? profile
+                      : current);
+            })
+        .saved();
   }
 
   /** {@code player} stops receiving messages from {@code target}. */
@@ -579,19 +605,29 @@ public final class ChatService {
 
   private <E> Result<ChatProfile, E> update(
       UUID player, Function<ChatProfile, Result<ChatProfile, E>> change) {
-    var outcome = new AtomicReference<Result<ChatProfile, E>>();
+    return updateProfile(player, change).result();
+  }
+
+  private record ProfileChange<E>(Result<ChatProfile, E> result, CompletableFuture<Void> saved) {}
+
+  private <E> ProfileChange<E> updateProfile(
+      UUID player, Function<ChatProfile, Result<ChatProfile, E>> change) {
+    var outcome = new AtomicReference<ProfileChange<E>>();
     profiles.compute(
         player,
         (id, current) -> {
           var base = current != null ? current : ChatProfile.fresh(config.defaultChannelKey());
           var result = change.apply(base);
-          outcome.set(result);
           return switch (result) {
             case Result.Ok<ChatProfile, E>(var next) -> {
-              store.saveProfile(id, next);
+              var saved = store.saveProfile(id, next).thenRun(() -> storedProfiles.put(id, next));
+              outcome.set(new ProfileChange<>(result, saved));
               yield next;
             }
-            case Result.Err<ChatProfile, E> _ -> base;
+            case Result.Err<ChatProfile, E> _ -> {
+              outcome.set(new ProfileChange<>(result, CompletableFuture.completedFuture(null)));
+              yield base;
+            }
           };
         });
     return outcome.get();

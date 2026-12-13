@@ -4,6 +4,7 @@ settings:
 client:
   my_stats: "My Stats"
   me_on_map: "Me on LiveMap"
+  web_settings: "Web Settings"
   shortcuts_disabled: "The shortcuts are unavailable right now. You can still type the commands."
   town_prefix: "[{town}] "
   online: "{count}/{capacity} online"

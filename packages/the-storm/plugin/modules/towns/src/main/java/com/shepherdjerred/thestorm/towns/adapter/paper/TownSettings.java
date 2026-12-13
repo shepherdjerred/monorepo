@@ -33,41 +33,34 @@ public final class TownSettings {
 
   public static void bind(SettingsRegistry registry, PvpService pvp, LockService locks) {
     registry.requireDefault("towns.pvp", SettingValue.of(PvpRules.isOn(Optional.empty())));
-    registry.bind(
+    registry.bindOffline(
         "towns.pvp",
         SettingBinding.of(
-            player -> SettingBinding.available(SettingValue.of(pvp.pvpOn(player))),
+            player -> SettingBinding.available(SettingValue.of(pvp.storedPvpOn(player))),
             (player, value) -> pvp(pvp, player, SettingBinding.on(value))));
     registry.requireDefault("towns.lock.nolock", SettingValue.of(!LockModes.NONE.autoLock()));
-    registry.bind(
+    registry.bindOffline(
         "towns.lock.nolock",
         SettingBinding.of(
             player ->
-                SettingBinding.available(SettingValue.of(!locks.modes().get(player).autoLock())),
+                SettingBinding.available(SettingValue.of(!locks.modes().stored(player).autoLock())),
             (player, value) -> {
               var next =
-                  locks.setMode(
-                      player,
-                      LockModes.Mode.AUTO_LOCK,
-                      !SettingBinding.on(value),
-                      Optional.empty());
-              return SettingBinding.saved(SettingValue.of(!next.autoLock()));
+                  locks.setModeSaved(player, LockModes.Mode.AUTO_LOCK, !SettingBinding.on(value));
+              return next.saved()
+                  .thenApply(saved -> Result.ok(SettingValue.of(!next.value().autoLock())));
             }));
     MODES.forEach((key, mode) -> {
       registry.requireDefault(key, SettingValue.of(LockModes.NONE.on(mode)));
-      registry.bind(
+      registry.bindOffline(
           key,
           SettingBinding.of(
               player ->
-                  SettingBinding.available(SettingValue.of(locks.modes().get(player).on(mode))),
+                  SettingBinding.available(SettingValue.of(locks.modes().stored(player).on(mode))),
               (player, value) -> {
-                var on = SettingBinding.on(value);
-                var current = locks.modes().get(player);
-                var next =
-                    current.on(mode) == on
-                        ? current
-                        : locks.toggleMode(player, mode, Optional.empty());
-                return SettingBinding.saved(SettingValue.of(next.on(mode)));
+                var next = locks.setModeSaved(player, mode, SettingBinding.on(value));
+                return next.saved()
+                    .thenApply(saved -> Result.ok(SettingValue.of(next.value().on(mode))));
               }));
     });
   }

@@ -18,7 +18,7 @@ final class SurvivalTipSettings {
 
   static void bind(
       SettingsRegistry registry, SurvivalProgress progress, Arenas arenas, Executor mainThread) {
-    registry.bind(
+    registry.bindOffline(
         "arena.survival_tips",
         SettingBinding.of(
             player ->

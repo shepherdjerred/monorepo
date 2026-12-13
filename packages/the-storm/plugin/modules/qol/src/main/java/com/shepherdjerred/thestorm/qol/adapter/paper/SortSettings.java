@@ -7,8 +7,8 @@ import com.shepherdjerred.thestorm.core.settings.domain.SettingValue;
 import com.shepherdjerred.thestorm.qol.app.SortBook;
 import com.shepherdjerred.thestorm.qol.app.store.SortStore;
 import com.shepherdjerred.thestorm.qol.domain.QolCopy;
-import com.shepherdjerred.thestorm.qol.domain.sort.SortSwitches;
 import java.util.List;
+import java.util.concurrent.Executor;
 
 /**
  * Binds the nine sort switches to the shared settings registry. Changes go to the same {@link
@@ -31,18 +31,18 @@ final class SortSettings {
 
   private SortSettings() {}
 
-  static void bind(
-      SettingsRegistry registry, SortBook book, SortStore store, SortSwitches defaults) {
+  static void bind(SettingsRegistry registry, SortBook book, SortStore store, Executor mainThread) {
     for (var slot = 0; slot < KEYS.size(); slot++) {
       var index = slot;
       var key = KEYS.get(index);
-      registry.requireDefault(key, SettingValue.of(defaults.enabled(index)));
+      registry.requireDefault(key, SettingValue.of(book.defaults().enabled(index)));
       registry.bind(
           key,
           SettingBinding.of(
               player ->
                   book.isLoaded()
-                      ? SettingBinding.available(SettingValue.of(book.get(player).enabled(index)))
+                      ? SettingBinding.available(
+                          SettingValue.of(book.stored(player).enabled(index)))
                       : SettingBinding.unavailable(QolCopy.settingsSortingLoading()),
               (player, value) -> {
                 if (!book.isLoaded()) {
@@ -56,7 +56,12 @@ final class SortSettings {
                 book.put(player, next);
                 return store
                     .save(player, next)
-                    .thenApply(saved -> Result.ok(SettingValue.of(next.enabled(index))));
+                    .thenApplyAsync(
+                        saved -> {
+                          book.committed(player, next);
+                          return Result.ok(SettingValue.of(next.enabled(index)));
+                        },
+                        mainThread);
               }));
     }
   }

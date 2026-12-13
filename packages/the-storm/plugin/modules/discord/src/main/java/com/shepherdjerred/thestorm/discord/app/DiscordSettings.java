@@ -16,7 +16,7 @@ public final class DiscordSettings {
   }
 
   private static void bind(SettingsRegistry registry, Links links, DmCategory category) {
-    registry.bind(
+    registry.bindOffline(
         category.setting(),
         SettingBinding.of(
             player ->

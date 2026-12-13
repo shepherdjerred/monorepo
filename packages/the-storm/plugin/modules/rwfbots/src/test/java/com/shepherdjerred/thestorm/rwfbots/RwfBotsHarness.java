@@ -229,7 +229,9 @@ public final class RwfBotsHarness implements AutoCloseable {
               }
 
               @Override
-              public void saveProfile(UUID player, ChatProfile profile) {}
+              public CompletableFuture<Void> saveProfile(UUID player, ChatProfile profile) {
+                return CompletableFuture.completedFuture(null);
+              }
 
               @Override
               public void saveMute(UUID player, Mute mute) {}

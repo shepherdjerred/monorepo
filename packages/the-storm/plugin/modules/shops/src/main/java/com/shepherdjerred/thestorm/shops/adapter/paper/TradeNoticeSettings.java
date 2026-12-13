@@ -13,7 +13,7 @@ final class TradeNoticeSettings {
   private TradeNoticeSettings() {}
 
   static void bind(SettingsRegistry registry, TradeNotices notices) {
-    registry.bind(
+    registry.bindOffline(
         "shops.trade_notices",
         SettingBinding.of(
             owner ->

@@ -2529,6 +2529,14 @@
         "count": 1
       }
     ],
+    "the-storm-web-settings-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/core/src/main/java/com/shepherdjerred/thestorm/core/expansion/ManagedGameplay.java",
+        "kind": "java",
+        "count": 1
+      }
+    ],
     "tracker-attachment-max-bytes": [
       {
         "package": "@shepherdjerred/tracker",
@@ -2735,7 +2743,6 @@
   "unreferenced": [
     "mvp_votes_enabled",
     "scout_durable_orchestration_enabled",
-    "the-storm-web-settings-enabled",
     "woodpecker-delivery-catalog-v2-enabled"
   ]
 }

@@ -112,6 +112,24 @@ final class LockServiceTest {
   }
 
   @Test
+  void aFailedSettingsWritePreservesAnEqualPendingRetry() {
+    store.deferModes = true;
+    var first = locks.setModeSaved(OWNER, LockModes.Mode.QUIET, true);
+    var retry = locks.setModeSaved(OWNER, LockModes.Mode.QUIET, true);
+
+    store.fail();
+
+    assertThat(first.saved()).isCompletedExceptionally();
+    assertThat(retry.saved()).isNotDone();
+    assertThat(locks.modes().get(OWNER).quiet()).isTrue();
+
+    store.succeed();
+
+    assertThat(retry.saved()).isDone();
+    assertThat(requireNonNull(store.savedModes.get(OWNER)).quiet()).isTrue();
+  }
+
+  @Test
   void aPersistTemplateOverridesTownSharing() {
     var template = ok(locks.lock(OWNER, List.of(LEFT), MINE));
     store.succeed();
@@ -289,6 +307,7 @@ final class LockServiceTest {
 
     final Map<UUID, Lock> saved = new LinkedHashMap<>();
     final Map<UUID, LockModes> savedModes = new LinkedHashMap<>();
+    boolean deferModes;
     private final List<Runnable> applies = new ArrayList<>();
     private final List<CompletableFuture<Void>> writes = new ArrayList<>();
 
@@ -335,6 +354,9 @@ final class LockServiceTest {
 
     @Override
     public CompletableFuture<Void> saveMode(UUID player, LockModes modes) {
+      if (deferModes) {
+        return record(() -> savedModes.put(player, modes));
+      }
       savedModes.put(player, modes);
       return CompletableFuture.completedFuture(null);
     }

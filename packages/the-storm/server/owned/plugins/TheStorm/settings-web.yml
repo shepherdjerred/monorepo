@@ -1,0 +1,5 @@
+# Deployment bootstrap and credential names for the Storm Account integration.
+publicOriginEnv: STORM_ACCOUNT_PUBLIC_ORIGIN
+internalOriginEnv: STORM_ACCOUNT_INTERNAL_ORIGIN
+loginKeyEnv: STORM_ACCOUNT_LOGIN_HMAC_KEY
+internalTokenEnv: STORM_ACCOUNT_INTERNAL_TOKEN

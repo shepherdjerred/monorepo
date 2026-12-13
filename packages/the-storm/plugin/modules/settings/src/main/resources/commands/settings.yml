@@ -11,6 +11,8 @@ commands:
         does: "Show or change a setting, for example /settings towns.pvp off."
       - syntax: "/settings reset <setting>"
         does: "Restore a setting to its default."
+      - syntax: "/settings web"
+        does: "Get a private link to sign in to your settings on Storm Account."
     guide:
       - "Click a setting to change it, or right-click to restore its default."
       - "Existing commands such as /msgtoggle and /tptoggle change the same settings."

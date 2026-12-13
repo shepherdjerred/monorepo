@@ -26,6 +26,7 @@ public final class PvpService implements PvpPreferences {
   private final PvpPolicy policy;
   private final Clocks clocks;
   private final Map<UUID, PvpSetting> settings = new HashMap<>();
+  private final Map<UUID, PvpSetting> storedSettings = new HashMap<>();
   private final Set<UUID> busy = new HashSet<>();
   private final Map<UUID, Instant> fightUntil = new HashMap<>();
   private boolean reloading;
@@ -40,6 +41,8 @@ public final class PvpService implements PvpPreferences {
   public void load(Map<UUID, PvpSetting> stored) {
     settings.clear();
     settings.putAll(stored);
+    storedSettings.clear();
+    storedSettings.putAll(stored);
   }
 
   @Override
@@ -49,6 +52,10 @@ public final class PvpService implements PvpPreferences {
 
   public Optional<PvpSetting> setting(UUID player) {
     return Optional.ofNullable(settings.get(player));
+  }
+
+  public boolean storedPvpOn(UUID player) {
+    return PvpRules.isOn(Optional.ofNullable(storedSettings.get(player)));
   }
 
   /**
@@ -103,6 +110,7 @@ public final class PvpService implements PvpPreferences {
                         busy.remove(player);
                         if (failure == null) {
                           settings.put(player, setting);
+                          storedSettings.put(player, setting);
                           saved.complete(null);
                         } else {
                           reload(saved, failure);

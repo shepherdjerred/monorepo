@@ -45,8 +45,10 @@ public final class JooqChatStore implements ChatStore {
   }
 
   @Override
-  public void saveProfile(UUID player, ChatProfile profile) {
-    report(writeProfile(player, profile));
+  public CompletableFuture<Void> saveProfile(UUID player, ChatProfile profile) {
+    var write = writeProfile(player, profile);
+    report(write);
+    return write.thenAccept(_ -> {});
   }
 
   @Override
