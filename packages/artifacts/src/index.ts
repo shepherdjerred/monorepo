@@ -8,6 +8,15 @@ import { createDatabase } from "#infrastructure/database.ts";
 import { logEvent } from "#infrastructure/log.ts";
 import { createObjectStore } from "#infrastructure/object-store.ts";
 import { startServer } from "#server/server.ts";
+import * as Sentry from "@sentry/bun";
+import { privateServerErrorOptions } from "@shepherdjerred/bugsink-config/server";
+
+Sentry.init(
+  privateServerErrorOptions(
+    Bun.env["ENVIRONMENT"] ?? "production",
+    "Artifacts error (details redacted)",
+  ),
+);
 
 const config = BootstrapSchema.parse(Bun.env);
 await initFeatureFlags({
@@ -39,6 +48,7 @@ async function shutdown() {
   await server.stop();
   await db.$disconnect();
   await shutdownFeatureFlags();
+  await Sentry.close(2000);
 }
 process.once("SIGINT", () => {
   void shutdown();

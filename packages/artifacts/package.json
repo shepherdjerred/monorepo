@@ -27,6 +27,8 @@
     "test:e2e": "bun --no-install --bun playwright test"
   },
   "dependencies": {
+    "@sentry/bun": "^11.18.0",
+    "@shepherdjerred/bugsink-config": "workspace:*",
     "@base-ui/react": "^1.6.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "^7.10.1",
