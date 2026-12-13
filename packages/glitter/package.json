@@ -10,6 +10,7 @@
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
   "dependencies": {
+    "@shepherdjerred/bugsink-config": "workspace:*",
     "@shepherdjerred/glitter-context": "workspace:*"
   },
   "devDependencies": {

@@ -673,6 +673,7 @@
       "dependencies": {
         "@astrojs/sitemap": "^3.7.3",
         "@iconify-json/heroicons": "^1.2.3",
+        "@shepherdjerred/bugsink-config": "workspace:*",
         "@tailwindcss/vite": "^4.2.4",
         "astro": "^7.3.3",
         "astro-icon": "^1.1.5",
@@ -996,6 +997,7 @@
         "@astrojs/markdown-satteri": "0.4.10",
         "@astrojs/sitemap": "^3.7.3",
         "@astrojs/starlight": "^0.43.1",
+        "@shepherdjerred/bugsink-config": "workspace:*",
         "astro": "^7.3.3",
         "astro-mermaid": "^2.1.0",
         "mermaid": "^12.0.0",
@@ -1227,6 +1229,7 @@
       "name": "glitter",
       "version": "0.1.0",
       "dependencies": {
+        "@shepherdjerred/bugsink-config": "workspace:*",
         "@shepherdjerred/glitter-context": "workspace:*",
       },
       "devDependencies": {
@@ -1241,6 +1244,7 @@
         "@astrojs/check": "^0.9.10",
         "@astrojs/sitemap": "^3.7.3",
         "@astrojs/starlight": "^0.43.1",
+        "@shepherdjerred/bugsink-config": "workspace:*",
         "@shepherdjerred/glitter-boys-launcher": "workspace:*",
         "astro": "^7.3.3",
         "astro-opengraph-images": "workspace:*",
@@ -2491,6 +2495,7 @@
       "version": "1.0.0",
       "dependencies": {
         "@astrojs/check": "^0.9.8",
+        "@shepherdjerred/bugsink-config": "workspace:*",
         "@tailwindcss/vite": "^4.2.4",
         "astro": "^7.3.3",
         "tailwindcss": "^4.2.4",
@@ -3121,6 +3126,7 @@
         "@astrojs/check": "^0.9.10",
         "@astrojs/sitemap": "^3.7.3",
         "@astrojs/starlight": "^0.43.1",
+        "@shepherdjerred/bugsink-config": "workspace:*",
         "@shepherdjerred/mc-harness": "workspace:*",
         "@shepherdjerred/storm-theme": "workspace:*",
         "astro": "^7.3.3",
@@ -3197,6 +3203,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/bugsink-config": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@tsconfig/node24": "^24.0.4",
         "@tsconfig/strictest": "^2.0.8",

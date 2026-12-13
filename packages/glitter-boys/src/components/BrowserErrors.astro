@@ -1,0 +1,11 @@
+<script>
+  import { initStaticBrowserErrors } from "@shepherdjerred/bugsink-config/browser";
+  initStaticBrowserErrors({
+    dsn: "https://a1a635c3208a45a3bd8c431543a31223@logging.sjer.red/16",
+    service: "glitter-boys",
+    hostname: location.hostname,
+    allowedHosts: ["glitter-boys.com"],
+    production: import.meta.env.PROD,
+    release: import.meta.env.PUBLIC_BUGSINK_RELEASE,
+  });
+</script>

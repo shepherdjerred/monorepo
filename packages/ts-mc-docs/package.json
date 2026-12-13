@@ -22,6 +22,7 @@
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
   "dependencies": {
+    "@shepherdjerred/bugsink-config": "workspace:*",
     "@shepherdjerred/mc-harness": "workspace:*",
     "@shepherdjerred/storm-theme": "workspace:*",
     "@astrojs/check": "^0.9.10",

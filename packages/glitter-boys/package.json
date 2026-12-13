@@ -13,6 +13,7 @@
     "test:local": "bun --no-install --bun vitest --config ../../vitest.config.ts run test"
   },
   "dependencies": {
+    "@shepherdjerred/bugsink-config": "workspace:*",
     "@shepherdjerred/glitter-boys-launcher": "workspace:*",
     "@astrojs/check": "^0.9.10",
     "@astrojs/sitemap": "^3.7.3",

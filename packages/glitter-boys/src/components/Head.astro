@@ -1,5 +1,6 @@
 ---
 import Default from "@astrojs/starlight/components/Head.astro";
+import BrowserErrors from "./BrowserErrors.astro";
 
 const pathname = Astro.url.pathname;
 const imagePath = pathname.endsWith("/")
@@ -15,3 +16,4 @@ const ogImageUrl = new URL(imagePath, Astro.site ?? "https://glitter-boys.com")
 <meta property="og:image:height" content="630" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:image" content={ogImageUrl} />
+<BrowserErrors />

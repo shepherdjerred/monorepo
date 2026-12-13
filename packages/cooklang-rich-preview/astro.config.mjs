@@ -9,6 +9,13 @@ export default defineConfig({
   compressHTML: true,
   integrations: [icon(), sitemap()],
   vite: {
+    define: process.env["TURBO_HASH"]
+      ? {
+          "import.meta.env.PUBLIC_BUGSINK_RELEASE": JSON.stringify(
+            `cook@turbo:${process.env["TURBO_HASH"]}`,
+          ),
+        }
+      : {},
     plugins: [tailwindcss()],
   },
 });
