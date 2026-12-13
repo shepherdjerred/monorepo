@@ -20,7 +20,9 @@ const output = {
   $defs: definitions,
 };
 const name = "web-settings-v1.schema.json";
-const { code, errors } = await format(name, JSON.stringify(output), {});
+const { code, errors } = await format(name, JSON.stringify(output), {
+  printWidth: 80,
+});
 if (errors.length > 0)
   throw new Error("Could not format the web settings schema");
 await Bun.write(new URL(`../contracts/${name}`, import.meta.url), code, {

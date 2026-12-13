@@ -12,6 +12,7 @@
   "scout": ["packages/scout-for-lol"],
   "starlight-karma-bot": ["packages/starlight-karma-bot"],
   "storm": [
+    "packages/storm-account",
     "packages/storm-brain",
     "packages/storm-forum",
     "packages/storm-stats"

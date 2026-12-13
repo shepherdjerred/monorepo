@@ -1545,6 +1545,20 @@
         "count": 1
       }
     ],
+    "storm-account-enabled": [
+      {
+        "package": "@shepherdjerred/storm-account",
+        "file": "packages/storm-account/src/server/index.ts",
+        "kind": "call-argument",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/storm-account",
+        "file": "packages/storm-account/src/server/index.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
     "storm-brain-decisions-model": [
       {
         "package": "@shepherdjerred/storm-brain",
@@ -2721,7 +2735,6 @@
   "unreferenced": [
     "mvp_votes_enabled",
     "scout_durable_orchestration_enabled",
-    "storm-account-enabled",
     "the-storm-web-settings-enabled",
     "woodpecker-delivery-catalog-v2-enabled"
   ]

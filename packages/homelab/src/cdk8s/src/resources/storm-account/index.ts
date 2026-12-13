@@ -9,7 +9,10 @@ import {
   Service,
 } from "cdk8s-plus-31";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import { flagsEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
+import {
+  bunServerEnv,
+  flagsEnv,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
   dnsEgressRule,
@@ -68,11 +71,7 @@ export function createStormAccountDeployment(chart: Chart) {
             memory: { request: Size.mebibytes(64), limit: Size.mebibytes(256) },
           },
           envVariables: {
-            // Bun writes runtime state under $HOME; the root filesystem is
-            // read-only, so HOME points at the writable emptyDir.
-            HOME: EnvValue.fromValue("/tmp"),
-            HOST: EnvValue.fromValue("0.0.0.0"),
-            PORT: EnvValue.fromValue(String(STORM_ACCOUNT_PUBLIC_PORT)),
+            ...bunServerEnv(STORM_ACCOUNT_PUBLIC_PORT),
             STORM_ACCOUNT_INTERNAL_PORT: EnvValue.fromValue(
               String(STORM_ACCOUNT_INTERNAL_PORT),
             ),

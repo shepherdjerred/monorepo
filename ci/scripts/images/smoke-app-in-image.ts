@@ -34,14 +34,6 @@ async function runShell(
   return { exitCode, output: `${stdout}\n${stderr}` };
 }
 
-function assertPassed(result: SmokeResult, label: string): void {
-  if (result.exitCode !== 0) {
-    throw new Error(
-      `${label} failed with exit ${String(result.exitCode)}:\n${result.output}`,
-    );
-  }
-}
-
 const discordAuthPattern =
   "TokenInvalid|401|Unauthorized|Invalid token|An invalid token was provided";
 
@@ -487,20 +479,11 @@ const commands: Record<string, SmokeCommand> = {
     env: {},
   },
   analytics: {
-    command: [
-      "set -eu",
-      "cd /app/packages/analytics",
-      "bun src/index.ts >/tmp/analytics-smoke.log 2>&1 &",
-      "pid=$!",
-      "trap 'if kill -0 $pid; then kill $pid; wait $pid || test $? -eq 143; fi' EXIT",
-      "for _ in $(seq 1 30); do",
-      `  if bun -e 'const h1 = await fetch("http://127.0.0.1:17460/healthz"); const h2 = await fetch("http://127.0.0.1:17461/healthz"); const tjs = await fetch("http://127.0.0.1:17461/t.js"); const body = await tjs.text(); if (!h1.ok || !h2.ok || !tjs.ok || tjs.headers.get("cross-origin-resource-policy") !== "cross-origin" || !body.includes("sjAnalytics")) process.exit(1);'; then exit 0; fi`,
-      "  if ! kill -0 $pid; then cat /tmp/analytics-smoke.log; exit 1; fi",
-      "  sleep 1",
-      "done",
-      "cat /tmp/analytics-smoke.log",
-      "exit 1",
-    ].join("\n"),
+    command: backgroundProbeSmoke(
+      "analytics",
+      "src/index.ts",
+      `const h1 = await fetch("http://127.0.0.1:17460/healthz"); const h2 = await fetch("http://127.0.0.1:17461/healthz"); const tjs = await fetch("http://127.0.0.1:17461/t.js"); const body = await tjs.text(); if (!h1.ok || !h2.ok || !tjs.ok || tjs.headers.get("cross-origin-resource-policy") !== "cross-origin" || !body.includes("sjAnalytics")) process.exit(1);`,
+    ),
     env: {
       HOST: "127.0.0.1",
       PORT: "17460",
@@ -523,20 +506,11 @@ const commands: Record<string, SmokeCommand> = {
     },
   },
   "storm-account": {
-    command: [
-      "set -eu",
-      "cd /app/packages/storm-account",
-      "bun dist/server/index.js >/tmp/storm-account-smoke.log 2>&1 &",
-      "pid=$!",
-      "trap 'if kill -0 $pid; then kill $pid; wait $pid || test $? -eq 143; fi' EXIT",
-      "for _ in $(seq 1 30); do",
-      `  if bun -e 'const health = await Promise.all([17424, 17425].map(port => fetch("http://127.0.0.1:" + port + "/healthz"))); if (health.some(response => !response.ok)) process.exit(1);'; then exit 0; fi`,
-      "  if ! kill -0 $pid; then cat /tmp/storm-account-smoke.log; exit 1; fi",
-      "  sleep 1",
-      "done",
-      "cat /tmp/storm-account-smoke.log",
-      "exit 1",
-    ].join("\n"),
+    command: backgroundProbeSmoke(
+      "storm-account",
+      "dist/server/index.js",
+      `const health = await Promise.all([17424, 17425].map(port => fetch("http://127.0.0.1:" + port + "/healthz"))); if (health.some(response => !response.ok)) process.exit(1);`,
+    ),
     env: {
       HOST: "127.0.0.1",
       PORT: "17424",
@@ -563,17 +537,16 @@ if (import.meta.main) {
   if (target === undefined || target.length === 0) {
     throw new Error("CI_IMAGE_SMOKE_TARGET is required");
   }
-  if (target === "scout-for-lol") {
-    const expectedContractHash = Bun.env["EXPECTED_CONTRACT_HASH"];
-    const actualContractHash = Bun.env["CONTRACT_HASH"];
-    if (
-      expectedContractHash !== undefined &&
-      actualContractHash !== expectedContractHash
-    ) {
-      throw new Error(
-        `Scout contract hash mismatch: expected ${expectedContractHash}, found ${String(actualContractHash)}`,
-      );
-    }
+  const expectedContractHash = Bun.env["EXPECTED_CONTRACT_HASH"];
+  const actualContractHash = Bun.env["CONTRACT_HASH"];
+  if (
+    target === "scout-for-lol" &&
+    expectedContractHash !== undefined &&
+    actualContractHash !== expectedContractHash
+  ) {
+    throw new Error(
+      `Scout contract hash mismatch: expected ${expectedContractHash}, found ${String(actualContractHash)}`,
+    );
   }
   const { command, env } = imageSmokeCommand(target);
   const fixture =
@@ -584,6 +557,10 @@ if (import.meta.main) {
       : await fixture.withErrorsSmokePostgres((databaseUrl) =>
           runShell(command, { ...env, DATABASE_URL: databaseUrl }),
         );
-  assertPassed(result, `${target} in-image smoke`);
+  if (result.exitCode !== 0) {
+    throw new Error(
+      `${target} in-image smoke failed with exit ${String(result.exitCode)}:\n${result.output}`,
+    );
+  }
   console.log(`${target} in-image smoke passed`);
 }
