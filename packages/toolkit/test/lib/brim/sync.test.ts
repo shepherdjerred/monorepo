@@ -243,6 +243,55 @@ describe("brim sync windows and recovery", () => {
     await expect(stat(oldTarget)).rejects.toThrow();
   });
 
+  test("checkpoints a cold pull before the machine finishes", async () => {
+    const store = createMemoryObjectStore();
+    const crypto = await keys();
+    const laptop = await machine("laptop");
+    const desktop = await machine("desktop");
+    for (let index = 0; index < 101; index += 1) {
+      await write(
+        laptop.home,
+        `.claude/projects/-Users-me-repo/session-${String(index)}.jsonl`,
+        '{"a":1}\n',
+      );
+    }
+    const pushed = await pushArchive(pushOptions(laptop, store, crypto));
+    expect(pushed.errors).toEqual([]);
+    expect(pushed.uploadedSegments).toBe(101);
+
+    const pullOptions = {
+      open: crypto.open,
+      paths: desktop.paths,
+      machineId: desktop.machineId,
+      sinceDays: null,
+    };
+    let segmentRequests = 0;
+    const interrupted = await pullArchive({
+      ...pullOptions,
+      store: {
+        ...store,
+        async get(key) {
+          if (key.includes("/f/")) segmentRequests += 1;
+          if (segmentRequests === 101) {
+            expect(await Bun.file(desktop.paths.pullState).exists()).toBe(true);
+            throw new Error("Reader interrupted after the checkpoint");
+          }
+          return store.get(key);
+        },
+      },
+    });
+    expect(interrupted.errors).toEqual([
+      {
+        machineId: "laptop",
+        message: "Reader interrupted after the checkpoint",
+      },
+    ]);
+    const resumed = await pullArchive({ ...pullOptions, store });
+    expect(resumed.errors).toEqual([]);
+    expect(resumed.machines[0]?.mirroredFiles).toBe(101);
+    expect(resumed.machines[0]?.downloadedSegments).toBe(1);
+  });
+
   test("adopts the remote manifest when local state is lost", async () => {
     const store = createMemoryObjectStore();
     const crypto = await keys();

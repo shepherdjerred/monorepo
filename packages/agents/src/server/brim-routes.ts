@@ -1,5 +1,8 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import type { ConsoleEnv } from "@shepherdjerred/console-server";
+import {
+  setRequestIdleTimeout,
+  type ConsoleEnv,
+} from "@shepherdjerred/console-server";
 import type { Hono } from "hono";
 import type { z } from "zod";
 import {
@@ -266,6 +269,8 @@ export function mountBrimRoutes(
     withErrorHandling(async (request) => {
       const denied = requireScope(request, ["scheduler"]);
       if (denied !== null) return denied;
+      // A cold mirror can take longer than Bun's HTTP idle timeout.
+      setRequestIdleTimeout(c, 0);
       const refresh = syncArchive();
       try {
         return api({ archive: ArchiveStatusSchema.parse(await refresh) });

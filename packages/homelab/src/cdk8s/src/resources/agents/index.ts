@@ -98,7 +98,8 @@ export function createAgentsDeployment(
           securityContext,
           resources: {
             cpu: { request: Cpu.millis(250), limit: Cpu.millis(1500) },
-            memory: { request: Size.mebibytes(512), limit: Size.gibibytes(2) },
+            // Cold Brim archive pull decrypts and indexes multi-GB workstation history.
+            memory: { request: Size.mebibytes(512), limit: Size.gibibytes(4) },
           },
           envVariables: {
             ...dbEnv,

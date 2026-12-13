@@ -6,7 +6,7 @@ export type JsonLine = {
   readonly location: UsageFieldLocation;
 };
 
-async function* textLines(filePath: string): AsyncGenerator<string> {
+export async function* textLines(filePath: string): AsyncGenerator<string> {
   const chunks = Bun.file(filePath)
     .stream()
     .pipeThrough(new TextDecoderStream());

@@ -297,6 +297,9 @@ export function createConsoleServer<TRouter extends AnyTRPCRouter>(
       fetch: async (request, bunServer) =>
         app.fetch(request, {
           peerAddress: bunServer.requestIP(request)?.address ?? null,
+          setIdleTimeout: (seconds: number) => {
+            bunServer.timeout(request, seconds);
+          },
         }),
     });
     server = listening;
