@@ -441,6 +441,18 @@ public final class RwfPaper {
                 publicGames,
                 teamChat,
                 app.quarantines()));
+    module
+        .services()
+        .find(com.shepherdjerred.thestorm.core.status.GameDiscovery.class)
+        .ifPresent(directory ->
+            directory.register(
+                "snd",
+                () ->
+                    runner
+                        .current()
+                        .map(snapshot -> RwfDiscovery.game(snapshot, runner.showcase()))
+                        .stream()
+                        .toList()));
     snapshots.load(player -> runner.memberOf(player).isPresent(), () -> {});
     started.prepareMaps();
     return started;
@@ -516,6 +528,10 @@ public final class RwfPaper {
    * permissions.
    */
   public void stop() {
+    context
+        .services()
+        .find(com.shepherdjerred.thestorm.core.status.GameDiscovery.class)
+        .ifPresent(directory -> directory.unregister("snd"));
     teamChat.unregister();
     watchers.stop();
     runner.stop();
