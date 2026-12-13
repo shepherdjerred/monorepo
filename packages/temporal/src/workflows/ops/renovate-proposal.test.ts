@@ -57,7 +57,7 @@ test("loads ranked input on repo automation and prepares on the isolated proposa
   }
 }, 60_000);
 
-test("sends the exact proposal to the verifier and returns its receipt", async () => {
+test("sends the requested candidate's exact proposal to the verifier and returns its receipt", async () => {
   const env = await TestWorkflowEnvironment.createTimeSkipping();
   const id = "a".repeat(64);
   const baseSha = "b".repeat(40);
@@ -89,7 +89,12 @@ test("sends the exact proposal to the verifier and returns its receipt", async (
     const repoWorker = await Worker.create({
       connection: env.nativeConnection,
       taskQueue: TASK_QUEUES.REPO_AUTOMATION,
-      activities: { loadRenovateProposalCanary: () => Promise.resolve(ranked) },
+      activities: {
+        loadRenovateProposalCanary: (candidateId: unknown) => {
+          expect(candidateId).toBe(id);
+          return Promise.resolve(ranked);
+        },
+      },
     });
     const verificationWorker = await Worker.create({
       connection: env.nativeConnection,
@@ -121,7 +126,7 @@ test("sends the exact proposal to the verifier and returns its receipt", async (
           },
           execute: () =>
             env.client.workflow.execute(runRenovateProposalCanary, {
-              args: [{ verify: true }],
+              args: [{ verify: true, candidateId: id }],
               taskQueue: TASK_QUEUES.WORKFLOWS,
               workflowId: `test-renovate-native-${crypto.randomUUID()}`,
             }),

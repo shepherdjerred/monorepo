@@ -39,12 +39,20 @@ async function isolatedCommands(
 ): Promise<GitCommandRunner> {
   const home = `${workspace}/${phase}-home`;
   const tmp = `${workspace}/${phase}-tmp`;
+  const xdgCache = `${home}/cache`;
   await Promise.all([
     mkdir(home, { recursive: true }),
     mkdir(tmp, { recursive: true }),
   ]);
-  if (phase === "verify")
-    await cp("/opt/renovate-test-server", tmp, { recursive: true });
+  if (phase === "verify") {
+    await Promise.all([
+      cp("/opt/renovate-test-server", tmp, { recursive: true }),
+      // Prisma touches the cached engine before copying it into node_modules.
+      cp("/opt/renovate-prisma-cache/prisma", `${xdgCache}/prisma`, {
+        recursive: true,
+      }),
+    ]);
+  }
   const environment = {
     CI: "true",
     HOME: home,
@@ -66,13 +74,15 @@ async function isolatedCommands(
     UV_CACHE_DIR: `${cache}/uv`,
     NUGET_PACKAGES: `${cache}/nuget`,
     DOTNET_CLI_HOME: home,
-    XDG_CACHE_HOME: `${home}/cache`,
+    XDG_CACHE_HOME: xdgCache,
     ...(phase === "verify"
       ? {
           CARGO_NET_OFFLINE: "true",
           GOPROXY: "off",
           UV_OFFLINE: "1",
           CI_PREINSTALLED_NODE: "/usr/local/bin/node",
+          CI_PREINSTALLED_TEMPORAL: "/usr/local/bin/temporal",
+          CI_VITEST_MAX_WORKERS: "2",
           MEDIA_NATIVE_TOOLS_IMAGE_ROOT: "/app",
         }
       : {}),

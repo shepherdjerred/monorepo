@@ -14,6 +14,7 @@ import {
   RENOVATE_VERIFICATION_RUNNER,
   RENOVATE_VERIFICATION_SEAL_COMMAND,
   RENOVATE_VERIFICATION_SERVICE_ACCOUNT,
+  RENOVATE_VERIFICATION_VOLUME_SIZES,
 } from "homelab/src/renovate-verification-policy.ts";
 
 const PolicySpec = z.object({
@@ -207,6 +208,12 @@ describe("Renovate native verification", () => {
         'm.mountPath == "/git" && (!has(m.readOnly) || !m.readOnly)',
         'm.mountPath == "/workspace/monorepo/.git" && has(m.readOnly) && m.readOnly',
         'm.mountPath == "/acquired-cache" && has(m.readOnly) && m.readOnly',
+        'm.name == "tmp" && m.mountPath == "/tmp" && (!has(m.readOnly) || !m.readOnly)',
+        "size(variables.pod.volumes) == 5",
+        ...Object.entries(RENOVATE_VERIFICATION_VOLUME_SIZES).map(
+          ([name, size]) =>
+            `(v.name == "${name}" && has(v.emptyDir) && (!has(v.emptyDir.medium) || v.emptyDir.medium == '') && quantity(string(v.emptyDir.sizeLimit)) == quantity("${size}"))`,
+        ),
         "!has(variables.verify.securityContext.capabilities.add)",
       ])
         expect(checks).toContain(expression);

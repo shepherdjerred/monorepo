@@ -33,7 +33,7 @@ import { bundleVerificationCommands } from "./bundle-verification-plan.ts";
 
 const { posix } = nodePath;
 
-type BundleRepository = {
+export type BundleRepository = {
   readonly repoDir: string;
   readonly baseSha: string;
   readonly trackedPaths: ReadonlySet<string>;
@@ -62,7 +62,7 @@ type VerificationMode =
   | { kind: "local"; sandbox: boolean }
   | { kind: "offline"; cacheDir: string; expected: ExpectedProposal };
 
-export async function readCommittedPinFile(
+async function readCommittedPinFile(
   repo: BundleRepository,
   file: string,
 ): Promise<string> {
@@ -73,6 +73,24 @@ export async function readCommittedPinFile(
     cwd: repo.repoDir,
     trimStdout: false,
   });
+}
+
+export async function unrecognizedPin(
+  candidate: RankedRenovateUpdate,
+  repo: BundleRepository,
+  committedFiles: Map<string, Promise<string>>,
+): Promise<string | undefined> {
+  for (const [file, fileTargets] of targetsByFile(candidate.targets)) {
+    if (!repo.trackedPaths.has(file)) return file;
+    let content = committedFiles.get(file);
+    if (content === undefined) {
+      content = readCommittedPinFile(repo, file);
+      committedFiles.set(file, content);
+    }
+    if (expectedPinFile(file, await content, fileTargets) === undefined)
+      return file;
+  }
+  return undefined;
 }
 
 const ManifestSchema = z.record(z.string(), z.unknown());
@@ -224,6 +242,7 @@ async function verifiedChangedFiles(
 
 export const BUNDLE_DIFF_OPTIONS = [
   "--binary",
+  "--full-index",
   "--no-ext-diff",
   "--no-textconv",
   "--no-color",
