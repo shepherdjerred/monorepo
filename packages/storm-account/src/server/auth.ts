@@ -1,0 +1,81 @@
+import {
+  createHash,
+  createHmac,
+  randomBytes,
+  timingSafeEqual,
+} from "node:crypto";
+import { LoginClaims } from "#account/contract.ts";
+import type { z } from "zod";
+
+export const LOGIN_TTL_SECONDS = 10 * 60;
+export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
+export const SESSION_COOKIE = "__Host-storm-account";
+export const SESSION_OPTIONS = {
+  path: "/",
+  secure: true,
+  httpOnly: true,
+  sameSite: "Lax",
+} as const;
+
+export function nowSeconds(): number {
+  return Math.floor(Date.now() / 1000);
+}
+
+function digest(value: string): Buffer {
+  return createHash("sha256").update(value, "utf8").digest();
+}
+
+export function bearerMatches(
+  header: string | undefined,
+  token: string,
+): boolean {
+  return (
+    header?.startsWith("Bearer ") === true &&
+    timingSafeEqual(digest(header.slice("Bearer ".length)), digest(token))
+  );
+}
+
+export function sessionToken(): string {
+  return randomBytes(32).toString("base64url");
+}
+
+export function sessionHash(token: string): string {
+  return digest(token).toString("hex");
+}
+
+export function readLogin(
+  token: string | undefined,
+  key: Uint8Array,
+  now: number,
+): z.infer<typeof LoginClaims> | null {
+  const match = /^([\w-]{1,800})\.([\w-]{43})$/u.exec(token ?? "");
+  const payload = match?.[1];
+  const signature = match?.[2];
+  if (payload === undefined || signature === undefined) return null;
+
+  const expected = createHmac("sha256", key)
+    .update(payload, "ascii")
+    .digest("base64url");
+  if (
+    !timingSafeEqual(
+      Buffer.from(signature, "ascii"),
+      Buffer.from(expected, "ascii"),
+    )
+  ) {
+    return null;
+  }
+  try {
+    const parsed = LoginClaims.safeParse(
+      JSON.parse(Buffer.from(payload, "base64url").toString("utf8")),
+    );
+    if (!parsed.success) return null;
+    const claims = parsed.data;
+    return claims.issuedAt <= now &&
+      claims.expiresAt > now &&
+      claims.expiresAt - claims.issuedAt <= LOGIN_TTL_SECONDS
+      ? claims
+      : null;
+  } catch {
+    return null;
+  }
+}

@@ -1,0 +1,48 @@
+# syntax=docker/dockerfile:1-labs@sha256:36366b12c1dffb228bb25e9feffb73707b93388f084f4927d2b7686dba29e76a
+FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS base
+WORKDIR /app
+
+FROM base AS manifests
+COPY --parents \
+  package.json scripts/package.json \
+  packages/*/package.json packages/*/packages/*/package.json \
+  packages/docs/wiki/package.json \
+  packages/homelab/src/cdk8s/package.json \
+  packages/homelab/src/helm-types/package.json \
+  /workspace/
+COPY --parents \
+  ci/scripts/images/workspace-manifests.ts \
+  ci/scripts/selectors/select-image-targets-workspaces.ts \
+  ci/scripts/selectors/select-image-targets-lockfile.ts \
+  /tools/
+RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
+  '@shepherdjerred/storm-account'
+
+FROM base AS build
+COPY --parents bun.lock bunfig.toml patches/ ./
+COPY --from=manifests /closure/ ./
+RUN bun install --frozen-lockfile --filter '@shepherdjerred/storm-account'
+COPY --parents tsconfig.base.json \
+  packages/storm-account packages/storm-theme packages/config packages/feature-flags packages/loaded \
+  packages/the-storm/contracts/player-settings.json ./
+RUN cd packages/storm-account && bun run build
+
+FROM base AS runtime
+COPY --from=build /app/packages/storm-account/dist/ ./packages/storm-account/dist/
+COPY --from=build /app/packages/the-storm/contracts/player-settings.json ./packages/the-storm/contracts/player-settings.json
+WORKDIR /app/packages/storm-account
+ARG VERSION=dev
+ENV VERSION=${VERSION}
+ENV NODE_ENV=production HOME=/tmp
+LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
+EXPOSE 7424 7425
+USER 1000:1000
+CMD ["bun", "dist/server/index.js"]
+
+FROM runtime AS smoke
+COPY ci/scripts/images/smoke-app-in-image.ts /app/ci/scripts/images/smoke-app-in-image.ts
+ARG SMOKE_TARGET=storm-account
+ENV CI_IMAGE_SMOKE_TARGET=${SMOKE_TARGET}
+RUN bun /app/ci/scripts/images/smoke-app-in-image.ts
+
+FROM runtime AS image

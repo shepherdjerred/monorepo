@@ -128,18 +128,21 @@ it("excludes Media's artwork cache from Velero; the API refetches it from TMDB",
   });
 });
 
-it("classifies 59 included and 58 excluded PVCs, including the isolated Media recovery copies", () => {
+it("classifies 60 included and 58 excluded PVCs, including Storm Account and the isolated Media recovery copies", () => {
   const keys = PVC_BACKUP_POLICY.map((entry) =>
     pvcBackupPolicyKey(entry.namespace, entry.name),
   );
-  expect(keys).toHaveLength(117);
-  expect(new Set(keys).size).toBe(117);
+  expect(keys).toHaveLength(118);
+  expect(new Set(keys).size).toBe(118);
   expect(
     PVC_BACKUP_POLICY.filter((entry) => entry.backup === "enabled"),
-  ).toHaveLength(59);
+  ).toHaveLength(60);
   expect(
     PVC_BACKUP_POLICY.filter((entry) => entry.backup === "disabled"),
   ).toHaveLength(58);
+  expect(getPvcBackupPolicy("storm-account", "storm-account-data").backup).toBe(
+    "enabled",
+  );
   expect(
     getPvcBackupPolicy("temporal", "temporal-git-mirror-cache").backup,
   ).toBe("disabled");

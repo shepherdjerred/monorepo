@@ -7,6 +7,7 @@
     "tracker": "@shepherdjerred/tracker",
     "media": "@shepherdjerred/media",
     "alert-dashboard": "@shepherdjerred/alert-dashboard",
+    "storm-account": "@shepherdjerred/storm-account",
     "storm-brain": "@shepherdjerred/storm-brain",
     "storm-forum": "@shepherdjerred/storm-forum",
     "tasknotes-server": "tasknotes-server",

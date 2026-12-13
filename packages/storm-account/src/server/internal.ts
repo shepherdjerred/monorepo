@@ -1,0 +1,87 @@
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { z } from "zod";
+import { Acknowledgement, PlayerId, Snapshot } from "#account/contract.ts";
+import { bearerMatches } from "./auth.ts";
+import { validSnapshot } from "./catalog.ts";
+import type { ChangeQueue } from "./change-queue.ts";
+
+const Wait = z
+  .string()
+  .regex(/^(?:\d|[12]\d|30)$/u)
+  .transform(Number);
+
+export function internalApp(queue: ChangeQueue, token: string) {
+  const app = new Hono();
+  app.use("*", async (c, next) => {
+    c.header("Cache-Control", "no-store");
+    await next();
+  });
+  app.get("/healthz", (c) => c.text("ok"));
+  app.use("/internal/v1/*", async (c, next) => {
+    if (!bearerMatches(c.req.header("Authorization"), token)) {
+      c.header("WWW-Authenticate", "Bearer");
+      return c.json({ error: "unauthorized" }, 401);
+    }
+    return next();
+  });
+  app.use("/internal/v1/*", bodyLimit({ maxSize: 64 * 1024 }));
+  app.onError((_error, c) => {
+    console.error("Storm Account internal request failed");
+    return c.json({ error: "internal_error" }, 500);
+  });
+
+  app.put("/internal/v1/players/:uuid/settings", async (c) => {
+    const id = PlayerId.safeParse(c.req.param("uuid"));
+    const body = Snapshot.safeParse(
+      await c.req.json<unknown>().catch(() => null),
+    );
+    if (!id.success || !body.success || !validSnapshot(body.data)) {
+      return c.json({ error: "invalid_snapshot" }, 400);
+    }
+    queue.store.replaceSnapshot(id.data.toLowerCase(), body.data);
+    return c.body(null, 204);
+  });
+
+  app.get("/internal/v1/changes", async (c) => {
+    const wait = Wait.safeParse(c.req.query("wait") ?? "0");
+    if (!wait.success) return c.json({ error: "invalid_wait" }, 400);
+    const cursor = z.uuid().optional().safeParse(c.req.query("after"));
+    if (!cursor.success) return c.json({ error: "invalid_cursor" }, 400);
+    const afterSequence =
+      cursor.data === undefined
+        ? 0
+        : queue.store.changeSequence(cursor.data.toLowerCase());
+    if (afterSequence === null) return c.json({ error: "unknown_cursor" }, 404);
+    const changes = await queue.poll(
+      wait.data,
+      c.req.raw.signal,
+      afterSequence,
+    );
+    if (changes === null) {
+      c.header("Retry-After", "1");
+      return c.json({ error: "poll_limit" }, 503);
+    }
+    return c.json({ version: 1, changes });
+  });
+
+  app.post("/internal/v1/changes/:id/ack", async (c) => {
+    const id = z.uuid().safeParse(c.req.param("id"));
+    const body = Acknowledgement.safeParse(
+      await c.req.json<unknown>().catch(() => null),
+    );
+    if (!id.success || !body.success)
+      return c.json({ error: "invalid_acknowledgement" }, 400);
+    switch (queue.store.acknowledge(id.data.toLowerCase(), body.data)) {
+      case "ok":
+        return c.body(null, 204);
+      case "missing":
+        return c.json({ error: "unknown_change" }, 404);
+      case "conflict":
+        return c.json({ error: "acknowledgement_conflict" }, 409);
+      case "invalid":
+        return c.json({ error: "invalid_applied_value" }, 400);
+    }
+  });
+  return app;
+}

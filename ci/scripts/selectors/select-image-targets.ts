@@ -58,6 +58,7 @@ const SHARED_APPLICATION_IMAGE_INPUTS = [
 
 export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
   {
+    "storm-account": ["packages/the-storm/contracts/player-settings.json"],
     "scout-for-lol": [
       "packages/scout-for-lol/scripts/contract-hash.ts",
       "packages/scout-for-lol/tsconfig.base.json",

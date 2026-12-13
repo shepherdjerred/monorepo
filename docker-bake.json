@@ -33,7 +33,8 @@
         "experiments",
         "analytics",
         "test-engine",
-        "agents"
+        "agents",
+        "storm-account"
       ]
     },
     "infra": {
@@ -421,6 +422,19 @@
       ],
       "cache-from": [
         "type=registry,ref=docker.io/shepherdjerred/agents:buildcache"
+      ],
+      "cache-to": []
+    },
+    "storm-account": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/storm-account/Dockerfile",
+      "tags": [
+        "storm-account:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/storm-account:buildcache"
       ],
       "cache-to": []
     },

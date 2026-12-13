@@ -1,0 +1,133 @@
+import path from "node:path";
+import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { secureHeaders } from "hono/secure-headers";
+import {
+  SESSION_COOKIE,
+  SESSION_OPTIONS,
+  SESSION_TTL_SECONDS,
+  nowSeconds,
+  readLogin,
+  sessionToken,
+} from "./auth.ts";
+import type { ChangeQueue } from "./change-queue.ts";
+import { accountRouter } from "./rpc.ts";
+
+export type PublicOptions = {
+  queue: ChangeQueue;
+  loginKey: Uint8Array;
+  origin: string;
+  clientRoot: string;
+  enabled: () => Promise<boolean>;
+  now?: () => number;
+};
+
+export function publicApp(options: PublicOptions) {
+  const app = new Hono();
+  const {
+    queue,
+    loginKey,
+    origin,
+    clientRoot,
+    enabled,
+    now = nowSeconds,
+  } = options;
+  app.use(
+    "*",
+    secureHeaders({
+      contentSecurityPolicy: {
+        defaultSrc: ["'self'"],
+        imgSrc: ["'self'", "data:"],
+        frameAncestors: ["'none'"],
+        objectSrc: ["'none'"],
+        baseUri: ["'none'"],
+        formAction: ["'self'"],
+      },
+      referrerPolicy: "no-referrer",
+    }),
+  );
+  app.use("*", async (c, next) => {
+    c.header("Cache-Control", "no-store");
+    c.header("X-Robots-Tag", "noindex, nofollow");
+    await next();
+  });
+  app.get("/healthz", (c) => c.text("ok"));
+  app.use("*", async (c, next) => {
+    if (!(await enabled()))
+      return c.text("Storm Account is temporarily unavailable.", 503);
+    return next();
+  });
+  app.onError((_error, c) => {
+    console.error("Storm Account public request failed");
+    return c.text("Storm Account could not complete this request.", 500);
+  });
+
+  app.get("/login", (c) => {
+    if (c.req.header("Sec-Purpose")?.includes("prefetch") === true)
+      return c.body(null, 204);
+    const currentTime = now();
+    const claims = readLogin(c.req.query("t"), loginKey, currentTime);
+    const session = sessionToken();
+    if (
+      claims === null ||
+      !queue.store.consume(
+        { ...claims, playerId: claims.playerId.toLowerCase() },
+        session,
+        currentTime,
+      )
+    ) {
+      return c.redirect("/settings?login=expired", 303);
+    }
+    setCookie(c, SESSION_COOKIE, session, {
+      ...SESSION_OPTIONS,
+      maxAge: SESSION_TTL_SECONDS,
+    });
+    return c.redirect("/settings", 303);
+  });
+
+  app.post("/logout", (c) => {
+    if (c.req.header("Origin") !== origin) return c.text("Forbidden", 403);
+    const token = getCookie(c, SESSION_COOKIE);
+    if (token !== undefined) queue.store.signOut(token);
+    deleteCookie(c, SESSION_COOKIE, SESSION_OPTIONS);
+    return c.redirect("/settings", 303);
+  });
+
+  app.use("/api/trpc/*", bodyLimit({ maxSize: 16 * 1024 }));
+  app.all("/api/trpc/*", async (c) => {
+    if (c.req.method === "POST" && c.req.header("Origin") !== origin)
+      return c.text("Forbidden", 403);
+    return fetchRequestHandler({
+      endpoint: "/api/trpc",
+      req: c.req.raw,
+      router: accountRouter,
+      createContext: () => ({
+        playerId: queue.store.playerForSession(
+          getCookie(c, SESSION_COOKIE),
+          now(),
+        ),
+        queue,
+      }),
+    });
+  });
+
+  app.get("/", (c) => c.redirect("/settings"));
+  app.get("/settings", async (c) => {
+    const file = Bun.file(path.resolve(clientRoot, "index.html"));
+    return (await file.exists())
+      ? c.html(await file.text())
+      : c.text("Settings build unavailable", 503);
+  });
+  app.get("/assets/:name", async (c) => {
+    const name = c.req.param("name");
+    if (!/^[\w.-]+$/u.test(name) || name === "." || name === "..")
+      return c.notFound();
+    const file = Bun.file(path.resolve(clientRoot, "assets", name));
+    if (!(await file.exists())) return c.notFound();
+    c.header("Cache-Control", "public, max-age=31536000, immutable");
+    return c.body(file);
+  });
+  return app;
+}

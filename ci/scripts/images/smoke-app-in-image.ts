@@ -522,6 +522,31 @@ const commands: Record<string, SmokeCommand> = {
       PORT: "17465",
     },
   },
+  "storm-account": {
+    command: [
+      "set -eu",
+      "cd /app/packages/storm-account",
+      "bun dist/server/index.js >/tmp/storm-account-smoke.log 2>&1 &",
+      "pid=$!",
+      "trap 'if kill -0 $pid; then kill $pid; wait $pid || test $? -eq 143; fi' EXIT",
+      "for _ in $(seq 1 30); do",
+      `  if bun -e 'const health = await Promise.all([17424, 17425].map(port => fetch("http://127.0.0.1:" + port + "/healthz"))); if (health.some(response => !response.ok)) process.exit(1);'; then exit 0; fi`,
+      "  if ! kill -0 $pid; then cat /tmp/storm-account-smoke.log; exit 1; fi",
+      "  sleep 1",
+      "done",
+      "cat /tmp/storm-account-smoke.log",
+      "exit 1",
+    ].join("\n"),
+    env: {
+      HOST: "127.0.0.1",
+      PORT: "17424",
+      STORM_ACCOUNT_INTERNAL_PORT: "17425",
+      STORM_ACCOUNT_PUBLIC_ORIGIN: "http://127.0.0.1:17424",
+      STORM_ACCOUNT_DATABASE_PATH: "/tmp/storm-account-smoke.sqlite",
+      STORM_ACCOUNT_LOGIN_HMAC_KEY: "A".repeat(43),
+      STORM_ACCOUNT_INTERNAL_TOKEN: "test-only-account-smoke-bearer-token",
+    },
+  },
 };
 
 /** The command and environment the in-image runner executes for `target`. */

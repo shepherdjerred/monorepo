@@ -1,0 +1,194 @@
+:root {
+  color-scheme: light dark;
+  font:
+    1rem/1.55 "Trebuchet MS",
+    Helvetica,
+    Arial,
+    sans-serif;
+  color: var(--storm-text-color);
+  background: var(--storm-page-bg);
+  accent-color: var(--storm-control-color);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+a {
+  color: var(--storm-link-color);
+}
+:focus-visible {
+  outline: 3px solid var(--storm-focus-color);
+  outline-offset: 3px;
+}
+.masthead {
+  background: var(--storm-chrome-bg);
+  padding: 1rem max(1rem, calc((100% - 54rem) / 2));
+}
+.masthead a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--storm-chrome-text-color);
+  text-decoration: none;
+  font-weight: bold;
+}
+main {
+  width: min(54rem, calc(100% - 2rem));
+  margin: 2.4rem auto 4rem;
+}
+h1 {
+  font-size: clamp(1.85rem, 4vw, 2.6rem);
+  margin: 0 0 0.7rem;
+}
+h2 {
+  font-size: 1.2rem;
+}
+p {
+  margin: 0.3rem 0;
+}
+code {
+  background: var(--storm-content-alt-bg);
+  padding: 0.15rem 0.35rem;
+  border-radius: 0.25rem;
+}
+.identity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0.3rem 0 1.6rem;
+  color: var(--storm-text-color-muted);
+}
+.settings-group,
+.notice {
+  background: var(--storm-content-bg);
+  border: 1px solid var(--storm-border-color);
+  border-radius: 0.5rem;
+  margin: 1rem 0;
+}
+.settings-group h2 {
+  margin: 0;
+  padding: 0.9rem 1.2rem;
+  border-bottom: 1px solid var(--storm-border-color);
+  background: var(--storm-content-alt-bg);
+  border-radius: 0.5rem 0.5rem 0 0;
+}
+.notice {
+  padding: 1rem 1.2rem;
+}
+.notice h2 {
+  margin: 0.1rem 0 0.45rem;
+}
+.setting-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.7rem 1.25rem;
+  padding: 0.85rem 1.2rem;
+}
+.setting-row + .setting-row {
+  border-top: 1px solid var(--storm-border-color);
+}
+.setting-info label,
+.setting-info .setting-name {
+  font-weight: bold;
+  font-size: 1.05rem;
+  color: inherit;
+}
+.setting-info p {
+  font-size: 0.9rem;
+  color: var(--storm-text-color-muted);
+}
+.setting-info .status {
+  margin-top: 0.45rem;
+  font-weight: bold;
+}
+.setting-info [data-state="pending"] {
+  color: var(--storm-link-color);
+}
+.setting-info [data-state="rejected"],
+.setting-info .error,
+.error {
+  color: var(--storm-text-color);
+  border-left: 3px solid var(--storm-focus-color);
+  padding-left: 0.5rem;
+}
+.setting-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.65rem;
+}
+button,
+input,
+select {
+  font: inherit;
+}
+button,
+select,
+input[type="number"] {
+  border-radius: 0.32rem;
+  padding: 0.4rem 0.7rem;
+}
+button {
+  border: 1px solid var(--storm-button-primary-bg);
+  color: var(--storm-button-primary-color);
+  background: var(--storm-button-primary-bg);
+  cursor: pointer;
+}
+button:not(:disabled):hover {
+  background: var(--storm-button-primary-hover-bg);
+}
+button:disabled {
+  color: var(--storm-text-color-muted);
+  background: var(--storm-content-alt-bg);
+  border-color: var(--storm-border-color);
+  cursor: default;
+}
+button.quiet {
+  color: var(--storm-link-color);
+  background: var(--storm-content-bg);
+  border-color: var(--storm-border-color);
+}
+button.quiet:not(:disabled):hover {
+  background: var(--storm-content-alt-bg);
+}
+select,
+input[type="number"] {
+  max-width: 100%;
+  background: var(--storm-input-bg-color);
+  color: var(--storm-input-text-color);
+  border: 1px solid var(--storm-input-border-color);
+}
+input[type="number"] {
+  width: 7rem;
+}
+input[aria-invalid="true"] {
+  border-color: var(--storm-focus-color);
+}
+input[type="checkbox"] {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 35rem) {
+  main {
+    margin-top: 1.5rem;
+  }
+  .setting-row {
+    grid-template-columns: 1fr;
+  }
+  .setting-actions {
+    justify-content: flex-start;
+  }
+}
