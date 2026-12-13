@@ -667,7 +667,40 @@ describe("The Storm production gameplay rollout", () => {
 });
 
 describe("Red Warfare Search and Destroy rollout", () => {
-  test("opens /rwf join in production while the fallback stays off", () => {
+  test.each(["beta", "prod"])(
+    "projects canonical flags with the legacy values in %s",
+    (environment) => {
+      const flags = materializeManagedNamespaceEnvironment(
+        managedFlagInventory,
+        environment,
+        "the-storm",
+      );
+      const legacy = flags.filter(
+        (flag) =>
+          flag.key.startsWith("the-storm-rwf-") ||
+          flag.key.startsWith("the-storm-rwfbots-"),
+      );
+      expect(legacy).toHaveLength(15);
+      for (const flag of legacy) {
+        const key = flag.key
+          .replace("the-storm-rwfbots-", "the-storm-sndbots-")
+          .replace("the-storm-rwf-", "the-storm-snd-");
+        expect(flags.find((candidate) => candidate.key === key)).toMatchObject({
+          type: flag.type,
+          default: flag.default,
+          rollouts: flag.rollouts,
+          rules: flag.rules,
+          thresholdRollouts: flag.thresholdRollouts,
+        });
+      }
+      expect(
+        flags.find((flag) => flag.key === "the-storm-sndbots-learning-enabled")
+          ?.default,
+      ).toBe(false);
+    },
+  );
+
+  test("opens /snd join in production while the fallback stays off", () => {
     const key = "the-storm-rwf-enabled";
     expect(
       managedFlagInventory.flags.find((flag) => flag.key === key),
