@@ -1,6 +1,7 @@
 import type { Chart } from "cdk8s";
 import type { Application } from "@shepherdjerred/homelab/cdk8s/generated/imports/argoproj.io.ts";
 import { TUNNEL_BINDING_IGNORE_DIFFERENCES } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/apps.ts";
+import { companionChartName } from "@shepherdjerred/homelab/cdk8s/src/resources/companions/names.ts";
 import { createFirstPartyApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 
 /**
@@ -20,7 +21,12 @@ export function createAdoptingApplication(
   return createFirstPartyApplication(chart, {
     name,
     namespace,
-    ignoreDifferences: [TUNNEL_BINDING_IGNORE_DIFFERENCES],
+    // The Minecraft chart declares all tunnel subject defaults. Ignoring a
+    // field inside its subject list during sync can preserve the old service.
+    ignoreDifferences:
+      name === companionChartName("minecraft-tsmc")
+        ? []
+        : [TUNNEL_BINDING_IGNORE_DIFFERENCES],
     syncPolicy: {
       automated: { enabled: true },
       syncOptions: [

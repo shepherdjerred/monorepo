@@ -1,6 +1,8 @@
+import { Testing } from "cdk8s";
 import { beforeAll, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import type * as ReleaseConfiguration from "@shepherdjerred/homelab/cdk8s/src/release-configuration.ts";
+import { createAdoptingApplication } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/adopting-applications.ts";
 import {
   BASELINE_CHART_APPLICATIONS,
   ROOT_CHART,
@@ -46,6 +48,17 @@ beforeAll(async () => {
 function chartObjects(id: string): SynthesizedObject[] {
   return chartObjectsOf(charts, id);
 }
+
+test("applies the Minecraft companion's declared tunnel subject", () => {
+  const application = createAdoptingApplication(
+    Testing.chart(),
+    companionChartName("minecraft-tsmc"),
+    "minecraft-tsmc",
+  );
+  expect(application.toJson()).toMatchObject({
+    spec: { ignoreDifferences: [] },
+  });
+});
 
 describe("companion charts under transition rendering", () => {
   test("each companion object is byte-identical to the root object it adopts", () => {
