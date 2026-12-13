@@ -586,7 +586,7 @@ describe("GPT-6 tier prices", () => {
 });
 
 describe("Gemini 4 Carbon", () => {
-  test("prices at Google's introductory $2/$10, $0.10 cache read per 1M", () => {
+  test("prices at Google's standard $4/$20, $0.20 cache read per 1M", () => {
     expect(getModel("gemini-4-carbon")).toMatchObject({
       provider: "google",
       routes: {
@@ -598,14 +598,14 @@ describe("Gemini 4 Carbon", () => {
         inputTokens: 1_000_000,
         outputTokens: 1_000_000,
       }),
-    ).toBeCloseTo(12, 6);
+    ).toBeCloseTo(24, 6);
     expect(
       costForTextUsage("gemini-4-carbon", {
         inputTokens: 0,
         outputTokens: 0,
         cacheReadTokens: 1_000_000,
       }),
-    ).toBeCloseTo(0.1, 6);
+    ).toBeCloseTo(0.2, 6);
   });
 });
 
