@@ -364,6 +364,11 @@ public final class ChatService {
     return Optional.ofNullable(mutes.get(player)).filter(mute -> mute.activeAt(time.instant()));
   }
 
+  /** Expiry of an active mute, exposed without leaking the chat domain type. */
+  public Optional<java.time.Instant> activeMuteExpiry(UUID player) {
+    return activeMute(player).map(Mute::until);
+  }
+
   /**
    * Checks a channel message against the rules. On success it is remembered for the repeat limit
    * and returned ready to deliver; otherwise every reason it was refused is returned.

@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.stats.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.players.Humans;
+import com.shepherdjerred.thestorm.stats.adapter.db.MiningSampleStore;
 import com.shepherdjerred.thestorm.stats.domain.WorldClassifier;
 import java.time.Instant;
 import java.time.InstantSource;
@@ -50,7 +51,7 @@ public final class MiningSignals implements Listener {
     }
   }
 
-  private final StormDatabase database;
+  private final MiningSampleStore store;
   private final PlayerStateReader state;
   private final InstantSource clock;
   private final Supplier<UUID> ids;
@@ -67,7 +68,7 @@ public final class MiningSignals implements Listener {
       Logger logger) {}
 
   public MiningSignals(Dependencies dependencies) {
-    this.database = dependencies.database();
+    this.store = new MiningSampleStore(dependencies.database());
     this.state = dependencies.state();
     this.clock = dependencies.clock();
     this.ids = dependencies.ids();
@@ -122,22 +123,16 @@ public final class MiningSignals implements Listener {
     for (var entry : samples.entrySet()) {
       var key = entry.getKey();
       var sample = entry.getValue();
-      var eventId = ids.get().toString();
       var _ =
-          database
-              .write(dsl ->
-                  dsl.execute(
-                      """
-                      INSERT INTO stats_mining_sample
-                      (event_id, player_uuid, player_name, world, started_at, ended_at, diamond_ore,
-                       other_blocks, active_ms, placed_ore_excluded) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                      """,
-                      eventId,
-                      key.player().toString(),
+          store
+              .save(
+                  new MiningSampleStore.Sample(
+                      ids.get(),
+                      key.player(),
                       sample.name,
                       key.world(),
-                      sample.started.toString(),
-                      sample.ended.toString(),
+                      sample.started,
+                      sample.ended,
                       sample.diamond,
                       sample.other,
                       sample.activeMs,
