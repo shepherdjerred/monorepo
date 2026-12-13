@@ -15,6 +15,7 @@ const EnvironmentSchema = z
       .refine((value) => value.split(",").some((login) => login.trim() !== ""))
       .optional(),
     ALERTMANAGER_URL: z.url(),
+    TEMPORAL_BUGSINK_DSN: z.url().optional(),
     ALERT_DASHBOARD_WEBHOOK_TOKEN: z.string().min(32),
     BRIM_API_URL: z.httpUrl().optional(),
     BRIM_HUB_TOKEN: z.string().min(32).optional(),

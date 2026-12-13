@@ -62,6 +62,9 @@ export type AlertServiceOptions = {
   previews: PreviewPort;
   clock: Clock;
   emailEnabled: boolean;
+  reportTemporalAlerts?: (
+    payload: z.infer<typeof AlertmanagerWebhookSchema>,
+  ) => Promise<void>;
 };
 
 export class AlertService {
@@ -72,6 +75,7 @@ export class AlertService {
   readonly #previews: PreviewPort;
   readonly #clock: Clock;
   readonly #emailEnabled: boolean;
+  readonly #reportTemporalAlerts: AlertServiceOptions["reportTemporalAlerts"];
   #haDrainTail: Promise<void> = Promise.resolve();
 
   constructor(options: AlertServiceOptions) {
@@ -82,11 +86,22 @@ export class AlertService {
     this.#previews = options.previews;
     this.#clock = options.clock;
     this.#emailEnabled = options.emailEnabled;
+    this.#reportTemporalAlerts = options.reportTemporalAlerts;
   }
 
   #triggerHomeAssistantDrain(): void {
     if (this.#homeAssistant === null) return;
     void this.#drainHomeAssistantInBackground();
+  }
+
+  async #reportAlerts(
+    payload: z.infer<typeof AlertmanagerWebhookSchema>,
+  ): Promise<void> {
+    try {
+      await this.#reportTemporalAlerts?.(payload);
+    } catch {
+      console.error("temporal_alert_errors_delivery_failed");
+    }
   }
 
   async #drainHomeAssistantInBackground(): Promise<void> {
@@ -123,6 +138,7 @@ export class AlertService {
       emailEnabled: this.#emailEnabled,
     });
     this.#triggerHomeAssistantDrain();
+    void this.#reportAlerts(payload);
     return result;
   }
 

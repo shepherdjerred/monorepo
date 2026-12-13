@@ -163,6 +163,8 @@ spec:
               value: 0.0.0.0
             - name: PORT
               value: "7341"
+            - name: TEMPORAL_BUGSINK_DSN
+              value: http://5631d27e8c23446cb988ff1c653fdb1c@errors-ingest.errors.svc.cluster.local:7371/12
             - name: ALERTMANAGER_URL
               value: http://prometheus-kube-prometheus-alertmanager.prometheus.svc.cluster.local:9093
             - name: GRAFANA_URL
@@ -582,6 +584,16 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: flags
+    - ports:
+        - port: 7371
+          protocol: TCP
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: errors
+          podSelector:
+            matchLabels:
+              app: errors
     - ports:
         - port: 7371
           protocol: TCP
