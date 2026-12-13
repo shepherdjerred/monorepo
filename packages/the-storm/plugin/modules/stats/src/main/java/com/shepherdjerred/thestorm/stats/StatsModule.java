@@ -348,13 +348,14 @@ public final class StatsModule implements StormModule {
                     .isPresent()));
     var standingExporter =
         new StaffStandingExporter(
-            context.database(),
-            context
-                .services()
-                .find(com.shepherdjerred.thestorm.essentials.app.ModerationService.class),
-            context.services().find(com.shepherdjerred.thestorm.chat.app.ChatService.class),
-            context.time(),
-            () -> randomUuid(context));
+            new StaffStandingExporter.Dependencies(
+                context.database(),
+                context
+                    .services()
+                    .find(com.shepherdjerred.thestorm.essentials.app.ModerationService.class),
+                context.services().find(com.shepherdjerred.thestorm.chat.app.ChatService.class),
+                context.time(),
+                () -> randomUuid(context)));
     var staffExportTask =
         context
             .scheduler()

@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
+import org.jspecify.annotations.Nullable;
 
 /** Bounded, periodically refreshed snapshots of the services that enforce bans and mutes. */
 public final class StaffStandingExporter {
@@ -23,17 +24,19 @@ public final class StaffStandingExporter {
   private Instant nextScan = Instant.EPOCH;
   private boolean inFlight;
 
-  public StaffStandingExporter(
+  public record Dependencies(
       StormDatabase database,
       Optional<ModerationService> moderation,
       Optional<ChatService> chat,
       InstantSource time,
-      Supplier<UUID> ids) {
-    this.database = database;
-    this.moderation = moderation;
-    this.chat = chat;
-    this.time = time;
-    this.ids = ids;
+      Supplier<UUID> ids) {}
+
+  public StaffStandingExporter(Dependencies deps) {
+    this.database = deps.database();
+    this.moderation = deps.moderation();
+    this.chat = deps.chat();
+    this.time = deps.time();
+    this.ids = deps.ids();
   }
 
   public synchronized CompletableFuture<Integer> copyPage() {
@@ -56,27 +59,8 @@ public final class StaffStandingExporter {
           for (var row : rows) {
             lastPlayer = row.get("player_uuid", String.class);
             UUID player = UUID.fromString(lastPlayer);
-            Boolean banned = null;
-            String banExpiresAt = null;
-            if (moderation.isPresent() && moderation.orElseThrow().ready()) {
-              try {
-                var ban = moderation.orElseThrow().activeBanNow(player);
-                banned = ban.isPresent();
-                banExpiresAt =
-                    ban.flatMap(value -> value.expiresAt()).map(Instant::toString).orElse(null);
-              } catch (IllegalStateException ignored) {
-                // A concurrent reset made the service unavailable after its readiness check.
-              }
-            }
-            Boolean muted = null;
-            String muteExpiresAt = null;
-            if (chat.isPresent() && chat.orElseThrow().standingReady(player)) {
-              var mute = chat.orElseThrow().activeMute(player);
-              if (chat.orElseThrow().standingReady(player)) {
-                muted = mute.isPresent();
-                muteExpiresAt = mute.map(value -> value.until().toString()).orElse(null);
-              }
-            }
+            var ban = banStanding(player);
+            var mute = muteStanding(player);
             String id = ids.get().toString();
             sequence++;
             StaffEvidenceExporter.enqueue(
@@ -89,10 +73,10 @@ public final class StaffStandingExporter {
                     now.toString(),
                     sequence,
                     lastPlayer,
-                    banned,
-                    banExpiresAt,
-                    muted,
-                    muteExpiresAt));
+                    ban.active(),
+                    ban.expiresAt(),
+                    mute.active(),
+                    mute.expiresAt()));
           }
           StaffEvidenceExporter.checkpoint(dsl, "standing-sequence", sequence);
           return rows.size() < 100
@@ -110,6 +94,26 @@ public final class StaffStandingExporter {
         })
         .thenApply(Page::count);
   }
+
+  private Standing banStanding(UUID player) {
+    if (moderation.isEmpty() || !moderation.orElseThrow().ready()) return new Standing(null, null);
+    try {
+      var ban = moderation.orElseThrow().banStatusNow(player);
+      return new Standing(ban.active(), ban.expiresAt().map(Instant::toString).orElse(null));
+    } catch (IllegalStateException ignored) {
+      return new Standing(null, null);
+    }
+  }
+
+  private Standing muteStanding(UUID player) {
+    if (chat.isEmpty() || !chat.orElseThrow().standingReady(player))
+      return new Standing(null, null);
+    var mute = chat.orElseThrow().activeMuteExpiry(player);
+    if (!chat.orElseThrow().standingReady(player)) return new Standing(null, null);
+    return new Standing(mute.isPresent(), mute.map(Instant::toString).orElse(null));
+  }
+
+  private record Standing(@Nullable Boolean active, @Nullable String expiresAt) {}
 
   private record Page(int count, String cursor, Instant nextScan) {}
 }

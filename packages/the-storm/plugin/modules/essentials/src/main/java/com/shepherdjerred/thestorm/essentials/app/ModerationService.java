@@ -73,6 +73,14 @@ public final class ModerationService {
     return standings.getOrDefault(player, Standing.CLEAN).activeBan(time.instant());
   }
 
+  /** An app-layer view of ban standing, including permanent bans. */
+  public record BanStatus(boolean active, Optional<java.time.Instant> expiresAt) {}
+
+  public BanStatus banStatusNow(UUID player) {
+    var ban = activeBanNow(player);
+    return new BanStatus(ban.isPresent(), ban.flatMap(Ban::expiresAt));
+  }
+
   /**
    * Appends {@code entry} to the log once it has loaded, then applies it in memory. Fails if the
    * append fails, and then nothing changes.

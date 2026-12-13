@@ -6,7 +6,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.shepherdjerred.thestorm.chat.app.ChatService;
-import com.shepherdjerred.thestorm.chat.domain.Mute;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.essentials.app.ModerationService;
 import java.nio.file.Path;
@@ -44,13 +43,14 @@ final class StaffStandingExporterTest {
       var moderation = mock(ModerationService.class);
       when(chat.standingReady(player)).thenReturn(true);
       when(moderation.ready()).thenReturn(true);
-      when(moderation.activeBanNow(player)).thenReturn(Optional.empty());
-      when(chat.activeMute(player))
-          .thenReturn(
-              Optional.of(new Mute(Instant.parse("2026-01-02T00:00:00Z"), "reason", "staff")));
+      when(moderation.banStatusNow(player))
+          .thenReturn(new ModerationService.BanStatus(false, Optional.empty()));
+      when(chat.activeMuteExpiry(player))
+          .thenReturn(Optional.of(Instant.parse("2026-01-02T00:00:00Z")));
       var standing =
           new StaffStandingExporter(
-              db, Optional.of(moderation), Optional.of(chat), time, () -> eventId);
+              new StaffStandingExporter.Dependencies(
+                  db, Optional.of(moderation), Optional.of(chat), time, () -> eventId));
       assertThat(standing.copyPage().join()).isEqualTo(1);
       var json =
           db.read(dsl ->
@@ -101,7 +101,8 @@ final class StaffStandingExporterTest {
               })
           .join();
       new StaffStandingExporter(
-              db, Optional.empty(), Optional.empty(), InstantSource.system(), UUID::randomUUID)
+              new StaffStandingExporter.Dependencies(
+                  db, Optional.empty(), Optional.empty(), InstantSource.system(), UUID::randomUUID))
           .copyPage()
           .join();
       var json =
@@ -128,7 +129,12 @@ final class StaffStandingExporterTest {
           .join();
       var exporter =
           new StaffStandingExporter(
-              db, Optional.empty(), Optional.empty(), InstantSource.system(), UUID::randomUUID);
+              new StaffStandingExporter.Dependencies(
+                  db,
+                  Optional.empty(),
+                  Optional.empty(),
+                  InstantSource.system(),
+                  UUID::randomUUID));
       assertThatThrownBy(() -> exporter.copyPage().join())
           .hasRootCauseInstanceOf(IllegalArgumentException.class);
       assertThat(db.read(dsl -> dsl.fetchCount(org.jooq.impl.DSL.table("stats_outbox"))).join())
