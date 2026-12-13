@@ -43,8 +43,9 @@
     "LOCAL_TEST_PG_PORT",
     "LOCAL_TEST_PG_USER",
     "MISE_DATA_DIR",
-    // mise resolves claim-installed tool versions through these three; shims
-    // inside tasks need them or a tool a stale CI image lacks goes missing.
+    // Keep CI's mise install layout and lock settings when tasks resolve tools.
+    // In particular, mise only recognizes isolated .NET SDKs in isolated mode.
+    "MISE_DOTNET_ISOLATED",
     "MISE_DOWNLOADS_DIR",
     "MISE_INSTALLS_DIR",
     "MISE_LOCKED",

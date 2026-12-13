@@ -817,6 +817,11 @@ describe("test:ci runner inputs", () => {
     );
   });
 
+  test("keeps CI's isolated .NET SDK visible to strict Turbo tasks", async () => {
+    const root = await readRootTurbo();
+    expect(root.globalPassThroughEnv).toContain("MISE_DOTNET_ISOLATED");
+  });
+
   test("package overrides keep the shared runner inputs", async () => {
     // A package override replaces the root inputs unless it extends them.
     const PackageTurboSchema = z.object({

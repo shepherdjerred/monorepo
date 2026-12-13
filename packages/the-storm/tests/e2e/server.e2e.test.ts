@@ -30,6 +30,11 @@ const ServerLinksSchema = z.object({
     z.object({ knownType: z.string().optional(), link: z.string() }),
   ),
 });
+const DiscordInvitesSchema = z.object({
+  surfaces: z.object({
+    "in-game": z.object({ url: z.url() }),
+  }),
+});
 
 function blockArgs(block: Vec3): string {
   return `${block.x.toString()} ${block.y.toString()} ${block.z.toString()}`;
@@ -214,6 +219,13 @@ describe("server messages and links", () => {
   test("joining and /motd show clickable site and Discord links alongside server links", async ({
     server,
   }) => {
+    const discordInvites = DiscordInvitesSchema.parse(
+      await Bun.file(
+        new URL("../../promotion/discord-invites.json", import.meta.url),
+      ).json(),
+    );
+    const discordInvite = discordInvites.surfaces["in-game"].url;
+    const discordLine = `[The Storm]: Discord: ${discordInvite}`;
     const arrival: string[] = [];
     const systemPackets: unknown[] = [];
     const linkPackets: unknown[] = [];
@@ -237,22 +249,20 @@ describe("server messages and links", () => {
     });
     try {
       await waitUntil("join MOTD delivered", () =>
-        arrival.includes("[The Storm]: Discord: https://discord.gg/TvTCcWnYUT"),
+        arrival.includes(discordLine),
       );
       expect(arrival).toContain("[The Storm]: Site: https://ts-mc.net/");
-      expect(arrival).toContain(
-        "[The Storm]: Discord: https://discord.gg/TvTCcWnYUT",
-      );
+      expect(arrival).toContain(discordLine);
       const chatPayload = JSON.stringify(systemPackets);
       expect(chatPayload).toContain("open_url");
       expect(chatPayload).toContain("https://ts-mc.net/");
-      expect(chatPayload).toContain("https://discord.gg/TvTCcWnYUT");
+      expect(chatPayload).toContain(discordInvite);
       expect(linkPackets.length).toBeGreaterThan(0);
       const linksPayload = JSON.stringify(linkPackets);
       expect(linksPayload).toContain("Website");
       expect(linksPayload).toContain("https://ts-mc.net/");
       expect(linksPayload).toContain("Discord");
-      expect(linksPayload).toContain("https://discord.gg/TvTCcWnYUT");
+      expect(linksPayload).toContain(discordInvite);
 
       const siteAgain = waitForMessage(
         visitor,
@@ -260,7 +270,7 @@ describe("server messages and links", () => {
       );
       const discordAgain = waitForMessage(
         visitor,
-        /^\[The Storm\]: Discord: https:\/\/discord\.gg\/TvTCcWnYUT$/u,
+        new RegExp(`^${RegExp.escape(discordLine)}$`, "u"),
       );
       visitor.chat("/motd");
       await Promise.all([siteAgain, discordAgain]);
