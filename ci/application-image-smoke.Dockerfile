@@ -22,17 +22,16 @@ ARG EXPECTED_CONTRACT_HASH
 
 USER 0:0
 
-# Scout and Media production images deliberately exclude PostgreSQL. Their
-# exact-digest smokes start ephemeral databases to exercise deployed migrations,
-# so install that harness-only dependency before switching to the deployment
-# uid.
+# Scout, Media, and Errors images exclude PostgreSQL. Their exact-digest smokes
+# start ephemeral databases to exercise deployed migrations, so install it
+# before switching to the deployment uid.
 # Unpinned on purpose: Debian/Ubuntu drop superseded point releases from the
 # archive, so an exact `pkg=version` pin turns every upstream security respin
 # into a build failure here. Reproducibility would need a snapshot archive, not
 # a version pin. Acknowledged per-site so a NEW unpinned install still fails.
 # hadolint ignore=DL3008
 RUN case "${SMOKE_TARGET}" in \
-      scout-for-lol|media) \
+      scout-for-lol|media|errors) \
         apt-get update \
         && apt-get install -y --no-install-recommends postgresql postgresql-client \
         && rm -rf /var/lib/apt/lists/* \
@@ -47,4 +46,5 @@ USER 1000:1000
 # this RUN and never become candidate-image layers.
 RUN --mount=type=bind,from=bun-harness,source=/usr/local/bin/bun,target=/tmp/smoke-bun \
     --mount=type=bind,source=ci/scripts/images/smoke-app-in-image.ts,target=/app/ci/scripts/images/smoke-app-in-image.ts \
+    --mount=type=bind,source=ci/scripts/images/smoke/errors-postgres.ts,target=/app/ci/scripts/images/smoke/errors-postgres.ts \
     sh -c 'exec "$(command -v bun || echo /tmp/smoke-bun)" /app/ci/scripts/images/smoke-app-in-image.ts'

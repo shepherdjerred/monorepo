@@ -274,6 +274,7 @@ export const EXACT_SMOKE_HARNESS: readonly string[] = [
   "ci/application-image-smoke.Dockerfile",
   "ci/scripts/images/application-image-runtime.ts",
   "ci/scripts/images/smoke/application-image-smoke.ts",
+  "ci/scripts/images/smoke/errors-postgres.ts",
 ];
 
 /**

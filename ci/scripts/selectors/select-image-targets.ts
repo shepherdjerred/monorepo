@@ -100,6 +100,7 @@ export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
     analytics: ["config/analytics-sites.json"],
     // golink's client build and runtime both copy the platform model.
     golink: ["packages/homelab/src/platform-model.json"],
+    errors: ["ci/scripts/images/smoke/errors-postgres.ts"],
     infra: [
       "packages/homelab/src/domain-registry.json",
       "packages/homelab/src/domain-registry.ts",

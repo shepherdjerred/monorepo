@@ -326,6 +326,12 @@ describe("selectImageTargets", () => {
     ).toEqual(["temporal-worker"]);
   });
 
+  test("selects only Errors when its PostgreSQL smoke fixture changes", async () => {
+    expect(
+      await select(["ci/scripts/images/smoke/errors-postgres.ts"]),
+    ).toEqual(["errors"]);
+  });
+
   test("selects only applications for shared application-only image inputs", async () => {
     for (const path of [
       "ci/application-image-smoke.Dockerfile",

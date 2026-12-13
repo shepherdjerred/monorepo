@@ -454,10 +454,9 @@ const commands: Record<string, SmokeCommand> = {
     command: backgroundProbeSmoke(
       "errors",
       "src/index.ts",
-      String.raw`const health = await fetch("http://127.0.0.1:17370/healthz"); const page = await fetch("http://127.0.0.1:17370/"); const html = await page.text(); if (health.status !== 200 || page.status !== 200 || !html.includes("<div id=\"root\"></div>")) process.exit(1); const asset = html.match(/src="([^"]+\.js)"/u)?.[1]; if (!asset || (await fetch(new URL(asset, page.url))).status !== 200) process.exit(1); const ingestHealth = await fetch("http://127.0.0.1:17371/healthz"); if (ingestHealth.status !== 200) process.exit(1); const adminOnIngest = await fetch("http://127.0.0.1:17371/api/v1/projects"); if (adminOnIngest.status !== 404) process.exit(1);`,
+      String.raw`const health = await fetch("http://127.0.0.1:17370/healthz"); const ready = await fetch("http://127.0.0.1:17370/readyz"); const page = await fetch("http://127.0.0.1:17370/"); const html = await page.text(); if (health.status !== 200 || ready.status !== 200 || page.status !== 200 || !html.includes("<div id=\"root\"></div>")) process.exit(1); const asset = html.match(/src="([^"]+\.js)"/u)?.[1]; if (!asset || (await fetch(new URL(asset, page.url))).status !== 200) process.exit(1); const ingestHealth = await fetch("http://127.0.0.1:17371/healthz"); if (ingestHealth.status !== 200) process.exit(1); const adminOnIngest = await fetch("http://127.0.0.1:17371/api/v1/projects"); if (adminOnIngest.status !== 404) process.exit(1);`,
     ),
     env: {
-      DATABASE_URL: "postgresql://smoke:smoke@127.0.0.1:15432/errors",
       HOST: "127.0.0.1",
       PORT: "17370",
       ERRORS_INGEST_PORT: "17371",
@@ -552,6 +551,14 @@ if (import.meta.main) {
     }
   }
   const { command, env } = imageSmokeCommand(target);
-  assertPassed(await runShell(command, env), `${target} in-image smoke`);
+  const fixture =
+    target === "errors" ? await import("./smoke/errors-postgres.ts") : null;
+  const result =
+    fixture === null
+      ? await runShell(command, env)
+      : await fixture.withErrorsSmokePostgres((databaseUrl) =>
+          runShell(command, { ...env, DATABASE_URL: databaseUrl }),
+        );
+  assertPassed(result, `${target} in-image smoke`);
   console.log(`${target} in-image smoke passed`);
 }
