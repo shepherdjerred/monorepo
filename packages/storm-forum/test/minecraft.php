@@ -19,6 +19,11 @@ try {
     $status = MinecraftStatus::read($path, 1005);
     $check($status['players'] === $source['players'] && $status['java']['state'] === 'online', 'Fresh public roster differs');
     $check($status['games'] === $source['games'], 'Fresh game summaries differ');
+    foreach (['RWF', 'SND'] as $kind) {
+        $compatible = $source; $compatible['games'][0]['kind'] = $kind;
+        file_put_contents($path, json_encode($compatible, JSON_THROW_ON_ERROR));
+        $check(MinecraftStatus::read($path, 1005)['games'] === $compatible['games'], 'Search and Destroy game kind rejected');
+    }
     $withoutProgress = $source; unset($withoutProgress['games'][0]['progress']);
     file_put_contents($path, json_encode($withoutProgress, JSON_THROW_ON_ERROR));
     $check(MinecraftStatus::read($path, 1005)['games'] === $withoutProgress['games'], 'Absent game progress was rejected or changed');
