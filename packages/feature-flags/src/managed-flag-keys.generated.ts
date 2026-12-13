@@ -430,6 +430,7 @@ export const THE_STORM_BOOLEAN_FLAG_KEYS = [
   "the-storm-rwf-spectator-tools-enabled",
   "the-storm-rwf-bomb-effects-enabled",
   "the-storm-rwf-stats-enabled",
+  "the-storm-web-settings-enabled",
   "the-storm-stats-export-enabled",
   "the-storm-host-presence-enabled",
   "the-storm-legacy-titles-enabled",
@@ -454,6 +455,7 @@ export type TheStormFlagKey = (typeof THE_STORM_FLAG_KEYS)[number];
 export const STORM_BOOLEAN_FLAG_KEYS = [
   "storm-forum-registration-enabled",
   "storm-forum-calendar-enabled",
+  "storm-account-enabled",
   "storm-stats-ingest-enabled",
   "storm-stats-public-enabled",
 ] as const;
