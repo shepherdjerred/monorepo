@@ -1,4 +1,5 @@
 import type { ErrorEvent, StackFrame } from "@sentry/react";
+import { sanitizeBrowserStackFrames } from "@shepherdjerred/bugsink-config/browser";
 
 /**
  * Browser-extension URL schemes. Extension content scripts and background
@@ -39,5 +40,5 @@ export function filterScoutAppBugsinkEvent(
       return null;
     }
   }
-  return event;
+  return sanitizeBrowserStackFrames(event);
 }

@@ -1,4 +1,5 @@
 import type { Breadcrumb, ErrorEvent } from "@sentry/react";
+import { sanitizeBrowserStackFrames } from "@shepherdjerred/bugsink-config/browser";
 import { routePattern, sanitizeUrl, scrubText } from "./privacy.ts";
 
 /**
@@ -46,7 +47,7 @@ export function scrubErrorEvent(
   siteOrigin: string,
 ): ErrorEvent {
   const { request } = event;
-  return {
+  return sanitizeBrowserStackFrames({
     ...event,
     ...(event.message === undefined
       ? {}
@@ -82,5 +83,5 @@ export function scrubErrorEvent(
           ),
         }),
     ...(reference === null ? {} : { tags: { ...event.tags, reference } }),
-  };
+  });
 }

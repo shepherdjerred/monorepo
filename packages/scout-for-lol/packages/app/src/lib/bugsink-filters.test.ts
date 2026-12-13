@@ -47,4 +47,30 @@ describe("filterScoutAppBugsinkEvent", () => {
     const event: ErrorEvent = { type: undefined, event_id: "test" };
     expect(filterScoutAppBugsinkEvent(event)).toEqual(event);
   });
+
+  test("removes sensitive frame URL parameters and locals", () => {
+    const event: ErrorEvent = {
+      type: undefined,
+      exception: {
+        values: [
+          {
+            stacktrace: {
+              frames: [
+                {
+                  filename: `${APP_FRAME}?token=private#fragment`,
+                  abs_path: `${APP_FRAME}#private`,
+                  vars: { token: "private" },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    };
+    const result = filterScoutAppBugsinkEvent(event);
+    expect(result?.exception?.values?.[0]?.stacktrace?.frames?.[0]).toEqual({
+      filename: APP_FRAME,
+      abs_path: APP_FRAME,
+    });
+  });
 });
