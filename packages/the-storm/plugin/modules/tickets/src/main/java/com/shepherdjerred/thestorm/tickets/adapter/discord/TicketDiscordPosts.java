@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.players.KnownPlayer;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
+import com.shepherdjerred.thestorm.discord.app.DmCategory;
 import com.shepherdjerred.thestorm.discord.app.TicketDetails;
 import com.shepherdjerred.thestorm.tickets.app.TicketEvent;
 import com.shepherdjerred.thestorm.tickets.app.TicketService;
@@ -41,9 +42,25 @@ public final class TicketDiscordPosts {
         var evidence = ticket.triage().orElseThrow().evidence();
         send(ticket, details -> relay.onTicketTriaged(details, evidence));
       }
+      case TicketEvent.Replied _ -> replyNotice(ticket);
       case TicketEvent.Claimed _, TicketEvent.Resolved _ -> {
         // Staff did this themselves; the owner needs no message.
       }
+    }
+  }
+
+  private void replyNotice(TicketSnapshot ticket) {
+    try {
+      relay.notifyPlayer(
+          ticket.reporter(),
+          DmCategory.TICKET_REPLIES,
+          "There is a reply on ticket #"
+              + ticket.id()
+              + ". Read it in game with `/ticket view "
+              + ticket.id()
+              + "`.");
+    } catch (RuntimeException failure) {
+      logger.error(Component.text("tickets: sending a reporter reply notice failed"), failure);
     }
   }
 

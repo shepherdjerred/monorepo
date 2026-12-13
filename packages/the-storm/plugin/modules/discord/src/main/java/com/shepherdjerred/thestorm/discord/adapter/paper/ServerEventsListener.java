@@ -78,7 +78,8 @@ public final class ServerEventsListener implements Listener {
       return;
     }
     if (message != null && event.getShowDeathMessages()) {
-      relay.onDeath(text.plain(message));
+      var player = event.getPlayer();
+      relay.onDeath(text.plain(message), player.getUniqueId(), player.getName());
     }
   }
 

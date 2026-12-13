@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.mail.adapter.db.generated.tables.records.MailLettersRecord;
 import com.shepherdjerred.thestorm.mail.app.Letters;
+import com.shepherdjerred.thestorm.mail.app.MailNotices;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,9 +18,15 @@ import org.jooq.DSLContext;
 /** Capacity and sender throttle checks share the insertion's writer transaction. */
 public final class JooqLetters implements Letters {
   private final StormDatabase database;
+  private final MailNotices notices;
 
   public JooqLetters(StormDatabase database) {
+    this(database, new MailNotices());
+  }
+
+  public JooqLetters(StormDatabase database, MailNotices notices) {
     this.database = database;
+    this.notices = notices;
   }
 
   @Override
@@ -29,13 +36,18 @@ public final class JooqLetters implements Letters {
       return CompletableFuture.completedFuture(Result.err("The letter is empty or too long."));
     if (letter.sender().equals(letter.recipient()))
       return CompletableFuture.completedFuture(Result.err("You cannot mail yourself."));
-    return database.write(dsl -> {
-      var tooSoon = intervalError(dsl, letter, limits);
-      if (tooSoon.isPresent()) return Result.err(tooSoon.orElseThrow());
-      if (full(dsl, letter.recipient(), limits)) return Result.err("That mailbox is full.");
-      insert(dsl, letter);
-      return Result.ok(letter.id());
-    });
+    return database
+        .<Result<UUID, String>>write(dsl -> {
+          var tooSoon = intervalError(dsl, letter, limits);
+          if (tooSoon.isPresent()) return Result.err(tooSoon.orElseThrow());
+          if (full(dsl, letter.recipient(), limits)) return Result.err("That mailbox is full.");
+          insert(dsl, letter);
+          return Result.ok(letter.id());
+        })
+        .thenApply(result -> {
+          if (result.isOk()) notices.delivered(letter.recipient());
+          return result;
+        });
   }
 
   @Override
@@ -52,21 +64,28 @@ public final class JooqLetters implements Letters {
     if (first.text().isBlank()
         || first.text().codePointCount(0, first.text().length()) > limits.maxLength())
       return CompletableFuture.completedFuture(Result.err("The letter is empty or too long."));
-    return database.write(dsl -> {
-      var tooSoon = intervalError(dsl, first, limits);
-      if (tooSoon.isPresent()) return Result.err(tooSoon.orElseThrow());
-      var delivered = new ArrayList<UUID>();
-      var mailboxFull = new ArrayList<UUID>();
-      for (var letter : letters) {
-        if (full(dsl, letter.recipient(), limits)) {
-          mailboxFull.add(letter.recipient());
-        } else {
-          insert(dsl, letter);
-          delivered.add(letter.recipient());
-        }
-      }
-      return Result.ok(new Delivery(delivered, mailboxFull));
-    });
+    return database
+        .<Result<Delivery, String>>write(dsl -> {
+          var tooSoon = intervalError(dsl, first, limits);
+          if (tooSoon.isPresent()) return Result.err(tooSoon.orElseThrow());
+          var delivered = new ArrayList<UUID>();
+          var mailboxFull = new ArrayList<UUID>();
+          for (var letter : letters) {
+            if (full(dsl, letter.recipient(), limits)) {
+              mailboxFull.add(letter.recipient());
+            } else {
+              insert(dsl, letter);
+              delivered.add(letter.recipient());
+            }
+          }
+          return Result.ok(new Delivery(delivered, mailboxFull));
+        })
+        .thenApply(result -> {
+          if (result instanceof Result.Ok<Delivery, String>(var delivery)) {
+            delivery.delivered().forEach(notices::delivered);
+          }
+          return result;
+        });
   }
 
   /** The refusal when the sender wrote within the interval; empty when they may send. */

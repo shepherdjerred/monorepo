@@ -69,7 +69,7 @@ final class MessagesConfigTest {
             tuple("Docs", "https://docs.ts-mc.net/"),
             tuple("LiveMap", "https://livemap.ts-mc.net/"),
             tuple("Stats", "https://stats.ts-mc.net/"),
-            tuple("Discord", "https://discord.gg/TvTCcWnYUT"));
+            tuple("Discord", "https://discord.gg/JWwcwpfHhq"));
     assertThat(config.versionLinks())
         .extracting(MessagesConfig.ServerLink::url)
         .containsExactly(
@@ -149,7 +149,7 @@ final class MessagesConfigTest {
             .map(event -> ((ClickEvent.Payload.Text) event.payload()).value())
             .toList();
 
-    assertThat(urls).containsExactly("https://ts-mc.net/", "https://discord.gg/TvTCcWnYUT");
+    assertThat(urls).containsExactly("https://ts-mc.net/", "https://discord.gg/JWwcwpfHhq");
   }
 
   @Test

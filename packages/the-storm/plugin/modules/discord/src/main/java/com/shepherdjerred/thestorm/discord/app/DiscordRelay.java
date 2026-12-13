@@ -277,10 +277,13 @@ public final class DiscordRelay {
   }
 
   /** Posts a death, given the game's final plain death message. */
-  public void onDeath(String deathMessage) {
+  public void onDeath(String deathMessage, UUID player, String name) {
     var text = DiscordText.forDiscord(deathMessage);
     if (!text.isEmpty()) {
-      post(config.messages().deathTemplate().render(Map.of("message", text)));
+      postWithLinks(
+          config.messages().deathTemplate().render(Map.of("message", text)),
+          PublicLinks.playerOnMap(name),
+          PublicLinks.profile(player));
     }
   }
 
@@ -451,49 +454,55 @@ public final class DiscordRelay {
                 "tier", DiscordText.forDiscord(run.tier()),
                 "wave", Integer.toString(run.furthest()),
                 "players", String.join(", ", players)));
-    post(text);
+    postWithLinks(text, PublicLinks.MAP, PublicLinks.STATS);
     directMessage(run.players().stream().map(ArenaRunResult.Player::id).toList(), text);
   }
 
   /** Posts a newly founded town. Main thread. */
-  public void onTownFounded(String town, String founder) {
-    post(
+  public void onTownFounded(String town, UUID founder, String founderName, String map) {
+    postWithLinks(
         config
             .messages()
             .townFoundedTemplate()
             .render(
                 Map.of(
                     "town", DiscordText.forDiscord(town),
-                    "player", DiscordText.forDiscord(founder))));
+                    "player", DiscordText.forDiscord(founderName))),
+        map,
+        PublicLinks.profile(founder));
   }
 
   /**
    * Posts a town reaching a claim milestone, once per town and milestone while the server is up.
    * Main thread.
    */
-  public void onTownGrew(UUID townId, String town, int claims) {
+  public void onTownGrew(UUID townId, String town, int claims, String map) {
     if (!config.milestones().townClaims().contains(claims)
         || !postedTownMilestones.add(townId + ":" + claims)) {
       return;
     }
-    post(
+    postWithLinks(
         config
             .messages()
             .townGrewTemplate()
             .render(
-                Map.of("town", DiscordText.forDiscord(town), "claims", Integer.toString(claims))));
+                Map.of("town", DiscordText.forDiscord(town), "claims", Integer.toString(claims))),
+        map,
+        PublicLinks.STATS);
   }
 
   /** Posts a completed story or questline quest. */
-  public void onQuestMilestone(String player, String quest) {
-    post(
+  public void onQuestMilestone(UUID player, String name, String quest) {
+    postWithLinks(
         config
             .messages()
             .questMilestoneTemplate()
             .render(
                 Map.of(
-                    "player", DiscordText.forDiscord(player),
-                    "quest", DiscordText.forDiscord(quest))));
+                    "player", DiscordText.forDiscord(name),
+                    "quest", DiscordText.forDiscord(quest))),
+        PublicLinks.playerOnMap(name),
+        PublicLinks.profile(player));
   }
 
   /** Posts a skill level up that crossed a configured milestone; other level ups are dropped. */
@@ -688,16 +697,19 @@ public final class DiscordRelay {
                     .render(
                         Map.of(
                             "map", map, "players", names(result.players()), "duration", length)));
-    post(text);
+    postWithLinks(text, PublicLinks.MAP, PublicLinks.STATS);
     directMessage(result.humans(), text);
   }
 
   /** Sends {@code text} to each of {@code players} who asked for their results by DM. */
   private void directMessage(List<UUID> players, String text) {
+    players.forEach(player -> notifyPlayer(player, DmCategory.MATCH_RESULTS, text));
+  }
+
+  /** Sends the player's own notification if they enabled this category. */
+  public void notifyPlayer(UUID player, DmCategory category, String text) {
     var truncated = DiscordText.truncate(text, DiscordText.DISCORD_LIMIT);
-    for (var player : players) {
-      accounts.dmTarget(player).ifPresent(user -> gateway.dm(user, truncated));
-    }
+    accounts.dmTarget(player, category).ifPresent(user -> gateway.dm(user, truncated));
   }
 
   private static String names(List<String> players) {
@@ -936,6 +948,11 @@ public final class DiscordRelay {
 
   private void post(String text) {
     gateway.post(DiscordText.truncate(text, DiscordText.DISCORD_LIMIT));
+  }
+
+  private void postWithLinks(String text, String map, String stats) {
+    var links = "\n[LiveMap](" + map + ") · [Stats](" + stats + ")";
+    gateway.post(DiscordText.truncate(text, DiscordText.DISCORD_LIMIT - links.length()) + links);
   }
 
   /**

@@ -1,5 +1,8 @@
 package com.shepherdjerred.thestorm.towns.app;
 
+import com.shepherdjerred.thestorm.towns.domain.heritage.HeritageSite;
+import com.shepherdjerred.thestorm.towns.domain.land.ChunkPos;
+import com.shepherdjerred.thestorm.towns.domain.land.Claim;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -60,6 +63,50 @@ public final class TownListings implements TownRead {
   @Override
   public List<UUID> members(UUID townId) {
     return state.town(townId).map(town -> List.copyOf(town.members().keySet())).orElseGet(List::of);
+  }
+
+  @Override
+  public Optional<MapPoint> mapPoint(String name) {
+    var town = state.named(name).filter(found -> !found.isCamp());
+    var claim =
+        town.flatMap(found ->
+            state.claimsOf(found.id()).stream()
+                .map(Claim::chunk)
+                .min(
+                    Comparator.comparing(ChunkPos::world)
+                        .thenComparingInt(ChunkPos::x)
+                        .thenComparingInt(ChunkPos::z)));
+    return claim
+        .map(chunk -> chunkCenter(chunk.world(), chunk.x(), chunk.z()))
+        .or(() ->
+            state.heritage().sites().stream()
+                .filter(site ->
+                    site.name().equalsIgnoreCase(name)
+                        || site.activeTownName().equalsIgnoreCase(name)
+                        || displayName(site).equalsIgnoreCase(name))
+                .findFirst()
+                .map(TownListings::heritagePoint));
+  }
+
+  private static MapPoint heritagePoint(HeritageSite site) {
+    if (!site.protectedAreas().isEmpty()) {
+      var area = site.protectedAreas().getFirst();
+      return new MapPoint(
+          site.world(),
+          area.from().x() + (area.to().x() - area.from().x()) / 2,
+          area.from().z() + (area.to().z() - area.from().z()) / 2);
+    }
+    var chunk =
+        site.protectedChunks().stream()
+            .min(
+                Comparator.comparingInt(HeritageSite.Chunk::x)
+                    .thenComparingInt(HeritageSite.Chunk::z))
+            .orElseThrow();
+    return chunkCenter(site.world(), chunk.x(), chunk.z());
+  }
+
+  private static MapPoint chunkCenter(String world, int x, int z) {
+    return new MapPoint(world, x * 16 + 8, z * 16 + 8);
   }
 
   @Override

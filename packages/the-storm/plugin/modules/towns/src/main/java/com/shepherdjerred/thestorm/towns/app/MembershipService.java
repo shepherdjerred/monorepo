@@ -48,9 +48,10 @@ public final class MembershipService {
       ClaimLimits limits,
       Departures departures,
       BooleanSupplier locksSettling,
-      Joins joins) {
+      Joins joins,
+      java.util.function.BiConsumer<String, UUID> invites) {
     public Hooks(OwnerLevels levels, ClaimLimits limits, Departures departures) {
-      this(levels, limits, departures, () -> false, Joins.NONE);
+      this(levels, limits, departures, () -> false);
     }
 
     public Hooks(
@@ -58,7 +59,7 @@ public final class MembershipService {
         ClaimLimits limits,
         Departures departures,
         BooleanSupplier locksSettling) {
-      this(levels, limits, departures, locksSettling, Joins.NONE);
+      this(levels, limits, departures, locksSettling, Joins.NONE, (town, player) -> {});
     }
   }
 
@@ -101,8 +102,11 @@ public final class MembershipService {
     }
     return Membership.invite(inviter, invitee, state(), campMembers)
         .map(town -> {
-          invitations.invite(town.id(), invitee.id(), now());
+          var at = now();
+          var existing = invitations.isInvited(town.id(), invitee.id(), at);
+          invitations.invite(town.id(), invitee.id(), at);
           inviters.put(inviteKey(town.id(), invitee.id()), inviter);
+          if (!town.isCamp() && !existing) hooks.invites().accept(town.name(), invitee.id());
           return town;
         });
   }

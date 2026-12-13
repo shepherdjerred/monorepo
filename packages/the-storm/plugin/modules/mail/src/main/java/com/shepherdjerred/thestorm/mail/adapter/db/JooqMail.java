@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.mail.app.Mail;
 import com.shepherdjerred.thestorm.mail.app.MailItem;
+import com.shepherdjerred.thestorm.mail.app.MailNotices;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -22,9 +23,15 @@ import java.util.concurrent.CompletableFuture;
 /** Exclusive option selection and delivery cursor advance are writer transactions. */
 public final class JooqMail implements Mail {
   private final StormDatabase database;
+  private final MailNotices notices;
 
   public JooqMail(StormDatabase database) {
+    this(database, new MailNotices());
+  }
+
+  public JooqMail(StormDatabase database, MailNotices notices) {
     this.database = database;
+    this.notices = notices;
   }
 
   @Override
@@ -68,7 +75,9 @@ public final class JooqMail implements Mail {
               });
           return true;
         })
-        .thenAccept(written -> {});
+        .thenAccept(written -> {
+          if (written) notices.delivered(message.owner());
+        });
   }
 
   @Override

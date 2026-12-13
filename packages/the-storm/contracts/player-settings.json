@@ -260,13 +260,43 @@
       "web": true
     },
     {
-      "key": "discord.dms",
+      "key": "discord.dm_match_results",
       "module": "discord",
       "category": "notifications",
       "type": "bool",
       "default": false,
-      "label": "Discord messages",
+      "label": "Discord match results",
       "description": "Send your minigame results to you on Discord. Link your account with /discord first.",
+      "web": true
+    },
+    {
+      "key": "discord.dm_mail",
+      "module": "discord",
+      "category": "notifications",
+      "type": "bool",
+      "default": false,
+      "label": "Discord mail notices",
+      "description": "Send a Discord message when you receive in-game mail.",
+      "web": true
+    },
+    {
+      "key": "discord.dm_ticket_replies",
+      "module": "discord",
+      "category": "notifications",
+      "type": "bool",
+      "default": false,
+      "label": "Discord ticket replies",
+      "description": "Send a Discord message when staff reply to one of your tickets.",
+      "web": true
+    },
+    {
+      "key": "discord.dm_town_invites",
+      "module": "discord",
+      "category": "notifications",
+      "type": "bool",
+      "default": false,
+      "label": "Discord town invitations",
+      "description": "Send a Discord message when someone invites you to a town.",
       "web": true
     },
     {

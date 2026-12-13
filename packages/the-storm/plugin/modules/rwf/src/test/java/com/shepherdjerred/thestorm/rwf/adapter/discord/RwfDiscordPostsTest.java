@@ -125,7 +125,8 @@ final class RwfDiscordPostsTest {
             "S&D: **Alice** is on a killstreak of **4** (supply crate)!",
             "S&D: **Alice** is last man standing for **Red Team**!",
             "S&D: **Blue Team**'s bomb exploded!",
-            "Search and Destroy on **Docks**: **Red Team** won in 1m 0s. GG Alice");
+            "Search and Destroy on **Docks**: **Red Team** won in 1m 0s. GG Alice"
+                + "\n[LiveMap](https://livemap.ts-mc.net/) · [Stats](https://stats.ts-mc.net/)");
   }
 
   private static MatchNotification notify(
@@ -225,7 +226,8 @@ final class RwfDiscordPostsTest {
   private static LinkedAccounts noLinks() {
     return new LinkedAccounts() {
       @Override
-      public Optional<Long> dmTarget(UUID player) {
+      public Optional<Long> dmTarget(
+          UUID player, com.shepherdjerred.thestorm.discord.app.DmCategory category) {
         return Optional.empty();
       }
 

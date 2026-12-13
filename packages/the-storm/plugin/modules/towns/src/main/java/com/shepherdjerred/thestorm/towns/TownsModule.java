@@ -197,6 +197,7 @@ public final class TownsModule implements StormModule {
             player ->
                 reset
                     .reset(player)
+                    .thenRun(store::rolesChanged)
                     .thenCompose(ignored -> store.loadAll())
                     .thenAcceptAsync(state::reload, context.scheduler().mainThread())
                     .thenCompose(ignored -> lockStore.loadAll())
@@ -257,6 +258,7 @@ public final class TownsModule implements StormModule {
     context.services().provide(SettledLand.class, installed.settled());
     context.services().provide(TownRead.class, new TownListings(state));
     context.services().provide(HeritageRead.class, new HeritageTowns(state));
+    context.services().provide(com.shepherdjerred.thestorm.towns.app.TownRoles.class, store);
     context
         .services()
         .provide(

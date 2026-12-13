@@ -111,7 +111,8 @@ public final class TownsPaper {
                   towns.memberJoined(town, player);
                   inviter.ifPresent(towns::invitationAccepted);
                   sharedLocks.joined(town, player, inviter);
-                }),
+                },
+                towns::memberInvited),
             config.camps().members());
     var treasury = new Treasury(towns, members, services.require(Wallets.class));
     var _ =

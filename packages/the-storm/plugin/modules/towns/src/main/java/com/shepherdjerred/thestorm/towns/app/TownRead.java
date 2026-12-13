@@ -16,6 +16,13 @@ public interface TownRead {
 
   Optional<TownSummary> info(String name);
 
+  /** A point on a public town or heritage boundary, for map links. */
+  default Optional<MapPoint> mapPoint(String name) {
+    return Optional.empty();
+  }
+
+  record MapPoint(String world, int x, int z) {}
+
   /**
    * How many chunks {@code player}'s town claims, or empty when they are in no town. Camps are not
    * towns.

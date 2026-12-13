@@ -114,14 +114,13 @@ public final class DiscordModule implements StormModule {
             .require(com.shepherdjerred.thestorm.core.settings.SettingsRegistry.class),
         links);
     var welcomeStore = new JooqHostWelcomeStore(context.database());
+    var linksLoaded = links.load();
     var _ =
-        links
-            .load()
-            .whenComplete((loaded, failure) -> {
-              if (failure != null) {
-                context.logger().error("Could not load Discord links", failure);
-              }
-            });
+        linksLoaded.whenComplete((loaded, failure) -> {
+          if (failure != null) {
+            context.logger().error("Could not load Discord links", failure);
+          }
+        });
     var bridge = new JdaBridge(context.logger());
     var onlinePlayers = new PaperOnlinePlayers(server);
     var relay =
@@ -139,14 +138,16 @@ public final class DiscordModule implements StormModule {
     var sealed = context.services().require(SealedWorlds.class);
     var subscription = chat.subscribe(RELAYED_CHANNELS, guardingHidden(relay::onChatLine));
     var text = new VanillaPlainText(server.getClass().getClassLoader());
+    var townDirectory = context.services().require(TownRead.class);
     var commands =
         new DiscordReadCommands(
             new DiscordReadCommands.Ports(
                 context.services().require(PlayerLeaderboard.class),
                 context.services().require(MoneyFormatter.class),
-                context.services().require(TownRead.class),
+                townDirectory,
                 context.scheduler(),
-                PlayerNames.from(context)),
+                PlayerNames.from(context),
+                context.services().require(PlayerDirectory.class)),
             relay,
             context.logger());
     server
@@ -156,7 +157,22 @@ public final class DiscordModule implements StormModule {
         context
             .services()
             .require(TownMilestones.class)
-            .subscribe(new TownMilestonePosts(relay, server, context.logger())::accept);
+            .subscribe(
+                new TownMilestonePosts(relay, server, townDirectory, context.logger())::accept);
+    var mail =
+        context
+            .services()
+            .require(com.shepherdjerred.thestorm.mail.app.MailNotices.class)
+            .subscribe(recipient -> {
+              try {
+                relay.notifyPlayer(
+                    recipient,
+                    com.shepherdjerred.thestorm.discord.app.DmCategory.MAIL,
+                    "You have new mail in The Storm. Open `/mail` in game.");
+              } catch (RuntimeException failure) {
+                context.logger().error("Could not send Discord mail notice", failure);
+              }
+            });
     var linkCommands =
         new LinkCommands(
             links, config.inviteUrl(), context.scheduler().mainThread(), context.logger());
@@ -257,10 +273,28 @@ public final class DiscordModule implements StormModule {
                         activeHostService.forget(player);
                       }
                     }));
-    bridge.start(credentials, relay, new JdaBridge.Handlers(commands, links, hostService));
+    var roles =
+        new com.shepherdjerred.thestorm.discord.adapter.discord.DiscordRoleMirror(
+            config.roles(),
+            new com.shepherdjerred.thestorm.discord.adapter.discord.DiscordRoleMirror.Sources(
+                links,
+                linksLoaded,
+                context.services().require(com.shepherdjerred.thestorm.towns.app.TownRoles.class),
+                net.luckperms.api.LuckPermsProvider.get()),
+            new com.shepherdjerred.thestorm.discord.adapter.db.JooqManagedRoles(context.database()),
+            context.logger());
+    bridge.start(credentials, relay, new JdaBridge.Handlers(commands, links, hostService, roles));
     running =
         new Running(
-            bridge, relay, subscription, towns, hostService, hostChatSubscription, welcomeClient);
+            bridge,
+            relay,
+            subscription,
+            towns,
+            mail,
+            roles,
+            hostService,
+            hostChatSubscription,
+            welcomeClient);
   }
 
   @Override
@@ -281,6 +315,8 @@ public final class DiscordModule implements StormModule {
       current.relay().stopRelaying();
       current.subscription().cancel();
       current.towns().close();
+      current.mail().cancel();
+      current.roles().close();
       current.bridge().stop(current.relay().stopMessage());
     }
   }
@@ -328,6 +364,8 @@ public final class DiscordModule implements StormModule {
       DiscordRelay relay,
       Subscription subscription,
       TownMilestones.Subscription towns,
+      com.shepherdjerred.thestorm.core.schedule.Cancellable mail,
+      com.shepherdjerred.thestorm.discord.adapter.discord.DiscordRoleMirror roles,
       @Nullable HostPresenceService hostService,
       @Nullable Subscription hostChatSubscription,
       @Nullable HttpWelcomeClient welcomeClient) {}

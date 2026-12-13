@@ -20,6 +20,6 @@ public interface LinkStore {
   /** Removes {@code discordUser}'s link; true if there was one. */
   CompletableFuture<Boolean> unlinkDiscord(long discordUser);
 
-  /** Turns result DMs on or off; true if {@code player} is linked. */
-  CompletableFuture<Boolean> setDms(UUID player, boolean on);
+  /** Turns one kind of DM on or off; true if {@code player} is linked. */
+  CompletableFuture<Boolean> setDms(UUID player, DmCategory category, boolean on);
 }

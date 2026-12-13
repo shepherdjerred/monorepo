@@ -162,7 +162,10 @@ public final class JdaBridge implements DiscordGateway {
 
   /** Command, link, and optional host-DM handlers wired into the JDA listener. */
   public record Handlers(
-      DiscordReadCommands commands, Links links, @Nullable HostPresenceService hostPresence) {}
+      DiscordReadCommands commands,
+      Links links,
+      @Nullable HostPresenceService hostPresence,
+      DiscordRoleMirror roles) {}
 
   /** Logs in on a virtual thread so the server never waits on Discord. */
   public void start(DiscordCredentials credentials, DiscordRelay relay, Handlers handlers) {
@@ -182,7 +185,10 @@ public final class JdaBridge implements DiscordGateway {
                             this,
                             relay,
                             new JdaListener.Handlers(
-                                handlers.commands(), handlers.links(), handlers.hostPresence()),
+                                handlers.commands(),
+                                handlers.links(),
+                                handlers.hostPresence(),
+                                handlers.roles()),
                             credentials.channelId()))
                     .build();
             jda.set(client);
@@ -199,7 +205,7 @@ public final class JdaBridge implements DiscordGateway {
    * Called by JDA once connected: finds the channel, registers the read commands, says hello. Holds
    * the lifecycle lock so the hello is queued before any goodbye, and never after one.
    */
-  void ready(JDA client, long channelId, DiscordRelay relay) {
+  void ready(JDA client, long channelId, DiscordRelay relay, DiscordRoleMirror roles) {
     var found = client.getTextChannelById(channelId);
     if (found == null) {
       logger.error(
@@ -214,6 +220,7 @@ public final class JdaBridge implements DiscordGateway {
       channel = found;
       relay.onServerStarted();
     }
+    roles.ready(found.getGuild());
     relay.onCommandsChanged(() -> registerCommands(found, relay));
     registerCommands(found, relay);
   }
@@ -224,6 +231,13 @@ public final class JdaBridge implements DiscordGateway {
     commands.add(Commands.slash("list", "Who is online on The Storm"));
     commands.add(Commands.slash("status", "Who is online and which games are running"));
     commands.add(Commands.slash("baltop", "Show the richest players in The Storm"));
+    commands.add(
+        Commands.slash("map", "Open The Storm's LiveMap")
+            .addOption(OptionType.STRING, "player", "Find a Minecraft player on LiveMap")
+            .addOption(OptionType.STRING, "town", "Open a public town or heritage site"));
+    commands.add(
+        Commands.slash("player", "Open a Minecraft player's Stats profile")
+            .addOption(OptionType.STRING, "name", "Minecraft username", true));
     commands.add(Commands.slash("link", "Link your Discord account to your Minecraft player"));
     commands.add(Commands.slash("unlink", "Unlink your Discord account from The Storm"));
     commands.add(

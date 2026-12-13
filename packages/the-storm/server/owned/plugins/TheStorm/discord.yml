@@ -38,6 +38,18 @@ milestones:
   townClaims: [25, 50, 100, 200]
   skillLevelEvery: 100
 
+# Cosmetic roles managed by the bridge. Higher track levels inherit the first
+# level's LuckPerms group, so members retain one role per track they have earned.
+roles:
+  linked: Linked
+  townPrefix: "Town · "
+  ranks:
+    default: Storm Player
+    storm-governor-1: Governor
+    storm-mechanic-1: Mechanic
+    storm-shopkeeper-1: Shopkeeper
+    storm-spellcaster-1: Spellcaster
+
 # What the bot posts, in Discord markdown. {placeholders} are filled with
 # escaped text; mentions are always disabled, and push/desktop notifications
 # are disabled except for lobbyPing and the owner's ticket DMs. Discord still

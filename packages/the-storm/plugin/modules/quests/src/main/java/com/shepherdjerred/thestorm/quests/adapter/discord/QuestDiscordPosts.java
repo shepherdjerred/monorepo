@@ -30,7 +30,7 @@ public final class QuestDiscordPosts {
       if (player == null || !Humans.isHuman(player) || PlayerVisibility.hidden(player)) {
         return;
       }
-      relay.onQuestMilestone(player.getName(), milestone.quest());
+      relay.onQuestMilestone(player.getUniqueId(), player.getName(), milestone.quest());
     } catch (RuntimeException e) {
       logger.error(Component.text("quests: posting a milestone to Discord failed"), e);
     }

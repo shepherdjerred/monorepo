@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.mail.adapter.db.JooqMail;
 import com.shepherdjerred.thestorm.mail.adapter.paper.MailCommands;
 import com.shepherdjerred.thestorm.mail.app.Mail;
+import com.shepherdjerred.thestorm.mail.app.MailNotices;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 
 /** Durable mail is available before modules publish player recovery entitlements. */
@@ -23,11 +24,14 @@ public final class MailModule implements StormModule {
         .services()
         .require(com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry.class)
         .register(id(), reset::reset);
-    var mail = new JooqMail(context.database());
+    var notices = new MailNotices();
+    context.services().provide(MailNotices.class, notices);
+    var mail = new JooqMail(context.database(), notices);
     context.services().provide(Mail.class, mail);
     com.shepherdjerred.thestorm.mail.adapter.paper.MailCapture.install(
         context, mail, captureFixture());
-    var letters = new com.shepherdjerred.thestorm.mail.adapter.db.JooqLetters(context.database());
+    var letters =
+        new com.shepherdjerred.thestorm.mail.adapter.db.JooqLetters(context.database(), notices);
     context.services().provide(com.shepherdjerred.thestorm.mail.app.Letters.class, letters);
     var commands =
         new MailCommands(
