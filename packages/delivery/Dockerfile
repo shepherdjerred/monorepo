@@ -45,9 +45,11 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/delivery'
 
 FROM deps AS build
+ARG VERSION=dev
+ENV VITE_RELEASE=${VERSION}
 # console-ui exports TypeScript source the client build bundles; it is a
 # devDependency, so the runtime image never needs it.
-COPY --parents tsconfig.base.json packages/delivery packages/console-ui packages/config packages/feature-flags packages/ops-model packages/ops-clients packages/version-catalog packages/oxlint-config packages/loaded ./
+COPY --parents tsconfig.base.json packages/delivery packages/console-ui packages/config packages/feature-flags packages/ops-model packages/ops-clients packages/version-catalog packages/oxlint-config packages/loaded packages/bugsink-config ./
 RUN cd packages/delivery && bun run generate && bun run build
 
 FROM base AS prod-deps
@@ -65,7 +67,7 @@ COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig
 COPY package.json bun.lock bunfig.toml /app/
 COPY ci/scripts/selectors/select-image-targets-lockfile.ts /app/ci/scripts/selectors/
 COPY --from=build --exclude=node_modules /app/packages/delivery /app/packages/delivery
-COPY --parents packages/config packages/feature-flags packages/ops-model packages/ops-clients packages/version-catalog ./
+COPY --parents packages/config packages/feature-flags packages/ops-model packages/ops-clients packages/version-catalog packages/bugsink-config ./
 # Prisma's CLI records per-run state under $HOME; keep it out of the layer.
 RUN cd packages/delivery && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
  && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
