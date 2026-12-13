@@ -1,7 +1,10 @@
 import { createConsoleRegistry } from "@shepherdjerred/console-server";
 import { Counter, Gauge, type Registry } from "prom-client";
-import * as Sentry from "@sentry/bun";
-import { bugsinkServerOptions } from "@shepherdjerred/bugsink-config/server";
+import {
+  flushServerErrors,
+  initServerErrorReporting,
+  reportServerError,
+} from "@shepherdjerred/bugsink-config/server";
 import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
 import { resourceFromAttributes } from "@opentelemetry/resources";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
@@ -76,33 +79,18 @@ export function createGolinkMetrics(
 }
 
 let sdk: NodeSDK | undefined;
-let bugSinkActive = false;
 
 export function initializeTelemetry(
   config: Bootstrap,
   telemetryEnabled: boolean,
 ): void {
-  bugSinkActive = false;
+  initServerErrorReporting({
+    BUGSINK_DSN: config.BUGSINK_DSN,
+    ENVIRONMENT: config.ENVIRONMENT,
+    VERSION: config.VERSION,
+  });
   if (!telemetryEnabled) {
     return;
-  }
-
-  if (config.BUGSINK_DSN !== undefined) {
-    Sentry.init({
-      ...bugsinkServerOptions({
-        dsn: config.BUGSINK_DSN,
-        environment: config.ENVIRONMENT,
-        release: config.VERSION,
-      }),
-      enableOpenTelemetrySetup: false,
-      beforeSend(event) {
-        delete event.request;
-        delete event.user;
-        delete event.breadcrumbs;
-        return event;
-      },
-    });
-    bugSinkActive = true;
   }
 
   if (config.OTEL_EXPORTER_OTLP_ENDPOINT !== undefined) {
@@ -123,16 +111,10 @@ export function initializeTelemetry(
 }
 
 export function reportError(error: unknown): void {
-  if (bugSinkActive) {
-    Sentry.captureException(error);
-  }
+  reportServerError(error);
 }
 
 export async function shutdownTelemetry(): Promise<void> {
-  await Promise.all([
-    sdk?.shutdown(),
-    bugSinkActive ? Sentry.close(2000) : Promise.resolve(true),
-  ]);
+  await Promise.all([sdk?.shutdown(), flushServerErrors()]);
   sdk = undefined;
-  bugSinkActive = false;
 }

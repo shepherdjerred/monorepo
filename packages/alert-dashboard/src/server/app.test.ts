@@ -51,6 +51,25 @@ function opsOptions() {
 }
 
 describe("REST request validation", () => {
+  it("reports unexpected request failures while leaving validation errors unreported", async () => {
+    const reported: unknown[] = [];
+    const app = createApp({
+      service: createTestService(),
+      changes: new ChangeBus(),
+      metrics: new Metrics(),
+      webhookToken: "test-webhook-token",
+      reportError: (error) => reported.push(error),
+      ...opsOptions(),
+    });
+
+    const invalid = await app.request("/api/v1/alerts?label=invalid");
+    expect(invalid.status).toBe(400);
+    expect(reported).toHaveLength(0);
+    const failure = await app.request("/api/v1/alerts");
+    expect(failure.status).toBe(500);
+    expect(reported).toHaveLength(1);
+  });
+
   it("checks only database readiness on the readiness route", async () => {
     const app = createApp({
       service: createTestService(),

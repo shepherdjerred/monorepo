@@ -9,7 +9,10 @@ import {
 } from "cdk8s-plus-31";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import { AGENTS_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import {
+  AGENTS_ENDPOINT,
+  ERRORS_INGEST_ENDPOINT,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
   prismaMigrateInitContainer,
   type SingleAppDatabase,
@@ -105,6 +108,9 @@ export function createAgentsDeployment(
             ...dbEnv,
             ...bunServerEnv(AGENTS_ENDPOINT.port),
             ENVIRONMENT: EnvValue.fromValue("production"),
+            BUGSINK_DSN: EnvValue.fromValue(
+              `http://8f7335cd64e1416bbdfdc2ec6fa1b671@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/30`,
+            ),
             TRUSTED_PROXIES: EnvValue.fromValue("10.244.0.0/16"),
             OPERATOR_LOGINS: EnvValue.fromValue("shepherdjerred@gmail.com"),
             PUBLIC_ORIGIN: EnvValue.fromValue(agentsHost.origin),
@@ -182,6 +188,10 @@ export function createAgentsDeployment(
           database.egress,
           seaweedfsEgress(),
           otlpEgress(),
+          {
+            to: [ERRORS_INGEST_ENDPOINT.peer()],
+            ports: [ERRORS_INGEST_ENDPOINT.tcp()],
+          },
         ],
       },
     ],

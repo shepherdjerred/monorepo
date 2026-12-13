@@ -36,7 +36,10 @@ import { tailnetTags } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { createGolinkRbac, GOLINK_TAILSCALE_STATE_SECRET } from "./rbac.ts";
-import { GOLINK_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import {
+  ERRORS_INGEST_ENDPOINT,
+  GOLINK_ENDPOINT,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 
 export const GOLINK_FIRST_PARTY_ACTIVE = true;
 
@@ -169,6 +172,9 @@ function buildGolinkServerContainer(
       ENVIRONMENT: EnvValue.fromValue("production"),
       GOLINK_SEED_JSON: EnvValue.fromValue(CURATED_MANUAL_SEED_JSON),
       ...flagsEnv({ deployment: "golink/prod" }),
+      BUGSINK_DSN: EnvValue.fromValue(
+        `http://baf62c99f1654ba0a602031b354ca4d3@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/19`,
+      ),
       OTEL_EXPORTER_OTLP_ENDPOINT: EnvValue.fromValue(OTLP_GATEWAY_BASE_URL),
     },
   };
@@ -318,6 +324,10 @@ export function createFirstPartyGolinkDeployment(
           database.egress,
           flagsEgress(),
           otlpEgress(),
+          {
+            to: [ERRORS_INGEST_ENDPOINT.peer()],
+            ports: [ERRORS_INGEST_ENDPOINT.tcp()],
+          },
           kubernetesApiEgressRule(),
           externalHttpsEgressRule(),
           { to: [{ ipBlock: { cidr: "0.0.0.0/0" } }], ports: [tcp(80)] },

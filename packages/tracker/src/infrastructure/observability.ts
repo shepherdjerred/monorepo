@@ -1,5 +1,8 @@
-import * as Sentry from "@sentry/bun";
-import { bugsinkServerOptions } from "@shepherdjerred/bugsink-config/server";
+import {
+  flushServerErrors,
+  initServerErrorReporting,
+  reportServerError,
+} from "@shepherdjerred/bugsink-config/server";
 import {
   context,
   propagation,
@@ -21,23 +24,15 @@ export function initializeObservability(
   config: Bootstrap,
   telemetryEnabled: boolean,
 ) {
+  initServerErrorReporting({
+    BUGSINK_DSN: config.BUGSINK_DSN,
+    ENVIRONMENT: config.ENVIRONMENT,
+    VERSION: config.VERSION,
+  });
   enabled = telemetryEnabled;
   if (!enabled) return;
   if (config.OTEL_EXPORTER_OTLP_ENDPOINT === undefined)
     throw new Error("Tracing requires an OTLP endpoint");
-  Sentry.init({
-    ...bugsinkServerOptions({
-      dsn: config.BUGSINK_DSN,
-      environment: config.ENVIRONMENT,
-      release: config.VERSION,
-    }),
-    beforeSend(event) {
-      delete event.request;
-      delete event.user;
-      delete event.breadcrumbs;
-      return event;
-    },
-  });
   sdk = new NodeSDK({
     resource: resourceFromAttributes({ [ATTR_SERVICE_NAME]: "tracker" }),
     spanProcessors: [
@@ -52,7 +47,7 @@ export function initializeObservability(
   sdk.start();
 }
 export function reportError(error: unknown) {
-  if (enabled) Sentry.captureException(error);
+  reportServerError(error);
 }
 export async function traceRequest<T>(
   request: Request,
@@ -74,7 +69,6 @@ export async function traceRequest<T>(
           return await operation();
         } catch (error) {
           span.setStatus({ code: SpanStatusCode.ERROR });
-          reportError(error);
           throw error;
         } finally {
           span.end();
@@ -83,5 +77,5 @@ export async function traceRequest<T>(
   );
 }
 export async function shutdownObservability() {
-  await Promise.all([sdk?.shutdown(), Sentry.close(2000)]);
+  await Promise.all([sdk?.shutdown(), flushServerErrors()]);
 }

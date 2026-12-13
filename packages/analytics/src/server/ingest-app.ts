@@ -34,6 +34,7 @@ import {
 } from "./ingest-http-helpers.ts";
 
 export type IngestAppDeps = {
+  readonly reportError?: ((error: unknown) => void) | undefined;
   readonly repo: AnalyticsRepository;
   readonly catalog: ResolvedSitesCatalog;
   readonly ingestEnabled?: (() => Promise<boolean>) | undefined;
@@ -398,6 +399,7 @@ export function createIngestApp(deps: IngestAppDeps): Hono {
 
   app.all("*", (c) => c.json({ error: "not_found" }, 404));
   app.onError((error, c) => {
+    deps.reportError?.(error);
     console.error(
       JSON.stringify({
         level: "error",

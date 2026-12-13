@@ -46,6 +46,7 @@ type AppOptions = {
   promotionStatusUrl?: string;
   verifyHubOperator?: VerifyPromotionOperator;
   onWebhookIngested?: () => void;
+  reportError?: (error: unknown) => void;
   /** Modules mounted under `/api/<id>` beside the built-in core routes. */
   modules?: readonly ServerModule[];
 };
@@ -246,6 +247,9 @@ export function createApp(options: AppOptions): Hono {
         changes: options.changes,
       }),
       onError: ({ error }) => {
+        if (error.code === "INTERNAL_SERVER_ERROR") {
+          options.reportError?.(error.cause ?? error);
+        }
         console.error(
           JSON.stringify({
             level: "error",
@@ -307,6 +311,7 @@ export function createApp(options: AppOptions): Hono {
         { error: "Invalid request", issues: z.treeifyError(error) },
         400,
       );
+    options.reportError?.(error);
     console.error(
       JSON.stringify({
         level: "error",

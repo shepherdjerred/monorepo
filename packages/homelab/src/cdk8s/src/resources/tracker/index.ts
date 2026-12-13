@@ -11,6 +11,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import {
   AGENTS_ENDPOINT,
+  ERRORS_INGEST_ENDPOINT,
   TRACKER_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
@@ -86,6 +87,9 @@ export function createTrackerDeployment(
           S3_REGION: EnvValue.fromValue("us-east-1"),
           ...seaweedfsS3.credentialsEnv(s3),
           ...flagsEnv({ deployment: "tracker/prod" }),
+          BUGSINK_DSN: EnvValue.fromValue(
+            `http://5ea9915ab9634c00974ab227acc47c7e@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/18`,
+          ),
           OTEL_EXPORTER_OTLP_ENDPOINT: EnvValue.fromValue(
             OTLP_GATEWAY_BASE_URL,
           ),
@@ -127,6 +131,10 @@ export function createTrackerDeployment(
           seaweedfsEgress(),
           flagsEgress(),
           otlpEgress(),
+          {
+            to: [ERRORS_INGEST_ENDPOINT.peer()],
+            ports: [ERRORS_INGEST_ENDPOINT.tcp()],
+          },
           {
             to: [AGENTS_ENDPOINT.peer()],
             ports: [AGENTS_ENDPOINT.tcp()],

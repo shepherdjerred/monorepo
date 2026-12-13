@@ -1,3 +1,4 @@
+import { expectErrorsEgress } from "@shepherdjerred/homelab/cdk8s/src/testing/errors-egress-assertion.ts";
 import { beforeEach, expect, test } from "vitest";
 import { App } from "cdk8s";
 import { z } from "zod";
@@ -82,6 +83,11 @@ test("preregisters a hardened service and migration with operator-owned PostgreS
     })
     .parse(deployment?.spec);
   expect(spec.template.metadata.labels["app"]).toBe("tracker");
+  expect(spec.template.spec.containers[0]?.env).toContainEqual({
+    name: "BUGSINK_DSN",
+    value:
+      "http://5ea9915ab9634c00974ab227acc47c7e@errors-ingest.errors.svc.cluster.local:7371/18",
+  });
   for (const item of [
     ...spec.template.spec.containers,
     ...spec.template.spec.initContainers,
@@ -185,4 +191,11 @@ test("rejects a mutable image before activation", () => {
   expect(() =>
     createTrackerChart(new App(), "docker.io/shepherdjerred/tracker:latest"),
   ).toThrow("immutable image digest");
+});
+
+test("permits Tracker to reach the Errors ingest workload", () => {
+  const policy = manifests().find(
+    (resource) => resource.metadata.name === "tracker-app-netpol",
+  );
+  expectErrorsEgress(policy, true);
 });

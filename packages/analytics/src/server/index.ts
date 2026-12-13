@@ -1,4 +1,5 @@
 import { createIngestRateLimiter } from "#domain/rate-limit.ts";
+import { reportConsoleError } from "@shepherdjerred/console-server";
 import {
   analyticsBehaviorConfig,
   BootstrapSchema,
@@ -51,6 +52,7 @@ export async function startAnalyticsService(): Promise<void> {
 
   if (config.ANALYTICS_INGEST_PORT !== undefined) {
     const ingestApp = createIngestApp({
+      reportError: reportConsoleError,
       repo,
       catalog,
       ingestEnabled: () => behavior.value("ingestEnabled"),
@@ -99,6 +101,7 @@ export async function startAnalyticsService(): Promise<void> {
           }),
         );
       } catch (error) {
+        reportConsoleError(error);
         console.warn(
           JSON.stringify({
             level: "warn",

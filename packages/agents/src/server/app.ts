@@ -147,6 +147,11 @@ export function createAgentsServer(
 
   return createConsoleServer({
     name: "agents",
+    errorReporting: {
+      dsn: Bun.env["BUGSINK_DSN"],
+      environment: Bun.env["ENVIRONMENT"] ?? "production",
+      release: Bun.env["VERSION"],
+    },
     port: options.port ?? 7460,
     ...(options.hostname === undefined ? {} : { hostname: options.hostname }),
     identity: schemes,

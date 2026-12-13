@@ -3,7 +3,10 @@ import { Size } from "cdk8s";
 import { Cpu, DeploymentStrategy, EnvValue, Secret } from "cdk8s-plus-31";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import { EXPERIMENTS_INTERNAL_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import {
+  ERRORS_INGEST_ENDPOINT,
+  EXPERIMENTS_INTERNAL_ENDPOINT,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
@@ -114,6 +117,9 @@ export function createExperimentsDeployment(
               String(EXPERIMENTS_INTERNAL_ENDPOINT.port),
             ),
             ENVIRONMENT: EnvValue.fromValue("production"),
+            BUGSINK_DSN: EnvValue.fromValue(
+              `http://eecf81cb169b4d2b8bc000d1fa211a44@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/28`,
+            ),
             EXPERIMENTS_PUBLIC_ORIGIN: EnvValue.fromValue(
               APP_HOSTS.experiments,
             ),
@@ -187,7 +193,15 @@ export function createExperimentsDeployment(
               ]
             : []),
         ],
-        egress: [dnsEgressRule(), database.egress, kubernetesApiEgressRule()],
+        egress: [
+          dnsEgressRule(),
+          database.egress,
+          kubernetesApiEgressRule(),
+          {
+            to: [ERRORS_INGEST_ENDPOINT.peer()],
+            ports: [ERRORS_INGEST_ENDPOINT.tcp()],
+          },
+        ],
       },
     ],
   });

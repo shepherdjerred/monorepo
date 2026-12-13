@@ -334,6 +334,11 @@ function createServer(
   const rest = createRestApi(options);
   return createConsoleServer({
     name,
+    errorReporting: {
+      dsn: Bun.env["BUGSINK_DSN"],
+      environment: Bun.env["ENVIRONMENT"] ?? "production",
+      release: Bun.env["VERSION"],
+    },
     port: options.port ?? defaultPort,
     ...(options.hostname === undefined ? {} : { hostname: options.hostname }),
     identity: extras.identity,

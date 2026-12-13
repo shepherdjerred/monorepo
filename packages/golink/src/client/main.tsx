@@ -8,10 +8,20 @@ import {
   migrateLegacyThemeInBrowser,
 } from "@shepherdjerred/console-ui";
 import { createConsoleQueryClient } from "@shepherdjerred/console-client";
+import {
+  initConsoleBrowserErrors,
+  reportCaughtConsoleError,
+} from "@shepherdjerred/console-client/error-reporting";
 import { createGolinkRouter, missingSlugUrl } from "./router.tsx";
 import { createGolinkTRPCClient, TRPCProvider } from "./trpc.ts";
 import "./styles.css";
 
+initConsoleBrowserErrors({
+  service: "golink",
+  production: import.meta.env.PROD,
+  release: import.meta.env["VITE_RELEASE"],
+  hostname: location.hostname,
+});
 const root = document.querySelector("#root");
 if (root === null) {
   throw new Error("Missing #root mount element");
@@ -33,7 +43,7 @@ const queryClient = createConsoleQueryClient();
 const trpcClient = createGolinkTRPCClient();
 const router = createGolinkRouter(theme);
 
-createRoot(root).render(
+createRoot(root, { onCaughtError: reportCaughtConsoleError }).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <TRPCProvider queryClient={queryClient} trpcClient={trpcClient}>
