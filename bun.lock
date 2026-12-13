@@ -709,6 +709,8 @@
         "@prisma/adapter-pg": "catalog:",
         "@prisma/client": "catalog:",
         "@prisma/client-runtime-utils": "7.10.1",
+        "@sentry/bun": "^11.18.0",
+        "@shepherdjerred/bugsink-config": "workspace:*",
         "@shepherdjerred/config": "workspace:*",
         "@shepherdjerred/feature-flags": "workspace:*",
         "@shepherdjerred/loaded": "workspace:*",

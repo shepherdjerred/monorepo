@@ -34,6 +34,8 @@
     "test:e2e": "bun --no-install --bun playwright test"
   },
   "dependencies": {
+    "@sentry/bun": "^11.18.0",
+    "@shepherdjerred/bugsink-config": "workspace:*",
     "@hono/bun": "catalog:",
     "@prisma/adapter-pg": "catalog:",
     "@prisma/client": "catalog:",

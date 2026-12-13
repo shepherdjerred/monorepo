@@ -1,4 +1,5 @@
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   createEmptyTestDatabase,
   createTemplateTestDatabase,
@@ -25,7 +26,7 @@ export function isOrphanedTestCluster(
 export function migrationNames() {
   const names = [
     ...new Bun.Glob("*/migration.sql").scanSync({
-      cwd: migrationsRoot.pathname,
+      cwd: fileURLToPath(migrationsRoot),
       onlyFiles: true,
     }),
   ]
@@ -47,8 +48,9 @@ async function applySqlMigration(
   allowAnyMajor: boolean,
 ): Promise<void> {
   const psql = postgresBinaryPath("psql", { allowAnyMajor });
-  const migrationFile = new URL(`${name}/migration.sql`, migrationsRoot)
-    .pathname;
+  const migrationFile = fileURLToPath(
+    new URL(`${name}/migration.sql`, migrationsRoot),
+  );
   const result = await runCommandAsync([
     psql,
     "--no-psqlrc",
@@ -83,7 +85,7 @@ export async function createTestDatabase(options: { through?: string } = {}) {
           prefix: "delivery",
           user: "delivery",
           adminUrl,
-          migrationsDir: migrationsRoot.pathname,
+          migrationsDir: fileURLToPath(migrationsRoot),
           populate: async (templateUrl) => {
             for (const name of names) {
               await applySqlMigration(templateUrl, name, allowAnyMajor);

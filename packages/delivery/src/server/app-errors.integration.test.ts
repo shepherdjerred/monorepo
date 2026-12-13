@@ -11,14 +11,20 @@ let app: ReturnType<typeof createTestApp>;
 let slowApp: ReturnType<typeof createTestApp>;
 let clock = 0;
 const slowLines: string[] = [];
+const reported: Error[] = [];
 
 beforeAll(async () => {
   cluster = await createTestDatabase();
-  app = createTestApp(new Delivery(cluster.database), {
-    machineCredentials: [],
-    writesEnabled: async () => true,
-    enabledEnvironments: async () => [],
-  });
+  app = createTestApp(
+    new Delivery(cluster.database),
+    {
+      machineCredentials: [],
+      writesEnabled: async () => true,
+      enabledEnvironments: async () => [],
+    },
+    undefined,
+    { reportError: (error) => reported.push(error) },
+  );
   // Registered before the first request builds the matcher.
   app.post("/unique-violation-probe", () => {
     throw Object.assign(new Error("Unique constraint failed"), {
@@ -74,6 +80,7 @@ function prismaFailure(code: string, meta: unknown) {
  * Delivery publish path could not be told from any other (FM-184).
  */
 test("an unexpected Prisma failure answers 500 and logs its code, route and the schema objects it names", async () => {
+  reported.length = 0;
   const lines: string[] = [];
   const original = console.error;
   console.error = (line: string) => lines.push(line);
@@ -101,6 +108,8 @@ test("an unexpected Prisma failure answers 500 and logs its code, route and the 
     },
   });
   expect(lines[0]).not.toContain("must-not-be-logged");
+  expect(reported).toHaveLength(1);
+  expect(reported[0]?.name).toBe("PrismaClientKnownRequestError");
 });
 
 test.each(TRANSIENT_CODES)(
@@ -129,6 +138,7 @@ test.each(TRANSIENT_CODES)(
  * deployment, answered HTTP 500 INTERNAL before (AI-423).
  */
 test("a unique-constraint violation answers 409 CONFLICT, not 500", async () => {
+  reported.length = 0;
   const response = await app.request("/unique-violation-probe", {
     method: "POST",
   });
@@ -136,6 +146,7 @@ test("a unique-constraint violation answers 409 CONFLICT, not 500", async () => 
   expect(await response.json()).toMatchObject({
     error: { code: "CONFLICT" },
   });
+  expect(reported).toHaveLength(0);
 });
 
 test("a request that runs long is logged by route shape, without its identifiers", async () => {

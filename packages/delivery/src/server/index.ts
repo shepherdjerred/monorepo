@@ -1,6 +1,8 @@
 import { hostname } from "node:os";
 import { createPrivateKey } from "node:crypto";
 import { access } from "node:fs/promises";
+import * as Sentry from "@sentry/bun";
+import { privateServerErrorOptions } from "@shepherdjerred/bugsink-config/server";
 import {
   initFeatureFlags,
   shutdownFeatureFlags,
@@ -36,6 +38,12 @@ import { createEndpointDrainObserver } from "#infrastructure/kubernetes/endpoint
 import { approvedImageRefreshRunner } from "#infrastructure/image-refresh/image-refresh-config.ts";
 import { createImageRefreshServices } from "#infrastructure/image-refresh/image-refresh-services.ts";
 
+Sentry.init(
+  privateServerErrorOptions(
+    Bun.env["ENVIRONMENT"] ?? "production",
+    "Delivery error (details redacted)",
+  ),
+);
 const bootstrap = BootstrapSchema.parse(Bun.env);
 await initFeatureFlags({
   onInitializationFailure: () => {
@@ -128,6 +136,9 @@ setInterval(() => {
   load.watchMemory(() => process.memoryUsage());
 }, MEMORY_WATCH_MS).unref();
 const app = createApp({
+  reportError: (error) => {
+    Sentry.captureException(error);
+  },
   drain,
   load,
   ...(imageRefresh === undefined ? {} : { imageRefresh: imageRefresh.routes }),
@@ -229,6 +240,7 @@ async function shutdown() {
   await changeFeed.stop();
   await database.$disconnect();
   await shutdownFeatureFlags();
+  await Sentry.close(2000);
 }
 process.once("SIGINT", () => {
   void shutdown();

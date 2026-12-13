@@ -67,6 +67,7 @@ import type { Drain } from "./drain.ts";
 import { trackRequest, type RequestLoad } from "./request-load.ts";
 
 type Options = {
+  reportError?: (error: Error) => void;
   sourceRevision?: string;
   delivery: Delivery;
   config: RuntimeConfig;
@@ -489,6 +490,7 @@ export function createApp(options: Options) {
         },
         409,
       );
+    options.reportError?.(error);
     return failedRequest(c, error);
   });
   return app;
