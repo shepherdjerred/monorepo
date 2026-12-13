@@ -46,10 +46,22 @@ final class PlayerResetStoresTest {
               "world",
               "qol",
               "mechanics",
-              "titles")) {
+              "titles",
+              "returning")) {
         database.migrate(module, getClass().getClassLoader());
       }
       var player = UUID.randomUUID();
+      // returning declares itself stateless for resets: a staff legacy grant is identity, not
+      // progress, so it must outlive every store's reset.
+      var legacy = new com.shepherdjerred.thestorm.returning.adapter.db.JooqLegacyGrants(database);
+      await(
+          legacy.grant(
+              new com.shepherdjerred.thestorm.returning.domain.LegacyGrant(
+                  player,
+                  "Returning",
+                  java.util.Optional.empty(),
+                  com.shepherdjerred.thestorm.returning.domain.LegacyGrant.CONSOLE,
+                  java.time.Instant.EPOCH)));
       await(
           new com.shepherdjerred.thestorm.agent.adapter.db.JooqPlayerReset(database).reset(player));
       await(
@@ -110,6 +122,9 @@ final class PlayerResetStoresTest {
       int directoryRows =
           await(database.read(dsl -> dsl.fetchCount(org.jooq.impl.DSL.table("core_player"))));
       assertThat(directoryRows).isZero();
+      assertThat(await(legacy.all()))
+          .extracting(com.shepherdjerred.thestorm.returning.domain.LegacyGrant::player)
+          .containsExactly(player);
     }
   }
 

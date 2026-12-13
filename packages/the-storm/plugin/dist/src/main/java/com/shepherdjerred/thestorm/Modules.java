@@ -19,6 +19,7 @@ import com.shepherdjerred.thestorm.npcs.NpcsModule;
 import com.shepherdjerred.thestorm.qol.QolModule;
 import com.shepherdjerred.thestorm.quests.QuestsModule;
 import com.shepherdjerred.thestorm.reset.ResetModule;
+import com.shepherdjerred.thestorm.returning.ReturningModule;
 import com.shepherdjerred.thestorm.rwf.RwfModule;
 import com.shepherdjerred.thestorm.rwfbots.RwfBotsModule;
 import com.shepherdjerred.thestorm.safety.SafetyModule;
@@ -51,7 +52,9 @@ import java.util.List;
  * arena and rwf also need economy. Rwfbots provides rwf's bot roster and so comes after rwf. World
  * loads before qol, which teleports into those worlds. Advancements awards milestones the other
  * modules have already saved. Settings reads the registry every module binds while enabling. Stats
- * comes last, sampling sessions and progression across the enabled gameplay modules.
+ * comes last, sampling sessions and progression across the enabled gameplay modules. Returning
+ * reads its bundled roster and grants, so it follows Skylands ahead of modules that read legacy
+ * status.
  */
 final class Modules {
 
@@ -60,6 +63,7 @@ final class Modules {
   static List<StormModule> all() {
     return List.of(
         new SkylandsModule(),
+        new ReturningModule(),
         new EconomyModule(),
         new MessagesModule(),
         new SafetyModule(),
