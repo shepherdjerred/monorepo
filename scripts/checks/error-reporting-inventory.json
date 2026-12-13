@@ -184,7 +184,9 @@
     "kind": "components",
     "components": {
       "browser": {
-        "kind": "gap"
+        "kind": "project",
+        "project": "sjerred",
+        "source": "packages/docs/wiki/src/components/Head.astro"
       },
       "published-site": {
         "kind": "unverified",
