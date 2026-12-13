@@ -46,15 +46,14 @@ import java.util.List;
  * right after safety, ahead of chat and every module that looks friends up (towns, creative,
  * essentials, arena, rwf, mail); tracks needs economy; towns (the Protection provider) needs tracks
  * and chat; essentials, shops, mechanics and spells need Protection. Discord reads economy, mail
- * and towns. Creative follows towns and seals the recovered plot world. Agent needs tickets and
+ * and towns. Returning follows mail and towns, ahead of essentials and titles, which read legacy
+ * status. Creative follows towns and seals the recovered plot world. Agent needs tickets and
  * chat, and reads essentials moderation history when that module is on. Quests, arena, rwf (Search
  * and Destroy), skills and seasonal post through discord when it is on, so they come after it;
  * arena and rwf also need economy. Rwfbots provides rwf's bot roster and so comes after rwf. World
  * loads before qol, which teleports into those worlds. Advancements awards milestones the other
  * modules have already saved. Settings reads the registry every module binds while enabling. Stats
- * comes last, sampling sessions and progression across the enabled gameplay modules. Returning
- * reads its bundled roster and grants, so it follows Skylands ahead of modules that read legacy
- * status.
+ * comes last, sampling sessions and progression across the enabled gameplay modules.
  */
 final class Modules {
 
@@ -63,7 +62,6 @@ final class Modules {
   static List<StormModule> all() {
     return List.of(
         new SkylandsModule(),
-        new ReturningModule(),
         new EconomyModule(),
         new MessagesModule(),
         new SafetyModule(),
@@ -72,6 +70,7 @@ final class Modules {
         new MailModule(),
         new TracksModule(),
         new TownsModule(),
+        new ReturningModule(),
         new CreativeModule(),
         new DiscordModule(),
         new EssentialsModule(),

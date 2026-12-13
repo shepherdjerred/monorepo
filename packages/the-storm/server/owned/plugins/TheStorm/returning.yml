@@ -1,0 +1,4 @@
+# Where the returning module's one-time welcome back sends legacy players.
+# discordInviteUrl is the registered in-game surface in promotion/discord-invites.json.
+discordInviteUrl: "https://discord.gg/JWwcwpfHhq"
+forumRegisterUrl: "https://ts-mc.net/register/"

@@ -2283,6 +2283,14 @@
         "count": 1
       }
     ],
+    "the-storm-returning-welcome-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/core/src/main/java/com/shepherdjerred/thestorm/core/expansion/ManagedGameplay.java",
+        "kind": "java",
+        "count": 1
+      }
+    ],
     "the-storm-rwf-bomb-effects-enabled": [
       {
         "package": "@shepherdjerred/the-storm",
@@ -2714,7 +2722,6 @@
     "mvp_votes_enabled",
     "scout_durable_orchestration_enabled",
     "storm-account-enabled",
-    "the-storm-returning-welcome-enabled",
     "the-storm-web-settings-enabled",
     "woodpecker-delivery-catalog-v2-enabled"
   ]
