@@ -1,6 +1,6 @@
 ---
 title: Add a world to The Storm
-description: Provision a survival world, declare it in the owned configuration, pregenerate it, and put it on BlueMap and the spawn travel hub.
+description: Provision a survival world, declare it in the owned configuration, pregenerate it, and put it on LiveMap and the spawn travel hub.
 ---
 
 Add a permanent survival world to The Storm. The world must exist on the live

@@ -8,11 +8,11 @@ import type {
   OnlinePlayer,
   RenderSettings,
   ViewMode,
-} from "#src/engine/bluemap-contract.ts";
+} from "#src/engine/livemap-contract.ts";
 import {
   DEFAULT_CONTROLS_SETTINGS,
   DEFAULT_RENDER_SETTINGS,
-} from "#src/engine/bluemap-readers.ts";
+} from "#src/engine/livemap-readers.ts";
 import { EngineEmitter } from "#src/engine/engine-emitter.ts";
 import {
   createDefaultMarkerSets,

@@ -67,13 +67,13 @@ final class MessagesConfigTest {
         .containsExactly(
             tuple("Website", "https://ts-mc.net/"),
             tuple("Docs", "https://docs.ts-mc.net/"),
-            tuple("LiveMap", "https://bluemap.ts-mc.net/"),
+            tuple("LiveMap", "https://livemap.ts-mc.net/"),
             tuple("Stats", "https://stats.ts-mc.net/"),
             tuple("Discord", "https://discord.gg/TvTCcWnYUT"));
     assertThat(config.versionLinks())
         .extracting(MessagesConfig.ServerLink::url)
         .containsExactly(
-            "https://ts-mc.net/", "https://docs.ts-mc.net/", "https://bluemap.ts-mc.net/");
+            "https://ts-mc.net/", "https://docs.ts-mc.net/", "https://livemap.ts-mc.net/");
     var blocklist = config.commands().blocklist(Set.of("pl", "plugins", "version"));
     assertThat(blocklist.redirectMessage("/bukkit:plugins")).contains("/plugins");
     assertThat(blocklist.redirectMessage("/pl")).isEmpty();

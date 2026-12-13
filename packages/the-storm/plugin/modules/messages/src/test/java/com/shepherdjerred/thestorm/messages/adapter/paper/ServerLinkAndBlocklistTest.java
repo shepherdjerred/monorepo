@@ -44,12 +44,12 @@ final class ServerLinkAndBlocklistTest {
                 new MessagesConfig.ServerLink(
                     "Website", "https://ts-mc.net/", List.of("website", "site")),
                 new MessagesConfig.ServerLink(
-                    "LiveMap", "https://bluemap.ts-mc.net/", List.of("map", "livemap"))));
+                    "LiveMap", "https://livemap.ts-mc.net/", List.of("map", "livemap"))));
     var dispatcher = new CommandDispatcher<CommandSourceStack>();
     dispatcher.getRoot().addChild(commands.linksNode());
     dispatcher
         .getRoot()
-        .addChild(commands.singleNode("map", "LiveMap", "https://bluemap.ts-mc.net/"));
+        .addChild(commands.singleNode("map", "LiveMap", "https://livemap.ts-mc.net/"));
 
     var player = server.addPlayer("Steve");
     dispatcher.execute("links", new TestCommandSource(player));
@@ -57,13 +57,13 @@ final class ServerLinkAndBlocklistTest {
     var first = requireNonNull(player.nextComponentMessage());
     var second = requireNonNull(player.nextComponentMessage());
     assertThat(plain(first)).isEqualTo("[Links]: Website: https://ts-mc.net/");
-    assertThat(plain(second)).isEqualTo("[Links]: LiveMap: https://bluemap.ts-mc.net/");
+    assertThat(plain(second)).isEqualTo("[Links]: LiveMap: https://livemap.ts-mc.net/");
     assertThat(player.nextComponentMessage()).isNull();
 
     dispatcher.execute("map", new TestCommandSource(player));
     var mapMessage = requireNonNull(player.nextComponentMessage());
-    assertThat(plain(mapMessage)).isEqualTo("[LiveMap]: https://bluemap.ts-mc.net/");
-    assertThat(openUrl(mapMessage)).isEqualTo("https://bluemap.ts-mc.net/");
+    assertThat(plain(mapMessage)).isEqualTo("[LiveMap]: https://livemap.ts-mc.net/");
+    assertThat(openUrl(mapMessage)).isEqualTo("https://livemap.ts-mc.net/");
   }
 
   @Test

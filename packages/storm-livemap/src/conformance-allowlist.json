@@ -7,19 +7,19 @@
   },
   {
     "rule": "bare-element-selector",
-    "file": "src/styles/bluemap-markers.css",
+    "file": "src/styles/livemap-markers.css",
     "count": 13,
     "reason": "Storm keeps its own theme until the livemap restyle onto console-ui tokens."
   },
   {
     "rule": "colour-literal",
-    "file": "src/styles/bluemap-markers.css",
+    "file": "src/styles/livemap-markers.css",
     "count": 9,
     "reason": "Storm keeps its own theme until the livemap restyle onto console-ui tokens."
   },
   {
     "rule": "font-family",
-    "file": "src/styles/bluemap-markers.css",
+    "file": "src/styles/livemap-markers.css",
     "count": 1,
     "reason": "Storm keeps its own theme until the livemap restyle onto console-ui tokens."
   },

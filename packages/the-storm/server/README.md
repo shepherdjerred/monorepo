@@ -255,8 +255,10 @@ validates those worlds and does not generate them during startup.
 
 Players see the map as **LiveMap**. `build-livemap.sh` extracts BlueMap's WebGL
 engine and translations from the checksum-verified BlueMap jar, replaces only
-the upstream Vue `#app` mount with a `storm:bluemap-ready`/`loaded` bootstrap
-hook, and merges it with The Storm's first-party UI built from
+the upstream Vue `#app` mount with a bootstrap that dispatches
+`storm:livemap-engine-ready` before loading the map and
+`storm:livemap-engine-loaded` afterward. It merges the content-hashed
+`livemap-engine-*.js` asset with The Storm's first-party UI built from
 `packages/storm-livemap` (`_storm-livemap-ui` Bake target). The owned icon and
 social image in `server/livemap/` match the player docs. It preserves the plugin
 artifact, `window.bluemap`/`window.BlueMap` JavaScript API, and upstream credits.

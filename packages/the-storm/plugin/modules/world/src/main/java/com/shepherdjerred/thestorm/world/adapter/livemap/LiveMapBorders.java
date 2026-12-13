@@ -1,4 +1,4 @@
-package com.shepherdjerred.thestorm.world.adapter.bluemap;
+package com.shepherdjerred.thestorm.world.adapter.livemap;
 
 import com.flowpowered.math.vector.Vector2d;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
@@ -18,7 +18,7 @@ import org.jspecify.annotations.Nullable;
  * markers live only in memory, so the set is redrawn each time BlueMap starts, including after a
  * reload.
  */
-public final class BlueMapBorders {
+public final class LiveMapBorders {
 
   private static final String SET_ID = "thestorm-border";
   private static final String SET_LABEL = "World border";
@@ -31,7 +31,7 @@ public final class BlueMapBorders {
   private final List<BorderOutline> outlines;
   private @Nullable Consumer<BlueMapAPI> onEnable;
 
-  public BlueMapBorders(Server server, List<BorderOutline> outlines) {
+  public LiveMapBorders(Server server, List<BorderOutline> outlines) {
     this.server = server;
     this.outlines = List.copyOf(outlines);
   }

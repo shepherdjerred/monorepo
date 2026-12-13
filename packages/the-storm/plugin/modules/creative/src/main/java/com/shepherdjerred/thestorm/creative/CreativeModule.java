@@ -9,7 +9,6 @@ import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.core.snapshot.SavedPlayerData;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.core.world.WorldExits;
-import com.shepherdjerred.thestorm.creative.adapter.bluemap.BlueMapPlots;
 import com.shepherdjerred.thestorm.creative.adapter.bundle.BundledTemplate;
 import com.shepherdjerred.thestorm.creative.adapter.db.JooqBodyStore;
 import com.shepherdjerred.thestorm.creative.adapter.db.JooqClaimStore;
@@ -17,6 +16,7 @@ import com.shepherdjerred.thestorm.creative.adapter.db.JooqCreativeStatsRead;
 import com.shepherdjerred.thestorm.creative.adapter.db.JooqReviewStore;
 import com.shepherdjerred.thestorm.creative.adapter.export.SchematicFiles;
 import com.shepherdjerred.thestorm.creative.adapter.grim.CreativeAnticheat;
+import com.shepherdjerred.thestorm.creative.adapter.livemap.LiveMapPlots;
 import com.shepherdjerred.thestorm.creative.adapter.paper.CreativeAudit;
 import com.shepherdjerred.thestorm.creative.adapter.paper.CreativeBodies;
 import com.shepherdjerred.thestorm.creative.adapter.paper.CreativeCommands;
@@ -72,7 +72,7 @@ public final class CreativeModule implements StormModule {
 
   private @Nullable CreativeSessions sessions;
   private @Nullable ClaimBook claims;
-  private @Nullable BlueMapPlots map;
+  private @Nullable LiveMapPlots map;
   private @Nullable CreativeEdits edits;
   private @Nullable CreativeAnticheat anticheat;
   private @Nullable Plugin plugin;
@@ -346,7 +346,7 @@ public final class CreativeModule implements StormModule {
   }
 
   private void draw(
-      BlueMapPlots plots,
+      LiveMapPlots plots,
       List<PlotView> marked,
       Map<PlotId, String> signed,
       Map<UUID, String> known) {
@@ -374,7 +374,7 @@ public final class CreativeModule implements StormModule {
   /** One in-flight name lookup. A newer redraw drops it. */
   private record MapDraw(
       int generation,
-      BlueMapPlots plots,
+      LiveMapPlots plots,
       Map<PlotId, String> signed,
       Map<UUID, String> online,
       List<CompletableFuture<Optional<KnownPlayer>>> lookups) {}
@@ -383,7 +383,7 @@ public final class CreativeModule implements StormModule {
     if (context.plugin().getServer().getPluginManager().getPlugin("BlueMap") == null) {
       return;
     }
-    var plots = new BlueMapPlots(world);
+    var plots = new LiveMapPlots(world);
     plots.start(context.scheduler(), this::redraw);
     map = plots;
   }

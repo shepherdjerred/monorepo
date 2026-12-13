@@ -452,7 +452,7 @@ export function buildLiveMapUrl(
   z: number,
   y = 64,
 ): string {
-  return `https://bluemap.ts-mc.net/#${encodeURIComponent(world)}:${String(Math.round(x))}:${String(Math.round(y))}:${String(Math.round(z))}:250:0:0:0:0:perspective`;
+  return `https://livemap.ts-mc.net/#${encodeURIComponent(world)}:${String(Math.round(x))}:${String(Math.round(y))}:${String(Math.round(z))}:250:0:0:0:0:perspective`;
 }
 
 const ADVANCEMENT_TAB_LABELS: Readonly<Record<string, string>> = {

@@ -2,11 +2,11 @@ import { describe, expect, test } from "vitest";
 import type {
   BlueMapApp,
   BlueMapPlayerMarker,
-} from "#src/engine/bluemap-contract.ts";
+} from "#src/engine/livemap-contract.ts";
 import {
   readFollowedPlayer,
   readPlayers,
-} from "#src/engine/bluemap-readers.ts";
+} from "#src/engine/livemap-readers.ts";
 import {
   resolvePlayerName,
   UNKNOWN_PLAYER_NAME,

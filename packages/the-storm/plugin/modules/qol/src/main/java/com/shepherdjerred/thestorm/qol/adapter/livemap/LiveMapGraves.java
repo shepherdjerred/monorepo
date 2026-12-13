@@ -1,4 +1,4 @@
-package com.shepherdjerred.thestorm.qol.adapter.bluemap;
+package com.shepherdjerred.thestorm.qol.adapter.livemap;
 
 import com.flowpowered.math.vector.Vector3d;
 import com.google.common.html.HtmlEscapers;
@@ -16,7 +16,7 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 /** The public Graves layer, refreshed from the hydrated registry without loading world chunks. */
-public final class BlueMapGraves {
+public final class LiveMapGraves {
   private static final String ID = "thestorm-graves";
   private final ModuleContext context;
   private final GraveRegistry registry;
@@ -25,7 +25,7 @@ public final class BlueMapGraves {
   private Instant nextExpiry = Instant.MAX;
   private boolean stopped;
 
-  private BlueMapGraves(ModuleContext context, GraveRegistry registry, GravePolicy policy) {
+  private LiveMapGraves(ModuleContext context, GraveRegistry registry, GravePolicy policy) {
     this.context = context;
     this.registry = registry;
     this.policy = policy;
@@ -33,7 +33,7 @@ public final class BlueMapGraves {
 
   public static Cancellable start(
       ModuleContext context, GraveRegistry registry, GravePolicy policy) {
-    var layer = new BlueMapGraves(context, registry, policy);
+    var layer = new LiveMapGraves(context, registry, policy);
     Consumer<BlueMapAPI> enabled =
         api ->
             context

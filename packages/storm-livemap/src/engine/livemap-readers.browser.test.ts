@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { BlueMapLiveMapEngine } from "#src/engine/bluemap-bridge.ts";
+import { LiveMapEngine } from "#src/engine/livemap-bridge.ts";
 import type {
   BlueMapApp,
   BlueMapMapObject,
@@ -7,7 +7,7 @@ import type {
   BlueMapMarkerSetObject,
   BlueMapPlayerMarker,
   BlueMapVector3,
-} from "#src/engine/bluemap-contract.ts";
+} from "#src/engine/livemap-contract.ts";
 import {
   DEFAULT_RENDER_SETTINGS,
   readCameraPose,
@@ -16,7 +16,7 @@ import {
   readMarkerSets,
   readPlayers,
   readRenderSettings,
-} from "#src/engine/bluemap-readers.ts";
+} from "#src/engine/livemap-readers.ts";
 
 type CameraManager = {
   readonly position: BlueMapVector3;
@@ -285,8 +285,8 @@ describe("BlueMap 5.29 runtime readers", () => {
   });
 });
 
-describe("BlueMapLiveMapEngine BlueMap 5.29 integration", () => {
-  test("refreshes snapshot on storm:bluemap-loaded even when app instance was already attached with map=null", () => {
+describe("LiveMapEngine BlueMap 5.29 integration", () => {
+  test("refreshes snapshot on storm:livemap-engine-loaded even when app instance was already attached with map=null", () => {
     const { app } = buildBlueMap529App();
     const baseViewer = app.mapViewer;
     const loadedMap: BlueMapMapObject | null = baseViewer?.map ?? null;
@@ -306,12 +306,12 @@ describe("BlueMapLiveMapEngine BlueMap 5.29 integration", () => {
     };
 
     globalThis.bluemap = loadingApp;
-    const engine = new BlueMapLiveMapEngine();
+    const engine = new LiveMapEngine();
     expect(engine.getSnapshot().ready).toBe(true);
 
-    // Mutate loaded map on the same app instance and fire storm:bluemap-loaded
+    // Mutate loaded map on the same app instance and fire storm:livemap-engine-loaded
     currentMap = loadedMap;
-    globalThis.dispatchEvent(new Event("storm:bluemap-loaded"));
+    globalThis.dispatchEvent(new Event("storm:livemap-engine-loaded"));
     expect(engine.getSnapshot().activeMapId).toBe("world");
     expect(engine.getSnapshot().players).toHaveLength(2);
     engine.dispose();
@@ -327,7 +327,7 @@ describe("BlueMapLiveMapEngine BlueMap 5.29 integration", () => {
       updateAreaSpy,
     } = buildBlueMap529App();
     globalThis.bluemap = app;
-    const engine = new BlueMapLiveMapEngine();
+    const engine = new LiveMapEngine();
     expect(engine.getSnapshot().followingPlayerUuid).toBe("uuid-alice");
 
     await engine.flyTo(-120, 70, 185, 160);
@@ -370,7 +370,7 @@ describe("BlueMapLiveMapEngine BlueMap 5.29 integration", () => {
     const { app, controls, aliceMarker } = buildBlueMap529App();
     controls.stopFollowingPlayerMarker();
     globalThis.bluemap = app;
-    const engine = new BlueMapLiveMapEngine();
+    const engine = new LiveMapEngine();
     expect(engine.getSnapshot().followingPlayerUuid).toBeNull();
 
     await expect(engine.followPlayer("uuid-alice")).resolves.toBe(true);
@@ -414,7 +414,7 @@ describe("BlueMapLiveMapEngine BlueMap 5.29 integration", () => {
           }),
     };
     globalThis.bluemap = fallbackApp;
-    const engine = new BlueMapLiveMapEngine();
+    const engine = new LiveMapEngine();
 
     await expect(engine.followPlayer("uuid-alice")).resolves.toBe(true);
     expect(controls.data.followingPlayer?.playerUuid).toBe("uuid-alice");

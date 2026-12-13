@@ -81,7 +81,7 @@ mv -- "$out/lang" "$out/$language_dir"
 # Replace only BlueMap's Vue #app mount inside load() so BlueMapApp initializes
 # #map-container, exposes window.bluemap/window.BlueMap, and notifies storm-livemap.
 vue_boot='const e=createApp(App,{i18nModule,render:n=>n(App)});e.config.globalProperties.$bluemap=i,e.use(i18nModule),await loadLanguageSettings(),await e.mount("#app").$nextTick(),await i.load()'
-storm_boot='await loadLanguageSettings();window.dispatchEvent(new CustomEvent("storm:bluemap-ready",{detail:{bluemap:i,BlueMap}}));await i.load();window.dispatchEvent(new CustomEvent("storm:bluemap-loaded",{detail:{bluemap:i,BlueMap}}))'
+storm_boot='await loadLanguageSettings();window.dispatchEvent(new CustomEvent("storm:livemap-engine-ready",{detail:{bluemap:i,BlueMap}}));await i.load();window.dispatchEvent(new CustomEvent("storm:livemap-engine-loaded",{detail:{bluemap:i,BlueMap}}))'
 grep -qF "$vue_boot" "$script" || fail "unexpected viewer Vue bootstrap"
 
 sed -e 's/Failed to load BlueMap webapp!/Failed to load LiveMap!/g' \
@@ -106,10 +106,10 @@ awk -v target="$vue_boot" -v replacement="$storm_boot" '
 rm -- "$script.step1"
 
 ! grep -qF 'mount("#app")' "$script.branded" || fail "unexpected residual Vue mount"
-grep -qF 'storm:bluemap-ready' "$script.branded" || fail "missing storm:bluemap-ready dispatch"
+grep -qF 'storm:livemap-engine-ready' "$script.branded" || fail "missing storm:livemap-engine-ready dispatch"
 
 engine_hash=$(sha256sum "$script.branded" | cut -d ' ' -f 1)
-engine_name=bluemap-engine-${engine_hash:0:16}.js
+engine_name=livemap-engine-${engine_hash:0:16}.js
 mv -- "$script.branded" "$out/assets/$engine_name"
 rm -- "$script"
 

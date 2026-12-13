@@ -4,7 +4,7 @@ import { useState } from "react";
 import type {
   MarkerItem,
   MarkerSetSummary,
-} from "#src/engine/bluemap-contract.ts";
+} from "#src/engine/livemap-contract.ts";
 import { cleanMarkerLabel } from "#src/worlds/search.ts";
 
 export type LayersPanelProps = {

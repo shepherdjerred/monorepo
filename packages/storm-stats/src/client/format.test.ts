@@ -192,10 +192,10 @@ describe("domain v3 formatters", () => {
 
   test("builds LiveMap perspective URLs", () => {
     expect(buildLiveMapUrl("world", 123.6, -45.2)).toBe(
-      "https://bluemap.ts-mc.net/#world:124:64:-45:250:0:0:0:0:perspective",
+      "https://livemap.ts-mc.net/#world:124:64:-45:250:0:0:0:0:perspective",
     );
     expect(buildLiveMapUrl("creative", 0, 100, 72.4)).toBe(
-      "https://bluemap.ts-mc.net/#creative:0:72:100:250:0:0:0:0:perspective",
+      "https://livemap.ts-mc.net/#creative:0:72:100:250:0:0:0:0:perspective",
     );
   });
 

@@ -962,8 +962,8 @@ change. Rebuild and regenerate fresh worlds after such changes.
 The `skytravel` module runs after `qol` and uses its combat status. Terrain
 generation does not place towers. The strict `skytravel.json` catalog names
 their surveyed bases, launch pads, buttons and accessible entrances. Only
-commissioned entries accept clicks or appear in BlueMap's Skylands beacon set.
-BlueMap redraws those markers on reload without replacing its terrain cache.
+commissioned entries accept clicks or appear in LiveMap's Skylands beacon set.
+The skytravel module redraws those markers when BlueMap reloads.
 
 Stand on a beacon's three-by-three roof pad and press its stone button to launch.
 Only the clicking survival player launches. A two-second countdown cancels on
@@ -1175,9 +1175,9 @@ corner sits on the circle, so they see the vanilla wall and their client stops
 them there; the server also refuses any move, ridden vehicle step or teleport
 past the disc. Reaching the edge never teleports anyone. When BlueMap
 is installed, the world module draws each border as a toggleable "World border"
-marker on every map of that world, redrawn whenever BlueMap starts. The first
-listed world, `frontier`, is the default random-teleport landing; `/worlds` and
-the main-spawn hub (`travel.yml`) reach every survival world.
+marker on each LiveMap view of that world and redraws it whenever BlueMap starts.
+The first listed world, `frontier`, is the default random-teleport landing.
+`/worlds` and the main-spawn hub (`travel.yml`) reach every survival world.
 
 The survival overworlds share one Nether. When a player enters it from a
 configured survival overworld, their player data records that world. A Nether
@@ -1245,7 +1245,7 @@ historical shops remain rent-free. Parcel owners may edit only their holding;
 the surrounding spawn's safety rules still apply. Visitors can open ordinary doors
 in Spawn. Inside shops, active owners and co-owners control doors, workstations,
 switches and stock. Customers can trade at registered shop signs and ride public
-lifts. Spawn NPCs, rental commands and travel remain available. BlueMap draws exact
+lifts. Spawn NPCs, rental commands and travel remain available. LiveMap shows exact
 parcel outlines and `/plot list` shows bounds, custody, provenance and lease terms.
 
 New rental shops use prepaid seven-day leases and a seven-day withdrawal-only
@@ -2071,11 +2071,11 @@ reconciled at startup and on chunk load. Interaction and nearby player movement
 also trigger expiry in chunks that stay loaded. Collection resumes once QoL
 has hydrated the grave registry.
 
-BlueMap shows each saved, nonempty grave on its world's public **Graves** layer,
+LiveMap shows each saved, nonempty grave on its world's public **Graves** layer,
 including during the owner's recovery window. Its label shows the owner and
 the grave block coordinates. Emptying, expiry and account reset remove the
-marker. BlueMap reloads rebuild the layer from the registry without loading
-terrain chunks.
+marker. The QoL module rebuilds the layer from the registry when BlueMap reloads,
+without loading terrain chunks.
 
 With `the-storm-grave-labels-enabled` on, each standing grave head carries a
 floating label: `☠ <owner>'s grave` over `Owner only · unlocks in 1h 40m`,

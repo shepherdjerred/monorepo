@@ -16,7 +16,7 @@ import {
   type OnlinePlayer,
   type RememberedIdentity,
   type StormViewer,
-} from "#src/engine/bluemap-contract.ts";
+} from "#src/engine/livemap-contract.ts";
 import {
   clearRememberedIdentity,
   fetchLocateMe,
