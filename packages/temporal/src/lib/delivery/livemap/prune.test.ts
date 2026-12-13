@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { livemapSyncPrunes } from "./prune.ts";
 import type { RetiredRouteRelease } from "#lib/delivery/retired-route-prune.ts";
+import { renderedRelease } from "#lib/delivery/retired-route-prune.ts";
 import { applicationProgress } from "#lib/delivery/model/application-proof.ts";
 import { settledRouteRetirement } from "#lib/delivery/model/route-retirement-readback.ts";
 import type { RenderedApplication } from "#lib/delivery/model/application.ts";
@@ -266,6 +267,21 @@ function withAnotherStatusRequest(
 }
 
 describe("Minecraft LiveMap route pruning", () => {
+  it("passes the untouched settled Application to renderedRelease source validation", async () => {
+    const { rendered, observed } = ownedPruneOperationFixture();
+    const fixture = reader();
+    const fallbackRead = fixture.read;
+    fixture.read = async (path) => {
+      if (path.endsWith("?refresh=hard") || path === app)
+        return structuredClone(observed);
+      return await fallbackRead(path);
+    };
+
+    await expect(
+      livemapSyncPrunes(renderedRelease(rendered), fixture.read),
+    ).resolves.toBe(false);
+  });
+
   it("keeps an ordinary guarded sync available while the canonical target is still legacy", async () => {
     const legacyBinding = structuredClone(canonicalManifests()[1]);
     if (legacyBinding?.kind !== "TunnelBinding") throw new Error("fixture");
