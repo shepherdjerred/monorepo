@@ -15,6 +15,7 @@ import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/comm
 import {
   ANALYTICS_ADMIN_ENDPOINT,
   ANALYTICS_INGEST_ENDPOINT,
+  ERRORS_INGEST_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import {
@@ -81,6 +82,9 @@ function buildAnalyticsServerContainer(
     }),
     OTEL_EXPORTER_OTLP_ENDPOINT: EnvValue.fromValue(OTLP_GATEWAY_BASE_URL),
     ENVIRONMENT: EnvValue.fromValue("production"),
+    BUGSINK_DSN: EnvValue.fromValue(
+      `http://8c0c295663c742dea50ac3311b5a9517@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/27`,
+    ),
     ...dbEnv,
   };
   return {
@@ -162,7 +166,16 @@ export function createAnalyticsDeployment(
             ports: [ANALYTICS_INGEST_ENDPOINT.tcp()],
           },
         ],
-        egress: [dnsEgressRule(), database.egress, flagsEgress(), otlpEgress()],
+        egress: [
+          dnsEgressRule(),
+          database.egress,
+          flagsEgress(),
+          otlpEgress(),
+          {
+            to: [ERRORS_INGEST_ENDPOINT.peer()],
+            ports: [ERRORS_INGEST_ENDPOINT.tcp()],
+          },
+        ],
       },
     ],
   });

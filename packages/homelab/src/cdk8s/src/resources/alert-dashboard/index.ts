@@ -216,6 +216,9 @@ export function createAlertDashboardDeployment(
             TEMPORAL_BUGSINK_DSN: EnvValue.fromValue(
               `http://5631d27e8c23446cb988ff1c653fdb1c@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/12`,
             ),
+            BUGSINK_DSN: EnvValue.fromValue(
+              `http://2a8abe289fff4fe183bb9c642f9f12fd@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/40`,
+            ),
             ALERTMANAGER_URL: EnvValue.fromValue(
               "http://prometheus-kube-prometheus-alertmanager.prometheus.svc.cluster.local:9093",
             ),

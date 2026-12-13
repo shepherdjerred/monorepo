@@ -1,6 +1,9 @@
-import { startMailServer } from "./server/server.ts";
+import { runWithConsoleErrorReporting } from "@shepherdjerred/console-server";
 
-const running = await startMailServer();
+const running = await runWithConsoleErrorReporting(async () => {
+  const { startMailServer } = await import("./server/server.ts");
+  return startMailServer();
+});
 
 let shuttingDown = false;
 async function shutdown(signal: string): Promise<void> {

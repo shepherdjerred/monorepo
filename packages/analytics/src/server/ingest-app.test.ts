@@ -18,6 +18,26 @@ const humanUa =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36";
 
 describe("analytics ingest app — static, CORS, and sendBeacon", () => {
+  it("reports unexpected ingest failures without reporting rejected requests", async () => {
+    const failure = new Error("ingest failed");
+    const reported: unknown[] = [];
+    const app = createIngestApp({
+      repo: createInMemoryAnalyticsRepository(),
+      catalog,
+      ingestEnabled: () => Promise.reject(failure),
+      reportError: (error) => reported.push(error),
+    });
+    const rejected = await app.request("/v1/capture", {
+      method: "OPTIONS",
+      headers: { Origin: "https://evil.example.com" },
+    });
+    expect(rejected.status).toBe(403);
+    expect(reported).toEqual([]);
+    const response = await app.request("/v1/capture", { method: "POST" });
+    expect(response.status).toBe(500);
+    expect(reported).toEqual([failure]);
+  });
+
   it("serves /healthz, /t.js with CORP cross-origin + ETag, and 404 JSON on unknown routes", async () => {
     const repo = createInMemoryAnalyticsRepository();
     const app = createIngestApp({ repo, catalog });

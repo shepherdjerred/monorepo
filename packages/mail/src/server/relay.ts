@@ -1,4 +1,5 @@
 import nodemailer, { type Transporter } from "nodemailer";
+import { reportConsoleError } from "@shepherdjerred/console-server";
 import { z } from "zod";
 import type { AttemptOutcome } from "@shepherdjerred/mail/shared/contract.ts";
 import type { MailMetrics } from "./metrics.ts";
@@ -170,7 +171,16 @@ export class RelayWorker {
     if (this.#loopPromise !== null || this.#stopped) {
       return;
     }
-    this.#loopPromise = this.#runLoop();
+    this.#loopPromise = this.#runLoopWithReporting();
+  }
+
+  async #runLoopWithReporting(): Promise<void> {
+    try {
+      await this.#runLoop();
+    } catch (error) {
+      reportConsoleError(error);
+      throw error;
+    }
   }
 
   notify(): void {

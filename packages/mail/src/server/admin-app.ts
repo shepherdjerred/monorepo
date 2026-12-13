@@ -113,6 +113,11 @@ export function createAdminServer(deps: AdminAppDependencies): ConsoleServer {
   const metrics = deps.metrics ?? createMailMetrics();
   return createConsoleServer({
     name: "mail",
+    errorReporting: {
+      dsn: Bun.env["BUGSINK_DSN"],
+      environment: Bun.env["ENVIRONMENT"] ?? "production",
+      release: Bun.env["VERSION"],
+    },
     port: deps.port ?? 7370,
     ...(deps.hostname === undefined ? {} : { hostname: deps.hostname }),
     metrics: {

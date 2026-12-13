@@ -1,3 +1,6 @@
-import { startAnalyticsService } from "#server/index.ts";
+import { runWithConsoleErrorReporting } from "@shepherdjerred/console-server";
 
-await startAnalyticsService();
+await runWithConsoleErrorReporting(async () => {
+  const { startAnalyticsService } = await import("#server/index.ts");
+  await startAnalyticsService();
+});

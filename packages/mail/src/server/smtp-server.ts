@@ -1,4 +1,5 @@
 import type { Socket, SocketHandler, TCPSocketListener } from "bun";
+import { reportConsoleError } from "@shepherdjerred/console-server";
 import type { MailClientsMap } from "./auth.ts";
 import type { MailSettings } from "./config.ts";
 import type { MailMetrics } from "./metrics.ts";
@@ -109,6 +110,7 @@ async function processSessionBuffer(
       }
     }
   } catch (error) {
+    reportConsoleError(error);
     console.error(
       JSON.stringify({
         level: "error",

@@ -5,6 +5,7 @@ import { tailnetService } from "homelab/src/platform-model.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import {
   MAIL_API_ENDPOINT,
+  ERRORS_INGEST_ENDPOINT,
   MAIL_SMTP_ENDPOINT,
   MAIL_UI_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
@@ -72,6 +73,9 @@ export function createMailDeployment(chart: Chart) {
             ...MAIL_SMTP_TLS_ENV,
             ...flagsEnv({ deployment: "mail/prod" }),
             ENVIRONMENT: EnvValue.fromValue("production"),
+            BUGSINK_DSN: EnvValue.fromValue(
+              `http://d6331ba09fdc4cbaaa14f88f1ce7c8f9@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/29`,
+            ),
             HOME: EnvValue.fromValue("/tmp"),
             HOST: EnvValue.fromValue("0.0.0.0"),
             PORT: EnvValue.fromValue(String(MAIL_UI_ENDPOINT.port)),
@@ -154,6 +158,10 @@ export function createMailDeployment(chart: Chart) {
         egress: [
           dnsEgressRule(),
           flagsEgress(),
+          {
+            to: [ERRORS_INGEST_ENDPOINT.peer()],
+            ports: [ERRORS_INGEST_ENDPOINT.tcp()],
+          },
           {
             // Authenticated STARTTLS submission relay to [smtp.fastmail.com]:587.
             to: [{ ipBlock: { cidr: "0.0.0.0/0" } }],

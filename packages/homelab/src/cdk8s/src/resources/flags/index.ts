@@ -20,6 +20,7 @@ import {
 import {
   FLAGS_EVALUATION_ENDPOINT,
   FLAGS_MANAGEMENT_ENDPOINT,
+  ERRORS_INGEST_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 
 export const FLAGS_ACTIVE = true;
@@ -103,6 +104,9 @@ export function createFlagsDeployment(chart: Chart) {
               String(FLAGS_EVALUATION_PORT),
             ),
             ENVIRONMENT: EnvValue.fromValue("production"),
+            BUGSINK_DSN: EnvValue.fromValue(
+              `http://17e7d46b1f724a7797dd3f2f4bb12353@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/26`,
+            ),
             FLAGS_DATABASE_PATH: EnvValue.fromValue(
               "/var/lib/flags/flags.sqlite",
             ),
@@ -162,7 +166,14 @@ export function createFlagsDeployment(chart: Chart) {
             ports: [tcp(FLAGS_EVALUATION_PORT)],
           },
         ],
-        egress: [dnsEgressRule(), kubernetesApiEgressRule()],
+        egress: [
+          dnsEgressRule(),
+          kubernetesApiEgressRule(),
+          {
+            to: [ERRORS_INGEST_ENDPOINT.peer()],
+            ports: [ERRORS_INGEST_ENDPOINT.tcp()],
+          },
+        ],
       },
     ],
   });

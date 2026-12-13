@@ -146,6 +146,11 @@ export function createAdminServer(deps: AdminServerDeps): ConsoleServer {
 
   return createConsoleServer({
     name: "analytics",
+    errorReporting: {
+      dsn: Bun.env["BUGSINK_DSN"],
+      environment: Bun.env["ENVIRONMENT"] ?? "production",
+      release: Bun.env["VERSION"],
+    },
     port: deps.port ?? DEFAULT_ADMIN_PORT,
     ...(deps.hostname === undefined ? {} : { hostname: deps.hostname }),
     identity: [tailscaleIdentity({ trustedProxies: LOOPBACK_PROXIES })],

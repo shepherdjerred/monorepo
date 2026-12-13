@@ -1,3 +1,5 @@
+import * as Sentry from "@sentry/bun";
+import { privateServerErrorOptions } from "@shepherdjerred/bugsink-config/server";
 import {
   SERVICE_CATALOG,
   ServiceIndex,
@@ -35,6 +37,13 @@ import { closeModules } from "#server/platform/module";
 import { reconcileAndPublish } from "#server/reconciliation";
 import { serializedWorker } from "#server/serialized-worker";
 import { systemClock } from "#shared/time";
+
+Sentry.init(
+  privateServerErrorOptions(
+    Bun.env["ENVIRONMENT"] ?? "production",
+    "Hub error (details redacted)",
+  ),
+);
 
 const metrics = new Metrics();
 const featureFlags = await initFeatureFlagClient({
@@ -199,6 +208,7 @@ const runHomeAssistantWorker = serializedWorker(async () => {
       );
     }
   } catch (error) {
+    Sentry.captureException(error);
     console.error(
       JSON.stringify({
         level: "error",
@@ -218,6 +228,9 @@ const serverModules = createServerModules(
   verifyHubOperator,
 );
 const app = createApp({
+  reportError: (error) => {
+    Sentry.captureException(error);
+  },
   service,
   changes,
   metrics,
@@ -262,6 +275,7 @@ async function reconcile(): Promise<void> {
     await reconcileAndPublish(service, changes, metrics);
     await runHomeAssistantWorker();
   } catch (error) {
+    Sentry.captureException(error);
     console.error(
       JSON.stringify({
         level: "error",
@@ -290,6 +304,7 @@ const runReconciliationWorker = serializedWorker(async () => {
   try {
     await reconcile();
   } catch (error) {
+    Sentry.captureException(error);
     console.error(
       JSON.stringify({
         level: "error",
@@ -304,6 +319,7 @@ const runEmailWorker = serializedWorker(async () => {
   try {
     await drainEmail();
   } catch (error) {
+    Sentry.captureException(error);
     console.error(
       JSON.stringify({
         level: "error",
@@ -318,6 +334,7 @@ async function runRetentionWorker(): Promise<void> {
   try {
     await purge();
   } catch (error) {
+    Sentry.captureException(error);
     console.error(
       JSON.stringify({
         level: "error",
@@ -349,6 +366,7 @@ async function shutdown(): Promise<void> {
   await service.disconnect();
   await featureFlags.shutdown();
   await shutdownTracing();
+  await Sentry.close(2000);
 }
 
 process.on("SIGINT", () => void shutdown());

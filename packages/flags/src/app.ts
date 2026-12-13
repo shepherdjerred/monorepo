@@ -1,6 +1,7 @@
 import {
   createConsoleServer,
   IdentityRejectedError,
+  reportConsoleError,
   type ConsoleEnv,
   type ConsoleServer,
 } from "@shepherdjerred/console-server";
@@ -108,6 +109,7 @@ function attachErrorHandler<E extends Env>(app: Hono<E>): void {
     if (error instanceof ZodError) {
       return c.json({ error: "invalid request" }, 400);
     }
+    reportConsoleError(error);
     console.error(
       JSON.stringify({
         level: "error",
@@ -223,6 +225,11 @@ export function createFlagsEvaluationApp({
       endpoint: "/trpc",
       req: c.req.raw,
       router: flagsEvaluationRouter,
+      onError: ({ error }) => {
+        if (error.code === "INTERNAL_SERVER_ERROR") {
+          reportConsoleError(error.cause ?? error);
+        }
+      },
       createContext: () => ({
         evaluation: evaluationContext({
           store,
@@ -373,6 +380,11 @@ export function createFlagsServer(
 
   return createConsoleServer({
     name: "flags",
+    errorReporting: {
+      dsn: Bun.env["BUGSINK_DSN"],
+      environment: Bun.env["ENVIRONMENT"] ?? "production",
+      release: Bun.env["VERSION"],
+    },
     port: dependencies.port ?? 7360,
     ...(dependencies.hostname === undefined
       ? {}

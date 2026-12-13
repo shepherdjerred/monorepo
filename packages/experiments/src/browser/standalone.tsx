@@ -22,6 +22,10 @@ import {
 import { FlaskConicalIcon } from "lucide-react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import {
+  initConsoleBrowserErrors,
+  reportCaughtConsoleError,
+} from "@shepherdjerred/console-client/error-reporting";
 import { z } from "zod";
 
 import { EXPERIMENTS_API_PATH } from "@shepherdjerred/experiments/contract";
@@ -31,6 +35,12 @@ import { ExperimentsListPage } from "./list-page.tsx";
 import { EXPERIMENTS_PATH } from "./presentation.tsx";
 import { experimentsListSearch } from "./search.ts";
 
+initConsoleBrowserErrors({
+  service: "experiments",
+  production: import.meta.env.PROD,
+  release: import.meta.env["VITE_RELEASE"],
+  hostname: location.hostname,
+});
 const DetailParams = z.object({ id: z.string() });
 const theme = createThemeStore();
 const queryClient = new QueryClient();
@@ -111,7 +121,7 @@ const router = createRouter({
 
 const element = document.querySelector("#root");
 if (element === null) throw new Error("Missing Experiments root");
-createRoot(element).render(
+createRoot(element, { onCaughtError: reportCaughtConsoleError }).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

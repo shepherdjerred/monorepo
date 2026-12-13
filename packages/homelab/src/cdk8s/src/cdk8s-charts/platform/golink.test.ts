@@ -182,6 +182,11 @@ describe("createGolinkChart", () => {
     );
 
     expect(serverContainer.command).toEqual(["bun", "src/server/index.ts"]);
+    expect(serverContainer.env).toContainEqual({
+      name: "BUGSINK_DSN",
+      value:
+        "http://baf62c99f1654ba0a602031b354ca4d3@errors-ingest.errors.svc.cluster.local:7371/19",
+    });
     expect(serverContainer.env).toContainEqual(
       expect.objectContaining({ name: "GOLINK_SEED_JSON" }),
     );
@@ -255,6 +260,19 @@ describe("createGolinkChart policies and validation", () => {
     expect(appPolicy).toBeDefined();
     expect(appPolicy?.["spec"]).toMatchObject({
       podSelector: { matchLabels: { app: "golink" } },
+      egress: expect.arrayContaining([
+        {
+          to: [
+            {
+              namespaceSelector: {
+                matchLabels: { "kubernetes.io/metadata.name": "errors" },
+              },
+              podSelector: { matchLabels: { app: "errors" } },
+            },
+          ],
+          ports: [{ port: 7371, protocol: "TCP" }],
+        },
+      ]),
       ingress: expect.arrayContaining([
         {
           from: [

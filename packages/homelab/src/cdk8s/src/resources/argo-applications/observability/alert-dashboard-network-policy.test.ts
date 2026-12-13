@@ -239,6 +239,7 @@ describe("alert dashboard network paths", () => {
     );
 
     expect(allowsEgress(dashboard.spec.egress, "flags", 7361)).toBe(true);
+    expect(allowsEgress(dashboard.spec.egress, "errors", 7371)).toBe(true);
     expect(allowsIngress(flags.spec.ingress, "alert-dashboard", 7361)).toBe(
       true,
     );

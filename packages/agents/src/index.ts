@@ -1,3 +1,6 @@
-import { main } from "#server/index.ts";
+import { runWithConsoleErrorReporting } from "@shepherdjerred/console-server";
 
-await main();
+await runWithConsoleErrorReporting(async () => {
+  const { main } = await import("#server/index.ts");
+  await main();
+});

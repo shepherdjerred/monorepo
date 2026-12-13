@@ -1,5 +1,9 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import {
+  initConsoleBrowserErrors,
+  reportCaughtConsoleError,
+} from "@shepherdjerred/console-client/error-reporting";
 import { RouterProvider } from "@tanstack/react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "#client/data/api.ts";
@@ -9,6 +13,12 @@ import { listRestore } from "#client/data/list-restore.ts";
 import { createTrackerRouter } from "#client/router.tsx";
 import "./styles.css";
 
+initConsoleBrowserErrors({
+  service: "tracker",
+  production: import.meta.env.PROD,
+  release: import.meta.env["VITE_RELEASE"],
+  hostname: location.hostname,
+});
 const HistoryKeySchema = z.object({ __TSR_key: z.string() });
 
 // Arriving by an address or a link is a new visit, not a return, so a list
@@ -46,7 +56,7 @@ if (root === null) {
 // arrive in one commit.
 async function start(element: Element) {
   await router.load();
-  createRoot(element).render(
+  createRoot(element, { onCaughtError: reportCaughtConsoleError }).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
