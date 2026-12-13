@@ -1,3 +1,4 @@
+import { expectErrorsEgress } from "@shepherdjerred/homelab/cdk8s/src/testing/errors-egress-assertion.ts";
 import { beforeEach, expect, test } from "vitest";
 import { App } from "cdk8s";
 import { z } from "zod";
@@ -58,5 +59,10 @@ test("an activated charts service renders its persistent workload via charts-boo
       },
     },
   });
+  expectErrorsEgress(
+    bootstrapManifests.find(
+      (manifest) => Manifest.parse(manifest).kind === "NetworkPolicy",
+    ),
+  );
   expect(createChartsChart(new App()).toJson()).toHaveLength(1);
 });

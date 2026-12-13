@@ -8,9 +8,13 @@ use charts::smoke::run_smoke;
 use charts::storage::ChartStore;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
+use tracing_subscriber::prelude::*;
+
+mod reporting;
 
 #[tokio::main]
 async fn main() -> ExitCode {
+    let _reporting = reporting::start();
     init_tracing();
 
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -40,9 +44,20 @@ async fn main() -> ExitCode {
 
 fn init_tracing() {
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
-    let _ = tracing_subscriber::fmt()
-        .with_env_filter(filter)
-        .with_target(false)
+    let _ = tracing_subscriber::registry()
+        .with(filter)
+        .with(tracing_subscriber::fmt::layer().with_target(false))
+        .with(
+            sentry::integrations::tracing::layer()
+                .event_filter(|metadata| {
+                    if *metadata.level() == tracing::Level::ERROR {
+                        sentry::integrations::tracing::EventFilter::Event
+                    } else {
+                        sentry::integrations::tracing::EventFilter::Ignore
+                    }
+                })
+                .span_filter(|_| false),
+        )
         .try_init();
 }
 
