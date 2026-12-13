@@ -33,6 +33,7 @@ const ADMISSION = "cluster-admission/prod";
  * Application environment, cluster admission included.
  */
 const ARGOCD = "argocd/prod";
+const CLOUDFLARE_DNS = "tofu-cloudflare/prod";
 const PLATFORM = `${CLUSTER_PLATFORM_CHART}/prod`;
 /** Custom resource API groups and the environment whose chart serves the CRD. */
 const CRD_PROVIDERS: Readonly<Record<string, string>> = {
@@ -72,7 +73,7 @@ const DECLARED_EDGES: readonly [dependent: string, prerequisite: string][] = [
   // The arr stack configures Radarr, Sonarr and Prowlarr in the media Application.
   ["tofu-arr/prod", "streambot/prod"],
   // DNS points at the proxy's routes only once the proxy serves them.
-  ["tofu-cloudflare/prod", "static-site-proxy/prod"],
+  [CLOUDFLARE_DNS, "static-site-proxy/prod"],
 ];
 
 const ManifestSchema = z.looseObject({
@@ -273,10 +274,6 @@ export function derivedEdges(inputs: EdgeInputs): PrerequisiteEdge[] {
     new Set(inputs.core.environments.map((environment) => environment.id)),
   );
   const classes = platformClassNames(inputs.app);
-  // DNS for a tunnel route follows the route's content. A static site's DNS
-  // follows only the proxy route (DECLARED_EDGES): the site's acceptance reads
-  // its public URL, so for a new hostname the record must exist first.
-  const dnsPrerequisites: string[] = [];
   for (const [environmentId, revision] of inputs.revisions) {
     if (revision.recipe.definition.kind === "static-site") {
       edges.add(environmentId, SEAWEEDFS_STACK);
@@ -291,13 +288,16 @@ export function derivedEdges(inputs: EdgeInputs): PrerequisiteEdge[] {
       classes,
     ))
       edges.add(environmentId, prerequisite);
-    if (usesTunnel(content)) dnsPrerequisites.push(environmentId);
+    if (!usesTunnel(content)) continue;
+    // Storm Account accepts against its public hostname. Its DNS points to
+    // the shared tunnel, so the record can exist before the app is accepted.
+    if (environmentId === "storm-account/prod")
+      edges.add(environmentId, CLOUDFLARE_DNS);
+    else edges.add(CLOUDFLARE_DNS, environmentId);
   }
   // Scout's frontends activate into SeaweedFS buckets like the sites do.
   for (const environmentId of ["scout-for-lol/beta", "scout-for-lol/prod"])
     edges.add(environmentId, SEAWEEDFS_STACK);
-  for (const environmentId of dnsPrerequisites)
-    edges.add("tofu-cloudflare/prod", environmentId);
   addPolicyEdges(edges);
   for (const [dependent, prerequisite] of DECLARED_EDGES)
     edges.add(dependent, prerequisite);
