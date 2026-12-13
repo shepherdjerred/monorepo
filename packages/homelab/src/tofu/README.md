@@ -284,6 +284,11 @@ test. After changing the model or the domain registry, run
 `bun run --cwd packages/homelab-cdktn synth` and commit the regenerated
 `cloudflare/main.tf.json`; the stack reads neither file at plan time.
 
+`ts-mc-net.ts` owns the DNS-only game aliases `mc.ts-mc.net` and
+`minecraft.ts-mc.net`. Both target `ipv4.ddns.sjer.red` because the router
+forwards game traffic over IPv4. Temporal maintains the address records.
+Keep these aliases IPv4-only while Bedrock relies on those forwards.
+
 `buckets.ts` owns the private R2 archive bucket `jerred-archives` and its
 private counterpart for Pinterest work archives, `pinterest-archives`. Each
 bucket declaration prevents destruction; each lifecycle rule

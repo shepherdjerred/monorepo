@@ -3,7 +3,7 @@ import type { TerraformStack, TerraformVariable } from "cdktn";
 import { TurnstileWidget } from "#generated/providers/cloudflare/turnstile-widget/index.ts";
 import type { Zone } from "#generated/providers/cloudflare/zone/index.ts";
 import { cname, srvRecords } from "#src/stacks/cloudflare/records.ts";
-import { moved } from "#src/state-migrations.ts";
+import { adopt, moved, protect } from "#src/state-migrations.ts";
 
 /**
  * Records of ts-mc.net the platform model does not declare; its tunnel
@@ -11,11 +11,19 @@ import { moved } from "#src/state-migrations.ts";
  * that record belongs to `cloudflare_r2_custom_domain.ts_mc`.
  */
 export function tsMcNet(stack: TerraformStack, zone: Zone): void {
-  cname(stack, "ts_mc_net_cname_minecraft", zone, {
-    name: "minecraft",
-    content: "ddns.sjer.red",
-    proxied: false,
-  });
+  // Java and Bedrock share IPv4 router forwards. A global address on the
+  // Talos host alone cannot serve clients on those ports over IPv6.
+  const game = { content: "ipv4.ddns.sjer.red", proxied: false };
+  adopt(
+    cname(stack, "ts_mc_net_cname_mc", zone, { name: "mc", ...game }),
+    `${zone.id}/56d46d8125013e5c7e2a20575f4455fc`,
+  );
+  protect(
+    cname(stack, "ts_mc_net_cname_minecraft", zone, {
+      name: "minecraft",
+      ...game,
+    }),
+  );
   // join.ts-mc.net is an alias of the landing-pages site in the platform
   // model, so `platform.ts` renders its tunnel CNAME. It was a pair of
   // placeholder addresses behind an edge redirect, and Cloudflare rejects a

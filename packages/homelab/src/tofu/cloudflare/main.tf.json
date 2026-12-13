@@ -53,6 +53,10 @@
       "to": "cloudflare_dns_record.sjer_red_cname_posthog"
     },
     {
+      "id": "${cloudflare_zone.ts_mc_net.id}/56d46d8125013e5c7e2a20575f4455fc",
+      "to": "cloudflare_dns_record.ts_mc_net_cname_mc"
+    },
+    {
       "id": "${cloudflare_zone.better_skill_capped_com.id}/always_use_https",
       "to": "cloudflare_zone_setting.better_skill_capped_com_baseline_https"
     },
@@ -4583,8 +4587,18 @@
         "type": "CNAME",
         "zone_id": "${cloudflare_zone.ts_mc_net.id}"
       },
+      "ts_mc_net_cname_mc": {
+        "content": "ipv4.ddns.sjer.red",
+        "lifecycle": { "prevent_destroy": true },
+        "name": "mc",
+        "proxied": false,
+        "ttl": 1,
+        "type": "CNAME",
+        "zone_id": "${cloudflare_zone.ts_mc_net.id}"
+      },
       "ts_mc_net_cname_minecraft": {
-        "content": "ddns.sjer.red",
+        "content": "ipv4.ddns.sjer.red",
+        "lifecycle": { "prevent_destroy": true },
         "name": "minecraft",
         "proxied": false,
         "ttl": 1,

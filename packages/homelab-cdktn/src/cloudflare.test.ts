@@ -59,8 +59,8 @@ describe("cloudflare stack", () => {
       ),
     ).toEqual({
       cloudflare_ct_alerting: 10,
-      // 87 application records and 208 of the ten baselines.
-      cloudflare_dns_record: 295,
+      // 88 application records and 208 of the ten baselines.
+      cloudflare_dns_record: 296,
       cloudflare_managed_transforms: 1,
       cloudflare_r2_bucket: 4,
       cloudflare_r2_bucket_lifecycle: 4,
@@ -382,6 +382,23 @@ describe("cloudflare records and redirects", () => {
         "cloudflare_ruleset.clauderon_com_redirect",
       ],
     });
+  });
+
+  test("both game aliases resolve only to the IPv4 router forwards", () => {
+    const { resource } = cloudflare();
+    for (const name of ["mc", "minecraft"]) {
+      expect(
+        resource["cloudflare_dns_record"]?.[`ts_mc_net_cname_${name}`],
+      ).toEqual({
+        zone_id: zoneId("ts-mc.net"),
+        ttl: 1,
+        name,
+        type: "CNAME",
+        content: "ipv4.ddns.sjer.red",
+        proxied: false,
+        lifecycle: { prevent_destroy: true },
+      });
+    }
   });
 
   test("join.ts-mc.net is a tunnel hostname, not a redirect", () => {
