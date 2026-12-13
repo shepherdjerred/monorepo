@@ -96,6 +96,19 @@ final class NukeHoldPlayTest {
   }
 
   @Test
+  void seedSevenThreePerSideDoesNotRepeatTheNukePingPong() {
+    // AI-403 recorded eleven defuses for this seed and roster size. Check each existing strategy
+    // pairing individually so the aggregate matrix cannot hide a single long-running match.
+    var matches =
+        List.of(
+            play(7, 3, Strategy.HUNT, Strategy.RUSH),
+            play(7, 3, Strategy.RUSH, Strategy.HUNT),
+            play(7, 3, Strategy.HUNT, Strategy.HUNT));
+    assertThat(matches)
+        .allSatisfy(match -> assertThat(match.defuses()).as("%s", match).isLessThan(PING_PONG));
+  }
+
+  @Test
   void aSideThatDefusesTheNukeHoldsIt() {
     var all = new ArrayList<Nuke>();
     for (var perTeam = 1; perTeam <= 3; perTeam++) {
