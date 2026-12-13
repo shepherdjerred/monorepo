@@ -191,6 +191,7 @@
     "packages/starlight-karma-bot",
     "packages/statically-typed",
     "packages/stocks-sjer-red",
+    "packages/storm-account",
     "packages/storm-brain",
     "packages/storm-forum",
     "packages/storm-livemap",

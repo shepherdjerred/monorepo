@@ -34,6 +34,7 @@ hold only scoped invariants that agents must keep in context.
 | [macos-cross-compiler](macos-cross-compiler/)                   | Public Docker images that build macOS, iOS, and Catalyst apps on Linux                                     |
 | [temporal](temporal/)                                           | Temporal worker: scheduled automation, agent tasks, homelab audits, PR-opening refreshes                   |
 | [test-engine](test-engine/)                                     | Test analytics console and ingestion service for CI test runs, flakiness, and coverage                     |
+| [storm-account](storm-account/)                                 | Web player settings and account sessions for The Storm, with a private Minecraft sync listener             |
 | [storm-brain](storm-brain/)                                     | LLM classify/triage brain for The Storm's AI staff agent (Bun + Hono)                                      |
 | [storm-forum](storm-forum/)                                     | XenForo runtime, owned community portal, release configuration and Activity worker                         |
 | [storm-livemap](storm-livemap/)                                 | First-party Concept C LiveMap UI driving BlueMap 5.29's WebGL engine with Storm theme and auto-locate      |

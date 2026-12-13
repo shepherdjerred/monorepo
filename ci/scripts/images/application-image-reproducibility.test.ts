@@ -87,7 +87,7 @@ describe("application image reproducibility", () => {
 
   test("every application install sees only its projected closure", async () => {
     const dockerfiles = applicationDockerfiles();
-    expect(dockerfiles).toHaveLength(26);
+    expect(dockerfiles).toHaveLength(27);
     expect(dockerfiles).toContain("packages/analytics/Dockerfile");
     expect(dockerfiles).toContain("packages/feeds/Dockerfile");
     expect(dockerfiles).toContain("packages/charts/Dockerfile");

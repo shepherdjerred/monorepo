@@ -13,6 +13,7 @@
     "./navigation": "./src/navigation.ts",
     "./navigation.json": "./navigation.json",
     "./browser": "./src/browser.ts",
+    "./brand.svg": "./assets/brand/mark.svg",
     "./render": "./src/render.ts",
     "./site-header": "./src/site-header.ts",
     "./styles.css": "./src/styles.css",

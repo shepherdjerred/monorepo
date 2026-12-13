@@ -963,6 +963,17 @@
           "argoApp": "agents"
         }
       ]
+    },
+    {
+      "id": "storm-account",
+      "rootReleaseExclusions": { "storm-account": "inactive" },
+      "images": ["storm-account"],
+      "charts": ["storm-account"],
+      "title": "Storm Account",
+      "kind": "product",
+      "package": "storm-account",
+      "namespaces": ["storm-account"],
+      "argoApps": []
     }
   ]
 }

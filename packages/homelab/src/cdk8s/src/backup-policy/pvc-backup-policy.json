@@ -642,6 +642,12 @@
     "reason": "Flags SQLite documents"
   },
   {
+    "namespace": "storm-account",
+    "name": "storm-account-data",
+    "backup": "enabled",
+    "reason": "Storm Account settings snapshots, pending game changes, and session state"
+  },
+  {
     "namespace": "storm-stats",
     "name": "storm-stats-data",
     "backup": "enabled",

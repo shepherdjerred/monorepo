@@ -246,6 +246,12 @@
       "title": "Agents",
       "kind": "product",
       "package": "agents"
+    },
+    {
+      "id": "storm-account",
+      "title": "Storm Account",
+      "kind": "product",
+      "package": "storm-account"
     }
   ],
   "services": [
@@ -2879,6 +2885,34 @@
             "argoApp": "agents"
           }
         ]
+      }
+    },
+    {
+      "id": "storm-account",
+      "title": "Storm Account",
+      "package": "storm-account",
+      "lifecycle": "active",
+      "selfHosted": false,
+      "group": "storm-account",
+      "components": [
+        {
+          "name": "image:storm-account",
+          "producer": "first-party"
+        },
+        {
+          "name": "chart:storm-account",
+          "producer": "first-party"
+        }
+      ],
+      "ops": {
+        "kind": "product",
+        "namespaces": ["storm-account"]
+      },
+      "legacy": {
+        "rootReleaseExclusions": {
+          "storm-account": "inactive"
+        },
+        "charts": ["storm-account"]
       }
     }
   ],

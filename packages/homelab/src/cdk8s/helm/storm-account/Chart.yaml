@@ -1,0 +1,6 @@
+apiVersion: v2
+name: storm-account
+description: Storm Account
+type: application
+version: "$version"
+appVersion: "$appVersion"

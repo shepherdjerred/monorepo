@@ -1,0 +1,28 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "generate": {
+      "outputs": ["contracts/web-settings-v1.schema.json"]
+    },
+    "build": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/the-storm/contracts/player-settings.json"
+      ]
+    },
+    "test": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/the-storm/contracts/player-settings.json",
+        "$TURBO_ROOT$/packages/the-storm/contracts/storm-account-login-vector.json"
+      ]
+    },
+    "test:ci": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/the-storm/contracts/player-settings.json",
+        "$TURBO_ROOT$/packages/the-storm/contracts/storm-account-login-vector.json"
+      ]
+    }
+  }
+}

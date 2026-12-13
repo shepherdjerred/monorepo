@@ -14,6 +14,7 @@
         "tracker",
         "media",
         "alert-dashboard",
+        "storm-account",
         "storm-brain",
         "storm-forum",
         "tasknotes-server",
@@ -158,6 +159,19 @@
       ],
       "cache-from": [
         "type=registry,ref=docker.io/shepherdjerred/alert-dashboard:buildcache"
+      ],
+      "cache-to": []
+    },
+    "storm-account": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/storm-account/Dockerfile",
+      "tags": [
+        "storm-account:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/storm-account:buildcache"
       ],
       "cache-to": []
     },

@@ -2510,6 +2510,37 @@
         "vite": "^8.0.0",
       },
     },
+    "packages/storm-account": {
+      "name": "@shepherdjerred/storm-account",
+      "version": "0.1.0",
+      "dependencies": {
+        "@shepherdjerred/config": "workspace:*",
+        "@shepherdjerred/feature-flags": "workspace:*",
+        "@shepherdjerred/loaded": "workspace:*",
+        "@shepherdjerred/storm-theme": "workspace:*",
+        "@tanstack/react-query": "catalog:",
+        "@trpc/client": "catalog:",
+        "@trpc/server": "catalog:",
+        "@trpc/tanstack-react-query": "catalog:",
+        "hono": "catalog:",
+        "react": "catalog:",
+        "react-dom": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@shepherdjerred/oxlint-config": "workspace:*",
+        "@types/bun": "1.4.5",
+        "@types/react": "catalog:",
+        "@types/react-dom": "catalog:",
+        "@typescript/native": "npm:typescript@7.0.2",
+        "@vitejs/plugin-react": "catalog:",
+        "@vitest/coverage-istanbul": "5.1.2",
+        "oxfmt": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/storm-brain": {
       "name": "@shepherdjerred/storm-brain",
       "version": "1.0.0",
@@ -5038,6 +5069,8 @@
     "@shepherdjerred/script-kit": ["@shepherdjerred/script-kit@workspace:packages/script-kit"],
 
     "@shepherdjerred/statically-typed": ["@shepherdjerred/statically-typed@workspace:packages/statically-typed"],
+
+    "@shepherdjerred/storm-account": ["@shepherdjerred/storm-account@workspace:packages/storm-account"],
 
     "@shepherdjerred/storm-brain": ["@shepherdjerred/storm-brain@workspace:packages/storm-brain"],
 

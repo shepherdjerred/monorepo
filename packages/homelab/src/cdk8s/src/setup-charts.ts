@@ -70,6 +70,8 @@ import { createAnalyticsChart } from "./cdk8s-charts/analytics.ts";
 import { createTestEngineChart } from "./cdk8s-charts/test-engine.ts";
 import { createAgentsChart } from "./cdk8s-charts/agents.ts";
 
+import { createStormAccountChart } from "./cdk8s-charts/storm-account.ts";
+
 /**
  * Sets up all charts for the application
  */
@@ -154,6 +156,8 @@ export async function setupCharts(
 
   createTestEngineChart(app);
   createAgentsChart(app);
+
+  createStormAccountChart(app);
 
   // Must run last: reads the probe registry populated by every
   // TailscaleIngress/createIngress/createCloudflareTunnelBinding call above.

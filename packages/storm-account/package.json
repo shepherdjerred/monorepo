@@ -1,0 +1,46 @@
+{
+  "name": "@shepherdjerred/storm-account",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "imports": {
+    "#account/*": "./src/*",
+    "#contracts/*": "./contracts/*"
+  },
+  "scripts": {
+    "generate": "bun scripts/generate-contract.ts",
+    "build": "vite build --configLoader runner && bun build --target=bun --outdir=dist/server src/server/index.ts",
+    "start": "bun dist/server/index.js",
+    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
+    "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
+    "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
+    "lint": "oxlint-run . --max-warnings=0"
+  },
+  "dependencies": {
+    "@shepherdjerred/config": "workspace:*",
+    "@shepherdjerred/feature-flags": "workspace:*",
+    "@shepherdjerred/loaded": "workspace:*",
+    "@shepherdjerred/storm-theme": "workspace:*",
+    "@tanstack/react-query": "catalog:",
+    "@trpc/client": "catalog:",
+    "@trpc/server": "catalog:",
+    "@trpc/tanstack-react-query": "catalog:",
+    "hono": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@shepherdjerred/oxlint-config": "workspace:*",
+    "@types/bun": "1.4.5",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@typescript/native": "npm:typescript@7.0.2",
+    "@vitejs/plugin-react": "catalog:",
+    "@vitest/coverage-istanbul": "5.1.2",
+    "oxfmt": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}
