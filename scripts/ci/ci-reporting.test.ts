@@ -483,6 +483,7 @@ const HOMELAB_VITEST_ARGS = [
   "src/talos/machine-config.test.ts",
   "src/talos/promotion-sandbox.test.ts",
   "scripts/homelab-build-inputs.test.ts",
+  "scripts/openai-key-limits.test.ts",
   "scripts/minecraft/capture-resources.test.ts",
   "scripts/tofu/application-secrets.integration.test.ts",
   "scripts/network-policy/policies.test.ts",
