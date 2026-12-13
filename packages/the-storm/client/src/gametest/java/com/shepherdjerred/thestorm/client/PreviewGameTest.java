@@ -24,7 +24,8 @@ public final class PreviewGameTest implements FabricClientGameTest {
               new Session(
                   Path.of("build/test.sock").toAbsolutePath(),
                   Path.of("build").toAbsolutePath(),
-                  "127.0.0.1:25565"));
+                  "127.0.0.1:25565"),
+              new RecordedControls());
       context.getInput().holdKey(options -> options.keyUp);
       context.waitFor(client -> client.options.keyUp.isDown());
       var held =

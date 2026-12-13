@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.client;
 
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -17,8 +18,7 @@ import net.minecraft.world.entity.player.Player;
 
 /** Sends controls once per client tick, independently of gameplay and the automation bridge. */
 final class RecordedControls {
-  private long sequence;
-  private long observationTick = -1;
+  private final RecordingSession session = new RecordingSession();
   private final Pulses pulses = new Pulses();
 
   /** Retains clicks released before the end-of-tick sample without consuming vanilla input. */
@@ -31,6 +31,10 @@ final class RecordedControls {
 
     void use() {
       pending |= 2;
+    }
+
+    void clear() {
+      pending = 0;
     }
 
     int drain(boolean attackHeld, boolean useHeld) {
@@ -86,13 +90,20 @@ final class RecordedControls {
     }
   }
 
-  RecordedControls() {
+  void register() {
     PayloadTypeRegistry.serverboundPlay().register(Packet.TYPE, Packet.CODEC);
     PayloadTypeRegistry.clientboundPlay().register(Observation.TYPE, Observation.CODEC);
     ClientPlayNetworking.registerGlobalReceiver(
-        Observation.TYPE, (payload, context) -> observationTick = payload.tick());
+        Observation.TYPE,
+        (payload, context) -> session.observe(context.responseSender(), payload.tick()));
+    ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+      if (session.join(handler.getConnection(), handler, sender)) pulses.clear();
+    });
+    ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+      if (session.disconnect(handler)) pulses.clear();
+    });
     ClientPreAttackCallback.EVENT.register((client, player, clicks) -> {
-      pulses.attack();
+      if (session.active()) pulses.attack();
       return false;
     });
     UseItemCallback.EVENT.register((player, level, hand) -> recordUse(player));
@@ -101,16 +112,19 @@ final class RecordedControls {
   }
 
   private InteractionResult recordUse(Player player) {
-    if (player instanceof LocalPlayer) pulses.use();
+    if (player instanceof LocalPlayer && session.active()) pulses.use();
     return InteractionResult.PASS;
   }
 
   void tick(Minecraft client, boolean automated) {
+    session.tick();
     var player = client.player;
     var options = client.options;
     var buttons = pulses.drain(options.keyAttack.isDown(), options.keyUse.isDown());
-    if (player == null || client.gui.screen() != null || !ClientPlayNetworking.canSend(Packet.TYPE))
-      return;
+    if (player == null
+        || client.gui.screen() != null
+        || !session.active()
+        || !ClientPlayNetworking.canSend(Packet.TYPE)) return;
     var keys =
         (options.keyUp.isDown() ? 1 : 0)
             | (options.keyDown.isDown() ? 2 : 0)
@@ -121,14 +135,14 @@ final class RecordedControls {
             | (options.keySprint.isDown() ? 64 : 0);
     ClientPlayNetworking.send(
         new Packet(
-            sequence++,
+            session.nextSequence(),
             keys,
             Math.floorMod(Math.round(player.getYRot() * 100), 36000),
             Math.round(Math.clamp(player.getXRot(), -90, 90) * 100),
             buttons,
             player.getInventory().getSelectedSlot(),
             automated,
-            observationTick));
+            session.observation()));
   }
 
   record Observation(long tick, java.util.List<Float> values) implements CustomPacketPayload {
