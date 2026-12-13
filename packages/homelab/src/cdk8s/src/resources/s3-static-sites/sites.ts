@@ -149,7 +149,7 @@ const landingPagesCsp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' https://ct.pinterest.com data:",
   "font-src 'self'",
-  "connect-src 'self' https://j.sjer.red https://t.sjer.red https://ct.pinterest.com",
+  "connect-src 'self' https://j.sjer.red https://t.sjer.red https://ct.pinterest.com https://logging.sjer.red",
   "frame-src https://ct.pinterest.com",
   "worker-src 'self' blob:",
   "object-src 'none'",

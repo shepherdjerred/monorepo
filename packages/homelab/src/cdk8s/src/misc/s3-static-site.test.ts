@@ -917,6 +917,16 @@ describe("crawl controls and IndexNow key", () => {
 });
 
 describe("production static-site crawl controls, IndexNow, and CSPs", () => {
+  test("allows landing pages to report browser errors", () => {
+    const site = staticSites.find(
+      (entry) => entry.hostname === "public.ts-mc.net",
+    );
+    const connect = site?.responseHeaders?.["Content-Security-Policy"]
+      ?.split(";")
+      .find((directive) => directive.trim().startsWith("connect-src "));
+    expect(connect).toContain("https://logging.sjer.red");
+  });
+
   test("marks only the intended non-public hosts with disallowCrawlers", () => {
     const disallowed = staticSites
       .filter((site) => site.disallowCrawlers === true)
