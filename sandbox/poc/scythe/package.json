@@ -19,8 +19,7 @@
     "migrate:deploy": "prisma migrate deploy",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
     "test": "bun --no-install --bun vitest --config ../../../vitest.config.ts run src --exclude '**/*.integration.test.ts'",
-    "test:ci": "bun ../../../scripts/ci/run-ci-test.ts",
-    "test:extended": "bun ../../../scripts/ci/run-ci-test.ts --tier extended"
+    "test:extended": "bun --no-install --bun vitest --config ../../../vitest.config.ts run src/server/postgres.integration.test.ts --testTimeout 60000 --hookTimeout 60000"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
