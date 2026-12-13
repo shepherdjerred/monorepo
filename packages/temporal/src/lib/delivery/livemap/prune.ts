@@ -14,6 +14,7 @@ const APPLICATION = "minecraft-tsmc-companion";
 const NAMESPACE = "minecraft-tsmc";
 const SERVICE = "minecraft-tsmc-livemap";
 const HOSTNAME = "livemap.ts-mc.net";
+const TAILNET_HOST = "minecraft-tsmc-livemap";
 const LEGACY_ROUTES: ReadonlySet<string> = new Set([
   "networking.cfargotunnel.com/TunnelBinding/apps-minecraft-tsmc-bluemap-cf-tunnel",
   "networking.k8s.io/Ingress/apps-minecraft-tsmc-bluemap-ingress",
@@ -112,7 +113,13 @@ function serviceMatches(manifest: z.infer<typeof Manifest>): boolean {
 function ingressMatches(manifest: z.infer<typeof Manifest>): boolean {
   const spec = z
     .object({
-      defaultBackend: z.object({ service: z.object({ name: z.string() }) }),
+      defaultBackend: z.object({
+        service: z.object({
+          name: z.string(),
+          port: z.object({ number: z.number() }),
+        }),
+      }),
+      ingressClassName: z.string(),
       tls: z.array(z.object({ hosts: z.array(z.string()) })).optional(),
     })
     .safeParse(manifest.spec);
@@ -123,7 +130,9 @@ function ingressMatches(manifest: z.infer<typeof Manifest>): boolean {
     manifest.metadata.name === "apps-minecraft-tsmc-livemap-ingress" &&
     manifest.metadata.namespace === NAMESPACE &&
     spec.data.defaultBackend.service.name === SERVICE &&
-    spec.data.tls?.some((entry) => entry.hosts.includes(HOSTNAME)) === true
+    spec.data.defaultBackend.service.port.number === 8100 &&
+    spec.data.ingressClassName === "tailscale" &&
+    spec.data.tls?.some((entry) => entry.hosts.includes(TAILNET_HOST)) === true
   );
 }
 
@@ -233,9 +242,18 @@ async function canonicalLiveObjectsApplied(
       version,
       kind,
     });
-    const result = z
-      .object({ manifest: z.string() })
-      .parse(await read(`${app}/resource?${query.toString()}`));
+    let raw: unknown;
+    try {
+      raw = await read(`${app}/resource?${query.toString()}`);
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message === "Argo API returned HTTP 404"
+      )
+        return false;
+      throw error;
+    }
+    const result = z.object({ manifest: z.string() }).parse(raw);
     const live = Manifest.parse(JSON.parse(result.manifest));
     const trackingId = `${APPLICATION}:${group}/${kind}:${NAMESPACE}/${name}`;
     const annotations = z

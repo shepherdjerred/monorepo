@@ -70,11 +70,9 @@ export async function settledRouteRetirement(options: {
   rendered: RenderedApplication;
   requestId: string;
   previous: SettledApplication;
-  livemapRetirementRequested: boolean;
   read: ArgoRead;
 }): Promise<SettledApplication | null> {
-  const { rendered, requestId, previous, livemapRetirementRequested, read } =
-    options;
+  const { rendered, requestId, previous, read } = options;
   if (previous.mediaIngressRetirement === true)
     return await settledMediaIngressRetirement(
       rendered,
@@ -82,7 +80,7 @@ export async function settledRouteRetirement(options: {
       previous,
       read,
     );
-  if (livemapRetirementRequested)
+  if (previous.livemapRetirement === true)
     return await settledLivemapRetirement(rendered, requestId, previous, read);
   return previous;
 }

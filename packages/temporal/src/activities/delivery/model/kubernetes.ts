@@ -347,7 +347,6 @@ async function waitForReadback(
   rendered: RenderedApplication,
   requestId: string,
   deploymentId: string,
-  livemapRetirementRequested: boolean,
 ) {
   const timeoutSeconds = childSyncTimeoutSeconds(
     rendered.name,
@@ -372,7 +371,6 @@ async function waitForReadback(
         rendered,
         requestId,
         previous: progress,
-        livemapRetirementRequested,
         read: argoRequest,
       });
       if (clean !== null) return clean;
@@ -430,11 +428,10 @@ async function syncOwned(
   // Argo effect: the server accepts it only from the executor that owns the
   // deployment under a live lease (D7), which a read cannot prove.
   await recordStage(current, key, "running", { operationId: requestId });
-  let livemapRetirementRequested = false;
   if (!before.requested) {
     let prune: Awaited<ReturnType<typeof syncPruneDecision>>;
     try {
-      livemapRetirementRequested = await livemapSyncPrunes(
+      const livemapRetirementRequested = await livemapSyncPrunes(
         renderedRelease(rendered),
         argoRequest,
       );
@@ -474,7 +471,6 @@ async function syncOwned(
     rendered,
     requestId,
     current.deployment.id,
-    livemapRetirementRequested,
   );
   await recordStage(current, key, "succeeded", {
     operationId: requestId,
