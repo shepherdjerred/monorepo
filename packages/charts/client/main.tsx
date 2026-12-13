@@ -8,9 +8,19 @@ import {
   migrateLegacyThemeInBrowser,
 } from "@shepherdjerred/console-ui";
 import { createConsoleQueryClient } from "@shepherdjerred/console-client";
+import {
+  initConsoleBrowserErrors,
+  reportCaughtConsoleError,
+} from "@shepherdjerred/console-client/error-reporting";
 import { createChartsRouter } from "./router.tsx";
 import "./styles.css";
 
+initConsoleBrowserErrors({
+  service: "charts",
+  production: import.meta.env.PROD,
+  release: import.meta.env["VITE_RELEASE"],
+  hostname: location.hostname,
+});
 migrateLegacyThemeInBrowser("charts-theme");
 const theme = createThemeStore();
 const queryClient = createConsoleQueryClient();
@@ -21,7 +31,7 @@ if (root === null) {
   throw new Error("Missing #root mount element");
 }
 
-createRoot(root).render(
+createRoot(root, { onCaughtError: reportCaughtConsoleError }).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
