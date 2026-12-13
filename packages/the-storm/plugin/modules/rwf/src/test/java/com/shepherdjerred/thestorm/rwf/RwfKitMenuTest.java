@@ -365,7 +365,7 @@ final class RwfKitMenuTest {
     var kit = lockedThisWeek();
     fund(harness, alice, 10);
 
-    alice.performCommand("rwf buy " + kit.id());
+    alice.performCommand("snd buy " + kit.id());
 
     harness.until(() -> said(alice, "Required: " + kit.price() + " credits. You have: 10 credits"));
     assertThat(credits(harness, alice)).isEqualTo(10);
@@ -381,10 +381,10 @@ final class RwfKitMenuTest {
     var kit = lockedThisWeek();
     fund(harness, alice, kit.price());
 
-    alice.performCommand("rwf buy " + kit.id());
+    alice.performCommand("snd buy " + kit.id());
     harness.until(() -> said(alice, "Purchased kit " + kit.name()));
     assertThat(credits(harness, alice)).isZero();
-    alice.performCommand("rwf buy " + kit.id());
+    alice.performCommand("snd buy " + kit.id());
     harness.until(() -> said(alice, "already own"));
 
     assertThat(credits(harness, alice)).as("owned kits are never charged twice").isZero();
@@ -405,14 +405,14 @@ final class RwfKitMenuTest {
                 "CREATE TRIGGER reject_kit_grant BEFORE INSERT ON rwf_kit_owned "
                     + "BEGIN SELECT RAISE(ABORT, 'grant unavailable'); END"))
         .join();
-    alice.performCommand("rwf buy berserker");
+    alice.performCommand("snd buy berserker");
     harness.until(() -> said(alice, "Berserker is still being completed"));
     harness.database.write(dsl -> dsl.execute("DROP TRIGGER reject_kit_grant")).join();
 
     alice.performCommand("snd admin settings kits trooper");
     alice.performCommand("snd admin stop");
     harness.ticks(5);
-    alice.performCommand("rwf buy berserker");
+    alice.performCommand("snd buy berserker");
 
     harness.until(() -> said(alice, "Purchased kit Berserker"));
     assertThat(credits(harness, alice)).isEqualTo(240);
@@ -501,7 +501,7 @@ final class RwfKitMenuTest {
     alice.performCommand("snd rotation");
     harness.until(() -> said(alice, "Free this week: . Changes in"));
     assertThat(heard).noneMatch(message -> message.contains("Sapper"));
-    alice.performCommand("rwf buy sapper");
+    alice.performCommand("snd buy sapper");
     harness.until(() -> said(alice, "Sapper is not for sale"));
     assertThat(credits(harness, alice)).isEqualTo(1000);
   }
@@ -544,7 +544,7 @@ final class RwfKitMenuTest {
     assertThat(top.getItem(4)).isNull();
     alice.closeInventory();
     alice.performCommand("snd kit berserker");
-    alice.performCommand("rwf buy berserker");
+    alice.performCommand("snd buy berserker");
     harness.until(() -> said(alice, "shop is not open"));
     assertThat(harness.combatant(alice).kit()).isEmpty();
     assertThat(credits(harness, alice)).isEqualTo(1000);
