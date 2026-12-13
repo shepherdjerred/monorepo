@@ -10,6 +10,7 @@ public final class ProtocolVersions {
       return platform == Platform.BEDROCK ? "bedrock" : "unknown";
     }
     return switch (protocolVersion) {
+      case 778 -> "26.4";
       case 777 -> "26.3";
       case 776 -> "26.2";
       case 775 -> "26.1";
