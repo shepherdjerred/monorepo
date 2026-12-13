@@ -88,12 +88,6 @@ const EXEMPTIONS: Exemptions = {
         "src/talos/update-image-id.ts imports only path and url; it never loads machine-config.ts",
     },
     {
-      taskId: "@shepherdjerred/ts-mc-docs#build",
-      file: CATALOG,
-      reason:
-        "astro, tsc and the built-site checks never run the Python world-archive scripts; test runs them and hashes the catalog",
-    },
-    {
       taskId: "@shepherdjerred/flags#build",
       file: FLAG_USAGE,
       reason:

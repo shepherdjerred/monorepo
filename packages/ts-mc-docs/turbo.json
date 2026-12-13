@@ -4,7 +4,8 @@
     "generate": {
       "inputs": [
         "$TURBO_EXTENDS$",
-        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/seasonal.yml"
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/seasonal.yml",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
       ],
       "outputs": ["$TURBO_EXTENDS$", ".cache/seasonal-calendar.json"]
     },
