@@ -81,6 +81,8 @@
         "$TURBO_ROOT$/packages/**/Dockerfile",
         "$TURBO_ROOT$/packages/ops-model/catalog-document.json",
         "$TURBO_ROOT$/packages/ops-model/src/image-targets.json",
+        // Error-reporting inventory checks source references across packages.
+        "$TURBO_ROOT$/packages/**/src/**",
         "$TURBO_ROOT$/packages/version-catalog/src/image-registry.json",
         "$TURBO_ROOT$/packages/homelab/src/delivery-target-policy.ts",
         "$TURBO_ROOT$/packages/homelab/src/cdk8s/helm/*/Chart.yaml",
@@ -137,6 +139,8 @@
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/packages/**/Dockerfile",
         "$TURBO_ROOT$/packages/ops-model/catalog-document.json",
+        // Error-reporting inventory checks source references across packages.
+        "$TURBO_ROOT$/packages/**/src/**",
         "$TURBO_ROOT$/packages/version-catalog/src/image-registry.json",
         "$TURBO_ROOT$/packages/homelab/src/delivery-target-policy.ts",
         "$TURBO_ROOT$/packages/homelab/src/cdk8s/helm/*/Chart.yaml",
