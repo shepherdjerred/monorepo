@@ -9,6 +9,7 @@ import { arcadeSyncPrunes } from "#lib/delivery/arcade/prune.ts";
 import { alertDashboardSyncPrunes } from "#lib/delivery/alert-dashboard/prune.ts";
 import { serviceProbesSyncPrunes } from "#lib/delivery/service-probes/prune.ts";
 import { clusterObservabilitySyncPrunes } from "#lib/delivery/cluster-observability/prune.ts";
+import { livemapSyncPrunes } from "#lib/delivery/livemap/prune.ts";
 import { selectionRelease } from "#lib/delivery/retired-route-prune.ts";
 import { redactSecrets } from "#shared/redact.ts";
 import {
@@ -42,7 +43,8 @@ export async function syncArgoRelease(
     (await arcadeSyncPrunes(selection, argoRequest)) ||
     (await alertDashboardSyncPrunes(release, argoRequest)) ||
     (await serviceProbesSyncPrunes(release, argoRequest)) ||
-    (await clusterObservabilitySyncPrunes(release, argoRequest));
+    (await clusterObservabilitySyncPrunes(release, argoRequest)) ||
+    (await livemapSyncPrunes(release, argoRequest));
   await runGuardedArgoCommand(
     [
       "sync-managed",

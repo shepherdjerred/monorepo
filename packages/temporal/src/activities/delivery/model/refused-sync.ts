@@ -94,13 +94,16 @@ export async function syncPruneDecision(
   current: DeploymentDetail,
   recipe: KubernetesApplicationRecipe,
   rendered: RenderedApplication,
-  application: unknown,
+  options: {
+    application: unknown;
+    livemapRetirementRequested?: boolean;
+  },
 ) {
   // Every prune guard below reads Argo's comparison; a failed one proves
   // nothing. `application` is the sync step's own read, taken after
   // apply-safety hard-refreshed the written body, so it describes this
   // revision.
-  assertComparedApplication(rendered.name, application);
+  assertComparedApplication(rendered.name, options.application);
   // A preserved world switches images only with fresh preservation proof.
   minecraftSyncFence(current, recipe);
   // A forum release replaces the prior release's terminal migration Job;
@@ -122,6 +125,7 @@ export async function syncPruneDecision(
     (await alertDashboardSyncPrunes(release, argoRequest)) ||
     (await serviceProbesSyncPrunes(release, argoRequest)) ||
     (await clusterObservabilitySyncPrunes(release, argoRequest)) ||
+    options.livemapRetirementRequested === true ||
     (await workerSyncPrunes(current, rendered, argoRequest))
   );
 }
