@@ -60,10 +60,10 @@ final class StreakSelectionPaperTest {
     var alice = harness.loadedPlayer("Alice");
     harness.enter(alice);
     assertThat(selected(harness, alice)).isEqualTo(StreakLoadout.DEFAULT);
-    alice.performCommand("rwf killstreaks compass supply-crate wolves");
+    alice.performCommand("snd killstreaks compass supply-crate wolves");
     harness.ticks(2);
     assertThat(selected(harness, alice)).isEqualTo(StreakLoadout.DEFAULT);
-    alice.performCommand("rwf killstreaks");
+    alice.performCommand("snd killstreaks");
     harness.until(() ->
         alice.getOpenInventory().getType() == InventoryType.CHEST
             && alice.getOpenInventory().getTopInventory().getHolder() instanceof StreakMenu);
@@ -78,7 +78,7 @@ final class StreakSelectionPaperTest {
     assertThat(alice.getInventory().getItem(KitFactory.LEAVE_SLOT))
         .isNotNull()
         .satisfies(item -> assertThat(item.getType()).isEqualTo(Material.RED_DYE));
-    alice.performCommand("rwf killstreaks compass wolves napalm");
+    alice.performCommand("snd killstreaks compass wolves napalm");
     var napalm =
         new StreakLoadout(List.of(Killstreak.COMPASS, Killstreak.WOLVES, Killstreak.NAPALM));
     harness.until(() -> selected(harness, alice).equals(napalm));
@@ -90,7 +90,7 @@ final class StreakSelectionPaperTest {
     var alice = harness.loadedPlayer("Alice");
     harness.enter(alice);
     RwfHarness.messages(alice);
-    alice.performCommand("rwf killstreaks compass wolves napalm");
+    alice.performCommand("snd killstreaks compass wolves napalm");
     harness.ticks(4);
     assertThat(selected(harness, alice)).isEqualTo(StreakLoadout.DEFAULT);
     assertThat(RwfHarness.messages(alice)).anyMatch(line -> line.contains("not available to you"));
@@ -101,16 +101,16 @@ final class StreakSelectionPaperTest {
     var harness = start(true);
     var alice = harness.loadedPlayer("Alice");
     harness.enter(alice);
-    alice.performCommand("rwf killstreaks compass wolves napalm");
+    alice.performCommand("snd killstreaks compass wolves napalm");
     var selected =
         new StreakLoadout(List.of(Killstreak.COMPASS, Killstreak.WOLVES, Killstreak.NAPALM));
     harness.until(() -> selected(harness, alice).equals(selected));
-    alice.performCommand("rwf leave");
+    alice.performCommand("snd leave");
     harness.rejoinAfterSave(alice);
     harness.enter(alice);
     assertThat(selected(harness, alice)).isEqualTo(selected);
     harness.goLive(alice);
-    alice.performCommand("rwf killstreaks compass supply-crate iron-golem");
+    alice.performCommand("snd killstreaks compass supply-crate iron-golem");
     harness.ticks(3);
     assertThat(selected(harness, alice)).isEqualTo(selected);
   }

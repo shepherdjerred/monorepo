@@ -90,7 +90,7 @@ messages:
     > {text}
     Evidence: {evidence}
     Review it in game: `/ticket view {id}`
-  rwfLobbyOpened: "**{player}** opened a Search and Destroy lobby. Join with `/rwf join` on ts-mc.net"
+  rwfLobbyOpened: "**{player}** opened a Search and Destroy lobby. Join with `/snd join` on ts-mc.net"
   rwfStarted: "Search and Destroy began on **{map}**: {players}"
   rwfDeath: "S&D: {message}"
   rwfKillstreak: "S&D: **{player}** is on a killstreak of **{kills}**!"

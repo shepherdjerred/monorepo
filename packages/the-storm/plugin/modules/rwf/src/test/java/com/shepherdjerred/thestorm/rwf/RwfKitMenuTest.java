@@ -44,7 +44,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
  * The kit selector, menu and shop on MockBukkit: the lobby's nether star and red dye are given on
  * joining and after every pick; the star opens a read-only double chest of every kit in Red
  * Warfare's order, locked kits marked; a click picks an open kit through the same path as {@code
- * /rwf kit} and offers a locked one for sale; CONFIRM buys it with Red Warfare credits; the dye
+ * /snd kit} and offers a locked one for sale; CONFIRM buys it with Red Warfare credits; the dye
  * leaves, and everything is gone once the match is live. With the kits flag off only the first four
  * kits are offered. Other chests stay closed to members.
  */
@@ -176,7 +176,7 @@ final class RwfKitMenuTest {
     assertThat(name(requireNonNull(alice.getInventory().getItem(SELECTOR))))
         .isEqualTo("Choose kit");
 
-    alice.performCommand("rwf kit longbow");
+    alice.performCommand("snd kit longbow");
 
     assertThat(at(alice, 2)).isEqualTo(Material.BOW);
     assertThat(at(alice, 9))
@@ -191,7 +191,7 @@ final class RwfKitMenuTest {
     var harness = start();
     var alice = harness.loadedPlayer("Alice");
     harness.enter(alice);
-    alice.performCommand("rwf kit shortbow");
+    alice.performCommand("snd kit shortbow");
 
     var top = openMenu(harness, alice).getTopInventory();
 
@@ -293,7 +293,7 @@ final class RwfKitMenuTest {
         .containsAll(
             free.stream().map(kit -> kit.name() + " (" + kit.tier().displayName() + ")").toList());
     alice.closeInventory();
-    alice.performCommand("rwf kit " + free.getFirst().id());
+    alice.performCommand("snd kit " + free.getFirst().id());
     assertThat(harness.combatant(alice).kit()).contains(free.getFirst().id());
   }
 
@@ -321,7 +321,7 @@ final class RwfKitMenuTest {
     harness.enter(alice);
     var kit = lockedThisWeek();
     fund(harness, alice, kit.price() + 7);
-    alice.performCommand("rwf kit " + kit.id());
+    alice.performCommand("snd kit " + kit.id());
     assertThat(harness.combatant(alice).kit()).as("not bought yet").isEmpty();
     var view = openMenu(harness, alice);
 
@@ -337,7 +337,7 @@ final class RwfKitMenuTest {
     harness.until(() -> said(alice, "Purchased kit " + kit.name() + " for " + kit.price()));
     harness.until(() -> menuOpen(alice));
     assertThat(credits(harness, alice)).isEqualTo(7);
-    alice.performCommand("rwf kit " + kit.id());
+    alice.performCommand("snd kit " + kit.id());
     assertThat(harness.combatant(alice).kit()).contains(kit.id());
   }
 
@@ -369,7 +369,7 @@ final class RwfKitMenuTest {
 
     harness.until(() -> said(alice, "Required: " + kit.price() + " credits. You have: 10 credits"));
     assertThat(credits(harness, alice)).isEqualTo(10);
-    alice.performCommand("rwf kit " + kit.id());
+    alice.performCommand("snd kit " + kit.id());
     assertThat(harness.combatant(alice).kit()).isEmpty();
   }
 
@@ -388,7 +388,7 @@ final class RwfKitMenuTest {
     harness.until(() -> said(alice, "already own"));
 
     assertThat(credits(harness, alice)).as("owned kits are never charged twice").isZero();
-    alice.performCommand("rwf kit " + kit.id());
+    alice.performCommand("snd kit " + kit.id());
     assertThat(harness.combatant(alice).kit()).contains(kit.id());
   }
 
@@ -409,8 +409,8 @@ final class RwfKitMenuTest {
     harness.until(() -> said(alice, "Berserker is still being completed"));
     harness.database.write(dsl -> dsl.execute("DROP TRIGGER reject_kit_grant")).join();
 
-    alice.performCommand("rwf admin settings kits trooper");
-    alice.performCommand("rwf admin stop");
+    alice.performCommand("snd admin settings kits trooper");
+    alice.performCommand("snd admin stop");
     harness.ticks(5);
     alice.performCommand("rwf buy berserker");
 
@@ -426,8 +426,8 @@ final class RwfKitMenuTest {
     fund(harness, alice, 42);
     var free = KitRotation.of(KitRotation.Week.of(Samples.T0), KitBook.ALL);
 
-    alice.performCommand("rwf rotation");
-    alice.performCommand("rwf credits");
+    alice.performCommand("snd rotation");
+    alice.performCommand("snd credits");
     harness.until(() -> said(alice, "You have 42 credits"));
 
     assertThat(heard)
@@ -498,7 +498,7 @@ final class RwfKitMenuTest {
                 .filter(part -> part != null && part.startsWith("alcove-"))
                 .toList())
         .containsExactlyInAnyOrder("alcove-item:trooper", "alcove-label:trooper");
-    alice.performCommand("rwf rotation");
+    alice.performCommand("snd rotation");
     harness.until(() -> said(alice, "Free this week: . Changes in"));
     assertThat(heard).noneMatch(message -> message.contains("Sapper"));
     alice.performCommand("rwf buy sapper");
@@ -543,7 +543,7 @@ final class RwfKitMenuTest {
         .containsExactly("Trooper", "Longbow", "Shortbow", "Rewind");
     assertThat(top.getItem(4)).isNull();
     alice.closeInventory();
-    alice.performCommand("rwf kit berserker");
+    alice.performCommand("snd kit berserker");
     alice.performCommand("rwf buy berserker");
     harness.until(() -> said(alice, "shop is not open"));
     assertThat(harness.combatant(alice).kit()).isEmpty();
@@ -559,7 +559,7 @@ final class RwfKitMenuTest {
     running = harness.enable(directory);
     var beta = harness.loadedPlayer("Beta");
     expanded.add(beta.getUniqueId());
-    beta.performCommand("rwf kits");
+    beta.performCommand("snd kits");
     harness.until(() -> menuOpen(beta));
     assertThat(beta.getOpenInventory().getTopInventory().getItem(4)).isNotNull();
     assertThat(harness.view().kitsOnOffer()).isEqualTo(MatchView.MILESTONE_KITS);
@@ -570,7 +570,7 @@ final class RwfKitMenuTest {
 
     harness.enter(beta);
     assertThat(harness.view().kitsOnOffer()).hasSize(KitBook.ALL.size());
-    beta.performCommand("rwf leave");
+    beta.performCommand("snd leave");
     harness.until(() -> !harness.inMatch(beta));
 
     assertThat(harness.view().kitsOnOffer()).isEqualTo(MatchView.MILESTONE_KITS);

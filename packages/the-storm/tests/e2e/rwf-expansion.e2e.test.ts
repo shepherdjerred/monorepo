@@ -27,18 +27,18 @@ async function start(
   [kit, victimKit]: readonly [string, string?],
 ): Promise<void> {
   await setRwfFeatures(port, []);
-  await rcon.command("rwf admin stop");
+  await rcon.command("snd admin stop");
   await waitForLobby(rcon);
   const a = human(attacker);
   const b = human(victim);
   await join(a);
   expect(
-    await rcon.command(`rwf admin forcekit ${attacker.username} ${kit}`),
+    await rcon.command(`snd admin forcekit ${attacker.username} ${kit}`),
   ).toContain(`now uses ${kit}`);
   await join(b);
   if (victimKit !== undefined)
     expect(
-      await rcon.command(`rwf admin forcekit ${victim.username} ${victimKit}`),
+      await rcon.command(`snd admin forcekit ${victim.username} ${victimKit}`),
     ).toContain(`now uses ${victimKit}`);
   await a.log.until(/The game has begun!/u, 30_000);
   await b.log.until(/The game has begun!/u, 30_000);
@@ -51,7 +51,7 @@ async function stop(rcon: RconClient): Promise<void> {
   await rcon.command(
     "execute in minecraft:rwf run gamerule minecraft:natural_health_regeneration true",
   );
-  await rcon.command("rwf admin stop");
+  await rcon.command("snd admin stop");
   await waitForLobby(rcon);
 }
 
@@ -184,7 +184,7 @@ describe("Native expansion weapon completion", () => {
       );
       try {
         await setRwfFeatures(brain.port, []);
-        await rcon.command("rwf admin stop");
+        await rcon.command("snd admin stop");
         await waitForLobby(rcon);
         const fighters = [human(bot), human(secondBot), human(third)];
         for (const [index, fighter] of fighters.entries()) {
@@ -192,12 +192,12 @@ describe("Native expansion weapon completion", () => {
           const kit = index === 0 ? "arbalist" : "trooper";
           expect(
             await rcon.command(
-              `rwf admin forcekit ${fighter.bot.username} ${kit}`,
+              `snd admin forcekit ${fighter.bot.username} ${kit}`,
             ),
           ).toContain(`now uses ${kit}`);
           expect(
             await rcon.command(
-              `rwf admin team ${fighter.bot.username} ${index === 0 ? "red" : "blue"}`,
+              `snd admin team ${fighter.bot.username} ${index === 0 ? "red" : "blue"}`,
             ),
           ).toContain("plays for");
         }

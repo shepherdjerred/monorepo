@@ -34,7 +34,7 @@ final class PaperGameAnnouncementsTest {
 
   private static final Component LOBBY =
       Component.text("Search and Destroy lobby opened by Alice · ")
-          .append(GameAnnouncements.button("Join", "/rwf join"));
+          .append(GameAnnouncements.button("Join", "/snd join"));
 
   private ServerMock server;
   private PreferenceStore preferences;
@@ -74,7 +74,7 @@ final class PaperGameAnnouncementsTest {
       var message = requireNonNull(player.nextComponentMessage(), "no announcement");
       assertThat(plain(message))
           .isEqualTo("[Games]: Search and Destroy lobby opened by Alice · [Join]");
-      assertThat(clicks(message)).containsExactly("/rwf join");
+      assertThat(clicks(message)).containsExactly("/snd join");
     }
   }
 

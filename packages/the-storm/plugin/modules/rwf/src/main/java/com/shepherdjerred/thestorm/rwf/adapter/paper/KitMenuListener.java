@@ -13,7 +13,7 @@ import org.bukkit.inventory.InventoryView;
 /**
  * The kit menu and the purchase confirmation are read-only: every click and drag while one is open
  * is cancelled, in the chest and in the player's own inventory below it, before any other listener
- * sees it. A click on an open kit picks it through the same path as {@code /rwf kit} and the menu
+ * sees it. A click on an open kit picks it through the same path as {@code /snd kit} and the menu
  * closes on the next tick, once the click is over; a click on a kit they have not bought opens the
  * purchase confirmation, whose CONFIRM buys it and whose CANCEL goes back to the menu. The arrows
  * turn pages.

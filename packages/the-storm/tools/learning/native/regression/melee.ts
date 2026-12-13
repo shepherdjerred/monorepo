@@ -23,7 +23,7 @@ async function scenario(capture: Capture) {
   ownership.created = true;
   const { fixture, save } = capture;
   const native = await openNativeConsole(capture, output);
-  await native("showcase", "rwf admin showcase 16");
+  await native("showcase", "snd admin showcase 16");
   let state = await waitForPhase(
     fixture,
     "LIVE",

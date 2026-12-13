@@ -786,7 +786,7 @@ public final class BondRuntime implements CombatModifiers, BotBondView {
                             + reached.rank()
                             + " ("
                             + reached.title()
-                            + ")! Use /rwf bonds "
+                            + ")! Use /snd bonds "
                             + botName
                             + " to inspect perks.")));
           }

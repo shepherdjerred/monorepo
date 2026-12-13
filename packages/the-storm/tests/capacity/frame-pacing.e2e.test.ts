@@ -98,9 +98,9 @@ test(
       expect(baseline.receipt.measuredDurationNanos).toBe(60_000_000_000);
       const teams = map === "apex-expanse" ? 2 : 4;
       expect(
-        await rcon.command(`rwf admin size team ${(total / teams).toString()}`),
+        await rcon.command(`snd admin size team ${(total / teams).toString()}`),
       ).toContain(`${total.toString()} total`);
-      bot.chat("/rwf join");
+      bot.chat("/snd join");
       await eventually(
         "ordinary mixed match goes live",
         async () => {
@@ -118,7 +118,7 @@ test(
         hostDifficulty: inputs.hostDifficulty,
         authoredExperience: inputs.authoredExperience,
       });
-      await request(session, "command", { text: "rwf spectate" });
+      await request(session, "command", { text: "snd spectate" });
       await rcon.command(pose);
       await Bun.sleep(20_000);
       const before = await status(rcon);
@@ -169,7 +169,7 @@ test(
       );
       console.warn(`Original MacBook frame pacing evidence: ${artifacts}`);
     } finally {
-      bot.chat("/rwf leave");
+      bot.chat("/snd leave");
       await client.stop();
       await eventually(
         "normal reset after native render measurement",

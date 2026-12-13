@@ -157,7 +157,7 @@ export async function evidence(server: ServerInfo, rcon: RconClient) {
   const bootstrap = capacityBootstrap();
   const runtime = await runtimeIdentity(server.containerId);
   verifyCapacityHeap(bootstrap, runtime.runtime.heap);
-  const authoredExperienceReadout = await rcon.command("rwf admin settings");
+  const authoredExperienceReadout = await rcon.command("snd admin settings");
   const authoredExperience = authoredExperienceFromReadout(
     authoredExperienceReadout,
   );

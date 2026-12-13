@@ -52,7 +52,7 @@ test(
     );
     await mkdir(output, { recursive: true });
     try {
-      host.chat("/rwf join");
+      host.chat("/snd join");
       await hostChat.until(/The game has begun!/u, 30_000);
       const live = await status(rcon);
       receipt.firstMatch = live.matchId;
@@ -76,14 +76,14 @@ test(
       };
 
       // The fixture actor is fresh and has never requested admission or streaks.
-      watcher.chat("/rwf join");
+      watcher.chat("/snd join");
       receipt.joinCommands++;
       await watcherChat.until(/A match is under way: you join the next one\./u);
       await eventually(
         "the queued watcher in spectator mode",
         async () => watcher.game.gameMode === "spectator",
       );
-      expect(await rcon.command("rwf admin status")).toContain("Watchers: 1");
+      expect(await rcon.command("snd admin status")).toContain("Watchers: 1");
 
       // The ordinary no-human abort opens the next ballot, which attempts admission.
       await disconnectBot(host);
@@ -102,14 +102,14 @@ test(
       );
       expect(receipt.nextMatch).not.toBe(live.matchId);
       expect(receipt.joinCommands).toBe(1);
-      expect(await rcon.command("rwf who")).toContain(watcher.username);
-      expect(await rcon.command("rwf admin status")).toContain("Watchers: 0");
+      expect(await rcon.command("snd who")).toContain(watcher.username);
+      expect(await rcon.command("snd admin status")).toContain("Watchers: 0");
       await eventually(
         "the admitted watcher out of spectator mode",
         async () => watcher.game.gameMode !== "spectator",
       );
 
-      watcher.chat("/rwf leave");
+      watcher.chat("/snd leave");
       await eventually(
         "the original watcher snapshot restored after admission",
         async () =>
@@ -136,7 +136,7 @@ test(
           2,
         ),
       );
-      watcher.chat("/rwf leave");
+      watcher.chat("/snd leave");
       await disconnectBot(host);
       await waitForLobby(rcon);
     }

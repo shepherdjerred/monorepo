@@ -241,7 +241,7 @@ class RwfCandidateVisitsTest {
     var watcher = harness.loadedPlayer("Watcher");
     harness.enter(visitor);
     visitor.performCommand("rwf visit training-yard");
-    watcher.performCommand("rwf spectate");
+    watcher.performCommand("snd spectate");
     harness.until(() -> watcher.getGameMode() == GameMode.SPECTATOR);
     // Explicit terrain-ownership fixture: lobby members are not followable living fighters yet.
     // A spectator already on held terrain must be evacuated on cancel, as on prepare/select.
@@ -250,7 +250,7 @@ class RwfCandidateVisitsTest {
     assertThat(watcher.getWorld()).isEqualTo(harness.rwf);
     assertThat(watcher.getSpectatorTarget()).isEqualTo(visitor);
 
-    harness.server.dispatchCommand(harness.server.getConsoleSender(), "rwf admin stop");
+    harness.server.dispatchCommand(harness.server.getConsoleSender(), "snd admin stop");
     // Check synchronously: a later ballot also evacuates watchers, after old terrain is released.
     assertThat(watcher.getWorld()).isEqualTo(harness.lobbyWorld);
     assertThat(watcher.getSpectatorTarget()).isNull();
@@ -269,7 +269,7 @@ class RwfCandidateVisitsTest {
     assertThat(alice.getWorld()).isEqualTo(harness.lobbyWorld);
     assertThat(alice.getAllowFlight()).isFalse();
     alice.performCommand("rwf visit training-yard");
-    alice.performCommand("rwf leave");
+    alice.performCommand("snd leave");
     harness.until(() -> alice.getWorld().equals(harness.overworld));
     assertThat(alice.isFlying()).isFalse();
     assertThat(alice.getAllowFlight()).isFalse();

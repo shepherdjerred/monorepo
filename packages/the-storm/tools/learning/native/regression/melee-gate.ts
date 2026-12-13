@@ -22,11 +22,11 @@ export type MeleeIdentity = z.infer<typeof MeleeIdentity>;
 export function meleeRequests(identity: MeleeIdentity) {
   const { attacker, victim } = identity;
   return [
-    ["showcase", "rwf admin showcase 16"],
-    ["live-status", "rwf admin status"],
+    ["showcase", "snd admin showcase 16"],
+    ["live-status", "snd admin status"],
     ["blocked", `rwfmeleeregression blocked ${attacker} ${victim}`],
     ["clear", `rwfmeleeregression clear ${attacker} ${victim}`],
-    ["end-status", "rwf admin status"],
+    ["end-status", "snd admin status"],
   ] as const;
 }
 

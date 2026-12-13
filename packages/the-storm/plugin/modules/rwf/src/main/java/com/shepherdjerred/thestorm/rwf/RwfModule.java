@@ -71,7 +71,7 @@ import org.jspecify.annotations.Nullable;
  * side over the sealed world and publishes {@link MatchView}, {@link MatchEvents}, {@link
  * CombatantActions}, {@link StatsStore} and {@link RwfCareers}. When the discord module is on,
  * lobbies and results are announced there; when the messages module is on, lobbies, starts and
- * results are announced in game with a {@code /rwf join} button. The economy module must be enabled
+ * results are announced in game with a {@code /snd join} button. The economy module must be enabled
  * first; the configured map world must be loaded already. RWF creates or loads its explicitly owned
  * void lobby before starting gameplay.
  */
@@ -416,7 +416,7 @@ public final class RwfModule implements StormModule {
     if (base.isEmpty() || deployment.isEmpty()) {
       context
           .logger()
-          .warn("FLAGS_URL or FLAGS_DEPLOYMENT is unset; /rwf join stays closed to everyone");
+          .warn("FLAGS_URL or FLAGS_DEPLOYMENT is unset; /snd join stays closed to everyone");
       return player -> CompletableFuture.completedFuture(false);
     }
     var gate =

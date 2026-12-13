@@ -70,9 +70,9 @@ final class LobbyDisplays {
           "An armed bomb explodes after 60 seconds and kills its team.",
           "The nuke in the middle kills everyone but the team that armed it.",
           "After about ten minutes the poison ends the round.",
-          "Right-click the nether star to choose a kit (or /rwf kit <name>).",
-          "Vote for the map at the podiums (or /rwf vote <map>).",
-          "Right-click the red dye (or /rwf leave) to go back to survival.");
+          "Right-click the nether star to choose a kit (or /snd kit <name>).",
+          "Vote for the map at the podiums (or /snd vote <map>).",
+          "Right-click the red dye (or /snd leave) to go back to survival.");
 
   private final PaperContext context;
   private final Keys keys;
@@ -351,7 +351,7 @@ final class LobbyDisplays {
       text = text.appendNewline().append(Component.text(line, NamedTextColor.GRAY));
     }
     return text.appendNewline()
-        .append(Component.text("/rwf kit " + kit.id(), NamedTextColor.YELLOW));
+        .append(Component.text("/snd kit " + kit.id(), NamedTextColor.YELLOW));
   }
 
   /** The weekly free kits, as the board shows them. */

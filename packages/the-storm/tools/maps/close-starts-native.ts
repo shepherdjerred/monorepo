@@ -187,7 +187,7 @@ try {
   }, "initial original map preparation");
   for (const id of selected) {
     const lobby = await status(console);
-    await console.command(`rwf admin setmap ${id}`);
+    await console.command(`snd admin setmap ${id}`);
     await wait(async () => {
       const s = await status(console);
       const resources = await observe();

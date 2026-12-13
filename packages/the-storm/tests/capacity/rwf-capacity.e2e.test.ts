@@ -49,7 +49,7 @@ async function arm(
   await rcon.command("rwfbots debug reset");
   const teams = capacityMap() === "apex-expanse" ? 2 : 4;
   const preference = await rcon.command(
-    `rwf admin size team ${(total / teams).toString()}`,
+    `snd admin size team ${(total / teams).toString()}`,
   );
   expect(preference).toContain(`${total.toString()} total`);
   const human = await connectBot({
@@ -60,7 +60,7 @@ async function arm(
   const chat = transcript(human);
   const began = Date.now();
   try {
-    human.chat("/rwf join");
+    human.chat("/snd join");
     const arrival = await lifecycle(server, async () => isLive(rcon), 120_000);
     const now = await status(rcon);
     expect(now.humans).toBe(1);
@@ -97,7 +97,7 @@ async function cleanup(human: Bot, server: ServerInfo, rcon: RconClient) {
   return lifecycle(
     server,
     async () => {
-      const reply = await rcon.command("rwf admin status");
+      const reply = await rcon.command("snd admin status");
       if (!reply.includes("Ready: true, phase: Lobby")) return false;
       const now = await status(rcon);
       const debug = await rcon.command("rwfbots debug");

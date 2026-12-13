@@ -22,14 +22,14 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 /**
- * Red Warfare's statistics for players: {@code /rwf stats [player]} shows lifetime totals, {@code
- * /rwf top [stat]} the best ten, {@code /rwf history} the last ten matches; and the leaderboard the
+ * Red Warfare's statistics for players: {@code /snd stats [player]} shows lifetime totals, {@code
+ * /snd top [stat]} the best ten, {@code /snd history} the last ten matches; and the leaderboard the
  * lobby shows, read again after every match. Behind the stats flag. Reads run off the main thread
  * and answer on it.
  */
 final class Stats {
 
-  /** How many rows {@code /rwf top} and {@code /rwf history} show. */
+  /** How many rows {@code /snd top} and {@code /snd history} show. */
   static final int ROWS = 10;
 
   /** How many players each lobby leaderboard shows. */
@@ -53,7 +53,7 @@ final class Stats {
     this.context = context;
   }
 
-  /** Adds {@code stats}, {@code top} and {@code history} under {@code /rwf}. */
+  /** Adds {@code stats}, {@code top} and {@code history} under {@code /snd}. */
   void addTo(LiteralArgumentBuilder<CommandSourceStack> root) {
     root.then(
             Commands.literal("stats")

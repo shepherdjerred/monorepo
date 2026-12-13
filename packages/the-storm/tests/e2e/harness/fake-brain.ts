@@ -163,7 +163,7 @@ export async function setRwfKits(
     },
   );
   if (!response.ok) {
-    throw new Error(`rwf kits control failed: ${response.status.toString()}`);
+    throw new Error(`snd kits control failed: ${response.status.toString()}`);
   }
 }
 

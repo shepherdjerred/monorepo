@@ -4,7 +4,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * The managed rollout decision for {@code /rwf join}: whether {@code player} may enter a match. A
+ * The managed rollout decision for {@code /snd join}: whether {@code player} may enter a match. A
  * failed or missing evaluation keeps the command unavailable.
  */
 @FunctionalInterface

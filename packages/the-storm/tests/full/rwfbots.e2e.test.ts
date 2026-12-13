@@ -156,7 +156,7 @@ async function liveStatus(rcon: RconClient) {
 
 async function startShowcase(rcon: RconClient, size: number) {
   const started = plain(
-    await rcon.command(`rwf admin showcase ${size.toString()}`),
+    await rcon.command(`snd admin showcase ${size.toString()}`),
   );
   expect(started).toContain(
     `Showcase of ${size.toString()} bots is starting after map preparation`,
@@ -190,7 +190,7 @@ async function usingShowcase(
     const current = await status(rcon);
     // A naturally completed showcase may already have opened the next match.
     if (current.matchId === owned.matchId) {
-      await rcon.command("rwf admin forcestop");
+      await rcon.command("snd admin forcestop");
       await waitForLobby(rcon);
     }
   }
@@ -213,7 +213,7 @@ async function fillsWithBots(match: Match): Promise<string[]> {
   const { bot, rcon, log, view, catalog } = match;
   const wanted = match.target - 1;
   const listBefore = ListOutputSchema.parse(await rcon.command("list"));
-  bot.chat("/rwf join");
+  bot.chat("/snd join");
   await log.until(/The game will begin in /u);
   const names = await joinedBots(rcon, log, bot.username, wanted);
   expect(names).toHaveLength(wanted);
@@ -265,11 +265,11 @@ function inLobby(at: Vec3): boolean {
   );
 }
 
-/** What the human's client and `/rwf who` showed of the bots during the countdown. */
+/** What the human's client and `/snd who` showed of the bots during the countdown. */
 type LobbySample = { at: Vec3; inLobbyWorld: boolean };
 
 type LobbyWatch = {
-  /** Every kit `/rwf who` listed for each bot, in the order seen. */
+  /** Every kit `/snd who` listed for each bot, in the order seen. */
   kits: Map<string, string[]>;
   /** Where the human's client saw each bot, sample by sample. */
   positions: Map<string, LobbySample[]>;
@@ -318,7 +318,7 @@ function watchLobby(match: Match): LobbyWatch {
   });
   sampler = (async () => {
     while (running && !match.log.has(/The game has begun!/u)) {
-      const who = plain(await rcon.command("rwf who"));
+      const who = plain(await rcon.command("snd who"));
       for (const seen of who.matchAll(/(?<name>\w+) ✦ \[(?<kit>[a-z-]+)\]/gu)) {
         const name = seen.groups?.["name"] ?? "";
         const kit = seen.groups?.["kit"] ?? "";
@@ -342,7 +342,7 @@ function watchLobby(match: Match): LobbyWatch {
 /**
  * (a2) During the countdown the bots stay in the lobby room, move about it, at
  * least one taps sneak at someone, and at least one changes kit through the
- * same pick path `/rwf kit` uses before settling on its drafted kit.
+ * same pick path `/snd kit` uses before settling on its drafted kit.
  */
 async function liveInTheLobby(
   match: Match,
@@ -416,7 +416,7 @@ async function goesLiveMarked(match: Match, names: string[]) {
     expect(view.suffixes.get(`rwf_${color}`) ?? "").not.toContain("✦");
   }
   expect(view.teams.get(bot.username)).toBe(`rwf_${team.toLowerCase()}`);
-  const who = plain(await rcon.command("rwf who"));
+  const who = plain(await rcon.command("snd who"));
   for (const name of names) {
     expect(who).toMatch(new RegExp(`${escaped(name)} ✦`, "u"));
   }
@@ -750,7 +750,7 @@ async function liveWithEater(
     let retained = false;
     try {
       const log = transcript(human);
-      human.chat("/rwf join");
+      human.chat("/snd join");
       const names = await joinedBots(rcon, log, human.username, target - 1);
       await log.until(/The game has begun!/u, 30_000);
       const live = await status(rcon);
@@ -797,19 +797,19 @@ async function watchShowcase(match: Match, outsider: Bot): Promise<void> {
   const home = bot.entity.position.clone();
   const statsBefore = await personalityStats(server, "showcase-before");
 
-  bot.chat("/rwf spectate");
+  bot.chat("/snd spectate");
   await match.log.until(/You are watching Search and Destroy\./u);
   await eventually(
     "the watcher in spectator mode",
     async () => bot.game.gameMode === "spectator",
   );
   await usingShowcase(rcon, size, async (live) => {
-    expect(plain(await rcon.command("rwf admin status"))).toContain(
+    expect(plain(await rcon.command("snd admin status"))).toContain(
       "Watchers: 1, showcase: yes",
     );
 
     // The watcher follows a living bot.
-    bot.chat("/rwf spectate next");
+    bot.chat("/snd spectate next");
     const followed = await match.log.until(/Following (?<name>\w+)\./u);
     expect(match.catalog.has(followed.groups?.["name"] ?? "")).toBe(true);
 
@@ -836,14 +836,14 @@ async function watchShowcase(match: Match, outsider: Bot): Promise<void> {
     await waitForLobby(rcon);
     const next = await status(rcon);
     expect(next.bots).toBe(0);
-    expect(plain(await rcon.command("rwf admin status"))).toContain(
+    expect(plain(await rcon.command("snd admin status"))).toContain(
       "Watchers: 1, showcase: no",
     );
     expect(bot.game.gameMode).toBe("spectator");
     expect(match.log.has(/Given \d+ credit/u)).toBe(false);
     await expectCredits(bot, 0);
 
-    bot.chat("/rwf leave");
+    bot.chat("/snd leave");
     await eventually(
       "the watcher restored",
       async () =>
@@ -852,7 +852,7 @@ async function watchShowcase(match: Match, outsider: Bot): Promise<void> {
         bot.entity.position.distanceTo(home) < 1,
       20_000,
     );
-    expect(plain(await rcon.command("rwf admin status"))).toContain(
+    expect(plain(await rcon.command("snd admin status"))).toContain(
       "Watchers: 0",
     );
   });
@@ -968,7 +968,7 @@ describe("Search and Destroy with rwfbots", () => {
       try {
         const log = transcript(human);
         const statsBefore = await personalityStats(server, "abort-before");
-        human.chat("/rwf join");
+        human.chat("/snd join");
         const names = await joinedBots(rcon, log, username, wanted);
         await log.until(/The game has begun!/u, 30_000);
         const live = await status(rcon);
@@ -1037,9 +1037,9 @@ describe("rwfbots bodies and reflexes", () => {
       ]);
       let matchId: string | undefined;
       try {
-        await rcon.command("rwf admin forcestop");
+        await rcon.command("snd admin forcestop");
         await waitForLobby(rcon);
-        expect(await rcon.command("rwf admin status")).toContain(
+        expect(await rcon.command("snd admin status")).toContain(
           "matchFlow=true",
         );
         const match = await newMatch(bot, rcon, server);
@@ -1056,7 +1056,7 @@ describe("rwfbots bodies and reflexes", () => {
         );
         for (const name of [bot.username, ...names]) {
           expect(
-            plain(await rcon.command(`rwf admin forcekit ${name} trooper`)),
+            plain(await rcon.command(`snd admin forcekit ${name} trooper`)),
           ).toContain(`${name} now uses trooper.`);
         }
         const live = await goesLiveMarked(match, names);
@@ -1069,9 +1069,9 @@ describe("rwfbots bodies and reflexes", () => {
         }
         // A rejected Live command must never masquerade as successful setup again.
         expect(
-          plain(await rcon.command(`rwf admin forcekit ${victim} rewind`)),
+          plain(await rcon.command(`snd admin forcekit ${victim} rewind`)),
         ).toContain("You can only do that before the match starts.");
-        const liveRoster = plain(await rcon.command("rwf who"));
+        const liveRoster = plain(await rcon.command("snd who"));
         expect(liveRoster).toContain(`${bot.username} [trooper]`);
         for (const name of names) {
           expect(liveRoster).toContain(`${name} ✦ [trooper]`);
@@ -1176,7 +1176,7 @@ describe("rwfbots bodies and reflexes", () => {
           await rcon.command(
             `execute in ${dimension} run gamerule minecraft:natural_health_regeneration true`,
           );
-          await rcon.command("rwf admin forcestop");
+          await rcon.command("snd admin forcestop");
           await waitForLobby(rcon);
           if (matchId !== undefined) {
             const settled = await settledMatch(server, matchId);
@@ -1188,7 +1188,7 @@ describe("rwfbots bodies and reflexes", () => {
           }
         } finally {
           await setRwfFeatures(brain.port, previousFeatures);
-          await rcon.command("rwf admin forcestop");
+          await rcon.command("snd admin forcestop");
           await waitForLobby(rcon);
         }
       }
@@ -1276,7 +1276,7 @@ async function eatsAndStaysUnsaved(
   }
 
   // Leaving stops the match, and nothing of the bots is left behind.
-  human.chat("/rwf leave");
+  human.chat("/snd leave");
   await eventually(
     "the stopped match's recording",
     async () => {

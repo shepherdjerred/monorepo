@@ -39,7 +39,7 @@ describe("explicit private resource sequence", () => {
       selectRuntimeMap(catalog[0], catalog, command),
     ).resolves.toContain("Warlords");
     expect(command).toHaveBeenCalledExactlyOnceWith(
-      "rwf admin setmap warlords-castles",
+      "snd admin setmap warlords-castles",
     );
   });
 

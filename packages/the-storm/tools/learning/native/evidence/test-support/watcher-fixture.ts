@@ -19,7 +19,7 @@ export function watcherFixture() {
   const identity = WatcherIdentity.parse({
     schema: 1,
     source: "automated-regression-client",
-    command: "/rwf spectate",
+    command: "/snd spectate",
     humanDemonstration: false,
     match,
     watcher,

@@ -22,7 +22,7 @@ test.skipIf(external)(
       },
       120_000,
     );
-    expect(await rcon.command("rwf admin showcase 8")).toContain(
+    expect(await rcon.command("snd admin showcase 8")).toContain(
       "Showcase of 8",
     );
     await eventually(

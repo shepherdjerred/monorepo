@@ -33,7 +33,7 @@ final class Texts {
   /** Told to every human as they enter, as the recording disclosure. */
   static final String RECORDING_DISCLOSURE =
       "Matches are recorded (positions, actions, results) under a pseudonym for review and bot"
-          + " training. Leave with /rwf leave if you would rather not be recorded.";
+          + " training. Leave with /snd leave if you would rather not be recorded.";
 
   private static final Set<NoticeKind> GOOD =
       EnumSet.of(
@@ -90,7 +90,7 @@ final class Texts {
           entry(NoticeKind.KILL_ASSIST, "Scored a kill assist worth {share}!"),
           entry(NoticeKind.STOLEN_KILL, "Stolen a kill!"),
           entry(NoticeKind.KILLER_HEALTH, "Your killer has {hearts} ❤ left."),
-          entry(NoticeKind.BALLOT_OPEN, "Vote for the next map with /rwf vote: {maps}."),
+          entry(NoticeKind.BALLOT_OPEN, "Vote for the next map with /snd vote: {maps}."),
           entry(NoticeKind.VOTED, "You voted for {map}."),
           entry(NoticeKind.MAP_CHOSEN, "{map} by {author} won the vote with {votes} votes."),
           entry(NoticeKind.MAP_FAILED, "{map} could not be loaded; the vote goes on without it."),
@@ -107,7 +107,7 @@ final class Texts {
           entry(MatchError.UNKNOWN_KIT, "There is no such kit."),
           entry(
               MatchError.KIT_LOCKED,
-              "You do not own that kit. Buy it from the kit menu or with /rwf buy."),
+              "You do not own that kit. Buy it from the kit menu or with /snd buy."),
           entry(MatchError.NO_MAP, "No map is ready yet."),
           entry(MatchError.MAP_LOCKED, "The map cannot change once the match has started."),
           entry(MatchError.TOO_FEW_PLAYERS, "Too few players to start."),

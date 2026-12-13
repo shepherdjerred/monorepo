@@ -66,7 +66,7 @@ public final class KitFight implements AutoCloseable {
     harness.enter(alice);
     harness.until(() -> harness.snapshot().phase() == MatchSnapshot.PhaseKind.COUNTDOWN);
     harness.until(() -> {
-      alice.performCommand("rwf kit " + kit);
+      alice.performCommand("snd kit " + kit);
       return harness.combatant(alice).kit().filter(kit::equals).isPresent();
     });
     harness.letBotsArrive();

@@ -43,7 +43,7 @@ final class RwfSizingTest {
     // Large is half again what the yard's eight spawns a side hold, sharing spawns.
     var harness = start();
     var op = operator(harness);
-    op.performCommand("rwf admin size auto");
+    op.performCommand("snd admin size auto");
     assertThat(RwfHarness.messages(op))
         .anyMatch(text -> text.contains("large 24 total (12/team)"))
         .anyMatch(text -> text.contains("up to 24 bots with 0 humans"));
@@ -56,11 +56,11 @@ final class RwfSizingTest {
   void teamOverrideFillsTheDeficitAndCannotBeChangedByAnOrdinaryPlayer() {
     var harness = start();
     var op = operator(harness);
-    op.performCommand("rwf admin size team 6");
+    op.performCommand("snd admin size team 6");
     var alice = harness.loadedPlayer("Alice");
     alice.setOp(false);
-    alice.performCommand("rwf admin size small");
-    alice.performCommand("rwf size");
+    alice.performCommand("snd admin size small");
+    alice.performCommand("snd size");
     assertThat(RwfHarness.messages(alice))
         .anyMatch(text -> text.contains("team 6, 12 total (6/team)"));
     harness.goLive(alice);
@@ -79,12 +79,12 @@ final class RwfSizingTest {
     var op = operator(harness);
     harness.enter(op);
     harness.until(() -> harness.snapshot().phase() == MatchSnapshot.PhaseKind.COUNTDOWN);
-    op.performCommand("rwf admin size auto");
+    op.performCommand("snd admin size auto");
     assertThat(RwfHarness.messages(op)).anyMatch(text -> text.contains("target is already 8"));
     harness.tick(Duration.ofSeconds(91));
     harness.until(() -> harness.snapshot().phase() == MatchSnapshot.PhaseKind.LIVE);
     assertThat(harness.snapshot().combatants()).hasSize(8);
-    op.performCommand("rwf leave");
+    op.performCommand("snd leave");
     harness.ticks(1);
     harness.tick(Duration.ofSeconds(31));
     harness.until(() -> harness.snapshot().phase() == MatchSnapshot.PhaseKind.LOBBY);
@@ -96,8 +96,8 @@ final class RwfSizingTest {
   void explicitShowcaseCountsKeepTheirOriginalSize() {
     var harness = start();
     var op = operator(harness);
-    op.performCommand("rwf admin size large");
-    op.performCommand("rwf admin showcase 4");
+    op.performCommand("snd admin size large");
+    op.performCommand("snd admin showcase 4");
     harness.until(() -> harness.snapshot().phase() == MatchSnapshot.PhaseKind.COUNTDOWN);
     harness.tick(Duration.ofSeconds(91));
     harness.until(() -> harness.snapshot().phase() == MatchSnapshot.PhaseKind.LIVE);
@@ -118,8 +118,8 @@ final class RwfSizingTest {
     }
     harness.enable(directory);
     var op = operator(harness);
-    op.performCommand("rwf admin size team 129");
-    op.performCommand("rwf admin size team 128");
+    op.performCommand("snd admin size team 129");
+    op.performCommand("snd admin size team 128");
     assertThat(RwfHarness.messages(op)).anyMatch(text -> text.contains("256 total (128/team)"));
     harness.goLive(op);
     assertThat(harness.snapshot().combatants()).hasSize(256);
@@ -130,7 +130,7 @@ final class RwfSizingTest {
                   .filter(c -> c.team().filter(team::equals).isPresent()))
           .hasSize(128);
     }
-    op.performCommand("rwf leave");
+    op.performCommand("snd leave");
     harness.ticks(1);
     harness.tick(Duration.ofSeconds(31));
     harness.until(() -> harness.snapshot().phase() == MatchSnapshot.PhaseKind.LOBBY);

@@ -45,26 +45,26 @@ These parts of Search and Destroy are rolling out and may not be switched on
 yet:
 
 - **Map vote.** Three maps go on the vote as the lobby opens. Vote with
-  `/rwf vote <map>` or by right-clicking a podium's lodestone. The vote
+  `/snd vote <map>` or by right-clicking a podium's lodestone. The vote
   closes 20 seconds before the start, and the map with the most votes wins.
 - **Preview and freeze.** Before the round, everyone looks around the chosen
   map for 10 seconds (you can still change kit), then teams are dealt and
   everyone is frozen at their start for 5 seconds.
 - **Straight into the next round.** When a round ends, you go back to the
-  lobby with your kit and play the next round without typing `/rwf join`
-  again. `/rwf leave` still takes you back to survival.
+  lobby with your kit and play the next round without typing `/snd join`
+  again. `/snd leave` still takes you back to survival.
 - **Death messages and assists.** Every death is announced in team colours,
   the tab list shows kills, and if you did more than a tenth of the damage
   to someone a teammate killed, you are told your assist.
 - **Team chat.** During a round your chat goes to your team; start a line
-  with `@` (or use `/g`) to talk to everyone, and `/rwf teamchat` flips the
+  with `@` (or use `/g`) to talk to everyone, and `/snd teamchat` flips the
   default. The dead and watchers talk among themselves.
 - **Spectating.** When you die you watch your killer for a moment, then get a
   compass to pick who to follow.
 - **Bombs.** Armed bombs hiss and smoke, each team's arming progress shows above
   the bomb, and the explosion is heard across the map.
-- **Statistics.** `/rwf stats` shows your lifetime kills, assists, wins and
-  more, `/rwf top <stat>` the leaders and `/rwf history` your last
+- **Statistics.** `/snd stats` shows your lifetime kills, assists, wins and
+  more, `/snd top <stat>` the leaders and `/snd history` your last
   matches.
 
 ## Playing with friends
@@ -84,7 +84,7 @@ way to wait it out.
 Rounds are filled with bots, so a round can start with a single human.
 Bots have persistent names, skins and play styles, so you will come to
 recognise them. They are marked with a dim ✦ after their name in the tab
-list and on their nametag, and `/rwf who` lists which players in the round
+list and on their nametag, and `/snd who` lists which players in the round
 are bots and the kit everyone has picked. They are tuned to be beatable, not
 perfect.
 
@@ -125,7 +125,7 @@ never floods.
 
 When someone opens an empty lobby, a match with players starts, or a match
 ends, everyone online sees a `[Games]` line in chat: the lobby, the map and
-player count, or the winning team. Its button runs `/rwf join`, which joins the
+player count, or the winning team. Its button runs `/snd join`, which joins the
 lobby, or during a match lets you watch and queues you for the next one. Each
 kind of announcement appears at most once a minute. Use `/toggle-games` to turn
 them off.
@@ -168,14 +168,14 @@ this when you join.
 
 ## Watching
 
-Type `/rwf spectate` to watch a round without playing. Your inventory, XP,
+Type `/snd spectate` to watch a round without playing. Your inventory, XP,
 health and effects are saved the same way as when you join, and you watch in
 spectator mode from above the arena with the round's scoreboard. Use
-`/rwf spectate next` to follow each living player in turn. You keep watching
-from one round to the next until you type `/rwf leave`, which returns you to
+`/snd spectate next` to follow each living player in turn. You keep watching
+from one round to the next until you type `/snd leave`, which returns you to
 where you were with everything you had. You cannot watch while you are in the
 round, but you can join the next round's lobby straight from watching with
-`/rwf join`.
+`/snd join`.
 
 Staff sometimes run a round of bots only. You can watch it, but you cannot
 join it.
@@ -184,27 +184,27 @@ join it.
 
 | Command                       | What it does                                       |
 | ----------------------------- | -------------------------------------------------- |
-| `/rwf join`                   | Queue for the next round                           |
-| `/rwf leave`                  | Leave the game or stop watching, back to survival  |
-| `/rwf kit <name>`             | Choose your kit for the next round                 |
-| `/rwf kits`                   | Open the kit menu                                  |
-| `/rwf buy <kit>`              | Buy a kit with Red Warfare Credits                 |
-| `/rwf rotation`               | This week's free kits and when they change         |
-| `/rwf credits`                | Your Red Warfare Credits                           |
-| `/rwf who`                    | List the players in the round and mark bots        |
-| `/rwf vote <map>`             | Vote for the next map                              |
-| `/rwf time`                   | How long until the round starts or how long in     |
-| `/rwf teamchat`               | Switch whether your chat goes to your team         |
-| `/rwf stats [player]`         | Lifetime statistics                                |
+| `/snd join`                   | Queue for the next round                           |
+| `/snd leave`                  | Leave the game or stop watching, back to survival  |
+| `/snd kit <name>`             | Choose your kit for the next round                 |
+| `/snd kits`                   | Open the kit menu                                  |
+| `/snd buy <kit>`              | Buy a kit with Red Warfare Credits                 |
+| `/snd rotation`               | This week's free kits and when they change         |
+| `/snd credits`                | Your Red Warfare Credits                           |
+| `/snd who`                    | List the players in the round and mark bots        |
+| `/snd vote <map>`             | Vote for the next map                              |
+| `/snd time`                   | How long until the round starts or how long in     |
+| `/snd teamchat`               | Switch whether your chat goes to your team         |
+| `/snd stats [player]`         | Lifetime statistics                                |
 | `/suicide`                    | Die, during a round                                |
-| `/rwf spectate`               | Watch the round in spectator mode without playing  |
-| `/rwf spectate next/previous` | While watching, follow the next or previous player |
-| `/rwf goto <player>`          | While watching, follow that player                 |
+| `/snd spectate`               | Watch the round in spectator mode without playing  |
+| `/snd spectate next/previous` | While watching, follow the next or previous player |
+| `/snd goto <player>`          | While watching, follow that player                 |
 
 <details>
 <summary>Spectator overlook and round result</summary>
 
-<div><storm-media data-manifest="/media/rwf-spectator-view/media.json"><figure><img alt="A genuine spectator watches Valley of Death from its authored overview point." src="/media/rwf-spectator-view/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Leave the match and use /rwf spectate to watch from the spectator view.</figcaption></figure></storm-media></div>
+<div><storm-media data-manifest="/media/rwf-spectator-view/media.json"><figure><img alt="A genuine spectator watches Valley of Death from its authored overview point." src="/media/rwf-spectator-view/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Leave the match and use /snd spectate to watch from the spectator view.</figcaption></figure></storm-media></div>
 
 <div><storm-media data-manifest="/media/rwf-round-result/media.json"><figure><img alt="Blue Team wins the actual round after both remaining Red Team players give up their lives." src="/media/rwf-round-result/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>The round announces its winning team when the opposing team is eliminated.</figcaption></figure></storm-media></div>
 

@@ -27,7 +27,7 @@ import org.bukkit.entity.Player;
  * Team chat and dead chat, through the chat module, as Red Warfare had them: once teams are dealt a
  * living member's plain chat goes to their team when auto team chat is on (the default), and a
  * leading {@code @} sends the other way; {@code /t} and {@code /g} name the channel outright. The
- * dead and the watchers talk among themselves, so the living never hear them. {@code /rwf teamchat}
+ * dead and the watchers talk among themselves, so the living never hear them. {@code /snd teamchat}
  * toggles auto team chat and is kept with the player's preferences. Every line is handed to the
  * recording (bots' in full, humans' as channel and length only).
  *
@@ -206,7 +206,7 @@ final class TeamChat {
         "read the rwf chat preference of " + player);
   }
 
-  /** {@code /rwf teamchat}: auto team chat flips and is kept. */
+  /** {@code /snd teamchat}: auto team chat flips and is kept. */
   void toggle(Player player) {
     if (!runner.features().teamChat()) {
       Texts.error(player, "Team chat is not open yet.");

@@ -152,7 +152,7 @@ public final class RwfHarness implements AutoCloseable {
   /** The goals mobs were given, as MockBukkit keeps none. */
   public final FakeMobGoals mobGoals = new FakeMobGoals();
 
-  /** The {@code /rwf join} rollout the module is enabled with; open unless replaced. */
+  /** The {@code /snd join} rollout the module is enabled with; open unless replaced. */
   public JoinGate joinGate = JoinGate.open();
 
   /** Whether the messages module's real game announcements are provided, with the flag on. */
@@ -368,7 +368,7 @@ public final class RwfHarness implements AutoCloseable {
    */
   public void enter(PlayerMock player) {
     until(() -> {
-      player.performCommand("rwf join");
+      player.performCommand("snd join");
       return inMatch(player);
     });
     until(() -> player.getWorld().equals(lobbyWorld));

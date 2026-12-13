@@ -51,7 +51,7 @@ test("selects Trooper after the rejoin enters the pre-game roster", async () => 
     },
   });
   expect(joined).toBe(true);
-  expect(commands).toEqual(["rwf join", "rwf kit trooper"]);
+  expect(commands).toEqual(["snd join", "snd kit trooper"]);
 });
 
 test("does not select a kit after the preview stops before rejoin", async () => {
@@ -66,7 +66,7 @@ test("does not select a kit after the preview stops before rejoin", async () => 
     sleep: async () => controller.abort(),
   });
   expect(joined).toBe(false);
-  expect(commands).toEqual(["rwf join"]);
+  expect(commands).toEqual(["snd join"]);
 });
 
 test("status read failures never auto-join before a human has played", async () => {
@@ -119,6 +119,6 @@ test("watcher re-queues after the completed match and then stops cleanly", async
       if (sleeps === 6) controller.abort();
     },
   });
-  expect(commands).toEqual(["rwf join", "rwf kit trooper"]);
+  expect(commands).toEqual(["snd join", "snd kit trooper"]);
   expect(events).toEqual(["rejoined"]);
 });

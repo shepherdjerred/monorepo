@@ -57,7 +57,7 @@ export async function selectHardHost(
     throw new Error(
       "Private ordinary lobby must retain the upstream Normal default",
     );
-  player.chat("/rwf options");
+  player.chat("/snd options");
   await eventually("public Match settings inventory", () => {
     const window = player.currentWindow;
     return Promise.resolve(
@@ -91,7 +91,7 @@ export async function selectHardHost(
     await player.closeWindow(player.currentWindow);
   return {
     source: "public-host-settings-inventory",
-    command: "/rwf options",
+    command: "/snd options",
     clickedSlot: 15,
     initial,
     selected,

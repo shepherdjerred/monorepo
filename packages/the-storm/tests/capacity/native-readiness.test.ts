@@ -154,7 +154,7 @@ it("waits past general Lobby readiness until the exact candidate completes, reta
     {
       command(command: string) {
         commands.push(command);
-        if (command === "rwf admin status")
+        if (command === "snd admin status")
           return Promise.resolve("Ready: true, phase: Lobby");
         candidates += 1;
         return Promise.resolve(candidates === 2 ? "true" : "false");
@@ -164,9 +164,9 @@ it("waits past general Lobby readiness until the exact candidate completes, reta
   );
   try {
     expect(commands).toEqual([
-      "rwf admin status",
+      "snd admin status",
       "storm-fixture-map-lifecycle candidate-ready apex-expanse",
-      "rwf admin status",
+      "snd admin status",
       "storm-fixture-map-lifecycle candidate-ready apex-expanse",
     ]);
     const retained = await readFile(result.preparation.replies, "utf8");

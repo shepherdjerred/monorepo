@@ -318,7 +318,7 @@ dialogues:
         next: greet
         options: []
       snd:
-        text: Search & Destroy pits attackers against defenders across 30+ handcrafted maps with 19 distinct kits. Use /rwf to browse lobbies, pick a kit, and join the next match!
+        text: Search & Destroy pits attackers against defenders across 30+ handcrafted maps with 19 distinct kits. Use /snd to browse lobbies, pick a kit, and join the next match!
         next: greet
         options: []
   orion:

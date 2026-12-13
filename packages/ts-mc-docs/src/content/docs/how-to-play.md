@@ -24,7 +24,7 @@ Spend your crystals on **tracks**, which unlock new abilities such as shops, Sta
 When you want a change of pace:
 
 - **Creative:** enter `/creative` to claim a plot and build freely in a separate world. Your survival inventory waits for you. See [creative](/creative/).
-- **Search and Destroy:** enter `/rwf join` for a team game with bombs and kits. Bots fill out the teams, so you can play alone. See [Search and Destroy](/search-and-destroy/).
+- **Search and Destroy:** enter `/snd join` for a team game with bombs and kits. Bots fill out the teams, so you can play alone. See [Search and Destroy](/search-and-destroy/).
 - **Mob Arena:** enter `/arena list`, then `/arena join <arena>`, to fight waves of monsters with a class kit, alone or with friends. See [Mob Arena](/games/mob-arena/).
 
 Need a command? `/help` lists them, and `/guide` reopens your welcome book.

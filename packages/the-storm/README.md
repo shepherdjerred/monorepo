@@ -394,7 +394,7 @@ under the same rules as players and never relayed to Discord.
 First join silently delivers the once-only starter supplies and welcome book,
 retaining durable delivery receipts and recovery. `/kit` (`/kits`) only
 explains them: it lists the starter kit from `essentials.yml` and points to
-`/arena kit` and `/rwf kit`; it never gives items.
+`/arena kit` and `/snd kit`; it never gives items.
 
 `/ignore <player>` (`/block`) accepts anyone who has joined, online or not, and
 bare `/ignore` or `/ignorelist` lists your ignores. Chat publishes the
@@ -2039,12 +2039,12 @@ delivered on it. `GameAnnouncements.line(text, label, command)` builds the usual
 
 | Game                         | Lobby opened             | Started                         | Finished                                |
 | ---------------------------- | ------------------------ | ------------------------------- | --------------------------------------- |
-| Search and Destroy (`rwf`)   | `[Join]` → `/rwf join`   | `[Watch & queue]` → `/rwf join` | `<team> won on <map>` · `[Join next]`   |
+| Search and Destroy (`rwf`)   | `[Join]` → `/snd join`   | `[Watch & queue]` → `/snd join` | `<team> won on <map>` · `[Join next]`   |
 | Mob Arena (`arena:<id>`)     | `[Join]` → `/arena join` | `[Watch]` → `/arena spec`       | `reached wave N` · `[Join next]`        |
 | Survival maps (`arena:<id>`) | `[Join]` → `/arena join` | `[Watch]` → `/arena spec`       | `[Join the next run]`; round milestones |
 
-Search and Destroy follows `MatchHeadlines` and only reaches players the `/rwf
-join` rollout (`JoinGate`) admits; during a live match `/rwf join` spectates and
+Search and Destroy follows `MatchHeadlines` and only reaches players the `/snd
+join` rollout (`JoinGate`) admits; during a live match `/snd join` spectates and
 queues the player for the next one. The Mob Arena follows `ArenaHeadlines`
 (late joins are impossible, so a start offers watching). Survival maps announce
 from their runner and only reach players the survival rollout admits.
@@ -2568,7 +2568,7 @@ rotation remain unchanged.
 `maps:verify-close-starts` checks those candidates in disposable pinned Paper
 using the production Citizens motor. It checks native floor height, player-sized
 clearance and sightlines, then walks a round trip from each start without editing
-terrain. It selects each requested map once through `/rwf admin setmap`, waits
+terrain. It selects each requested map once through `/snd admin setmap`, waits
 for its resources, and starts a showcase while the fixture checks the two-map
 cache bound. Each case stops and waits for an empty successor lobby before the
 next selection. Repeated `--map <id>` selects a diagnostic subset of at least
@@ -2643,7 +2643,7 @@ regeneration. They record the setup and restore the original difficulty and
 nutrition on completion or failure, without changing health or healing rules.
 
 `maps:verify-authored-combat-native --output <new-directory>` checks an original
-authored NPC against an automated player entering with `/rwf join`. Build the
+authored NPC against an automated player entering with `/snd join`. Build the
 same three artifacts first. The runner stages a private Trooper-only experience
 before the first ballot, waits for both original bodies and ordinary spawn
 protection expiry, and observes actual melee events and retained player health
@@ -2714,24 +2714,24 @@ MockBukkit suites paste a small test lobby
 (`modules/rwf/src/test/resources/fixtures/lobby`), because MockBukkit cannot
 make block data for the build's walls, panes and lanterns.
 
-Commands: `/rwf join` (joining a match already under way watches it until the
-next lobby opens), `/rwf leave`, `/rwf kit <id>`, `/rwf kits` (the kit menu), `/rwf buy
-<kit>`, `/rwf rotation`, `/rwf credits`, `/rwf who`, `/rwf size`,
-`/rwf maps` (candidate descriptions, visits and voting), `/rwf visit <map>`,
-`/rwf return`, `/rwf vote <map>`, `/rwf time`, `/rwf teamchat`, `/rwf stats [player]`,
-`/rwf top <stat>`, `/rwf history`, `/suicide`, `/rwf spectate`,
-`/rwf spectate next|previous` and `/rwf goto <player>`
+Commands: `/snd join` (joining a match already under way watches it until the
+next lobby opens), `/snd leave`, `/snd kit <id>`, `/snd kits` (the kit menu), `/snd buy
+<kit>`, `/snd rotation`, `/snd credits`, `/snd who`, `/snd size`,
+`/snd maps` (candidate descriptions, visits and voting), `/snd visit <map>`,
+`/snd return`, `/snd vote <map>`, `/snd time`, `/snd teamchat`, `/snd stats [player]`,
+`/snd top <stat>`, `/snd history`, `/suicide`, `/snd spectate`,
+`/snd spectate next|previous` and `/snd goto <player>`
 (`thestorm.rwf.spectate`, granted by default), and
-for `thestorm.rwf.admin`: `/rwf admin status` (including the match features
-read from the flags), `/rwf admin start|stop|forcestop|skip`,
-`/rwf admin extend <seconds>`, `/rwf admin setmap <map>`,
-`/rwf admin team <player> <team>`, `/rwf admin forcekit <player> <kit>`,
-`/rwf admin quarantine <map>` and `/rwf admin unquarantine <map>` (kept in the
+for `thestorm.rwf.admin`: `/snd admin status` (including the match features
+read from the flags), `/snd admin start|stop|forcestop|skip`,
+`/snd admin extend <seconds>`, `/snd admin setmap <map>`,
+`/snd admin team <player> <team>`, `/snd admin forcekit <player> <kit>`,
+`/snd admin quarantine <map>` and `/snd admin unquarantine <map>` (kept in the
 `rwf_map_quarantine` table across restarts; `rwf.yml` stays the repository's record),
-`/rwf admin repair` (re-verifies the lobby and the current map between
-matches, re-pasting whatever differs), `/rwf admin loadtest <n>` (only when
-`loadtest.enabled`) and `/rwf admin showcase [count]`. Lobbies, starts and
-results with humans are announced server-wide with a `/rwf join` button (see
+`/snd admin repair` (re-verifies the lobby and the current map between
+matches, re-pasting whatever differs), `/snd admin loadtest <n>` (only when
+`loadtest.enabled`) and `/snd admin showcase [count]`. Lobbies, starts and
+results with humans are announced server-wide with a `/snd join` button (see
 [game announcements](#game-announcements)). Joining snapshots a player's belongings
 through the shared crash-safe snapshot machinery and restores them on leave,
 death, disconnect or the next login. A player may join again straight after a
@@ -2808,10 +2808,10 @@ owns the gameplay gates, environment values, targeting and refresh boundaries.
 
 With match flow and candidate visits enabled, up to three candidate terrains
 prepare serially before a 90-second voting opportunity. Members independently
-fly over candidates with /rwf visit, switch maps or return; selection then
+fly over candidates with /snd visit, switch maps or return; selection then
 activates the winning map's resources before bot arrivals and the selected
 preview. The host settings gate gives the first admitted human a comparator
-in hotbar slot 7. Members can also open that menu with `/rwf options`; only
+in hotbar slot 7. Members can also open that menu with `/snd options`; only
 the host can edit it. Auto fills the map target, Off disables bots, or a fixed
 count requests bots around admitted humans. Easy, Normal and Hard retain
 personality variation within their skill bands. Settings lock at vote close;
@@ -2840,7 +2840,7 @@ What every match looks like, whatever the flags, follows the original:
   someone alive, most alive first, each with "N alive" and its bomb ("Bomb is
   Safe", "Bomb N" or the defuse bar), then the nukes. Bomb holograms read
   "Red Team's Bomb", "Unarmed nuke" or "Exploding in N". Broadcasts use the
-  original's wording and colours; `/rwf time` during the match answers as the
+  original's wording and colours; `/snd time` during the match answers as the
   original's `/time` did.
 - Everyone sees each fighter wearing their team's block (TNT, diamond ore,
   leaves, obsidian, gold) as a per-viewer hat, and each fighter carries the
@@ -2902,8 +2902,8 @@ Time Machine trail and cooldown included (`kits/Rewind.java`): a tick's
 and `Killstreaks`; their declarations and cache behavior are in the feature
 flags reference above.
 
-Open the reward selector from the kit menu or `/rwf killstreaks`. The command
-`/rwf killstreaks compass wolves iron-golem` saves the same three-reward
+Open the reward selector from the kit menu or `/snd killstreaks`. The command
+`/snd killstreaks compass wolves iron-golem` saves the same three-reward
 selection directly. Selection is open for the same pregame phases as kits;
 the default is compass, supply crate and iron golem. Choose three distinct
 thresholds: compass at 2 kills, crate or wolves at 4, golem at 8, napalm at 11.
@@ -2929,7 +2929,7 @@ when attacking human or NPC enemies.
   to 36 kits; access filters distinguish available, owned and weekly rotation
   kits, and sorting supports catalog order, name, price and tier.
 - `KitRotation` derives each ISO week's four free kits from a fixed seed; the
-  lobby board and `/rwf rotation` show them.
+  lobby board and `/snd rotation` show them.
 - A right-click on a kit in the menu opens the layout editor; closing it saves
   the layout to `rwf_player_prefs.kit_layouts`, and every equip follows it.
   On joining, a member who has not picked yet is given their `last_kit` when
@@ -3019,7 +3019,7 @@ release the relevant ownership. Fields, devices and cast state expire or clear
 when their owner leaves or the match resets.
 
 Ordinary matches use `match.automaticSizing: true`: automatic sizing chooses
-the large preset for each map. `/rwf size` shows small, medium and large totals,
+the large preset for each map. `/snd size` shows small, medium and large totals,
 players per team, and the bot deficit after current humans. Medium targets are
 16 combatants for horizontal footprints up to 128×128 blocks, 32 up to
 200×200, and 48 above that. Small halves the target and medium keeps it, both
@@ -3031,8 +3031,8 @@ already placed. For example, the training yard defaults to 24 total, Red Sand
 Seas to 36, and Apex Expanse to 108. These footprint-based suggestions are
 initial tuning values, rather than measured match-quality ratings.
 
-Administrators can use `/rwf admin size auto|small|medium|large` or
-`/rwf admin size team <players>` (humans and bots combined per team). This is
+Administrators can use `/snd admin size auto|small|medium|large` or
+`/snd admin size team <players>` (humans and bots combined per team). This is
 one shared lobby: overrides affect everyone, last until module restart, and
 apply when a countdown next drafts bots. An ongoing draft keeps its original
 target. A team override follows the map's team count on rotation, bounded by
@@ -3050,10 +3050,10 @@ selects its requested map; neither selection changes the production catalog.
 otherwise available choice. The shipped experience is hard, varied and high
 variety, with the existing automatic large lobby sizing. Its explicit pools
 admit only the 31 playable imported maps and 24 ported kits; the authored maps
-and designed kits remain shipped for development and testing. `/rwf settings`
+and designed kits remain shipped for development and testing. `/snd settings`
 shows the current frozen experience and the next draft's preferences.
 
-Administrators can use `/rwf admin settings preset relaxed|balanced|challenging`
+Administrators can use `/snd admin settings preset relaxed|balanced|challenging`
 or set `difficulty`, `style`, `variety`, `maps` or `kits` individually. Map and
 kit pools accept IDs separated by spaces or commas, or `all`. A restricted kit
 pool must contain a universally available starter kit and still respects each
@@ -3063,18 +3063,18 @@ arrivals retain that experience. The recording's `E/settings` event contains
 the effective canonical settings and SHA-256 fingerprint. Presets do not raise
 the match cap or enable an unaccepted learned model.
 
-Watchers (`/rwf spectate`) are snapshotted through the same keeper under the
+Watchers (`/snd spectate`) are snapshotted through the same keeper under the
 `rwf_watch` scope, then put in spectator mode at the map's spectator point
-with the match scoreboard; `/rwf spectate next` follows the next living
+with the match scoreboard; `/snd spectate next` follows the next living
 fighter. They are never match members: the read model, the humans rule
 (`minHumans`, `noHumansAbort`), team balance and payouts never see them. They
 stay through every phase and move to each new map's spectator point, and
-`/rwf leave`, quitting, the module stopping or (after a crash) the next login
+`/snd leave`, quitting, the module stopping or (after a crash) the next login
 restores them. A member cannot watch; a watcher who joins the lobby keeps the
 snapshot taken when they started watching, so no second snapshot overwrites
 it.
 
-`/rwf admin showcase [count]` (default `targetCombatants`) starts a bots-only
+`/snd admin showcase [count]` (default `targetCombatants`) starts a bots-only
 match from a lobby with no humans in it. It needs the `rwfbots` roster and
 refuses while humans are in the match. Acceptance reserves the lobby, settles
 its ballot with the domain's seeded tie-break, and waits for terrain and map
@@ -3148,7 +3148,7 @@ comma-separated list); readers treat hits as unknown in a recording without it,
 since an older recording with no `hit` row may still have seen hits.
 
 The dedicated Fabric preview client sends complete `N` controls at 20 Hz through
-`thestorm:rwf_input`. `/rwf recording` reports whether the Storm client is
+`thestorm:rwf_input`. `/snd recording` reports whether the Storm client is
 sending manual controls and acknowledging combat observations. Chat and menus
 pause controls; the status read does not consume them. Vanilla sessions remain
 diagnostic, and whole-match eligibility is decided by the dataset exporter.
@@ -3214,7 +3214,7 @@ versions and corrupt contracts fail validation.
 
 For local human demonstrations, run `bun run client preview --rwf-duel` from
 this package. It starts a disposable Paper server with one Trooper bot and a
-six-second countdown. Join with `/rwf join`, select `/rwf kit trooper` before
+six-second countdown. Join with `/snd join`, select `/snd kit trooper` before
 the start, and play using the real keyboard and mouse. The regular preview
 command keeps the full team setup for other-kit or team recordings. In the
 one-human duel preview, the first match is still started manually; after a
@@ -3839,7 +3839,7 @@ evidence only. They supply no demonstrations, training data, native combat proof
 or model acceptance; training continues to use real Paper interactions.
 
 To verify Java-controlled sword damage against a player entering through
-`/rwf join`, use a separate fresh diagnostic directory:
+`/snd join`, use a separate fresh diagnostic directory:
 
 ```bash
 bun run bots:verify-human-combat --model .cache/rwf-java-parity/exact-candidate/onnx --output .cache/rwf-regression-capture/human-combat
@@ -3879,7 +3879,7 @@ To challenge a real spectator client in a normal sixteen-bot showcase:
 bun run bots:verify-spectator-immunity --model .cache/rwf-java-parity/exact-candidate/onnx --output .cache/rwf-regression-capture/spectator-immunity
 ```
 
-The automated client uses `/rwf spectate` and is placed next to a living Trooper.
+The automated client uses `/snd spectate` and is placed next to a living Trooper.
 Three native player-attack damage requests must leave its full health unchanged.
 A positive control against an opposing fighter must lose health through the same
 native damage path, with the exact original damage event inside the command's
@@ -4040,7 +4040,7 @@ loss, plus 1 for each kill up to 5, the total scaled by the human share of the
 roster between `botFloor` (0.6) and 1, for any match at least
 `minMatchLength` long. Red Warfare itself paid 3 and 1 and nothing per kill. There is no daily cap:
 it protected the crystal economy, and credits are a separate currency. A
-suicide or a quit (a disconnect or `/rwf leave`) while the match is live
+suicide or a quit (a disconnect or `/snd leave`) while the match is live
 forfeits the reward. Red Warfare's AFK rule applies: every combatant is AFK
 when the match goes live until their whole-degree yaw or pitch changes while
 alive (`AfkWatch`); a human still AFK at the end earns nothing and is charged
@@ -4086,16 +4086,16 @@ and again after every pick, since equipping empties the inventory. Both are
 kit items, so they never leave the match, and the start's equip takes them
 away. Right-clicking the star opens `KitMenu`, a read-only 27-slot chest with
 one icon per shipped kit (the picked one glints); a click picks that kit
-through the same `MatchEvent.PickKit` path as `/rwf kit` and closes the menu.
+through the same `MatchEvent.PickKit` path as `/snd kit` and closes the menu.
 Every click and drag while it is open is cancelled, members may open no other
 container, and the menu closes when the match goes live or the player leaves.
-The dye leaves through the `/rwf leave` path.
+The dye leaves through the `/snd leave` path.
 
 ### Watch a bot match locally
 
 `bun run rwf:watch` boots a disposable Paper server in Docker with every
 shipped module plus `rwf` and `rwfbots`, Citizens and its owned config, the
-void `rwf` world and a stand-in for Flags that opens `/rwf` to everyone. It
+void `rwf` world and a stand-in for Flags that opens `/snd` to everyone. It
 publishes the game port on `127.0.0.1:25565` (offline mode) and runs until
 Ctrl-C, which removes the container. Build the jar first.
 
@@ -4107,10 +4107,10 @@ bun run rwf:watch --op <your-name>     # --port <n> to use another port
 
 Join `localhost` with a 26.3 client, then:
 
-1. `/rwf admin showcase 8` starts a bots-only match after a 15 s countdown.
-2. `/rwf spectate` puts you at the spectator point.
-3. `/rwf spectate next` follows the next living bot; repeat to cycle.
-4. `/rwf leave` gives your belongings back; `/rwfbots debug` shows the plans.
+1. `/snd admin showcase 8` starts a bots-only match after a 15 s countdown.
+2. `/snd spectate` puts you at the spectator point.
+3. `/snd spectate next` follows the next living bot; repeat to cycle.
+4. `/snd leave` gives your belongings back; `/rwfbots debug` shows the plans.
 
 ## Search and Destroy bots (rwfbots)
 

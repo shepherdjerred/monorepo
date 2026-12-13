@@ -71,8 +71,8 @@ export function healingRoster(
 
 export function healingRequests(healer: string, bodies: string[]) {
   return [
-    ["showcase", "rwf admin showcase 16"],
-    ["live-status", "rwf admin status"],
+    ["showcase", "snd admin showcase 16"],
+    ["live-status", "snd admin status"],
     ["save-live", "citizens save"],
     ["registry-live", "npc list"],
     ...bodies.map((body) => [`live-body-${body}`, `execute if entity ${body}`]),
@@ -90,7 +90,7 @@ export function healingRequests(healer: string, bodies: string[]) {
     ],
     ["health-after", `data get entity ${healer} Health`],
     ["absorption-after", `data get entity ${healer} AbsorptionAmount`],
-    ["end-status", "rwf admin status"],
+    ["end-status", "snd admin status"],
     ["save-ended", "citizens save"],
     ["registry-ended", "npc list"],
     ...bodies.map((body) => [

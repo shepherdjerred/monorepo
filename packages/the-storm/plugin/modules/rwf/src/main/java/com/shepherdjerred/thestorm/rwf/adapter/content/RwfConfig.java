@@ -25,7 +25,7 @@ import java.util.regex.Pattern;
  * @param rules the ported Red Warfare constants this build plays by
  * @param rewards credit payouts, paid in the economy's {@code rwf_credits}
  * @param recording match recordings
- * @param loadtest whether {@code /rwf admin loadtest} is available
+ * @param loadtest whether {@code /snd admin loadtest} is available
  * @param quarantine map id to why it is kept out of the rotation; quarantined maps still ship and
  *     are verified, but no match is played on them
  */
@@ -238,7 +238,7 @@ public record RwfConfig(
   /**
    * The load test switch.
    *
-   * @param enabled whether {@code /rwf admin loadtest <n>} may fill the lobby with bots
+   * @param enabled whether {@code /snd admin loadtest <n>} may fill the lobby with bots
    */
   public record LoadTest(boolean enabled) {}
 

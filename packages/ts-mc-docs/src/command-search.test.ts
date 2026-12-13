@@ -32,9 +32,9 @@ const commands: SearchableCommand[] = [
   command("tc", ["townchat"], "Chat with your town.", [
     ["/tc [message]", "Switch your chat to Town."],
   ]),
-  command("rwf", ["snd"], "Play Search and Destroy.", [
-    ["/rwf teamchat", "Toggle team chat. Also: tc."],
-    ["/rwf join|leave", "Join or leave. Also: j, l."],
+  command("snd", ["searchanddestroy"], "Play Search and Destroy.", [
+    ["/snd teamchat", "Toggle team chat. Also: tc."],
+    ["/snd join|leave", "Join or leave. Also: j, l."],
   ]),
   command("ticket", ["report"], "Open a ticket for staff.", [
     ["/ticket <what happened>", "Create a ticket for staff."],
@@ -80,11 +80,11 @@ describe("rankCommands", () => {
   });
 
   test("ranks a shorthand in a usage description above a scattered name match", () => {
-    expect(names("tc")).toEqual(["tc", "rwf", "ticket"]);
+    expect(names("tc")).toEqual(["tc", "snd", "ticket"]);
   });
 
   test("searches usage syntax and summaries", () => {
-    expect(names("teamchat")).toEqual(["rwf"]);
+    expect(names("teamchat")).toEqual(["snd"]);
     expect(names("crystals")).toEqual(["balance"]);
   });
 

@@ -235,7 +235,7 @@ describe("original native team advancement", () => {
     const final = value.commands[3];
     if (live === undefined || final === undefined)
       throw new Error("Synthetic team requests missing");
-    if (edit === "native-request") live.command = "rwf admin showcase 16";
+    if (edit === "native-request") live.command = "snd admin showcase 16";
     if (edit === "native-checkpoint") live.startSequence = 2;
     if (edit === "native-phase") live.endPhase = "LOBBY";
     if (edit === "native-roster") live.response = "0 humans, 15 bots";

@@ -22,7 +22,7 @@ import type { RconClient } from "#e2e/harness/rcon.ts";
 
 /**
  * The rwfbots load test (`bun run test:load`): one human joins a match, the
- * countdown fills it with bots and `/rwf admin loadtest` tops it up to N, and
+ * countdown fills it with bots and `/snd admin loadtest` tops it up to N, and
  * the server is sampled while the match is live: Paper's `mspt` every second,
  * spark's tick percentiles, the process CPU and `/rwfbots debug` every ten
  * seconds. A match that ends early is re-armed until the phase has its full
@@ -57,7 +57,7 @@ async function arm(
     username: `load_${randomBytes(4).toString("hex")}`,
   });
   const log = transcript(human);
-  human.chat("/rwf join");
+  human.chat("/snd join");
   try {
     await eventually("the countdown", async () => phaseIs(rcon, "Countdown"));
   } catch (error) {
@@ -76,7 +76,7 @@ async function arm(
       break;
     }
     await rcon.command(
-      `rwf admin loadtest ${Math.min(100, missing).toString()}`,
+      `snd admin loadtest ${Math.min(100, missing).toString()}`,
     );
   }
   await eventually(

@@ -27,7 +27,7 @@ import org.jspecify.annotations.Nullable;
  * crash-safe keeper members use (under {@link Snapshots#WATCH_SCOPE}), then puts them in spectator
  * mode at the map's spectator point with the match board. Watchers are never members: the match,
  * its humans rule and its payouts never see them. They stay through every phase, move to each new
- * map's spectator point, and are restored on {@code /rwf leave}, on quitting and when the module
+ * map's spectator point, and are restored on {@code /snd leave}, on quitting and when the module
  * stops; a crash's snapshot comes back on their next login, as a member's does. Main thread only.
  */
 final class Watchers {
@@ -72,14 +72,14 @@ final class Watchers {
     return watching.size();
   }
 
-  /** {@code /rwf spectate}: start watching, or return why not. */
+  /** {@code /snd spectate}: start watching, or return why not. */
   Optional<String> watch(Player player) {
     if (outside(player)) {
       return Optional.of("Leave the sealed world before watching.");
     }
     var id = player.getUniqueId();
     if (runner.memberOf(id).isPresent()) {
-      return Optional.of("You are in the match; leave it with /rwf leave before watching.");
+      return Optional.of("You are in the match; leave it with /snd leave before watching.");
     }
     if (watching.contains(id)) {
       unfollow(player);
@@ -108,8 +108,8 @@ final class Watchers {
     boards.show(player);
     Texts.info(
         player,
-        "You are watching Search and Destroy. /rwf spectate next follows the next fighter;"
-            + " /rwf leave takes you back.");
+        "You are watching Search and Destroy. /snd spectate next follows the next fighter;"
+            + " /snd leave takes you back.");
     return Optional.empty();
   }
 
@@ -125,7 +125,7 @@ final class Watchers {
     Texts.error(player, "Your belongings could not be saved, so you cannot watch.");
   }
 
-  /** {@code /rwf join} from a watcher: they become a member under the snapshot they hold. */
+  /** {@code /snd join} from a watcher: they become a member under the snapshot they hold. */
   Optional<String> join(Player player) {
     var id = player.getUniqueId();
     if (!watching.contains(id)) return Optional.of("You are no longer watching this match.");
@@ -153,7 +153,7 @@ final class Watchers {
       join(player).ifPresent(message -> Texts.error(player, message));
   }
 
-  /** {@code /rwf leave} from a watcher: false if {@code player} is not watching. */
+  /** {@code /snd leave} from a watcher: false if {@code player} is not watching. */
   boolean leave(Player player) {
     if (!watching.contains(player.getUniqueId())) {
       return false;
@@ -200,10 +200,10 @@ final class Watchers {
     }
   }
 
-  /** {@code /rwf spectate next}: follow the next fighter after the one followed now. */
+  /** {@code /snd spectate next}: follow the next fighter after the one followed now. */
   Optional<String> next(Player player) {
     if (!watching.contains(player.getUniqueId())) {
-      return Optional.of("You are not watching; start with /rwf spectate.");
+      return Optional.of("You are not watching; start with /snd spectate.");
     }
     var fighters = runner.followable();
     if (fighters.isEmpty()) {
@@ -224,7 +224,7 @@ final class Watchers {
   }
 
   /**
-   * {@code /rwf join} while a match is under way: the player watches it now and joins the next one
+   * {@code /snd join} while a match is under way: the player watches it now and joins the next one
    * as its lobby opens.
    */
   Optional<String> watchThenJoin(Player player) {

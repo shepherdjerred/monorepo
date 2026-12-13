@@ -70,7 +70,7 @@ try {
     await Bun.sleep(2000);
   }
   const started = await rcon.command(
-    `rwf admin showcase ${args.count.toString()}`,
+    `snd admin showcase ${args.count.toString()}`,
   );
   console.warn(started);
   if (!started.includes("Showcase of"))
@@ -121,7 +121,7 @@ for (const [from, to] of [
 
 /** Stops the live match and waits until it has left the live phase, so its recording is written. */
 async function stopMatch(rcon: RconClient): Promise<void> {
-  console.warn(await rcon.command("rwf admin stop"));
+  console.warn(await rcon.command("snd admin stop"));
   const settled = Date.now() + 60_000;
   for (
     let now = await status(rcon);

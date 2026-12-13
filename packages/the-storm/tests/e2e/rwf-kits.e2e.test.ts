@@ -59,10 +59,10 @@ async function giveCredits(
   expect(answer).not.toMatch(/unknown|error/iu);
 }
 
-/** Asks `/rwf credits`; a fresh transcript so only the new answer counts. */
+/** Asks `/snd credits`; a fresh transcript so only the new answer counts. */
 async function creditsOf(one: Human): Promise<number> {
   one.log.lines.length = 0;
-  one.bot.chat("/rwf credits");
+  one.bot.chat("/snd credits");
   const seen = await one.log.until(/You have (?<credits>\d+) credits?\./u);
   return Number(seen.groups?.["credits"]);
 }
@@ -70,7 +70,7 @@ async function creditsOf(one: Human): Promise<number> {
 /** Buys `kit` by command and waits for the shop's answer. */
 async function buy(one: Human, kit: string, price: number): Promise<void> {
   one.log.lines.length = 0;
-  one.bot.chat(`/rwf buy ${kit}`);
+  one.bot.chat(`/snd buy ${kit}`);
   await one.log.until(
     new RegExp(
       String.raw`Purchased kit \w+ for ${price.toString()} credits!`,
@@ -86,7 +86,7 @@ async function pick(
   slot: number,
   item: string,
 ): Promise<void> {
-  one.bot.chat(`/rwf kit ${kit}`);
+  one.bot.chat(`/snd kit ${kit}`);
   await waitUntil(
     `${kit} in slot ${slot.toString()}`,
     () => hotbar(one.bot, slot) === item,
@@ -119,7 +119,7 @@ type Pick = { id: string; slot: number; item: string };
 
 /** Ends the match: `a` leaves and the lobby opens again. */
 async function endMatch(rcon: RconClient, a: Human): Promise<void> {
-  a.bot.chat("/rwf leave");
+  a.bot.chat("/snd leave");
   await waitForLobby(rcon);
 }
 
@@ -159,7 +159,7 @@ describe("The kit shop and the weekly rotation", () => {
       const a = human(bot);
       await openKits(brain.port, [a]);
 
-      bot.chat("/rwf rotation");
+      bot.chat("/snd rotation");
       const rotation = await a.log.until(
         /Free this week: (?<kits>.+)\. Changes in /u,
       );
@@ -187,7 +187,7 @@ describe("The kit shop and the weekly rotation", () => {
       await join(a);
       await pick(a, "explosive", 2, "egg");
       expect(hotbar(bot, 3)).toBe("firework_star");
-      bot.chat("/rwf leave");
+      bot.chat("/snd leave");
       await waitForLobby(rcon);
     },
   );
@@ -379,7 +379,7 @@ describe("Killstreaks", () => {
                   await Promise.all(
                     humans.map(async (one) => {
                       one.bot.chat(
-                        "/rwf killstreaks compass wolves iron-golem",
+                        "/snd killstreaks compass wolves iron-golem",
                       );
                       await one.log.until(
                         /Killstreak selection saved for this round/u,

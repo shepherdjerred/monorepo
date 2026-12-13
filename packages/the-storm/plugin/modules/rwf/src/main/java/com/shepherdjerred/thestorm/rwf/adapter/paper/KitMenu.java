@@ -30,7 +30,7 @@ import org.bukkit.inventory.ItemStack;
  * owned or free this week, and its description in Red Warfare's yellow; the kit a player has picked
  * glints. The control row turns pages and shows the player's credits and this week's free kits. It
  * is only ever read: {@code KitMenuListener} cancels every click and drag in it and turns a click
- * on an open kit into the same pick {@code /rwf kit} makes, and a click on a locked kit into the
+ * on an open kit into the same pick {@code /snd kit} makes, and a click on a locked kit into the
  * purchase confirmation. One menu per opening; nothing is kept once it closes. Main thread only.
  */
 final class KitMenu implements InventoryHolder {

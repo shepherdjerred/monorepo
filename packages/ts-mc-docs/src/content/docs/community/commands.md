@@ -22,5 +22,5 @@ To find any command, search [all commands](/commands/all/). To browse by topic, 
 | Find your graves                          | `/graves`                          | [Graves](/survival/graves/)                                                |
 | Send a private message or read mail       | `/msg <player> <message>`, `/mail` | [Chat and mail](/community/chat-and-mail/)                                 |
 | Add a friend                              | `/friend add <player>`             | [Friends](/commands/friends/)                                              |
-| Find games                                | `/arena`, `/rwf join`              | [Mob Arena](/games/mob-arena/), [Search and Destroy](/search-and-destroy/) |
+| Find games                                | `/arena`, `/snd join`              | [Mob Arena](/games/mob-arena/), [Search and Destroy](/search-and-destroy/) |
 | Contact staff                             | `/ticket <what happened>`          | [Your first session](/getting-started/)                                    |

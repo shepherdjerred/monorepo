@@ -31,7 +31,7 @@ public interface GameAnnouncements {
    */
   void announce(String game, Kind kind, Component message, Eligibility eligible);
 
-  /** A clickable {@code [label]} that runs {@code command}, such as {@code /rwf join}. */
+  /** A clickable {@code [label]} that runs {@code command}, such as {@code /snd join}. */
   static Component button(String label, String command) {
     if (!command.startsWith("/")) {
       throw new IllegalArgumentException("button commands start with '/': " + command);

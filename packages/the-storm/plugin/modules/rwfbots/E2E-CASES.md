@@ -47,7 +47,7 @@ asserted there; the load cases belong to the manual load profile
    client receives each drafted bot's profile with its personality's signed
    texture (value and signature, applied from the file with no Mojang call),
    `list` keeps the same count and maximum and names none of them, each bot
-   joins a `rwf_<team>_bot` team whose suffix is `✦`, and `/rwf who` shows
+   joins a `rwf_<team>_bot` team whose suffix is `✦`, and `/snd who` shows
    it.
 3. Some 35 to 50 ticks after spawn the skin applies and Citizens replaces the
    entity (`PENDING_RESPAWN` then `RESPAWN`): the bot keeps moving the next
@@ -118,7 +118,7 @@ asserted there; the load cases belong to the manual load profile
 
 11. A match whose map folder has no `nav.rwfnav`, or one baked from other
     blocks, logs the problem at enable or map choice and runs humans-only;
-    `/rwf join` still works.
+    `/snd join` still works.
 12. After a finished match `rwfbots_personality_stats` has a row per bot with
     the winner's `mu` up and the loser's down, and
     `plugins/TheStorm/rwfbots-traces/<matchId>.gz` decodes to `decision`
@@ -157,9 +157,9 @@ asserted there; the load cases belong to the manual load profile
 16. During a lone human's countdown the drafted bots walk into the lobby room
     one by one, stay inside it, move about it, at least one taps sneak (seen
     by the human's client as a crouch) and at least one changes kit (seen in
-    `/rwf who`) before ending on its drafted kit; when the match goes live
+    `/snd who`) before ending on its drafted kit; when the match goes live
     every bot plays from a map spawn. **Proven**: sampled twice a second
-    from the human's client and `/rwf who` (which lists each combatant's
+    from the human's client and `/snd who` (which lists each combatant's
     kit) until the start, every bot seen stays inside the lobby region, some
     bot moves more than a block, some bot crouches, and some bot's kit
     changes; the match then plays to a result as before.

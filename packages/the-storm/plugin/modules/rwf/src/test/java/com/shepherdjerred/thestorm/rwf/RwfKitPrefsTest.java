@@ -114,7 +114,7 @@ final class RwfKitPrefsTest {
     harness.until(() ->
         RwfHarness.messages(alice).stream()
             .anyMatch(message -> message.contains("Saved your Trooper layout")));
-    alice.performCommand("rwf kit trooper");
+    alice.performCommand("snd kit trooper");
     assertThat(at(alice, 1)).isEqualTo(Material.GOLDEN_APPLE);
     assertThat(at(alice, 2)).isEqualTo(Material.IRON_SWORD);
   }
@@ -161,7 +161,7 @@ final class RwfKitPrefsTest {
     assertThat(
             new JooqKitStore(harness.database).prefs(alice.getUniqueId()).join().layout("trooper"))
         .isEmpty();
-    alice.performCommand("rwf kit trooper");
+    alice.performCommand("snd kit trooper");
     assertThat(at(alice, 1)).isEqualTo(Material.IRON_SWORD);
     assertThat(at(alice, 2)).isEqualTo(Material.GOLDEN_APPLE);
     harness.database.write(dsl -> dsl.execute("DROP TRIGGER reject_layout")).join();
@@ -170,7 +170,7 @@ final class RwfKitPrefsTest {
     harness.until(() ->
         RwfHarness.messages(alice).stream()
             .anyMatch(message -> message.contains("Saved your Trooper layout")));
-    alice.performCommand("rwf kit trooper");
+    alice.performCommand("snd kit trooper");
     assertThat(at(alice, 1)).isEqualTo(Material.GOLDEN_APPLE);
     assertThat(at(alice, 2)).isEqualTo(Material.IRON_SWORD);
     assertThat(

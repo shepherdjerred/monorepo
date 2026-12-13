@@ -8,11 +8,11 @@ Choose a kit for your next [Search and Destroy](/search-and-destroy/) round.
 ## Kits
 
 Pick a kit from the kit menu (right-click the nether star in the lobby, or type
-`/rwf kits`) or with `/rwf kit <name>` before the round starts. If you pick
+`/snd kits`) or with `/snd kit <name>` before the round starts. If you pick
 nothing you play Trooper, and next time you join you start with the kit you
 last played.
 
-<div><storm-media data-manifest="/media/rwf-kit-menu/media.json"><figure><img alt="The real RWF kit picker lists the available and locked kits." src="/media/rwf-kit-menu/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Use /rwf kits to browse kits and select one you can use.</figcaption></figure></storm-media></div>
+<div><storm-media data-manifest="/media/rwf-kit-menu/media.json"><figure><img alt="The real RWF kit picker lists the available and locked kits." src="/media/rwf-kit-menu/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Use /snd kits to browse kits and select one you can use.</figcaption></figure></storm-media></div>
 
 Every kit carries the Bomb Fuse in the first hotbar slot. When the full kit
 selection is available, six kits are free: Trooper, Longbow, Shortbow, Rewind,
@@ -52,13 +52,13 @@ The ordinary match pool contains these 24 kits ported from Red Warfare. The in-g
 ### Buying kits
 
 Buy a kit by clicking it in the kit menu and confirming, or with
-`/rwf buy <kit>`. Kits cost Red Warfare Credits, earned by playing (see
-[Rewards](/games/search-and-destroy-match/#rewards)); `/rwf credits` shows how many you have. A kit you have bought is
+`/snd buy <kit>`. Kits cost Red Warfare Credits, earned by playing (see
+[Rewards](/games/search-and-destroy-match/#rewards)); `/snd credits` shows how many you have. A kit you have bought is
 yours for good.
 
 Each week four bought kits are free for everyone: one or two cheaper kits and
 the rest mid or advanced, never the same as the week before. The free kits are
-marked in the kit menu and shown on the lobby's board, and `/rwf rotation`
+marked in the kit menu and shown on the lobby's board, and `/snd rotation`
 lists them and says when they change. The week turns on Monday at 00:00 UTC.
 
 The full kit list and the shop are being rolled out gradually.

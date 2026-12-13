@@ -64,7 +64,7 @@ async function chargeBomb(
 }
 async function selectTeams(context: CaptureContext) {
   await context.playerCommand(
-    "rwf admin setmap valley",
+    "snd admin setmap valley",
     "The next match is played on Valley of Death.",
   );
   for (const [name, team] of [
@@ -75,7 +75,7 @@ async function selectTeams(context: CaptureContext) {
   ] as const) {
     if (name === undefined) throw new Error("Missing genuine RWF participant");
     await context.playerCommand(
-      `rwf admin team ${name} ${team.toLowerCase()}`,
+      `snd admin team ${name} ${team.toLowerCase()}`,
       `${name} plays for ${team} Team.`,
     );
   }
@@ -88,7 +88,7 @@ export default defineCaptureScene({
   staging: [-2.5, 0, -2.5],
   inspectors: [],
   setup: async (context) => {
-    await context.defer({ kind: "command", command: "rwf admin forcestop" });
+    await context.defer({ kind: "command", command: "snd admin forcestop" });
     for (const name of helpers) {
       const helper = await localHelper(context, name);
       const cap = await helper.action("frame-cap", { fps: 30 });
@@ -99,17 +99,17 @@ export default defineCaptureScene({
         cap.fpsCap !== 30
       )
         throw new Error("RWF helper did not apply its render budget");
-      await helper.command("rwf join", `${name} joined the match.`);
-      await helper.action("command", { text: "rwf kit trooper" });
+      await helper.command("snd join", `${name} joined the match.`);
+      await helper.action("command", { text: "snd kit trooper" });
     }
-    await context.action("command", { text: "rwf kit trooper" });
+    await context.action("command", { text: "snd kit trooper" });
     await selectTeams(context);
   },
   run: async (context) => {
     await context.action("clear-overlays");
     await context.lookAt([31.5, 73, 40]);
     await context.capture(presentation(shots, "search-lobby"));
-    await context.action("command", { text: "rwf kits" });
+    await context.action("command", { text: "snd kits" });
     await context.waitFor(
       "RWF kit picker",
       (s) => s.connected && s.screen === "Pick a kit",
@@ -117,7 +117,7 @@ export default defineCaptureScene({
     await hoverItem(context, "minecraft:iron_sword", "Pick a kit");
     await context.capture(presentation(shots, "rwf-kit-menu"));
     await context.action("close");
-    await context.playerCommand("rwf admin start", "Started.");
+    await context.playerCommand("snd admin start", "Started.");
     await context.waitFor(
       "live Valley inventory",
       (s) =>
@@ -183,12 +183,12 @@ export default defineCaptureScene({
     await context.action("chat-open");
     await context.capture(presentation(shots, "rwf-round-result"));
     await context.action("close");
-    await context.action("command", { text: "rwf leave" });
+    await context.action("command", { text: "snd leave" });
     await context.waitFor(
       "survival world restored",
       (s) => s.connected && s.world === "minecraft:overworld",
     );
-    await context.action("command", { text: "rwf spectate" });
+    await context.action("command", { text: "snd spectate" });
     await context.waitFor(
       "Valley spectator",
       (s) => s.connected && s.world === "minecraft:rwf" && s.position[1] > 65,
@@ -196,6 +196,6 @@ export default defineCaptureScene({
     await context.lookAt([4143.5, 40, 5215.5]);
     await context.action("clear-overlays");
     await context.capture(presentation(shots, "rwf-spectator-view"));
-    await context.action("command", { text: "rwf leave" });
+    await context.action("command", { text: "snd leave" });
   },
 });

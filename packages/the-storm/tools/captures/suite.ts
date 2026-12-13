@@ -162,7 +162,7 @@ export default defineCaptureSuite({
         isolation: "fresh",
         siteMode: "preserve",
         features: ["rwf"],
-        arrivalCommand: "rwf join",
+        arrivalCommand: "snd join",
         interactionSites: [
           {
             world: "rwf",

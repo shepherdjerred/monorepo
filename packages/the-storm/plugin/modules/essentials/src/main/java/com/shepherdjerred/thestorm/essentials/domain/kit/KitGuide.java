@@ -26,7 +26,7 @@ public final class KitGuide {
     }
     lines.add(
         "There are no other kits to claim. Minigames hand out their own: /arena kit <class> in Mob"
-            + " Arena and /rwf kit <kit> in Search and Destroy (/rwf kits shows them).");
+            + " Arena and /snd kit <kit> in Search and Destroy (/snd kits shows them).");
     return List.copyOf(lines);
   }
 

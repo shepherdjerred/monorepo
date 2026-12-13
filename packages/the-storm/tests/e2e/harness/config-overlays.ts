@@ -107,7 +107,7 @@ export type RwfOverlay = {
   automaticSizing?: boolean;
   /** The most combatants in a match; the owned value when absent. */
   maxCombatants?: number;
-  /** Whether `/rwf admin loadtest <n>` is allowed; the owned value (off) when absent. */
+  /** Whether `/snd admin loadtest <n>` is allowed; the owned value (off) when absent. */
   loadtest?: boolean;
   /**
    * The only map folders staged under rwf/maps and the maps admitted to the
