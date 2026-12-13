@@ -381,6 +381,8 @@ export const ALERT_DASHBOARD_VARIANT_FLAG_KEYS = [
   "alert-dashboard-incidents-takeover-grace-seconds",
   "alert-dashboard-incidents-dispatch-lease-seconds",
   "alert-dashboard-incidents-takeover-provider",
+  "alert-dashboard-incidents-takeover-model-tier",
+  "alert-dashboard-incidents-takeover-effort",
 ] as const;
 
 export type AlertDashboardVariantFlagKey =
