@@ -179,7 +179,7 @@ final class Waves {
 
   private static void cleared(Draft draft, int wave, Instant now) {
     draft.announce(Notice.of(NoticeKind.WAVE_CLEARED, "wave", wave));
-    reward(draft, wave);
+    reward(draft, wave, now);
     if (wave < draft.setup.table().finalWave() && wave % 5 == 0) {
       draft.effect(new GameEffect.RestockChests());
       // Post-boss UPGRADE waves already refill kits; do not grant them twice.
@@ -196,7 +196,7 @@ final class Waves {
     }
   }
 
-  private static void reward(Draft draft, int wave) {
+  private static void reward(Draft draft, int wave, Instant now) {
     var setup = draft.setup;
     var rewards = setup.rewards();
     var amount = rewards.waveReward(wave, setup.table().kind(wave), setup.tier());
@@ -207,9 +207,10 @@ final class Waves {
       if (grant.amount() > 0) {
         draft.effect(new GameEffect.PayReward(fighter.id(), grant.amount(), wave));
       }
-      if (milestone.isPresent()) {
-        draft.effect(new GameEffect.ClaimVault(fighter.id(), wave));
-      }
+      milestone.ifPresent(bonus ->
+          draft.effect(
+              new GameEffect.ClaimDailyBonus(
+                  fighter.id(), wave, bonus.crystals(), rewards.vault().day(now), now)));
     }
   }
 

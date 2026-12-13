@@ -15,9 +15,10 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import org.jooq.DSLContext;
 import org.jooq.impl.DSL;
 
-/** Per-command cooldowns and charge confirmation in one writer transaction. */
+/** Per-command cooldowns and paid arrivals, written with charge confirmation. */
 public final class JooqTeleportUsageStore implements TeleportUsageStore {
   private final StormDatabase database;
 
@@ -26,21 +27,33 @@ public final class JooqTeleportUsageStore implements TeleportUsageStore {
   }
 
   @Override
-  public CompletableFuture<Optional<TeleportUsage>> find(UUID player) {
-    return database.read(dsl -> {
-      var rows =
-          dsl.selectFrom(ESSENTIALS_TELEPORT_COOLDOWNS)
-              .where(ESSENTIALS_TELEPORT_COOLDOWNS.PLAYER.eq(player.toString()))
-              .fetch();
-      if (rows.isEmpty()) {
-        return Optional.empty();
-      }
-      var until = new EnumMap<TeleportKind, Instant>(TeleportKind.class);
-      for (var row : rows) {
-        until.put(TeleportKind.fromId(row.getKind()), Instant.ofEpochMilli(row.getCooldownUntil()));
-      }
-      return Optional.of(new TeleportUsage(until));
-    });
+  public CompletableFuture<Optional<TeleportUsage>> find(UUID player, int paidHistoryLimit) {
+    return database.read(dsl ->
+        dsl.transactionResult(
+            configuration -> find(configuration.dsl(), player.toString(), paidHistoryLimit)));
+  }
+
+  private static Optional<TeleportUsage> find(DSLContext dsl, String player, int paidHistoryLimit) {
+    var cooldowns =
+        dsl.selectFrom(ESSENTIALS_TELEPORT_COOLDOWNS)
+            .where(ESSENTIALS_TELEPORT_COOLDOWNS.PLAYER.eq(player))
+            .fetch();
+    if (cooldowns.isEmpty()) {
+      return Optional.empty();
+    }
+    var until = new EnumMap<TeleportKind, Instant>(TeleportKind.class);
+    for (var row : cooldowns) {
+      until.put(TeleportKind.fromId(row.getKind()), Instant.ofEpochMilli(row.getCooldownUntil()));
+    }
+    var paidAt = ESSENTIALS_TELEPORT_CONFIRMATIONS.PAID_ARRIVED_AT;
+    var paidArrivals =
+        dsl.select(paidAt)
+            .from(ESSENTIALS_TELEPORT_CONFIRMATIONS)
+            .where(ESSENTIALS_TELEPORT_CONFIRMATIONS.PLAYER.eq(player).and(paidAt.isNotNull()))
+            .orderBy(paidAt.desc())
+            .limit(paidHistoryLimit)
+            .fetch(row -> Instant.ofEpochMilli(Objects.requireNonNull(row.value1())));
+    return Optional.of(new TeleportUsage(until, paidArrivals));
   }
 
   @Override
@@ -57,6 +70,9 @@ public final class JooqTeleportUsageStore implements TeleportUsageStore {
                   .set(ESSENTIALS_TELEPORT_CONFIRMATIONS.PLAYER, player)
                   .set(ESSENTIALS_TELEPORT_CONFIRMATIONS.KIND, kind)
                   .set(ESSENTIALS_TELEPORT_CONFIRMATIONS.COOLDOWN_UNTIL, until)
+                  .set(
+                      ESSENTIALS_TELEPORT_CONFIRMATIONS.PAID_ARRIVED_AT,
+                      confirmation.paidArrival().map(Instant::toEpochMilli).orElse(null))
                   .onConflict(ESSENTIALS_TELEPORT_CONFIRMATIONS.ID)
                   .doNothing()
                   .execute();

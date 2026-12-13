@@ -70,11 +70,6 @@ final class ItemFactory {
     return keys.isArenaItem(stack);
   }
 
-  /** A reward item the player keeps. */
-  ItemStack reward(ItemSpec spec) {
-    return template(spec).clone();
-  }
-
   private ItemStack template(ItemSpec spec) {
     var template = templates.get(spec);
     if (template == null) {

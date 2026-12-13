@@ -110,8 +110,6 @@ final class TeleportFlow implements TeleportTravel {
 
   private record Pending(Ticket ticket, Position start, Cancellable task) {}
 
-  private record Check(Exemptions exemptions, Result<Quote, TeleportRefusal> quote) {}
-
   @Override
   public void configureRtp(
       Function<UUID, CompletableFuture<Instant>> firstSeen, CompletableFuture<Void> recovered) {
@@ -236,7 +234,8 @@ final class TeleportFlow implements TeleportTravel {
                 kind,
                 services
                     .payments()
-                    .preview(kind, new Exemptions(free, permissions.ignoresCooldown())));
+                    .preview(
+                        kind, history, new Exemptions(free, permissions.ignoresCooldown()), now));
           }
           return new Status(rules, history, quotes, now, freeUntil);
         });
@@ -260,13 +259,10 @@ final class TeleportFlow implements TeleportTravel {
                 permissions.ignoresCooldown()));
   }
 
-  private CompletableFuture<Check> check(Player payer, TeleportKind kind) {
+  private CompletableFuture<Result<Quote, TeleportRefusal>> check(Player payer, TeleportKind kind) {
     return exemptionsFor(payer, kind)
-        .thenCompose(exemptions ->
-            services
-                .payments()
-                .quote(payer.getUniqueId(), kind, exemptions)
-                .thenApply(quote -> new Check(exemptions, quote)));
+        .thenCompose(
+            exemptions -> services.payments().quote(payer.getUniqueId(), kind, exemptions));
   }
 
   @Override
@@ -295,12 +291,12 @@ final class TeleportFlow implements TeleportTravel {
         check(player, kind),
         ticket,
         "quoting a teleport",
-        checked -> {
+        quoted -> {
           if (!active(ticket) || !bothOnline(ticket)) {
             release(ticket);
             return;
           }
-          switch (checked.quote()) {
+          switch (quoted) {
             case Result.Err<Quote, TeleportRefusal>(var refusal) -> {
               release(ticket);
               tellRefusal(ticket, refusal);
@@ -376,7 +372,7 @@ final class TeleportFlow implements TeleportTravel {
         check(payer, ticket.kind()),
         ticket,
         "quoting a teleport",
-        checked -> afterQuote(ticket, checked.quote()));
+        quoted -> afterQuote(ticket, quoted));
   }
 
   /** Whether {@code player} is moving or paying in a teleport that has not finished. */
@@ -437,15 +433,16 @@ final class TeleportFlow implements TeleportTravel {
   private void beginWarmup(Ticket ticket, Quote quote) {
     displayed.put(ticket.mover().getUniqueId(), quote);
     var mover = ticket.mover();
-    if (quote.cost() == 0) {
+    if (quote.cost() == 0 || ticket.paidByOther()) {
       Say.info(mover, Say.TELEPORT, "Teleporting.");
-    } else {
+    }
+    if (quote.cost() > 0) {
       var again =
           quote.cooldown().isZero()
               ? ""
               : ". Ready again in " + DurationText.format(quote.cooldown());
       Say.info(
-          mover,
+          ticket.payer(),
           Say.TELEPORT,
           label(ticket.kind()) + ": " + quote.cost() + " crystals" + again + ".");
     }
@@ -544,8 +541,8 @@ final class TeleportFlow implements TeleportTravel {
         check(ticket.payer(), ticket.kind()),
         ticket,
         "checking the final teleport price",
-        checked -> {
-          switch (checked.quote()) {
+        quoted -> {
+          switch (quoted) {
             case Result.Err<Quote, TeleportRefusal>(var refusal) -> {
               release(ticket);
               tellRefusal(ticket, refusal);
@@ -565,9 +562,7 @@ final class TeleportFlow implements TeleportTravel {
                     "Your price changed. Run the command again for a new quote. /tpinfo");
               } else {
                 next(
-                    services
-                        .payments()
-                        .charge(ticket.payer().getUniqueId(), ticket.kind(), checked.exemptions()),
+                    services.payments().charge(ticket.payer().getUniqueId(), finalQuote),
                     ticket,
                     "charging a teleport",
                     charged -> afterCharge(ticket, charged, target));

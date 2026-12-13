@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.shops.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.protection.Protection;
+import com.shepherdjerred.thestorm.economy.app.CrystalRebalance;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
 import com.shepherdjerred.thestorm.shops.adapter.content.HistoricalShopCatalog;
@@ -26,9 +27,12 @@ import com.shepherdjerred.thestorm.shops.domain.config.ShopsConfig;
 import com.shepherdjerred.thestorm.shops.domain.shop.CreationRules;
 import com.shepherdjerred.thestorm.shops.domain.sign.ShopSignParser;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.bukkit.Material;
 import org.bukkit.plugin.IllegalPluginAccessException;
 
@@ -60,6 +64,8 @@ public final class ShopsPaper {
                 .services()
                 .require(com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry.class)
                 .epochs());
+    blocks.activatePriceCutover(
+        context.services().require(CrystalRebalance.class).appliedAt().resultNow());
     var importer =
         new HistoricalShops(
             new HistoricalShops.Services(
@@ -119,12 +125,12 @@ public final class ShopsPaper {
    *
    * @param serverShops the NPC shops, published for other modules
    * @param drain settles trades in flight when the module stops
-   * @param reconcile validates loaded admin shops before publishing readiness
+   * @param reconcile applies the price receipt and validates the loaded world shops
    */
   public record Installed(
       ServerShops serverShops,
       ShutdownDrain drain,
-      Runnable reconcile,
+      Consumer<Optional<Instant>> reconcile,
       java.util.function.Consumer<java.util.UUID> forget) {}
 
   /**
@@ -302,7 +308,8 @@ public final class ShopsPaper {
     return new Installed(
         serverShops,
         new ShutdownDrain(mainThread, locks, journal),
-        () -> {
+        cutover -> {
+          blocks.activatePriceCutover(cutover);
           state.registry().observeLastId(blocks.lastWorldId());
           discovery.scanLoaded();
           chestShops.closeLoopingAdminShops();

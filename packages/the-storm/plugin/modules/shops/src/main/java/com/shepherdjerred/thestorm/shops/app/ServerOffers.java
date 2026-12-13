@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.shops.app;
 
 import com.shepherdjerred.thestorm.shops.domain.catalog.Catalog;
+import com.shepherdjerred.thestorm.shops.domain.price.PlayerTradedGoods;
 import com.shepherdjerred.thestorm.shops.domain.price.PriceLoops;
 import com.shepherdjerred.thestorm.shops.domain.price.ShopPrices;
 import com.shepherdjerred.thestorm.shops.domain.shop.CreationProblem;
@@ -40,10 +41,14 @@ public final class ServerOffers {
     this.registry = registry;
   }
 
-  /** Why {@code shop}'s prices would loop with the server's, if it is an admin shop and would. */
+  /** Why a server-owned shop's offer is refused. */
   public Optional<CreationProblem> check(SignShop shop) {
     if (!shop.isAdmin() || shop.item().isEmpty()) {
       return Optional.empty();
+    }
+    var item = shop.item().orElseThrow();
+    if (PlayerTradedGoods.contains(item.material())) {
+      return Optional.of(new CreationProblem.PlayerTradeOnly());
     }
     var existing = new ArrayList<>(catalogOffers);
     for (var other : registry.all()) {
@@ -51,7 +56,7 @@ public final class ServerOffers {
         existing.addAll(offers(other, other.item().orElseThrow()));
       }
     }
-    return offers(shop, shop.item().orElseThrow()).stream()
+    return offers(shop, item).stream()
         .flatMap(candidate -> PriceLoops.conflict(candidate, existing).stream())
         .findFirst()
         .map(conflict -> new CreationProblem.PriceLoop(conflict.source()));

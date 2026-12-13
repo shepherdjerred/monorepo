@@ -18,6 +18,13 @@ val e2eJar = tasks.register<Jar>("e2eJar") {
 }
 tasks.assemble { dependsOn(e2eJar) }
 
+tasks.test {
+  inputs
+      .dir(rootProject.file("../server/owned/plugins/TheStorm/shops"))
+      .withPathSensitivity(PathSensitivity.RELATIVE)
+      .withPropertyName("ownedCatalogs")
+}
+
 dependencies {
   // Wallets, Crystals, AccountId and CrystalFormatter: every trade moves crystals.
   implementation(project(":economy"))

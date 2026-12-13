@@ -58,6 +58,22 @@ final class PlotRentalsTest {
   }
 
   @Test
+  void shopkeeperLevelGatesNewRentalsWithoutBlockingRenewal() throws Exception {
+    wallets.give(new AccountId.Player(owner), 2_000);
+    var unqualified = rentals(store, true, false);
+    var refused = await(unqualified.pay(owner, "one", false));
+    assertThat(refused)
+        .isEqualTo(
+            com.shepherdjerred.thestorm.core.result.Result.err(
+                "Reach Shopkeeper II to rent a market plot."));
+    assertThat(wallets.receipts()).isEmpty();
+    assertThat(await(store.pending())).isEmpty();
+    assertThat(await(rentals(store, true).pay(owner, "one", false)).isOk()).isTrue();
+    assertThat(await(unqualified.pay(owner, "one", true)).isOk()).isTrue();
+    assertThat(wallets.receipts()).hasSize(2);
+  }
+
+  @Test
   void noBaselineOrClosedAdmissionsCannotChargeButRenewalsStillWork() throws Exception {
     wallets.give(new AccountId.Player(owner), 10_000);
     var closed = rentals(store, false);
@@ -112,6 +128,10 @@ final class PlotRentalsTest {
   }
 
   private PlotRentals rentals(LeaseStore source, boolean enabled) {
+    return rentals(source, enabled, true);
+  }
+
+  private PlotRentals rentals(LeaseStore source, boolean enabled, boolean qualified) {
     return new PlotRentals(
         book,
         source,
@@ -120,7 +140,8 @@ final class PlotRentalsTest {
             InstantSource.fixed(NOW),
             random,
             Runnable::run,
-            player -> CompletableFuture.completedFuture(enabled)));
+            player -> CompletableFuture.completedFuture(enabled),
+            player -> qualified));
   }
 
   private static ParcelDefinition definition(String id, int x) {

@@ -15,6 +15,12 @@ WORKSPACE = ".storm-maintenance"
 DATABASE = "plugins/TheStorm/the-storm.db"
 
 
+def regular_path(path: Path) -> None:
+    for component in (path, *path.parents):
+        if component.is_symlink():
+            raise ValueError("Maintenance paths cannot contain links")
+
+
 def digest(path: Path) -> str:
     with path.open("rb") as source:
         return hashlib.file_digest(source, "sha256").hexdigest()

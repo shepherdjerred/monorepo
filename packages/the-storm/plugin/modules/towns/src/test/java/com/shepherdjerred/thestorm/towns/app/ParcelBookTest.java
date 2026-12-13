@@ -55,7 +55,17 @@ final class ParcelBookTest {
                 });
     var mapOne =
         config.parcels().stream().filter(parcel -> parcel.area().world().equals("world")).toList();
-    assertThat(mapOne).hasSize(31);
+    assertThat(mapOne.stream().filter(parcel -> parcel.kind() != ParcelKind.RENTAL_SHOP))
+        .hasSize(31);
+    assertThat(mapOne.stream().filter(parcel -> parcel.kind() == ParcelKind.RENTAL_SHOP))
+        .hasSize(12)
+        .allSatisfy(parcel -> {
+          assertThat(parcel.id()).startsWith("north-market-");
+          assertThat(parcel.buildableArea()).isEqualTo(110);
+          assertThat(parcel.area().to().y() - parcel.area().from().y() + 1).isEqualTo(24);
+          assertThat(parcel.weeklyRent()).isEqualTo(100);
+          assertThat(parcel.owners()).isEmpty();
+        });
     assertThat(mapOne.stream().filter(parcel -> parcel.kind() == ParcelKind.PERMANENT_SHOP))
         .hasSize(19)
         .allSatisfy(parcel -> assertThat(parcel.weeklyRent()).isZero());

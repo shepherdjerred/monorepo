@@ -6,6 +6,7 @@ import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.ZoneId;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * {@code quests.yml}. Every value is required; records reject nonsense.
@@ -66,11 +67,20 @@ public record QuestsConfig(
    * The most crystals a quest may pay: {@code allowance + crystalsPerMinute × estimatedMinutes},
    * summed along the richest path through its stages.
    */
-  public record Budget(long crystalsPerMinute, long allowance) {
+  public record Budget(
+      long crystalsPerMinute, long allowance, Map<String, Long> materialAllowances) {
     public Budget {
+      materialAllowances = Map.copyOf(materialAllowances);
       if (crystalsPerMinute < 0 || allowance < 0) {
         throw new IllegalArgumentException("the budget cannot be negative");
       }
+      if (materialAllowances.values().stream().anyMatch(amount -> amount <= 0)) {
+        throw new IllegalArgumentException("material allowances must be positive");
+      }
+    }
+
+    public Budget(long crystalsPerMinute, long allowance) {
+      this(crystalsPerMinute, allowance, Map.of());
     }
 
     /** The most a quest estimated at {@code minutes} may pay. */

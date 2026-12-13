@@ -2,8 +2,9 @@ package com.shepherdjerred.thestorm.arena.adapter.paper;
 
 import com.shepherdjerred.thestorm.arena.app.ArenaNotification;
 import com.shepherdjerred.thestorm.arena.app.RewardPayer;
+import com.shepherdjerred.thestorm.arena.app.store.CrystalRewardStore.Milestone;
+import com.shepherdjerred.thestorm.arena.app.store.CrystalRewardStore.Payment;
 import com.shepherdjerred.thestorm.arena.app.store.LeaderboardStore;
-import com.shepherdjerred.thestorm.arena.app.store.RewardStore;
 import com.shepherdjerred.thestorm.arena.domain.game.ArenaGame;
 import com.shepherdjerred.thestorm.arena.domain.game.GameEffect;
 import com.shepherdjerred.thestorm.arena.domain.game.GameError;
@@ -15,9 +16,7 @@ import com.shepherdjerred.thestorm.arena.domain.game.Phase;
 import com.shepherdjerred.thestorm.arena.domain.kit.ClassBook;
 import com.shepherdjerred.thestorm.arena.domain.kit.GearProgression;
 import com.shepherdjerred.thestorm.arena.domain.kit.ItemSpec;
-import com.shepherdjerred.thestorm.arena.domain.reward.VaultSettings;
 import com.shepherdjerred.thestorm.core.result.Result;
-import com.shepherdjerred.thestorm.core.snapshot.ItemData;
 import com.shepherdjerred.thestorm.core.snapshot.PlayerStates;
 import com.shepherdjerred.thestorm.core.status.PublicGameDirectory;
 import com.shepherdjerred.thestorm.economy.app.Money;
@@ -30,6 +29,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.bukkit.GameMode;
@@ -38,6 +38,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.potion.PotionEffect;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Runs one arena: feeds events to its {@link ArenaGame} and carries out the effects, in order.
@@ -51,6 +52,7 @@ final class GameRunner implements ArenaRunner {
   private final ArrayDeque<GameEvent> waiting = new ArrayDeque<>();
   private final ColosseumPursuit pursuit = new ColosseumPursuit();
   private ArenaGame game;
+  private @Nullable UUID match;
   private boolean applying;
 
   private record ChunkGate(boolean waiting, Optional<GameError> refusal) {
@@ -70,8 +72,6 @@ final class GameRunner implements ArenaRunner {
    * @param payer pays wave rewards
    * @param formatter formats crystal amounts
    * @param leaderboard best waves
-   * @param rewards vault claims
-   * @param vault the vault milestones
    * @param events where accepted transitions are published
    */
   record Services(
@@ -83,8 +83,6 @@ final class GameRunner implements ArenaRunner {
       RewardPayer payer,
       MoneyFormatter formatter,
       LeaderboardStore leaderboard,
-      RewardStore rewards,
-      VaultSettings vault,
       ArenaEventHub events) {}
 
   GameRunner(ArenaWorld world, Services services, ArenaGame game) {
@@ -386,7 +384,11 @@ final class GameRunner implements ArenaRunner {
       case GameEffect.Announce announce ->
           online(announce.to())
               .forEach(player -> services.texts().notice(player, announce.notice()));
-      case GameEffect.PrepareArena _ -> world.prepare();
+      case GameEffect.PrepareArena _ -> {
+        var random = services.context().random();
+        match = new UUID(random.nextLong(), random.nextLong());
+        world.prepare();
+      }
       case GameEffect.SpawnBoss spawn -> {
         if (!world.spawnBoss(spawn.boss(), services.context().time().instant())) {
           spawnRefused();
@@ -397,8 +399,23 @@ final class GameRunner implements ArenaRunner {
           spawnRefused();
         }
       }
-      case GameEffect.PayReward pay -> pay(pay);
-      case GameEffect.ClaimVault claim -> claimVault(claim.player(), claim.wave());
+      case GameEffect.PayReward pay ->
+          announcePayment(
+              pay.player(),
+              pay.wave(),
+              NoticeKind.REWARD,
+              services.payer().pay(id(), Objects.requireNonNull(match, "arena match"), pay));
+      case GameEffect.ClaimDailyBonus bonus ->
+          announcePayment(
+              bonus.player(),
+              bonus.wave(),
+              NoticeKind.DAILY_BONUS,
+              services
+                  .payer()
+                  .daily(
+                      bonus.player(),
+                      bonus.crystals(),
+                      new Milestone(bonus.wave(), bonus.day(), bonus.at())));
       case GameEffect.RecordBestWave record ->
           services
               .context()
@@ -560,68 +577,36 @@ final class GameRunner implements ArenaRunner {
     services.snapshots().restore(player);
   }
 
-  private void pay(GameEffect.PayReward pay) {
+  private void announcePayment(
+      UUID recipient, int wave, NoticeKind kind, CompletableFuture<Optional<Payment>> payout) {
     services
         .context()
         .onMain(
-            services.payer().pay(id(), pay.player(), pay.crystals(), pay.wave()),
-            result ->
+            payout,
+            payment ->
                 withPlayer(
-                    pay.player(),
+                    recipient,
                     player -> {
-                      if (result.isOk()) {
+                      if (payment.isPresent()) {
+                        var crystals = Money.crystals(payment.orElseThrow().crystals());
                         services
                             .texts()
                             .notice(
                                 player,
                                 Notice.of(
-                                    NoticeKind.REWARD,
+                                    kind,
                                     Map.of(
-                                        "amount",
-                                        services.formatter().words(Money.crystals(pay.crystals())),
-                                        "wave",
-                                        String.valueOf(pay.wave()))));
-                      } else {
-                        services.context().logger().error("Arena reward refused: {}", result);
-                        Texts.error(player, "Your wave reward could not be paid; tell an admin.");
+                                        "amount", services.formatter().words(crystals),
+                                        "wave", String.valueOf(wave))));
+                      } else if (kind == NoticeKind.DAILY_BONUS) {
+                        services
+                            .texts()
+                            .notice(
+                                player,
+                                Notice.of(NoticeKind.DAILY_BONUS_ALREADY_EARNED, "wave", wave));
                       }
                     }),
             "pay an arena reward");
-  }
-
-  private void claimVault(UUID id, int wave) {
-    var milestone = services.vault().at(wave).orElseThrow();
-    var stacks =
-        milestone.loot().roll(services.context().random()).stream()
-            .map(services.items()::reward)
-            .toArray(ItemStack[]::new);
-    var now = services.context().time().instant();
-    var claim =
-        new RewardStore.VaultClaim(
-            id,
-            wave,
-            services.vault().day(now),
-            ItemData.of(ItemStack.serializeItemsAsBytes(stacks)),
-            now);
-    services
-        .context()
-        .onMain(
-            services.rewards().claimVault(claim),
-            outcome ->
-                withPlayer(
-                    id,
-                    player ->
-                        services
-                            .texts()
-                            .notice(
-                                player,
-                                Notice.of(
-                                    outcome == RewardStore.Claim.OPENED
-                                        ? NoticeKind.VAULT_OPENED
-                                        : NoticeKind.VAULT_ALREADY_OPENED,
-                                    "wave",
-                                    wave))),
-            "open an arena vault");
   }
 
   /** Every item spec this runner may hand out, for building at enable. */

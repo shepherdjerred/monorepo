@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.shepherdjerred.thestorm.shops.adapter.content.CatalogDirectory;
 import com.shepherdjerred.thestorm.shops.app.ServerShops;
 import com.shepherdjerred.thestorm.shops.domain.catalog.Catalog;
+import com.shepherdjerred.thestorm.shops.domain.catalog.CatalogEntry;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Set;
@@ -36,15 +37,58 @@ final class CatalogsAndCommandTest extends ShopsFixture {
 
   @Test
   void theTradeGoodsBuyerBuysEmeraldsAndSellsNothing() {
-    var exchange =
-        CatalogDirectory.load(SHIPPED, ShopsPaper::isItem).stream()
-            .filter(catalog -> catalog.id().equals("braxtons-exchange"))
-            .findFirst()
-            .orElseThrow();
+    var exchange = shippedCatalog("braxtons-exchange");
 
     assertThat(exchange.entry("emerald"))
-        .hasValueSatisfying(entry -> assertThat(entry.sell()).isPresent());
+        .hasValueSatisfying(entry -> {
+          assertThat(entry.sell()).hasValue(2L);
+          assertThat(entry.dailyLimit()).hasValue(8);
+        });
+    assertThat(exchange.entry("emerald_block")).isEmpty();
     assertThat(exchange.entries()).allSatisfy(entry -> assertThat(entry.buy()).isEmpty());
+  }
+
+  @Test
+  void diamondsArePlayerTradedAndTheCombinedDailyNpcPayoutIsBounded() {
+    var catalogs = CatalogDirectory.load(SHIPPED, ShopsPaper::isItem);
+    assertThat(catalogs).allSatisfy(catalog -> assertThat(catalog.entry("diamond")).isEmpty());
+    var dailyPayout =
+        catalogs.stream()
+            .flatMap(catalog -> catalog.entries().stream())
+            .filter(entry -> entry.sell().isPresent())
+            .mapToLong(entry -> {
+              assertThat(entry.dailyLimit()).as("%s", entry.itemKey()).isPresent();
+              var tradesPerDay = entry.dailyLimit().orElseThrow() / entry.quantity();
+              return tradesPerDay * entry.sell().orElseThrow();
+            })
+            .sum();
+
+    assertThat(dailyPayout).isEqualTo(238L);
+  }
+
+  @Test
+  void npcShopsCannotTurnHayOrSugarCaneIntoProfitableSales() {
+    var bakery = shippedCatalog("baker");
+    var hay = shippedCatalog("travellers-outfitter").entry("hay_block").orElseThrow();
+    var cane = shippedCatalog("justys-supplies").entry("sugar_cane").orElseThrow();
+
+    assertUnprofitableConversion(hay, 9, bakery.entry("wheat").orElseThrow());
+    assertUnprofitableConversion(cane, 1, bakery.entry("sugar").orElseThrow());
+  }
+
+  private static Catalog shippedCatalog(String id) {
+    return CatalogDirectory.load(SHIPPED, ShopsPaper::isItem).stream()
+        .filter(catalog -> catalog.id().equals(id))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private static void assertUnprofitableConversion(
+      CatalogEntry input, int outputPerItem, CatalogEntry output) {
+    var payout = input.quantity() * outputPerItem * output.sell().orElseThrow();
+    var cost = output.quantity() * input.buy().orElseThrow();
+
+    assertThat(payout).as("%s to %s", input.itemKey(), output.itemKey()).isLessThan(cost);
   }
 
   @Test

@@ -69,304 +69,27 @@ tiers:
     reward: 2.0
 
 rewards:
-  # As in 2015: crystals from wave 30 on, at each cleared boss wave, at most
-  # 750 per player per game on Ominous I. Both perBossWave and the cap are
+  # Crystals from wave 30 on, at each cleared boss wave. Both perBossWave and the cap are
   # multiplied by the arena tier's reward multiplier:
   #   per boss wave = perBossWave x reward
   #   cap per game  = baseCapPerGame x reward
   # Boss waves 30, 40, 50, 60, 70 and 72 make six payouts, so a full clear
-  # earns exactly the tier's cap, solo or not: Ominous I 750, II 900, III
-  # 1,050, IV 1,200, V 1,500.
+  # pays 90, 108, 126, 144 or 180 crystals per player by tier.
   firstWave: 30
-  perBossWave: 125
-  baseCapPerGame: 750
-  # Vault-style bonus: clearing a milestone wave opens a vault for each fighter
-  # still standing, once per player per milestone per day (across every
-  # arena). The loot is handed out after they leave the arena. A new day
-  # starts at midnight in zone.
+  perBossWave: 15
+  baseCapPerGame: 90
+  # Daily bonuses reset at midnight Pacific and use the same amounts on every tier.
   vault:
     zone: America/Los_Angeles
     milestones:
       - wave: 10
-        loot:
-          rolls: 2
-          entries:
-            - weight: 5
-              item:
-                material: IRON_INGOT
-                amount: 8
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-            - weight: 4
-              item:
-                material: BREAD
-                amount: 16
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-            - weight: 3
-              item:
-                material: EXPERIENCE_BOTTLE
-                amount: 8
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-            - weight: 1
-              item:
-                material: GOLDEN_APPLE
-                amount: 1
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
+        crystals: 5
       - wave: 20
-        loot:
-          rolls: 2
-          entries:
-            - weight: 5
-              item:
-                material: EXPERIENCE_BOTTLE
-                amount: 16
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-            - weight: 4
-              item:
-                material: GOLD_INGOT
-                amount: 8
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-            - weight: 3
-              item:
-                material: LAPIS_BLOCK
-                amount: 2
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-            - weight: 2
-              item:
-                material: GOLDEN_APPLE
-                amount: 2
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-      - wave: 30
-        loot:
-          rolls: 3
-          entries:
-            - weight: 5
-              item:
-                material: EXPERIENCE_BOTTLE
-                amount: 24
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-            - weight: 4
-              item:
-                material: REDSTONE_BLOCK
-                amount: 4
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-            - weight: 3
-              item:
-                material: DIAMOND
-                amount: 2
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-            - weight: 1
-              item:
-                material: ANVIL
-                amount: 1
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-      - wave: 40
-        loot:
-          rolls: 3
-          entries:
-            - weight: 5
-              item:
-                material: DIAMOND
-                amount: 3
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-            - weight: 4
-              item:
-                material: EXPERIENCE_BOTTLE
-                amount: 32
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-            - weight: 2
-              item:
-                material: TRIAL_KEY
-                amount: 1
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-            - weight: 1
-              item:
-                material: WIND_CHARGE
-                amount: 16
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
+        crystals: 5
       - wave: 50
-        loot:
-          rolls: 3
-          entries:
-            - weight: 5
-              item:
-                material: DIAMOND
-                amount: 4
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-            - weight: 3
-              item:
-                material: OMINOUS_TRIAL_KEY
-                amount: 1
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-            - weight: 3
-              item:
-                material: ENCHANTED_GOLDEN_APPLE
-                amount: 1
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-            - weight: 1
-              item:
-                material: TOTEM_OF_UNDYING
-                amount: 1
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-      - wave: 60
-        loot:
-          rolls: 3
-          entries:
-            - weight: 5
-              item:
-                material: DIAMOND_BLOCK
-                amount: 1
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-            - weight: 3
-              item:
-                material: NETHERITE_SCRAP
-                amount: 2
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-            - weight: 2
-              item:
-                material: HEAVY_CORE
-                amount: 1
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-            - weight: 2
-              item:
-                material: TOTEM_OF_UNDYING
-                amount: 1
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-      - wave: 70
-        loot:
-          rolls: 3
-          entries:
-            - weight: 4
-              item:
-                material: NETHERITE_INGOT
-                amount: 1
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-            - weight: 4
-              item:
-                material: DIAMOND_BLOCK
-                amount: 2
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-            - weight: 2
-              item:
-                material: ENCHANTED_GOLDEN_APPLE
-                amount: 2
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
+        crystals: 10
       - wave: 72
-        loot:
-          rolls: 4
-          entries:
-            - weight: 4
-              item:
-                material: NETHERITE_INGOT
-                amount: 2
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-            - weight: 3
-              item:
-                material: ECHO_SHARD
-                amount: 8
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-            - weight: 2
-              item:
-                material: TOTEM_OF_UNDYING
-                amount: 1
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
-            - weight: 1
-              item:
-                material: HEAVY_CORE
-                amount: 1
-                name: null
-                enchantments: {}
-                potion: null
-                slot: null
+        crystals: 10
 
 # The hidden loot chests: filled when a game starts, emptied when it ends.
 # What fighters find stays in the arena (it is gone when they leave).
@@ -489,9 +212,9 @@ messages:
   # {amount} {wave}
   reward: "You earned {amount} for clearing wave {wave}."
   # {wave}
-  vaultOpened: "The wave {wave} vault opens for you. Its loot waits outside the arena."
+  dailyBonus: "You earned a daily bonus of {amount} for clearing wave {wave}."
   # {wave}
-  vaultAlreadyOpened: "You have already opened the wave {wave} vault today."
+  dailyBonusAlreadyEarned: "You already earned today's bonus for wave {wave}."
   vaultDelivered: "Your arena vault loot is in your inventory."
   # {player} {wave}
   died: "{player} fell on wave {wave}."

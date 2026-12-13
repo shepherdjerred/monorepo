@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.arena;
 
 import com.shepherdjerred.thestorm.arena.adapter.content.ContentFiles;
 import com.shepherdjerred.thestorm.arena.adapter.db.JooqArenaStatsRead;
+import com.shepherdjerred.thestorm.arena.adapter.db.JooqCrystalRewardStore;
 import com.shepherdjerred.thestorm.arena.adapter.db.JooqLeaderboardStore;
 import com.shepherdjerred.thestorm.arena.adapter.db.JooqRewardStore;
 import com.shepherdjerred.thestorm.arena.adapter.db.JooqSnapshotStore;
@@ -98,12 +99,25 @@ public final class ArenaModule implements StormModule {
       gate = remote;
       rollout = remote;
     }
+    var payer =
+        new RewardPayer(
+            context.services().require(Wallets.class), new JooqCrystalRewardStore(database));
+    var _ =
+        payer
+            .recover()
+            .whenComplete((ignored, failure) -> {
+              if (failure != null) {
+                context
+                    .logger()
+                    .error("Arena crystal rewards remain pending after startup recovery", failure);
+              }
+            });
     var app =
         new ArenaPaper.App(
             new JooqSnapshotStore(database),
             new JooqRewardStore(database),
             leaderboard,
-            new RewardPayer(context.services().require(Wallets.class)),
+            payer,
             context.services().require(MoneyFormatter.class),
             new JooqSurvivalProgress(database),
             rollout,

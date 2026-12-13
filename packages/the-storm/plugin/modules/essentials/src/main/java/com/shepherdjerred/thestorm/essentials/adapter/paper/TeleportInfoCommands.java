@@ -70,7 +70,27 @@ final class TeleportInfoCommands {
     Say.info(
         player,
         Say.TELEPORT,
-        "Each command has its own price and cooldown. Elytra, happy ghasts and paths are free.");
+        "Each command has its own base price and cooldown. Stargates and vanilla travel are free.");
+    var ramp = status.rules().ramp();
+    Say.info(
+        player,
+        Say.TELEPORT,
+        "Each paid trip adds "
+            + ramp.crystalsPerTrip()
+            + " crystals to later trips, up to "
+            + ramp.maximumSurcharge()
+            + " extra. The surcharge resets after "
+            + DurationText.format(ramp.resetAfter())
+            + " without a paid trip.");
+    ramp.resetAt(status.history())
+        .filter(status.now()::isBefore)
+        .ifPresent(reset ->
+            Say.info(
+                player,
+                Say.TELEPORT,
+                "Your surcharge resets in "
+                    + DurationText.format(Duration.between(status.now(), reset))
+                    + "."));
     for (var kind : TeleportKind.values()) {
       if (selected.isEmpty() || selected.orElseThrow() == kind) {
         line(player, status, kind);

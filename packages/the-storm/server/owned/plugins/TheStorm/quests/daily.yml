@@ -46,7 +46,7 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 75
+      - crystals 25
 
   fuel-to-the-fire:
     name: Fuel to the Fire
@@ -76,7 +76,7 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 75
+      - crystals 35
 
   daily-login:
     name: Daily Login
@@ -93,7 +93,7 @@ quests:
       summary: Anna pays a small reward once a day, with a bonus at milestones.
       questions:
         - label: What are the login rewards?
-          answer: Once a day you can claim 50 crystals from me. Keep coming back and you'll get a bonus at 3, 7, 10, 14, 17, 21, 24 and 29 claims.
+          answer: Once a day you can claim 15 crystals from me. Keep coming back and you'll get a bonus at 3, 7, 10, 14, 17, 21, 24 and 29 claims.
     start: claim
     stages:
       claim:
@@ -120,8 +120,8 @@ quests:
         complete: Thank you for coming back. Here's a little extra.
         objectives: []
         onComplete:
-          - message You received a bonus 25 crystals!
-          - crystals 25
+          - message You received a bonus 5 crystals!
+          - crystals 5
         next: [{ to: complete, when: [], label: none }]
         timeLimit: none
       bonus-medium:
@@ -130,8 +130,8 @@ quests:
         complete: Your continued support is appreciated. Here's a little extra.
         objectives: []
         onComplete:
-          - message You received a bonus 50 crystals!
-          - crystals 50
+          - message You received a bonus 10 crystals!
+          - crystals 10
         next: [{ to: complete, when: [], label: none }]
         timeLimit: none
       bonus-large:
@@ -140,10 +140,10 @@ quests:
         complete: Thank you for logging in so often! Enjoy the extra crystals.
         objectives: []
         onComplete:
-          - message You received a bonus 100 crystals!
-          - crystals 100
+          - message You received a bonus 15 crystals!
+          - crystals 15
         next: [{ to: complete, when: [], label: none }]
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 50
+      - crystals 15

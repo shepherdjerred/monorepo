@@ -18,6 +18,7 @@ import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportKind;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportPricer;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportPricing;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportUsage;
+import java.time.Instant;
 import java.time.InstantSource;
 import java.util.Optional;
 import java.util.UUID;
@@ -68,36 +69,32 @@ public final class TeleportPayments {
     return loaded;
   }
 
-  /** What a teleport would cost now, without charging or recording anything. */
+  /** What a teleport would cost now, with a cooldown check. */
   public CompletableFuture<Result<Quote, TeleportRefusal>> quote(
       UUID payer, TeleportKind kind, Exemptions exemptions) {
-    return loaded.thenCompose(ready ->
-        usage
-            .find(payer)
-            .thenApply(found ->
-                pricer
-                    .quote(kind, found.orElse(TeleportUsage.EMPTY), exemptions, time.instant())
-                    .mapError(TeleportRefusal.Cooldown::new)));
+    return history(payer)
+        .thenApply(history ->
+            pricer
+                .quote(kind, history, exemptions, time.instant())
+                .mapError(TeleportRefusal.Cooldown::new));
   }
 
-  /** Re-quotes, records the obligation, then takes crystals. Records no usage. */
-  public CompletableFuture<Result<Charge, TeleportRefusal>> charge(
-      UUID payer, TeleportKind kind, Exemptions exemptions) {
-    return quote(payer, kind, exemptions)
-        .thenCompose(quoted ->
-            switch (quoted) {
-              case Result.Err<Quote, TeleportRefusal>(var refusal) ->
-                  completedFuture(Result.err(refusal));
-              case Result.Ok<Quote, TeleportRefusal>(var quote) -> take(payer, quote);
-            });
+  /** Records the final quoted price, then takes crystals. Records no usage. */
+  public CompletableFuture<Result<Charge, TeleportRefusal>> charge(UUID payer, Quote quote) {
+    return loaded.thenCompose(ready -> take(payer, quote));
   }
 
-  /** The player arrived: records that command's cooldown and clears the charge. */
+  /** The player arrived: records the cooldown and any paid arrival and clears the charge. */
   public CompletableFuture<Void> confirm(UUID payer, Charge charged) {
     var quote = charged.quote();
     var now = time.instant();
     return usage.confirm(
-        new Confirmation(payer, charged.id(), quote.kind(), now.plus(quote.cooldown())));
+        new Confirmation(
+            payer,
+            charged.id(),
+            quote.kind(),
+            now.plus(quote.cooldown()),
+            charged.attempt().map(attempt -> now)));
   }
 
   public TeleportPricing pricing() {
@@ -106,12 +103,13 @@ public final class TeleportPayments {
 
   public CompletableFuture<TeleportUsage> history(UUID player) {
     return loaded
-        .thenCompose(ready -> usage.find(player))
+        .thenCompose(ready -> usage.find(player, pricing().ramp().historyLimit()))
         .thenApply(found -> found.orElse(TeleportUsage.EMPTY));
   }
 
-  public Quote preview(TeleportKind kind, Exemptions exemptions) {
-    return pricer.preview(kind, exemptions);
+  public Quote preview(
+      TeleportKind kind, TeleportUsage history, Exemptions exemptions, Instant now) {
+    return pricer.preview(kind, history, exemptions, now);
   }
 
   /** The teleport could not happen after {@link #charge}: returns crystals once. */

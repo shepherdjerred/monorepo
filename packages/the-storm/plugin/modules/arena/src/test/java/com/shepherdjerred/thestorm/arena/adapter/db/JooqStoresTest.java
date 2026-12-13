@@ -8,8 +8,13 @@ import static com.shepherdjerred.thestorm.arena.testing.Samples.CAROL;
 import static com.shepherdjerred.thestorm.arena.testing.Samples.T0;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.arena.app.RewardPayer;
+import com.shepherdjerred.thestorm.arena.app.store.CrystalRewardStore.Milestone;
+import com.shepherdjerred.thestorm.arena.app.store.CrystalRewardStore.Payment;
 import com.shepherdjerred.thestorm.arena.app.store.LeaderboardStore;
 import com.shepherdjerred.thestorm.arena.app.store.RewardStore;
+import com.shepherdjerred.thestorm.arena.domain.game.GameEffect.PayReward;
+import com.shepherdjerred.thestorm.arena.testing.FakeWallets;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.snapshot.EffectRecord;
 import com.shepherdjerred.thestorm.core.snapshot.Experience;
@@ -17,9 +22,13 @@ import com.shepherdjerred.thestorm.core.snapshot.ItemData;
 import com.shepherdjerred.thestorm.core.snapshot.Position;
 import com.shepherdjerred.thestorm.core.snapshot.Snapshot;
 import com.shepherdjerred.thestorm.core.snapshot.Vitals;
+import com.shepherdjerred.thestorm.economy.app.AccountId;
+import com.shepherdjerred.thestorm.economy.app.KeyedTransfer;
+import com.shepherdjerred.thestorm.economy.app.Money;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -42,6 +51,62 @@ final class JooqStoresTest {
   @AfterEach
   void close() {
     database.close();
+  }
+
+  @Test
+  void arenaCrystalRewardsAreOncePerMatchOrDailyMilestone() {
+    var store = new JooqCrystalRewardStore(database);
+    var wallets = new FakeWallets();
+    var payer = new RewardPayer(wallets, store);
+    var match = new UUID(3, 1);
+    var day = LocalDate.of(2026, 9, 25);
+    var daily = new Milestone(50, day, T0);
+
+    var boss = new PayReward(ALICE, 15, 50);
+    assertThat(payer.pay("colosseum", match, boss).join()).isPresent();
+    assertThat(payer.pay("colosseum", match, boss).join()).isEmpty();
+    assertThat(payer.pay("colosseum", new UUID(3, 2), boss).join()).isPresent();
+    assertThat(payer.daily(ALICE, 10, daily).join()).isPresent();
+    assertThat(payer.daily(ALICE, 10, daily).join()).isEmpty();
+    assertThat(payer.daily(ALICE, 10, new Milestone(50, day.plusDays(1), T0)).join()).isPresent();
+    assertThat(payer.daily(ALICE, 10, new Milestone(72, day, T0)).join()).isPresent();
+    assertThat(wallets.receipts()).hasSize(5);
+    assertThat(store.pending().join()).isEmpty();
+    assertThat(new JooqRewardStore(database).pending(ALICE).join()).isEmpty();
+  }
+
+  @Test
+  void startupRecoverySettlesQueuedRewardsWithoutRepeatingAlreadyCommittedTransfers() {
+    var store = new JooqCrystalRewardStore(database);
+    var wallets = new FakeWallets();
+    var boss = new Payment(new UUID(3, 1), ALICE, 15, "arena:colosseum:wave40");
+    var daily = new Payment(new UUID(3, 2), ALICE, 5, "arena:daily:wave20");
+    assertThat(store.enqueue(boss, Optional.empty()).join()).contains(boss);
+    assertThat(
+            store
+                .enqueue(daily, Optional.of(new Milestone(20, LocalDate.of(2026, 9, 25), T0)))
+                .join())
+        .contains(daily);
+    assertThat(
+            wallets
+                .transferOnce(
+                    new KeyedTransfer(
+                        boss.id(),
+                        new AccountId.Server(),
+                        new AccountId.Player(ALICE),
+                        Money.crystals(boss.crystals()),
+                        boss.reason()))
+                .join()
+                .isOk())
+        .isTrue();
+
+    new RewardPayer(wallets, new JooqCrystalRewardStore(database)).recover().join();
+    new RewardPayer(wallets, new JooqCrystalRewardStore(database)).recover().join();
+
+    assertThat(wallets.receipts())
+        .extracting(receipt -> receipt.reason())
+        .containsExactly(boss.reason(), daily.reason());
+    assertThat(store.pending().join()).isEmpty();
   }
 
   private static Snapshot snapshot(UUID player, String arena, List<EffectRecord> effects) {

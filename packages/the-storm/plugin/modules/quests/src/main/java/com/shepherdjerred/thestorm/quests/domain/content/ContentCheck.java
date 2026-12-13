@@ -95,6 +95,7 @@ public final class ContentCheck {
       at("quests.yml", "board.npc");
       problem("board NPC " + rules.boardNpc() + " does not exist");
     }
+    checkMaterialAllowances();
     new TreeMap<>(content.quests()).values().forEach(this::quest);
     new TreeMap<>(content.templates()).values().forEach(this::template);
     requirementCycles();
@@ -106,6 +107,24 @@ public final class ContentCheck {
                 where, "", "variable " + variable + " is read but no action ever sets it"));
       }
     });
+  }
+
+  private void checkMaterialAllowances() {
+    rules
+        .budget()
+        .materialAllowances()
+        .keySet()
+        .forEach(id -> {
+          var quest = content.quests().get(id);
+          if (quest == null
+              || quest.repeat() != Quest.Repeat.ONCE
+              || quest.stages().values().stream()
+                  .flatMap(stage -> stage.objectives().stream())
+                  .noneMatch(Objective.Deliver.class::isInstance)) {
+            at("quests.yml", "budget.materialAllowances." + id);
+            problem("material allowances require a one-time quest with an item hand-in");
+          }
+        });
   }
 
   // ---- quests --------------------------------------------------------------------------------
@@ -127,7 +146,10 @@ public final class ContentCheck {
     quest.rewards().forEach(action -> action(quest, action));
     Graph.problems(quest).forEach(this::problem);
     try {
-      var limit = rules.budget().limit(quest.estimatedMinutes());
+      var limit =
+          Math.addExact(
+              rules.budget().limit(quest.estimatedMinutes()),
+              rules.budget().materialAllowances().getOrDefault(quest.id(), 0L));
       var richest = Graph.richestPath(quest);
       if (richest > limit) {
         problem(

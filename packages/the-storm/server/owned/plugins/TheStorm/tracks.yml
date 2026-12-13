@@ -12,7 +12,7 @@
 
 pricing:
   # The price of levels I to V before the multiplier.
-  baseCosts: [1000, 2500, 5000, 10000, 20000]
+  baseCosts: [200, 400, 1000, 2000, 4000]
   # The multiplier for the 1st (primary) to 4th track a player starts, in the
   # order they first bought them. Prices round half up to whole crystals.
   orderMultipliers: [1, 1.5, 2, 3]

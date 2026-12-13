@@ -381,44 +381,66 @@ final class JooqStoresTest {
     var attempts = new JooqTeleportAttemptStore(database);
     attempts.insert(new TeleportAttempt(operation, ALICE, TeleportKind.WARP, 15)).join();
 
-    assertThat(store.find(ALICE).join()).isEmpty();
+    assertThat(store.find(ALICE, 5).join()).isEmpty();
     confirm(
-        store, new Confirmation(ALICE, UUID.randomUUID(), TeleportKind.HOME, T0.plusSeconds(60)));
-    assertThat(store.find(ALICE).join().orElseThrow().until(TeleportKind.HOME))
+        store,
+        new Confirmation(
+            ALICE, UUID.randomUUID(), TeleportKind.HOME, T0.plusSeconds(60), Optional.empty()));
+    assertThat(store.find(ALICE, 5).join().orElseThrow().until(TeleportKind.HOME))
         .isEqualTo(T0.plusSeconds(60));
-    confirm(store, new Confirmation(ALICE, operation, TeleportKind.WARP, T0.plusSeconds(30)));
-    confirm(store, new Confirmation(ALICE, operation, TeleportKind.WARP, T0.plusSeconds(90)));
-    var usage = store.find(ALICE).join().orElseThrow();
+    confirm(
+        store,
+        new Confirmation(ALICE, operation, TeleportKind.WARP, T0.plusSeconds(30), Optional.of(T0)));
+    confirm(
+        store,
+        new Confirmation(
+            ALICE,
+            operation,
+            TeleportKind.WARP,
+            T0.plusSeconds(90),
+            Optional.of(T0.plusSeconds(60))));
+    var usage = store.find(ALICE, 5).join().orElseThrow();
     assertThat(usage.until(TeleportKind.HOME)).isEqualTo(T0.plusSeconds(60));
     assertThat(usage.until(TeleportKind.WARP)).isEqualTo(T0.plusSeconds(30));
+    assertThat(usage.paidArrivals()).containsExactly(T0);
     assertThat(attempts.pending().join()).isEmpty();
-    assertThat(store.find(BOB).join()).isEmpty();
+    assertThat(store.find(BOB, 5).join()).isEmpty();
 
     database.close();
     database = StormDatabase.open(directory.resolve("t.db"));
-    var reopened = new JooqTeleportUsageStore(database).find(ALICE).join().orElseThrow();
+    var reopened = new JooqTeleportUsageStore(database).find(ALICE, 5).join().orElseThrow();
     assertThat(reopened.until(TeleportKind.HOME)).isEqualTo(T0.plusSeconds(60));
     assertThat(reopened.until(TeleportKind.WARP)).isEqualTo(T0.plusSeconds(30));
+    assertThat(reopened.paidArrivals()).containsExactly(T0);
   }
 
   @Test
   void lateConfirmationCannotShortenAnotherTripCooldownOrChangeItsPayer() {
     var store = new JooqTeleportUsageStore(database);
     var operation = UUID.randomUUID();
-    confirm(store, new Confirmation(ALICE, operation, TeleportKind.HOME, T0.plusSeconds(120)));
     confirm(
-        store, new Confirmation(ALICE, UUID.randomUUID(), TeleportKind.WARP, T0.plusSeconds(31)));
+        store,
+        new Confirmation(
+            ALICE, operation, TeleportKind.HOME, T0.plusSeconds(120), Optional.empty()));
     confirm(
-        store, new Confirmation(ALICE, UUID.randomUUID(), TeleportKind.HOME, T0.plusSeconds(30)));
-    assertThat(store.find(ALICE).join().orElseThrow().until(TeleportKind.HOME))
+        store,
+        new Confirmation(
+            ALICE, UUID.randomUUID(), TeleportKind.WARP, T0.plusSeconds(31), Optional.empty()));
+    confirm(
+        store,
+        new Confirmation(
+            ALICE, UUID.randomUUID(), TeleportKind.HOME, T0.plusSeconds(30), Optional.empty()));
+    assertThat(store.find(ALICE, 5).join().orElseThrow().until(TeleportKind.HOME))
         .isEqualTo(T0.plusSeconds(120));
-    assertThat(store.find(ALICE).join().orElseThrow().until(TeleportKind.WARP))
+    assertThat(store.find(ALICE, 5).join().orElseThrow().until(TeleportKind.WARP))
         .isEqualTo(T0.plusSeconds(31));
     assertThatThrownBy(() ->
             confirm(
-                store, new Confirmation(BOB, operation, TeleportKind.HOME, T0.plusSeconds(120))))
+                store,
+                new Confirmation(
+                    BOB, operation, TeleportKind.HOME, T0.plusSeconds(120), Optional.empty())))
         .hasRootCauseInstanceOf(IllegalStateException.class);
-    assertThat(store.find(BOB).join()).isEmpty();
+    assertThat(store.find(BOB, 5).join()).isEmpty();
   }
 
   @Test
