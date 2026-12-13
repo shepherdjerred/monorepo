@@ -3145,7 +3145,7 @@
       "approvalPolicy": "none",
       "automatic": false,
       "promotionSourceEnvironmentId": "minecraft/sandbox",
-      "recipeRevisionId": "minecraft-tsmc/11",
+      "recipeRevisionId": "minecraft-tsmc/12",
       "configurationRevisionId": "minecraft-tsmc/18"
     },
     {
