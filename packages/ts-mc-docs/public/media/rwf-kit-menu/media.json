@@ -6,7 +6,7 @@
   "height": 720,
   "src": "/media/rwf-kit-menu/original.webp",
   "poster": "/media/rwf-kit-menu/poster.webp",
-  "alt": "The real RWF kit picker lists the available and locked kits.",
-  "caption": "Use /rwf kits to browse kits and select one you can use.",
+  "alt": "The Search and Destroy kit picker lists the available and locked kits.",
+  "caption": "Use /snd kits to browse kits and select one you can use.",
   "annotations": []
 }

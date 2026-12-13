@@ -95,7 +95,7 @@ profiles:
     effect: arena_glint
     barks:
       - "Seventy-two waves await in the Colosseum!"
-      - "Test your squad in Search & Destroy with /rwf!"
+      - "Test your squad in Search and Destroy with /snd!"
       - "Step up to Ominous V if you dare!"
   shop-outrider:
     effect: hoof_dust
