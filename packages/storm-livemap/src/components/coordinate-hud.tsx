@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { LiveMapEngine } from "#src/engine/bluemap-contract.ts";
+import type { LiveMapEngine } from "#src/engine/livemap-contract.ts";
 
 export type CoordinateHudProps = {
   readonly engine: LiveMapEngine;

@@ -5,7 +5,7 @@ import type {
   OnlinePlayer,
   RememberedIdentity,
   RenderSettings,
-} from "#src/engine/bluemap-contract.ts";
+} from "#src/engine/livemap-contract.ts";
 import type {
   StormAppearance,
   StormThemeState,

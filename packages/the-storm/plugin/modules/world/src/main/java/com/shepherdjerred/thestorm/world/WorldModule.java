@@ -2,7 +2,7 @@ package com.shepherdjerred.thestorm.world;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
-import com.shepherdjerred.thestorm.world.adapter.bluemap.BlueMapBorders;
+import com.shepherdjerred.thestorm.world.adapter.livemap.LiveMapBorders;
 import com.shepherdjerred.thestorm.world.adapter.paper.AmbientBarks;
 import com.shepherdjerred.thestorm.world.adapter.paper.EmptyServerArrival;
 import com.shepherdjerred.thestorm.world.adapter.paper.NetherReturns;
@@ -23,7 +23,7 @@ import org.jspecify.annotations.Nullable;
 public final class WorldModule implements StormModule {
 
   private @Nullable FlagsMerchantGate merchantGate;
-  private @Nullable BlueMapBorders borders;
+  private @Nullable LiveMapBorders borders;
 
   @Override
   public String id() {
@@ -58,7 +58,7 @@ public final class WorldModule implements StormModule {
     context.services().provide(WildWorlds.class, worlds);
     if (context.plugin().getServer().getPluginManager().getPlugin("BlueMap") != null) {
       var map =
-          new BlueMapBorders(
+          new LiveMapBorders(
               context.plugin().getServer(),
               config.borders().stream().map(BorderOutline::of).toList());
       map.start(context.scheduler());

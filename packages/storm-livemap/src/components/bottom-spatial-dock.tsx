@@ -18,7 +18,7 @@ import type {
   LiveMapEngine,
   MapSummary,
   ViewMode,
-} from "#src/engine/bluemap-contract.ts";
+} from "#src/engine/livemap-contract.ts";
 
 export type BottomSpatialDockProps = SharedInspectorProps & {
   readonly engine: LiveMapEngine;

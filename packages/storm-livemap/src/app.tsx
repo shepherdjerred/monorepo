@@ -8,14 +8,14 @@ import { StatusBanner } from "#src/components/status-banner.tsx";
 import { StormIsland } from "#src/components/storm-island.tsx";
 import { ToastRegion } from "#src/components/toast-region.tsx";
 import { WebGlFallback } from "#src/components/webgl-fallback.tsx";
-import { BlueMapLiveMapEngine } from "#src/engine/bluemap-bridge.ts";
-import { supportsWebGl2 } from "#src/engine/bluemap-readers.ts";
+import { LiveMapEngine } from "#src/engine/livemap-bridge.ts";
+import { supportsWebGl2 } from "#src/engine/livemap-readers.ts";
 import type {
-  LiveMapEngine,
+  LiveMapEngine as LiveMapEngineContract,
   LocateMatch,
   MarkerItem,
   OnlinePlayer,
-} from "#src/engine/bluemap-contract.ts";
+} from "#src/engine/livemap-contract.ts";
 import { MockLiveMapEngine } from "#src/engine/mock-engine.ts";
 import {
   reportEngineFailure,
@@ -28,7 +28,7 @@ import type { SearchResult } from "#src/worlds/search.ts";
 import { getStormWorldMeta } from "#src/worlds/storm-worlds.ts";
 
 export type AppProps = {
-  readonly engine?: LiveMapEngine;
+  readonly engine?: LiveMapEngineContract;
   readonly webGlSupported?: boolean;
   readonly locateApiUrl?: string | null;
   readonly initialIpMatches?: readonly LocateMatch[];
@@ -64,11 +64,11 @@ export function App({
     () => providedEngine === undefined && isMockModeRequested(),
     [providedEngine],
   );
-  const ownedEngineRef = useRef<LiveMapEngine | null>(null);
+  const ownedEngineRef = useRef<LiveMapEngineContract | null>(null);
   if (providedEngine === undefined && ownedEngineRef.current === null) {
     ownedEngineRef.current = mockMode
       ? new MockLiveMapEngine()
-      : new BlueMapLiveMapEngine();
+      : new LiveMapEngine();
   }
   const activeEngine = providedEngine ?? ownedEngineRef.current;
 
@@ -103,7 +103,7 @@ export function App({
 }
 
 type LiveMapHudProps = {
-  readonly engine: LiveMapEngine;
+  readonly engine: LiveMapEngineContract;
   readonly mockPreview: boolean;
   readonly locateApiUrl?: string | null;
   readonly initialIpMatches?: readonly LocateMatch[];

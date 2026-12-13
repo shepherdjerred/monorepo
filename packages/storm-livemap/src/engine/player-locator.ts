@@ -4,7 +4,7 @@ import {
   type LocateMatch,
   type OnlinePlayer,
   type RememberedIdentity,
-} from "#src/engine/bluemap-contract.ts";
+} from "#src/engine/livemap-contract.ts";
 
 export const REMEMBERED_IDENTITY_KEY = "storm-livemap-me";
 

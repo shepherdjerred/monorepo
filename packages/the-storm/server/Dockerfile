@@ -168,7 +168,7 @@ RUN set -eu; \
   [ "$expected_meshes" = "$needed_meshes" ] \
     || { echo "nav-manifest.json does not name one mesh for the lobby and each map"; diff <(echo "$expected_meshes") <(echo "$needed_meshes"); exit 1; }; \
   grep -q '<title>LiveMap</title>' /opt/the-storm/livemap/index.html; \
-  grep -q 'assets/bluemap-engine-' /opt/the-storm/livemap/index.html; \
+  grep -q 'assets/livemap-engine-' /opt/the-storm/livemap/index.html; \
   grep -q 'assets/storm-livemap-' /opt/the-storm/livemap/index.html; \
   test -f /opt/the-storm/livemap/storm/brand/mark.svg; \
   for patch in /bundle/patches/*.json; do \

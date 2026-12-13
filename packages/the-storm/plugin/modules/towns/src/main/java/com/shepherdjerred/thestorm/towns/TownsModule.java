@@ -9,13 +9,13 @@ import com.shepherdjerred.thestorm.core.protection.SettledLand;
 import com.shepherdjerred.thestorm.core.world.SpawnArrivals;
 import com.shepherdjerred.thestorm.core.world.SpawnTown;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
-import com.shepherdjerred.thestorm.towns.adapter.bluemap.BlueMapTownMap;
 import com.shepherdjerred.thestorm.towns.adapter.db.JooqLeaseStore;
 import com.shepherdjerred.thestorm.towns.adapter.db.JooqLocksStore;
 import com.shepherdjerred.thestorm.towns.adapter.db.JooqPvpStore;
 import com.shepherdjerred.thestorm.towns.adapter.db.JooqRecoveryStore;
 import com.shepherdjerred.thestorm.towns.adapter.db.JooqTownAnalyticsRead;
 import com.shepherdjerred.thestorm.towns.adapter.db.JooqTownsStore;
+import com.shepherdjerred.thestorm.towns.adapter.livemap.LiveMapTownMap;
 import com.shepherdjerred.thestorm.towns.adapter.paper.TownsPaper;
 import com.shepherdjerred.thestorm.towns.adapter.remote.FlagsRentalGate;
 import com.shepherdjerred.thestorm.towns.app.CampRenames;
@@ -303,17 +303,17 @@ public final class TownsModule implements StormModule {
     if (server.getPluginManager().getPlugin("BlueMap") == null) {
       return TownEvents.NONE;
     }
-    var blueMap = new BlueMapTownMap(server);
+    var liveMap = new LiveMapTownMap(server);
     var sync =
         new MapSync(
             state,
-            blueMap,
+            liveMap,
             id -> {
               var name = server.getOfflinePlayer(id).getName();
               return name == null ? "a player" : name;
             });
-    blueMap.start(context.scheduler(), sync::redrawAll);
-    stopMap = blueMap::stop;
+    liveMap.start(context.scheduler(), sync::redrawAll);
+    stopMap = liveMap::stop;
     return sync;
   }
 

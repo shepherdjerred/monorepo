@@ -1,7 +1,7 @@
 # Command catalog for the qol module: world travel, random teleport, live map, graves, sorting and banks.
 commands:
   - name: map
-    aliases: [livemap, bluemap, dynmap]
+    aliases: [livemap, dynmap]
     category: start
     page: help-and-tickets
     audience: player

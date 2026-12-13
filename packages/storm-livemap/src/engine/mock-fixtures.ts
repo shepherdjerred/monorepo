@@ -2,7 +2,7 @@ import type {
   MapSummary,
   MarkerSetSummary,
   OnlinePlayer,
-} from "#src/engine/bluemap-contract.ts";
+} from "#src/engine/livemap-contract.ts";
 
 export const DEFAULT_MOCK_MAPS: readonly MapSummary[] = [
   {

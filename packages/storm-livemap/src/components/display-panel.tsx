@@ -3,7 +3,7 @@ import { Copy, RotateCcw } from "lucide-react";
 import type {
   ControlsSettings,
   RenderSettings,
-} from "#src/engine/bluemap-contract.ts";
+} from "#src/engine/livemap-contract.ts";
 import {
   getStormThemeCatalog,
   type StormAppearance,

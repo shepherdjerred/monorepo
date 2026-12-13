@@ -1,4 +1,4 @@
-package com.shepherdjerred.thestorm.creative.adapter.bluemap;
+package com.shepherdjerred.thestorm.creative.adapter.livemap;
 
 import com.flowpowered.math.vector.Vector2d;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
@@ -18,7 +18,7 @@ import org.jspecify.annotations.Nullable;
  * A "Plots" marker set on the creative world's maps only. Survival maps are never asked for this
  * set. Empty cells are not passed in. Labels appear on interaction, not continuously on the map.
  */
-public final class BlueMapPlots {
+public final class LiveMapPlots {
 
   private static final String SET_ID = "thestorm-plots";
   private static final String SET_LABEL = "Plots";
@@ -29,7 +29,7 @@ public final class BlueMapPlots {
   private final World world;
   private @Nullable Consumer<BlueMapAPI> onEnable;
 
-  public BlueMapPlots(World world) {
+  public LiveMapPlots(World world) {
     this.world = world;
   }
 

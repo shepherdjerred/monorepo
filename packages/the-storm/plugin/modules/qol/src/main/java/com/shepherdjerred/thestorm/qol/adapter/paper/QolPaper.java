@@ -193,7 +193,7 @@ public final class QolPaper {
         new QolPaper(permissions, app.combat(), sleep, banks, sorts, labels, context.logger());
     if (server.getPluginManager().getPlugin("BlueMap") != null) {
       paper.tasks.add(
-          com.shepherdjerred.thestorm.qol.adapter.bluemap.BlueMapGraves.start(
+          com.shepherdjerred.thestorm.qol.adapter.livemap.LiveMapGraves.start(
               context, app.graves(), policy));
     }
 

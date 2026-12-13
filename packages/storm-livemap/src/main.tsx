@@ -3,7 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "#src/app.tsx";
 import "#src/styles/tokens.css";
-import "#src/styles/bluemap-markers.css";
+import "#src/styles/livemap-markers.css";
 import "#src/styles/concept-c.css";
 
 const container = document.querySelector("#app");

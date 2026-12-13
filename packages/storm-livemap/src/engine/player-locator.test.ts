@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import type { OnlinePlayer } from "#src/engine/bluemap-contract.ts";
+import type { OnlinePlayer } from "#src/engine/livemap-contract.ts";
 import {
   clearRememberedIdentity,
   fetchLocateMe,

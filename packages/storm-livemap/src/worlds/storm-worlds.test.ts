@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type {
   MarkerSetSummary,
   OnlinePlayer,
-} from "#src/engine/bluemap-contract.ts";
+} from "#src/engine/livemap-contract.ts";
 import {
   cleanMarkerLabel,
   parseCoordinateQuery,

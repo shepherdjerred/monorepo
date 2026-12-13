@@ -1,4 +1,4 @@
-package com.shepherdjerred.thestorm.qol.adapter.bluemap;
+package com.shepherdjerred.thestorm.qol.adapter.livemap;
 
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,7 +36,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-final class BlueMapGravesTest {
+final class LiveMapGravesTest {
   @Test
   void publicMapFollowsPersistedContentsExpiryResetAndReload() {
     var server = mock(Server.class);
@@ -71,7 +71,7 @@ final class BlueMapGravesTest {
     var full = new GraveContents(grave, List.of(item));
     try (var blue = mockStatic(BlueMapAPI.class)) {
       blue.when(BlueMapAPI::getInstance).thenReturn(Optional.of(api));
-      var task = BlueMapGraves.start(context, registry, policy);
+      var task = LiveMapGraves.start(context, registry, policy);
       var tick = refresh.getValue();
       tick.run();
       assertThat(frontierMap.getMarkerSets()).isEmpty();
@@ -94,7 +94,7 @@ final class BlueMapGravesTest {
       task.cancel();
       assertThat(frontierMap.getMarkerSets()).isEmpty();
       clock.set(Instant.EPOCH);
-      var reloaded = BlueMapGraves.start(context, registry, policy);
+      var reloaded = LiveMapGraves.start(context, registry, policy);
       refresh.getValue().run();
       assertThat(graves(frontierMap).getMarkers()).hasSize(1);
       registry.reset(grave.owner());

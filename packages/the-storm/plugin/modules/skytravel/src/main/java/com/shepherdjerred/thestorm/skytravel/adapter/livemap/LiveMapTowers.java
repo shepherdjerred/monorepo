@@ -1,4 +1,4 @@
-package com.shepherdjerred.thestorm.skytravel.adapter.bluemap;
+package com.shepherdjerred.thestorm.skytravel.adapter.livemap;
 
 import com.flowpowered.math.vector.Vector3d;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
@@ -11,13 +11,13 @@ import org.bukkit.World;
 import org.jspecify.annotations.Nullable;
 
 /** Completed pads and their accessible entrances only; replaces its own marker set on reload. */
-public final class BlueMapTowers {
+public final class LiveMapTowers {
   private static final String ID = "thestorm-skylands-towers";
   private final World world;
   private final LaunchConfig config;
   private @Nullable Consumer<BlueMapAPI> listener;
 
-  public BlueMapTowers(World world, LaunchConfig config) {
+  public LiveMapTowers(World world, LaunchConfig config) {
     this.world = world;
     this.config = config;
   }

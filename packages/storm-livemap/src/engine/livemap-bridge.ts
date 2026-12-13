@@ -4,10 +4,10 @@ import type {
   CameraPose,
   ControlsSettings,
   EngineSnapshot,
-  LiveMapEngine,
+  LiveMapEngine as LiveMapEngineContract,
   RenderSettings,
   ViewMode,
-} from "#src/engine/bluemap-contract.ts";
+} from "#src/engine/livemap-contract.ts";
 import {
   DEFAULT_CONTROLS_SETTINGS,
   DEFAULT_RENDER_SETTINGS,
@@ -21,7 +21,7 @@ import {
   readPlayers,
   readRenderSettings,
   readViewMode,
-} from "#src/engine/bluemap-readers.ts";
+} from "#src/engine/livemap-readers.ts";
 import { EngineEmitter } from "#src/engine/engine-emitter.ts";
 
 const PLAYER_POLL_INTERVAL_MS = 3000;
@@ -69,7 +69,7 @@ async function resolvePlayerMarkerInActiveWorld(app: BlueMapApp, uuid: string) {
   return findPlayerMarkerByUuid(app, uuid);
 }
 
-export class BlueMapLiveMapEngine implements LiveMapEngine {
+export class LiveMapEngine implements LiveMapEngineContract {
   private app: BlueMapApp | null = null;
   private readonly emitter = new EngineEmitter();
   private snapshot: EngineSnapshot;
@@ -94,11 +94,11 @@ export class BlueMapLiveMapEngine implements LiveMapEngine {
         this.attachApp(globalThis.bluemap);
       }
     };
-    globalThis.addEventListener("storm:bluemap-ready", onBoot);
-    globalThis.addEventListener("storm:bluemap-loaded", onBoot);
+    globalThis.addEventListener("storm:livemap-engine-ready", onBoot);
+    globalThis.addEventListener("storm:livemap-engine-loaded", onBoot);
     this.attachedCleanups.push(() => {
-      globalThis.removeEventListener("storm:bluemap-ready", onBoot);
-      globalThis.removeEventListener("storm:bluemap-loaded", onBoot);
+      globalThis.removeEventListener("storm:livemap-engine-ready", onBoot);
+      globalThis.removeEventListener("storm:livemap-engine-loaded", onBoot);
     });
   }
 

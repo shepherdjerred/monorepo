@@ -15,7 +15,7 @@ import type {
   MapSummary,
   MarkerSetSummary,
   OnlinePlayer,
-} from "#src/engine/bluemap-contract.ts";
+} from "#src/engine/livemap-contract.ts";
 import type { ForumViewerState } from "#src/engine/use-livemap.ts";
 import type { StormThemeState } from "#src/theme/storm-theme-bridge.ts";
 import { searchLiveMap, type SearchResult } from "#src/worlds/search.ts";

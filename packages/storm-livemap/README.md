@@ -4,6 +4,7 @@ First-party React + TypeScript LiveMap HUD for [The Storm](https://ts-mc.net) (`
 
 ## Architecture
 
+- **Engine bridge**: `LiveMapEngine` reads `window.bluemap` when the server bundle dispatches `storm:livemap-engine-ready` and refreshes the map snapshot on `storm:livemap-engine-loaded`.
 - **Concept C Spatial HUD**: Full-bleed WebGL canvas (`#map-container`) with a centered floating top **Storm Island** (brand/site menu, grouped world switcher, unified search, quick theme pill), contextual **Status Banner** (auto-locate, household disambiguation, live follow, free flight), **Bottom Spatial Dock** (`Players`, `Layers`, `Display`, `Locate Me`, `3D/2D/Fly`, 60fps rotating Compass Rose, zoom, spawn reset, screenshot, share permalink, fullscreen), and bottom-left tabular-nums **Coordinate HUD**.
 - **Storm Theme Integration**: Uses `@shepherdjerred/storm-theme` (`--storm-*` tokens across all 13 seasonal palettes × light/dark), synced with `ts-mc.net/storm-theme/` and `storm:viewer-loaded`, with falling seasonal particles suppressed over the 3D canvas (`data-storm-effects="off"`).
 - **4-Tier Find Me Cascade**:

@@ -4,7 +4,7 @@ import { useState, type SyntheticEvent } from "react";
 import type {
   OnlinePlayer,
   RememberedIdentity,
-} from "#src/engine/bluemap-contract.ts";
+} from "#src/engine/livemap-contract.ts";
 import { UNKNOWN_PLAYER_NAME } from "#src/engine/player-name.ts";
 import { getStormWorldMeta } from "#src/worlds/storm-worlds.ts";
 

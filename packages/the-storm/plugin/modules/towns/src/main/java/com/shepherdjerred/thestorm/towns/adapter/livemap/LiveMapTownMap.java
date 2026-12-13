@@ -1,4 +1,4 @@
-package com.shepherdjerred.thestorm.towns.adapter.bluemap;
+package com.shepherdjerred.thestorm.towns.adapter.livemap;
 
 import com.flowpowered.math.vector.Vector2d;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
@@ -22,7 +22,7 @@ import org.jspecify.annotations.Nullable;
  * world. Only loaded when BlueMap is installed; BlueMap's types never leave this package. Called on
  * the main thread; BlueMap's marker sets may be changed from any thread.
  */
-public final class BlueMapTownMap implements TownMap {
+public final class LiveMapTownMap implements TownMap {
 
   private static final String SET_ID = "thestorm-towns";
   private static final String SET_LABEL = "Towns";
@@ -50,7 +50,7 @@ public final class BlueMapTownMap implements TownMap {
   private final Server server;
   private @Nullable Consumer<BlueMapAPI> onEnable;
 
-  public BlueMapTownMap(Server server) {
+  public LiveMapTownMap(Server server) {
     this.server = server;
   }
 
@@ -214,7 +214,7 @@ public final class BlueMapTownMap implements TownMap {
   }
 
   private static ShapeMarker marker(String name, Outline outline, Color line, Color fill) {
-    var holes = outline.holes().stream().map(BlueMapTownMap::shape).toArray(Shape[]::new);
+    var holes = outline.holes().stream().map(LiveMapTownMap::shape).toArray(Shape[]::new);
     return ShapeMarker.builder()
         .label(name)
         .shape(shape(outline.ring()), MARKER_Y)

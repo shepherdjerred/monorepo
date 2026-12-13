@@ -1,7 +1,7 @@
 import type {
   MarkerSetSummary,
   OnlinePlayer,
-} from "#src/engine/bluemap-contract.ts";
+} from "#src/engine/livemap-contract.ts";
 
 export type SearchResult =
   | {

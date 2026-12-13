@@ -1,7 +1,7 @@
 import { Popover } from "@base-ui/react/popover";
 import { ChevronDown, Copy, ExternalLink } from "lucide-react";
 import { useMemo } from "react";
-import type { MapSummary, OnlinePlayer } from "#src/engine/bluemap-contract.ts";
+import type { MapSummary, OnlinePlayer } from "#src/engine/livemap-contract.ts";
 import type { ForumViewerState } from "#src/engine/use-livemap.ts";
 import { groupStormWorlds } from "#src/worlds/storm-worlds.ts";
 

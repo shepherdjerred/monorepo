@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import type { OnlinePlayer, ViewMode } from "#src/engine/bluemap-contract.ts";
+import type { OnlinePlayer, ViewMode } from "#src/engine/livemap-contract.ts";
 
 export type StatusBannerProps = {
   readonly followingPlayerName: string | null;

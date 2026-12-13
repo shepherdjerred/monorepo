@@ -12,7 +12,7 @@ import type {
   OnlinePlayer,
   RenderSettings,
   ViewMode,
-} from "#src/engine/bluemap-contract.ts";
+} from "#src/engine/livemap-contract.ts";
 import { resolvePlayerName } from "#src/engine/player-name.ts";
 
 const INTERNAL_MARKER_SETS = new Set(["bm-popup-set"]);

@@ -127,7 +127,8 @@ Preserve existing BlueMap storage and request incremental updates for generated 
 Changed [render masks](https://bluemap.bluecolored.de/wiki/customization/Masks.html)
 update visibility and remove tiles outside the new masks.
 Use `bluemap fix-edges MAP_ID` for changed boundaries.
-Require an empty render queue and inspect all maps before reporting completion.
+Require an empty render queue and inspect the terrain and **World border** layer
+for each changed world in LiveMap before reporting completion.
 
 Measure world saves and render storage separately after generation.
 Scheduled backups exclude the render claim; old backups retain their original contents until normal expiration.

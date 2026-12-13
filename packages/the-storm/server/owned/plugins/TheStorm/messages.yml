@@ -49,7 +49,7 @@ serverLinks:
     url: "https://docs.ts-mc.net/"
     commands: [wiki]
   - label: "LiveMap"
-    url: "https://bluemap.ts-mc.net/"
+    url: "https://livemap.ts-mc.net/"
     commands: []
   - label: "Stats"
     url: "https://stats.ts-mc.net/"

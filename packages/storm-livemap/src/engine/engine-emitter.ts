@@ -1,4 +1,4 @@
-import type { CameraPose } from "#src/engine/bluemap-contract.ts";
+import type { CameraPose } from "#src/engine/livemap-contract.ts";
 
 export type AlertLevel = "info" | "warning" | "error";
 export type AlertListener = (message: string, level: AlertLevel) => void;

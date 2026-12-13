@@ -215,7 +215,7 @@ the events itself. These need a real server:
 - `/town delete <name>` with crystals in the treasury: the owner's balance
   grows by the treasury in one ledger entry (`town:delete:<id>`).
 
-## BlueMap (`adapter.bluemap`)
+## LiveMap (`adapter.livemap`)
 
 - With BlueMap installed, each town's land shows as teal areas in a "Towns"
   marker set, one per connected piece, with unclaimed pockets as holes. Claim,

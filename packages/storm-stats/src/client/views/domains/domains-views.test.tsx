@@ -543,13 +543,13 @@ describe("domain views", () => {
     expect(html).toContain("Chest Shop Market Pulse (30d)");
     expect(html).toContain("Diamond Block");
     expect(html).toContain("Stormhold");
-    expect(html).toContain("https://bluemap.ts-mc.net/#world:120:64:-45");
+    expect(html).toContain("https://livemap.ts-mc.net/#world:120:64:-45");
     expect(html).toContain('aria-label="View Stormhold on LiveMap"');
     expect(html).toContain('target="_blank"');
     expect(html).toContain('rel="noopener noreferrer"');
     expect(html).toContain("Sky Citadel");
     expect(html).toContain("4.8 ★ (12)");
-    expect(html).toContain("https://bluemap.ts-mc.net/#creative:512:64:-256");
+    expect(html).toContain("https://livemap.ts-mc.net/#creative:512:64:-256");
   });
 
   test("MinigamesView renders RWF, bots, arena, and accessible match details without headings in summary", () => {
