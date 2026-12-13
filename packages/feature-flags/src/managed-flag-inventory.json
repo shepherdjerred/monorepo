@@ -420,15 +420,29 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
-          "reason": "The dedicated capacity schedule remains paused pending live verification of the actual worker mounts and informational observations; source availability is not mounted-worker acceptance.",
-          "issue": "AI-300",
-          "enableWhen": "The owner verifies capacity observations from the deployed Network and Files workers against their canonical mounts and enables the dedicated capacity schedule for this environment; observations grant no storage or mutation authority.",
-          "reviewBy": "2026-12-07"
+          "reason": "The API and both workers require a fresh capacity decision. Keep collection off when the stage is unknown or the provider is unavailable.",
+          "issue": "AI-605",
+          "enableWhen": "Verify a scheduled observation for both roots through the owner API and confirm that collection during a Flags outage is acceptable before enabling the offline default.",
+          "reviewBy": "2027-01-12"
         }
       ],
       "type": "boolean",
       "default": false,
       "rollouts": [
+        {
+          "segmentKey": "media-production",
+          "segmentOperator": "OR_SEGMENT_OPERATOR",
+          "matchType": "ALL_SEGMENT_MATCH_TYPE",
+          "constraints": [
+            {
+              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
+              "property": "stage",
+              "operator": "eq",
+              "value": "production"
+            }
+          ],
+          "result": true
+        },
         {
           "segmentKey": "media-beta",
           "segmentOperator": "OR_SEGMENT_OPERATOR",
