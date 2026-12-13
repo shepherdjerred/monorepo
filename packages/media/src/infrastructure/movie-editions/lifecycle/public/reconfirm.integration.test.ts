@@ -70,10 +70,63 @@ test("only the same owner can reconfirm a missing account ID without replacing a
     await expect(execute()).rejects.toThrow();
     expect(await request()).toEqual(prior);
     await map("server-account");
+    const targetKey = {
+      mediaId_edition: { mediaId: f.scope.mediaId, edition: f.scope.edition },
+    };
+    const before = await db.mediaIntent.findUniqueOrThrow({ where: targetKey });
+    const operations = await db.operation.count();
+    await db.mediaRequest.update({
+      where: { id: prior.id },
+      data: {
+        interestState: "finished",
+        interestReleasedAt: new Date(),
+        interestReleaseReason: "watched",
+      },
+    });
+    await expect(execute()).rejects.toThrow();
+    expect(await view()).not.toHaveProperty("reconfirmation");
+    await db.mediaRequest.update({
+      where: { id: prior.id },
+      data: {
+        interestState: "following",
+        interestReleasedAt: null,
+        interestReleaseReason: null,
+      },
+    });
+    await db.mediaIntent.update({
+      where: targetKey,
+      data: { monitoring: false },
+    });
+    await expect(execute()).rejects.toThrow();
+    expect(await view()).not.toHaveProperty("reconfirmation");
+    expect(await db.operation.count()).toBe(operations);
+    await db.mediaIntent.update({
+      where: targetKey,
+      data: { monitoring: true },
+    });
     const acknowledged = await execute();
-    expect(acknowledged.result.status).toBe("completed");
+    expect(acknowledged.result.status).toBe("queued");
     expect(await execute()).toEqual(acknowledged);
     const current = await request();
+    const coordinator = await db.operation.findUniqueOrThrow({
+      where: { id: z.uuid().parse(acknowledged.result.operationId) },
+    });
+    expect(coordinator).toMatchObject({
+      kind: "reconcile_movie_edition_v4",
+      payload: {
+        scope: f.scope,
+        requestId: current.id,
+        requestVersion: current.version,
+      },
+    });
+    const choices = await app.getMovieEditionContextV4(
+      owner,
+      f.scope.mediaId,
+      owner.id,
+    );
+    expect(
+      choices.options.find((option) => option.edition === f.scope.edition),
+    ).toMatchObject({ activationRequired: false });
     expect(current).toMatchObject({
       movieEditionChoiceRevision: prior.movieEditionChoiceRevision + 1,
       keepingPolicy: prior.keepingPolicy,
@@ -85,6 +138,16 @@ test("only the same owner can reconfirm a missing account ID without replacing a
       await db.movieEditionChoice.count({ where: { requestId: prior.id } }),
     ).toBe(2);
     expect(await db.acquisitionAttempt.findMany()).toEqual(attempts);
+    expect(
+      await db.mediaIntent.findUniqueOrThrow({ where: targetKey }),
+    ).toMatchObject({
+      generation: before.generation,
+      monitoring: before.monitoring,
+      libraryMonitoring: before.libraryMonitoring,
+      profileId: before.profileId,
+      automationEpoch: before.automationEpoch,
+      desiredPresence: before.desiredPresence,
+    });
     expect(await choose()).toMatchObject({ status: "authorized" });
     await map("other-account");
     expect(await choose()).toMatchObject({ status: "protected" });

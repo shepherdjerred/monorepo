@@ -30,6 +30,7 @@ import { DELIVERY_DISPATCH_SCHEDULE } from "./delivery.ts";
 import { MEDIA_SCHEDULES } from "./media.ts";
 import { MEDIA_PLAYBACK_SCHEDULE } from "./media-playback.ts";
 import { MEDIA_QUALITY_GUIDE_SCHEDULE } from "./quality-guide/definition.ts";
+import { MEDIA_PRESENTATION_SCHEDULE } from "./plex-presentation/definition.ts";
 import { MEDIA_SUBTITLE_MAINTENANCE_SCHEDULES_V1 } from "./subtitle-maintenance/definition.ts";
 import { CLIMATE_SCHEDULES } from "./climate-schedule-definitions.ts";
 
@@ -93,6 +94,7 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
   ...MEDIA_SCHEDULES,
   MEDIA_PLAYBACK_SCHEDULE,
   MEDIA_QUALITY_GUIDE_SCHEDULE,
+  MEDIA_PRESENTATION_SCHEDULE,
   ...MEDIA_SUBTITLE_MAINTENANCE_SCHEDULES_V1,
   TRACKER_ATTACHMENT_SCHEDULE,
   SEAWEEDFS_LIFECYCLE_SCHEDULE,

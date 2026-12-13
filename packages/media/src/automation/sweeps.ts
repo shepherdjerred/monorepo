@@ -24,6 +24,11 @@ import { movieManagementContext } from "./movie-editions/management-context.ts";
 import { artworkBackfillTurn } from "#domain/household/artwork-backfill.ts";
 import { observeUntargetedRootArtwork } from "./reconciliation/root-artwork.ts";
 import {
+  CATALOG_RECOVERY_CURSOR,
+  catalogRefreshAvailableAt,
+  sweepCatalogReceipts,
+} from "./reconciliation/catalog-recovery.ts";
+import {
   MOVIE_WATCH_CURSOR,
   sweepMovieWatch,
 } from "./reconciliation/movie-watch.ts";
@@ -56,16 +61,7 @@ export function createSweepActivities(
         input.cursor?.startsWith(SERIES_PACK_NATIVE_TV_WATCH_CURSOR) === true
       )
         return sweepSeriesPackNativeTvWatchV1(invocation, input.cursor);
-      if (
-        input.kind === "due" &&
-        input.cursor?.startsWith(PERSONAL_MOVIE_DUE_CURSOR) === true
-      )
-        return sweepPersonalMovieDueV4(invocation, input.cursor);
-      if (
-        input.kind === "due" &&
-        input.cursor?.startsWith(LIBRARY_MOVIE_DUE_CURSOR) === true
-      )
-        return sweepLibraryThenPersonalMovieDue(invocation, input.cursor);
+      if (input.kind === "due") return sweepDuePage(invocation, input.cursor);
       if (
         input.kind === "watch" &&
         input.cursor?.startsWith(MOVIE_WATCH_CURSOR) === true
@@ -75,10 +71,6 @@ export function createSweepActivities(
         return sweepDownloads(invocation, input.cursor);
       if (input.kind === "feeds")
         return sweepFeeds(context, input.cursor, input.sweepId);
-      // Every due sweep starts here exactly once, before any page: a root
-      // without a default target is on no page, so paging cannot reach it.
-      if (input.kind === "due" && input.cursor === null)
-        await observeUntargetedRootArtwork(context, duePeriod());
       return input.kind === "inventory"
         ? sweepInventory(context, input.sweepId)
         : sweepIntentPage(invocation, {
@@ -87,6 +79,28 @@ export function createSweepActivities(
           });
     },
   };
+}
+
+async function sweepDuePage(
+  context: MediaAutomationContext,
+  cursor: string | null,
+) {
+  if (cursor?.startsWith(CATALOG_RECOVERY_CURSOR) === true)
+    return sweepCatalogReceipts(context, cursor);
+  if (cursor?.startsWith(PERSONAL_MOVIE_DUE_CURSOR) === true) {
+    const page = await sweepPersonalMovieDueV4(context, cursor);
+    if (page.nextCursor !== null) return page;
+    const receipts = await sweepCatalogReceipts(context, null);
+    return {
+      processed: page.processed + receipts.processed,
+      nextCursor: receipts.nextCursor,
+    };
+  }
+  if (cursor?.startsWith(LIBRARY_MOVIE_DUE_CURSOR) === true)
+    return sweepLibraryThenPersonalMovieDue(context, cursor);
+  // A root without a default target is on no intent page.
+  if (cursor === null) await observeUntargetedRootArtwork(context, duePeriod());
+  return sweepIntentPage(context, { kind: "due", cursor });
 }
 
 async function sweepMovieWatchWithNativeTail(
@@ -246,6 +260,7 @@ async function queueDueOperation(
       targetId: item.id,
       payload: {
         mediaId: item.id,
+        ...(item.kind === "series" ? { periodicRefresh: true } : {}),
         generation,
         cursor: null,
       },
@@ -327,8 +342,12 @@ async function queueCalendarRefresh(
     queueOperation(tx, {
       key: `calendar:${item.id}:${String(duePeriod())}`,
       kind: "refresh_catalog",
+      // Series refreshes discover new episodes and stay on the direct dispatch path.
+      ...(item.kind === "movie"
+        ? { availableAt: catalogRefreshAvailableAt(item.id) }
+        : {}),
       targetId: item.id,
-      payload: { mediaId: item.id, cursor: null },
+      payload: { mediaId: item.id, cursor: null, periodicRefresh: true },
     }),
   );
   return true;

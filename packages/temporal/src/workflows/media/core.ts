@@ -29,6 +29,7 @@ import { stageAcquisition } from "./acquisition/staging.ts";
 import { publishAcquisitionFiles } from "./series-pack/publication-flow.ts";
 import { rollbackPublishedSeriesPack } from "./series-pack/bounded-publication.ts";
 import { waitForEpisodeProviders } from "./provider-search.ts";
+import * as catalog from "./catalog-refresh.ts";
 import { verifyCanonicalAndRetireAlias } from "./acquisition/overlap.ts";
 import {
   prepareAndInstallSubtitle,
@@ -434,50 +435,6 @@ export async function expandMediaRequestWorkflow(input: {
   return continueAsNew<typeof expandMediaRequestWorkflow>({ ...input, cursor });
 }
 
-export async function refreshMediaCatalogWorkflow(input: {
-  operationId: string;
-  mediaId: string;
-  cursor: string | null;
-}): Promise<void> {
-  let cursor = input.cursor;
-  for (let page = 0; page < 20; page++) {
-    const result = await network.refreshMediaCatalog({ ...input, cursor });
-    cursor = result.nextCursor;
-    if (cursor === null) {
-      await network.finishMediaOperation({
-        operationId: input.operationId,
-        status: "completed",
-        reason: null,
-      });
-      return;
-    }
-  }
-  return continueAsNew<typeof refreshMediaCatalogWorkflow>({
-    ...input,
-    cursor,
-  });
-}
-
-export async function expandCatalogRequestsWorkflow(input: {
-  operationId: string;
-  mediaId: string;
-  cursor: string | null;
-}): Promise<void> {
-  let cursor = input.cursor;
-  for (let page = 0; page < 20; page++) {
-    const result = await network.expandCatalogRequests({ ...input, cursor });
-    cursor = result.nextCursor;
-    if (cursor === null) {
-      await network.finishMediaOperation({
-        operationId: input.operationId,
-        status: "completed",
-        reason: null,
-      });
-      return;
-    }
-  }
-  return continueAsNew<typeof expandCatalogRequestsWorkflow>({
-    ...input,
-    cursor,
-  });
-}
+export const refreshMediaCatalogWorkflow = catalog.refreshMediaCatalogWorkflow;
+export const expandCatalogRequestsWorkflow =
+  catalog.expandCatalogRequestsWorkflow;

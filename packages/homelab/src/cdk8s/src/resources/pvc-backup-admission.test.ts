@@ -93,6 +93,8 @@ function evaluateAdmission(pvc: SimulatedPvc): {
   const explicitLabels = enabledPair || disabledPair;
 
   const failedReasons: string[] = [];
+  if (pvc.namespace === "media-restore-68b9fb7f" && !excluded)
+    failedReasons.push("outside-restore");
   if (!(included || excluded || explicitLabels)) {
     failedReasons.push("unclassified");
   }
@@ -106,13 +108,20 @@ function evaluateAdmission(pvc: SimulatedPvc): {
 }
 
 describe("PVC backup admission policy (AI-494)", () => {
-  it("synthesizes explicitLabels and permits explicit Velero label pairs in validation 1 while preserving allowlist disposition checks", () => {
+  it("limits the restore namespace to classified copies while permitting explicit Velero label pairs elsewhere", () => {
     const policy = synthValidatingPolicy();
     expect(policy.spec.variables).toContainEqual({
       name: "explicitLabels",
       expression: EXPECTED_EXPLICIT_LABELS_EXPRESSION,
     });
     expect(policy.spec.validations).toEqual([
+      {
+        expression:
+          "object.metadata.namespace != 'media-restore-68b9fb7f' || variables.excluded",
+        message:
+          "Only classified Media recovery copies are permitted in the restore namespace",
+        reason: "Forbidden",
+      },
       {
         expression:
           "variables.included || variables.excluded || variables.explicitLabels",
@@ -133,6 +142,24 @@ describe("PVC backup admission policy (AI-494)", () => {
         reason: "Invalid",
       },
     ]);
+  });
+
+  it.each([
+    "plex-pvc",
+    "qbittorrent-pvc",
+    "streambot-state-pvc",
+    "plex-tv-hdd-pvc",
+  ])("denies the unrelated %s even if it has valid Velero labels", (name) => {
+    expect(
+      evaluateAdmission({
+        namespace: "media-restore-68b9fb7f",
+        name,
+        labels: {
+          "velero.io/backup": "enabled",
+          "velero.io/exclude-from-backup": "false",
+        },
+      }),
+    ).toEqual({ allowed: false, failedReasons: ["outside-restore"] });
   });
 
   it("admits a newly introduced PVC before cluster-admission syncs when it carries a valid explicit Velero label pair", () => {

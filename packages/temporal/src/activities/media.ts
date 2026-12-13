@@ -30,6 +30,8 @@ import { createPlaybackWorkerActivities } from "./media/playback/activities.ts";
 import type { PlaybackActivities } from "@shepherdjerred/media/playback";
 import { createQualityGuideWorkerActivities } from "./media/quality-guide/activities.ts";
 import type { QualityGuideActivities } from "@shepherdjerred/media/quality-guide";
+import type { PlexPresentationActivities } from "@shepherdjerred/media/plex-presentation";
+import { createPresentationWorkerActivities } from "./media/plex-presentation/activities.ts";
 import type { SubtitleMaintenanceActivitiesV1 } from "@shepherdjerred/media/subtitle-maintenance";
 import { createSubtitleMaintenanceWorkerActivitiesV1 } from "./media/subtitle-maintenance/activities.ts";
 import {
@@ -93,6 +95,7 @@ type NetworkActivities = MediaNetworkActivities &
   PlaybackActivities &
   SubtitleMaintenanceActivitiesV1 &
   QualityGuideActivities &
+  PlexPresentationActivities &
   SeriesPackNativeNetworkActivitiesV1 &
   RequestedMovieRollbackNetworkActivitiesV1 &
   MovieWatchActivitiesV4 &
@@ -112,6 +115,7 @@ type CoreNetworkActivities = Omit<
   | keyof MovieWatchActivitiesV4
   | keyof PlaybackActivities
   | keyof QualityGuideActivities
+  | keyof PlexPresentationActivities
   | keyof SubtitleMaintenanceActivitiesV1
   | keyof LibraryPlexBindingActivities
   | keyof LibraryHandoffNetworkActivities
@@ -230,6 +234,7 @@ export const mediaNetworkWorkerActivities: NetworkActivities = {
   ...createPlaybackWorkerActivities(getMediaNetworkRuntime),
   ...createSubtitleMaintenanceWorkerActivitiesV1(getMediaNetworkRuntime),
   ...createQualityGuideWorkerActivities(getMediaNetworkRuntime),
+  ...createPresentationWorkerActivities(getMediaNetworkRuntime),
   ...createAcquisitionNetworkWorkerActivities(getMediaNetworkRuntime),
   ...createMovieWatchWorkerActivitiesV4(getMediaNetworkRuntime),
   ...createProviderFeedWorkerActivitiesV1(getMediaNetworkRuntime),
@@ -270,7 +275,10 @@ export const mediaNetworkWorkerActivities: NetworkActivities = {
   mediaHandoffState: (input) =>
     withNetwork((activities) => activities.mediaHandoffState(input)),
   refreshMediaCatalog: (input) =>
-    withNetwork((activities) => activities.refreshMediaCatalog(input)),
+    mediaCall(async () => {
+      const activities = await network();
+      return activities.refreshMediaCatalog(input);
+    }, "refresh_catalog"),
   ...createCatalogCoverageWorkerActivities(getMediaNetworkRuntime),
   expandMediaRequest: (input) =>
     withNetwork((activities) => activities.expandMediaRequest(input)),

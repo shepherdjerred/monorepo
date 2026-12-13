@@ -40,8 +40,9 @@ function childrenWithArtwork() {
   });
 }
 
-test("series adoption queues bounded refresh with exact runtime and language evidence", async () => {
+function seriesWithThrottledSecondSeason() {
   let seasonCalls = 0;
+  let secondSeasonCalls = 0;
   const ctx = context(async (url) => {
     if (url.pathname.endsWith("/alternative_titles"))
       return Response.json({
@@ -69,8 +70,15 @@ test("series adoption queues bounded refresh with exact runtime and language evi
         status: "Ended",
         seasons: [
           { id: 100, season_number: 1, episode_count: 61, name: "Season 1" },
+          { id: 101, season_number: 2, episode_count: 0, name: "Season 2" },
         ],
       });
+    if (url.pathname.endsWith("/tv/123/season/2")) {
+      secondSeasonCalls++;
+      return secondSeasonCalls === 1
+        ? new Response(null, { status: 429, headers: { "retry-after": "90" } })
+        : Response.json({ episodes: [] });
+    }
     if (!url.pathname.endsWith("/tv/123/season/1"))
       throw new Error("Unexpected metadata endpoint");
     seasonCalls++;
@@ -86,12 +94,17 @@ test("series adoption queues bounded refresh with exact runtime and language evi
       })),
     });
   });
+  return { ctx, calls: () => ({ seasonCalls, secondSeasonCalls }) };
+}
+
+test("series adoption queues bounded refresh with exact runtime and language evidence", async () => {
+  const { ctx, calls } = seriesWithThrottledSecondSeason();
   const db = database();
   const adopted = await new TmdbCatalogApplication(db, ctx.tmdb).adopt(
     "series",
     123,
   );
-  expect(seasonCalls).toBe(0);
+  expect(calls().seasonCalls).toBe(0);
   expect(await db.mediaItem.count({ where: { kind: "episode" } })).toBe(0);
   const existingSeason = await db.mediaItem.create({
     data: {
@@ -158,11 +171,30 @@ test("series adoption queues bounded refresh with exact runtime and language evi
     processed: 11,
     nextCursor: "1:0",
   });
+  const next = { ...input, cursor: "1:0" };
+  await expect(worker.refreshMediaCatalog(next)).rejects.toMatchObject({
+    service: "tmdb",
+    kind: "rate-limited",
+    retryAfterSeconds: 90,
+  });
+  expect(
+    await db.operation.count({ where: { kind: "expand_catalog_requests" } }),
+  ).toBe(0);
+  expect(
+    await db.operation.findUniqueOrThrow({ where: { id: input.operationId } }),
+  ).toMatchObject({
+    result: { catalog: { season: 1, offset: 0 } },
+  });
+  expect(await worker.refreshMediaCatalog(next)).toEqual({
+    processed: 0,
+    nextCursor: "2:0",
+  });
+  expect(calls().secondSeasonCalls).toBe(2);
   expect(await worker.refreshMediaCatalog(input)).toEqual({
     processed: 0,
     nextCursor: null,
   });
-  expect(seasonCalls).toBe(1);
+  expect(calls().seasonCalls).toBe(1);
   expect(
     await db.mediaItem.findUniqueOrThrow({ where: { id: adopted.mediaId } }),
   ).toMatchObject({ catalogCompletedAt: expect.any(Date) });

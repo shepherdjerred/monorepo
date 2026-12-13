@@ -8,6 +8,28 @@ Implementation and rollout acceptance are tracked in
 [AI-300](https://tracker.tailnet-1a49.ts.net/issues/AI-300). This package does not
 automatically take ownership of existing library files or torrents.
 
+## Plex collections and artwork
+
+The paused `media-plex-presentation` schedule targets
+`compareMediaPlexPresentationWorkflow`. A comparison reads Plex and the
+household IMDb and TMDb charts and returns aggregate differences. Plex
+continues to evaluate Newly Released (90 days) and New Episodes (7 days).
+Ambiguous IDs, custom filters, duplicate titles, unmarked collections and
+unavailable feeds cannot authorize membership changes.
+
+After owner approval, retire `kometa-daily`, drain its executions and switch
+the schedule declaration to `syncMediaPlexPresentationWorkflow`. The Media
+Network worker checks the exact running schedule execution and the absence
+of Kometa before each write. A manual workflow start cannot take ownership.
+The sync changes membership in place and retains collection settings and art.
+
+Posters with a legacy Overlay label or a manual lock stay protected. New
+overlays render resolution, HDR and audio information from a verified original.
+The household has no active ratings slots. Private originals are limited to
+8 MiB and stored in PostgreSQL, keyed by Plex server, section and item, with
+a GUID check. Every upload records its expected hash before the request.
+Media keeps later manual changes and never draws on top of an earlier overlay.
+
 ## Household keeping and viewing APIs
 
 Requests distinguish permanent keeping policy from temporary interest. New owner
@@ -387,7 +409,16 @@ reviewed command, while a version conflict requires another review.
 | `POST /api/v4/media/:id/movie-requests/:requestId/activate-choice` | Start the exact existing saved choice after current permission and version checks.                                                      |
 | `POST /api/v4/media/:id/movie-requests/:requestId/cancel`          | Cancel the exact personal request, including older requests without a saved choice.                                                     |
 | `POST /api/v4/media/:id/movie-requests/:requestId/revoke-choice`   | Clear the live choice while preserving request protection and immutable history.                                                        |
-| `POST /api/v4/media/:id/movie-editions/:edition/actions`           | Scoped Keep, pin, unpin, restore, removal, retry and release selection.                                                                 |
+| `POST /api/v4/media/:id/movie-editions/:edition/actions`           | Scoped Keep, pin, unpin, restore, removal, retry, choice reconfirmation and release selection.                                          |
+
+If Plex fills in a previously missing server account ID, the original owner can
+open **Manage → Change an edition**, choose that edition and select **Reconfirm
+this edition**. The button appears only for a personal request the owner still
+follows on the same server and Home profile, with monitoring enabled. Media
+verifies the reviewed account again, appends a new choice and queues the
+existing request for discovery. Playback, acquisition history, retention
+preferences and the current monitoring policy stay intact. A different known
+account requires a new choice.
 
 Owner removal reviews the selected edition's complete current file set and moves
 its video and owned captions to recoverable quarantine. It does not authorize
@@ -1915,6 +1946,16 @@ their source data. Media manages seeding and source cleanup for transfers it cre
 An unknown add outcome is reconciled without blindly submitting again, including
 after the requesting claim is cancelled.
 
+If a previously observed partial movie download disappears, recovery checks
+that its coordinator and acquisition workflows have closed, its last observation
+still proves ownership, and the coordinator recorded a missing transfer. A fresh
+inventory must show another known Media transfer seeding and no match for the
+original hashes, tags or path. With current request and profile authority, Media
+retires the unprepared attempt, releases its reservation and searches again
+without reusing the missing hash. Empty or failed inventory reads, shared
+sources, prepared files and existing published copies remain protected. This
+recovery never deletes a torrent or any files.
+
 ## Media detail and diagnostics
 
 `GET /api/v1/media/:id` includes a bounded `visibility` projection defined in
@@ -2461,6 +2502,16 @@ The response contains mode, version, recovery epoch, and ownership confirmation.
 Starting requires fresh trusted canonical storage observations from the workers;
 it does not require importing a migration bundle or stopping legacy controllers.
 Pausing stops Media automation while the existing stack continues operating.
+
+A planned Files worker replacement can briefly interrupt both managed mounts.
+Media revokes storage access immediately. For an active, independently managed
+library it can carry forward the original approval once, after verifying the
+same Argo CD sync, healthy deployment, exact image and new ready worker on
+both approved roots. The Network service account needs the companion role
+that grants `get` on the `media` Application. A failed rollout, changed storage,
+different request, owner pause, restore or prior library handoff prevents
+automatic resumption. Check the runtime again before retrying an operation.
+
 Personal TV Network Activities renew expired Plex access from the requester's
 existing encrypted account credential and registered device. Managed Home
 requests first revalidate their recorded owner, then use the exact stored profile
@@ -2809,11 +2860,6 @@ recipient and Plex permission before sending, without requiring a published asse
 Accepted or uncertain provider attempts reconcile their original source and
 recipient before current configuration and never authorize a second send.
 
-If Plex newly associates the owner's account with the same server, the owner
-can choose the original edition under **Manage → Change an edition** and use
-**Reconfirm this edition**. Media rechecks the identity shown for that choice
-and declines a stale confirmation. It preserves the original request and files.
-
 Download recovery queries the exact coordinator and acquisition Workflow identities.
 Only observed terminal runs permit takeover; missing or active child history holds
 ambiguous submissions. Stable recovery keys preserve the existing acquisition and
@@ -2899,6 +2945,13 @@ is scanned as a ring from a start that advances ten rows each period, so every
 waiting title is tried at least once in any five consecutive periods. A title
 whose refresh keeps failing, such as one TMDB has removed, stays unobserved and
 is retried on its turn, but it cannot keep the titles after it from theirs.
+
+Periodic movie refreshes spread across fifteen one-minute outbox ticks. Series
+and catalog adoption dispatch immediately. Each failed refresh retains its last
+committed page and a reason such as `catalog_rate_limited` or
+`catalog_database_unavailable`. The due sweep also checks dispatched catalog
+operations left queued against their exact Temporal workflows. It closes only
+confirmed terminal failures, leaving running and unknown executions alone.
 
 That refresh reaches only a movie or series that has a default target, because
 the due pages read only rows that have one. A root without one, such as an
@@ -3785,9 +3838,24 @@ Source controller UID/spec evidence must match the current quiescence lease.
 These are expiring observations, not ownership transfer or authorization by
 themselves; effect guards must consume a current nonrevoked lease.
 
-Missing retired Deployments currently protect the handoff. Permanent removal
-requires a separate reviewed retirement policy binding prior controller and
-cluster identity; absence is never automatically treated as successful drain.
+### Retiring the stopped writers
+
+Finish the initial handoff while all nine stopped Deployments still exist.
+After checking the receipts, an owner can record their retirement with
+`POST /api/v1/admin/runtime/retire-writers`. Use CSRF and an `Idempotency-Key`.
+Supply `expectedVersion` and `expectedEpoch` from the current runtime's
+`version` and `recoveryEpoch`. Preserve the returned `approvalId` and
+`recoveryEpoch` for the removal review. This command records permission to
+recognize retired controllers. It neither deletes resources nor starts Media.
+
+The receipt binds the observed stopped controller identities, PostgreSQL
+StatefulSet UID, protected claim names, storage approvals and recovery epoch.
+Each refresh still checks the inventory and both mounted volumes. A recreated
+controller, unknown writer, changed volume or missing proof blocks renewal.
+An absent Deployment alone cannot establish retirement. After a database
+restore, supply the completed restore's `recoveryId` with the new runtime
+version and epoch to revalidate the prior approval against the same installation
+before native recovery.
 
 The [handoff network producer](src/migration/handoff-network/producer.ts) accepts
 only a stored plan ID. It binds fresh controller and actual Pod/PVC evidence,

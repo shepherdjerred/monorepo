@@ -24,6 +24,7 @@ import { PlexPlaybackClient } from "#integrations/plex-playback.ts";
 import { PrismaPlaybackCollector } from "#infrastructure/playback/collector.ts";
 import { createRequestInterestReconciler } from "./request-interests.ts";
 import { createLibraryMaintenanceFacets } from "./network/library-maintenance.ts";
+import { presentationActivities } from "./plex-presentation/activities.ts";
 import { QbittorrentClient } from "#integrations/qbittorrent.ts";
 import type { PlexBindingExecution } from "#shared/plex-binding/activities.ts";
 import { PlexAccessSchema } from "#shared/plex-binding/contract.ts";
@@ -50,6 +51,7 @@ import {
 } from "./plex-exclusion/proof.ts";
 import { PlexMaintenanceClient } from "#integrations/plex-maintenance.ts";
 import { createLegacyObserver } from "#integrations/legacy-observer/runtime.ts";
+import { retirementObserver } from "#infrastructure/handoff/retirement/observer.ts";
 import {
   refreshManagedWriterLease,
   refreshWriterLease,
@@ -185,11 +187,10 @@ export async function refreshMediaRuntimeAuthorities(
   db: Database,
   observer: ReturnType<typeof createLegacyObserver>,
 ): Promise<void> {
-  if (await refreshManagedStorage(db, observer)) {
-    await refreshManagedWriterLease(db, () => observer.observe());
-    return;
-  }
-  await refreshWriterLease(db, () => observer.observe());
+  const { observe } = retirementObserver(db, observer);
+  if (await refreshManagedStorage(db, observer))
+    return refreshManagedWriterLease(db, observe);
+  await refreshWriterLease(db, observe);
   await refreshStorageAuthorities(db, observer);
 }
 
@@ -389,12 +390,12 @@ export async function createMediaNetworkRuntime(
   const bootstrap = NetworkBootstrapSchema.parse(environment);
   const nativeContext = {
     ...context,
-    observer: createLegacyObserver(environment),
+    observer: retirementObserver(context.db, createLegacyObserver(environment)),
     expectedServerMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
   };
   const observeNative = createNativePlexObserver(nativeContext);
   const handoff = createHandoffNetworkActivities(context, {
-    observer: nativeContext.observer,
+    observer: createLegacyObserver(environment),
     expectedServerMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
     serverUrl: bootstrap.PLEX_SERVER_URL,
     publicOrigin: bootstrap.PUBLIC_ORIGIN,
@@ -418,6 +419,11 @@ export async function createMediaNetworkRuntime(
       bootstrap.PLEX_SERVER_MACHINE_ID,
     ),
     ...createLibraryMaintenanceFacets(context, behavior),
+    plexPresentation: presentationActivities(
+      context,
+      bootstrap,
+      temporal.authorizePresentation,
+    ),
     seriesPackFeed: {
       matchSeriesPackFeedSource: createSeriesPackFeedFacetV1(context),
     },
@@ -443,18 +449,12 @@ export async function createMediaNetworkRuntime(
     },
     activities: {
       ...createNativeCompensationNetworkActivities(
-        {
-          ...context,
-          observer: createLegacyObserver(environment),
-          expectedServerMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
-        },
+        nativeContext,
         compensationExecution,
       ),
       ...createMediaNetworkActivities(context, lifecycle),
       ...createNativeArchiveNetworkActivities({
-        ...context,
-        observer: createLegacyObserver(environment),
-        expectedServerMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
+        ...nativeContext,
         archiveExecution,
       }),
       ...createPlexEventActivities(context, async () => {

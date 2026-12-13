@@ -1,6 +1,11 @@
 import { lockUnchangedRuntime } from "./authority.ts";
 import type { Database } from "#infrastructure/database.ts";
-import type { createLegacyObserver } from "#integrations/legacy-observer/runtime.ts";
+import type { StorageObserver } from "#integrations/legacy-observer/runtime.ts";
+import {
+  observeReplacement,
+  planReplacement,
+  settleReplacement,
+} from "./files-replacement.ts";
 import { CanonicalMountEvidenceSchema } from "#shared/canonical-storage.ts";
 import { refreshNativeStorageAuthorities } from "#infrastructure/native-recovery/storage-refresh.ts";
 import { LEGACY_OBSERVER_CONFIG } from "#integrations/legacy-observer/config.ts";
@@ -12,10 +17,7 @@ import { z } from "zod";
 /** A fresh installation observes its own ready file worker, independently of old apps. */
 export async function refreshManagedStorage(
   db: Database,
-  observer: Pick<
-    ReturnType<typeof createLegacyObserver>,
-    "observeCanonicalMounts"
-  >,
+  observer: StorageObserver,
 ): Promise<boolean> {
   const before = await db.mediaRuntimeState.findUniqueOrThrow({
     where: { id: "singleton" },
@@ -45,6 +47,7 @@ export async function refreshManagedStorage(
     return false;
   let proof: ReturnType<typeof CanonicalMountEvidenceSchema.parse> | null =
     null;
+  let interruption: unknown;
   try {
     const observed = CanonicalMountEvidenceSchema.parse(
       await observer.observeCanonicalMounts(),
@@ -58,12 +61,17 @@ export async function refreshManagedStorage(
       observed.configurationDigest === snapshotHash(LEGACY_OBSERVER_CONFIG)
     )
       proof = observed;
-  } catch {
-    /* Unavailable observations revoke permission, never invent storage identity. */
+  } catch (error) {
+    interruption = error;
   }
+  const replacement = await observeReplacement(db, observer, before, {
+    proof,
+    error: interruption,
+  });
   await db.$transaction(async (tx) => {
     const runtime = await lockUnchangedRuntime(tx, before);
-    if (runtime === null) return;
+    if (runtime === null || (await tx.mediaHandoffReceipt.count()) !== 0)
+      return;
     const current = await tx.mediaStorageAuthority.findMany({
       where: { rootPath: { in: ["/data/movies", "/data/tv"] } },
     });
@@ -92,16 +100,18 @@ export async function refreshManagedStorage(
       })
     ) {
       if (current.length === 0) return;
+      const plan = await planReplacement(tx, runtime, current, replacement);
       await revokeObservedStorage(tx, {
         where: { rootPath: { in: ["/data/movies", "/data/tv"] } },
         revokeRuntime: runtime.mode === "active",
-        evidenceDigest: snapshotHash(proof),
+        evidenceDigest: snapshotHash(plan ?? proof),
       });
+      await settleReplacement(tx, replacement, null, proof !== null);
       return;
     }
     for (const mount of proof.mounts) {
       // A fresh observation can reattest the same storage after an outage.
-      // Revocation leaves the runtime paused until the owner starts it again.
+      // Reattestation alone cannot restart a paused runtime.
       const data = {
         recoveryEpoch: runtime.recoveryEpoch,
         pvcUid: mount.pvcUid,
@@ -119,6 +129,7 @@ export async function refreshManagedStorage(
         update: { ...data, version: { increment: 1 } },
       });
     }
+    await settleReplacement(tx, replacement, proof, false);
   });
   return true;
 }

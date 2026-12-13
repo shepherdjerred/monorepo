@@ -2,6 +2,8 @@ import type { Prisma } from "#generated/prisma/client.ts";
 import { reviewMovieChoice } from "#infrastructure/movie-editions/authority.ts";
 import { movieCommandConflict } from "#infrastructure/movie-editions/locks.ts";
 import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshness.ts";
+import { requestedMovieOperationV4 } from "#infrastructure/movie-editions/lifecycle/requested-operation.ts";
+import { commandAutomationEpoch } from "#infrastructure/handoff/authority.ts";
 
 /** Acknowledgement changes only the authority pointer. No new demand, policy, or play history. */
 export async function reconfirmMovieChoice(
@@ -18,6 +20,7 @@ export async function reconfirmMovieChoice(
   const hold = await tx.recoveryHold.findUnique({ where });
   if (
     hold?.releasedAt === null ||
+    reviewed.target.automationEpoch !== (await commandAutomationEpoch(tx)) ||
     (await tx.acquisitionReservation.findUnique({ where })) !== null
   )
     throw movieCommandConflict();
@@ -36,7 +39,7 @@ export async function reconfirmMovieChoice(
       authority,
     },
   });
-  await tx.mediaRequest.update({
+  const updated = await tx.mediaRequest.update({
     where: {
       id: request.id,
       version: request.version,
@@ -61,5 +64,12 @@ export async function reconfirmMovieChoice(
       },
     },
   });
-  return identity.freshness;
+  const command = await requestedMovieOperationV4(tx, {
+    scope: reviewed.scope,
+    generation: reviewed.target.generation,
+    request: updated,
+  });
+  if (command.kind !== "reconcile_movie_edition_v4")
+    throw movieCommandConflict();
+  return { freshness: identity.freshness, reconfirmation: command };
 }

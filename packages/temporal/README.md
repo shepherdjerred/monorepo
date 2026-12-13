@@ -976,6 +976,14 @@ caption lookups have one automatic attempt. Original SDK observations precede
 lazy runtime loading and stay attached to the producer's proof window. These
 versioned histories leave the ordinary Media contracts below unchanged.
 
+`refreshMediaCatalogWorkflow` retries a checkpointed TMDB page up to five
+attempts, with a five-minute attempt timeout and a forty-minute total. The
+backoff starts at thirty seconds and respects provider retry instructions.
+After an exhausted availability or rate-limit failure, Media records a failed
+operation for the next periodic pass. Direct refreshes, authentication,
+malformed data and internal failures also fail the Workflow. The `media-catalog-refresh-recovery-v1`
+patch retains the original Activity options for existing histories.
+
 The same movie coordinator also accepts work queued by an actual adopted-library
 management policy. Network Activities resolve the immutable import approval and
 current owner/monitoring/profile authority; Workflow history carries scoped IDs

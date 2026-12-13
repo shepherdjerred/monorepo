@@ -10,6 +10,8 @@ import { readInventory } from "./inventory.ts";
 import { LegacyObservationError, type ObserverRequest } from "./wire.ts";
 import { observeMounts } from "./mounts.ts";
 import { observeCanonicalMounts } from "./canonical-mounts.ts";
+import { observeFilesRollout } from "./files-rollout.ts";
+import type { CanonicalMountEvidence } from "#shared/canonical-storage.ts";
 
 const signalFor = (signal?: AbortSignal) =>
   AbortSignal.any([
@@ -21,6 +23,9 @@ export function legacyObserver(
   now: () => number = Date.now,
 ) {
   return {
+    observeFilesRollout(proof: CanonicalMountEvidence | null) {
+      return observeFilesRollout(request, signalFor(), proof);
+    },
     observeCanonicalMounts(signal?: AbortSignal) {
       return observeCanonicalMounts({
         request,
@@ -28,13 +33,19 @@ export function legacyObserver(
         now,
       });
     },
-    async observe(signal?: AbortSignal) {
+    async observe(signal?: AbortSignal, retainedClaims?: readonly string[]) {
       const capturedAt = now();
       const bounded = signalFor(signal);
       const resolved = await legacyObserverConfig.get("topology");
       const config = resolved.value;
-      const first = evaluateInventory(await readInventory(request, bounded));
-      const second = evaluateInventory(await readInventory(request, bounded));
+      const first = evaluateInventory(
+        await readInventory(request, bounded),
+        retainedClaims,
+      );
+      const second = evaluateInventory(
+        await readInventory(request, bounded),
+        retainedClaims,
+      );
       if (snapshotHash(first) !== snapshotHash(second))
         throw new LegacyObservationError("inventory_changed");
       return QuiescenceEvidenceSchema.parse({
@@ -63,8 +74,12 @@ export function legacyObserver(
   };
 }
 
+type Observer = ReturnType<typeof legacyObserver>;
+export type StorageObserver = Pick<Observer, "observeCanonicalMounts"> &
+  Partial<Pick<Observer, "observeFilesRollout">>;
+
 export function createLegacyObserver(
   environment: Record<string, string | undefined>,
-) {
+): Omit<Observer, "observeFilesRollout"> & StorageObserver {
   return legacyObserver(kubernetesObserverRequest(environment));
 }

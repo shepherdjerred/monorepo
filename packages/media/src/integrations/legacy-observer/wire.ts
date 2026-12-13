@@ -39,6 +39,8 @@ export type ObserverRequest = (
   path: string,
   signal: AbortSignal,
 ) => Promise<unknown>;
+export const MEDIA_APPLICATION_PATH =
+  "/apis/argoproj.io/v1alpha1/namespaces/argocd/applications/media";
 export const RESOURCE_PATHS = [
   ["Deployment", "/apis/apps/v1/namespaces/media/deployments"],
   ["ReplicaSet", "/apis/apps/v1/namespaces/media/replicasets"],

@@ -40,7 +40,7 @@ test("an owner reviews the edition and reconfirms only the displayed Plex identi
       json: {
         schemaVersion: 4,
         scope: body.scope,
-        result: { status: "completed" },
+        result: { status: "queued", operationId: crypto.randomUUID() },
         applied: { mediaVersion: 9, targetVersion: 5 },
       },
     });

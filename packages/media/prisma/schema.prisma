@@ -64,6 +64,24 @@ model MediaReleaseDate {
   @@index([region, date, mediaId])
 }
 
+// Network worker only. Original artwork must survive a cache clear or a
+// worker replacement. Pending writes are reconciled against Plex before reuse.
+model PlexPresentationAsset {
+  serverMachineId String
+  sectionId       String
+  ratingKey       String
+  guid            String
+  original        Bytes
+  originalHash    String
+  appliedHash     String?
+  pendingHash     String?
+  version         Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@id([serverMachineId, sectionId, ratingKey])
+}
+
 // Viewing history never grants file, request or current-watch authority.
 model PlaybackSession {
   id String @id @default(uuid())

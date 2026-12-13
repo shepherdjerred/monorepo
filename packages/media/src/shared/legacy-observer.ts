@@ -26,6 +26,20 @@ export const QuiescenceEvidenceSchema = z.strictObject({
   targetsDigest: digest,
   configurationDigest: digest,
   inventoryDigest: digest,
+  installation: z
+    .strictObject({
+      postgresUid: z.string().min(1),
+      claimNames: z.array(name).max(256),
+    })
+    .optional(),
+  retirement: z
+    .strictObject({
+      approvalId: z.uuid(),
+      approvalHash: digest,
+      recoveryEpoch: z.int().nonnegative(),
+      absent: z.array(name).max(32),
+    })
+    .optional(),
   controllers: z.array(LegacyControllerSchema).max(32),
   blockers: z
     .array(
@@ -39,6 +53,29 @@ export const QuiescenceEvidenceSchema = z.strictObject({
   quiescent: z.boolean(),
 });
 export type QuiescenceEvidence = z.infer<typeof QuiescenceEvidenceSchema>;
+
+/** Keep live stopped controllers separate from explicitly retired targets.
+ * Initial adoption never accepts an absence in place of a stopped Deployment. */
+export function coversWriters(
+  proof: QuiescenceEvidence,
+  names: readonly string[],
+) {
+  const absent = proof.retirement?.absent ?? [];
+  const covered = [...proof.controllers.map((item) => item.name), ...absent];
+  return (
+    proof.quiescent &&
+    proof.blockers.length === 0 &&
+    covered.length === names.length &&
+    names.every((n) => covered.includes(n)) &&
+    proof.controllers.every(
+      (item) =>
+        item.desired === 0 &&
+        item.current === 0 &&
+        item.ready === 0 &&
+        item.observedGeneration >= item.generation,
+    )
+  );
+}
 
 export const MountBindingRequestSchema = z.strictObject({
   sourceDeployment: name,

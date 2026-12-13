@@ -35,6 +35,11 @@ import {
   SetRuntimeSchema,
 } from "#shared/runtime/contract.ts";
 import { setManagedRuntime } from "#infrastructure/handoff/parallel-runtime.ts";
+import {
+  retireWriters,
+  RetireWritersSchema,
+  RetirementReceiptSchema,
+} from "#infrastructure/handoff/retirement/command.ts";
 
 const credentialProviders = new Set<AdminProviderId>([
   ...avistazFamilyTrackers,
@@ -164,6 +169,30 @@ export class PrismaAdminApplication extends PrismaMediaCommands {
           version: row.version,
         };
       },
+    );
+  }
+
+  retireWriters(
+    actor: MediaActor,
+    key: string,
+    raw: z.input<typeof RetireWritersSchema>,
+  ) {
+    requireOwner(actor);
+    if (actor.restricted)
+      throw new MediaError(
+        "owner_required",
+        "An unrestricted owner must confirm retirement",
+        403,
+      );
+    const input = RetireWritersSchema.parse(raw);
+    return this.commandWithProtocol(
+      actor,
+      key,
+      {
+        command: { kind: "retire_writers", input },
+        decode: (value) => RetirementReceiptSchema.parse(value),
+      },
+      (tx) => retireWriters(tx, actor.id, input),
     );
   }
 

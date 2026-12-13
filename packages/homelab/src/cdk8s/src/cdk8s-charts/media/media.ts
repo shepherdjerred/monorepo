@@ -3,6 +3,7 @@ import { Chart, Size } from "cdk8s";
 import { ZfsSataVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-sata-volume.ts";
 import { createBazarrDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/torrents/bazarr.ts";
 import { createTautulliDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/media/tautulli.ts";
+import { createMediaRestoreNamespace } from "@shepherdjerred/homelab/cdk8s/src/resources/media/restore.ts";
 import { createPlexDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/media/plex.ts";
 import { createRadarrDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/torrents/radarr.ts";
 import { createSeerrDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/torrents/seerr.ts";
@@ -33,6 +34,8 @@ export async function createMediaChart(app: App, applicationImage?: string) {
     namespace: "media",
     disableResourceNameHashes: true,
   });
+
+  createMediaRestoreNamespace(chart);
 
   // Shared volumes for media stack
   const tvVolume = new ZfsSataVolume(chart, "plex-tv-hdd-pvc", {

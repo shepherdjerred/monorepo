@@ -179,6 +179,29 @@ export class TmdbClient {
     return result;
   }
 
+  /** Chart reads need only stable IDs, including for titles with incomplete metadata. */
+  async chartPage(
+    path:
+      | `${"movie" | "tv"}/${"popular" | "top_rated"}`
+      | `trending/${"movie" | "tv"}/week`
+      | "tv/on_the_air"
+      | "tv/airing_today",
+    page: number,
+    signal: AbortSignal,
+  ) {
+    return readWire(
+      z.object({
+        ...paging,
+        total_results: z.int().positive(),
+        results: z
+          .array(z.object({ id: z.int().positive() }))
+          .min(1)
+          .max(20),
+      }),
+      await this.get(path, { page: String(page), language: "en-US" }, signal),
+    );
+  }
+
   async movie(id: number, signal?: AbortSignal) {
     z.number().int().positive().parse(id);
     return readWire(

@@ -38,8 +38,11 @@ function podSpec(item: Resource) {
     .safeParse(item.spec);
   return parsed.success ? parsed.data.template.spec : undefined;
 }
-export function relevantClaimNames(resources: Resource[]) {
-  const names = new Set<string>();
+export function relevantClaimNames(
+  resources: Resource[],
+  retained: readonly string[] = [],
+) {
+  const names = new Set(retained);
   for (const item of resources) {
     if (!LEGACY_DEPLOYMENTS.includes(item.metadata.name)) continue;
     for (const volume of podSpec(item)?.volumes ?? []) {

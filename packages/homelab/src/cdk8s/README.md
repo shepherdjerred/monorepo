@@ -188,6 +188,28 @@ the cluster's own Ingress policy. `provision: false` connects to a cluster
 another chart owns, as Delivery does with its `delivery-data` chart.
 `tracker`, `golink`, `media` and `delivery` use it.
 
+## Media restore isolation
+
+The Media chart provisions an empty `media-restore-68b9fb7f` namespace.
+Its network policy denies ingress and egress. The default account disables
+token mounting. The quota permits one verification Pod and nine PVCs.
+It excludes application controllers, services and secrets.
+
+Before restoring, verify that cluster admission and the Media chart have both
+reconciled. The destination must have no Pods or claims. In `media`, a
+standalone Velero backup should select PVCs with either
+`backup.sjer.red/media-recovery=legacy` or `cluster-name=media-postgresql`.
+Compare the selection to the nine names under the restore namespace in
+`src/backup-policy/pvc-backup-policy.json`. Include each bound PV. Reject
+any extra or missing claim, incomplete snapshot stream or shared backup.
+
+Restore only those volumes and claims with namespace mapping. Verify the
+restore label, disabled backup labels, new PV and distinct storage handle
+for each copy before attaching it. Use a restricted Pod without credentials
+or service-account tokens. Keep legacy configuration read-only and database
+verification local to the Pod. Never start a legacy application against the
+copies. Recheck the production identities and backup labels after verification.
+
 ## LinuxServer apps
 
 `LinuxServerApp` (`src/misc/third-party/linuxserver-app.ts`) renders a

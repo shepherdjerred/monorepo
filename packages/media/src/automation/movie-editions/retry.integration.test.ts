@@ -1,4 +1,6 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
+import { afterEach, beforeAll, expect, test, vi } from "vitest";
+import { IntegrationError } from "#integrations/http.ts";
+import { sweepDownloads } from "#automation/reconciliation/downloads.ts";
 import { z } from "zod";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -326,6 +328,121 @@ function recoveryContext(
   };
   return { context, control, described };
 }
+
+test("the download sweep releases only a corroborated missing partial movie transfer and never adds the same hash again", async () => {
+  const f = await submitted("default");
+  const { db, context: original } = f.source;
+  const { context, control } = recoveryContext(f);
+  const inventory = vi.spyOn(original.qbittorrent, "listAll");
+  inventory.mockResolvedValueOnce([
+    { ...f.transfer, state: "downloading", progress: 0.2 },
+  ]);
+  expect(
+    await f.movie.observeMovieAcquisitionV4(
+      f.attemptInput,
+      testPlexBindingExecution(),
+    ),
+  ).toMatchObject({ status: "downloading" });
+  inventory.mockResolvedValue([]);
+  const missing = await f.movie.observeMovieAcquisitionV4(
+    f.attemptInput,
+    testPlexBindingExecution(),
+  );
+  expect(missing).toEqual({ status: "blocked", reason: "torrent_missing" });
+  await f.finishMediaOperation({
+    operationId: f.birth.operationId,
+    status: "reconciling",
+    reason: missing.reason,
+  });
+  const prior = await db.mediaRequest.findMany();
+  const checkReserved = async () => {
+    await sweepDownloads(context, null);
+    expect(
+      await db.acquisitionReservation.count({
+        where: { attemptId: f.birth.id },
+      }),
+    ).toBe(1);
+    expect(
+      await db.torrent.findUniqueOrThrow({ where: { id: f.torrent.id } }),
+    ).toMatchObject({ state: "downloading" });
+  };
+  await checkReserved();
+  const blocked = await db.operation.findFirstOrThrow({
+    where: {
+      payload: { path: ["movieRetryV1", "attemptId"], equals: f.birth.id },
+    },
+  });
+  await f.finishMediaOperation({
+    operationId: blocked.id,
+    status: "reconciling",
+    reason: "movie_retry_torrent_unconfirmed",
+  });
+  inventory.mockRejectedValueOnce(
+    new IntegrationError("qbittorrent", "unavailable"),
+  );
+  await checkReserved();
+  const hash = "b".repeat(40);
+  const witness = {
+    ...f.transfer,
+    infohash_v1: hash,
+    hash,
+    tags: "another",
+    save_path: "/downloads/media/other",
+    content_path: "/downloads/media/other/file",
+  };
+  inventory.mockResolvedValue([witness]);
+  await checkReserved();
+  await db.torrent.create({
+    data: {
+      providerId: f.torrent.providerId,
+      infoHash: hash,
+      qbittorrentId: hash,
+      state: "seeding",
+      ownershipEpoch: f.birth.recoveryEpoch,
+      owned: true,
+      seedingPolicy: { kind: "public" },
+    },
+  });
+  inventory.mockResolvedValueOnce([
+    witness,
+    { ...f.transfer, category: "changed", tags: "" },
+  ]);
+  await checkReserved();
+  control.child = "RUNNING";
+  await checkReserved();
+  control.child = "COMPLETED";
+  await sweepDownloads(context, null);
+  await sweepDownloads(context, null);
+  expect(await db.acquisitionReservation.count()).toBe(0);
+  const retired = await db.acquisitionAttempt.findUniqueOrThrow({
+    where: { id: f.birth.id },
+  });
+  expect(retired.state).toBe("obsolete");
+  expect(literalBirth(retired)).toEqual(literalBirth(f.birth));
+  expect(await db.mediaRequest.findMany()).toEqual(prior);
+  const follow = await db.operation.findUniqueOrThrow({
+    where: { idempotencyKey: `movie-missing-rediscover-v4:${f.birth.id}` },
+  });
+  expect(follow.payload).not.toHaveProperty("movieRetryV1");
+  expect(
+    await db.operation.findUnique({ where: { id: blocked.id } }),
+  ).toMatchObject({
+    status: "completed",
+    result: {
+      reason: "movie_retry_torrent_unconfirmed",
+      supersededByOperationId: follow.id,
+    },
+  });
+  const fresh = MovieOperationV4Schema.parse(
+    z.object(MovieOperationV4Schema.shape).parse(follow.payload),
+  );
+  expect(
+    await f.movie.reconcileMovieIntentV4(fresh, testPlexBindingExecution()),
+  ).toMatchObject({ attemptId: null });
+  expect(await db.acquisitionReservation.count()).toBe(0);
+  expect(f.source.wire.additions()).toBe(1);
+  expect(f.source.wire.control.deletes).toBe(0);
+});
 
 test.each(MovieEditionKeySchema.options)(
   "%s same-choice retry resumes its exact Media transfer through actual Files and Plex without another add",

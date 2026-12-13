@@ -213,6 +213,35 @@ describe("companion charts under transition rendering", () => {
     );
   });
 
+  test("only Media Network can read the single Media Application for Files replacement", () => {
+    const grants = chartObjects("argocd-companion").filter(
+      (manifest) => manifest.metadata.name === "media-rollout-reader",
+    );
+    expect(grants).toHaveLength(2);
+    expect(grants.find((item) => item.kind === "Role")).toMatchObject({
+      metadata: { namespace: "argocd" },
+      rules: [
+        {
+          apiGroups: ["argoproj.io"],
+          resources: ["applications"],
+          resourceNames: ["media"],
+          verbs: ["get"],
+        },
+      ],
+    });
+    expect(grants.find((item) => item.kind === "RoleBinding")).toMatchObject({
+      metadata: { namespace: "argocd" },
+      roleRef: {
+        apiGroup: "rbac.authorization.k8s.io",
+        kind: "Role",
+        name: "media-rollout-reader",
+      },
+      subjects: [
+        { kind: "ServiceAccount", name: "media-network", namespace: "media" },
+      ],
+    });
+  });
+
   test("the argocd companion owns the three AppProjects every Application names", () => {
     expect(
       chartObjects("argocd-companion")

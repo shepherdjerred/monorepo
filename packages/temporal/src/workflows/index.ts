@@ -372,13 +372,11 @@ export async function runGlitterCorpusChannelBackfill(
 ): Promise<ChannelStateResult> {
   return glitterCorpus.runGlitterCorpusChannelBackfill(input);
 }
-
 export async function runGlitterCorpusChannelOverlap(
   input: glitterCorpus.GlitterCorpusChannelOverlapInput,
 ): Promise<ChannelStateResult> {
   return glitterCorpus.runGlitterCorpusChannelOverlap(input);
 }
-
 export const runGlitterCorpusDaily = () =>
   glitterCorpus.runGlitterCorpusDaily();
 
@@ -440,6 +438,8 @@ import * as mediaWorkflows from "./media/exports.ts";
 export const {
   reconcileMediaPlaybackWorkflow,
   refreshMediaQualityGuidesWorkflow,
+  compareMediaPlexPresentationWorkflow,
+  syncMediaPlexPresentationWorkflow,
   maintainMediaSubtitlesV1Workflow,
   maintainMediaSubtitleJobV1Workflow,
   rollbackMovieEditionV1Workflow,
