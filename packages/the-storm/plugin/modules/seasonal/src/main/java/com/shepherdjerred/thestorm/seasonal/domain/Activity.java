@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.seasonal.domain;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
 
@@ -7,9 +9,8 @@ import java.util.List;
  * One thing to do during an event. Each variant validates its own content; an event checks what
  * spans activities (unique ids, advent doors fitting the window).
  *
- * <p>Adding a variant (a token shop, event quests, an event NPC, an XP boost) means a record here,
- * its YAML name in the adapter's mix-in, and the Paper adapter that runs it; switches over this
- * type are exhaustive, so the compiler lists every place that must decide what it does.
+ * <p>A variant has a record here, a YAML type in the adapter's mix-in, and a display in the Paper
+ * adapter. Content activities are run by their owning modules.
  */
 public sealed interface Activity {
 
@@ -18,6 +19,50 @@ public sealed interface Activity {
 
   /** Player-facing name. */
   String name();
+
+  /** An activity that the calendar lists and another module runs. */
+  sealed interface Content extends Activity {}
+
+  record Quests(String id, String name, List<String> quests) implements Content {
+    public Quests {
+      requireIdentity(id, name);
+      quests = List.copyOf(quests);
+      if (quests.isEmpty() || new HashSet<>(quests).size() != quests.size()) {
+        throw new IllegalArgumentException("a quest activity needs distinct quest ids");
+      }
+      quests.forEach(Activity::requireContentId);
+    }
+  }
+
+  record Npc(String id, String name, String npc) implements Content {
+    public Npc {
+      requireIdentity(id, name);
+      requireContentId(npc);
+    }
+  }
+
+  record Shop(String id, String name, String catalog) implements Content {
+    public Shop {
+      requireIdentity(id, name);
+      requireContentId(catalog);
+    }
+  }
+
+  /** A skill XP multiplier that can be limited to weekends within the event. */
+  record XpBoost(String id, String name, double factor, boolean weekendsOnly) implements Activity {
+    public XpBoost {
+      requireIdentity(id, name);
+      if (!(factor > 1.0 && Double.isFinite(factor))) {
+        throw new IllegalArgumentException("a seasonal XP boost factor must be finite and above 1");
+      }
+    }
+
+    public boolean appliesOn(LocalDate day) {
+      return !weekendsOnly
+          || day.getDayOfWeek() == DayOfWeek.SATURDAY
+          || day.getDayOfWeek() == DayOfWeek.SUNDAY;
+    }
+  }
 
   /**
    * Doors near the main world's spawn: daily trick-or-treat visits, or an advent calendar where
@@ -170,6 +215,12 @@ public sealed interface Activity {
     }
     if (name.isBlank()) {
       throw new IllegalArgumentException("activity name must not be blank");
+    }
+  }
+
+  private static void requireContentId(String id) {
+    if (!id.matches("[a-z][a-z0-9_-]{0,63}")) {
+      throw new IllegalArgumentException("invalid seasonal content reference: " + id);
     }
   }
 }

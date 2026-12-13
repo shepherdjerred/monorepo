@@ -489,6 +489,7 @@ final class DiscordRelayTest {
     relay.onAdvancement("Alice", "story/secret", "Hidden", false);
     relay.addSeasonalEvents(() -> List.of(new SeasonalEvent("Storm*night*", "Nov 2")));
     relay.onServerStarted();
+    relay.onSeasonalGoalMilestone("Winter *Vigil*", "Light the Vigil reached 100 lanterns.");
 
     assertThat(posts)
         .containsExactly(
@@ -497,7 +498,8 @@ final class DiscordRelayTest {
             "Alice was slain by Zombie",
             "**Alice** got **Stone Age**",
             "The Storm has woken up",
-            "Storm\\*night\\* until Nov 2");
+            "Storm\\*night\\* until Nov 2",
+            "**Winter \\*Vigil\\*** · Light the Vigil reached 100 lanterns.");
     assertThat(relay.stopMessage()).isEqualTo("The Storm sleeps. Join ts-mc.net to wake it.");
     assertThat(relay.status()).isEqualTo("Awake");
   }

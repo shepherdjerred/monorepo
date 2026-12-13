@@ -13,6 +13,7 @@ import com.shepherdjerred.thestorm.seasonal.domain.Reward;
 import com.shepherdjerred.thestorm.seasonal.domain.SeasonalConfig;
 import com.shepherdjerred.thestorm.shards.app.StormShards;
 import com.shepherdjerred.thestorm.spells.app.SpellScrolls;
+import com.shepherdjerred.thestorm.titles.app.TitleGrants;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,14 +26,17 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * Hands rewards to an online player on the main thread. Crystals use a transfer keyed by the claim,
- * so a repeated delivery never pays twice; items that do not fit drop at the player's feet.
+ * Settles durable rewards with idempotent transfers or grants before handing over physical items.
+ * Physical rewards go to an online player on the main thread, dropping overflow at their feet.
  */
 final class RewardGiver {
 
   /** The optional modules rewards are paid through. */
   record Ports(
-      Optional<Wallets> wallets, Optional<SpellScrolls> scrolls, Optional<StormShards> shards) {}
+      Optional<Wallets> wallets,
+      Optional<SpellScrolls> scrolls,
+      Optional<StormShards> shards,
+      Optional<TitleGrants> titles) {}
 
   private final Ports ports;
 
@@ -58,15 +62,27 @@ final class RewardGiver {
           contest.prizes().stream().flatMap(prize -> prize.rewards().stream());
       case Activity.Drops drops ->
           drops.table().stream().map(drop -> new Reward.Item(drop.material(), drop.amount()));
+      case Activity.XpBoost _, Activity.Content _ -> Stream.empty();
     };
   }
 
   void validate(String event, Reward reward) {
     switch (reward) {
       case Reward.Item(var material, var _) -> PaperNames.item(material);
-      case Reward.Crystals _ -> {
+      case Reward.Crystals _, Reward.Tokens _ -> {
         if (ports.wallets().isEmpty()) {
-          throw new IllegalStateException(event + " pays crystals but the economy module is off");
+          throw new IllegalStateException(event + " pays currency but the economy module is off");
+        }
+      }
+      case Reward.Title(var title) -> {
+        var titles =
+            ports
+                .titles()
+                .orElseThrow(() ->
+                    new IllegalStateException(
+                        event + " grants titles but the titles module is off"));
+        if (!titles.grantable(title)) {
+          throw new IllegalStateException(event + " names an unknown granted title: " + title);
         }
       }
       case Reward.SpellScroll(var spell, var _) -> {
@@ -99,6 +115,37 @@ final class RewardGiver {
     }
   }
 
+  /** Records a claim's durable rewards. Safe to retry the whole claim after a partial failure. */
+  CompletableFuture<Optional<EconomyError>> persist(UUID player, SeasonalStore.Claim claim) {
+    var settled = CompletableFuture.completedFuture(Optional.<EconomyError>empty());
+    var rewards = claim.rewards();
+    for (var index = 0; index < rewards.size(); index++) {
+      var rewardIndex = index;
+      settled =
+          settled.thenCompose(refusal ->
+              refusal.isPresent()
+                  ? CompletableFuture.completedFuture(refusal)
+                  : persist(player, claim, rewardIndex));
+    }
+    return settled;
+  }
+
+  private CompletableFuture<Optional<EconomyError>> persist(
+      UUID player, SeasonalStore.Claim claim, int index) {
+    return switch (claim.rewards().get(index)) {
+      case Reward.Crystals(var amount) -> pay(player, claim, index, Money.crystals(amount));
+      case Reward.Tokens(var amount) -> pay(player, claim, index, Money.festivalTokens(amount));
+      case Reward.Title(var title) ->
+          ports
+              .titles()
+              .orElseThrow()
+              .grant(player, title, "seasonal " + claim.eventId() + " " + claim.year())
+              .thenApply(ignored -> Optional.empty());
+      case Reward.Item _, Reward.SpellScroll _, Reward.SpellBook _, Reward.Shards _ ->
+          CompletableFuture.completedFuture(Optional.empty());
+    };
+  }
+
   /** Materializes every physical reward before any payments or inventory changes. Main thread. */
   List<ItemStack> prepare(SeasonalStore.Claim claim) {
     var items = new ArrayList<ItemStack>();
@@ -111,7 +158,7 @@ final class RewardGiver {
         case Reward.SpellBook(var spell) ->
             items.add(ports.scrolls().orElseThrow().book(spell, 1).orElseThrow());
         case Reward.Shards(var amount) -> items.add(ports.shards().orElseThrow().create(amount));
-        case Reward.Crystals _ -> {}
+        case Reward.Crystals _, Reward.Tokens _, Reward.Title _ -> {}
       }
     }
     return List.copyOf(items);
@@ -122,25 +169,8 @@ final class RewardGiver {
     items.forEach(item -> hand(player, item));
   }
 
-  /** Pays all retry-safe rewards before any inventory side effects occur. */
-  CompletableFuture<Optional<EconomyError>> payCrystals(UUID player, SeasonalStore.Claim claim) {
-    var paid = CompletableFuture.completedFuture(Optional.<EconomyError>empty());
-    var rewards = claim.rewards();
-    for (var index = 0; index < rewards.size(); index++) {
-      if (rewards.get(index) instanceof Reward.Crystals(var amount)) {
-        var rewardIndex = index;
-        paid =
-            paid.thenCompose(error ->
-                error.isPresent()
-                    ? CompletableFuture.completedFuture(error)
-                    : pay(player, claim, rewardIndex, amount));
-      }
-    }
-    return paid;
-  }
-
   private CompletableFuture<Optional<EconomyError>> pay(
-      UUID player, SeasonalStore.Claim claim, int index, long amount) {
+      UUID player, SeasonalStore.Claim claim, int index, Money amount) {
     var key =
         UUID.nameUUIDFromBytes(
             ("seasonal:"
@@ -162,7 +192,7 @@ final class RewardGiver {
                 key,
                 new AccountId.Server(),
                 new AccountId.Player(player),
-                Money.crystals(amount),
+                amount,
                 "seasonal " + claim.eventId() + " " + claim.rewardKey()))
         .thenApply(result ->
             switch (result) {

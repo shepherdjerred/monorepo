@@ -51,6 +51,7 @@ final class HuntDisplays implements Listener {
   private final SeasonalRuntime runtime;
   private final Contributions contributions;
   private final Deliveries deliveries;
+  private final Predicate<Location> publicAccess;
   private final NamespacedKey key;
   private final Map<String, Pair> spawned = new HashMap<>();
   private final Map<UUID, Set<String>> found = new HashMap<>();
@@ -73,10 +74,15 @@ final class HuntDisplays implements Listener {
     }
   }
 
-  HuntDisplays(SeasonalRuntime runtime, Contributions contributions, Deliveries deliveries) {
+  HuntDisplays(
+      SeasonalRuntime runtime,
+      Contributions contributions,
+      Deliveries deliveries,
+      Predicate<Location> publicAccess) {
     this.runtime = runtime;
     this.contributions = contributions;
     this.deliveries = deliveries;
+    this.publicAccess = publicAccess;
     this.key = new NamespacedKey(runtime.plugin(), "seasonal_hunt");
   }
 
@@ -215,8 +221,10 @@ final class HuntDisplays implements Listener {
       return;
     }
     var pair = spawned.get(tag);
-    if (pair == null || spots().stream().noneMatch(spot -> spot.tag().equals(tag))) {
-      // The hunt ended since this collectible appeared.
+    if (pair == null
+        || !publicAccess.test(box.getLocation())
+        || spots().stream().noneMatch(spot -> spot.tag().equals(tag))) {
+      // The hunt ended or the site became private since this collectible appeared.
       if (pair != null) {
         spawned.remove(tag);
         pair.remove();
@@ -304,15 +312,22 @@ final class HuntDisplays implements Listener {
   }
 
   private void ensure(World world, Spot spot) {
+    var item = spot.item();
+    var center = new Location(world, item.x() + 0.5, item.y(), item.z() + 0.5);
     var existing = spawned.get(spot.tag());
+    if (!publicAccess.test(center)) {
+      if (existing != null) {
+        spawned.remove(spot.tag());
+        existing.remove();
+      }
+      return;
+    }
     if (existing != null && existing.valid()) {
       return;
     }
     if (existing != null) {
       existing.remove();
     }
-    var item = spot.item();
-    var center = new Location(world, item.x() + 0.5, item.y(), item.z() + 0.5);
     var tag = spot.tag();
     var display =
         world.spawn(

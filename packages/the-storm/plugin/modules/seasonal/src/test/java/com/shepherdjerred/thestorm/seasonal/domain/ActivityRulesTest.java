@@ -113,8 +113,12 @@ final class ActivityRulesTest {
     assertThat(lanterns.score(new Signal.BlockPlaced("TORCH"))).isZero();
     assertThat(new Metric.CropsHarvested().score(new Signal.CropHarvested("WHEAT"))).isEqualTo(1);
     assertThat(new Metric.CropsHarvested().score(new Signal.CropHarvested("MELON"))).isZero();
-    assertThat(new Metric.FishCaught().score(new Signal.FishCaught("SALMON"))).isEqualTo(1);
-    assertThat(new Metric.FishCaught().score(new Signal.FishCaught("SADDLE"))).isZero();
+    assertThat(new Metric.FishCaught().score(new Signal.FishCaught("SALMON", false))).isEqualTo(1);
+    assertThat(new Metric.FishCaught().score(new Signal.FishCaught("SADDLE", true))).isZero();
+    assertThat(new Metric.IceFishCaught().score(new Signal.FishCaught("SALMON", true)))
+        .isEqualTo(1);
+    assertThat(new Metric.IceFishCaught().score(new Signal.FishCaught("SALMON", false))).isZero();
+    assertThat(new Metric.IceFishCaught().score(new Signal.FishCaught("SADDLE", true))).isZero();
     assertThat(
             new Metric.ItemsCrafted(Set.of("FIREWORK_ROCKET"))
                 .score(new Signal.ItemCrafted("FIREWORK_ROCKET", 3)))
@@ -122,6 +126,10 @@ final class ActivityRulesTest {
     assertThat(new Metric.MobsKilled(Set.of("ZOMBIE")).score(new Signal.MobKilled("ZOMBIE")))
         .isEqualTo(1);
     assertThat(new Metric.HuntFinds().score(new Signal.HuntFound())).isEqualTo(1);
+    var orders = new Metric.QuestsCompleted(Set.of("hearthfeast-bakery-order"));
+    assertThat(orders.score(new Signal.QuestCompleted("hearthfeast-bakery-order"))).isEqualTo(1);
+    assertThat(orders.score(new Signal.QuestCompleted("second-order"))).isZero();
+    assertThat(orders.deliverable()).isEmpty();
     var delivered = new Metric.Delivered(Set.of("PUMPKIN_PIE"));
     assertThat(delivered.score(new Signal.Delivered("PUMPKIN_PIE", 12))).isEqualTo(12);
     assertThat(delivered.deliverable()).containsExactly("PUMPKIN_PIE");
@@ -136,13 +144,17 @@ final class ActivityRulesTest {
             new Reward.Crystals(500),
             new Reward.SpellScroll("blink", 3),
             new Reward.SpellBook("fear"),
-            new Reward.Shards(4));
+            new Reward.Shards(4),
+            new Reward.Tokens(5),
+            new Reward.Title("vigil_keeper"));
 
     var encoded = Reward.encodeAll(rewards);
 
-    assertThat(encoded).isEqualTo("item:DIAMOND:2;crystals:500;scroll:blink:3;book:fear;shards:4");
+    assertThat(encoded)
+        .isEqualTo(
+            "item:DIAMOND:2;crystals:500;scroll:blink:3;book:fear;shards:4;tokens:5;title:vigil_keeper");
     assertThat(Reward.decodeAll(encoded)).isEqualTo(rewards);
-    assertThatThrownBy(() -> Reward.decode("tokens:5"))
+    assertThatThrownBy(() -> Reward.decode("tokens:-5"))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> Reward.decode("item:DIAMOND"))
         .isInstanceOf(IllegalArgumentException.class);

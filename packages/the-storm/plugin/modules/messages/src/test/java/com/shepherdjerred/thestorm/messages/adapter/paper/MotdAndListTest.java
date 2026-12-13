@@ -9,6 +9,7 @@ import java.net.InetSocketAddress;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import net.kyori.adventure.text.Component;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,7 +59,8 @@ final class MotdAndListTest {
   @Test
   void pingIncludesVirtualHostWhenActiveAndAvoidsDuplicates() {
     var presence = new HostPresence();
-    var listener = new MotdListener(List.of(Component.text("The Storm")), presence);
+    var listener =
+        new MotdListener(List.of(lines("The Storm", "Survival")), presence, Optional::empty);
 
     var inactivePing =
         new PaperServerListPingEvent(CLIENT, Component.empty(), 0, 20, "26.3", 770, null);
@@ -85,6 +87,26 @@ final class MotdAndListTest {
     listener.onPing(realOnlinePing);
     assertThat(realOnlinePing.getNumPlayers()).isEqualTo(1);
     assertThat(realOnlinePing.getListedPlayers()).hasSize(1);
+  }
+
+  @Test
+  void seasonalMotdKeepsTheTopAndPausesOrdinaryRotation() {
+    var seasonal = new AtomicReference<>(Optional.<Component>empty());
+    var ordinary = lines("The Storm", "Build a town");
+    var next = lines("The Storm", "Find your first home");
+    var listener = new MotdListener(List.of(ordinary, next), new HostPresence(), seasonal::get);
+    var ping = new PaperServerListPingEvent(CLIENT, Component.empty(), 0, 20, "26.3", 770, null);
+
+    listener.onPing(ping);
+    assertThat(ping.motd()).isEqualTo(ordinary.ordinary());
+
+    seasonal.set(Optional.of(Component.text("The Winter Vigil is here!")));
+    listener.onPing(ping);
+    assertThat(ping.motd()).isEqualTo(lines("The Storm", "The Winter Vigil is here!").ordinary());
+
+    seasonal.set(Optional.empty());
+    listener.onPing(ping);
+    assertThat(ping.motd()).isEqualTo(next.ordinary());
   }
 
   @Test
@@ -115,5 +137,9 @@ final class MotdAndListTest {
                 .serialize(java.util.Objects.requireNonNull(alice.nextComponentMessage())))
         .startsWith("[Players]: There are 2 of a max of ")
         .endsWith("players online: Alice, XiguaJerred");
+  }
+
+  private static MotdListener.Lines lines(String top, String bottom) {
+    return new MotdListener.Lines(Component.text(top), Component.text(bottom));
   }
 }

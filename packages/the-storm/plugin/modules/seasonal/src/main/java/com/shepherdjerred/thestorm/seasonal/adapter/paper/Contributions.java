@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.seasonal.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalStore;
 import com.shepherdjerred.thestorm.seasonal.domain.Activity;
 import com.shepherdjerred.thestorm.seasonal.domain.ActivityRef;
@@ -31,16 +32,22 @@ final class Contributions {
   private final SeasonalRuntime runtime;
   private final GoalBars bars;
   private final Deliveries deliveries;
+  private final Optional<DiscordRelay> discord;
   private final Map<ActivityRef, Pending> pending = new LinkedHashMap<>();
   private @Nullable Cancellable flush;
 
   private record Pending(
       SeasonalRuntime.Active<? extends Activity> active, Map<UUID, Long> deltas) {}
 
-  Contributions(SeasonalRuntime runtime, GoalBars bars, Deliveries deliveries) {
+  Contributions(
+      SeasonalRuntime runtime,
+      GoalBars bars,
+      Deliveries deliveries,
+      Optional<DiscordRelay> discord) {
     this.runtime = runtime;
     this.bars = bars;
     this.deliveries = deliveries;
+    this.discord = discord;
   }
 
   /** Whether any running goal or contest scores {@code signal}. */
@@ -144,14 +151,13 @@ final class Contributions {
     if (active != null && active.activity() instanceof Activity.Goal goal) {
       var server = runtime.plugin().getServer();
       for (var tier : outcome.crossed()) {
-        server.broadcast(
-            HouseStyle.success(
-                active.title(),
-                Component.text(
-                    SeasonalCopy.goalMilestone(
-                        goal.name(),
-                        SeasonalText.number(tier.at()),
-                        SeasonalText.number(goal.minContribution())))));
+        var milestone =
+            SeasonalCopy.goalMilestone(
+                goal.name(),
+                SeasonalText.number(tier.at()),
+                SeasonalText.number(goal.minContribution()));
+        server.broadcast(HouseStyle.success(active.title(), Component.text(milestone)));
+        discord.ifPresent(relay -> relay.onSeasonalGoalMilestone(active.title(), milestone));
       }
     }
     for (var player : outcome.rewarded()) {
@@ -173,7 +179,11 @@ final class Contributions {
     return switch (activity) {
       case Activity.Goal goal -> goal.metric();
       case Activity.Contest contest -> contest.metric();
-      case Activity.Doors _, Activity.Hunt _, Activity.Drops _ ->
+      case Activity.Doors _,
+          Activity.Hunt _,
+          Activity.Drops _,
+          Activity.XpBoost _,
+          Activity.Content _ ->
           throw new IllegalArgumentException(activity.id() + " has no metric");
     };
   }

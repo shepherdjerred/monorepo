@@ -7,8 +7,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.messages.app.SeasonalPresence;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import java.util.List;
+import java.util.Optional;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -23,6 +25,8 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 final class JoinMotdTest {
 
   private static final String FIRST_JOIN = "<#4DCCC4><player></#4DCCC4> joined for the first time!";
+  private static final PlayerPresentation.Tab TAB =
+      new PlayerPresentation.Tab(Component.text("header"), Component.text("footer"));
 
   private static final List<Component> LINES =
       List.of(
@@ -52,8 +56,7 @@ final class JoinMotdTest {
   @Test
   void sendsJoinMotdToHumanPlayersOnJoin() {
     var presentation =
-        new PlayerPresentation(
-            Component.text("header"), Component.text("footer"), LINES, FIRST_JOIN);
+        new PlayerPresentation(TAB, LINES, FIRST_JOIN, new SeasonalPresence(ignored -> {}));
     var player = server.addPlayer("Steve");
 
     presentation.onJoin(new PlayerJoinEvent(player, Component.empty()));
@@ -68,8 +71,7 @@ final class JoinMotdTest {
   @Test
   void replacesJoinMessageOnlyOnFirstJoin() {
     var presentation =
-        new PlayerPresentation(
-            Component.text("header"), Component.text("footer"), LINES, FIRST_JOIN);
+        new PlayerPresentation(TAB, LINES, FIRST_JOIN, new SeasonalPresence(ignored -> {}));
     var newcomer = new PlayerMock(server, "Newcomer", randomUUID());
     var firstJoin = new PlayerJoinEvent(newcomer, Component.text("Newcomer joined the game"));
 
@@ -96,8 +98,7 @@ final class JoinMotdTest {
   @Test
   void escapesPlayerNamesInFirstJoinMessage() {
     var presentation =
-        new PlayerPresentation(
-            Component.text("header"), Component.text("footer"), LINES, FIRST_JOIN);
+        new PlayerPresentation(TAB, LINES, FIRST_JOIN, new SeasonalPresence(ignored -> {}));
     var player = new PlayerMock(server, "<red>Alex", randomUUID());
     var event = new PlayerJoinEvent(player, Component.text("joined"));
 
@@ -109,8 +110,7 @@ final class JoinMotdTest {
   @Test
   void skipsJoinMotdForCitizensNpcs() {
     var presentation =
-        new PlayerPresentation(
-            Component.text("header"), Component.text("footer"), LINES, FIRST_JOIN);
+        new PlayerPresentation(TAB, LINES, FIRST_JOIN, new SeasonalPresence(ignored -> {}));
     var npc =
         new PlayerMock(server, "Bot", randomUUID()) {
           @Override
@@ -129,7 +129,9 @@ final class JoinMotdTest {
   @Test
   void motdCommandShowsJoinMotdToPlayerAndConsole() throws CommandSyntaxException {
     var dispatcher = new CommandDispatcher<CommandSourceStack>();
-    dispatcher.getRoot().addChild(new MotdCommand(LINES).node());
+    dispatcher
+        .getRoot()
+        .addChild(new MotdCommand(LINES, new SeasonalPresence(ignored -> {})).node());
     var player = server.addPlayer("Alex");
 
     dispatcher.execute("motd", new TestCommandSource(player));
@@ -146,6 +148,51 @@ final class JoinMotdTest {
         .isEqualTo("[The Storm]: Site: https://ts-mc.net/");
     assertThat(plain(console.nextComponentMessage()))
         .isEqualTo("[The Storm]: Discord: https://discord.gg/TvTCcWnYUT");
+  }
+
+  @Test
+  void addsTheSeasonToTheJoinBannerAndTabWithoutReplacingTheirOrdinaryCopy() {
+    var player = new TabPlayer(server);
+    var presence = new SeasonalPresence(lines -> TAB.show(player, lines));
+    var presentation = new PlayerPresentation(TAB, LINES, FIRST_JOIN, presence);
+    var season =
+        new SeasonalPresence.Lines(
+            Component.text("Seasonal MOTD"),
+            Component.text("Vigil tab"),
+            Component.text("Welcome to the Winter Vigil"));
+    presence.install(() -> Optional.of(season));
+
+    var event = new PlayerJoinEvent(player, Component.text("Vigil joined the game"));
+    presentation.onJoin(event);
+
+    assertThat(plain(event.joinMessage())).isEqualTo("Vigil joined for the first time!");
+    assertThat(plain(player.nextComponentMessage()))
+        .isEqualTo("[The Storm]: Site: https://ts-mc.net/");
+    assertThat(plain(player.nextComponentMessage()))
+        .isEqualTo("[The Storm]: Discord: https://discord.gg/TvTCcWnYUT");
+    assertThat(plain(player.nextComponentMessage())).isEqualTo("Welcome to the Winter Vigil");
+    assertThat(player.nextComponentMessage()).isNull();
+    assertThat(plain(player.header)).isEqualTo("header");
+    assertThat(plain(player.footer)).isEqualTo("footer\nVigil tab");
+
+    presence.clear();
+    assertThat(plain(player.footer)).isEqualTo("footer");
+    assertThat(player.nextComponentMessage()).isNull();
+  }
+
+  private static final class TabPlayer extends PlayerMock {
+    private Component header = Component.empty();
+    private Component footer = Component.empty();
+
+    TabPlayer(ServerMock server) {
+      super(server, "Vigil", randomUUID());
+    }
+
+    @Override
+    public void sendPlayerListHeaderAndFooter(Component header, Component footer) {
+      this.header = header;
+      this.footer = footer;
+    }
   }
 
   private static String plain(@Nullable Component message) {

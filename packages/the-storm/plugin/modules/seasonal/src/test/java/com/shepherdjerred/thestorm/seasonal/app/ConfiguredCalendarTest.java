@@ -47,10 +47,11 @@ final class ConfiguredCalendarTest {
             InstantSource.fixed(Instant.parse("2026-12-26T20:00:00Z")),
             () -> true);
 
-    var upcoming = calendar.upcoming(LocalDate.of(2026, 12, 26), 2);
+    var upcoming = calendar.upcoming(LocalDate.of(2026, 12, 26), 3);
 
     assertThat(upcoming)
         .extracting(running -> running.event().id(), running -> running.occurrence().year())
-        .containsExactly(tuple("stormnight", 2027), tuple("winter_vigil", 2027));
+        .containsExactly(
+            tuple("deep_freeze", 2027), tuple("heartstorm", 2027), tuple("green_gale", 2027));
   }
 }

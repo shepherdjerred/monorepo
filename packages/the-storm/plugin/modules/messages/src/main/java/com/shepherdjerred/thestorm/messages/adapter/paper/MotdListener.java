@@ -4,7 +4,9 @@ import com.destroystokyo.paper.event.server.PaperServerListPingEvent;
 import com.shepherdjerred.thestorm.core.players.HostPresence;
 import com.shepherdjerred.thestorm.messages.domain.Cycle;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import net.kyori.adventure.text.Component;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -16,29 +18,42 @@ import org.bukkit.event.Listener;
  */
 public final class MotdListener implements Listener {
 
+  public record Lines(Component top, Component bottom) {
+    Component withBottom(Component line) {
+      return top.append(Component.newline()).append(line);
+    }
+
+    Component ordinary() {
+      return withBottom(bottom);
+    }
+  }
+
+  private final Lines seasonalBase;
   private final List<Component> motds;
   private final AtomicReference<Cycle> cycle;
   private final HostPresence hostPresence;
-
-  /** {@code motds} are the complete two-line messages. */
-  public MotdListener(List<Component> motds) {
-    this(motds, new HostPresence());
-  }
+  private final Supplier<Optional<Component>> seasonalMotd;
 
   /**
-   * {@code motds} are the complete two-line messages; {@code hostPresence} supplies virtual host
-   * pings.
+   * The configured lines rotate; {@code hostPresence} supplies virtual host pings. Seasonal copy
+   * takes precedence on the second line while an event is running.
    */
-  public MotdListener(List<Component> motds, HostPresence hostPresence) {
-    this.motds = List.copyOf(motds);
+  public MotdListener(
+      List<Lines> motds, HostPresence hostPresence, Supplier<Optional<Component>> seasonalMotd) {
+    this.seasonalBase = motds.getFirst();
+    this.motds = motds.stream().map(Lines::ordinary).toList();
     this.cycle = new AtomicReference<>(Cycle.of(this.motds.size()));
     this.hostPresence = hostPresence;
+    this.seasonalMotd = seasonalMotd;
   }
 
   @EventHandler
   public void onPing(PaperServerListPingEvent event) {
-    var shown = cycle.getAndUpdate(Cycle::next);
-    event.motd(motds.get(shown.position()));
+    event.motd(
+        seasonalMotd
+            .get()
+            .map(seasonalBase::withBottom)
+            .orElseGet(() -> motds.get(cycle.getAndUpdate(Cycle::next).position())));
     if (event.shouldHidePlayers()) {
       return;
     }

@@ -24,6 +24,8 @@ import org.bukkit.event.player.PlayerStatisticIncrementEvent;
  */
 final class MetricSignals implements Listener {
 
+  private static final double SNOW_BELOW = 0.15;
+
   private final SeasonalRuntime runtime;
   private final Contributions contributions;
   private final OrdinaryKills kills;
@@ -74,9 +76,10 @@ final class MetricSignals implements Listener {
         || !(event.getCaught() instanceof Item caught)) {
       return;
     }
+    var coldWater = event.getHook().getLocation().getBlock().getTemperature() < SNOW_BELOW;
     contributions.record(
         event.getPlayer().getUniqueId(),
-        new Signal.FishCaught(caught.getItemStack().getType().name()));
+        new Signal.FishCaught(caught.getItemStack().getType().name(), coldWater));
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

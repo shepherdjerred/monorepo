@@ -21,8 +21,9 @@ import java.time.Instant;
 import java.time.InstantSource;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Executor;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.random.RandomGenerator;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.bukkit.Material;
@@ -162,7 +163,8 @@ final class DoorVisitsTest {
     var config = new SeasonalConfig("world", "America/Los_Angeles", List.of(event));
     var time = InstantSource.fixed(Instant.parse(now));
     var logger = ComponentLogger.logger("seasonal-test");
-    var liveSwitch = new LiveSwitch(null, time, main, logger);
+    var liveSwitch =
+        new LiveSwitch("Seasonal events", null, new LiveSwitch.Sources(time, main, logger));
     liveSwitch.set(live);
     var store = new JooqSeasonalStore(database);
     var runtime =
@@ -179,7 +181,8 @@ final class DoorVisitsTest {
             new com.shepherdjerred.thestorm.core.world.SealedWorlds());
     var giver =
         new RewardGiver(
-            new RewardGiver.Ports(Optional.empty(), Optional.empty(), Optional.empty()));
+            new RewardGiver.Ports(
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()));
     return new DoorVisits(runtime, new Deliveries(runtime, giver));
   }
 
@@ -199,14 +202,16 @@ final class DoorVisitsTest {
             door,
             BlockFace.UP,
             EquipmentSlot.HAND));
-    settle();
-  }
-
-  /** Lets queued database work finish and runs what it handed back to the main thread. */
-  private void settle() {
-    for (var round = 0; round < 4; round++) {
-      database.read(dsl -> true).join();
-      main.drain();
+    // The visit is a write. Reward delivery then reads pending claims on a virtual thread.
+    database.write(dsl -> true).join();
+    main.runReady();
+    var claims = new JooqSeasonalStore(database).pending(player.getUniqueId()).join();
+    if (!claims.isEmpty()) {
+      main.runNext();
+      claims.forEach(_ -> {
+        main.runNext();
+        main.runNext();
+      });
     }
   }
 
@@ -216,18 +221,36 @@ final class DoorVisitsTest {
         .sum();
   }
 
-  /** A main thread the test drives: futures queue their callbacks until {@link #drain}. */
+  /** A main thread the test drives one scheduled callback at a time. */
   static final class MainThread implements Scheduler, Executor {
-    private final ConcurrentLinkedQueue<Runnable> queue = new ConcurrentLinkedQueue<>();
+    private final LinkedBlockingQueue<Runnable> queue = new LinkedBlockingQueue<>();
 
     @Override
     public void execute(Runnable task) {
       queue.add(task);
     }
 
+    void runReady() {
+      var task = queue.poll();
+      if (task != null) {
+        task.run();
+      }
+    }
+
     void drain() {
       for (var task = queue.poll(); task != null; task = queue.poll()) {
         task.run();
+      }
+    }
+
+    void runNext() {
+      try {
+        var task = queue.poll(5, TimeUnit.SECONDS);
+        assertThat(task).as("the next delivery callback").isNotNull();
+        task.run();
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new AssertionError(e);
       }
     }
 

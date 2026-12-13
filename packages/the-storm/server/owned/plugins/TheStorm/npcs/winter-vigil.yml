@@ -1,0 +1,36 @@
+# Owned by the repository; the plugin never writes it.
+places: {}
+skins: {}
+schedules: {}
+dialogues:
+  winter-vigil:
+    title: Vigil Keeper
+    start: greet
+    nodes:
+      greet:
+        text: Welcome to the Winter Vigil. Spend your Festival Tokens on something to keep the night bright.
+        next: none
+        options:
+          - label: Browse the Winter Vigil Shop
+            then: action:shops.open.winter-vigil
+          - label: Goodbye
+            then: close
+npcs:
+  winter-vigil:
+    name: Vigil Keeper
+    description: Trades Festival Tokens beside the Vigil lantern
+    skin: vanilla:wide/efe
+    home:
+      world: minecraft:overworld
+      x: -15.5
+      y: 63.0
+      z: -12.5
+      yaw: 0.0
+      pitch: 0.0
+    pose: standing
+    roles: [shopkeeper]
+    schedule: none
+    dialogue: winter-vigil
+    trainer: none
+    activeWhen: season:winter_vigil
+    mount: none

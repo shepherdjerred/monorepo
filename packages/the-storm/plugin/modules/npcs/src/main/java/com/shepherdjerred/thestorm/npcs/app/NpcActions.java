@@ -5,7 +5,7 @@ import org.bukkit.entity.Player;
 
 /**
  * Actions dialogue buttons can run ({@code then: action:<id>}), registered by the modules that own
- * them: the quests module's {@code quests.accept}, a shop's {@code shops.open}, and so on.
+ * them: {@code quests.accept}, {@code shops.open.<catalog-id>}, and so on.
  *
  * <p>Ids are namespaced by module ({@code <module>.<name>}). Content is loaded before later modules
  * register their actions, so an unknown id is reported as an error once every module has enabled,

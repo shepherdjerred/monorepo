@@ -16,16 +16,531 @@
 #            earns each tier reached. Shown as a boss bar while the event runs.
 #   contest  a ranked per-player score; prizes cover ranks from 1 and are paid after
 #            the event ends.
+#   xpBoost  skill XP factor, with an explicit weekendsOnly setting.
 #   drops    ordinary mobs killed by players may drop an item; levelled mobs add
 #            perLevel to the chance, up to maxChance.
-# Goal and contest `metric.source`: CROPS_HARVESTED, FISH_CAUGHT, HUNT_FINDS,
+# Goal and contest `metric.source`: CROPS_HARVESTED, FISH_CAUGHT, ICE_FISH_CAUGHT, HUNT_FINDS,
 # BLOCKS_PLACED {materials}, ITEMS_CRAFTED {materials}, MOBS_KILLED {mobs},
 # DELIVERED {materials} (handed in with /seasonal deliver).
 # Rewards (`type`): item {material, amount}, crystals {amount},
-# spellScroll {spell, amount}, spellBook {spell}, shards {amount}.
+# spellScroll {spell, amount}, spellBook {spell}, shards {amount}, tokens {amount}, title {title}.
 mainWorld: world
 timeZone: America/Los_Angeles
 events:
+  - id: heartstorm
+    title: Heartstorm
+    theme: valentines
+    firstDay: 02-10
+    lastDay: 02-16
+    copy:
+      tagline: "<light_purple>Take a gift across town and keep an eye out for hidden hearts.</light_purple>"
+      motd: "<light_purple>Heartstorm</light_purple> <gray>Hidden hearts and gift deliveries through Feb 16.</gray>"
+      tab: "<light_purple>Heartstorm</light_purple> <gray>Find the hearts around Spawn</gray>"
+      joinBanner: "<light_purple>Heartstorm</light_purple> <gray>Find ten hearts around Spawn, carry gifts for Nat, and spend Festival Tokens at <white>/shop heartstorm</white>.</gray>"
+      broadcast:
+        reminder: "<light_purple>Heartstorm</light_purple> <gray>starts in three days. Start gathering flowers for the gift route.</gray>"
+        start: "<light_purple>Heartstorm is here!</light_purple> <gray>Nat has deliveries to send and ten hearts are hidden around Spawn. <white>/seasonal</white></gray>"
+        lastDay: "<light_purple>Heartstorm ends tonight.</light_purple> <gray>Deliver your last gifts and look for the hearts you missed.</gray>"
+      discord:
+        reminder: "Heartstorm starts in three days. Bring flowers for Nat's gift route and search Spawn for hidden hearts."
+        start: "**Heartstorm is open.** Find ten hidden hearts, help Nat make gift deliveries, and visit the Heartstorm shop through February 16."
+        lastDay: "Heartstorm ends today. Finish Nat's delivery and check your hidden-heart progress with `/seasonal`."
+      forum:
+        title: Heartstorm in Spawn
+        body: |
+          Heartstorm runs February 10–16. Find the ten hearts around Spawn to earn Festival Tokens and the [B]Heartfinder[/B] title.
+
+          Talk to Nat at the tavern to help carry gifts. Use [ICODE]/shop heartstorm[/ICODE] for flowers, candles, and decorations.
+    activities:
+      - type: hunt
+        id: hidden_hearts
+        name: Hidden Hearts
+        display: { type: item, material: HEART_OF_THE_SEA }
+        items:
+          - { id: heart_01, world: world, x: 27, y: 64, z: 0 }
+          - { id: heart_02, world: world, x: -18, y: 64, z: -25 }
+          - { id: heart_03, world: world, x: -37, y: 64, z: 25 }
+          - { id: heart_04, world: world, x: -27, y: 64, z: 47 }
+          - { id: heart_05, world: world, x: -24, y: 69, z: -47 }
+          - { id: heart_06, world: world, x: -51, y: 69, z: -16 }
+          - { id: heart_07, world: world, x: -45, y: 68, z: -37 }
+          - { id: heart_08, world: world, x: -4, y: 64, z: 59 }
+          - { id: heart_09, world: world, x: 53, y: 64, z: -43 }
+          - { id: heart_10, world: world, x: -46, y: 69, z: 75 }
+        tiers:
+          - finds: 3
+            rewards: [{ type: tokens, amount: 5 }]
+          - finds: 6
+            rewards: [{ type: tokens, amount: 9 }]
+          - finds: 10
+            rewards:
+              - { type: tokens, amount: 16 }
+              - { type: title, title: heartfinder }
+      - type: quests
+        id: heartstorm_gifts
+        name: Gift Deliveries
+        quests:
+          [heartstorm-flowers-for-the-bakery, heartstorm-cookies-for-the-tavern]
+      - type: shop
+        id: heartstorm_market
+        name: Heartstorm Gift Stall
+        catalog: heartstorm
+  - id: green_gale
+    title: Green Gale
+    theme: spring
+    firstDay: 03-14
+    lastDay: 03-20
+    copy:
+      tagline: "<green>A spring gale scattered clovers from the town paths to the night mobs.</green>"
+      motd: "<green>Green Gale</green> <gray>Clovers to find through Mar 20.</gray>"
+      tab: "<green>Green Gale</green> <gray>Follow the lucky clovers</gray>"
+      joinBanner: "<green>Green Gale</green> <gray>Hunt eight hidden clovers near Spawn. Zombies, skeletons, and spiders can drop ferns during the event.</gray>"
+      broadcast:
+        reminder: "<green>Green Gale</green> <gray>starts in three days. The first clovers are already blowing in.</gray>"
+        start: "<green>Green Gale has begun.</green> <gray>Find eight clovers around town and watch what the monsters drop. <white>/seasonal</white></gray>"
+        lastDay: "<green>Last day of Green Gale.</green> <gray>Find the remaining clovers before the wind dies down.</gray>"
+      discord:
+        reminder: "Green Gale starts in three days. Find the clovers around Spawn and watch for bonus fern drops from night mobs."
+        start: "**Green Gale is live.** Zombies, skeletons, and spiders can drop ferns, and eight clovers are hidden in Spawn through March 20."
+        lastDay: "Green Gale ends today. Find the last clovers to unlock the Cloverkeeper title."
+      forum:
+        title: Green Gale brings lucky clovers
+        body: |
+          Green Gale runs March 14–20. Ferns can drop from zombies, skeletons, and spiders you defeat. Higher-level mobs have a better chance.
+
+          A separate hunt in Spawn has eight clovers. Right-click each display and find them all for the [B]Cloverkeeper[/B] title.
+    activities:
+      - type: drops
+        id: lucky_clover_drops
+        name: Lucky Clover Drops
+        table:
+          - mobs: [ZOMBIE, HUSK, DROWNED, SKELETON, STRAY]
+            chance: 0.06
+            perLevel: 0.01
+            maxChance: 0.24
+            material: FERN
+            amount: 1
+          - mobs: [SPIDER, CAVE_SPIDER]
+            chance: 0.09
+            perLevel: 0.01
+            maxChance: 0.27
+            material: FERN
+            amount: 2
+      - type: hunt
+        id: clover_hunt
+        name: Clover Hunt
+        display: { type: item, material: FERN }
+        items:
+          - { id: clover_01, world: world, x: 36, y: 64, z: -20 }
+          - { id: clover_02, world: world, x: -27, y: 64, z: 47 }
+          - { id: clover_03, world: world, x: -51, y: 69, z: -16 }
+          - { id: clover_04, world: world, x: 2, y: 68, z: -57 }
+          - { id: clover_05, world: world, x: 30, y: 65, z: -51 }
+          - { id: clover_06, world: world, x: -58, y: 69, z: 15 }
+          - { id: clover_07, world: world, x: -68, y: 68, z: -33 }
+          - { id: clover_08, world: world, x: -46, y: 69, z: 75 }
+        tiers:
+          - finds: 3
+            rewards: [{ type: tokens, amount: 6 }]
+          - finds: 8
+            rewards:
+              - { type: tokens, amount: 14 }
+              - { type: title, title: cloverkeeper }
+  - id: thaw_festival
+    title: Thaw Festival
+    theme: easter
+    firstDay: 04-04
+    lastDay: 04-10
+    copy:
+      tagline: "<yellow>Mera needs a hand with her chicks, and the eggs have gone missing.</yellow>"
+      motd: "<yellow>Thaw Festival</yellow> <gray>Hunt for eggs through Apr 10.</gray>"
+      tab: "<yellow>Thaw Festival</yellow> <gray>Search Spawn for eggs</gray>"
+      joinBanner: "<yellow>Thaw Festival</yellow> <gray>Twelve eggs are hidden around Spawn. Meet Mera south of Spawn, or visit <white>/shop thaw-festival</white>.</gray>"
+      broadcast:
+        reminder: "<yellow>Thaw Festival</yellow> <gray>begins in three days. Mera will be waiting south of Spawn.</gray>"
+        start: "<yellow>Thaw Festival has begun.</yellow> <gray>Find the hidden eggs or bring feed to Mera. <white>/seasonal</white></gray>"
+        lastDay: "<yellow>Thaw Festival ends tonight.</yellow> <gray>Find the last eggs and finish your deliveries for Mera.</gray>"
+      discord:
+        reminder: "Thaw Festival starts in three days. Search Spawn for hidden eggs and help Mera feed her chicks."
+        start: "**Thaw Festival is open.** Find twelve eggs, visit Mera south of Spawn, and spend Festival Tokens in the Thaw Market through April 10."
+        lastDay: "Thaw Festival ends today. Find your remaining eggs and spend any tokens you set aside for the Thaw Market."
+      forum:
+        title: The Thaw Festival egg hunt
+        body: |
+          Thaw Festival runs April 4–10. Find twelve hidden eggs around Spawn. The full set earns the [B]Eggsleuth[/B] title.
+
+          Mera has a chick-keeping quest south of Spawn. The Thaw Market at [ICODE]/shop thaw-festival[/ICODE] sells supplies and spring decorations for Festival Tokens.
+    activities:
+      - type: hunt
+        id: thaw_eggs
+        name: Thaw Egg Hunt
+        display: { type: item, material: BLUE_EGG }
+        items:
+          - { id: egg_01, world: world, x: 27, y: 64, z: 0 }
+          - { id: egg_02, world: world, x: -18, y: 64, z: -25 }
+          - { id: egg_03, world: world, x: 36, y: 64, z: -20 }
+          - { id: egg_04, world: world, x: -37, y: 64, z: 25 }
+          - { id: egg_05, world: world, x: -24, y: 69, z: -47 }
+          - { id: egg_06, world: world, x: -51, y: 69, z: -16 }
+          - { id: egg_07, world: world, x: 2, y: 68, z: -57 }
+          - { id: egg_08, world: world, x: -45, y: 68, z: -37 }
+          - { id: egg_09, world: world, x: 30, y: 65, z: -51 }
+          - { id: egg_10, world: world, x: -58, y: 69, z: 15 }
+          - { id: egg_11, world: world, x: 53, y: 64, z: -43 }
+          - { id: egg_12, world: world, x: -46, y: 69, z: 75 }
+        tiers:
+          - finds: 4
+            rewards: [{ type: tokens, amount: 6 }]
+          - finds: 8
+            rewards: [{ type: tokens, amount: 10 }]
+          - finds: 12
+            rewards:
+              - { type: tokens, amount: 18 }
+              - { type: title, title: eggsleuth }
+      - type: npc
+        id: meet_mera
+        name: Mera the Chick Keeper
+        npc: seasonal-chick-keeper
+      - type: quests
+        id: chick_keeper_quests
+        name: Feed the Flock
+        quests: [thaw-festival-feed-the-flock]
+      - type: shop
+        id: thaw_market
+        name: Thaw Market
+        catalog: thaw-festival
+  - id: bloomstorm
+    title: Bloomstorm
+    theme: spring
+    firstDay: 05-15
+    lastDay: 05-21
+    copy:
+      tagline: "<green>Plant five thousand flowers and saplings together.</green>"
+      motd: "<green>Bloomstorm</green> <gray>Plant a garden with us through May 21.</gray>"
+      tab: "<green>Bloomstorm</green> <gray>Community goal · 5,000 plantings</gray>"
+      joinBanner: "<green>Bloomstorm</green> <gray>Plant flowers and saplings to help reach 5,000. Meet Perry southwest of Spawn for a beekeeping quest.</gray>"
+      broadcast:
+        reminder: "<green>Bloomstorm</green> <gray>begins in three days. Set aside flowers and saplings for the community planting goal.</gray>"
+        start: "<green>Bloomstorm has begun.</green> <gray>Plant 20 flowers or saplings to qualify for the community rewards. <white>/seasonal</white></gray>"
+        lastDay: "<green>Bloomstorm ends tonight.</green> <gray>Finish planting and check the community goal before sunset.</gray>"
+      discord:
+        reminder: "Bloomstorm starts in three days. Save some flowers and saplings for a community goal of 5,000 plantings."
+        start: "**Bloomstorm is live.** Plant 20 flowers or saplings to qualify for milestone rewards. Perry has a beekeeping quest southwest of Spawn."
+        lastDay: "Bloomstorm ends today. Place your last flowers and saplings and leave them growing."
+      forum:
+        title: Plant a garden for Bloomstorm
+        body: |
+          Bloomstorm runs May 15–21. Plant flowers and saplings to help the server reach 5,000. Keep at least 20 of your own plantings in place to qualify for rewards. The final milestone grants [B]Bloomkeeper[/B].
+
+          Perry the beekeeper has a quest southwest of Spawn. [ICODE]/seasonal[/ICODE] shows the community total.
+    activities:
+      - type: goal
+        id: plant_the_bloom
+        name: Plant the Bloom
+        metric:
+          source: BLOCKS_PLACED
+          materials:
+            - DANDELION
+            - POPPY
+            - BLUE_ORCHID
+            - ALLIUM
+            - AZURE_BLUET
+            - RED_TULIP
+            - ORANGE_TULIP
+            - WHITE_TULIP
+            - PINK_TULIP
+            - OXEYE_DAISY
+            - CORNFLOWER
+            - LILY_OF_THE_VALLEY
+            - TORCHFLOWER
+            - OAK_SAPLING
+            - SPRUCE_SAPLING
+            - BIRCH_SAPLING
+            - JUNGLE_SAPLING
+            - ACACIA_SAPLING
+            - DARK_OAK_SAPLING
+            - CHERRY_SAPLING
+            - PALE_OAK_SAPLING
+            - MANGROVE_PROPAGULE
+        minContribution: 20
+        tiers:
+          - at: 500
+            rewards: [{ type: tokens, amount: 5 }]
+          - at: 2000
+            rewards: [{ type: tokens, amount: 10 }]
+          - at: 5000
+            rewards:
+              - { type: tokens, amount: 20 }
+              - { type: title, title: bloomkeeper }
+      - type: npc
+        id: meet_perry
+        name: Perry the Beekeeper
+        npc: seasonal-beekeeper
+      - type: quests
+        id: beekeeper_quests
+        name: Hives for the Bloom
+        quests: [bloomstorm-hives-for-bloom]
+  - id: solstice
+    title: Solstice
+    theme: midsummer
+    firstDay: 06-18
+    lastDay: 06-24
+    copy:
+      tagline: "<gold>Make the most of the long days with extra skill XP and three sunrise doors.</gold>"
+      motd: "<gold>Solstice</gold> <gray>25% extra skill XP through Jun 24.</gray>"
+      tab: "<gold>Solstice</gold> <gray>25% extra skill XP</gray>"
+      joinBanner: "<gold>Solstice</gold> <gray>Earn 25% extra skill XP and open the sunrise doors. Bring six sunflowers to Martha at the windmill to earn Sunward.</gray>"
+      broadcast:
+        reminder: "<gold>Solstice</gold> <gray>begins in three days. The skill XP boost runs the whole event.</gray>"
+        start: "<gold>Solstice has begun.</gold> <gray>Earn 25% extra skill XP and visit the sunrise doors each day. <white>/seasonal</white></gray>"
+        lastDay: "<gold>Solstice ends tonight.</gold> <gray>Train a skill and open any sunrise doors you missed today.</gray>"
+      discord:
+        reminder: "Solstice begins in three days. Earn 25% extra skill XP throughout the event and visit the sunrise doors each day."
+        start: "**Solstice is here.** Train any skill with a 25% XP boost and visit three sunrise doors for daily gifts through June 24."
+        lastDay: "Solstice ends today. The 25% skill XP bonus and the sunrise doors are available through tonight."
+      forum:
+        title: Train a skill for Solstice
+        body: |
+          Solstice runs June 18–24. Earn 25% extra skill XP and check the three sunrise doors around Spawn for one gift per door each day.
+
+          The doors are east, north, and southwest of Spawn. Gifts include Festival Tokens and supplies. Bring six sunflowers to Martha at the windmill to earn [B]Sunward[/B].
+    activities:
+      - type: xpBoost
+        id: long_day_training
+        name: Long Day Training
+        factor: 1.25
+        weekendsOnly: false
+      - type: doors
+        id: sunrise_doors
+        name: Sunrise Doors
+        schedule: { type: daily, visitsPerDay: 3 }
+        spawnRadius: 128
+        doors:
+          - { east: 18, up: -2, south: 7, material: SPRUCE_DOOR }
+          - { east: -7, up: 2, south: -52, material: OAK_DOOR }
+          - { east: -49, up: 5, south: 24, material: SPRUCE_DOOR }
+        outcomes:
+          - { kind: TREAT, weight: 45, reward: { type: tokens, amount: 3 } }
+          - {
+              kind: TREAT,
+              weight: 35,
+              reward: { type: item, material: SUNFLOWER, amount: 4 },
+            }
+          - {
+              kind: TREAT,
+              weight: 20,
+              reward: { type: item, material: HONEY_BOTTLE, amount: 2 },
+            }
+      - type: quests
+        id: solstice_flowers
+        name: Sunflowers for Solstice
+        quests: [solstice-sunflowers]
+  - id: skyfire
+    title: Skyfire
+    theme: midsummer
+    firstDay: 07-01
+    lastDay: 07-07
+    copy:
+      tagline: "<red>Craft two thousand firework rockets together and compete on the rocket leaderboard.</red>"
+      motd: "<red>Skyfire</red> <gray>Craft firework rockets through Jul 7.</gray>"
+      tab: "<red>Skyfire</red> <gray>Community goal · 2,000 rockets</gray>"
+      joinBanner: "<red>Skyfire</red> <gray>Craft firework rockets for the community goal and personal contest. Find supplies at <white>/shop skyfire</white>.</gray>"
+      broadcast:
+        reminder: "<red>Skyfire</red> <gray>begins in three days. Stock up on paper and gunpowder.</gray>"
+        start: "<red>Skyfire has begun.</red> <gray>Firework rockets count toward the community goal and the crafting contest. <white>/seasonal</white></gray>"
+        lastDay: "<red>Skyfire ends tonight.</red> <gray>Craft your final rockets before the contest closes.</gray>"
+      discord:
+        reminder: "Skyfire starts in three days. Gather paper and gunpowder for a community goal of 2,000 crafted fireworks."
+        start: "**Skyfire is open.** Craft rockets for community milestones and the personal contest. The event runs through July 7."
+        lastDay: "The Skyfire crafting contest closes tonight. Check your rank with `/seasonal top rocket_contest`."
+      forum:
+        title: Craft rockets for Skyfire
+        body: |
+          Skyfire runs July 1–7. Every firework rocket you craft counts toward the server's target of 2,000 and your personal contest score. Craft at least 30 rockets yourself to qualify for community rewards.
+
+          Use [ICODE]/seasonal top rocket_contest[/ICODE] to see the standings. The top five earn tokens and first place earns [B]Skyfire Champion[/B]. The Skyfire shop sells supplies for Festival Tokens.
+    activities:
+      - type: goal
+        id: skyfire_show
+        name: Community Skyfire
+        metric: { source: ITEMS_CRAFTED, materials: [FIREWORK_ROCKET] }
+        minContribution: 30
+        tiers:
+          - at: 300
+            rewards: [{ type: tokens, amount: 5 }]
+          - at: 1000
+            rewards: [{ type: tokens, amount: 10 }]
+          - at: 2000
+            rewards: [{ type: tokens, amount: 18 }]
+      - type: contest
+        id: rocket_contest
+        name: Rocket Crafting Contest
+        metric: { source: ITEMS_CRAFTED, materials: [FIREWORK_ROCKET] }
+        prizes:
+          - fromRank: 1
+            toRank: 1
+            rewards:
+              - { type: tokens, amount: 30 }
+              - { type: title, title: skyfire_champion }
+          - fromRank: 2
+            toRank: 3
+            rewards: [{ type: tokens, amount: 18 }]
+          - fromRank: 4
+            toRank: 5
+            rewards: [{ type: tokens, amount: 8 }]
+      - type: shop
+        id: skyfire_supplies
+        name: Skyfire Supply Stall
+        catalog: skyfire
+  - id: deepwater_derby
+    title: Deepwater Derby
+    theme: summer
+    firstDay: 08-14
+    lastDay: 08-20
+    copy:
+      tagline: "<aqua>Reel in fish for the derby or search Spawn for lost treasure.</aqua>"
+      motd: "<aqua>Deepwater Derby</aqua> <gray>Fishing and treasure through Aug 20.</gray>"
+      tab: "<aqua>Deepwater Derby</aqua> <gray>Catch fish or hunt for treasure</gray>"
+      joinBanner: "<aqua>Deepwater Derby</aqua> <gray>Catch fish to climb the standings, or find ten pieces of lost treasure in Spawn.</gray>"
+      broadcast:
+        reminder: "<aqua>Deepwater Derby</aqua> <gray>starts in three days. Bring a fishing rod and watch for treasure.</gray>"
+        start: "<aqua>Deepwater Derby has begun.</aqua> <gray>Reel in fish for the contest and find ten pieces of lost treasure. <white>/seasonal</white></gray>"
+        lastDay: "<aqua>Deepwater Derby ends tonight.</aqua> <gray>Make your last casts and find the treasure you missed.</gray>"
+      discord:
+        reminder: "Deepwater Derby starts in three days. Get a rod ready for the fishing contest, or hunt lost treasure around Spawn."
+        start: "**Deepwater Derby is live.** Catch cod, salmon, tropical fish, or pufferfish and look for ten hidden pieces of treasure through August 20."
+        lastDay: "Deepwater Derby ends today. Check `/seasonal top summer_catch` before making your last casts."
+      forum:
+        title: Cast a line for the Deepwater Derby
+        body: |
+          Deepwater Derby runs August 14–20. Cod, salmon, tropical fish, and pufferfish all count toward your contest score. The top five win Festival Tokens and first place earns [B]Deepwater Champion[/B].
+
+          Ten pieces of shipwreck treasure are also hidden around Spawn. Check your progress with [ICODE]/seasonal[/ICODE].
+    activities:
+      - type: contest
+        id: summer_catch
+        name: Summer Catch
+        metric: { source: FISH_CAUGHT }
+        prizes:
+          - fromRank: 1
+            toRank: 1
+            rewards:
+              - { type: tokens, amount: 30 }
+              - { type: title, title: deepwater_champion }
+          - fromRank: 2
+            toRank: 3
+            rewards: [{ type: tokens, amount: 18 }]
+          - fromRank: 4
+            toRank: 5
+            rewards: [{ type: tokens, amount: 8 }]
+      - type: hunt
+        id: shipwreck_treasure
+        name: Shipwreck Treasure
+        display: { type: item, material: NAUTILUS_SHELL }
+        items:
+          - { id: treasure_01, world: world, x: 27, y: 64, z: 0 }
+          - { id: treasure_02, world: world, x: 36, y: 64, z: -20 }
+          - { id: treasure_03, world: world, x: -37, y: 64, z: 25 }
+          - { id: treasure_04, world: world, x: -27, y: 64, z: 47 }
+          - { id: treasure_05, world: world, x: 2, y: 68, z: -57 }
+          - { id: treasure_06, world: world, x: 30, y: 65, z: -51 }
+          - { id: treasure_07, world: world, x: -4, y: 64, z: 59 }
+          - { id: treasure_08, world: world, x: -58, y: 69, z: 15 }
+          - { id: treasure_09, world: world, x: 53, y: 64, z: -43 }
+          - { id: treasure_10, world: world, x: -68, y: 68, z: -33 }
+        tiers:
+          - finds: 3
+            rewards: [{ type: tokens, amount: 5 }]
+          - finds: 7
+            rewards: [{ type: tokens, amount: 10 }]
+          - finds: 10
+            rewards:
+              - { type: tokens, amount: 16 }
+              - { type: item, material: NAUTILUS_SHELL, amount: 1 }
+  - id: harvest_moon
+    title: Harvest Moon
+    theme: harvest
+    firstDay: 09-20
+    lastDay: 09-26
+    copy:
+      tagline: "<gold>Bring in the crops and help the server harvest twenty thousand together.</gold>"
+      motd: "<gold>Harvest Moon</gold> <gray>Harvest ripe crops through Sep 26.</gray>"
+      tab: "<gold>Harvest Moon</gold> <gray>Community goal · 20,000 crops</gray>"
+      joinBanner: "<gold>Harvest Moon</gold> <gray>Harvest ripe crops for the community goal and visit <white>/shop harvest-moon</white> for farm supplies.</gray>"
+      broadcast:
+        reminder: "<gold>Harvest Moon</gold> <gray>begins in three days. Plant now so your fields will be ready.</gray>"
+        start: "<gold>Harvest Moon has begun.</gold> <gray>Fully grown crops count toward the community harvest. <white>/seasonal</white></gray>"
+        lastDay: "<gold>Harvest Moon ends tonight.</gold> <gray>Bring in the last crops and check the community total.</gray>"
+      discord:
+        reminder: "Harvest Moon starts in three days. Prepare your fields for a community harvest of 20,000 fully grown crops."
+        start: "**Harvest Moon is open.** Harvest ripe crops, unlock community milestones, and visit the Harvest Market through September 26."
+        lastDay: "Harvest Moon ends today. Bring in your remaining crops and check how close we are to 20,000."
+      forum:
+        title: Bring in the Harvest Moon crops
+        body: |
+          Harvest Moon runs September 20–26. Harvest fully grown wheat, carrots, potatoes, beetroot, nether wart, or cocoa to help the server reach 20,000.
+
+          Harvest at least 128 crops yourself to qualify for community rewards. Reach the final milestone together to earn [B]Harvester[/B]. The Harvest Market opens with [ICODE]/shop harvest-moon[/ICODE].
+    activities:
+      - type: goal
+        id: harvest_together
+        name: Harvest Together
+        metric: { source: CROPS_HARVESTED }
+        minContribution: 128
+        tiers:
+          - at: 2000
+            rewards: [{ type: tokens, amount: 6 }]
+          - at: 8000
+            rewards: [{ type: tokens, amount: 12 }]
+          - at: 20000
+            rewards:
+              - { type: tokens, amount: 22 }
+              - { type: title, title: harvester }
+      - type: shop
+        id: harvest_market
+        name: Harvest Market
+        catalog: harvest-moon
+  - id: hearthfeast
+    title: Hearthfeast
+    theme: thanksgiving
+    firstDay: 11-20
+    lastDay: 11-26
+    copy:
+      tagline: "<gold>Bake for Bobert and help fill the community table.</gold>"
+      motd: "<gold>Hearthfeast</gold> <gray>Fill the community table through Nov 26.</gray>"
+      tab: "<gold>Hearthfeast</gold> <gray>Community goal · 30 bakery orders</gray>"
+      joinBanner: "<gold>Hearthfeast</gold> <gray>Visit Bobert outside the bakery. Every completed Hearthfeast Bakery Order counts toward the community feast.</gray>"
+      broadcast:
+        reminder: "<gold>Hearthfeast</gold> <gray>begins in three days. Set aside bread, cookies, and pumpkin pie.</gray>"
+        start: "<gold>Hearthfeast has begun.</gold> <gray>Bobert is taking orders for the community table. Complete one to help and see our progress with <white>/seasonal</white>.</gray>"
+        lastDay: "<gold>Hearthfeast ends tonight.</gold> <gray>Finish your last bakery order before the table closes.</gray>"
+      discord:
+        reminder: "Hearthfeast starts in three days. Collect baking supplies for Bobert and for the community table."
+        start: "**Hearthfeast is open.** Complete Bobert's daily bakery order to help fill the community table. The goal is 30 finished orders."
+        lastDay: "Hearthfeast ends today. Finish your final bakery order with Bobert before the feast closes."
+      forum:
+        title: Help fill the Hearthfeast table
+        body: |
+          Hearthfeast runs November 20–26. Bobert has a cooking quest outside the bakery. Bake and deliver the order to earn [B]Feast Maker[/B].
+
+          Complete at least one bakery order to share in each community milestone. The town needs 30 orders to fill the table. Use [ICODE]/seasonal[/ICODE] to check progress.
+    activities:
+      - type: goal
+        id: community_feast
+        name: Community Feast
+        metric: { source: QUESTS_COMPLETED, quests: [hearthfeast-bakery-order] }
+        minContribution: 1
+        tiers:
+          - at: 5
+            rewards: [{ type: tokens, amount: 5 }]
+          - at: 15
+            rewards: [{ type: tokens, amount: 10 }]
+          - at: 30
+            rewards: [{ type: tokens, amount: 20 }]
+      - type: quests
+        id: bakery_orders
+        name: Hearthfeast Bakery Order
+        quests: [hearthfeast-bakery-order]
   - id: stormnight
     completionHunt: jack_o_lanterns
     completionGoal: ""
@@ -38,7 +553,7 @@ events:
       tagline: "<gold>The lanterns are lit and the doors are knocking back.</gold> <gray>Trick-or-treat around spawn, hunt the lost jack-o'-lanterns, and keep an eye on what the zombies drop.</gray>"
       motd: "<gold>Stormnight is here!</gold> <gray>Trick-or-treat at spawn until Oct 31.</gray>"
       tab: "<gold>Stormnight</gold> <dark_gray>//</dark_gray> <gray>knock on every door</gray>"
-      joinBanner: "<gold>Stormnight</gold> <gray>is on! Knock on the spawn doors for treats (and the odd trick), and find the 12 jack-o'-lanterns hiding around town. <white>/seasonal</white> shows your progress.</gray>"
+      joinBanner: "<gold>Stormnight</gold> <gray>Trick-or-treat, look for the 12 jack-o'-lanterns, and spend Festival Tokens at <white>/shop stormnight</white>. Check your finds with <white>/seasonal</white>.</gray>"
       broadcast:
         reminder: "<gold>Stormnight</gold> <gray>starts in three days. Polish your knocking hand.</gray>"
         start: "<gold>Stormnight has begun!</gold> <gray>Every spawn door has a treat (or a trick) for you once a day, and 12 jack-o'-lanterns are hiding around town. <white>/seasonal</white></gray>"
@@ -50,6 +565,8 @@ events:
       forum:
         title: "Stormnight is here"
         body: |
+          Find all twelve jack-o'-lanterns to earn the [B]Lantern Hunter[/B] title and Festival Tokens. Spend tokens on treats and decorations at [ICODE]/shop stormnight[/ICODE].
+
           The lanterns are lit and the doors around spawn are knocking back. Stormnight runs until October 31.
 
           [LIST]
@@ -152,6 +669,8 @@ events:
               - { type: crystals, amount: 200 }
               - { type: shards, amount: 3 }
               - { type: item, material: CARVED_PUMPKIN, amount: 1 }
+              - { type: tokens, amount: 18 }
+              - { type: title, title: lantern_hunter }
       - type: drops
         id: candy
         name: Monster Candy
@@ -174,6 +693,10 @@ events:
             maxChance: 0.5
             material: SUGAR
             amount: 4
+      - type: shop
+        id: candy_market
+        name: Stormnight Candy Market
+        catalog: stormnight
   - id: winter_vigil
     completionHunt: presents
     completionGoal: ""
@@ -186,7 +709,7 @@ events:
       tagline: "<aqua>The longest nights are here, so we keep the lights on together.</aqua> <gray>Open a new advent door each day, find the lost presents, and help light the Vigil.</gray>"
       motd: "<aqua>The Winter Vigil is here!</aqua> <gray>Light the Vigil with us until Jan 1.</gray>"
       tab: "<aqua>Winter Vigil</aqua> <dark_gray>//</dark_gray> <gray>keep the lights on</gray>"
-      joinBanner: "<aqua>The Winter Vigil</aqua> <gray>is on! A new advent door opens at spawn every day, 15 presents are hiding around town, and every lantern, candle and campfire you place helps light the Vigil. <white>/seasonal</white> shows your progress.</gray>"
+      joinBanner: "<aqua>The Winter Vigil</aqua> <gray>is on! Open advent doors, find 15 presents, and place lanterns, candles or campfires to light the Vigil. Check <white>/seasonal</white> or visit the Vigil Keeper at the blue market stall in Spawn.</gray>"
       broadcast:
         reminder: "<aqua>The Winter Vigil</aqua> <gray>begins in three days. Start saving your lanterns.</gray>"
         start: "<aqua>The Winter Vigil has begun!</aqua> <gray>The first advent door is open at spawn, 15 presents are hiding around town, and every lantern, candle and campfire you place helps light the Vigil. <white>/seasonal</white></gray>"
@@ -244,7 +767,7 @@ events:
               weight: 12,
               reward: { type: item, material: CAMPFIRE, amount: 2 },
             }
-          - { kind: TREAT, weight: 14, reward: { type: crystals, amount: 15 } }
+          - { kind: TREAT, weight: 14, reward: { type: tokens, amount: 5 } }
           - {
               kind: TREAT,
               weight: 8,
@@ -285,15 +808,17 @@ events:
           - finds: 5
             rewards:
               - { type: item, material: COOKIE, amount: 16 }
-              - { type: crystals, amount: 30 }
+              - { type: tokens, amount: 8 }
           - finds: 10
             rewards:
-              - { type: crystals, amount: 80 }
+              - { type: tokens, amount: 16 }
               - { type: spellScroll, spell: dawn, amount: 2 }
               - { type: spellBook, spell: frostbolt }
           - finds: 15
             rewards:
               - { type: crystals, amount: 200 }
+              - { type: tokens, amount: 24 }
+              - { type: title, title: vigil_keeper }
               - { type: shards, amount: 3 }
               - { type: item, material: JUKEBOX, amount: 1 }
       - type: goal
@@ -328,13 +853,88 @@ events:
           - at: 250
             rewards:
               - { type: item, material: COOKIE, amount: 8 }
-              - { type: crystals, amount: 20 }
+              - { type: tokens, amount: 5 }
           - at: 750
             rewards:
-              - { type: crystals, amount: 50 }
+              - { type: tokens, amount: 10 }
               - { type: shards, amount: 1 }
           - at: 1500
             rewards:
-              - { type: crystals, amount: 100 }
+              - { type: tokens, amount: 15 }
               - { type: shards, amount: 2 }
               - { type: spellScroll, spell: dawn, amount: 2 }
+      - {
+          type: shop,
+          id: vigil_market,
+          name: Winter Vigil Market,
+          catalog: winter-vigil,
+        }
+      - type: npc
+        id: vigil_keeper
+        name: Vigil Keeper
+        npc: winter-vigil
+  - id: deep_freeze
+    title: Deep Freeze
+    theme: winter
+    firstDay: 01-15
+    lastDay: 01-21
+    copy:
+      tagline: "<aqua>Bring your fishing rod and help stock the icehouse.</aqua>"
+      motd: "<aqua>Deep Freeze runs until Jan 21.</aqua> <gray>Fish, collect ice and earn bonus weekend XP.</gray>"
+      tab: "<aqua>Deep Freeze</aqua> <dark_gray>//</dark_gray> <gray>fishing and ice gathering</gray>"
+      joinBanner: "<aqua>Deep Freeze</aqua> <gray>is on! Catch fish in snowy waters, hand in ice with <white>/seasonal deliver</white>, and earn 1.5x skill XP on the weekend. See your progress with <white>/seasonal</white>.</gray>"
+      broadcast:
+        reminder: "<aqua>Deep Freeze</aqua> <gray>begins in three days. Get your fishing rod and save your ice.</gray>"
+        start: "<aqua>Deep Freeze has begun!</aqua> <gray>Catch fish for the derby and deliver ice to fill the icehouse. <white>/seasonal</white></gray>"
+        lastDay: "<aqua>It's the last day of Deep Freeze!</aqua> <gray>Catch one more fish or hand in your remaining ice before midnight Pacific.</gray>"
+      discord:
+        reminder: "Deep Freeze starts in three days on The Storm. Get your fishing rod ready, save some ice, and come for the skill XP weekend. Join at ts-mc.net"
+        start: "Deep Freeze has begun! Catch fish for the derby, hand in ice for the community icehouse, and earn 1.5× skill XP on the weekend. The event ends January 21. Join at ts-mc.net"
+        lastDay: "Today is the last day of Deep Freeze. Fish for one more leaderboard place or deliver your remaining ice before midnight Pacific. Join at ts-mc.net"
+      forum:
+        title: "Deep Freeze has begun"
+        body: |
+          Deep Freeze runs January 15–21. Fish for derby prizes and help stock the town icehouse.
+
+          [LIST]
+          [*][B]Ice-fishing derby[/B] Catch fish where precipitation falls as snow to climb the leaderboard. See the standings with [B]/seasonal top coldwater_derby[/B].
+          [*][B]Stock the Icehouse[/B] Hold ice or packed ice and use [B]/seasonal deliver[/B]. Donate at least 16 blocks to share in each milestone.
+          [*][B]Winter training[/B] Skill XP is multiplied by 1.5 on Saturday and Sunday during the event.
+          [/LIST]
+    activities:
+      - type: contest
+        id: coldwater_derby
+        name: Deep Freeze Fishing Derby
+        metric: { source: ICE_FISH_CAUGHT }
+        prizes:
+          - fromRank: 1
+            toRank: 1
+            rewards:
+              - { type: tokens, amount: 30 }
+              - { type: title, title: frost_angler }
+          - fromRank: 2
+            toRank: 5
+            rewards:
+              - { type: tokens, amount: 15 }
+      - type: goal
+        id: stock_the_icehouse
+        name: Stock the Icehouse
+        metric: { source: DELIVERED, materials: [ICE, PACKED_ICE] }
+        minContribution: 16
+        tiers:
+          - at: 128
+            rewards:
+              - { type: item, material: COOKED_SALMON, amount: 8 }
+              - { type: tokens, amount: 5 }
+          - at: 384
+            rewards:
+              - { type: tokens, amount: 10 }
+          - at: 768
+            rewards:
+              - { type: tokens, amount: 20 }
+              - { type: shards, amount: 2 }
+      - type: xpBoost
+        id: winter_training
+        name: Winter Training
+        factor: 1.5
+        weekendsOnly: true

@@ -187,29 +187,32 @@ public final class JooqSeasonalStore implements SeasonalStore {
   }
 
   @Override
-  public CompletableFuture<List<Claim>> takePending(UUID player, Instant at) {
+  public CompletableFuture<List<Claim>> pending(UUID player) {
     var id = player.toString();
-    return database.write(dsl -> {
-      var pending =
-          dsl.selectFrom(SEASONAL_REWARD_CLAIMS)
-              .where(SEASONAL_REWARD_CLAIMS.PLAYER_ID.eq(id))
-              .and(SEASONAL_REWARD_CLAIMS.DELIVERED_AT.isNull())
-              .orderBy(SEASONAL_REWARD_CLAIMS.CLAIMED_AT, SEASONAL_REWARD_CLAIMS.REWARD_KEY)
-              .fetch()
-              .map(row ->
-                  new Claim(
-                      row.getEventId(),
-                      row.getYear(),
-                      row.getRewardKey(),
-                      Reward.decodeAll(row.getRewards())));
-      for (var claim : pending) {
+    return database.read(dsl ->
+        List.copyOf(
+            dsl.selectFrom(SEASONAL_REWARD_CLAIMS)
+                .where(SEASONAL_REWARD_CLAIMS.PLAYER_ID.eq(id))
+                .and(SEASONAL_REWARD_CLAIMS.DELIVERED_AT.isNull())
+                .orderBy(SEASONAL_REWARD_CLAIMS.CLAIMED_AT, SEASONAL_REWARD_CLAIMS.REWARD_KEY)
+                .fetch()
+                .map(row ->
+                    new Claim(
+                        row.getEventId(),
+                        row.getYear(),
+                        row.getRewardKey(),
+                        Reward.decodeAll(row.getRewards())))));
+  }
+
+  @Override
+  public CompletableFuture<Boolean> take(UUID player, Claim claim, Instant at) {
+    return database.write(dsl ->
         dsl.update(SEASONAL_REWARD_CLAIMS)
-            .set(SEASONAL_REWARD_CLAIMS.DELIVERED_AT, at.toEpochMilli())
-            .where(claimRow(claim, id))
-            .execute();
-      }
-      return List.copyOf(pending);
-    });
+                .set(SEASONAL_REWARD_CLAIMS.DELIVERED_AT, at.toEpochMilli())
+                .where(claimRow(claim, player.toString()))
+                .and(SEASONAL_REWARD_CLAIMS.DELIVERED_AT.isNull())
+                .execute()
+            == 1);
   }
 
   @Override

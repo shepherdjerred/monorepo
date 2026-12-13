@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.messages.adapter.paper;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
+import com.shepherdjerred.thestorm.messages.app.SeasonalPresence;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.List;
@@ -12,9 +13,11 @@ import net.kyori.adventure.text.Component;
 public final class MotdCommand {
 
   private final List<Component> lines;
+  private final SeasonalPresence presence;
 
-  public MotdCommand(List<Component> lines) {
+  public MotdCommand(List<Component> lines, SeasonalPresence presence) {
     this.lines = List.copyOf(lines);
+    this.presence = presence;
   }
 
   /** Registers {@code /motd}. */
@@ -28,6 +31,7 @@ public final class MotdCommand {
         .executes(context -> {
           var sender = context.getSource().getSender();
           lines.forEach(sender::sendMessage);
+          presence.current().map(SeasonalPresence.Lines::joinBanner).ifPresent(sender::sendMessage);
           return Command.SINGLE_SUCCESS;
         })
         .build();

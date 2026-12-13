@@ -1,0 +1,10 @@
+id: stormnight
+name: Stormnight Candy Market
+greeting: Spend Festival Tokens on treats and lanterns for Stormnight.
+currency: FESTIVAL_TOKENS
+availability: season:stormnight
+entries:
+  - { item: cookie, quantity: 8, buy: 3, sell: null, dailyLimit: 32 }
+  - { item: pumpkin_pie, quantity: 4, buy: 5, sell: null, dailyLimit: 16 }
+  - { item: orange_candle, quantity: 8, buy: 6, sell: null, dailyLimit: 24 }
+  - { item: jack_o_lantern, quantity: 4, buy: 8, sell: null, dailyLimit: 12 }

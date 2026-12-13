@@ -36,7 +36,21 @@ public sealed interface Metric {
   record FishCaught() implements Metric {
     @Override
     public long score(Signal signal) {
-      return signal instanceof Signal.FishCaught(var material) && FISH.contains(material) ? 1 : 0;
+      return signal instanceof Signal.FishCaught(var material, var _) && FISH.contains(material)
+          ? 1
+          : 0;
+    }
+  }
+
+  /** Fish reeled in from water cold enough for snow. */
+  record IceFishCaught() implements Metric {
+    @Override
+    public long score(Signal signal) {
+      return signal instanceof Signal.FishCaught(var material, var coldWater)
+              && coldWater
+              && FISH.contains(material)
+          ? 1
+          : 0;
     }
   }
 
@@ -88,6 +102,21 @@ public sealed interface Metric {
     @Override
     public long score(Signal signal) {
       return signal instanceof Signal.HuntFound ? 1 : 0;
+    }
+  }
+
+  /** Completed orders or other named quests. */
+  record QuestsCompleted(Set<String> quests) implements Metric {
+    public QuestsCompleted {
+      quests = Set.copyOf(quests);
+      if (quests.isEmpty() || quests.stream().anyMatch(String::isBlank)) {
+        throw new IllegalArgumentException("a quest metric needs at least one named quest");
+      }
+    }
+
+    @Override
+    public long score(Signal signal) {
+      return signal instanceof Signal.QuestCompleted(var quest) && quests.contains(quest) ? 1 : 0;
     }
   }
 

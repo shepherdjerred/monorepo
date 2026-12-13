@@ -46,6 +46,34 @@ public sealed interface Reward {
     }
   }
 
+  /** Festival Tokens paid from the server account. */
+  record Tokens(long amount) implements Reward {
+    public Tokens {
+      if (amount < 1 || amount > 1_000_000) {
+        throw new IllegalArgumentException("festival token reward amount must be 1..1000000");
+      }
+    }
+
+    @Override
+    public String encode() {
+      return "tokens:" + amount;
+    }
+  }
+
+  /** An exclusive title declared in the title catalog. */
+  record Title(String title) implements Reward {
+    public Title {
+      if (!title.matches("[a-z0-9]+(?:[_-][a-z0-9]+)*")) {
+        throw new IllegalArgumentException("invalid seasonal reward title: " + title);
+      }
+    }
+
+    @Override
+    public String encode() {
+      return "title:" + title;
+    }
+  }
+
   /** Single-use scrolls of one spell. */
   record SpellScroll(String spell, int amount) implements Reward {
     public SpellScroll {
@@ -97,6 +125,8 @@ public sealed interface Reward {
     return switch (parts[0]) {
       case "item" -> new Item(part(parts, 1, 3), Integer.parseInt(part(parts, 2, 3)));
       case "crystals" -> new Crystals(Long.parseLong(part(parts, 1, 2)));
+      case "tokens" -> new Tokens(Long.parseLong(part(parts, 1, 2)));
+      case "title" -> new Title(part(parts, 1, 2));
       case "scroll" -> new SpellScroll(part(parts, 1, 3), Integer.parseInt(part(parts, 2, 3)));
       case "book" -> new SpellBook(part(parts, 1, 2));
       case "shards" -> new Shards(Integer.parseInt(part(parts, 1, 2)));

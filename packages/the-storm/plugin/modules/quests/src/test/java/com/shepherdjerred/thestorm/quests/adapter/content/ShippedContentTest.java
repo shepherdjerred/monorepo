@@ -238,7 +238,7 @@ final class ShippedContentTest {
 
   @Test
   void theShippedContentPassesTheLinter() {
-    assertThat(content.quests()).hasSize(156);
+    assertThat(content.quests()).hasSize(162);
     assertThat(content.quests().keySet())
         .containsExactlyInAnyOrderElementsOf(
             Stream.of(
@@ -252,7 +252,14 @@ final class ShippedContentTest {
                     CHAPTER_SIX.stream(),
                     CHAPTER_SEVEN.stream(),
                     CHAPTER_EIGHT.stream(),
-                    LIVING_SPAWN.stream())
+                    LIVING_SPAWN.stream(),
+                    Stream.of(
+                        "heartstorm-flowers-for-the-bakery",
+                        "heartstorm-cookies-for-the-tavern",
+                        "thaw-festival-feed-the-flock",
+                        "bloomstorm-hives-for-bloom",
+                        "solstice-sunflowers",
+                        "hearthfeast-bakery-order"))
                 .flatMap(stream -> stream)
                 .toList());
     assertThat(content.factions()).containsOnlyKeys("townsfolk", "storm-watch");

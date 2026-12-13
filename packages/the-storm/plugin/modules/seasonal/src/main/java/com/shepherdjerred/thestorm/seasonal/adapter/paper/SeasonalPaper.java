@@ -1,10 +1,16 @@
 package com.shepherdjerred.thestorm.seasonal.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.world.ChunkTickets;
+import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
+import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
+import com.shepherdjerred.thestorm.messages.app.SeasonalPresence;
 import com.shepherdjerred.thestorm.mobs.app.MobLevels;
+import com.shepherdjerred.thestorm.quests.app.QuestCompletions;
 import com.shepherdjerred.thestorm.seasonal.app.ConfiguredCalendar;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalCalendar;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalStore;
@@ -14,13 +20,15 @@ import com.shepherdjerred.thestorm.seasonal.domain.FountainProtocol;
 import com.shepherdjerred.thestorm.seasonal.domain.Metric;
 import com.shepherdjerred.thestorm.seasonal.domain.SeasonEvent;
 import com.shepherdjerred.thestorm.seasonal.domain.SeasonalConfig;
+import com.shepherdjerred.thestorm.seasonal.domain.Signal;
 import com.shepherdjerred.thestorm.shards.app.StormShards;
 import com.shepherdjerred.thestorm.spells.app.SpellScrolls;
 import com.shepherdjerred.thestorm.titles.app.TitleGrants;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
-import java.util.concurrent.CompletableFuture;
+import java.util.HashSet;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
-import java.util.function.Supplier;
 import org.bukkit.Material;
 import org.bukkit.entity.EntityType;
 import org.bukkit.event.EventHandler;
@@ -30,7 +38,6 @@ import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerGameModeChangeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.jspecify.annotations.Nullable;
 
 /**
  * Wires the seasonal activities into Paper. Nothing runs on a timer: displays, boss bars, contest
@@ -51,6 +58,8 @@ public final class SeasonalPaper implements Listener {
   private final MetricSignals metrics;
   private final ContestResults contests;
   private final WinterVigilFountain fountain;
+  private final Optional<QuestCompletions.Subscription> quests;
+  private final Optional<SeasonalPresencePublisher> presence;
 
   private SeasonalPaper(
       SeasonalRuntime runtime,
@@ -60,7 +69,9 @@ public final class SeasonalPaper implements Listener {
       HuntDisplays hunts,
       MetricSignals metrics,
       ContestResults contests,
-      WinterVigilFountain fountain) {
+      WinterVigilFountain fountain,
+      Optional<QuestCompletions.Subscription> quests,
+      Optional<SeasonalPresencePublisher> presence) {
     this.runtime = runtime;
     this.deliveries = deliveries;
     this.bars = bars;
@@ -69,17 +80,18 @@ public final class SeasonalPaper implements Listener {
     this.metrics = metrics;
     this.contests = contests;
     this.fountain = fountain;
+    this.quests = quests;
+    this.presence = presence;
   }
 
   /**
    * Validates content against the server, registers listeners and {@code /seasonal}, and starts
-   * evaluating the kill switch; {@code evaluate} is null when no Flags provider is configured.
+   * evaluating the kill switch and presentation flag.
    */
   public static SeasonalPaper start(
       ModuleContext context,
       Content content,
-      SeasonalStore store,
-      @Nullable Supplier<CompletableFuture<Boolean>> evaluate) {
+      SeasonalStore store) {
     var config = content.config();
     var layout = content.fountain();
     var services = context.services();
@@ -89,12 +101,22 @@ public final class SeasonalPaper implements Listener {
             new RewardGiver.Ports(
                 services.find(Wallets.class),
                 services.find(SpellScrolls.class),
-                services.find(StormShards.class)));
+                services.find(StormShards.class),
+                services.find(TitleGrants.class)));
     var server = context.plugin().getServer();
-    validate(config, giver, world -> server.getWorld(world) != null);
-    var mainThread = context.scheduler().mainThread();
-    var live = new LiveSwitch(evaluate, context.time(), mainThread, context.logger());
+    var questIds = validate(config, giver, world -> server.getWorld(world) != null);
+    var live = LiveSwitch.managed(context, ManagedGameplay.SEASONAL_EVENTS, "Seasonal events");
     var calendar = new ConfiguredCalendar(config, context.time(), live);
+    var presence =
+        services
+            .find(SeasonalPresence.class)
+            .map(port ->
+                new SeasonalPresencePublisher(
+                    port,
+                    calendar,
+                    LiveSwitch.managed(
+                        context, ManagedGameplay.SEASONAL_PRESENCE, "Seasonal messages"),
+                    config.events()));
     var runtime =
         new SeasonalRuntime(
             context.plugin(),
@@ -109,8 +131,29 @@ public final class SeasonalPaper implements Listener {
             sealed);
     var deliveries = new Deliveries(runtime, giver, services.find(TitleGrants.class));
     var bars = new GoalBars(runtime, context.hud().bossBars());
-    var contributions = new Contributions(runtime, bars, deliveries);
-    var hunts = new HuntDisplays(runtime, contributions, deliveries);
+    var contributions =
+        new Contributions(runtime, bars, deliveries, services.find(DiscordRelay.class));
+    var protection = services.find(Protection.class);
+    if (protection.isEmpty()
+        && config.events().stream()
+            .anyMatch(event -> !event.activities(Activity.Hunt.class).isEmpty())) {
+      throw new IllegalStateException("Seasonal hunts require the towns protection service");
+    }
+    // An ordinary visitor must be able to reach the site even after a land claim changes.
+    var hunts =
+        new HuntDisplays(
+            runtime,
+            contributions,
+            deliveries,
+            location ->
+                protection
+                    .map(port ->
+                        port.check(
+                                Protection.SERVER_AUTOMATION,
+                                ProtectedAction.TELEPORT_INTO,
+                                location)
+                            .isAllowed())
+                    .orElse(false));
     var kills = new OrdinaryKills(sealed);
     var metrics = new MetricSignals(runtime, contributions, kills);
     var contests = new ContestResults(runtime, deliveries);
@@ -127,7 +170,16 @@ public final class SeasonalPaper implements Listener {
             services.require(ChunkTickets.class));
     var paper =
         new SeasonalPaper(
-            runtime, deliveries, bars, contributions, hunts, metrics, contests, fountain);
+            runtime,
+            deliveries,
+            bars,
+            contributions,
+            hunts,
+            metrics,
+            contests,
+            fountain,
+            watchQuests(context, questIds, contributions),
+            presence);
     var events = server.getPluginManager();
     events.registerEvents(paper, context.plugin());
     events.registerEvents(new DoorVisits(runtime, deliveries), context.plugin());
@@ -149,12 +201,10 @@ public final class SeasonalPaper implements Listener {
         paper.pause();
       }
     });
-    if (evaluate == null) {
-      context.logger().info("Seasonal events are paused: no flags evaluation configuration");
-    }
     for (var player : server.getOnlinePlayers()) {
       deliveries.deliverTitles(player.getUniqueId());
     }
+    presence.ifPresent(SeasonalPresencePublisher::start);
     live.refresh();
     fountain.reconcile();
     return paper;
@@ -168,6 +218,8 @@ public final class SeasonalPaper implements Listener {
   /** Flushes progress and ephemeral displays. The seasonal fountain state persists across stops. */
   public void stop() {
     fountain.stop();
+    quests.ifPresent(QuestCompletions.Subscription::close);
+    presence.ifPresent(SeasonalPresencePublisher::stop);
     contributions.flush();
     hunts.clear();
     bars.clear();
@@ -206,6 +258,7 @@ public final class SeasonalPaper implements Listener {
 
   /** Brings displays, bars and contest results up to today (the date may have changed). */
   void catchUp() {
+    presence.ifPresent(SeasonalPresencePublisher::refresh);
     hunts.reconcile();
     bars.reconcile();
     contests.settleDue();
@@ -221,6 +274,7 @@ public final class SeasonalPaper implements Listener {
   }
 
   private void pause() {
+    presence.ifPresent(SeasonalPresencePublisher::refresh);
     contributions.flush();
     hunts.clear();
     bars.clear();
@@ -228,30 +282,69 @@ public final class SeasonalPaper implements Listener {
   }
 
   /** Every content name the server must know, checked once at enable. */
-  static void validate(SeasonalConfig config, RewardGiver giver, Predicate<String> worldLoaded) {
+  private static Set<String> validate(
+      SeasonalConfig config, RewardGiver giver, Predicate<String> worldLoaded) {
     giver.validate(config);
+    var questIds = new HashSet<String>();
     for (var event : config.events()) {
       DoorVisits.validate(event.activities(Activity.Doors.class));
       MobDrops.validate(event.activities(Activity.Drops.class));
       HuntDisplays.validate(event.activities(Activity.Hunt.class), worldLoaded);
-      validateMetrics(event);
+      validateMetrics(event, questIds);
     }
+    return Set.copyOf(questIds);
   }
 
-  private static void validateMetrics(SeasonEvent event) {
+  /** Routes eligible saved quest completions into the seasonal contribution metrics. */
+  static Optional<QuestCompletions.Subscription> watchQuests(
+      ModuleContext context, Set<String> questIds, Contributions contributions) {
+    if (questIds.isEmpty()) {
+      return Optional.empty();
+    }
+    var completionService = context.services().find(QuestCompletions.class);
+    if (completionService.isEmpty()) {
+      // Map captures and other partial module profiles can still run seasonal world activities.
+      context.logger().info("Quest-based seasonal goals require the quests module");
+      return Optional.empty();
+    }
+    var quests = completionService.orElseThrow();
+    for (var quest : questIds) {
+      if (!quests.hasQuest(quest)) {
+        throw new IllegalArgumentException("seasonal metric names an unknown quest: " + quest);
+      }
+    }
+    return Optional.of(
+        quests.onCompletion(completion -> {
+          if (completion.ordinarySurvival()) {
+            contributions.record(
+                completion.player(), new Signal.QuestCompleted(completion.quest()));
+          }
+        }));
+  }
+
+  private static void validateMetrics(SeasonEvent event, Set<String> questIds) {
     for (var activity : event.activities()) {
       var metric =
           switch (activity) {
             case Activity.Goal goal -> goal.metric();
             case Activity.Contest contest -> contest.metric();
-            case Activity.Doors _, Activity.Hunt _, Activity.Drops _ -> null;
+            case Activity.Doors _,
+                Activity.Hunt _,
+                Activity.Drops _,
+                Activity.XpBoost _,
+                Activity.Content _ ->
+                null;
           };
       switch (metric) {
         case Metric.BlocksPlaced(var materials) -> materials.forEach(SeasonalPaper::block);
         case Metric.ItemsCrafted(var materials) -> materials.forEach(RewardGiver.PaperNames::item);
         case Metric.Delivered(var materials) -> materials.forEach(RewardGiver.PaperNames::item);
         case Metric.MobsKilled(var mobs) -> mobs.forEach(EntityType::valueOf);
-        case Metric.CropsHarvested _, Metric.FishCaught _, Metric.HuntFinds _ -> {}
+        case Metric.QuestsCompleted(var quests) -> questIds.addAll(quests);
+        case Metric.CropsHarvested _,
+            Metric.FishCaught _,
+            Metric.IceFishCaught _,
+            Metric.HuntFinds _ -> {}
         case null -> {}
       }
     }

@@ -46,10 +46,16 @@ final class CatalogsAndCommandTest extends ShopsFixture {
             "blacksmith",
             "braxtons-exchange",
             "florist",
+            "harvest-moon",
+            "heartstorm",
             "justys-supplies",
             "reynolds-supplies",
+            "skyfire",
             "storm-curiosities",
-            "travellers-outfitter");
+            "stormnight",
+            "thaw-festival",
+            "travellers-outfitter",
+            "winter-vigil");
   }
 
   @Test

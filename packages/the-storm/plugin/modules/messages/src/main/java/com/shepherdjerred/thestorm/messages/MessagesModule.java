@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.players.HostPresence;
+import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.core.world.ArenaSessions;
@@ -32,6 +33,7 @@ import com.shepherdjerred.thestorm.messages.adapter.paper.ToggleCommands;
 import com.shepherdjerred.thestorm.messages.app.GameAnnouncementRollout;
 import com.shepherdjerred.thestorm.messages.app.GameAnnouncements;
 import com.shepherdjerred.thestorm.messages.config.DeathCatalogConfig;
+import com.shepherdjerred.thestorm.messages.app.SeasonalPresence;
 import com.shepherdjerred.thestorm.messages.config.MessagesConfig;
 import com.shepherdjerred.thestorm.messages.config.PublicQueryContract;
 import com.shepherdjerred.thestorm.messages.domain.Channel;
@@ -92,8 +94,18 @@ public final class MessagesModule implements StormModule {
             .map(line -> HouseStyle.info("The Storm", line))
             .toList();
     var hostPresence = context.services().find(HostPresence.class).orElseGet(HostPresence::new);
-    var tabHeader = MiniText.parse(config.tab().header(), "tab.header");
-    var tabFooter = MiniText.parse(config.tab().footer(), "tab.footer");
+    var tab =
+        new PlayerPresentation.Tab(
+            MiniText.parse(config.tab().header(), "tab.header"),
+            MiniText.parse(config.tab().footer(), "tab.footer"));
+    var server = context.plugin().getServer();
+    var seasonal =
+        new SeasonalPresence(lines -> {
+          for (var player : server.getOnlinePlayers()) {
+            if (Humans.isHuman(player)) tab.show(player, lines);
+          }
+        });
+    context.services().provide(SeasonalPresence.class, seasonal);
     register(
         context,
         new PublicQueryListener(
@@ -118,12 +130,13 @@ public final class MessagesModule implements StormModule {
         new MotdListener(
             config.motd().stream()
                 .map(motd ->
-                    MiniText.parse(motd.top(), "motd top")
-                        .append(Component.newline())
-                        .append(MiniText.parse(motd.bottom(), "motd bottom")))
+                    new MotdListener.Lines(
+                        MiniText.parse(motd.top(), "motd top"),
+                        MiniText.parse(motd.bottom(), "motd bottom")))
                 .toList(),
-            hostPresence),
-        new PlayerPresentation(tabHeader, tabFooter, joinMotd, config.firstJoinMessage()),
+            hostPresence,
+            () -> seasonal.current().map(SeasonalPresence.Lines::motd)),
+        new PlayerPresentation(tab, joinMotd, config.firstJoinMessage(), seasonal),
         new CommandBlocklistListener(
             commands.blocklist(ServerInfoCommands.labels(catalog)),
             commands.staffBypassPermission(),
@@ -179,7 +192,7 @@ public final class MessagesModule implements StormModule {
         context.plugin().getServer(),
         preferences,
         announced);
-    var motdCommand = new MotdCommand(joinMotd);
+    var motdCommand = new MotdCommand(joinMotd, seasonal);
     var listCommand = new ListCommand(context.plugin().getServer(), hostPresence);
     var linkCommands = new ServerLinkCommands(config.serverLinks());
     var shortcuts = new ClientShortcuts(context);

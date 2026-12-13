@@ -2,6 +2,8 @@ package com.shepherdjerred.thestorm.npcs.adapter.paper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import com.shepherdjerred.thestorm.core.paper.Invulnerability;
 import com.shepherdjerred.thestorm.core.world.NpcGiftDrops;
@@ -227,6 +229,49 @@ final class NpcsPaperTest {
     server.getScheduler().performTicks(THINK_TICKS);
     assertThat(present("keeper")).isFalse();
     assertThat(present("nat")).isTrue();
+  }
+
+  @Test
+  void theShippedVigilDialogueOpensTheCatalogFromTheKeepersLocation() throws IOException {
+    var source = NpcsTestPlugin.SHIPPED_CONFIG.resolveSibling("npcs/winter-vigil.yml");
+    var content = Files.createDirectories(directory.resolve("npcs")).resolve("winter-vigil.yml");
+    // MockBukkit cannot apply a vanilla skin patch to a mannequin.
+    Files.writeString(
+        content,
+        Files.readString(source)
+            .replace("minecraft:overworld", worldKey())
+            .replaceFirst("skin: vanilla:[^\\r\\n]+", "skin: none"));
+    enable();
+    var catalog = "winter-vigil";
+    assertThat(present(catalog)).isFalse();
+
+    var calendar = new Calendar();
+    seasons().register(calendar);
+    calendar.running.add("winter_vigil");
+    server.getScheduler().performTicks(THINK_TICKS);
+
+    var player = server.addPlayer("Alice");
+    var keeper = mannequin(catalog);
+    var anchor = keeper.getLocation();
+    player.teleport(anchor.clone().add(0, 0, 2));
+    var talk = new PlayerInteractEntityEvent(player, keeper, EquipmentSlot.HAND);
+    server.getPluginManager().callEvent(talk);
+    assertThat(talk.isCancelled()).isTrue();
+    assertThat(plugin().shown).hasSize(1);
+    plugin().shown.getFirst().onClick().accept(0);
+    assertThat(plugin().closed).containsExactly(player);
+    verify(plugin().shops).open(player, catalog, anchor);
+
+    server
+        .getPluginManager()
+        .callEvent(new PlayerInteractEntityEvent(player, keeper, EquipmentSlot.HAND));
+    var oldButton = plugin().shown.getLast().onClick();
+    calendar.running.clear();
+    server.getScheduler().performTicks(THINK_TICKS);
+    assertThat(present(catalog)).isFalse();
+    oldButton.accept(0);
+    verify(plugin().shops).catalogIds();
+    verifyNoMoreInteractions(plugin().shops);
   }
 
   @Test

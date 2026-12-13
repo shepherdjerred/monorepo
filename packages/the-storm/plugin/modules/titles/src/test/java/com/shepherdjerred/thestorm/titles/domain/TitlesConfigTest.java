@@ -17,6 +17,24 @@ final class TitlesConfigTest {
     var config = ConfigFiles.load(SHIPPED, TitlesConfig.class);
 
     assertThat(config.zone()).isEqualTo(ZoneId.of("America/Los_Angeles"));
+    assertThat(config.granted())
+        .extracting(GrantedTitle::id)
+        .containsExactly(
+            "conned",
+            "scientist",
+            "city-guard",
+            "vigil_keeper",
+            "frost_angler",
+            "heartfinder",
+            "cloverkeeper",
+            "eggsleuth",
+            "bloomkeeper",
+            "sunward",
+            "skyfire_champion",
+            "deepwater_champion",
+            "harvester",
+            "feast_maker",
+            "lantern_hunter");
   }
 
   @Test

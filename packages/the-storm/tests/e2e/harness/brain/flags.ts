@@ -48,6 +48,7 @@ export function expansionEvaluation(
         "the-storm-grave-labels-enabled",
         "the-storm-client-surfaces-enabled",
         "the-storm-seasonal-events-enabled",
+        "the-storm-seasonal-presence-enabled",
       ]),
       context: z.strictObject({ user: z.uuid() }),
     })

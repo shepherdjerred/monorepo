@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.seasonal.app;
 
+import com.shepherdjerred.thestorm.core.season.ActiveSeasons;
 import com.shepherdjerred.thestorm.seasonal.domain.SeasonalConfig.Running;
 import java.time.LocalDate;
 import java.util.List;
@@ -10,7 +11,7 @@ import java.util.Optional;
  * context.services()}; safe from any thread. While the seasonal kill switch is off nothing is
  * active, so date-gated content elsewhere closes with the events.
  */
-public interface SeasonalCalendar {
+public interface SeasonalCalendar extends ActiveSeasons.Calendar {
 
   /** Today's date in the event time zone. */
   LocalDate today();
