@@ -13,8 +13,8 @@ public enum CurrencyId {
   /** Crystals (CR), The Storm's survival currency. */
   CRYSTALS("crystals"),
 
-  /** Red Warfare credits (RC), earned and spent only in Search and Destroy. */
-  RWF_CREDITS("rwf_credits"),
+  /** Search and Destroy credits, earned and spent only in that game. */
+  SND_CREDITS("snd_credits"),
 
   /**
    * Festival Tokens (FT), earned from seasonal event activities and spent in event shops. They
@@ -35,13 +35,16 @@ public enum CurrencyId {
 
   /** The currency stored as {@code key}; an unknown key is a broken contract. */
   public static CurrencyId fromKey(String key) {
-    return parse(key)
+    return Arrays.stream(values())
+        .filter(currency -> currency.key.equals(key))
+        .findFirst()
         .orElseThrow(() -> new IllegalArgumentException("unknown currency: '" + key + "'"));
   }
 
   /** The currency a player typed, ignoring case; empty when there is none by that name. */
   public static Optional<CurrencyId> parse(String key) {
     var wanted = key.toLowerCase(Locale.ROOT);
+    if (wanted.equals("rwf_credits")) return Optional.of(SND_CREDITS);
     return Arrays.stream(values()).filter(currency -> currency.key.equals(wanted)).findFirst();
   }
 }

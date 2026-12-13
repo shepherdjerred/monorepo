@@ -1,13 +1,13 @@
 package com.shepherdjerred.thestorm.e2e.maps;
 
-import com.shepherdjerred.thestorm.rwfbots.adapter.citizens.CitizensBodies;
-import com.shepherdjerred.thestorm.rwfbots.adapter.content.PersonalityFiles;
-import com.shepherdjerred.thestorm.rwfbots.adapter.paper.Bodies;
-import com.shepherdjerred.thestorm.rwfbots.adapter.paper.SnapshotCapture;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.GridBounds;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.BodyCommand;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.Hop;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.TraversalState;
+import com.shepherdjerred.thestorm.sndbots.adapter.citizens.CitizensBodies;
+import com.shepherdjerred.thestorm.sndbots.adapter.content.PersonalityFiles;
+import com.shepherdjerred.thestorm.sndbots.adapter.paper.Bodies;
+import com.shepherdjerred.thestorm.sndbots.adapter.paper.SnapshotCapture;
+import com.shepherdjerred.thestorm.sndbots.domain.map.GridBounds;
+import com.shepherdjerred.thestorm.sndbots.domain.world.BodyCommand;
+import com.shepherdjerred.thestorm.sndbots.domain.world.Hop;
+import com.shepherdjerred.thestorm.sndbots.domain.world.TraversalState;
 import io.papermc.paper.command.brigadier.BasicCommand;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
@@ -385,7 +385,7 @@ public final class TraversalFixtures implements BasicCommand, Listener, AutoClos
         case BodyCommand.MoveToward(var point, var sprint, var hop) ->
             owner.moveSafely(
                 id,
-                new com.shepherdjerred.thestorm.rwfbots.adapter.paper.Bodies.MotionTarget(
+                new com.shepherdjerred.thestorm.sndbots.adapter.paper.Bodies.MotionTarget(
                     new Location(player.getWorld(), point.x(), point.y(), point.z()),
                     sprint,
                     hop,

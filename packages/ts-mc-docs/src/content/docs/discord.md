@@ -38,7 +38,7 @@ only shown to you.
 | `/baltop`                      | The richest players                              |
 | `/towns [page] [name]`         | Towns, spawn and historic sites                  |
 | `/arena-top [arena]`           | Best Mob Arena waves                             |
-| `/rwf-stats <player>`          | A player's Search and Destroy record             |
+| `/snd-stats <player>`          | A player's Search and Destroy record             |
 | `/link` and `/unlink`          | Link or unlink your Discord account              |
 | `/ticket <category> <summary>` | Report a problem to staff (linked accounts only) |
 | `/mail <player> <text>`        | Send an in-game letter (linked accounts only)    |

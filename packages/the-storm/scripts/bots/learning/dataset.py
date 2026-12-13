@@ -21,7 +21,7 @@ from typing import TextIO, TypedDict
 from uuid import UUID
 
 CONTRACT = Path(__file__).resolve().parents[3] / (
-    "plugin/modules/rwfbots/src/main/resources/rwf-combat-v1.tsv"
+    "plugin/modules/sndbots/src/main/resources/rwf-combat-v1.tsv"
 )
 CONTRACT_ID = "rwf-combat-v1"
 # Matches rwfbots.app.Loadouts: fuse 0, sword 1, apples/bow 2.

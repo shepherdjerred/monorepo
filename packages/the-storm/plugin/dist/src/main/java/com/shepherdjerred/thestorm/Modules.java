@@ -20,8 +20,8 @@ import com.shepherdjerred.thestorm.qol.QolModule;
 import com.shepherdjerred.thestorm.quests.QuestsModule;
 import com.shepherdjerred.thestorm.reset.ResetModule;
 import com.shepherdjerred.thestorm.returning.ReturningModule;
-import com.shepherdjerred.thestorm.rwf.RwfModule;
-import com.shepherdjerred.thestorm.rwfbots.RwfBotsModule;
+import com.shepherdjerred.thestorm.snd.SndModule;
+import com.shepherdjerred.thestorm.sndbots.SndBotsModule;
 import com.shepherdjerred.thestorm.safety.SafetyModule;
 import com.shepherdjerred.thestorm.seasonal.SeasonalModule;
 import com.shepherdjerred.thestorm.settings.SettingsModule;
@@ -85,8 +85,8 @@ final class Modules {
         new NpcsModule(),
         new QuestsModule(),
         new ArenaModule(),
-        new RwfModule(),
-        new RwfBotsModule(),
+        new SndModule(),
+        new SndBotsModule(),
         new SkillsModule(),
         new TitlesModule(),
         new SeasonalModule(),

@@ -54,7 +54,7 @@ async function giveCredits(
   amount: number,
 ): Promise<void> {
   const answer = await rcon.command(
-    `eco give ${bot.username} ${amount.toString()} rwf_credits`,
+    `eco give ${bot.username} ${amount.toString()} snd_credits`,
   );
   expect(answer).not.toMatch(/unknown|error/iu);
 }
@@ -178,7 +178,7 @@ describe("The kit shop and the weekly rotation", () => {
         .parse(
           await querySqlite(
             database,
-            `SELECT kit, source FROM rwf_kit_owned WHERE player = '${player}'`,
+            `SELECT kit, source FROM snd_kit_owned WHERE player = '${player}'`,
           ),
         );
       expect(owned).toEqual([{ kit: "explosive", source: "PURCHASE" }]);

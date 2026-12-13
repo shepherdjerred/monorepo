@@ -2,12 +2,12 @@ package com.shepherdjerred.thestorm.e2e.maps;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
-import com.shepherdjerred.thestorm.rwf.adapter.content.MapBlocks;
-import com.shepherdjerred.thestorm.rwf.adapter.content.Schematic;
-import com.shepherdjerred.thestorm.rwf.adapter.content.SchematicReader;
-import com.shepherdjerred.thestorm.rwf.adapter.content.SchematicWriter;
-import com.shepherdjerred.thestorm.rwf.domain.geometry.BlockPos;
-import com.shepherdjerred.thestorm.rwf.domain.geometry.Cuboid;
+import com.shepherdjerred.thestorm.snd.adapter.content.MapBlocks;
+import com.shepherdjerred.thestorm.snd.adapter.content.Schematic;
+import com.shepherdjerred.thestorm.snd.adapter.content.SchematicReader;
+import com.shepherdjerred.thestorm.snd.adapter.content.SchematicWriter;
+import com.shepherdjerred.thestorm.snd.domain.geometry.BlockPos;
+import com.shepherdjerred.thestorm.snd.domain.geometry.Cuboid;
 import com.sk89q.worldedit.WorldEdit;
 import com.sk89q.worldedit.extension.platform.Capability;
 import io.papermc.paper.command.brigadier.Commands;
@@ -100,7 +100,7 @@ public final class MapConnectionFixtures implements AutoCloseable {
 
   private void convert(int version) {
     try {
-      var maps = plugin.getDataFolder().toPath().resolveSibling("TheStorm/rwf/maps");
+      var maps = plugin.getDataFolder().toPath().resolveSibling("TheStorm/snd/maps");
       var output = plugin.getDataFolder().toPath().resolve("map-connections");
       Files.createDirectories(output);
       Files.writeString(output.resolve("checks.json"), GSON.toJson(MapConnectionChecks.run()));

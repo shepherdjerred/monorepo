@@ -336,7 +336,7 @@ async function duelBotsConfig(ownedConfigDir: string): Promise<string> {
   });
   const config = schema.parse(
     Bun.YAML.parse(
-      await Bun.file(path.join(ownedConfigDir, "rwfbots.yml")).text(),
+      await Bun.file(path.join(ownedConfigDir, "sndbots.yml")).text(),
     ),
   );
   config.draft.kits = ["trooper"];

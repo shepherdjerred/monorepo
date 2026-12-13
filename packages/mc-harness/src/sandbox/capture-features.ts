@@ -27,7 +27,7 @@ const modules: Record<Feature, readonly string[]> = {
   quests: ["mobs", "npcs", "quests"],
   shards: ["shards"],
   arena: ["arena"],
-  rwf: ["rwf"],
+  rwf: ["snd"],
   "public-hub": ["creative", "stargates"],
   stormnight: [],
   advancements: [
@@ -36,7 +36,7 @@ const modules: Record<Feature, readonly string[]> = {
     "quests",
     "shards",
     "arena",
-    "rwf",
+    "snd",
     "advancements",
   ],
 };
@@ -60,7 +60,7 @@ export function captureModules(
     ...new Set((features ?? []).flatMap((feature) => modules[feature])),
   ];
   if (
-    selected.includes("rwf") &&
+    selected.includes("snd") &&
     source.dimensions?.includes("minecraft:rwf") !== true
   )
     throw new Error(

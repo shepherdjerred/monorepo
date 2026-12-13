@@ -18,7 +18,7 @@
       "group": "jvm",
       "tier": "extended",
       "name": "rwfbots-simulation",
-      "args": ["-p", "plugin", ":rwfbots:simulationTest"]
+      "args": ["-p", "plugin", ":sndbots:simulationTest"]
     },
     {
       "runner": "vitest",

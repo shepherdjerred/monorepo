@@ -82,7 +82,7 @@ export type StartServerOptions = ModuleConfigOverrides & {
   mapSourceChunks?: string;
   /** Explicit unaccepted ONNX export copied only into a disposable fixture server. */
   learningModelDir?: string;
-  /** Overrides for the staged rwf.yml when the suite plays Search and Destroy. */
+  /** Overrides for the staged snd.yml when the suite plays Search and Destroy. */
   rwf?: RwfOverlay;
   /** Keep only this authored map in the disposable gameplay fixture's rotation. */
   rwfMap?: string;
@@ -142,7 +142,7 @@ async function stageLearningModel(
   const modelDir = path.join(
     pluginsDir,
     "TheStorm",
-    "rwfbots",
+    "sndbots",
     "learning",
     "diagnostic",
   );
@@ -179,7 +179,7 @@ async function selectRwfMap(
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(mapId)) {
     throw new Error("Invalid RWF fixture map id");
   }
-  const maps = path.join(pluginsDir, "TheStorm", "rwf", "maps");
+  const maps = path.join(pluginsDir, "TheStorm", "snd", "maps");
   const entries = await readdir(maps, { withFileTypes: true });
   if (!entries.some((entry) => entry.isDirectory() && entry.name === mapId)) {
     throw new Error(`Missing RWF fixture map ${mapId}`);
@@ -196,7 +196,7 @@ function enablesBots(stormConfig: string): boolean {
   const { modules } = z
     .object({ modules: z.record(z.string(), z.boolean()) })
     .parse(Bun.YAML.parse(stormConfig));
-  return modules["rwfbots"] === true;
+  return modules["sndbots"] === true;
 }
 
 /** Builds a private plugin mount, leaving the owned source content untouched. */

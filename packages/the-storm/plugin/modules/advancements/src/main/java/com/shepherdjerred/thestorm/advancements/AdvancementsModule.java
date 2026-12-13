@@ -20,8 +20,8 @@ import com.shepherdjerred.thestorm.mechanics.app.StargateStatsRead;
 import com.shepherdjerred.thestorm.mobs.app.FairMobKills;
 import com.shepherdjerred.thestorm.quests.app.QuestAchievements;
 import com.shepherdjerred.thestorm.quests.app.QuestCompletions;
-import com.shepherdjerred.thestorm.rwf.app.RwfCareers;
-import com.shepherdjerred.thestorm.rwf.app.store.StatsStore;
+import com.shepherdjerred.thestorm.snd.app.SndCareers;
+import com.shepherdjerred.thestorm.snd.app.store.StatsStore;
 import com.shepherdjerred.thestorm.shards.app.ShardUpgrades;
 import com.shepherdjerred.thestorm.shards.app.StormShards;
 import com.shepherdjerred.thestorm.skills.app.SkillLevels;
@@ -84,7 +84,7 @@ public final class AdvancementsModule implements StormModule {
                 services.require(ArenaCatalog.class),
                 services.require(SpellCasts.class),
                 services.require(FocusReceipts.class),
-                services.require(RwfCareers.class),
+                services.require(SndCareers.class),
                 services.require(StatsStore.class),
                 services.require(HomeSignals.class),
                 services.require(HomeStore.class),

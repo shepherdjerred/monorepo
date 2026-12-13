@@ -4,10 +4,10 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.result.Result;
-import com.shepherdjerred.thestorm.rwfbots.domain.lobby.LobbyNav;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavArtifact;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavCodec;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavSites;
+import com.shepherdjerred.thestorm.sndbots.domain.lobby.LobbyNav;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavArtifact;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavCodec;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavSites;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -24,7 +24,7 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  */
 final class ShippedLobbyTest {
 
-  /** {@code rwf/lobby} as the repository owns it; the Gradle build passes the path. */
+  /** {@code snd/lobby} as the repository owns it; the Gradle build passes the path. */
   static final Path LOBBY = Path.of(System.getProperty("thestorm.rwf.lobby"));
 
   @TempDir Path temp;
@@ -73,8 +73,8 @@ final class ShippedLobbyTest {
     var kits = LobbyFolder.load(LOBBY).layout().kits();
     assertThat(kits)
         .containsExactlyInAnyOrderElementsOf(
-            com.shepherdjerred.thestorm.rwf.domain.kit.KitBook.ALL.stream()
-                .map(com.shepherdjerred.thestorm.rwf.domain.kit.KitSpec::id)
+            com.shepherdjerred.thestorm.snd.domain.kit.KitBook.ALL.stream()
+                .map(com.shepherdjerred.thestorm.snd.domain.kit.KitSpec::id)
                 .toList());
     kits.forEach(kit -> expected.add(LobbyNav.alcove(kit)));
     expected.add(LobbyNav.BALCONY);

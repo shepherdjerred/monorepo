@@ -53,7 +53,7 @@ export async function freezeInputs(root: string, output: string) {
       "rwf-close-starts.json",
     ].map((file) =>
       cp(
-        path.join(root, "plugin/modules/rwfbots/src/main/resources", file),
+        path.join(root, "plugin/modules/sndbots/src/main/resources", file),
         path.join(producer, file),
       ),
     ),

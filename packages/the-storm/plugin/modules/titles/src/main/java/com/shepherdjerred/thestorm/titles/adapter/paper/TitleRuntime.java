@@ -15,8 +15,8 @@ import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.quests.app.QuestAchievements;
 import com.shepherdjerred.thestorm.quests.app.QuestCompletions;
 import com.shepherdjerred.thestorm.returning.app.LegacyPlayers;
-import com.shepherdjerred.thestorm.rwf.app.RwfCareers;
-import com.shepherdjerred.thestorm.rwf.app.store.StatsStore;
+import com.shepherdjerred.thestorm.snd.app.SndCareers;
+import com.shepherdjerred.thestorm.snd.app.store.StatsStore;
 import com.shepherdjerred.thestorm.shops.app.ShopSignals;
 import com.shepherdjerred.thestorm.shops.app.ShopStatsRead;
 import com.shepherdjerred.thestorm.skills.app.SkillLevelUp;
@@ -169,7 +169,7 @@ public final class TitleRuntime implements Listener {
           closers.add(subscription::close);
         });
     services
-        .find(RwfCareers.class)
+        .find(SndCareers.class)
         .ifPresent(careers ->
             careers.subscribe(settled -> {
               for (var line : settled.players()) {

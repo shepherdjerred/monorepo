@@ -197,11 +197,11 @@ final class CurrencyMigrationTest {
     var alice = new AccountId.Player(new UUID(7, 0));
     var crystalsBefore = await(store.balance(alice, CurrencyId.CRYSTALS));
 
-    var paid = await(store.transfer(new AccountId.Server(), alice, Money.rwfCredits(3), "rwf:win"));
+    var paid = await(store.transfer(new AccountId.Server(), alice, Money.sndCredits(3), "rwf:win"));
 
     var receipt = ((Result.Ok<Receipt, EconomyError>) paid).value();
     assertThat(receipt.transactionId()).isEqualTo(lastId + 1);
-    assertThat(await(store.balance(alice, CurrencyId.RWF_CREDITS))).isEqualTo(Money.rwfCredits(3));
+    assertThat(await(store.balance(alice, CurrencyId.SND_CREDITS))).isEqualTo(Money.sndCredits(3));
     assertThat(await(store.balance(alice, CurrencyId.CRYSTALS))).isEqualTo(crystalsBefore);
     var keyed = await(store.receiptFor(new UUID(9, 0))).orElseThrow();
     assertThat(keyed.amount().currency()).isEqualTo(CurrencyId.CRYSTALS);
@@ -209,7 +209,7 @@ final class CurrencyMigrationTest {
             sql(
                 "INSERT INTO economy_ledger (from_kind, from_id, to_kind, to_id, currency,"
                     + " amount, reason, at, idempotency_key) VALUES ('server', 'server',"
-                    + " 'player', ?, 'rwf_credits', 1, 'dupe', 1, ?)",
+                    + " 'player', ?, 'snd_credits', 1, 'dupe', 1, ?)",
                 alice.uuid().toString(),
                 new UUID(9, 0).toString()))
         .isInstanceOf(ExecutionException.class)

@@ -1,14 +1,14 @@
 package com.shepherdjerred.thestorm.tools.rwfmap;
 
 import com.shepherdjerred.thestorm.core.config.ConfigFiles;
-import com.shepherdjerred.thestorm.rwf.adapter.content.LobbyFile;
-import com.shepherdjerred.thestorm.rwf.adapter.content.Schematic;
-import com.shepherdjerred.thestorm.rwf.adapter.content.SchematicReader;
-import com.shepherdjerred.thestorm.rwf.domain.geometry.Vec3;
-import com.shepherdjerred.thestorm.rwf.domain.lobby.LobbyLayout;
-import com.shepherdjerred.thestorm.rwfbots.domain.geom.BlockPos;
-import com.shepherdjerred.thestorm.rwfbots.domain.lobby.LobbyNav;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavSites;
+import com.shepherdjerred.thestorm.snd.adapter.content.LobbyFile;
+import com.shepherdjerred.thestorm.snd.adapter.content.Schematic;
+import com.shepherdjerred.thestorm.snd.adapter.content.SchematicReader;
+import com.shepherdjerred.thestorm.snd.domain.geometry.Vec3;
+import com.shepherdjerred.thestorm.snd.domain.lobby.LobbyLayout;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
+import com.shepherdjerred.thestorm.sndbots.domain.lobby.LobbyNav;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavSites;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The {@code rwf/lobby/} folder as the tool reads it: the layout from {@code lobby.yml} and the
+ * The {@code snd/lobby/} folder as the tool reads it: the layout from {@code lobby.yml} and the
  * terrain from {@code blocks.schem}, the frozen output of the {@code toolkit mc build} program that
  * authored the lobby. The tool checks the two agree and bakes the lobby's navigation.
  *

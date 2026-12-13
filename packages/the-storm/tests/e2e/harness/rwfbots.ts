@@ -19,7 +19,7 @@ import {
 
 /**
  * What the rwfbots suite reads: the shipped personalities, what a human's
- * client learns about the bots, `/rwfbots debug`, the personality records and
+ * client learns about the bots, `/sndbots debug`, the personality records and
  * the gzip recordings and traces.
  */
 
@@ -35,7 +35,7 @@ export type Personality = z.infer<typeof PersonalitySchema>;
 
 /** The shipped personalities by in-game name. */
 export async function personalities(): Promise<Map<string, Personality>> {
-  const folder = path.join(ownedConfigDir, "rwfbots", "personalities");
+  const folder = path.join(ownedConfigDir, "sndbots", "personalities");
   const entries = await readdir(folder);
   const files = entries.filter((file) => file.endsWith(".yml"));
   const all = await Promise.all(
@@ -159,7 +159,7 @@ export async function saveWatcherChatReceipt(
 ): Promise<void> {
   const rows = await querySqlite(
     result.settled.database,
-    `SELECT CAST(seed AS TEXT) AS seed FROM rwf_match WHERE id = '${matchId}'`,
+    `SELECT CAST(seed AS TEXT) AS seed FROM snd_match WHERE id = '${matchId}'`,
   );
   const seed = z
     .object({ seed: z.string().regex(/^-?\d+$/u) })
@@ -224,9 +224,9 @@ const DebugSchema = z.string().transform((text, context) => {
   };
 });
 
-/** `/rwfbots debug`, parsed; the bot lines stay in `text`. */
+/** `/sndbots debug`, parsed; the bot lines stay in `text`. */
 export async function debug(rcon: RconClient) {
-  return DebugSchema.parse(await rcon.command("rwfbots debug"));
+  return DebugSchema.parse(await rcon.command("sndbots debug"));
 }
 
 /** `/balance`: crystals and Red Warfare credits, listed in that order. */
@@ -288,7 +288,7 @@ const StatsRowSchema = z.object({
 });
 export type StatsRow = z.infer<typeof StatsRowSchema>;
 
-/** `rwfbots_personality_stats` by personality id, from a fresh database copy. */
+/** `sndbots_personality_stats` by personality id, from a fresh database copy. */
 export async function personalityStats(
   server: ServerInfo,
   key: string,
@@ -299,7 +299,7 @@ export async function personalityStats(
     .parse(
       await querySqlite(
         database,
-        "SELECT personality_id, matches, wins, kills, deaths, plants FROM rwfbots_personality_stats",
+        "SELECT personality_id, matches, wins, kills, deaths, plants FROM sndbots_personality_stats",
       ),
     );
   return new Map(rows.map((row) => [row.personality_id, row]));

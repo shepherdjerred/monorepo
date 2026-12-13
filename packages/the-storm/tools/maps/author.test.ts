@@ -10,7 +10,7 @@ import { AuthoredMap, terrainHash } from "./author.ts";
 
 const owned = path.resolve(
   import.meta.dir,
-  "../../server/owned/plugins/TheStorm/rwf/maps",
+  "../../server/owned/plugins/TheStorm/snd/maps",
 );
 const ids = [
   "copperworks",

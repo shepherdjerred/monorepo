@@ -76,19 +76,19 @@ final class ArchitectureTest {
   static final ArchRule CITIZENS_STAYS_IN_ITS_ADAPTERS =
       noClasses()
           .that()
-          .resideOutsideOfPackages("..npcs.adapter.paper..", "..rwfbots.adapter.citizens..")
+          .resideOutsideOfPackages("..npcs.adapter.paper..", "..sndbots.adapter.citizens..")
           .should()
           .dependOnClassesThat()
           .resideInAPackage("net.citizensnpcs..")
           .because(
               "Citizens bodies are bound only by the npcs Paper adapter and"
-                  + " rwfbots.adapter.citizens; domains, apps and every other module stay free of it");
+                  + " sndbots.adapter.citizens; domains, apps and every other module stay free of it");
 
   @ArchTest
   static final ArchRule CITIZENS_ADAPTER_USES_ONLY_THE_API_AND_TRAITS =
       noClasses()
           .that()
-          .resideInAPackage("..rwfbots.adapter.citizens..")
+          .resideInAPackage("..sndbots.adapter.citizens..")
           .should()
           .dependOnClassesThat(
               resideInAPackage("net.citizensnpcs..")
@@ -115,13 +115,13 @@ final class ArchitectureTest {
   static final ArchRule RWFBOTS_APP_NEVER_TOUCHES_THE_SERVER =
       noClasses()
           .that()
-          .resideInAPackage("..rwfbots.app..")
+          .resideInAPackage("..sndbots.app..")
           .should()
           .dependOnClassesThat()
           .resideInAnyPackage("org.bukkit..", "io.papermc..")
           .allowEmptyShould(true)
           .because(
-              "rwfbots.app decides bot behaviour on worker threads; it reaches the server only"
+              "sndbots.app decides bot behaviour on worker threads; it reaches the server only"
                   + " through ports its adapters implement on the main thread");
 
   @ArchTest

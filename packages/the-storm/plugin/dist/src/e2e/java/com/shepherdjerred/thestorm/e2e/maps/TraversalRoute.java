@@ -1,46 +1,46 @@
 package com.shepherdjerred.thestorm.e2e.maps;
 
-import com.shepherdjerred.thestorm.rwf.app.BattleSoundLog;
-import com.shepherdjerred.thestorm.rwfbots.adapter.paper.IdMap;
-import com.shepherdjerred.thestorm.rwfbots.adapter.paper.SnapshotCapture;
-import com.shepherdjerred.thestorm.rwfbots.adapter.paper.StimulusCollector;
-import com.shepherdjerred.thestorm.rwfbots.domain.difficulty.LeverCurves;
-import com.shepherdjerred.thestorm.rwfbots.domain.geom.Facing;
-import com.shepherdjerred.thestorm.rwfbots.domain.geom.Vec3;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.BlockClassification;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.MapBaker;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavSites;
-import com.shepherdjerred.thestorm.rwfbots.domain.perception.Memory;
-import com.shepherdjerred.thestorm.rwfbots.domain.perception.Percept;
-import com.shepherdjerred.thestorm.rwfbots.domain.perception.PerceptionState;
-import com.shepherdjerred.thestorm.rwfbots.domain.perception.Suspicion;
-import com.shepherdjerred.thestorm.rwfbots.domain.personality.Archetype;
-import com.shepherdjerred.thestorm.rwfbots.domain.personality.Style;
-import com.shepherdjerred.thestorm.rwfbots.domain.reflex.Loadout;
-import com.shepherdjerred.thestorm.rwfbots.domain.reflex.Reflex;
-import com.shepherdjerred.thestorm.rwfbots.domain.reflex.ReflexContext;
-import com.shepherdjerred.thestorm.rwfbots.domain.reflex.ReflexInput;
-import com.shepherdjerred.thestorm.rwfbots.domain.reflex.ReflexState;
-import com.shepherdjerred.thestorm.rwfbots.domain.tactics.Plan;
-import com.shepherdjerred.thestorm.rwfbots.domain.tactics.PlanStep;
-import com.shepherdjerred.thestorm.rwfbots.domain.tactics.Planner;
-import com.shepherdjerred.thestorm.rwfbots.domain.tactics.Situation;
-import com.shepherdjerred.thestorm.rwfbots.domain.tactics.TacticsContext;
-import com.shepherdjerred.thestorm.rwfbots.domain.team.Blackboard;
-import com.shepherdjerred.thestorm.rwfbots.domain.team.Role;
-import com.shepherdjerred.thestorm.rwfbots.domain.team.Strategy;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.BodyCommand;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.CombatantId;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.CombatantView;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.Decision;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.Kit;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.MatchPhase;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.Option;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.PoisonView;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.Stance;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.TeamId;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.TraversalState;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.WorldSnapshot;
+import com.shepherdjerred.thestorm.snd.app.BattleSoundLog;
+import com.shepherdjerred.thestorm.sndbots.adapter.paper.IdMap;
+import com.shepherdjerred.thestorm.sndbots.adapter.paper.SnapshotCapture;
+import com.shepherdjerred.thestorm.sndbots.adapter.paper.StimulusCollector;
+import com.shepherdjerred.thestorm.sndbots.domain.difficulty.LeverCurves;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.Facing;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.map.BlockClassification;
+import com.shepherdjerred.thestorm.sndbots.domain.map.MapBaker;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavSites;
+import com.shepherdjerred.thestorm.sndbots.domain.perception.Memory;
+import com.shepherdjerred.thestorm.sndbots.domain.perception.Percept;
+import com.shepherdjerred.thestorm.sndbots.domain.perception.PerceptionState;
+import com.shepherdjerred.thestorm.sndbots.domain.perception.Suspicion;
+import com.shepherdjerred.thestorm.sndbots.domain.personality.Archetype;
+import com.shepherdjerred.thestorm.sndbots.domain.personality.Style;
+import com.shepherdjerred.thestorm.sndbots.domain.reflex.Loadout;
+import com.shepherdjerred.thestorm.sndbots.domain.reflex.Reflex;
+import com.shepherdjerred.thestorm.sndbots.domain.reflex.ReflexContext;
+import com.shepherdjerred.thestorm.sndbots.domain.reflex.ReflexInput;
+import com.shepherdjerred.thestorm.sndbots.domain.reflex.ReflexState;
+import com.shepherdjerred.thestorm.sndbots.domain.tactics.Plan;
+import com.shepherdjerred.thestorm.sndbots.domain.tactics.PlanStep;
+import com.shepherdjerred.thestorm.sndbots.domain.tactics.Planner;
+import com.shepherdjerred.thestorm.sndbots.domain.tactics.Situation;
+import com.shepherdjerred.thestorm.sndbots.domain.tactics.TacticsContext;
+import com.shepherdjerred.thestorm.sndbots.domain.team.Blackboard;
+import com.shepherdjerred.thestorm.sndbots.domain.team.Role;
+import com.shepherdjerred.thestorm.sndbots.domain.team.Strategy;
+import com.shepherdjerred.thestorm.sndbots.domain.world.BodyCommand;
+import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantId;
+import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
+import com.shepherdjerred.thestorm.sndbots.domain.world.Decision;
+import com.shepherdjerred.thestorm.sndbots.domain.world.Kit;
+import com.shepherdjerred.thestorm.sndbots.domain.world.MatchPhase;
+import com.shepherdjerred.thestorm.sndbots.domain.world.Option;
+import com.shepherdjerred.thestorm.sndbots.domain.world.PoisonView;
+import com.shepherdjerred.thestorm.sndbots.domain.world.Stance;
+import com.shepherdjerred.thestorm.sndbots.domain.world.TeamId;
+import com.shepherdjerred.thestorm.sndbots.domain.world.TraversalState;
+import com.shepherdjerred.thestorm.sndbots.domain.world.WorldSnapshot;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.util.List;
@@ -77,8 +77,8 @@ final class TraversalRoute {
   TraversalRoute(BlockClassification blocks, Location destination, boolean sprint) {
     var baked = MapBaker.bake("traversal-native", blocks, new NavSites(List.of(), List.of()));
     var decoded =
-        com.shepherdjerred.thestorm.rwfbots.domain.map.NavCodec.decode(
-            com.shepherdjerred.thestorm.rwfbots.domain.map.NavCodec.encode(baked));
+        com.shepherdjerred.thestorm.sndbots.domain.map.NavCodec.decode(
+            com.shepherdjerred.thestorm.sndbots.domain.map.NavCodec.encode(baked));
     var nav =
         switch (decoded) {
           case com.shepherdjerred.thestorm.core.result.Result.Ok(var value) -> value;
@@ -142,16 +142,16 @@ final class TraversalRoute {
     return capturedTraversal;
   }
 
-  Optional<com.shepherdjerred.thestorm.rwfbots.domain.world.JumpLaunch> runUp() {
+  Optional<com.shepherdjerred.thestorm.sndbots.domain.world.JumpLaunch> runUp() {
     return reflex
         .activeJump()
         .filter(active ->
             active.stage()
-                == com.shepherdjerred.thestorm.rwfbots.domain.reflex.ActiveJump.Stage.RUN_UP)
+                == com.shepherdjerred.thestorm.sndbots.domain.reflex.ActiveJump.Stage.RUN_UP)
         .flatMap(active -> active.waypoint().launch());
   }
 
-  com.shepherdjerred.thestorm.rwfbots.domain.map.GridBounds bounds() {
+  com.shepherdjerred.thestorm.sndbots.domain.map.GridBounds bounds() {
     return context.nav().grid().bounds();
   }
 
@@ -178,7 +178,7 @@ final class TraversalRoute {
         false,
         -1,
         capture.captureTraversal(player, "trooper", tick),
-        com.shepherdjerred.thestorm.rwfbots.domain.world.Quiver.ENDLESS,
+        com.shepherdjerred.thestorm.sndbots.domain.world.Quiver.ENDLESS,
         false,
         false,
         false);

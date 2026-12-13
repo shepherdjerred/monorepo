@@ -312,7 +312,7 @@ final class CatalogValidationTest {
         List.of(
             yaml.replace("currency: FESTIVAL_TOKENS\n", ""),
             yaml.replace("availability: season:winter_vigil\n", ""),
-            yaml.replace("FESTIVAL_TOKENS", "RWF_CREDITS"),
+            yaml.replace("FESTIVAL_TOKENS", "SND_CREDITS"),
             yaml.replace("FESTIVAL_TOKENS", "festival_tokens"))) {
       assertThat(StrictYaml.parse("vigil.yml", broken, Catalog.class).isOk()).isFalse();
     }

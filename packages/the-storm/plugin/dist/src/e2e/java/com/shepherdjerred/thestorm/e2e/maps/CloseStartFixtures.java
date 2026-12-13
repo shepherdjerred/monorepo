@@ -1,10 +1,10 @@
 package com.shepherdjerred.thestorm.e2e.maps;
 
 import com.shepherdjerred.thestorm.TheStormPlugin;
-import com.shepherdjerred.thestorm.rwf.app.map.MapLoading;
-import com.shepherdjerred.thestorm.rwfbots.adapter.citizens.CitizensBodies;
-import com.shepherdjerred.thestorm.rwfbots.adapter.content.PersonalityFiles;
-import com.shepherdjerred.thestorm.rwfbots.adapter.paper.SnapshotCapture;
+import com.shepherdjerred.thestorm.snd.app.map.MapLoading;
+import com.shepherdjerred.thestorm.sndbots.adapter.citizens.CitizensBodies;
+import com.shepherdjerred.thestorm.sndbots.adapter.content.PersonalityFiles;
+import com.shepherdjerred.thestorm.sndbots.adapter.paper.SnapshotCapture;
 import io.papermc.paper.command.brigadier.BasicCommand;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
@@ -135,7 +135,7 @@ public final class CloseStartFixtures implements BasicCommand, AutoCloseable {
       var world = world();
       for (var start : starts) {
         var feet =
-            new com.shepherdjerred.thestorm.rwf.domain.geometry.BlockPos(
+            new com.shepherdjerred.thestorm.snd.domain.geometry.BlockPos(
                 (int) Math.floor(start.x()),
                 (int) Math.floor(start.y()),
                 (int) Math.floor(start.z()));

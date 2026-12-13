@@ -13,7 +13,7 @@ Take on quests, trade with neighbors, and improve your equipment with Storm Shar
 
 - [Survival](./survival/): information about our survival server.
 - [Creative](./creative/): how to enter the plot world, claim a cell, and download it.
-- [Search and Destroy](./search-and-destroy/): the Red Warfare team
+- [Search and Destroy](./search-and-destroy/): the team
   minigame, its bombs, kits and bots.
 - [Norms](./norms/): how members of The Storm are expected to behave.
 - [World Downloads](./world_downloads/): explore and download preserved worlds and builds.

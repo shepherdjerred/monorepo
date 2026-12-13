@@ -1,12 +1,12 @@
 package com.shepherdjerred.thestorm.e2e.maps;
 
-import com.shepherdjerred.thestorm.rwfbots.adapter.citizens.CitizensBodies;
-import com.shepherdjerred.thestorm.rwfbots.adapter.content.PersonalityFiles;
-import com.shepherdjerred.thestorm.rwfbots.adapter.paper.Bodies;
-import com.shepherdjerred.thestorm.rwfbots.domain.geom.BlockPos;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.GridBounds;
-import com.shepherdjerred.thestorm.rwfbots.domain.reflex.MovementSafety;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.Hop;
+import com.shepherdjerred.thestorm.sndbots.adapter.citizens.CitizensBodies;
+import com.shepherdjerred.thestorm.sndbots.adapter.content.PersonalityFiles;
+import com.shepherdjerred.thestorm.sndbots.adapter.paper.Bodies;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
+import com.shepherdjerred.thestorm.sndbots.domain.map.GridBounds;
+import com.shepherdjerred.thestorm.sndbots.domain.reflex.MovementSafety;
+import com.shepherdjerred.thestorm.sndbots.domain.world.Hop;
 import io.papermc.paper.command.brigadier.BasicCommand;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
@@ -131,7 +131,7 @@ public final class NavigationFixtures implements BasicCommand, Listener, AutoClo
               CitizensBodies.open(
                   plugin,
                   id -> {},
-                  new com.shepherdjerred.thestorm.rwfbots.adapter.paper.SnapshotCapture
+                  new com.shepherdjerred.thestorm.sndbots.adapter.paper.SnapshotCapture
                       .Capabilities(
                       id -> Optional.empty(),
                       java.time.InstantSource.fixed(java.time.Instant.EPOCH))));

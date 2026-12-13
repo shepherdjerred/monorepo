@@ -1,9 +1,9 @@
 package com.shepherdjerred.thestorm.tools.rwfmap;
 
-import com.shepherdjerred.thestorm.rwfbots.domain.geom.Vec3;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavArtifact;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavGraph;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.TraversalCosts;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavArtifact;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavGraph;
+import com.shepherdjerred.thestorm.sndbots.domain.map.TraversalCosts;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Comparator;

@@ -17,7 +17,7 @@ export async function overlaySafetyBrain(
 export type ModuleConfigOverrides = {
   /** Disposable seasonal calendar override for event acceptance. */
   seasonalConfig?: string;
-  /** Disposable rwfbots.yml contents; production-owned configuration stays untouched. */
+  /** Disposable sndbots.yml contents; production-owned configuration stays untouched. */
   rwfbotsConfig?: string;
   /** Disposable compute.yml contents for explicit startup worker-budget calibration. */
   computeConfig?: string;
@@ -36,7 +36,7 @@ export async function stageModuleConfigs(
   for (const [file, content] of [
     ["seasonal.yml", options.seasonalConfig],
     ["compute.yml", options.computeConfig],
-    ["rwfbots.yml", options.rwfbotsConfig],
+    ["sndbots.yml", options.rwfbotsConfig],
     ["stargates.yml", options.stargatesConfig],
     ["towns.yml", options.townsConfig],
     [path.join("arena", "survival.yml"), options.survivalConfig],
@@ -81,7 +81,7 @@ export async function overlaySweep(
   await overlayFields(stagedAgentYml, sweep, "  ", "sweep");
 }
 
-/** The rwf.yml settings a suite overrides; durations are ISO-8601 (PT6S). */
+/** The snd.yml settings a suite overrides; durations are ISO-8601 (PT6S). */
 export type RwfOverlay = {
   /** The map world matches are fought in. */
   world: string;
@@ -110,7 +110,7 @@ export type RwfOverlay = {
   /** Whether `/snd admin loadtest <n>` is allowed; the owned value (off) when absent. */
   loadtest?: boolean;
   /**
-   * The only map folders staged under rwf/maps and the maps admitted to the
+   * The only map folders staged under snd/maps and the maps admitted to the
    * fixture rotation; every shipped map when absent. The rotation opens on the
    * first map in id order, so a suite written for the training yard stages it
    * alone.

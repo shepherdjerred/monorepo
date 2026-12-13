@@ -58,7 +58,7 @@ export async function runtimeMapServerConfig(
     ownedConfigDir: content,
     stormConfig: stormModuleConfig(
       await Bun.file(path.join(content, "config.yml")).text(),
-      ["economy", "mail", "tracks", "chat", "rwf", "rwfbots"],
+      ["economy", "mail", "tracks", "chat", "snd", "sndbots"],
     ),
     rwf: {
       ...rwfTestSettings,

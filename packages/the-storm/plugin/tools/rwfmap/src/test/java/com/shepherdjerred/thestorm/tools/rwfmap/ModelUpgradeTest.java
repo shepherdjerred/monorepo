@@ -3,7 +3,7 @@ package com.shepherdjerred.thestorm.tools.rwfmap;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavCodec;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavCodec;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -31,11 +31,11 @@ final class ModelUpgradeTest {
     var errors = new ByteArrayOutputStream();
 
     assertThat(
-            RwfMap.run(
+            SndMap.run(
                 new String[] {"upgrade-model3", folder.toString()},
                 new PrintStream(bytes, true, UTF_8),
                 new PrintStream(errors, true, UTF_8)))
-        .isEqualTo(RwfMap.OK);
+        .isEqualTo(SndMap.OK);
 
     assertThat(Files.readAllBytes(folder.resolve(MapFolder.NAV_FILE))).isEqualTo(baked.bytes());
     assertThat(Files.readString(folder.resolve(MapFolder.SUMMARY_FILE))).isEqualTo(baked.summary());
@@ -44,7 +44,7 @@ final class ModelUpgradeTest {
     try (var files = Files.list(folder)) {
       assertThat(files.map(path -> path.getFileName().toString()))
           .containsExactlyInAnyOrder(
-              "map.yml", "blocks.schem", "details.json", "nav.rwfnav", "nav.summary.json");
+              "map.yml", "blocks.schem", "details.json", "nav.sndnav", "nav.summary.json");
     }
   }
 
@@ -55,7 +55,7 @@ final class ModelUpgradeTest {
     model3(folder, baked);
     var summary = Files.readString(folder.resolve(MapFolder.SUMMARY_FILE));
     var classification =
-        com.shepherdjerred.thestorm.rwfbots.domain.map.MapBaker.sha256(
+        com.shepherdjerred.thestorm.sndbots.domain.map.MapBaker.model3Sha256(
             MapFolder.load(folder).classify());
     var corrupt = summary.replace(classification, "0".repeat(64));
     Files.writeString(folder.resolve(MapFolder.SUMMARY_FILE), corrupt);
@@ -64,11 +64,11 @@ final class ModelUpgradeTest {
     var output = new ByteArrayOutputStream();
 
     assertThat(
-            RwfMap.run(
+            SndMap.run(
                 new String[] {"upgrade-model3", folder.toString()},
                 new PrintStream(output, true, UTF_8),
                 new PrintStream(errors, true, UTF_8)))
-        .isEqualTo(RwfMap.FAILED);
+        .isEqualTo(SndMap.FAILED);
     assertThat(errors.toString(UTF_8)).contains("legacy classification hash");
     assertThat(Files.readAllBytes(folder.resolve(MapFolder.NAV_FILE))).isEqualTo(before);
     assertThat(Files.readString(folder.resolve(MapFolder.SUMMARY_FILE))).isEqualTo(corrupt);
@@ -100,15 +100,25 @@ final class ModelUpgradeTest {
     System.arraycopy(raw, 0, legacy, 0, boundary - tail);
     System.arraycopy(raw, boundary, legacy, boundary - tail, raw.length - boundary);
     ByteBuffer.wrap(legacy).putInt(graph + 4, length - tail).putInt(8, 3).putInt(12, 3);
+    var grid = 0;
+    while (ByteBuffer.wrap(legacy).getInt(grid) != 3)
+      grid += 8 + ByteBuffer.wrap(legacy).getInt(grid + 4);
+    var gridLength = ByteBuffer.wrap(legacy).getInt(grid + 4);
+    var gridTail = Integer.BYTES + Long.BYTES * baked.artifact().grid().slow().toLongArray().length;
+    var gridEnd = grid + 8 + gridLength;
+    var v2 = new byte[legacy.length - gridTail];
+    System.arraycopy(legacy, 0, v2, 0, gridEnd - gridTail);
+    System.arraycopy(legacy, gridEnd, v2, gridEnd - gridTail, legacy.length - gridEnd);
+    ByteBuffer.wrap(v2).putInt(grid + 4, gridLength - gridTail);
     var compressed = new ByteArrayOutputStream();
     try (var zip = new DeflaterOutputStream(compressed)) {
-      zip.write(legacy);
+      zip.write(v2);
     }
     var output = new ByteArrayOutputStream();
     var header = new DataOutputStream(output);
     header.writeInt(NavCodec.MAGIC);
-    header.writeInt(NavCodec.FORMAT_VERSION);
-    header.writeInt(legacy.length);
+    header.writeInt(2);
+    header.writeInt(v2.length);
     header.writeInt(compressed.size());
     compressed.writeTo(output);
     var oldBytes = output.toByteArray();
@@ -117,8 +127,14 @@ final class ModelUpgradeTest {
         folder.resolve(MapFolder.SUMMARY_FILE),
         baked
             .summary()
-            .replace("\"generatorVersion\": 4,", "\"generatorVersion\": 3,")
+            .replace("\"formatVersion\": 3,", "\"formatVersion\": 2,")
+            .replace("\"generatorVersion\": 5,", "\"generatorVersion\": 3,")
             .replace("\"movementModelVersion\": 4,", "\"movementModelVersion\": 3,")
+            .replace(
+                com.shepherdjerred.thestorm.sndbots.domain.map.MapBaker.sha256(
+                    MapFolder.load(folder).classify()),
+                com.shepherdjerred.thestorm.sndbots.domain.map.MapBaker.model3Sha256(
+                    MapFolder.load(folder).classify()))
             .replace("\"bytes\": " + current.length, "\"bytes\": " + oldBytes.length));
   }
 }

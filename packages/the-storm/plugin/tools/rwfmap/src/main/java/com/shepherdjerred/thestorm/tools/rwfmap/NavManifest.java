@@ -19,9 +19,9 @@ import java.util.TreeMap;
 import java.util.regex.Pattern;
 
 /**
- * {@code rwf/nav-manifest.json}: the tracked description of every baked {@code nav.rwfnav}. The
+ * {@code snd/nav-manifest.json}: the tracked description of every baked {@code nav.sndnav}. The
  * artifacts themselves are not in Git. Each one is stored once under its own SHA-256 at {@code
- * <baseUrl>/<sha256>.rwfnav} and materialised into the checkout by {@link NavFetch}, so the
+ * <baseUrl>/<sha256>.sndnav} and materialised into the checkout by {@link NavFetch}, so the
  * manifest is what review, caches and the image build see when a bake changes.
  *
  * @param baseUrl where the objects are served, without a trailing slash
@@ -32,11 +32,11 @@ public record NavManifest(String baseUrl, List<Entry> objects) {
   public static final String FILE_NAME = "nav-manifest.json";
 
   /** The suffix of every stored object's name. */
-  public static final String OBJECT_EXTENSION = ".rwfnav";
+  public static final String OBJECT_EXTENSION = ".sndnav";
 
   private static final Pattern BASE_URL = Pattern.compile("https?://[A-Za-z0-9.:-]+(/[\\w.-]+)*");
   private static final Pattern PATH =
-      Pattern.compile("(?:lobby|maps/[a-z0-9]+(?:-[a-z0-9]+)*)/nav\\.rwfnav");
+      Pattern.compile("(?:lobby|maps/[a-z0-9]+(?:-[a-z0-9]+)*)/nav\\.sndnav");
   private static final Pattern SHA256 = Pattern.compile("[a-f0-9]{64}");
   private static final int BUFFER_BYTES = 1 << 16;
 
@@ -52,7 +52,7 @@ public record NavManifest(String baseUrl, List<Entry> objects) {
     public Entry {
       if (!PATH.matcher(path).matches()) {
         throw new IllegalArgumentException(
-            "path must be lobby/nav.rwfnav or maps/<id>/nav.rwfnav, not " + path);
+            "path must be lobby/nav.sndnav or maps/<id>/nav.sndnav, not " + path);
       }
       if (!SHA256.matcher(sha256).matches()) {
         throw new IllegalArgumentException("sha256 must be 64 lowercase hex digits");
@@ -106,7 +106,7 @@ public record NavManifest(String baseUrl, List<Entry> objects) {
    * artifact, or one that was not written, fails, as does a folder left with no entry. An entry
    * whose folder is gone is dropped.
    *
-   * @param baked paths below {@code rwfRoot}, such as {@code maps/valley/nav.rwfnav}
+   * @param baked paths below {@code rwfRoot}, such as {@code maps/valley/nav.sndnav}
    */
   public static NavManifest refreshed(Path rwfRoot, List<String> baked) {
     var current = load(rwfRoot);
@@ -120,7 +120,7 @@ public record NavManifest(String baseUrl, List<Entry> objects) {
     for (var path : baked) {
       if (!folders.contains(path)) {
         throw new IllegalArgumentException(
-            path + " is not the nav.rwfnav of a lobby or map folder under " + rwfRoot);
+            path + " is not the nav.sndnav of a lobby or map folder under " + rwfRoot);
       }
       var file = rwfRoot.resolve(path);
       if (!Files.isRegularFile(file)) {

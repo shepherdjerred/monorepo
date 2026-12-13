@@ -3,7 +3,7 @@ package com.shepherdjerred.thestorm.tools.rwfmap;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.shepherdjerred.thestorm.rwfbots.domain.map.BlockShape;
+import com.shepherdjerred.thestorm.sndbots.domain.map.BlockShape;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

@@ -14,7 +14,7 @@ import com.shepherdjerred.thestorm.economy.app.CurrencyId;
 import com.shepherdjerred.thestorm.economy.app.EconomyStatsRead;
 import com.shepherdjerred.thestorm.economy.app.Money;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
-import com.shepherdjerred.thestorm.rwf.app.store.RwfAnalyticsRead;
+import com.shepherdjerred.thestorm.snd.app.store.SndAnalyticsRead;
 import com.shepherdjerred.thestorm.stats.adapter.db.JooqStatsStore;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -83,8 +83,8 @@ final class StatsBackfillCoordinatorTest {
           return CompletableFuture.completedFuture(Money.crystals(amount));
         });
     when(wallets.balance(
-            any(AccountId.Player.class), org.mockito.ArgumentMatchers.eq(CurrencyId.RWF_CREDITS)))
-        .thenReturn(CompletableFuture.completedFuture(Money.rwfCredits(25L)));
+            any(AccountId.Player.class), org.mockito.ArgumentMatchers.eq(CurrencyId.SND_CREDITS)))
+        .thenReturn(CompletableFuture.completedFuture(Money.sndCredits(25L)));
     services.provide(Wallets.class, wallets);
 
     var economyStats = mock(EconomyStatsRead.class);
@@ -94,7 +94,7 @@ final class StatsBackfillCoordinatorTest {
 
     var matchId = UUID.fromString("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee");
     var matchSummary =
-        new RwfAnalyticsRead.MatchSummary(
+        new SndAnalyticsRead.MatchSummary(
             matchId,
             "dust",
             Instant.parse("2026-11-22T11:50:00Z"),
@@ -105,7 +105,7 @@ final class StatsBackfillCoordinatorTest {
             1,
             3,
             List.of(
-                new RwfAnalyticsRead.MatchPlayerSummary(
+                new SndAnalyticsRead.MatchPlayerSummary(
                     firstPlayer,
                     "Alice",
                     "red",
@@ -128,7 +128,7 @@ final class StatsBackfillCoordinatorTest {
                     50L)));
     // Recorded before rwf V3__match_stats: no end reason, so it cannot be a completed-match event.
     var legacyMatch =
-        new RwfAnalyticsRead.MatchSummary(
+        new SndAnalyticsRead.MatchSummary(
             UUID.fromString("bbbbbbbb-cccc-4ddd-8eee-ffffffffffff"),
             "training-yard",
             Instant.parse("2026-10-09T11:50:00Z"),
@@ -139,21 +139,21 @@ final class StatsBackfillCoordinatorTest {
             1,
             7,
             List.of());
-    var rwfAnalytics = mock(RwfAnalyticsRead.class);
+    var rwfAnalytics = mock(SndAnalyticsRead.class);
     when(rwfAnalytics.recentMatches(anyInt()))
         .thenReturn(CompletableFuture.completedFuture(List.of(matchSummary, legacyMatch)));
     when(rwfAnalytics.knownPlayers()).thenReturn(CompletableFuture.completedFuture(Set.of()));
     when(rwfAnalytics.playerExtras(any()))
         .thenReturn(
             CompletableFuture.completedFuture(
-                new RwfAnalyticsRead.PlayerRwfExtras(0, 0, 0, 0L, 0, 0, 0)));
+                new SndAnalyticsRead.PlayerRwfExtras(0, 0, 0, 0L, 0, 0, 0)));
     when(rwfAnalytics.kitStats(any())).thenReturn(CompletableFuture.completedFuture(List.of()));
     when(rwfAnalytics.mapSummaries())
         .thenReturn(
             CompletableFuture.completedFuture(
                 List.of(
-                    new RwfAnalyticsRead.MapSummaryRow("dust", 5, 3, 2, 0, 240_000L, 40, 5, 3))));
-    services.provide(RwfAnalyticsRead.class, rwfAnalytics);
+                    new SndAnalyticsRead.MapSummaryRow("dust", 5, 3, 2, 0, 240_000L, 40, 5, 3))));
+    services.provide(SndAnalyticsRead.class, rwfAnalytics);
 
     var creativeStats = mock(CreativeStatsRead.class);
     when(creativeStats.allPlots(anyInt()))
@@ -217,7 +217,7 @@ final class StatsBackfillCoordinatorTest {
         var pending = store.pendingEvents(10).get();
         assertThat(pending).hasSize(1);
         assertThat(pending.getFirst().eventId())
-            .isEqualTo(RwfMatchMapper.deterministicEventId(matchId));
+            .isEqualTo(SndMatchMapper.deterministicEventId(matchId));
         var eventJson = JSON.readTree(pending.getFirst().eventJson());
         assertThat(eventJson.required("type").asString()).isEqualTo("rwf_match_completed");
         assertThat(eventJson.required("mapId").asString()).isEqualTo("dust");

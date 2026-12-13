@@ -1,11 +1,11 @@
 package com.shepherdjerred.thestorm.tools.rwfmap;
 
-import com.shepherdjerred.thestorm.rwfbots.domain.lobby.LobbyNav;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.MapBaker;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavArtifact;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavCodec;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavProblem;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavSites;
+import com.shepherdjerred.thestorm.sndbots.domain.lobby.LobbyNav;
+import com.shepherdjerred.thestorm.sndbots.domain.map.MapBaker;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavArtifact;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavCodec;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavProblem;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavSites;
 import java.util.List;
 import java.util.function.Function;
 
@@ -37,7 +37,7 @@ public final class Baker {
       return artifact;
     }
 
-    /** Its encoded form, what {@code nav.rwfnav} holds. */
+    /** Its encoded form, what {@code nav.sndnav} holds. */
     public byte[] bytes() {
       return bytes.clone();
     }

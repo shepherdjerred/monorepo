@@ -293,7 +293,7 @@ export async function collectionFixture(directory: string, votes = 15) {
       parity_contract_sha256: await digestFile(
         path.join(
           root,
-          "plugin/modules/rwfbots/src/main/resources/rwf-actor-parity.json",
+          "plugin/modules/sndbots/src/main/resources/rwf-actor-parity.json",
         ),
       ),
       artifacts: {

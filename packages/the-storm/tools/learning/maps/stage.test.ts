@@ -35,7 +35,7 @@ test("stages the frozen controlled scenario in a private copy only", async () =>
     const ownedScenario = MapScenario.parse(
       JSON.parse(
         await readFile(
-          path.join(source, "rwf/maps/training-yard/scenario.json"),
+          path.join(source, "snd/maps/training-yard/scenario.json"),
           "utf8",
         ),
       ),

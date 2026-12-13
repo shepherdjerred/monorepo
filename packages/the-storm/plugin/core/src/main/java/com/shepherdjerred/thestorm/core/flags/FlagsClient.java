@@ -109,11 +109,41 @@ public final class FlagsClient implements AutoCloseable {
         .thenApply(FlagsClient::parseResponse);
   }
 
+  /** Preserve existing targeting until the old key has been explicitly retired. */
+  public CompletableFuture<Boolean> evaluateCompatible(
+      String key, String legacyKey, Map<String, String> context) {
+    return evaluate(legacyKey, context)
+        .exceptionallyCompose(failure -> {
+          var cause = FlagProviderUnavailableException.unwrap(failure);
+          if (cause instanceof FlagNotFoundException) return evaluate(key, context);
+          return CompletableFuture.failedFuture(cause);
+        });
+  }
+
+  private static final class FlagNotFoundException extends IllegalStateException {
+    @java.io.Serial private static final long serialVersionUID = 1L;
+
+    private FlagNotFoundException() {
+      super("Flags evaluation returned HTTP 404");
+    }
+  }
+
   private static boolean parseResponse(HttpResponse<String> response) {
     var status = response.statusCode();
     if (status == 429 || (status >= 500 && status < 600)) {
       throw new FlagProviderUnavailableException(
           new IllegalStateException("Flags evaluation returned HTTP " + status));
+    }
+    if (status == 404) {
+      try {
+        var body = JSON.readTree(response.body());
+        var error = body == null ? null : body.get("error");
+        if (error != null && error.isString() && "FLAG_NOT_FOUND".equals(error.asString())) {
+          throw new FlagNotFoundException();
+        }
+      } catch (JacksonException ignored) {
+        throw new IllegalStateException("Flags evaluation returned HTTP 404");
+      }
     }
     if (status != 200) {
       throw new IllegalStateException("Flags evaluation returned HTTP " + status);

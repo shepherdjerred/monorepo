@@ -3,8 +3,8 @@ package com.shepherdjerred.thestorm.skills.adapter.integrations;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
-import com.shepherdjerred.thestorm.rwf.app.RwfCareers;
-import com.shepherdjerred.thestorm.rwf.app.store.MatchStats;
+import com.shepherdjerred.thestorm.snd.app.SndCareers;
+import com.shepherdjerred.thestorm.snd.app.store.MatchStats;
 import com.shepherdjerred.thestorm.skills.adapter.paper.SkillRuntime;
 import com.shepherdjerred.thestorm.skills.app.XpBoostRegistry;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
@@ -80,7 +80,7 @@ final class CompetitiveBridgeTest {
             return inArena[0] ? 1 : 0;
           }
         };
-    var rwfCareers = new RwfCareers();
+    var rwfCareers = new SndCareers();
 
     var multipliers =
         new XpMultipliers(
@@ -137,7 +137,7 @@ final class CompetitiveBridgeTest {
     harness.server.getScheduler().performTicks(1);
     assertThat(harness.levels.awards).isEmpty();
 
-    // 7. RwfCareers.Settled grants modest post-match survival XP trickle (skips AFK / NONE)
+    // 7. SndCareers.Settled grants modest post-match survival XP trickle (skips AFK / NONE)
     rwfCareers.settled(
         new MatchStats(
             new MatchStats.Details(

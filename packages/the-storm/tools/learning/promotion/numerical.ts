@@ -63,7 +63,7 @@ export async function collectParity(
   const receipt = Receipt.parse(await snapshot.json(request.receipt));
   const parityContract = path.join(
     root,
-    "plugin/modules/rwfbots/src/main/resources/rwf-actor-parity.json",
+    "plugin/modules/sndbots/src/main/resources/rwf-actor-parity.json",
   );
   if (
     JSON.stringify(receipt.artifacts) !== JSON.stringify(expected) ||

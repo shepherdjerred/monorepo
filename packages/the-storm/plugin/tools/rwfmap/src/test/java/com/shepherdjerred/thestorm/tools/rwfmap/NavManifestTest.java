@@ -38,30 +38,30 @@ final class NavManifestTest {
         new NavManifest(
             BASE,
             List.of(
-                new NavManifest.Entry("lobby/nav.rwfnav", sha('a'), 3),
-                new NavManifest.Entry("maps/training-yard/nav.rwfnav", sha('b'), 4)));
+                new NavManifest.Entry("lobby/nav.sndnav", sha('a'), 3),
+                new NavManifest.Entry("maps/training-yard/nav.sndnav", sha('b'), 4)));
 
     manifest.write(rwf);
 
     assertThat(NavManifest.load(rwf)).isEqualTo(manifest);
     assertThat(manifest.url(manifest.objects().get(1)))
-        .hasToString(BASE + "/" + sha('b') + ".rwfnav");
+        .hasToString(BASE + "/" + sha('b') + ".sndnav");
     assertThat(new NavManifest(BASE, List.of()).json())
         .isEqualTo("{\n  \"baseUrl\": \"" + BASE + "\",\n  \"objects\": []\n}\n");
   }
 
   @Test
   void rejectsEntriesThatCouldEscapeOrMisnameAnArtifact() {
-    assertThatThrownBy(() -> new NavManifest.Entry("maps/../../etc/nav.rwfnav", sha('a'), 1))
+    assertThatThrownBy(() -> new NavManifest.Entry("maps/../../etc/nav.sndnav", sha('a'), 1))
         .hasMessageContaining("path must be");
     assertThatThrownBy(() -> new NavManifest.Entry("maps/valley/blocks.schem", sha('a'), 1))
         .hasMessageContaining("path must be");
-    assertThatThrownBy(() -> new NavManifest.Entry("lobby/nav.rwfnav", "ABC", 1))
+    assertThatThrownBy(() -> new NavManifest.Entry("lobby/nav.sndnav", "ABC", 1))
         .hasMessageContaining("sha256");
-    assertThatThrownBy(() -> new NavManifest.Entry("lobby/nav.rwfnav", sha('a'), 0))
+    assertThatThrownBy(() -> new NavManifest.Entry("lobby/nav.sndnav", sha('a'), 0))
         .hasMessageContaining("bytes");
-    var lobby = new NavManifest.Entry("lobby/nav.rwfnav", sha('a'), 1);
-    var valley = new NavManifest.Entry("maps/valley/nav.rwfnav", sha('b'), 1);
+    var lobby = new NavManifest.Entry("lobby/nav.sndnav", sha('a'), 1);
+    var valley = new NavManifest.Entry("maps/valley/nav.sndnav", sha('b'), 1);
     assertThatThrownBy(() -> new NavManifest(BASE + "/", List.of()))
         .hasMessageContaining("baseUrl");
     assertThatThrownBy(() -> new NavManifest(BASE, List.of(lobby, lobby)))
@@ -90,29 +90,29 @@ final class NavManifestTest {
     new NavManifest(
             BASE,
             List.of(
-                new NavManifest.Entry("lobby/nav.rwfnav", sha('9'), 11),
-                new NavManifest.Entry("maps/baked/nav.rwfnav", sha('1'), 99),
-                new NavManifest.Entry("maps/removed/nav.rwfnav", sha('7'), 7),
-                new NavManifest.Entry("maps/stale/nav.rwfnav", sha('2'), 5),
-                new NavManifest.Entry("maps/unfetched/nav.rwfnav", sha('3'), 8)))
+                new NavManifest.Entry("lobby/nav.sndnav", sha('9'), 11),
+                new NavManifest.Entry("maps/baked/nav.sndnav", sha('1'), 99),
+                new NavManifest.Entry("maps/removed/nav.sndnav", sha('7'), 7),
+                new NavManifest.Entry("maps/stale/nav.sndnav", sha('2'), 5),
+                new NavManifest.Entry("maps/unfetched/nav.sndnav", sha('3'), 8)))
         .write(rwf);
 
-    var refreshed = NavManifest.refreshed(rwf, List.of("maps/baked/nav.rwfnav"));
+    var refreshed = NavManifest.refreshed(rwf, List.of("maps/baked/nav.sndnav"));
 
     assertThat(refreshed.baseUrl()).isEqualTo(BASE);
     assertThat(refreshed.objects())
         .containsExactly(
-            new NavManifest.Entry("lobby/nav.rwfnav", sha('9'), 11),
+            new NavManifest.Entry("lobby/nav.sndnav", sha('9'), 11),
             new NavManifest.Entry(
-                "maps/baked/nav.rwfnav",
-                NavManifest.sha256(rwf.resolve("maps/baked/nav.rwfnav")),
+                "maps/baked/nav.sndnav",
+                NavManifest.sha256(rwf.resolve("maps/baked/nav.sndnav")),
                 7),
-            new NavManifest.Entry("maps/stale/nav.rwfnav", sha('2'), 5),
-            new NavManifest.Entry("maps/unfetched/nav.rwfnav", sha('3'), 8));
+            new NavManifest.Entry("maps/stale/nav.sndnav", sha('2'), 5),
+            new NavManifest.Entry("maps/unfetched/nav.sndnav", sha('3'), 8));
 
-    var lobby = NavManifest.refreshed(rwf, List.of("lobby/nav.rwfnav", "maps/baked/nav.rwfnav"));
+    var lobby = NavManifest.refreshed(rwf, List.of("lobby/nav.sndnav", "maps/baked/nav.sndnav"));
     assertThat(lobby.objects().getFirst())
-        .isEqualTo(new NavManifest.Entry("lobby/nav.rwfnav", ABC_SHA, 3));
+        .isEqualTo(new NavManifest.Entry("lobby/nav.sndnav", ABC_SHA, 3));
   }
 
   @Test
@@ -122,14 +122,14 @@ final class NavManifestTest {
     new NavManifest(
             BASE,
             List.of(
-                new NavManifest.Entry("lobby/nav.rwfnav", sha('9'), 3),
-                new NavManifest.Entry("maps/unwritten/nav.rwfnav", sha('8'), 3)))
+                new NavManifest.Entry("lobby/nav.sndnav", sha('9'), 3),
+                new NavManifest.Entry("maps/unwritten/nav.sndnav", sha('8'), 3)))
         .write(rwf);
 
-    assertThatThrownBy(() -> NavManifest.refreshed(rwf, List.of("maps/elsewhere/nav.rwfnav")))
+    assertThatThrownBy(() -> NavManifest.refreshed(rwf, List.of("maps/elsewhere/nav.sndnav")))
         .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("maps/elsewhere/nav.rwfnav is not the nav.rwfnav");
-    assertThatThrownBy(() -> NavManifest.refreshed(rwf, List.of("maps/unwritten/nav.rwfnav")))
+        .hasMessageContaining("maps/elsewhere/nav.sndnav is not the nav.sndnav");
+    assertThatThrownBy(() -> NavManifest.refreshed(rwf, List.of("maps/unwritten/nav.sndnav")))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("was not written");
   }
@@ -138,12 +138,12 @@ final class NavManifestTest {
   void refreshingFailsForAFolderWithNeitherAnArtifactNorAnEntry() throws IOException {
     nav("lobby", "abc");
     Files.createDirectories(rwf.resolve("maps/never-baked"));
-    new NavManifest(BASE, List.of(new NavManifest.Entry("lobby/nav.rwfnav", sha('9'), 3)))
+    new NavManifest(BASE, List.of(new NavManifest.Entry("lobby/nav.sndnav", sha('9'), 3)))
         .write(rwf);
 
-    assertThatThrownBy(() -> NavManifest.refreshed(rwf, List.of("lobby/nav.rwfnav")))
+    assertThatThrownBy(() -> NavManifest.refreshed(rwf, List.of("lobby/nav.sndnav")))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("maps/never-baked/nav.rwfnav")
+        .hasMessageContaining("maps/never-baked/nav.sndnav")
         .hasMessageContaining("bake it before recording it");
   }
 }

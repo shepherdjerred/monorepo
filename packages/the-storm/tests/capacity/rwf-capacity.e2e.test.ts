@@ -36,7 +36,7 @@ const readyMs = 15 * 60_000;
 
 async function lobby(rcon: RconClient) {
   await prepareEmptyCapacityMap(rcon, capacityMap(), readyMs);
-  expect(await rcon.command("rwfbots debug")).toContain("no bots in the match");
+  expect(await rcon.command("sndbots debug")).toContain("no bots in the match");
 }
 
 async function arm(
@@ -46,7 +46,7 @@ async function arm(
   authoredExperience: string,
 ): Promise<{ human: Bot; match: CapacityPhase["matches"][number] }> {
   await lobby(rcon);
-  await rcon.command("rwfbots debug reset");
+  await rcon.command("sndbots debug reset");
   const teams = capacityMap() === "apex-expanse" ? 2 : 4;
   const preference = await rcon.command(
     `snd admin size team ${(total / teams).toString()}`,
@@ -100,7 +100,7 @@ async function cleanup(human: Bot, server: ServerInfo, rcon: RconClient) {
       const reply = await rcon.command("snd admin status");
       if (!reply.includes("Ready: true, phase: Lobby")) return false;
       const now = await status(rcon);
-      const debug = await rcon.command("rwfbots debug");
+      const debug = await rcon.command("sndbots debug");
       return now.humans === 0 && debug.includes("no bots in the match");
     },
     readyMs,
@@ -193,7 +193,7 @@ async function measure(
       await Bun.sleep(settleMs);
       armed.match.startup = await telemetry(rcon);
       if (await isLive(rcon)) {
-        await rcon.command("rwfbots debug reset");
+        await rcon.command("sndbots debug reset");
         const startedAt = Date.now();
         try {
           await liveWindow(server, rcon, phase, checkpoint);

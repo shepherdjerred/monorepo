@@ -38,8 +38,8 @@ modules:
   tickets: true
   agent: true
   # Red Warfare Search and Destroy and its bots; the rwf world is provisioned on live.
-  rwf: true
-  rwfbots: true
+  snd: true
+  sndbots: true
   advancements: true
   titles: true
   # /settings over every module's player preferences; holds no state of its own.

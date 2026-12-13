@@ -1,8 +1,8 @@
 package com.shepherdjerred.thestorm.e2e.maps;
 
 import com.shepherdjerred.thestorm.TheStormPlugin;
-import com.shepherdjerred.thestorm.rwf.app.MatchView;
-import com.shepherdjerred.thestorm.rwf.app.view.MatchState;
+import com.shepherdjerred.thestorm.snd.app.MatchView;
+import com.shepherdjerred.thestorm.snd.app.view.MatchState;
 import io.papermc.paper.command.brigadier.BasicCommand;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
@@ -102,8 +102,8 @@ public final class CapacityBehaviorFixtures implements BasicCommand {
             "Capture", Capture.class,
             "Host", AuthoredCombatSettings.Host.class,
             "Profile", AuthoredCombatSettings.Profile.class,
-            "Levers", com.shepherdjerred.thestorm.rwfbots.domain.difficulty.Levers.class,
-            "Style", com.shepherdjerred.thestorm.rwfbots.domain.personality.Style.class);
+            "Levers", com.shepherdjerred.thestorm.sndbots.domain.difficulty.Levers.class,
+            "Style", com.shepherdjerred.thestorm.sndbots.domain.personality.Style.class);
     var records =
         types.entrySet().stream()
             .collect(

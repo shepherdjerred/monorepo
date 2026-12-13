@@ -3,11 +3,16 @@
 plugins { id("storm.module-conventions") }
 
 val moduleName = project.name
+val migrationModule = when (moduleName) {
+  "snd" -> "rwf"
+  "sndbots" -> "rwfbots"
+  else -> moduleName
+}
 
 val generateJooq =
     tasks.register<GenerateJooq>("generateJooq") {
-      migrations = layout.projectDirectory.dir("src/main/resources/db/migration/$moduleName")
-      module = moduleName
+      migrations = layout.projectDirectory.dir("src/main/resources/db/migration/$migrationModule")
+      module = migrationModule
       packageName = "com.shepherdjerred.thestorm.$moduleName.adapter.db.generated"
       outputDirectory = layout.buildDirectory.dir("generated/sources/jooq/main")
     }

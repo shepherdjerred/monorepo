@@ -159,7 +159,7 @@ export async function matchRows(server: ServerInfo, matchId: string) {
     .parse(
       await querySqlite(
         database,
-        `SELECT id, map, winner, humans, bots, recording_file, recording_bytes, dropped_frames FROM rwf_match WHERE id = '${matchId}'`,
+        `SELECT id, map, winner, humans, bots, recording_file, recording_bytes, dropped_frames FROM snd_match WHERE id = '${matchId}'`,
       ),
     );
   const players = z
@@ -167,7 +167,7 @@ export async function matchRows(server: ServerInfo, matchId: string) {
     .parse(
       await querySqlite(
         database,
-        `SELECT player, team, kit, kills, deaths, result, credits_owed, payout_status, credits_paid FROM rwf_match_player WHERE match_id = '${matchId}' ORDER BY player`,
+        `SELECT player, team, kit, kills, deaths, result, credits_owed, payout_status, credits_paid FROM snd_match_player WHERE match_id = '${matchId}' ORDER BY player`,
       ),
     );
   return { outDir, database, match: matches[0], players };
@@ -193,7 +193,7 @@ export async function settledMatch(server: ServerInfo, matchId: string) {
   );
   const match = latest.match;
   if (match === undefined) {
-    throw new Error(`no rwf_match row for ${matchId}`);
+    throw new Error(`no snd_match row for ${matchId}`);
   }
   return { ...latest, match };
 }

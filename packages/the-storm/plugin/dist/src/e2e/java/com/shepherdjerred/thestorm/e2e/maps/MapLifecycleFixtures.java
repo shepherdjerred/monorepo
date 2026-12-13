@@ -2,11 +2,11 @@ package com.shepherdjerred.thestorm.e2e.maps;
 
 import com.google.gson.Gson;
 import com.shepherdjerred.thestorm.TheStormPlugin;
-import com.shepherdjerred.thestorm.rwf.adapter.content.details.MapDetails;
-import com.shepherdjerred.thestorm.rwf.app.MatchView;
-import com.shepherdjerred.thestorm.rwf.app.ShowcaseControl;
-import com.shepherdjerred.thestorm.rwf.app.map.MapLoading;
-import com.shepherdjerred.thestorm.rwfbots.app.map.NavLoading;
+import com.shepherdjerred.thestorm.snd.adapter.content.details.MapDetails;
+import com.shepherdjerred.thestorm.snd.app.MatchView;
+import com.shepherdjerred.thestorm.snd.app.ShowcaseControl;
+import com.shepherdjerred.thestorm.snd.app.map.MapLoading;
+import com.shepherdjerred.thestorm.sndbots.app.map.NavLoading;
 import io.papermc.paper.command.brigadier.BasicCommand;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
@@ -234,7 +234,7 @@ public final class MapLifecycleFixtures implements BasicCommand {
       throw new IllegalStateException("ready map has unloaded chunks");
     for (var state : world.getChunkAt(chunk.x(), chunk.z()).getTileEntities()) {
       var at =
-          new com.shepherdjerred.thestorm.rwf.domain.geometry.BlockPos(
+          new com.shepherdjerred.thestorm.snd.domain.geometry.BlockPos(
               state.getX(), state.getY(), state.getZ());
       if (map.region().contains(at))
         DetailsCapture.capture(state, map.region().min(), payload.containers(), payload.signs());

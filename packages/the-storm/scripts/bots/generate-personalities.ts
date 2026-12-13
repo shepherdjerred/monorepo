@@ -64,7 +64,7 @@ const { values } = parseArgs({
       type: "string",
       default: path.join(
         packageRoot,
-        "server/owned/plugins/TheStorm/rwfbots/personalities",
+        "server/owned/plugins/TheStorm/sndbots/personalities",
       ),
     },
     "skins-dir": {
@@ -198,7 +198,7 @@ type Draft = {
  * The knobs of a personality: a pure function of its batch seed, id and
  * archetype, so carried personalities pick up profile changes and a batch can
  * be regenerated bit for bit. The kits added since personalities were first
- * authored are weighted apart, in `rwfbots/kit-weights.yml`
+ * authored are weighted apart, in `sndbots/kit-weights.yml`
  * (`expanded-kit-weights.ts`), so no personality file is rewritten for them.
  */
 function traitsOf(batchSeed: string, id: string, archetype: Archetype): Traits {

@@ -68,7 +68,7 @@ import { packageRoot } from "#e2e/harness/paths.ts";
  * match the last human leaves is stopped unpaid with every bot despawned.
  *
  * The full lane boots every shipped module plus rwf and rwfbots with the
- * owned rwf.yml (targetCombatants 8) under the suite's short countdown. What
+ * owned snd.yml (targetCombatants 8) under the suite's short countdown. What
  * the bots do is the think stack's own choice, so behavioural checks wait for
  * the match to finish rather than for a fixed moment; the poison forces a
  * result after ten quiet minutes.
@@ -251,7 +251,7 @@ async function fillsWithBots(match: Match): Promise<string[]> {
   return names;
 }
 
-/** The lobby room (rwf/lobby/lobby.yml), both corners' blocks included. */
+/** The lobby room (snd/lobby/lobby.yml), both corners' blocks included. */
 const lobbyRoom = authoredLobby.region;
 
 function inLobby(at: Vec3): boolean {
@@ -522,7 +522,7 @@ async function paysOnlyTheHuman(
   const [times] = MatchTimesSchema.parse(
     await querySqlite(
       settled.database,
-      `SELECT started_at, ended_at FROM rwf_match WHERE id = '${matchId}'`,
+      `SELECT started_at, ended_at FROM snd_match WHERE id = '${matchId}'`,
     ),
   );
   const lasted = (times?.ended_at ?? 0) - (times?.started_at ?? 0);
@@ -578,7 +578,7 @@ async function ratedOnce(
   await eventually("the personality records", async () => {
     const logs = await serverLogs(match.server);
     return logs.includes(
-      `rwfbots: rated ${names.length.toString()} personalities after match ${result.matchId}`,
+      `sndbots: rated ${names.length.toString()} personalities after match ${result.matchId}`,
     );
   });
   const after = await personalityStats(match.server, result.matchId);
@@ -665,7 +665,7 @@ async function showcaseSettles(
   await eventually("the showcase's personality records", async () => {
     const logs = await serverLogs(server);
     return logs.includes(
-      `rwfbots: rated ${size.toString()} personalities after match ${matchId}`,
+      `sndbots: rated ${size.toString()} personalities after match ${matchId}`,
     );
   });
   const statsAfter = await personalityStats(server, matchId);
@@ -775,7 +775,7 @@ async function newMatch(
   server: ServerInfo,
 ): Promise<Match> {
   await waitForLobby(rcon);
-  const { match } = await ownedYaml("rwf.yml", OwnedRwfSchema);
+  const { match } = await ownedYaml("snd.yml", OwnedRwfSchema);
   return {
     bot,
     rcon,
@@ -821,7 +821,7 @@ async function watchShowcase(match: Match, outsider: Bot): Promise<void> {
     );
     await saveWatcherChatReceipt(match, live.matchId, result);
 
-    // Bot chat (the-storm-rwfbots-chat-enabled is on in the fake Flags service):
+    // Bot chat (the-storm-sndbots-chat-enabled is on in the fake Flags service):
     // the watcher in the rwf world hears ✦-marked Global lines from the
     // showcase's bots, with a team mark once teams exist; team calls stay with
     // the bots' teams; the player in the main world hears none of them.
@@ -864,11 +864,11 @@ describe("Search and Destroy with rwfbots", () => {
     { timeout: 16 * 60_000 },
     async ({ bot, rcon, server }) => {
       const match = await newMatch(bot, rcon, server);
-      const { think } = await ownedYaml("rwfbots.yml", OwnedBotsSchema);
+      const { think } = await ownedYaml("sndbots.yml", OwnedBotsSchema);
       // With Citizens present the module enables every shipped persona and
       // loads navigation when the runner prepares a map.
       expect(await serverLogs(server)).toContain(
-        `rwfbots: ${match.catalog.size.toString()} personalities, navigation follows prepared maps, traces on`,
+        `sndbots: ${match.catalog.size.toString()} personalities, navigation follows prepared maps, traces on`,
       );
       await expectCredits(bot, 0);
       const statsBefore = await personalityStats(server, "stats-before");
@@ -879,7 +879,7 @@ describe("Search and Destroy with rwfbots", () => {
       const { team, matchId } = await goesLiveMarked(match, names);
       await leaveSpawns(match.view, names);
       await thinkAtLevelZero(rcon, names, think.maxDecisionAgeTicks);
-      const learning = plain(await rcon.command("rwfbots debug learning"));
+      const learning = plain(await rcon.command("sndbots debug learning"));
       expect(learning).toContain("learning OFF; applied 0");
       expect(learning).toContain("flag outages 0; model load rejects 0");
       expect(learning).not.toContain("inference submitted");
@@ -959,7 +959,7 @@ describe("Search and Destroy with rwfbots", () => {
     async ({ rcon, server }) => {
       await waitForLobby(rcon);
       const catalog = await personalities();
-      const { match: settings } = await ownedYaml("rwf.yml", OwnedRwfSchema);
+      const { match: settings } = await ownedYaml("snd.yml", OwnedRwfSchema);
       const wanted = settings.targetCombatants - 1;
       const username = `c_${Date.now().toString(36).slice(-6)}`;
       const connect = async () =>
@@ -1033,7 +1033,7 @@ describe("rwfbots bodies and reflexes", () => {
     { timeout: 120_000 },
     async ({ bot, rcon, server, brain }) => {
       const previousFeatures = await setRwfFeatures(brain.port, [
-        "the-storm-rwf-match-flow-enabled",
+        "the-storm-snd-match-flow-enabled",
       ]);
       let matchId: string | undefined;
       try {
@@ -1199,7 +1199,7 @@ describe("rwfbots bodies and reflexes", () => {
     "a hurt Trooper with no enemy near eats a golden apple, and bots never enter Citizens' saved NPCs",
     { timeout: 240_000 },
     async ({ rcon, server }) => {
-      const { match: settings } = await ownedYaml("rwf.yml", OwnedRwfSchema);
+      const { match: settings } = await ownedYaml("snd.yml", OwnedRwfSchema);
       const { human, names, eaters, matchId } = await liveWithEater(
         rcon,
         server,
@@ -1455,7 +1455,7 @@ describe("Search and Destroy rwfbots team play", () => {
         async (live) => {
           // What each bot was dealt, kept beside the recording for `rwf:trails`.
           await Bun.sleep(4000);
-          const slots = plain(await rcon.command("rwfbots debug slots"));
+          const slots = plain(await rcon.command("sndbots debug slots"));
           expect(slots).toMatch(/objective/u);
           await eventually(
             "the showcase to end and its recording to close",

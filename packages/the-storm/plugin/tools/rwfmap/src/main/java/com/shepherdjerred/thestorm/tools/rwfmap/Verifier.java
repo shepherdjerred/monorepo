@@ -3,14 +3,14 @@ package com.shepherdjerred.thestorm.tools.rwfmap;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import com.shepherdjerred.thestorm.core.result.Result;
-import com.shepherdjerred.thestorm.rwf.domain.combatant.TeamColor;
-import com.shepherdjerred.thestorm.rwf.domain.geometry.Vec3;
-import com.shepherdjerred.thestorm.rwf.domain.kit.KitBook;
-import com.shepherdjerred.thestorm.rwf.domain.kit.KitRotation;
-import com.shepherdjerred.thestorm.rwf.domain.kit.KitSpec;
-import com.shepherdjerred.thestorm.rwfbots.domain.lobby.LobbyNav;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavArtifact;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavCodec;
+import com.shepherdjerred.thestorm.snd.domain.combatant.TeamColor;
+import com.shepherdjerred.thestorm.snd.domain.geometry.Vec3;
+import com.shepherdjerred.thestorm.snd.domain.kit.KitBook;
+import com.shepherdjerred.thestorm.snd.domain.kit.KitRotation;
+import com.shepherdjerred.thestorm.snd.domain.kit.KitSpec;
+import com.shepherdjerred.thestorm.sndbots.domain.lobby.LobbyNav;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavArtifact;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavCodec;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -23,7 +23,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
- * Checks a map folder's shipped {@code nav.rwfnav} (fetched by {@link NavFetch}) and committed
+ * Checks a map folder's shipped {@code nav.sndnav} (fetched by {@link NavFetch}) and committed
  * {@code nav.summary.json} against a fresh bake: both must match byte for byte, the shipped
  * artifact must decode, carry the schematic's hash and validate clean. The lobby is checked the
  * same way, and its places must be standable. Every finding is reported, not just the first.

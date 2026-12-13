@@ -10,8 +10,8 @@ import com.shepherdjerred.thestorm.essentials.app.ActivityFeed;
 import com.shepherdjerred.thestorm.essentials.app.AfkStatus;
 import com.shepherdjerred.thestorm.mobs.app.MobLevels;
 import com.shepherdjerred.thestorm.quests.app.QuestCompletions;
-import com.shepherdjerred.thestorm.rwf.app.MatchEvents;
-import com.shepherdjerred.thestorm.rwf.app.RwfCareers;
+import com.shepherdjerred.thestorm.snd.app.MatchEvents;
+import com.shepherdjerred.thestorm.snd.app.SndCareers;
 import com.shepherdjerred.thestorm.shards.app.ShardUpgrades;
 import com.shepherdjerred.thestorm.shards.app.StormShards;
 import com.shepherdjerred.thestorm.spells.app.SpellCasts;
@@ -38,7 +38,7 @@ public record StatsPaperPorts(
     Optional<ShardUpgrades> shardUpgrades,
     Optional<SpellCasts> spellCasts,
     Optional<MatchEvents> matchEvents,
-    Optional<RwfCareers> rwfCareers,
+    Optional<SndCareers> rwfCareers,
     Optional<SpawnTown> spawnTown,
     StatsAnalyticsPorts analytics) {
 
@@ -59,7 +59,7 @@ public record StatsPaperPorts(
         services.find(ShardUpgrades.class),
         services.find(SpellCasts.class),
         services.find(MatchEvents.class),
-        services.find(RwfCareers.class),
+        services.find(SndCareers.class),
         services.find(SpawnTown.class),
         StatsAnalyticsPorts.discover(services));
   }

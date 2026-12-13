@@ -375,7 +375,7 @@ export function resolveProfile(
     env: {
       ...profile.env,
       THESTORM_CREATIVE_BOOTSTRAP: "false",
-      ...(additional.includes("rwf")
+      ...(additional.includes("snd")
         ? { RWF_RECORDING_SALT: "mc-harness-local-capture-pseudonym-salt" }
         : {}),
       ...(request.rollout === undefined

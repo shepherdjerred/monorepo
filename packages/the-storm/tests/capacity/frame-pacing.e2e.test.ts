@@ -42,7 +42,7 @@ test(
     const inputs = await evidence(server, rcon);
     const viewpointFile = path.join(
       packageRoot,
-      `server/owned/plugins/TheStorm/rwf/maps/${map}/map.yml`,
+      `server/owned/plugins/TheStorm/snd/maps/${map}/map.yml`,
     );
     const bytes = await Bun.file(viewpointFile).bytes();
     const viewpoint = Viewpoint.parse(
@@ -57,7 +57,7 @@ test(
     expect(
       await stagedDigest(
         server.containerId,
-        `/data/plugins/TheStorm/rwf/maps/${map}/map.yml`,
+        `/data/plugins/TheStorm/snd/maps/${map}/map.yml`,
       ),
     ).toBe(viewpointSha256);
     const { session, artifacts, client } = await startCapacityClient(
@@ -175,7 +175,7 @@ test(
         "normal reset after native render measurement",
         async () => {
           const current = await status(rcon);
-          const debug = await rcon.command("rwfbots debug");
+          const debug = await rcon.command("sndbots debug");
           return (
             current.ready &&
             current.phase === "Lobby" &&

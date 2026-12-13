@@ -197,7 +197,7 @@ test(
         "reset and empty roster",
         async () => {
           const now = await status(observed);
-          const debug = await rcon.command("rwfbots debug");
+          const debug = await rcon.command("sndbots debug");
           return (
             now.ready &&
             now.phase === "Lobby" &&

@@ -150,7 +150,7 @@ export async function evidence(server: ServerInfo, rcon: RconClient) {
     return actual;
   };
   const manifestFile =
-    "server/owned/plugins/TheStorm/rwfbots/personalities/manifest.json";
+    "server/owned/plugins/TheStorm/sndbots/personalities/manifest.json";
   const manifest = z
     .object({ personalities: z.array(z.unknown()) })
     .parse(await Bun.file(path.join(packageRoot, manifestFile)).json());
@@ -183,11 +183,11 @@ export async function evidence(server: ServerInfo, rcon: RconClient) {
     ),
     botConfigSha256: await stagedDigest(
       server.containerId,
-      "/data/plugins/TheStorm/rwfbots.yml",
+      "/data/plugins/TheStorm/sndbots.yml",
     ),
     rwfConfigSha256: await stagedDigest(
       server.containerId,
-      "/data/plugins/TheStorm/rwf.yml",
+      "/data/plugins/TheStorm/snd.yml",
     ),
     pluginConfigSha256: await stagedDigest(
       server.containerId,
@@ -195,7 +195,7 @@ export async function evidence(server: ServerInfo, rcon: RconClient) {
     ),
     personalityManifestSha256: await digest(
       manifestFile,
-      "/data/plugins/TheStorm/rwfbots/personalities/manifest.json",
+      "/data/plugins/TheStorm/sndbots/personalities/manifest.json",
     ),
     personalityCount: manifest.personalities.length,
     navigationSha256: await navigationDigest(server.containerId),
@@ -208,7 +208,7 @@ async function navigationDigest(containerId: string): Promise<string> {
   const expected = await navSha256(capacityMap());
   const actual = await stagedDigest(
     containerId,
-    `/data/plugins/TheStorm/rwf/maps/${capacityMap()}/nav.rwfnav`,
+    `/data/plugins/TheStorm/snd/maps/${capacityMap()}/nav.sndnav`,
   );
   if (actual !== expected)
     throw new Error(
@@ -298,12 +298,12 @@ const TelemetryReply = z
   .pipe(TelemetrySchema);
 
 export async function telemetry(rcon: RconClient): Promise<Telemetry> {
-  return TelemetryReply.parse(await rcon.command("rwfbots debug load"));
+  return TelemetryReply.parse(await rcon.command("sndbots debug load"));
 }
 
 /** Read and start the next interval in one main-thread operation, without losing worker jobs. */
 export async function drainTelemetry(rcon: RconClient): Promise<Telemetry> {
-  return TelemetryReply.parse(await rcon.command("rwfbots debug load reset"));
+  return TelemetryReply.parse(await rcon.command("sndbots debug load reset"));
 }
 
 export async function memory(server: ServerInfo): Promise<Memory> {

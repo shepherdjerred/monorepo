@@ -25,8 +25,8 @@ public record Money(CurrencyId currency, long amount) {
   }
 
   /** Red Warfare credits (RC). */
-  public static Money rwfCredits(long amount) {
-    return new Money(CurrencyId.RWF_CREDITS, amount);
+  public static Money sndCredits(long amount) {
+    return new Money(CurrencyId.SND_CREDITS, amount);
   }
 
   /** Festival Tokens (FT), the seasonal events' currency. */

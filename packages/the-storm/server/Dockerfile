@@ -59,7 +59,7 @@ RUN java -Dpaperclip.patchonly=true -jar "$(jq -r .paper.file /build/plugins.jso
 # build context (Dockerfile.dockerignore): the tracked manifest names each one
 # by sha256, and the same verified download as the jars fetches it from the
 # asset bucket. Last in this stage, so a rebake re-runs only this layer.
-COPY server/owned/plugins/TheStorm/rwf/nav-manifest.json /build/nav-manifest.json
+COPY server/owned/plugins/TheStorm/snd/nav-manifest.json /build/nav-manifest.json
 RUN bash /build/fetch.sh nav /build/nav-manifest.json /out/nav \
   && chmod -R a+rX /out/nav
 
@@ -80,8 +80,8 @@ COPY --from=plugin --chmod=0644 /src/plugin/bridge/build/libs/MCBridge.jar /plug
 # itzg's /plugins sync into /data/plugins: overwritten when they differ, never
 # deleted. Secrets never live here; patches interpolate ${CFG_*} env instead.
 COPY server/owned/plugins/ /plugins/
-# The navigation meshes rwf/nav-manifest.json names, beside each map's files.
-COPY --from=fetch /out/nav/ /plugins/TheStorm/rwf/
+# The navigation meshes snd/nav-manifest.json names, beside each map's files.
+COPY --from=fetch /out/nav/ /plugins/TheStorm/snd/
 COPY server/owned.roots server/remove.list /bundle/
 COPY server/patches/ /bundle/patches/
 COPY server/world-protection/ /bundle/world-protection/
@@ -125,7 +125,7 @@ FROM ${SMOKE_SOURCE} AS smoke
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # Every third-party jar matches its pin, the jar set is exactly the manifest
 # plus TheStorm.jar and MCBridge.jar, both are Paper plugins, Paper is pre-patched at
-# the path PAPER_CUSTOM_JAR names, every navigation mesh rwf/nav-manifest.json
+# the path PAPER_CUSTOM_JAR names, every navigation mesh snd/nav-manifest.json
 # names is present with its exact bytes and the lobby and each map has one, and
 # every patch op is a $put (a $set on a key an older file lacks stops the boot).
 RUN set -eu; \
@@ -152,20 +152,20 @@ RUN set -eu; \
   test -f "$PAPER_CUSTOM_JAR"; \
   test -f "/opt/paper/versions/$paper_version/paper-$paper_version.jar"; \
   test -f /plugins/TheStorm/config.yml; \
-  nav_manifest=/plugins/TheStorm/rwf/nav-manifest.json; \
+  nav_manifest=/plugins/TheStorm/snd/nav-manifest.json; \
   jq -e '.objects | length > 0' "$nav_manifest" > /dev/null; \
-  jq -r '.objects[] | "\(.sha256)  /plugins/TheStorm/rwf/\(.path)"' "$nav_manifest" \
+  jq -r '.objects[] | "\(.sha256)  /plugins/TheStorm/snd/\(.path)"' "$nav_manifest" \
     | sha256sum --check --strict --quiet -; \
-  jq -r '.objects[] | "\(.bytes) /plugins/TheStorm/rwf/\(.path)"' "$nav_manifest" \
+  jq -r '.objects[] | "\(.bytes) /plugins/TheStorm/snd/\(.path)"' "$nav_manifest" \
     | while read -r bytes mesh; do \
         [ "$(stat -c %s "$mesh")" = "$bytes" ] || { echo "$mesh is not $bytes bytes"; exit 1; }; \
       done; \
   expected_meshes=$(jq -r '.objects[].path' "$nav_manifest" | sort); \
-  actual_meshes=$(cd /plugins/TheStorm/rwf && find . -name nav.rwfnav -printf '%P\n' | sort); \
+  actual_meshes=$(cd /plugins/TheStorm/snd && find . -name nav.sndnav -printf '%P\n' | sort); \
   [ "$expected_meshes" = "$actual_meshes" ] \
-    || { echo "nav.rwfnav files differ from nav-manifest.json"; diff <(echo "$expected_meshes") <(echo "$actual_meshes"); exit 1; }; \
-  needed_meshes=$(cd /plugins/TheStorm/rwf && { echo lobby/nav.rwfnav; \
-    find maps -mindepth 1 -maxdepth 1 -type d -printf '%p/nav.rwfnav\n'; } | sort); \
+    || { echo "nav.sndnav files differ from nav-manifest.json"; diff <(echo "$expected_meshes") <(echo "$actual_meshes"); exit 1; }; \
+  needed_meshes=$(cd /plugins/TheStorm/snd && { echo lobby/nav.sndnav; \
+    find maps -mindepth 1 -maxdepth 1 -type d -printf '%p/nav.sndnav\n'; } | sort); \
   [ "$expected_meshes" = "$needed_meshes" ] \
     || { echo "nav-manifest.json does not name one mesh for the lobby and each map"; diff <(echo "$expected_meshes") <(echo "$needed_meshes"); exit 1; }; \
   grep -q '<title>LiveMap</title>' /opt/the-storm/livemap/index.html; \

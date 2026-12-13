@@ -5,23 +5,23 @@ import static java.util.Comparator.comparingInt;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.shepherdjerred.thestorm.rwfbots.domain.geom.BlockPos;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.ApproachRoutes;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.Chokepoints;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.CoverPoints;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.EdgeCapabilities;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.FlowField;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.GridBounds;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.LaunchData;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.MapBaker;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavArtifact;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavCodec;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavGraph;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavSites;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.Regions;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.VoxelGrid;
-import com.shepherdjerred.thestorm.rwfbots.domain.team.BombScreens;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.Hop;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
+import com.shepherdjerred.thestorm.sndbots.domain.map.ApproachRoutes;
+import com.shepherdjerred.thestorm.sndbots.domain.map.Chokepoints;
+import com.shepherdjerred.thestorm.sndbots.domain.map.CoverPoints;
+import com.shepherdjerred.thestorm.sndbots.domain.map.EdgeCapabilities;
+import com.shepherdjerred.thestorm.sndbots.domain.map.FlowField;
+import com.shepherdjerred.thestorm.sndbots.domain.map.GridBounds;
+import com.shepherdjerred.thestorm.sndbots.domain.map.LaunchData;
+import com.shepherdjerred.thestorm.sndbots.domain.map.MapBaker;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavArtifact;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavCodec;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavGraph;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavSites;
+import com.shepherdjerred.thestorm.sndbots.domain.map.Regions;
+import com.shepherdjerred.thestorm.sndbots.domain.map.VoxelGrid;
+import com.shepherdjerred.thestorm.sndbots.domain.team.BombScreens;
+import com.shepherdjerred.thestorm.sndbots.domain.world.Hop;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.util.ArrayList;
@@ -130,9 +130,9 @@ final class HealthAuditTest {
     var out = new ByteArrayOutputStream();
     var err = new ByteArrayOutputStream();
     assertThat(
-            RwfMap.healthReport(
+            SndMap.healthReport(
                 report, new PrintStream(out, true, UTF_8), new PrintStream(err, true, UTF_8)))
-        .isEqualTo(RwfMap.FAILED);
+        .isEqualTo(SndMap.FAILED);
     var json = JsonMapper.builder().build().readTree(out.toString(UTF_8));
     assertThat(json.path("sites").size()).isEqualTo(2);
     assertThat(json.path("everySelectedWorkerSafe").asBoolean()).isFalse();

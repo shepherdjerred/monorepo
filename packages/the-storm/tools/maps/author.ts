@@ -113,7 +113,7 @@ async function author(id: string, iteration: string, publish: boolean) {
   if (publish) {
     const target = path.resolve(
       import.meta.dir,
-      "../../server/owned/plugins/TheStorm/rwf/maps",
+      "../../server/owned/plugins/TheStorm/snd/maps",
       id,
     );
     await mkdir(target, { recursive: true });

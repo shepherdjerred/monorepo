@@ -10,8 +10,8 @@ own SHA-256, and Git tracks a small manifest that names it. Consumers fetch the
 object by hash and verify it. A missing or altered object stops them.
 
 The Storm's baked navigation meshes are the first use. The
-[`rwf/` content folder](https://github.com/shepherdjerred/monorepo/tree/main/packages/the-storm/server/owned/plugins/TheStorm/rwf)
-tracks `nav-manifest.json`; the 45 `nav.rwfnav` files it names are ignored by
+[`rwf/` content folder](https://github.com/shepherdjerred/monorepo/tree/main/packages/the-storm/server/owned/plugins/TheStorm/snd)
+tracks `nav-manifest.json`; the 45 `nav.sndnav` files it names are ignored by
 Git.
 
 ## What Git was paying for

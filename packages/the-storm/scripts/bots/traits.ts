@@ -400,7 +400,7 @@ function ordered<K extends string>(
 /**
  * How each archetype leans on the expanded kits: the kit that suits its play
  * most at about 0.6, a couple more lower. The director only offers the kits
- * rwfbots.yml allows, so these weights only matter for kits on offer.
+ * sndbots.yml allows, so these weights only matter for kits on offer.
  */
 export const EXPANDED_PROFILES: Record<
   Archetype,

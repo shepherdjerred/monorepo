@@ -311,7 +311,7 @@ Configuration belongs in these places:
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | `owned/plugins/TheStorm/*.yml`                             | Strict, typed gameplay configuration                                                  |
 | `owned/plugins/TheStorm/{npcs,quests,shops,arena/arenas}/` | Content trees mirrored exactly on every boot                                          |
-| `owned/plugins/TheStorm/rwf/nav-manifest.json`             | Names each baked rwf navigation mesh by sha256; the image build downloads them        |
+| `owned/plugins/TheStorm/snd/nav-manifest.json`             | Names each baked rwf navigation mesh by sha256; the image build downloads them        |
 | `owned/plugins/Geyser-Spigot/config.yml`                   | Floodgate authentication, NetherNet, and Bedrock ports                                |
 | `owned/plugins/BlueMap/core.conf`                          | Map bootstrap configuration                                                           |
 | `owned/plugins/Citizens/config.yml`                        | NPC tab-list, player-list, and nameplate hologram defaults, overwritten on every boot |
@@ -321,7 +321,7 @@ Configuration belongs in these places:
 | Homelab chart                                              | Server identity, credentials, and service bootstrap                                   |
 | Persistent volume                                          | Worlds, vanilla inventories, permissions, plugin databases, and runtime state         |
 
-The rwf bots' `nav.rwfnav` meshes are not in Git and never enter the image from
+The Search and Destroy bots' `nav.sndnav` meshes are not in Git and never enter the image from
 the build context (`Dockerfile.dockerignore`). The `fetch` stage runs
 `fetch.sh nav` over `nav-manifest.json`, downloading each mesh by sha256 with
 the same verified download as the jars, and the release stage copies them
@@ -361,6 +361,42 @@ The entrypoint processes each `remove.list` file once and records it in
 Content-only roots are mirrored with checksum comparison and deletion of
 obsolete content. itzg synchronizes the baked jars and files, applies patches,
 and starts the pre-patched Paper without downloading it.
+
+Only the bot personality directory is mirrored as an owned root. The sibling
+`rwfbots/learning` directory contains retained models and diagnostic artifacts
+and must survive server restarts.
+
+The stopped-volume `maintenance.snd_world_transition` utility stages verified
+copies of the existing Search and Destroy dimensions, player data, and parent
+and Multiverse metadata under `.storm-maintenance/snd-world-transition/<request>`.
+Its `stage.json` receipt inventories exact legacy world-ID strings in the
+copied player NBT; it does not identify every world reference or activate a
+world. Recognized historical backup files are copied but marked unparsed, and
+an absent player-data directory or any unparsed file makes the inventory
+incomplete. Keep the receipt and player-data copy private. Player and plugin
+references and Paper/Multiverse restart behavior must be resolved before any
+transition can be applied.
+
+For review on the same stopped copy, run
+`python -m maintenance.snd_world_transition --data <stopped-volume> --request <id> --generate-candidates`.
+This writes separate player-data candidates for known dimension fields and
+rejects old world IDs at unknown NBT paths. It leaves originals unchanged and
+marks unparsed backups as incomplete coverage; it does not update the registry,
+plugins or live worlds.
+
+`python -m maintenance.snd_data_transition --data <stopped-volume> --request
+<id>` stages hash-verified copies of legacy recordings and bot learning data
+under `.storm-maintenance/snd-data-transition/<id>`. Stop every writer,
+including the Temporal archive worker, before running it; world locks alone do
+not establish that the archive worker is stopped. The private `stage.json`
+records source hashes and missing directories; `COPYING` means an interrupted
+or failed staging operation, and that request cannot be reused. The command
+rejects existing active destination paths and never activates staged data.
+Archive markers are copied unchanged and still reference their original object
+keys. Activation requires a coordinated Temporal workflow and schedule
+transition, draining or replaying outstanding work, and verifying copied
+object-store data by reading it back and hashing it before changing receipts.
+Preserve the recording identity HMAC salt and payout idempotency keys.
 
 Anti-xray defaults to mode 3 with air and all Overworld ore heights covered.
 The Nether profile includes ancient debris. Authored arena dimensions and the End

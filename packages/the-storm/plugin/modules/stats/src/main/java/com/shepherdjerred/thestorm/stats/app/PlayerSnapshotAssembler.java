@@ -6,8 +6,8 @@ import com.shepherdjerred.thestorm.economy.app.CurrencyId;
 import com.shepherdjerred.thestorm.economy.app.Money;
 import com.shepherdjerred.thestorm.qol.app.QolStatsRead;
 import com.shepherdjerred.thestorm.quests.app.QuestStatsRead;
-import com.shepherdjerred.thestorm.rwf.app.store.RwfAnalyticsRead;
-import com.shepherdjerred.thestorm.rwfbots.app.RwfBotsAnalyticsRead;
+import com.shepherdjerred.thestorm.snd.app.store.SndAnalyticsRead;
+import com.shepherdjerred.thestorm.sndbots.app.SndBotsAnalyticsRead;
 import com.shepherdjerred.thestorm.skills.app.SkillProgress;
 import com.shepherdjerred.thestorm.skills.app.SkillStatsRead;
 import com.shepherdjerred.thestorm.stats.domain.CombatClassifier;
@@ -233,7 +233,7 @@ public final class PlayerSnapshotAssembler {
     var account = new AccountId.Player(playerUuid);
     var crystalsFuture = wallets.balance(account, CurrencyId.CRYSTALS).thenApply(Money::amount);
     var rwfCreditsFuture =
-        wallets.balance(account, CurrencyId.RWF_CREDITS).thenApply(Money::amount);
+        wallets.balance(account, CurrencyId.SND_CREDITS).thenApply(Money::amount);
     return crystalsFuture.thenCombine(rwfCreditsFuture, WalletBalances::new);
   }
 
@@ -411,7 +411,7 @@ public final class PlayerSnapshotAssembler {
     var totalsFuture =
         ports.rwfStats().isEmpty()
             ? CompletableFuture.completedFuture(
-                Optional.<com.shepherdjerred.thestorm.rwf.app.store.StatsStore.Totals>empty())
+                Optional.<com.shepherdjerred.thestorm.snd.app.store.StatsStore.Totals>empty())
             : safe(
                 ports.rwfStats().orElseThrow().totals(playerUuid),
                 Optional.empty(),
@@ -420,15 +420,15 @@ public final class PlayerSnapshotAssembler {
     var extrasFuture =
         ports.rwfAnalytics().isEmpty()
             ? CompletableFuture.completedFuture(
-                new RwfAnalyticsRead.PlayerRwfExtras(0, 0, 0, 0L, 0, 0, 0))
+                new SndAnalyticsRead.PlayerRwfExtras(0, 0, 0, 0L, 0, 0, 0))
             : safe(
                 ports.rwfAnalytics().orElseThrow().playerExtras(playerUuid),
-                new RwfAnalyticsRead.PlayerRwfExtras(0, 0, 0, 0L, 0, 0, 0),
+                new SndAnalyticsRead.PlayerRwfExtras(0, 0, 0, 0L, 0, 0, 0),
                 "rwf extras",
                 playerUuid);
     var kitsFuture =
         ports.rwfAnalytics().isEmpty()
-            ? CompletableFuture.completedFuture(List.<RwfAnalyticsRead.KitStatsRow>of())
+            ? CompletableFuture.completedFuture(List.<SndAnalyticsRead.KitStatsRow>of())
             : safe(
                 ports.rwfAnalytics().orElseThrow().kitStats(playerUuid),
                 List.of(),
@@ -437,7 +437,7 @@ public final class PlayerSnapshotAssembler {
     var bondsFuture =
         ports.rwfBotsAnalytics().isEmpty()
             ? CompletableFuture.completedFuture(
-                List.<RwfBotsAnalyticsRead.PlayerBotBondSummary>of())
+                List.<SndBotsAnalyticsRead.PlayerBotBondSummary>of())
             : safe(
                 ports.rwfBotsAnalytics().orElseThrow().topBonds(playerUuid, TOP_BONDS_LIMIT),
                 List.of(),
@@ -787,18 +787,18 @@ public final class PlayerSnapshotAssembler {
   }
 
   private record TotalsAndExtras(
-      Optional<com.shepherdjerred.thestorm.rwf.app.store.StatsStore.Totals> totals,
-      RwfAnalyticsRead.PlayerRwfExtras extras) {}
+      Optional<com.shepherdjerred.thestorm.snd.app.store.StatsStore.Totals> totals,
+      SndAnalyticsRead.PlayerRwfExtras extras) {}
 
   private record KitsAndBonds(
-      List<RwfAnalyticsRead.KitStatsRow> kits,
-      List<RwfBotsAnalyticsRead.PlayerBotBondSummary> bonds) {}
+      List<SndAnalyticsRead.KitStatsRow> kits,
+      List<SndBotsAnalyticsRead.PlayerBotBondSummary> bonds) {}
 
   private record RwfBundle(
-      Optional<com.shepherdjerred.thestorm.rwf.app.store.StatsStore.Totals> totals,
-      RwfAnalyticsRead.PlayerRwfExtras extras,
-      List<RwfAnalyticsRead.KitStatsRow> kits,
-      List<RwfBotsAnalyticsRead.PlayerBotBondSummary> bonds) {}
+      Optional<com.shepherdjerred.thestorm.snd.app.store.StatsStore.Totals> totals,
+      SndAnalyticsRead.PlayerRwfExtras extras,
+      List<SndAnalyticsRead.KitStatsRow> kits,
+      List<SndBotsAnalyticsRead.PlayerBotBondSummary> bonds) {}
 
   private record HomesAndQol(int homes, QolStatsRead.PlayerQolSummary qol) {}
 

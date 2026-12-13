@@ -61,7 +61,7 @@ async function inventory(file: string): Promise<RuntimeFile[]> {
 export async function simulationInputs() {
   const classpathFile = path.join(
     root,
-    "plugin/modules/rwfbots/build/simulation-classpath.json",
+    "plugin/modules/sndbots/build/simulation-classpath.json",
   );
   const classpath = z
     .array(z.string().min(1).refine(path.isAbsolute))
@@ -70,12 +70,12 @@ export async function simulationInputs() {
   if (new Set(classpath).size !== classpath.length)
     throw new Error("Simulation classpath contains duplicate entries");
   const directories = [
-    "plugin/modules/rwfbots/src/test/java/com/shepherdjerred/thestorm/rwfbots/sim",
+    "plugin/modules/sndbots/src/test/java/com/shepherdjerred/thestorm/sndbots/sim",
   ];
   const sourceFiles = [
-    "plugin/modules/rwfbots/build.gradle.kts",
-    "plugin/modules/rwfbots/src/test/java/com/shepherdjerred/thestorm/rwfbots/domain/Fixtures.java",
-    "plugin/modules/rwfbots/src/test/java/com/shepherdjerred/thestorm/rwfbots/domain/map/TrainingYardNav.java",
+    "plugin/modules/sndbots/build.gradle.kts",
+    "plugin/modules/sndbots/src/test/java/com/shepherdjerred/thestorm/sndbots/domain/Fixtures.java",
+    "plugin/modules/sndbots/src/test/java/com/shepherdjerred/thestorm/sndbots/domain/map/TrainingYardNav.java",
   ];
   for (const directory of directories) {
     const files = await readdir(path.join(root, directory));
@@ -86,7 +86,7 @@ export async function simulationInputs() {
         .map((file) => path.join(directory, file)),
     );
   }
-  const compiled = path.join(root, "plugin/modules/rwfbots/build");
+  const compiled = path.join(root, "plugin/modules/sndbots/build");
   for (const file of classpath)
     if (
       !file.endsWith(".jar") &&

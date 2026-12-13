@@ -62,13 +62,13 @@ export type FakeBrainMode =
 type BrainState = {
   mode: FakeBrainMode;
   analytics: unknown[];
-  /** Players the Flags double answers `the-storm-rwf-enabled: false` for. */
+  /** Players the Flags double answers `the-storm-snd-enabled: false` for. */
   rwfDenied: Set<string>;
   /** The Red Warfare match features the Flags double answers `true` for. */
   rwfFeatures: Set<RwfFeature>;
-  /** Players the double answers `the-storm-rwf-kits-enabled: true` for. */
+  /** Players the double answers `the-storm-snd-kits-enabled: true` for. */
   rwfKits: Set<string>;
-  /** Players the double answers `the-storm-rwf-killstreaks-enabled: true` for. */
+  /** Players the double answers `the-storm-snd-killstreaks-enabled: true` for. */
   rwfKillstreaks: Set<string>;
   /** Ticket triage calls this brain has failed, so a spec can wait for one. */
   failedTriages: number;
@@ -76,15 +76,15 @@ type BrainState = {
 
 /** The managed Red Warfare match feature flags, server-wide. */
 export const rwfFeatureFlags = [
-  "the-storm-rwf-match-flow-enabled",
-  "the-storm-rwf-carry-over-enabled",
-  "the-storm-rwf-death-feed-enabled",
-  "the-storm-rwf-team-chat-enabled",
-  "the-storm-rwf-spectator-tools-enabled",
-  "the-storm-rwf-bomb-effects-enabled",
-  "the-storm-rwf-stats-enabled",
-  "the-storm-rwf-host-settings-enabled",
-  "the-storm-rwf-candidate-visits-enabled",
+  "the-storm-snd-match-flow-enabled",
+  "the-storm-snd-carry-over-enabled",
+  "the-storm-snd-death-feed-enabled",
+  "the-storm-snd-team-chat-enabled",
+  "the-storm-snd-spectator-tools-enabled",
+  "the-storm-snd-bomb-effects-enabled",
+  "the-storm-snd-stats-enabled",
+  "the-storm-snd-host-settings-enabled",
+  "the-storm-snd-candidate-visits-enabled",
 ] as const;
 
 export type RwfFeature = (typeof rwfFeatureFlags)[number];
@@ -100,8 +100,8 @@ const RwfFeatureFlagSchema = z.strictObject({
 const RwfPlayerFlagSchema = z.strictObject({
   deployment: ProdDeploymentSchema,
   key: z.enum([
-    "the-storm-rwf-kits-enabled",
-    "the-storm-rwf-killstreaks-enabled",
+    "the-storm-snd-kits-enabled",
+    "the-storm-snd-killstreaks-enabled",
   ]),
   context: z.strictObject({
     user: z.uuid(),
@@ -275,7 +275,7 @@ function triage(body: unknown): Response {
 }
 
 /**
- * Closes `the-storm-rwf-enabled` for exactly `denied` (player UUIDs) through
+ * Closes `the-storm-snd-enabled` for exactly `denied` (player UUIDs) through
  * the Flags double's test-only control hook; an empty list opens it again.
  */
 export async function setRwfDenied(
@@ -351,14 +351,14 @@ export async function failedTriages(port: number): Promise<number> {
 /** Bot chat is one server-wide flag, evaluated with the rwf world as context. */
 const BotChatFlagSchema = z.strictObject({
   deployment: ProdDeploymentSchema,
-  key: z.literal("the-storm-rwfbots-chat-enabled"),
+  key: z.literal("the-storm-sndbots-chat-enabled"),
   context: z.strictObject({ world: z.literal(rwfTestSettings.world) }),
 });
 
 /** Ordinary learned gameplay stays off in the authored native regression lane. */
 const BotLearningFlagSchema = z.strictObject({
   deployment: ProdDeploymentSchema,
-  key: z.literal("the-storm-rwfbots-learning-enabled"),
+  key: z.literal("the-storm-sndbots-learning-enabled"),
   context: z.strictObject({
     match: z.uuid(),
     map: z.string().min(1),
@@ -393,7 +393,7 @@ async function evaluateFlag(
   const playerFlag = RwfPlayerFlagSchema.safeParse(body);
   if (playerFlag.success) {
     const open =
-      playerFlag.data.key === "the-storm-rwf-kits-enabled"
+      playerFlag.data.key === "the-storm-snd-kits-enabled"
         ? state.rwfKits
         : state.rwfKillstreaks;
     return Response.json({ enabled: open.has(playerFlag.data.context.user) });
@@ -409,7 +409,7 @@ async function evaluateFlag(
       deployment: ProdDeploymentSchema,
       key: z.enum([
         "the-storm-merchant-enabled",
-        "the-storm-rwf-enabled",
+        "the-storm-snd-enabled",
         "the-storm-survival-enabled",
       ]),
       // The merchant evaluates in the main world; rwf in its own.
@@ -426,7 +426,7 @@ async function evaluateFlag(
     return new Response("invalid evaluation", { status: 400 });
   }
   const denied =
-    evaluated.data.key === "the-storm-rwf-enabled" &&
+    evaluated.data.key === "the-storm-snd-enabled" &&
     state.rwfDenied.has(evaluated.data.context.user);
   return Response.json({ enabled: !denied });
 }

@@ -1,15 +1,15 @@
 package com.shepherdjerred.thestorm.e2e.maps;
 
 import com.shepherdjerred.thestorm.TheStormPlugin;
-import com.shepherdjerred.thestorm.rwf.app.LobbySession;
-import com.shepherdjerred.thestorm.rwf.app.MatchView;
-import com.shepherdjerred.thestorm.rwf.app.RwfFeatures;
-import com.shepherdjerred.thestorm.rwf.app.view.MatchState;
-import com.shepherdjerred.thestorm.rwfbots.RwfBotsModule;
-import com.shepherdjerred.thestorm.rwfbots.adapter.paper.MatchSession;
-import com.shepherdjerred.thestorm.rwfbots.adapter.paper.RwfBotsPaper;
-import com.shepherdjerred.thestorm.rwfbots.domain.difficulty.Levers;
-import com.shepherdjerred.thestorm.rwfbots.domain.personality.Style;
+import com.shepherdjerred.thestorm.snd.app.LobbySession;
+import com.shepherdjerred.thestorm.snd.app.MatchView;
+import com.shepherdjerred.thestorm.snd.app.SndFeatures;
+import com.shepherdjerred.thestorm.snd.app.view.MatchState;
+import com.shepherdjerred.thestorm.sndbots.SndBotsModule;
+import com.shepherdjerred.thestorm.sndbots.adapter.paper.MatchSession;
+import com.shepherdjerred.thestorm.sndbots.adapter.paper.SndBotsPaper;
+import com.shepherdjerred.thestorm.sndbots.domain.difficulty.Levers;
+import com.shepherdjerred.thestorm.sndbots.domain.personality.Style;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -36,10 +36,10 @@ final class AuthoredCombatSettings {
       throw new IllegalStateException("authored settings inspection requires the main thread");
     var view = storm.service(MatchView.class);
     var owner = view.getClass();
-    if (!owner.getName().equals("com.shepherdjerred.thestorm.rwf.adapter.paper.MatchRunner"))
+    if (!owner.getName().equals("com.shepherdjerred.thestorm.snd.adapter.paper.MatchRunner"))
       throw new IllegalStateException("ordinary match view implementation changed");
     var session = required(view, owner, "session", LobbySession.class);
-    var features = required(view, owner, "features", RwfFeatures.class);
+    var features = required(view, owner, "features", SndFeatures.class);
     return new Host(
         view.current().orElseThrow().matchId(),
         features.hostSettings(),
@@ -70,7 +70,7 @@ final class AuthoredCombatSettings {
         .toList();
   }
 
-  private static Profile profile(RwfBotsPaper paper, MatchSession session, UUID body) {
+  private static Profile profile(SndBotsPaper paper, MatchSession session, UUID body) {
     var id = session.ids().known(body).orElseThrow();
     var installed = paper.loop().profile(id).orElseThrow();
     return new Profile(body, installed.personalityId(), installed.levers(), installed.style());
@@ -86,14 +86,14 @@ final class AuthoredCombatSettings {
       throw new IllegalStateException("requires the original human's frozen host HARD: " + host);
   }
 
-  private static RwfBotsPaper installed(TheStormPlugin storm) {
+  private static SndBotsPaper installed(TheStormPlugin storm) {
     Object value = required(storm, TheStormPlugin.class, "enabled", List.class);
     if (!(value instanceof List<?> installed))
       throw new IllegalStateException("installed modules is not a list");
-    var modules = installed.stream().filter(RwfBotsModule.class::isInstance).toList();
+    var modules = installed.stream().filter(SndBotsModule.class::isInstance).toList();
     if (modules.size() != 1)
       throw new IllegalStateException("expected one installed rwfbots module");
-    return required(modules.getFirst(), RwfBotsModule.class, "paper", RwfBotsPaper.class);
+    return required(modules.getFirst(), SndBotsModule.class, "paper", SndBotsPaper.class);
   }
 
   private static <T> T required(Object target, Class<?> owner, String name, Class<T> expected) {

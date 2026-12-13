@@ -25,16 +25,16 @@ describe("The Storm plugin", () => {
       "mobs",
       "qol",
       "reset",
-      "rwf",
       "safety",
       "settings",
+      "snd",
       "tickets",
       "towns",
       "tracks",
       "world",
     ]);
     expect(logs).toContain(
-      "Prepared synthetic fixtures for Storm modules [world, towns, essentials, rwf]",
+      "Prepared synthetic fixtures for Storm modules [world, towns, essentials, snd]",
     );
     expect(logs).toContain(
       "[TheStormMechanicsE2E] Enabled real-Paper mechanics E2E harness",

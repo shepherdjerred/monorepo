@@ -70,8 +70,8 @@ final class JooqEconomyStatsReadTest {
     await(store.transfer(SERVER, BOB, Money.crystals(250), "starting-balance"));
     await(store.transfer(SERVER, TOWN_A, Money.crystals(1_000), "grant"));
     await(store.transfer(SERVER, TOWN_B, Money.crystals(500), "grant"));
-    await(store.transfer(SERVER, ALICE, Money.rwfCredits(12), "rwf:win"));
-    await(store.transfer(SERVER, TOWN_A, Money.rwfCredits(3), "rwf:bonus"));
+    await(store.transfer(SERVER, ALICE, Money.sndCredits(12), "rwf:win"));
+    await(store.transfer(SERVER, TOWN_A, Money.sndCredits(3), "rwf:bonus"));
 
     assertThat(await(stats.supplySummary())).isEqualTo(new SupplySummary(650L, 1_500L, 15L));
     assertThat(await(stats.allTownTreasuries()))

@@ -148,7 +148,7 @@ function withBots(owned: string): string {
   )
     .filter(([, on]) => on)
     .map(([module]) => module);
-  return stormModuleConfig(owned, [...enabled, "rwf", "rwfbots"]);
+  return stormModuleConfig(owned, [...enabled, "snd", "sndbots"]);
 }
 
 /** Local Docker and CI sidecars use the same module and fixture contract per profile. */
@@ -281,7 +281,7 @@ async function profileFixtures(
           "mobs",
           "tickets",
           "agent",
-          "rwf",
+          "snd",
           "reset",
           "settings",
           ...(Bun.env["STORM_E2E_HISTORICAL_SHOPS"] === undefined
@@ -311,7 +311,7 @@ async function profileFixtures(
 
 async function capacityBotsConfig(packageRoot: string): Promise<string> {
   const owned = await Bun.file(
-    path.join(packageRoot, "server/owned/plugins/TheStorm/rwfbots.yml"),
+    path.join(packageRoot, "server/owned/plugins/TheStorm/sndbots.yml"),
   ).text();
   const raw = Bun.env["STORM_CAPACITY_RAY_BUDGET"];
   if (raw === undefined) return owned;

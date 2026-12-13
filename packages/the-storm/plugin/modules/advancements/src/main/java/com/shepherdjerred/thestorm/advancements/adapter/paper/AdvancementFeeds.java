@@ -13,10 +13,10 @@ import com.shepherdjerred.thestorm.essentials.app.store.HomeStore;
 import com.shepherdjerred.thestorm.mechanics.app.StargateStatsRead;
 import com.shepherdjerred.thestorm.quests.app.QuestAchievements;
 import com.shepherdjerred.thestorm.quests.app.QuestCompletions;
-import com.shepherdjerred.thestorm.rwf.app.RwfCareers;
-import com.shepherdjerred.thestorm.rwf.app.store.MatchStats;
-import com.shepherdjerred.thestorm.rwf.app.store.StatsStore;
 import com.shepherdjerred.thestorm.shards.app.ShardUpgrades;
+import com.shepherdjerred.thestorm.snd.app.SndCareers;
+import com.shepherdjerred.thestorm.snd.app.store.MatchStats;
+import com.shepherdjerred.thestorm.snd.app.store.StatsStore;
 import com.shepherdjerred.thestorm.shards.app.StormShards;
 import com.shepherdjerred.thestorm.skills.app.SkillLevelUp;
 import com.shepherdjerred.thestorm.skills.app.SkillLevels;
@@ -636,7 +636,7 @@ public final class AdvancementFeeds implements Listener {
     }
   }
 
-  private void career(RwfCareers.Settled settled) {
+  private void career(SndCareers.Settled settled) {
     for (var line : settled.players()) {
       var online = server.getPlayer(line.player());
       if (online == null || !Humans.isHuman(online)) {

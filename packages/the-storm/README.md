@@ -21,7 +21,7 @@ daily/weekly maintenance cadence.
 | `plugin/modules/<name>/`           | One project per gameplay module (economy, towns, quests, ...)                                                          |
 | `plugin/dist/`                     | Assembles the shaded `TheStorm.jar` and the plugin entry point                                                         |
 | `plugin/architecture/`             | ArchUnit rules that enforce the layering below                                                                         |
-| `plugin/tools/rwfmap/`             | Offline rwf map analysis: bakes and verifies the bots' `nav.rwfnav` artifacts (not shaded into the plugin)             |
+| `plugin/tools/rwfmap/`             | Offline rwf map analysis: bakes and verifies the bots' `nav.sndnav` artifacts (not shaded into the plugin)             |
 | `plugin/build-logic/`              | Convention plugins: compiler strictness, formatting, PMD, tests, jOOQ codegen                                          |
 | `plugin/bridge/`                   | `MCBridge.jar`, the agent bridge HTTP API (WorldEdit, region reads, snapshots, events); never part of `TheStorm.jar`   |
 | `plugin/gradle/libs.versions.toml` | Every dependency and plugin version                                                                                    |
@@ -38,9 +38,9 @@ cd packages/the-storm/plugin
 mise exec -- gradle check                  # everything, including PMD and JaCoCo
 mise exec -- gradle spotlessApply          # format
 mise exec -- gradle :dist:runServer        # local Paper 26.3 with the plugin
-mise exec -- gradle fetchRwfNavs           # fetch the baked nav.rwfnav files nav-manifest.json names
-mise exec -- gradle bakeRwfMaps            # (re)bake rwf/maps/*/nav.rwfnav for the bots
-mise exec -- gradle verifyRwfMaps          # fail if a shipped nav.rwfnav is stale (part of check)
+mise exec -- gradle fetchRwfNavs           # fetch the baked nav.sndnav files nav-manifest.json names
+mise exec -- gradle bakeRwfMaps            # (re)bake snd/maps/*/nav.sndnav for the bots
+mise exec -- gradle verifyRwfMaps          # fail if a shipped nav.sndnav is stale (part of check)
 mise exec -- gradle resolveAndLockAll --write-locks   # after changing dependencies
 mise exec -- gradle --write-verification-metadata sha256 build
 ```
@@ -125,14 +125,14 @@ test tiers of the repository-wide rule (root `AGENTS.md`): they need a real
 Paper server or native client, which neither tier starts.
 
 The headless whole-match bot simulations carry the JUnit tag `simulation`.
-Gradle's PR `test` task excludes the tag, while `:rwfbots:simulationTest` runs
+Gradle's PR `test` task excludes the tag, while `:sndbots:simulationTest` runs
 in the `extended` tier (`test:extended:jvm` locally before marking a PR ready
 and nightly `ci-extended-verify` on `main`). Run them after changing bot
 behavior, rwf match rules, kits or shipped maps:
 
 ```bash
 cd packages/the-storm/plugin
-mise exec -- gradle :rwfbots:simulationTest
+mise exec -- gradle :sndbots:simulationTest
 ```
 
 Tag a new test `simulation` when it plays whole matches or long scenarios
@@ -1942,7 +1942,7 @@ event posts to the relay channel.
 
 The economy keeps one balance per account and currency. `CurrencyId` names
 them: `crystals`, the survival currency every shop, town, quest, track,
-arena and teleport uses, and `rwf_credits`, Red Warfare's own. Amounts are
+arena and teleport uses, and `snd_credits`, Search and Destroy credits. Amounts are
 `Money(CurrencyId, amount)`; amounts of different currencies never add up,
 compare or convert, and every caller names its currency. `economy.yml` lists
 each currency's singular, plural and symbol (`crystal`/`crystals`/`CR`,
@@ -2326,7 +2326,7 @@ Callers use the returned player because the old entity is gone. A player-style
 cross-world teleport would wait for a client acknowledgement that an NPC cannot
 send, leaving it immune to damage. Same-world moves keep the existing body.
 
-Red Warfare uses two worlds, both named in `rwf.yml`'s `worlds` section: the
+Red Warfare uses two worlds, both named in `snd.yml`'s `worlds` section: the
 lobby world (`worlds.lobby`, `rwf_lobby`) holds only the lobby, and the map
 world (`worlds.maps`, `rwf`) holds the maps. Keeping them apart lets the lobby
 be any size without colliding with a map, and lets a map be prepared, previewed
@@ -2348,24 +2348,24 @@ would make the world module refuse to start while `rwf` is off.
 
 Configuration and content live under `server/owned/plugins/TheStorm`:
 
-- `rwf.yml`: the two worlds, the fallback spectator point, how matches fill
+- `snd.yml`: the two worlds, the fallback spectator point, how matches fill
   and start (`minHumans`, `targetCombatants`, `maxCombatants`, the 90 s
   countdown, the 30 s no-humans abort, the 20 s `voteLead` the map vote closes
   before the countdown ends, the 30 s `previewLength` and the 5 s
   `freezeLength`), the ported rule constants pinned to the code, rewards in
-  Red Warfare credits (10 win / 4 lose plus 1 a kill up to 5, scaled by the
+  Search and Destroy credits (10 win / 4 lose plus 1 a kill up to 5, scaled by the
   human share down to the 0.6 `botFloor`, the 2-credit AFK penalty, the
   minimum match length; no daily cap), recording, the
   load-test switch and `quarantine`: the maps kept out of the rotation, each
   with its reason (Saigon and Wonderland, whose conversion found a bomb no
   team can reach). Quarantined maps still ship and are verified; no match is
   played on them.
-- `rwf/kits.yml`: the kits as the operator sees them, each with its play
+- `snd/kits.yml`: the kits as the operator sees them, each with its play
   `category`, the `icon`
   material and the one to four `summary` lines the kit menu and the lobby's
   alcoves show; it must describe `KitBook` kit for kit or the module refuses
   to start.
-- `rwf/maps/<id>/map.yml` and `blocks.schem`: a map's teams, spawns, bombs,
+- `snd/maps/<id>/map.yml` and `blocks.schem`: a map's teams, spawns, bombs,
   nukes, region and the SHA-256 of its Sponge v3 schematic. The module pastes
   the active map and at most one successor during ordinary play. Candidate
   visits temporarily hold up to three terrains, prepared serially without
@@ -2374,13 +2374,13 @@ Configuration and content live under `server/owned/plugins/TheStorm`:
   when the world's blocks stop matching the hash, visiting at most 2,000
   blocks per tick with admission closed meanwhile. `training-yard` is a
   generated 64x16x64 sample; its generator lives in the module's test sources.
-- `rwf/maps/<id>/nav.rwfnav` and `nav.summary.json`: the map's baked navigation
+- `snd/maps/<id>/nav.sndnav` and `nav.summary.json`: the map's baked navigation
   data for the bots, produced offline by the `rwfmap` tool (see Maps below).
-  The summary is committed. The `nav.rwfnav` is not: `rwf/nav-manifest.json`
+  The summary is committed. The `nav.sndnav` is not: `snd/nav-manifest.json`
   names it by sha256 and it is fetched (see Navigation meshes below).
-- `rwf/maps/<id>/details.json`: required inventories and literal sign text,
+- `snd/maps/<id>/details.json`: required inventories and literal sign text,
   bound to the terrain hash. Empty maps declare empty lists explicitly.
-- `rwf/lobby/lobby.yml` and `blocks.schem`: the lobby every player and bot
+- `snd/lobby/lobby.yml` and `blocks.schem`: the lobby every player and bot
   waits in before a match, in the lobby world: an authored 178x36x100 build at
   `0,64,0` with its region, spawn, a side per team colour, one kit alcove per
   kit (51 occupied out of 60 slots, with the original 33 alcoves and three
@@ -2389,7 +2389,7 @@ Configuration and content live under `server/owned/plugins/TheStorm`:
   (four), three vote
   podiums (a lodestone to right-click and a display above it), three
   leaderboards (kills, wins, win streak), the watch balcony and the
-  schematic's hash, plus its `nav.rwfnav` for the bots. It is pasted, verified
+  schematic's hash, plus its `nav.sndnav` for the bots. It is pasted, verified
   and repaired exactly like a map.
 
 ### Maps
@@ -2426,24 +2426,24 @@ Unknown or repeated map IDs are refused before any content is changed.
 
 A map is authored in a build world and exported with WorldEdit
 (`//schem save <id>` as a Sponge v3 schematic, terrain only: block entities and
-entities are refused), copied to `rwf/maps/<id>/blocks.schem`, and described
+entities are refused), copied to `snd/maps/<id>/blocks.schem`, and described
 in `map.yml` (teams, spawns, bombs, nukes, region and the schematic's hash,
 which `rwfmap` reports when it disagrees). `mise exec -- gradle bakeRwfMaps`
 then runs `plugin/tools/rwfmap` over every map folder: it classifies each
 palette entry with a curated block-state table (`BlockTable`; an unknown state
 fails the bake and must be added to the table, never guessed), bakes the nav
 graph, regions, cover, chokepoints and routes with `rwfbots`' `MapBaker`, and
-writes `nav.rwfnav` plus a `nav.summary.json` of counts for diff review. The
+writes `nav.sndnav` plus a `nav.summary.json` of counts for diff review. The
 artifact carries the schematic's `blocksSha256`, so `rwfbots` refuses it when
 the world's blocks change. Every bake ends by recording the new files in
-`rwf/nav-manifest.json`. Publish them, then commit metadata, terrain, details,
+`snd/nav-manifest.json`. Publish them, then commit metadata, terrain, details,
 summary and manifest together (see Navigation meshes below).
 `mise exec -- gradle verifyRwfMaps` re-bakes every map in memory and fails
-if a shipped `nav.rwfnav` or summary differs
+if a shipped `nav.sndnav` or summary differs
 byte for byte; the bake is deterministic, so a diff means the map, the block
 table or the baker changed and the artifacts must be rebaked. A bake that
 `NavArtifact.validate()` rejects (a spawn inside a wall, a bomb no spawn can
-reach) fails too; fix the map, not the tool. Navigation format 2, generator 4
+reach) fails too; fix the map, not the tool. Navigation format 3, generator 5
 and movement model 4 use server ticks for travel costs and health points for
 fall damage. Directed edges include climbing, surface and submerged swimming,
 ordinary wooden doors, jump-up steps, and sprint jumps with certified run-up
@@ -2488,17 +2488,23 @@ costs do not advance physical arrival, protection-expiry or damage clocks.
 Distance fields store lossless float-bit deltas in byte planes before
 compression. The artifact declares this encoding explicitly; unknown encodings
 and invalid distances fail decoding. Positive infinity represents unreachable
-nodes.
+nodes. The voxel grid also records slow terrain, including cobwebs, so bomb
+approaches and defensive positions prefer reachable clear cells with a bounded
+penalty rather than sending defenders arbitrarily far away. Ordinary
+team slots avoid standing in webs when a suitable alternative exists.
 `rwfmap upgrade-model3 <privateMapDir>` explicitly migrates a format-2,
 generator-3, model-3 artifact in a private map copy. It requires the declared
 distance encoding and matching original terrain, classification, sites and
-legacy summary. It preserves all eight analysis sections and the existing
-graph prefix byte for byte, adds the authoritative climbable-node bitset,
-and verifies the result with the current strict decoder. It writes only that
+legacy summary. It preserves the existing grid and graph prefixes and the seven
+other analysis sections byte for byte, adds authoritative slow-terrain and
+climbable-node bitsets, and verifies the result with the current strict decoder.
+It refuses a legacy bomb approach or formation in slow terrain; use a full bake
+for those maps so their interaction points and routes are recomputed. It writes only that
 copy's navigation artifact and summary. Validate the complete candidate catalog
 before copying artifacts into owned content. Rebuild the lobby with
 `bake-lobby` and `verify-lobby`. Ordinary runtime loading rejects the older
-model; use a full bake for other source versions.
+model; use a full bake for other source versions, including format 2 with
+generator 4 and model 4.
 Walk-off drops extend to the first landing within the authored map's vertical
 bounds. Sprint-jump certification separately bounds descents to sixteen blocks
 and simulated flight to eighty ticks; an uncertified jump does not become a
@@ -2708,10 +2714,10 @@ hash disagrees, a stand is not standable, a kit in `KitBook.ALL` has no alcove
 (or the alcoves show any other kit), the rotation wall does not have one slot
 per weekly free kit, a team colour has no side, any place cannot be reached from the spawn, or the nav files are
 not what a fresh bake produces. Rebake, publish the mesh, and commit
-`lobby.yml`, `blocks.schem`, `nav.summary.json` and `rwf/nav-manifest.json`
+`lobby.yml`, `blocks.schem`, `nav.summary.json` and `snd/nav-manifest.json`
 together. The
 MockBukkit suites paste a small test lobby
-(`modules/rwf/src/test/resources/fixtures/lobby`), because MockBukkit cannot
+(`modules/snd/src/test/resources/fixtures/lobby`), because MockBukkit cannot
 make block data for the build's walls, panes and lanterns.
 
 Commands: `/snd join` (joining a match already under way watches it until the
@@ -2727,7 +2733,7 @@ read from the flags), `/snd admin start|stop|forcestop|skip`,
 `/snd admin extend <seconds>`, `/snd admin setmap <map>`,
 `/snd admin team <player> <team>`, `/snd admin forcekit <player> <kit>`,
 `/snd admin quarantine <map>` and `/snd admin unquarantine <map>` (kept in the
-`rwf_map_quarantine` table across restarts; `rwf.yml` stays the repository's record),
+`snd_map_quarantine` table across restarts; `snd.yml` stays the repository's record),
 `/snd admin repair` (re-verifies the lobby and the current map between
 matches, re-pasting whatever differs), `/snd admin loadtest <n>` (only when
 `loadtest.enabled`) and `/snd admin showcase [count]`. Lobbies, starts and
@@ -2739,14 +2745,14 @@ match; see the arena section for how the restore is confirmed.
 
 ### Navigation meshes
 
-The baked `nav.rwfnav` files are not in Git. They are deterministic build
+The baked `nav.sndnav` files are not in Git. They are deterministic build
 output, 386 MB across the lobby and 44 maps, so Git tracks
-`server/owned/plugins/TheStorm/rwf/nav-manifest.json` instead: one entry per
+`server/owned/plugins/TheStorm/snd/nav-manifest.json` instead: one entry per
 file with its path below `rwf/`, its `sha256` and its `bytes`. Each file is
 stored once in the `public-sjer-red` bucket and served at
-`<baseUrl>/<sha256>.rwfnav`
-(`https://public.sjer.red/the-storm/nav/sha256/<sha256>.rwfnav`). The object
-keeps the `.rwfnav` suffix because the public site redirects any path without
+`<baseUrl>/<sha256>.sndnav`
+(`https://public.sjer.red/the-storm/nav/sha256/<sha256>.sndnav`). The object
+keeps the `.sndnav` suffix because the public site redirects any path without
 a dot to a directory and never serves it. The wiki page
 `packages/docs/wiki/src/content/docs/explanation/large-assets-outside-git.md`
 explains the rule and why Git LFS was not chosen.
@@ -2755,7 +2761,7 @@ Fetching is automatic wherever the files are read:
 
 | Consumer                                                                 | How the meshes arrive                                                                      |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| `:rwfmap:test`, `:rwfbots:test`, `simulationTest`, `verifyRwfMaps`       | depend on `:rwfmap:fetchRwfNavs`                                                           |
+| `:rwfmap:test`, `:sndbots:test`, `simulationTest`, `verifyRwfMaps`       | depend on `:rwfmap:fetchRwfNavs`                                                           |
 | `:dist:runServer`                                                        | `prepareRunServerContent` depends on `:rwfmap:fetchRwfNavs`                                |
 | Server image (`server/Dockerfile`)                                       | the `fetch` stage runs `server/fetch.sh nav`; the `smoke` stage checks every mesh          |
 | `tests/e2e` harness, `tools/maps`, `tools/learning`, `storm-dev` sandbox | check the checkout against the manifest and run the fetch when a mesh is absent or differs |
@@ -2784,7 +2790,7 @@ After changing a map's or the lobby's terrain or metadata:
 1. Bake: `mise exec -- gradle bakeRwfMaps` (or one `bakeRwfMap<Id>`, or
    `bakeRwfLobby`). Each bake then records the sha256 and size of the one
    mesh it wrote in `nav-manifest.json` (`writeRwfNavManifest<Id>`), and no
-   other entry: a stale `nav.rwfnav` left by another branch is replaced by the
+   other entry: a stale `nav.sndnav` left by another branch is replaced by the
    next fetch, never promoted into the manifest.
 2. Publish: `bun run maps:publish-nav`. It uploads each new mesh under its
    sha256 with the `seaweedfs` AWS profile, then downloads every mesh the
@@ -2804,7 +2810,7 @@ A match moves through `Lobby`, `Countdown`, `Preparing` (only while the chosen
 map is still loading), `Preview`, `Freeze`, `Live`, `Ended` and `Resetting`.
 The [Red Warfare feature flags reference](../docs/wiki/src/content/docs/reference/red-warfare-feature-flags.md)
 owns the gameplay gates, environment values, targeting and refresh boundaries.
-`FlagsRwfFeatures` supplies the immutable feature snapshot used by `MatchRunner`.
+`FlagsSndFeatures` supplies the immutable feature snapshot used by `MatchRunner`.
 
 With match flow and candidate visits enabled, up to three candidate terrains
 prepare serially before a 90-second voting opportunity. Members independently
@@ -2856,7 +2862,7 @@ What every match looks like, whatever the flags, follows the original:
 
 Humans' kit picks, map votes and finished matches go to PostHog through core
 analytics as `rwf_kit_selected`, `rwf_map_vote` and `rwf_match_completed`;
-`RwfAnalytics` also carries the `rwf_killstreak_used` and `rwf_kit_purchased`
+`SndAnalytics` also carries the `rwf_killstreak_used` and `rwf_kit_purchased`
 hooks the killstreaks and kit shop call. Bots send nothing. Recordings get a
 row for each potion effect a fighter gains, and `MatchRunner.MatchHooks` is how
 abilities (counted towards `ability_uses`), killstreaks and placed barricades or
@@ -2865,9 +2871,9 @@ banners reach the recording.
 Statistics (migration `V3__match_stats.sql`) are written in the transaction
 that records the match: the match's seed, duration, end reason, ballot and map
 hash; each human's assists, damage dealt and taken, arms, defuses, explosions,
-shots fired and hit, steaks, time alive and kit switches; the `rwf_match_event`
-log; lifetime `rwf_player_stats` and per-kit `rwf_player_kit_stats` totals;
-and `rwf_player_prefs` (last kit, team chat default, and the kit layouts the
+shots fired and hit, steaks, time alive and kit switches; the `snd_match_event`
+log; lifetime `snd_player_stats` and per-kit `snd_player_kit_stats` totals;
+and `snd_player_prefs` (last kit, team chat default, and the kit layouts the
 kit module saves). Rows written before V3
 leave the new columns empty.
 
@@ -2910,7 +2916,7 @@ thresholds: compass at 2 kills, crate or wolves at 4, golem at 8, napalm at 11.
 Each selected reward is earned once per life, including assist shares. A
 crate and wolves cannot share a loadout because both cost four kills.
 Preferences are saved through the asynchronous `StreakStore` in
-`rwf_streak_prefs` (migration V6), then loaded before admission. An absent row
+`snd_streak_prefs` (migration V6), then loaded before admission. An absent row
 means the defined default; a corrupt row fails admission explicitly. A save
 that finishes after the round starts applies to the next round. Death clears
 streak progress while preserving kill and assist totals; late credit updates
@@ -2918,10 +2924,10 @@ those totals without earning rewards for the dead life. Summons share their
 owner's team, spare allied players and summons, and retain owner attribution
 when attacking human or NPC enemies.
 
-- Six kits are free; the rest are bought once with Red Warfare credits through
-  `app/shop/KitShop`. A purchase is a pending `rwf_kit_purchase` row before the
+- Six kits are free; the rest are bought once with Search and Destroy credits through
+  `app/shop/KitShop`. A purchase is a pending `snd_kit_purchase` row before the
   ledger moves credits and a granted one after, so a crash between the two is
-  settled on the next start; ownership lives in `rwf_kit_owned` (migration
+  settled on the next start; ownership lives in `snd_kit_owned` (migration
   `V4__kit_shop.sql`). Both tables are reset by a world restore, like the
   economy.
 - The kit browser retains its page, category, access filter and sorting choice
@@ -2931,7 +2937,7 @@ when attacking human or NPC enemies.
 - `KitRotation` derives each ISO week's four free kits from a fixed seed; the
   lobby board and `/snd rotation` show them.
 - A right-click on a kit in the menu opens the layout editor; closing it saves
-  the layout to `rwf_player_prefs.kit_layouts`, and every equip follows it.
+  the layout to `snd_player_prefs.kit_layouts`, and every equip follows it.
   On joining, a member who has not picked yet is given their `last_kit` when
   they may still pick it.
 - Scoreboards are per viewing team, plus a copy for Medics that shows
@@ -2978,7 +2984,7 @@ too (`KitTactics`): small leans on the option scores toward what each kit is
 for (a Sapper toward defusing, a Saboteur toward arming, kits that leave
 something behind or grow while waiting toward holding a slot, stealth kits
 toward hunting, the Medic and Sacrificial away from engaging), never as large
-as the margin an urgent option needs. `rwfbots.yml` allows every
+as the margin an urgent option needs. `sndbots.yml` allows every
 kit, and the match narrows the draft to the first four kits unless the full
 list is on for someone present (`MatchView.kitsOnOffer`).
 
@@ -3044,7 +3050,7 @@ The E2E/full/load gameplay fixtures select Training Yard explicitly because
 their geometry assertions use that map. A native preview with `--rwf-map`
 selects its requested map; neither selection changes the production catalog.
 
-`rwf.yml` also requires an `experience` section: difficulty (`easy`, `normal`,
+`snd.yml` also requires an `experience` section: difficulty (`easy`, `normal`,
 `hard`), style (`varied`, `push`, `cautious`, `teamplay`), variety (`low`,
 `medium`, `high`), and map/kit ID restrictions. Empty restrictions admit every
 otherwise available choice. The shipped experience is hard, varied and high
@@ -3195,7 +3201,7 @@ The baseline reports held-out movement accuracy and compares it with the
 most frequent label in training for each action. Its dataset has no attack
 or use targets and is separate from the exact-control Trooper dataset.
 
-`O` uses `plugin/modules/rwfbots/src/main/resources/rwf-combat-v1.tsv` as the
+`O` uses `plugin/modules/sndbots/src/main/resources/snd-combat-v1.tsv` as the
 language-neutral order and normalization contract. It contains own state,
 visible targets, decaying last-seen sightings and local terrain rays. Current
 hidden enemy positions and enemy health are absent. Roster and outcome rows
@@ -3205,7 +3211,7 @@ remain evaluation metadata, separate from actor observations.
 nothing: samples wait in memory and the log warns once the backlog passes
 20,000. Only past 2,000,000 waiting samples, which only a stalled disk
 reaches, are new ones dropped; every drop is logged as an error, the count is
-stored in `rwf_match.dropped_frames`, and a finished recording with drops logs
+stored in `snd_match.dropped_frames`, and a finished recording with drops logs
 `rwf_recording_dropped_frames=<n>` at error level. Every other row is always
 written. A reader reads versions 2, 3 and 4 explicitly (`RecordCodec.read`
 streams a file row by row for replay); version 2 lacks complete controls and
@@ -3336,7 +3342,7 @@ attacks without strafing; authored uses its normal combat and healing.
 These movement variants are confined to the disposable fixture. The `historical`
 opponent requires external mode and controls the second body with a frozen actor.
 `rwflearn state` returns a version-3 JSON envelope, defined with its action
-layout in `plugin/modules/rwfbots/src/main/resources/rwf-duel.json`. Actor
+layout in `plugin/modules/sndbots/src/main/resources/rwf-duel.json`. Actor
 input is exclusively its 34-value `observation` vector, ordered by the same TSV
 as human recordings; damage totals and outcomes are separate evaluation data.
 The context fields `tick`, `elapsed` and `hp` describe the last captured frame
@@ -3693,7 +3699,7 @@ disposable fixture server:
 
 ```bash
 uv run --project tools/learning --locked python tools/learning/java_parity.py --checkpoint .cache/rwf-ppo/diagnostic/learning/final --output .cache/rwf-java-parity/diagnostic
-mise exec -- gradle -p plugin :rwfbots:actorParity -PactorParityDirectory="$PWD/.cache/rwf-java-parity/diagnostic"
+mise exec -- gradle -p plugin :sndbots:actorParity -PactorParityDirectory="$PWD/.cache/rwf-java-parity/diagnostic"
 bun run bots:verify-java --model .cache/rwf-java-parity/diagnostic/onnx --output .cache/rwf-java-native/diagnostic
 ```
 
@@ -3703,7 +3709,7 @@ existing candidate, verify its exact ONNX bytes without re-exporting:
 
 ```bash
 uv run --directory tools/learning --locked python -m promotion.parity --checkpoint "$PWD/.cache/rwf-ppo/diagnostic/learning/final" --actor "$PWD/.cache/rwf-java-parity/diagnostic/onnx" --output "$PWD/.cache/rwf-java-parity/exact-candidate"
-mise exec -- gradle -p plugin :rwfbots:actorParity -PactorParityDirectory="$PWD/.cache/rwf-java-parity/exact-candidate" -PactorParityReceipt="$PWD/.cache/rwf-java-parity/exact-candidate/java-receipt.json"
+mise exec -- gradle -p plugin :sndbots:actorParity -PactorParityDirectory="$PWD/.cache/rwf-java-parity/exact-candidate" -PactorParityReceipt="$PWD/.cache/rwf-java-parity/exact-candidate/java-receipt.json"
 ```
 
 Preparation copies the candidate bytes, checks the full export metadata against
@@ -4029,13 +4035,13 @@ Diagnostic attachments remain separate and never evaluate this rollout flag.
 An enabled flag requires the accepted asset. Exceptional or cancelled flag/model
 futures report their cause once and leave learning in `FAILED` for that match.
 The failed future is retired so subsequent authored bot ticks continue; the
-match does not retry the load. `/rwfbots debug learning` reports match state, action availability,
+match does not retry the load. `/sndbots debug learning` reports match state, action availability,
 authored-only ticks, pending startup, flag outages, load rejections and inference
 deadline, lifecycle and batch counters. The flag change does not publish or
 install an artifact.
 
-Payouts are Red Warfare credits (the economy's `rwf_credits`) at the rates in
-`rwf.yml`'s `rewards` (`domain/reward/Payout`): 10 for a win and 4 for a
+Payouts are Search and Destroy credits (the economy's `snd_credits`) at the rates in
+`snd.yml`'s `rewards` (`domain/reward/Payout`): 10 for a win and 4 for a
 loss, plus 1 for each kill up to 5, the total scaled by the human share of the
 roster between `botFloor` (0.6) and 1, for any match at least
 `minMatchLength` long. Red Warfare itself paid 3 and 1 and nothing per kill. There is no daily cap:
@@ -4046,7 +4052,7 @@ when the match goes live until their whole-degree yaw or pitch changes while
 alive (`AfkWatch`); a human still AFK at the end earns nothing and is charged
 2 credits, never more than they hold, and a forfeit clears the mark.
 
-Payouts and charges go through an outbox in `rwf_match_player` and the
+Payouts and charges go through an outbox in `snd_match_player` and the
 economy's keyed transfers (`rwf:<matchId>:<uuid>`), so a crash between the
 match ending and the transfer moves money exactly once on the next enable; a
 charge is found by its key before anything more is taken. Each row names the
@@ -4110,7 +4116,7 @@ Join `localhost` with a 26.3 client, then:
 1. `/snd admin showcase 8` starts a bots-only match after a 15 s countdown.
 2. `/snd spectate` puts you at the spectator point.
 3. `/snd spectate next` follows the next living bot; repeat to cycle.
-4. `/snd leave` gives your belongings back; `/rwfbots debug` shows the plans.
+4. `/snd leave` gives your belongings back; `/sndbots debug` shows the plans.
 
 ## Search and Destroy bots (rwfbots)
 
@@ -4262,9 +4268,9 @@ unset) measures 20, 50 and 100 bots against the plan's bars in
   p95 of 3 ticks or less;
 - no think job longer than a tick while the governor is at level 0.
 
-The age of the decision a bot follows, which `/rwfbots debug` calls
+The age of the decision a bot follows, which `/sndbots debug` calls
 staleness, is about `tacticsEveryTicks` (5) by design; it is reported, not
-judged. `plugin/modules/rwfbots/LOAD.md` holds the historical serial-engine
+judged. `plugin/modules/sndbots/LOAD.md` holds the historical serial-engine
 measurements. The parallel engine requires its own capacity evidence.
 
 The shared platform compute pool reads the required, repository-owned
@@ -4311,9 +4317,9 @@ peak includes startup and reset. Results and incremental checkpoints are saved u
 telemetry, exact rosters and cleanup. Arrival, settling and reset costs remain
 separate from the live measuring window.
 
-`/rwfbots debug load reset` returns the current interval and starts the next
+`/sndbots debug load reset` returns the current interval and starts the next
 one together, preserving think jobs completed across that boundary. The load
-harness uses it for continuous sampling; `/rwfbots debug reset` starts a fresh
+harness uses it for continuous sampling; `/sndbots debug reset` starts a fresh
 phase without returning the previous interval.
 
 `STORM_CAPACITY_RAY_BUDGET` changes only the disposable fixture's LOS budget
@@ -4482,7 +4488,7 @@ bounded timing window; `frame-pacing-status` reads its completion and receipt
 path. Video and pacing windows cannot overlap.
 
 Filling a match: the `Director` drafts personalities from
-`rwfbots/personalities/*.yml` (excluding names held by online humans or already drafted bots),
+`sndbots/personalities/*.yml` (excluding names held by online humans or already drafted bots),
 keeps the most balanceable of a few drafts, freezes competence from the selected
 difficulty and recorded seed, and gives
 each a kit from its weights over `draft.kits`; a personality whose weights
@@ -4499,7 +4505,7 @@ bots still on their way are released if the countdown stops. Ratings are
 OpenSkill; after a match with a result every team goes
 through one update and each bot's record (matches, wins, kills, deaths,
 plants, defuses, mu, sigma, last seen) is written to
-`rwfbots_personality_stats`. Humans play at the default rating.
+`sndbots_personality_stats`. Humans play at the default rating.
 Ratings still influence roster balance; ordinary difficulty no longer weakens
 bots to target a human win rate. Personality variation stays within the
 selected competence floor and remains fixed throughout the match. Controlled
@@ -4507,10 +4513,10 @@ legacy diagnostics retain their explicitly selected baseline profiles.
 
 Configuration and content under `server/owned/plugins/TheStorm`:
 
-- `rwfbots.yml`: think rates, governor thresholds, the lever curve table
+- `sndbots.yml`: think rates, governor thresholds, the lever curve table
   (pinned to `Lever.java`), the kits bots may draft, the LOS ray budget,
   trace recording and bot chat (`chat:`, below).
-- `rwfbots/personalities/<id>.yml`: the personas (see its README): about
+- `sndbots/personalities/<id>.yml`: the personas (see its README): about
   512, spread across twelve archetypes (rusher, lurker, sniper,
   bomb diver, anchor, flanker, support, duelist, hunter, turtle, troll,
   tactician) and five skill bands. Play differs through the style, role,
@@ -4519,11 +4525,11 @@ Configuration and content under `server/owned/plugins/TheStorm`:
   carries a voice, chat lines per moment (plus pre-match lobby small talk),
   quirks, rivals and a bio, authored in `scripts/bots/enrichment/`; bot chat
   speaks the match and lobby lines, and three quirks also act in play.
-- `rwf/lobby/nav.rwfnav`: the lobby's baked navigation, its places (spawn,
+- `snd/lobby/nav.sndnav`: the lobby's baked navigation, its places (spawn,
   team sides, kit alcoves, balcony) as sites; required, so a missing or
   unusable one stops the module (`NavFiles.loadLobby`, checked by
   `LobbyNav.problems`).
-- `rwf/maps/<id>/nav.rwfnav`: the map's baked navigation artifact
+- `snd/maps/<id>/nav.sndnav`: the map's baked navigation artifact
   (`NavCodec` format, from the `rwfmap` tool), next to `map.yml` and
   `blocks.schem`. Its `blocksSha256` must equal the map's `blocksSha256`;
   the module compares them when the match chooses the map and runs that map
@@ -4608,7 +4614,7 @@ reports are automatic device observations. A new context is a new `ChatMoment`
 with its own line pool and the same delivery limits.
 
 `adapter.remote.FlagsChatGate` evaluates the independent managed chat gate off
-the main thread. `RwfBotsPaper` wires its refresh loop into the chat director;
+the main thread. `SndBotsPaper` wires its refresh loop into the chat director;
 the settings, targeting and environment values are in the feature flags
 reference above. `scripts/check-managed-flags.ts` checks the client's keys
 against `packages/feature-flags` in the `lint:ts` task.
@@ -4721,16 +4727,16 @@ Archetypes bend the utilities, the decision temperature and
 the fighting range, and add a push to the aggression lever at the draft;
 `crouch_spam`, `late_to_everything`, `loves_nuke` and `bunny_hops` act in play.
 
-`/rwfbots debug [bot]` (`thestorm.rwfbots.admin`) prints the governor level,
+`/sndbots debug [bot]` (`thestorm.rwfbots.admin`) prints the governor level,
 think and staleness percentiles, the board counters and every bot's plan, or
-one bot's levers, decision and refusals. `/rwfbots debug slots` lists each
+one bot's levers, decision and refusals. `/sndbots debug slots` lists each
 team's objective and every bot's slot, and draws them for the sender for ten
 seconds: a dust ring at each slot and a trail along each bot's route, in team
 colours.
 
-`/rwfbots debug load` returns compact interval measurements, including the
+`/sndbots debug load` returns compact interval measurements, including the
 perception age of living bots, board lag, peak governor level, slow-job count
-and heap peak. `/rwfbots debug reset` starts a new measuring interval. Perception
+and heap peak. `/sndbots debug reset` starts a new measuring interval. Perception
 is served oldest first with stable slot ties, including initial perceptions;
 one perception larger than the LOS budget is allowed to prevent starvation.
 
@@ -4809,7 +4815,7 @@ and a refused walk leaves an airborne body's momentum alone. A drop whose flight
 clips a low ceiling or a stair is taken when a body walking down the steps,
 half a block at a time, stays clear, rounding a stair turn or column corner
 along one axis and then the other when the straight line cuts through it. When a body still refuses or
-stalls on a step, `/rwfbots debug` shows a snapshot of its state and the first
+stalls on a step, `/sndbots debug` shows a snapshot of its state and the first
 check that refused the step.
 
 `bun run bots:match --map <id> --count <n> --output <dir>` plays one bots-only
@@ -4830,7 +4836,7 @@ judged. The command exits 1 when a judged bot fails, so it can gate a bot
 experiment run with `bots:match`, and 2 when a recording predates hit rows (it
 has no `capabilities` row naming `hits`) and a bot's hits are unknown. Whether a kit's ammunition is unlimited comes from
 the kit book: `RangedKitsTest` checks that
-`plugin/modules/rwf/src/test/resources/rwf-ranged-kits.json` matches it.
+`plugin/modules/snd/src/test/resources/rwf-ranged-kits.json` matches it.
 Shots cover bow and crossbow arrows only; thrown tridents write no `J` row,
 though their hits are recorded.
 

@@ -73,7 +73,7 @@ export async function stageMap(
 ) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(mapId))
     throw new Error("Invalid map selection");
-  const folder = path.join(source, "rwf/maps", mapId);
+  const folder = path.join(source, "snd/maps", mapId);
   const map = MapContent.parse(
     Bun.YAML.parse(await Bun.file(path.join(folder, "map.yml")).text()),
   );
@@ -94,7 +94,7 @@ export async function stageMap(
   const content = path.join(output, "TheStorm");
   await mkdir(content);
   for (const entry of await readdir(source)) {
-    if (entry !== "rwf")
+    if (entry !== "snd")
       await cp(path.join(source, entry), path.join(content, entry), {
         recursive: true,
       });
@@ -104,11 +104,11 @@ export async function stageMap(
     path.join(output, "Citizens"),
     { recursive: true },
   );
-  const rwf = path.join(content, "rwf");
+  const rwf = path.join(content, "snd");
   await mkdir(rwf);
-  for (const entry of await readdir(path.join(source, "rwf"))) {
+  for (const entry of await readdir(path.join(source, "snd"))) {
     if (entry !== "maps")
-      await cp(path.join(source, "rwf", entry), path.join(rwf, entry), {
+      await cp(path.join(source, "snd", entry), path.join(rwf, entry), {
         recursive: true,
       });
   }

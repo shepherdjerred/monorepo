@@ -167,40 +167,40 @@ final class TransferRulesTest {
 
   @Test
   void balancesMustBeInTheTransfersCurrency() {
-    var credits = new Transfer(ALICE, BOB, Money.rwfCredits(3));
-    assertThatThrownBy(() -> new PendingTransfer(credits, Money.crystals(10), Money.rwfCredits(0)))
+    var credits = new Transfer(ALICE, BOB, Money.sndCredits(3));
+    assertThatThrownBy(() -> new PendingTransfer(credits, Money.crystals(10), Money.sndCredits(0)))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> new PendingTransfer(credits, Money.rwfCredits(10), Money.crystals(0)))
+    assertThatThrownBy(() -> new PendingTransfer(credits, Money.sndCredits(10), Money.crystals(0)))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
   void anotherCurrencySettlesTheSameWay() {
-    var credits = new Transfer(ALICE, BOB, Money.rwfCredits(3));
-    assertThat(rules.settle(new PendingTransfer(credits, Money.rwfCredits(2), Money.rwfCredits(0))))
+    var credits = new Transfer(ALICE, BOB, Money.sndCredits(3));
+    assertThat(rules.settle(new PendingTransfer(credits, Money.sndCredits(2), Money.sndCredits(0))))
         .isEqualTo(
             Result.err(
                 new EconomyError.InsufficientFunds(
-                    ALICE, Money.rwfCredits(2), Money.rwfCredits(3))));
-    assertThat(rules.settle(new PendingTransfer(credits, Money.rwfCredits(5), Money.rwfCredits(1))))
+                    ALICE, Money.sndCredits(2), Money.sndCredits(3))));
+    assertThat(rules.settle(new PendingTransfer(credits, Money.sndCredits(5), Money.sndCredits(1))))
         .isEqualTo(
             Result.ok(
                 new Settlement(
                     credits,
                     List.of(
-                        new BalanceUpdate(ALICE, Money.rwfCredits(2)),
-                        new BalanceUpdate(BOB, Money.rwfCredits(4))))));
+                        new BalanceUpdate(ALICE, Money.sndCredits(2)),
+                        new BalanceUpdate(BOB, Money.sndCredits(4))))));
   }
 
   @Test
   void amountsOfDifferentCurrenciesNeverMix() {
-    assertThatThrownBy(() -> Money.crystals(5).plus(Money.rwfCredits(1)))
+    assertThatThrownBy(() -> Money.crystals(5).plus(Money.sndCredits(1)))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> Money.crystals(5).minus(Money.rwfCredits(1)))
+    assertThatThrownBy(() -> Money.crystals(5).minus(Money.sndCredits(1)))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> Money.crystals(5).isAtLeast(Money.rwfCredits(1)))
+    assertThatThrownBy(() -> Money.crystals(5).isAtLeast(Money.sndCredits(1)))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThat(Money.crystals(5)).isNotEqualTo(Money.rwfCredits(5));
+    assertThat(Money.crystals(5)).isNotEqualTo(Money.sndCredits(5));
   }
 
   @Test

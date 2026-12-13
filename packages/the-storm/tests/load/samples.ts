@@ -88,7 +88,7 @@ const DebugSchema = z.string().transform((line, context) => {
 export async function sampleWindow(server: ServerInfo): Promise<Window> {
   const lines = await viaConsole(
     server,
-    ["spark tps", "rwfbots debug", "snd who"],
+    ["spark tps", "sndbots debug", "snd who"],
     (seen) =>
       seen.some((line) => sparkTicks.test(line)) &&
       seen.some((line) => line.includes("(process)")) &&

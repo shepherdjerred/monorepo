@@ -8,7 +8,7 @@ dependencies {
   implementation(project(":skills"))
   implementation(project(":arena"))
   implementation(project(":spells"))
-  implementation(project(":rwf"))
+  implementation(project(":snd"))
   implementation(project(":essentials"))
   implementation(project(":shops"))
   implementation(project(":mechanics"))

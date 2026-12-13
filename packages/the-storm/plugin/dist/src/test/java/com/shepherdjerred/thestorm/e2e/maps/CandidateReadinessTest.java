@@ -3,10 +3,10 @@ package com.shepherdjerred.thestorm.e2e.maps;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.shepherdjerred.thestorm.rwf.domain.combatant.CombatantId;
-import com.shepherdjerred.thestorm.rwf.domain.match.Ballot;
-import com.shepherdjerred.thestorm.rwf.domain.match.MatchSnapshot;
-import com.shepherdjerred.thestorm.rwf.domain.match.Score;
+import com.shepherdjerred.thestorm.snd.domain.combatant.CombatantId;
+import com.shepherdjerred.thestorm.snd.domain.match.Ballot;
+import com.shepherdjerred.thestorm.snd.domain.match.MatchSnapshot;
+import com.shepherdjerred.thestorm.snd.domain.match.Score;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;

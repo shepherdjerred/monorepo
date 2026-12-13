@@ -28,7 +28,7 @@ async function originalPersonalities(ids: string[]) {
     const safeId = HealingPersonalityId.parse(id);
     const file = path.join(
       root,
-      "server/owned/plugins/TheStorm/rwfbots/personalities",
+      "server/owned/plugins/TheStorm/sndbots/personalities",
       `${safeId}.yml`,
     );
     const content = z
