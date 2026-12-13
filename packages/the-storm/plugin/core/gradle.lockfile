@@ -4,6 +4,7 @@
 # To regenerate this file, run: ./gradlew :core:dependencies --write-locks
 biz.aQute.bnd:biz.aQute.bnd.annotation:7.1.0=compileClasspath,testCompileClasspath
 com.fasterxml.jackson.core:jackson-annotations:2.23=compileClasspath,mainPmdAuxClasspath,runtimeClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
+com.flowpowered:flow-math:1.0.3=compileClasspath,mainPmdAuxClasspath
 com.github.ben-manes.caffeine:caffeine:3.3.1=annotationProcessor,testAnnotationProcessor
 com.github.kevinstern:software-and-algorithms:1.0=annotationProcessor,testAnnotationProcessor
 com.github.oowekyala.ooxml:nice-xml-messages:3.1=pmd
@@ -30,6 +31,7 @@ com.uber.nullaway:nullaway:0.14.4=annotationProcessor,testAnnotationProcessor
 com.zaxxer:HikariCP:7.1.0=compileClasspath,mainPmdAuxClasspath,runtimeClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
 commons-codec:commons-codec:1.16.0=mainPmdAuxClasspath,testPmdAuxClasspath,testRuntimeClasspath
 commons-io:commons-io:2.22.0=pmd
+de.bluecolored:bluemap-api:2.8.4=compileClasspath,mainPmdAuxClasspath
 io.github.eisop:dataflow-errorprone:3.41.0-eisop1=annotationProcessor,testAnnotationProcessor
 io.github.java-diff-utils:java-diff-utils:4.18=annotationProcessor,testAnnotationProcessor
 io.papermc.paper:paper-api:26.3.build.273-stable=compileClasspath,mainPmdAuxClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath

@@ -310,7 +310,8 @@ public final class MembershipService {
   }
 
   private Change<Town> save(Town updated, UUID touched, Runnable afterSave) {
-    var players = new HashSet<>(state().town(updated.id()).orElseThrow().members().keySet());
+    var before = state().town(updated.id()).orElseThrow();
+    var players = new HashSet<>(before.members().keySet());
     players.addAll(updated.members().keySet());
     players.add(touched);
     return settling.persist(
@@ -319,6 +320,10 @@ public final class MembershipService {
         new Settling.Busy(updated.id(), players, Set.of()),
         () -> {
           state().replaceTown(updated);
+          if (!before.owner().equals(updated.owner())
+              || !before.members().keySet().equals(updated.members().keySet())) {
+            settling.events().landChanged(updated.id());
+          }
           afterSave.run();
         });
   }

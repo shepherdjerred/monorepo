@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.npcs;
 
+import com.shepherdjerred.thestorm.core.livemap.LiveMapPoints;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.result.Result;
@@ -95,7 +96,42 @@ public final class NpcsModule implements StormModule {
         .services()
         .find(ServerShops.class)
         .ifPresent(shops -> registerShopActions(shops, actions, installed.locations()));
-    running = installed.shutdown();
+    var residents =
+        LiveMapPoints.start(
+            context,
+            "thestorm-npcs",
+            "NPCs",
+            () ->
+                catalog.content().sortedNpcs().stream()
+                    .filter(npc -> !npc.roles().contains("quest-giver"))
+                    .map(npc -> mapPoint(npc, npc.name()))
+                    .toList());
+    var questGivers =
+        LiveMapPoints.start(
+            context,
+            "thestorm-quest-givers",
+            "Quest givers",
+            () ->
+                catalog.content().sortedNpcs().stream()
+                    .filter(npc -> npc.roles().contains("quest-giver"))
+                    .map(npc -> mapPoint(npc, npc.name()))
+                    .toList());
+    var snd =
+        LiveMapPoints.start(
+            context,
+            "thestorm-snd",
+            "Search & Destroy",
+            () ->
+                catalog.content().npc("cassian").stream()
+                    .map(npc -> mapPoint(npc, "Search & Destroy guide · /rwf join"))
+                    .toList());
+    running =
+        () -> {
+          residents.cancel();
+          questGivers.cancel();
+          snd.cancel();
+          installed.shutdown().cancel();
+        };
     context
         .services()
         .require(com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry.class)
@@ -124,6 +160,13 @@ public final class NpcsModule implements StormModule {
   }
 
   /** What content must agree with: the loaded worlds and the tracks a trainer may teach. */
+  private static LiveMapPoints.Point mapPoint(
+      com.shepherdjerred.thestorm.npcs.domain.npc.NpcDefinition npc, String label) {
+    var home = npc.home();
+    var pos = home.position();
+    return new LiveMapPoints.Point(npc.id(), home.world(), pos.x(), pos.y(), pos.z(), label);
+  }
+
   static ContentRules rules(Server server) {
     return new ContentRules(
         server.getWorlds().stream()

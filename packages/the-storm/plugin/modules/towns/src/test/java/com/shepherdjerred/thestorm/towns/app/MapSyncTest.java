@@ -92,6 +92,18 @@ final class MapSyncTest {
   }
 
   @Test
+  void publicTownContactsFollowCommittedMembership() {
+    assertThat(requireNonNull(map.residents.get(TOWN_A)).mayor().id()).isEqualTo(OWNER);
+    assertThat(members.invite(OWNER, new PlayerRef(TRUSTED_OUTSIDER, "Bea")).isOk()).isTrue();
+    assertThat(members.accept(TRUSTED_OUTSIDER, "Aegis").isOk()).isTrue();
+    assertThat(requireNonNull(map.residents.get(TOWN_A)).others())
+        .doesNotContain(new TownMap.Resident(TRUSTED_OUTSIDER, "Bea"));
+    store.succeed();
+    assertThat(requireNonNull(map.residents.get(TOWN_A)).others())
+        .contains(new TownMap.Resident(TRUSTED_OUTSIDER, "Bea"));
+  }
+
+  @Test
   void aClaimRedrawsItsTownAsOnePiece() {
     var _ = towns.claim(OWNER, chunk(1, 0));
     store.succeed();
@@ -280,6 +292,7 @@ final class MapSyncTest {
 
     final Map<UUID, Map<String, List<Outline>>> drawn = new LinkedHashMap<>();
     final Map<UUID, String> names = new LinkedHashMap<>();
+    final Map<UUID, Residents> residents = new LinkedHashMap<>();
     final List<UUID> erased = new ArrayList<>();
     int erasedAll;
 
@@ -290,14 +303,23 @@ final class MapSyncTest {
     }
 
     @Override
+    public void drawTown(
+        UUID townId, String name, Map<String, List<Outline>> outlines, Residents roster) {
+      draw(townId, name, outlines);
+      residents.put(townId, roster);
+    }
+
+    @Override
     public void erase(UUID townId) {
       drawn.remove(townId);
+      residents.remove(townId);
       erased.add(townId);
     }
 
     @Override
     public void eraseAll() {
       drawn.clear();
+      residents.clear();
       erasedAll++;
     }
   }

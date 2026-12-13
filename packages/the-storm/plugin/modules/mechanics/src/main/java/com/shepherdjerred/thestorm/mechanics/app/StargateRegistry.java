@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.mechanics.app;
 
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Pos;
+import com.shepherdjerred.thestorm.mechanics.domain.stargate.NetworkAccess;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.Stargate;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.StargateNetwork;
 import java.util.Comparator;
@@ -82,6 +83,14 @@ public final class StargateRegistry {
 
   public List<Stargate> gates() {
     return List.copyOf(gates.values());
+  }
+
+  /** Gates whose location may be published on the public map. */
+  public List<Stargate> publicGates() {
+    return gates.values().stream()
+        .filter(gate ->
+            network(gate.networkId()).orElseThrow().access() instanceof NetworkAccess.Public)
+        .toList();
   }
 
   public List<StargateNetwork> networks() {

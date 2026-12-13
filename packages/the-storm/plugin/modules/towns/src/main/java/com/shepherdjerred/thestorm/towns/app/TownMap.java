@@ -8,6 +8,10 @@ import java.util.UUID;
 /** A web map that shows towns' land, such as BlueMap's. Called on the main thread. */
 public interface TownMap {
 
+  record Resident(UUID id, String name) {}
+
+  record Residents(Resident mayor, List<Resident> others) {}
+
   /**
    * One labelled shape, used for a personal chunk inside a camp.
    *
@@ -22,6 +26,17 @@ public interface TownMap {
    * replacing whatever it showed for that town before.
    */
   void draw(UUID townId, String name, Map<String, List<Outline>> outlines);
+
+  /** Shows the town and the public contacts for its land. */
+  default void drawTown(
+      UUID townId, String name, Map<String, List<Outline>> outlines, Residents residents) {
+    draw(townId, name, outlines);
+  }
+
+  /** Shows the boundary of a protected heritage site. */
+  default void drawHeritage(UUID id, String name, Map<String, List<Outline>> outlines) {
+    draw(id, name, outlines);
+  }
 
   /** Shows a camp and its personal chunks. The default draws each shape with {@link #draw}. */
   default void drawCamp(

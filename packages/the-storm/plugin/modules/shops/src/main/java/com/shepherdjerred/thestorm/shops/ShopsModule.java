@@ -1,7 +1,9 @@
 package com.shepherdjerred.thestorm.shops;
 
+import com.shepherdjerred.thestorm.core.livemap.LiveMapPoints;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
+import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.economy.app.CrystalRebalance;
 import com.shepherdjerred.thestorm.shops.adapter.content.CatalogDirectory;
 import com.shepherdjerred.thestorm.shops.adapter.db.JooqShopStatsRead;
@@ -34,6 +36,7 @@ public final class ShopsModule implements StormModule {
   private static final Duration DRAIN_TIMEOUT = Duration.ofSeconds(5);
 
   private @Nullable ShutdownDrain drain;
+  private @Nullable Cancellable liveMap;
   private @Nullable ComponentLogger logger;
 
   private record Loaded(
@@ -55,6 +58,8 @@ public final class ShopsModule implements StormModule {
         .services()
         .provide(com.shepherdjerred.thestorm.shops.app.ShopSignals.class, store.signals());
     var registry = ShopRegistry.loading();
+    liveMap =
+        LiveMapPoints.start(context, "thestorm-shops", "Shops", () -> mapShops(context, registry));
     context
         .services()
         .require(com.shepherdjerred.thestorm.core.capture.CaptureInspection.class)
@@ -153,8 +158,39 @@ public final class ShopsModule implements StormModule {
     }
   }
 
+  private static List<LiveMapPoints.Point> mapShops(ModuleContext context, ShopRegistry registry) {
+    if (!registry.isReady()) return List.of();
+    var server = context.plugin().getServer();
+    var points = new java.util.ArrayList<LiveMapPoints.Point>();
+    for (var shop : registry.all()) {
+      if (shop.item().isEmpty() || registry.closure(shop.id()).isPresent()) continue;
+      var pos = shop.sign();
+      var world = server.getWorld(pos.world());
+      if (world == null) continue;
+      var item = shop.item().orElseThrow();
+      var label =
+          item.bundleDeal()
+              ? "Bundle deal"
+              : com.shepherdjerred.thestorm.shops.domain.sign.ItemNames.signLabel(
+                  item.material(), item.special());
+      points.add(
+          new LiveMapPoints.Point(
+              Long.toString(shop.id()),
+              world.getName(),
+              pos.x() + 0.5,
+              pos.y() + 0.5,
+              pos.z() + 0.5,
+              label));
+    }
+    return List.copyOf(points);
+  }
+
   @Override
   public void disable() {
+    if (liveMap != null) {
+      liveMap.cancel();
+      liveMap = null;
+    }
     if (drain != null && logger != null) {
       var unsettled = drain.drain(DRAIN_TIMEOUT);
       if (unsettled > 0) {

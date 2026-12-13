@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -96,10 +97,7 @@ public final class LiveMapPresence {
 
   /** Builds a presence payload for currently online human players with public peer addresses. */
   public static Payload snapshot(
-      Collection<? extends Player> players,
-      @Nullable UUID excludeUuid,
-      String secret,
-      Instant now) {
+      Collection<? extends Player> players, String secret, Instant now, Predicate<UUID> visible) {
     var utcDate = LocalDate.ofInstant(now, ZoneOffset.UTC);
     var entries = new ArrayList<Entry>();
     for (var player : players) {
@@ -107,7 +105,7 @@ public final class LiveMapPresence {
         continue;
       }
       var uuid = player.getUniqueId();
-      if (excludeUuid != null && excludeUuid.equals(uuid)) {
+      if (!visible.test(uuid)) {
         continue;
       }
       var socketAddress = player.getAddress();
