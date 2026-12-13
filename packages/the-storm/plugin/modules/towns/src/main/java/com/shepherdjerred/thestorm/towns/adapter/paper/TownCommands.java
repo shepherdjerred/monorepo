@@ -27,6 +27,7 @@ import com.shepherdjerred.thestorm.towns.domain.land.ChunkPos;
 import com.shepherdjerred.thestorm.towns.domain.land.Claim;
 import com.shepherdjerred.thestorm.towns.domain.land.ClaimFlag;
 import com.shepherdjerred.thestorm.towns.domain.land.Land;
+import com.shepherdjerred.thestorm.towns.domain.town.PlayerRef;
 import com.shepherdjerred.thestorm.towns.domain.town.Town;
 import com.shepherdjerred.thestorm.towns.domain.town.TownProblem;
 import com.shepherdjerred.thestorm.tracks.app.Track;
@@ -148,15 +149,16 @@ final class TownCommands {
     this.parts = parts;
   }
 
-  void register(CommandRegistrar commands) {
-    commands.register(town());
-    commands.register(claim());
+  void register(CommandRegistrar commands, TownSettingsMenus settings) {
+    commands.register(town(settings));
+    commands.register(claim(settings));
     commands.register(unclaim());
   }
 
-  private LiteralCommandNode<CommandSourceStack> town() {
+  private LiteralCommandNode<CommandSourceStack> town(TownSettingsMenus settings) {
     LiteralArgumentBuilder<CommandSourceStack> town =
         Commands.literal("town").executes(context -> asPlayer(context, this::showTown));
+    town.then(Commands.literal("settings").executes(context -> asPlayer(context, settings::town)));
     for (var alias : List.of("create", "new")) {
       town.then(
           Commands.literal(alias)
@@ -265,7 +267,7 @@ final class TownCommands {
     return Command.SINGLE_SUCCESS;
   }
 
-  private LiteralCommandNode<CommandSourceStack> claim() {
+  private LiteralCommandNode<CommandSourceStack> claim(TownSettingsMenus settings) {
     return Commands.literal("claim")
         .executes(context -> asPlayer(context, this::claimHere))
         .then(
@@ -284,6 +286,7 @@ final class TownCommands {
                     Commands.literal("off")
                         .executes(
                             context -> asPlayer(context, player -> setAutoClaim(player, false)))))
+        .then(Commands.literal("settings").executes(context -> asPlayer(context, settings::claim)))
         .then(
             Commands.literal("flag")
                 .then(
@@ -315,35 +318,47 @@ final class TownCommands {
     return Commands.literal("friends")
         .then(
             Commands.literal("on")
-                .executes(context -> asPlayer(context, player -> friendsEverywhere(player, true))))
+                .executes(context ->
+                    asPlayer(
+                        context,
+                        player -> {
+                          var _ = friendsEverywhere(player, true);
+                        })))
         .then(
             Commands.literal("off")
-                .executes(
-                    context -> asPlayer(context, player -> friendsEverywhere(player, false))));
+                .executes(context ->
+                    asPlayer(
+                        context,
+                        player -> {
+                          var _ = friendsEverywhere(player, false);
+                        })));
   }
 
   /** Lets the friends of each chunk's resident, or of the owner, work every claim of the town. */
-  private void friendsEverywhere(Player player, boolean on) {
-    switch (towns.setFlagEverywhere(player.getUniqueId(), ClaimFlag.FRIENDS, on)) {
-      case Result.Ok<Change<Integer>, List<ClaimProblem>>(var change) ->
-          parts
-              .runtime()
-              .whenSaved(
-                  player,
-                  change.saved(),
-                  Notices.success(
-                      on
-                          ? "Friends can now build, open containers and use switches on your land"
-                              + " ("
-                              + change.value()
-                              + " chunks changed)."
-                          : "Friends no longer have access to your land ("
-                              + change.value()
-                              + " chunks changed)."));
-      case Result.Err<Change<Integer>, List<ClaimProblem>>(var problems) ->
-          problems.forEach(problem ->
-              player.sendMessage(Notices.error(Explanations.explain(problem, this::townName))));
-    }
+  CompletableFuture<Void> friendsEverywhere(Player player, boolean on) {
+    return switch (towns.setFlagEverywhere(player.getUniqueId(), ClaimFlag.FRIENDS, on)) {
+      case Result.Ok<Change<Integer>, List<ClaimProblem>>(var change) -> {
+        parts
+            .runtime()
+            .whenSaved(
+                player,
+                change.saved(),
+                Notices.success(
+                    on
+                        ? "Friends can now build, open containers and use switches on your land"
+                            + " ("
+                            + change.value()
+                            + " chunks changed)."
+                        : "Friends no longer have access to your land ("
+                            + change.value()
+                            + " chunks changed)."));
+        yield change.saved();
+      }
+      case Result.Err<Change<Integer>, List<ClaimProblem>>(var problems) -> {
+        refuseClaim(player, problems);
+        yield CompletableFuture.completedFuture(null);
+      }
+    };
   }
 
   private LiteralArgumentBuilder<CommandSourceStack> trustCommand(String literal, boolean on) {
@@ -460,12 +475,19 @@ final class TownCommands {
   private void claimHere(Player player) {
     var chunk = chunkOf(player);
     var result = towns.claim(player.getUniqueId(), chunk);
-    onClaim(
-        player,
-        result,
-        claim ->
-            Notices.success(
-                "Claimed chunk " + chunk.x() + ", " + chunk.z() + " for " + nameOf(claim) + "."));
+    var _ =
+        onClaim(
+            player,
+            result,
+            claim ->
+                Notices.success(
+                    "Claimed chunk "
+                        + chunk.x()
+                        + ", "
+                        + chunk.z()
+                        + " for "
+                        + nameOf(claim)
+                        + "."));
     if (result instanceof Result.Ok<Change<Claim>, List<ClaimProblem>>(var change)) {
       parts.runtime().measured(player, change.saved(), ProductAnalytics.Action.LAND_CLAIMED);
       showBordersOnceSaved(player, change.saved());
@@ -474,36 +496,39 @@ final class TownCommands {
 
   private void personalHere(Player player) {
     var chunk = chunkOf(player);
-    onClaim(
-        player,
-        towns.personal(player.getUniqueId(), chunk),
-        claim ->
-            Notices.success(
-                "Chunk "
-                    + chunk.x()
-                    + ", "
-                    + chunk.z()
-                    + " is yours. Other camp members cannot build or open containers there."
-                    + " /claim shared opens it again."));
+    var _ =
+        onClaim(
+            player,
+            towns.personal(player.getUniqueId(), chunk),
+            claim ->
+                Notices.success(
+                    "Chunk "
+                        + chunk.x()
+                        + ", "
+                        + chunk.z()
+                        + " is yours. Other camp members cannot build or open containers there."
+                        + " /claim shared opens it again."));
   }
 
   private void sharedHere(Player player) {
     var chunk = chunkOf(player);
-    onClaim(
-        player,
-        towns.shared(player.getUniqueId(), chunk),
-        claim ->
-            Notices.success(
-                "Chunk " + chunk.x() + ", " + chunk.z() + " is shared with your camp again."));
+    var _ =
+        onClaim(
+            player,
+            towns.shared(player.getUniqueId(), chunk),
+            claim ->
+                Notices.success(
+                    "Chunk " + chunk.x() + ", " + chunk.z() + " is shared with your camp again."));
   }
 
   private void unclaimHere(Player player) {
     var chunk = chunkOf(player);
     var result = towns.unclaim(player.getUniqueId(), chunk);
-    onClaim(
-        player,
-        result,
-        claim -> Notices.success("Released chunk " + chunk.x() + ", " + chunk.z() + "."));
+    var _ =
+        onClaim(
+            player,
+            result,
+            claim -> Notices.success("Released chunk " + chunk.x() + ", " + chunk.z() + "."));
     if (result instanceof Result.Ok<Change<Claim>, List<ClaimProblem>>(var change)) {
       showBordersOnceSaved(player, change.saved());
     }
@@ -550,12 +575,16 @@ final class TownCommands {
                   + "."));
       return;
     }
-    onClaim(
+    var _ = setFlag(player, flag.get(), on);
+  }
+
+  CompletableFuture<Void> setFlag(Player player, ClaimFlag flag, boolean on) {
+    return onClaim(
         player,
-        towns.setFlag(player.getUniqueId(), chunkOf(player), flag.get(), on),
+        towns.setFlag(player.getUniqueId(), chunkOf(player), flag, on),
         claim ->
             Notices.success(
-                Explanations.flagName(flag.get())
+                Explanations.flagName(flag)
                     + " is now "
                     + (on ? "on" : "off")
                     + " here. "
@@ -614,31 +643,37 @@ final class TownCommands {
         .resolve(
             player,
             name,
-            target ->
-                onClaim(
-                    player,
-                    towns.trust(player.getUniqueId(), chunk, target, on),
-                    claim ->
-                        Notices.success(
-                            on
-                                ? target.name()
-                                    + " may now build, open containers and use switches on this"
-                                    + " chunk."
-                                : target.name() + " is no longer trusted on this chunk.")));
+            target -> {
+              var _ = trust(player, chunk, target, on);
+            });
+  }
+
+  CompletableFuture<Void> trust(Player player, ChunkPos chunk, PlayerRef target, boolean on) {
+    return onClaim(
+        player,
+        towns.trust(player.getUniqueId(), chunk, target, on),
+        claim ->
+            Notices.success(
+                on
+                    ? target.name()
+                        + " may now build, open containers and use switches on this chunk."
+                    : target.name() + " is no longer trusted on this chunk."));
   }
 
   private void describeHere(Player player) {
-    var location = Guard.position(player);
-    var land =
-        state.landAt(
-            Guard.world(location).getName(),
-            location.getBlockX(),
-            location.getBlockY(),
-            location.getBlockZ());
-    player.sendMessage(Notices.info(describe(land)));
+    player.sendMessage(Notices.info(describe(landHere(player))));
   }
 
-  private String describe(Land land) {
+  Land landHere(Player player) {
+    var location = Guard.position(player);
+    return state.landAt(
+        Guard.world(location).getName(),
+        location.getBlockX(),
+        location.getBlockY(),
+        location.getBlockZ());
+  }
+
+  String describe(Land land) {
     return switch (land) {
       case Land.HeritageLand(var site, _, _) ->
           "This is "
@@ -707,17 +742,25 @@ final class TownCommands {
     parts.runtime().report(player, result, message);
   }
 
-  private void onClaim(
+  private CompletableFuture<Void> onClaim(
       Player player,
       Result<Change<Claim>, List<ClaimProblem>> result,
       Function<Claim, Component> message) {
-    switch (result) {
-      case Result.Ok<Change<Claim>, List<ClaimProblem>>(var change) ->
-          parts.runtime().whenSaved(player, change.saved(), message.apply(change.value()));
-      case Result.Err<Change<Claim>, List<ClaimProblem>>(var problems) ->
-          problems.forEach(problem ->
-              player.sendMessage(Notices.error(Explanations.explain(problem, this::townName))));
-    }
+    return switch (result) {
+      case Result.Ok<Change<Claim>, List<ClaimProblem>>(var change) -> {
+        parts.runtime().whenSaved(player, change.saved(), message.apply(change.value()));
+        yield change.saved();
+      }
+      case Result.Err<Change<Claim>, List<ClaimProblem>>(var problems) -> {
+        refuseClaim(player, problems);
+        yield CompletableFuture.completedFuture(null);
+      }
+    };
+  }
+
+  private void refuseClaim(Player player, List<ClaimProblem> problems) {
+    problems.forEach(problem ->
+        player.sendMessage(Notices.error(Explanations.explain(problem, this::townName))));
   }
 
   static int asPlayer(CommandContext<CommandSourceStack> context, Consumer<Player> action) {

@@ -10,10 +10,14 @@ import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.towns.app.PlotRentals;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.parcel.Lease;
 import com.shepherdjerred.thestorm.towns.domain.parcel.ParcelDefinition;
+import com.shepherdjerred.thestorm.towns.domain.parcel.ProtectedParcel;
 import io.papermc.paper.command.brigadier.Commands;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -133,13 +137,47 @@ final class PlotCommands {
     commands.register(root.build());
   }
 
-  private int list(CommandSender sender) {
+  int list(CommandSender sender) {
     var plots =
         parts.parcels().definitions().stream()
             .map(def ->
                 new ListedPlot(
                     def, parts.parcels().lease(def.id()), parts.parcels().prepared(def.id())))
             .toList();
+    showPlots(sender, plots);
+    return Command.SINGLE_SUCCESS;
+  }
+
+  /** The same plot details as {@code /plot list}, for the inspected plot only. */
+  void inspect(Player player, ProtectedParcel parcel) {
+    var definition = parcel.definition();
+    showPlots(player, List.of(new ListedPlot(definition, parts.parcels().lease(definition.id()))));
+  }
+
+  List<String> summary(ProtectedParcel parcel) {
+    var definition = parcel.definition();
+    var lines = new ArrayList<String>();
+    lines.add(TownsCopy.settingsPlotPhase(phase(parcel.phase())));
+    if (definition.weeklyRent() > 0) {
+      lines.add(TownsCopy.settingsPlotRent(definition.weeklyRent()));
+      parts
+          .parcels()
+          .lease(definition.id())
+          .ifPresent(lease -> lines.add(TownsCopy.settingsPlotPaid(lease.paidThrough())));
+    }
+    return List.copyOf(lines);
+  }
+
+  private static String phase(ProtectedParcel.Phase phase) {
+    return switch (phase) {
+      case ACTIVE -> TownsCopy.settingsPlotActive();
+      case GRACE -> TownsCopy.settingsPlotGrace();
+      case RESETTING -> TownsCopy.settingsPlotResetting();
+      case UNOWNED -> TownsCopy.settingsPlotUnowned();
+    };
+  }
+
+  private void showPlots(CommandSender sender, List<ListedPlot> plots) {
     var owners =
         plots.stream().flatMap(plot -> plot.owners().stream()).collect(toUnmodifiableSet());
     var _ =
@@ -164,7 +202,6 @@ final class PlotCommands {
                   }
                 },
                 parts.context().scheduler().mainThread());
-    return Command.SINGLE_SUCCESS;
   }
 
   private record ListedPlot(ParcelDefinition definition, Optional<Lease> lease, boolean prepared) {
