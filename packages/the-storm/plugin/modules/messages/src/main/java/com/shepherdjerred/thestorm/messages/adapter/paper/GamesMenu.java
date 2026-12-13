@@ -129,20 +129,7 @@ public final class GamesMenu implements Listener {
       int index = view.page * PAGE_SIZE + slot;
       if (index >= view.games.size()) return;
       var selected = view.games.get(index);
-      later(() -> {
-        if (!player.isOnline()) return;
-        if (player.getOpenInventory().getTopInventory().getHolder() != view) return;
-        boolean available =
-            discovery.games().stream()
-                .anyMatch(game ->
-                    game.id().equals(selected.id()) && game.command().equals(selected.command()));
-        if (!available) {
-          open(player, 0);
-          return;
-        }
-        player.closeInventory();
-        player.performCommand(selected.command());
-      });
+      later(() -> join(player, view, selected));
     }
   }
 
@@ -156,8 +143,26 @@ public final class GamesMenu implements Listener {
   }
 
   private void reopen(Player player, View view, int page) {
-    if (player.isOnline() && player.getOpenInventory().getTopInventory().getHolder() == view) {
+    if (isViewing(player, view)) {
       open(player, page);
     }
+  }
+
+  private void join(Player player, View view, GameDiscovery.Game selected) {
+    if (!isViewing(player, view)) return;
+    boolean available =
+        discovery.games().stream()
+            .anyMatch(game ->
+                game.id().equals(selected.id()) && game.command().equals(selected.command()));
+    if (!available) {
+      open(player, 0);
+      return;
+    }
+    player.closeInventory();
+    player.performCommand(selected.command());
+  }
+
+  private static boolean isViewing(Player player, View view) {
+    return player.isOnline() && player.getOpenInventory().getTopInventory().getHolder() == view;
   }
 }
