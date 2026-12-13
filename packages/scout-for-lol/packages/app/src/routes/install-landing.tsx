@@ -18,6 +18,9 @@ import {
   type InstallLandingResult,
 } from "#src/lib/onboarding/install-landing-state.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
+import { useQuery } from "@tanstack/react-query";
+import { SESSION_QUERY_OPTIONS } from "#src/lib/query/session-query.ts";
+import { takeInstallTouch } from "#src/lib/install-touch.ts";
 
 /**
  * Landing page Discord redirects to after the user adds the bot (the
@@ -36,6 +39,9 @@ import { useTRPC } from "#src/lib/query/trpc.ts";
 export function InstallLanding() {
   const [params] = useSearchParams();
   const trpc = useTRPC();
+  const session = useQuery(
+    trpc.auth.sessionState.queryOptions(undefined, SESSION_QUERY_OPTIONS),
+  );
   const completeMutation = useMutation(
     trpc.installAttribution.complete.mutationOptions(),
   );
@@ -52,6 +58,8 @@ export function InstallLanding() {
 
   useEffect(() => {
     if (firedRef.current) return;
+    if (!session.isSuccess || session.data.user === null) return;
+    const analyticsUserId = session.data.user.analyticsUserId;
     firedRef.current = true;
     if (state === null || state.length < 32) {
       setResult({ outcome: "invalid", guildId: null });
@@ -62,6 +70,7 @@ export function InstallLanding() {
         const response = await completeRef.current({
           state,
           ...(guildId === undefined ? {} : { guildId }),
+          touch: takeInstallTouch(analyticsUserId),
         });
         const eventProps = installCompletedEventProps(response);
         if (eventProps !== null) {
@@ -74,10 +83,20 @@ export function InstallLanding() {
         setResult({ outcome: "invalid", guildId: null });
       }
     })();
-  }, [guildId, state]);
+  }, [guildId, state, session.isSuccess, session.data]);
 
-  const copy = installLandingCopy(result);
-  const continueTo = installContinueTarget(result);
+  // Session failures and signed-out responses are settled outcomes, not an
+  // install still in progress. Keep the completion effect eligible to run if
+  // the session later recovers; only the presentation falls back here.
+  const sessionUnavailable =
+    session.isError || (session.isSuccess && session.data.user === null);
+  const displayResult =
+    result ??
+    (sessionUnavailable
+      ? { outcome: "invalid" as const, guildId: null }
+      : null);
+  const copy = installLandingCopy(displayResult);
+  const continueTo = installContinueTarget(displayResult);
 
   return (
     <div className="mx-auto max-w-md space-y-4 px-4 py-12">

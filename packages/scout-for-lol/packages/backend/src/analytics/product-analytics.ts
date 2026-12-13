@@ -117,6 +117,8 @@ type ProductAnalyticsEventProperties = {
   guild_install_attributed: {
     attribution_surface: AttributionSurface;
     attribution_timing: AttributionTiming;
+    utm_source?: "pinterest" | undefined;
+    pinterest_attribution_version?: 1 | undefined;
   };
   /**
    * One Hey Scout wake that reached the cloud gate. Privacy contract: guild

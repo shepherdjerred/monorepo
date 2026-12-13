@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { syncAnalyticsIdentity } from "#src/lib/analytics.ts";
+import { syncInstallTouch } from "#src/lib/install-touch.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { SESSION_QUERY_OPTIONS } from "#src/lib/query/session-query.ts";
 
@@ -35,6 +36,7 @@ export function useAnalyticsIdentity(): {
   const analyticsUserId = data?.user?.analyticsUserId;
   useEffect(() => {
     syncAnalyticsIdentity({ sessionResolved: isSuccess, analyticsUserId });
+    if (isSuccess) syncInstallTouch(analyticsUserId);
   }, [analyticsUserId, isSuccess]);
 
   // The caller gates the first capture on this: until the session has answered,

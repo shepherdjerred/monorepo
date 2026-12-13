@@ -19,7 +19,7 @@ export const BUILTIN_DASHBOARD_MAP: Readonly<
       "Pinterest-tagged traffic across sites and the Scout landing funnel.",
     category: "acquisition",
     defaultDays: 30,
-    tileCount: 3,
+    tileCount: 4,
   },
   "scout-growth": {
     id: "scout-growth",

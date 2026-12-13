@@ -1,11 +1,21 @@
 (function () {
   var nav = typeof navigator !== "undefined" ? navigator : undefined;
-  var dnt = (nav && nav.doNotTrack) || window.doNotTrack;
+  var dnt = String((nav && nav.doNotTrack) || "")
+    .trim()
+    .toLowerCase();
+  var windowDnt = String(window.doNotTrack || "")
+    .trim()
+    .toLowerCase();
   if (
     dnt === "1" ||
     dnt === "yes" ||
+    windowDnt === "1" ||
+    windowDnt === "yes" ||
     (nav && nav.globalPrivacyControl === true)
   ) {
+    try {
+      window.sessionStorage.removeItem("scout_install_touch");
+    } catch {}
     return;
   }
 
@@ -208,6 +218,25 @@
     if (session === undefined) return;
 
     reconcilePersistedStorage(session);
+
+    // This same-tab touch survives the sign-in redirect, but never carries an
+    // advertising click identifier or leaves the browser before installation.
+    var query = new URLSearchParams(
+      window.location ? window.location.search : "",
+    );
+    var source = (query.get("utm_source") || "").trim().toLowerCase();
+    if (source === "pinterest") {
+      try {
+        window.sessionStorage.setItem(
+          "scout_install_touch",
+          JSON.stringify({
+            source: source,
+            observedAt: Date.now(),
+            owner: session.analyticsUserId,
+          }),
+        );
+      } catch {}
+    }
 
     var script = document.createElement("script");
     script.defer = true;
