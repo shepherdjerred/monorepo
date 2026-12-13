@@ -4,10 +4,8 @@ useDefault = true
 [[allowlists]]
 regexTarget = "secret"
 regexes = [
-  # Public browser ingestion write tokens. `phc_` is the legacy PostHog
-  # project token; `sjw_` is the first-party replacement. Both are embedded
-  # in static HTML.
-  '''^phc_[A-Za-z0-9]+$''',
+  # Public browser ingestion write tokens. `sjw_` is the first-party write
+  # token embedded in static HTML.
   '''^sjw_[A-Za-z0-9]+$''',
   # Public 1Password item reference for the Storm production release.
   '''^xdstbl5gobpao35rjprlp3hzgi$''',
