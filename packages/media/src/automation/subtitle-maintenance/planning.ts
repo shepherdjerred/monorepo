@@ -9,7 +9,10 @@ import {
   currentSubtitleUpgradeScoreV1,
   subtitleSearchDueV1,
 } from "#domain/subtitle-maintenance/policy.ts";
-import { targetKey } from "#automation/subtitles/authority.ts";
+import {
+  nativeSubtitleKey,
+  targetKey,
+} from "#automation/subtitles/authority.ts";
 import {
   SubtitleMaintenanceJobV1Schema,
   type SubtitleMaintenanceModeV1,
@@ -54,6 +57,8 @@ function upgradeCaption(input: PlanInput) {
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]
     : undefined;
 }
+const DownloadClaim = z.object({ subtitleDownload: z.unknown() });
+
 async function unresolvedDownload(
   tx: Prisma.TransactionClient,
   previous: { id: string; status: string; result: unknown } | null,
@@ -61,11 +66,7 @@ async function unresolvedDownload(
 ) {
   if (previous === null) return false;
   if (previous.status === "reconciling") return true;
-  if (
-    !z.object({ subtitleDownload: z.unknown() }).safeParse(previous.result)
-      .success
-  )
-    return false;
+  if (!DownloadClaim.safeParse(previous.result).success) return false;
   return (
     (await tx.subtitleAsset.count({
       where: {
@@ -76,6 +77,33 @@ async function unresolvedDownload(
     })) === 0
   );
 }
+async function wantedTargetCovered(
+  tx: Prisma.TransactionClient,
+  input: PlanInput,
+) {
+  const { work, target, resolved } = input;
+  if (currentCaptions(input).length > 0) return true;
+  // Native acquisition polls independently. Its journal predates maintenance history.
+  const idempotencyKey = nativeSubtitleKey(
+    resolved.movieScope === undefined
+      ? "acquire_subtitles"
+      : "acquire_movie_subtitles_v4",
+    work.asset.id,
+    target,
+    work.authority,
+  );
+  const native = await tx.operation.findUnique({
+    where: { idempotencyKey },
+    select: { id: true, status: true, result: true },
+  });
+  if (native === null) return false;
+  if (native.status === "queued" || native.status === "running") return true;
+  // A runtime fence may have stopped the native job before it made any claim.
+  if (native.status === "reconciling")
+    return DownloadClaim.safeParse(native.result).success;
+  return unresolvedDownload(tx, native, work.asset.id);
+}
+
 function maintenanceKey(
   input: PlanInput,
   old: ReturnType<typeof upgradeCaption>,
@@ -124,7 +152,7 @@ export async function planSubtitleTargetV1(
   input: PlanInput,
 ) {
   const { work, mode, now, target } = input;
-  if (mode === "wanted" && currentCaptions(input).length > 0) return null;
+  if (mode === "wanted" && (await wantedTargetCovered(tx, input))) return null;
   const old = upgradeCaption(input);
   const score =
     old === undefined ? null : currentSubtitleUpgradeScoreV1({ ...old, now });

@@ -10,6 +10,7 @@ import { lockSubtitlePolicies } from "#infrastructure/subtitle-policy.ts";
 import { lockEffectiveRequests } from "#infrastructure/request-claims.ts";
 import {
   currentSubtitleWork,
+  scopedMovieJobPending,
   SubtitleWorkSchema,
 } from "./subtitles/authority.ts";
 import type { SubtitleTarget } from "#domain/subtitle-quality.ts";
@@ -301,6 +302,20 @@ async function search(
   sources: Readonly<Record<string, Source>>,
 ): Promise<Result> {
   const { assrtLookupInvocation, ...selection } = input;
+  if (
+    selection.upgradeV1 === undefined &&
+    (await scopedMovieJobPending(
+      context.db,
+      asset,
+      selection,
+      selection.recoveryEpoch,
+    ))
+  )
+    return {
+      status: "obsolete",
+      subtitleId: null,
+      reason: "subtitle_target_changed",
+    };
   const query = searchInput(asset, selection);
   return query === null
     ? blocked("source_identity_missing")

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { defaultIntent, assertDefaultEdition } from "#shared/editions/scope.ts";
-import type { Prisma } from "#generated/prisma/client.ts";
+import { Prisma } from "#generated/prisma/client.ts";
 import { currentSubtitlePolicies } from "#infrastructure/subtitle-policy.ts";
 import { householdCaptionRequirements } from "#infrastructure/quality-guide/captions.ts";
 import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
@@ -30,6 +30,50 @@ export const SubtitleWorkSchema = SubtitleTargetSchema.extend({
 });
 export function targetKey(target: SubtitleTarget): string {
   return `${target.language}:${target.forced === undefined ? "any" : target.forced ? "forced" : "regular"}:${target.hearingImpaired ?? "any"}`;
+}
+
+function movieSubtitlePrefix(assetId: string, target: SubtitleTarget) {
+  return `movie-subtitle-v4:${assetId}:${targetKey(target)}:`;
+}
+
+/** Both native producers and maintenance must identify the same exact caption job. */
+export function nativeSubtitleKey(
+  kind: "acquire_subtitles" | "acquire_movie_subtitles_v4",
+  assetId: string,
+  target: SubtitleTarget,
+  authority: string,
+) {
+  return kind === "acquire_movie_subtitles_v4"
+    ? movieSubtitlePrefix(assetId, target) + authority
+    : `subtitle:${assetId}:${targetKey(target)}:${authority}`;
+}
+
+/** The generic sweep cannot derive the scoped movie authority. Match the exact
+ * file and caption target in this epoch, leaving unrelated languages eligible. */
+export async function scopedMovieJobPending(
+  tx: Prisma.TransactionClient,
+  asset: { id: string; coverage: readonly { media: { kind: string } }[] },
+  target: SubtitleTarget,
+  epoch: number,
+) {
+  if (asset.coverage[0]?.media.kind !== "movie") return false;
+  const job = await tx.operation.findFirst({
+    where: {
+      kind: "acquire_movie_subtitles_v4",
+      targetId: asset.id,
+      idempotencyKey: { startsWith: movieSubtitlePrefix(asset.id, target) },
+      payload: { path: ["recoveryEpoch"], equals: epoch },
+      OR: [
+        { status: { in: ["queued", "running"] } },
+        {
+          status: { in: ["reconciling", "failed"] },
+          result: { path: ["subtitleDownload"], not: Prisma.AnyNull },
+        },
+      ],
+    },
+    select: { id: true },
+  });
+  return job !== null;
 }
 
 export type SubtitleWork = {

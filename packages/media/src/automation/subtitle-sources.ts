@@ -2,6 +2,7 @@ import nodePath from "node:path";
 import { realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { z } from "zod";
+import type { Prisma } from "#generated/prisma/client.ts";
 import {
   AssrtProvider,
   OpenSubtitlesProvider,
@@ -89,6 +90,35 @@ export async function subtitleCredential(
   );
 }
 
+/** Serialize distinct operations on the same file before reading their claims.
+ * A finished lookup can still have an uncertain download. Only a recorded
+ * candidate decision settles the claim. */
+async function assertCandidateUnclaimed(
+  tx: Prisma.TransactionClient,
+  assetId: string,
+  providerId: string,
+  candidateId: string,
+) {
+  const locked = await tx.$queryRaw<
+    { id: string }[]
+  >`SELECT id FROM "LibraryAsset" WHERE id = ${assetId} FOR UPDATE`;
+  if (locked.length !== 1) throw new IntegrationError(providerId, "conflict");
+  const prior = await tx.$queryRaw<{ id: string }[]>`
+    SELECT o.id FROM "Operation" o
+    WHERE o."targetId" = ${assetId}
+      AND o.kind IN ('acquire_subtitles', 'acquire_movie_subtitles_v4')
+      AND o.result #>> '{subtitleDownload,providerId}' = ${providerId}
+      AND o.result #>> '{subtitleDownload,candidateId}' = ${candidateId}
+      AND NOT EXISTS (
+        SELECT 1 FROM "SubtitleAsset" s
+        WHERE s."assetId" = o."targetId" AND s."qualityStatus" IN ('accepted', 'rejected')
+          AND s."matchingEvidence" ->> 'operationId' = o.id
+      )
+    LIMIT 1`;
+  if (prior.length > 0)
+    throw new IntegrationError(providerId, "outcome-unknown");
+}
+
 /** A durable claim prevents quota-consuming download-link calls from being blindly replayed. */
 export async function claimSubtitleDownload(
   context: Pick<MediaAutomationContext, "db">,
@@ -111,6 +141,17 @@ export async function claimSubtitleDownload(
       .parse(operation.result ?? {});
     if (existing.subtitleDownload !== undefined)
       throw new IntegrationError(providerId, "outcome-unknown");
+    if (
+      operation.targetId !== null &&
+      (operation.kind === "acquire_subtitles" ||
+        operation.kind === "acquire_movie_subtitles_v4")
+    )
+      await assertCandidateUnclaimed(
+        tx,
+        operation.targetId,
+        providerId,
+        candidateId,
+      );
     const eventId = crypto.randomUUID();
     const requestedAt = new Date().toISOString();
     const claim = {

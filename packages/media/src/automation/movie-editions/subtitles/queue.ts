@@ -2,7 +2,7 @@ import type { Prisma } from "#generated/prisma/client.ts";
 import type { MovieEditionScope } from "#shared/movie-editions/registry.ts";
 import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
 import { queueOperation } from "#automation/store.ts";
-import { targetKey } from "#automation/subtitles/authority.ts";
+import { nativeSubtitleKey } from "#automation/subtitles/authority.ts";
 import { subtitleAccepted } from "#domain/subtitle-quality.ts";
 import { currentMovieSubtitleWorkV4 } from "./authority.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
@@ -42,7 +42,12 @@ export async function queueMovieSubtitleTargetsV4(
       )
     )
       continue;
-    const key = `movie-subtitle-v4:${input.assetId}:${targetKey(target)}:${work.authority}`;
+    const key = nativeSubtitleKey(
+      "acquire_movie_subtitles_v4",
+      input.assetId,
+      target,
+      work.authority,
+    );
     if (
       (await tx.operation.findUnique({ where: { idempotencyKey: key } })) !==
       null
