@@ -45,8 +45,7 @@ public final class JooqLetters implements Letters {
 
   private CompletableFuture<Result<UUID, String>> deliver(
       Letter letter, Limits limits, boolean throttled) {
-    if (letter.text().isBlank()
-        || letter.text().codePointCount(0, letter.text().length()) > limits.maxLength())
+    if (invalidText(letter, limits))
       return CompletableFuture.completedFuture(Result.err("The letter is empty or too long."));
     if (letter.sender().equals(letter.recipient()))
       return CompletableFuture.completedFuture(Result.err("You cannot mail yourself."));
@@ -91,8 +90,7 @@ public final class JooqLetters implements Letters {
       throw new IllegalArgumentException("a batch is one text from one sender to other players");
     if (letters.stream().map(Letter::recipient).distinct().count() != letters.size())
       throw new IllegalArgumentException("a batch has one letter per recipient");
-    if (first.text().isBlank()
-        || first.text().codePointCount(0, first.text().length()) > limits.maxLength())
+    if (invalidText(first, limits))
       return CompletableFuture.completedFuture(Result.err("The letter is empty or too long."));
     return database
         .<Result<Delivery, String>>write(dsl -> {
@@ -116,6 +114,11 @@ public final class JooqLetters implements Letters {
           }
           return result;
         });
+  }
+
+  private static boolean invalidText(Letter letter, Limits limits) {
+    var text = letter.text();
+    return text.isBlank() || text.codePointCount(0, text.length()) > limits.maxLength();
   }
 
   /** The refusal when the sender wrote within the interval; empty when they may send. */

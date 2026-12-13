@@ -87,7 +87,7 @@ describe("Renovate proposal worker", () => {
     });
     const podSpec = JSON.stringify(deployment.spec);
     expect(podSpec).toContain("--uid-owner 1001");
-    expect(podSpec).toContain("for port in 7233 8080 7361 4318");
+    expect(podSpec).toContain("for port in 7233 8080 7371 7361 4318");
     expect(podSpec).not.toContain("projected");
     expect(container.env).toEqual(
       expect.arrayContaining([

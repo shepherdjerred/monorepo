@@ -190,8 +190,9 @@ test("creates an issue, comments, votes, attaches and retains edit history", asy
     .getByRole("button", { name: "New issue", exact: true })
     .last();
   await expect(newIssue).toBeEnabled();
-  if (info.project.name === "desktop") await page.keyboard.press("c");
-  else await newIssue.click();
+  await (info.project.name === "desktop"
+    ? page.keyboard.press("c")
+    : newIssue.click());
   await page.getByLabel("Issue title", { exact: true }).fill(title);
   await page
     .getByPlaceholder("Add a description…")

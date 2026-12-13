@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from "vitest";
 import { App } from "cdk8s";
 import { z } from "zod";
 import { createFlagsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/flags.ts";
+import { ERRORS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { KUBERNETES_API_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { resetProbeRegistry } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/probe-registry.ts";
 import { FLAGS_TAILSCALE_INGRESS } from "@shepherdjerred/homelab/cdk8s/src/resources/flags/ingress.ts";
@@ -180,6 +181,17 @@ test("an activated service scopes network policy ingress and egress", () => {
             ipBlock: { cidr },
           })),
           ports: [{ port: KUBERNETES_API_ENDPOINT.port, protocol: "TCP" }],
+        },
+        {
+          to: [
+            {
+              namespaceSelector: {
+                matchLabels: { "kubernetes.io/metadata.name": "errors" },
+              },
+              podSelector: { matchLabels: { app: "errors" } },
+            },
+          ],
+          ports: [{ port: ERRORS_INGEST_ENDPOINT.port, protocol: "TCP" }],
         },
       ],
       ingress: [

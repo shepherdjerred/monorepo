@@ -31,7 +31,7 @@ import {
   SOURCE_CACHE_PREPARATION_IMAGE,
 } from "#src/pipeline/source-cache.ts";
 import { emitWorkflow } from "#src/pipeline/emit.ts";
-import { TEST_IDENTITY, testPipelineSteps } from "./identity.ts";
+import { TEST_IDENTITY, testPipelineSteps } from "#test-identity";
 const { join } = path;
 
 const roots: string[] = [];

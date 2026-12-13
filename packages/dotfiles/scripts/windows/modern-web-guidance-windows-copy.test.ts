@@ -4,8 +4,9 @@
 import path from "node:path";
 import { expect, test } from "vitest";
 
-const macSkills = path.join(import.meta.dirname, "../dot_agents/skills");
-const windowsRoot = path.join(import.meta.dirname, "../../dotfiles-windows");
+const dotfilesRoot = path.join(import.meta.dirname, "../..");
+const macSkills = path.join(dotfilesRoot, "dot_agents/skills");
+const windowsRoot = path.join(dotfilesRoot, "../dotfiles-windows");
 const windowsSkillsDir = path.join(windowsRoot, "dot_agents/skills");
 const skillsSyncTemplate = path.join(
   windowsRoot,

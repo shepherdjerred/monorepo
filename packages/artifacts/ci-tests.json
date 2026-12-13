@@ -11,6 +11,7 @@
         "src/bridge",
         "src/server",
         "src/client",
+        "src/infrastructure",
         "--testTimeout",
         "30000",
         "--hookTimeout",

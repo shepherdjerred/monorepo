@@ -146,7 +146,9 @@ describe("disposable Paper 26.3 server", () => {
     );
     expect(cleared).toEqual({ count: 5, player: bot.username });
   });
+});
 
+describe("server messages and links", () => {
   test("native and installed-plugin notices use the server frame", async ({
     bot,
     rcon,
@@ -266,6 +268,9 @@ describe("disposable Paper 26.3 server", () => {
       await disconnectBot(visitor);
     }
   });
+});
+
+describe("Java client surfaces", () => {
   test("Java client gets typed links, live tab details and the Settings shortcut", async ({
     rcon,
     server,

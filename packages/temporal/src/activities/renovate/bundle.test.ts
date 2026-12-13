@@ -10,7 +10,7 @@ import {
 import type * as enrichmentStore from "#activities/ops/renovate-delta/s3-cache.ts";
 import { createScratchWorkspace } from "#activities/remediation/codex-pr-remediation-git.ts";
 import { runCommand } from "#activities/scout/scout-season-refresh-git.ts";
-import { actualPinFile, expectedPinFile } from "./bundle-pins.ts";
+import { actualPinFile, expectedPinFile } from "./bundle/pins.ts";
 import { hasManualOnlyTarget } from "./manual-only.ts";
 import { canBundleTogether, targetArtifactPaths } from "./bundle-policy.ts";
 import { sandboxBundleVerification } from "./bundle-sandbox.ts";

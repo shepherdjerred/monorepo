@@ -94,7 +94,7 @@ const jsonLd = JSON.stringify({
     hostname: location.hostname,
     allowedHosts: ["cook.sjer.red"],
     production: import.meta.env.PROD,
-    release: import.meta.env.PUBLIC_BUGSINK_RELEASE,
+    release: import.meta.env["PUBLIC_BUGSINK_RELEASE"],
   });
 </script>
 

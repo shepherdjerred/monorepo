@@ -19,7 +19,8 @@ mise trust .mise.toml
 MISE_LOCKED=1 mise install --yes bun node gh jq helm argocd opentofu aqua:temporalio/cli github:theseus-rs/postgresql-binaries
 tool_paths=$(mise bin-paths bun node gh jq helm argocd opentofu aqua:temporalio/cli github:theseus-rs/postgresql-binaries)
 test -n "$tool_paths"
-export PATH="$(echo "$tool_paths" | paste -sd:):$PATH"
+tool_path_list=$(printf '%s\n' "$tool_paths" | paste -sd: -)
+export PATH="$tool_path_list:$PATH"
 bun install --frozen-lockfile
 bunx turbo run generate
 bun run --cwd packages/llm-models build:runtime

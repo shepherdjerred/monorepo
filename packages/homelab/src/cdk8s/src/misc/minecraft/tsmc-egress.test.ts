@@ -26,10 +26,14 @@ const Policy = z.object({
   }),
 });
 
-function egressPolicy() {
+function egressPolicies() {
   const chart = Testing.chart();
   createMinecraftTsmcEgress(chart);
-  const [policy] = Testing.synth(chart);
+  return Testing.synth(chart);
+}
+
+function egressPolicy() {
+  const [policy] = egressPolicies();
   return Policy.parse(policy);
 }
 
@@ -92,6 +96,44 @@ describe("minecraft-tsmc egress", () => {
     expect(peers(7461)).toEqual(["analytics"]);
     expect(peers(7422)).toEqual(["storm-stats"]);
     expect(peers(3000)).toEqual(["storm-brain"]);
+  });
+
+  it("allows only Paper to reach the Forum account-link port", () => {
+    expect(rulesFor(8083)).toEqual([]);
+    expect(egressPolicies()).toContainEqual(
+      expect.objectContaining({
+        metadata: {
+          name: "minecraft-tsmc-forum-link-egress",
+          namespace: "minecraft-tsmc",
+        },
+        spec: {
+          podSelector: {
+            matchLabels: {
+              "app.kubernetes.io/instance": "minecraft-tsmc",
+              "app.kubernetes.io/name": "minecraft",
+            },
+          },
+          policyTypes: ["Egress"],
+          egress: [
+            {
+              to: [
+                {
+                  namespaceSelector: {
+                    matchLabels: {
+                      "kubernetes.io/metadata.name": "storm-forum",
+                    },
+                  },
+                  podSelector: {
+                    matchLabels: { app: "storm-forum", component: "web" },
+                  },
+                },
+              ],
+              ports: [{ port: 8083, protocol: "TCP" }],
+            },
+          ],
+        },
+      }),
+    );
   });
 
   it("allows Geyser's STUN discovery over UDP only", () => {

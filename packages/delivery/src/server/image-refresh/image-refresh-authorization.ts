@@ -4,7 +4,8 @@ import { DeliveryError } from "#domain/error.ts";
 /** This handler is mounted only on the dedicated authenticated TLS listener. */
 export function imageRefreshAuthorizationHandler(
   authorize:
-    ((intentId: string, token: string) => Promise<unknown>) | undefined,
+    | ((intentId: string, token: string) => Promise<unknown>)
+    | undefined,
 ) {
   return async (request: Request): Promise<Response> => {
     const token = request.headers.get("authorization");

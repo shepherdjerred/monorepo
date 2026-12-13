@@ -292,7 +292,10 @@
   "velero": {
     "kind": "components",
     "components": {
-      "velero-plugin": { "kind": "unverified", "reason": "Snapshot and object-store RPC wrappers plus stream panic reporting are source-configured; live network delivery and restore behavior remain unverified." }
+      "velero-plugin": {
+        "kind": "unverified",
+        "reason": "Snapshot and object-store RPC wrappers plus stream panic reporting are source-configured; live network delivery and restore behavior remain unverified."
+      }
     }
   },
   "minecraft": {

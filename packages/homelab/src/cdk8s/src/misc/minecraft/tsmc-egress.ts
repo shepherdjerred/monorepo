@@ -67,8 +67,8 @@ export const COREPROTECT_ADDRESSES = [
  * `createMinecraftPublicStatus`. Replies to it are not new connections, so
  * this policy does not need to open them.
  */
-export function createMinecraftTsmcEgress(chart: Chart): KubeNetworkPolicy {
-  return new KubeNetworkPolicy(chart, `${NAMESPACE}-egress`, {
+export function createMinecraftTsmcEgress(chart: Chart): void {
+  new KubeNetworkPolicy(chart, `${NAMESPACE}-egress`, {
     metadata: { name: `${NAMESPACE}-egress`, namespace: NAMESPACE },
     spec: {
       podSelector: {},
@@ -89,6 +89,32 @@ export function createMinecraftTsmcEgress(chart: Chart): KubeNetworkPolicy {
           ports: [tcp(STORM_STATS_INGEST_PORT)],
         },
         { to: [nsPeer("storm-brain")], ports: [tcp(BRAIN_PORT)] },
+        { to: [publicAddressPeer()], ports: [tcp(443)] },
+        {
+          to: [
+            ...COREPROTECT_ADDRESSES.map((cidr) => ({ ipBlock: { cidr } })),
+            { ipBlock: { cidr: MOJANG_TEXTURES_CIDR } },
+          ],
+          ports: [tcp(80)],
+        },
+        { to: [publicAddressPeer()], ports: [udp(3478), udp(19_302)] },
+      ],
+    },
+  });
+  // The Forum admits account-link requests only from Paper. The rest of the
+  // namespace (including maintenance Jobs) does not need this route.
+  const forumLink = `${NAMESPACE}-forum-link-egress`;
+  new KubeNetworkPolicy(chart, forumLink, {
+    metadata: { name: forumLink, namespace: NAMESPACE },
+    spec: {
+      podSelector: {
+        matchLabels: {
+          "app.kubernetes.io/instance": "minecraft-tsmc",
+          "app.kubernetes.io/name": "minecraft",
+        },
+      },
+      policyTypes: ["Egress"],
+      egress: [
         {
           to: [
             {
@@ -100,15 +126,6 @@ export function createMinecraftTsmcEgress(chart: Chart): KubeNetworkPolicy {
           ],
           ports: [tcp(FORUM_MINECRAFT_LINK_PORT)],
         },
-        { to: [publicAddressPeer()], ports: [tcp(443)] },
-        {
-          to: [
-            ...COREPROTECT_ADDRESSES.map((cidr) => ({ ipBlock: { cidr } })),
-            { ipBlock: { cidr: MOJANG_TEXTURES_CIDR } },
-          ],
-          ports: [tcp(80)],
-        },
-        { to: [publicAddressPeer()], ports: [udp(3478), udp(19_302)] },
       ],
     },
   });

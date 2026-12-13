@@ -2,7 +2,7 @@ import type { RenovateTarget } from "@shepherdjerred/ops-model/renovate-ranking.
 import { createScratchWorkspace } from "#activities/remediation/codex-pr-remediation-git.ts";
 import { describe, expect, test } from "vitest";
 import { assertRankedBunIntegrity } from "./bundle-bun.ts";
-import { actualPinFile, expectedPinFile } from "./bundle-pins.ts";
+import { actualPinFile, expectedPinFile } from "./bundle/pins.ts";
 
 const digest = `sha512-${"A".repeat(86)}==`;
 const otherDigest = `sha512-B${"A".repeat(85)}==`;

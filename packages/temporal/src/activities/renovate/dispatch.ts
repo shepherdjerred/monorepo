@@ -20,7 +20,7 @@ import {
   boundedProposalInput,
   readOptionalBundleEnrichment,
 } from "./bundle-enrichment.ts";
-import { verifiedPinTable } from "./bundle-pins.ts";
+import { verifiedPinTable } from "./bundle/pins.ts";
 import { isSafeBundlePath } from "./bundle-policy.ts";
 import { withRenovatePublicationCheckout } from "./bundle-publication-checkout.ts";
 import {

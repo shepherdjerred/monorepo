@@ -117,8 +117,8 @@ final class PerksCommandsTest {
     assertThat(lines).contains("[Tracks]: Your tracks:");
     assertThat(lines)
         .contains(
-            " - Shopkeeper untrained - next I: 1,000 crystals - /perks buy shopkeeper",
-            " - Governor untrained - next I: 1,000 crystals - /perks buy governor");
+            " - Shopkeeper untrained - next I: 200 crystals - /perks buy shopkeeper",
+            " - Governor untrained - next I: 200 crystals - /perks buy governor");
   }
 
   @Test
@@ -130,7 +130,7 @@ final class PerksCommandsTest {
     var offer = awaitLine(alice, "to confirm");
     assertThat(offer)
         .anyMatch(line ->
-            line.startsWith("[Tracks]: Train Mechanic I for 1,000 crystals? It will be your"));
+            line.startsWith("[Tracks]: Train Mechanic I for 200 crystals? It will be your"));
     assertThat(plugin.cache.level(alice.getUniqueId(), Track.MECHANIC)).isZero();
 
     server.dispatchCommand(alice, "perks buy mechanic");
@@ -138,11 +138,11 @@ final class PerksCommandsTest {
 
     assertThat(bought)
         .contains(
-            "[Tracks]: You trained Mechanic I for 1,000 crystals.",
+            "[Tracks]: You trained Mechanic I for 200 crystals.",
             "[Tracks]: Mechanic is now your primary track.");
     assertThat(plugin.cache.level(alice.getUniqueId(), Track.MECHANIC)).isEqualTo(1);
     assertThat(plugin.wallets.balanceOf(new AccountId.Player(alice.getUniqueId())))
-        .isEqualTo(4_000);
+        .isEqualTo(4_800);
     awaitGroups(alice, Set.of("storm-mechanic-1"));
   }
 
@@ -167,7 +167,7 @@ final class PerksCommandsTest {
     server.dispatchCommand(alice, "perks buy mechanic");
 
     assertThat(awaitLine(alice, "You need"))
-        .contains("[Tracks]: You need 1,000 crystals and have 0 crystals.");
+        .contains("[Tracks]: You need 200 crystals and have 0 crystals.");
   }
 
   @Test

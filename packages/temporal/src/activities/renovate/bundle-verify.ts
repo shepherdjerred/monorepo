@@ -17,7 +17,7 @@ import {
   expectedPinFile,
   targetsByFile,
   verifiedPinTable,
-} from "./bundle-pins.ts";
+} from "./bundle/pins.ts";
 import {
   allowScopedSourcePath,
   candidateReservedPaths,

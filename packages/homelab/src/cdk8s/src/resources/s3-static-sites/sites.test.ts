@@ -51,10 +51,16 @@ describe("Scout Storybook catalog site", () => {
     expect(csp).toContain("frame-src 'self'");
   });
 
-  test("talks to no third-party host", () => {
+  test("permits only same-origin and first-party error reporting connections", () => {
     const csp = catalog.responseHeaders?.["Content-Security-Policy"] ?? "";
-    expect(csp).toContain("connect-src 'self'");
-    expect(csp).not.toContain("https://");
+    expect(
+      csp
+        .split("; ")
+        .filter((directive) => directive.startsWith("connect-src ")),
+    ).toEqual(["connect-src 'self' https://logging.sjer.red"]);
+    expect(csp.match(/https:\/\/[^; ]+/gu)).toEqual([
+      "https://logging.sjer.red",
+    ]);
   });
 });
 
@@ -272,7 +278,7 @@ describe("Storm docs integration", () => {
       ({ hostname }) => hostname === "docs.ts-mc.net",
     );
     expect(docs?.responseHeaders?.["Content-Security-Policy"]).toContain(
-      "connect-src 'self' https://j.sjer.red https://t.sjer.red https://ts-mc.net;",
+      "connect-src 'self' https://j.sjer.red https://t.sjer.red https://ts-mc.net https://logging.sjer.red;",
     );
   });
 });

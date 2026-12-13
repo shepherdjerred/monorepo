@@ -1,8 +1,8 @@
 import type { RenovateTarget } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { describe, expect, test } from "vitest";
 
-import { expectedVersionCatalog } from "./bundle-catalog-pins.ts";
-import { actualPinFile, expectedPinFile } from "./bundle-pins.ts";
+import { expectedVersionCatalog } from "./catalog-pins.ts";
+import { actualPinFile, expectedPinFile } from "./pins.ts";
 
 const filePath = "packages/version-catalog/src/catalog.json";
 const oldDigest =

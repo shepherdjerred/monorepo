@@ -161,6 +161,8 @@ spec:
               value: tracker/prod
             - name: FLAGS_URL
               value: http://flags.flags.svc.cluster.local:7361
+            - name: BUGSINK_DSN
+              value: http://5ea9915ab9634c00974ab227acc47c7e@errors-ingest.errors.svc.cluster.local:7371/18
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: http://alloy-gateway.alloy-gateway.svc.cluster.local:4318
             - name: AGENTS_API_URL
@@ -382,6 +384,16 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: alloy-gateway
+    - ports:
+        - port: 7371
+          protocol: TCP
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: errors
+          podSelector:
+            matchLabels:
+              app: errors
     - ports:
         - port: 7460
           protocol: TCP

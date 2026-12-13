@@ -165,6 +165,8 @@ spec:
               value: "7341"
             - name: TEMPORAL_BUGSINK_DSN
               value: http://5631d27e8c23446cb988ff1c653fdb1c@errors-ingest.errors.svc.cluster.local:7371/12
+            - name: BUGSINK_DSN
+              value: http://2a8abe289fff4fe183bb9c642f9f12fd@errors-ingest.errors.svc.cluster.local:7371/40
             - name: ALERTMANAGER_URL
               value: http://prometheus-kube-prometheus-alertmanager.prometheus.svc.cluster.local:9093
             - name: GRAFANA_URL

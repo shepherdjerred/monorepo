@@ -301,7 +301,11 @@ async function collectRenovateRanking(
   return {
     snapshot: RenovateRankingSnapshotSchema.parse(
       mergeArtifactCheck(
-        retainXenforoSecurityNotices(ranking, previous, xenforoSecurity.reviewedThrough),
+        retainXenforoSecurityNotices(
+          ranking,
+          previous,
+          xenforoSecurity.reviewedThrough,
+        ),
         artifact,
       ),
     ),

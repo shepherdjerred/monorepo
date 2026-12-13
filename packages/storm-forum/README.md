@@ -368,8 +368,7 @@ one-time code with `/forum link <code>`. The code expires after ten minutes.
 The forum stores the verified UUID for Stats and the verified name for LiveMap.
 The `storm-forum-minecraft` 1Password item supplies
 `STORM_FORUM_MINECRAFT_LINK_TOKEN` to the Paper server and forum web container.
-Only the Minecraft workload can reach the account-linking listener on port
-8083. The separate public announcement feed returns the latest guest-visible
+Only the Minecraft workload can reach the account-linking listener on port 8083. The separate public announcement feed returns the latest guest-visible
 thread from the announcement forum.
 
 ## Storage and recovery contract

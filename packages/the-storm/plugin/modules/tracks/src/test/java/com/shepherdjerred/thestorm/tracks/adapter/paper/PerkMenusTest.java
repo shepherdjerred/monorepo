@@ -175,7 +175,7 @@ final class PerkMenusTest {
         .isEqualTo(PerkMenus.OVERVIEW_SIZE);
     for (var track : Track.values()) {
       var card = at(alice, PerkMenus.overviewSlot(track));
-      assertThat(lore(card)).contains("Untrained", "Next: I for 1,000 crystals", "Ready to train");
+      assertThat(lore(card)).contains("Untrained", "Next: I for 200 crystals", "Ready to train");
     }
     var mechanic = at(alice, MECHANIC_CARD);
     assertThat(mechanic.getType()).isEqualTo(Material.PISTON);
@@ -196,9 +196,9 @@ final class PerkMenusTest {
     await(alice, PerkMenuHolder.Overview.class);
 
     var mechanic = lore(at(alice, MECHANIC_CARD));
-    assertThat(mechanic).contains("■□□□□  I / V", "★ Primary track", "Next: II for 2,500 crystals");
+    assertThat(mechanic).contains("■□□□□  I / V", "★ Primary track", "Next: II for 400 crystals");
     var spellcaster = lore(at(alice, PerkMenus.overviewSlot(Track.SPELLCASTER)));
-    assertThat(spellcaster).contains("Next: I for 1,500 crystals", "You need 1,500 crystals");
+    assertThat(spellcaster).contains("Next: I for 300 crystals", "You need 300 crystals");
   }
 
   @Test
@@ -212,14 +212,14 @@ final class PerkMenusTest {
     var first = at(alice, PerkMenus.TRACK_FIRST_LEVEL);
     assertThat(first.getType()).isEqualTo(Material.YELLOW_STAINED_GLASS_PANE);
     assertThat(name(first)).isEqualTo("I · Apprentice");
-    assertThat(lore(first)).contains("• Build switches.", "Next: 1,000 crystals");
+    assertThat(lore(first)).contains("• Build switches.", "Next: 200 crystals");
     for (var level = 2; level <= Track.MAX_LEVEL; level++) {
       assertThat(at(alice, PerkMenus.TRACK_FIRST_LEVEL + level - 1).getType())
           .isEqualTo(Material.GRAY_STAINED_GLASS_PANE);
     }
     var buy = at(alice, PerkMenus.TRACK_BUY);
     assertThat(buy.getType()).isEqualTo(Material.BARRIER);
-    assertThat(lore(buy)).contains("You need 1,000 crystals and have 0 crystals.");
+    assertThat(lore(buy)).contains("You need 200 crystals and have 0 crystals.");
   }
 
   @Test
@@ -233,7 +233,7 @@ final class PerkMenusTest {
     var confirm = await(alice, PerkMenuHolder.Confirm.class);
     assertThat(confirm.quote().level()).isEqualTo(1);
     assertThat(lore(at(alice, PerkMenus.CONFIRM_OFFER)))
-        .contains("Price: 1,000 crystals", "It will be your primary track");
+        .contains("Price: 200 crystals", "It will be your primary track");
     assertThat(plugin.wallets.receipts()).isEmpty();
 
     click(alice, PerkMenus.CONFIRM);
@@ -241,7 +241,7 @@ final class PerkMenusTest {
     until(() -> plugin.cache.level(alice.getUniqueId(), Track.MECHANIC) == 1, "Mechanic I");
     await(alice, PerkMenuHolder.TrackView.class);
 
-    assertThat(plugin.wallets.balanceOf(account(alice))).isEqualTo(4_000);
+    assertThat(plugin.wallets.balanceOf(account(alice))).isEqualTo(4_800);
     assertThat(plugin.wallets.receipts()).hasSize(1);
     assertThat(at(alice, PerkMenus.TRACK_FIRST_LEVEL).getType())
         .isEqualTo(Material.LIME_STAINED_GLASS_PANE);
@@ -249,7 +249,7 @@ final class PerkMenusTest {
         .isEqualTo(Material.YELLOW_STAINED_GLASS_PANE);
     assertThat(heard(alice))
         .contains(
-            "[Tracks]: You trained Mechanic I for 1,000 crystals.",
+            "[Tracks]: You trained Mechanic I for 200 crystals.",
             "[Tracks]: Mechanic is now your primary track.");
   }
 
@@ -263,7 +263,7 @@ final class PerkMenusTest {
     until(
         () -> {
           lines.addAll(heard(alice));
-          return lines.contains("[Tracks]: You need 1,000 crystals and have 0 crystals.");
+          return lines.contains("[Tracks]: You need 200 crystals and have 0 crystals.");
         },
         "the refusal");
 

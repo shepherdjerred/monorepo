@@ -187,8 +187,11 @@ describe("app host: isolation", () => {
       "unsafe-eval",
     );
     expect(policy.match(/https?:\/\/[^\s;]+/gu)).toEqual([
-      CONTENT_ORIGIN, CONTENT_ORIGIN, CONTENT_ORIGIN,
-      "https://logging.sjer.red", CONTENT_ORIGIN,
+      CONTENT_ORIGIN,
+      CONTENT_ORIGIN,
+      CONTENT_ORIGIN,
+      "https://logging.sjer.red",
+      CONTENT_ORIGIN,
     ]);
   });
 

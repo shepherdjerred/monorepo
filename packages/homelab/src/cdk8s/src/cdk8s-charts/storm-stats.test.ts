@@ -190,11 +190,21 @@ test("an activated service renders its multi-port workload, PVC, and network pol
     },
   });
 
-  // Egress is DNS, flags, and HTTPS to Mojang's texture block only: the head
-  // route fetches skin PNGs once per hash and nothing else leaves the pod.
+  // The app also sends private event reports to Errors. Skin PNGs arrive
+  // over HTTPS from Mojang's texture block only.
   const egress = EgressSchema.parse(netpol).spec.egress;
-  expect(egress).toHaveLength(3);
+  expect(egress).toHaveLength(4);
   expect(egress[2]).toEqual({
+    to: [
+      {
+        namespaceSelector: {
+          matchLabels: { "kubernetes.io/metadata.name": "errors" },
+        },
+      },
+    ],
+    ports: [{ port: 7371, protocol: "TCP" }],
+  });
+  expect(egress[3]).toEqual({
     to: [{ ipBlock: { cidr: MOJANG_TEXTURES_CIDR } }],
     ports: [{ port: 443, protocol: "TCP" }],
   });

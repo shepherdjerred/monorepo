@@ -502,6 +502,7 @@ test("application rollbacks never render the separately owned control-plane role
       expect(
         runtime.containers[0]?.env.map((value) => value.name).sort(),
       ).toEqual([
+        "BUGSINK_DSN",
         "ENVIRONMENT",
         "TEMPORAL_ADDRESS",
         "TEMPORAL_METRICS_ADDRESS",

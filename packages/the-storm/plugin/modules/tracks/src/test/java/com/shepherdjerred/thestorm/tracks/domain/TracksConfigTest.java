@@ -60,7 +60,8 @@ final class TracksConfigTest {
   void theShippedFileParsesWithThePlannedNumbers() {
     var config = ConfigFiles.load(SHIPPED, TracksConfig.class);
 
-    assertThat(config.pricing()).isEqualTo(DEFAULT_PRICING);
+    assertThat(config.pricing().baseCosts()).containsExactly(200L, 400L, 1_000L, 2_000L, 4_000L);
+    assertThat(config.pricing().orderMultipliers()).isEqualTo(DEFAULT_PRICING.orderMultipliers());
     assertThat(config.purchaseCooldown()).isEqualTo(Duration.ofHours(24));
     assertThat(config.confirmWindow()).isEqualTo(Duration.ofSeconds(30));
     assertThat(config.info(Track.GOVERNOR).level(1).unlocks())

@@ -3100,7 +3100,7 @@
       "automatic": false,
       "promotionSourceEnvironmentId": "minecraft/sandbox",
       "recipeRevisionId": "minecraft-tsmc/11",
-      "configurationRevisionId": "minecraft-tsmc/17"
+      "configurationRevisionId": "minecraft-tsmc/18"
     },
     {
       "id": "mc-router/prod",
@@ -3420,7 +3420,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-discord/prod/1",
-      "configurationRevisionId": "tofu-discord/prod/3"
+      "configurationRevisionId": "tofu-discord/prod/4"
     },
     {
       "id": "tofu-dockerhub/prod",
@@ -3612,7 +3612,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "velero/prod/2",
-      "configurationRevisionId": "velero/prod/6"
+      "configurationRevisionId": "velero/prod/7"
     },
     {
       "id": "postgres-operator/prod",

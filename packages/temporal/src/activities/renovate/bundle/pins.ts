@@ -1,9 +1,9 @@
 import nodePath from "node:path";
 import { z } from "zod/v4";
 import type { RenovateTarget } from "@shepherdjerred/ops-model/renovate-ranking.ts";
-import { rankedNpmIntegrity } from "./bundle-bun.ts";
-import { expectedVersionCatalog } from "./bundle-catalog-pins.ts";
-import { dependencyFields } from "./bundle-policy.ts";
+import { rankedNpmIntegrity } from "#activities/renovate/bundle-bun.ts";
+import { expectedVersionCatalog } from "./catalog-pins.ts";
+import { dependencyFields } from "#activities/renovate/bundle-policy.ts";
 
 const ManifestSchema = z.record(z.string(), z.unknown());
 const VERSION_CATALOG_FILE = "packages/version-catalog/src/catalog.json";

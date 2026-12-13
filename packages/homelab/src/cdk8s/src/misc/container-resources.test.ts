@@ -364,10 +364,10 @@ describe("Burst-memory sharing policy", () => {
       memory: "8G",
       extraPorts: expect.arrayContaining([
         {
-          service: { enabled: true, port: 8100 },
+          service: { enabled: false },
           protocol: "TCP",
           containerPort: 8100,
-          name: "bluemap",
+          name: "livemap",
           ingress: { enabled: false },
         },
       ]),

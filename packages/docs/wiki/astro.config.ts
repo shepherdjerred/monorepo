@@ -21,16 +21,18 @@ const analyticsRegistry = z
     ),
   );
 const analyticsProjectToken = analyticsRegistry.projectToken;
+const turboHash = process.env.TURBO_HASH;
 
 export default defineConfig({
   vite: {
-    define: process.env["TURBO_HASH"]
-      ? {
-          "import.meta.env.PUBLIC_BUGSINK_RELEASE": JSON.stringify(
-            `wiki-sjer-red@turbo:${process.env["TURBO_HASH"]}`,
-          ),
-        }
-      : {},
+    define:
+      turboHash != null && turboHash.length > 0
+        ? {
+            "import.meta.env.PUBLIC_BUGSINK_RELEASE": JSON.stringify(
+              `wiki-sjer-red@turbo:${turboHash}`,
+            ),
+          }
+        : {},
   },
   // Starlight 0.43 stopped forcing `:where()` scoping; keep the specificity
   // these overrides and custom styles were written against.
