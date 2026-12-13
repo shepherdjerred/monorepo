@@ -984,7 +984,6 @@ describe("production static-site crawl controls, IndexNow, and CSPs", () => {
   test("defines explicit CSPs for every newly covered static site", () => {
     const expectedDirectives: Record<string, string[]> = {
       "sjer.red": [
-        "https://j.sjer.red",
         "https://t.sjer.red",
         "https://bugsink.sjer.red",
         "media-src 'self'",
@@ -992,7 +991,6 @@ describe("production static-site crawl controls, IndexNow, and CSPs", () => {
         "frame-ancestors 'none'",
       ],
       "cook.sjer.red": [
-        "https://j.sjer.red",
         "https://t.sjer.red",
         "img-src 'self' data:",
         "frame-ancestors 'none'",
@@ -1004,7 +1002,6 @@ describe("production static-site crawl controls, IndexNow, and CSPs", () => {
         "frame-ancestors 'none'",
       ],
       "better-skill-capped.com": [
-        "https://j.sjer.red",
         "https://t.sjer.red",
         "https://bugsink.sjer.red",
         "https://ddragon.leagueoflegends.com",
@@ -1017,7 +1014,6 @@ describe("production static-site crawl controls, IndexNow, and CSPs", () => {
         "frame-ancestors 'none'",
       ],
       "resume.sjer.red": [
-        "https://j.sjer.red",
         "https://t.sjer.red",
         "object-src 'self'",
         "frame-ancestors 'self'",
@@ -1032,20 +1028,17 @@ describe("production static-site crawl controls, IndexNow, and CSPs", () => {
         "frame-ancestors 'none'",
       ],
       "webring.sjer.red": [
-        "https://j.sjer.red",
         "https://t.sjer.red",
         "img-src 'self' data:",
         "frame-ancestors 'none'",
       ],
       "stocks.sjer.red": [
-        "https://j.sjer.red",
         "https://t.sjer.red",
         "https://fonts.googleapis.com",
         "https://fonts.gstatic.com",
         "frame-ancestors 'none'",
       ],
       "ppl.glitter-boys.com": [
-        "https://j.sjer.red",
         "https://t.sjer.red",
         "https://d3js.org",
         "frame-ancestors 'none'",
