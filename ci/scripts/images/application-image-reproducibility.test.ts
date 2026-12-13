@@ -85,6 +85,18 @@ describe("application image reproducibility", () => {
     expect(renderBakeConfig().target["_app"]?.output).toEqual([]);
   });
 
+  test("Storm Account copies the lockfile helper used by the workspace selector", async () => {
+    const stages = dockerStages(
+      await read("packages/storm-account/Dockerfile"),
+    );
+    const toolsCopy = stages
+      .find((stage) => stage.name === "manifests")
+      ?.instructions.find((instruction) => instruction.endsWith(" /tools/"));
+    expect(toolsCopy?.split(" ")).toContain(
+      "packages/ops-model/src/images/image-selection-lockfile.ts",
+    );
+  });
+
   test("every application install sees only its projected closure", async () => {
     const dockerfiles = applicationDockerfiles();
     expect(dockerfiles).toHaveLength(27);
