@@ -6,6 +6,7 @@ import {
 import { PromotionBrowserHttpError } from "./browser-http-error.ts";
 import { checkRedditAccountRead } from "./reddit-account.ts";
 import type { PromotionBrowserOptions } from "./browser-profile.ts";
+import { finderComposer } from "#activities/promotion/reddit-discovery/browser-scripts.ts";
 
 const AccessibleNodeSchema = z.object({
   ref: z.string(),
@@ -60,7 +61,14 @@ export async function readPromotionBrowserSnapshot(input: {
   readSnapshot: (parameters: URLSearchParams) => Promise<unknown>;
   evaluate: (script: string) => Promise<unknown>;
 }) {
-  const { scope } = input;
+  // Finder's editor and flair dialog live in main. Request that region from
+  // the outset, never retry a refused scan with a different selector.
+  const scope =
+    input.targetId === "reddit-minecraftserverfinder" &&
+    input.url === finderComposer &&
+    input.scope?.selector === undefined
+      ? { ...input.scope, selector: "main" }
+      : input.scope;
   async function readScannedSnapshot(parameters: URLSearchParams) {
     try {
       return SnapshotSchema.parse(await input.readSnapshot(parameters));
@@ -83,15 +91,17 @@ export async function readPromotionBrowserSnapshot(input: {
     ...(scope?.selector === undefined ? {} : { selector: scope.selector }),
     ...(scope?.depth === undefined ? {} : { depth: String(scope.depth) }),
   });
+  // PinchTab replaces its element references on every scan. Leave the controls
+  // last and require both scopes to pass before evaluating account metadata.
+  if (input.options.redditAccount !== undefined)
+    await readScannedSnapshot(
+      new URLSearchParams({ format: "json", selector: "body", depth: "3" }),
+    );
   const snapshot = await readScannedSnapshot(parameters);
   await checkRedditAccountRead({
     options: input.options,
     targetId: input.targetId,
     url: input.url,
-    scan: () =>
-      readScannedSnapshot(
-        new URLSearchParams({ format: "json", selector: "body", depth: "3" }),
-      ),
     evaluate: (script) => input.evaluate(script),
   });
   const times = await input.evaluate(
@@ -115,5 +125,5 @@ export async function readPromotionBrowserSnapshot(input: {
           ),
         )
     : null;
-  return { nodes: snapshot.nodes, text, publishedAt };
+  return { nodes: snapshot.nodes, text, publishedAt, scope };
 }

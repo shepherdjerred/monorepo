@@ -21,6 +21,35 @@ export function promotionTarget(id: string): PromotionTarget {
   return target;
 }
 
+async function redditTitle(
+  target: PromotionTarget,
+  root: URL,
+): Promise<string> {
+  const pathname = new URL(target.url).pathname;
+  const community = /^\/r\/(\w+)\/?$/i.exec(pathname)?.[1];
+  if (
+    community === undefined ||
+    target.content !== `reddit-${community.toLowerCase()}`
+  )
+    throw new Error(
+      `Reddit copy does not match the destination for ${target.id}`,
+    );
+
+  if (target.title !== undefined) return target.title;
+
+  const titleSource = await Bun.file(
+    new URL("copy/reddit-titles.txt", root),
+  ).text();
+  const [title, ...duplicates] = titleSource
+    .trim()
+    .split(/\r?\n\s*\n/)
+    .map((block) => block.split(/\r?\n/))
+    .filter(([name]) => name?.toLowerCase() === `r/${community.toLowerCase()}`);
+  if (title?.length !== 2 || duplicates.length > 0)
+    throw new Error(`Expected one approved Reddit title for r/${community}`);
+  return z.string().trim().min(1).parse(title[1]);
+}
+
 export async function promotionContent(
   target: PromotionTarget,
 ): Promise<string> {
@@ -28,10 +57,11 @@ export async function promotionContent(
     ".",
     import.meta.resolve("@shepherdjerred/the-storm/promotion/targets.json"),
   );
-  const files =
-    target.content === "directory"
-      ? ["directory-description.txt", "short-descriptions.txt"]
-      : [`${target.content}.md`, "reddit-titles.txt"];
+  const directory = target.content === "directory";
+  const title = directory ? target.title : await redditTitle(target, root);
+  const files = directory
+    ? ["directory-description.txt", "short-descriptions.txt"]
+    : [`${target.content}.md`];
   const content = await Promise.all(
     files.map(async (file) => {
       const raw = await Bun.file(new URL(`copy/${file}`, root)).text();
@@ -42,39 +72,11 @@ export async function promotionContent(
       return `${file}:\n${rendered}`;
     }),
   );
-  let title = target.title;
-  if (title === undefined && target.content !== "directory") {
-    const titleSource = await Bun.file(
-      new URL("copy/reddit-titles.txt", root),
-    ).text();
-    const titles: Record<string, string> = Object.fromEntries(
-      titleSource
-        .trim()
-        .split(/\n\s*\n/)
-        .map((block) => {
-          const [community, ...lines] = block.split("\n");
-          return [
-            z.string().min(1).parse(community),
-            z.string().min(1).parse(lines.join("\n")),
-          ] as const;
-        }),
-    );
-    title = z
-      .string()
-      .min(1)
-      .parse(
-        titles[
-          target.content === "reddit-mcservers"
-            ? "r/mcservers"
-            : "r/MinecraftServer"
-        ],
-      );
-  }
   return [
     ...(title === undefined
       ? []
       : [
-          `Assigned title: ${title}\nUse this supplied title for the assigned destination; no additional community-specific title approval is required.`,
+          `Assigned title: ${title}\nUse this supplied title for the assigned destination.`,
         ]),
     ...content,
   ].join("\n\n");

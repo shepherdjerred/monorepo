@@ -1,18 +1,97 @@
 import { runInNewContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod/v4";
-import { PromotionSnapshotBlocked } from "./access/browser-snapshot.ts";
+import { PromotionBrowserHttpError } from "./access/browser-http-error.ts";
+import {
+  PromotionSnapshotBlocked,
+  readPromotionBrowserSnapshot,
+} from "./access/browser-snapshot.ts";
 import {
   createMcserversFlairOpener,
-  mcserversFlairFocusScript,
+  redditFlairFocusScript,
 } from "./access/browser-controls.ts";
 import { PromotionBrowser } from "./browser.ts";
 import { captchaApplicationScript } from "./browser-scripts.ts";
 import { promotionTarget } from "./manifest.ts";
-import { MCSERVERS_COMPOSER_URL } from "./reddit-discovery/browser-scripts.ts";
+import { redditStandaloneComposer } from "./reddit-discovery/browser-scripts.ts";
 
-describe("modern r/mcservers native flair picker", () => {
-  it("opens only the focused blank r/mcservers flair picker once", async () => {
+function finderSnapshotFixture(blocked?: string) {
+  const scans: string[] = [];
+  const evaluate = vi.fn(async () => ({
+    loggedInUsername: "the_storm_mc",
+    challenge: false,
+    rateLimited: false,
+    retryAfterSeconds: null,
+  }));
+  const targetId = "reddit-minecraftserverfinder";
+  const snapshot = () =>
+    readPromotionBrowserSnapshot({
+      targetId,
+      url: redditStandaloneComposer(targetId)!,
+      scope: {},
+      options: {
+        signal: new AbortController().signal,
+        redditAccount: { success: vi.fn(), failure: vi.fn() },
+      },
+      readSnapshot: async (params) => {
+        scans.push(params.toString());
+        if (params.get("selector") === blocked)
+          throw new PromotionBrowserHttpError(
+            "/snapshot",
+            403,
+            JSON.stringify({
+              error: "snapshot blocked by IDPI scanner: fixture",
+            }),
+          );
+        return {
+          idpiNotice: "UNTRUSTED CONTENT",
+          untrustedContent: true,
+          nodes: [
+            {
+              ref: "e" + String(scans.length),
+              role: "button",
+              name: "Advertising",
+            },
+          ],
+        };
+      },
+      evaluate: async (script) =>
+        script.includes("loggedInUsername") ? await evaluate() : null,
+    });
+  return { scans, evaluate, snapshot };
+}
+describe("Finder scanned composer controls", () => {
+  it("leaves the editor's references active after the account scan", async () => {
+    const { scans, snapshot } = finderSnapshotFixture();
+    const result = await snapshot();
+    expect(scans).toEqual([
+      "format=json&selector=body&depth=3",
+      "format=json&selector=main",
+    ]);
+    expect(result.scope).toEqual({ selector: "main" });
+    expect(result.nodes[0]?.ref).toBe("e2");
+  });
+  it.each(["body", "main"])(
+    "stops immediately when the %s scan is denied",
+    async (scope) => {
+      const { scans, evaluate, snapshot } = finderSnapshotFixture(scope);
+      await expect(snapshot()).rejects.toMatchObject({ selector: scope });
+      expect(scans).toHaveLength(scope === "body" ? 1 : 2);
+      expect(evaluate).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("modern Reddit native flair picker", () => {
+  it.each([
+    "reddit-mcservers",
+    "reddit-minecraftserver",
+    "reddit-minecraftserverfinder",
+    "reddit-minecraftservers",
+    "reddit-minecraftsmps",
+  ])("opens only the focused blank %s flair picker once", async (targetId) => {
+    const composer = redditStandaloneComposer(targetId)!;
+    const selectors: (string | null)[] = [];
     let focusMatches = false;
     const actions: unknown[] = [];
     const server = Bun.serve({
@@ -32,6 +111,7 @@ describe("modern r/mcservers native flair picker", () => {
           case "/instances/mcservers/tabs/open":
             return Response.json({ tabId: "composer" });
           case "/tabs/composer/snapshot":
+            selectors.push(new URL(request.url).searchParams.get("selector"));
             return Response.json({
               idpiNotice: "UNTRUSTED CONTENT",
               untrustedContent: true,
@@ -50,8 +130,8 @@ describe("modern r/mcservers native flair picker", () => {
               .object({ expression: z.string() })
               .parse(await request.json());
             if (payload.expression === "location.href")
-              return Response.json({ result: MCSERVERS_COMPOSER_URL });
-            if (payload.expression === mcserversFlairFocusScript)
+              return Response.json({ result: composer });
+            if (payload.expression === redditFlairFocusScript(composer))
               return Response.json({ result: focusMatches });
             return Response.json({ result: null });
           }
@@ -71,16 +151,19 @@ describe("modern r/mcservers native flair picker", () => {
     });
     try {
       const browser = new PromotionBrowser(
-        promotionTarget("reddit-mcservers"),
+        promotionTarget(targetId),
         server.url.origin,
         "fixture-browser-token",
         { signal: new AbortController().signal, captureChallenges: false },
       );
-      await browser.open(MCSERVERS_COMPOSER_URL);
+      await browser.open(composer);
       await browser.snapshot();
+      expect(selectors).toEqual([
+        targetId === "reddit-minecraftserverfinder" ? "main" : null,
+      ]);
       const openFlair = createMcserversFlairOpener({
         browser,
-        targetId: "reddit-mcservers",
+        targetId,
         reconciliation: false,
       });
       await expect(openFlair({ kind: "click", ref: "e2" })).resolves.toBe(

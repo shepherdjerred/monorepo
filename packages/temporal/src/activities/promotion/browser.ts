@@ -2,7 +2,8 @@ import { z } from "zod/v4";
 import {
   assertRedditReplyPlacement,
   isRedditFlairDisclosure,
-  mcserversFlairFocusScript,
+  hasFocusedRedditFlair,
+  followCreatedRedditPost,
   listingDescriptionScript,
 } from "./access/browser-controls.ts";
 import { promotionPublicUrl } from "./redaction.ts";
@@ -214,23 +215,21 @@ export class PromotionBrowser {
     return { url: promotionPublicUrl(await this.currentUrl()) };
   }
 
-  async snapshot(scope?: SnapshotScope) {
+  async snapshot(requestedScope?: SnapshotScope) {
     this.controls.clear();
     const url = await this.currentUrl();
-    const { nodes, text, publishedAt } = await readPromotionBrowserSnapshot({
-      url,
-      targetId: this.target.id,
-      scope,
-      options: this.options,
-      readSnapshot: (parameters) =>
-        this.json(`${this.tab()}/snapshot?${parameters.toString()}`),
-      evaluate: (script) => this.evaluate(script),
-    });
+    const { nodes, text, publishedAt, scope } =
+      await readPromotionBrowserSnapshot({
+        url,
+        targetId: this.target.id,
+        scope: requestedScope,
+        options: this.options,
+        readSnapshot: (parameters) =>
+          this.json(`${this.tab()}/snapshot?${parameters.toString()}`),
+        evaluate: (script) => this.evaluate(script),
+      });
     for (const node of nodes) this.controls.set(node.ref, node);
-    this.lastSnapshot = {
-      url,
-      scope: scope === undefined ? undefined : { ...scope },
-    };
+    this.lastSnapshot = { url, scope: scope && { ...scope } };
     return { url: promotionPublicUrl(url), text, publishedAt };
   }
 
@@ -240,7 +239,9 @@ export class PromotionBrowser {
     const nativeBody =
       body["kind"] === "click" ? { ...body, humanize: false } : body;
     const result = await this.json(`${this.tab()}/action`, nativeBody);
-    if ((await this.currentUrl()) !== before) {
+    const after = await this.currentUrl();
+    await followCreatedRedditPost(this.target, after, this.open.bind(this));
+    if (after !== before) {
       this.controls.clear();
       if (this.captureChallenges) await this.evaluate(installChallengeCapture);
     }
@@ -304,8 +305,8 @@ export class PromotionBrowser {
       ref,
     );
   }
-  readonly hasFocusedMcserversFlair = async () =>
-    (await this.evaluate(mcserversFlairFocusScript)) === true;
+  readonly hasFocusedMcserversFlair = () =>
+    hasFocusedRedditFlair(this.target.id, (script) => this.evaluate(script));
   /** Native hover may scroll/expose menus; it validates pointer access without forcing a click. */
   async preparePointer(ref: string): Promise<void> {
     await this.accessibleControl(ref);

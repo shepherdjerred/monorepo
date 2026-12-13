@@ -102,16 +102,48 @@ describe("captured promotion evidence", () => {
     expect(data).toContain("e4");
     expect(data).not.toContain("fixture-private-password");
   });
-  it("assigns the existing approved title to supplemental Reddit destinations", async () => {
-    const content = await promotionContent({
-      ...promotionTarget("reddit-minecraftserver"),
-      id: "reddit-minecraftsmps",
-    });
-    expect(content).toContain(
-      "Assigned title: The Storm is rebuilding its survival community",
-    );
-    expect(content).toContain(
-      "no additional community-specific title approval",
+});
+
+describe("standalone Reddit copy", () => {
+  it.each([
+    ["reddit-mcservers", "The Storm [SMP]", "Start a town on The Storm"],
+    [
+      "reddit-minecraftserver",
+      "Looking for regulars",
+      "turning a patch of wilderness",
+    ],
+    [
+      "reddit-minecraftserverfinder",
+      "The Storm | Crossplay survival",
+      "some of your group uses Java",
+    ],
+    [
+      "reddit-minecraftservers",
+      "The Storm | Java & Bedrock | SMP",
+      "Survival with a player economy",
+    ],
+    [
+      "reddit-minecraftsmps",
+      "Build a home on The Storm SMP",
+      "help shape a quiet survival community",
+    ],
+  ])("assigns %s its own title and body", async (id, titleStart, bodyText) => {
+    const content = await promotionContent(promotionTarget(id));
+    expect(content.startsWith(`Assigned title: ${titleStart}`)).toBe(true);
+    expect(content).toContain(`${id}.md:\n`);
+    expect(content).toContain(bodyText);
+    expect(content.match(/reddit-[\w-]+\.md:/g)).toEqual([`${id}.md:`]);
+    expect(content).not.toContain("reddit-titles.txt");
+  });
+
+  it("rejects a body assigned to the wrong subreddit", async () => {
+    await expect(
+      promotionContent({
+        ...promotionTarget("reddit-minecraftsmps"),
+        content: "reddit-minecraftserver",
+      }),
+    ).rejects.toThrow(
+      "Reddit copy does not match the destination for reddit-minecraftsmps",
     );
   });
 });

@@ -1,6 +1,43 @@
 export const MCSERVERS_COMPOSER_URL =
   "https://www.reddit.com/r/mcservers/submit/";
 
+const standaloneCommunities: Readonly<Record<string, string>> = {
+  "reddit-mcservers": "mcservers",
+  "reddit-minecraftserver": "MinecraftServer",
+  "reddit-minecraftserverfinder": "MinecraftServerFinder",
+  "reddit-minecraftservers": "MinecraftServers",
+  "reddit-minecraftsmps": "MinecraftSMPs",
+};
+
+export function redditStandaloneComposer(targetId: string) {
+  const community = standaloneCommunities[targetId];
+  return community === undefined
+    ? undefined
+    : `https://www.reddit.com/r/${community}/submit/`;
+}
+
+export function redditCreatedPostUrl(targetId: string, address: string) {
+  const composer = redditStandaloneComposer(targetId);
+  if (composer === undefined) return;
+  const url = new URL(address);
+  if (url.searchParams.getAll("created").length !== 1) return;
+  const community = new URL(composer).pathname.replace(/submit\/$/, "");
+  const id = /^t3_([a-z0-9]+)$/.exec(
+    url.searchParams.get("created") ?? "",
+  )?.[1];
+  return url.origin === "https://www.reddit.com" &&
+    url.pathname.toLowerCase() === community.toLowerCase() &&
+    id !== undefined
+    ? `${url.origin}${community}comments/${id}/`
+    : undefined;
+}
+
+export const finderComposer = redditStandaloneComposer(
+  "reddit-minecraftserverfinder",
+);
+// Public Reddit author ID, verified against u/the_storm_mc's own posts.
+const stormRedditAuthorId = "t2_2oycbt47sw";
+
 function browserAccessScript(modernMcservers: boolean) {
   return String.raw`(() => {
   const header = document.querySelector('#header-bottom-right .user a');
@@ -8,18 +45,29 @@ function browserAccessScript(modernMcservers: boolean) {
   const app = modern ? document.querySelector('shreddit-app[user-logged-in]') : null;
   const drafts = modern ? document.querySelector('drafts-modal[prefixed-name]') : null;
   const poster = modern ? document.querySelector('community-author-flair[username]') : null;
-  const postId = /^\/r\/mcservers\/comments\/([a-z0-9]+)(?:\/|$)/i.exec(location.pathname)?.[1];
+  const postId = /^\/r\/\w+\/comments\/([a-z0-9]+)(?:\/|$)/i.exec(location.pathname)?.[1];
   const post = modern && postId ? document.querySelector('shreddit-post[id="t3_' + postId + '"],shreddit-post[post-id="t3_' + postId + '"]') : null;
   const userId = app?.getAttribute('logged-in-user-id');
   const draftsUser = drafts?.getAttribute('prefixed-name')?.replace(/^(?:\/user\/|u\/)/i, '').replace(/\/$/, '');
   const posterUser = poster?.getAttribute('username');
-  const composerUser = posterUser && draftsUser?.toLowerCase() === posterUser.toLowerCase() ? posterUser : null;
+  // Finder has no community-author-flair. Check both the signed-in account ID
+  // and its drafts owner on this exact page. Never ignore a conflicting flair.
+  const finder = modern && location.href === ${JSON.stringify(finderComposer)};
+  const composerUser = finder && !posterUser
+    ? (userId === ${JSON.stringify(stormRedditAuthorId)} && draftsUser?.toLowerCase() === 'the_storm_mc' ? draftsUser : null)
+    : (posterUser && draftsUser?.toLowerCase() === posterUser.toLowerCase() ? posterUser : null);
   const postUser = userId && post?.getAttribute('author-id') === userId ? post.getAttribute('author') : null;
   const hasContent = document.querySelector('#siteTable, .subreddit-rules-page, .rules-page') !== null || (modern && (post !== null || drafts !== null));
   const status = performance.getEntriesByType('navigation')[0]?.responseStatus;
   const error = [document.title, ...Array.from(document.querySelectorAll('h1, .interstitial, .error, .error-page')).filter(node => node.getClientRects().length > 0).map(node => node.textContent || ''), ...(hasContent ? [] : [document.body?.innerText || ''])].join(' ').slice(0, 12000);
   const siteChallenge = document.querySelector('#challenge-running, #cf-challenge-running') !== null || /verify (?:that )?you are human|checking your browser|just a moment|security check|blocked by network security|whoa there,? pardner/i.test(error);
-  const widget = document.querySelector('.g-recaptcha, iframe[src*="captcha"], [data-hcaptcha-sitekey]');
+  const widgetSelector = '.g-recaptcha, iframe[src*="captcha"], [data-hcaptcha-sitekey]';
+  const widget = modern ? Array.from(document.querySelectorAll(widgetSelector)).find(node => {
+    // Modern Reddit mounts a hidden iframe before the user needs to verify.
+    const bounds = node.getBoundingClientRect();
+    const style = getComputedStyle(node);
+    return bounds.width > 0 && bounds.height > 0 && style.visibility === 'visible' && style.display !== 'none';
+  }) ?? null : document.querySelector(widgetSelector);
   const composerChallenge = !siteChallenge && /^\/r\/\w+\/submit\/?$/i.test(location.pathname) &&
     (modern ? widget !== null : widget?.closest('form#newlink') != null);
   const wait = /try again in\s+(\d+)\s+(second|minute|hour)s?/i.exec(error);
@@ -27,6 +75,7 @@ function browserAccessScript(modernMcservers: boolean) {
   return {
     oldReddit: location.hostname === 'old.reddit.com',
     loggedInUsername: modern ? (app ? (postId ? postUser : composerUser) : null) : (header?.textContent?.trim() || null),
+    composerIdentityPending: modern && app !== null && !postId && (!draftsUser || (!posterUser && !(finder && userId))),
     challenge: siteChallenge || widget !== null,
     composerChallenge,
     rateLimited: status === 429 || /too many requests|rate limit exceeded|you've been doing that a lot|you are doing that too much/i.test(error),

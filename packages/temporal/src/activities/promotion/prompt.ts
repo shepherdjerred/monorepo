@@ -4,7 +4,29 @@ import type {
   PromotionTarget,
 } from "#shared/promotion/model.ts";
 import { promotionNeedsNews } from "#shared/promotion/model.ts";
-import { MCSERVERS_COMPOSER_URL } from "./reddit-discovery/browser-scripts.ts";
+import { redditStandaloneComposer } from "./reddit-discovery/browser-scripts.ts";
+
+const standaloneFlairs: Readonly<Record<string, string>> = {
+  "reddit-mcservers": "SMP",
+  "reddit-minecraftserver": "Advertising",
+  "reddit-minecraftserverfinder": "Advertising",
+  "reddit-minecraftservers":
+    "emoji:grass_block: Java & emoji:bedrock: Bedrock (the native Java & Bedrock label)",
+};
+
+function standaloneInstructions(
+  composer: string,
+  flair: string | undefined,
+  mode: PromotionRunInput["mode"],
+) {
+  return [
+    `For this standalone Reddit assignment, navigate to ${composer} and leave the composer blank while inspecting flair. If present, snapshot the exact Add flair and tags or Add flair and tags * button and use the normal click action with its observed reference. ${flair === undefined ? "Inspect whether flair is optional; do not invent a required flair. If required, report the observed choices instead of guessing." : `Read the opened picker and confirm it offers ${flair}.`}`,
+    mode === "preview"
+      ? "Finish the preview after inspecting the flair options. Leave all fields and flair options untouched."
+      : `${flair === undefined ? "Leave optional flair unset unless the assignment specifies an observed choice." : `Select ${flair} and apply the flair.`} Then fill the assigned title and body, verify any applied flair, and submit once. If a required option is absent or a native control fails, report the exact obstacle.`,
+    "After submission Reddit may redirect to /r/<community>/?created=t3_<id> and then its feed. Capture that exact created ID immediately and navigate to https://www.reddit.com/r/<assigned-community>/comments/<id>/ before taking the receipt snapshot. Never substitute another feed post or submit again when the redirect or receipt is uncertain. Verify the signed-in author on that exact permalink; independent signed-out visibility remains required.",
+  ];
+}
 
 export function promotionPrompt(input: {
   target: PromotionTarget;
@@ -12,8 +34,11 @@ export function promotionPrompt(input: {
   content: string;
   mode: PromotionRunInput["mode"];
 }): string {
-  const modernMcservers =
-    input.target.id === "reddit-mcservers" && input.mode !== "reconcile";
+  const composer =
+    input.target.action === "repost"
+      ? redditStandaloneComposer(input.target.id)
+      : undefined;
+  const modernMcservers = composer !== undefined && input.mode !== "reconcile";
   return [
     ...(input.target.action === "reply"
       ? [
@@ -35,12 +60,11 @@ export function promotionPrompt(input: {
     "Preserve the selected approved copy's characters, including apostrophes, spaces and newlines. Write request JSON files with JSON.stringify from the source text; do not hand-quote message JSON inside shell strings.",
     `Mode: ${input.mode}. In run mode, perform the assigned action once and verify the outcome. In preview, inspect the execution path and prepare the assigned action/copy without posting or bumping. Login and budgeted CAPTCHA solving are available in preview. A preview reports what can be prepared and concrete execution obstacles. In reconcile, inspect the previous uncertain effect without creating another.`,
     ...(modernMcservers
-      ? [
-          `For this r/mcservers assignment, navigate to ${MCSERVERS_COMPOSER_URL} and leave the composer blank while opening the flair picker. Snapshot the exact Add flair and tags * button and use the normal click action with its observed reference. Read the opened picker and confirm it offers SMP.`,
-          input.mode === "preview"
-            ? "Finish the preview after confirming the SMP option. Leave all fields and flair options untouched."
-            : "Select SMP and apply the flair before filling the assigned title and body. Verify the applied flair, then submit once. If the picker does not offer SMP or a native control fails, report the exact obstacle.",
-        ]
+      ? standaloneInstructions(
+          composer,
+          standaloneFlairs[input.target.id],
+          input.mode,
+        )
       : []),
     "Posting-policy decisions, cross-target cadence and approval belong to the caller before invocation. Do not conduct an independent eligibility review, reinterpret community policy, require a fresh history audit, or substitute a different action or destination. Execute the supplied assignment; report concrete obstacles shown by the interface or returned by the site.",
     ...(input.target.action === "pending"

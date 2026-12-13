@@ -1,4 +1,6 @@
 import { runInNewContext } from "node:vm";
+import { followCreatedRedditPost } from "#activities/promotion/access/browser-controls.ts";
+import { promotionTarget } from "#activities/promotion/manifest.ts";
 import { describe, expect, it, vi } from "vitest";
 import {
   assertRedditBrowserAccess,
@@ -12,6 +14,7 @@ import {
 } from "./browser-reader.ts";
 import {
   mcserversModernBrowserAccessScript,
+  redditCreatedPostUrl,
   redditBrowserAccessScript,
   redditCommentReceiptScript,
   redditFeedPageScript,
@@ -24,43 +27,81 @@ import {
   reportRedditBrowserFailure,
 } from "#activities/promotion/access/reddit-account.ts";
 
-describe("scoped modern r/mcservers access", () => {
+function read(
+  url: string,
+  {
+    signedIn = true,
+    authorId = "t2_storm",
+    widget = "absent",
+    missingDrafts = false,
+    accountId = "t2_storm",
+    missingFlair = false,
+    posterUsername = "the_storm_mc",
+  } = {},
+) {
+  const ownAccount = { "logged-in-user-id": accountId };
+  return runInNewContext(mcserversModernBrowserAccessScript, {
+    location: new URL(url),
+    performance: { getEntriesByType: () => [] },
+    getComputedStyle: () => ({ display: "inline", visibility: widget }),
+    document: {
+      title: "Reddit fixture",
+      body: { innerText: "" },
+      querySelectorAll: (selector: string) =>
+        widget !== "absent" && selector.startsWith(".g-recaptcha")
+          ? [{ getBoundingClientRect: () => ({ width: 256, height: 60 }) }]
+          : [],
+      querySelector: (selector: string) => {
+        let attrs: Record<string, string> | undefined;
+        if (signedIn && selector.startsWith("shreddit-app")) attrs = ownAccount;
+        if (
+          !missingDrafts &&
+          url.endsWith("/submit/") &&
+          selector.startsWith("drafts-modal")
+        )
+          attrs = { "prefixed-name": "u/the_storm_mc" };
+        if (
+          url.endsWith("/submit/") &&
+          !missingFlair &&
+          selector.startsWith("community-author-flair")
+        )
+          attrs = { username: posterUsername };
+        if (
+          url.includes("/comments/abc123/") &&
+          selector.startsWith('shreddit-post[id="t3_abc123"]')
+        )
+          attrs = { "author-id": authorId, author: "the_storm_mc" };
+        return attrs === undefined
+          ? null
+          : { getAttribute: (key: string) => attrs?.[key] ?? null };
+      },
+    },
+  }) as unknown;
+}
+
+describe("scoped modern Reddit access", () => {
   const composer = "https://www.reddit.com/r/mcservers/submit/";
   const post = "https://www.reddit.com/r/mcservers/comments/abc123/storm/";
-  function read(
-    url: string,
-    { signedIn = true, authorId = "t2_storm", widget = false } = {},
-  ) {
-    const ownAccount = { "logged-in-user-id": "t2_storm" };
-    return runInNewContext(mcserversModernBrowserAccessScript, {
-      location: new URL(url),
-      performance: { getEntriesByType: () => [] },
-      document: {
-        title: "Reddit fixture",
-        body: { innerText: "" },
-        querySelectorAll: () => [],
-        querySelector: (selector: string) => {
-          let attrs: Record<string, string> | undefined;
-          if (signedIn && selector.startsWith("shreddit-app"))
-            attrs = ownAccount;
-          if (url === composer && selector.startsWith("drafts-modal"))
-            attrs = { "prefixed-name": "u/the_storm_mc" };
-          if (url === composer && selector.startsWith("community-author-flair"))
-            attrs = { username: "the_storm_mc" };
-          if (
-            url === post &&
-            selector.startsWith('shreddit-post[id="t3_abc123"]')
-          )
-            attrs = { "author-id": authorId, author: "the_storm_mc" };
-          if (widget && selector.startsWith(".g-recaptcha")) return {};
-          return attrs === undefined
-            ? null
-            : { getAttribute: (key: string) => attrs?.[key] ?? null };
-        },
-      },
-    }) as unknown;
-  }
-
+  it("requires both the Storm account ID and drafts owner when Finder omits author flair", () => {
+    const finder = "https://www.reddit.com/r/MinecraftServerFinder/submit/";
+    const account = { accountId: "t2_2oycbt47sw", missingFlair: true };
+    expect(read(finder, account)).toMatchObject({
+      loggedInUsername: "the_storm_mc",
+      composerIdentityPending: false,
+    });
+    for (const observation of [
+      read(finder, { ...account, signedIn: false }),
+      read(finder, { ...account, accountId: "t2_other" }),
+      read(finder, { ...account, missingDrafts: true }),
+      read(finder, {
+        ...account,
+        missingFlair: false,
+        posterUsername: "other",
+      }),
+      read(composer, account),
+    ])
+      expect(observation).toMatchObject({ loggedInUsername: null });
+  });
   it("requires independent session identity for the composer and own exact post", () => {
     for (const page of [composer, post]) {
       expect(read(page)).toMatchObject({
@@ -76,6 +117,47 @@ describe("scoped modern r/mcservers access", () => {
     });
   });
 
+  it.each([
+    ["reddit-mcservers", "mcservers"],
+    ["reddit-minecraftserver", "MinecraftServer"],
+    ["reddit-minecraftserverfinder", "MinecraftServerFinder"],
+    ["reddit-minecraftservers", "MinecraftServers"],
+    ["reddit-minecraftsmps", "MinecraftSMPs"],
+  ])("scopes modern composer and own receipt to %s", async (targetId, name) => {
+    const options = {
+      signal: new AbortController().signal,
+      redditAccount: {
+        success: vi.fn(),
+        failure: vi.fn(),
+        stopComposer: vi.fn(),
+      },
+    };
+    for (const path of ["submit/", "comments/abc123/storm/"]) {
+      const url = `https://www.reddit.com/r/${name}/${path}`;
+      const evaluate = vi.fn(async () => read(url));
+      await checkRedditAccountRead({
+        options,
+        targetId,
+        url,
+        evaluate,
+      });
+      expect(evaluate).toHaveBeenLastCalledWith(
+        mcserversModernBrowserAccessScript,
+      );
+    }
+    const foreign = "https://www.reddit.com/r/OtherCommunity/submit/";
+    const evaluate = vi.fn(async () => read(foreign));
+    await expect(
+      checkRedditAccountRead({
+        options,
+        targetId,
+        url: foreign,
+        evaluate,
+      }),
+    ).rejects.toThrow("Use Old Reddit");
+    expect(evaluate).toHaveBeenLastCalledWith(redditBrowserAccessScript);
+  });
+
   it("preserves composer verification and does not enable modern reads for outreach", async () => {
     const options = {
       signal: new AbortController().signal,
@@ -85,14 +167,12 @@ describe("scoped modern r/mcservers access", () => {
         stopComposer: vi.fn(),
       },
     };
-    const scan = vi.fn(async () => null);
-    const evaluate = vi.fn(async () => read(composer, { widget: true }));
+    const evaluate = vi.fn(async () => read(composer, { widget: "visible" }));
     await expect(
       checkRedditAccountRead({
         options,
         targetId: "reddit-mcservers",
         url: composer,
-        scan,
         evaluate,
       }),
     ).rejects.toThrow("verification to submit in this composer");
@@ -106,12 +186,126 @@ describe("scoped modern r/mcservers access", () => {
         options,
         targetId: "reddit-outreach-abc123",
         url: composer,
-        scan,
         evaluate,
       }),
     ).rejects.toThrow("Use Old Reddit");
     expect(evaluate).toHaveBeenLastCalledWith(redditBrowserAccessScript);
     expect(options.redditAccount.success).not.toHaveBeenCalled();
+  });
+
+  it("allows the signed-in composer when its reCAPTCHA iframe is hidden", async () => {
+    const options = {
+      signal: new AbortController().signal,
+      redditAccount: {
+        success: vi.fn(),
+        failure: vi.fn(),
+        stopComposer: vi.fn(),
+      },
+    };
+    await checkRedditAccountRead({
+      options,
+      targetId: "reddit-mcservers",
+      url: composer,
+      evaluate: async () => read(composer, { widget: "hidden" }),
+    });
+    expect(options.redditAccount.success).toHaveBeenCalledOnce();
+    expect(options.redditAccount.stopComposer).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      observation: read(composer, { missingDrafts: true }),
+      kind: "page",
+      accountFailure: false,
+    },
+    {
+      observation: read(composer, { posterUsername: "other" }),
+      kind: "identity",
+      accountFailure: true,
+    },
+    {
+      observation: read(composer, { signedIn: false }),
+      kind: "identity",
+      accountFailure: true,
+    },
+  ])(
+    "keeps incomplete identity local but enforces $kind",
+    async ({ observation, kind, accountFailure }) => {
+      const options = {
+        signal: new AbortController().signal,
+        redditAccount: {
+          success: vi.fn(),
+          failure: vi.fn(),
+          stopComposer: vi.fn(),
+        },
+      };
+      await expect(
+        checkRedditAccountRead({
+          options,
+          targetId: "reddit-mcservers",
+          url: composer,
+          evaluate: async () => observation,
+        }),
+      ).rejects.toMatchObject({ kind });
+      expect(options.redditAccount.failure).toHaveBeenCalledTimes(
+        accountFailure ? 1 : 0,
+      );
+      expect(options.redditAccount.success).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("created Reddit receipt routing", () => {
+  it.each([
+    ["reddit-mcservers", "mcservers"],
+    ["reddit-minecraftserver", "MinecraftServer"],
+    ["reddit-minecraftservers", "MinecraftServers"],
+    ["reddit-minecraftserverfinder", "MinecraftServerFinder"],
+    ["reddit-minecraftsmps", "MinecraftSMPs"],
+  ])("follows only %s's exact newly created post", async (targetId, name) => {
+    const open = vi.fn(async () => null);
+    await followCreatedRedditPost(
+      promotionTarget(targetId),
+      `https://www.reddit.com/r/${name}/?created=t3_abc123`,
+      open,
+    );
+    expect(open).toHaveBeenCalledExactlyOnceWith(
+      `https://www.reddit.com/r/${name}/comments/abc123/`,
+    );
+    open.mockClear();
+    await followCreatedRedditPost(
+      { ...promotionTarget(targetId), action: "reply" },
+      `https://www.reddit.com/r/${name}/?created=t3_abc123`,
+      open,
+    );
+    expect(open).not.toHaveBeenCalled();
+    expect(
+      redditCreatedPostUrl(
+        targetId,
+        `https://www.reddit.com/r/${name}/?created=t3_abc123`,
+      ),
+    ).toBe(`https://www.reddit.com/r/${name}/comments/abc123/`);
+    expect(
+      redditCreatedPostUrl(
+        targetId,
+        "https://www.reddit.com/r/Other/?created=t3_abc123",
+      ),
+    ).toBeUndefined();
+    expect(
+      redditCreatedPostUrl(
+        targetId,
+        `https://www.reddit.com/r/${name}/?created=abc123`,
+      ),
+    ).toBeUndefined();
+    expect(
+      redditCreatedPostUrl(targetId, `https://www.reddit.com/r/${name}/`),
+    ).toBeUndefined();
+    expect(
+      redditCreatedPostUrl(
+        "reddit-outreach-abc123",
+        `https://www.reddit.com/r/${name}/?created=t3_abc123`,
+      ),
+    ).toBeUndefined();
   });
 });
 

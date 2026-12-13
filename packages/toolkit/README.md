@@ -1527,6 +1527,12 @@ PinchTab credentials or config.
   `--dry-run` prints the native invocation without starting a Workflow. See the
   [promotion task reference](../temporal/README.md#the-storm-promotion-task) for
   target inventory, ownership, credentials and activation requirements.
+- `toolkit promotion resume TARGET --not-before UTC_ISO` resumes a paused
+  standalone Reddit target after a manual post. Set a future UTC deadline that
+  includes the required posting interval and buffer. The control records the
+  deadline before releasing the pause and preserves any longer cooldown or
+  unresolved publication. Resume reviews the latest known filter for that
+  exact target.
 - `toolkit promotion resolve-absence TARGET --evidence-file FILE --evidence-sha256 SHA --resolution-id UUID [--expected-state-etag ETAG] [--apply] [--json] [--dry-run]`
   plans a reviewed absence decision for one uncertain native bump or Reddit post.
   Apply requires the reviewed state ETag, records `no-action`, and leaves the target paused.
