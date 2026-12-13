@@ -1,4 +1,4 @@
-import { afterAll, expect, test, vi } from "vitest";
+import { afterAll, expect, test } from "vitest";
 import { access, readFile, rm, writeFile } from "node:fs/promises";
 import nodePath from "node:path";
 import { automationTestHarness } from "#testing/automation.ts";
@@ -47,22 +47,21 @@ test("repeated publication dispatches one upgrade cleanup exactly when rollback 
   ]);
 
   const starts: string[] = [];
-  const dispatcher = createOutboxActivities(db, async (command) => {
-    if (command.workflowId === `media-operation-${f.input.operationId}`)
-      starts.push(command.workflowType);
-  });
-  vi.useFakeTimers({ toFake: ["Date"] });
-  try {
-    vi.setSystemTime(f.cleanup.expiresAt.getTime() - 1);
-    await dispatcher.dispatchMediaOutbox();
-    expect(starts).toEqual([]);
-    vi.setSystemTime(f.cleanup.expiresAt);
-    await dispatcher.dispatchMediaOutbox();
-    await dispatcher.dispatchMediaOutbox();
-    expect(starts).toEqual(["cleanupMediaUpgradeWorkflow"]);
-  } finally {
-    vi.useRealTimers();
-  }
+  let now = new Date(f.cleanup.expiresAt.getTime() - 1);
+  const dispatcher = createOutboxActivities(
+    db,
+    async (command) => {
+      if (command.workflowId === `media-operation-${f.input.operationId}`)
+        starts.push(command.workflowType);
+    },
+    () => now,
+  );
+  await dispatcher.dispatchMediaOutbox();
+  expect(starts).toEqual([]);
+  now = f.cleanup.expiresAt;
+  await dispatcher.dispatchMediaOutbox();
+  await dispatcher.dispatchMediaOutbox();
+  expect(starts).toEqual(["cleanupMediaUpgradeWorkflow"]);
 });
 
 test("cancelled cleanup terminates without touching restored rollback content", async () => {

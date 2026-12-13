@@ -140,6 +140,7 @@ const workflowTypes: Readonly<Record<string, string>> = {
 export function createOutboxActivities(
   database: Database,
   start: WorkflowStarter,
+  now: () => Date = () => new Date(),
 ): Pick<
   MediaNetworkActivities,
   "dispatchMediaOutbox" | "finishMediaOperation"
@@ -147,7 +148,7 @@ export function createOutboxActivities(
   return {
     async dispatchMediaOutbox() {
       const commands = await database.outboxCommand.findMany({
-        where: { dispatchedAt: null, availableAt: { lte: new Date() } },
+        where: { dispatchedAt: null, availableAt: { lte: now() } },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         take: 100,
       });
@@ -183,7 +184,7 @@ export function createOutboxActivities(
           });
           await database.outboxCommand.updateMany({
             where: { id: command.id, dispatchedAt: null },
-            data: { dispatchedAt: new Date(), attempts: { increment: 1 } },
+            data: { dispatchedAt: now(), attempts: { increment: 1 } },
           });
           dispatched++;
         } catch {
@@ -191,7 +192,7 @@ export function createOutboxActivities(
             where: { id: command.id, dispatchedAt: null },
             data: {
               attempts: { increment: 1 },
-              availableAt: new Date(Date.now() + 60_000),
+              availableAt: new Date(now().getTime() + 60_000),
             },
           });
           deferred++;
