@@ -187,6 +187,22 @@ test("unsupported real adapters skip leases and injected adapters retain their o
   expect(subf2m).toHaveBeenCalledOnce();
 });
 
+test("a skipped adapter cannot hide a capable provider's lease or search outcome", async () => {
+  const f = await fixture("opensubtitles", "subf2m");
+  await f.cooldown("opensubtitles", 120);
+  const target = { hearingImpaired: "required" } as const;
+  expect(await f.search(defaultSources, target)).toMatchObject(busy);
+  await f.db.providerLease.delete({ where: { providerId: "opensubtitles" } });
+  const result = await f.search(
+    { ...defaultSources, opensubtitles: none },
+    target,
+  );
+  expect(result.reason).toBe("matching_subtitles_not_found");
+  expect(
+    await f.db.providerLease.findUnique({ where: { providerId: "subf2m" } }),
+  ).toBeNull();
+});
+
 test("busy providers never cause a fast retry after a miss, throttle or uncertain download", async () => {
   const f = await fixture("opensubtitles", "assrt", "subhd", "zimuku");
   await f.cooldown("opensubtitles", 120);

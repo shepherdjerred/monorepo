@@ -163,7 +163,7 @@ function selectProviders(
     if (support === "supported") eligible.push({ id, source });
     if (support === "unsupported-target") reason = support;
   }
-  return { eligible, reason };
+  return { eligible, reason: eligible.length === 0 ? reason : null };
 }
 
 function waitingResult(
