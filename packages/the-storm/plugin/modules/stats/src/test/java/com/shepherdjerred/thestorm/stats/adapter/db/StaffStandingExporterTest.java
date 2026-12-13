@@ -24,6 +24,7 @@ final class StaffStandingExporterTest {
   @Test
   void snapshotsLiveServicesAndDefersResetMarkersUntilSupported() {
     var player = UUID.fromString("11111111-1111-4111-8111-111111111111");
+    var eventId = UUID.fromString("22222222-2222-4222-8222-222222222222");
     var time = InstantSource.fixed(Instant.parse("2026-01-01T00:00:00Z"));
     try (var db = StormDatabase.open(tempDir.resolve("standing.db"))) {
       db.migrate("stats", JooqStatsStore.class.getClassLoader());
@@ -48,7 +49,8 @@ final class StaffStandingExporterTest {
           .thenReturn(
               Optional.of(new Mute(Instant.parse("2026-01-02T00:00:00Z"), "reason", "staff")));
       var standing =
-          new StaffStandingExporter(db, Optional.of(moderation), Optional.of(chat), time);
+          new StaffStandingExporter(
+              db, Optional.of(moderation), Optional.of(chat), time, () -> eventId);
       assertThat(standing.copyPage().join()).isEqualTo(1);
       var json =
           db.read(dsl ->
@@ -57,7 +59,11 @@ final class StaffStandingExporterTest {
               .join();
       assertThat(json)
           .contains(
-              "\"sourceSequence\":1", "\"banned\":false", "\"muted\":true", "2026-01-02T00:00:00Z");
+              "\"sourceSequence\":1",
+              "\"banned\":false",
+              "\"muted\":true",
+              "2026-01-02T00:00:00Z",
+              eventId.toString());
       assertThat(standing.copyPage().join()).isZero();
       db.write(
               dsl -> {
@@ -94,7 +100,8 @@ final class StaffStandingExporterTest {
                 return true;
               })
           .join();
-      new StaffStandingExporter(db, Optional.empty(), Optional.empty(), InstantSource.system())
+      new StaffStandingExporter(
+              db, Optional.empty(), Optional.empty(), InstantSource.system(), UUID::randomUUID)
           .copyPage()
           .join();
       var json =
@@ -120,7 +127,8 @@ final class StaffStandingExporterTest {
               })
           .join();
       var exporter =
-          new StaffStandingExporter(db, Optional.empty(), Optional.empty(), InstantSource.system());
+          new StaffStandingExporter(
+              db, Optional.empty(), Optional.empty(), InstantSource.system(), UUID::randomUUID);
       assertThatThrownBy(() -> exporter.copyPage().join())
           .hasRootCauseInstanceOf(IllegalArgumentException.class);
       assertThat(db.read(dsl -> dsl.fetchCount(org.jooq.impl.DSL.table("stats_outbox"))).join())

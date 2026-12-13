@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
 import {
@@ -54,6 +54,18 @@ export function useForumViewer() {
 
 export function ModerationView() {
   const viewer = useForumViewer();
+  const [confirmedViewerId, setConfirmedViewerId] = useState<number | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!viewer.isFetching) {
+      setConfirmedViewerId(
+        !viewer.isError && viewer.data?.canView === true
+          ? (viewer.data.viewer?.id ?? null)
+          : null,
+      );
+    }
+  }, [viewer.isFetching, viewer.isError, viewer.data]);
   return (
     <div className="stack-lg">
       <PageHeader>
@@ -76,12 +88,18 @@ export function ModerationView() {
         <p>
           Sign in to XenForo with an authorized staff account to view this page.
         </p>
-      ) : (
-        <ModerationRecords
-          key={viewer.data.viewer.id}
-          viewerId={viewer.data.viewer.id}
-        />
-      )}
+      ) : null}
+      {confirmedViewerId !== null &&
+      !viewer.isError &&
+      viewer.data?.canView === true &&
+      viewer.data.viewer?.id === confirmedViewerId ? (
+        <div hidden={viewer.isFetching}>
+          <ModerationRecords
+            key={confirmedViewerId}
+            viewerId={confirmedViewerId}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

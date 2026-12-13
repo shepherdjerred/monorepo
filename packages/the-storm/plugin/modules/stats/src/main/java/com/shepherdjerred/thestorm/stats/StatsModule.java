@@ -353,7 +353,8 @@ public final class StatsModule implements StormModule {
                 .services()
                 .find(com.shepherdjerred.thestorm.essentials.app.ModerationService.class),
             context.services().find(com.shepherdjerred.thestorm.chat.app.ChatService.class),
-            context.time());
+            context.time(),
+            () -> randomUuid(context));
     var staffExportTask =
         context
             .scheduler()

@@ -10,6 +10,7 @@ import java.time.InstantSource;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 
 /** Bounded, periodically refreshed snapshots of the services that enforce bans and mutes. */
 public final class StaffStandingExporter {
@@ -17,6 +18,7 @@ public final class StaffStandingExporter {
   private final Optional<ModerationService> moderation;
   private final Optional<ChatService> chat;
   private final InstantSource time;
+  private final Supplier<UUID> ids;
   private String cursor = "";
   private Instant nextScan = Instant.EPOCH;
   private boolean inFlight;
@@ -25,11 +27,13 @@ public final class StaffStandingExporter {
       StormDatabase database,
       Optional<ModerationService> moderation,
       Optional<ChatService> chat,
-      InstantSource time) {
+      InstantSource time,
+      Supplier<UUID> ids) {
     this.database = database;
     this.moderation = moderation;
     this.chat = chat;
     this.time = time;
+    this.ids = ids;
   }
 
   public synchronized CompletableFuture<Integer> copyPage() {
@@ -73,7 +77,7 @@ public final class StaffStandingExporter {
                 muteExpiresAt = mute.map(value -> value.until().toString()).orElse(null);
               }
             }
-            String id = UUID.randomUUID().toString();
+            String id = ids.get().toString();
             sequence++;
             StaffEvidenceExporter.enqueue(
                 dsl,
