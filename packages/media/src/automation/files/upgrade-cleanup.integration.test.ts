@@ -3,6 +3,8 @@ import { access, readFile, rm, writeFile } from "node:fs/promises";
 import nodePath from "node:path";
 import { automationTestHarness } from "#testing/automation.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
+import { recordVerifiedPublication } from "#automation/reconciliation/upgrade-cleanup.ts";
+import { createOutboxActivities } from "#automation/store.ts";
 import { bindingTestExecution } from "#automation/plex-binding/test-fixture.ts";
 import { observeMediaUpgradeCleanup } from "#automation/plex-binding/cleanup.ts";
 import { retentionPlexContext } from "#automation/retention/fixtures/plex.ts";
@@ -29,6 +31,38 @@ function fixture(elapsed = true) {
     },
   });
 }
+
+test("repeated publication dispatches one upgrade cleanup exactly when rollback expires", async () => {
+  const f = await fixture(false);
+  const db = harness.database();
+  await db.$transaction((tx) =>
+    recordVerifiedPublication(tx, [f.entry.assetId], f.cleanup.recoveryEpoch),
+  );
+  const pending = await db.operation.findMany({
+    where: { kind: "cleanup_upgrade", targetId: f.cleanup.id },
+    select: { id: true, outbox: { select: { availableAt: true } } },
+  });
+  expect(pending).toEqual([
+    { id: f.input.operationId, outbox: { availableAt: f.cleanup.expiresAt } },
+  ]);
+
+  const starts: string[] = [];
+  let now = new Date(f.cleanup.expiresAt.getTime() - 1);
+  const dispatcher = createOutboxActivities(
+    db,
+    async (command) => {
+      if (command.workflowId === `media-operation-${f.input.operationId}`)
+        starts.push(command.workflowType);
+    },
+    () => now,
+  );
+  await dispatcher.dispatchMediaOutbox();
+  expect(starts).toEqual([]);
+  now = f.cleanup.expiresAt;
+  await dispatcher.dispatchMediaOutbox();
+  await dispatcher.dispatchMediaOutbox();
+  expect(starts).toEqual(["cleanupMediaUpgradeWorkflow"]);
+});
 
 test("cancelled cleanup terminates without touching restored rollback content", async () => {
   const f = await fixture();

@@ -25,7 +25,7 @@ export async function createMovieCleanupWorkflowFixture(
       Promise.reject(new Error("Completion cannot dispatch")),
     ).finishMediaOperation,
     dispatch: (start: WorkflowStarter) =>
-      createOutboxActivities(f.db, start).dispatchMediaOutbox(),
+      createOutboxActivities(f.db, start, f.context.now).dispatchMediaOutbox(),
     evidence: async () => ({
       cleanup: await f.db.upgradeCleanup.findUniqueOrThrow({
         where: { id: f.cleanup.id },

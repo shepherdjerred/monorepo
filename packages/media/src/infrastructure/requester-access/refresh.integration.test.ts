@@ -396,6 +396,19 @@ test.each([
             .filter((call) => call.path === "/api/v2/resources")
             .map((call) => call.token),
         ).toEqual(["account-token", "profile-token"]);
+        if (mode === "allowed") {
+          await f.db.plexIdentityMapping.update({
+            where: { userId: profile.id },
+            data: { verifiedAt: new Date(Date.now() - 290_000) },
+          });
+          f.calls.length = 0;
+          await execute();
+          expect(
+            f.calls
+              .filter((call) => call.path === "/api/v2/resources")
+              .map((call) => call.token),
+          ).toEqual(["profile-token"]);
+        }
         const authorize = () =>
           f.db.$transaction((tx) =>
             authorizeRequester(tx, owner, profile.id, {
