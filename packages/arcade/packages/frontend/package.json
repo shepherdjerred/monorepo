@@ -15,6 +15,7 @@
     "lint": "oxlint-run ."
   },
   "dependencies": {
+    "@shepherdjerred/bugsink-config": "workspace:*",
     "@arcade/common": "workspace:*",
     "@shepherdjerred/discord-plays-web": "workspace:*",
     "@shepherdjerred/discord-plays-core": "workspace:*",
