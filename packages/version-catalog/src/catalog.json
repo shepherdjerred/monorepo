@@ -1195,6 +1195,18 @@
       "value": "latest@sha256:8264741ba5d8f7f6a7d312fb048d1f84ec3286ca17abf569f0d06c4c666c60c8"
     },
     {
+      "name": "library/haproxy",
+      "category": "upstream",
+      "artifactType": "image",
+      "management": {
+        "managed": true,
+        "datasource": "docker",
+        "registryUrl": "https://docker.io",
+        "versioning": "docker"
+      },
+      "value": "3.2.28@sha256:1333a4043a1ede2a5573958dc4cd640248c14f67d046b4db25b7d089ab0dc30f"
+    },
+    {
       "name": "library/nginx",
       "category": "upstream",
       "artifactType": "image",

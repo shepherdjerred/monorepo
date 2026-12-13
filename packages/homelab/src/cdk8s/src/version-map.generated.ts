@@ -96,6 +96,7 @@ export const VersionMapSchema = z
     "mikefarah/yq": z.string(),
     "library/alpine": z.string(),
     "mccloud/bazarr-openai-whisperbridge": z.string(),
+    "library/haproxy": z.string(),
     "library/nginx": z.string(),
     "temporalio/server": z.string(),
     "temporalio/ui": z.string(),
