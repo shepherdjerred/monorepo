@@ -28,6 +28,7 @@ import {
   ANALYTICS_ADMIN_ENDPOINT,
   ARTIFACTS_ENDPOINT,
   ERRORS_ADMIN_ENDPOINT,
+  ERRORS_INGEST_ENDPOINT,
   FEEDS_ENDPOINT,
   GOLINK_ENDPOINT,
   MAIL_API_ENDPOINT,
@@ -38,6 +39,7 @@ import {
 import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/cluster-label.ts";
 import { AGENTS_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/agents/index.ts";
 import { experimentsHubConfig } from "@shepherdjerred/homelab/cdk8s/src/resources/experiments/index.ts";
+import { REPORTING_WORKER_COMPONENTS } from "./error-reporting.ts";
 
 /**
  * The gateway's public webhook listeners (GitHub, agent tasks, Xcode Cloud,
@@ -145,6 +147,27 @@ export function createTemporalWorkerNetworkPolicies(
 ): void {
   createTemporalWorkersFlagsEgressPolicy(chart);
   createTemporalWorkersSeaweedfsEgressPolicy(chart);
+
+  new KubeNetworkPolicy(chart, "temporal-errors-egress", {
+    spec: {
+      podSelector: {
+        matchExpressions: [
+          {
+            key: "component",
+            operator: "In",
+            values: [...REPORTING_WORKER_COMPONENTS],
+          },
+        ],
+      },
+      policyTypes: ["Egress"],
+      egress: [
+        {
+          to: [ERRORS_INGEST_ENDPOINT.peer()],
+          ports: [ERRORS_INGEST_ENDPOINT.tcp()],
+        },
+      ],
+    },
+  });
 
   new KubeNetworkPolicy(chart, "temporal-central-workflows-netpol", {
     metadata: { name: "temporal-central-workflows-netpol" },

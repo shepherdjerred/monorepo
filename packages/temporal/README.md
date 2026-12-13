@@ -1,5 +1,21 @@
 # @shepherdjerred/temporal
 
+### Workflow task failures
+
+Workflow code runs in Temporal's deterministic sandbox. Worker activity
+interceptors report activity failures to Errors, but do not observe workflow
+activation failures. The SDK's workflow interceptors wrap workflow and handler
+calls, not every activation or replay failure; its worker activation methods
+are protected rather than a supported interception API. Sinks can export
+observations without returning a value to workflow code, but calls are
+best-effort and may repeat when a task fails or times out. They therefore do
+not provide complete or deduplicated workflow-task error reporting.
+
+Prometheus monitors these failures independently of Errors:
+`TemporalWorkflowTaskFailing` covers workflow task execution failures and
+`TemporalWorkflowNondeterministic` covers nondeterministic replay. Inspect
+the workflow history and worker logs when either alert fires.
+
 ### Delivery execution
 
 Delivery stores release selections, immutable version sets, and audit evidence

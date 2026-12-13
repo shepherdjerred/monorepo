@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/bun";
+import { captureActivityException } from "#observability/activity-errors.ts";
 import { WorkflowFailedError } from "@temporalio/client";
 import {
   ApplicationFailure,
@@ -247,7 +248,7 @@ export async function buildFailureAlertForExecution(
         runId: execution.runId,
         workflowType: execution.workflowType,
       });
-      Sentry.captureException(error);
+      captureActivityException(error);
     });
     jsonLog(
       "warning",
