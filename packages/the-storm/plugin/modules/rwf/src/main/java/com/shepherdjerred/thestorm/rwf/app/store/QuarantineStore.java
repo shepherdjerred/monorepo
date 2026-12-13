@@ -5,8 +5,8 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Maps an operator took out of the rotation with {@code /rwf admin quarantine}, kept across
- * restarts until {@code /rwf admin unquarantine}. The maps {@code rwf.yml} quarantines are the
+ * Maps an operator took out of the rotation with {@code /snd admin quarantine}, kept across
+ * restarts until {@code /snd admin unquarantine}. The maps {@code rwf.yml} quarantines are the
  * repository's record and are not kept here.
  */
 public interface QuarantineStore {

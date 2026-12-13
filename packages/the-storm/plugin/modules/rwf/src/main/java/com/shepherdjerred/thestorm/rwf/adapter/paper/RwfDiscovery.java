@@ -17,6 +17,6 @@ final class RwfDiscovery {
         };
     var humans = snapshot.combatants().stream().filter(player -> !player.id().isBot()).count();
     return new GameDiscovery.Game(
-        "snd", "Search and Destroy", "rwf join", phase + " · " + humans + " players");
+        "snd", "Search and Destroy", "snd join", phase + " · " + humans + " players");
   }
 }

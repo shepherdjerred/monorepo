@@ -6,7 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Read-only view of a player's bonds with RWF bots, for {@code /rwf bonds [bot]}. Provided by the
+ * Read-only view of a player's bonds with RWF bots, for {@code /snd bonds [bot]}. Provided by the
  * rwfbots module and looked up lazily through {@code Services.find(BotBondView.class)}. Main thread
  * only.
  */

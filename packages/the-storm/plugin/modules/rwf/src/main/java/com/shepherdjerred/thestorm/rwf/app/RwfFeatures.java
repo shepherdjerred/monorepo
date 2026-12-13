@@ -15,7 +15,7 @@ import java.util.concurrent.CompletableFuture;
  * @param spectatorTools the dead's compass, player menu, follow and the killer's view
  * @param bombEffects Red Warfare's bomb sounds at map volume, smoke, the explosion particle and the
  *     hologram's progress bars
- * @param stats {@code /rwf stats}, {@code /rwf top}, {@code /rwf history} and the lobby leaderboard
+ * @param stats {@code /snd stats}, {@code /snd top}, {@code /snd history} and the lobby leaderboard
  * @param hostSettings the first human hosts session bot population and difficulty settings
  * @param candidateVisits independent flying visits to prepared candidates before voting closes
  */

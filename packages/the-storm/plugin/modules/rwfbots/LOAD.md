@@ -2,7 +2,7 @@
 
 Measured with `bun run test:load` (`tests/load/rwf-load.e2e.test.ts`) on
 2026-10-04: one human joins, the countdown fills with bots and
-`/rwf admin loadtest` tops it up to N, and the live match is sampled for
+`/snd admin loadtest` tops it up to N, and the live match is sampled for
 150 s after a 20 s settle. A match that ends early is re-armed until the phase
 has its full time. The 0-bot row is the baseline: the same server with a human
 online and no match. The container has an 8G heap and a 10g limit; the CPU

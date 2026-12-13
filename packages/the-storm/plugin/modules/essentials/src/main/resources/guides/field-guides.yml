@@ -58,7 +58,7 @@ topics:
   - id: games
     title: Minigames and Creative
     pages:
-      - "Use /rwf join for Search and Destroy. Pick a kit in the lobby and work with your team to protect your bomb and destroy the enemy's."
+      - "Use /snd join for Search and Destroy. Pick a kit in the lobby and work with your team to protect your bomb and destroy the enemy's."
       - "Use /creative to visit the plot world. Stand on an empty plot and use /creative claim. /creative leave restores your survival inventory."
     links:
       - label: Search and Destroy

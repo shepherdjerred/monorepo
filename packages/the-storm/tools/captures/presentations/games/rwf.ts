@@ -11,7 +11,7 @@ export default [
     schema: 1,
     name: "rwf-kit-menu",
     alt: "The real RWF kit picker lists the available and locked kits.",
-    caption: "Use /rwf kits to browse kits and select one you can use.",
+    caption: "Use /snd kits to browse kits and select one you can use.",
     annotations: [],
   },
   {
@@ -91,7 +91,7 @@ export default [
     name: "rwf-spectator-view",
     alt: "A genuine spectator watches Valley of Death from its authored overview point.",
     caption:
-      "Leave the match and use /rwf spectate to watch from the spectator view.",
+      "Leave the match and use /snd spectate to watch from the spectator view.",
     annotations: [],
   },
 ] satisfies Presentation[];

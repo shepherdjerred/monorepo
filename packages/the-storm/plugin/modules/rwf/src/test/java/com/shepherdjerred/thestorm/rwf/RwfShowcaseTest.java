@@ -37,7 +37,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 /**
- * Bot showcases on MockBukkit: {@code /rwf admin showcase} needs the bot roster and a lobby without
+ * Bot showcases on MockBukkit: {@code /snd admin showcase} needs the bot roster and a lobby without
  * humans, fills it with bots alone, plays a whole match without the humans rule, pays nobody,
  * records it, refuses humans who try to join and reopens a normal lobby afterwards.
  */
@@ -80,7 +80,7 @@ final class RwfShowcaseTest {
   void aShowcaseIsRefusedWithoutTheBotRoster() {
     running = RwfHarness.prepare(directory).enable(directory, false, Map.of());
 
-    assertThat(answer(operator(), "rwf admin showcase", "No bot roster")).isNotEmpty();
+    assertThat(answer(operator(), "snd admin showcase", "No bot roster")).isNotEmpty();
     assertThat(harness().snapshot().combatants()).isEmpty();
   }
 
@@ -90,7 +90,7 @@ final class RwfShowcaseTest {
     var alice = harness().loadedPlayer("Alice");
     harness().goLive(alice);
 
-    assertThat(answer(operator(), "rwf admin showcase 4", "Players are in the match")).isNotEmpty();
+    assertThat(answer(operator(), "snd admin showcase 4", "Players are in the match")).isNotEmpty();
     assertThat(harness().snapshot().combatants()).hasSize(8);
   }
 
@@ -333,12 +333,12 @@ final class RwfShowcaseTest {
     var alice = harness.loadedPlayer("Alice");
     var bob = harness.loadedPlayer("Bob");
 
-    assertThat(answer(op, "rwf admin showcase 4", "Showcase of 4")).isNotEmpty();
+    assertThat(answer(op, "snd admin showcase 4", "Showcase of 4")).isNotEmpty();
     assertThat(harness.snapshot().combatants()).hasSize(4).allMatch(c -> c.id().isBot());
     var matchId = harness.snapshot().matchId();
-    assertThat(answer(alice, "rwf join", "bot showcase")).isNotEmpty();
+    assertThat(answer(alice, "snd join", "bot showcase")).isNotEmpty();
     assertThat(harness.inMatch(alice)).isFalse();
-    bob.performCommand("rwf spectate");
+    bob.performCommand("snd spectate");
     harness.until(() -> bob.getGameMode() == GameMode.SPECTATOR);
 
     harness.until(() -> harness.snapshot().phase() == MatchSnapshot.PhaseKind.COUNTDOWN);
@@ -350,8 +350,8 @@ final class RwfShowcaseTest {
     harness.tick(Duration.ofSeconds(31));
     harness.tick(Duration.ofSeconds(31));
     assertThat(harness.snapshot().phase()).isEqualTo(MatchSnapshot.PhaseKind.LIVE);
-    assertThat(answer(alice, "rwf join", "bot showcase")).isNotEmpty();
-    assertThat(op.performCommand("rwf admin showcase")).isTrue();
+    assertThat(answer(alice, "snd join", "bot showcase")).isNotEmpty();
+    assertThat(op.performCommand("snd admin showcase")).isTrue();
     assertThat(RwfHarness.messages(op)).anyMatch(m -> m.contains("already running"));
 
     var loser = harness.snapshot().combatants().getFirst().team().orElseThrow();

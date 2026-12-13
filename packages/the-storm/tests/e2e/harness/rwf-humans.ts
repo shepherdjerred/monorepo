@@ -166,14 +166,14 @@ export function human(bot: Bot): Human {
 }
 
 export async function join({ bot, log }: Human): Promise<void> {
-  bot.chat("/rwf join");
+  bot.chat("/snd join");
   await log.until(new RegExp(`${bot.username} joined the match`, "u"));
 }
 
 /** Joins again on the same connection; a pending restore delays, never refuses, it. */
 export async function joinRecovered({ bot, log }: Human): Promise<void> {
   const joined = new RegExp(`${bot.username} joined the match`, "u");
-  bot.chat("/rwf join");
+  bot.chat("/snd join");
   await log.until(joined, 20_000);
   expect(log.has(/Reconnect to finish recovery/u)).toBe(false);
 }

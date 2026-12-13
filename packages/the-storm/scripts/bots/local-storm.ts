@@ -38,7 +38,7 @@ export async function startLocalStorm(options: LocalStormOptions) {
     ...overrides,
     ownedConfigDir,
     env: {
-      // The fake brain's Flags double admits /rwf join and /rwf spectate.
+      // The fake brain's Flags double admits /snd join and /snd spectate.
       FLAGS_URL: brainBaseUrl,
       FLAGS_DEPLOYMENT: "minecraft/tsmc",
       ANALYTICS_INGEST_URL: brainBaseUrl,

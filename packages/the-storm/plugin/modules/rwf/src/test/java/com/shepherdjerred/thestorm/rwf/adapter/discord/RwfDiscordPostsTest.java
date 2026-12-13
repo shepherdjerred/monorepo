@@ -118,7 +118,7 @@ final class RwfDiscordPostsTest {
 
     assertThat(posted)
         .containsExactly(
-            "**Alice** opened a Search and Destroy lobby. Join with `/rwf join` on ts-mc.net",
+            "**Alice** opened a Search and Destroy lobby. Join with `/snd join` on ts-mc.net",
             "Search and Destroy began on **Docks**: Alice",
             "S&D: **Alice** armed Blue Team's bomb!",
             "S&D: **Rusher** was murdered by **Alice**",

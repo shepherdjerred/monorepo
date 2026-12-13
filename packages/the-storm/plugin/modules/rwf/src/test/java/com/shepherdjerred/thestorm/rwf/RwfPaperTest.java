@@ -143,11 +143,11 @@ final class RwfPaperTest {
     var harness = track(RwfHarness.start(directory));
     var alice = loadedPlayer("Alice");
     enter(alice);
-    alice.performCommand("rwf kit longbow");
+    alice.performCommand("snd kit longbow");
     assertThat(alice.getInventory().getItem(2)).isNotNull();
     assertThat(requireNonNull(alice.getInventory().getItem(2)).getType()).isEqualTo(Material.BOW);
 
-    alice.performCommand("rwf leave");
+    alice.performCommand("snd leave");
 
     assertRestored(alice);
     assertThat(hasAttackSpeed(alice)).isFalse();
@@ -205,7 +205,7 @@ final class RwfPaperTest {
     var harness = track(RwfHarness.start(directory));
     var alice = loadedPlayer("Alice");
     enter(alice);
-    alice.performCommand("rwf kit trooper");
+    alice.performCommand("snd kit trooper");
     var fuse = requireNonNull(alice.getInventory().getItem(0));
     assertThat(fuse.getType()).isEqualTo(Material.BLAZE_POWDER);
     assertThat(
@@ -301,7 +301,7 @@ final class RwfPaperTest {
             n.event() instanceof com.shepherdjerred.thestorm.rwf.domain.match.MatchEvent.Join
                 && n.after().combatants().size() == 1);
     subscription.close();
-    alice.performCommand("rwf leave");
+    alice.performCommand("snd leave");
     assertThat(seen)
         .noneMatch(n ->
             n.event() instanceof com.shepherdjerred.thestorm.rwf.domain.match.MatchEvent.Leave);

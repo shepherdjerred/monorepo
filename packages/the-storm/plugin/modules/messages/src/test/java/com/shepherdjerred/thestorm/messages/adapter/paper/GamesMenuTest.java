@@ -61,7 +61,7 @@ final class GamesMenuTest {
   void staleSelectionIsCancelledAndRefreshesInsteadOfJoining() {
     discovery.register(
         "snd",
-        () -> List.of(new GameDiscovery.Game("snd", "Search and Destroy", "rwf join", "Waiting")));
+        () -> List.of(new GameDiscovery.Game("snd", "Search and Destroy", "snd join", "Waiting")));
     var player = server.addPlayer();
     menu.open(player, 0);
     discovery.unregister("snd");

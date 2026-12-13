@@ -432,7 +432,7 @@ public final class PlayerSnapshotAssembler {
             : safe(
                 ports.rwfAnalytics().orElseThrow().kitStats(playerUuid),
                 List.of(),
-                "rwf kit stats",
+                "snd kit stats",
                 playerUuid);
     var bondsFuture =
         ports.rwfBotsAnalytics().isEmpty()

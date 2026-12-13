@@ -53,9 +53,9 @@ test(
     try {
       const teams = capacityMap() === "apex-expanse" ? 2 : 4;
       expect(
-        await rcon.command(`rwf admin size team ${(total / teams).toString()}`),
+        await rcon.command(`snd admin size team ${(total / teams).toString()}`),
       ).toContain(`${total.toString()} total`);
-      await request(session, "command", { text: "rwf join" });
+      await request(session, "command", { text: "snd join" });
       await eventually(
         "the ordinary draft to go live",
         async () => isLive(observed),
@@ -192,7 +192,7 @@ test(
           2,
         ),
       );
-      await request(session, "command", { text: "rwf leave" });
+      await request(session, "command", { text: "snd leave" });
       await eventually(
         "reset and empty roster",
         async () => {

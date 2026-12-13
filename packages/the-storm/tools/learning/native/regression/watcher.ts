@@ -42,7 +42,7 @@ async function scenario(capture: Capture) {
       messages,
     }),
   );
-  watcher.chat("/rwf spectate");
+  watcher.chat("/snd spectate");
   const deadline = Date.now() + 30_000;
   while (watcher.game.gameMode !== "spectator") {
     if (Date.now() >= deadline)
@@ -50,7 +50,7 @@ async function scenario(capture: Capture) {
     await fixture.command("sample");
     await Bun.sleep(100);
   }
-  await native("showcase", "rwf admin showcase 16");
+  await native("showcase", "snd admin showcase 16");
   let state = await waitForPhase(
     fixture,
     "LIVE",
@@ -61,7 +61,7 @@ async function scenario(capture: Capture) {
   const identity = WatcherIdentity.parse({
     schema: 1,
     source: "automated-regression-client",
-    command: "/rwf spectate",
+    command: "/snd spectate",
     humanDemonstration: false,
     match: first.match,
     watcher: watcher.player.uuid,

@@ -41,7 +41,7 @@ export async function rejoinTrooperDuel(options: {
   const timeoutMs = options.timeoutMs ?? 30_000;
   const sleep = options.sleep ?? Bun.sleep;
   if (options.shouldStop()) return false;
-  await options.sendCommand("rwf join");
+  await options.sendCommand("snd join");
   const deadline = performance.now() + timeoutMs;
   while (!options.shouldStop() && performance.now() < deadline) {
     const status = await options.readStatus();
@@ -49,7 +49,7 @@ export async function rejoinTrooperDuel(options: {
       (status.phase === "Lobby" || status.phase === "Countdown") &&
       status.humans > 0
     ) {
-      await options.sendCommand("rwf kit trooper");
+      await options.sendCommand("snd kit trooper");
       return true;
     }
     await sleep(intervalMs);

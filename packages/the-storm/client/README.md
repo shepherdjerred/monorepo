@@ -211,8 +211,8 @@ production 90-second voting opportunity, 20-second preparation interval,
 30-second selected-map preview and five-second freeze, capped at eight
 combatants. It does not change production flags or owned server content.
 The profile is separate from `--vanilla`, `--rwf-duel` and `--rwf-map`.
-After connecting, use `/rwf join`; the map menu is in hotbar slot 6 and host
-settings in slot 7. `/rwf maps`, `/rwf visit <id>` and `/rwf return` drive the
+After connecting, use `/snd join`; the map menu is in hotbar slot 6 and host
+settings in slot 7. `/snd maps`, `/snd visit <id>` and `/snd return` drive the
 same candidate flow. Set `/gamemode survival` before joining when checking
 restoration to Survival, since the preview initially grants Creative.
 

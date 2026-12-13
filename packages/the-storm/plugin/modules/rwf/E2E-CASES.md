@@ -30,11 +30,11 @@ interact listener and a bot defuses it through `CombatantActions`; the rules'
 damage replaces the server's and the hit window refuses a second hit; a win
 pays through the outbox, writes a recording and resets the map; a dead member
 spectates after respawning; a live match with no humans is stopped unpaid; the
-Rewind clock lands on the trail. Watching: `/rwf spectate` snapshots under
+Rewind clock lands on the trail. Watching: `/snd spectate` snapshots under
 `rwf_watch` and puts the watcher in spectator mode at the spectator point;
 leave, quit, the module stopping and a crash's snapshot all restore exactly;
 watchers are never combatants, never get the modifier and never keep a match
-alive (a match with only a watcher left is still stopped); `/rwf spectate
+alive (a match with only a watcher left is still stopped); `/snd spectate
 next` cycles the living fighters; a member cannot watch; a watcher who joins
 keeps their original snapshot. Showcases: refused without the bot roster and
 while humans play; a bots-only showcase fills to its size, runs past the
@@ -62,7 +62,7 @@ of the two; the rest still wait for a suite.
    lobby at `0,64,0` in `rwf_lobby` and the training yard at `0,64,0` in `rwf`
    and opens the lobby; with the map world missing, TheStorm
    refuses to enable without creating a lobby. **Proven** (the happy path: the
-   module enables on the fixture world, `/rwf admin status` reports the
+   module enables on the fixture world, `/snd admin status` reports the
    training yard ready, the TNT blocks stand at the bomb sites). Missing-map,
    creation refusal, identity/environment validation and preservation of an
    existing lobby are covered by `RwfWorldsPaperTest`. The full-lane
@@ -72,9 +72,9 @@ of the two; the rest still wait for a suite.
    hashes the region, logs the mismatch and re-pastes it before admission opens.
    **Proven** without the restart: an operator's `setblock` edits (the red
    bomb's TNT broken, a floor block swapped for diamond) are found by
-   `/rwf admin repair` (case 3), which logs the mismatch once and puts both
+   `/snd admin repair` (case 3), which logs the mismatch once and puts both
    blocks back; the restart path is not.
-3. `/rwf admin repair` between matches reports an intact map and lobby, or
+3. `/snd admin repair` between matches reports an intact map and lobby, or
    re-pastes a damaged one. **Proven**: on the intact yard it reports `Map training-yard
    is intact.` with no paste logged, and after the edits above it pastes once
    and reports intact again, with the lobby still ready.
@@ -137,7 +137,7 @@ of the two; the rest still wait for a suite.
     owned `targetCombatants` (8) with seven shipped personalities whose
     signed skins reach the client, none of them on the online list or its
     count; the scoreboard's `rwf_<team>_bot` teams carry the `✦` suffix and
-    `/rwf who` shows it after every bot; bots' recorded swings go through
+    `/snd who` shows it after every bot; bots' recorded swings go through
     `CombatantActions` and their hits lower the human's health; `rwf_match` counts 1 human
     and 7 bots and `rwf_match_player` holds the human alone. The humans-only
     half is proven by the e2e suite. The modifier on bot bodies is not
@@ -197,35 +197,35 @@ of the two; the rest still wait for a suite.
 
 ## Rollout
 
-20. `/rwf join` is refused while `the-storm-rwf-enabled` is false for the
+20. `/snd join` is refused while `the-storm-rwf-enabled` is false for the
     player in the configured Flags deployment, and admitted once it is true;
     with `FLAGS_URL` unset the command stays closed to everyone. **Proven** for
     admission (the fake brain's Flags double answers `enabled: true` for the
     `rwf` world in `minecraft/tsmc`) and for the per-player refusal: with the double
-    answering `false` for one player, their `/rwf join` and `/rwf spectate`
+    answering `false` for one player, their `/snd join` and `/snd spectate`
     are both refused with `Search and Destroy is not open to you yet.` and
-    the lobby counts no human or watcher, and the same `/rwf join` admits
+    the lobby counts no human or watcher, and the same `/snd join` admits
     them once the flag opens. A server without `FLAGS_URL` is not.
 21. Bedrock (Geyser): holograms, the sidebar and messages render.
 
 ## Watching
 
-22. `/rwf spectate` puts a player in spectator mode at the spectator point
+22. `/snd spectate` puts a player in spectator mode at the spectator point
     with the match scoreboard and empties them; they never count as a human
-    (`/rwf admin status` lists them as watchers), a member's `/rwf spectate`
+    (`/snd admin status` lists them as watchers), a member's `/snd spectate`
     is refused, the watcher stays through the end screen and the reset, and
-    `/rwf leave` restores them exactly. **Proven** with one watcher and a lone
-    human's match; the scoreboard, `/rwf spectate next`, a watcher joining
+    `/snd leave` restores them exactly. **Proven** with one watcher and a lone
+    human's match; the scoreboard, `/snd spectate next`, a watcher joining
     and Bedrock rendering of the spectator view are not inspected.
-23. With rwfbots enabled, `/rwf admin showcase 4` plays a whole bots-only
-    match on Citizens NPCs while a human watches with `/rwf spectate next`
+23. With rwfbots enabled, `/snd admin showcase 4` plays a whole bots-only
+    match on Citizens NPCs while a human watches with `/snd spectate next`
     following each fighter; it pays nobody, writes a recording and bot stats,
     and the next lobby fills bots only once a human joins. **Proven** with
-    `/rwf admin showcase 8`: one watcher follows a bot with `/rwf spectate
+    `/snd admin showcase 8`: one watcher follows a bot with `/snd spectate
     next`, the bots-only match outlives the no-humans abort and ends with a
     winner, `rwf_match` records 0 humans and 8 bots with no player rows, the
     recording's roster is all bots, all eight personalities are rated, the
-    next lobby has no bots, and `/rwf leave` restores the watcher; following
+    next lobby has no bots, and `/snd leave` restores the watcher; following
     every fighter in turn is not.
 
 ## Lobby
@@ -252,11 +252,11 @@ of the two; the rest still wait for a suite.
 
 ## Restores and the map's edges
 
-26. Straight after a match, the same connection's `/rwf join` is admitted
+26. Straight after a match, the same connection's `/snd join` is admitted
     with no reconnect: the restore is confirmed from the saved player file,
     and a join asked for while it is still being confirmed goes ahead by
     itself. **Proven** with a lone human: the first match ends, the player is
-    restored, `/rwf join` on the same connection reaches the countdown and
+    restored, `/snd join` on the same connection reaches the countdown and
     `Reconnect to finish recovery` is never shown. A player-data save that
     never lands (stalled, asked to reconnect, proved by the next login) is
     covered on MockBukkit only.
@@ -274,7 +274,7 @@ of the two; the rest still wait for a suite.
 ## Match experience
 
 `tests/e2e/rwf-experience.e2e.test.ts` runs each case under the managed flags
-it needs, set on the fake brain's Flags double; an operator's `/rwf admin stop`
+it needs, set on the fake brain's Flags double; an operator's `/snd admin stop`
 opens a fresh lobby under them, since flags are read as each match opens.
 
 29. With the match flow on, the lone staged map is chosen at once, previews
@@ -293,11 +293,11 @@ opens a fresh lobby under them, since flags are read as each match opens.
     `Scored a kill assist worth n!`. **Proven** with three humans split two
     against one.
 32. With carry-over on, a match that ends on its own carries its humans into
-    the next lobby and match without `/rwf join`. **Proven**: a new match id
+    the next lobby and match without `/snd join`. **Proven**: a new match id
     with both humans, both back in the lobby world, then `The game has begun!`
     again with no `joined the match` line.
-33. A vote between several maps (podium clicks and `/rwf vote`), the
-    spectator tools, the bomb effects and `/rwf stats` on the real server.
+33. A vote between several maps (podium clicks and `/snd vote`), the
+    spectator tools, the bomb effects and `/snd stats` on the real server.
     The suites stage the training yard alone, so the vote is covered by the
     domain and MockBukkit suites; the spectator tools and bomb effects were
     checked by hand in a `toolkit mc` sandbox.
@@ -317,10 +317,10 @@ killstreak flags for its players on the fake brain's Flags double before they
 join, and gives Red Warfare credits with `/eco give <player> <n> rwf_credits`.
 
 37. This week's free kits are listed and credits buy a kit for good.
-    **Proven**: `/rwf rotation` names four kits; `/rwf credits` reads 0, then
-    400 after the grant; `/rwf buy explosive` answers `Purchased kit Explosive
-    for 90 credits!` and `/rwf credits` reads 310; `rwf_kit_owned` holds one
-    `explosive` row with source `PURCHASE`; and `/rwf kit explosive` hands out
+    **Proven**: `/snd rotation` names four kits; `/snd credits` reads 0, then
+    400 after the grant; `/snd buy explosive` answers `Purchased kit Explosive
+    for 90 credits!` and `/snd credits` reads 310; `rwf_kit_owned` holds one
+    `explosive` row with source `PURCHASE`; and `/snd kit explosive` hands out
     the RPGs in slot 2 and the grenades in slot 3.
 38. One kit ability from each batch works in a live match. **Proven** over two
     matches: an Explosive's RPG launches and takes one egg (batch C); the

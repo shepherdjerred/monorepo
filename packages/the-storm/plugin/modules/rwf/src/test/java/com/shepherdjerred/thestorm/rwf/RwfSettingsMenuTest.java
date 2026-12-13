@@ -87,11 +87,11 @@ final class RwfSettingsMenuTest {
     open(harness, bob);
     click(harness, bob, 14);
     assertThat(label(bob, 13)).isEqualTo("Population: Off");
-    alice.performCommand("rwf leave");
+    alice.performCommand("snd leave");
     open(harness, bob);
     assertThat(label(bob, 4)).isEqualTo("Host: Bob");
     assertThat(label(bob, 13)).isEqualTo("Population: Off");
-    bob.performCommand("rwf leave");
+    bob.performCommand("snd leave");
     var charlie = harness.loadedPlayer("Charlie");
     harness.enter(charlie);
     open(harness, charlie);
@@ -108,14 +108,14 @@ final class RwfSettingsMenuTest {
     harness.enter(bob);
     alice.closeInventory();
     RwfHarness.messages(alice);
-    alice.performCommand("rwf settings");
+    alice.performCommand("snd settings");
     assertThat(RwfHarness.messages(alice)).anyMatch(line -> line.contains("Next draft:"));
     assertThat(alice.getOpenInventory().getTopInventory()).isNull();
-    alice.performCommand("rwf options");
+    alice.performCommand("snd options");
     assertThat(label(alice, 4)).isEqualTo("Host: Alice");
     click(harness, alice, 11);
     assertThat(label(alice, 13)).isEqualTo("Population: Off");
-    bob.performCommand("rwf options");
+    bob.performCommand("snd options");
     click(harness, bob, 14);
     assertThat(label(bob, 13)).isEqualTo("Population: Off");
   }
@@ -124,7 +124,7 @@ final class RwfSettingsMenuTest {
   void optionsRequiresMembershipWhenTheRolloutIsEnabled() {
     var harness = start(true);
     var alice = harness.loadedPlayer("Alice");
-    alice.performCommand("rwf options");
+    alice.performCommand("snd options");
     assertThat(alice.getOpenInventory().getTopInventory()).isNull();
   }
 
@@ -134,7 +134,7 @@ final class RwfSettingsMenuTest {
     var alice = harness.loadedPlayer("Alice");
     harness.enter(alice);
     alice.closeInventory();
-    alice.performCommand("rwf options");
+    alice.performCommand("snd options");
     assertThat(alice.getOpenInventory().getTopInventory()).isNull();
   }
 

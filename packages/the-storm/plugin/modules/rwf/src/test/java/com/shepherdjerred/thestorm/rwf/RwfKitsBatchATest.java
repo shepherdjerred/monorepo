@@ -203,7 +203,7 @@ final class RwfKitsBatchATest {
   void kitChangesAreGoneWhenThePlayerLeaves() {
     var fight = on("juggernaut");
 
-    fight.alice.performCommand("rwf leave");
+    fight.alice.performCommand("snd leave");
 
     assertThat(KitFight.maxHealth(fight.alice)).isEqualTo(20);
   }

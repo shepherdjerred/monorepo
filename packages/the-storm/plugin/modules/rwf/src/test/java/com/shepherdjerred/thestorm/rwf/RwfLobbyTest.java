@@ -215,7 +215,7 @@ final class RwfLobbyTest {
     harness.enter(alice);
     harness.until(() -> !barNames(alice).isEmpty());
 
-    alice.performCommand("rwf leave");
+    alice.performCommand("snd leave");
     harness.tick(Duration.ofMillis(50));
 
     assertThat(alice.activeBossBars()).isEmpty();

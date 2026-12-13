@@ -182,13 +182,13 @@ final class PlayerListener implements Listener {
     if (runner.memberOf(id).isPresent() || watchers.watching(id)) {
       if (!toRwf || !to.equals(player.getWorld())) {
         event.setCancelled(true);
-        Texts.error(player, "You cannot leave the match that way. Use /rwf leave.");
+        Texts.error(player, "You cannot leave the match that way. Use /snd leave.");
       }
       return;
     }
     if (toRwf && !inWorld(player) && !Staff.exempt(player)) {
       event.setCancelled(true);
-      Texts.error(player, "Join Search and Destroy with /rwf join.");
+      Texts.error(player, "Join Search and Destroy with /snd join.");
     }
   }
 
@@ -302,7 +302,7 @@ final class PlayerListener implements Listener {
   }
 
   /**
-   * The lobby's selector opens the kit menu and its leave item leaves, as {@code /rwf leave} does.
+   * The lobby's selector opens the kit menu and its leave item leaves, as {@code /snd leave} does.
    * Returns whether {@code item} was one of them.
    */
   private boolean lobbyItem(PlayerInteractEvent event, Player player, ItemStack item) {

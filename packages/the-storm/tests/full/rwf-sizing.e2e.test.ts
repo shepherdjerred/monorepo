@@ -23,7 +23,7 @@ test("map presets and team overrides control the next bot draft", async ({
     120_000,
   );
   const log = transcript(bot);
-  const automatic = await rcon.command("rwf admin size auto");
+  const automatic = await rcon.command("snd admin size auto");
   const map = z
     .object({ teams: z.coerce.number().int().min(2) })
     .parse(/: (?<teams>\d+) teams/u.exec(automatic)?.groups);
@@ -34,14 +34,14 @@ test("map presets and team overrides control the next bot draft", async ({
     `Next draft: auto, ${recommendation.large.toString()} total`,
   );
   const total = map.teams * 6;
-  const requested = await rcon.command("rwf admin size team 6");
+  const requested = await rcon.command("snd admin size team 6");
   expect(requested).toContain(`team 6, ${total.toString()} total (6/team)`);
   try {
     // A non-operator may inspect recommendations, but cannot change this shared lobby.
-    bot.chat("/rwf admin size small");
-    bot.chat("/rwf size");
+    bot.chat("/snd admin size small");
+    bot.chat("/snd size");
     await log.until(/Next draft: team 6,/u);
-    bot.chat("/rwf join");
+    bot.chat("/snd join");
     await eventually("countdown", async () => {
       const current = await status(rcon);
       return current.phase === "Countdown";
@@ -54,7 +54,7 @@ test("map presets and team overrides control the next bot draft", async ({
       },
       20_000,
     );
-    const pending = await rcon.command("rwf admin size large");
+    const pending = await rcon.command("snd admin size large");
     expect(pending).toContain(`target is already ${total.toString()}`);
     await eventually(
       "live match with the requested team size",
@@ -76,9 +76,9 @@ test("map presets and team overrides control the next bot draft", async ({
       ].join("\n"),
     );
   } finally {
-    bot.chat("/rwf leave");
+    bot.chat("/snd leave");
     await waitForLobby(rcon);
     // Restore the explicit eight-combatant profile for the other full-suite cases.
-    await rcon.command("rwf admin size team 4");
+    await rcon.command("snd admin size team 4");
   }
 }, 240_000);

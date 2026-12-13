@@ -13,9 +13,9 @@ import { contract, Proof } from "#learning/promotion/contract.ts";
 import { advance, dispersion } from "#e2e/harness/rwf-trails.ts";
 
 export const teamRequests = [
-  ["showcase", "rwf admin showcase 16"],
-  ["live-status", "rwf admin status"],
-  ["end-status", "rwf admin status"],
+  ["showcase", "snd admin showcase 16"],
+  ["live-status", "snd admin status"],
+  ["end-status", "snd admin status"],
 ] as const;
 
 /** Same metrics, windows and per-team floors as the existing full native showcase gate. */

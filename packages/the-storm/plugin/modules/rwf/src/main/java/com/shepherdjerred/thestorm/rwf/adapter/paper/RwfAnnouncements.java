@@ -13,14 +13,14 @@ import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 
 /**
  * Announces Search and Destroy in game: a lobby a human opens, a match with humans going live, and
- * its result. Every button runs {@code /rwf join}, which joins the lobby, or during a live match
+ * its result. Every button runs {@code /snd join}, which joins the lobby, or during a live match
  * spectates and queues for the next one. Only players the join rollout admits hear them. Main
  * thread; failures are logged, never thrown.
  */
 public final class RwfAnnouncements {
 
   static final String GAME = "rwf";
-  static final String JOIN = "/rwf join";
+  static final String JOIN = "/snd join";
 
   private final MatchHeadlines headlines = new MatchHeadlines();
   private final GameAnnouncements announcements;
@@ -30,7 +30,7 @@ public final class RwfAnnouncements {
 
   /**
    * @param announcements the server-wide announcer
-   * @param gate the {@code /rwf join} rollout; only players it admits hear an announcement
+   * @param gate the {@code /snd join} rollout; only players it admits hear an announcement
    * @param mapNames every map id the match can choose, to its display name
    * @param logger reports failures
    */
@@ -109,7 +109,7 @@ public final class RwfAnnouncements {
    *
    * @param kind what happened
    * @param text what it says, before the button
-   * @param button the {@code /rwf join} button's label
+   * @param button the {@code /snd join} button's label
    */
   record Announcement(Kind kind, String text, String button) {
 

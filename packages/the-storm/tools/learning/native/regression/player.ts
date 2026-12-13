@@ -28,7 +28,7 @@ export async function joinTrooper({ paper, fixture, cleanup, save }: Capture) {
   });
   const id = z.uuid().parse(player.player.uuid);
   await fixture.command(`player ${id}`);
-  player.chat("/rwf join");
+  player.chat("/snd join");
   const deadline = Date.now() + 30_000;
   let state = await fixture.command("sample");
   while (state.phase !== "COUNTDOWN") {
@@ -48,7 +48,7 @@ export async function joinTrooper({ paper, fixture, cleanup, save }: Capture) {
     schema: 1,
     source: "automated-regression-client",
     player: id,
-    command: "/rwf join",
+    command: "/snd join",
     preparedKits: "trooper",
     humanDemonstration: false,
   });

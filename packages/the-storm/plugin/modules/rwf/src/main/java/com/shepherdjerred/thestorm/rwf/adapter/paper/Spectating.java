@@ -48,7 +48,7 @@ import org.bukkit.inventory.ItemStack;
  * {@link #KILLER_VIEW}, then flies over the map as an unseen ghost holding the compass: a
  * left-click jumps to a random living fighter, a right-click opens the player menu, grouped by
  * team, where a team's header jumps to its bomb and each fighter shows their kit, kills and health.
- * {@code /rwf spectate next|previous} follows a fighter in first person; letting go returns to the
+ * {@code /snd spectate next|previous} follows a fighter in first person; letting go returns to the
  * ghost. Enemy stealth kits cannot be jumped to. With the spectator tools flag off, the dead watch
  * in plain spectator mode from the spectator point, as before. Main thread only.
  */
@@ -315,11 +315,11 @@ final class Spectating implements Listener {
     }
   }
 
-  /** {@code /rwf spectate next|previous}: follow the next fighter in first person. */
+  /** {@code /snd spectate next|previous}: follow the next fighter in first person. */
   Optional<String> cycle(Player player, int direction) {
     var id = player.getUniqueId();
     if (!watching(id)) {
-      return Optional.of("You are not watching; start with /rwf spectate.");
+      return Optional.of("You are not watching; start with /snd spectate.");
     }
     var fighters = visibleFighters(player);
     if (fighters.isEmpty()) {
@@ -338,7 +338,7 @@ final class Spectating implements Listener {
     return Optional.empty();
   }
 
-  /** {@code /rwf goto <player>}: jump to a fighter, unless an enemy stealth kit hides them. */
+  /** {@code /snd goto <player>}: jump to a fighter, unless an enemy stealth kit hides them. */
   Optional<String> goTo(Player player, String name) {
     if (!watching(player.getUniqueId())) {
       return Optional.of("You can only do that while watching.");

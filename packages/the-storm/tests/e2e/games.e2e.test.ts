@@ -38,7 +38,7 @@ describe("Games menu", () => {
     await log.until(new RegExp(`${bot.username} joined the match`, "u"));
     const joined = await status(rcon);
     expect(joined.humans).toBe(1);
-    bot.chat("/rwf leave");
+    bot.chat("/snd leave");
     await waitForLobby(rcon);
   });
 });

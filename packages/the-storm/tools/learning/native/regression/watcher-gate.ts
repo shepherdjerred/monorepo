@@ -10,7 +10,7 @@ import { EntityPosOutputSchema } from "#e2e/harness/rcon-output.ts";
 export const WatcherIdentity = z.strictObject({
   schema: z.literal(1),
   source: z.literal("automated-regression-client"),
-  command: z.literal("/rwf spectate"),
+  command: z.literal("/snd spectate"),
   humanDemonstration: z.literal(false),
   match: z.uuid(),
   watcher: z.uuid(),
@@ -28,8 +28,8 @@ export function watcherRequests(identity: WatcherIdentity) {
   const healthCommand = `data get entity ${name} Health`;
   const damage = `damage ${name} 4 minecraft:player_attack by ${attacker}`;
   return [
-    ["showcase", "rwf admin showcase 16"],
-    ["live-status", "rwf admin status"],
+    ["showcase", "snd admin showcase 16"],
+    ["live-status", "snd admin status"],
     ["watcher-present", `execute if entity ${watcher}`],
     ["spectator-mode", mode],
     ["contact-teleport", `execute at ${attacker} run tp ${name} ~ ~ ~`],
@@ -46,7 +46,7 @@ export function watcherRequests(identity: WatcherIdentity) {
       `damage ${victim} 4 minecraft:player_attack by ${attacker}`,
     ],
     ["fighter-health-after", `data get entity ${victim} Health`],
-    ["end-status", "rwf admin status"],
+    ["end-status", "snd admin status"],
     ["end-watcher-present", `execute if entity ${watcher}`],
     ["end-spectator-mode", mode],
     ["end-watcher-health", healthCommand],

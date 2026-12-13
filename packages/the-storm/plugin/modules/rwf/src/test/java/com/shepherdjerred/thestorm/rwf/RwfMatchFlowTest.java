@@ -353,7 +353,7 @@ final class RwfMatchFlowTest {
     harness.goLive(alice);
     var matchId = harness.snapshot().matchId();
 
-    alice.performCommand("rwf leave");
+    alice.performCommand("snd leave");
     assertThat(alice.getWorld()).isEqualTo(harness.overworld);
     assertThat(harness.snapshot().phase()).isEqualTo(MatchSnapshot.PhaseKind.LIVE);
     // The abort clock starts at the first tick without humans.
@@ -385,7 +385,7 @@ final class RwfMatchFlowTest {
     harness.letBotsArrive();
     assertThat(harness.bots.spawned()).hasSize(7);
 
-    alice.performCommand("rwf leave");
+    alice.performCommand("snd leave");
     harness.ticks(2);
 
     assertThat(harness.snapshot().phase()).isEqualTo(MatchSnapshot.PhaseKind.LOBBY);
@@ -433,7 +433,7 @@ final class RwfMatchFlowTest {
     assertThat(harness.bots.drafted()).as("failed arrivals release their reserved bodies").isZero();
     assertThat(harness.snapshot().combatants()).hasSize(7);
 
-    alice.performCommand("rwf leave");
+    alice.performCommand("snd leave");
     harness.ticks(2);
     assertThat(harness.bots.spawned()).isEmpty();
     assertThat(harness.bots.drafted()).isZero();
@@ -468,7 +468,7 @@ final class RwfMatchFlowTest {
     harness.until(() -> harness.snapshot().phase() == MatchSnapshot.PhaseKind.COUNTDOWN);
     harness.tick(Duration.ofSeconds(1));
 
-    alice.performCommand("rwf leave");
+    alice.performCommand("snd leave");
     harness.ticks(2);
     harness.tick(Duration.ofSeconds(60));
 
@@ -528,7 +528,7 @@ final class RwfMatchFlowTest {
     harness.until(() -> !harness.inMatch(alice));
     // The restore is proven from saved player data; a join asked for meanwhile goes ahead once it
     // is, with no new login.
-    alice.performCommand("rwf join");
+    alice.performCommand("snd join");
     harness.until(() -> harness.inMatch(alice));
     harness.until(() -> alice.getWorld().equals(harness.lobbyWorld));
     harness.until(() -> harness.snapshot().phase() == MatchSnapshot.PhaseKind.COUNTDOWN);
@@ -682,8 +682,8 @@ final class RwfMatchFlowTest {
     harness.until(() -> harness.snapshot().phase() == MatchSnapshot.PhaseKind.COUNTDOWN);
 
     assertThat(harness.snapshot().combatants()).hasSize(1);
-    harness.server.dispatchCommand(harness.server.getConsoleSender(), "rwf admin status");
-    harness.server.dispatchCommand(harness.server.getConsoleSender(), "rwf who");
+    harness.server.dispatchCommand(harness.server.getConsoleSender(), "snd admin status");
+    harness.server.dispatchCommand(harness.server.getConsoleSender(), "snd who");
   }
 
   @Test
@@ -691,7 +691,7 @@ final class RwfMatchFlowTest {
     var harness = start();
     var alice = harness.loadedPlayer("Alice");
     harness.enter(alice);
-    alice.performCommand("rwf kit rewind");
+    alice.performCommand("snd kit rewind");
     harness.until(() -> harness.snapshot().phase() == MatchSnapshot.PhaseKind.COUNTDOWN);
     harness.tick(Duration.ofSeconds(91));
     harness.until(() -> harness.snapshot().phase() == MatchSnapshot.PhaseKind.LIVE);

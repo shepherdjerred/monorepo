@@ -7,7 +7,7 @@ Search and Destroy is a team game where you fight to be the last team standing o
 
 ## Join a round
 
-Type `/rwf join` to enter the lobby and wait for the next round. Bots fill out the teams, so you can play even if you are the only human.
+Type `/snd join` to enter the lobby and wait for the next round. Bots fill out the teams, so you can play even if you are the only human.
 
 ![Search and Destroy lobby, with kit displays ahead and match controls in the hotbar.](/screenshots/search-lobby.webp)
 
@@ -26,7 +26,7 @@ Rounds eventually end with rising poison damage, so keep moving and fight rather
 
 ## Leave or learn more
 
-Type `/rwf leave` or right-click the red dye in the lobby to return to survival. Leaving during a round forfeits its reward, even if you have already died.
+Type `/snd leave` or right-click the red dye in the lobby to return to survival. Leaving during a round forfeits its reward, even if you have already died.
 
 - [Kits and the shop](/games/search-and-destroy-kits/) explains loadouts, Credits and killstreaks.
 - [Match details](/games/search-and-destroy-match/) covers the lobby, bots, rewards, watching, commands and features still rolling out.

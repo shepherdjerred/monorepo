@@ -45,7 +45,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 /**
- * {@code /rwf}: join, leave, watch, pick, browse and buy kits, this week's free kits, credits, vote
+ * {@code /snd}: join, leave, watch, pick, browse and buy kits, this week's free kits, credits, vote
  * for the map, see who is in and how long is left, the spectator tools, and the operator's tools to
  * run matches; plus {@code /suicide} inside a match.
  */
@@ -176,7 +176,7 @@ final class RwfCommands {
   }
 
   LiteralCommandNode<CommandSourceStack> tree() {
-    var root = Commands.literal("rwf");
+    var root = Commands.literal("snd");
     stats.addTo(root);
     root.executes(ctx -> usage(ctx.getSource().getSender()));
     for (var alias : List.of("join", "j")) {
@@ -364,7 +364,7 @@ final class RwfCommands {
     for (var summary : summaries) {
       player.sendMessage(HouseStyle.info(Texts.LABEL, bondSummaryLine(summary)));
     }
-    Texts.info(player, "Use /rwf bonds <bot> for bio, perks, milestones, and memories.");
+    Texts.info(player, "Use /snd bonds <bot> for bio, perks, milestones, and memories.");
   }
 
   private static Component bondSummaryLine(BotBondView.Summary summary) {
@@ -395,7 +395,7 @@ final class RwfCommands {
     if (found.isEmpty()) {
       Texts.error(
           player,
-          "No bond found for \"" + botNameOrId + "\". Use /rwf bonds to see your bonded bots.");
+          "No bond found for \"" + botNameOrId + "\". Use /snd bonds to see your bonded bots.");
       return;
     }
     var detail = found.orElseThrow();
@@ -605,11 +605,11 @@ final class RwfCommands {
   private static int usage(CommandSender sender) {
     Texts.info(
         sender,
-        "/rwf join, /rwf leave, /rwf kit <kit>, /rwf kits, /rwf buy <kit>, /rwf rotation, /rwf"
-            + " credits, /rwf maps, /rwf visit <map>, /rwf return, /rwf vote <map>, /rwf time,"
-            + " /rwf who, /rwf size, /rwf teamchat, /rwf stats, /rwf top, /rwf history, /rwf"
-            + " bonds [bot], /rwf recording, /rwf settings, /rwf options, /rwf killstreaks, /rwf"
-            + " spectate [next|previous], /rwf goto <player>, /suicide");
+        "/snd join, /snd leave, /snd kit <kit>, /snd kits, /snd buy <kit>, /snd rotation, /snd"
+            + " credits, /snd maps, /snd visit <map>, /snd return, /snd vote <map>, /snd time,"
+            + " /snd who, /snd size, /snd teamchat, /snd stats, /snd top, /snd history, /snd"
+            + " bonds [bot], /snd recording, /snd settings, /snd options, /snd killstreaks, /snd"
+            + " spectate [next|previous], /snd goto <player>, /suicide");
     return OK;
   }
 
@@ -899,7 +899,7 @@ final class RwfCommands {
       Texts.info(sender, line);
     }
     var ids = ballot.orElseThrow().candidates().stream().map(Ballot.Candidate::mapId).toList();
-    Texts.info(sender, "Vote with /rwf vote <" + String.join("|", ids) + ">.");
+    Texts.info(sender, "Vote with /snd vote <" + String.join("|", ids) + ">.");
     return OK;
   }
 
@@ -1064,7 +1064,7 @@ final class RwfCommands {
           sender,
           "Showcase of "
               + count
-              + " bots is starting after map preparation; it counts down and plays like any match. Watch with /rwf"
+              + " bots is starting after map preparation; it counts down and plays like any match. Watch with /snd"
               + " spectate.");
     }
     return OK;
@@ -1166,7 +1166,7 @@ final class RwfCommands {
             Texts.info(
                 sender,
                 mapId
-                    + " is out of every ballot, across restarts, until /rwf admin unquarantine "
+                    + " is out of every ballot, across restarts, until /snd admin unquarantine "
                     + mapId
                     + "."),
         "quarantine rwf map " + mapId);

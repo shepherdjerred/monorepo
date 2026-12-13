@@ -106,7 +106,7 @@ final class CandidateVisits {
                 .forEach(player ->
                     Texts.info(
                         player,
-                        "Candidate maps are ready. Visit and vote with /rwf maps; voting stays open for 90 seconds."));
+                        "Candidate maps are ready. Visit and vote with /snd maps; voting stays open for 90 seconds."));
           } else {
             abort();
           }
@@ -149,7 +149,7 @@ final class CandidateVisits {
             Material.FILLED_MAP,
             "Visit maps and vote",
             List.of(
-                "Fly over candidates, vote, return or switch map", "Right-click or use /rwf maps"));
+                "Fly over candidates, vote, return or switch map", "Right-click or use /snd maps"));
     keys.tagMapMenu(item);
     player.getInventory().setItem(MAP_MENU_SLOT, item);
   }
@@ -158,7 +158,7 @@ final class CandidateVisits {
     if (!enabled() || !player.isOnline() || runner.memberOf(player.getUniqueId()).isEmpty()) return;
     var ballot = runner.match().ballot().filter(Ballot::opened);
     if (ballot.isEmpty()) {
-      Texts.info(player, "No candidate vote is open. Use /rwf return to return from a visit.");
+      Texts.info(player, "No candidate vote is open. Use /snd return to return from a visit.");
       return;
     }
     var view = ballot.orElseThrow();
@@ -226,7 +226,7 @@ final class CandidateVisits {
         player,
         "Visiting "
             + map.definition().name()
-            + ". Fly freely; use /rwf maps to vote, switch or return.");
+            + ". Fly freely; use /snd maps to vote, switch or return.");
     return Optional.empty();
   }
 

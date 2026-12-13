@@ -1552,7 +1552,7 @@ final class MatchRunner implements MatchView, MatchEvents {
   }
 
   /**
-   * {@code player} leaves the match, as {@code /rwf leave} and the leave item do; why not, if not.
+   * {@code player} leaves the match, as {@code /snd leave} and the leave item do; why not, if not.
    */
   Optional<String> leave(Player player) {
     streakPicker.forget(player.getUniqueId());
@@ -1812,12 +1812,12 @@ final class MatchRunner implements MatchView, MatchEvents {
               parts.hud().show(player);
               Texts.info(
                   player,
-                  "Right-click the nether star to choose a kit (or /rwf kit <id>); leave with the"
-                      + " red dye or /rwf leave.");
+                  "Right-click the nether star to choose a kit (or /snd kit <id>); leave with the"
+                      + " red dye or /snd leave.");
               if (visits.enabled()) {
                 Texts.info(
                     player,
-                    "Use the map in slot 6 or /rwf maps to visit candidates, fly and vote.");
+                    "Use the map in slot 6 or /snd maps to visit candidates, fly and vote.");
               }
               if (parts.recordings().enabled()) {
                 Texts.info(player, Texts.RECORDING_DISCLOSURE);

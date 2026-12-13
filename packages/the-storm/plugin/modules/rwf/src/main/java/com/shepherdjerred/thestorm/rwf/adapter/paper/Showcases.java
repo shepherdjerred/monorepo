@@ -116,7 +116,7 @@ final class Showcases {
           MatchEvent.SetMap _,
           MatchEvent.MapQuarantined _,
           MatchEvent.MapFailed _ -> {
-        context.logger().warn("rwf showcase start was cancelled before map activation completed");
+        context.logger().warn("snd showcase start was cancelled before map activation completed");
         reset();
       }
       default -> {}
@@ -137,7 +137,7 @@ final class Showcases {
     }
     fill()
         .ifPresent(error -> {
-          context.logger().error("rwf showcase start failed: {}", error);
+          context.logger().error("snd showcase start failed: {}", error);
           runner.handle(new MatchEvent.Stop());
         });
   }

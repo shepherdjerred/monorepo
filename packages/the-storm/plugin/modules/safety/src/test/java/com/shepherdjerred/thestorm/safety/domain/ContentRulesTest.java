@@ -226,7 +226,7 @@ final class ContentRulesTest {
             "/arena join rustworks",
             "/thestorm:arena leave",
             "/rtp plains",
-            "/rwf join",
+            "/snd join",
             "/survival classes",
             "/kit starter")) {
       var content = CommandContent.parse(command);

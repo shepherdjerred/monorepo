@@ -30,7 +30,7 @@ export async function selectRuntimeMap(
 ) {
   if (!catalog.includes(map))
     throw new Error("Cannot select an unknown catalog map");
-  const reply = await command(`rwf admin setmap ${map}`);
+  const reply = await command(`snd admin setmap ${map}`);
   if (!/The next match is played on .+\./u.test(reply))
     throw new Error(`Operator map selection was refused: ${reply}`);
   return reply;

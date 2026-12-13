@@ -11,7 +11,7 @@ final class GameDiscoveryTest {
   void providersExposeEmptyGamesAndCanBeRemoved() {
     var catalog = new GameDiscovery();
     var game =
-        new GameDiscovery.Game("snd", "Search and Destroy", "rwf join", "Waiting for players");
+        new GameDiscovery.Game("snd", "Search and Destroy", "snd join", "Waiting for players");
     catalog.register("snd", () -> List.of(game));
     assertThat(catalog.games()).containsExactly(game);
     assertThatThrownBy(() -> catalog.register("snd", List::of))

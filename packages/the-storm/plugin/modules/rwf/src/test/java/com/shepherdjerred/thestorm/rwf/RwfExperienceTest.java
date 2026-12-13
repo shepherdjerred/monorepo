@@ -88,7 +88,7 @@ final class RwfExperienceTest {
     assertThat(harness.bots.drafted()).isEqualTo(7);
     assertThat(harness.bots.spawned()).isEmpty();
     harness.until(() -> harness.snapshot().phase() == PhaseKind.COUNTDOWN);
-    harness.server.dispatchCommand(harness.server.getConsoleSender(), "rwf admin loadtest 13");
+    harness.server.dispatchCommand(harness.server.getConsoleSender(), "snd admin loadtest 13");
     assertThat(harness.bots.spawned()).hasSize(13);
     assertThat(harness.bots.drafted()).isEqualTo(7);
 
@@ -110,7 +110,7 @@ final class RwfExperienceTest {
     var bob = harness.loadedPlayer("Bob");
     harness.enter(alice);
     harness.enter(bob);
-    harness.server.dispatchCommand(harness.server.getConsoleSender(), "rwf admin start");
+    harness.server.dispatchCommand(harness.server.getConsoleSender(), "snd admin start");
     assertThat(harness.snapshot().phase()).isEqualTo(PhaseKind.PREPARING);
 
     chunks.complete(null);
@@ -371,7 +371,7 @@ final class RwfExperienceTest {
   void twoMatchesInARowWithoutJoiningAgain() {
     var harness = start();
     var alice = harness.loadedPlayer("Alice");
-    alice.performCommand("rwf kits");
+    alice.performCommand("snd kits");
     toFreeze(harness, alice);
     tickUntil(harness, PhaseKind.LIVE, 6);
     UUID first = harness.snapshot().matchId();

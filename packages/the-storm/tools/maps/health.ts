@@ -155,10 +155,10 @@ async function capture(scenario: Scenario, frozen: ConversionInputs) {
         client,
         /Purchased kit Juggernaut for 210 credits!/u,
       );
-      client.chat("/rwf buy juggernaut");
+      client.chat("/snd buy juggernaut");
       await purchased;
     }
-    client.chat("/rwf join");
+    client.chat("/snd join");
     await eventually("original joined countdown", async () => {
       const value = await status(console);
       return value.phase === "Countdown";
@@ -172,7 +172,7 @@ async function capture(scenario: Scenario, frozen: ConversionInputs) {
     );
     await save("player.json", {
       body,
-      command: "/rwf join",
+      command: "/snd join",
       selectedKit: scenario.kit,
       source: "automated-native-client",
       humanDemonstration: false,

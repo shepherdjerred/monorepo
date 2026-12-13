@@ -51,15 +51,15 @@ async function withFeatures(
 ): Promise<void> {
   await setRwfFeatures(port, [...enabled]);
   try {
-    await rcon.command("rwf admin stop");
+    await rcon.command("snd admin stop");
     await waitForLobby(rcon);
-    expect(await rcon.command("rwf admin status")).toContain(
+    expect(await rcon.command("snd admin status")).toContain(
       `matchFlow=${enabled.includes("the-storm-rwf-match-flow-enabled").toString()}`,
     );
     await body();
   } finally {
     await setRwfFeatures(port, []);
-    await rcon.command("rwf admin stop");
+    await rcon.command("snd admin stop");
     await waitForLobby(rcon);
   }
 }
@@ -125,14 +125,14 @@ describe("The match experience behind its flags", () => {
         // Candidates load their terrain after the ballot opens and refuse
         // visits until then; the lobby is told once they are ready.
         await a.log.until(/Candidate maps are ready\./u, 60_000);
-        bot.chat("/rwf visit training-yard");
+        bot.chat("/snd visit training-yard");
         await a.log.until(/Visiting Training Yard/u);
         await arrives(rcon, bot, dimension, yard.region);
         expect(bot.game.gameMode).toBe("adventure");
         expect(secondBot.game.gameMode).toBe("survival");
         const visiting = await status(rcon);
         expect(visiting.phase).toBe("Lobby");
-        bot.chat("/rwf maps");
+        bot.chat("/snd maps");
         await waitUntil(
           "the candidate map menu",
           () => bot.currentWindow?.inventoryStart === 45,
@@ -141,14 +141,14 @@ describe("The match experience behind its flags", () => {
         expect(window?.slots[10]?.name).toBe("paper");
         expect(window?.slots[19]?.name).toBe("feather");
         if (window !== null) await bot.closeWindow(window);
-        bot.chat("/rwf vote training-yard");
-        secondBot.chat("/rwf visit training-yard");
+        bot.chat("/snd vote training-yard");
+        secondBot.chat("/snd visit training-yard");
         await b.log.until(/Visiting Training Yard/u);
-        bot.chat("/rwf return");
+        bot.chat("/snd return");
         await arrives(rcon, bot, lobbyDimension, lobby.region);
         expect(bot.game.gameMode).toBe("survival");
         expect(secondBot.game.gameMode).toBe("adventure");
-        bot.chat("/rwf visit training-yard");
+        bot.chat("/snd visit training-yard");
         await arrives(rcon, bot, dimension, yard.region);
         await eventually(
           "automatic vote close after the candidate opportunity",
@@ -321,7 +321,7 @@ describe("The match experience behind its flags", () => {
         () => bot.entity.position.distanceTo(lobby.spawn) < 1.5,
       );
       expect(bot.health).toBe(20);
-      bot.chat("/rwf leave");
+      bot.chat("/snd leave");
       await waitForLobby(rcon);
     },
   );

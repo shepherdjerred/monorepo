@@ -731,7 +731,7 @@ describe("Search and Destroy with humans only", () => {
 
       // Leaving a live match restores the leaver at once and hands the win to
       // the other team; a match this short pays nobody.
-      bot.chat("/rwf leave");
+      bot.chat("/snd leave");
       await b.log.until(
         new RegExp(String.raw`${bot.username} left the match\.`, "u"),
       );
@@ -885,7 +885,7 @@ describe("Choosing a kit from the lobby", () => {
       }
 
       // Leaving hands the other team the win and the lobby reopens.
-      bot.chat("/rwf leave");
+      bot.chat("/snd leave");
       await b.log.until(/wins!/u);
       await waitForLobby(rcon);
     },
@@ -1007,7 +1007,7 @@ describe("Watching Search and Destroy", () => {
       const home = bot.entity.position.clone();
       const homeB = secondBot.entity.position.clone();
 
-      bot.chat("/rwf spectate");
+      bot.chat("/snd spectate");
       await watcher.log.until(/You are watching Search and Destroy\./u);
       await waitUntil(
         "the watcher in spectator mode at the spectator point",
@@ -1017,12 +1017,12 @@ describe("Watching Search and Destroy", () => {
       );
       expect(count(bot, "diamond")).toBe(0);
       expect(await attackSpeedModifier(rcon, bot)).toBeUndefined();
-      expect(await rcon.command("rwf admin status")).toContain("Watchers: 1");
+      expect(await rcon.command("snd admin status")).toContain("Watchers: 1");
 
       // A member may not watch; the watcher never counts as a human.
       await join(player);
-      secondBot.chat("/rwf spectate");
-      await player.log.until(/leave it with \/rwf leave before watching/u);
+      secondBot.chat("/snd spectate");
+      await player.log.until(/leave it with \/snd leave before watching/u);
       await player.log.until(/The game has begun!/u, 30_000);
       const team = await teamOf(player.log);
       await player.log.until(new RegExp(`${team} Team wins!`, "u"));
@@ -1034,15 +1034,15 @@ describe("Watching Search and Destroy", () => {
       // The watcher stays through the end and the reset, at the spectator point.
       expect(bot.game.gameMode).toBe("spectator");
       expect(bot.entity.position.distanceTo(yard.spectator)).toBeLessThan(1.5);
-      expect(await rcon.command("rwf admin status")).toContain("Watchers: 1");
+      expect(await rcon.command("snd admin status")).toContain("Watchers: 1");
 
-      bot.chat("/rwf leave");
+      bot.chat("/snd leave");
       await waitRestored(bot, home);
       await waitUntil(
         "the watcher back in survival",
         () => bot.game.gameMode === "survival",
       );
-      expect(await rcon.command("rwf admin status")).toContain("Watchers: 0");
+      expect(await rcon.command("snd admin status")).toContain("Watchers: 0");
     },
   );
 });
@@ -1101,7 +1101,7 @@ describe("Healing in Search and Destroy", () => {
         );
       }
 
-      bot.chat("/rwf leave");
+      bot.chat("/snd leave");
       await waitRestored(bot, home);
       expect(count(bot, "cooked_beef")).toBe(0);
       await b.log.until(new RegExp(`${teamA} Team was defeated!`, "u"));
@@ -1114,7 +1114,7 @@ describe("Healing in Search and Destroy", () => {
 
 describe("Repairing the Search and Destroy map", () => {
   test(
-    "/rwf admin repair verifies the yard and lobby and restores broken blocks",
+    "/snd admin repair verifies the yard and lobby and restores broken blocks",
     { timeout: 90_000 },
     async ({ bot, rcon, server }) => {
       await waitForLobby(rcon);
@@ -1126,7 +1126,7 @@ describe("Repairing the Search and Destroy map", () => {
       await rcon.command(`op ${bot.username}`);
       try {
         const before = pastes(await serverLogs(server));
-        bot.chat("/rwf admin repair");
+        bot.chat("/snd admin repair");
         await log.until(/Verifying the lobby and training-yard\.\.\./u);
         await log.until(intact, 30_000);
         await log.until(lobbyIntact, 30_000);
@@ -1154,7 +1154,7 @@ describe("Repairing the Search and Destroy map", () => {
           ),
         ).toContain("Test passed");
 
-        bot.chat("/rwf admin repair");
+        bot.chat("/snd admin repair");
         await eventually(
           "the second repair to finish",
           async () =>
@@ -1186,7 +1186,7 @@ describe("Repairing the Search and Destroy map", () => {
 
 describe("The Search and Destroy rollout flag", () => {
   test(
-    "/rwf join and /rwf spectate are refused while the flag is off for the player",
+    "/snd join and /snd spectate are refused while the flag is off for the player",
     { timeout: 60_000 },
     async ({ bot, rcon, brain }) => {
       await waitForLobby(rcon);
@@ -1194,25 +1194,25 @@ describe("The Search and Destroy rollout flag", () => {
       const closed = /Search and Destroy is not open to you yet\./u;
       await setRwfDenied(brain.port, [z.uuid().parse(bot.player.uuid)]);
       try {
-        bot.chat("/rwf join");
+        bot.chat("/snd join");
         await log.until(closed);
-        bot.chat("/rwf spectate");
+        bot.chat("/snd spectate");
         await eventually(
           "both refusals",
           async () => log.all(closed).length === 2,
         );
         const refused = await status(rcon);
         expect([refused.phase, refused.humans]).toEqual(["Lobby", 0]);
-        expect(await rcon.command("rwf admin status")).toContain("Watchers: 0");
+        expect(await rcon.command("snd admin status")).toContain("Watchers: 0");
         expect(log.has(/joined the match/u)).toBe(false);
       } finally {
         await setRwfDenied(brain.port, []);
       }
 
       // Once the flag opens for them, the same command admits them.
-      bot.chat("/rwf join");
+      bot.chat("/snd join");
       await log.until(new RegExp(`${bot.username} joined the match`, "u"));
-      bot.chat("/rwf leave");
+      bot.chat("/snd leave");
       await waitForLobby(rcon);
     },
   );

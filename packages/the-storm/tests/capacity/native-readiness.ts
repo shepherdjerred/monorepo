@@ -38,7 +38,7 @@ export async function awaitNativeCandidate(
   await eventually(
     "the cold candidate terrain to finish preparing in an empty lobby",
     async () => {
-      await observed.command("rwf admin status");
+      await observed.command("snd admin status");
       return candidateReady(await observed.command(method));
     },
     15 * 60_000,

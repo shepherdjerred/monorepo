@@ -75,10 +75,10 @@ The Storm is up with Search and Destroy bots (offline mode).
 Join:  localhost:${args.port.toString()}   (Minecraft 26.3; older clients go through ViaBackwards)
 ${args.op === undefined ? "Op yourself: rerun with --op <name>, or the showcase command is refused.\n" : `${args.op} is an operator.\n`}
 Then, in game:
-  1. /rwf admin showcase 8   start a bots-only match (15 s countdown)
-  2. /rwf spectate           watch from the spectator point
-  3. /rwf spectate next      follow the next living fighter (repeat to cycle)
-  /rwf leave                 stop watching and get your belongings back
+  1. /snd admin showcase 8   start a bots-only match (15 s countdown)
+  2. /snd spectate           watch from the spectator point
+  3. /snd spectate next      follow the next living fighter (repeat to cycle)
+  /snd leave                 stop watching and get your belongings back
   /rwfbots debug             the bots' plans and the governor
 
 Press Ctrl-C to stop the server and remove the container.`);

@@ -8,7 +8,7 @@ import type { RconClient } from "#e2e/harness/rcon.ts";
 
 /**
  * What the rwf suites share: a player's chat transcript, polling, the
- * `/rwf admin status` reply, and the settled match rows in SQLite.
+ * `/snd admin status` reply, and the settled match rows in SQLite.
  */
 
 /** Every chat line a player has seen, for assertions that must not race arrivals. */
@@ -105,9 +105,9 @@ const StatusSchema = z.string().transform((text, context) => {
   };
 });
 
-/** `/rwf admin status`, parsed. */
+/** `/snd admin status`, parsed. */
 export async function status(rcon: Pick<RconClient, "command">) {
-  return StatusSchema.parse(await rcon.command("rwf admin status"));
+  return StatusSchema.parse(await rcon.command("snd admin status"));
 }
 
 /** The previous match has reset and admission is open again. */

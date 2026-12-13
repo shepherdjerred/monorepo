@@ -158,7 +158,7 @@ try {
   human.on("messagestr", (line: string) => {
     messages.push(line);
   });
-  human.chat("/rwf join");
+  human.chat("/snd join");
   await save(
     "host-settings.json",
     await selectHardHost(human, () => native("settings")),
@@ -190,7 +190,7 @@ try {
   await save("player.json", {
     source: "automated-native-protocol-player",
     humanDemonstration: false,
-    command: "/rwf join",
+    command: "/snd join",
     body: subject,
     match,
     bot: armed.bot,

@@ -36,9 +36,9 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 /**
- * Watching on MockBukkit: {@code /rwf spectate} snapshots a player through the members' crash-safe
+ * Watching on MockBukkit: {@code /snd spectate} snapshots a player through the members' crash-safe
  * keeper and puts them in spectator mode at the spectator point; leaving, quitting and a crash all
- * restore them exactly; watchers are never combatants and never keep a match alive; {@code /rwf
+ * restore them exactly; watchers are never combatants and never keep a match alive; {@code /snd
  * spectate next} cycles the living fighters; members cannot watch; a watcher joins under the
  * snapshot they already hold.
  */
@@ -71,10 +71,10 @@ final class RwfWatchTest {
   }
 
   /**
-   * {@code /rwf spectate}, until the watcher stands in spectator mode and their snapshot is stored.
+   * {@code /snd spectate}, until the watcher stands in spectator mode and their snapshot is stored.
    */
   private void watch(PlayerMock player) {
-    player.performCommand("rwf spectate");
+    player.performCommand("snd spectate");
     harness().until(() -> player.getGameMode() == GameMode.SPECTATOR);
     harness().until(() -> stored().stream().anyMatch(s -> s.player().equals(player.getUniqueId())));
   }
@@ -141,13 +141,13 @@ final class RwfWatchTest {
         });
     assertThat(harness.snapshot().combatants()).isEmpty();
 
-    bob.performCommand("rwf leave");
+    bob.performCommand("snd leave");
 
     assertRestored(bob);
     // The row stays until saved player data proves the restored belongings and their marker; a
     // watch asked for meanwhile waits for that proof and then goes ahead, with no new login.
     assertThat(stored()).hasSize(1);
-    bob.performCommand("rwf spectate");
+    bob.performCommand("snd spectate");
     harness.until(() -> bob.getGameMode() == GameMode.SPECTATOR);
     harness.until(() -> stored().stream().anyMatch(s -> s.player().equals(bob.getUniqueId())));
     assertWatching(bob);
@@ -165,7 +165,7 @@ final class RwfWatchTest {
     harness.ticks(2);
     assertThat(bob.getGameMode()).isEqualTo(GameMode.SPECTATOR);
 
-    bob.performCommand("rwf leave");
+    bob.performCommand("snd leave");
     assertRestored(bob);
     assertThat(bob.hasPermission("mv.bypass.gamemode.rwf")).isFalse();
     assertThat(bob.hasPermission("mv.bypass.gamemode.rwf_lobby")).isFalse();
@@ -240,7 +240,7 @@ final class RwfWatchTest {
     assertWatching(bob);
     assertThat(harness.snapshot().combatants()).hasSize(8);
     assertThat(hasAttackSpeed(bob)).isFalse();
-    alice.performCommand("rwf leave");
+    alice.performCommand("snd leave");
     bob.teleport(new Location(harness.rwf, 10.5, 70, 10.5));
     harness.ticks(1);
     harness.tick(Duration.ofSeconds(29));
@@ -253,7 +253,7 @@ final class RwfWatchTest {
     assertWatching(bob);
     assertThat(bob.getInventory().isEmpty()).isTrue();
     assertThat(harness.wallets.receipts()).isEmpty();
-    bob.performCommand("rwf leave");
+    bob.performCommand("snd leave");
     assertRestored(bob);
   }
 
@@ -283,11 +283,11 @@ final class RwfWatchTest {
     assertThat(living).hasSize(7).doesNotContain(fallen.getUniqueId());
   }
 
-  /** Who {@code watcher} follows over {@code times} uses of {@code /rwf spectate next}. */
+  /** Who {@code watcher} follows over {@code times} uses of {@code /snd spectate next}. */
   private static Set<UUID> followed(PlayerMock watcher, int times) {
     var seen = new HashSet<UUID>();
     for (var i = 0; i < times; i++) {
-      watcher.performCommand("rwf spectate next");
+      watcher.performCommand("snd spectate next");
       Entity target = requireNonNull(watcher.getSpectatorTarget());
       seen.add(target.getUniqueId());
     }
@@ -300,12 +300,12 @@ final class RwfWatchTest {
     var alice = harness.loadedPlayer("Alice");
     harness.enter(alice);
 
-    assertThat(answer(alice, "rwf spectate", "before watching"))
-        .anyMatch(m -> m.contains("/rwf leave"));
+    assertThat(answer(alice, "snd spectate", "before watching"))
+        .anyMatch(m -> m.contains("/snd leave"));
 
     assertThat(harness.inMatch(alice)).isTrue();
     assertThat(alice.getGameMode()).isEqualTo(GameMode.SURVIVAL);
-    assertThat(answer(alice, "rwf spectate next", "not watching")).isNotEmpty();
+    assertThat(answer(alice, "snd spectate next", "not watching")).isNotEmpty();
   }
 
   @Test
@@ -325,7 +325,7 @@ final class RwfWatchTest {
         .singleElement()
         .satisfies(s -> assertThat(s.scope()).isEqualTo("rwf_watch"));
 
-    bob.performCommand("rwf leave");
+    bob.performCommand("snd leave");
 
     // The belongings from before he started watching, not the empty spectator he was.
     assertRestored(bob);

@@ -54,7 +54,7 @@ final class WatcherPreferenceAdmissionTest {
     harness.goLive(harness.loadedPlayer("Alice"));
     var bob = harness.loadedPlayer("Bob");
     new JooqStreakStore(harness.database).save(bob.getUniqueId(), SELECTED).join();
-    bob.performCommand("rwf join");
+    bob.performCommand("snd join");
     harness.until(() -> bob.getGameMode() == GameMode.SPECTATOR);
     var snapshots = new JooqSnapshotStore(harness.database);
     harness.until(() ->
@@ -86,13 +86,13 @@ final class WatcherPreferenceAdmissionTest {
 
   private static CompletableFuture<?> queuePendingOrdinaryJoin(
       RwfHarness harness, PlayerMock bob, PreferenceReadPause pause) {
-    bob.performCommand("rwf join");
+    bob.performCommand("snd join");
     harness.until(pause::entered);
     var future = pendingRead(harness, bob.getUniqueId());
     var alice = harness.server.getPlayer("Alice");
     if (!(alice instanceof PlayerMock player)) throw new IllegalStateException("Alice is absent");
     harness.goLive(player);
-    bob.performCommand("rwf join");
+    bob.performCommand("snd join");
     harness.until(() -> bob.getGameMode() == GameMode.SPECTATOR);
     var snapshots = new JooqSnapshotStore(harness.database);
     harness.until(() ->
@@ -117,7 +117,7 @@ final class WatcherPreferenceAdmissionTest {
     harness.until(() -> harness.inMatch(bob));
     assertThat(((MatchRunner) harness.view()).memberOf(bob.getUniqueId()).orElseThrow().streaks())
         .isEqualTo(SELECTED);
-    bob.performCommand("rwf leave");
+    bob.performCommand("snd leave");
     assertThat(bob.getInventory().contains(Material.DIAMOND, 5)).isTrue();
     assertThat(bob.getWorld()).isEqualTo(harness.overworld);
     assertThat(bob.getHealth()).isEqualTo(13);
@@ -143,7 +143,7 @@ final class WatcherPreferenceAdmissionTest {
     assertThat(harness.snapshot().matchId()).isNotEqualTo(previous);
     assertThat(((MatchRunner) harness.view()).memberOf(bob.getUniqueId()).orElseThrow().streaks())
         .isEqualTo(SELECTED);
-    bob.performCommand("rwf leave");
+    bob.performCommand("snd leave");
     assertThat(bob.getInventory().contains(Material.DIAMOND, 5)).isTrue();
     assertThat(bob.getWorld()).isEqualTo(harness.overworld);
   }
@@ -154,7 +154,7 @@ final class WatcherPreferenceAdmissionTest {
     var bob = prepareOrdinaryJoin(harness);
     CompletableFuture<?> preferences;
     try (var pause = new PreferenceReadPause(harness.database)) {
-      bob.performCommand("rwf join");
+      bob.performCommand("snd join");
       harness.until(pause::entered);
       preferences = pendingRead(harness, bob.getUniqueId());
       var previous = harness.snapshot().matchId();
@@ -183,8 +183,8 @@ final class WatcherPreferenceAdmissionTest {
     try (var pause = new PreferenceReadPause(harness.database)) {
       original = queuePendingOrdinaryJoin(harness, bob, pause);
       openNextLobby(harness, bob);
-      bob.performCommand("rwf leave");
-      bob.performCommand("rwf spectate");
+      bob.performCommand("snd leave");
+      bob.performCommand("snd spectate");
       harness.until(() -> bob.getGameMode() == GameMode.SPECTATOR);
       var snapshots = new JooqSnapshotStore(harness.database);
       harness.until(() ->
@@ -192,7 +192,7 @@ final class WatcherPreferenceAdmissionTest {
               .anyMatch(row -> row.player().equals(bob.getUniqueId())));
       harness.ticks(2);
       if (rewatch == Rewatch.JOIN_AGAIN) {
-        bob.performCommand("rwf join");
+        bob.performCommand("snd join");
         harness.until(() ->
             RwfHarness.messages(bob).stream()
                 .anyMatch(message -> message.contains("Loading your killstreak preferences")));
@@ -211,7 +211,7 @@ final class WatcherPreferenceAdmissionTest {
       assertThat(harness.inMatch(bob)).isFalse();
       assertThat(bob.getGameMode()).isEqualTo(GameMode.SPECTATOR);
     }
-    bob.performCommand("rwf leave");
+    bob.performCommand("snd leave");
     assertThat(bob.getInventory().contains(Material.DIAMOND, 5)).isTrue();
     assertThat(bob.getWorld()).isEqualTo(harness.overworld);
   }
@@ -235,7 +235,7 @@ final class WatcherPreferenceAdmissionTest {
     assertThat(((MatchRunner) harness.view()).memberOf(bob.getUniqueId()).orElseThrow().streaks())
         .isEqualTo(SELECTED);
     assertThat(snapshots.loadAll().join()).contains(original);
-    bob.performCommand("rwf leave");
+    bob.performCommand("snd leave");
     assertThat(bob.getInventory().contains(Material.DIAMOND, 5)).isTrue();
     assertThat(bob.getWorld()).isEqualTo(harness.overworld);
     assertThat(bob.getHealth()).isEqualTo(13);
@@ -255,7 +255,7 @@ final class WatcherPreferenceAdmissionTest {
     try (var pause = new DatabasePause(harness.database)) {
       openNextLobby(harness, bob);
       preferences = pendingRead(harness, bob.getUniqueId());
-      if (cancellation == Cancel.LEAVE) bob.performCommand("rwf leave");
+      if (cancellation == Cancel.LEAVE) bob.performCommand("snd leave");
       else bob.disconnect();
       assertThat(pause.pending()).isTrue();
       assertThat(bob.getGameMode()).isEqualTo(GameMode.SURVIVAL);

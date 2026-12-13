@@ -200,7 +200,7 @@ the current draft's kit pool. A pool that cannot fill four slots with the
 required tiers and no repeats has no weekly free rotation. A charged pending
 purchase can still settle after a draft change excludes its kit.
 
-- `/rwf buy <kit>` or the kit menu's confirmation buys a kit with Red Warfare
+- `/snd buy <kit>` or the kit menu's confirmation buys a kit with Red Warfare
   credits (10 for a win, 4 for a loss, 1 a kill up to 5, scaled by the human
   share; see `rwf.yml`). A purchase is written as a pending row
   in `rwf_kit_purchase` before the credits move, so a crash between charging

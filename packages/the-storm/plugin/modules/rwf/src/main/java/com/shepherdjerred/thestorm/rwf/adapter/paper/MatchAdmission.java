@@ -85,7 +85,7 @@ final class MatchAdmission {
       return Optional.of(Texts.describe(MatchError.ALREADY_JOINED));
     }
     if (runner.showcase()) {
-      return Optional.of("This match is a bot showcase; watch it with /rwf spectate.");
+      return Optional.of("This match is a bot showcase; watch it with /snd spectate.");
     }
     return Optional.empty();
   }

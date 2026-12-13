@@ -190,7 +190,7 @@ final class RwfBorderAndRewindTest {
     var harness = running;
     var player = harness.loadedPlayer("Alice");
     harness.enter(player);
-    player.performCommand("rwf kit rewind");
+    player.performCommand("snd kit rewind");
     harness.until(() -> harness.snapshot().phase() == MatchSnapshot.PhaseKind.COUNTDOWN);
     harness.tick(Duration.ofSeconds(91));
     harness.until(() -> harness.snapshot().phase() == MatchSnapshot.PhaseKind.LIVE);
@@ -228,7 +228,7 @@ final class RwfBorderAndRewindTest {
     var harness = running;
     var player = harness.loadedPlayer("Alice");
     harness.enter(player);
-    player.performCommand("rwf kit rewind");
+    player.performCommand("snd kit rewind");
     harness.until(() -> harness.snapshot().phase() == MatchSnapshot.PhaseKind.COUNTDOWN);
     harness.tick(Duration.ofSeconds(91));
     harness.until(() -> harness.snapshot().phase() == MatchSnapshot.PhaseKind.LIVE);
@@ -263,7 +263,7 @@ final class RwfBorderAndRewindTest {
     var harness = running;
     var player = harness.loadedPlayer("Alice");
     harness.enter(player);
-    player.performCommand("rwf kit rewind");
+    player.performCommand("snd kit rewind");
     harness.until(() -> harness.snapshot().phase() == MatchSnapshot.PhaseKind.COUNTDOWN);
     harness.tick(Duration.ofSeconds(91));
     harness.until(() -> harness.snapshot().phase() == MatchSnapshot.PhaseKind.LIVE);

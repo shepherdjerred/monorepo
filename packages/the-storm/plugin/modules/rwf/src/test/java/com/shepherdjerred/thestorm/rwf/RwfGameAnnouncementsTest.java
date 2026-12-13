@@ -20,7 +20,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 /**
  * Search and Destroy announced in game on MockBukkit: a human opening the lobby and the match going
  * live reach every online player the join rollout admits, as {@code [Games]} lines whose button
- * runs {@code /rwf join}.
+ * runs {@code /snd join}.
  */
 final class RwfGameAnnouncementsTest {
 
@@ -50,7 +50,7 @@ final class RwfGameAnnouncementsTest {
     var lobby = next(harness, bob);
     assertThat(plain(lobby))
         .isEqualTo("[Games]: Search and Destroy lobby opened by Alice · [Join]");
-    assertThat(clicks(lobby)).containsExactly("/rwf join");
+    assertThat(clicks(lobby)).containsExactly("/snd join");
 
     harness.goLive(alice);
     assertThat(harness.snapshot().phase()).isEqualTo(MatchSnapshot.PhaseKind.LIVE);
@@ -58,7 +58,7 @@ final class RwfGameAnnouncementsTest {
     assertThat(plain(started))
         .isEqualTo(
             "[Games]: Search and Destroy started on Training Yard with 1 player · [Watch & queue]");
-    assertThat(clicks(started)).containsExactly("/rwf join");
+    assertThat(clicks(started)).containsExactly("/snd join");
 
     assertThat(RwfHarness.messages(carol)).noneMatch(line -> line.startsWith("[Games]"));
   }

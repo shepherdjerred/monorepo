@@ -171,7 +171,7 @@ recording:
   saltEnv: RWF_RECORDING_SALT
 
 loadtest:
-  # Whether /rwf admin loadtest <n> may fill the lobby with bots. Off in
+  # Whether /snd admin loadtest <n> may fill the lobby with bots. Off in
   # production.
   enabled: false
 

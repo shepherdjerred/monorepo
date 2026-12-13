@@ -123,7 +123,7 @@ public final class NpcsModule implements StormModule {
             "Search & Destroy",
             () ->
                 catalog.content().npc("cassian").stream()
-                    .map(npc -> mapPoint(npc, "Search & Destroy guide · /rwf join"))
+                    .map(npc -> mapPoint(npc, "Search & Destroy guide · /snd join"))
                     .toList());
     running =
         () -> {

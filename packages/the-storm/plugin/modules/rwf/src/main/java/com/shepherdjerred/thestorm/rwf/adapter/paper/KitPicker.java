@@ -25,7 +25,7 @@ final class KitPicker {
     this.menus = menus;
   }
 
-  /** {@code player} picks {@code kit}, as {@code /rwf kit} and the kit menu do; why not, if not. */
+  /** {@code player} picks {@code kit}, as {@code /snd kit} and the kit menu do; why not, if not. */
   Optional<String> pick(Player player, String kit) {
     var member = runner.memberOf(player.getUniqueId());
     if (member.isEmpty()) {
