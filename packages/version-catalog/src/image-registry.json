@@ -27,6 +27,7 @@
     { "name": "redlib", "visibility": "private" },
     { "name": "scout-for-lol", "visibility": "private" },
     { "name": "starlight-karma-bot", "visibility": "private" },
+    { "name": "storm-account", "visibility": "private" },
     { "name": "storm-brain", "visibility": "private" },
     { "name": "storm-forum", "visibility": "private" },
     { "name": "storm-stats", "visibility": "private" },
