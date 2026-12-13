@@ -18,7 +18,21 @@ class User extends XFCP_User
         $structure = parent::getStructure($structure);
         $structure->getters['storm_historical'] = ['getter'=>'getStormHistorical', 'cache'=>true];
         $structure->getters['storm_archived'] = ['getter'=>'getStormArchived', 'cache'=>true];
+        $structure->getters['storm_minecraft_player'] = ['getter'=>'getStormMinecraftPlayer', 'cache'=>true];
         return $structure;
+    }
+
+    public function getStormMinecraftPlayer(): ?array
+    {
+        return $this->user_id
+            ? $this->app()->service('Storm\Forum:MinecraftLinks')->linkedPlayer((int)$this->user_id)
+            : null;
+    }
+
+    protected function _postDelete()
+    {
+        parent::_postDelete();
+        $this->app()->service('Storm\\Forum:MinecraftLinks')->forget((int)$this->user_id);
     }
 
     public function getStormArchived(): bool

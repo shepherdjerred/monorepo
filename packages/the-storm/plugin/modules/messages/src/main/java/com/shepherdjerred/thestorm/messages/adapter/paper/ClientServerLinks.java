@@ -1,12 +1,15 @@
 package com.shepherdjerred.thestorm.messages.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
+import com.shepherdjerred.thestorm.messages.adapter.http.ForumClient.Announcement;
 import com.shepherdjerred.thestorm.messages.config.ClientLinkUrls;
 import com.shepherdjerred.thestorm.messages.domain.MessagesCopy;
 import io.papermc.paper.connection.PlayerConfigurationConnection;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import net.kyori.adventure.text.Component;
 import org.bukkit.ServerLinks;
 import org.bukkit.entity.Player;
@@ -18,11 +21,17 @@ import org.bukkit.event.player.PlayerQuitEvent;
 /** Typed links and the player's own web links, applied to an individual link packet. */
 final class ClientServerLinks implements Listener {
 
-  private final ManagedGameplay gameplay;
-  private final Map<UUID, Boolean> sentInGame = new HashMap<>();
+  private record LinkState(boolean enabled, Optional<Announcement> announcement) {}
 
-  ClientServerLinks(ManagedGameplay gameplay) {
+  private final ManagedGameplay gameplay;
+  private final Supplier<Optional<Announcement>> currentAnnouncement;
+  private final Map<UUID, LinkState> sentInGame = new HashMap<>();
+
+  ClientServerLinks(
+      ManagedGameplay gameplay,
+      Supplier<Optional<Announcement>> currentAnnouncement) {
     this.gameplay = gameplay;
+    this.currentAnnouncement = currentAnnouncement;
   }
 
   @EventHandler
@@ -34,19 +43,20 @@ final class ClientServerLinks implements Listener {
     var id = profile.getId();
     var name = profile.getName();
     if (id != null && name != null && gameplay.clientSurfacesEnabled(id)) {
-      add(event.getLinks(), name);
+      add(event.getLinks(), name, state(true));
     }
   }
 
-  /** Sends the current flag's link list back to the client only when that decision changes. */
+  /** Refreshes the player's links when the announcement changes. */
   void refresh(Player player, boolean enabled) {
-    var previous = sentInGame.put(player.getUniqueId(), enabled);
-    if (Boolean.valueOf(enabled).equals(previous)) {
+    var state = state(enabled);
+    var previous = sentInGame.put(player.getUniqueId(), state);
+    if (state.equals(previous)) {
       return;
     }
     var links = player.getServer().getServerLinks().copy();
     if (enabled) {
-      add(links, player.getName());
+      add(links, player.getName(), state);
     }
     player.sendLinks(links);
   }
@@ -56,11 +66,21 @@ final class ClientServerLinks implements Listener {
     sentInGame.remove(event.getPlayer().getUniqueId());
   }
 
-  static void add(ServerLinks links, String name) {
+  private LinkState state(boolean enabled) {
+    if (!enabled) return new LinkState(false, Optional.empty());
+    return new LinkState(true, currentAnnouncement.get());
+  }
+
+  private static void add(ServerLinks links, String name, LinkState state) {
     links.setLink(ServerLinks.Type.REPORT_BUG, ClientLinkUrls.REPORT_BUG);
     links.setLink(ServerLinks.Type.SUPPORT, ClientLinkUrls.SUPPORT);
     links.setLink(ServerLinks.Type.COMMUNITY_GUIDELINES, ClientLinkUrls.GUIDELINES);
-    links.setLink(ServerLinks.Type.ANNOUNCEMENTS, ClientLinkUrls.ANNOUNCEMENTS);
+    if (state.announcement().isPresent()) {
+      links.setLink(
+          ServerLinks.Type.ANNOUNCEMENTS, state.announcement().orElseThrow().destination());
+    } else {
+      links.setLink(ServerLinks.Type.ANNOUNCEMENTS, ClientLinkUrls.ANNOUNCEMENTS);
+    }
     links.setLink(ServerLinks.Type.FEEDBACK, ClientLinkUrls.FEEDBACK);
     links.setLink(ServerLinks.Type.STATUS, ClientLinkUrls.STATUS);
     links.addLink(Component.text(MessagesCopy.clientMyStats()), ClientLinkUrls.stats(name));

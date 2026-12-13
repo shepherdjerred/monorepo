@@ -26,6 +26,11 @@ import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { TEMPORAL_CLUSTER_ADDRESS } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/address.ts";
 import { createForumDatabase } from "./database.ts";
 import { createForumNetwork } from "./network.ts";
+import {
+  FORUM_MINECRAFT_LINK_PORT,
+  FORUM_MINECRAFT_LINK_SERVICE,
+  FORUM_MINECRAFT_LINK_TOKEN,
+} from "./minecraft-endpoint.ts";
 import { createForumStorage } from "./storage.ts";
 import { applyForumSyncWaves } from "./sync-waves.ts";
 import {
@@ -64,7 +69,7 @@ export function createStormForumChart(
     namespace,
     disableResourceNameHashes: true,
   });
-  const { secret, observer } = createForumCredentials(chart, {
+  const { secret, observer, minecraftLink } = createForumCredentials(chart, {
     namespace,
     secretItemId: release.secretItemId,
     ...(release.observationItemId === undefined
@@ -213,6 +218,19 @@ export function createStormForumChart(
               ...base,
               env: [
                 ...(base.env ?? []),
+                ...(minecraftLink === undefined
+                  ? []
+                  : [
+                      {
+                        name: FORUM_MINECRAFT_LINK_TOKEN,
+                        valueFrom: {
+                          secretKeyRef: {
+                            name: minecraftLink.name,
+                            key: FORUM_MINECRAFT_LINK_TOKEN,
+                          },
+                        },
+                      },
+                    ]),
                 ...(observer === undefined
                   ? []
                   : [
@@ -244,6 +262,14 @@ export function createStormForumChart(
                 { name: "http", containerPort: 8080 },
                 { name: "admin", containerPort: 8081 },
                 { name: "delivery-read", containerPort: 8082 },
+                ...(minecraftLink === undefined
+                  ? []
+                  : [
+                      {
+                        name: "minecraft-link",
+                        containerPort: FORUM_MINECRAFT_LINK_PORT,
+                      },
+                    ]),
               ],
               volumeMounts: [
                 ...sharedMounts.map((mount) =>
@@ -335,6 +361,13 @@ export function createStormForumChart(
     selector,
     ports: [{ port: 8081, name: "admin" }],
   });
+  if (minecraftLink !== undefined) {
+    new Service(chart, "minecraft-link-service", {
+      metadata: { name: FORUM_MINECRAFT_LINK_SERVICE },
+      selector,
+      ports: [{ port: FORUM_MINECRAFT_LINK_PORT, name: "minecraft-link" }],
+    });
+  }
   // The beta stage has no release, so nothing renders its two tailnet names
   // and the platform model cannot declare them (it holds only what both sides
   // render). Production names come from the model.

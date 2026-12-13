@@ -9,3 +9,9 @@ client:
   online: "{count}/{capacity} online"
   world: "World: {world}"
   season: "Season: {events}"
+forum:
+  player_command: "Run /forum link as your Minecraft player."
+  code_prompt: "Enter the one-time code shown on the forum."
+  unavailable: "Account linking is temporarily unavailable."
+  linked: "Your Minecraft player is linked."
+  code_unavailable: "That code expired, was used, or belongs to an account already linked."

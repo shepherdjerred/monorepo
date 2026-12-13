@@ -18,6 +18,7 @@ import com.shepherdjerred.thestorm.messages.adapter.paper.ClientTabList;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ClientVersions;
 import com.shepherdjerred.thestorm.messages.adapter.paper.CommandBlocklistListener;
 import com.shepherdjerred.thestorm.messages.adapter.paper.DeathMessageListener;
+import com.shepherdjerred.thestorm.messages.adapter.paper.ForumPaper;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ListCommand;
 import com.shepherdjerred.thestorm.messages.adapter.paper.MiniText;
 import com.shepherdjerred.thestorm.messages.adapter.paper.MotdCommand;
@@ -143,7 +144,9 @@ public final class MessagesModule implements StormModule {
             MiniText.parse(commands.blockedMessage(), "commands.blockedMessage")));
 
     registerServerLinks(context.plugin().getServer().getServerLinks(), config.serverLinks());
-    announcers.add(ClientTabList.start(context, tabHeader, tabFooter));
+    var forum = ForumPaper.install(context);
+    forum.ifPresent(link -> subscriptions.add(link::close));
+    announcers.add(ClientTabList.start(context, tabHeader, tabFooter, forum));
 
     var preferences = new PreferenceStore(context.plugin());
     if (context.plugin().getServer().getPluginManager().isPluginEnabled("GrimAC")) {
@@ -208,6 +211,7 @@ public final class MessagesModule implements StormModule {
               var registrar = context.commands(event.registrar());
               toggles.register(registrar);
               motdCommand.register(registrar);
+              forum.ifPresent(link -> link.register(registrar));
               listCommand.register(registrar);
               linkCommands.register(registrar);
               shortcuts.register(registrar);

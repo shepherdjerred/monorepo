@@ -59,7 +59,7 @@ describe("player-locator 4-tier cascade", () => {
       onlinePlayers: [ALICE, BOB],
       urlQuery: { target: "Bob", autoFollow: true },
       remembered: { uuid: ALICE.uuid, name: ALICE.name },
-      forumUsername: ALICE.name,
+      verifiedMinecraftName: ALICE.name,
       ipMatches: [{ uuid: ALICE.uuid, name: ALICE.name }],
       hasCoordinateHash: true,
       optedOut: true,
@@ -78,7 +78,7 @@ describe("player-locator 4-tier cascade", () => {
       onlinePlayers: [ALICE, BOB],
       urlQuery: null,
       remembered: { uuid: BOB.uuid, name: BOB.name },
-      forumUsername: ALICE.name,
+      verifiedMinecraftName: ALICE.name,
       ipMatches: [{ uuid: ALICE.uuid, name: ALICE.name }],
       hasCoordinateHash: false,
       optedOut: false,
@@ -92,12 +92,12 @@ describe("player-locator 4-tier cascade", () => {
     });
   });
 
-  test("Tier 3 (forum username) beats Tier 4 (IP)", () => {
+  test("Tier 3 (verified Minecraft name) beats Tier 4 (IP)", () => {
     const decision = resolveLocateDecision({
       onlinePlayers: [ALICE, BOB],
       urlQuery: null,
       remembered: null,
-      forumUsername: "alice",
+      verifiedMinecraftName: "alice",
       ipMatches: [{ uuid: BOB.uuid, name: BOB.name }],
       hasCoordinateHash: false,
       optedOut: false,
@@ -116,7 +116,7 @@ describe("player-locator 4-tier cascade", () => {
       onlinePlayers: [ALICE, BOB],
       urlQuery: null,
       remembered: null,
-      forumUsername: null,
+      verifiedMinecraftName: null,
       ipMatches: [{ uuid: ALICE.uuid, name: ALICE.name }],
       hasCoordinateHash: false,
       optedOut: false,
@@ -135,7 +135,7 @@ describe("player-locator 4-tier cascade", () => {
       onlinePlayers: [ALICE],
       urlQuery: null,
       remembered: null,
-      forumUsername: null,
+      verifiedMinecraftName: null,
       ipMatches: [{ uuid: ALICE.uuid, name: ALICE.name }],
       hasCoordinateHash: true,
       optedOut: false,
@@ -154,7 +154,7 @@ describe("player-locator 4-tier cascade", () => {
       onlinePlayers: [ALICE, BOB],
       urlQuery: null,
       remembered: null,
-      forumUsername: null,
+      verifiedMinecraftName: null,
       ipMatches: [
         { uuid: ALICE.uuid, name: ALICE.name },
         { uuid: BOB.uuid, name: BOB.name },
@@ -175,7 +175,7 @@ describe("player-locator 4-tier cascade", () => {
       onlinePlayers: [ALICE],
       urlQuery: null,
       remembered: { name: ALICE.name },
-      forumUsername: ALICE.name,
+      verifiedMinecraftName: ALICE.name,
       ipMatches: [{ uuid: ALICE.uuid, name: ALICE.name }],
       hasCoordinateHash: false,
       optedOut: true,

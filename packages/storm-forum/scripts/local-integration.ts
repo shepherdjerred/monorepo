@@ -42,6 +42,7 @@ const env = {
   FORUM_URL: "http://127.0.0.1:18796",
   MAIL_SMTP_USERNAME: "local-test",
   MAIL_SMTP_PASSWORD: randomBytes(32).toString("hex"),
+  STORM_FORUM_MINECRAFT_LINK_TOKEN: randomBytes(32).toString("base64url"),
   TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
   TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
 };
@@ -68,6 +69,7 @@ const run = async (args: string[]) => {
       env.MARIADB_ROOT_PASSWORD,
       env.ADMIN_PASSWORD,
       env.MAIL_SMTP_PASSWORD,
+      env.STORM_FORUM_MINECRAFT_LINK_TOKEN,
       env.TURNSTILE_SECRET_KEY,
     ]) {
       diagnostics = diagnostics.replaceAll(value, "<redacted>");
@@ -154,7 +156,11 @@ try {
     throw new Error("Disposable database startup failed");
   }
   const credentials = Object.keys(env).flatMap((k) =>
-    /^(?:DB_|ADMIN_|FORUM_URL|MAIL_SMTP_|TURNSTILE_)/.test(k) ? ["-e", k] : [],
+    /^(?:DB_|ADMIN_|FORUM_URL|MAIL_SMTP_|TURNSTILE_|STORM_FORUM_MINECRAFT_LINK_TOKEN$)/.test(
+      k,
+    )
+      ? ["-e", k]
+      : [],
   );
   await run([
     "run",
@@ -270,14 +276,7 @@ try {
     "50",
   ]);
   process.stdout.write(
-    await run([
-      "exec",
-      "-w",
-      "/app/forum",
-      app,
-      "php",
-      "/opt/storm-forum/test/integration.php",
-    ]),
+    await runNativePhp("/opt/storm-forum/test/integration.php"),
   );
   process.stdout.write(
     await run([
@@ -287,25 +286,9 @@ try {
       "/opt/storm-forum/test/release-preflight.ts",
     ]),
   );
+  process.stdout.write(await runNativePhp("/opt/storm-forum/test/portal.php"));
   process.stdout.write(
-    await run([
-      "exec",
-      "-w",
-      "/app/forum",
-      app,
-      "php",
-      "/opt/storm-forum/test/portal.php",
-    ]),
-  );
-  process.stdout.write(
-    await run([
-      "exec",
-      "-w",
-      "/app/forum",
-      app,
-      "php",
-      "/opt/storm-forum/test/minecraft-endpoint.php",
-    ]),
+    await runNativePhp("/opt/storm-forum/test/minecraft-endpoint.php"),
   );
   process.stdout.write(
     await run([
@@ -326,6 +309,9 @@ try {
   ]);
   process.stdout.write(
     await runNativePhp("/opt/storm-forum/test/accounts.php"),
+  );
+  process.stdout.write(
+    await runNativePhp("/opt/storm-forum/test/minecraft-link.php"),
   );
   process.stdout.write(
     await runNativePhp("/opt/storm-forum/test/recovery-step.php"),
@@ -398,14 +384,7 @@ try {
     );
   }
   process.stdout.write(
-    await run([
-      "exec",
-      "-w",
-      "/app/forum",
-      app,
-      "php",
-      "/opt/storm-forum/test/announcement.php",
-    ]),
+    await runNativePhp("/opt/storm-forum/test/announcement.php"),
   );
   if (preview) {
     await run([
@@ -475,6 +454,14 @@ try {
       "-g",
       "daemon off;",
     ]);
+    process.stdout.write(
+      await run([
+        "exec",
+        app,
+        "bun",
+        "/opt/storm-forum/test/minecraft-link-http.ts",
+      ]),
+    );
     process.stdout.write(
       `Local Flexile portal preview: http://127.0.0.1:18796 · application container ${app} · Ctrl-C cleans up.\n`,
     );

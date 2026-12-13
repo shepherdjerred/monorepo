@@ -51,16 +51,37 @@ final class Theme extends \XF\Pub\Controller\AbstractController
         $this->cors();
         $user = \XF::visitor();
         $links = [];
-        foreach (['login','register','account','account/alerts','conversations','logout'] as $route) {
+        foreach (['login','register','account','account/alerts','conversations','logout','storm-minecraft'] as $route) {
             $links[$route] = $this->buildLink('canonical:' . $route, null, $route === 'logout' ? ['t'=>$this->app()['csrf.token']] : []);
         }
         if (!$this->options()->registrationSetup['enabled']) { $links['register'] = null; }
         return $this->json(['viewer'=>$user->user_id ? [
             'id'=>$user->user_id, 'username'=>$user->username,
+            'minecraftName'=>$user->storm_minecraft_player['name'] ?? null,
             'avatar'=>$user->getAvatarUrl('s', 'custom', true) ?: null,
             'profile'=>$this->buildLink('canonical:members', $user),
             'alerts'=>$user->alerts_unviewed, 'conversations'=>$user->conversations_unread,
         ] : null, 'links'=>$links]);
+    }
+
+    public function actionAnnouncement(): \XF\Mvc\Reply\View
+    {
+        $guest = $this->app()->repository('XF:User')->getGuestUser();
+        $announcement = \XF::asVisitor($guest, function () {
+            $map = $this->app()->registry()->get('stormForumMap');
+            if (!is_array($map) || !isset($map['node:news'])) {
+                throw new \RuntimeException('The announcement forum is not configured.');
+            }
+            $forum = $this->app()->find('XF:Forum', $map['node:news']);
+            if (!$forum || !$forum->canView()) { return null; }
+            $thread = $this->app()->finder('XF:Thread')->where('node_id', $forum->node_id)
+                ->where('discussion_state', 'visible')->order('post_date', 'DESC')->order('thread_id', 'DESC')
+                ->with('Forum')->fetchOne();
+            return $thread && $thread->canView()
+                ? ['title' => $thread->title, 'url' => $this->buildLink('canonical:threads', $thread)]
+                : null;
+        });
+        return $this->json(['announcement' => $announcement]);
     }
 
     public function actionCard(): \XF\Mvc\Reply\AbstractReply

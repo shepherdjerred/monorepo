@@ -26,10 +26,13 @@ function findButton(label: string): HTMLButtonElement | undefined {
   );
 }
 
-function dispatchViewerLoaded(username: string): void {
+function dispatchViewerLoaded(
+  username: string,
+  minecraftName: string | null,
+): void {
   document.dispatchEvent(
     new CustomEvent("storm:viewer-loaded", {
-      detail: { viewer: { username } },
+      detail: { viewer: { username, minecraftName } },
     }),
   );
 }
@@ -285,7 +288,7 @@ describe("Storm LiveMap follow survives auto-locate", () => {
 
     // The forum session resolves the same player through a higher tier.
     await act(async () => {
-      dispatchViewerLoaded("XiguaJerred");
+      dispatchViewerLoaded("ForumName", "XiguaJerred");
       await Promise.resolve();
     });
 
@@ -320,12 +323,27 @@ describe("Storm LiveMap follow survives auto-locate", () => {
 
     // Signing in later identifies the viewer as a different online player.
     await act(async () => {
-      dispatchViewerLoaded("XiguaJerred");
+      dispatchViewerLoaded("ForumName", "XiguaJerred");
       await Promise.resolve();
     });
 
     expect(engine.getSnapshot().followingPlayerName).toBe("AlexBuilder");
     expect(engine.getSnapshot().activeMapId).toBe("frontier");
     expect(engine.getCameraPose()).toEqual(followedPose);
+  });
+
+  test("does not locate a matching forum username without a verified Minecraft link", async () => {
+    const engine = new MockLiveMapEngine();
+    await act(async () => {
+      mount(<App engine={engine} locateApiUrl={null} />);
+      await Promise.resolve();
+    });
+    const originalPose = engine.getCameraPose();
+    await act(async () => {
+      dispatchViewerLoaded("XiguaJerred", null);
+      await Promise.resolve();
+    });
+    expect(engine.getSnapshot().followingPlayerName).toBeNull();
+    expect(engine.getCameraPose()).toEqual(originalPose);
   });
 });

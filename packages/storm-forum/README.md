@@ -363,6 +363,15 @@ Database, bundle, and Temporal connection locations are bootstrap inputs
 declared by the homelab chart. Credentials are references in configuration and
 injected into native mail/CAPTCHA options in memory, never stored in `xf_option`.
 
+Players can open **Link Minecraft** from their forum account menu and redeem the
+one-time code with `/forum link <code>`. The code expires after ten minutes.
+The forum stores the verified UUID for Stats and the verified name for LiveMap.
+The `storm-forum-minecraft` 1Password item supplies
+`STORM_FORUM_MINECRAFT_LINK_TOKEN` to the Paper server and forum web container.
+Only the Minecraft workload can reach the account-linking listener on port
+8083. The separate public announcement feed returns the latest guest-visible
+thread from the announcement forum.
+
 ## Storage and recovery contract
 
 The database and writable files have separate NVMe claims. Velero's scheduled

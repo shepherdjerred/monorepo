@@ -206,7 +206,7 @@ function LiveMapHud({
   const autoLocate = useAutoLocate({
     engine,
     snapshot,
-    forumUsername: forumViewer.viewer?.username ?? null,
+    verifiedMinecraftName: forumViewer.viewer?.minecraftName ?? null,
     ...(locateApiUrl === undefined ? {} : { locateApiUrl }),
     ...(initialIpMatches === undefined ? {} : { initialIpMatches }),
     onToast: showToast,

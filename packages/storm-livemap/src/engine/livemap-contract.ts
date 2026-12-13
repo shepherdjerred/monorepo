@@ -143,6 +143,7 @@ export const StormViewerSchema = z
   .object({
     id: z.number().int().positive().optional(),
     username: z.string().min(1),
+    minecraftName: z.string().min(1).nullable().optional(),
     avatar: z.url().nullable().optional(),
     profile: z.url().optional(),
     alerts: z.number().int().nonnegative().optional(),
