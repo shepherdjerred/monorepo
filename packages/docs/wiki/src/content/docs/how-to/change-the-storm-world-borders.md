@@ -26,28 +26,23 @@ The image refuses existing data without completed world retirement before syncin
 
 ## 2. Separate map storage
 
-BlueMap's cache lives on `minecraft-tsmc-bluemap`, mounted at `/data/bluemap`.
+LiveMap's cache lives on `minecraft-tsmc-livemap`, mounted at `/data/livemap`.
 The world claim remains `datadir-minecraft-tsmc-0`.
 The [server construct](packages/homelab/src/cdk8s/src/resources/argo-applications/games/minecraft-tsmc.ts)
 and [backup policy](packages/homelab/src/cdk8s/src/backup-policy/pvc-backup-policy.json)
 declare these separately.
-The Minecraft child chart owns the cache claim and migration ConfigMap through
-`extraDeploy`, alongside the init container that verifies the copy.
+The Minecraft child chart owns both render claims and the migration ConfigMap.
+Delivery applies the chart with its matching server image through the
+[homelab release path](/how-to/cut-a-homelab-release/). Its player-offline
+and apply-safety checks precede the sync that stops the old Paper pod.
+The init container reads the old render claim, `minecraft-tsmc-bluemap`,
+through a read-only mount and verifies every file before Paper starts.
 
-Deploy storage changes through the [homelab release path](/how-to/cut-a-homelab-release/), keeping the accepted server image.
-Wait for the init copy's `VERIFIED` receipt, then inspect every existing map in the browser.
-Verify separate mounted filesystems and that the render claim is excluded from scheduled Velero backups.
-Keep existing backup retention unchanged. These maintenance scripts do not create backups or restore volumes.
-
-Once the copied maps are accepted, run the reviewed storage asset against the two stopped, independent mounts:
-
-```bash
-python3 bluemap_storage.py retire-source --data /data --destination /cache \
-  --accepted-manifest COPIED_MANIFEST_SHA256
-```
-
-The asset requires the accepted copy manifest and removes only original cache entries.
-It preserves later renders on the new volume and never selects world files.
+Check that the render PVC and world PVC have separate mounts. Record the
+init container's `VERIFIED` receipt and inspect all existing maps in the
+browser. Confirm that a scheduled Velero backup of the new render claim
+completed before planning retirement of the old claim. Keep the original
+claim and the world volume's original cache intact during the cutover.
 
 ## 3. Seal offline world maintenance
 
@@ -131,7 +126,8 @@ Require an empty render queue and inspect the terrain and **World border** layer
 for each changed world in LiveMap before reporting completion.
 
 Measure world saves and render storage separately after generation.
-Scheduled backups exclude the render claim; old backups retain their original contents until normal expiration.
+Scheduled backups include the current render claim. Existing backups retain
+their original contents until normal expiration.
 
 ## Related
 

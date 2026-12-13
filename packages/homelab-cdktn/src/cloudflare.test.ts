@@ -4,6 +4,7 @@ import { z } from "zod";
 import { domainRegistry } from "homelab/src/domain-registry.ts";
 import {
   immutablePathPrefixesByZone,
+  platformModel,
   publicHostnames,
   tunnelCnameTarget,
 } from "homelab/src/platform-model.ts";
@@ -278,7 +279,7 @@ describe("cloudflare records and redirects", () => {
       });
     // Declared hostnames whose record is deliberately something else.
     const notTunnelRecords = new Set(["arcade.sjer.red", "clauderon.com"]);
-    const declared = publicHostnames()
+    const declared = [...publicHostnames(), ...platformModel.publicRedirects]
       .map((route) => route.hostname)
       .filter((hostname) => !notTunnelRecords.has(hostname));
     expect(declared.filter((hostname) => !fqdns.includes(hostname))).toEqual(
@@ -536,6 +537,28 @@ describe("cloudflare www redirects", () => {
       ["ts-mc.net", "ts_mc_net_www_redirect"],
     ] as const;
 
+    const liveMapRedirect = {
+      ref: "bluemap_ts_mc_net_to_livemap_ts_mc_net",
+      description: "Redirect bluemap.ts-mc.net to livemap.ts-mc.net",
+      expression: '(http.host eq "bluemap.ts-mc.net")',
+      action: "redirect",
+      action_parameters: {
+        from_value: {
+          status_code: 301,
+          preserve_query_string: true,
+          target_url: {
+            expression:
+              'concat("https://livemap.ts-mc.net", http.request.uri.path)',
+          },
+        },
+      },
+    };
+    expect(records["ts_mc_net_cname_bluemap"]).toMatchObject({
+      name: "bluemap",
+      type: "CNAME",
+      proxied: true,
+    });
+
     for (const [domain, rulesetName] of wwwZones) {
       const prefix = zoneResource(domain);
       if (domain !== "sjer.red") {
@@ -560,6 +583,7 @@ describe("cloudflare www redirects", () => {
                 },
               },
             },
+            ...(domain === "ts-mc.net" ? [liveMapRedirect] : []),
           ],
         });
       }

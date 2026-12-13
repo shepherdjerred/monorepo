@@ -296,7 +296,7 @@ function assertTailscaleSizing(documents: readonly unknown[]): void {
   expect(ingressClasses).toEqual({
     "argocd/apps-argocd-ingress": "medium",
     "prometheus/apps-alertmanager-ingress": "medium",
-    "minecraft-tsmc/apps-minecraft-tsmc-bluemap-ingress": "medium",
+    "minecraft-tsmc/apps-minecraft-tsmc-livemap-ingress": "medium",
     "loki/apps-loki-ingress": "medium",
     "seaweedfs/apps-seaweedfs-s3-ingress": "heavy",
     "media/media-bazarr-tailscale-ingress-ingress": "medium",

@@ -213,7 +213,8 @@ id the model does not declare throws during synthesis.
 | To render                         | Write                                                                                                            |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | A hostname through the tunnel     | `createCloudflareTunnelBinding(chart, id, { serviceName, port })`; the hostname is the one routed to the Service |
-| One of a Service's several names  | the same, with `hostname: publicHostname("bluemap.ts-mc.net")`                                                   |
+| One of a Service's several names  | the same, with `hostname: publicHostname("logging.sjer.red")`                                                    |
+| A permanent edge redirect         | an entry under `publicRedirects`; CDK Terrain keeps the proxied DNS and renders a 301 with path and query        |
 | A tailnet ingress                 | `host: tailnetService("plex")` on `TailscaleIngress`, `LinuxServerApp` and `FirstPartyWebService`                |
 | A tailnet name in a URL or header | `tailnetService("plex").fqdn` or `.origin`                                                                       |
 | A static site                     | an entry under `staticSites` in the model; `resources/s3-static-sites/sites.ts` adds probes, proxies and headers |

@@ -3,6 +3,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from maintenance import files
 
@@ -39,6 +40,21 @@ class StoppedFilesTest(unittest.TestCase):
             (root / "link").symlink_to(root / "outside")
             with self.assertRaisesRegex(ValueError, "linked"):
                 files.files(root)
+
+    def test_render_mounts_are_outside_world_checks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "world").mkdir()
+            (root / "world/level.dat").write_bytes(b"native metadata")
+            for name in ("bluemap", "livemap"):
+                (root / name).mkdir()
+                (root / name / "session.lock").symlink_to(root / "world/level.dat")
+            mounted = {root / "bluemap", root / "livemap"}
+            with (
+                patch.object(Path, "is_mount", lambda path: path in mounted),
+                files.stopped(root),
+            ):
+                self.assertEqual(set(files.files(root)), {"world/level.dat"})
 
 
 if __name__ == "__main__":

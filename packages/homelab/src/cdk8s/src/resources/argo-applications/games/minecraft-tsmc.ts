@@ -8,26 +8,34 @@ import { createMinecraftTsmcEgress } from "@shepherdjerred/homelab/cdk8s/src/mis
 import { Size } from "cdk8s";
 import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import {
+  IntOrString,
+  KubeService,
+} from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
+import {
   vaultItemPath,
   onePasswordSecret,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { BURST_SERVICE_PRIORITY } from "@shepherdjerred/homelab/cdk8s/src/misc/priority-classes.ts";
-import { getMinecraftBlueMapPort } from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/minecraft-ports.ts";
+import {
+  getMinecraftLiveMapPort,
+  MINECRAFT_LIVEMAP_PORT,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/minecraft-ports.ts";
 import { createIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
 import { createCloudflareTunnelBinding } from "@shepherdjerred/homelab/cdk8s/src/misc/cloudflare-tunnel.ts";
 import { NVME_STORAGE_CLASS } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import {
-  blueMapStorageInit,
-  blueMapStorageResources,
-  blueMapStorageVolumes,
-} from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/bluemap-storage.ts";
+  liveMapStorageInit,
+  liveMapStorageResources,
+  liveMapStorageVolumes,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/livemap-storage.ts";
 import { FLAGS_EVALUATION_URL } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { ANALYTICS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 
 const NAMESPACE = "minecraft-tsmc";
+const LIVEMAP_SERVICE = "minecraft-tsmc-livemap";
 /**
  * An itzg chart bump rewrites the `chart` and `app.kubernetes.io/version`
  * labels inside the StatefulSet's `volumeClaimTemplates`, which Kubernetes
@@ -135,30 +143,39 @@ export function createMinecraftTsmcResources(chart: Chart): void {
     metadata: { name: COREPROTECT_SECRET_NAME, namespace: NAMESPACE },
   });
 
-  createIngress(chart, "minecraft-tsmc-bluemap-ingress", {
-    namespace: "minecraft-tsmc",
-    service: "minecraft-tsmc-bluemap",
-    port: 8100,
-    hosts: [tailnetService("minecraft-tsmc-bluemap")],
-    proxyClass: "medium",
+  // The companion updates routes before the server's player-offline gate.
+  // A numeric target port keeps both revisions of the StatefulSet routable.
+  new KubeService(chart, LIVEMAP_SERVICE, {
+    metadata: {
+      name: LIVEMAP_SERVICE,
+      namespace: NAMESPACE,
+    },
+    spec: {
+      selector: { app: "minecraft-tsmc" },
+      ports: [
+        {
+          name: "livemap",
+          protocol: "TCP",
+          port: MINECRAFT_LIVEMAP_PORT,
+          targetPort: IntOrString.fromNumber(MINECRAFT_LIVEMAP_PORT),
+        },
+      ],
+    },
   });
-
-  createCloudflareTunnelBinding(chart, "minecraft-tsmc-bluemap-cf-tunnel", {
-    hostname: publicHostname("bluemap.ts-mc.net"),
-    serviceName: "minecraft-tsmc-bluemap",
+  createIngress(chart, "minecraft-tsmc-livemap-ingress", {
     namespace: "minecraft-tsmc",
-    disableDnsUpdates: true,
-    port: 8100,
+    service: LIVEMAP_SERVICE,
+    port: MINECRAFT_LIVEMAP_PORT,
+    hosts: [tailnetService(LIVEMAP_SERVICE)],
+    proxyClass: "medium",
   });
 
   createCloudflareTunnelBinding(chart, "minecraft-tsmc-livemap-cf-tunnel", {
     hostname: publicHostname("livemap.ts-mc.net"),
-    serviceName: "minecraft-tsmc-bluemap",
+    serviceName: LIVEMAP_SERVICE,
     namespace: "minecraft-tsmc",
     disableDnsUpdates: true,
-    port: 8100,
-    // Both hostnames share one backend; its public probe uses bluemap.ts-mc.net.
-    disableProbe: true,
+    port: MINECRAFT_LIVEMAP_PORT,
   });
 }
 
@@ -242,9 +259,9 @@ export function createMinecraftTsmcApp(chart: Chart) {
       // The chart evaluates extraPodSpec values as template strings.
       automountServiceAccountToken: "false",
     },
-    initContainers: [blueMapStorageInit()],
-    extraVolumes: blueMapStorageVolumes(),
-    extraDeploy: [...blueMapStorageResources(), bedrockNodePortService()],
+    initContainers: [liveMapStorageInit()],
+    extraVolumes: liveMapStorageVolumes(),
+    extraDeploy: [...liveMapStorageResources(), bedrockNodePortService()],
     strategyType: "RollingUpdate",
     // mc-router annotation for hostname-based routing (must be top-level)
     serviceAnnotations: {
@@ -303,7 +320,7 @@ export function createMinecraftTsmcApp(chart: Chart) {
       removeOldMods: true,
 
       extraPorts: [
-        getMinecraftBlueMapPort(),
+        getMinecraftLiveMapPort(),
         bedrockContainerPort("UDP", "bedrock"),
         bedrockContainerPort("TCP", "nether-signal"),
         {

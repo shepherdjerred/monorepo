@@ -220,8 +220,8 @@ function expectSecretEnv(
   });
 }
 
-describe("minecraft-tsmc runs The Storm's image", () => {
-  test("keeps generated BlueMap renders on a separate excluded 128Gi volume", () => {
+describe("minecraft-tsmc LiveMap", () => {
+  test("retains the old render claim and backs up the separate LiveMap claim", () => {
     expect(tsmcValues()["extraDeploy"]).toContainEqual(
       expect.objectContaining({
         kind: "PersistentVolumeClaim",
@@ -248,12 +248,30 @@ describe("minecraft-tsmc runs The Storm's image", () => {
     );
     expect(tsmcValues()["extraDeploy"]).toContainEqual(
       expect.objectContaining({
+        kind: "PersistentVolumeClaim",
+        metadata: {
+          name: "minecraft-tsmc-livemap",
+          namespace: "minecraft-tsmc",
+          labels: {
+            "velero.io/backup": "enabled",
+            "velero.io/exclude-from-backup": "false",
+          },
+        },
+        spec: {
+          storageClassName: "zfs-ssd-lz4",
+          accessModes: ["ReadWriteOnce"],
+          resources: { requests: { storage: "128Gi" } },
+        },
+      }),
+    );
+    expect(tsmcValues()["extraDeploy"]).toContainEqual(
+      expect.objectContaining({
         kind: "ConfigMap",
         metadata: expect.objectContaining({
-          name: "minecraft-tsmc-bluemap-migration",
+          name: "minecraft-tsmc-livemap-migration",
         }),
         data: expect.objectContaining({
-          "bluemap_storage.py": expect.stringContaining("def copy("),
+          "livemap.py": expect.stringContaining("def copy("),
         }),
       }),
     );
@@ -265,7 +283,21 @@ describe("minecraft-tsmc runs The Storm's image", () => {
     });
   });
 
-  test("keeps the existing map route while staging the LiveMap hostname", () => {
+  test("only binds the canonical LiveMap hostname to Kubernetes", () => {
+    expect(synthTsmc()).toContainEqual(
+      expect.objectContaining({
+        kind: "Service",
+        metadata: expect.objectContaining({
+          name: "minecraft-tsmc-livemap",
+        }),
+        spec: {
+          selector: { app: "minecraft-tsmc" },
+          ports: [
+            { name: "livemap", protocol: "TCP", port: 8100, targetPort: 8100 },
+          ],
+        },
+      }),
+    );
     const bindings = synthTsmc()
       .map((manifest) =>
         z
@@ -285,10 +317,14 @@ describe("minecraft-tsmc runs The Storm's image", () => {
       .filter((result) => result.success)
       .flatMap((result) => result.data.subjects.map(({ spec }) => spec.fqdn));
 
-    expect(bindings).toContain("bluemap.ts-mc.net");
-    expect(bindings).toContain("livemap.ts-mc.net");
+    expect(
+      bindings.filter((hostname) => hostname.endsWith(".ts-mc.net")),
+    ).toContain("livemap.ts-mc.net");
+    expect(bindings).not.toContain("bluemap.ts-mc.net");
   });
+});
 
+describe("minecraft-tsmc runs The Storm's image", () => {
   test("projects the brain bearer token into the game namespace", () => {
     const manifests = synthTsmc();
     const item = manifests
@@ -367,23 +403,35 @@ describe("minecraft-tsmc runs The Storm's image", () => {
     expect(server["pluginUrls"]).toBeUndefined();
     expect(values["initContainers"]).toEqual([
       expect.objectContaining({
-        name: "migrate-bluemap",
+        name: "migrate-livemap",
         image: `itzg/minecraft-server:${versions["itzg/minecraft-server"]}`,
-        volumeMounts: expect.arrayContaining([
-          { name: "datadir", mountPath: "/source", readOnly: true },
-          { name: "bluemap", mountPath: "/cache" },
-        ]),
+        volumeMounts: [
+          { name: "livemap-source", mountPath: "/source", readOnly: true },
+          { name: "livemap", mountPath: "/cache" },
+          {
+            name: "livemap-migration",
+            mountPath: "/migration",
+            readOnly: true,
+          },
+        ],
       }),
     ]);
     expect(values["extraVolumes"]).toEqual([
       expect.objectContaining({
         volumes: expect.arrayContaining([
           {
-            name: "bluemap",
-            persistentVolumeClaim: { claimName: "minecraft-tsmc-bluemap" },
+            name: "livemap",
+            persistentVolumeClaim: { claimName: "minecraft-tsmc-livemap" },
+          },
+          {
+            name: "livemap-source",
+            persistentVolumeClaim: {
+              claimName: "minecraft-tsmc-bluemap",
+              readOnly: true,
+            },
           },
         ]),
-        volumeMounts: [{ name: "bluemap", mountPath: "/data/bluemap" }],
+        volumeMounts: [{ name: "livemap", mountPath: "/data/livemap" }],
       }),
     ]);
     expect(server["type"]).toBe("PAPER");

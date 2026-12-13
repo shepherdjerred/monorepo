@@ -87,6 +87,43 @@ describe("companion charts under transition rendering", () => {
       );
   });
 
+  test("the LiveMap companion installs a Service for both Paper revisions before switching the public route", () => {
+    const manifests = chartObjects("minecraft-tsmc-companion");
+    expect(
+      manifests.filter(
+        ({ kind, metadata }) =>
+          kind === "Service" && metadata.name === "minecraft-tsmc-livemap",
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        metadata: expect.objectContaining({
+          annotations: { "argocd.argoproj.io/sync-wave": "0" },
+        }),
+        spec: {
+          selector: { app: "minecraft-tsmc" },
+          ports: [
+            { name: "livemap", protocol: "TCP", port: 8100, targetPort: 8100 },
+          ],
+        },
+      }),
+    ]);
+    expect(manifests).toContainEqual(
+      expect.objectContaining({
+        kind: "TunnelBinding",
+        metadata: expect.objectContaining({
+          name: "apps-minecraft-tsmc-livemap-cf-tunnel",
+          annotations: { "argocd.argoproj.io/sync-wave": "2" },
+        }),
+        subjects: [
+          expect.objectContaining({
+            name: "minecraft-tsmc-livemap",
+            spec: expect.objectContaining({ fqdn: "livemap.ts-mc.net" }),
+          }),
+        ],
+      }),
+    );
+  });
+
   test("Kueue's flavors, priority classes and queues follow Kueue, out of cluster-platform", () => {
     const kueueObjects = (id: string) =>
       chartObjects(id).filter((manifest) =>

@@ -5,12 +5,15 @@ type MinecraftServerValues = NonNullable<
 >;
 type MinecraftPort = NonNullable<MinecraftServerValues["extraPorts"]>[number];
 
-export function getMinecraftBlueMapPort(): MinecraftPort {
+export const MINECRAFT_LIVEMAP_PORT = 8100;
+
+export function getMinecraftLiveMapPort(): MinecraftPort {
   return {
-    service: { enabled: true, port: 8100 },
+    // The companion Service reaches the BlueMap listener by number.
+    service: { enabled: false },
     protocol: "TCP",
-    containerPort: 8100,
-    name: "bluemap",
+    containerPort: MINECRAFT_LIVEMAP_PORT,
+    name: "livemap",
     ingress: { enabled: false },
   };
 }

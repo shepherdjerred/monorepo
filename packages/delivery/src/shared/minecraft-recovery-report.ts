@@ -51,7 +51,10 @@ const ReportFields = z.object({
 /** The neutral JSON Schema validates every field before this typed projection. */
 export function parseMinecraftRecoveryReport(input: unknown) {
   const report = ReportFields.parse(ReportContract.parse(input));
-  if (new Set(report.routes.map((route) => route.name)).size !== 4)
+  const routeNames = report.routes.map(({ name }) =>
+    name === "minecraft-tsmc-bluemap" ? "minecraft-tsmc-livemap" : name,
+  );
+  if (new Set(routeNames).size !== 4)
     throw new Error(
       "Recovery must inspect each original TSMC route exactly once",
     );

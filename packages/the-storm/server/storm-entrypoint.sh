@@ -141,7 +141,7 @@ main() {
   remove_stale_files
   mirror_owned_roots
   install_world_protection
-  install_livemap /opt/the-storm/livemap /data/bluemap/web "$(stat -c '%u' /data)" "$(stat -c '%g' /data)"
+  install_livemap /opt/the-storm/livemap /data/livemap/web "$(stat -c '%u' /data)" "$(stat -c '%g' /data)"
   exec /image/scripts/start "$@"
 }
 

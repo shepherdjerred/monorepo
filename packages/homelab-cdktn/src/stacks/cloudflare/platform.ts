@@ -2,6 +2,7 @@ import type { TerraformStack } from "cdktn";
 import { mailPolicyHosts } from "homelab/src/domain-registry.ts";
 import {
   immutablePathPrefixesByZone,
+  platformModel,
   publicHostnames,
   zoneOf,
 } from "homelab/src/platform-model.ts";
@@ -49,12 +50,15 @@ function tunnelRecord(hostname: string): {
 }
 
 /**
- * A proxied CNAME to the tunnel for every public hostname of the model. The
- * MTA-STS policy hosts are not here: each zone's baseline provisions its own.
+ * Edge-only redirects retain their proxied DNS records. Cloudflare runs the
+ * redirect before any origin request. The zone baseline owns MTA-STS records.
  */
 export function modelTunnelCnames(stack: TerraformStack, zones: Zones): void {
   const policyHosts = new Set(mailPolicyHosts.map((host) => host.hostname));
-  for (const { hostname } of publicHostnames()) {
+  for (const { hostname } of [
+    ...publicHostnames(),
+    ...platformModel.publicRedirects,
+  ]) {
     if (policyHosts.has(hostname) || NOT_TUNNEL_RECORDS.has(hostname)) continue;
     const { domain, id, name } = tunnelRecord(hostname);
     tunnelCnames(stack, zones[domain], { [id]: name });

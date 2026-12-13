@@ -97,12 +97,12 @@ class SkylandsTransferTest(unittest.TestCase):
             transfer.install_world(self.data, "candidate", digest)
         self.assertEqual((self.data / transfer.DIMENSION / "region/r.0.0.mca").read_bytes(), b"original terrain")
 
-    def test_install_keeps_bluemap_cache_and_refreshes_only_changed_regions(self):
+    def test_install_keeps_livemap_cache_and_refreshes_only_changed_regions(self):
         region = self.data / transfer.DIMENSION / "region"
         unchanged = region / "r.1.0.mca"
         unchanged.write_bytes(b"untouched terrain")
         os.utime(unchanged, (1, 1))
-        cached = self.data / "bluemap/web/maps/skylands/tile.json"
+        cached = self.data / "livemap/web/maps/skylands/tile.json"
         cached.parent.mkdir(parents=True)
         cached.write_bytes(b"retained render")
         payload, digest = self.candidate()

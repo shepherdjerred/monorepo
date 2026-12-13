@@ -49,13 +49,11 @@ const DOMAIN_SUFFIX_PREFIXES: readonly {
 /**
  * Hostnames declared in `platform-model.json` that are excluded from dynamic
  * `site` discovery:
- * - Retired / duplicate public hostnames (`clauderon.com` 301s to `sjer.red`;
- *   `livemap.ts-mc.net` duplicates `bluemap.ts-mc.net`).
+ * - Legacy `clauderon.com` redirects to `sjer.red`.
  * - Non-browser webhook / API receivers.
  */
 export const EXCLUDED_PLATFORM_HOSTNAMES: ReadonlySet<string> = new Set([
   "clauderon.com",
-  "livemap.ts-mc.net",
   "pr-bot.sjer.red",
   "temporal-agent-tasks.sjer.red",
   "temporal-sleep.sjer.red",
