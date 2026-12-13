@@ -47,11 +47,11 @@ final class LinksTest {
         }
 
         @Override
-        public CompletableFuture<Boolean> setDms(UUID player, boolean on) {
+        public CompletableFuture<Boolean> setDms(UUID player, DmCategory category, boolean on) {
           var found = saved.stream().filter(l -> l.player().equals(player)).findFirst();
           found.ifPresent(l -> {
             saved.remove(l);
-            saved.add(new Links.Link(player, l.discordUser(), on));
+            saved.add(l.withDms(category, on));
           });
           return CompletableFuture.completedFuture(found.isPresent());
         }
@@ -70,11 +70,16 @@ final class LinksTest {
 
     var code = links.start(42L);
     assertThat(links.confirm(ALICE, code).join()).contains(new Links.Link(ALICE, 42L, false));
-    assertThat(links.dmTarget(ALICE)).isEmpty();
+    assertThat(links.dmTarget(ALICE, DmCategory.MATCH_RESULTS)).isEmpty();
 
-    assertThat(links.setDms(ALICE, true).join()).isTrue();
-    assertThat(links.dmTarget(ALICE)).contains(42L);
-    assertThat(links.setDms(BOB, true).join()).isFalse();
+    assertThat(links.setDms(ALICE, DmCategory.MATCH_RESULTS, true).join()).isTrue();
+    assertThat(links.dmTarget(ALICE, DmCategory.MATCH_RESULTS)).contains(42L);
+    assertThat(links.dmTarget(ALICE, DmCategory.MAIL)).isEmpty();
+    assertThat(links.setDms(ALICE, DmCategory.MAIL, true).join()).isTrue();
+    assertThat(links.setDms(ALICE, DmCategory.MATCH_RESULTS, false).join()).isTrue();
+    assertThat(links.dmTarget(ALICE, DmCategory.MATCH_RESULTS)).isEmpty();
+    assertThat(links.dmTarget(ALICE, DmCategory.MAIL)).contains(42L);
+    assertThat(links.setDms(BOB, DmCategory.MATCH_RESULTS, true).join()).isFalse();
   }
 
   @Test

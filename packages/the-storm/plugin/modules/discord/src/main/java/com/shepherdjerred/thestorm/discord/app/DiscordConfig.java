@@ -18,6 +18,7 @@ import java.util.regex.Pattern;
  * @param milestones which town and skill milestones are posted
  * @param owner the server owner, who receives ticket DMs
  * @param hostPresence waking-hours host presence, LLM welcome, and Discord DM bridge
+ * @param roles cosmetic roles managed by the bridge
  */
 public record DiscordConfig(
     String tokenEnv,
@@ -30,7 +31,8 @@ public record DiscordConfig(
     LobbyPing lobbyPing,
     Milestones milestones,
     OwnerConfig owner,
-    HostPresenceConfig hostPresence) {
+    HostPresenceConfig hostPresence,
+    DiscordRoleConfig roles) {
 
   /** Discord's limit on a custom status. */
   public static final int MAX_STATUS_LENGTH = 128;

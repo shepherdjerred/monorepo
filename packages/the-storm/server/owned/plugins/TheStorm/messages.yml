@@ -34,7 +34,7 @@ firstJoinMessage: "<#4DCCC4><player></#4DCCC4> joined for the first time!"
 # Each line is MiniMessage, rendered with the [The Storm] frame.
 joinMotd:
   - "<gray>Site:</gray> <hover:show_text:'<gray>Open The Storm website</gray>'><click:open_url:'https://ts-mc.net/'><#4DCCC4><underlined>https://ts-mc.net/</underlined></#4DCCC4></click></hover>"
-  - "<gray>Discord:</gray> <hover:show_text:'<gray>Join The Storm Discord</gray>'><click:open_url:'https://discord.gg/TvTCcWnYUT'><#4DCCC4><underlined>https://discord.gg/TvTCcWnYUT</underlined></#4DCCC4></click></hover>"
+  - "<gray>Discord:</gray> <hover:show_text:'<gray>Join The Storm Discord</gray>'><click:open_url:'https://discord.gg/JWwcwpfHhq'><#4DCCC4><underlined>https://discord.gg/JWwcwpfHhq</underlined></#4DCCC4></click></hover>"
 
 # Pause-menu Server Links (Java 1.21+) and in-game link commands (/links,
 # /website, /wiki). Each entry has a label, an http(s) URL, and the command
@@ -55,7 +55,7 @@ serverLinks:
     url: "https://stats.ts-mc.net/"
     commands: []
   - label: "Discord"
-    url: "https://discord.gg/TvTCcWnYUT"
+    url: "https://discord.gg/JWwcwpfHhq"
     commands: []
 
 announcements:

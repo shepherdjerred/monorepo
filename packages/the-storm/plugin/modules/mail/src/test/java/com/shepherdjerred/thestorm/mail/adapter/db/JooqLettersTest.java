@@ -6,8 +6,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.mail.app.Letters;
+import com.shepherdjerred.thestorm.mail.app.MailNotices;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -136,7 +138,8 @@ final class JooqLettersTest {
   void aBatchSkipsFullMailboxesAndStillWritesTheRest() throws Exception {
     try (var db = StormDatabase.open(directory.resolve("mail.db"))) {
       db.migrate("mail", getClass().getClassLoader());
-      var letters = new JooqLetters(db);
+      var notices = new MailNotices();
+      var letters = new JooqLetters(db, notices);
       var sender = UUID.randomUUID();
       var full = UUID.randomUUID();
       var roomy = UUID.randomUUID();
@@ -145,11 +148,14 @@ final class JooqLettersTest {
                   .isOk())
           .isTrue();
 
+      var notified = new ArrayList<UUID>();
+      var _ = notices.subscribe(notified::add);
       var sent = await(letters.sendMany(batch(sender, NOW, "Hello", full, roomy), LIMITS));
 
       var delivery = delivery(sent);
       assertThat(delivery.delivered()).containsExactly(roomy);
       assertThat(delivery.mailboxFull()).containsExactly(full);
+      assertThat(notified).containsExactly(roomy);
       assertThat(await(letters.inbox(full)))
           .extracting(Letters.Letter::text)
           .containsExactly("Already here");

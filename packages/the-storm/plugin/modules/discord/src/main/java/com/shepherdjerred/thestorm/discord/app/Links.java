@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.discord.app;
 
+import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.discord.domain.PendingLinks;
 import java.time.InstantSource;
 import java.util.Map;
@@ -7,6 +8,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.random.RandomGenerator;
 
 /**
@@ -22,14 +24,47 @@ public final class Links implements LinkedAccounts {
    * @param player the Minecraft player
    * @param discordUser their Discord user id
    * @param dms whether they want their own results by direct message
+   * @param dmMail whether they want mail notices by direct message
+   * @param dmTicketReplies whether they want ticket replies by direct message
+   * @param dmTownInvites whether they want town invitations by direct message
    */
-  public record Link(UUID player, long discordUser, boolean dms) {}
+  public record Link(
+      UUID player,
+      long discordUser,
+      boolean dms,
+      boolean dmMail,
+      boolean dmTicketReplies,
+      boolean dmTownInvites) {
+    public Link(UUID player, long discordUser, boolean dms) {
+      this(player, discordUser, dms, false, false, false);
+    }
+
+    public boolean receives(DmCategory category) {
+      return switch (category) {
+        case MATCH_RESULTS -> dms;
+        case MAIL -> dmMail;
+        case TICKET_REPLIES -> dmTicketReplies;
+        case TOWN_INVITES -> dmTownInvites;
+      };
+    }
+
+    Link withDms(DmCategory category, boolean on) {
+      return new Link(
+          player,
+          discordUser,
+          category == DmCategory.MATCH_RESULTS ? on : dms,
+          category == DmCategory.MAIL ? on : dmMail,
+          category == DmCategory.TICKET_REPLIES ? on : dmTicketReplies,
+          category == DmCategory.TOWN_INVITES ? on : dmTownInvites);
+    }
+  }
 
   private final LinkStore store;
   private final PendingLinks pending;
   private final InstantSource time;
   private final RandomGenerator random;
   private final Map<UUID, Link> byPlayer = new ConcurrentHashMap<>();
+  private final CopyOnWriteArrayList<Runnable> listeners = new CopyOnWriteArrayList<>();
 
   public Links(LinkStore store, PendingLinks pending, InstantSource time, RandomGenerator random) {
     this.store = store;
@@ -40,7 +75,21 @@ public final class Links implements LinkedAccounts {
 
   /** Loads every saved link. */
   public CompletableFuture<Void> load() {
-    return store.all().thenAccept(all -> all.forEach(link -> byPlayer.put(link.player(), link)));
+    return store
+        .all()
+        .thenAccept(all -> {
+          all.forEach(link -> byPlayer.put(link.player(), link));
+          changed();
+        });
+  }
+
+  public Cancellable onLinkChange(Runnable listener) {
+    listeners.add(listener);
+    return () -> listeners.remove(listener);
+  }
+
+  private void changed() {
+    listeners.forEach(Runnable::run);
   }
 
   /** A code for {@code discordUser} to type in game with {@code /discord link}. */
@@ -67,6 +116,7 @@ public final class Links implements LinkedAccounts {
         .thenApply(saved -> {
           byPlayer.values().removeIf(old -> old.discordUser() == link.discordUser());
           byPlayer.put(player, link);
+          changed();
           return Optional.of(link);
         });
   }
@@ -77,6 +127,7 @@ public final class Links implements LinkedAccounts {
         .unlinkPlayer(player)
         .thenApply(removed -> {
           byPlayer.remove(player);
+          if (removed) changed();
           return removed;
         });
   }
@@ -87,17 +138,18 @@ public final class Links implements LinkedAccounts {
         .unlinkDiscord(discordUser)
         .thenApply(removed -> {
           byPlayer.values().removeIf(link -> link.discordUser() == discordUser);
+          if (removed) changed();
           return removed;
         });
   }
 
-  /** Turns result DMs on or off; false if {@code player} is not linked. */
-  public CompletableFuture<Boolean> setDms(UUID player, boolean on) {
+  /** Turns one kind of DM on or off; false if {@code player} is not linked. */
+  public CompletableFuture<Boolean> setDms(UUID player, DmCategory category, boolean on) {
     return store
-        .setDms(player, on)
+        .setDms(player, category, on)
         .thenApply(linked -> {
           if (linked) {
-            byPlayer.computeIfPresent(player, (id, link) -> new Link(id, link.discordUser(), on));
+            byPlayer.computeIfPresent(player, (id, link) -> link.withDms(category, on));
           }
           return linked;
         });
@@ -108,6 +160,11 @@ public final class Links implements LinkedAccounts {
     return Optional.ofNullable(byPlayer.get(player));
   }
 
+  /** Immutable copy for a reconciliation pass. */
+  public Map<UUID, Link> snapshot() {
+    return Map.copyOf(byPlayer);
+  }
+
   @Override
   public Optional<UUID> playerOf(long discordUser) {
     return byPlayer.values().stream()
@@ -116,9 +173,9 @@ public final class Links implements LinkedAccounts {
         .findFirst();
   }
 
-  /** Where to DM {@code player}'s results: their Discord user, if linked with DMs on. */
+  /** Where to DM {@code player} if linked with the chosen category enabled. */
   @Override
-  public Optional<Long> dmTarget(UUID player) {
-    return of(player).filter(Link::dms).map(Link::discordUser);
+  public Optional<Long> dmTarget(UUID player, DmCategory category) {
+    return of(player).filter(link -> link.receives(category)).map(Link::discordUser);
   }
 }

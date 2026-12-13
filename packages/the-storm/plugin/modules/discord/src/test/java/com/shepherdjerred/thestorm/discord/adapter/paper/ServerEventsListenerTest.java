@@ -87,7 +87,9 @@ final class ServerEventsListenerTest {
             new DiscordRelay.Game(new SilentChat(), new Inline(), List::of, () -> Instant.EPOCH),
             new com.shepherdjerred.thestorm.discord.app.LinkedAccounts() {
               @Override
-              public java.util.Optional<Long> dmTarget(java.util.UUID player) {
+              public java.util.Optional<Long> dmTarget(
+                  java.util.UUID player,
+                  com.shepherdjerred.thestorm.discord.app.DmCategory category) {
                 return java.util.Optional.empty();
               }
 
@@ -120,7 +122,10 @@ final class ServerEventsListenerTest {
         .containsExactly(
             "**Newcomer** joined the server for the first time!",
             "**Alice** joined the server",
-            "Alice fell from a high place",
+            "Alice fell from a high place\n[LiveMap](https://livemap.ts-mc.net/?player=Alice)"
+                + " · [Stats](https://stats.ts-mc.net/player/"
+                + alice.getUniqueId()
+                + ")",
             "**Alice** left the server");
   }
 

@@ -5,12 +5,14 @@ import com.shepherdjerred.thestorm.discord.app.DiscordReadCommands;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
 import com.shepherdjerred.thestorm.discord.app.HostPresenceService;
 import com.shepherdjerred.thestorm.discord.app.Links;
+import com.shepherdjerred.thestorm.discord.app.PublicLinks;
 import com.shepherdjerred.thestorm.discord.domain.InboundMessage;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
@@ -18,8 +20,11 @@ import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEve
 import net.dv8tion.jda.api.events.message.MessageDeleteEvent;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.events.message.MessageUpdateEvent;
+import net.dv8tion.jda.api.events.role.update.RoleUpdatePermissionsEvent;
+import net.dv8tion.jda.api.events.role.update.RoleUpdatePositionEvent;
 import net.dv8tion.jda.api.events.session.ReadyEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
+import net.dv8tion.jda.api.interactions.InteractionHook;
 import org.jspecify.annotations.Nullable;
 
 /** Turns JDA events into relay calls. Runs on JDA's threads. */
@@ -38,7 +43,10 @@ final class JdaListener extends ListenerAdapter {
    * @param hostPresence waking-hours host DM handler, if enabled
    */
   record Handlers(
-      DiscordReadCommands commands, Links links, @Nullable HostPresenceService hostPresence) {}
+      DiscordReadCommands commands,
+      Links links,
+      @Nullable HostPresenceService hostPresence,
+      DiscordRoleMirror roles) {}
 
   JdaListener(JdaBridge bridge, DiscordRelay relay, Handlers handlers, long channelId) {
     this.bridge = bridge;
@@ -49,7 +57,17 @@ final class JdaListener extends ListenerAdapter {
 
   @Override
   public void onReady(ReadyEvent event) {
-    bridge.ready(event.getJDA(), channelId, relay);
+    bridge.ready(event.getJDA(), channelId, relay, handlers.roles());
+  }
+
+  @Override
+  public void onRoleUpdatePermissions(RoleUpdatePermissionsEvent event) {
+    handlers.roles().permissionsOrHierarchyChanged(event.getGuild());
+  }
+
+  @Override
+  public void onRoleUpdatePosition(RoleUpdatePositionEvent event) {
+    handlers.roles().permissionsOrHierarchyChanged(event.getGuild());
   }
 
   @Override
@@ -115,6 +133,13 @@ final class JdaListener extends ListenerAdapter {
       case "link" -> link(event);
       case "unlink" -> unlink(event);
       case "baltop" -> inChannel(event, reply -> handlers.commands().baltop(reply));
+      case "map" ->
+          inChannel(
+              event,
+              reply ->
+                  handlers.commands().map(option(event, "player"), option(event, "town"), reply));
+      case "player" ->
+          inChannelWithHook(event, hook -> profile(hook, option(event, "name").orElseThrow()));
       case "towns" ->
           inChannel(
               event,
@@ -130,6 +155,40 @@ final class JdaListener extends ListenerAdapter {
     }
   }
 
+  private static Optional<String> option(SlashCommandInteractionEvent event, String name) {
+    return Optional.ofNullable(event.getOption(name, value -> value.getAsString()));
+  }
+
+  private void profile(InteractionHook hook, String name) {
+    var _ =
+        handlers
+            .commands()
+            .profile(name)
+            .whenComplete((player, failure) -> {
+              if (relay.isStopping()) {
+                bridge.editReply(hook, relay.stopMessage());
+              } else if (failure != null) {
+                bridge.logCommandFailure("reading the Discord player profile", failure);
+                bridge.editReply(hook, "Could not read player profiles right now.");
+              } else if (player.isEmpty()) {
+                bridge.editReply(hook, "That player hasn't joined The Storm.");
+              } else {
+                var known = player.orElseThrow();
+                var embed =
+                    new EmbedBuilder()
+                        .setTitle(
+                            known.lastName() + " · Storm Stats", PublicLinks.profile(known.uuid()))
+                        .setDescription(
+                            "[Find on LiveMap](" + PublicLinks.playerOnMap(known.lastName()) + ")")
+                        .build();
+                hook.editOriginalEmbeds(embed)
+                    .queue(
+                        ignored -> {},
+                        error -> bridge.logCommandFailure("editing Discord player profile", error));
+              }
+            });
+  }
+
   private static void publicReply(SlashCommandInteractionEvent event, String reply) {
     JdaBridge.quietMessage(event.getHook().sendMessage(reply)).queue();
   }
@@ -143,6 +202,15 @@ final class JdaListener extends ListenerAdapter {
 
   /** Answers privately, in the linked channel only, with the sleep message once stopping. */
   private void inChannel(SlashCommandInteractionEvent event, Consumer<Consumer<String>> answer) {
+    inChannelWithHook(
+        event,
+        hook ->
+            answer.accept(
+                text -> bridge.editReply(hook, relay.isStopping() ? relay.stopMessage() : text)));
+  }
+
+  private void inChannelWithHook(
+      SlashCommandInteractionEvent event, Consumer<InteractionHook> answer) {
     if (!event.isFromGuild() || event.getChannel().getIdLong() != channelId) {
       event
           .reply("Use this command in The Storm's linked channel.")
@@ -153,11 +221,7 @@ final class JdaListener extends ListenerAdapter {
     }
     event
         .deferReply(true)
-        .queue(
-            hook ->
-                answer.accept(text ->
-                    bridge.editReply(hook, relay.isStopping() ? relay.stopMessage() : text)),
-            error -> bridge.logCommandFailure("deferring Discord read command", error));
+        .queue(answer, error -> bridge.logCommandFailure("deferring Discord read command", error));
   }
 
   private void link(SlashCommandInteractionEvent event) {

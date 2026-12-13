@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.discord.adapter.db;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.discord.app.DmCategory;
 import com.shepherdjerred.thestorm.discord.app.Links.Link;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -48,9 +49,10 @@ final class JooqLinkStoreTest {
   void dmsAndUnlinkingReportWhetherALinkExisted() {
     store.link(new Link(ALICE, 42L, false), T0).join();
 
-    assertThat(store.setDms(ALICE, true).join()).isTrue();
-    assertThat(store.setDms(BOB, true).join()).isFalse();
-    assertThat(store.all().join()).containsExactly(new Link(ALICE, 42L, true));
+    assertThat(store.setDms(ALICE, DmCategory.MATCH_RESULTS, true).join()).isTrue();
+    assertThat(store.setDms(ALICE, DmCategory.TICKET_REPLIES, true).join()).isTrue();
+    assertThat(store.setDms(BOB, DmCategory.MATCH_RESULTS, true).join()).isFalse();
+    assertThat(store.all().join()).containsExactly(new Link(ALICE, 42L, true, false, true, false));
     assertThat(store.unlinkDiscord(42L).join()).isTrue();
     assertThat(store.unlinkPlayer(ALICE).join()).isFalse();
     assertThat(store.all().join()).isEmpty();

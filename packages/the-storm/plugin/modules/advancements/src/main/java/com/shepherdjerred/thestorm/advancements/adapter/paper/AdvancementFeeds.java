@@ -473,6 +473,7 @@ public final class AdvancementFeeds implements Listener {
           award(founder, Grants.town(true, claimsOf(founder)));
       case TownMilestones.Milestone.Joined(var ignored, var player) ->
           award(player, Grants.town(true, claimsOf(player)));
+      case TownMilestones.Milestone.Invited ignored -> {}
       case TownMilestones.Milestone.Grew(var townId, var ignored, var claims) -> {
         for (var member : towns.members(townId)) {
           award(member, Grants.town(true, claims));

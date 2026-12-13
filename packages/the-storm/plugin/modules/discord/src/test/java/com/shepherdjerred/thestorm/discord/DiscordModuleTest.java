@@ -81,7 +81,9 @@ final class DiscordModuleTest {
               List.of("xiguajerred", "xigua", "jerred"),
               "http://localhost:3000",
               "STORM_BRAIN_BEARER_TOKEN",
-              15000));
+              15000),
+          new com.shepherdjerred.thestorm.discord.app.DiscordRoleConfig(
+              "Linked", "Town · ", java.util.Map.of()));
 
   @Test
   void refusesToStartWithoutSecrets() {

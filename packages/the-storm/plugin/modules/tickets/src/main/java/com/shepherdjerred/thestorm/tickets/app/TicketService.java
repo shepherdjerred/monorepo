@@ -94,7 +94,15 @@ public final class TicketService {
         .thenCompose(found ->
             found.isEmpty()
                 ? CompletableFuture.completedFuture(Result.err(TicketError.TICKET_NOT_FOUND))
-                : store.addComment(id, draft, time.instant()).thenApply(Result::ok));
+                : store
+                    .addComment(id, draft, time.instant())
+                    .thenApply(comment -> {
+                      var ticket = found.orElseThrow();
+                      if (!draft.staffOnly() && !draft.author().equals(ticket.reporter())) {
+                        emit(new TicketEvent.Replied(TicketSnapshots.from(ticket)));
+                      }
+                      return Result.ok(comment);
+                    }));
   }
 
   /** Moves ticket {@code id} to {@code next}. */

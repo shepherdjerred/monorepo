@@ -14,8 +14,10 @@ import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWN
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.towns.app.HeritageTownImport;
 import com.shepherdjerred.thestorm.towns.app.TownPayout;
+import com.shepherdjerred.thestorm.towns.app.TownRoles;
 import com.shepherdjerred.thestorm.towns.app.TownsSnapshot;
 import com.shepherdjerred.thestorm.towns.app.TownsStore;
 import com.shepherdjerred.thestorm.towns.domain.heritage.HeritageSite;
@@ -36,6 +38,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import org.jooq.DSLContext;
 import org.jooq.impl.DSL;
@@ -45,9 +48,10 @@ import org.jooq.impl.DSL;
  * the load reads everything in one transaction so it sees one consistent state. Stored values that
  * do not parse (an unknown role or flag, a malformed id) fail the load rather than being skipped.
  */
-public final class JooqTownsStore implements TownsStore {
+public final class JooqTownsStore implements TownsStore, TownRoles {
 
   private final StormDatabase database;
+  private final CopyOnWriteArrayList<Runnable> roleListeners = new CopyOnWriteArrayList<>();
 
   public JooqTownsStore(StormDatabase database) {
     this.database = database;
@@ -61,6 +65,33 @@ public final class JooqTownsStore implements TownsStore {
   @Override
   public CompletableFuture<TownsSnapshot> loadAll() {
     return database.write(JooqTownsStore::load);
+  }
+
+  @Override
+  public CompletableFuture<List<RoleTown>> rosters() {
+    return database.read(dsl ->
+        loadTowns(dsl).stream()
+            .filter(town -> !town.isCamp() && !town.historicalCustody())
+            .map(town -> new RoleTown(town.id(), town.name(), List.copyOf(town.members().keySet())))
+            .toList());
+  }
+
+  @Override
+  public Cancellable onChange(Runnable listener) {
+    roleListeners.add(listener);
+    return () -> roleListeners.remove(listener);
+  }
+
+  public void rolesChanged() {
+    roleListeners.forEach(Runnable::run);
+  }
+
+  private <T extends @org.jspecify.annotations.Nullable Object> CompletableFuture<T> reportRoles(
+      CompletableFuture<T> write) {
+    return write.thenApply(result -> {
+      rolesChanged();
+      return result;
+    });
   }
 
   /** Imports catalogued towns and their receipts atomically, without replacing player data. */
@@ -101,32 +132,35 @@ public final class JooqTownsStore implements TownsStore {
     });
   }
 
-  private static TownsSnapshot load(DSLContext dsl) {
+  private static List<Town> loadTowns(DSLContext dsl) {
     var members = new HashMap<UUID, Map<UUID, TownRole>>();
     for (var row : dsl.selectFrom(TOWNS_MEMBER).fetch()) {
       members
           .computeIfAbsent(UUID.fromString(row.getTownId()), town -> new HashMap<>())
           .put(UUID.fromString(row.getPlayerId()), TownRole.valueOf(row.getRole()));
     }
-    var towns =
-        dsl.selectFrom(TOWNS_TOWN)
-            .orderBy(TOWNS_TOWN.CREATED_AT, TOWNS_TOWN.ID)
-            .fetch(row -> {
-              var id = UUID.fromString(row.getId());
-              var active = row.getLastActiveAt();
-              return new Town(
-                  id,
-                  row.getName(),
-                  Instant.ofEpochMilli(row.getCreatedAt()),
-                  members.getOrDefault(id, Map.of()),
-                  row.getGovernorLevel(),
-                  TownKind.valueOf(row.getKind()),
-                  active == null ? Optional.empty() : Optional.of(Instant.ofEpochMilli(active)),
-                  row.getActiveDays(),
-                  row.getExpiryWarned() != 0,
-                  row.getHistoricalCustody() != 0,
-                  row.getAutoClaim() != 0);
-            });
+    return dsl.selectFrom(TOWNS_TOWN)
+        .orderBy(TOWNS_TOWN.CREATED_AT, TOWNS_TOWN.ID)
+        .fetch(row -> {
+          var id = UUID.fromString(row.getId());
+          var active = row.getLastActiveAt();
+          return new Town(
+              id,
+              row.getName(),
+              Instant.ofEpochMilli(row.getCreatedAt()),
+              members.getOrDefault(id, Map.of()),
+              row.getGovernorLevel(),
+              TownKind.valueOf(row.getKind()),
+              active == null ? Optional.empty() : Optional.of(Instant.ofEpochMilli(active)),
+              row.getActiveDays(),
+              row.getExpiryWarned() != 0,
+              row.getHistoricalCustody() != 0,
+              row.getAutoClaim() != 0);
+        });
+  }
+
+  private static TownsSnapshot load(DSLContext dsl) {
+    var towns = loadTowns(dsl);
     var flags = new HashMap<ChunkPos, Set<ClaimFlag>>();
     for (var row : dsl.selectFrom(TOWNS_CLAIM_FLAG).fetch()) {
       flags
@@ -160,22 +194,25 @@ public final class JooqTownsStore implements TownsStore {
 
   @Override
   public CompletableFuture<Void> createTown(Town town) {
-    return write(dsl -> {
-      var id = town.id().toString();
-      dsl.insertInto(TOWNS_TOWN)
-          .set(TOWNS_TOWN.ID, id)
-          .set(TOWNS_TOWN.NAME, town.name())
-          .set(TOWNS_TOWN.CREATED_AT, town.createdAt().toEpochMilli())
-          .set(TOWNS_TOWN.GOVERNOR_LEVEL, town.governorLevel())
-          .set(TOWNS_TOWN.KIND, town.kind().name())
-          .set(TOWNS_TOWN.HISTORICAL_CUSTODY, town.historicalCustody() ? 1 : 0)
-          .set(TOWNS_TOWN.LAST_ACTIVE_AT, town.lastActive().map(Instant::toEpochMilli).orElse(null))
-          .set(TOWNS_TOWN.ACTIVE_DAYS, town.activeDays())
-          .set(TOWNS_TOWN.EXPIRY_WARNED, town.expiryWarned() ? 1 : 0)
-          .set(TOWNS_TOWN.AUTO_CLAIM, town.autoClaim() ? 1 : 0)
-          .execute();
-      insertMembers(dsl, town);
-    });
+    return reportRoles(
+        write(dsl -> {
+          var id = town.id().toString();
+          dsl.insertInto(TOWNS_TOWN)
+              .set(TOWNS_TOWN.ID, id)
+              .set(TOWNS_TOWN.NAME, town.name())
+              .set(TOWNS_TOWN.CREATED_AT, town.createdAt().toEpochMilli())
+              .set(TOWNS_TOWN.GOVERNOR_LEVEL, town.governorLevel())
+              .set(TOWNS_TOWN.KIND, town.kind().name())
+              .set(TOWNS_TOWN.HISTORICAL_CUSTODY, town.historicalCustody() ? 1 : 0)
+              .set(
+                  TOWNS_TOWN.LAST_ACTIVE_AT,
+                  town.lastActive().map(Instant::toEpochMilli).orElse(null))
+              .set(TOWNS_TOWN.ACTIVE_DAYS, town.activeDays())
+              .set(TOWNS_TOWN.EXPIRY_WARNED, town.expiryWarned() ? 1 : 0)
+              .set(TOWNS_TOWN.AUTO_CLAIM, town.autoClaim() ? 1 : 0)
+              .execute();
+          insertMembers(dsl, town);
+        }));
   }
 
   /**
@@ -184,7 +221,7 @@ public final class JooqTownsStore implements TownsStore {
    */
   @Override
   public CompletableFuture<Void> saveTown(Town town) {
-    return write(dsl -> saveTown(dsl, town));
+    return reportRoles(write(dsl -> saveTown(dsl, town)));
   }
 
   /** Membership and lock ownership change in the same SQLite transaction. */
@@ -193,68 +230,72 @@ public final class JooqTownsStore implements TownsStore {
     if (town.members().containsKey(departed)) {
       throw new IllegalArgumentException("departed player remains a town member");
     }
-    return database.write(dsl -> {
-      if (!dsl.fetchExists(
-          TOWNS_MEMBER,
-          TOWNS_MEMBER.TOWN_ID.eq(town.id().toString()),
-          TOWNS_MEMBER.PLAYER_ID.eq(departed.toString()))) {
-        throw new IllegalStateException("departed player is not a stored member of this town");
-      }
-      saveTown(dsl, town);
-      dsl.deleteFrom(TOWNS_CLAIM_TRUST)
-          .where(TOWNS_CLAIM_TRUST.PLAYER_ID.eq(departed.toString()))
-          .and(
-              DSL.row(TOWNS_CLAIM_TRUST.WORLD, TOWNS_CLAIM_TRUST.CHUNK_X, TOWNS_CLAIM_TRUST.CHUNK_Z)
-                  .in(
-                      DSL.select(TOWNS_CLAIM.WORLD, TOWNS_CLAIM.CHUNK_X, TOWNS_CLAIM.CHUNK_Z)
-                          .from(TOWNS_CLAIM)
-                          .where(TOWNS_CLAIM.TOWN_ID.eq(town.id().toString()))))
-          .execute();
-      var blocks = TOWNS_LOCK_BLOCK.as("blocks");
-      var claims = TOWNS_CLAIM.as("claims");
-      var onTownLand =
-          DSL.selectOne()
-              .from(claims)
-              .where(claims.TOWN_ID.eq(town.id().toString()))
-              .and(claims.WORLD.eq(blocks.WORLD))
-              .and(blocks.X.ge(claims.CHUNK_X.mul(16)))
-              .and(blocks.X.lt(claims.CHUNK_X.add(1).mul(16)))
-              .and(blocks.Z.ge(claims.CHUNK_Z.mul(16)))
-              .and(blocks.Z.lt(claims.CHUNK_Z.add(1).mul(16)));
-      var ownedBlock = DSL.selectOne().from(blocks).where(blocks.LOCK_ID.eq(TOWNS_LOCK.ID));
-      var outsideBlock =
-          DSL.selectOne()
-              .from(blocks)
-              .where(blocks.LOCK_ID.eq(TOWNS_LOCK.ID))
-              .andNotExists(onTownLand);
-      var ids =
-          dsl.select(TOWNS_LOCK.ID)
-              .from(TOWNS_LOCK)
-              .where(TOWNS_LOCK.OWNER_ID.eq(departed.toString()))
-              .andNotExists(
-                  DSL.selectOne()
-                      .from(TOWNS_LOCK_RESTORATION)
-                      .where(TOWNS_LOCK_RESTORATION.LOCK_ID.eq(TOWNS_LOCK.ID)))
-              .andExists(ownedBlock)
-              .andNotExists(outsideBlock)
-              .fetchSet(TOWNS_LOCK.ID);
-      if (!ids.isEmpty()) {
-        dsl.update(TOWNS_LOCK)
-            .set(TOWNS_LOCK.OWNER_ID, town.owner().toString())
-            .where(TOWNS_LOCK.ID.in(ids))
-            .execute();
-        dsl.deleteFrom(TOWNS_LOCK_TRUST)
-            .where(TOWNS_LOCK_TRUST.LOCK_ID.in(ids))
-            .and(TOWNS_LOCK_TRUST.PLAYER_ID.eq(town.owner().toString()))
-            .execute();
-      }
-      dsl.update(TOWNS_CLAIM)
-          .set(TOWNS_CLAIM.RESIDENT_ID, (String) null)
-          .where(TOWNS_CLAIM.TOWN_ID.eq(town.id().toString()))
-          .and(TOWNS_CLAIM.RESIDENT_ID.eq(departed.toString()))
-          .execute();
-      return ids.stream().map(UUID::fromString).collect(toUnmodifiableSet());
-    });
+    return reportRoles(
+        database.write(dsl -> {
+          if (!dsl.fetchExists(
+              TOWNS_MEMBER,
+              TOWNS_MEMBER.TOWN_ID.eq(town.id().toString()),
+              TOWNS_MEMBER.PLAYER_ID.eq(departed.toString()))) {
+            throw new IllegalStateException("departed player is not a stored member of this town");
+          }
+          saveTown(dsl, town);
+          dsl.deleteFrom(TOWNS_CLAIM_TRUST)
+              .where(TOWNS_CLAIM_TRUST.PLAYER_ID.eq(departed.toString()))
+              .and(
+                  DSL.row(
+                          TOWNS_CLAIM_TRUST.WORLD,
+                          TOWNS_CLAIM_TRUST.CHUNK_X,
+                          TOWNS_CLAIM_TRUST.CHUNK_Z)
+                      .in(
+                          DSL.select(TOWNS_CLAIM.WORLD, TOWNS_CLAIM.CHUNK_X, TOWNS_CLAIM.CHUNK_Z)
+                              .from(TOWNS_CLAIM)
+                              .where(TOWNS_CLAIM.TOWN_ID.eq(town.id().toString()))))
+              .execute();
+          var blocks = TOWNS_LOCK_BLOCK.as("blocks");
+          var claims = TOWNS_CLAIM.as("claims");
+          var onTownLand =
+              DSL.selectOne()
+                  .from(claims)
+                  .where(claims.TOWN_ID.eq(town.id().toString()))
+                  .and(claims.WORLD.eq(blocks.WORLD))
+                  .and(blocks.X.ge(claims.CHUNK_X.mul(16)))
+                  .and(blocks.X.lt(claims.CHUNK_X.add(1).mul(16)))
+                  .and(blocks.Z.ge(claims.CHUNK_Z.mul(16)))
+                  .and(blocks.Z.lt(claims.CHUNK_Z.add(1).mul(16)));
+          var ownedBlock = DSL.selectOne().from(blocks).where(blocks.LOCK_ID.eq(TOWNS_LOCK.ID));
+          var outsideBlock =
+              DSL.selectOne()
+                  .from(blocks)
+                  .where(blocks.LOCK_ID.eq(TOWNS_LOCK.ID))
+                  .andNotExists(onTownLand);
+          var ids =
+              dsl.select(TOWNS_LOCK.ID)
+                  .from(TOWNS_LOCK)
+                  .where(TOWNS_LOCK.OWNER_ID.eq(departed.toString()))
+                  .andNotExists(
+                      DSL.selectOne()
+                          .from(TOWNS_LOCK_RESTORATION)
+                          .where(TOWNS_LOCK_RESTORATION.LOCK_ID.eq(TOWNS_LOCK.ID)))
+                  .andExists(ownedBlock)
+                  .andNotExists(outsideBlock)
+                  .fetchSet(TOWNS_LOCK.ID);
+          if (!ids.isEmpty()) {
+            dsl.update(TOWNS_LOCK)
+                .set(TOWNS_LOCK.OWNER_ID, town.owner().toString())
+                .where(TOWNS_LOCK.ID.in(ids))
+                .execute();
+            dsl.deleteFrom(TOWNS_LOCK_TRUST)
+                .where(TOWNS_LOCK_TRUST.LOCK_ID.in(ids))
+                .and(TOWNS_LOCK_TRUST.PLAYER_ID.eq(town.owner().toString()))
+                .execute();
+          }
+          dsl.update(TOWNS_CLAIM)
+              .set(TOWNS_CLAIM.RESIDENT_ID, (String) null)
+              .where(TOWNS_CLAIM.TOWN_ID.eq(town.id().toString()))
+              .and(TOWNS_CLAIM.RESIDENT_ID.eq(departed.toString()))
+              .execute();
+          return ids.stream().map(UUID::fromString).collect(toUnmodifiableSet());
+        }));
   }
 
   private static void saveTown(DSLContext dsl, Town town) {
@@ -292,36 +333,43 @@ public final class JooqTownsStore implements TownsStore {
 
   @Override
   public CompletableFuture<Void> deleteTown(TownPayout payout) {
-    return write(dsl -> {
-      var id = payout.townId().toString();
-      dsl.deleteFrom(TOWNS_CLAIM_TRUST)
-          .where(
-              DSL.row(TOWNS_CLAIM_TRUST.WORLD, TOWNS_CLAIM_TRUST.CHUNK_X, TOWNS_CLAIM_TRUST.CHUNK_Z)
-                  .in(
-                      DSL.select(TOWNS_CLAIM.WORLD, TOWNS_CLAIM.CHUNK_X, TOWNS_CLAIM.CHUNK_Z)
-                          .from(TOWNS_CLAIM)
-                          .where(TOWNS_CLAIM.TOWN_ID.eq(id))))
-          .execute();
-      dsl.deleteFrom(TOWNS_CLAIM_FLAG)
-          .where(
-              DSL.row(TOWNS_CLAIM_FLAG.WORLD, TOWNS_CLAIM_FLAG.CHUNK_X, TOWNS_CLAIM_FLAG.CHUNK_Z)
-                  .in(
-                      DSL.select(TOWNS_CLAIM.WORLD, TOWNS_CLAIM.CHUNK_X, TOWNS_CLAIM.CHUNK_Z)
-                          .from(TOWNS_CLAIM)
-                          .where(TOWNS_CLAIM.TOWN_ID.eq(id))))
-          .execute();
-      dsl.deleteFrom(TOWNS_CLAIM).where(TOWNS_CLAIM.TOWN_ID.eq(id)).execute();
-      dsl.deleteFrom(TOWNS_MEMBER).where(TOWNS_MEMBER.TOWN_ID.eq(id)).execute();
-      var deleted = dsl.deleteFrom(TOWNS_TOWN).where(TOWNS_TOWN.ID.eq(id)).execute();
-      if (deleted != 1) {
-        throw new IllegalStateException("town " + payout.townId() + " is not stored");
-      }
-      dsl.insertInto(TOWNS_PENDING_PAYOUT)
-          .set(TOWNS_PENDING_PAYOUT.TOWN_ID, id)
-          .set(TOWNS_PENDING_PAYOUT.OWNER_ID, payout.ownerId().toString())
-          .set(TOWNS_PENDING_PAYOUT.TRANSFER_KEY, payout.transferKey().toString())
-          .execute();
-    });
+    return reportRoles(
+        write(dsl -> {
+          var id = payout.townId().toString();
+          dsl.deleteFrom(TOWNS_CLAIM_TRUST)
+              .where(
+                  DSL.row(
+                          TOWNS_CLAIM_TRUST.WORLD,
+                          TOWNS_CLAIM_TRUST.CHUNK_X,
+                          TOWNS_CLAIM_TRUST.CHUNK_Z)
+                      .in(
+                          DSL.select(TOWNS_CLAIM.WORLD, TOWNS_CLAIM.CHUNK_X, TOWNS_CLAIM.CHUNK_Z)
+                              .from(TOWNS_CLAIM)
+                              .where(TOWNS_CLAIM.TOWN_ID.eq(id))))
+              .execute();
+          dsl.deleteFrom(TOWNS_CLAIM_FLAG)
+              .where(
+                  DSL.row(
+                          TOWNS_CLAIM_FLAG.WORLD,
+                          TOWNS_CLAIM_FLAG.CHUNK_X,
+                          TOWNS_CLAIM_FLAG.CHUNK_Z)
+                      .in(
+                          DSL.select(TOWNS_CLAIM.WORLD, TOWNS_CLAIM.CHUNK_X, TOWNS_CLAIM.CHUNK_Z)
+                              .from(TOWNS_CLAIM)
+                              .where(TOWNS_CLAIM.TOWN_ID.eq(id))))
+              .execute();
+          dsl.deleteFrom(TOWNS_CLAIM).where(TOWNS_CLAIM.TOWN_ID.eq(id)).execute();
+          dsl.deleteFrom(TOWNS_MEMBER).where(TOWNS_MEMBER.TOWN_ID.eq(id)).execute();
+          var deleted = dsl.deleteFrom(TOWNS_TOWN).where(TOWNS_TOWN.ID.eq(id)).execute();
+          if (deleted != 1) {
+            throw new IllegalStateException("town " + payout.townId() + " is not stored");
+          }
+          dsl.insertInto(TOWNS_PENDING_PAYOUT)
+              .set(TOWNS_PENDING_PAYOUT.TOWN_ID, id)
+              .set(TOWNS_PENDING_PAYOUT.OWNER_ID, payout.ownerId().toString())
+              .set(TOWNS_PENDING_PAYOUT.TRANSFER_KEY, payout.transferKey().toString())
+              .execute();
+        }));
   }
 
   @Override

@@ -203,6 +203,10 @@ public final class TownService {
     milestones.publish(new TownMilestones.Milestone.InvitationAccepted(inviter));
   }
 
+  public void memberInvited(String town, UUID player) {
+    milestones.publish(new TownMilestones.Milestone.Invited(town, player));
+  }
+
   /** Founds a town owned by {@code founder}, whose Governor level is {@code governorLevel}. */
   public Result<Change<Town>, List<TownProblem>> found(
       UUID founder, String name, int governorLevel) {

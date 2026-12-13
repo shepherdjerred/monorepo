@@ -23,4 +23,7 @@ public sealed interface TicketEvent {
 
   /** A ticket was triaged. */
   record Triaged(TicketSnapshot ticket) implements TicketEvent {}
+
+  /** A reply visible to the reporter was saved. */
+  record Replied(TicketSnapshot ticket) implements TicketEvent {}
 }

@@ -6,7 +6,7 @@ import java.util.function.Consumer;
 /**
  * Saved town changes worth telling players outside the game about: a new town, and a town's claim
  * count after it grows. Listeners run on the main thread once the change is saved; a change that
- * was undone is never delivered. Main thread only.
+ * was undone is never delivered. Invitations are emitted when they are issued. Main thread only.
  */
 public interface TownMilestones {
 
@@ -53,5 +53,8 @@ public interface TownMilestones {
      * @param player who joined
      */
     record Joined(String town, UUID player) implements Milestone {}
+
+    /** A new invitation the named town sent to a player. */
+    record Invited(String town, UUID invitee) implements Milestone {}
   }
 }

@@ -9,6 +9,7 @@ dependencies {
   implementation(project(":towns"))
   // Discord /mail sends letters through the mail module's Letters port.
   implementation(project(":mail"))
+  compileOnly(libs.findLibrary("luckperms-api").get())
   implementation(libs.findLibrary("jda").get()) {
     // Voice is not used; opus natives are large.
     exclude(module = "opus-java")

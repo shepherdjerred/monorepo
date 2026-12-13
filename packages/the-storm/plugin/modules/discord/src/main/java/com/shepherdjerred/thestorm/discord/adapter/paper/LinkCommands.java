@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
+import com.shepherdjerred.thestorm.discord.app.DmCategory;
 import com.shepherdjerred.thestorm.discord.app.Links;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
@@ -94,7 +95,7 @@ public final class LinkCommands {
         context,
         player ->
             links
-                .setDms(player, on)
+                .setDms(player, DmCategory.MATCH_RESULTS, on)
                 .thenApply(linked ->
                     !linked
                         ? linkFirstMessage(inviteUrl)
