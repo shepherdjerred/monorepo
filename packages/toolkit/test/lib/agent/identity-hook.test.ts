@@ -7,6 +7,7 @@ import type {
   RegisterAgentExpandedInput,
 } from "@shepherdjerred/agent-identity/registry-contract";
 import { runIdentityHook } from "#lib/agent/identity-hook.ts";
+import { runLocalUsageHook } from "#lib/agent/usage-identity-hook.ts";
 import {
   LocalSessionRecordSchema,
   readJsonDirectory,
@@ -22,6 +23,59 @@ afterEach(async () => {
   for (const dir of tempDirs.splice(0)) {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("records local-only Cursor observations without exporting shell commands or contacting the registry", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "identity-hook-cursor-"));
+  tempDirs.push(dir);
+  const env = { HC_TERMINAL_ID: "t42", AGENT_LAUNCH_ID: "current" };
+  const options = { sessionsDir: dir };
+
+  await expect(
+    runLocalUsageHook(
+      "cursor",
+      {
+        conversation_id: "thread",
+        model: "composer",
+        model_params: [{ id: "effort", value: "high" }],
+        prompt: "private prompt",
+      },
+      env,
+      options,
+    ),
+  ).resolves.toBeUndefined();
+  await expect(
+    runLocalUsageHook(
+      "cursor",
+      {
+        conversation_id: "subagent",
+        parent_agent_id: "thread",
+        model: "subagent-model",
+      },
+      env,
+      options,
+    ),
+  ).resolves.toBeUndefined();
+  await runLocalUsageHook("cursor", { conversation_id: "older" }, env, {
+    ...options,
+    event: "end",
+  });
+
+  const saved = await readJsonDirectory(dir, LocalSessionRecordSchema);
+  expect(saved[0]).toMatchObject({
+    sessionId: "thread",
+    launchId: "current",
+    model: "composer",
+    modelSource: "live",
+    effort: "high",
+    effortSource: "live",
+  });
+  expect(JSON.stringify(saved)).not.toContain("private prompt");
+  await runLocalUsageHook("cursor", { conversation_id: "thread" }, env, {
+    ...options,
+    event: "end",
+  });
+  expect(await readJsonDirectory(dir, LocalSessionRecordSchema)).toEqual([]);
 });
 
 describe("runIdentityHook", () => {
@@ -151,6 +205,31 @@ describe("runIdentityHook", () => {
       LocalSessionRecordSchema,
     );
     expect(saved[0]?.agentKey).toBe("codex:thread-abc");
+
+    await expect(
+      runLocalUsageHook(
+        "codex",
+        { session_id: "thread-new", transcript_path: null },
+        { HC_TERMINAL_ID: "t7", AGENT_LAUNCH_ID: "launch-7" },
+        { sessionsDir },
+      ),
+    ).resolves.toBeUndefined();
+    const localRecords = await readJsonDirectory(
+      sessionsDir,
+      LocalSessionRecordSchema,
+    );
+    expect(
+      localRecords.find((record) => record.hcTerminal === "t7"),
+    ).toMatchObject({
+      sessionId: "thread-new",
+      launchId: "launch-7",
+    });
+    await runLocalUsageHook(
+      "codex",
+      { session_id: "thread-new" },
+      { HC_TERMINAL_ID: "t7", AGENT_LAUNCH_ID: "launch-7" },
+      { event: "end", sessionsDir },
+    );
 
     await expect(
       runIdentityHook(

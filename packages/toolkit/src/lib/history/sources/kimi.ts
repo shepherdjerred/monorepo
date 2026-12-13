@@ -75,6 +75,7 @@ type KimiWire = {
   readonly usageEvents: readonly UsageEventEntry[];
   readonly firstAt: string | null;
   readonly lastAt: string | null;
+  readonly effort: string | undefined;
 };
 
 /**
@@ -302,14 +303,35 @@ function kimiLoopEventMessages(
   }
 }
 
-async function readKimiWire(
+function kimiEffort(
+  type: string | null,
+  record: Record<string, unknown>,
+): string | null {
+  // Profile binding or a model switch can precede the next model call.
+  // Compaction and prediction requests can use different settings.
+  if (
+    type === "profile.bind" ||
+    type === "config.update" ||
+    (type === "llm.request" && record["kind"] === "loop")
+  ) {
+    return (
+      stringValue(record["thinkingEffort"]) ??
+      stringValue(record["thinkingLevel"])
+    );
+  }
+  return null;
+}
+
+/** Usage in the main agent wire; omit messages for a live telemetry read. */
+export async function readKimiWire(
   filePath: string,
-  maxCharacters = Number.POSITIVE_INFINITY,
+  maxCharacters: number | null = Number.POSITIVE_INFINITY,
 ): Promise<KimiWire> {
   const messages: HistoryMessage[] = [];
   const usageEvents: UsageEventEntry[] = [];
   let firstAt: string | null = null;
   let lastAt: string | null = null;
+  let effort: string | undefined;
   for await (const { record, location } of jsonLines(SOURCE, filePath)) {
     if (record === null) {
       continue;
@@ -326,16 +348,23 @@ async function readKimiWire(
       firstAt ??= createdAt;
       lastAt = createdAt;
     }
-    if (stringValue(record["type"]) === "usage.record") {
+    const type = stringValue(record["type"]);
+    if (type === "usage.record") {
       const event = kimiUsageEvent(record, location);
       if (event !== null) {
         usageEvents.push(event);
       }
       continue;
     }
-    messages.push(...kimiMessages(record, createdAt, location, maxCharacters));
+    if (maxCharacters === null) {
+      effort = kimiEffort(type, record) ?? effort;
+    } else {
+      messages.push(
+        ...kimiMessages(record, createdAt, location, maxCharacters),
+      );
+    }
   }
-  return { messages, usageEvents, firstAt, lastAt };
+  return { messages, usageEvents, firstAt, lastAt, effort };
 }
 
 async function readKimiState(statePath: string): Promise<KimiState> {

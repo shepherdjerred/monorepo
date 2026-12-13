@@ -22,10 +22,12 @@ export function rows<T extends z.ZodType>(
   schema: T,
   values: readonly (string | number)[] = [],
 ): z.infer<T>[] {
-  return database
-    .prepare(sql)
-    .all(...values)
-    .map((row: unknown) => schema.parse(row));
+  const statement = database.prepare(sql);
+  try {
+    return statement.all(...values).map((row: unknown) => schema.parse(row));
+  } finally {
+    statement.finalize();
+  }
 }
 
 export function rowValue(row: Record<string, unknown>, key: string): unknown {

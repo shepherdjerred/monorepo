@@ -241,6 +241,26 @@ if [ -n "${HC_TERMINAL_ID:-}" ] && [ -n "${OSC7577_TOKEN:-}" ] && command -v too
   toolkit agent resume-report --pid "$$" --name "$name" -- "$@" </dev/null >/dev/null 2>&1 &
 fi
 
+exec_agent() {
+  if [ -z "${HERDR_AGENT_USAGE_PROVIDER:-}" ] && [ -n "${HC_TERMINAL_ID:-}" ] &&
+     [ -t 0 ] && [ -t 1 ] && command -v hc >/dev/null 2>&1; then
+    case "$name" in
+      claude) usage_provider=claude-code ;;
+      agy) usage_provider=antigravity ;;
+      cursor-agent) usage_provider=cursor ;;
+      agent) usage_provider=grok ;;
+      *) usage_provider=$name ;;
+    esac
+    # The usage reader checks this PID against Herdr's foreground process.
+    export HERDR_AGENT_USAGE_PROVIDER=$usage_provider
+    hc label "$HC_TERMINAL_ID" "sj.usage.launch=$AGENT_LAUNCH_ID" \
+      "sj.usage.pid=$$" "sj.usage.provider=$usage_provider" >/dev/null 2>&1 || :
+  else
+    unset HERDR_AGENT_USAGE_PROVIDER
+  fi
+  exec "$real" "$@"
+}
+
 if [ "${AGENT_SAFE:-}" = 1 ]; then
   # Do not let a conflicting explicit argument silently undo the safe override.
   # Explicit Claude/Grok plan and auto modes remain supported for Herdr.
@@ -296,22 +316,22 @@ if [ "${AGENT_SAFE:-}" = 1 ]; then
   fi
   case "$name" in
     agy)
-      exec "$real" --settings '{"toolPermission":"request-review","enableTerminalSandbox":true,"allowNonWorkspaceAccess":false}' "$@" ;;
+      exec_agent --settings '{"toolPermission":"request-review","enableTerminalSandbox":true,"allowNonWorkspaceAccess":false}' "$@" ;;
     claude|grok)
       if [ "$has_mode" = 0 ]; then
-        exec "$real" --permission-mode default "$@"
+        exec_agent --permission-mode default "$@"
       fi
-      exec "$real" "$@" ;;
+      exec_agent "$@" ;;
     codex)
-      exec "$real" --ask-for-approval on-request --sandbox read-only "$@" ;;
+      exec_agent --ask-for-approval on-request --sandbox read-only "$@" ;;
     cursor-agent|agent)
       echo "agent-exec: AGENT_SAFE cannot override $name's persistent bypass settings; refusing launch" >&2
       exit 2
       ;;
   esac
-  exec "$real" "$@"
+  exec_agent "$@"
 fi
 # Default flags are fixed words chosen by the wrappers (no spaces or globs), so
 # word splitting them is intended.
 # shellcheck disable=SC2086
-exec "$real" $defaults "$@"
+exec_agent $defaults "$@"

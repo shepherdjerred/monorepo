@@ -131,6 +131,14 @@ export type RankedEntry = {
   readonly fallbackWindow: readonly [string, number] | null;
   /** Human age of the snapshot, or null when unknown. */
   readonly snapshotAge: string | null;
+  /** All windows from a current snapshot, including ones excluded from ranking. */
+  readonly quotaWindows?: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly usedPercent: number | null;
+    /** Epoch milliseconds. */
+    readonly resetsAt: number | null;
+  }[];
   /** Per-pool breakdown for multi-pool `modelScoped` providers. */
   readonly pools?: readonly QuotaPool[];
 };
@@ -310,6 +318,7 @@ function classifySnapshot(
   context: RankContext,
 ): ClassifiedEntry {
   const snapshotMs = cocoaToMs(snapshot.sourceTimestamp);
+  const current = freshnessKey(snapshot) === "current";
   const snapshotAge = Number.isFinite(snapshotMs)
     ? ageString(snapshotMs, context.nowMs)
     : null;
@@ -320,6 +329,16 @@ function classifySnapshot(
     planName: snapshot.plan?.name ?? null,
     planMonthlyCostUSD: snapshot.plan?.monthlyCostUSD ?? null,
     snapshotAge,
+    ...(current
+      ? {
+          quotaWindows: snapshot.windows.map((window) => ({
+            id: window.id,
+            label: window.label,
+            usedPercent: windowUsedPercent(window),
+            resetsAt: window.resetAt == null ? null : cocoaToMs(window.resetAt),
+          })),
+        }
+      : {}),
   };
   const unavailable = (
     reason: string,
@@ -339,7 +358,7 @@ function classifySnapshot(
     },
   });
 
-  if (freshnessKey(snapshot) !== "current") {
+  if (!current) {
     return unavailable(`stale: ${staleReason(snapshot)}`);
   }
 

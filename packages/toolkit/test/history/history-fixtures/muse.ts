@@ -218,7 +218,7 @@ const SESSIONS_TABLE = `
 
 export function setMuseTitle(dbPath: string, title: string): void {
   const database = new Database(dbPath);
-  database.prepare("UPDATE sessions SET title = ?").run(title);
+  database.run("UPDATE sessions SET title = ?", [title]);
   database.close();
 }
 
@@ -246,9 +246,8 @@ export async function writeMuseFixture(
   const dbPath = path.join(museRoot, "session-index.db");
   const database = new Database(dbPath);
   database.run(SESSIONS_TABLE);
-  database
-    .prepare(
-      `INSERT INTO sessions (session_id, session_stream_id, session_dir,
+  database.run(
+    `INSERT INTO sessions (session_id, session_stream_id, session_dir,
          session_log_path, layout, workspace_root, workspace_key, provider_id,
          model_id, git_branch, title, first_user_prompt, search_text,
          created_at_us, updated_at_us, prompt_count, status, msp_branch,
@@ -257,15 +256,15 @@ export async function writeMuseFixture(
          '/Users/example/project', 'meta', '', NULL, 'Muse fixture title',
          'Plan the work', 'plan', ?, ?, 1, 'valid', 'muse-index-branch',
          'root', NULL)`,
-    )
-    .run(
+    [
       MUSE_SESSION_ID,
       MUSE_SESSION_ID,
       sessionDir,
       logPath,
       MUSE_CREATED_US,
       MUSE_UPDATED_US,
-    );
+    ],
+  );
   database.close();
   return { museRoot, sessionDir, dbPath };
 }
@@ -326,16 +325,14 @@ export async function addMuseFork(
     ]),
   );
   const database = new Database(fixture.dbPath);
-  database
-    .prepare(
-      `INSERT INTO sessions (session_id, session_stream_id, session_dir,
+  database.run(
+    `INSERT INTO sessions (session_id, session_stream_id, session_dir,
          session_log_path, layout, workspace_root, title, search_text,
          created_at_us, updated_at_us, prompt_count, status,
          msp_fork_source_session_id)
        VALUES (?, ?, ?, ?, 'session_jsonl', '/Users/example/project', ?, '',
          ?, ?, 1, 'valid', ?)`,
-    )
-    .run(
+    [
       id,
       id,
       sessionDir,
@@ -344,7 +341,8 @@ export async function addMuseFork(
       MUSE_UPDATED_US + 1,
       MUSE_UPDATED_US + 2,
       MUSE_SESSION_ID,
-    );
+    ],
+  );
   database.close();
   return path.relative(fixture.museRoot, logPath);
 }

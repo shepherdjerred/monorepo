@@ -144,6 +144,13 @@
                       "content": {
                         "mod": "changes"
                       }
+                    },
+                    {
+                      "id": "usage",
+                      "type": "block",
+                      "content": {
+                        "mod": "my-usage"
+                      }
                     }
                   ],
                   "active": "files"

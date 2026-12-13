@@ -353,7 +353,7 @@ function museEvent(
 function consumeRuntimeSessionPayload(
   line: MuseEvent,
   location: UsageFieldLocation,
-  maxCharacters: number,
+  maxCharacters: number | null,
   sink: {
     readonly messages: HistoryMessage[];
     readonly usageEvents: UsageEventEntry[];
@@ -371,14 +371,16 @@ function consumeRuntimeSessionPayload(
     }
     return;
   }
-  sink.messages.push(
-    ...museRunMessages(event, createdAt, location, maxCharacters),
-  );
+  if (maxCharacters !== null) {
+    sink.messages.push(
+      ...museRunMessages(event, createdAt, location, maxCharacters),
+    );
+  }
 }
 
 export async function readMuseTranscript(
   filePath: string,
-  maxCharacters = Number.POSITIVE_INFINITY,
+  maxCharacters: number | null = Number.POSITIVE_INFINITY,
 ): Promise<MuseTranscript> {
   const messages: HistoryMessage[] = [];
   const usageEvents: UsageEventEntry[] = [];

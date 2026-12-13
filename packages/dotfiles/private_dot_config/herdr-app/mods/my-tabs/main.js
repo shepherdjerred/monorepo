@@ -279,7 +279,11 @@ export default class Tabs extends View {
         : 10;
     const panel = find(root, "panel"),
       body = find(root, "panel-body");
-    const enabled = shared("workspace.panels") ?? ["files", "changes"];
+    const enabled = (shared("workspace.panels") ?? ["files", "changes"]).filter(
+      (id) => id !== "usage",
+    );
+    if (body?.children?.some((item) => item.id === "usage"))
+      enabled.push("usage");
     this.syncPanel(space, panel, body, enabled);
     const panelButton = (id, label, icon) => {
       const on = panel && !panel.hidden && body?.active === id;
@@ -424,6 +428,9 @@ export default class Tabs extends View {
       )
       .when(enabled.includes("changes"), (el) =>
         el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")),
+      )
+      .when(enabled.includes("usage"), (el) =>
+        el.child(panelButton("usage", "Usage", "mods/my-usage/usage.svg")),
       )
       .when(w?.buttons, (el) =>
         el

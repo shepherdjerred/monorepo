@@ -19,19 +19,9 @@ type CodexRolloutAccumulator = {
   // Codex has emitted per-turn usage under two different event shapes across
   // versions — the older top-level `token_usage_record` (`turn_token_usage`)
   // and the current `event_msg`-wrapped `token_count`
-  // (`info.last_token_usage`). A single rollout file is written by one Codex
-  // process invocation running one build for its entire lifetime — a version
-  // upgrade takes effect only on the next launch, which starts a new rollout
-  // file (new thread id) rather than switching formats mid-file. Inspecting
-  // every local rollout file on this machine (822 files spanning over a
-  // month) confirms this: none contain `token_usage_record` at all, and no
-  // file mixes the two shapes. The two lists are therefore never merged
-  // per-turn — `selectCodexUsageEvents` picks whichever one is non-empty. A
-  // per-turn join keyed on the token counts themselves (tried in two earlier
-  // passes: a signature set, then a one-for-one multiset) was reliably
-  // broken by the one thing count-equality can never rule out — two
-  // different turns that happen to report identical counts — since there is
-  // no shared id or timestamp between the formats to join on instead.
+  // (`info.last_token_usage`). A rollout can contain both formats. Prefer
+  // `token_count` for the entire file because the two formats can report
+  // the same request. Token counts themselves are not unique request IDs.
   readonly tokenCountEvents: UsageEventEntry[];
   readonly tokenUsageRecordEvents: UsageEventEntry[];
 };
@@ -76,7 +66,7 @@ function applyTurnContext(
   accumulator.currentModel = model;
 }
 
-function usageCounts(
+export function codexUsageCounts(
   usage: Record<string, unknown>,
   location: UsageFieldLocation,
 ): UsageCounts {
@@ -142,7 +132,7 @@ function applyTokenUsageRecord(
     "token_usage_record",
     location,
   );
-  const counts = usageCounts(usage, location);
+  const counts = codexUsageCounts(usage, location);
   const model = accumulator.currentModel ?? "unknown";
   accumulator.tokenUsageRecordEvents.push(
     usageEventEntry(occurredAt, model, counts, catalogCost([model], counts)),
@@ -190,7 +180,7 @@ function applyTokenCount(
     "token_count",
     location,
   );
-  const counts = usageCounts(usage, location);
+  const counts = codexUsageCounts(usage, location);
   const model = accumulator.currentModel ?? "unknown";
   accumulator.tokenCountEvents.push(
     usageEventEntry(occurredAt, model, counts, catalogCost([model], counts)),
@@ -283,13 +273,8 @@ async function parseCodexRolloutFile(
 }
 
 /**
- * Selects whichever rollout usage format this file actually used, instead of
- * attempting a per-turn merge across the two lists. Both formats' events are
- * timestamped and shaped identically (see `usageCounts`), so nothing is lost
- * by this choice as long as the file-format-exclusivity invariant documented
- * on `CodexRolloutAccumulator` holds — and unlike a per-turn join keyed on
- * token counts, this never risks treating two distinct turns that happen to
- * report identical counts as the same turn reported twice.
+ * Select the current counters when available. The alternate format can
+ * describe the same billable activity without a shared request key.
  */
 function selectCodexUsageEvents(
   accumulator: CodexRolloutAccumulator,
