@@ -32,6 +32,8 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@arcade/*'
 
 FROM deps AS build
+ARG VERSION=dev
+ENV VITE_RELEASE=${VERSION}
 COPY --parents tsconfig.base.json \
   packages/arcade/packages packages/config packages/feature-flags packages/oxlint-config packages/loaded \
   packages/discord-plays-core packages/discord-plays-web \

@@ -218,6 +218,9 @@ model = "gpt-6.1-sol"
       NODE_ENV: EnvValue.fromValue("production"),
       ...flagsEnv({ deployment: "arcade/prod" }),
       DEPLOYMENT_ENVIRONMENT: EnvValue.fromValue("prod"),
+      BUGSINK_DSN: EnvValue.fromValue(
+        "https://af3c39a8bec2453f95cd7d6d76b62ad1@logging.sjer.red/44",
+      ),
       PEER_USERBOT_IDS: EnvValue.fromValue(peerUserbotIds("arcade1")),
       // Shared origin for Discord links, OAuth, and browser controller traffic.
       WEB_PUBLIC_ORIGIN: EnvValue.fromValue("https://arcade.sjer.red"),

@@ -188,6 +188,9 @@ test("Arcade owns one credential item and keeps limits and goal grants outside i
     container.env.find((entry) => entry.name === "DEPLOYMENT_ENVIRONMENT")
       ?.value,
   ).toBe("prod");
+  expect(
+    container.env.find((entry) => entry.name === "BUGSINK_DSN")?.value,
+  ).toBe("https://af3c39a8bec2453f95cd7d6d76b62ad1@logging.sjer.red/44");
   for (const key of [
     "DISCORD_BOT_TOKEN",
     "DISCORD_APPLICATION_ID",

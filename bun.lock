@@ -262,6 +262,7 @@
       "version": "0.0.1",
       "dependencies": {
         "@arcade/common": "workspace:*",
+        "@shepherdjerred/bugsink-config": "workspace:*",
         "@shepherdjerred/discord-plays-core": "workspace:*",
         "@shepherdjerred/discord-plays-web": "workspace:*",
         "@shepherdjerred/loaded": "workspace:*",
