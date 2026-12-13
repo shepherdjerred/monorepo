@@ -27,6 +27,8 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/tracker'
 
 FROM deps AS build
+ARG VERSION=dev
+ENV VITE_RELEASE=${VERSION}
 # console-ui, console-client and ops-model (the app switcher's links) are
 # TypeScript source the client build bundles; they are devDependencies, so the
 # runtime never needs them.

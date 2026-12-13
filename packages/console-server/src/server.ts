@@ -15,6 +15,10 @@ import { secureHeaders } from "hono/secure-headers";
 import type { Registry } from "prom-client";
 import { peerAddressOf, type ConsoleEnv } from "./context.ts";
 import {
+  consoleErrorReporter,
+  flushConsoleReporting,
+} from "./error-reporting.ts";
+import {
   IdentityRejectedError,
   resolveIdentity,
   type ConsoleIdentity,
@@ -74,6 +78,12 @@ export type ConsoleServerOptions<TRouter extends AnyTRPCRouter> = {
   };
   /** Reports an unhandled error (Sentry, the errors console). */
   readonly onError?: (error: unknown) => void;
+  /** Opt in to SDK reporting; mutually exclusive with onError. */
+  readonly errorReporting?: {
+    readonly dsn: string | undefined;
+    readonly environment: string;
+    readonly release: string | undefined;
+  };
   /** Runs after the listener has drained, e.g. closing the database. */
   readonly onShutdown?: () => Promise<void>;
 };
@@ -154,8 +164,16 @@ export function createConsoleServer<TRouter extends AnyTRPCRouter>(
   const log = options.logging?.log ?? defaultLog;
   const skip = options.logging?.skip ?? ((path) => PROBE_PATHS.has(path));
   const schemes = options.identity ?? [];
+  if (options.onError !== undefined && options.errorReporting !== undefined) {
+    throw new Error("Choose onError or errorReporting, not both");
+  }
+  const errorReporter =
+    options.onError ??
+    (options.errorReporting === undefined
+      ? undefined
+      : consoleErrorReporter(options.errorReporting));
   const reportError = (error: unknown): void => {
-    options.onError?.(error);
+    errorReporter?.(error);
   };
   const shutdown = new AbortController();
   let server: Bun.Server<undefined> | undefined;
@@ -284,6 +302,7 @@ export function createConsoleServer<TRouter extends AnyTRPCRouter>(
     server = undefined;
     await listening?.stop();
     await options.onShutdown?.();
+    if (options.errorReporting !== undefined) await flushConsoleReporting();
   };
 
   const start: ConsoleServer["start"] = (startOptions) => {

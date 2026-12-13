@@ -38,7 +38,7 @@ FROM base AS runtime
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 COPY --from=build --exclude=node_modules /app/packages/media /app/packages/media
 # Notifications send through the mail client (`@shepherdjerred/mail/sender`).
-COPY --parents packages/config packages/feature-flags packages/console-server/src packages/mail/src/sender packages/mail/src/shared ./
+COPY --parents packages/config packages/feature-flags packages/console-server/src packages/bugsink-config packages/mail/src/sender packages/mail/src/shared ./
 WORKDIR /app/packages/media
 RUN bunx --no-install --trust prisma generate \
     && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
