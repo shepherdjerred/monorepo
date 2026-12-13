@@ -62,6 +62,7 @@ export async function recordVerifiedPublication(
         key: `upgrade-cleanup:${cleanup.id}`,
         kind: "cleanup_upgrade",
         targetId: cleanup.id,
+        availableAt: cleanup.expiresAt,
         payload: { cleanupId: cleanup.id },
       });
     }
