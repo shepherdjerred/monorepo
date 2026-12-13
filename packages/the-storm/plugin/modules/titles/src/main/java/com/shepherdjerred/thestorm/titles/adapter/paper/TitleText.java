@@ -28,11 +28,11 @@ final class TitleText {
     return MINI.deserialize(definition.miniMessage());
   }
 
-  /** "Earned Dec 9, 2026", or "Earned before Dec 9, 2026" for a backfilled unlock. */
+  /** An exact earn date, or "Date unknown" when we only know the title was already held. */
   Component earned(TitleUnlock unlock) {
-    var day = dates.format(unlock.unlockedAt());
-    return Component.text(
-        (unlock.backfilled() ? "Earned before " : "Earned ") + day, NamedTextColor.DARK_AQUA);
+    var label =
+        unlock.backfilled() ? "Date unknown" : "Earned " + dates.format(unlock.unlockedAt());
+    return Component.text(label, NamedTextColor.DARK_AQUA);
   }
 
   /** The hover card: the styled title, how it is earned, and when this player earned it. */
