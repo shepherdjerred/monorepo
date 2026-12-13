@@ -4,6 +4,7 @@ import path from "node:path";
 import { parseAllDocuments } from "yaml";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
+import { ContainerEnvSchema } from "@shepherdjerred/homelab/cdk8s/src/testing/container-env-schema.ts";
 import { VELERO_SCHEDULES } from "@shepherdjerred/homelab/cdk8s/src/resources/velero/velero-schedules.ts";
 import {
   AGE_OBJECT_STORE_PROVIDER,
@@ -58,14 +59,7 @@ const VeleroApplicationSchema = z.object({
               }),
             }),
           ),
-          extraEnvVars: z.array(
-            z.object({
-              name: z.string(),
-              valueFrom: z.object({
-                secretKeyRef: z.object({ name: z.string(), key: z.string() }),
-              }),
-            }),
-          ),
+          extraEnvVars: ContainerEnvSchema,
         }),
       }),
     }),
@@ -186,6 +180,11 @@ describe("Velero client-side encryption", () => {
 
   test("the passphrase reaches only the Velero server, from 1Password", () => {
     expect(veleroConfiguration().extraEnvVars).toEqual([
+      {
+        name: "BUGSINK_DSN",
+        value:
+          "http://16d9bbdb84cc470cb4e7cb0de5cf0f93@errors-ingest.errors.svc.cluster.local:7371/46",
+      },
       {
         name: AGE_PASSPHRASE_ENV,
         valueFrom: {

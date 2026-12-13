@@ -258,6 +258,11 @@ export function createVeleroApp(chart: Chart) {
       // reaches the node agent or any other pod.
       extraEnvVars: [
         {
+          name: "BUGSINK_DSN",
+          value:
+            "http://16d9bbdb84cc470cb4e7cb0de5cf0f93@errors-ingest.errors.svc.cluster.local:7371/46",
+        },
+        {
           name: AGE_PASSPHRASE_ENV,
           valueFrom: {
             secretKeyRef: {
