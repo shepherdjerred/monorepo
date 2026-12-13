@@ -13,7 +13,6 @@ export const TAILORED_REPORT_TYPES = [
   "scout-queue-windows",
   "scout-season-refresh",
   "storm-promotion",
-  "tasknotes-canary",
 ] as const;
 
 const TailoredReportTypeSchema = z.enum(TAILORED_REPORT_TYPES);
@@ -37,8 +36,6 @@ export function reportEyebrow(reportType: string): string {
       return "Link Check";
     case "storm-promotion":
       return "The Storm Promotion";
-    case "tasknotes-canary":
-      return "TaskNotes Check";
     default:
       return "Temporal Report";
   }
@@ -212,16 +209,6 @@ const SUBJECT_POLICIES = {
       inconclusive: "The Storm promotion: Could not finish",
       partial: "The Storm promotion: Could not finish",
       failed: "The Storm promotion: Run failed",
-    }),
-  "tasknotes-canary": (report) =>
-    subjectFromCopy(report, {
-      clear: "TaskNotes check: All clear",
-      changed: "TaskNotes check: Changes detected",
-      attention: "TaskNotes check: Issue needs review",
-      pending: "TaskNotes check: Still pending",
-      inconclusive: "TaskNotes check: Could not finish",
-      partial: "TaskNotes check: Could not finish",
-      failed: "TaskNotes check: Run failed",
     }),
 } satisfies Record<(typeof TAILORED_REPORT_TYPES)[number], SubjectPolicy>;
 

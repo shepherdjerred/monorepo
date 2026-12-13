@@ -12,7 +12,6 @@ import {
   type ActivityReportInput,
 } from "#activities/reports/report-delivery.ts";
 import type { ScoutQueueWindowsResult } from "#activities/scout/scout-queue-windows.ts";
-import type { TasknotesCanaryResult } from "#activities/maintenance/tasknotes-canary.ts";
 import type { HomelabAuditCollection } from "#activities/homelab/homelab-audit-collectors.ts";
 import {
   ReportEnvelopeV1Schema,
@@ -40,20 +39,13 @@ const queueResult: ScoutQueueWindowsResult = {
   outcome: "no-diff",
 };
 
-const tasknotesResult: TasknotesCanaryResult = {
-  observedAt: "2026-10-10T00:00:00.000Z",
-  engine: { configSource: "vault", tasks: 100, skippedFiles: [] },
-  pods: [],
-  baseline: undefined,
-  evidence: { pods: "{}", baseline: undefined },
-};
+const observedAt = "2026-10-10T00:00:00.000Z";
 
 const domainActivities = {
   refreshScoutQueueWindows: () => queueResult,
-  collectTasknotesCanary: () => tasknotesResult,
   collectHomelabAuditEvidence: (): HomelabAuditCollection => ({
-    startedAt: tasknotesResult.observedAt,
-    completedAt: tasknotesResult.observedAt,
+    startedAt: observedAt,
+    completedAt: observedAt,
     checks: [
       "prometheus-alerts",
       "alerts-occurrences",
@@ -73,7 +65,7 @@ const domainActivities = {
       {
         id: "fixture",
         source: "fixture",
-        observedAt: tasknotesResult.observedAt,
+        observedAt,
         status: "success",
       },
     ],
@@ -124,11 +116,6 @@ const workflowCases = [
     workflow: "runScoutQueueWindowsWatch",
     queue: TASK_QUEUES.SCOUT,
     changedCondition: true,
-  },
-  {
-    workflow: "runTasknotesCanary",
-    queue: TASK_QUEUES.INFRA,
-    changedCondition: false,
   },
   {
     workflow: "runHomelabAuditWorkflow",
