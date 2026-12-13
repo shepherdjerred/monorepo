@@ -224,6 +224,7 @@ const OWNED_SOURCE_PATHS = [
   "packages/homelab/src/tofu",
   "packages/homelab/scripts/tofu",
   "packages/homelab/scripts/platform-desired-state.ts",
+  "packages/homelab/scripts/openai-key-limits.ts",
   "packages/homelab/src/cdk8s/scripts/onepassword",
   "packages/homelab/src/cdk8s/scripts/onepassword-lib.ts",
 ];

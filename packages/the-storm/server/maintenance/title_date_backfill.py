@@ -11,6 +11,7 @@ from contextlib import closing
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
 from pathlib import Path
+from typing import NotRequired, TypedDict
 from zoneinfo import ZoneInfo
 
 from maintenance.title_date_evidence import (
@@ -50,6 +51,13 @@ class AdvancementHistory:
 class Claims:
     exact: dict[tuple[str, str, int], list[Evidence]]
     advancement_history: dict[tuple[str, int], AdvancementHistory]
+
+
+class RepairSummary(TypedDict):
+    unknown_rows: int
+    proposed: dict[str, int]
+    unresolved: dict[str, int]
+    manifest_sha256: NotRequired[str]
 
 
 def connect(path: Path, mode: str) -> sqlite3.Connection:
@@ -93,7 +101,7 @@ def accepted_claims(path: Path | None, db: sqlite3.Connection) -> Claims:
         player = parse_uuid(claim.get("player_id"))
         generation = integer(claim.get("generation"), "generation", 0)
         reference = nonempty_text(claim.get("reference"), "evidence reference")
-        kind = claim.get("kind")
+        kind = nonempty_text(claim.get("kind"), "evidence kind")
         if kind == "advancement_history":
             key = (player, generation)
             if key in result.advancement_history:
@@ -103,13 +111,13 @@ def accepted_claims(path: Path | None, db: sqlite3.Connection) -> Claims:
             continue
         title = title_id(claim.get("title_id"))
         at = integer(claim.get("earned_at"), "earn timestamp")
-        if kind == "first_join" and title == "newcomer":
-            pass
-        elif kind == FIRST_THRESHOLD_DAY and title in ADVANCEMENT_THRESHOLDS and generation == 0:
-            pass
-        elif kind in ("explicit_unlock", "first_threshold_crossing") and title != "newcomer" and not TRACK.fullmatch(title):
-            pass
-        elif kind == "track_grant" and (track := TRACK.fullmatch(title)):
+        track = TRACK.fullmatch(title)
+        valid_exact_claim = (
+            (kind == "first_join" and title == "newcomer")
+            or (kind == FIRST_THRESHOLD_DAY and title in ADVANCEMENT_THRESHOLDS and generation == 0)
+            or (kind in ("explicit_unlock", "first_threshold_crossing") and title != "newcomer" and track is None)
+        )
+        if kind == "track_grant" and track is not None:
             receipt = integer(claim.get("ledger_id"), "purchase ledger ID")
             prior_level = integer(claim.get("prior_level"), "prior level", 0)
             new_level = integer(claim.get("new_level"), "new level")
@@ -123,7 +131,7 @@ def accepted_claims(path: Path | None, db: sqlite3.Connection) -> Claims:
             if purchase is None or purchase[0] > at:
                 raise ValueError("Reviewed track grant lacks its matching purchase")
             reference = f"{reference}; economy_ledger:{receipt}"
-        else:
+        elif not valid_exact_claim:
             raise ValueError("Unsupported reviewed evidence kind for title")
         result.exact[player, title, generation].append(Evidence(at, kind, reference))
     return result
@@ -131,14 +139,14 @@ def accepted_claims(path: Path | None, db: sqlite3.Connection) -> Claims:
 
 def repair_candidates(
     data: Path, definitions: Path | None = None, reviewed_evidence: Path | None = None
-) -> tuple[dict[str, object], dict[str, object]]:
+) -> tuple[dict[str, object], RepairSummary]:
     logs = paper_logs(data / "logs")
     rows: list[Repair] = []
-    unresolved = Counter()
-    recovered = Counter()
+    unresolved: Counter[str] = Counter()
+    recovered: Counter[str] = Counter()
     zone = ZoneInfo(DATE_ZONE)
-    join_cache = {}
-    advancement_cache = {}
+    join_cache: dict[str, Evidence | None] = {}
+    advancement_cache: dict[str, list[tuple[int, str]]] = {}
     with closing(connect(data / DATABASE, "ro")) as db:
         db.execute("BEGIN")
         claims = accepted_claims(reviewed_evidence, db)
@@ -152,9 +160,13 @@ def repair_candidates(
         evidence = list(claims.exact.get(key, []))
         reason = "no exact evidence"
         history = claims.advancement_history.get((player, generation))
-        can_use_advancements = title in ADVANCEMENT_THRESHOLDS and definitions and history
+        advancement_context = (
+            (definitions, history)
+            if title in ADVANCEMENT_THRESHOLDS and definitions is not None and history is not None
+            else None
+        )
         first_day = [item.at for item in evidence if item.source == FIRST_THRESHOLD_DAY]
-        if generation == 0 and (title == "newcomer" or can_use_advancements or first_day):
+        if generation == 0 and (title == "newcomer" or advancement_context is not None or first_day):
             if player not in join_cache:
                 try:
                     join_cache[player] = native_join(data, parse_uuid(player))
@@ -175,14 +187,15 @@ def repair_candidates(
                 if saved_join is not None:
                     evidence.append(saved_join)
                 evidence.extend(logs.first_joins.get(player, []))
-            elif can_use_advancements:
+            elif advancement_context is not None:
+                definition_root, audited_history = advancement_context
                 reason = "advancement save did not establish the threshold"
                 if player not in advancement_cache:
                     try:
-                        if saved_join is None or saved_join.at != history.started_at:
+                        if saved_join is None or saved_join.at != audited_history.started_at:
                             raise ValueError("Advancement history does not start with the saved account")
                         advancement_cache[player] = advancement_completions(
-                            data, definitions, player, saved_join.at
+                            data, definition_root, player, saved_join.at
                         )
                     except (ValueError, TypeError, OSError):
                         advancement_cache[player] = []
@@ -190,7 +203,8 @@ def repair_candidates(
                 threshold = ADVANCEMENT_THRESHOLDS[title]
                 if len(completed) >= threshold:
                     at, advancement = completed[threshold - 1]
-                    evidence.append(Evidence(at, "saved_advancement_threshold", f"{advancement}; {history.reference}"))
+                    reference = f"{advancement}; {audited_history.reference}"
+                    evidence.append(Evidence(at, "saved_advancement_threshold", reference))
         elif generation:
             reason = "no current account generation evidence"
         elif title in ADVANCEMENT_THRESHOLDS:
@@ -213,7 +227,7 @@ def repair_candidates(
                 evidence.extend(same_second)
         rows.append(Repair(player, title, generation, observed_at, earned_at, evidence))
         recovered["newcomer" if title == "newcomer" else "progression"] += 1
-    summary = {
+    summary: RepairSummary = {
         "unknown_rows": len(unknown),
         "proposed": dict(sorted(recovered.items())),
         "unresolved": dict(sorted(unresolved.items())),

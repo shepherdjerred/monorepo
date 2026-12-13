@@ -6,8 +6,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import com.shepherdjerred.thestorm.core.paper.Invulnerability;
-import com.shepherdjerred.thestorm.core.world.NpcGiftDrops;
 import com.shepherdjerred.thestorm.core.season.ActiveSeasons;
+import com.shepherdjerred.thestorm.core.world.NpcGiftDrops;
 import com.shepherdjerred.thestorm.npcs.app.NpcInteractEvent;
 import com.shepherdjerred.thestorm.npcs.domain.geo.ChunkKey;
 import java.io.IOException;

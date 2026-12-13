@@ -10,7 +10,7 @@
  * a change here rebuilds every image (fail-safe).
  */
 
-import { isRecord } from "./select-image-targets-lockfile.ts";
+import { isRecord } from "../../../packages/ops-model/src/images/image-selection-lockfile.ts";
 
 export type WorkspacePackage = {
   readonly dir: string;
@@ -112,6 +112,7 @@ export const PARTIAL_WORKSPACE_SOURCE_INPUTS: Readonly<
       "packages/homelab/src/renovate-verification-policy.ts",
       "packages/homelab/src/static-site-delivery-ownership.ts",
       "packages/homelab/src/minecraft-delivery-receipt.schema.json",
+      "packages/homelab/src/cdk8s/scripts/delivery/image-refresh-template.ts",
       "packages/homelab/src/cdk8s/scripts/delivery/worker-pool-template.ts",
       "packages/homelab/src/cdk8s/scripts/onepassword/audit-consumption.ts",
       "packages/homelab/src/cdk8s/src/argocd-application-readiness.ts",

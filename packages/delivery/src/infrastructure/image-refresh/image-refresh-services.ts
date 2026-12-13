@@ -1,4 +1,3 @@
-import { assertImageRefreshJob } from "@shepherdjerred/ops-model/image-refresh-job.ts";
 import { z } from "zod";
 import { DeliveryError } from "#domain/error.ts";
 import type { Principal } from "#shared/contract.ts";
@@ -15,7 +14,10 @@ import {
   createImageRefreshFreeze,
   imageRefreshServiceOwners,
 } from "./image-refresh-freeze.ts";
-import { createImageRefreshJobObserver } from "./image-refresh-job-observer.ts";
+import {
+  createImageRefreshJobObserver,
+  readBoundImageRefreshJob,
+} from "./image-refresh-job-observer.ts";
 import { createImageRefreshAuthorizer } from "./image-refresh-attestation.ts";
 import { createImageRefreshReader } from "#infrastructure/kubernetes/image-refresh-reader.ts";
 import { reviewImageRefreshToken } from "#infrastructure/kubernetes/image-refresh-token-review.ts";
@@ -92,21 +94,7 @@ export function createImageRefreshServices(input: {
       actor,
       repositoryId: input.repositoryId,
       observeTerminalFailure: async (intent) => {
-        if (
-          intent.jobNamespace === null ||
-          intent.jobName === null ||
-          intent.jobUid === null
-        )
-          throw new DeliveryError(
-            "FORBIDDEN",
-            "Image refresh has no trusted Job binding",
-          );
-        const raw = await reader.readJob(intent.jobNamespace, intent.jobName);
-        assertImageRefreshJob(
-          raw,
-          { intentId: intent.id, runnerImage: intent.runnerImage },
-          intent.jobUid,
-        );
+        const { raw } = await readBoundImageRefreshJob(intent, reader.readJob);
         const job = z
           .object({
             status: z

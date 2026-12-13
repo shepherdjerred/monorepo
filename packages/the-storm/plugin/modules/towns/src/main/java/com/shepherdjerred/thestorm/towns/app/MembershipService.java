@@ -252,7 +252,7 @@ public final class MembershipService {
     return named(townName)
         .flatMap(town -> notBusy(town, target.id()))
         .flatMap(town -> Membership.assignHistorical(town, target, levelOf(target.id()), state()))
-        .map(town -> save(town, target.id(), () -> settling.events().landChanged(town.id())));
+        .map(town -> save(town, target.id(), () -> {}));
   }
 
   private int levelOf(UUID player) {
@@ -324,7 +324,7 @@ public final class MembershipService {
         new Settling.Busy(updated.id(), players, Set.of()),
         () -> {
           state().replaceTown(updated);
-          if (!before.owner().equals(updated.owner())
+          if (!before.mayor().equals(updated.mayor())
               || !before.members().keySet().equals(updated.members().keySet())) {
             settling.events().landChanged(updated.id());
           }

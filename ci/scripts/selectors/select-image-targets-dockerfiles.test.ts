@@ -490,8 +490,22 @@ test(
       }
     }
     expect(inputs.has("packages/homelab/src/delivery-ownership.ts")).toBe(true);
+    const scoped: string[] = [];
+    for (const input of inputs) {
+      if (GLOBAL_IMAGE_INPUTS.some((path) => pathMatchesPrefix(input, path))) {
+        const { targets } = await selectImageTargetsWithReasons(
+          [input],
+          REPO_ROOT,
+          {},
+        );
+        expect(targets, input).toContain("temporal-worker");
+      } else {
+        scoped.push(input);
+      }
+    }
+    // A global input selects every target and replaces the per-file reasons.
     const { report } = await selectImageTargetsWithReasons(
-      [...inputs],
+      scoped,
       REPO_ROOT,
       {},
     );
@@ -500,7 +514,7 @@ test(
         (reason) => /^[a-z ]+: (\S+)/.exec(reason)?.[1],
       ),
     );
-    expect([...inputs].filter((path) => !attributed.has(path))).toEqual([]);
+    expect(scoped.filter((path) => !attributed.has(path))).toEqual([]);
   },
   GUARD_TIMEOUT_MS,
 );

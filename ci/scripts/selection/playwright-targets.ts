@@ -121,7 +121,7 @@ const ALL_TARGET_INPUTS = [
   "ci/ci-playwright/",
   "packages/woodpecker-config-extension/src/pipeline/lanes/playwright.ts",
   "ci/scripts/bun-install.sh",
-  "ci/scripts/selectors/select-image-targets-lockfile.ts",
+  "packages/ops-model/src/images/image-selection-lockfile.ts",
   "ci/scripts/selection/playwright-partition.ts",
   "ci/scripts/selection/playwright-targets.ts",
   "ci/scripts/selection/run-playwright.ts",

@@ -25,7 +25,6 @@ export default recommended({
       // script that doesn't need this escape hatch doesn't inherit it silently
       // — adding a file here is a visible, reviewable diff line.
       files: [
-        "**/ci/scripts/selectors/select-image-targets-lockfile.ts",
         "**/ci/scripts/reporting/annotate-image-summary.ts",
         "**/ci/scripts/selectors/ci-lane-coverage.test.ts",
         "**/ci/scripts/macos/macos-native-preflight.ts",

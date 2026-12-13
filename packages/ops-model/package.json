@@ -28,6 +28,7 @@
     "zod": "catalog:"
   },
   "exports": {
+    "./package.json": "./package.json",
     "./services.json": "./services.json",
     "./platform-policy.json": "./platform-policy.json",
     "./catalog-document.schema.json": "./catalog-document.schema.json",

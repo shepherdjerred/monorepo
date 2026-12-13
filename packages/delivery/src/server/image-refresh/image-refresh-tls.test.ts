@@ -123,23 +123,14 @@ test("TLS listener confines the route and reloads an atomically rotated certific
     await symlink("two", join(dir, "..next"));
     const oldCert = await readFile(join(dir, "one/tls.crt"));
     const newCert = await readFile(join(dir, "two/tls.crt"));
-    let rotated: () => void = () => {
-      throw new Error("Reload promise is not initialized");
-    };
-    let failed: (error: unknown) => void = () => {
-      throw new Error("Reload promise is not initialized");
-    };
-    const reloaded = new Promise<void>((resolve, reject) => {
-      rotated = resolve;
-      failed = reject;
-    });
+    const reloaded = Promise.withResolvers<undefined>();
     running = await startImageRefreshTls({
       directory: dir,
       hostname: "127.0.0.1",
       port: 0,
       dispatch: async (req) => new Response(req.headers.get("authorization")),
-      onCertificateReload: () => rotated(),
-      onRotationFailure: (error) => failed(error),
+      onCertificateReload: () => reloaded.resolve(undefined),
+      onRotationFailure: (error) => reloaded.reject(error),
     });
     const address = running.server.address();
     if (address === null || typeof address === "string")
@@ -171,7 +162,7 @@ test("TLS listener confines the route and reloads an atomically rotated certific
       await bunFetch(address.port, join(dir, "one/tls.crt"), "wrong.example"),
     ).not.toBe(0);
     await rename(join(dir, "..next"), join(dir, "..data"));
-    await reloaded;
+    await reloaded.promise;
     const rotatedResponse = await call(address.port, newCert, path).catch(
       (error: unknown) => {
         throw new Error(

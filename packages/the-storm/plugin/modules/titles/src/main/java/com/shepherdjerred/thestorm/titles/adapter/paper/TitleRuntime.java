@@ -307,7 +307,9 @@ public final class TitleRuntime implements Listener {
         var _ =
             grant(player.getUniqueId(), definition.id(), context.time().instant(), true)
                 .exceptionally(failure -> {
-                  context.logger().error("Could not import legacy title {}", definition.id(), failure);
+                  context
+                      .logger()
+                      .error("Could not import legacy title {}", definition.id(), failure);
                   return null;
                 });
       }
@@ -398,7 +400,8 @@ public final class TitleRuntime implements Listener {
     if (note.isBlank()) {
       throw new IllegalArgumentException("a title grant needs a note");
     }
-    return grantResult(new GrantRequest(player, titleId, context.time().instant(), false, null, false));
+    return grantResult(
+        new GrantRequest(player, titleId, context.time().instant(), false, null, false));
   }
 
   private CompletableFuture<Boolean> grantResult(GrantRequest request) {

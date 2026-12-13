@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { imageRefreshJobManifest } from "@shepherdjerred/ops-model/image-refresh-job.ts";
+import { completedJobFixture } from "./fixtures/completed-job.ts";
 import { observeImageRefreshResult } from "./image-refresh-result-observer.ts";
 import { StaleImageRefreshSource } from "./image-refresh-verifier.ts";
 
@@ -8,16 +8,7 @@ test("accepts only a successful bound Job and the attested Pod, with independent
   const sourceRevision = "a".repeat(40);
   const digest = `sha256:${"b".repeat(64)}`;
   const runnerImage = `docker.io/shepherdjerred/ci-base@sha256:${"c".repeat(64)}`;
-  const manifest = imageRefreshJobManifest({ intentId: id, runnerImage });
-  for (const volume of manifest.spec.template.spec.volumes) {
-    const source = volume.projected ?? volume.secret;
-    if (source !== undefined) Object.assign(source, { defaultMode: 420 });
-  }
-  const job = {
-    ...manifest,
-    metadata: { ...manifest.metadata, uid: "job-uid" },
-    status: { conditions: [{ type: "Complete", status: "True" }] },
-  };
+  const job = completedJobFixture(id, runnerImage);
   const pod = {
     metadata: {
       name: "job-pod",
@@ -26,7 +17,7 @@ test("accepts only a successful bound Job and the attested Pod, with independent
       ownerReferences: [
         {
           kind: "Job",
-          name: manifest.metadata.name,
+          name: job.metadata.name,
           uid: "job-uid",
           controller: true,
         },
@@ -65,7 +56,7 @@ test("accepts only a successful bound Job and the attested Pod, with independent
       targets: ["delivery"],
       originalArtifacts: [],
       jobNamespace: "delivery-image-refresh-jobs",
-      jobName: manifest.metadata.name,
+      jobName: job.metadata.name,
       jobUid: "job-uid",
       attestedPodUid: "pod-uid",
     },

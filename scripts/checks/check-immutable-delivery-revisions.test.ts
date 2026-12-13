@@ -1,10 +1,8 @@
 import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { createTempGitRepo, type TempGitRepo } from "../lib/test-git.ts";
-import {
-  immutableRevisionFindings,
-  nextRevisionId,
-} from "./service-registration.ts";
+import { nextRevisionId } from "../lib/delivery/immutable-revisions.ts";
+import { immutableRevisionFindings } from "./service-registration.ts";
 
 async function writeRevision(
   root: string,

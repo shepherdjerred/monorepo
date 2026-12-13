@@ -160,7 +160,7 @@ export const lanePaths: Readonly<Record<string, readonly string[]>> = {
     "packages/text",
     "packages/version-catalog",
     "ci/scripts/bun-install.sh",
-    "ci/scripts/selectors/select-image-targets-lockfile.ts",
+    "packages/ops-model/src/images/image-selection-lockfile.ts",
     "ci/scripts/selectors/select-image-targets-workspaces.ts",
     "ci/scripts/selection/playwright-targets.ts",
     "ci/scripts/selection/run-playwright.ts",

@@ -4,6 +4,7 @@ import gzip
 import json
 import re
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -76,8 +77,8 @@ def paper_logs(directory: Path) -> PaperLogs:
         with opener(path, "rt", encoding="utf-8", errors="replace") as stream:
             previous_wall = ""
             crosses_midnight = False
-            recent_auth = {}
-            candidates = []
+            recent_auth: dict[str, int] = {}
+            candidates: list[tuple[str, int, bool, int, str]] = []
             for line_number, line in enumerate(stream, 1):
                 match = LOG_LINE.match(line.rstrip("\n"))
                 if match is None:
@@ -87,25 +88,28 @@ def paper_logs(directory: Path) -> PaperLogs:
                     crosses_midnight |= wall < previous_wall
                     previous_wall = wall
                 message = match.group("message")
-                if identity := IDENTITY.fullmatch(message):
+                identity = IDENTITY.fullmatch(message)
+                event = JOIN.fullmatch(message) or ADVANCEMENT.fullmatch(message)
+                if identity is None and event is None:
+                    continue
+                # Dated, non-wrapping archives use the server's UTC calendar.
+                # Unanchored lines can identify a player but cannot date evidence.
+                timestamp = iso
+                if not timestamp and dated is not None and wall:
+                    timestamp = f"{dated[1]}T{wall}+00:00"
+                at = milliseconds(datetime.fromisoformat(timestamp)) if timestamp else None
+                if identity is not None:
                     name, player = identity.groups()
-                    player = parse_uuid(player)
-                    identities[name.lower()].add(player)
-                    if iso or (dated and wall):
-                        timestamp = datetime.fromisoformat(iso or f"{dated[1]}T{wall}+00:00")
-                        recent_auth[name.lower()] = (player, milliseconds(timestamp))
-                if event := JOIN.fullmatch(message) or ADVANCEMENT.fullmatch(message):
-                    # Exact date for a date-bearing line. Dated, non-wrapping archived
-                    # logs use the server's UTC calendar. Unanchored lines are ignored.
-                    if iso or (dated and wall):
-                        timestamp = datetime.fromisoformat(iso or f"{dated[1]}T{wall}+00:00")
-                        at = milliseconds(timestamp)
-                        kind = "paper_first_join_log" if event.re is JOIN else "paper_advancement_log"
-                        name = event[1].lower()
-                        auth = recent_auth.get(name)
-                        if kind == "paper_first_join_log" and (auth is None or not 0 <= at - auth[1] <= 30_000):
-                            continue
-                        candidates.append((name, at, bool(iso), line_number, kind))
+                    identities[name.lower()].add(parse_uuid(player))
+                    if at is not None:
+                        recent_auth[name.lower()] = at
+                if event is not None and at is not None:
+                    kind = "paper_first_join_log" if event.re is JOIN else "paper_advancement_log"
+                    name = event[1].lower()
+                    auth = recent_auth.get(name)
+                    if kind == "paper_first_join_log" and (auth is None or not 0 <= at - auth <= 30_000):
+                        continue
+                    candidates.append((name, at, bool(iso), line_number, kind))
             for name, at, explicit_date, line_number, kind in candidates:
                 if explicit_date or not crosses_midnight:
                     target = joins if kind == "paper_first_join_log" else advancements
@@ -123,7 +127,7 @@ def resolve_names(
     return dict(resolved)
 
 
-def completion_time(saved: dict, definition: dict) -> int:
+def completion_time(saved: Mapping[str, object], definition: Mapping[str, object]) -> int:
     """Minecraft requires at least one awarded criterion in every requirement group."""
     criteria = saved.get("criteria")
     declared = definition.get("criteria")
@@ -138,10 +142,11 @@ def completion_time(saved: dict, definition: dict) -> int:
         or not set(criteria).issubset(declared)
     ):
         raise ValueError("Saved advancement criteria do not match its definition")
-    times = {
-        key: milliseconds(datetime.strptime(value, "%Y-%m-%d %H:%M:%S %z"))
-        for key, value in criteria.items()
-    }
+    times: dict[str, int] = {}
+    for key, value in criteria.items():
+        if not isinstance(key, str) or not isinstance(value, str):
+            raise ValueError("Expected a dated award for each saved advancement criterion")
+        times[key] = milliseconds(datetime.strptime(value, "%Y-%m-%d %H:%M:%S %z"))
     return max(min(times[key] for key in group if key in times) for group in requirements)
 
 

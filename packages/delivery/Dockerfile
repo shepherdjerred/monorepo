@@ -34,7 +34,7 @@ COPY --parents \
 COPY --parents \
   ci/scripts/images/workspace-manifests.ts \
   ci/scripts/selectors/select-image-targets-workspaces.ts \
-  ci/scripts/selectors/select-image-targets-lockfile.ts \
+  packages/ops-model/src/images/image-selection-lockfile.ts \
   /tools/
 RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
   '@shepherdjerred/delivery'
@@ -65,7 +65,6 @@ FROM base AS runtime
 COPY --from=native-tools /usr/local/bin/kubectl /usr/local/bin/kubectl
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 COPY package.json bun.lock bunfig.toml /app/
-COPY ci/scripts/selectors/select-image-targets-lockfile.ts /app/ci/scripts/selectors/
 COPY --from=build --exclude=node_modules /app/packages/delivery /app/packages/delivery
 COPY --parents packages/config packages/feature-flags packages/ops-model packages/ops-clients packages/version-catalog packages/bugsink-config ./
 # Prisma's CLI records per-run state under $HOME; keep it out of the layer.

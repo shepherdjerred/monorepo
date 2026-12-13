@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * V5 rebuilds the balance and ledger tables so Festival Tokens pass their currency check. Every
+ * V6 rebuilds the balance and ledger tables so Festival Tokens pass their currency check. Every
  * account, balance, ledger row, idempotency key and the ledger's id sequence must survive
  * unchanged, in every currency.
  */

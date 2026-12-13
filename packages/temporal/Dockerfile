@@ -40,7 +40,7 @@ COPY --parents \
 COPY --parents \
   ci/scripts/images/workspace-manifests.ts \
   ci/scripts/selectors/select-image-targets-workspaces.ts \
-  ci/scripts/selectors/select-image-targets-lockfile.ts \
+  packages/ops-model/src/images/image-selection-lockfile.ts \
   /tools/
 RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
   '@shepherdjerred/temporal' '@homelab/cdk8s' '@shepherdjerred/toolkit'
@@ -557,6 +557,7 @@ COPY --parents \
   packages/homelab/scripts/argocd/argocd.ts \
   packages/homelab/scripts/helm/helm-release-core.ts \
   packages/homelab/src/application-release-contract.ts \
+  packages/homelab/src/cdk8s/scripts/delivery/image-refresh-template.ts \
   packages/homelab/src/cdk8s/scripts/delivery/worker-pool-template.ts \
   packages/homelab/src/cdk8s/scripts/onepassword/audit-consumption.ts \
   packages/homelab/src/cdk8s/src/argocd-application-readiness.ts \

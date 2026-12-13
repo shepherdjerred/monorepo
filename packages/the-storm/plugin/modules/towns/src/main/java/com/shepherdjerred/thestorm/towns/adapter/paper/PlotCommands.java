@@ -138,20 +138,20 @@ final class PlotCommands {
   }
 
   int list(CommandSender sender) {
-    var plots =
-        parts.parcels().definitions().stream()
-            .map(def ->
-                new ListedPlot(
-                    def, parts.parcels().lease(def.id()), parts.parcels().prepared(def.id())))
-            .toList();
+    var plots = parts.parcels().definitions().stream().map(this::listedPlot).toList();
     showPlots(sender, plots);
     return Command.SINGLE_SUCCESS;
   }
 
   /** The same plot details as {@code /plot list}, for the inspected plot only. */
   void inspect(Player player, ProtectedParcel parcel) {
-    var definition = parcel.definition();
-    showPlots(player, List.of(new ListedPlot(definition, parts.parcels().lease(definition.id()))));
+    showPlots(player, List.of(listedPlot(parcel.definition())));
+  }
+
+  private ListedPlot listedPlot(ParcelDefinition definition) {
+    var id = definition.id();
+    var parcels = parts.parcels();
+    return new ListedPlot(definition, parcels.lease(id), parcels.prepared(id));
   }
 
   List<String> summary(ProtectedParcel parcel) {

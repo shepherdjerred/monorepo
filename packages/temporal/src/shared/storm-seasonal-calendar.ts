@@ -29,7 +29,10 @@ const SeasonEvent = z.strictObject({
     discord: DiscordMoments,
     forum: ForumCopy,
   }),
-  // Paper owns and validates the gameplay-specific activity records.
+  // Paper validates gameplay activity records and their completion references.
+  completionHunt: z.string(),
+  completionGoal: z.string(),
+  completionContribution: z.int().nonnegative(),
   activities: z.array(z.record(z.string(), z.unknown())).min(1),
 });
 

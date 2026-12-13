@@ -2,8 +2,8 @@ import { expect, test } from "vitest";
 import catalog from "@shepherdjerred/ops-model/catalog-document.json" with { type: "json" };
 import targets from "@shepherdjerred/ops-model/image-targets.json" with { type: "json" };
 import imageRegistry from "@shepherdjerred/version-catalog/image-registry.json" with { type: "json" };
-import opsManifest from "../../../../ops-model/package.json" with { type: "json" };
-import versionManifest from "../../../../version-catalog/package.json" with { type: "json" };
+import opsManifest from "@shepherdjerred/ops-model/package.json" with { type: "json" };
+import versionManifest from "@shepherdjerred/version-catalog/package.json" with { type: "json" };
 import { readFile } from "node:fs/promises";
 import {
   createImageRefreshSourcePolicy,
@@ -12,6 +12,26 @@ import {
   verifyFrozenImageRefreshPolicy,
 } from "./image-refresh-source-policy.ts";
 import { StaleImageRefreshSource } from "./image-refresh-verifier.ts";
+
+const policyDocuments = new Map<string, unknown>([
+  ["image-targets.json", targets],
+  ["image-registry.json", imageRegistry],
+  ["catalog-document.json", catalog],
+  ["ops-model/package.json", opsManifest],
+  ["version-catalog/package.json", versionManifest],
+]);
+
+function policyDocumentResponse(url: string): Response | undefined {
+  for (const [path, document] of policyDocuments) {
+    if (url.includes(path)) return Response.json(document);
+  }
+  return undefined;
+}
+
+function requestUrl(input: string | URL | Request): string {
+  if (typeof input === "string") return input;
+  return input instanceof URL ? input.href : input.url;
+}
 
 test("a verified policy change supersedes a frozen intent while unavailable evidence stays retryable", async () => {
   const unavailable = new Error("source unavailable");
@@ -33,12 +53,7 @@ test("accepts only the deployed ownership policy at the exact requested revision
   const reader = createImageRefreshSourcePolicy({
     githubToken: "test",
     fetch: async (input) => {
-      const url =
-        typeof input === "string"
-          ? input
-          : input instanceof URL
-            ? input.href
-            : input.url;
+      const url = requestUrl(input);
       seen.push(url);
       const implementation = IMAGE_REFRESH_POLICY_IMPLEMENTATIONS.find(
         ([path]) => new URL(url).pathname.endsWith(`/contents/${path}`),
@@ -50,16 +65,7 @@ test("accepts only the deployed ownership policy at the exact requested revision
             "utf8",
           ),
         );
-      const body = url.includes("image-targets.json")
-        ? targets
-        : url.includes("image-registry.json")
-          ? imageRegistry
-          : url.includes("ops-model/package.json")
-            ? opsManifest
-            : url.includes("version-catalog/package.json")
-              ? versionManifest
-              : catalog;
-      return Response.json(body);
+      return policyDocumentResponse(url) ?? Response.json(catalog);
     },
   });
   const policy = await reader(revision);
@@ -95,16 +101,9 @@ test.each([
     const reader = createImageRefreshSourcePolicy({
       githubToken: "test",
       fetch: async (input) => {
-        const url = String(input);
-        if (url.includes("image-targets.json")) return Response.json(targets);
-        if (url.includes("image-registry.json"))
-          return Response.json(imageRegistry);
-        if (url.includes("catalog-document.json"))
-          return Response.json(catalog);
-        if (url.includes("ops-model/package.json"))
-          return Response.json(opsManifest);
-        if (url.includes("version-catalog/package.json"))
-          return Response.json(versionManifest);
+        const url = requestUrl(input);
+        const document = policyDocumentResponse(url);
+        if (document !== undefined) return document;
         if (new URL(url).pathname.endsWith("/contents/bun.lock")) {
           const lockfile = await readFile(
             new URL("../../../../../bun.lock", import.meta.url),
@@ -127,11 +126,13 @@ test.each([
       },
     });
     const result = reader("a".repeat(40));
-    if (accepted) await expect(result).resolves.toBeDefined();
-    else
+    if (!accepted) {
       await expect(result).rejects.toThrow(
         "Running image policy differs from reviewed source: bun.lock",
       );
+      return;
+    }
+    await expect(result).resolves.toBeDefined();
   },
 );
 
@@ -158,7 +159,7 @@ test("refuses a reviewed image registry that differs from the running policy", a
   const reader = createImageRefreshSourcePolicy({
     githubToken: "test",
     fetch: async (input) => {
-      const url = String(input);
+      const url = requestUrl(input);
       return Response.json(
         url.includes("image-targets.json")
           ? targets
@@ -176,18 +177,9 @@ test("refuses a reviewed image registry that differs from the running policy", a
 test("refuses a reviewed implementation that differs from running ownership code", async () => {
   const reader = createImageRefreshSourcePolicy({
     githubToken: "test",
-    fetch: async (input) => {
-      const url = String(input);
-      if (url.includes("image-targets.json")) return Response.json(targets);
-      if (url.includes("image-registry.json"))
-        return Response.json(imageRegistry);
-      if (url.includes("catalog-document.json")) return Response.json(catalog);
-      if (url.includes("ops-model/package.json"))
-        return Response.json(opsManifest);
-      if (url.includes("version-catalog/package.json"))
-        return Response.json(versionManifest);
-      return new Response("different implementation");
-    },
+    fetch: async (input) =>
+      policyDocumentResponse(requestUrl(input)) ??
+      new Response("different implementation"),
   });
   await expect(reader("a".repeat(40))).rejects.toThrow(
     "Running image policy differs from reviewed source: packages/delivery/src/infrastructure/image-refresh/image-refresh-source-policy.ts",

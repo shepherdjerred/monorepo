@@ -33,8 +33,8 @@ import com.shepherdjerred.thestorm.messages.adapter.paper.ServerLinkCommands;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ToggleCommands;
 import com.shepherdjerred.thestorm.messages.app.GameAnnouncementRollout;
 import com.shepherdjerred.thestorm.messages.app.GameAnnouncements;
-import com.shepherdjerred.thestorm.messages.config.DeathCatalogConfig;
 import com.shepherdjerred.thestorm.messages.app.SeasonalPresence;
+import com.shepherdjerred.thestorm.messages.config.DeathCatalogConfig;
 import com.shepherdjerred.thestorm.messages.config.MessagesConfig;
 import com.shepherdjerred.thestorm.messages.config.PublicQueryContract;
 import com.shepherdjerred.thestorm.messages.domain.Channel;
@@ -43,7 +43,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import net.kyori.adventure.text.Component;
 import org.bukkit.ServerLinks;
 import org.bukkit.event.Listener;
 import org.jspecify.annotations.Nullable;
@@ -146,7 +145,7 @@ public final class MessagesModule implements StormModule {
     registerServerLinks(context.plugin().getServer().getServerLinks(), config.serverLinks());
     var forum = ForumPaper.install(context);
     forum.ifPresent(link -> subscriptions.add(link::close));
-    announcers.add(ClientTabList.start(context, tabHeader, tabFooter, forum));
+    announcers.add(ClientTabList.start(context, tab.header(), tab.footer(), forum));
 
     var preferences = new PreferenceStore(context.plugin());
     if (context.plugin().getServer().getPluginManager().isPluginEnabled("GrimAC")) {
@@ -199,7 +198,6 @@ public final class MessagesModule implements StormModule {
     var listCommand = new ListCommand(context.plugin().getServer(), hostPresence);
     var linkCommands = new ServerLinkCommands(config.serverLinks());
     var shortcuts = new ClientShortcuts(context);
-    var server = context.plugin().getServer();
     var serverInfo =
         new ServerInfoCommands(
             server, ClientVersions.installed(server.getPluginManager()), config.versionLinks());

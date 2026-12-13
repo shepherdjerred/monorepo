@@ -129,7 +129,9 @@ class LiveMapStorageTest(unittest.TestCase):
     def test_verified_receipt_rejects_tampered_manifest(self) -> None:
         storage.copy(self.source, self.cache)
         receipt = storage.read_receipt(self.cache)
-        receipt["files"]["pluginState.json"] = "a" * 64
+        files = storage.checked_manifest(receipt["files"])
+        files["pluginState.json"] = "a" * 64
+        receipt["files"] = files
         (self.cache / storage.RECEIPT).write_text(json.dumps(receipt), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "manifest changed"):
             storage.copy(self.source, self.cache)

@@ -122,10 +122,7 @@ final class ServerEventsListenerTest {
         .containsExactly(
             "**Newcomer** joined the server for the first time!",
             "**Alice** joined the server",
-            "Alice fell from a high place\n[LiveMap](https://livemap.ts-mc.net/?player=Alice)"
-                + " · [Stats](https://stats.ts-mc.net/player/"
-                + alice.getUniqueId()
-                + ")",
+            linkedDeath("Alice fell from a high place", alice),
             "**Alice** left the server");
   }
 
@@ -143,7 +140,17 @@ final class ServerEventsListenerTest {
     listener.onDeath(suppressed);
     listener.onDeath(disabled);
 
-    assertThat(posts).containsExactly("\\[Deaths\\]: Alex died to a skeleton's arrow.");
+    assertThat(posts)
+        .containsExactly(linkedDeath("\\[Deaths\\]: Alex died to a skeleton's arrow.", alex));
+  }
+
+  private static String linkedDeath(String message, PlayerMock player) {
+    return message
+        + "\n[LiveMap](https://livemap.ts-mc.net/?player="
+        + player.getName()
+        + ") · [Stats](https://stats.ts-mc.net/player/"
+        + player.getUniqueId()
+        + ")";
   }
 
   @Test

@@ -1,38 +1,39 @@
 import { z } from "zod";
-import {
-  assertImageRefreshJob,
-  IMAGE_REFRESH_NAMESPACE,
-} from "@shepherdjerred/ops-model/image-refresh-job.ts";
+import { IMAGE_REFRESH_NAMESPACE } from "@shepherdjerred/ops-model/image-refresh-job.ts";
 import { DeliveryError } from "#domain/error.ts";
 import type { Database } from "#infrastructure/database.ts";
 import { lock } from "#infrastructure/delivery-records.ts";
 import { readImageRefreshIntent } from "./image-refresh-intents.ts";
 import { ImageRefreshPodMetadataSchema } from "./image-refresh-kubernetes-schema.ts";
+import { readBoundImageRefreshJob } from "./image-refresh-job-observer.ts";
 
 type Intent = Awaited<ReturnType<typeof readImageRefreshIntent>>;
 
 /** Verify terminal Kubernetes evidence independently of source or image results. */
 export async function verifyTerminalImageRefreshJob(
-  intent: Intent,
+  intent: Pick<
+    Intent,
+    | "id"
+    | "runnerImage"
+    | "jobNamespace"
+    | "jobName"
+    | "jobUid"
+    | "attestedPodUid"
+    | "attestedPodName"
+  >,
   reader: {
     readJob: (namespace: string, name: string) => Promise<unknown>;
     readPod: (namespace: string, name: string) => Promise<unknown>;
   },
 ) {
-  if (
-    intent.jobNamespace !== IMAGE_REFRESH_NAMESPACE ||
-    intent.jobName === null ||
-    intent.jobUid === null
-  )
+  if (intent.jobNamespace !== IMAGE_REFRESH_NAMESPACE)
     throw new DeliveryError(
       "FORBIDDEN",
       "Image refresh has no trusted Job binding",
     );
-  const raw = await reader.readJob(intent.jobNamespace, intent.jobName);
-  assertImageRefreshJob(
-    raw,
-    { intentId: intent.id, runnerImage: intent.runnerImage },
-    intent.jobUid,
+  const { raw, namespace, name, uid } = await readBoundImageRefreshJob(
+    intent,
+    reader.readJob,
   );
   const job = z
     .object({
@@ -72,17 +73,17 @@ export async function verifyTerminalImageRefreshJob(
       metadata: ImageRefreshPodMetadataSchema,
       status: z.object({ phase: z.enum(["Succeeded", "Failed"]) }),
     })
-    .parse(await reader.readPod(intent.jobNamespace, intent.attestedPodName));
+    .parse(await reader.readPod(namespace, intent.attestedPodName));
   if (
     pod.metadata.uid !== intent.attestedPodUid ||
     pod.metadata.name !== intent.attestedPodName ||
-    pod.metadata.namespace !== intent.jobNamespace ||
+    pod.metadata.namespace !== namespace ||
     !pod.metadata.ownerReferences.some(
       (owner) =>
         owner.kind === "Job" &&
         owner.controller === true &&
-        owner.name === intent.jobName &&
-        owner.uid === intent.jobUid,
+        owner.name === name &&
+        owner.uid === uid,
     )
   )
     throw new DeliveryError(

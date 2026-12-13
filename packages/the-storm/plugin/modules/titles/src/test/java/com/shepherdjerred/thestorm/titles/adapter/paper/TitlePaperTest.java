@@ -929,6 +929,16 @@ final class TitlePaperTest {
       var count = counts.get(player);
       return count == null ? OptionalInt.empty() : OptionalInt.of(count);
     }
+
+    @Override
+    public boolean hasQuest(String id) {
+      throw new AssertionError("The title feed does not inspect quest identifiers");
+    }
+
+    @Override
+    public Subscription onCompletion(Consumer<Completed> listener) {
+      throw new AssertionError("The title feed subscribes to counted standings");
+    }
   }
 
   private static final class StubSkillLevels implements SkillLevels {

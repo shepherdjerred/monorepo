@@ -319,6 +319,7 @@ describe("label-only platform handoffs", () => {
 
 describe("credential preparation", () => {
   test.each([
+    { file: "packages/homelab/scripts/openai-key-limits.ts" },
     { file: "packages/homelab/src/delivery-platform-grants.ts" },
     { file: "packages/homelab/package.json" },
     { file: "packages/homelab/src/cdk8s/package.json" },

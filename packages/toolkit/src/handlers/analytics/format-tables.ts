@@ -8,10 +8,6 @@ export function formatPercent(ratio: number): string {
   return `${(ratio * 100).toFixed(1)}%`;
 }
 
-export function formatUsd(amount: number | null): string {
-  return amount === null ? "—" : `$${amount.toFixed(2)}`;
-}
-
 export function formatMs(ms: number | null): string {
   if (ms === null) return "—";
   return ms >= 1000

@@ -10,6 +10,29 @@ import type {
 } from "./image-refresh-intents.ts";
 import type { createImageRefreshVerifier } from "./image-refresh-verifier.ts";
 
+/** Read a recorded Job and validate its identity and frozen specification. */
+export async function readBoundImageRefreshJob(
+  intent: Pick<
+    Awaited<ReturnType<typeof readImageRefreshIntent>>,
+    "id" | "runnerImage" | "jobNamespace" | "jobName" | "jobUid"
+  >,
+  readJob: (namespace: string, name: string) => Promise<unknown>,
+) {
+  const { jobNamespace: namespace, jobName: name, jobUid: uid } = intent;
+  if (namespace === null || name === null || uid === null)
+    throw new DeliveryError(
+      "FORBIDDEN",
+      "Image refresh has no trusted Job binding",
+    );
+  const raw = await readJob(namespace, name);
+  assertImageRefreshJob(
+    raw,
+    { intentId: intent.id, runnerImage: intent.runnerImage },
+    uid,
+  );
+  return { raw, namespace, name, uid };
+}
+
 /** A Job-supplied UID, fingerprint or annotation is never authority on its own. */
 export function createImageRefreshJobObserver(input: {
   approvedRunnerImage: string;

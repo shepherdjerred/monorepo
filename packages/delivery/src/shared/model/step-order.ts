@@ -1,3 +1,23 @@
+/** Exactly one apply-safety preflight must precede exactly one sync. */
+export function hasOrderedApplicationSync(steps: readonly { kind: string }[]) {
+  const kinds = steps.map((step) => step.kind);
+  const safety = kinds.indexOf("apply-safety");
+  const sync = kinds.indexOf("sync");
+  return (
+    safety !== -1 &&
+    sync !== -1 &&
+    safety < sync &&
+    kinds.filter((kind) => kind === "sync").length === 1 &&
+    kinds.filter((kind) => kind === "apply-safety").length === 1
+  );
+}
+
+/** A saved OpenTofu plan may be approved once before its apply. */
+export function hasOrderedTofuPlan(steps: readonly { kind: string }[]) {
+  const kinds = steps.map((step) => step.kind).join(",");
+  return kinds === "plan,apply" || kinds === "plan,approve,apply";
+}
+
 /**
  * A minecraft-upgrade reads the retained volume back after sync. Historical
  * `verified-restore` rows take that same path. A players-offline gate holds

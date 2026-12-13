@@ -8,8 +8,8 @@
  * a change here rebuilds every image (fail-safe).
  */
 
-import { isRecord } from "./select-image-targets-lockfile.ts";
-import type { FilePair } from "./select-image-targets-lockfile.ts";
+import { isRecord } from "../../../packages/ops-model/src/images/image-selection-lockfile.ts";
+import type { FilePair } from "../../../packages/ops-model/src/images/image-selection-lockfile.ts";
 import {
   NON_IMAGE_WORKSPACE_DIRS,
   targetClosureDirs,

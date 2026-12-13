@@ -42,7 +42,7 @@ export const GLOBAL_IMAGE_INPUTS = [
   "ci/scripts/selectors/select-image-targets.ts",
   "ci/scripts/selectors/select-image-targets-inputs.ts",
   "ci/scripts/selectors/ensure-ancestor.ts",
-  "ci/scripts/selectors/select-image-targets-lockfile.ts",
+  "packages/ops-model/src/images/image-selection-lockfile.ts",
   "ci/scripts/selectors/select-image-targets-manifests.ts",
   "ci/scripts/selectors/select-image-targets-pins.ts",
   "ci/scripts/selectors/select-image-targets-workspaces.ts",

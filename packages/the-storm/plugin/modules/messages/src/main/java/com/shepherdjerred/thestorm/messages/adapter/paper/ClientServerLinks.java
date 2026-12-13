@@ -28,8 +28,7 @@ final class ClientServerLinks implements Listener {
   private final Map<UUID, LinkState> sentInGame = new HashMap<>();
 
   ClientServerLinks(
-      ManagedGameplay gameplay,
-      Supplier<Optional<Announcement>> currentAnnouncement) {
+      ManagedGameplay gameplay, Supplier<Optional<Announcement>> currentAnnouncement) {
     this.gameplay = gameplay;
     this.currentAnnouncement = currentAnnouncement;
   }

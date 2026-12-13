@@ -405,7 +405,7 @@ final class QuestServiceTest {
   @Test
   void rewardsWaitForTheStateWriteAndFailedWritesDoNotPay() {
     var completions = new ArrayList<String>();
-    service.onCompletion((player, name) -> {
+    service.onPresentedCompletion((player, name) -> {
       assertThat(player).isEqualTo(ALICE);
       completions.add(name);
     });
@@ -467,7 +467,7 @@ final class QuestServiceTest {
   @Test
   void aSavedBoardCompletionNotifiesThePlayerWithTheGeneratedQuestName() {
     var completions = new ArrayList<String>();
-    service.onCompletion((player, name) -> completions.add(name));
+    service.onPresentedCompletion((player, name) -> completions.add(name));
     join(ALICE);
     service.accept(ALICE, "daily-1", "board");
     world.carry(ALICE).give(ItemMatch.of("COD"), 2);

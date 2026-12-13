@@ -1,5 +1,5 @@
 import nodePath from "node:path";
-import { isRecord } from "../../selectors/select-image-targets-lockfile.ts";
+import { isRecord } from "../../../../packages/ops-model/src/images/image-selection-lockfile.ts";
 
 export type WorkspaceNode = {
   readonly name: string;

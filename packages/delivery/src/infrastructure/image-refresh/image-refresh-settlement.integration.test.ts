@@ -772,22 +772,36 @@ test("terminal recovery is owner-only, fenced against races, and creates no buil
   expect(called).toBe(false);
   await expect(
     recoverTerminalImageRefresh(db, requestId, testExecutor.id, async () => {
+      throw new Error("Kubernetes unavailable");
+    }),
+  ).rejects.toThrow("Kubernetes unavailable");
+  const afterUnavailable = await db.imageRefreshIntent.findUniqueOrThrow({
+    where: { id: requestId },
+  });
+  expect(afterUnavailable.state).toBe("bound");
+  await expect(
+    recoverTerminalImageRefresh(db, requestId, testExecutor.id, async () => {
       await db.imageRefreshIntent.update({
         where: { id: requestId },
         data: { attestedPodUid: "different-pod" },
       });
     }),
   ).rejects.toMatchObject({ code: "CONFLICT" });
-  expect(
-    (
-      await db.imageRefreshIntent.findUniqueOrThrow({
-        where: { id: requestId },
-      })
-    ).state,
-  ).toBe("bound");
+  const bound = await db.imageRefreshIntent.findUniqueOrThrow({
+    where: { id: requestId },
+  });
+  expect(bound.state).toBe("bound");
   await expect(
     recoverTerminalImageRefresh(db, requestId, testExecutor.id, verify),
   ).resolves.toMatchObject({ state: "canceled" });
+  called = false;
+  await expect(
+    recoverTerminalImageRefresh(db, requestId, testExecutor.id, verify),
+  ).resolves.toMatchObject({ state: "canceled" });
+  await expect(
+    recoverTerminalImageRefresh(db, requestId, "other", verify),
+  ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  expect(called).toBe(false);
   expect(
     await db.build.count({ where: { imageRefreshIntentId: requestId } }),
   ).toBe(0);
@@ -807,13 +821,10 @@ test("policy redeployment supersedes a bound intent, but unavailable evidence ke
       },
     }),
   ).rejects.toBe(unavailable);
-  expect(
-    (
-      await db.imageRefreshIntent.findUniqueOrThrow({
-        where: { id: requestId },
-      })
-    ).state,
-  ).toBe("bound");
+  const bound = await db.imageRefreshIntent.findUniqueOrThrow({
+    where: { id: requestId },
+  });
+  expect(bound.state).toBe("bound");
   const result = await settleImageRefresh({
     ...input,
     observe: async () => {

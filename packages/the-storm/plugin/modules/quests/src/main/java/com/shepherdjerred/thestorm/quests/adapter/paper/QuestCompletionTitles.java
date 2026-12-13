@@ -36,7 +36,7 @@ public final class QuestCompletionTitles {
   public static void install(ModuleContext context, QuestService quests) {
     var titles = new QuestCompletionTitles(context);
     titles.bind();
-    quests.onCompletion(titles::show);
+    quests.onPresentedCompletion(titles::show);
   }
 
   private void show(UUID id, String quest) {

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./package.json": "./package.json",
     "./image-registry": "./src/image-registry.ts",
     "./image-registry.json": "./src/image-registry.json",
     "./catalog.json": "./src/catalog.json",

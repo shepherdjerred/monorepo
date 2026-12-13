@@ -39,15 +39,21 @@ final class TitlesConfigTest {
 
   @Test
   void missingUnknownAndInvalidZonesFail() {
-    assertThat(StrictYaml.parse("titles.yml", "timezone: UTC\n", TitlesConfig.class).isOk())
-        .isTrue();
-    assertThat(StrictYaml.parse("titles.yml", "{}\n", TitlesConfig.class).isOk()).isFalse();
     assertThat(
-            StrictYaml.parse("titles.yml", "timezone: UTC\nextra: true\n", TitlesConfig.class)
+            StrictYaml.parse("titles.yml", "timezone: UTC\ngranted: []\n", TitlesConfig.class)
+                .isOk())
+        .isTrue();
+    assertThat(StrictYaml.parse("titles.yml", "granted: []\n", TitlesConfig.class).isOk())
+        .isFalse();
+    assertThat(
+            StrictYaml.parse(
+                    "titles.yml", "timezone: UTC\ngranted: []\nextra: true\n", TitlesConfig.class)
                 .isOk())
         .isFalse();
     assertThat(
-            StrictYaml.parse("titles.yml", "timezone: Mars/Olympus\n", TitlesConfig.class).isOk())
+            StrictYaml.parse(
+                    "titles.yml", "timezone: Mars/Olympus\ngranted: []\n", TitlesConfig.class)
+                .isOk())
         .isFalse();
   }
 }

@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { validateOpenAiKeyLimits } from "./openai-key-limits.ts";
+import {
+  openAiApiKeySpendLimit,
+  openAiProjectSpendAlert,
+  openAiProjectSpendLimit,
+  openAiSpendAlert,
+  openAiSpendLimit,
+  validateOpenAiKeyLimits,
+} from "./openai-key-limits.ts";
 import googleDesiredStateJson from "#tofu/google/desired-state.json" with { type: "json" };
 import anthropicFederationDesiredStateJson from "#tofu/anthropic-federation/desired-state.json" with { type: "json" };
 
@@ -58,14 +65,6 @@ const openAiProjectUser = z.strictObject({
   user_id: nonEmptyString,
   role_id: nonEmptyString,
 });
-const spendAlert = z.strictObject({
-  threshold_amount: z.number(),
-  currency: nonEmptyString,
-  interval: nonEmptyString,
-  notification_channel_type: nonEmptyString,
-  notification_channel_recipients: z.array(nonEmptyString),
-  notification_channel_subject_prefix: optionalNonEmptyString,
-});
 const openAiGroup = z.strictObject({
   group_id: nonEmptyString,
   name: nonEmptyString,
@@ -90,11 +89,6 @@ const openAiRole = z.strictObject({
 const openAiCertificate = z.strictObject({
   certificate_id: nonEmptyString,
   name: optionalNonEmptyString,
-});
-const spendLimit = z.strictObject({
-  threshold_amount: z.number(),
-  currency: nonEmptyString,
-  interval: nonEmptyString,
 });
 const openAiProjectGroup = z.strictObject({
   project_key: nonEmptyString,
@@ -142,21 +136,15 @@ const openAiDesiredState = z
     openai_service_accounts: resourceMap(openAiServiceAccount),
     openai_organization_users: resourceMap(openAiOrganizationUser),
     openai_project_users: resourceMap(openAiProjectUser),
-    // Project-scoped alerts carry the project they bind to, exactly like
-    // `openai_project_spend_limits` below; the organization-scoped maps do not.
-    // This stayed wrong until the first project alert was declared because an
-    // empty map validates against either shape.
-    openai_project_spend_alerts: resourceMap(
-      spendAlert.extend({ project_key: nonEmptyString }),
-    ),
+    openai_project_spend_alerts: resourceMap(openAiProjectSpendAlert),
     openai_groups: resourceMap(openAiGroup),
     openai_group_users: resourceMap(openAiGroupUser),
     openai_group_roles: resourceMap(openAiGroupRole),
     openai_user_roles: resourceMap(openAiUserRole),
     openai_roles: resourceMap(openAiRole),
     openai_certificates: resourceMap(openAiCertificate),
-    openai_organization_spend_alerts: resourceMap(spendAlert),
-    openai_organization_spend_limits: resourceMap(spendLimit),
+    openai_organization_spend_alerts: resourceMap(openAiSpendAlert),
+    openai_organization_spend_limits: resourceMap(openAiSpendLimit),
     openai_project_groups: resourceMap(openAiProjectGroup),
     openai_project_group_roles: resourceMap(openAiProjectGroupRole),
     openai_project_data_retention: resourceMap(openAiProjectDataRetention),
@@ -166,14 +154,9 @@ const openAiDesiredState = z
     openai_project_hosted_tool_permissions: resourceMap(
       openAiProjectHostedToolPermissions,
     ),
-    openai_project_spend_limits: resourceMap(
-      spendLimit.extend({ project_key: nonEmptyString }),
-    ),
+    openai_project_spend_limits: resourceMap(openAiProjectSpendLimit),
     openai_project_api_key_spend_limits: resourceMap(
-      z.strictObject({
-        project_spend_limit_key: nonEmptyString,
-        api_key_id: nonEmptyString,
-      }),
+      openAiApiKeySpendLimit,
     ).default({}),
     openai_project_rate_limits: resourceMap(openAiProjectRateLimit),
   })

@@ -1,11 +1,13 @@
 import { getEntry } from "astro:content";
+import { FieldGuideFileSchema } from "./field-guide-schema.ts";
 
 export async function loadFieldGuides() {
   const source = await getEntry("fieldGuides", "field-guides");
   if (source === undefined) {
     throw new Error("Missing Essentials resource guides/field-guides.yml");
   }
-  return source.data.topics;
+  // Standalone tsc runs before Astro generates its collection types.
+  return FieldGuideFileSchema.parse(source.data).topics;
 }
 
 const FIELD_GUIDES = "<FieldGuides />";

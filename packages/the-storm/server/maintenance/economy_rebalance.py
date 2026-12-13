@@ -12,6 +12,7 @@ import uuid
 import zipfile
 from contextlib import closing
 from pathlib import Path
+from typing import TypedDict
 
 from maintenance import files
 from maintenance.files import regular_path
@@ -32,6 +33,17 @@ IN_FLIGHT = {
     "quests_pending_world": "action_kind = 'crystals'",
     "rwf_match_player": "currency = 'crystals' AND payout_status IN ('PENDING', 'PAYING')",
 }
+
+
+class ConversionPlan(TypedDict):
+    source_sha256: str
+    candidate_sha256: str
+    candidate_image: str
+    accounts: dict[str, int]
+    balance_before: int
+    balance_after: int
+    shops: int
+    board_slots: int
 
 
 def scale(amount: int) -> int:
@@ -80,10 +92,10 @@ def prepared_save(data: Path) -> bool:
         if not table_exists(db, "economy_account") or receipt(db) is not None:
             return True
         # A fresh server that already booted this image has run migration V5.
-        return (
-            table_exists(db, RECEIPT)
-            and db.execute("SELECT 1 FROM flyway_economy_history WHERE version='5' AND success=1").fetchone() is not None
-        )
+        if not table_exists(db, RECEIPT):
+            return False
+        migration = db.execute("SELECT 1 FROM flyway_economy_history WHERE version='5' AND success=1").fetchone()
+        return migration is not None
 
 
 def require_prepared_save(data: Path) -> None:
@@ -142,7 +154,7 @@ def crystal_accounts(db: sqlite3.Connection) -> list[tuple[str, str, int]]:
     ).fetchall()
 
 
-def summary(db: sqlite3.Connection, source: str, candidate: str, image: str) -> dict:
+def summary(db: sqlite3.Connection, source: str, candidate: str, image: str) -> ConversionPlan:
     require_idle(db)
     accounts = crystal_accounts(db)
     return {
@@ -194,7 +206,7 @@ def convert_seasonal(db: sqlite3.Connection) -> None:
                    (";".join(rewards), event, year, player, key))
 
 
-def convert(db: sqlite3.Connection, plan: dict, applied_at: int, receipt_ddl: str) -> None:
+def convert(db: sqlite3.Connection, plan: ConversionPlan, applied_at: int, receipt_ddl: str) -> None:
     db.execute(receipt_ddl)
     settle_wallets(db, applied_at)
     db.execute("""UPDATE shops_shop SET buy_price=max(1,(buy_price*2+2)/5),
@@ -241,11 +253,12 @@ def run(data: Path, candidate: Path, image: str, plan_path: Path, apply: bool, *
                 raise ValueError("Conversion receipt belongs to another plan or candidate")
             with db:
                 db.execute("BEGIN IMMEDIATE")
-                if plan != summary(db, source, candidate_hash, image) or source != database_fingerprint(database):
+                expected = summary(db, source, candidate_hash, image)
+                if plan != expected or source != database_fingerprint(database):
                     raise ValueError("Stopped save or candidate changed after approval")
                 write_preimage(database, plan_path.with_suffix(".before.sqlite3"))
                 if apply:
-                    convert(db, plan, time.time_ns() // 1_000_000, receipt_ddl)
+                    convert(db, expected, time.time_ns() // 1_000_000, receipt_ddl)
 
 
 def write_preimage(database: Path, preimage: Path) -> None:

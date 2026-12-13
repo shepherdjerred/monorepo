@@ -13,11 +13,11 @@ import {
   closureFingerprint,
   closurePackageIds,
   patchedDependencyKey,
-} from "./select-image-targets-lockfile.ts";
+} from "../../../packages/ops-model/src/images/image-selection-lockfile.ts";
 import type {
   FilePair,
   LockfilePair,
-} from "./select-image-targets-lockfile.ts";
+} from "../../../packages/ops-model/src/images/image-selection-lockfile.ts";
 import {
   manifestReasons,
   rootManifestChange,

@@ -11,9 +11,9 @@ import com.shepherdjerred.thestorm.titles.adapter.paper.TitleRuntime;
 import com.shepherdjerred.thestorm.titles.adapter.paper.TitlesPaper;
 import com.shepherdjerred.thestorm.titles.app.TitleGrants;
 import com.shepherdjerred.thestorm.titles.app.TitleStore;
-import com.shepherdjerred.thestorm.titles.domain.TitlesConfig;
 import com.shepherdjerred.thestorm.titles.domain.TitleCatalog;
 import com.shepherdjerred.thestorm.titles.domain.TitleSource;
+import com.shepherdjerred.thestorm.titles.domain.TitlesConfig;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -45,49 +45,55 @@ public final class TitlesModule implements StormModule {
     TitleStore store = new JooqTitleStore(context.database());
     context.services().provide(TitleStore.class, store);
     var installed = TitlesPaper.install(context, store, config);
-    TitleGrants grants = new TitleGrants() {
-              @Override
-              public java.util.concurrent.CompletableFuture<Void> grant(
-                  java.util.UUID player, String id, java.time.Instant at) {
-                return installed.grant(player, id, at);
-              }
+    TitleGrants grants =
+        new TitleGrants() {
+          @Override
+          public java.util.concurrent.CompletableFuture<Void> grant(
+              java.util.UUID player, String id, java.time.Instant at) {
+            return installed.grant(player, id, at);
+          }
 
-              @Override
-              public java.util.concurrent.CompletableFuture<Void> grantSeasonal(
-                  java.util.UUID player, String id, String name, java.time.Instant at) {
-                return installed.grantSeasonal(player, id, name, at);
-              }
+          @Override
+          public java.util.concurrent.CompletableFuture<Void> grantSeasonal(
+              java.util.UUID player, String id, String name, java.time.Instant at) {
+            return installed.grantSeasonal(player, id, name, at);
+          }
 
-              @Override
-              public CompletableFuture<Boolean> grant(UUID player, String id, String note) {
-                return installed.grantConfigured(player, id, note);
-              }
+          @Override
+          public CompletableFuture<Boolean> grant(UUID player, String id, String note) {
+            return installed.grantConfigured(player, id, note);
+          }
 
-              @Override
-              public boolean grantable(String id) {
-                return TitleCatalog.byId(id)
-                    .filter(title -> title.meta().source() == TitleSource.GRANTED)
-                    .isPresent();
-              }
+          @Override
+          public boolean grantable(String id) {
+            return TitleCatalog.byId(id)
+                .filter(title -> title.meta().source() == TitleSource.GRANTED)
+                .isPresent();
+          }
 
-              @Override
-              public CompletableFuture<java.util.Set<String>> granted(UUID player) {
-                return store.unlocks(player).thenApply(unlocks -> unlocks.keySet());
-              }
-            };
+          @Override
+          public CompletableFuture<java.util.Set<String>> granted(UUID player) {
+            return store.unlocks(player).thenApply(unlocks -> unlocks.keySet());
+          }
+        };
     context.services().provide(TitleGrants.class, grants);
-    context.services().find(QuestHooks.class).ifPresent(hooks -> hooks.awardTitlesWith(
-        new TitleAwards() {
-          @Override
-          public boolean exists(String titleId) {
-            return grants.grantable(titleId);
-          }
+    context
+        .services()
+        .find(QuestHooks.class)
+        .ifPresent(hooks ->
+            hooks.awardTitlesWith(
+                new TitleAwards() {
+                  @Override
+                  public boolean exists(String titleId) {
+                    return grants.grantable(titleId);
+                  }
 
-          @Override
-          public CompletableFuture<Boolean> award(UUID player, String titleId, String note) {
-            return grants.grant(player, titleId, note);
-          }
-        }));
+                  @Override
+                  public CompletableFuture<Boolean> award(
+                      UUID player, String titleId, String note) {
+                    return grants.grant(player, titleId, note);
+                  }
+                }));
     runtime = installed;
     permissionRefresh =
         new LuckPermsTitleRefresh(

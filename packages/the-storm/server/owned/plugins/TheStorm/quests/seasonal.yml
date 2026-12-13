@@ -33,7 +33,7 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 80
+      - crystals 32
   heartstorm-cookies-for-the-tavern:
     name: Cookies for the Tavern
     giver: bobert
@@ -60,7 +60,7 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 80
+      - crystals 32
   thaw-festival-feed-the-flock:
     name: Feed the Flock
     giver: seasonal-chick-keeper
@@ -89,7 +89,7 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 100
+      - crystals 40
   bloomstorm-hives-for-bloom:
     name: Hives for the Bloom
     giver: seasonal-beekeeper
@@ -124,7 +124,7 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 180
+      - crystals 70
   solstice-sunflowers:
     name: Sunflowers for Solstice
     giver: martha
@@ -192,5 +192,5 @@ quests:
         timeLimit: none
     onAccept: []
     rewards:
-      - crystals 180
+      - crystals 70
       - title feast_maker

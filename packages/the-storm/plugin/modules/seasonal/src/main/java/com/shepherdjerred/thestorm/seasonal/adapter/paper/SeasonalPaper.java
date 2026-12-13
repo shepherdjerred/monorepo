@@ -2,9 +2,9 @@ package com.shepherdjerred.thestorm.seasonal.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
-import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.protection.Protection;
+import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
@@ -88,10 +88,7 @@ public final class SeasonalPaper implements Listener {
    * Validates content against the server, registers listeners and {@code /seasonal}, and starts
    * evaluating the kill switch and presentation flag.
    */
-  public static SeasonalPaper start(
-      ModuleContext context,
-      Content content,
-      SeasonalStore store) {
+  public static SeasonalPaper start(ModuleContext context, Content content, SeasonalStore store) {
     var config = content.config();
     var layout = content.fountain();
     var services = context.services();

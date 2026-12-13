@@ -13,6 +13,8 @@ import { StaticSitePolicySchema } from "#shared/static-site-contract.ts";
 import { WorkerPoolTargetSchema } from "#shared/worker-contract.ts";
 import {
   contentStepRefusals,
+  hasOrderedApplicationSync,
+  hasOrderedTofuPlan,
   misplacedUpgrades,
   sharedArchiveRelease,
 } from "./step-order.ts";
@@ -382,16 +384,7 @@ export const KubernetesApplicationRecipeSchema = z
           "A Git source takes no Helm values; it binds only kustomize.images.<name> overrides as a complete reference",
       });
     refineOptionalArtifactParameters(recipe.artifactParameters, helm, context);
-    const kinds = recipe.steps.map((step) => step.kind);
-    const safety = kinds.indexOf("apply-safety");
-    const sync = kinds.indexOf("sync");
-    if (
-      safety === -1 ||
-      sync === -1 ||
-      safety > sync ||
-      kinds.filter((kind) => kind === "sync").length !== 1 ||
-      kinds.filter((kind) => kind === "apply-safety").length !== 1
-    ) {
+    if (!hasOrderedApplicationSync(recipe.steps)) {
       context.addIssue({
         code: "custom",
         path: ["steps"],
@@ -455,8 +448,7 @@ export const TofuRecipeSchema = z
     sharedLock: z.literal("platform"),
   })
   .superRefine((recipe, context) => {
-    const kinds = recipe.steps.map((step) => step.kind).join(",");
-    if (kinds !== "plan,apply" && kinds !== "plan,approve,apply") {
+    if (!hasOrderedTofuPlan(recipe.steps)) {
       context.addIssue({
         code: "custom",
         path: ["steps"],

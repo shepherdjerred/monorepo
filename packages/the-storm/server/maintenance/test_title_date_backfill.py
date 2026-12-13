@@ -5,7 +5,7 @@ import struct
 import tempfile
 import unittest
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from maintenance.title_date_backfill import DATABASE, load_manifest, patch_database, repair_candidates
@@ -13,8 +13,8 @@ from maintenance.title_date_evidence import milliseconds, paper_logs
 
 ALICE = "00000000-0000-0000-0000-000000000001"
 BOB = "00000000-0000-0000-0000-000000000002"
-JOINED_AT = milliseconds(datetime(2026, 12, 10, 10, tzinfo=timezone.utc))
-OBSERVED_AT = milliseconds(datetime(2026, 12, 11, 10, tzinfo=timezone.utc))
+JOINED_AT = milliseconds(datetime(2026, 12, 10, 10, tzinfo=UTC))
+OBSERVED_AT = milliseconds(datetime(2026, 12, 11, 10, tzinfo=UTC))
 SCHEMA = """
 CREATE TABLE titles_unlocks(
     player_id TEXT NOT NULL, title_id TEXT NOT NULL,
@@ -42,7 +42,7 @@ class TitleDateBackfillTest(unittest.TestCase):
         self.save_player(ALICE, JOINED_AT)
         self.save_player(BOB, JOINED_AT)
 
-    def save_player(self, player, first_played):
+    def save_player(self, player: str, first_played: int) -> None:
         root = self.root / "world/players/data"
         root.mkdir(parents=True, exist_ok=True)
         timestamp = struct.pack(">q", first_played)
@@ -119,7 +119,7 @@ class TitleDateBackfillTest(unittest.TestCase):
         manifest, _ = repair_candidates(self.root, definitions, evidence)
         repaired = next(row for row in load_manifest(manifest) if row.title_id == "trailblazer")
         self.assertEqual(
-            repaired.earned_at, milliseconds(datetime(2026, 12, 10, 12, 0, 9, tzinfo=timezone.utc))
+            repaired.earned_at, milliseconds(datetime(2026, 12, 10, 12, 0, 9, tzinfo=UTC))
         )
         self.assertIn("minecraft:story/a9", repaired.evidence[0].reference)
 

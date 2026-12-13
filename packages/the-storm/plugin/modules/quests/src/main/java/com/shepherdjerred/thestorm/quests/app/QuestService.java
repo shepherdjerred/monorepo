@@ -90,12 +90,11 @@ public final class QuestService
   private final Notices notices;
   private final Describe.Lookup lookup;
   private final QuestTextRenderer textRenderer;
+  private final QuestOutcomeEvents outcomeEvents;
   private final Map<UUID, PlayerQuests> sessions = new HashMap<>();
-  private final List<Consumer<QuestMilestone>> milestones = new ArrayList<>();
   private final List<BiConsumer<UUID, String>> completions = new ArrayList<>();
   private final List<Consumer<Standing>> standings = new ArrayList<>();
   private final List<Consumer<QuestAchievements.Progress>> achievementListeners = new ArrayList<>();
-  private final List<Consumer<Completed>> completedQuests = new ArrayList<>();
   private final Map<UUID, CompletableFuture<Void>> loading = new HashMap<>();
   private final Map<UUID, CompletableFuture<Void>> saving = new HashMap<>();
   private final Map<UUID, Set<String>> deferredDiscoveries = new HashMap<>();
@@ -118,6 +117,7 @@ public final class QuestService
   public QuestService(Wiring wiring, QuestTextRenderer textRenderer) {
     this.wiring = wiring;
     this.textRenderer = textRenderer;
+    this.outcomeEvents = new QuestOutcomeEvents(wiring.analytics());
     this.lookup =
         new Describe.Lookup(
             wiring.npcNames(),
@@ -1027,11 +1027,11 @@ public final class QuestService
    * quest is saved.
    */
   public void onMilestone(Consumer<QuestMilestone> listener) {
-    milestones.add(listener);
+    outcomeEvents.onMilestone(listener);
   }
 
   /** The saved completion presented to the player, including side, hidden and board quests. */
-  public void onCompletion(BiConsumer<UUID, String> listener) {
+  public void onPresentedCompletion(BiConsumer<UUID, String> listener) {
     completions.add(listener);
   }
 
@@ -1073,47 +1073,20 @@ public final class QuestService
   }
 
   @Override
-  public Subscription onCompletion(Consumer<Completed> listener) {
-    completedQuests.add(listener);
-    return () -> completedQuests.remove(listener);
+  public QuestCompletions.Subscription onCompletion(Consumer<Completed> listener) {
+    return outcomeEvents.onCompletion(listener);
   }
 
   @Override
   public OptionalInt counted(UUID player) {
     var state = sessions.get(player);
-    return state == null ? OptionalInt.empty() : OptionalInt.of(count(state));
+    return state == null
+        ? OptionalInt.empty()
+        : OptionalInt.of(QuestOutcomeEvents.count(content(), state));
   }
 
   private void measure(UUID player, Outcome outcome, Catalog catalog, boolean ordinarySurvival) {
-    var counted = false;
-    for (var effect : outcome.effects()) {
-      switch (effect) {
-        case Effect.Accepted _ ->
-            wiring.analytics().interaction(player, ProductAnalytics.Action.QUEST_STARTED);
-        case Effect.Completed(var id) -> {
-          wiring.analytics().interaction(player, ProductAnalytics.Action.QUEST_COMPLETED);
-          var completion = new Completed(player, id, ordinarySurvival);
-          List.copyOf(completedQuests).forEach(listener -> listener.accept(completion));
-          catalog
-              .quest(id)
-              .filter(QuestMilestone::worthTelling)
-              .ifPresent(quest -> {
-                var milestone = new QuestMilestone(player, quest.name());
-                List.copyOf(milestones).forEach(listener -> listener.accept(milestone));
-              });
-          if (catalog
-              .quest(id)
-              .filter(quest -> QuestCompletions.counts(quest.category()))
-              .isPresent()) {
-            counted = true;
-          }
-        }
-        default -> {
-          /* Progress ticks and automatic rewards are not product interactions. */
-        }
-      }
-    }
-    if (counted) {
+    if (outcomeEvents.publish(player, outcome, catalog, ordinarySurvival)) {
       publishStanding(player, Standing.Origin.EARNED);
     }
   }
@@ -1123,19 +1096,8 @@ public final class QuestService
     if (state == null) {
       return;
     }
-    var standing = new Standing(player, count(state), origin);
+    var standing = new Standing(player, QuestOutcomeEvents.count(content(), state), origin);
     List.copyOf(standings).forEach(listener -> listener.accept(standing));
-  }
-
-  private int count(PlayerQuests state) {
-    var counted = 0;
-    for (var id : state.completions().keySet()) {
-      var quest = wiring.content().quests().get(id);
-      if (quest != null && QuestCompletions.counts(quest.category())) {
-        counted++;
-      }
-    }
-    return counted;
   }
 
   private void effects(UUID player, Outcome outcome, Catalog catalog) {

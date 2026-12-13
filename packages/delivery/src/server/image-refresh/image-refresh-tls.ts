@@ -40,6 +40,17 @@ function fingerprint(value: { key: Buffer; cert: Buffer }) {
     .digest("hex");
 }
 
+async function stop(server: Server) {
+  if (server.listening)
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => {
+        if (error === undefined) resolve();
+        else reject(error);
+      });
+      server.closeAllConnections();
+    });
+}
+
 /** Narrow TLS ingress for projected Job tokens; ordinary Delivery endpoints remain inaccessible. */
 export async function startImageRefreshTls(input: {
   directory: string;
@@ -104,16 +115,6 @@ export async function startImageRefreshTls(input: {
         resolve();
       });
     });
-  }
-  async function stop(server: Server) {
-    if (server.listening)
-      await new Promise<void>((resolve, reject) => {
-        server.close((error) => {
-          if (error === undefined) resolve();
-          else reject(error);
-        });
-        server.closeAllConnections();
-      });
   }
   const abort = new AbortController();
   let server: Server | undefined;

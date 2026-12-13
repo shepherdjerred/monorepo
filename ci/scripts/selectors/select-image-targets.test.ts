@@ -20,7 +20,7 @@ import {
   parseLockfile,
   patchedDependencyKey,
   type LockfilePair,
-} from "./select-image-targets-lockfile.ts";
+} from "../../../packages/ops-model/src/images/image-selection-lockfile.ts";
 import { classifyManifestChange } from "./select-image-targets-manifests.ts";
 
 const REPO_ROOT = new URL("../../..", import.meta.url).pathname;
@@ -363,7 +363,7 @@ describe("selectImageTargets global inputs", () => {
       "ci/scripts/selectors/ensure-ancestor.ts",
       "ci/scripts/selectors/select-image-targets.ts",
       "ci/scripts/selectors/select-image-targets-inputs.ts",
-      "ci/scripts/selectors/select-image-targets-lockfile.ts",
+      "packages/ops-model/src/images/image-selection-lockfile.ts",
       "ci/scripts/selectors/select-image-targets-pins.ts",
       "ci/scripts/selectors/select-image-targets-workspaces.ts",
     ]) {

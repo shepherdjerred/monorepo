@@ -253,7 +253,7 @@ describe("Playwright target selection", () => {
     for (const changedPath of [
       "ci/ci-playwright/Dockerfile",
       "ci/scripts/selection/playwright-partition.ts",
-      "ci/scripts/selectors/select-image-targets-lockfile.ts",
+      "packages/ops-model/src/images/image-selection-lockfile.ts",
       "scripts/ci-test-manifest.json",
       "scripts/lib/json.ts",
     ]) {

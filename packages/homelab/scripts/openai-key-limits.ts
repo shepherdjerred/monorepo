@@ -1,10 +1,41 @@
-import type { z } from "zod";
+import { z } from "zod";
+
+const nonEmptyString = z.string().min(1);
+
+export const openAiSpendAlert = z.strictObject({
+  threshold_amount: z.number(),
+  currency: nonEmptyString,
+  interval: nonEmptyString,
+  notification_channel_type: nonEmptyString,
+  notification_channel_recipients: z.array(nonEmptyString),
+  notification_channel_subject_prefix: nonEmptyString.optional(),
+});
+
+export const openAiSpendLimit = z.strictObject({
+  threshold_amount: z.number(),
+  currency: nonEmptyString,
+  interval: nonEmptyString,
+});
+
+// Project-scoped alerts and limits must name the project they bind to.
+export const openAiProjectSpendAlert = openAiSpendAlert.extend({
+  project_key: nonEmptyString,
+});
+
+export const openAiProjectSpendLimit = openAiSpendLimit.extend({
+  project_key: nonEmptyString,
+});
+
+export const openAiApiKeySpendLimit = z.strictObject({
+  project_spend_limit_key: nonEmptyString,
+  api_key_id: nonEmptyString,
+});
 
 type OpenAiSpendState = {
   openai_project_spend_limits: Record<string, unknown>;
   openai_project_api_key_spend_limits: Record<
     string,
-    { project_spend_limit_key: string; api_key_id: string }
+    z.infer<typeof openAiApiKeySpendLimit>
   >;
 };
 

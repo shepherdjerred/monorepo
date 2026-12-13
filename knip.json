@@ -464,6 +464,7 @@
         "scripts/*.ts",
         "test/release-preflight.ts",
         "test/release-installation.ts",
+        "test/minecraft-link-http.ts",
         "test/smtp-fixture.ts"
       ],
       "project": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts"]

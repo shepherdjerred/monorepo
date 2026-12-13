@@ -132,50 +132,40 @@ function createSeededClient() {
     }),
     {
       id: "paid-acquisition",
-      name: "Paid Acquisition (Pinterest Ads)",
-      description: "Pinterest spend and Scout install attribution.",
+      name: "Pinterest Traffic",
+      description: "Pinterest-tagged traffic and the Scout landing funnel.",
       windowDays: 30,
       generatedAt: "2026-04-10T12:00:00.000Z",
       tiles: [
         {
           id: "paid_summary",
-          title: "Pinterest Acquisition Summary",
-          description: "Blended spend, clicks, attributed installs, and CPA.",
+          title: "Pinterest Traffic Summary",
+          description: "Pinterest-tagged traffic across production sites.",
           kind: "stat",
           items: [
-            { label: "Total Spend", value: 148.5, unit: "USD" },
-            { label: "Outbound Clicks", value: 420 },
-            { label: "Guild Installs", value: 18 },
+            { label: "Pinterest-tagged Sessions (All Sites)", value: 420 },
+            { label: "Pinterest-tagged Get Started Clicks", value: 18 },
           ],
         },
         {
           id: "paid_funnel",
-          title: "Pinterest Landing Funnel",
-          description: "Landing visit to install.",
+          title: "Scout Pinterest Landing Funnel",
+          description: "Landing visits and Get Started clicks.",
           kind: "funnel",
-          data: MOCK_FUNNEL,
+          data: {
+            ...MOCK_FUNNEL,
+            overallConversionRate: 0.4,
+            steps: MOCK_FUNNEL.steps.slice(0, 2),
+          },
         },
         {
-          id: "campaigns",
-          title: "Campaign Attribution",
-          description: "Spend and cost per install by campaign.",
+          id: "scout_pinterest_install_events",
+          title: "Self-reported Scout Pinterest Install Events",
+          description:
+            "Unverified public-ingest events with incomplete coverage.",
           kind: "table",
-          columns: [
-            "name",
-            "spendUsd",
-            "outboundClicks",
-            "guildInstalls",
-            "costPerInstallUsd",
-          ],
-          rows: [
-            {
-              name: "Scout Spring Pin",
-              spendUsd: 148.5,
-              outboundClicks: 420,
-              guildInstalls: 18,
-              costPerInstallUsd: 8.25,
-            },
-          ],
+          columns: ["events"],
+          rows: [{ events: 3 }],
         },
       ],
     },
@@ -243,16 +233,19 @@ describe("analytics console routes", () => {
     expect(html).toContain("news.ycombinator.com");
     expect(html).toContain("Scout Onboarding &amp; Delivery");
     expect(html).toContain("Website Metrics");
-    expect(html).toContain("Paid Acquisition (Pinterest Ads)");
+    expect(html).toContain("Pinterest Traffic");
   });
 
-  test("renders /dashboards/$dashboardId for Paid Acquisition and rejects unknown IDs", async () => {
+  test("renders Pinterest traffic and rejects unknown dashboard IDs", async () => {
     const paidHtml = await renderRoute("/dashboards/paid-acquisition?days=30");
-    expect(paidHtml).toContain("Paid Acquisition (Pinterest Ads)");
-    expect(paidHtml).toContain("$148.50");
-    expect(paidHtml).toContain("Scout Spring Pin");
-    expect(paidHtml).toContain("$8.25");
+    expect(paidHtml).toContain("Pinterest Traffic");
+    expect(paidHtml).toContain("Pinterest-tagged Sessions (All Sites)");
+    expect(paidHtml).toContain("420");
+    expect(paidHtml).toContain("Self-reported Scout Pinterest Install Events");
     expect(paidHtml).toContain("Landing Pageview");
+    expect(paidHtml).toContain("Get Started CTA");
+    expect(paidHtml).not.toContain("Total Spend");
+    expect(paidHtml).not.toContain("Guild Installed");
 
     const missingHtml = await renderRoute("/dashboards/does-not-exist");
     expect(missingHtml).toContain("Dashboard Not Found");

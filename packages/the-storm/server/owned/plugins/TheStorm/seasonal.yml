@@ -28,6 +28,9 @@ mainWorld: world
 timeZone: America/Los_Angeles
 events:
   - id: heartstorm
+    completionHunt: ""
+    completionGoal: ""
+    completionContribution: 0
     title: Heartstorm
     theme: valentines
     firstDay: 02-10
@@ -86,6 +89,9 @@ events:
         name: Heartstorm Gift Stall
         catalog: heartstorm
   - id: green_gale
+    completionHunt: ""
+    completionGoal: ""
+    completionContribution: 0
     title: Green Gale
     theme: spring
     firstDay: 03-14
@@ -147,6 +153,9 @@ events:
               - { type: tokens, amount: 14 }
               - { type: title, title: cloverkeeper }
   - id: thaw_festival
+    completionHunt: ""
+    completionGoal: ""
+    completionContribution: 0
     title: Thaw Festival
     theme: easter
     firstDay: 04-04
@@ -210,6 +219,9 @@ events:
         name: Thaw Market
         catalog: thaw-festival
   - id: bloomstorm
+    completionHunt: ""
+    completionGoal: ""
+    completionContribution: 0
     title: Bloomstorm
     theme: spring
     firstDay: 05-15
@@ -281,6 +293,9 @@ events:
         name: Hives for the Bloom
         quests: [bloomstorm-hives-for-bloom]
   - id: solstice
+    completionHunt: ""
+    completionGoal: ""
+    completionContribution: 0
     title: Solstice
     theme: midsummer
     firstDay: 06-18
@@ -336,6 +351,9 @@ events:
         name: Sunflowers for Solstice
         quests: [solstice-sunflowers]
   - id: skyfire
+    completionHunt: ""
+    completionGoal: ""
+    completionContribution: 0
     title: Skyfire
     theme: midsummer
     firstDay: 07-01
@@ -393,6 +411,9 @@ events:
         name: Skyfire Supply Stall
         catalog: skyfire
   - id: deepwater_derby
+    completionHunt: ""
+    completionGoal: ""
+    completionContribution: 0
     title: Deepwater Derby
     theme: summer
     firstDay: 08-14
@@ -458,6 +479,9 @@ events:
               - { type: tokens, amount: 16 }
               - { type: item, material: NAUTILUS_SHELL, amount: 1 }
   - id: harvest_moon
+    completionHunt: ""
+    completionGoal: ""
+    completionContribution: 0
     title: Harvest Moon
     theme: harvest
     firstDay: 09-20
@@ -501,6 +525,9 @@ events:
         name: Harvest Market
         catalog: harvest-moon
   - id: hearthfeast
+    completionHunt: ""
+    completionGoal: ""
+    completionContribution: 0
     title: Hearthfeast
     theme: thanksgiving
     firstDay: 11-20
@@ -874,6 +901,9 @@ events:
         name: Vigil Keeper
         npc: winter-vigil
   - id: deep_freeze
+    completionHunt: ""
+    completionGoal: ""
+    completionContribution: 0
     title: Deep Freeze
     theme: winter
     firstDay: 01-15

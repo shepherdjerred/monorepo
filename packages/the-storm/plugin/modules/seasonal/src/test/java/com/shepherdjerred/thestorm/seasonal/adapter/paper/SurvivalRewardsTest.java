@@ -460,6 +460,17 @@ final class SurvivalRewardsTest {
     }
 
     @Override
+    public CompletableFuture<Void> grant(UUID player, String title, Instant at) {
+      throw new AssertionError("The configured prize uses a grant with an audit note");
+    }
+
+    @Override
+    public CompletableFuture<Void> grantSeasonal(
+        UUID player, String title, String displayName, Instant at) {
+      throw new AssertionError("The configured prize does not use a dynamic seasonal title");
+    }
+
+    @Override
     public CompletableFuture<Set<String>> granted(UUID player) {
       return CompletableFuture.completedFuture(Set.of());
     }

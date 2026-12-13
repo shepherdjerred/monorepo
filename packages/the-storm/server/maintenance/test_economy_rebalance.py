@@ -46,14 +46,15 @@ class EconomyRebalanceTest(unittest.TestCase):
                     ('winter',2026,'a','finds','crystals:75;item:BREAD:2;crystals:15',NULL);
                 CREATE TABLE essentials_teleport_attempts (cost BIGINT);
             """)
-            key = uuid.UUID(bytes=hashlib.md5(b"seasonal:winter:2026:a:finds:0", usedforsecurity=False).digest(), version=3)
+            grant_digest = hashlib.md5(b"seasonal:winter:2026:a:finds:0", usedforsecurity=False).digest()
+            key = uuid.UUID(bytes=grant_digest, version=3)
             with db:
                 db.execute("""INSERT INTO economy_ledger
                     (from_kind,from_id,to_kind,to_id,currency,amount,reason,at,idempotency_key)
                     VALUES ('server','server','player','a','crystals',75,'seasonal winter finds',1,?)""",
                     (str(key),))
 
-    def rows(self, sql):
+    def rows(self, sql: str) -> list[tuple[object, ...]]:
         with closing(sqlite3.connect(self.database)) as db:
             return db.execute(sql).fetchall()
 
@@ -68,7 +69,7 @@ class EconomyRebalanceTest(unittest.TestCase):
         _, request = self.startup_request()
         rebalance.run(self.data, self.candidate, self.image, self.plan, False)
 
-        def finish_conversion(_seconds):
+        def finish_conversion(_seconds: float) -> None:
             self.assertEqual(self.rows("SELECT balance FROM economy_account ORDER BY balance"), [(7,), (75,), (113,)])
             self.assertEqual(self.rows("SELECT name FROM sqlite_master WHERE name='economy_rebalance_receipt'"), [])
             rebalance.run(self.data, self.candidate, self.image, self.plan, True)
@@ -96,7 +97,9 @@ class EconomyRebalanceTest(unittest.TestCase):
                     request.write_text(value, encoding="utf-8")
                     with self.assertRaisesRegex(ValueError, "stopped-save crystal conversion"):
                         rebalance.await_prepared_save(self.data, request)
-            request.write_text(json.dumps({"operation": "await-receipt", "volumeDigest": volume_digest}), encoding="utf-8")
+            request.write_text(
+                json.dumps({"operation": "await-receipt", "volumeDigest": volume_digest}), encoding="utf-8"
+            )
             marker.unlink()
             with self.assertRaisesRegex(ValueError, "does not match the volume marker"):
                 rebalance.await_prepared_save(self.data, request)
@@ -156,22 +159,24 @@ class EconomyRebalanceTest(unittest.TestCase):
         self.assertEqual(self.rows("SELECT balance FROM economy_account ORDER BY balance"), [(7,), (30,), (45,)])
         self.assertEqual(self.rows("SELECT buy_price,sell_price FROM shops_shop"), [(30,1), (None,3), (75,2)])
         self.assertEqual(self.rows("SELECT reward FROM quests_board"), [(0,), (30,)])
-        self.assertEqual(self.rows("SELECT rewards FROM seasonal_reward_claims"), [("crystals:75;item:BREAD:2;crystals:6",)])
+        self.assertEqual(
+            self.rows("SELECT rewards FROM seasonal_reward_claims"), [("crystals:75;item:BREAD:2;crystals:6",)]
+        )
         self.assertEqual(self.rows("SELECT amount FROM economy_ledger ORDER BY id"), [(75,), (68,), (45,)])
         with closing(sqlite3.connect(self.plan.with_suffix(".before.sqlite3"))) as before:
-            balance = before.execute("SELECT balance FROM economy_account WHERE id='a' AND currency='crystals'").fetchone()
+            balance = before.execute(
+                "SELECT balance FROM economy_account WHERE id='a' AND currency='crystals'"
+            ).fetchone()
             self.assertEqual(balance, (113,))
 
     def test_refuses_changed_save_and_unsettled_charges(self):
         rebalance.run(self.data, self.candidate, self.image, self.plan, False)
-        with closing(sqlite3.connect(self.database)) as db:
-            with db:
-                db.execute("INSERT INTO essentials_teleport_attempts VALUES (25)")
+        with closing(sqlite3.connect(self.database)) as db, db:
+            db.execute("INSERT INTO essentials_teleport_attempts VALUES (25)")
         with self.assertRaisesRegex(ValueError, "outstanding work"):
             rebalance.run(self.data, self.candidate, self.image, self.plan, True)
-        with closing(sqlite3.connect(self.database)) as db:
-            with db:
-                db.execute("DELETE FROM essentials_teleport_attempts")
-                db.execute("UPDATE quests_board SET reward=100 WHERE reward=75")
+        with closing(sqlite3.connect(self.database)) as db, db:
+            db.execute("DELETE FROM essentials_teleport_attempts")
+            db.execute("UPDATE quests_board SET reward=100 WHERE reward=75")
         with self.assertRaisesRegex(ValueError, "Stopped save or candidate"):
             rebalance.run(self.data, self.candidate, self.image, self.plan, True)

@@ -152,7 +152,7 @@ export function parseJsonc(text: string): unknown {
 
 // Top-level bun.lock keys this selector understands. Anything else means the
 // lockfile schema moved under us — fail open rather than guess.
-const KNOWN_LOCK_KEYS = new Set([
+export const KNOWN_LOCK_KEYS: ReadonlySet<string> = new Set([
   "lockfileVersion",
   "configVersion",
   "workspaces",
@@ -168,7 +168,7 @@ const KNOWN_LOCK_KEYS = new Set([
 // entries are treated as guaranteed-installed. Peer/optional workspace deps
 // (e.g. llm-observability's optional @ai-sdk/otel peer) may legitimately have
 // no lockfile resolution.
-const WORKSPACE_DEP_FIELDS = [
+export const WORKSPACE_DEP_FIELDS = [
   { field: "peerDependencies", required: false },
   { field: "optionalDependencies", required: false },
   { field: "devDependencies", required: true },
@@ -183,7 +183,7 @@ const WORKSPACE_DEP_FIELDS = [
 // from this walker (throw → fail open). `optionalPeers` is deliberately
 // absent — it is an ARRAY marking a subset of peerDependencies as optional,
 // and those names are already walked via peerDependencies.
-const PACKAGE_DEP_FIELDS = [
+export const PACKAGE_DEP_FIELDS = [
   { field: "dependencies", required: true },
   { field: "peerDependencies", required: false },
   { field: "optionalDependencies", required: false },
@@ -205,6 +205,7 @@ export type Lockfile = {
   >;
   /** Lockfile format identity + global resolution shapers (versions/overrides/catalogs/patches/trusted). */
   sentinel: string;
+  patchedDependencies: unknown;
 };
 
 function depMap(
@@ -298,7 +299,12 @@ export function parseLockfile(text: string): Lockfile {
     raw["trustedDependencies"] ?? null,
   ]);
 
-  return { workspaces, packages, sentinel };
+  return {
+    workspaces,
+    packages,
+    sentinel,
+    patchedDependencies: raw["patchedDependencies"],
+  };
 }
 
 /**
@@ -330,10 +336,10 @@ function packageKeySegments(key: string): string[] {
  * An unresolvable dep means the lockfile model diverged from this walker —
  * throw (the caller fails open).
  */
-function resolvePackageKey(
+export function resolvePackageKey(
   name: string,
   parentKey: string,
-  packages: Lockfile["packages"],
+  packages: ReadonlyMap<string, unknown>,
 ): string | null {
   const segments = parentKey === "" ? [] : packageKeySegments(parentKey);
   for (let depth = segments.length; depth > 0; depth -= 1) {

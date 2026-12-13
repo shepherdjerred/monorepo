@@ -40,10 +40,14 @@ function dockerStages(dockerfile: string): Stage[] {
 const PROJECTION_COMMAND =
   "RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure ";
 
+const BUN_INSTALL =
+  /^RUN (?:[A-Za-z_]\w*=(?:'[^']*'|"[^"]*"|[^\s'"]+) )*bun install(?: (.*))?$/u;
+
 const installs = (stage: Stage): string[] =>
-  stage.instructions.filter((instruction) =>
-    instruction.startsWith("RUN bun install"),
-  );
+  stage.instructions.flatMap((instruction) => {
+    const match = BUN_INSTALL.exec(instruction);
+    return match === null ? [] : [match[1] ?? ""];
+  });
 
 const quotedArguments = (instruction: string): string[] =>
   [...instruction.matchAll(/'([^']+)'/g)].map((match) => match[1] ?? "");

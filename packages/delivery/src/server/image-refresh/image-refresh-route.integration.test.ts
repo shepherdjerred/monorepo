@@ -3,8 +3,7 @@ import { useDeliveryHttp } from "#testing/delivery-http-fixture.ts";
 import { StaleImageRefreshSource } from "#infrastructure/image-refresh/image-refresh-verifier.ts";
 import { recoverTerminalImageRefresh } from "#infrastructure/image-refresh/image-refresh-terminal-recovery.ts";
 
-let context: ReturnType<typeof useDeliveryHttp>;
-context = useDeliveryHttp({
+const context: ReturnType<typeof useDeliveryHttp> = useDeliveryHttp({
   machineCredentials: [
     {
       token: "x".repeat(32),
@@ -32,7 +31,7 @@ context = useDeliveryHttp({
         context.cluster.database,
         id,
         principal.id,
-        async () => {},
+        () => Promise.resolve(),
       ),
   },
 });
@@ -55,17 +54,13 @@ test("terminal recovery requires the owning machine executor", async () => {
     },
   });
   const path = `/api/v1/image-refresh/intents/${id}/recover-terminal`;
-  expect((await context.app.request(path, { method: "POST" })).status).toBe(
-    401,
-  );
-  expect(
-    (
-      await context.app.request(path, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${"y".repeat(32)}` },
-      })
-    ).status,
-  ).toBe(403);
+  const anonymous = await context.app.request(path, { method: "POST" });
+  expect(anonymous.status).toBe(401);
+  const other = await context.app.request(path, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${"y".repeat(32)}` },
+  });
+  expect(other.status).toBe(403);
   const response = await context.app.request(path, {
     method: "POST",
     headers: { Authorization: `Bearer ${"x".repeat(32)}` },

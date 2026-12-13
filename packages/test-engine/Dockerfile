@@ -16,7 +16,7 @@ COPY --parents \
 COPY --parents \
   ci/scripts/images/workspace-manifests.ts \
   ci/scripts/selectors/select-image-targets-workspaces.ts \
-  ci/scripts/selectors/select-image-targets-lockfile.ts \
+  packages/ops-model/src/images/image-selection-lockfile.ts \
   /tools/
 RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
   '@shepherdjerred/test-engine'

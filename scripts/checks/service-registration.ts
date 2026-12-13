@@ -47,7 +47,6 @@ import {
 } from "../../packages/homelab/src/delivery-target-policy.ts";
 import {
   collectImmutableRevisionFindings,
-  nextRevisionId as computeNextRevisionId,
   resolveImmutableRevisionBase as computeImmutableRevisionBase,
 } from "../lib/delivery/immutable-revisions.ts";
 import { privateImageProvisioningFindings } from "./service-registration-private-images.ts";
@@ -109,10 +108,6 @@ const ImageRegistrySchema = z.looseObject({
 
 const RootPackageSchema = z.looseObject({ workspaces: z.array(z.string()) });
 const RevisionRecordSchema = z.record(z.string(), z.unknown());
-
-export function nextRevisionId(revisionId: string): string {
-  return computeNextRevisionId(revisionId);
-}
 
 export function resolveImmutableRevisionBase(
   root: string = REPOSITORY_ROOT,

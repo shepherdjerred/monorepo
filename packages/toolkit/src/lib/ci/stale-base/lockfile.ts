@@ -1,30 +1,11 @@
 import { z } from "zod";
+import {
+  KNOWN_LOCK_KEYS,
+  PACKAGE_DEP_FIELDS,
+  WORKSPACE_DEP_FIELDS,
+  resolvePackageKey,
+} from "@shepherdjerred/ops-model/images/image-selection-lockfile.ts";
 import type { WorkspaceGraph } from "./workspaces.ts";
-
-const KNOWN_LOCK_KEYS = new Set([
-  "lockfileVersion",
-  "configVersion",
-  "workspaces",
-  "packages",
-  "patchedDependencies",
-  "overrides",
-  "catalog",
-  "catalogs",
-  "trustedDependencies",
-]);
-
-const WORKSPACE_DEP_FIELDS = [
-  { field: "peerDependencies", required: false },
-  { field: "optionalDependencies", required: false },
-  { field: "devDependencies", required: true },
-  { field: "dependencies", required: true },
-] as const;
-
-const PACKAGE_DEP_FIELDS = [
-  { field: "dependencies", required: true },
-  { field: "peerDependencies", required: false },
-  { field: "optionalDependencies", required: false },
-] as const;
 
 const UnknownRecordSchema = z.record(z.string(), z.unknown());
 
@@ -218,36 +199,6 @@ export function parseBunLock(text: string): ParsedBunLock {
   };
 }
 
-function splitScopedPackagePath(key: string): string[] {
-  const parts = key.split("/");
-  const segments: string[] = [];
-  for (let index = 0; index < parts.length; index += 1) {
-    const part = parts[index] ?? "";
-    if (part.startsWith("@")) {
-      segments.push(`${part}/${parts[index + 1] ?? ""}`);
-      index += 1;
-    } else {
-      segments.push(part);
-    }
-  }
-  return segments;
-}
-
-function lookupNestedPackage(
-  depName: string,
-  parentKey: string,
-  packages: ReadonlyMap<string, ParsedPackage>,
-): string | null {
-  const segments = parentKey === "" ? [] : splitScopedPackagePath(parentKey);
-  for (let depth = segments.length; depth > 0; depth -= 1) {
-    const candidate = `${segments.slice(0, depth).join("/")}/${depName}`;
-    if (packages.has(candidate)) {
-      return candidate;
-    }
-  }
-  return packages.has(depName) ? depName : null;
-}
-
 type WalkItem = {
   readonly name: string;
   readonly parentKey: string;
@@ -319,7 +270,7 @@ type PackageWalkState = {
 
 function visitPackageItem(next: WalkItem, state: PackageWalkState): void {
   const { lock, seenPackages, pkgQueue, lines } = state;
-  const key = lookupNestedPackage(next.name, next.parentKey, lock.packages);
+  const key = resolvePackageKey(next.name, next.parentKey, lock.packages);
   if (key === null) {
     if (next.required) {
       throw new Error(

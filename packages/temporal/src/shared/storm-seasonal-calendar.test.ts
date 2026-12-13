@@ -11,6 +11,9 @@ const winterVigil = {
   theme: "winter",
   firstDay: "12-24",
   lastDay: "01-01",
+  completionHunt: "",
+  completionGoal: "",
+  completionContribution: 0,
   copy: {
     tagline: "Open an advent door each day.",
     motd: "The Winter Vigil is here!",

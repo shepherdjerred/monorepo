@@ -1,8 +1,8 @@
 package com.shepherdjerred.thestorm.titles.app;
 
 import java.time.Instant;
-import java.util.UUID;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /** Idempotent durable title grants from other gameplay modules. */
