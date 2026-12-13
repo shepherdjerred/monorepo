@@ -8,8 +8,54 @@ import { createMediaFileActivities } from "#automation/files/activities.ts";
 import { createOutboxActivities } from "#automation/store.ts";
 import { currentSubtitleWork, subtitleTargetsReady } from "./authority.ts";
 import { targetHarness, subtitleTransport } from "./target-fixture.ts";
+import { planSubtitleTargetV1 } from "#automation/subtitle-maintenance/planning.ts";
 
 const harness = targetHarness();
+
+test("a native caption job owns only its exact target until it finishes", async () => {
+  const f = await harness.setup();
+  expect(await f.queue()).toBe(2);
+  const inputs = await f.inputs();
+  const work = await currentSubtitleWork(f.db, f.asset.id, 0);
+  const regular = inputs.find((row) => !row.forced);
+  if (regular === undefined) throw new Error("Missing regular caption job");
+  const plan = () =>
+    f.db.$transaction(async (tx) => {
+      const jobs = [];
+      for (const target of work.targets) {
+        const job = await planSubtitleTargetV1(tx, {
+          work,
+          target,
+          mode: "wanted",
+          epoch: 0,
+          now: new Date(),
+          resolved: { movieScope: undefined, access: undefined },
+        });
+        if (job !== null) jobs.push(job);
+      }
+      return jobs;
+    });
+  expect(await plan()).toEqual([]);
+  await f.db.operation.update({
+    where: { id: regular.operationId },
+    data: { status: "completed" },
+  });
+  const jobs = await plan();
+  expect(jobs).toMatchObject([{ forced: false, language: "en" }]);
+  expect(await plan()).toEqual(jobs);
+  const forced = inputs.find((row) => row.forced);
+  if (forced === undefined) throw new Error("Missing forced caption job");
+  await f.db.operation.update({
+    where: { id: forced.operationId },
+    data: { status: "reconciling", result: { reason: "runtime_protected" } },
+  });
+  expect(await plan()).toEqual(
+    expect.arrayContaining([
+      jobs[0],
+      expect.objectContaining({ forced: true }),
+    ]),
+  );
+});
 
 test("actual target queue dispatches distinct regular and forced inputs, validates provider evidence and installs both before readiness", async () => {
   const f = await harness.setup();

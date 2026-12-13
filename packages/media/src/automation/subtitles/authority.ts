@@ -32,6 +32,18 @@ export function targetKey(target: SubtitleTarget): string {
   return `${target.language}:${target.forced === undefined ? "any" : target.forced ? "forced" : "regular"}:${target.hearingImpaired ?? "any"}`;
 }
 
+/** Both native producers and maintenance must identify the same exact caption job. */
+export function nativeSubtitleKey(
+  kind: "acquire_subtitles" | "acquire_movie_subtitles_v4",
+  assetId: string,
+  target: SubtitleTarget,
+  authority: string,
+) {
+  const prefix =
+    kind === "acquire_movie_subtitles_v4" ? "movie-subtitle-v4" : "subtitle";
+  return `${prefix}:${assetId}:${targetKey(target)}:${authority}`;
+}
+
 export type SubtitleWork = {
   asset: SubtitleVideo & {
     properties: unknown;

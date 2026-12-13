@@ -17,12 +17,16 @@ import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proo
 import { readMovieSubtitleReceiptV4 } from "#infrastructure/movie-editions/subtitle-receipt.ts";
 import { currentMovieSubtitlePolicies } from "#infrastructure/movie-editions/subtitle-policy.ts";
 import type { SubtitlePolicyTargetSchema } from "#shared/subtitle-policy.ts";
-import { fromOpenSubtitles } from "#automation/subtitle-sources.ts";
+import {
+  claimSubtitleDownload,
+  fromOpenSubtitles,
+} from "#automation/subtitle-sources.ts";
 import type { FetchTransport } from "#integrations/http.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import type { MovieEditionKey } from "#shared/movie-editions/registry.ts";
 import { createMovieNetworkFacetV4 } from "#automation/movie-editions/activities.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
+import { planSubtitleTargetV1 } from "#automation/subtitle-maintenance/planning.ts";
 
 const h = automationTestHarness();
 const directories: string[] = [];
@@ -125,6 +129,57 @@ const forcedTarget = {
   hearingImpaired: "required" as const,
   audio: "any" as const,
 };
+
+test("a native movie download with no confirmed outcome keeps scheduled maintenance from issuing a second search", async () => {
+  const f = await fixture();
+  await f.queue();
+  const [native] = await f.inputs();
+  if (native === undefined) throw new Error("Missing native movie target");
+  const work = await f.work();
+  const target = work.targets.find(
+    (t) =>
+      t.language === native.language &&
+      t.forced === native.forced &&
+      t.hearingImpaired === native.hearingImpaired,
+  );
+  if (target === undefined) throw new Error("Native movie target changed");
+  const plan = () =>
+    f.db.$transaction((tx) =>
+      planSubtitleTargetV1(tx, {
+        work,
+        target,
+        mode: "wanted",
+        epoch: 0,
+        now: new Date(),
+        resolved: { movieScope: f.input.scope, access },
+      }),
+    );
+  await claimSubtitleDownload(
+    f.context,
+    {
+      ...target,
+      operationId: native.operationId,
+      assetIdV1: f.assetId,
+      query: "Movie",
+      sourceFilename: "Movie.mkv",
+    },
+    "subf2m",
+    "candidate",
+  );
+  const where = { id: native.operationId };
+  const initial = await f.db.operation.findUniqueOrThrow({ where });
+  await f.db.operation.update({ where, data: { status: "reconciling" } });
+  expect(await plan()).toBeNull();
+  expect(await f.db.operation.findUniqueOrThrow({ where })).toMatchObject({
+    status: "reconciling",
+    result: initial.result,
+  });
+  expect(
+    await f.db.applicationEvent.count({
+      where: { kind: "subtitle_maintenance_search" },
+    }),
+  ).toBe(0);
+});
 
 test("caption inventory admits one hundred records and protects overflowing history before provider or queue effects", async () => {
   const f = await fixture();
