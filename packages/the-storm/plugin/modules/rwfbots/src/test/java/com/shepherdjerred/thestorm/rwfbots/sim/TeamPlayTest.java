@@ -157,7 +157,7 @@ final class TeamPlayTest {
   // A team that defuses or lights the nuke keeps a guard beside it.
   // Circling melee bots run alongside and lean in; melee attackers hop the opening until contact;
   // a held fuse only continues an attempt a tap started; a side passage becomes its own lane.
-  private static final String PINNED_YARD_HASH = "82c77433ba9ee34f";
+  private static final String PINNED_YARD_HASH = "218e318c7ed143b2";
 
   @Test
   void aTrainingYardMatchReplaysToItsPinnedHash() {
