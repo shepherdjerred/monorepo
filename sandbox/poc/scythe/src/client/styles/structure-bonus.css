@@ -1,0 +1,96 @@
+.board-structure-bonus {
+  inline-size: clamp(6rem, 8.75vw, 8rem);
+  padding: 0;
+  overflow: hidden;
+  background: #27221bf5;
+  border: 1px solid #524331;
+  border-radius: 0.3rem;
+  box-shadow: 0 3px 7px #000a;
+  color: #f5e2b8;
+  cursor: zoom-in;
+}
+.board-structure-bonus:focus-visible {
+  outline: 3px solid #f6d675;
+  outline-offset: 2px;
+}
+.board-structure-label {
+  display: block;
+  padding: 0.12rem 0.2rem;
+  font:
+    600 0.68rem/1.2 system-ui,
+    sans-serif;
+}
+.board-structure-bonus img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+.board-structure-fallback {
+  display: grid;
+  gap: 0.12rem;
+  padding: 0.3rem;
+  background: #e5dbc7;
+  color: #352b21;
+  font:
+    0.66rem/1.25 system-ui,
+    sans-serif;
+}
+dialog.art-viewer:has(.inspected-structure-bonus) {
+  width: min(32rem, calc(100vw - 1rem));
+}
+.bonus-card-surface {
+  display: block;
+  position: relative;
+  isolation: isolate;
+  border-radius: 0.2rem;
+  box-shadow:
+    0 2px 0 #60472c,
+    0 4px 8px #0e0b07a3;
+}
+.bonus-card-surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(
+    110deg,
+    transparent 12%,
+    rgba(248, 238, 207, 0.13) var(--shine, 48%),
+    transparent 84%
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bonus-card-surface {
+    transition:
+      transform 140ms ease,
+      box-shadow 140ms ease;
+  }
+  .bonus-card-surface:hover {
+    transform: perspective(820px) rotateX(var(--pitch, 0deg))
+      rotateY(var(--yaw, 0deg));
+    box-shadow:
+      0 2px 0 #634d36,
+      0 5px 12px #0e0b07c7;
+  }
+}
+.inspected-structure-bonus {
+  margin: 0.4rem 0 0;
+}
+.inspected-structure-bonus img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0.2rem;
+}
+.inspected-structure-bonus p {
+  margin: 0.4rem 0;
+}
+@media (max-width: 540px) {
+  .board-structure-bonus {
+    inline-size: 5rem;
+  }
+  .board-structure-label {
+    font-size: 0.58rem;
+  }
+}
