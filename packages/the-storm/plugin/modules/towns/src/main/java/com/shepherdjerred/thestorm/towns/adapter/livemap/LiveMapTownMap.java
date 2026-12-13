@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.towns.adapter.livemap;
 
 import com.flowpowered.math.vector.Vector2d;
+import com.google.common.html.HtmlEscapers;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.towns.app.TownMap;
 import com.shepherdjerred.thestorm.towns.domain.map.Outline;
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import org.bukkit.Server;
 import org.jspecify.annotations.Nullable;
 
@@ -28,6 +30,7 @@ public final class LiveMapTownMap implements TownMap {
   private static final String SET_LABEL = "Towns";
   private static final String CAMP_SET_ID = "thestorm-camps";
   private static final String CAMP_SET_LABEL = "Camps";
+  private static final String HERITAGE_SET_ID = "thestorm-heritage";
 
   /** Where the flat markers are drawn; BlueMap draws them over the terrain. */
   private static final float MARKER_Y = 64;
@@ -107,16 +110,55 @@ public final class LiveMapTownMap implements TownMap {
 
   @Override
   public void draw(UUID townId, String name, Map<String, List<Outline>> outlines) {
+    drawAreas(new Label(townId, name, "", false), outlines);
+  }
+
+  @Override
+  public void drawTown(
+      UUID townId, String name, Map<String, List<Outline>> outlines, TownMap.Residents residents) {
+    drawAreas(new Label(townId, name, townDetails(name, residents), false), outlines);
+  }
+
+  @Override
+  public void drawHeritage(UUID id, String name, Map<String, List<Outline>> outlines) {
+    drawAreas(new Label(id, name, "", true), outlines);
+  }
+
+  private void drawAreas(Label label, Map<String, List<Outline>> outlines) {
     BlueMapAPI.getInstance()
         .ifPresent(api -> {
-          erase(api, townId);
-          var label = new Label(townId, name);
+          erase(api, label.townId());
           outlines.forEach((worldName, pieces) -> drawWorld(api, label, worldName, pieces));
         });
   }
 
   /** A town as its markers name it. */
-  private record Label(UUID townId, String name) {}
+  private record Label(UUID townId, String name, String detail, boolean heritage) {}
+
+  static String townDetails(String name, TownMap.Residents residents) {
+    var others =
+        residents.others().stream()
+            .map(LiveMapTownMap::statsLink)
+            .collect(Collectors.joining(", "));
+    return "<strong>"
+        + HtmlEscapers.htmlEscaper().escape(name)
+        + "</strong>"
+        + "<p>Mayor: "
+        + statsLink(residents.mayor())
+        + "</p>"
+        + "<p>Residents: "
+        + (others.isEmpty() ? "None" : others)
+        + "</p>"
+        + "<a href=\"https://ts-mc.net/forums/\">The Storm forums</a>";
+  }
+
+  private static String statsLink(TownMap.Resident resident) {
+    return "<a href=\"https://stats.ts-mc.net/player/"
+        + resident.id()
+        + "\">"
+        + HtmlEscapers.htmlEscaper().escape(resident.name())
+        + "</a>";
+  }
 
   private void drawWorld(BlueMapAPI api, Label label, String worldName, List<Outline> pieces) {
     var townId = label.townId();
@@ -129,9 +171,21 @@ public final class LiveMapTownMap implements TownMap {
     api.getWorld(world)
         .ifPresent(blueWorld -> {
           for (var map : blueWorld.getMaps()) {
-            var set = markers(map);
+            var set =
+                label.heritage()
+                    ? map.getMarkerSets()
+                        .computeIfAbsent(
+                            HERITAGE_SET_ID,
+                            id ->
+                                MarkerSet.builder()
+                                    .label("Heritage sites")
+                                    .toggleable(true)
+                                    .build())
+                    : markers(map);
             for (var i = 0; i < pieces.size(); i++) {
-              set.put(markerId(townId, i), marker(name, pieces.get(i), LINE, FILL));
+              var area = marker(name, pieces.get(i), LINE, FILL);
+              if (!label.detail().isEmpty()) area.setDetail(label.detail());
+              set.put(markerId(townId, i), area);
             }
           }
         });
@@ -147,6 +201,7 @@ public final class LiveMapTownMap implements TownMap {
     var camps = campPrefix(townId);
     for (var map : api.getMaps()) {
       removePrefix(map.getMarkerSets().get(SET_ID), townPrefix);
+      removePrefix(map.getMarkerSets().get(HERITAGE_SET_ID), townPrefix);
       removePrefix(map.getMarkerSets().get(CAMP_SET_ID), camps);
     }
   }
@@ -169,6 +224,10 @@ public final class LiveMapTownMap implements TownMap {
             var camps = map.getMarkerSets().get(CAMP_SET_ID);
             if (camps != null) {
               camps.getMarkers().clear();
+            }
+            var heritage = map.getMarkerSets().get(HERITAGE_SET_ID);
+            if (heritage != null) {
+              heritage.getMarkers().clear();
             }
           }
         });

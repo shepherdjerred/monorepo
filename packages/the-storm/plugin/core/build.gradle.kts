@@ -65,6 +65,7 @@ dependencies {
   api(lib("jackson-databind"))
   api(lib("jackson-yaml"))
   api(lib("jooq"))
+  compileOnly(lib("bluemap-api"))
   implementation(lib("flyway-core"))
   implementation(lib("hikari"))
   runtimeOnly(lib("sqlite-jdbc"))

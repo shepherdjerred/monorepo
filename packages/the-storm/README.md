@@ -783,6 +783,13 @@ The `settings` module adds `/settings` (a chest menu of categories), `/settings
 <key> [value]` and `/settings reset <key>`, with tab completion limited to the
 settings the player has permission for. Menus use the shared
 `core.ui.menu.Menus` for inventory handling, pagination and back navigation.
+
+**Hide me on LiveMap** saves the player's visibility in the Stats module. It
+applies to the live player marker and removes the player from the location
+lookup snapshots sent to Stats. The public map still shows server landmarks,
+including shops, warps, public Stargates, quest givers, arena entrances, spawn
+attractions and heritage sites. Town outlines show the mayor and residents
+with links to their Stats profiles and The Storm forums.
 `core.ui.dialog.Dialogs` asks for numbers, text and confirmations with at most
 two buttons, so Geyser can show them as Bedrock forms.
 

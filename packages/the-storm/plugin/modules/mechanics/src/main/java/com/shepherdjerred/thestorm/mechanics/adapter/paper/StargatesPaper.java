@@ -1,6 +1,8 @@
 package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.livemap.LiveMapPoints;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
+import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.mechanics.adapter.db.JooqStargateStore;
 import com.shepherdjerred.thestorm.mechanics.adapter.remote.FlagsStargatesGate;
 import com.shepherdjerred.thestorm.mechanics.app.StargateAccess;
@@ -9,6 +11,8 @@ import com.shepherdjerred.thestorm.mechanics.domain.stargate.StargateConfig;
 import com.shepherdjerred.thestorm.towns.app.TownMembership;
 import com.shepherdjerred.thestorm.tracks.app.TrackLevels;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.jspecify.annotations.Nullable;
 
@@ -18,16 +22,19 @@ public final class StargatesPaper {
   private final StargateServerHub serverHub;
   private final @Nullable FlagsStargatesGate rollout;
   private final AtomicBoolean enabled;
+  private final Cancellable liveMap;
 
   private StargatesPaper(
       StargatePortals portals,
       StargateServerHub serverHub,
       @Nullable FlagsStargatesGate rollout,
-      AtomicBoolean enabled) {
+      AtomicBoolean enabled,
+      Cancellable liveMap) {
     this.portals = portals;
     this.serverHub = serverHub;
     this.rollout = rollout;
     this.enabled = enabled;
+    this.liveMap = liveMap;
   }
 
   private static void registerCapture(ModuleContext context, StargateBook book) {
@@ -132,11 +139,41 @@ public final class StargatesPaper {
                   },
                   context.scheduler().mainThread());
     }
-    return new StargatesPaper(portals, serverHub, rollout, enabled);
+    var liveMap =
+        LiveMapPoints.start(
+            context,
+            "thestorm-stargates",
+            "Stargates",
+            () -> publicPoints(context, book, enabled.get()));
+    return new StargatesPaper(portals, serverHub, rollout, enabled, liveMap);
+  }
+
+  private static List<LiveMapPoints.Point> publicPoints(
+      ModuleContext context, StargateBook book, boolean enabled) {
+    if (!enabled || !book.ready()) return List.of();
+    var registry = book.registry();
+    var server = context.plugin().getServer();
+    var points = new ArrayList<LiveMapPoints.Point>();
+    for (var gate : registry.publicGates()) {
+      var world = server.getWorld(gate.worldId());
+      if (world != null) {
+        var sign = gate.sign();
+        points.add(
+            new LiveMapPoints.Point(
+                gate.id().toString(),
+                world.getName(),
+                sign.x() + 0.5,
+                sign.y() + 0.5,
+                sign.z() + 0.5,
+                gate.name()));
+      }
+    }
+    return points;
   }
 
   public void stop() {
     enabled.set(false);
+    liveMap.cancel();
     portals.stop();
     serverHub.stop();
     if (rollout != null) rollout.close();

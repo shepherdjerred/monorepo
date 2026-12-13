@@ -88,23 +88,25 @@ final class LiveMapPresenceTest {
   }
 
   @Test
-  void snapshotFiltersOutPrivateIpsCitizensNpcsAndExcludedQuittingPlayer() {
+  void snapshotFiltersPrivateIpsNpcsQuittingPlayersAndPlayersWhoHide() {
     var aliceUuid = UUID.fromString("11111111-1111-4000-8000-000000000001");
     var quittingUuid = UUID.fromString("22222222-2222-4000-8000-000000000002");
     var privateUuid = UUID.fromString("33333333-3333-4000-8000-000000000003");
     var npcUuid = UUID.fromString("44444444-4444-4000-8000-000000000004");
+    var hiddenUuid = UUID.fromString("55555555-5555-4000-8000-000000000005");
 
     var alice = mockPlayer(aliceUuid, "Alice", SHARED_VECTOR_IP, false);
     var quitting = mockPlayer(quittingUuid, "Bob", "198.51.100.7", false);
     var privatePeer = mockPlayer(privateUuid, "TailnetUser", "100.96.247.28", false);
     var npc = mockPlayer(npcUuid, "RowanNpc", SHARED_VECTOR_IP, true);
+    var hidden = mockPlayer(hiddenUuid, "Hidden", SHARED_VECTOR_IP, false);
 
     var payload =
         LiveMapPresence.snapshot(
-            List.of(alice, quitting, privatePeer, npc),
-            quittingUuid,
+            List.of(alice, quitting, privatePeer, npc, hidden),
             SHARED_VECTOR_SECRET,
-            Instant.parse("2026-12-05T18:30:00Z"));
+            Instant.parse("2026-12-05T18:30:00Z"),
+            player -> !player.equals(quittingUuid) && !player.equals(hiddenUuid));
 
     assertThat(payload.players())
         .containsExactly(

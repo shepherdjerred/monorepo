@@ -89,6 +89,16 @@
       "web": true
     },
     {
+      "key": "stats.hide_on_livemap",
+      "module": "stats",
+      "category": "gameplay",
+      "type": "bool",
+      "default": false,
+      "label": "Hide me on LiveMap",
+      "description": "Hide your player marker and turn off LiveMap’s automatic lookup for your connection.",
+      "web": true
+    },
+    {
       "key": "chat.focus",
       "module": "chat",
       "category": "chat",

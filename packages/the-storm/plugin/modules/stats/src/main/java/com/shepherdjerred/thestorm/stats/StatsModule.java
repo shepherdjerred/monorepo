@@ -14,6 +14,7 @@ import com.shepherdjerred.thestorm.stats.adapter.http.HttpStatsTransport;
 import com.shepherdjerred.thestorm.stats.adapter.http.MojangSkinResolver;
 import com.shepherdjerred.thestorm.stats.adapter.http.StatsEndpoint;
 import com.shepherdjerred.thestorm.stats.adapter.network.LiveMapPresence;
+import com.shepherdjerred.thestorm.stats.adapter.paper.LiveMapPrivacy;
 import com.shepherdjerred.thestorm.stats.adapter.paper.PaperFirstPlayedRead;
 import com.shepherdjerred.thestorm.stats.adapter.paper.PlayerStateReader;
 import com.shepherdjerred.thestorm.stats.adapter.paper.ServerHealthSampler;
@@ -66,6 +67,7 @@ public final class StatsModule implements StormModule {
   private final Function<String, Optional<String>> environment;
   private final Supplier<GeoIpDatabase> geoIpSupplier;
   private @Nullable StatsService activeService;
+  private @Nullable LiveMapPrivacy activePrivacy;
   private @Nullable Running running;
 
   public StatsModule() {
@@ -98,6 +100,8 @@ public final class StatsModule implements StormModule {
 
     context.database().migrate(id(), StatsModule.class.getClassLoader());
     var store = new JooqStatsStore(context.database());
+    var privacy = new LiveMapPrivacy(context, store);
+    activePrivacy = privacy;
     StatsTransport transport = endpoint.map(HttpStatsTransport::new).orElse(null);
 
     var service =
@@ -106,7 +110,16 @@ public final class StatsModule implements StormModule {
             new StatsService.Clocks(context.time(), () -> randomUuid(context), context.logger()));
 
     context.services().provide(StatsService.class, service);
-    context.services().require(PlayerResetRegistry.class).register(id(), service::resetPlayer);
+    context
+        .services()
+        .require(PlayerResetRegistry.class)
+        .register(
+            id(),
+            player ->
+                service
+                    .resetPlayer(player)
+                    .thenRun(
+                        () -> context.scheduler().runOnMainThread(() -> privacy.reset(player))));
     activeService = service;
 
     var _ =
@@ -132,7 +145,7 @@ public final class StatsModule implements StormModule {
             LifecycleEvents.COMMANDS,
             event -> command.register(context.commands(event.registrar())));
 
-    var bootstrap = new Bootstrap(context, config, endpoint, service);
+    var bootstrap = new Bootstrap(context, config, endpoint, service, privacy);
     var _ =
         context
             .compute()
@@ -148,6 +161,9 @@ public final class StatsModule implements StormModule {
     running = null;
     var service = activeService;
     activeService = null;
+    var privacy = activePrivacy;
+    activePrivacy = null;
+    if (privacy != null) privacy.cancel();
     if (current != null) {
       current.backfill().stop();
       current.samplerTask().cancel();
@@ -364,11 +380,12 @@ public final class StatsModule implements StormModule {
           var payload =
               LiveMapPresence.snapshot(
                   server.getOnlinePlayers(),
-                  excludeUuid,
                   endpoint.bearerToken(),
-                  context.time().instant());
+                  context.time().instant(),
+                  player -> !player.equals(excludeUuid) && bootstrap.privacy().visible(player));
           var _ = publisher.publish(payload);
         };
+    bootstrap.privacy().onChange(() -> publish.accept(null));
     var task =
         context
             .scheduler()
@@ -464,7 +481,8 @@ public final class StatsModule implements StormModule {
       ModuleContext context,
       StatsConfig config,
       Optional<StatsEndpoint> endpoint,
-      StatsService service) {}
+      StatsService service,
+      LiveMapPrivacy privacy) {}
 
   private record DeparturesHandle(Runnable stop) {}
 

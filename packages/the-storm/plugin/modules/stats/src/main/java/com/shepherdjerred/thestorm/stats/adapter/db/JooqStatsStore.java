@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.stats.adapter.db;
 
+import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_LIVEMAP_HIDDEN;
 import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_OPEN_SESSION;
 import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_OUTBOX;
 import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_PLAYER;
@@ -450,12 +451,43 @@ public final class JooqStatsStore implements StatsStore {
     return new Skin(textureHash, attemptedMs == null ? null : Instant.ofEpochMilli(attemptedMs));
   }
 
+  public CompletableFuture<List<UUID>> hiddenOnLiveMap() {
+    return database.read(dsl ->
+        dsl
+            .select(STATS_LIVEMAP_HIDDEN.PLAYER_UUID)
+            .from(STATS_LIVEMAP_HIDDEN)
+            .fetch(STATS_LIVEMAP_HIDDEN.PLAYER_UUID)
+            .stream()
+            .map(UUID::fromString)
+            .toList());
+  }
+
+  public CompletableFuture<Boolean> hideOnLiveMap(UUID player, boolean hide) {
+    return database.write(dsl -> {
+      var uuid = player.toString();
+      if (hide) {
+        dsl.insertInto(STATS_LIVEMAP_HIDDEN)
+            .set(STATS_LIVEMAP_HIDDEN.PLAYER_UUID, uuid)
+            .onConflictDoNothing()
+            .execute();
+      } else {
+        dsl.deleteFrom(STATS_LIVEMAP_HIDDEN)
+            .where(STATS_LIVEMAP_HIDDEN.PLAYER_UUID.eq(uuid))
+            .execute();
+      }
+      return hide;
+    });
+  }
+
   @Override
   public CompletableFuture<Void> resetPlayer(UUID playerUuid) {
     var id = playerUuid.toString();
     return database
         .write(dsl -> {
           dsl.deleteFrom(STATS_OPEN_SESSION).where(STATS_OPEN_SESSION.PLAYER_UUID.eq(id)).execute();
+          dsl.deleteFrom(STATS_LIVEMAP_HIDDEN)
+              .where(STATS_LIVEMAP_HIDDEN.PLAYER_UUID.eq(id))
+              .execute();
           dsl.deleteFrom(STATS_SPELL_COUNTS).where(STATS_SPELL_COUNTS.PLAYER_UUID.eq(id)).execute();
           dsl.deleteFrom(STATS_PLAYER_MILESTONES)
               .where(STATS_PLAYER_MILESTONES.PLAYER_UUID.eq(id))

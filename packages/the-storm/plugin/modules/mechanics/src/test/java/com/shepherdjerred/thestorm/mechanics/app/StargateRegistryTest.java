@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.mechanics.domain.stargate.Stargate;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.StargateFrame;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.StargateNetwork;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -19,9 +20,13 @@ final class StargateRegistryTest {
   private static final UUID OWNER = new UUID(0, 3);
 
   private static Stargate gate(long id, String name, int x) {
+    return gate(id, name, x, NETWORK);
+  }
+
+  private static Stargate gate(long id, String name, int x, UUID network) {
     return new Stargate(
         new UUID(1, id),
-        NETWORK,
+        network,
         name,
         OWNER,
         WORLD,
@@ -29,6 +34,24 @@ final class StargateRegistryTest {
         new StargateFrame(new Pos(x, 63, 0), Direction.EAST),
         null,
         false);
+  }
+
+  @Test
+  void mapCanPublishOnlyPublicNetworks() {
+    var roads = new StargateNetwork(NETWORK, "Roads", new NetworkAccess.Public());
+    var privateNetwork =
+        new StargateNetwork(new UUID(0, 4), "Invite", new NetworkAccess.Private(OWNER, Set.of()));
+    var townNetwork =
+        new StargateNetwork(new UUID(0, 5), "Members", new NetworkAccess.Town(new UUID(0, 6)));
+    var publicGate = gate(1, "Market", 0);
+    var inviteGate = gate(2, "Hideout", 10, privateNetwork.id());
+    var townGate = gate(3, "Keep", 20, townNetwork.id());
+    var registry =
+        new StargateRegistry(
+            new StargateStore.Snapshot(
+                List.of(roads, privateNetwork, townNetwork),
+                List.of(publicGate, inviteGate, townGate)));
+    assertThat(registry.publicGates()).containsExactly(publicGate);
   }
 
   @Test

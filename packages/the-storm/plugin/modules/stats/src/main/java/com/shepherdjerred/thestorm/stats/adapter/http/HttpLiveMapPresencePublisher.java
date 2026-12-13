@@ -29,6 +29,7 @@ public final class HttpLiveMapPresencePublisher implements AutoCloseable {
   private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
   private final HttpClient client =
       HttpClient.newBuilder().executor(executor).connectTimeout(CONNECT_TIMEOUT).build();
+  private CompletableFuture<Void> published = CompletableFuture.completedFuture(null);
 
   public HttpLiveMapPresencePublisher(StatsEndpoint endpoint, Logger logger) {
     this.presenceUri = endpoint.ingestUri().resolve("/api/v1/livemap-presence");
@@ -40,8 +41,17 @@ public final class HttpLiveMapPresencePublisher implements AutoCloseable {
     return presenceUri;
   }
 
-  public CompletableFuture<Void> publish(LiveMapPresence.Payload payload) {
-    return CompletableFuture.runAsync(() -> execute(payload), executor);
+  public synchronized CompletableFuture<Void> publish(LiveMapPresence.Payload payload) {
+    // Latest snapshots replace the whole server's presence at Stats. A prior
+    // request must finish before a privacy change can send its replacement.
+    published =
+        published.handleAsync(
+            (ignored, failure) -> {
+              execute(payload);
+              return null;
+            },
+            executor);
+    return published;
   }
 
   private void execute(LiveMapPresence.Payload payload) {

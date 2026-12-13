@@ -1,8 +1,10 @@
 package com.shepherdjerred.thestorm.essentials;
 
+import com.shepherdjerred.thestorm.core.livemap.LiveMapPoints;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.protection.Protection;
+import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
 import com.shepherdjerred.thestorm.essentials.adapter.db.JooqBackStore;
@@ -49,6 +51,7 @@ public final class EssentialsModule implements StormModule {
 
   private final Function<ModuleContext, Path> levelDirectory;
   private @Nullable EssentialsPaper paper;
+  private @Nullable Cancellable liveMap;
 
   public EssentialsModule() {
     this(context -> context.plugin().getServer().getLevelDirectory());
@@ -111,13 +114,14 @@ public final class EssentialsModule implements StormModule {
                                     com.shepherdjerred.thestorm.essentials.app.TpaToggles.class)
                                 .forget(player),
                         context.scheduler().mainThread()));
+    var destinations =
+        new com.shepherdjerred.thestorm.essentials.app.RuntimeDestinations(staff, config.spawn());
     context
         .services()
         .provide(
-            com.shepherdjerred.thestorm.essentials.app.RuntimeDestinations.class,
-            new com.shepherdjerred.thestorm.essentials.app.RuntimeDestinations(
-                staff, config.spawn()));
+            com.shepherdjerred.thestorm.essentials.app.RuntimeDestinations.class, destinations);
     var warps = WarpDirectory.load(new JooqWarpStore(database));
+    liveMap = startLiveMap(context, destinations, warps);
     logLoad(context, moderation.loaded(), "the moderation log");
     logLoad(context, players.loaded(), "known players");
     logLoad(context, warps.loaded(), "warps");
@@ -180,10 +184,45 @@ public final class EssentialsModule implements StormModule {
 
   @Override
   public void disable() {
+    if (liveMap != null) {
+      liveMap.cancel();
+      liveMap = null;
+    }
     if (paper != null) {
       paper.stop();
       paper = null;
     }
+  }
+
+  private static Cancellable startLiveMap(
+      ModuleContext context,
+      com.shepherdjerred.thestorm.essentials.app.RuntimeDestinations destinations,
+      WarpDirectory warps) {
+    var warpPoints =
+        LiveMapPoints.start(
+            context,
+            "thestorm-warps",
+            "Warps",
+            () ->
+                warps.names().stream()
+                    .flatMap(name -> warps.find(name).stream())
+                    .map(warp -> point(warp.name().value(), warp.name().value(), warp.position()))
+                    .toList());
+    var spawn =
+        LiveMapPoints.start(
+            context,
+            "thestorm-spawn",
+            "Spawn",
+            () -> java.util.List.of(point("spawn", "Spawn · /spawn", destinations.spawn())));
+    return () -> {
+      warpPoints.cancel();
+      spawn.cancel();
+    };
+  }
+
+  private static LiveMapPoints.Point point(
+      String id, String label, com.shepherdjerred.thestorm.essentials.domain.place.Position pos) {
+    return new LiveMapPoints.Point(id, pos.world(), pos.x(), pos.y(), pos.z(), label);
   }
 
   private static void logLoad(ModuleContext context, CompletableFuture<Void> load, String what) {

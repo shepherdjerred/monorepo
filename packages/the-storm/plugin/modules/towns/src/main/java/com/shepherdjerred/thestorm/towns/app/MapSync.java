@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.towns.domain.map.ClaimOutlines;
 import com.shepherdjerred.thestorm.towns.domain.map.Outline;
 import com.shepherdjerred.thestorm.towns.domain.region.Cuboid;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -59,7 +60,21 @@ public final class MapSync implements TownEvents {
           townId, "Camp " + names.apply(town.get().owner()), ClaimOutlines.of(chunks), personal);
       return;
     }
-    map.draw(townId, town.get().name(), ClaimOutlines.of(chunks));
+    var owner = town.get().owner();
+    var mayor = new TownMap.Resident(owner, names.apply(owner));
+    var residents =
+        town.get().members().keySet().stream()
+            .filter(id -> !id.equals(owner))
+            .map(id -> new TownMap.Resident(id, names.apply(id)))
+            .sorted(
+                Comparator.comparing(TownMap.Resident::name, String.CASE_INSENSITIVE_ORDER)
+                    .thenComparing(TownMap.Resident::id))
+            .toList();
+    map.drawTown(
+        townId,
+        town.get().name(),
+        ClaimOutlines.of(chunks),
+        new TownMap.Residents(mayor, residents));
   }
 
   @Override
@@ -80,7 +95,7 @@ public final class MapSync implements TownEvents {
         .heritage()
         .sites()
         .forEach(site ->
-            map.draw(
+            map.drawHeritage(
                 UUID.nameUUIDFromBytes(
                     ("heritage:" + site.id()).getBytes(java.nio.charset.StandardCharsets.UTF_8)),
                 site.name() + " (" + site.kind() + "; permanently protected)",

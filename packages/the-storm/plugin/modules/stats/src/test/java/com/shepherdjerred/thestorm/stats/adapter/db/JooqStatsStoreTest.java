@@ -70,6 +70,19 @@ final class JooqStatsStoreTest {
   }
 
   @Test
+  void savesPrivacyIdempotentlyAndClearsItOnPlayerReset() {
+    var store = new JooqStatsStore(database);
+    assertThat(store.hideOnLiveMap(ALICE, true).join()).isTrue();
+    assertThat(store.hideOnLiveMap(ALICE, true).join()).isTrue();
+    assertThat(store.hideOnLiveMap(BOB, true).join()).isTrue();
+    assertThat(store.hiddenOnLiveMap().join()).containsExactlyInAnyOrder(ALICE, BOB);
+    assertThat(store.hideOnLiveMap(ALICE, false).join()).isFalse();
+    assertThat(store.hiddenOnLiveMap().join()).containsExactly(BOB);
+    store.resetPlayer(BOB).join();
+    assertThat(store.hiddenOnLiveMap().join()).isEmpty();
+  }
+
+  @Test
   void persistsSummariesPreservesFirstSeenRecoversInterruptedAndResetsPlayer() throws Exception {
     var clock = new AtomicReference<>(Instant.parse("2026-11-22T12:00:00Z"));
     var store = new JooqStatsStore(database);

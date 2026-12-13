@@ -25,8 +25,10 @@ import com.shepherdjerred.thestorm.arena.domain.arena.ArenaDefinition;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalContent;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalMapContent;
 import com.shepherdjerred.thestorm.core.config.ConfigFiles;
+import com.shepherdjerred.thestorm.core.livemap.LiveMapPoints;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
+import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
@@ -54,6 +56,7 @@ public final class ArenaModule implements StormModule {
   private @Nullable FlagsSurvivalGate gate;
   private ArenaEvents.@Nullable Subscription discordPosts;
   private ArenaEvents.@Nullable Subscription gameAnnouncements;
+  private @Nullable Cancellable liveMap;
 
   /** Arena chunks are held through core's shared {@link ChunkTickets}. */
   public ArenaModule() {
@@ -175,10 +178,26 @@ public final class ArenaModule implements StormModule {
         .ifPresent(relay ->
             relay.addCommand(
                 new ArenaTopCommand(leaderboard, content.arenas(), context.logger()).command()));
+    var points =
+        content.arenas().stream()
+            .map(arena -> {
+              var point =
+                  arena.joinSigns().isEmpty()
+                      ? arena.lobby().point()
+                      : arena.joinSigns().getFirst().center();
+              return new LiveMapPoints.Point(
+                  arena.id(), arena.world(), point.x(), point.y(), point.z(), arena.name());
+            })
+            .toList();
+    liveMap = LiveMapPoints.start(context, "thestorm-arenas", "Arenas", () -> points);
   }
 
   @Override
   public void disable() {
+    if (liveMap != null) {
+      liveMap.cancel();
+      liveMap = null;
+    }
     if (discordPosts != null) {
       discordPosts.close();
       discordPosts = null;
