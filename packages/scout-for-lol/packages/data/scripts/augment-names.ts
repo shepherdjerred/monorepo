@@ -13,6 +13,22 @@ const UNNAMED_CLIENT_AUGMENT_IDS: ReadonlySet<number> = new Set([3176]);
 
 const HAS_VISIBLE_TEXT = /\S/;
 
+// CommunityDragon renamed Echo Cast's internal key between 16.19 and 16.24
+// without changing its ID or display name. Keep all other identity changes fatal.
+function isKnownIdentityRename(
+  id: number,
+  previous: { apiName: string; name: string },
+  next: { augmentNameId: string; nameTRA: string },
+): boolean {
+  return (
+    id === 2062 &&
+    previous.apiName === "Ability_SelfAOE_DoubleCast" &&
+    previous.name === "Echo Cast" &&
+    next.augmentNameId === "EchoCast" &&
+    next.nameTRA === "Echo Cast"
+  );
+}
+
 const ClientAugmentNamesSchema = z
   .array(
     z
@@ -69,7 +85,8 @@ export function buildAugmentNameCatalog(
       const previous = augments[augment.id];
       if (
         previous !== undefined &&
-        previous.apiName !== augment.augmentNameId
+        previous.apiName !== augment.augmentNameId &&
+        !isKnownIdentityRename(augment.id, previous, augment)
       ) {
         throw new Error(
           "Conflicting augment identity: " + augment.id.toString(),

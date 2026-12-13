@@ -2,6 +2,7 @@ import type { ScoutTemporalQueueClass } from "#src/configuration/runtime-role.ts
 import {
   ScoutReservedProbeQueueClassSchema,
   scoutProbeTaskQueues,
+  scoutReportTaskQueue,
   scoutTaskQueues,
   type ScoutReservedProbeQueueClass,
   type ScoutStage,
@@ -27,7 +28,12 @@ export type ScoutActivityQueueClass = Exclude<
  */
 export type ScoutActivityWorkerGroups = Readonly<
   Record<ScoutActivityQueueClass, object> &
-    Record<ScoutReservedProbeQueueClass, { readonly probeQueue: ProbeQueue }>
+    Record<
+      ScoutReservedProbeQueueClass,
+      { readonly probeQueue: ProbeQueue }
+    > & {
+      readonly background: Pick<ScoutTemporalActivities, "runReport">;
+    }
 >;
 
 /** One Activity worker the connected runtime creates. */
@@ -123,7 +129,7 @@ export function scoutActivityWorkerPlans(
 ): ScoutActivityWorkerPlan[] {
   const queues = scoutTaskQueues(stage);
   const probeQueues = scoutProbeTaskQueues(stage);
-  return ACTIVITY_WORKER_ORDER.filter((queueClass) =>
+  const plans = ACTIVITY_WORKER_ORDER.filter((queueClass) =>
     queueClasses.has(queueClass),
   ).flatMap((queueClass): ScoutActivityWorkerPlan[] => {
     const taskQueue = queues[queueClass];
@@ -150,4 +156,15 @@ export function scoutActivityWorkerPlans(
       },
     ];
   });
+  // Keep the original background registration for open histories. A separate
+  // worker lets scheduled reports run while ingestion owns the background slot.
+  if (queueClasses.has("background")) {
+    plans.push({
+      queueClass: "background",
+      taskQueue: scoutReportTaskQueue(stage),
+      activities: { runReport: activities.background.runReport },
+      maxConcurrentActivityTaskExecutions: 1,
+    });
+  }
+  return plans;
 }

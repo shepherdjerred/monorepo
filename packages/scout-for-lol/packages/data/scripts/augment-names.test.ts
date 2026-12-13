@@ -51,6 +51,50 @@ describe("augment-name generation", () => {
     ).toThrow("Conflicting augment identity: 71");
   });
 
+  test("accepts the verified Echo Cast identity rename", () => {
+    const catalog = buildAugmentNameCatalog([
+      {
+        version: "16.19",
+        data: [
+          {
+            id: 2062,
+            augmentNameId: "Ability_SelfAOE_DoubleCast",
+            nameTRA: "Echo Cast",
+          },
+        ],
+      },
+      {
+        version: "16.24",
+        data: [{ id: 2062, augmentNameId: "EchoCast", nameTRA: "Echo Cast" }],
+      },
+    ]);
+    expect(catalog.augments["2062"]).toEqual({
+      apiName: "EchoCast",
+      name: "Echo Cast",
+    });
+  });
+
+  test("rejects an unrelated identity change for Echo Cast's ID", () => {
+    expect(() =>
+      buildAugmentNameCatalog([
+        {
+          version: "16.19",
+          data: [
+            {
+              id: 2062,
+              augmentNameId: "Ability_SelfAOE_DoubleCast",
+              nameTRA: "Echo Cast",
+            },
+          ],
+        },
+        {
+          version: "16.24",
+          data: [{ id: 2062, augmentNameId: "Other", nameTRA: "Echo Cast" }],
+        },
+      ]),
+    ).toThrow("Conflicting augment identity: 2062");
+  });
+
   test("rejects duplicate IDs even with identical metadata", () => {
     expect(() =>
       buildAugmentNameCatalog([{ version: "16.19", data: [current, current] }]),

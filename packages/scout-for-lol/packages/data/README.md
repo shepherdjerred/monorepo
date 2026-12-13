@@ -72,7 +72,8 @@ Match history uses `getCachedAugmentNameById` and the separate generated
 contains recorded IDs from Arena, ARAM Mayhem, and Classic that are absent from
 the detailed Arena endpoint. Generation merges the retained CommunityDragon
 16.19 client snapshot with the current pinned patch, preserving removed IDs;
-current names win only when the augment's internal identity is unchanged.
+current names win only when the augment's internal identity is unchanged or
+matches the explicitly verified Echo Cast rename (ID 2062).
 Duplicate IDs, conflicting identities, malformed names, and unknown runtime
 IDs fail loudly. Name-only entries do not fabricate report metadata or icons;
 `getCachedArenaAugmentById` continues to return only detailed Arena assets.

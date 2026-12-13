@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { formatChampionMeta } from "./format-champion-meta.ts";
 import {
   buildChampionMetaSnapshot,
   buildChampionMetaSnapshots,
@@ -53,14 +54,7 @@ if (snapshotDir !== undefined && split !== undefined) {
   );
 }
 
-await Bun.write(output, `${JSON.stringify(single, null, 2)}\n`);
-const format = Bun.spawn(["bunx", "oxfmt", "--write", output], {
-  stdout: "inherit",
-  stderr: "inherit",
-});
-if ((await format.exited) !== 0) {
-  throw new Error(`oxfmt failed to format ${output}`);
-}
+await Bun.write(output, await formatChampionMeta(JSON.stringify(single)));
 console.warn(
   `champion-meta snapshot: ${single.champions.length.toString()} champions from ${origin}`,
 );
