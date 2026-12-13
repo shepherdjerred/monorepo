@@ -26,7 +26,8 @@ const LIVEMAP: RetiredRouteRule = {
   namespace: NAMESPACE,
   environmentId: "minecraft/tsmc",
   label: "Minecraft LiveMap",
-  routes: LEGACY_ROUTES,
+  matches: ({ group, kind, name }) =>
+    LEGACY_ROUTES.has(`${group}/${kind}/${name}`),
 };
 
 const Manifest = z

@@ -28,7 +28,8 @@ export async function settledLivemapRetirement(
   if (!refreshed.settled) return null;
   if (
     refreshed.uid !== previous.uid ||
-    refreshed.operationId !== previous.operationId
+    refreshed.operationId !== previous.operationId ||
+    refreshed.livemapRetirement !== true
   )
     throw new Error(
       "Owned Minecraft LiveMap prune operation changed during readback",

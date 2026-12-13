@@ -316,6 +316,40 @@ describe("Minecraft LiveMap route pruning", () => {
       "Argo API returned HTTP 403",
     );
   });
+});
+
+describe("Minecraft LiveMap retirement readback", () => {
+  it("refuses the shared enforcement-staging policy outside the two legacy identities", async () => {
+    const fixture = reader();
+    const originalRead = fixture.read;
+    fixture.read = async (path) => {
+      if (path.endsWith("/managed-resources"))
+        return {
+          items: [
+            {
+              group: "networking.k8s.io",
+              kind: "NetworkPolicy",
+              name: "enforcement-staging-minecraft-tsmc",
+              namespace: "minecraft-tsmc",
+              liveState: JSON.stringify({
+                apiVersion: "networking.k8s.io/v1",
+                kind: "NetworkPolicy",
+                metadata: {
+                  name: "enforcement-staging-minecraft-tsmc",
+                  namespace: "minecraft-tsmc",
+                  uid: "staging-policy-uid",
+                },
+                spec: {},
+              }),
+            },
+          ],
+        };
+      return await originalRead(path);
+    };
+    await expect(livemapSyncPrunes(release, fixture.read)).rejects.toThrow(
+      "unrelated or storage pruning",
+    );
+  });
 
   it("recovers a pruned LiveMap operation and waits if either legacy object remains", async () => {
     const { rendered, requestId, observed } = ownedPruneOperationFixture();
@@ -394,6 +428,39 @@ describe("Minecraft LiveMap route pruning", () => {
     expect(otherRevision).not.toHaveProperty("livemapRetirement");
   });
 
+  it("requires the same retirement marker on refreshed operation readback", async () => {
+    const { rendered, requestId, operation, observed } =
+      ownedPruneOperationFixture();
+    const previous = applicationProgress(observed, rendered, requestId);
+    if (!previous.settled) throw new Error("Expected owned prune readback");
+    const changedOperation = {
+      ...operation,
+      sync: { revision: rendered.revision, prune: false },
+    };
+    await expect(
+      settledRouteRetirement({
+        rendered,
+        requestId,
+        previous,
+        read: async (path) =>
+          path.endsWith("/managed-resources")
+            ? { items: [] }
+            : {
+                ...observed,
+                status: {
+                  ...observed.status,
+                  operationState: {
+                    ...observed.status.operationState,
+                    operation: changedOperation,
+                  },
+                },
+              },
+      }),
+    ).rejects.toThrow("Owned Minecraft LiveMap prune operation changed");
+  });
+});
+
+describe("Minecraft LiveMap route guard scope", () => {
   it("requires the frozen render to contain the canonical route", async () => {
     const fixture = reader();
     fixture.read = async (path) => {
