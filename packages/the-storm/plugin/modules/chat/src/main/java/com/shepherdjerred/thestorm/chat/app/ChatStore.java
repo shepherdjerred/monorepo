@@ -7,11 +7,7 @@ import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Chat persistence. Every call is asynchronous and writes apply in the order they are made. Writes
- * are fire-and-forget: the in-memory state is authoritative while the server runs, and the
- * implementation reports a failed write itself.
- */
+/** Chat persistence. Every call is asynchronous and writes apply in the order they are made. */
 public interface ChatStore {
 
   /**
@@ -21,7 +17,7 @@ public interface ChatStore {
   CompletableFuture<ChatSnapshot> loadAll(Instant now, ChannelKey defaultFocus);
 
   /** Replaces {@code player}'s stored focus, hidden channels and ignores with {@code profile}. */
-  void saveProfile(UUID player, ChatProfile profile);
+  CompletableFuture<Void> saveProfile(UUID player, ChatProfile profile);
 
   /** Stores {@code mute} for {@code player}, replacing any earlier one. */
   void saveMute(UUID player, Mute mute);

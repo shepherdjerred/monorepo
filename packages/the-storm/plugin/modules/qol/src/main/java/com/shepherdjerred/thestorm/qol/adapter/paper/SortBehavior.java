@@ -453,7 +453,7 @@ final class SortBehavior implements Listener {
     runtime.onMain(
         store.save(player.getUniqueId(), switches),
         "save sort settings",
-        saved -> {},
+        saved -> book.committed(player.getUniqueId(), switches),
         failed -> {});
   }
 

@@ -100,7 +100,7 @@ final class JooqChatStoreTest {
 
   @Test
   void fireAndForgetWritesLand() throws Exception {
-    store.saveProfile(ALICE, ChatProfile.fresh(ChannelKey.WAR));
+    store.saveProfile(ALICE, ChatProfile.fresh(ChannelKey.WAR)).join();
     store.saveMute(BOB, Mute.starting(NOW, Duration.ofHours(1), "spam", "Carol"));
     store.deleteMute(BOB);
 

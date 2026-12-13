@@ -44,6 +44,9 @@ public final class LockService {
   /** Saves outstanding per lock id. */
   private final Map<UUID, Integer> busy = new HashMap<>();
 
+  /** Tracks each player's newest mode write until it settles. */
+  private final Map<UUID, CompletableFuture<Void>> latestModeWrites = new HashMap<>();
+
   private boolean reloading;
 
   /** World changes held while locks reload or their owner leaves a town. */
@@ -263,12 +266,17 @@ public final class LockService {
 
   /** Flips {@code mode} for {@code player}. {@code template} is kept when persist turns on. */
   public LockModes toggleMode(UUID player, LockModes.Mode mode, Optional<UUID> template) {
-    return storeModes(player, modes.get(player).toggled(mode, template));
+    return storeModes(player, modes.get(player).toggled(mode, template)).value();
   }
 
   /** Sets {@code mode} for {@code player}. {@code template} is kept when persist turns on. */
   public LockModes setMode(UUID player, LockModes.Mode mode, boolean on, Optional<UUID> template) {
-    return storeModes(player, modes.get(player).with(mode, on, template));
+    return storeModes(player, modes.get(player).with(mode, on, template)).value();
+  }
+
+  /** Changes the mode and returns its confirmed persistence completion. */
+  public Change<LockModes> setModeSaved(UUID player, LockModes.Mode mode, boolean on) {
+    return storeModes(player, modes.get(player).with(mode, on, Optional.empty()));
   }
 
   /** Records that {@code player} was told where the lock settings are. */
@@ -276,19 +284,26 @@ public final class LockService {
     storeModes(player, modes.get(player).tipShown());
   }
 
-  private LockModes storeModes(UUID player, LockModes next) {
+  private Change<LockModes> storeModes(UUID player, LockModes next) {
     modes.put(player, next);
+    var saved = new CompletableFuture<Void>();
+    latestModeWrites.put(player, saved);
     var _ =
         store
             .saveMode(player, next)
             .whenCompleteAsync(
                 (ok, failure) -> {
-                  if (failure != null) {
-                    reload(new CompletableFuture<>(), failure);
+                  var latest = latestModeWrites.remove(player, saved);
+                  if (failure == null) {
+                    modes.committed(player, next);
+                    saved.complete(null);
+                  } else {
+                    if (latest) modes.put(player, modes.stored(player));
+                    reload(saved, failure);
                   }
                 },
                 clocks.mainThread());
-    return next;
+    return new Change<>(next, saved);
   }
 
   /** Turns {@code flag} on or off for the lock on {@code block}. */

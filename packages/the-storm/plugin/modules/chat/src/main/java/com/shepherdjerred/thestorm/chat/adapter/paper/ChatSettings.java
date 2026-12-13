@@ -9,7 +9,6 @@ import com.shepherdjerred.thestorm.chat.domain.ChatCopy;
 import com.shepherdjerred.thestorm.chat.domain.ChatDenial;
 import com.shepherdjerred.thestorm.chat.domain.ChatProfile;
 import com.shepherdjerred.thestorm.chat.domain.Identity;
-import com.shepherdjerred.thestorm.chat.domain.ProfileError;
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.result.Result;
@@ -54,7 +53,7 @@ public final class ChatSettings {
     registry.bind(
         "chat.focus", SettingBinding.of(this::readFocus, this::writeFocus, this::offersFocus));
     for (var channel : ChannelKey.values()) {
-      registry.bind(
+      registry.bindOffline(
           "chat.channel." + channel.id(),
           SettingBinding.of(
               player -> readChannel(player, channel),
@@ -112,7 +111,7 @@ public final class ChatSettings {
     if (!chat.ready()) {
       return SettingBinding.unavailable(ChatCopy.settingsLoading());
     }
-    return SettingBinding.available(SettingValue.of(chat.profile(player).receives(channel)));
+    return SettingBinding.available(SettingValue.of(chat.storedProfile(player).receives(channel)));
   }
 
   private CompletableFuture<Result<SettingValue, String>> writeChannel(
@@ -120,14 +119,8 @@ public final class ChatSettings {
     if (!chat.ready()) {
       return SettingBinding.refused(ChatCopy.settingsLoading());
     }
-    var result = shown ? chat.show(player, channel) : chat.hide(player, channel);
-    return switch (result) {
-      case Result.Ok<ChatProfile, ProfileError> _ -> SettingBinding.saved(SettingValue.of(shown));
-      case Result.Err<ChatProfile, ProfileError>(var error) ->
-          error == ProfileError.ALREADY_HIDDEN || error == ProfileError.NOT_HIDDEN
-              ? SettingBinding.saved(SettingValue.of(shown))
-              : SettingBinding.refused(Feedback.describe(error));
-    };
+    return chat.setChannelVisibility(player, channel, shown)
+        .thenApply(saved -> Result.ok(SettingValue.of(shown)));
   }
 
   /**

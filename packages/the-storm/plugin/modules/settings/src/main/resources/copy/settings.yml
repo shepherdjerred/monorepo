@@ -37,3 +37,12 @@ reply:
   busy: "Your last change is still saving."
   failed: "That setting could not be saved. Try again in a moment."
   unavailable: "{setting} is not available: {reason}"
+
+web:
+  open: "Open Storm Account"
+  expiry: "This private link works once and expires in 10 minutes."
+  unavailable: "Storm Account is unavailable right now. You can still use /settings here."
+  disabled_setting: "This setting is unavailable on Storm Account."
+  invalid_value: "This value is no longer valid for the setting."
+  permission: "You no longer have permission to change this setting."
+  read_unavailable: "The setting could not be read from Minecraft yet."

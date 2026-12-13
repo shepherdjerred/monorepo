@@ -71,9 +71,10 @@ final class Fixtures {
     }
 
     @Override
-    public void saveProfile(UUID player, ChatProfile profile) {
+    public CompletableFuture<Void> saveProfile(UUID player, ChatProfile profile) {
       profiles.put(player, profile);
       writes.add("profile " + player);
+      return CompletableFuture.completedFuture(null);
     }
 
     @Override

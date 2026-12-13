@@ -10,6 +10,7 @@ public final class SortBook {
 
   private final SortSwitches defaults;
   private final Map<UUID, SortSwitches> byPlayer = new HashMap<>();
+  private final Map<UUID, SortSwitches> stored = new HashMap<>();
   private boolean loaded;
 
   public SortBook(SortSwitches defaults) {
@@ -19,6 +20,8 @@ public final class SortBook {
   public void load(Map<UUID, SortSwitches> stored) {
     byPlayer.clear();
     byPlayer.putAll(stored);
+    this.stored.clear();
+    this.stored.putAll(stored);
     loaded = true;
   }
 
@@ -30,7 +33,19 @@ public final class SortBook {
     return byPlayer.getOrDefault(player, defaults);
   }
 
+  public SortSwitches defaults() {
+    return defaults;
+  }
+
   public void put(UUID player, SortSwitches switches) {
     byPlayer.put(player, switches);
+  }
+
+  public SortSwitches stored(UUID player) {
+    return stored.getOrDefault(player, defaults);
+  }
+
+  public void committed(UUID player, SortSwitches switches) {
+    stored.put(player, switches);
   }
 }

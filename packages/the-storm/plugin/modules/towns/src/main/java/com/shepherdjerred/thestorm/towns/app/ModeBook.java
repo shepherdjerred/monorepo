@@ -9,6 +9,7 @@ import java.util.UUID;
 public final class ModeBook {
 
   private final Map<UUID, LockModes> modes = new HashMap<>();
+  private final Map<UUID, LockModes> stored = new HashMap<>();
 
   public LockModes get(UUID player) {
     return modes.getOrDefault(player, LockModes.NONE);
@@ -18,8 +19,18 @@ public final class ModeBook {
     modes.put(player, next);
   }
 
+  public LockModes stored(UUID player) {
+    return stored.getOrDefault(player, LockModes.NONE);
+  }
+
+  public void committed(UUID player, LockModes next) {
+    stored.put(player, next);
+  }
+
   public void load(Map<UUID, LockModes> loaded) {
     modes.clear();
     modes.putAll(loaded);
+    stored.clear();
+    stored.putAll(loaded);
   }
 }

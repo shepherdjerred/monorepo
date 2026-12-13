@@ -3,11 +3,14 @@ package com.shepherdjerred.thestorm.core.settings;
 import static java.util.Objects.requireNonNull;
 
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.settings.domain.SettingDefinition;
 import com.shepherdjerred.thestorm.core.settings.domain.SettingState;
 import com.shepherdjerred.thestorm.core.settings.domain.SettingType;
 import com.shepherdjerred.thestorm.core.settings.domain.SettingValue;
 import com.shepherdjerred.thestorm.core.settings.domain.SettingsCatalog;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +19,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
@@ -30,6 +34,8 @@ public final class SettingsRegistry {
   private final SettingsCatalog catalog;
   private final Executor mainThread;
   private final Map<String, SettingBinding> bindings = new LinkedHashMap<>();
+  private final Set<String> offlineBindings = new HashSet<>();
+  private final List<Consumer<UUID>> observers = new ArrayList<>();
   private @Nullable SettingsCatalog active;
 
   public SettingsRegistry(SettingsCatalog catalog, Executor mainThread) {
@@ -75,6 +81,22 @@ public final class SettingsRegistry {
     if (bindings.putIfAbsent(key, binding) != null) {
       throw new IllegalStateException(key + " is bound twice");
     }
+  }
+
+  /** Registers a binding whose read and write can run without a live player session. */
+  public void bindOffline(String key, SettingBinding binding) {
+    bind(key, binding);
+    offlineBindings.add(key);
+  }
+
+  public boolean supportsOffline(String key) {
+    return offlineBindings.contains(key);
+  }
+
+  /** Observes successful persisted changes on the main thread. */
+  public Cancellable onCommitted(Consumer<UUID> observer) {
+    observers.add(observer);
+    return () -> observers.remove(observer);
   }
 
   /** Checks the bindings against the enabled modules and opens the registry for use. */
@@ -139,6 +161,9 @@ public final class SettingsRegistry {
                 .ifPresent(problem -> {
                   throw new IllegalStateException("binding returned an invalid value: " + problem);
                 });
+            if (definition.web()) {
+              List.copyOf(observers).forEach(observer -> observer.accept(player));
+            }
           }
           return result;
         });

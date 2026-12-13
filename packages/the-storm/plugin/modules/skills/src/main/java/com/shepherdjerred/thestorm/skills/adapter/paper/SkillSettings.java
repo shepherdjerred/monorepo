@@ -37,7 +37,7 @@ final class SkillSettings {
     fields()
         .forEach((key, field) -> {
           registry.requireDefault(key, field.read().apply(defaults));
-          registry.bind(key, binding(runtime, field));
+          registry.bindOffline(key, binding(runtime, field));
         });
   }
 

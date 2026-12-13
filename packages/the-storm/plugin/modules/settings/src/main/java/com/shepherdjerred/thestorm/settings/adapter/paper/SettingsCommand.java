@@ -37,10 +37,16 @@ public final class SettingsCommand {
 
   private final PlayerSettings settings;
   private final SettingsMenu menu;
+  private final Consumer<Player> web;
 
   SettingsCommand(PlayerSettings settings, SettingsMenu menu) {
+    this(settings, menu, WebSettings::unavailable);
+  }
+
+  SettingsCommand(PlayerSettings settings, SettingsMenu menu, Consumer<Player> web) {
     this.settings = settings;
     this.menu = menu;
+    this.web = web;
   }
 
   public void register(CommandRegistrar registrar) {
@@ -51,6 +57,7 @@ public final class SettingsCommand {
     return Commands.literal("settings")
         .requires(source -> source.getSender().hasPermission(PERMISSION))
         .executes(context -> asPlayer(context, menu::open))
+        .then(Commands.literal("web").executes(context -> asPlayer(context, web)))
         .then(
             Commands.literal("reset")
                 .then(

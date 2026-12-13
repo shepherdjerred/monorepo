@@ -185,7 +185,7 @@ public final class QolPaper {
             .require(com.shepherdjerred.thestorm.core.settings.SettingsRegistry.class),
         sorts,
         app.sorts(),
-        sortDefaults);
+        context.scheduler().mainThread());
     var sortBehavior =
         new SortBehavior(
             new SortBehavior.Wiring(runtime, sorts, app.sorts(), config.sort(), sorting));

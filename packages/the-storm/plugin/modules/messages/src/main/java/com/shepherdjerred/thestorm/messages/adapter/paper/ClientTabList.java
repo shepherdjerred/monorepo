@@ -66,7 +66,9 @@ public final class ClientTabList implements Listener {
     this.context = context;
     this.gameplay = gameplay;
     this.base = base;
-    this.links = new ClientServerLinks(gameplay, () -> forum.flatMap(ForumPaper::announcement));
+    this.links =
+        new ClientServerLinks(
+            gameplay, context.services(), () -> forum.flatMap(ForumPaper::announcement));
   }
 
   public static Cancellable start(

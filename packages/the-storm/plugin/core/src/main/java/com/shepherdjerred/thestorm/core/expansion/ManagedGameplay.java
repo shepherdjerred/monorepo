@@ -42,6 +42,7 @@ public final class ManagedGameplay implements AutoCloseable {
   public static final String SEASONAL_EVENTS = "the-storm-seasonal-events-enabled";
   public static final String CLIENT_SURFACES = "the-storm-client-surfaces-enabled";
   public static final String SEASONAL_PRESENCE = "the-storm-seasonal-presence-enabled";
+  public static final String WEB_SETTINGS = "the-storm-web-settings-enabled";
 
   /**
    * The legacy OG title. Not given an outage default: while the flag cannot be read, the title
@@ -115,8 +116,9 @@ public final class ManagedGameplay implements AutoCloseable {
                     GRAVE_LABELS,
                     SEASONAL_EVENTS,
                     CLIENT_SURFACES,
-                    SEASONAL_PRESENCE)
-                : Set.of(ASYNC_CHAT_MODERATION, CLIENT_SURFACES)));
+                    SEASONAL_PRESENCE,
+                    WEB_SETTINGS)
+                : Set.of(ASYNC_CHAT_MODERATION, CLIENT_SURFACES, WEB_SETTINGS)));
   }
 
   public CompletableFuture<Boolean> enabled(String key, UUID actor) {

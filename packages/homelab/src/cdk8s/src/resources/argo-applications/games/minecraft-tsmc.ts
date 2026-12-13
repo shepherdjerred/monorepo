@@ -31,7 +31,10 @@ import {
   liveMapStorageVolumes,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/livemap-storage.ts";
 import { FLAGS_EVALUATION_URL } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
-import { ANALYTICS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import {
+  ANALYTICS_INGEST_ENDPOINT,
+  STORM_ACCOUNT_INTERNAL_ENDPOINT,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 import {
   FORUM_MINECRAFT_LINK_ITEM,
@@ -64,6 +67,7 @@ const RCON_SECRET_NAME = "minecraft-tsmc-brain";
 const BRAIN_SECRET_NAME = "minecraft-tsmc-storm-brain";
 const STATS_SECRET_NAME = "minecraft-tsmc-storm-stats";
 const FORUM_LINK_SECRET_NAME = "minecraft-tsmc-forum-link";
+const ACCOUNT_SECRET_NAME = "minecraft-tsmc-storm-account";
 const RWF_RECORDING_SECRET_NAME = "minecraft-tsmc-rwf-recording";
 const COREPROTECT_SECRET_NAME = "minecraft-tsmc-coreprotect";
 // MCBridge agent API (packages/the-storm/plugin/bridge); port-forward only.
@@ -136,6 +140,10 @@ export function createMinecraftTsmcResources(chart: Chart): void {
   new OnePasswordItem(chart, "minecraft-tsmc-forum-link-1p", {
     spec: { itemPath: vaultItemPath(FORUM_MINECRAFT_LINK_ITEM) },
     metadata: { name: FORUM_LINK_SECRET_NAME, namespace: NAMESPACE },
+  });
+  new OnePasswordItem(chart, "minecraft-tsmc-storm-account-1p", {
+    spec: { itemPath: vaultItemPath("storm-account") },
+    metadata: { name: ACCOUNT_SECRET_NAME, namespace: NAMESPACE },
   });
 
   // Search and Destroy recordings pseudonymise players with an HMAC over this
@@ -418,6 +426,24 @@ export function createMinecraftTsmcApp(chart: Chart) {
           secretKeyRef: {
             name: FORUM_LINK_SECRET_NAME,
             key: FORUM_MINECRAFT_LINK_TOKEN,
+          },
+        },
+      },
+      STORM_ACCOUNT_PUBLIC_ORIGIN: "https://account.ts-mc.net",
+      STORM_ACCOUNT_INTERNAL_ORIGIN: STORM_ACCOUNT_INTERNAL_ENDPOINT.url,
+      STORM_ACCOUNT_LOGIN_HMAC_KEY: {
+        valueFrom: {
+          secretKeyRef: {
+            name: ACCOUNT_SECRET_NAME,
+            key: "STORM_ACCOUNT_LOGIN_HMAC_KEY",
+          },
+        },
+      },
+      STORM_ACCOUNT_INTERNAL_TOKEN: {
+        valueFrom: {
+          secretKeyRef: {
+            name: ACCOUNT_SECRET_NAME,
+            key: "STORM_ACCOUNT_INTERNAL_TOKEN",
           },
         },
       },

@@ -6,6 +6,9 @@ import com.shepherdjerred.thestorm.core.ui.dialog.Dialogs;
 import com.shepherdjerred.thestorm.core.ui.menu.Menus;
 import com.shepherdjerred.thestorm.settings.domain.SettingsCopy;
 import java.time.Duration;
+import java.util.Optional;
+import java.util.function.Consumer;
+import org.bukkit.entity.Player;
 import org.bukkit.permissions.Permission;
 import org.bukkit.permissions.PermissionDefault;
 
@@ -17,7 +20,7 @@ public final class SettingsPaper {
   private SettingsPaper() {}
 
   /** Registers the permission and builds {@code /settings}. */
-  public static SettingsCommand command(ModuleContext context) {
+  public static SettingsCommand command(ModuleContext context, Optional<WebSettings> web) {
     var plugins = context.plugin().getServer().getPluginManager();
     if (plugins.getPermission(SettingsCommand.PERMISSION) == null) {
       plugins.addPermission(
@@ -33,6 +36,9 @@ public final class SettingsPaper {
             settings,
             context.services().require(Menus.class),
             new Dialogs(context.plugin().getServer(), context.scheduler(), DIALOG_LIFETIME));
-    return new SettingsCommand(settings, menu);
+    var open =
+        web.<Consumer<Player>>map(integration -> integration::sendLink)
+            .orElse(WebSettings::unavailable);
+    return new SettingsCommand(settings, menu, open);
   }
 }
