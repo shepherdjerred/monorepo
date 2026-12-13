@@ -106,7 +106,7 @@ function synthesizeDeployment(): z.infer<typeof DeploymentSchema> {
   return deployment;
 }
 
-test("Agents uses a projected token and read-only ingress observation after activation", () => {
+function synthesizeManifestsWithAgents(agentsEnabled: boolean) {
   resetProbeRegistry();
   const chart = new Chart(new App(), "alert-dashboard", {
     namespace: "alert-dashboard",
@@ -127,12 +127,17 @@ test("Agents uses a projected token and read-only ingress observation after acti
     chart,
     incidentsDatabase,
     securityDatabase,
-    true,
+    agentsEnabled,
   );
   const manifests = chart.toJson();
   const pod = DeploymentSchema.parse(
     manifests.find((resource) => resource.kind === "Deployment"),
   ).spec.template.spec;
+  return { manifests, pod };
+}
+
+test("Agents uses a projected token and read-only ingress observation after activation", () => {
+  const { manifests, pod } = synthesizeManifestsWithAgents(true);
   expect(pod).toMatchObject({
     automountServiceAccountToken: false,
     serviceAccountName: "hub-experiments-ingress-observer",
@@ -215,21 +220,7 @@ test("Agents uses a projected token and read-only ingress observation after acti
 });
 
 test("the Hub deployment omits Agents credentials when agentsEnabled is false", () => {
-  resetProbeRegistry();
-  const chart = new Chart(new App(), "alert-dashboard", {
-    namespace: "alert-dashboard",
-    disableResourceNameHashes: true,
-  });
-  const incidentsDatabase = singleAppDatabase(chart, {
-    app: "incidents",
-    provision: true,
-    userFlags: [PostgresqlSpecUsers.CREATEDB],
-  });
-  createAlertDashboardDeployment(chart, incidentsDatabase, false);
-  const manifests = chart.toJson();
-  const pod = DeploymentSchema.parse(
-    manifests.find((resource) => resource.kind === "Deployment"),
-  ).spec.template.spec;
+  const { pod } = synthesizeManifestsWithAgents(false);
   expect(
     pod.containers[0]?.env?.some(
       ({ name }) => name.startsWith("AGENTS_") || name.startsWith("BRIM_"),
