@@ -107,13 +107,28 @@ export function extractTagPrefix(tagName: string): string | undefined {
   return prefix !== undefined && prefix !== "" ? prefix : undefined;
 }
 
+function hasTargetVersionMatch(
+  releases: readonly { readonly tagName: string }[],
+  targetVersion: string,
+): boolean {
+  return releases.some((release) =>
+    tagMatchesVersion(release.tagName, targetVersion),
+  );
+}
+
 /**
  * Filter release/tag records for a single component to prevent monorepo cross-contamination.
- * When component-prefixed matches exist, returns only those; otherwise returns plain semver tags.
+ * When component-prefixed matches exist and cover `targetVersion` (or no targetVersion is given),
+ * returns only those; otherwise falls back to plain semver tags or a single uniform tag prefix
+ * matching `targetVersion` (e.g. `rust-v0.177.4`).
  */
 export function filterReleasesForComponent<
   T extends { readonly tagName: string },
->(releases: readonly T[], candidate: TagMatchCandidate): T[] {
+>(
+  releases: readonly T[],
+  candidate: TagMatchCandidate,
+  targetVersion?: string,
+): T[] {
   const prefixes = new Set(
     deriveTagPrefixes(candidate).map((prefix) => prefix.toLowerCase()),
   );
@@ -129,7 +144,39 @@ export function filterReleasesForComponent<
     }
   }
 
-  return componentMatches.length > 0 ? componentMatches : plainMatches;
+  if (componentMatches.length > 0) {
+    if (
+      targetVersion === undefined ||
+      hasTargetVersionMatch(componentMatches, targetVersion) ||
+      !hasTargetVersionMatch(plainMatches, targetVersion)
+    ) {
+      return componentMatches;
+    }
+    return plainMatches;
+  }
+
+  if (
+    targetVersion !== undefined &&
+    !hasTargetVersionMatch(plainMatches, targetVersion)
+  ) {
+    const matchingPrefixes = new Set(
+      releases
+        .filter((release) => tagMatchesVersion(release.tagName, targetVersion))
+        .flatMap((release) => {
+          const p = extractTagPrefix(release.tagName)?.toLowerCase();
+          return p === undefined ? [] : [p];
+        }),
+    );
+    if (matchingPrefixes.size === 1) {
+      const [onlyPrefix] = matchingPrefixes;
+      return releases.filter(
+        (release) =>
+          extractTagPrefix(release.tagName)?.toLowerCase() === onlyPrefix,
+      );
+    }
+  }
+
+  return plainMatches;
 }
 
 function tagMatchesVersion(tag: string, version: string): boolean {

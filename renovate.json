@@ -957,6 +957,12 @@
       "sourceUrl": "https://github.com/k2-fsa/sherpa-onnx"
     },
     {
+      "description": "CoreProtect is hosted on maven.playpro.com rather than Maven Central; link its canonical GitHub releases repository.",
+      "matchDatasources": ["maven"],
+      "matchPackageNames": ["net.coreprotect:coreprotect"],
+      "sourceUrl": "https://github.com/PlayPro/CoreProtect"
+    },
+    {
       "description": "The Temporal worker's Kometa checkout is a pinned git tag.",
       "groupName": "Kometa",
       "matchPackageNames": ["Kometa-Team/Kometa"]

@@ -19,6 +19,7 @@ const OFFICIAL_DOMAINS = [
   "talos.dev",
   "kubernetes.io",
   "relnotes.k8s.io",
+  "nginx.org",
 ] as const;
 
 const EXCLUDED_HOSTS = new Set([
@@ -175,7 +176,9 @@ function buildLinkLabel(
     cleaned.length <= 80 &&
     !/^https?:\/\//iu.test(cleaned)
   ) {
-    return cleaned;
+    return /^[a-z]/u.test(cleaned)
+      ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1)
+      : cleaned;
   }
   return kind === "migration" ? "Migration Guide" : "Official Release Notes";
 }
@@ -355,6 +358,16 @@ export const CURATED_RULES: readonly CuratedRule[] = [
         url: `https://relnotes.k8s.io/?releaseVersions=${encodeURIComponent(norm)}`,
         kind: "announcement",
         label: `Kubernetes v${norm} Release Notes`,
+      },
+    ],
+  },
+  {
+    aliases: ["nginx", "library/nginx", "nginx/docker-nginx"],
+    build: () => [
+      {
+        url: "https://nginx.org/en/CHANGES",
+        kind: "changelog",
+        label: "Nginx Official Changelog",
       },
     ],
   },

@@ -67,19 +67,14 @@ function exactCompareRefs(
   candidate: ResolvedRenovateCandidate,
   discoveredTags: readonly string[],
 ): { base: string[]; head: string[]; usedDiscovered: boolean } | undefined {
+  const shaBase = candidate.currentDigest ?? candidate.effectiveFromVersion;
+  const shaHead = candidate.targetDigest ?? candidate.targetVersion;
   if (
-    candidate.ecosystem === "git-refs" ||
-    candidate.ecosystem === "github-tags"
+    shaBase !== null &&
+    /^[a-f0-9]{40}$/u.test(shaBase) &&
+    /^[a-f0-9]{40}$/u.test(shaHead)
   ) {
-    const base = candidate.currentDigest ?? candidate.effectiveFromVersion;
-    const head = candidate.targetDigest ?? candidate.targetVersion;
-    if (
-      base !== null &&
-      /^[a-f0-9]{40}$/u.test(base) &&
-      /^[a-f0-9]{40}$/u.test(head)
-    ) {
-      return { base: [base], head: [head], usedDiscovered: false };
-    }
+    return { base: [shaBase], head: [shaHead], usedDiscovered: false };
   }
   const from = candidate.effectiveFromVersion;
   if (from === null) return undefined;
@@ -166,7 +161,7 @@ async function extractReleasesWindow(input: {
     history.releases.some((r) => r.tagName === directTarget.tagName)
       ? history.releases
       : [directTarget, ...history.releases];
-  const scoped = filterReleasesForComponent(combined, candidate);
+  const scoped = filterReleasesForComponent(combined, candidate, targetVersion);
   const allowPrerelease = parseSemver(targetVersion)?.prerelease !== undefined;
   const inWindow = scoped
     .filter((release) => {
