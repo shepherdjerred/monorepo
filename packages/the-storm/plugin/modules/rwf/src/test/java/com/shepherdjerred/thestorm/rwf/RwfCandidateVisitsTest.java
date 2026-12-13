@@ -150,10 +150,10 @@ class RwfCandidateVisitsTest {
                 });
     try {
       assertThat(harness.snapshot().mapId()).isEmpty();
-      alice.performCommand("rwf maps");
+      alice.performCommand("snd maps");
       assertThat(alice.getOpenInventory().getTopInventory().getSize()).isEqualTo(45);
       alice.closeInventory();
-      alice.performCommand("rwf visit training-yard");
+      alice.performCommand("snd visit training-yard");
       assertThat(alice.getWorld()).isEqualTo(harness.rwf);
       assertThat(alice.getGameMode()).isEqualTo(GameMode.ADVENTURE);
       assertThat(alice.getAllowFlight()).isTrue();
@@ -163,7 +163,7 @@ class RwfCandidateVisitsTest {
           .isTrue();
       assertThat(bob.getWorld()).isEqualTo(harness.lobbyWorld);
       assertThat(harness.snapshot().phase()).isEqualTo(MatchSnapshot.PhaseKind.LOBBY);
-      alice.performCommand("rwf maps");
+      alice.performCommand("snd maps");
       var trainingIndex =
           harness.snapshot().ballot().orElseThrow().candidates().stream()
               .map(candidate -> candidate.mapId())
@@ -176,7 +176,7 @@ class RwfCandidateVisitsTest {
       harness.ticks(2);
       assertThat(alice.getLocation().getY()).isGreaterThan(0);
       assertThat(alice.getWorld()).isEqualTo(harness.rwf);
-      bob.performCommand("rwf visit other-yard");
+      bob.performCommand("snd visit other-yard");
       assertThat(bob.isFlying()).isTrue();
       assertThat(bob.getLocation().getX()).isGreaterThan(1024);
       assertThat(alice.getLocation().getX()).isLessThan(64);
@@ -198,7 +198,7 @@ class RwfCandidateVisitsTest {
     ready(harness);
     var alice = harness.loadedPlayer("Alice");
     harness.enter(alice);
-    alice.performCommand("rwf visit training-yard");
+    alice.performCommand("snd visit training-yard");
     assertThat(alice.isFlying()).isTrue();
     var events = new ArrayList<MatchEvent>();
     var watcher = harness.events().subscribe(notification -> events.add(notification.event()));
@@ -240,7 +240,7 @@ class RwfCandidateVisitsTest {
     var visitor = harness.loadedPlayer("Visitor");
     var watcher = harness.loadedPlayer("Watcher");
     harness.enter(visitor);
-    visitor.performCommand("rwf visit training-yard");
+    visitor.performCommand("snd visit training-yard");
     watcher.performCommand("snd spectate");
     harness.until(() -> watcher.getGameMode() == GameMode.SPECTATOR);
     // Explicit terrain-ownership fixture: lobby members are not followable living fighters yet.
@@ -263,12 +263,12 @@ class RwfCandidateVisitsTest {
     ready(harness);
     var alice = harness.loadedPlayer("Alice");
     harness.enter(alice);
-    alice.performCommand("rwf visit training-yard");
+    alice.performCommand("snd visit training-yard");
     assertThat(alice.isFlying()).isTrue();
-    alice.performCommand("rwf return");
+    alice.performCommand("snd return");
     assertThat(alice.getWorld()).isEqualTo(harness.lobbyWorld);
     assertThat(alice.getAllowFlight()).isFalse();
-    alice.performCommand("rwf visit training-yard");
+    alice.performCommand("snd visit training-yard");
     alice.performCommand("snd leave");
     harness.until(() -> alice.getWorld().equals(harness.overworld));
     assertThat(alice.isFlying()).isFalse();
