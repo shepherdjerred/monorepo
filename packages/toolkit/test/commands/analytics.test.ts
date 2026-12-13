@@ -27,6 +27,7 @@ import {
 } from "vitest";
 import { z } from "zod";
 import { resolveAnalyticsBaseUrl } from "#handlers/analytics/client.ts";
+import { formatPinterestMarkdown } from "#handlers/analytics/format-overview.ts";
 import {
   dispatchAnalyticsSubcommand,
   handleAnalyticsCommand,
@@ -163,7 +164,7 @@ describe("toolkit analytics CLI core commands", () => {
       "--url",
       baseUrl,
     ]);
-    expect(paidMd).toContain("## Paid Acquisition (Pinterest Ads)");
+    expect(paidMd).toContain("## Pinterest Traffic");
 
     const paidJson = DashboardOutputSchema.parse(
       JSON.parse(
@@ -405,8 +406,11 @@ describe("toolkit analytics CLI exploration, SQL, and validation", () => {
     expect(sqlJson.truncated).toBe(true);
 
     const pinMd = await runCli("pinterest", ["--days", "30", "--url", baseUrl]);
-    expect(pinMd).toContain("## Pinterest Ads Attribution (last 30d)");
-    expect(pinMd).toContain("Scout for LoL");
+    expect(pinMd).toContain("## Pinterest Traffic (last 30d)");
+    expect(pinMd).toContain("Install attribution is unavailable");
+    expect(pinMd).toContain("**Guild Installs:** unavailable");
+    expect(pinMd).not.toContain("**Spend:**");
+    expect(pinMd).not.toContain("Impressions");
 
     const pinJson = PinterestAttributionOutputSchema.parse(
       JSON.parse(
@@ -415,6 +419,94 @@ describe("toolkit analytics CLI exploration, SQL, and validation", () => {
     );
     expect(pinJson.campaigns).toHaveLength(1);
     expect(pinJson.summary.spendUsd).toBeGreaterThan(0);
+    const campaignId = pinJson.campaigns[0]?.entityId;
+    if (campaignId === undefined) throw new Error("Expected fixture campaign");
+    const filtered = await runCli("pinterest", [
+      "--days",
+      "30",
+      "--campaign",
+      campaignId,
+      "--url",
+      baseUrl,
+    ]);
+    expect(filtered).toContain(
+      `**Pinterest-tagged sessions (all sites, campaign ${campaignId}):**`,
+    );
+    const filteredJson = PinterestAttributionOutputSchema.parse(
+      JSON.parse(
+        await runCli("pinterest", [
+          "--days",
+          "30",
+          "--campaign",
+          campaignId,
+          "--url",
+          baseUrl,
+          "--json",
+        ]),
+      ),
+    );
+    expect(filteredJson.campaigns.map((campaign) => campaign.entityId)).toEqual(
+      [campaignId],
+    );
+  });
+});
+
+describe("toolkit analytics Pinterest and validation", () => {
+  test("distinguishes unavailable Pinterest attribution from zero", async () => {
+    const pinJson = PinterestAttributionOutputSchema.parse(
+      JSON.parse(
+        await runCli("pinterest", ["--days", "30", "--url", baseUrl, "--json"]),
+      ),
+    );
+    const unmapped = formatPinterestMarkdown({
+      ...pinJson,
+      summary: {
+        ...pinJson.summary,
+        sessions: 0,
+        getStartedClicks: 0,
+        trafficAvailable: false,
+      },
+    });
+    expect(unmapped).toContain(
+      "**Pinterest-tagged sessions (all sites):** unavailable",
+    );
+    expect(unmapped).toContain("**Get Started CTA:** unavailable");
+    const legacy = PinterestAttributionOutputSchema.parse(
+      JSON.parse(
+        JSON.stringify(pinJson, (key, value: unknown) =>
+          key === "trafficAvailable" ||
+          key === "installAttributionAvailable" ||
+          key === "adMetricsScope" ||
+          key === "trafficSiteKey"
+            ? undefined
+            : value,
+        ),
+      ),
+    );
+    const legacyMarkdown = formatPinterestMarkdown(legacy);
+    expect(legacyMarkdown).toContain("**Guild Installs:** unavailable");
+    expect(legacyMarkdown).toContain(
+      "**Pinterest-tagged sessions (all sites):** unavailable",
+    );
+    const oldServerResponse = structuredClone(pinJson);
+    Reflect.deleteProperty(oldServerResponse, "installAttributionAvailable");
+    Reflect.deleteProperty(oldServerResponse, "adMetricsScope");
+    Reflect.deleteProperty(oldServerResponse, "trafficSiteKey");
+    Reflect.deleteProperty(oldServerResponse.summary, "trafficAvailable");
+    for (const row of oldServerResponse.campaigns) {
+      Reflect.deleteProperty(row, "trafficAvailable");
+    }
+    expect(formatPinterestMarkdown(oldServerResponse)).toContain(
+      "**Pinterest-tagged sessions (all sites):** unavailable",
+    );
+    const siteMarkdown = formatPinterestMarkdown({
+      ...pinJson,
+      trafficSiteKey: "scout-prod",
+      adMetricsScope: "campaign",
+    });
+    expect(siteMarkdown).toContain(
+      "**Pinterest-tagged sessions (scout-prod):**",
+    );
   });
 
   test("validates URLs, flags, missing sessions, and rejected SQL cleanly", async () => {

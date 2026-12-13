@@ -1,18 +1,19 @@
 import { z } from "zod";
 import { EventPropertiesSchema, MAX_SQL_ROWS } from "./ingest-contract.ts";
+import { PropertyFilterOperatorSchema } from "./property-filter.ts";
+
+export const PropertyFilterSchema = z.object({
+  key: z.string().min(1).max(64),
+  operator: PropertyFilterOperatorSchema,
+  value: z.string().max(256),
+});
+export type PropertyFilter = z.infer<typeof PropertyFilterSchema>;
 
 export const StageSchema = z.enum(["prod", "beta", "dev"]);
 export type Stage = z.infer<typeof StageSchema>;
 
 export const StageFilterSchema = z.enum(["prod", "beta", "dev", "all"]);
 export type StageFilter = z.infer<typeof StageFilterSchema>;
-
-export const PropertyFilterSchema = z.object({
-  key: z.string().min(1).max(64),
-  operator: z.enum(["exact", "neq", "neq_ci", "contains"]).default("exact"),
-  value: z.string().max(256),
-});
-export type PropertyFilter = z.infer<typeof PropertyFilterSchema>;
 
 export const DateRangeSchema = z.object({
   from: z.iso.datetime().optional(),

@@ -56,7 +56,7 @@ Exposed at `/trpc` on the admin listener (`src/server/router.ts`):
 - `friction` — Top `$rageclick` / `$dead_click` hotspots with affected sessions
 - `sessionTimeline` — Full chronological event stream and context for one `sessionId`
 - `liveEvents` — Filtered recent events with cursor pagination
-- `pinterestAttribution` — Pinterest Ads spend, clicks, landing sessions, and guild install CPA
+- `pinterestAttribution` — Pinterest-tagged production traffic and observed actions. Check `trafficAvailable` before interpreting traffic and `installAttributionAvailable` before interpreting install counts; unavailable numeric values are compatibility placeholders. Historical ad fields remain for existing clients; they are not a maintained feed and can be stale. `siteKey` filters traffic only, and the legacy ad scope is reported separately.
 - `sites` — Public site registry (omits write tokens)
 - `sql` (mutation) — Read-only sandboxed PostgreSQL query execution
 

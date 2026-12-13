@@ -219,6 +219,7 @@ export const PinterestAttributionInputSchema = z
   .object({
     days: z.number().int().min(1).max(365).default(30),
     campaignId: z.string().min(1).max(128).optional(),
+    siteKey: z.string().min(1).max(128).optional(),
   })
   .default({ days: 30 });
 export type PinterestAttributionInput = z.infer<
@@ -235,6 +236,7 @@ const PinterestAttributionMetricsSchema = z.object({
   sessions: NonNegativeIntSchema,
   getStartedClicks: NonNegativeIntSchema,
   guildInstalls: NonNegativeIntSchema,
+  trafficAvailable: z.boolean().default(false),
 });
 
 export const PinterestCampaignRowSchema =
@@ -243,10 +245,10 @@ export const PinterestCampaignRowSchema =
     name: z.string(),
     status: z.string(),
     utmCampaign: z.string().nullable(),
+    pageviews: NonNegativeIntSchema,
     conversions: NonNegativeIntSchema,
     ctr: z.number().nullable(),
     cpcUsd: z.number().nullable(),
-    pageviews: NonNegativeIntSchema,
     costPerInstallUsd: z.number().nullable(),
   });
 export type PinterestCampaignRow = z.infer<typeof PinterestCampaignRowSchema>;
@@ -260,6 +262,9 @@ export type PinterestDailyRow = z.infer<typeof PinterestDailyRowSchema>;
 
 export const PinterestAttributionOutputSchema = z.object({
   windowDays: z.number().int().positive(),
+  adMetricsScope: z.enum(["account", "campaign", "unknown"]).default("unknown"),
+  trafficSiteKey: z.string().nullable().default(null),
+  installAttributionAvailable: z.boolean().default(false),
   summary: PinterestAttributionMetricsSchema.extend({
     blendedCpcUsd: z.number().nullable(),
     blendedCpiUsd: z.number().nullable(),

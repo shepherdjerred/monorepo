@@ -19,6 +19,7 @@ import {
 } from "#infrastructure/prisma/prisma-repository.ts";
 import type { AnalyticsRepository } from "#infrastructure/repository.ts";
 import { BUILTIN_DASHBOARDS } from "#shared/dashboards.ts";
+import { makeFixtureEvent } from "#infrastructure/memory/fixture-web-events.ts";
 
 const packageRoot = path.resolve(import.meta.dir, "../..");
 const FIXED_NOW = new Date("2026-12-05T18:00:00.000Z");
@@ -349,8 +350,8 @@ describe("analytics PostgreSQL 18 — Pacific retention, attribution, dashboards
     });
 
     const pinterest = await r.getPinterestAttribution({ days: 30 }, FIXED_NOW);
-    expect(pinterest.campaigns[0]?.guildInstalls).toBe(1);
-    expect(pinterest.campaigns[0]?.costPerInstallUsd).toBe(10);
+    expect(pinterest.installAttributionAvailable).toBe(false);
+    expect(pinterest.campaigns[0]?.costPerInstallUsd).toBeNull();
 
     const friction = await r.getFriction(
       { siteKey: "scout-prod", days: 7, stage: "prod", limit: 10 },
@@ -586,5 +587,61 @@ describe("analytics PostgreSQL 18 — AI referral attribution", () => {
     if (aiTile?.kind === "table") {
       expect(aiTile.rows).toHaveLength(3);
     }
+  });
+});
+
+describe("analytics PostgreSQL 18 — Pinterest traffic", () => {
+  it("counts mixed-case Pinterest traffic without campaign mappings and excludes other sources", async () => {
+    const { r } = requireRepo();
+    await r.seedSites([
+      {
+        siteKey: "pin-test",
+        hostname: "pin-test.example",
+        aliases: [],
+        writeToken: "test-token",
+      },
+    ]);
+    const base = {
+      occurredAt: FIXED_NOW,
+      siteKey: "pin-test",
+      event: "$pageview",
+    };
+    await r.ingestEvents(
+      [
+        makeFixtureEvent({
+          ...base,
+          distinctId: "pin-mixed",
+          sessionId: "pin-mixed",
+          utmSource: "Pinterest",
+        }),
+        makeFixtureEvent({
+          ...base,
+          distinctId: "not-pin",
+          sessionId: "not-pin",
+          utmSource: "google",
+          utmCampaign: "scout-q4",
+        }),
+      ],
+      [],
+    );
+    const result = await r.getPinterestAttribution(
+      { days: 1, siteKey: "pin-test" },
+      FIXED_NOW,
+    );
+    expect(result.summary.sessions).toBe(1);
+    expect(result.adMetricsScope).toBe("account");
+    expect(result.trafficSiteKey).toBe("pin-test");
+    expect(result.daily[0]?.sessions).toBe(1);
+    expect(
+      result.campaigns.find((campaign) => campaign.entityId === "pin_c1")
+        ?.sessions,
+    ).toBe(0);
+    expect(result.installAttributionAvailable).toBe(false);
+    const mapped = await r.getPinterestAttribution(
+      { days: 1, siteKey: "pin-test", campaignId: "pin_c1" },
+      FIXED_NOW,
+    );
+    expect(mapped.summary.sessions).toBe(0);
+    expect(mapped.adMetricsScope).toBe("campaign");
   });
 });

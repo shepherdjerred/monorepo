@@ -23,10 +23,6 @@ const GEMINI_EXCLUSION_FILTERS: readonly PropertyFilter[] = [
   })),
 ];
 
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
-}
-
 export async function buildWebsiteMetricsTiles(options: {
   readonly repo: AnalyticsRepository;
   readonly days: number;
@@ -207,60 +203,59 @@ export async function buildPaidAcquisitionTiles(
       {
         days,
         stage,
+        siteKey: "scout-prod",
         entityKey: "person",
         windowMinutes: 60 * 24 * 14,
-        filters: [{ key: "utm_source", operator: "exact", value: "pinterest" }],
+        filters: [
+          { key: "utm_source", operator: "exact_ci", value: "pinterest" },
+        ],
         steps: [
           { event: "$pageview", label: "Landing Pageview", filters: [] },
           { event: "get_started_click", label: "Get Started CTA", filters: [] },
-          { event: "guild_installed", label: "Guild Installed", filters: [] },
         ],
       },
       now,
     ),
   ]);
 
+  if (
+    !attribution.summary.trafficAvailable ||
+    attribution.daily.some((day) => !day.trafficAvailable)
+  ) {
+    throw new Error(
+      "Unfiltered Pinterest attribution must have session counts",
+    );
+  }
   const buckets = attribution.daily.map((d) => d.day);
   return [
     {
       id: "paid_summary",
-      title: "Pinterest Acquisition Summary",
-      description: "Blended spend, clicks, attributed installs, and CPI.",
+      title: "Pinterest Traffic Summary",
+      description:
+        "Pinterest-tagged traffic across tracked production sites. Guild installs cannot currently be attributed to these visits.",
       kind: "stat",
       items: [
         {
-          label: "Total Spend",
-          value: round2(attribution.summary.spendUsd),
-          unit: "USD",
+          label: "Pinterest-tagged Sessions (All Sites)",
+          value: attribution.summary.sessions,
         },
-        { label: "Impressions", value: attribution.summary.impressions },
-        { label: "Outbound Clicks", value: attribution.summary.outboundClicks },
-        { label: "Attributed Sessions", value: attribution.summary.sessions },
         {
-          label: "Get Started Clicks",
+          label: "Pinterest-tagged Get Started Clicks",
           value: attribution.summary.getStartedClicks,
         },
-        { label: "Guild Installs", value: attribution.summary.guildInstalls },
       ],
     },
     {
-      id: "daily_spend_and_installs",
-      title: "Daily Outbound Clicks vs Attributed Outcomes",
+      id: "daily_pinterest_traffic",
+      title: "Daily Pinterest-tagged Traffic",
       description:
-        "Daily Pinterest outbound clicks, landing sessions, CTA clicks, and guild installs.",
+        "Daily Pinterest-tagged sessions and Get Started clicks across tracked production sites.",
       kind: "trend",
       display: "line",
       data: {
         interval: "day",
         buckets,
         series: [
-          {
-            label: "Outbound Clicks",
-            event: null,
-            breakdownValue: null,
-            values: attribution.daily.map((d) => d.outboundClicks),
-            total: attribution.summary.outboundClicks,
-          },
           {
             label: "Sessions",
             event: "$pageview",
@@ -269,52 +264,20 @@ export async function buildPaidAcquisitionTiles(
             total: attribution.summary.sessions,
           },
           {
-            label: "Guild Installs",
-            event: "guild_installed",
+            label: "Get Started Clicks",
+            event: "get_started_click",
             breakdownValue: null,
-            values: attribution.daily.map((d) => d.guildInstalls),
-            total: attribution.summary.guildInstalls,
+            values: attribution.daily.map((d) => d.getStartedClicks),
+            total: attribution.summary.getStartedClicks,
           },
         ],
       },
     },
     {
-      id: "campaigns_table",
-      title: "Campaign Attribution",
-      description:
-        "Per-campaign Pinterest spend joined to Scout UTM attribution.",
-      kind: "table",
-      columns: [
-        "name",
-        "status",
-        "utmCampaign",
-        "impressions",
-        "outboundClicks",
-        "spendUsd",
-        "sessions",
-        "getStartedClicks",
-        "guildInstalls",
-        "costPerInstallUsd",
-      ],
-      rows: attribution.campaigns.map((c) => ({
-        name: c.name,
-        status: c.status,
-        utmCampaign: c.utmCampaign,
-        impressions: c.impressions,
-        outboundClicks: c.outboundClicks,
-        spendUsd: round2(c.spendUsd),
-        sessions: c.sessions,
-        getStartedClicks: c.getStartedClicks,
-        guildInstalls: c.guildInstalls,
-        costPerInstallUsd:
-          c.costPerInstallUsd === null ? null : round2(c.costPerInstallUsd),
-      })),
-    },
-    {
       id: "paid_funnel",
-      title: "Pinterest Conversion Funnel",
+      title: "Scout Pinterest Landing Funnel",
       description:
-        "Ordered 14-day funnel from Pinterest landing to guild install.",
+        "Scout pageviews and Get Started clicks with a Pinterest source, matched by person within 14 days for the selected stage. Guild installs cannot currently be attributed to these visits.",
       kind: "funnel",
       data: paidFunnel,
     },

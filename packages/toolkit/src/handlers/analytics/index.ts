@@ -65,7 +65,7 @@ Subcommands:
   sql "<SELECT ...>" [--format markdown|json|csv] [--limit 250] [--json]
       Execute a read-only SQL query against resolved_events / public_sites
   pinterest [--days 30] [--campaign <id>] [--json]
-      Pinterest Ads spend and attributed Scout conversions
+      First-party Pinterest-tagged traffic and observed actions
   ai-referrals [--site <key>] [--days 30] [--stage <stage>] [--limit 20] [--json]
       AI assistant referral traffic by provider, site, and landing page
   sites [--json]
@@ -407,7 +407,9 @@ async function runPinterest(args: string[]): Promise<void> {
     days: parseIntRange(values.days, "--days", { min: 1, max: 365 }) ?? 30,
     campaignId: values.campaign,
   });
-  printOutput(data, values.json, formatPinterestMarkdown);
+  printOutput(data, values.json, (result) =>
+    formatPinterestMarkdown(result, values.campaign),
+  );
 }
 
 async function runAiReferrals(args: string[]): Promise<void> {

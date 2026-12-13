@@ -13,10 +13,8 @@ import {
   formatCls,
   formatCount,
   formatMs,
-  formatPercent,
   formatScalar,
   formatShortTimestamp,
-  formatUsd,
   renderMarkdownTable,
 } from "./format-tables.ts";
 
@@ -198,52 +196,28 @@ export function formatDashboardMarkdown(data: DashboardOutput): string {
   return lines.join("\n");
 }
 
+function availableCount(value: number | null, available: boolean): string {
+  return value === null || !available ? "unavailable" : formatCount(value);
+}
+
 export function formatPinterestMarkdown(
   data: PinterestAttributionOutput,
+  campaignId?: string,
 ): string {
   const s = data.summary;
+  const siteScope = data.trafficSiteKey ?? "all sites";
+  const trafficScope =
+    campaignId === undefined
+      ? siteScope
+      : `${siteScope}, campaign ${campaignId}`;
   const lines = [
-    `## Pinterest Ads Attribution (last ${String(data.windowDays)}d)`,
+    `## Pinterest Traffic (last ${String(data.windowDays)}d)`,
     "",
-    `- **Spend:** ${formatUsd(s.spendUsd)} | **Impressions:** ${formatCount(s.impressions)} | **Clicks / Outbound:** ${formatCount(s.clicks)} / ${formatCount(s.outboundClicks)}`,
-    `- **Attributed Sessions:** ${formatCount(s.sessions)} | **Get Started CTA:** ${formatCount(s.getStartedClicks)} | **Guild Installs:** ${formatCount(s.guildInstalls)}`,
-    `- **Blended CPC / CPI:** ${formatUsd(s.blendedCpcUsd)} / ${formatUsd(s.blendedCpiUsd)}`,
+    `- **Pinterest-tagged sessions (${trafficScope}):** ${availableCount(s.sessions, s.trafficAvailable)} | **Get Started CTA:** ${availableCount(s.getStartedClicks, s.trafficAvailable)} | **Guild Installs:** ${availableCount(s.guildInstalls, data.installAttributionAvailable)}`,
+    ...(data.installAttributionAvailable
+      ? []
+      : ["- Install attribution is unavailable."]),
   ];
-
-  if (data.campaigns.length === 0) {
-    lines.push("", "_No Pinterest campaigns recorded in window._");
-    return lines.join("\n");
-  }
-
-  lines.push(
-    "",
-    renderMarkdownTable(
-      [
-        "Campaign",
-        "Status",
-        "Spend",
-        "Impr",
-        "Clicks",
-        "CTR",
-        "Sessions",
-        "CTA",
-        "Installs",
-        "CPI",
-      ],
-      data.campaigns.map((c) => [
-        c.name,
-        c.status,
-        formatUsd(c.spendUsd),
-        formatCount(c.impressions),
-        formatCount(c.clicks),
-        c.ctr === null ? "—" : formatPercent(c.ctr),
-        formatCount(c.sessions),
-        formatCount(c.getStartedClicks),
-        formatCount(c.guildInstalls),
-        formatUsd(c.costPerInstallUsd),
-      ]),
-    ),
-  );
   return lines.join("\n");
 }
 

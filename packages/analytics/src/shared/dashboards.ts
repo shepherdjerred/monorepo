@@ -14,12 +14,12 @@ export const BUILTIN_DASHBOARD_MAP: Readonly<
   },
   "paid-acquisition": {
     id: "paid-acquisition",
-    name: "Paid Acquisition (Pinterest Ads)",
+    name: "Pinterest Traffic",
     description:
-      "Pinterest campaign spend, impressions, outbound clicks, and attributed Scout sessions, CTA clicks, and guild installs.",
+      "Pinterest-tagged traffic across sites and the Scout landing funnel.",
     category: "acquisition",
     defaultDays: 30,
-    tileCount: 4,
+    tileCount: 3,
   },
   "scout-growth": {
     id: "scout-growth",
