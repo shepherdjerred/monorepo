@@ -389,6 +389,33 @@ describe("first-party analytics config and error reports carry no private value"
   });
 });
 
+test("scrubs private frame URL parameters and locals", () => {
+  const event = {
+    type: undefined,
+    exception: {
+      values: [
+        {
+          stacktrace: {
+            frames: [
+              {
+                filename:
+                  "https://example.invalid/app.js?token=private#fragment",
+                abs_path: "https://example.invalid/app.js#private",
+                vars: { token: "private" },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  };
+  const scrubbed = scrubErrorEvent(event, null, SITE);
+  expect(scrubbed.exception?.values?.[0]?.stacktrace?.frames?.[0]).toEqual({
+    filename: "https://example.invalid/app.js",
+    abs_path: "https://example.invalid/app.js",
+  });
+});
+
 test("Do Not Track and Global Privacy Control turn analytics off", () => {
   const none = {
     doNotTrack: null,
