@@ -1,4 +1,5 @@
 import type { StorybookConfig } from "@storybook/react-vite";
+import { env } from "node:process";
 
 const config: StorybookConfig = {
   stories: ["../src/**/*.stories.tsx"],
@@ -8,6 +9,10 @@ const config: StorybookConfig = {
     options: { builder: { viteConfigPath: ".storybook/vite.config.ts" } },
   },
   core: { disableTelemetry: true },
+  managerHead: (head = "") =>
+    env["SCOUT_STORYBOOK_COMPOSED"] === "true"
+      ? `${head}<script defer src="/errors.js"></script>`
+      : head,
   // Controls come from story args. react-docgen runs its own Babel pass, which
   // trails the TypeScript version this package compiles with.
   typescript: { reactDocgen: false },

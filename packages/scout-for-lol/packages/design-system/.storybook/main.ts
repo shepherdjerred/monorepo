@@ -15,6 +15,10 @@ const config: StorybookConfig = {
   addons: ["@storybook/addon-docs", "@storybook/addon-a11y"],
   framework: { name: "@storybook/react-vite", options: {} },
   core: { disableTelemetry: true },
+  managerHead: (head = "") =>
+    env["SCOUT_STORYBOOK_COMPOSED"] === "true"
+      ? `${head}<script defer src="/errors.js"></script>`
+      : head,
   // Controls are declared through story args. react-docgen parses component
   // sources with its own Babel pass, which trails the TypeScript version this
   // package compiles with.

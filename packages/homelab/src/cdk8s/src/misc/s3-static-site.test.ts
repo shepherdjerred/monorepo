@@ -917,6 +917,17 @@ describe("crawl controls and IndexNow key", () => {
 });
 
 describe("production static-site crawl controls, IndexNow, and CSPs", () => {
+  test("allows the Scout Storybook catalog to report browser errors", () => {
+    const site = staticSites.find(
+      (entry) => entry.hostname === "design.scout-for-lol.com",
+    );
+    const csp = site?.responseHeaders?.["Content-Security-Policy"];
+    const connect = csp
+      ?.split(";")
+      .find((directive) => directive.trim().startsWith("connect-src "));
+    expect(connect).toContain("https://logging.sjer.red");
+  });
+
   test("allows instrumented static sites to reach Errors", () => {
     for (const hostname of [
       "stocks.sjer.red",

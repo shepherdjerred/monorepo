@@ -57,8 +57,7 @@ const scoutDesktopCsp = [
 /**
  * CSP for the Scout Storybook catalogs.
  *
- * Deliberately not `scoutCsp`: the catalog talks to no analytics, no error
- * reporter, and no marketing pixel, so it gets a policy that says so.
+ * The catalog uses Errors for browser failures, but no analytics or marketing pixels.
  *
  * - `frame-ancestors 'self'` and `frame-src 'self'` are the load-bearing pair.
  *   Storybook's manager renders each story inside a same-origin iframe, which
@@ -75,7 +74,7 @@ const storybookCsp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  "connect-src 'self'",
+  "connect-src 'self' https://logging.sjer.red",
   "frame-src 'self'",
   "frame-ancestors 'self'",
   "base-uri 'self'",
