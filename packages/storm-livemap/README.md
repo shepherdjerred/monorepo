@@ -10,7 +10,7 @@ First-party React + TypeScript LiveMap HUD for [The Storm](https://ts-mc.net) (`
 - **4-Tier Find Me Cascade**:
   1. Explicit URL query (`?follow=<name>` or `?player=<name>`, e.g. from `/livemap` in-game).
   2. Remembered identity in `localStorage` (`storm-livemap-me`).
-  3. Signed-in Storm Forum username (`storm:viewer-loaded`).
+  3. Verified Minecraft name from the signed-in forum account (`storm:viewer-loaded`).
   4. Privacy-safe ephemeral IP-hash lookup (`GET https://stats.ts-mc.net/api/v1/livemap/locate-me`).
 
 ## Development

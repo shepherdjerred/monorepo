@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
@@ -60,16 +61,20 @@ public final class ClientTabList implements Listener {
   private final ClientServerLinks links;
   private final Set<UUID> decorated = new HashSet<>();
 
-  private ClientTabList(ModuleContext context, ManagedGameplay gameplay, Frame base) {
+  private ClientTabList(
+      ModuleContext context, ManagedGameplay gameplay, Frame base, Optional<ForumPaper> forum) {
     this.context = context;
     this.gameplay = gameplay;
     this.base = base;
-    this.links = new ClientServerLinks(gameplay);
+    this.links =
+        new ClientServerLinks(
+            gameplay, () -> forum.flatMap(ForumPaper::announcement));
   }
 
-  public static Cancellable start(ModuleContext context, Component header, Component footer) {
+  public static Cancellable start(
+      ModuleContext context, Component header, Component footer, Optional<ForumPaper> forum) {
     var gameplay = context.services().require(ManagedGameplay.class);
-    var tabs = new ClientTabList(context, gameplay, new Frame(header, footer));
+    var tabs = new ClientTabList(context, gameplay, new Frame(header, footer), forum);
     var plugin = context.plugin();
     var manager = plugin.getServer().getPluginManager();
     manager.registerEvents(tabs, plugin);

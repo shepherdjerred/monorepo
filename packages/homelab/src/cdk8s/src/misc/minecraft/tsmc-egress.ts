@@ -15,6 +15,7 @@ import {
 import { MOJANG_TEXTURES_CIDR } from "@shepherdjerred/homelab/cdk8s/src/misc/mojang-textures.ts";
 import { BRAIN_PORT } from "@shepherdjerred/homelab/cdk8s/src/resources/storm-brain/index.ts";
 import { STORM_STATS_INGEST_PORT } from "@shepherdjerred/homelab/cdk8s/src/resources/storm-stats/index.ts";
+import { FORUM_MINECRAFT_LINK_PORT } from "@shepherdjerred/homelab/cdk8s/src/resources/storm-forum/minecraft-endpoint.ts";
 
 const NAMESPACE = "minecraft-tsmc";
 
@@ -52,6 +53,7 @@ export const COREPROTECT_ADDRESSES = [
  * - First-party Errors ingest, for The Storm's asynchronous error reporting.
  * - storm-stats ingest (`STORM_STATS_INGEST_URL`), for the stats outbox.
  * - storm-brain (`brainUrl` in the safety and agent configs).
+ * - Private Storm Forum Minecraft account linking.
  * - TCP 443 to public addresses: Mojang session and profile services, Xbox
  *   and Geyser for Bedrock players, Discord, and plugin update checks. These
  *   addresses cannot be listed ahead of time.
@@ -87,6 +89,17 @@ export function createMinecraftTsmcEgress(chart: Chart): KubeNetworkPolicy {
           ports: [tcp(STORM_STATS_INGEST_PORT)],
         },
         { to: [nsPeer("storm-brain")], ports: [tcp(BRAIN_PORT)] },
+        {
+          to: [
+            {
+              ...nsPeer("storm-forum"),
+              podSelector: {
+                matchLabels: { app: "storm-forum", component: "web" },
+              },
+            },
+          ],
+          ports: [tcp(FORUM_MINECRAFT_LINK_PORT)],
+        },
         { to: [publicAddressPeer()], ports: [tcp(443)] },
         {
           to: [

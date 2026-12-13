@@ -33,7 +33,7 @@ export type LocateResolutionInput = {
   readonly onlinePlayers: readonly OnlinePlayer[];
   readonly urlQuery: UrlPlayerQuery | null;
   readonly remembered: RememberedIdentity | null;
-  readonly forumUsername: string | null;
+  readonly verifiedMinecraftName: string | null;
   readonly ipMatches: readonly LocateMatch[];
   readonly hasCoordinateHash: boolean;
   readonly optedOut: boolean;
@@ -182,10 +182,12 @@ function resolveAutoTiers(
     }
   }
 
-  // Tier 3: Signed-in Storm Forum username (storm:viewer-loaded)
-  const forumName = input.forumUsername?.trim() ?? "";
-  if (forumName !== "") {
-    const matched = findOnlinePlayer(input.onlinePlayers, { name: forumName });
+  // Tier 3: A Minecraft identity verified by the signed-in forum account.
+  const verifiedName = input.verifiedMinecraftName?.trim() ?? "";
+  if (verifiedName !== "") {
+    const matched = findOnlinePlayer(input.onlinePlayers, {
+      name: verifiedName,
+    });
     if (matched !== undefined) {
       return {
         kind: "matched",

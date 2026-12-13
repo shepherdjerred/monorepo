@@ -41,4 +41,12 @@
     <find><![CDATA[<xf:css src="member.less" />]]></find>
     <replace><![CDATA[$0<xf:macro id="metadata_macros::metadata" arg-description="View {$user.username}'s profile and posts on The Storm." arg-canonicalUrl="{{ link('canonical:members', $user) }}" />]]></replace>
   </modification>
+  <modification type="public" template="member_view" modification_key="storm_minecraft_profile" description="Show verified Minecraft identity and profile links" execution_order="30" enabled="1" action="str_replace">
+    <find><![CDATA[<xf:css src="member.less" />]]></find>
+    <replace><![CDATA[$0<xf:if is="$user.storm_minecraft_player"><xf:macro id="storm_minecraft_identity::player" arg-player="{$user.storm_minecraft_player}" /><xf:elseif is="$xf.visitor.user_id == $user.user_id" /><a href="{{ link('storm-minecraft') }}">Link Minecraft</a></xf:if>]]></replace>
+  </modification>
+  <modification type="public" template="message_macros" modification_key="storm_minecraft_postbit" description="Show verified Minecraft identity beside the post author" execution_order="40" enabled="1" action="preg_replace">
+    <find><![CDATA[~<xf:username user="\$user" rich="true" defaultname="\{\$fallbackName\}"[^>]*?/>~]]></find>
+    <replace><![CDATA[$0<xf:if is="$user.storm_minecraft_player"><xf:macro id="storm_minecraft_identity::player" arg-player="{$user.storm_minecraft_player}" /></xf:if>]]></replace>
+  </modification>
 </template_modifications>

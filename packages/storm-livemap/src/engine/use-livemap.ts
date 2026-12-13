@@ -143,7 +143,7 @@ export type AutoLocateController = {
 export function useAutoLocate(options: {
   readonly engine: LiveMapEngine;
   readonly snapshot: EngineSnapshot;
-  readonly forumUsername: string | null;
+  readonly verifiedMinecraftName: string | null;
   readonly locateApiUrl?: string | null;
   readonly initialIpMatches?: readonly LocateMatch[];
   readonly onToast: (message: string) => void;
@@ -151,7 +151,7 @@ export function useAutoLocate(options: {
   const {
     engine,
     snapshot,
-    forumUsername,
+    verifiedMinecraftName,
     locateApiUrl,
     initialIpMatches,
     onToast,
@@ -221,7 +221,7 @@ export function useAutoLocate(options: {
         onlinePlayers: snapshot.players,
         urlQuery,
         remembered,
-        forumUsername,
+        verifiedMinecraftName,
         ipMatches,
         hasCoordinateHash: hasCoordHash,
         optedOut,
@@ -230,7 +230,7 @@ export function useAutoLocate(options: {
       snapshot.players,
       urlQuery,
       remembered,
-      forumUsername,
+      verifiedMinecraftName,
       ipMatches,
       hasCoordHash,
       optedOut,

@@ -33,6 +33,12 @@ import {
 import { FLAGS_EVALUATION_URL } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { ANALYTICS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
+import {
+  FORUM_MINECRAFT_LINK_ITEM,
+  FORUM_MINECRAFT_LINK_PORT,
+  FORUM_MINECRAFT_LINK_SERVICE,
+  FORUM_MINECRAFT_LINK_TOKEN,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/storm-forum/minecraft-endpoint.ts";
 
 const NAMESPACE = "minecraft-tsmc";
 const LIVEMAP_SERVICE = "minecraft-tsmc-livemap";
@@ -57,6 +63,7 @@ const SECRET_NAME = "minecraft-tsmc-discord";
 const RCON_SECRET_NAME = "minecraft-tsmc-brain";
 const BRAIN_SECRET_NAME = "minecraft-tsmc-storm-brain";
 const STATS_SECRET_NAME = "minecraft-tsmc-storm-stats";
+const FORUM_LINK_SECRET_NAME = "minecraft-tsmc-forum-link";
 const RWF_RECORDING_SECRET_NAME = "minecraft-tsmc-rwf-recording";
 const COREPROTECT_SECRET_NAME = "minecraft-tsmc-coreprotect";
 // MCBridge agent API (packages/the-storm/plugin/bridge); port-forward only.
@@ -125,6 +132,10 @@ export function createMinecraftTsmcResources(chart: Chart): void {
   new OnePasswordItem(chart, "minecraft-tsmc-storm-stats-1p", {
     spec: { itemPath: vaultItemPath("storm-stats") },
     metadata: { name: STATS_SECRET_NAME, namespace: NAMESPACE },
+  });
+  new OnePasswordItem(chart, "minecraft-tsmc-forum-link-1p", {
+    spec: { itemPath: vaultItemPath(FORUM_MINECRAFT_LINK_ITEM) },
+    metadata: { name: FORUM_LINK_SECRET_NAME, namespace: NAMESPACE },
   });
 
   // Search and Destroy recordings pseudonymise players with an HMAC over this
@@ -398,6 +409,15 @@ export function createMinecraftTsmcApp(chart: Chart) {
           secretKeyRef: {
             name: STATS_SECRET_NAME,
             key: "STORM_STATS_INGEST_TOKEN",
+          },
+        },
+      },
+      STORM_FORUM_INTERNAL_ORIGIN: `http://${FORUM_MINECRAFT_LINK_SERVICE}.storm-forum.svc.cluster.local:${String(FORUM_MINECRAFT_LINK_PORT)}`,
+      [FORUM_MINECRAFT_LINK_TOKEN]: {
+        valueFrom: {
+          secretKeyRef: {
+            name: FORUM_LINK_SECRET_NAME,
+            key: FORUM_MINECRAFT_LINK_TOKEN,
           },
         },
       },

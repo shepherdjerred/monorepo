@@ -1,5 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
 <templates>
+  <template type="public" title="storm_minecraft_identity" version_id="4011470" version_string="4.1.14"><![CDATA[
+<xf:macro id="player" arg-player="!">
+  <xf:if is="$player">
+    <span class="stormMinecraftIdentity">
+      <img src="https://mc-heads.net/avatar/{$player.uuid}/24" alt="" width="24" height="24" loading="lazy" />
+      <span>{$player.name}</span>
+      <a href="https://stats.ts-mc.net/player/{$player.uuid}">Stats</a>
+      <a href="https://livemap.ts-mc.net/?follow={$player.mapQuery}">LiveMap</a>
+    </span>
+  </xf:if>
+</xf:macro>
+  ]]></template>
+  <template type="public" title="storm_minecraft_link" version_id="4011470" version_string="4.1.14"><![CDATA[
+<xf:title>Link Minecraft</xf:title>
+<xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>
+<xf:if is="$linked">
+  <div class="blockMessage">This forum account is linked to <strong>{$linked.name}</strong>.</div>
+<xf:elseif is="$code" />
+  <div class="blockMessage">
+    <p>Run this command in The Storm within {$codeMinutes} minutes.</p>
+    <p><code>/forum link {$code}</code></p>
+    <p>Keep this code private. It can be used once.</p>
+    <p><a href="{{ link('storm-minecraft') }}">Check the link</a></p>
+  </div>
+<xf:elseif is="$available" />
+  <xf:form action="{{ link('storm-minecraft') }}" class="block">
+    <div class="block-container">
+      <div class="block-body"><div class="block-row">Generate a one-time code to connect your Minecraft player to this forum account.</div></div>
+      <xf:submitrow submit="Generate code" />
+    </div>
+  </xf:form>
+<xf:else />
+  <div class="blockMessage">Minecraft account linking is temporarily unavailable.</div>
+</xf:if>
+  ]]></template>
   <template type="public" title="storm_brand_head" version_id="4010670" version_string="4.1.6"><![CDATA[
 <link rel="icon" type="image/svg+xml" href="{{ base_url('styles/storm/brand/favicon.svg') }}" />
 <link rel="icon" type="image/png" sizes="48x48" href="{{ base_url('styles/storm/brand/favicon-48.png') }}" />

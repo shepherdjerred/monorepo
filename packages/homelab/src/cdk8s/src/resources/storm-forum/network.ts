@@ -18,6 +18,7 @@ import {
   prometheusIngressRule,
   seaweedfsEgress,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
+import { FORUM_MINECRAFT_LINK_PORT } from "./minecraft-endpoint.ts";
 
 export function createForumNetwork(chart: Chart, stage: "beta" | "prod"): void {
   new KubeNetworkPolicy(chart, "database-network", {
@@ -68,6 +69,24 @@ export function createForumNetwork(chart: Chart, stage: "beta" | "prod"): void {
           ],
           ports: [tcp(8082)],
         },
+        ...(stage === "prod"
+          ? [
+              {
+                from: [
+                  {
+                    ...nsPeer("minecraft-tsmc"),
+                    podSelector: {
+                      matchLabels: {
+                        "app.kubernetes.io/instance": "minecraft-tsmc",
+                        "app.kubernetes.io/name": "minecraft",
+                      },
+                    },
+                  },
+                ],
+                ports: [tcp(FORUM_MINECRAFT_LINK_PORT)],
+              },
+            ]
+          : []),
       ],
       egress: forumEgress("web"),
     },

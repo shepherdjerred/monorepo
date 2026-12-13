@@ -16,12 +16,30 @@ $viewer = XF::asVisitor($staff, fn() => $controller->actionViewer());
 $data = $viewer->getParam('data');
 $check($data['viewer']['id'] === $staff->user_id && $data['viewer']['username'] === $staff->username, 'Viewer endpoint lost native identity');
 $check($data['viewer']['alerts'] === $staff->alerts_unviewed && $data['viewer']['conversations'] === $staff->conversations_unread, 'Viewer unread counts differ from native state');
-$check(!isset($data['viewer']['email']) && count($data['viewer']) === 6, 'Viewer endpoint exposed unnecessary account data');
+$fields = array_keys($data['viewer']);
+sort($fields);
+$check($fields === ['alerts', 'avatar', 'conversations', 'id', 'minecraftName', 'profile', 'username'],
+    'Viewer endpoint exposed unnecessary account data');
+$check($data['viewer']['minecraftName'] === 'MinecraftFixture', 'Viewer omitted the verified game name');
+$identity = $app->templater()->renderMacro(
+    'public:storm_minecraft_identity', 'player', ['player' => $staff->storm_minecraft_player]
+);
+$check(str_contains($identity, 'https://stats.ts-mc.net/player/11111111-1111-4111-8111-111111111111')
+    && str_contains($identity, 'https://livemap.ts-mc.net/?follow=MinecraftFixture'),
+    'Native profile links did not use the verified UUID and LiveMap follow mode');
 foreach ($data['links'] as $route=>$url) {
     if ($route === 'register' && !$app->options()->registrationSetup['enabled']) { $check($url === null, 'Closed registration exposed a signup action'); continue; }
     $params = $route === 'logout' ? ['t'=>$app['csrf.token']] : [];
     $check($url === $app->router('public')->buildLink('canonical:' . $route, null, $params), 'Viewer bypassed native account routes or logout CSRF protection');
 }
+$news = XF::asVisitor($staff, fn() => $controller->actionAnnouncement())->getParam('data')['announcement'];
+$latestPublic = $app->finder('XF:Thread')->where('node_id', $nodes['node:news'])
+    ->where('discussion_state', 'visible')->order('post_date', 'DESC')
+    ->order('thread_id', 'DESC')->fetchOne();
+$check($latestPublic && $news === [
+    'title' => $latestPublic->title,
+    'url' => $app->router('public')->buildLink('canonical:threads', $latestPublic)
+], 'The latest public forum announcement did not match the native news thread');
 $request->set('forum', $nodes['node:reports']);
 $request->set('theme', 'halloween');
 $reply = XF::asVisitor($staff, fn() => $controller->actionCard());

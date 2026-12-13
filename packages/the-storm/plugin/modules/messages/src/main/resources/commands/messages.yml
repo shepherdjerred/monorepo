@@ -1,5 +1,13 @@
 # Command catalog for the messages module: MOTD, server links, the online list and announcement toggles.
 commands:
+  - name: forum
+    category: start
+    page: help-and-tickets
+    audience: player
+    summary: "Link your Minecraft player to The Storm forums."
+    usage:
+      - syntax: "/forum link <code>"
+        does: "Redeem the private code from the forum's Link Minecraft page."
   - name: motd
     category: start
     page: help-and-tickets

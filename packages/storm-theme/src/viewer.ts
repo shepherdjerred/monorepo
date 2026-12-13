@@ -5,6 +5,7 @@ const ViewerResponse = z.object({
     .object({
       id: z.number().int().positive(),
       username: z.string().min(1),
+      minecraftName: z.string().min(1).nullable().optional(),
       avatar: z.url().nullable(),
       profile: z.url(),
       alerts: z.number().int().nonnegative(),
@@ -16,6 +17,7 @@ const ViewerResponse = z.object({
     // Additive during coordinated docs/forum releases; null means registration is closed.
     register: z.url().nullable().optional(),
     account: z.url(),
+    "storm-minecraft": z.url().optional(),
     "account/alerts": z.url(),
     conversations: z.url(),
     logout: z.url(),
@@ -73,6 +75,11 @@ export function startViewer(root: HTMLElement, api: URL): void {
         entries.append(
           link("Your profile", viewer.profile),
           link("Account", links.account),
+        );
+        if (links["storm-minecraft"] !== undefined) {
+          entries.append(link("Minecraft link", links["storm-minecraft"]));
+        }
+        entries.append(
           link(`Alerts (${String(viewer.alerts)})`, links["account/alerts"]),
           link(
             `Conversations (${String(viewer.conversations)})`,
