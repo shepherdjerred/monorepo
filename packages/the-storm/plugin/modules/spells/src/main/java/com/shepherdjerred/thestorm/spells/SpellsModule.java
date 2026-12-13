@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.spells.adapter.config.SpellsConfigFile;
 import com.shepherdjerred.thestorm.spells.adapter.db.JooqSpellStatsRead;
 import com.shepherdjerred.thestorm.spells.adapter.db.JooqSpellStore;
 import com.shepherdjerred.thestorm.spells.adapter.paper.SpellsPaper;
+import com.shepherdjerred.thestorm.spells.app.FocusReceipts;
 import com.shepherdjerred.thestorm.spells.app.SpellCasts;
 import com.shepherdjerred.thestorm.spells.app.SpellScrolls;
 import com.shepherdjerred.thestorm.spells.app.SpellStatsRead;
@@ -40,6 +41,7 @@ public final class SpellsModule implements StormModule {
         .require(com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry.class)
         .register(id(), store::reset);
     var casts = new SpellCasts();
+    context.services().provide(FocusReceipts.class, new FocusReceipts(context.database()));
     context.services().provide(SpellCasts.class, casts);
     context.services().provide(SpellStatsRead.class, new JooqSpellStatsRead(context.database()));
     var installed =

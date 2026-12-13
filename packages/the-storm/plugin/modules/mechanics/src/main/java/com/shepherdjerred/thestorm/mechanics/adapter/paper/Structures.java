@@ -129,6 +129,10 @@ final class Structures {
     }
     var held = player.getInventory().getItemInMainHand();
     var bound = binder.resolve(use.site(records(use.grid()))).mapError(Structures::explain);
+    var depositing =
+        bound instanceof Result.Ok<StructureBinder.Bound, Component>(var structure)
+            && !held.isEmpty()
+            && PaperGrid.key(held.getType()).equals(structure.structure().material());
     var outcome =
         bound.flatMap(structure ->
             !held.isEmpty()
@@ -136,7 +140,13 @@ final class Structures {
                 ? deposit(use.grid(), structure.keeper(), held)
                 : toggle(owner, use, structure, Target.TOGGLE).map(Structures::describe));
     switch (outcome) {
-      case Result.Ok<String, Component>(var message) -> Replies.info(player, feature, message);
+      case Result.Ok<String, Component>(var message) -> {
+        Replies.info(player, feature, message);
+        if (!depositing) {
+          kit.actions()
+              .emit(player.getUniqueId(), feature.name().toLowerCase(java.util.Locale.ROOT));
+        }
+      }
       case Result.Err<String, Component>(var reason) -> Replies.error(player, feature, reason);
     }
   }

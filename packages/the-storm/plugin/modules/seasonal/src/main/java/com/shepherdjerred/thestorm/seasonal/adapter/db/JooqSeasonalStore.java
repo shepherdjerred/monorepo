@@ -94,12 +94,48 @@ public final class JooqSeasonalStore implements SeasonalStore {
       if (inserted == 0) {
         return new HuntFind(false, finds, List.of());
       }
+      if (visit.completionAt() > 0 && finds == visit.completionAt()) {
+        dsl.execute(
+            "INSERT INTO seasonal_title_outbox (event_id, year, player_id, earned_at, event_title) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+            ref.eventId(),
+            ref.year(),
+            id,
+            at.toEpochMilli(),
+            visit.eventTitle());
+      }
       var reached = HuntRules.reached(visit.tiers(), finds - 1, finds);
       for (var tier : reached) {
         claim(dsl, new Grant(ref, player, ref.huntTierReward(tier), tier.rewards()), at);
       }
       return new HuntFind(true, finds, reached);
     });
+  }
+
+  @Override
+  public CompletableFuture<List<TitleAward>> pendingTitles(UUID player) {
+    return database.read(dsl ->
+        dsl.fetch(
+                "SELECT event_id, year, earned_at, event_title FROM seasonal_title_outbox WHERE player_id = ? AND delivered_at IS NULL",
+                player.toString())
+            .map(row ->
+                new TitleAward(
+                    row.get(0, String.class),
+                    row.get(1, Integer.class),
+                    Instant.ofEpochMilli(row.get(2, Long.class)),
+                    row.get(3, String.class))));
+  }
+
+  @Override
+  public CompletableFuture<Void> titleDelivered(UUID player, TitleAward award, Instant at) {
+    return database
+        .write(dsl ->
+            dsl.execute(
+                "UPDATE seasonal_title_outbox SET delivered_at = ? WHERE player_id = ? AND event_id = ? AND year = ?",
+                at.toEpochMilli(),
+                player.toString(),
+                award.eventId(),
+                award.year()))
+        .thenAccept(ignored -> {});
   }
 
   @Override
@@ -276,6 +312,7 @@ public final class JooqSeasonalStore implements SeasonalStore {
               .execute();
           dsl.deleteFrom(SEASONAL_HUNT_FINDS).where(SEASONAL_HUNT_FINDS.PLAYER_ID.eq(id)).execute();
           dsl.deleteFrom(SEASONAL_TALLIES).where(SEASONAL_TALLIES.PLAYER_ID.eq(id)).execute();
+          dsl.execute("DELETE FROM seasonal_title_outbox WHERE player_id = ?", id);
           dsl.deleteFrom(SEASONAL_REWARD_CLAIMS)
               .where(SEASONAL_REWARD_CLAIMS.PLAYER_ID.eq(id))
               .execute();
@@ -288,7 +325,29 @@ public final class JooqSeasonalStore implements SeasonalStore {
   private static Optional<TallyOutcome> tallyOne(DSLContext dsl, TallyBatch batch, Instant at) {
     var ref = batch.ref();
     var before = batch.goal().isPresent() ? sum(dsl, ref) : 0;
-    batch.deltas().forEach((player, delta) -> add(dsl, ref, Map.entry(player, delta), at));
+    batch
+        .deltas()
+        .forEach((player, delta) -> {
+          long previous =
+              dsl.select(SEASONAL_TALLIES.AMOUNT)
+                  .from(SEASONAL_TALLIES)
+                  .where(tallyRows(ref))
+                  .and(SEASONAL_TALLIES.PLAYER_ID.eq(player.toString()))
+                  .fetchOptional(SEASONAL_TALLIES.AMOUNT)
+                  .orElse(0L);
+          add(dsl, ref, Map.entry(player, delta), at);
+          if (batch.completionContribution() > 0
+              && previous < batch.completionContribution()
+              && Math.addExact(previous, delta) >= batch.completionContribution()) {
+            dsl.execute(
+                "INSERT INTO seasonal_title_outbox (event_id, year, player_id, earned_at, event_title) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+                ref.eventId(),
+                ref.year(),
+                player.toString(),
+                at.toEpochMilli(),
+                batch.eventTitle());
+          }
+        });
     return batch
         .goal()
         .map(goal -> {

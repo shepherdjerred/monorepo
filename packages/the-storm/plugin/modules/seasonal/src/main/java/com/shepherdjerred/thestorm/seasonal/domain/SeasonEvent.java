@@ -15,9 +15,14 @@ public record SeasonEvent(
     String firstDay,
     String lastDay,
     EventCopy copy,
+    String completionHunt,
+    String completionGoal,
+    long completionContribution,
     List<Activity> activities) {
 
   public SeasonEvent {
+    java.util.Objects.requireNonNull(completionHunt, "completionHunt");
+    java.util.Objects.requireNonNull(completionGoal, "completionGoal");
     if (!id.matches("[a-z][a-z0-9_]{0,31}")) {
       throw new IllegalArgumentException("invalid seasonal event id: " + id);
     }
@@ -42,6 +47,21 @@ public record SeasonEvent(
           && doors.doors().size() > window.shortestLength()) {
         throw new IllegalArgumentException("advent doors must not outnumber the event's days");
       }
+    }
+    if (!completionHunt.isEmpty()
+        && activities.stream()
+            .noneMatch(activity ->
+                activity instanceof Activity.Hunt && activity.id().equals(completionHunt))) {
+      throw new IllegalArgumentException("completionHunt must name a hunt activity");
+    }
+    if ((!completionGoal.isEmpty()
+            && (completionContribution <= 0
+                || activities.stream()
+                    .noneMatch(activity ->
+                        activity instanceof Activity.Goal && activity.id().equals(completionGoal))))
+        || (completionGoal.isEmpty() && completionContribution != 0)
+        || (!completionHunt.isEmpty() && !completionGoal.isEmpty())) {
+      throw new IllegalArgumentException("invalid seasonal goal completion");
     }
   }
 

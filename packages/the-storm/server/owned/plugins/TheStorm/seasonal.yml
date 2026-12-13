@@ -27,6 +27,9 @@ mainWorld: world
 timeZone: America/Los_Angeles
 events:
   - id: stormnight
+    completionHunt: jack_o_lanterns
+    completionGoal: ""
+    completionContribution: 0
     title: Stormnight
     theme: halloween
     firstDay: 10-25
@@ -172,6 +175,9 @@ events:
             material: SUGAR
             amount: 4
   - id: winter_vigil
+    completionHunt: presents
+    completionGoal: ""
+    completionContribution: 0
     title: Winter Vigil
     theme: winter
     firstDay: 12-24

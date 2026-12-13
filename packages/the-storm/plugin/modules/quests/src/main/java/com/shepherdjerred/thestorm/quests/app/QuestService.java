@@ -53,7 +53,8 @@ import org.jspecify.annotations.Nullable;
  * after every change (saves run in order on the database writer). Every change goes through the
  * pure {@link QuestEngine}; this class only loads, saves, draws boards, and carries out effects.
  */
-public final class QuestService implements QuestHooks, QuestProgress, QuestCompletions {
+public final class QuestService
+    implements QuestHooks, QuestProgress, QuestCompletions, QuestAchievements {
 
   /**
    * What the service needs.
@@ -91,6 +92,7 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
   private final Map<UUID, PlayerQuests> sessions = new HashMap<>();
   private final List<Consumer<QuestMilestone>> milestones = new ArrayList<>();
   private final List<Consumer<Standing>> standings = new ArrayList<>();
+  private final List<Consumer<QuestAchievements.Progress>> achievementListeners = new ArrayList<>();
   private final Map<UUID, CompletableFuture<Void>> loading = new HashMap<>();
   private final Map<UUID, CompletableFuture<Void>> saving = new HashMap<>();
   private final Map<UUID, Set<String>> deferredDiscoveries = new HashMap<>();
@@ -155,6 +157,7 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
                   handinNoticeSent.remove(player);
                   sessions.put(player, loaded.state());
                   publishStanding(player, Standing.Origin.LOADED);
+                  publishAchievements(player, loaded.state(), true);
                   deliverPending(player);
                   flushDiscoveries(player);
                   refresh(player);
@@ -961,6 +964,7 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
     if (sessions.containsKey(player)) {
       sessions.put(player, committed.outcome().state());
     }
+    publishAchievements(player, committed.outcome().state(), false);
     if (committed.measured()) measure(player, committed.outcome(), committed.catalog());
     if (handoverPending(player)) {
       deferredNotices.put(player, new DeferredNotices(committed.outcome(), committed.catalog()));
@@ -982,9 +986,35 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
   }
 
   @Override
-  public Subscription subscribe(Consumer<Standing> listener) {
+  public QuestCompletions.Subscription subscribe(Consumer<Standing> listener) {
     standings.add(listener);
     return () -> standings.remove(listener);
+  }
+
+  @Override
+  public QuestAchievements.Subscription subscribeAchievements(
+      Consumer<QuestAchievements.Progress> listener) {
+    achievementListeners.add(listener);
+    return () -> achievementListeners.remove(listener);
+  }
+
+  private void publishAchievements(UUID player, PlayerQuests state, boolean loaded) {
+    var progress = achievementProgress(player, state, loaded);
+    List.copyOf(achievementListeners).forEach(listener -> listener.accept(progress));
+  }
+
+  @Override
+  public Optional<QuestAchievements.Progress> achievementProgress(UUID player) {
+    return Optional.ofNullable(sessions.get(player))
+        .map(state -> achievementProgress(player, state, true));
+  }
+
+  private QuestAchievements.Progress achievementProgress(
+      UUID player, PlayerQuests state, boolean loaded) {
+    var completions = new HashMap<String, Integer>();
+    state.completions().forEach((id, completion) -> completions.put(id, completion.times()));
+    return new QuestAchievements.Progress(
+        player, completions, state.discoveries().keySet(), loaded);
   }
 
   @Override

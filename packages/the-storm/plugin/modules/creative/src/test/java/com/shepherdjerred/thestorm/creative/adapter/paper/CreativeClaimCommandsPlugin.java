@@ -16,6 +16,7 @@ import com.shepherdjerred.thestorm.creative.adapter.export.SchematicFiles;
 import com.shepherdjerred.thestorm.creative.adapter.worldedit.PlotSchematics;
 import com.shepherdjerred.thestorm.creative.app.ClaimBook;
 import com.shepherdjerred.thestorm.creative.app.ClaimStore;
+import com.shepherdjerred.thestorm.creative.app.CreativeClaims;
 import com.shepherdjerred.thestorm.creative.app.ReviewBook;
 import com.shepherdjerred.thestorm.creative.app.ReviewBook.Comment;
 import com.shepherdjerred.thestorm.creative.app.ReviewBook.Rating;
@@ -121,6 +122,7 @@ public class CreativeClaimCommandsPlugin extends JavaPlugin {
     var reviews = new ReviewBook();
     reviews.replace(List.of(), List.of());
     var services = new Services();
+    services.provide(CreativeClaims.class, new CreativeClaims());
     services.provide(PlayerDirectory.class, new MemoryDirectory());
     var plots =
         new CreativePlots(

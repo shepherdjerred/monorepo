@@ -79,12 +79,18 @@ final class JooqStatsStoreTest {
   }
 
   private static PlayerRow row(UUID match, UUID player, Outcome outcome, int kills) {
+    return row(match, player, outcome, new KitKills("trooper", kills));
+  }
+
+  private record KitKills(String kit, int kills) {}
+
+  private static PlayerRow row(UUID match, UUID player, Outcome outcome, KitKills selection) {
     return new PlayerRow(
         match,
         player,
         TeamColor.RED,
-        "trooper",
-        kills,
+        selection.kit(),
+        selection.kills(),
         1,
         outcome,
         com.shepherdjerred.thestorm.rwf.app.PayoutService.CURRENCY,
@@ -124,7 +130,7 @@ final class JooqStatsStoreTest {
                     id,
                     ALICE,
                     alice == MatchStats.Result.WIN ? Outcome.WIN : Outcome.LOSE,
-                    aliceKills),
+                    new KitKills(aliceKit, aliceKills)),
                 row(id, BOB, bob == MatchStats.Result.WIN ? Outcome.WIN : Outcome.LOSE, 0)),
             Optional.of(
                 new MatchStats(
@@ -171,6 +177,16 @@ final class JooqStatsStoreTest {
             .join();
 
     assertThat(marks).containsExactly(false, true);
+  }
+
+  @Test
+  void objectivesExcludeAfkPlayersAndCountDistinctWinningKits() {
+    play(MatchStats.Result.WIN, 3, "longbow");
+    play(MatchStats.Result.WIN, 2, "trooper");
+    play(MatchStats.Result.LOSS, 0, "shortbow");
+
+    assertThat(stats.objectives(ALICE).join()).isEqualTo(new StatsStore.Objectives(3, 0, 0, 1, 2));
+    assertThat(stats.objectives(BOB).join()).isEqualTo(new StatsStore.Objectives(0, 0, 0, 0, 0));
   }
 
   @Test

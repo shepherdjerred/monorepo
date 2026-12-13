@@ -62,6 +62,18 @@ public final class JooqCreativeStatsRead implements CreativeStatsRead {
     return database.read(dsl -> readPlots(dsl, owner, null));
   }
 
+  @Override
+  public CompletableFuture<Boolean> hasPlayerClaim(UUID owner) {
+    return database.read(dsl ->
+        dsl.fetchExists(
+            dsl.selectOne()
+                .from(CREATIVE_CLAIMS)
+                .where(CREATIVE_CLAIMS.OWNER.eq(owner.toString()))
+                .and(CREATIVE_CLAIMS.RELEASED.eq(false))
+                .and(CREATIVE_CLAIMS.STAFF_HELD.eq(false))
+                .and(CREATIVE_CLAIMS.COUNTS_TOWARD_CAP.eq(true))));
+  }
+
   private List<PlotSummary> readPlots(
       DSLContext dsl, @Nullable UUID ownerFilter, @Nullable Integer limit) {
     Condition condition =

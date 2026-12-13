@@ -85,13 +85,13 @@ final class Modules {
         new RwfModule(),
         new RwfBotsModule(),
         new SkillsModule(),
+        new TitlesModule(),
         new SeasonalModule(),
         new WorldModule(),
         new QolModule(),
         new SkytravelModule(),
         new ResetModule(),
         new AdvancementsModule(),
-        new TitlesModule(),
         new SettingsModule(),
         new StatsModule());
   }

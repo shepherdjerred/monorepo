@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.rwf.adapter.db.generated.tables.records.RwfPl
 import com.shepherdjerred.thestorm.rwf.app.store.StatsStore;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -35,6 +36,42 @@ public final class JooqStatsStore implements StatsStore {
             .where(RWF_PLAYER_STATS.PLAYER.eq(player.toString()))
             .fetchOptional()
             .map(JooqStatsStore::totals));
+  }
+
+  @Override
+  public CompletableFuture<Objectives> objectives(UUID player) {
+    return database.read(dsl -> {
+      var rows =
+          dsl.select(
+                  RWF_MATCH.MAP,
+                  RWF_MATCH_PLAYER.KIT,
+                  RWF_MATCH_PLAYER.RESULT,
+                  RWF_MATCH_PLAYER.ARMS,
+                  RWF_MATCH_PLAYER.DEFUSES,
+                  RWF_MATCH_PLAYER.EXPLOSIONS)
+              .from(RWF_MATCH_PLAYER)
+              .join(RWF_MATCH)
+              .on(RWF_MATCH.ID.eq(RWF_MATCH_PLAYER.MATCH_ID))
+              .where(RWF_MATCH_PLAYER.PLAYER.eq(player.toString()))
+              .and(RWF_MATCH_PLAYER.RESULT.notIn("STOPPED", "LEFT"))
+              .and(RWF_MATCH_PLAYER.AFK.isFalse())
+              .fetch();
+      var maps = new HashSet<String>();
+      var kits = new HashSet<String>();
+      int arms = 0;
+      int defuses = 0;
+      int explosions = 0;
+      for (var row : rows) {
+        maps.add(row.value1());
+        if ("WIN".equals(row.value3()) && row.value2() != null) {
+          kits.add(row.value2());
+        }
+        arms += java.util.Objects.requireNonNullElse(row.value4(), 0);
+        defuses += java.util.Objects.requireNonNullElse(row.value5(), 0);
+        explosions += java.util.Objects.requireNonNullElse(row.value6(), 0);
+      }
+      return new Objectives(arms, defuses, explosions, maps.size(), kits.size());
+    });
   }
 
   @Override

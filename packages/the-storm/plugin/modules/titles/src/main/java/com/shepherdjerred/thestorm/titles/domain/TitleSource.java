@@ -10,5 +10,6 @@ public enum TitleSource {
   ADVANCEMENT,
   QUEST,
   ARENA,
-  PERMISSION
+  PERMISSION,
+  GRANTED
 }

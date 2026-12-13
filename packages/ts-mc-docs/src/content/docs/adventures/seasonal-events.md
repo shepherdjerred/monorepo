@@ -14,6 +14,8 @@ Seasonal events bring doors, hidden collectibles and server-wide goals to the ma
 - **Hunts:** right-click the floating collectibles around town. Rewards unlock as you find more, and `/seasonal top <hunt>` shows who has found the most.
 - **Goals:** everyone's contributions add up on the boss bar. Help at least the minimum amount and you share in every milestone the server reaches.
 
+Find all 12 Stormnight jack-o'-lanterns or all 15 Winter Vigil presents to earn a commemorative title for that event and year. The title remains available after the event; equip it with `/title`. You must finish the hunt after commemorative titles become available to earn one.
+
 <div><storm-media data-manifest="/media/stormnight-door/media.json"><figure><img alt="An authored Stormnight door at the preserved main spawn." src="/media/stormnight-door/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Visit one of Stormnight&apos;s authored doors while the annual event is active.</figcaption></figure></storm-media></div>
 <p><a href="/media/stormnight-door/annotated.webp" download>Download annotated image</a></p>
 

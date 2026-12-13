@@ -85,6 +85,7 @@ final class CookingPots {
     sign.update();
     var result = found.getResult();
     Items.give(player, result, (long) result.getAmount() * cook.cooked());
+    kit.actions().emit(player.getUniqueId(), "cooking_pot");
     player.giveExp(Math.round(found.getExperience() * cook.cooked()));
     Replies.success(
         player,

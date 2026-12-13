@@ -1,18 +1,27 @@
 package com.shepherdjerred.thestorm.advancements.adapter.paper;
 
+import com.shepherdjerred.thestorm.advancements.adapter.db.JourneyStore;
+import com.shepherdjerred.thestorm.advancements.domain.BreadthMilestones;
 import com.shepherdjerred.thestorm.advancements.domain.Grants;
+import com.shepherdjerred.thestorm.advancements.domain.QuestMilestones;
 import com.shepherdjerred.thestorm.arena.app.ArenaCatalog;
 import com.shepherdjerred.thestorm.arena.app.ArenaNotification;
 import com.shepherdjerred.thestorm.arena.app.ArenaRecords;
 import com.shepherdjerred.thestorm.core.players.Humans;
+import com.shepherdjerred.thestorm.creative.app.CreativeStatsRead;
 import com.shepherdjerred.thestorm.essentials.app.store.HomeStore;
+import com.shepherdjerred.thestorm.mechanics.app.StargateStatsRead;
+import com.shepherdjerred.thestorm.quests.app.QuestAchievements;
 import com.shepherdjerred.thestorm.quests.app.QuestCompletions;
 import com.shepherdjerred.thestorm.rwf.app.RwfCareers;
 import com.shepherdjerred.thestorm.rwf.app.store.MatchStats;
 import com.shepherdjerred.thestorm.rwf.app.store.StatsStore;
+import com.shepherdjerred.thestorm.shards.app.ShardUpgrades;
 import com.shepherdjerred.thestorm.shards.app.StormShards;
 import com.shepherdjerred.thestorm.skills.app.SkillLevelUp;
 import com.shepherdjerred.thestorm.skills.app.SkillLevels;
+import com.shepherdjerred.thestorm.spells.app.FocusReceipts;
+import com.shepherdjerred.thestorm.spells.app.SpellCasts;
 import com.shepherdjerred.thestorm.towns.app.TownMilestones;
 import com.shepherdjerred.thestorm.towns.app.TownRead;
 import com.shepherdjerred.thestorm.tracks.app.Track;
@@ -23,10 +32,12 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Server;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
@@ -45,6 +56,11 @@ public final class AdvancementFeeds implements Listener {
   private final ComponentLogger logger;
   private final AdvancementAwarder awarder;
   private final QuestCompletions quests;
+  private final QuestAchievements questAchievements;
+  private final FocusReceipts focusReceipts;
+  private final CreativeStatsRead creativeStats;
+  private final StargateStatsRead gateStats;
+  private final JourneyStore journeys;
   private final TownRead towns;
   private final StormShards shards;
   private final TrackLevels trackLevels;
@@ -53,6 +69,7 @@ public final class AdvancementFeeds implements Listener {
   private final ArenaCatalog arenas;
   private final StatsStore stats;
   private final HomeStore homes;
+  private final com.shepherdjerred.thestorm.shops.app.ShopStatsRead shops;
 
   public AdvancementFeeds(Plugin plugin, Server server, Executor main, FeedSources sources) {
     this.plugin = plugin;
@@ -61,6 +78,11 @@ public final class AdvancementFeeds implements Listener {
     this.logger = sources.logger();
     this.awarder = sources.awarder();
     this.quests = sources.quests();
+    this.questAchievements = sources.questAchievements();
+    this.focusReceipts = sources.focusReceipts();
+    this.creativeStats = sources.creativeStats();
+    this.gateStats = sources.gateStats();
+    this.journeys = sources.journeys();
     this.towns = sources.towns();
     this.shards = sources.shards();
     this.trackLevels = sources.trackLevels();
@@ -69,11 +91,17 @@ public final class AdvancementFeeds implements Listener {
     this.arenas = sources.arenas();
     this.stats = sources.stats();
     this.homes = sources.homes();
-    sources.quests().subscribe(this::quests);
+    this.shops = sources.shops();
+    subscribe(sources);
+  }
+
+  private void subscribe(FeedSources sources) {
+    subscribeActivities(sources);
     sources.townMilestones().subscribe(this::town);
     sources
         .shardUpgrades()
         .subscribe(upgrade -> award(upgrade.player(), Grants.shard(upgrade.tier())));
+    sources.shardUpgrades().subscribeAttempts(this::shardAttempt);
     sources
         .trackSignals()
         .subscribePurchases(
@@ -86,10 +114,87 @@ public final class AdvancementFeeds implements Listener {
         .subscribe(cast -> {
           award(cast.player(), Grants.firstSpell());
           award(cast.player(), Grants.spell(cast.spell()));
+          var player = server.getPlayer(cast.player());
+          if (player != null && Humans.isHuman(player)) spellVariety(player, false);
         });
     sources.careers().subscribe(this::career);
     sources.homeSignals().subscribe(player -> award(player, Grants.home()));
     sources.locks().subscribe(player -> award(player, Grants.lock()));
+  }
+
+  private void subscribeActivities(FeedSources sources) {
+    sources
+        .shopSignals()
+        .subscribe(id ->
+            main.execute(() -> {
+              var player = server.getPlayer(id);
+              if (player != null && Humans.isHuman(player)) {
+                readShops(player, false);
+              }
+            }));
+    sources
+        .mechanicActions()
+        .subscribe(action -> {
+          var player = server.getPlayer(action.player());
+          if (player == null || !Humans.isHuman(player)) {
+            return;
+          }
+          recordFact(player, "mechanic:" + action.kind());
+        });
+    sources
+        .qolActions()
+        .subscribe(action -> {
+          var player = server.getPlayer(action.player());
+          if (player != null && Humans.isHuman(player)) {
+            recordFact(player, "mechanic:" + action.kind());
+          }
+        });
+    subscribeProgress(sources);
+  }
+
+  private void subscribeProgress(FeedSources sources) {
+    sources.quests().subscribe(this::quests);
+    sources
+        .questAchievements()
+        .subscribeAchievements(progress -> {
+          var paths = QuestMilestones.earned(progress.completions(), progress.discoveries());
+          if (progress.loaded()) recall(progress.player(), paths);
+          else award(progress.player(), paths);
+        });
+    sources
+        .spells()
+        .subscribeFocus(id -> {
+          var player = server.getPlayer(id);
+          if (player != null && Humans.isHuman(player)) readFoci(player, false);
+        });
+    sources.creativeClaims().subscribe(id -> award(id, List.of("a_survival/creative_plot")));
+    subscribeGates(sources);
+  }
+
+  private void subscribeGates(FeedSources sources) {
+    sources
+        .gateMilestones()
+        .onCreated(id -> {
+          var player = server.getPlayer(id);
+          if (player != null && Humans.isHuman(player)) readGates(player, false);
+        });
+    sources
+        .gateMilestones()
+        .onTravelled(id -> {
+          var player = server.getPlayer(id);
+          if (player != null && Humans.isHuman(player)) {
+            var _ =
+                journeys
+                    .increment(id)
+                    .whenCompleteAsync(
+                        (count, failure) -> {
+                          if (failure != null)
+                            logger.error("Could not save Stargate journey for {}", id, failure);
+                          else if (player.isOnline()) awarder.grant(player, gateTrips(count));
+                        },
+                        main);
+          }
+        });
   }
 
   public void start() {
@@ -105,10 +210,34 @@ public final class AdvancementFeeds implements Listener {
   void onJoin(PlayerJoinEvent event) {
     if (Humans.isHuman(event.getPlayer())) {
       backfill(event.getPlayer());
+      visitWorld(event.getPlayer());
     }
   }
 
+  @EventHandler
+  void onWorldChange(PlayerChangedWorldEvent event) {
+    if (Humans.isHuman(event.getPlayer())) visitWorld(event.getPlayer());
+  }
+
+  private void visitWorld(Player player) {
+    var worlds = List.of("world", "frontier", "map2", "skylands");
+    var world = player.getWorld().getName();
+    if (worlds.contains(world)) awarder.grant(player, List.of("a_survival/worlds/" + world));
+    for (var name : worlds) {
+      var advancement =
+          server.getAdvancement(NamespacedKey.fromString("thestorm:a_survival/worlds/" + name));
+      if (advancement == null) throw new IllegalStateException("missing world milestone " + name);
+      if (!player.getAdvancementProgress(advancement).isDone()) return;
+    }
+    awarder.grant(player, List.of("a_survival/worlds/all"));
+  }
+
   private void backfill(Player player) {
+    questAchievements
+        .achievementProgress(player.getUniqueId())
+        .ifPresent(progress ->
+            awarder.catchUp(
+                player, QuestMilestones.earned(progress.completions(), progress.discoveries())));
     quests
         .counted(player.getUniqueId())
         .ifPresent(count -> awarder.catchUp(player, Grants.quests(count)));
@@ -124,10 +253,135 @@ public final class AdvancementFeeds implements Listener {
       grantTracks(player);
     }
     readSkills(player);
+    spellVariety(player, true);
+    readFoci(player, true);
+    shardCombined(player, true);
+    readGates(player, true);
+    var _ =
+        creativeStats
+            .hasPlayerClaim(player.getUniqueId())
+            .whenCompleteAsync(
+                (claimed, failure) -> {
+                  if (failure != null)
+                    logger.error(
+                        "Could not read creative plots for {}", player.getUniqueId(), failure);
+                  else if (player.isOnline() && claimed)
+                    awarder.catchUp(player, List.of("a_survival/creative_plot"));
+                },
+                main);
+    var _ =
+        journeys
+            .count(player.getUniqueId())
+            .whenCompleteAsync(
+                (count, failure) -> {
+                  if (failure != null)
+                    logger.error(
+                        "Could not read Stargate journeys for {}", player.getUniqueId(), failure);
+                  else if (player.isOnline()) awarder.catchUp(player, gateTrips(count));
+                },
+                main);
     readWaves(player);
     readCareer(player);
+    readObjectives(player, true);
+    var _ =
+        journeys
+            .facts(player.getUniqueId())
+            .whenCompleteAsync(
+                (facts, failure) -> {
+                  if (failure != null) {
+                    logger.error(
+                        "Could not read achievement facts for {}", player.getUniqueId(), failure);
+                  } else if (player.isOnline()) {
+                    grantFacts(player, facts, true);
+                  }
+                },
+                main);
     readHomes(player);
+    readShops(player, true);
   }
+
+  private void recordFact(Player player, String fact) {
+    recordFact(player.getUniqueId(), fact);
+  }
+
+  private void recordFact(UUID playerId, String fact) {
+    var _ =
+        journeys
+            .recordFact(playerId, fact)
+            .whenCompleteAsync(
+                (facts, failure) -> {
+                  if (failure != null) {
+                    logger.error("Could not save achievement fact for {}", playerId, failure);
+                  } else {
+                    var player = server.getPlayer(playerId);
+                    if (player != null && Humans.isHuman(player)) {
+                      grantFacts(player, facts, false);
+                    }
+                  }
+                },
+                main);
+  }
+
+  private void grantFacts(Player player, java.util.Set<String> facts, boolean catchUp) {
+    var actions =
+        facts.stream()
+            .filter(f -> f.startsWith("mechanic:"))
+            .map(f -> f.substring("mechanic:".length()))
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    var paths = new java.util.ArrayList<>(Grants.mechanics(actions));
+    if (facts.stream().filter(f -> f.startsWith("class:")).count() >= 3) {
+      paths.add("e_arena/classes");
+    }
+    if (facts.contains("community:steward")) {
+      paths.add("a_survival/community/steward");
+    }
+    if (catchUp) {
+      awarder.catchUp(player, paths);
+    } else {
+      awarder.grant(player, paths);
+    }
+  }
+
+  private void readShops(Player player, boolean catchUp) {
+    var _ =
+        shops
+            .progress(player.getUniqueId())
+            .thenCombine(
+                shops.ownerShopCount(player.getUniqueId()),
+                (progress, count) -> new ShopStanding(progress, count))
+            .whenCompleteAsync(
+                (standing, failure) -> {
+                  if (failure != null) {
+                    logger.error(
+                        "Could not read shop progress for {}", player.getUniqueId(), failure);
+                    return;
+                  }
+                  if (!player.isOnline()) {
+                    return;
+                  }
+                  var p = standing.progress();
+                  var paths =
+                      Grants.shops(
+                          new Grants.ShopCounts(
+                              standing.shops(),
+                              p.customerTrades(),
+                              p.merchantTrades(),
+                              p.bought(),
+                              p.sold(),
+                              p.partners(),
+                              p.materials(),
+                              p.merchants()));
+                  if (catchUp) {
+                    awarder.catchUp(player, paths);
+                  } else {
+                    awarder.grant(player, paths);
+                  }
+                },
+                main);
+  }
+
+  private record ShopStanding(
+      com.shepherdjerred.thestorm.shops.app.ShopStatsRead.Progress progress, int shops) {}
 
   private void readSkills(Player player) {
     var _ =
@@ -145,6 +399,7 @@ public final class AdvancementFeeds implements Listener {
                   for (var skill : progress.levels().entrySet()) {
                     awarder.catchUp(player, Grants.skill(skill.getKey(), skill.getValue()));
                   }
+                  awarder.catchUp(player, BreadthMilestones.skills(progress.levels()));
                 },
                 main);
   }
@@ -160,7 +415,8 @@ public final class AdvancementFeeds implements Listener {
                     return;
                   }
                   if (player.isOnline()) {
-                    awarder.catchUp(player, Grants.waves(wave));
+                    // The stored record is the wave reached; the prior wave is known cleared.
+                    awarder.catchUp(player, Grants.waves(Math.max(0, wave - 1)));
                   }
                 },
                 main);
@@ -207,6 +463,12 @@ public final class AdvancementFeeds implements Listener {
 
   private void town(TownMilestones.Milestone milestone) {
     switch (milestone) {
+      case TownMilestones.Milestone.CampFounded(var founder) ->
+          award(founder, List.of("a_survival/community/camp"));
+      case TownMilestones.Milestone.Chartered(var founder) ->
+          award(founder, List.of("a_survival/community/charter"));
+      case TownMilestones.Milestone.InvitationAccepted(var inviter) ->
+          recordFact(inviter, "community:steward");
       case TownMilestones.Milestone.Founded(var ignored, var founder) ->
           award(founder, Grants.town(true, claimsOf(founder)));
       case TownMilestones.Milestone.Joined(var ignored, var player) ->
@@ -245,6 +507,111 @@ public final class AdvancementFeeds implements Listener {
 
   private void skill(SkillLevelUp levelUp) {
     award(levelUp.player(), Grants.skillCrossed(levelUp.skillId(), levelUp.from(), levelUp.to()));
+    var player = server.getPlayer(levelUp.player());
+    if (player != null && Humans.isHuman(player)) {
+      var _ =
+          skillLevels
+              .progress(levelUp.player())
+              .whenCompleteAsync(
+                  (progress, failure) -> {
+                    if (failure != null) {
+                      logger.error("Could not read skills for {}", levelUp.player(), failure);
+                    } else if (player.isOnline()) {
+                      awarder.grant(player, BreadthMilestones.skills(progress.levels()));
+                    }
+                  },
+                  main);
+    }
+  }
+
+  private void spellVariety(Player player, boolean catchUp) {
+    var count = 0;
+    for (var spell : SpellCasts.spellIds()) {
+      var key = NamespacedKey.fromString("thestorm:d_spells/" + spell);
+      var advancement = key == null ? null : server.getAdvancement(key);
+      if (advancement == null)
+        throw new IllegalStateException("missing spell advancement " + spell);
+      if (player.getAdvancementProgress(advancement).isDone()) count++;
+    }
+    if (catchUp) awarder.catchUp(player, BreadthMilestones.spells(count));
+    else awarder.grant(player, BreadthMilestones.spells(count));
+  }
+
+  private void shardAttempt(ShardUpgrades.Attempt attempt) {
+    if (attempt.outcome() != ShardUpgrades.Outcome.UPGRADED) return;
+    var player = server.getPlayer(attempt.player());
+    if (player == null || !Humans.isHuman(player)) return;
+    var material = attempt.itemMaterial();
+    if (material.endsWith("_SWORD")
+        || material.endsWith("_AXE")
+        || material.equals("BOW")
+        || material.equals("CROSSBOW")
+        || material.equals("TRIDENT")
+        || material.equals("MACE")) {
+      awarder.grant(player, List.of("a_survival/shard_weapon"));
+    } else if (material.endsWith("_HELMET")
+        || material.endsWith("_CHESTPLATE")
+        || material.endsWith("_LEGGINGS")
+        || material.endsWith("_BOOTS")) {
+      awarder.grant(player, List.of("a_survival/shard_armor"));
+    }
+    shardCombined(player, false);
+  }
+
+  private void shardCombined(Player player, boolean catchUp) {
+    var weapon =
+        server.getAdvancement(NamespacedKey.fromString("thestorm:a_survival/shard_weapon"));
+    var armor = server.getAdvancement(NamespacedKey.fromString("thestorm:a_survival/shard_armor"));
+    if (weapon == null || armor == null)
+      throw new IllegalStateException("missing shard achievements");
+    if (player.getAdvancementProgress(weapon).isDone()
+        && player.getAdvancementProgress(armor).isDone()) {
+      if (catchUp) awarder.catchUp(player, List.of("a_survival/stormforged"));
+      else awarder.grant(player, List.of("a_survival/stormforged"));
+    }
+  }
+
+  private void readFoci(Player player, boolean catchUp) {
+    var _ =
+        focusReceipts
+            .count(player.getUniqueId())
+            .whenCompleteAsync(
+                (count, failure) -> {
+                  if (failure != null)
+                    logger.error(
+                        "Could not read focus receipts for {}", player.getUniqueId(), failure);
+                  else if (player.isOnline()) {
+                    if (catchUp) awarder.catchUp(player, BreadthMilestones.foci(count));
+                    else awarder.grant(player, BreadthMilestones.foci(count));
+                  }
+                },
+                main);
+  }
+
+  private static List<String> gateTrips(int count) {
+    var paths = new java.util.ArrayList<String>();
+    for (var threshold : new int[] {1, 10, 50})
+      if (count >= threshold) paths.add("a_survival/gate_trips/" + threshold);
+    return List.copyOf(paths);
+  }
+
+  private void readGates(Player player, boolean catchUp) {
+    var _ =
+        gateStats
+            .playerGateCount(player.getUniqueId())
+            .whenCompleteAsync(
+                (count, failure) -> {
+                  if (failure != null)
+                    logger.error("Could not read Stargates for {}", player.getUniqueId(), failure);
+                  else if (player.isOnline()) {
+                    var paths = new java.util.ArrayList<String>();
+                    for (var threshold : new int[] {1, 3, 5})
+                      if (count >= threshold) paths.add("a_survival/gates/" + threshold);
+                    if (catchUp) awarder.catchUp(player, paths);
+                    else awarder.grant(player, paths);
+                  }
+                },
+                main);
   }
 
   private void arena(ArenaNotification note) {
@@ -252,6 +619,18 @@ public final class AdvancementFeeds implements Listener {
       var earned = Grants.arenaNotice(milestone.kind(), milestone.wave());
       for (var fighter : milestone.fighters()) {
         award(fighter, earned);
+        note.boss(milestone)
+            .ifPresent(boss -> award(fighter, Grants.colosseumBoss(note.arenaId(), boss)));
+      }
+    }
+    if (note.milestones().stream()
+        .anyMatch(m -> m.kind().equals("WAVE_CLEARED") && m.wave() == 30)) {
+      for (var fighter : note.fighterClasses()) {
+        var player = server.getPlayer(fighter.player());
+        if (player == null || !Humans.isHuman(player)) {
+          continue;
+        }
+        recordFact(player, "class:" + fighter.kit());
       }
     }
   }
@@ -262,6 +641,7 @@ public final class AdvancementFeeds implements Listener {
       if (online == null || !Humans.isHuman(online)) {
         continue;
       }
+      readObjectives(online, false);
       var won = line.result() == MatchStats.Result.WIN;
       var afk = line.afk();
       var _ =
@@ -285,6 +665,39 @@ public final class AdvancementFeeds implements Listener {
                   },
                   main);
     }
+  }
+
+  private void readObjectives(Player player, boolean catchUp) {
+    var _ =
+        stats
+            .objectives(player.getUniqueId())
+            .whenCompleteAsync(
+                (objectives, failure) -> {
+                  if (failure != null) {
+                    logger.error(
+                        "Could not read Search and Destroy objectives for {}",
+                        player.getUniqueId(),
+                        failure);
+                    return;
+                  }
+                  if (!player.isOnline()) {
+                    return;
+                  }
+                  var paths =
+                      Grants.objectives(
+                          new Grants.ObjectiveCounts(
+                              objectives.arms(),
+                              objectives.defuses(),
+                              objectives.explosions(),
+                              objectives.maps(),
+                              objectives.winningKits()));
+                  if (catchUp) {
+                    awarder.catchUp(player, paths);
+                  } else {
+                    awarder.grant(player, paths);
+                  }
+                },
+                main);
   }
 
   private CompletableFuture<Integer> bestWave(UUID player) {

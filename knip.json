@@ -484,6 +484,8 @@
     "packages/the-storm": {
       "entry": [
         "tests/e2e/prepare-sidecar.ts",
+        // The seasonal acceptance suite is selected by its dedicated Vitest config.
+        "tests/e2e/seasonal-rewards.acceptance.ts",
         "tools/maps/authored/*.ts",
         "tools/maps/lobby/annex.ts",
         // author-towers.py copies this into externally compiled build workspaces.

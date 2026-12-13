@@ -113,6 +113,11 @@ public interface StatsStore {
 
   CompletableFuture<Optional<Totals>> totals(UUID player);
 
+  /** Completed, non-AFK objective statistics used for progression. */
+  record Objectives(int arms, int defuses, int explosions, int maps, int winningKits) {}
+
+  CompletableFuture<Objectives> objectives(UUID player);
+
   /** The top {@code limit} players by {@code stat}, best first. */
   CompletableFuture<List<Totals>> top(Stat stat, int limit);
 

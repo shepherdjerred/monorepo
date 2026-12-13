@@ -487,7 +487,8 @@ public final class ChestShops {
     var site =
         switch (shop.owner()) {
           case ShopOwner.Player(var owner, _) -> new TradeSite.Chest(shop.id(), owner);
-          case ShopOwner.Town(var town, _) -> new TradeSite.Chest(shop.id(), town);
+          case ShopOwner.Town(var town, _) ->
+              new TradeSite.Chest(shop.id(), town, TradeSite.OwnerKind.TOWN);
           case ShopOwner.Admin(_) -> new TradeSite.Admin(shop.id());
         };
     var trade =

@@ -106,6 +106,54 @@ final class JooqShopStatsReadTest {
   }
 
   @Test
+  void progressionCountsOnlyPlayerOwnedNonSelfTrades() throws Exception {
+    await(store.saveShop(chestShop(1, 1, new ShopOwner.Player(ALICE, "Alice"))));
+    await(store.saveShop(chestShop(2, 2, new ShopOwner.Town(TOWN, "Town"))));
+    await(
+        store.recordTrade(
+            new TradeRecord(
+                new TradeSite.Chest(1, ALICE), BOB, "Bob", Direction.BUY, "diamond", 1, 50, NOW),
+            true));
+    await(
+        store.recordTrade(
+            new TradeRecord(
+                new TradeSite.Chest(1, ALICE), BOB, "Bob", Direction.SELL, "iron", 1, 50, NOW),
+            true));
+    await(
+        store.recordTrade(
+            new TradeRecord(
+                new TradeSite.Chest(1, ALICE),
+                ALICE,
+                "Alice",
+                Direction.BUY,
+                "diamond",
+                1,
+                50,
+                NOW),
+            true));
+    await(
+        store.recordTrade(
+            new TradeRecord(
+                new TradeSite.Chest(2, TOWN, TradeSite.OwnerKind.TOWN),
+                BOB,
+                "Bob",
+                Direction.BUY,
+                "diamond",
+                1,
+                50,
+                NOW),
+            true));
+
+    var customer = await(stats.progress(BOB));
+    assertThat(customer.customerTrades()).isEqualTo(2);
+    assertThat(customer.bought()).isTrue();
+    assertThat(customer.sold()).isTrue();
+    assertThat(customer.partners()).isEqualTo(1);
+    assertThat(customer.materials()).isEqualTo(2);
+    assertThat(await(stats.progress(ALICE)).merchantTrades()).isEqualTo(2);
+  }
+
+  @Test
   void marketPulseAggregatesRecentTradesTopItemsAndTopMerchants() throws Exception {
     await(store.saveShop(chestShop(1, 1, new ShopOwner.Player(ALICE, "Alice"))));
     await(store.saveShop(chestShop(2, 2, new ShopOwner.Player(ALICE, "Alice"))));

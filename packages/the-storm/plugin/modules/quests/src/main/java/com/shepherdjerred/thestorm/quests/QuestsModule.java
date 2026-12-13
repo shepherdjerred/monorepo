@@ -23,6 +23,7 @@ import com.shepherdjerred.thestorm.quests.adapter.discord.QuestDiscordPosts;
 import com.shepherdjerred.thestorm.quests.adapter.luckperms.LuckPermsGrants;
 import com.shepherdjerred.thestorm.quests.adapter.paper.QuestsPaper;
 import com.shepherdjerred.thestorm.quests.adapter.paper.Registries;
+import com.shepherdjerred.thestorm.quests.app.QuestAchievements;
 import com.shepherdjerred.thestorm.quests.app.QuestCompletions;
 import com.shepherdjerred.thestorm.quests.app.QuestHooks;
 import com.shepherdjerred.thestorm.quests.app.QuestProgress;
@@ -158,6 +159,7 @@ public final class QuestsModule implements StormModule {
     services.provide(QuestHooks.class, service);
     services.provide(QuestProgress.class, service);
     services.provide(QuestCompletions.class, service);
+    services.provide(QuestAchievements.class, service);
     services.provide(QuestStatsRead.class, new JooqQuestStatsRead(context.database()));
     tick = paper.install(service, paper.dialogJournal(service));
     context

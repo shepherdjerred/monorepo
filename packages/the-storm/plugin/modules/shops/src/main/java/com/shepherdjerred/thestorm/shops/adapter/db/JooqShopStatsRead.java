@@ -11,6 +11,7 @@ import com.shepherdjerred.thestorm.shops.app.ShopStatsRead;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -39,6 +40,50 @@ public final class JooqShopStatsRead implements ShopStatsRead {
     return database.read(dsl ->
         dsl.fetchCount(
             SHOPS_SHOP, SHOPS_SHOP.OWNER_KIND.eq(PLAYER), SHOPS_SHOP.OWNER_ID.eq(ownerId)));
+  }
+
+  @Override
+  public CompletableFuture<Progress> progress(UUID player) {
+    var id = player.toString();
+    var kind = org.jooq.impl.DSL.field(org.jooq.impl.DSL.name("owner_kind"), String.class);
+    return database.read(dsl -> {
+      var rows =
+          dsl.select(
+                  SHOPS_TRADE.CUSTOMER_ID,
+                  SHOPS_TRADE.OWNER_ID,
+                  SHOPS_TRADE.DIRECTION,
+                  SHOPS_TRADE.ITEM_MATERIAL)
+              .from(SHOPS_TRADE)
+              .where(
+                  SHOPS_TRADE.SOURCE.eq(CHEST),
+                  kind.eq(PLAYER),
+                  SHOPS_TRADE.CUSTOMER_ID.ne(SHOPS_TRADE.OWNER_ID))
+              .and(SHOPS_TRADE.CUSTOMER_ID.eq(id).or(SHOPS_TRADE.OWNER_ID.eq(id)))
+              .fetch();
+      int customer = 0;
+      int merchant = 0;
+      boolean bought = false;
+      boolean sold = false;
+      var partners = new HashSet<String>();
+      var merchants = new HashSet<String>();
+      var materials = new HashSet<String>();
+      for (var row : rows) {
+        var owner = requireColumn(row.value2());
+        materials.add(row.value4());
+        if (row.value1().equals(id)) {
+          customer++;
+          partners.add(owner);
+          merchants.add(owner);
+          bought |= BUY.equals(row.value3());
+          sold |= SELL.equals(row.value3());
+        } else {
+          merchant++;
+          partners.add(row.value1());
+        }
+      }
+      return new Progress(
+          customer, merchant, bought, sold, partners.size(), materials.size(), merchants.size());
+    });
   }
 
   @Override

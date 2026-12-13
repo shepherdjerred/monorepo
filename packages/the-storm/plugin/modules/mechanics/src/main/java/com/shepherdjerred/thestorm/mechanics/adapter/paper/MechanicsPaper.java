@@ -19,6 +19,10 @@ public final class MechanicsPaper {
     var plugin = context.plugin();
     var gatekeeper = new Gatekeeper(config);
     var signs = new Signs(plugin);
+    var actions = new com.shepherdjerred.thestorm.mechanics.app.MechanicActions();
+    context
+        .services()
+        .provide(com.shepherdjerred.thestorm.mechanics.app.MechanicActions.class, actions);
     var kit =
         new Kit(
             config,
@@ -27,7 +31,8 @@ public final class MechanicsPaper {
             new Guard(protection),
             context.scheduler(),
             context.services().require(SealedWorlds.class),
-            context.services().require(BlockChanges.class));
+            context.services().require(BlockChanges.class),
+            actions);
     var structures = new Structures(kit, context.time());
     var copier = new SignCopier(kit);
     var handlers =
