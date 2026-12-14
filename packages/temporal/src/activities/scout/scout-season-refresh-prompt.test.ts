@@ -57,6 +57,10 @@ describe("buildSeasonRefreshPrompt", () => {
   test("requires cross-checking at least TWO sources", () => {
     const prompt = buildSeasonRefreshPrompt(baseInput);
     expect(prompt).toMatch(/TWO independent sources|cross.check/i);
+    expect(prompt).toContain(
+      "https://support.riotgames.com/en-us/league-of-legends/",
+    );
+    expect(prompt).not.toContain("support-leagueoflegends.riotgames.com");
     expect(prompt).toContain("visibly states that exact calendar date");
     expect(prompt).toMatch(/reachable index or homepage is not\s+evidence/);
   });
