@@ -55,7 +55,7 @@ afterAll(async () => {
 }, 60_000);
 
 beforeAll(async () => {
-  const startedAt = performance.now();
+  const bootstrapStartedAt = performance.now();
   fixture = await createPerEpisodeNativeRecoveryFixtureV1((close) => {
     fixtureClose = close;
   });
@@ -63,14 +63,10 @@ beforeAll(async () => {
   assertNativeSeriesPackInitialCaptionsV1(baseline);
   await Bun.write(
     Bun.stdout,
-    `Actual native pack prerequisite measured: ${JSON.stringify({ phase: "initial_library_bootstrap", elapsedMs: Math.round(performance.now() - startedAt) })}\n`,
+    `Actual native pack prerequisite measured: ${JSON.stringify({ phase: "initial_library_bootstrap", elapsedMs: Math.round(performance.now() - bootstrapStartedAt) })}\n`,
   );
-}, 60_000);
 
-beforeAll(async () => {
-  if (fixture === undefined)
-    throw new Error("Genuine initial library fixture missing");
-  const startedAt = performance.now();
+  const prerequisiteStartedAt = performance.now();
   prerequisite = createNativeRecoveryPrerequisiteV1(fixture);
   try {
     interrupted = await prerequisite.run();
@@ -83,9 +79,9 @@ beforeAll(async () => {
   }
   await Bun.write(
     Bun.stdout,
-    `Actual native pack prerequisite measured: ${JSON.stringify({ phase: "original_outbox_acquisition_to_real_interruption", elapsedMs: Math.round(performance.now() - startedAt) })}\n`,
+    `Actual native pack prerequisite measured: ${JSON.stringify({ phase: "original_outbox_acquisition_to_real_interruption", elapsedMs: Math.round(performance.now() - prerequisiteStartedAt) })}\n`,
   );
-}, 60_000);
+}, 120_000);
 
 /** Independent real prerequisites retain the SAME persistedDB, bytes and WAL.
  * This60s case contains the complete native owner-review/physical effect with

@@ -29,9 +29,9 @@ test.for(["long-hash", "failure", "cancel"] as const)(
     const refreshed = Promise.withResolvers<undefined>();
     const release = Promise.withResolvers<undefined>();
     const aborted = Promise.withResolvers<undefined>();
-    let released = false;
+    const releaseController = new AbortController();
     const releaseActivity = () => {
-      released = true;
+      releaseController.abort();
       release.resolve(undefined);
     };
     const diagnose = () => {
@@ -96,7 +96,7 @@ test.for(["long-hash", "failure", "cancel"] as const)(
               }
               await Context.current().cancelled;
             }
-            while (!released) {
+            while (!releaseController.signal.aborted) {
               heartbeat({ phase: "fixture-hash" });
               await Promise.race([
                 release.promise,

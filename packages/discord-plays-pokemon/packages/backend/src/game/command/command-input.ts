@@ -53,11 +53,10 @@ export function parseCommandInput(input: string): CommandInput | undefined {
 
   let quantity: Quantity = 1;
   const quantityHead = split[0];
-  if (
-    quantityHead !== undefined &&
-    !Number.isNaN(Number.parseInt(quantityHead))
-  ) {
-    quantity = Number.parseInt(quantityHead);
+  const parsedQuantity =
+    quantityHead === undefined ? Number.NaN : Number.parseInt(quantityHead, 10);
+  if (!Number.isNaN(parsedQuantity)) {
+    quantity = parsedQuantity;
     [, ...split] = split;
   }
 

@@ -148,23 +148,25 @@ export async function watchEvents(
 ): Promise<void> {
   let backoff = 1000;
   while (!isCancelled(watch.signal)) {
+    let waitMs = backoff;
     try {
       await consumeEvents(config, watch);
-      backoff = 1000;
+      waitMs = 1000;
+      backoff = 2000;
     } catch (error) {
       if (isCancelled(watch.signal)) return;
       if (terminalError(error)) {
         watch.fatal(error);
         return;
       }
+      backoff = Math.min(backoff * 2, 30_000);
     }
     watch.wake();
     try {
-      await sleep(backoff, watch.signal);
+      await sleep(waitMs, watch.signal);
     } catch (error) {
       if (isCancelled(watch.signal)) return;
       throw error;
     }
-    backoff = Math.min(backoff * 2, 30_000);
   }
 }

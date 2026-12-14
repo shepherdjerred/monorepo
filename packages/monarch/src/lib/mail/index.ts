@@ -44,7 +44,9 @@ const MAILMATE_ROOTS = [
 // existence check Bun offers for a directory.
 function directoryExists(dir: string): boolean {
   try {
-    for (const _ of new Glob("*").scanSync(dir)) break;
+    const iter = new Glob("*").scanSync(dir);
+    iter.next();
+    iter.return?.();
     return true;
   } catch {
     return false;

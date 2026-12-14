@@ -37,7 +37,8 @@ export function effectiveChannelPermissions(input: {
         `Discord member references missing role ${roleId} in guild ${input.guildId}`,
       );
     }
-    permissions |= BigInt(role.permissions);
+    const rolePermissions = BigInt(role.permissions);
+    permissions = permissions | rolePermissions;
   }
   if ((permissions & ADMINISTRATOR) === ADMINISTRATOR) {
     return ALL_PERMISSIONS;
@@ -55,8 +56,10 @@ export function effectiveChannelPermissions(input: {
   let roleDeny = 0n;
   for (const overwrite of overwrites) {
     if (overwrite.type === 0 && input.roleIds.includes(overwrite.id)) {
-      roleAllow |= BigInt(overwrite.allow);
-      roleDeny |= BigInt(overwrite.deny);
+      const overwriteAllow = BigInt(overwrite.allow);
+      const overwriteDeny = BigInt(overwrite.deny);
+      roleAllow = roleAllow | overwriteAllow;
+      roleDeny = roleDeny | overwriteDeny;
     }
   }
   permissions = (permissions & ~roleDeny) | roleAllow;

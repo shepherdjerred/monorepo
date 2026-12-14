@@ -462,28 +462,22 @@ function parsePlainTextBody(
         /^([\d½¼¾⅓⅔⅛⅜⅝⅞/\s.-]+)?((?:ounces?|oz|pounds?|lbs?|cups?|tablespoons?|tbsp|teaspoons?|tsp|cloves?|medium|large|small|pieces?|slices?|cans?|grams?|g|ml|liters?|pinch(?:es)?|heads?|bunche?s?|stalks?|sprigs?|inches?|dashes?)[.)]*\s+)?(.+)/i.exec(
           trimmed,
         );
-      if (ingMatch) {
-        const qty = (ingMatch[1] ?? "").trim();
-        const unit = (ingMatch[2] ?? "").trim();
-        const name = (ingMatch[3] ?? trimmed).trim();
-        const ingredient: Ingredient = { name, quantity: qty, units: unit };
-        ingredients.push(ingredient);
-        currentSection.steps.push({
-          tokens: [{ type: "ingredient", value: trimmed, ref: ingredient }],
-          raw: trimmed,
-        });
-      } else {
-        const ingredient: Ingredient = {
-          name: trimmed,
-          quantity: "",
-          units: "",
-        };
-        ingredients.push(ingredient);
-        currentSection.steps.push({
-          tokens: [{ type: "ingredient", value: trimmed, ref: ingredient }],
-          raw: trimmed,
-        });
-      }
+      const ingredient: Ingredient = ingMatch
+        ? {
+            name: (ingMatch[3] ?? trimmed).trim(),
+            quantity: (ingMatch[1] ?? "").trim(),
+            units: (ingMatch[2] ?? "").trim(),
+          }
+        : {
+            name: trimmed,
+            quantity: "",
+            units: "",
+          };
+      ingredients.push(ingredient);
+      currentSection.steps.push({
+        tokens: [{ type: "ingredient", value: trimmed, ref: ingredient }],
+        raw: trimmed,
+      });
       continue;
     }
 

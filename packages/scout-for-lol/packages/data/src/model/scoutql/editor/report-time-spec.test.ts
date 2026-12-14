@@ -132,15 +132,16 @@ describe("reading", () => {
 });
 
 describe("applying what was read changes nothing", () => {
-  for (const query of CORPUS) {
-    test(query.slice(0, 48), () => {
+  test.each(CORPUS.map((query) => [query.slice(0, 48), query] as const))(
+    "%s",
+    (_label, query) => {
       const spec = readReportTimeSpec(query);
       if (spec === undefined) {
         return;
       }
       expect(applyReportTimeSpec(query, spec)).toBe(query);
-    });
-  }
+    },
+  );
 });
 
 describe("the window facet", () => {

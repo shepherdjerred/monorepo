@@ -104,7 +104,7 @@ export function PlayerIdentityLink({
   const shownName = displayPlayerName(name, uuid);
   const knownNickname = knownPlayerName(nickname, uuid);
   const shownNickname = knownNickname === shownName ? null : knownNickname;
-  let href: string | null = null;
+  let href: string | null;
   if (uuid !== null && uuid !== undefined) {
     href = playerProfilePathFor(name, uuid);
   } else {

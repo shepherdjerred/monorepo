@@ -493,7 +493,7 @@ export async function assertRenderedContrast(page: Page): Promise<void> {
       const largeText =
         Number.parseFloat(style.fontSize) >= 24 ||
         (Number.parseFloat(style.fontSize) >= 18.66 &&
-          Number.parseInt(style.fontWeight) >= 700);
+          Number.parseInt(style.fontWeight, 10) >= 700);
       const minimum = isGraphicControl || largeText ? 3 : 4.5;
       if (
         ratio(renderedForeground(element, foreground, background), background) <

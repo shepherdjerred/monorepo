@@ -14,4 +14,6 @@ export const importRules: DummyRuleMap = {
   "import/no-named-default": "error",
   "import/no-self-import": "error",
   "import/no-empty-named-blocks": "error",
+  "import/no-cycle": "error",
+  "import/no-mutable-exports": "error",
 };

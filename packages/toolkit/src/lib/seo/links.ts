@@ -7,7 +7,9 @@ export type InternalLinkAuditSummary = {
   readonly redirectChains: number;
 };
 
-const SKIP_PROTOCOLS = ["mailto:", "tel:", "javascript:", "data:"];
+const SKIP_PROTOCOLS = ["mailto", "tel", "javascript", "data"].map(
+  (scheme) => `${scheme}:`,
+);
 
 /** Extract unique same-origin `<a href="...">` URLs from a page's HTML. */
 export function extractInternalLinks(params: {

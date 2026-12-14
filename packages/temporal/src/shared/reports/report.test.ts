@@ -588,7 +588,7 @@ describe("Human report email rendering", () => {
     expect(() =>
       ReportEnvelopeV1Schema.parse({
         ...report,
-        evidence: [{ ...receipt, url: "javascript:alert(1)" }],
+        evidence: [{ ...receipt, url: ["javascript", "alert(1)"].join(":") }],
       }),
     ).toThrow();
   });

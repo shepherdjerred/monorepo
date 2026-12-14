@@ -281,11 +281,9 @@ const CASES: readonly {
 ];
 
 describe("classifyMediaKind", () => {
-  for (const { name, input, pass, expected } of CASES) {
-    test(name, () => {
-      expect(classifyMediaKind(input, pass)).toEqual(expected);
-    });
-  }
+  test.each(CASES)("$name", ({ input, pass, expected }) => {
+    expect(classifyMediaKind(input, pass)).toEqual(expected);
+  });
 });
 
 describe("classifyMediaKind — the audio-first pass suppresses rule 1", () => {

@@ -15,6 +15,11 @@ import {
   type ProviderCredentials,
 } from "@shepherdjerred/llm-runtime";
 import type { z } from "zod";
+import {
+  BrainUpstreamError,
+  decisionAggregateUsage,
+  type BrainDecision,
+} from "./decision.ts";
 import { createModeration, type Moderate } from "./moderation.ts";
 import {
   CLASSIFY_SYSTEM,
@@ -35,25 +40,6 @@ import {
   type WelcomeRequest,
   type WelcomeResponse,
 } from "./schemas.ts";
-
-/**
- * The model failed or the call never completed. `usage` is present when
- * tokens were already billed: meter it even though no verdict exists.
- */
-export class BrainUpstreamError extends Error {
-  readonly usage: AggregateLlmUsage | undefined;
-
-  constructor(message: string, usage: AggregateLlmUsage | undefined) {
-    super(message);
-    this.name = "BrainUpstreamError";
-    this.usage = usage;
-  }
-}
-
-export type BrainDecision<Response> = {
-  response: Response;
-  usage: AggregateLlmUsage;
-};
 
 export type BrainClassify = (
   request: ClassifyRequest,
@@ -167,28 +153,6 @@ const CLASSIFY_OFFENSE_QUESTION: ChoiceQuestion = {
 
 function costMicros(usage: AggregateLlmUsage): number {
   return Math.round(usage.catalogCostUsd * MICROS_PER_DOLLAR);
-}
-
-export function decisionAggregateUsage(
-  result: DecisionResult,
-): AggregateLlmUsage {
-  const uncachedInput = Math.max(
-    0,
-    result.usage.inputTokens -
-      result.usage.cachedInputTokens -
-      result.usage.cacheWriteTokens,
-  );
-  return {
-    tokens: {
-      input: uncachedInput,
-      output: result.usage.outputTokens,
-      cachedInput: result.usage.cachedInputTokens,
-      cacheWrite: result.usage.cacheWriteTokens,
-      reasoning: result.usage.reasoningTokens,
-      total: result.usage.totalTokens,
-    },
-    catalogCostUsd: result.catalogCostUsd ?? 0,
-  };
 }
 
 function deterministicOffenseReason(offense: Offense): string {

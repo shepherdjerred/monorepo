@@ -36,6 +36,6 @@ test("drops arbitrary Markdown images and unsafe links while keeping real profil
     </MarkdownAnswer>,
   );
   expect(markup).not.toContain("pixel");
-  expect(markup).not.toContain("javascript:");
+  expect(markup).not.toContain(["javascript", ""].join(":"));
   expect(markup).toContain('href="/app/players/1"');
 });

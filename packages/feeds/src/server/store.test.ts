@@ -9,13 +9,11 @@ import { SAMPLE_CATALOG } from "@shepherdjerred/feeds/server/contract/support.ts
 import { FeedsStore } from "./store.ts";
 
 describe("SQLite FeedsStore contract", () => {
-  for (const contractCase of FEEDS_STORE_CONTRACT) {
-    test(contractCase.name, async () => {
-      await contractCase.run(async () =>
-        asyncFeedsRepository(FeedsStore.open(":memory:")),
-      );
-    });
-  }
+  test.each(FEEDS_STORE_CONTRACT)("$name", async (contractCase) => {
+    await contractCase.run(async () =>
+      asyncFeedsRepository(FeedsStore.open(":memory:")),
+    );
+  });
 });
 
 test("FeedsStore migrates legacy SQLite schemas, cleans up obsolete managed categories, and applies auto-read retroactively", async () => {

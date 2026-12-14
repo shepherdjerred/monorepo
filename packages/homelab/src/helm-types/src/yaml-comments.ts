@@ -1,6 +1,6 @@
 import { parseDocument } from "yaml";
 import { z } from "zod";
-import { filterCommentedOutYAML } from "./yaml-comment-filters.js";
+import { filterCommentedOutYAML, isYAMLKey } from "./yaml-comment-filters.js";
 import { parseCommentsWithRegex } from "./yaml-comment-regex-parser.js";
 import { preprocessYAMLComments } from "./yaml-preprocess.js";
 
@@ -21,14 +21,6 @@ export type CommentWithMetadata = {
   text: string;
   metadata: CommentMetadata;
 };
-
-/**
- * Helper: Check if a line looks like a YAML key (e.g., "key: value" or "key:")
- * Exported for testing purposes
- */
-export function isYAMLKey(line: string): boolean {
-  return /^[\w.-]+:\s*(?:\||$)/.test(line);
-}
 
 /**
  * Helper: Check if a line looks like a simple YAML value assignment

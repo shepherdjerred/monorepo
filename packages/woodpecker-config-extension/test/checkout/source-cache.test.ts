@@ -16,7 +16,8 @@ import path from "node:path";
 import { z } from "zod";
 import { parse } from "yaml";
 import { git } from "#src/checkout/git.ts";
-import { checkoutSource, cloneTree } from "#src/checkout/snapshot.ts";
+import { cloneTree } from "#src/checkout/clone-tree.ts";
+import { checkoutSource } from "#src/checkout/snapshot.ts";
 import {
   clearWorkspace,
   GOLDEN_MARKER,

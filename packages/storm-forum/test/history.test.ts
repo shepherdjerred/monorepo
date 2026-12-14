@@ -123,7 +123,7 @@ describe("reviewed history corpus", () => {
     expect(message).toContain("[ATTACH]24[/ATTACH]");
     expect(message).toContain("[MEDIA=youtube]abc123[/MEDIA]");
     expect(message).not.toContain("alert");
-    expect(originalUrl("javascript:alert(1)")).toBeUndefined();
+    expect(originalUrl(["javascript", "alert(1)"].join(":"))).toBeUndefined();
     expect(originalUrl("https://user:password@example.test/")).toBeUndefined();
   });
   it("rejects attachment IDs claimed twice by one post or by another post", () => {

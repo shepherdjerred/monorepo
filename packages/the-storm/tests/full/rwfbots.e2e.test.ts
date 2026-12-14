@@ -317,15 +317,14 @@ function watchLobby(match: Match): LobbyWatch {
     }
   });
   sampler = (async () => {
-    while (running && !match.log.has(/The game has begun!/u)) {
+    for (;;) {
+      if (!running || match.log.has(/The game has begun!/u)) break;
       const who = plain(await rcon.command("snd who"));
       for (const seen of who.matchAll(/(?<name>\w+) ✦ \[(?<kit>[a-z-]+)\]/gu)) {
         const name = seen.groups?.["name"] ?? "";
         const kit = seen.groups?.["kit"] ?? "";
         const kits = watch.kits.get(name) ?? [];
-        if (kits.at(-1) !== kit) {
-          kits.push(kit);
-        }
+        if (kits.at(-1) !== kit) kits.push(kit);
         watch.kits.set(name, kits);
       }
       for (const [name, sample] of await sampleLobby(match)) {

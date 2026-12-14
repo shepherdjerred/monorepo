@@ -52,11 +52,9 @@ afterAll(async () => {
 });
 
 describe("PostgreSQL FeedsStore contract", () => {
-  for (const contractCase of FEEDS_STORE_CONTRACT) {
-    test(contractCase.name, async () => {
-      await contractCase.run(openPostgresStore);
-    });
-  }
+  test.each(FEEDS_STORE_CONTRACT)("$name", async (contractCase) => {
+    await contractCase.run(openPostgresStore);
+  });
 });
 
 /** Entries whose titles and authors exercise unicode61 tokenization. */

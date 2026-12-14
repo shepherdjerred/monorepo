@@ -30,42 +30,38 @@ for (const theme of themes) {
   const stories = collectComposedStories(storyModules, preview, theme);
 
   describe(`design-system catalog [${theme.skin}/${theme.mode}]`, () => {
-    for (const story of stories) {
-      test(story.id, async () => {
-        const mounted = await mountStory(story.Component, theme);
-        try {
-          await expect
-            .poll(() => {
-              const styles = getComputedStyle(document.documentElement);
-              return {
-                canvas: normalizeHex(
-                  styles.getPropertyValue("--scout-color-canvas"),
-                ),
-                surface: normalizeHex(
-                  styles.getPropertyValue("--scout-color-surface"),
-                ),
-                text: normalizeHex(
-                  styles.getPropertyValue("--scout-color-text"),
-                ),
-                textMuted: normalizeHex(
-                  styles.getPropertyValue("--scout-color-text-muted"),
-                ),
-              };
-            })
-            .toEqual({
-              canvas: normalizeHex(expectedColors.canvas),
-              surface: normalizeHex(expectedColors.surface),
-              text: normalizeHex(expectedColors.text),
-              textMuted: normalizeHex(expectedColors.textMuted),
-            });
+    test.each(stories)("$id", async (story) => {
+      const mounted = await mountStory(story.Component, theme);
+      try {
+        await expect
+          .poll(() => {
+            const styles = getComputedStyle(document.documentElement);
+            return {
+              canvas: normalizeHex(
+                styles.getPropertyValue("--scout-color-canvas"),
+              ),
+              surface: normalizeHex(
+                styles.getPropertyValue("--scout-color-surface"),
+              ),
+              text: normalizeHex(styles.getPropertyValue("--scout-color-text")),
+              textMuted: normalizeHex(
+                styles.getPropertyValue("--scout-color-text-muted"),
+              ),
+            };
+          })
+          .toEqual({
+            canvas: normalizeHex(expectedColors.canvas),
+            surface: normalizeHex(expectedColors.surface),
+            text: normalizeHex(expectedColors.text),
+            textMuted: normalizeHex(expectedColors.textMuted),
+          });
 
-          await expectNoBrokenImages();
-          await expectStoryAccessible();
-          mounted.verifyNoErrors();
-        } finally {
-          mounted.dispose();
-        }
-      });
-    }
+        await expectNoBrokenImages();
+        await expectStoryAccessible();
+        mounted.verifyNoErrors();
+      } finally {
+        mounted.dispose();
+      }
+    });
   });
 }

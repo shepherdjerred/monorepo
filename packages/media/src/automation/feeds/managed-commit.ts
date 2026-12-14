@@ -54,6 +54,7 @@ export async function queueManagedFeedMatchV1(
 ) {
   const { current, selected } = input;
   const context = movieManagementContext(initial);
+  let grantFreshness: PlexBindingFreshness;
   if (selected.protocol === "library-movie-v4") {
     const scope = MovieEditionScopeSchema.parse({
       mediaId: current.mediaId,
@@ -67,6 +68,7 @@ export async function queueManagedFeedMatchV1(
     );
     if (grant === null || hash(grant.proof) !== hash(selected.management))
       changed();
+    grantFreshness = grant.freshness;
     const assessed = await assertCurrentMovieAssessment(
       tx,
       selected.selected.assessment,
@@ -92,7 +94,6 @@ export async function queueManagedFeedMatchV1(
         libraryManagementReceiptId: grant.proof.receiptId,
       },
     });
-    grant.freshness.assertActive();
   } else {
     const configured = await acquisitionInvocation(context, {
       mediaId: current.mediaId,
@@ -111,6 +112,7 @@ export async function queueManagedFeedMatchV1(
     );
     if (grant === null || hash(grant.proof) !== hash(selected.management))
       changed();
+    grantFreshness = grant.freshness;
     const profile = await tx.qualityProfile.findUniqueOrThrow({
       where: { id: selected.selected.profileId },
     });
@@ -134,8 +136,8 @@ export async function queueManagedFeedMatchV1(
         cursor: null,
       },
     });
-    grant.freshness.assertActive();
   }
+  grantFreshness.assertActive();
   selected.freshness.assertActive();
 }
 

@@ -21,6 +21,10 @@ import { stepDeliveryWorkerRollout } from "./worker-rollout.ts";
 
 const timestamp = "2026-11-15T05:09:39.000Z";
 
+function noopPublish(): Promise<void> {
+  return Promise.resolve();
+}
+
 function workerVerifyDetailFixture() {
   return temporal([], []);
 }
@@ -114,17 +118,12 @@ describe("worker-verify failure diagnostics (AI-642)", () => {
       );
 
       const reportJobFailure = vi.fn();
-      const failure = await runDeliveryJob(
-        request,
-        () => Promise.resolve(),
-        undefined,
-        {
-          kubernetes,
-          heartbeat: vi.fn(),
-          cancellationSignal: new AbortController().signal,
-          reportJobFailure,
-        },
-      ).catch((error: unknown) => error);
+      const failure = await runDeliveryJob(request, noopPublish, undefined, {
+        kubernetes,
+        heartbeat: vi.fn(),
+        cancellationSignal: new AbortController().signal,
+        reportJobFailure,
+      }).catch((error: unknown) => error);
       expect(failure).toBeInstanceOf(DeliveryJobFailedError);
       expect(reportJobFailure).toHaveBeenCalledOnce();
       expect(reportJobFailure.mock.calls[0]?.[1]).toBe("worker-step");
