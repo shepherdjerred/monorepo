@@ -33,7 +33,7 @@ test("reviewed registration pairs use canonical services, image owners and promo
   );
   expect(environments.size).toBe(definitions.length);
   // Shared-site and root registrations are retired (X4, X6).
-  expect(definitions).toHaveLength(31);
+  expect(definitions).toHaveLength(32);
   expect(environments.get("storm-account/prod")).toMatchObject({
     serviceId: "storm-account",
     application: "storm-account",
