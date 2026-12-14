@@ -676,3 +676,45 @@ test("reconstructs archived chat and codex traces from index rows and S3 envelop
     expect(grouped.commands[0]?.stdout).toBe("ok\n");
   }
 });
+
+function makeTimestampedChatSpan(
+  spanId: string,
+  startMs: number,
+): OtlpSpanShape {
+  return makeSpan({
+    spanId,
+    name: "gen_ai.chat",
+    startTimeUnixNano: `${String(startMs)}000000`,
+    endTimeUnixNano: `${String(startMs + 100)}000000`,
+    attributes: {
+      "gen_ai.operation.name": "chat",
+      "gen_ai.provider.name": "openai",
+      "gen_ai.request.model": "gpt-5.6-sol",
+      "gen_ai.usage.input_tokens": 100_000,
+      "gen_ai.usage.output_tokens": 100_000,
+    },
+  });
+}
+
+test("prices historical OTLP chat spans using span start timestamp", () => {
+  const promoStartMs = Date.parse("2026-10-01T12:00:00Z");
+  const standardStartMs = Date.parse("2026-12-05T12:00:00Z");
+
+  const promoTrace = normalizeOtlpTrace({
+    traceId: "promo-trace",
+    trace: {
+      traceId: "promo-trace",
+      spans: [makeTimestampedChatSpan("promo-span", promoStartMs)],
+    },
+  });
+  expect(promoTrace.trajectory[0]?.catalogCostUsd).toBeCloseTo(2.4, 6);
+
+  const standardTrace = normalizeOtlpTrace({
+    traceId: "standard-trace",
+    trace: {
+      traceId: "standard-trace",
+      spans: [makeTimestampedChatSpan("standard-span", standardStartMs)],
+    },
+  });
+  expect(standardTrace.trajectory[0]?.catalogCostUsd).toBeCloseTo(3.5, 6);
+});

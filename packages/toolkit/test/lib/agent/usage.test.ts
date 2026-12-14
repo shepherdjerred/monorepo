@@ -10,6 +10,10 @@ import {
   defaultAgentReporterPaths,
   writePrivateJson,
 } from "#lib/agent/state.ts";
+import {
+  applyCodexUsageEvent,
+  CodexUsageSummarySchema,
+} from "#lib/agent/usage-codex-events.ts";
 import { readAgentUsage } from "#lib/agent/usage.ts";
 
 const testHomes: string[] = [];
@@ -300,4 +304,46 @@ test("deduplicates Codex quota updates and refreshes current context after compa
     effort: "medium",
   });
   expect(unpriced?.costUsd).toBeUndefined();
+});
+
+test("prices historical Codex rollout events using record timestamps", () => {
+  const summary = CodexUsageSummarySchema.parse({});
+  applyCodexUsageEvent(
+    summary,
+    { type: "turn_context", payload: { model: "gpt-5.6-sol" } },
+    "rollout.jsonl",
+  );
+  const turn = usage(100_000, 100_000);
+  applyCodexUsageEvent(
+    summary,
+    {
+      timestamp: "2026-10-01T12:00:00Z",
+      type: "event_msg",
+      payload: {
+        type: "token_count",
+        info: { last_token_usage: turn, total_token_usage: turn },
+      },
+    },
+    "rollout.jsonl",
+  );
+  // Promo rate: $4/M input + $20/M output = $2.40 for 100k/100k.
+  expect(summary.tokenCount?.costUsd).toBeCloseTo(2.4, 6);
+
+  applyCodexUsageEvent(
+    summary,
+    {
+      timestamp: "2026-12-05T12:00:00Z",
+      type: "event_msg",
+      payload: {
+        type: "token_count",
+        info: {
+          last_token_usage: turn,
+          total_token_usage: usage(200_000, 200_000),
+        },
+      },
+    },
+    "rollout.jsonl",
+  );
+  // Standard rate: $5/M input + $30/M output = $3.50 (+ $2.40 = $5.90).
+  expect(summary.tokenCount?.costUsd).toBeCloseTo(5.9, 6);
 });
