@@ -188,9 +188,9 @@ function retryFallbackFromPrimary(
 ): ModelFallback {
   const modelName = primary.modelCandidates[0];
   if (
-    fallback.modelName !== undefined ||
     modelName === undefined ||
-    modelName === "unknown"
+    modelName === "unknown" ||
+    fallback.modelName !== undefined
   ) {
     return fallback;
   }
