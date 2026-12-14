@@ -104,7 +104,7 @@ describe("queue liveness guard", () => {
     });
     expect(check.usage?.costUsd).toBeCloseTo(0.024);
     // gpt-5.6-sol: 1000 input, 100 cached, 400 output tokens, plus finalize.
-    expect(check.usage?.tokenCostUsd).toBeCloseTo(0.01204 + 0.004, 6);
+    expect(check.usage?.tokenCostUsd).toBeCloseTo(0.01705 + 0.004, 6);
     expect(check.unsupportedLive).toBeUndefined();
     expect(check.errorClass).toBeUndefined();
     // The finalizer sees the research evidence and the source list it may cite.
@@ -162,7 +162,7 @@ describe("queue liveness guard", () => {
     };
     const check = await verifyQueueLiveness(INPUT, llm);
     expect(check.usage?.costUsd).toBeUndefined();
-    expect(check.usage?.tokenCostUsd).toBeCloseTo(0.01604, 6);
+    expect(check.usage?.tokenCostUsd).toBeCloseTo(0.02105, 6);
   });
 
   test("rejects live backed by a source the search never returned", async () => {

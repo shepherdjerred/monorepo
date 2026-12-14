@@ -45,7 +45,12 @@
  *   bun run scripts/sync-from-upstreams.ts --report-json <path>  # also write the machine-readable report
  */
 import { z } from "zod";
-import { CatalogSchema, type Catalog, type ModelEntry } from "#src/index.ts";
+import {
+  CatalogSchema,
+  resolvePricing,
+  type Catalog,
+  type ModelEntry,
+} from "#src/index.ts";
 import { emit, emitReport } from "#scripts/report.ts";
 import {
   assertUpstreamCoverage,
@@ -192,7 +197,8 @@ export function reconcile(
   upstream: MergedUpstream,
   { now }: ReconcileContext,
 ): ReconcileResult {
-  if (entry.pricing.modality !== "text") {
+  const activePricing = resolvePricing(entry, now);
+  if (activePricing.modality !== "text") {
     return { applied: [], rejectedByField: {}, rejected: [] };
   }
   const applied: string[] = [];
@@ -247,13 +253,13 @@ export function reconcile(
   const inputField = upstream.input;
   if (
     inputField !== undefined &&
-    !accepted("input", inputField.value, entry.pricing.input) &&
-    Math.abs(entry.pricing.input - inputField.value) > EPSILON
+    !accepted("input", inputField.value, activePricing.input) &&
+    Math.abs(activePricing.input - inputField.value) > EPSILON
   ) {
-    const decision = priceDecision(entry.pricing.input, inputField.value);
+    const decision = priceDecision(activePricing.input, inputField.value);
     if (decision.kind === "apply") {
-      note(inputField, "input", entry.pricing.input, decision.value);
-      entry.pricing.input = decision.value;
+      note(inputField, "input", activePricing.input, decision.value);
+      activePricing.input = decision.value;
     } else {
       reject(inputField, "input", decision.reason);
     }
@@ -261,13 +267,13 @@ export function reconcile(
   const outputField = upstream.output;
   if (
     outputField !== undefined &&
-    !accepted("output", outputField.value, entry.pricing.output) &&
-    Math.abs(entry.pricing.output - outputField.value) > EPSILON
+    !accepted("output", outputField.value, activePricing.output) &&
+    Math.abs(activePricing.output - outputField.value) > EPSILON
   ) {
-    const decision = priceDecision(entry.pricing.output, outputField.value);
+    const decision = priceDecision(activePricing.output, outputField.value);
     if (decision.kind === "apply") {
-      note(outputField, "output", entry.pricing.output, decision.value);
-      entry.pricing.output = decision.value;
+      note(outputField, "output", activePricing.output, decision.value);
+      activePricing.output = decision.value;
     } else {
       reject(outputField, "output", decision.reason);
     }
@@ -414,14 +420,33 @@ export function patchRawCatalog(
     if (entry.pricing.modality !== "text" || next[id] === undefined) {
       continue;
     }
-    const rawEntry = record(next[id]);
-    const rawPricing = record(rawEntry["pricing"]);
+    const rawEntry = { ...record(next[id]) };
+    const rawPricing = { ...record(rawEntry["pricing"]) };
     rawPricing["input"] = entry.pricing.input;
     rawPricing["output"] = entry.pricing.output;
+    rawEntry["pricing"] = rawPricing;
+    const rawPeriods = z
+      .array(z.unknown())
+      .safeParse(rawEntry["pricingPeriods"]);
+    if (entry.pricingPeriods !== undefined && rawPeriods.success) {
+      rawEntry["pricingPeriods"] = rawPeriods.data.map(
+        (rawPeriod: unknown, index: number): unknown => {
+          const parsedPeriod = entry.pricingPeriods?.[index];
+          if (parsedPeriod?.pricing.modality !== "text") {
+            return rawPeriod;
+          }
+          const periodObj = { ...record(rawPeriod) };
+          const periodPricing = { ...record(periodObj["pricing"]) };
+          periodPricing["input"] = parsedPeriod.pricing.input;
+          periodPricing["output"] = parsedPeriod.pricing.output;
+          periodObj["pricing"] = periodPricing;
+          return periodObj;
+        },
+      );
+    }
     if (entry.contextWindow !== undefined) {
       rawEntry["contextWindow"] = entry.contextWindow;
     }
-    rawEntry["pricing"] = rawPricing;
     next[id] = rawEntry;
   }
   return next;

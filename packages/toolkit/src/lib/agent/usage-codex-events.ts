@@ -1,3 +1,4 @@
+import { MODELS } from "@shepherdjerred/llm-models";
 import { z } from "zod";
 import { parseRecord, stringValue } from "#lib/history/query/text.ts";
 import { codexUsageCounts } from "#lib/history/sources/codex-usage.ts";
@@ -114,7 +115,11 @@ function recordCost(
   summary: UsageCost,
   usage: Record<string, unknown>,
   cumulative: Record<string, unknown> | null,
-  context: { model: string | undefined; filePath: string },
+  context: {
+    model: string | undefined;
+    filePath: string;
+    occurredAt: string | undefined;
+  },
 ): void {
   const total = count(cumulative?.["total_tokens"]);
   const last = count(usage["total_tokens"]);
@@ -136,7 +141,12 @@ function recordCost(
       filePath: context.filePath,
       lineNumber: 0,
     });
-    const cost = catalogCost([context.model ?? "unknown"], counts);
+    const cost = catalogCost(
+      [context.model ?? "unknown"],
+      counts,
+      MODELS,
+      context.occurredAt,
+    );
     summary.hasBillableUsage ||= counts.inputTokens + counts.outputTokens > 0;
     summary.costUsd += cost.costUsd ?? 0;
     summary.costComplete &&= cost.costComplete;
@@ -150,6 +160,7 @@ function applyTokenCount(
   summary: CodexUsageSummary,
   payload: Record<string, unknown>,
   filePath: string,
+  occurredAt: string | undefined,
 ): void {
   updateLimits(summary, payload["rate_limits"]);
   const info = parseRecord(payload["info"]);
@@ -169,7 +180,7 @@ function applyTokenCount(
     summary.tokenCount,
     last,
     parseRecord(info?.["total_token_usage"]),
-    { model: summary.model, filePath },
+    { model: summary.model, filePath, occurredAt },
   );
 }
 
@@ -181,6 +192,7 @@ export function applyCodexUsageEvent(
   const record = parseRecord(value);
   const payload = parseRecord(record?.["payload"]);
   if (payload === null) return;
+  const occurredAt = stringValue(record?.["timestamp"]) ?? undefined;
   if (record?.["type"] === "turn_context") {
     applyModel(summary, payload["model"], payload["effort"]);
   } else if (record?.["type"] === "event_msg") {
@@ -188,7 +200,7 @@ export function applyCodexUsageEvent(
       const settings = parseRecord(payload["thread_settings"]);
       applyModel(summary, settings?.["model"], settings?.["reasoning_effort"]);
     } else if (payload["type"] === "token_count") {
-      applyTokenCount(summary, payload, filePath);
+      applyTokenCount(summary, payload, filePath, occurredAt);
     }
   } else if (
     record?.["type"] === "token_usage_record" &&
@@ -201,6 +213,7 @@ export function applyCodexUsageEvent(
       recordCost(summary.tokenUsageRecord, usage, total, {
         model: summary.model,
         filePath,
+        occurredAt,
       });
     }
   }

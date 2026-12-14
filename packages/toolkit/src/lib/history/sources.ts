@@ -1,5 +1,6 @@
 import { stat } from "node:fs/promises";
 import path from "node:path";
+import { MODELS } from "@shepherdjerred/llm-models";
 import { createAntigravitySource } from "./sources/antigravity/antigravity.ts";
 import { createCodexRolloutSource } from "./sources/codex-rollout.ts";
 import { createCodexSource } from "./sources/codex-scan.ts";
@@ -133,38 +134,47 @@ function claudeUsageEntry(
     "usage record",
     location,
   );
+  const counts: UsageCounts = {
+    inputTokens: requiredUsageNumber("Claude", usage, "input_tokens", location),
+    outputTokens: requiredUsageNumber(
+      "Claude",
+      usage,
+      "output_tokens",
+      location,
+    ),
+    cacheReadTokens: optionalUsageNumber(
+      "Claude",
+      usage,
+      "cache_read_input_tokens",
+      location,
+    ),
+    cacheCreationTokens: optionalUsageNumber(
+      "Claude",
+      usage,
+      "cache_creation_input_tokens",
+      location,
+    ),
+    cachedInputTokens: 0,
+    reasoningTokens: 0,
+  };
+  // Claude Code logs synthetic system/error stubs (`model: "<synthetic>"`)
+  // with all-zero token counts; skipping them avoids emitting $0.00 usage
+  // rows on sessions with no real model turn (matching Muse's synthetic
+  // echo handling). Any non-zero record is still kept.
+  if (
+    model === "<synthetic>" &&
+    counts.inputTokens === 0 &&
+    counts.outputTokens === 0 &&
+    counts.cacheReadTokens === 0 &&
+    counts.cacheCreationTokens === 0
+  ) {
+    return null;
+  }
   return {
     occurredAt,
     model,
     messageId,
-    usage: {
-      inputTokens: requiredUsageNumber(
-        "Claude",
-        usage,
-        "input_tokens",
-        location,
-      ),
-      outputTokens: requiredUsageNumber(
-        "Claude",
-        usage,
-        "output_tokens",
-        location,
-      ),
-      cacheReadTokens: optionalUsageNumber(
-        "Claude",
-        usage,
-        "cache_read_input_tokens",
-        location,
-      ),
-      cacheCreationTokens: optionalUsageNumber(
-        "Claude",
-        usage,
-        "cache_creation_input_tokens",
-        location,
-      ),
-      cachedInputTokens: 0,
-      reasoningTokens: 0,
-    },
+    usage: counts,
   };
 }
 
@@ -280,7 +290,7 @@ function claudeUsageEvents(
       entry.occurredAt,
       entry.model,
       entry.usage,
-      catalogCost([entry.model], entry.usage),
+      catalogCost([entry.model], entry.usage, MODELS, entry.occurredAt),
     ),
   );
 }

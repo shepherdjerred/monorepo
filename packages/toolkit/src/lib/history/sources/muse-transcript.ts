@@ -1,4 +1,5 @@
 import { parseConversationEnvelope } from "#lib/history/query/messages.ts";
+import { MODELS } from "@shepherdjerred/llm-models";
 import { parseRecord, stringValue } from "#lib/history/query/text.ts";
 import type { HistoryMessage, UsageEventEntry } from "#lib/history/types.ts";
 import {
@@ -125,7 +126,7 @@ function museUsageEvent(
     occurredAt,
     model,
     counts,
-    catalogCost([model], counts),
+    catalogCost([model], counts, MODELS, occurredAt),
   );
 }
 

@@ -2,6 +2,7 @@ import type { Database } from "bun:sqlite";
 import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { MODELS } from "@shepherdjerred/llm-models";
 import { z } from "zod";
 import {
   decodeFields,
@@ -109,6 +110,7 @@ function scanTrajectoryFallbackMs(
 type TimedUsageEvent = {
   readonly event: UsageEvent;
   readonly timestampMs: number | null;
+  readonly hasExplicitTimestamp: boolean;
 };
 
 function scanGenMetadataEvents(
@@ -127,7 +129,11 @@ function scanGenMetadataEvents(
   )) {
     const result = usageEventsFromGenMetadata(row.data, trajectoryFallbackMs);
     for (const event of result.events) {
-      timedEvents.push({ event, timestampMs: result.timestampMs });
+      timedEvents.push({
+        event,
+        timestampMs: result.timestampMs,
+        hasExplicitTimestamp: result.hasExplicitTimestamp,
+      });
     }
   }
   return timedEvents;
@@ -149,10 +155,68 @@ function scanStepEvents(
   )) {
     const result = usageEventsFromStep(row.metadata, trajectoryFallbackMs);
     for (const event of result.events) {
-      timedEvents.push({ event, timestampMs: result.timestampMs });
+      timedEvents.push({
+        event,
+        timestampMs: result.timestampMs,
+        hasExplicitTimestamp: result.hasExplicitTimestamp,
+      });
     }
   }
   return timedEvents;
+}
+
+function modelQualityRank(event: UsageEvent): number {
+  if (event.hasExplicitModelName) return 2;
+  const primary = event.modelCandidates[0];
+  return primary !== undefined && primary !== "unknown" ? 1 : 0;
+}
+
+/**
+ * Antigravity writes the same generation's `ModelUsage` (with the exact same
+ * `response_id` in field 7/11/12) into both `gen_metadata` and `steps`:
+ * `gen_metadata` carries the explicit text model name (field 19/21) without
+ * per-turn timestamps, while `steps` carries the per-step timestamp without
+ * the text model name. Merging by `response_id` keeps one event per API call
+ * with the best model name and best timestamp from both tables, while leaving
+ * events without a `response_id` untouched.
+ */
+function deduplicateTimedEvents(
+  events: readonly TimedUsageEvent[],
+): TimedUsageEvent[] {
+  const result: TimedUsageEvent[] = [];
+  const indexByResponseId = new Map<string, number>();
+  for (const candidate of events) {
+    const id = candidate.event.responseId;
+    if (id === undefined) {
+      result.push(candidate);
+      continue;
+    }
+    const existingIndex = indexByResponseId.get(id);
+    if (existingIndex === undefined) {
+      indexByResponseId.set(id, result.length);
+      result.push(candidate);
+      continue;
+    }
+    const existing = result[existingIndex];
+    if (existing === undefined) {
+      continue;
+    }
+    const preferredEvent =
+      modelQualityRank(candidate.event) > modelQualityRank(existing.event)
+        ? candidate.event
+        : existing.event;
+    const useCandidateTs =
+      candidate.hasExplicitTimestamp && !existing.hasExplicitTimestamp;
+    result[existingIndex] = {
+      event: preferredEvent,
+      timestampMs: useCandidateTs
+        ? candidate.timestampMs
+        : (existing.timestampMs ?? candidate.timestampMs),
+      hasExplicitTimestamp:
+        existing.hasExplicitTimestamp || candidate.hasExplicitTimestamp,
+    };
+  }
+  return result;
 }
 
 function workspaceUriFromExecutorBlob(blob: Uint8Array): string | null {
@@ -208,10 +272,10 @@ async function buildAntigravityDocument(
     );
   }
   const trajectoryFallbackMs = scanTrajectoryFallbackMs(database, tables);
-  const timedEvents = [
+  const timedEvents = deduplicateTimedEvents([
     ...scanGenMetadataEvents(database, tables, trajectoryFallbackMs),
     ...scanStepEvents(database, tables, trajectoryFallbackMs),
-  ];
+  ]);
   const timestampsMs = timedEvents.flatMap((timed) =>
     timed.timestampMs === null ? [] : [timed.timestampMs],
   );
@@ -238,12 +302,18 @@ async function buildAntigravityDocument(
         `Antigravity usage event missing a timestamp: ${filePath}`,
       );
     }
+    const occurredAt = new Date(timed.timestampMs).toISOString();
     const model = timed.event.modelCandidates[0] ?? "unknown";
     return usageEventEntry(
-      new Date(timed.timestampMs).toISOString(),
+      occurredAt,
       model,
       timed.event.usage,
-      catalogCost(timed.event.modelCandidates, timed.event.usage),
+      catalogCost(
+        timed.event.modelCandidates,
+        timed.event.usage,
+        MODELS,
+        occurredAt,
+      ),
     );
   });
 

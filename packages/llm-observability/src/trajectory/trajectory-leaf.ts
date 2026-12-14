@@ -344,6 +344,12 @@ function buildClaudeAgentItem(
   });
 }
 
+function pricingAtOption(startedAtMs: number): { at?: Date } {
+  return Number.isFinite(startedAtMs) && startedAtMs > 0
+    ? { at: new Date(startedAtMs) }
+    : {};
+}
+
 function buildEmbedTrajectoryItem(
   span: CodexCandidateSpan,
   ancestors: readonly CodexCandidateSpan[],
@@ -371,6 +377,7 @@ function buildEmbedTrajectoryItem(
       : costForTextUsage(catalogId, {
           inputTokens: base.inputTokens,
           outputTokens: base.outputTokens,
+          ...pricingAtOption(base.startedAtMs),
         });
   return {
     ...common,
@@ -388,18 +395,21 @@ function computeChatCost(
   if (catalogId === undefined) {
     return undefined;
   }
+  const atOption = pricingAtOption(base.startedAtMs);
   return base.provider.startsWith("anthropic")
     ? costForTextUsage(catalogId, {
         inputTokens: base.inputTokens,
         outputTokens: base.outputTokens,
         cacheReadTokens: base.cachedInputTokens,
         cacheWriteTokens: base.cacheCreationTokens,
+        ...atOption,
       })
     : costForTextUsage(catalogId, {
         inputTokens: base.inputTokens,
         outputTokens: base.outputTokens,
         cachedInputTokens: base.cachedInputTokens,
         cacheWriteTokens: base.cacheCreationTokens,
+        ...atOption,
       });
 }
 

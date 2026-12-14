@@ -156,12 +156,13 @@ struct SessionCostText: View {
   }
 }
 
-/// Cost text that marks a partial (lower-bound) amount.
+/// Cost text that marks a partial (lower-bound) amount, or `—` when nothing
+/// in the session was priced yet (`costComplete == false && costUSD == 0`).
 struct CostText: View {
   let usage: HistoryUsage
 
   var body: some View {
-    Text(HistoryFormat.cost(usage))
+    Text(HistoryFormat.estimate(usage))
       .monospacedDigit()
       .foregroundStyle(usage.costComplete ? .primary : .secondary)
       .help(HistoryFormat.costNote(usage) ?? "Estimated at API list prices")
