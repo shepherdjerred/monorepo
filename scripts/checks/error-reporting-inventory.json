@@ -655,5 +655,16 @@
         "reason": "Archive initialization and background failures have not been exercised against Errors."
       }
     }
+  },
+  "test-engine": {
+    "kind": "components",
+    "components": {
+      "server": {
+        "kind": "gap"
+      },
+      "browser": {
+        "kind": "gap"
+      }
+    }
   }
 }
