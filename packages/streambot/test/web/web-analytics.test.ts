@@ -19,9 +19,11 @@ import {
 } from "@shepherdjerred/streambot/observability/usage-context.ts";
 import { PlaybackCommandService } from "@shepherdjerred/streambot/commands/playback-command-service.ts";
 import { loadConfig } from "@shepherdjerred/streambot/config/index.ts";
-import { MeSchema } from "@shepherdjerred/streambot/web/shared/contracts.ts";
+import {
+  MeSchema,
+  LibraryPageSchema,
+} from "@shepherdjerred/streambot/web/shared/contracts.ts";
 import { fixtureMusic, ALBUM } from "#music-fixture";
-import { LibraryPageSchema } from "@shepherdjerred/streambot/web/shared/contracts.ts";
 import { CHANNEL, GUILD, OTHER, USER, webFixture } from "./web-fixture.ts";
 import { discordLogin } from "./web-fixture-login.ts";
 import { albumSelection } from "./web-fixture-music.ts";

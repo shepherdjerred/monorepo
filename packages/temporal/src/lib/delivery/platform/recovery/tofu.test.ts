@@ -8,10 +8,12 @@ import {
   RecordPlatformRecoveryPlanSchema,
 } from "@shepherdjerred/delivery/contract";
 import type { DeliveryTofuContext } from "homelab/scripts/tofu/delivery-stack.ts";
-import { decryptRecoveryPlan } from "#lib/delivery/platform/plan-crypto.ts";
+import {
+  decryptRecoveryPlan,
+  encryptDeliveryPlan,
+} from "#lib/delivery/platform/plan-crypto.ts";
 import { legacyTofuTarget, runTofuRecoveryInWorkspace } from "./tofu.ts";
 import { requireOriginalDiscordTarget } from "./tofu-original.ts";
-import { encryptDeliveryPlan } from "#lib/delivery/platform/plan-crypto.ts";
 import { createHash } from "node:crypto";
 import { STACK_MANIFEST } from "homelab/scripts/tofu/tofu-stack-manifest.ts";
 const secrets = STACK_MANIFEST.discord.secretObject;

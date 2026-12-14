@@ -6,7 +6,7 @@ import {
   type GenerateValidatedObjectResult,
 } from "@shepherdjerred/llm-runtime";
 import { z } from "zod";
-import type { MonarchCategory } from "../monarch/types.ts";
+import type { MonarchCategory, MonarchTransaction } from "../monarch/types.ts";
 import type { EnrichedTransaction } from "../enrichment/types.ts";
 import type { ProposedChange } from "./types.ts";
 import type {
@@ -16,7 +16,6 @@ import type {
 import { formatCategoryDefinitions } from "../knowledge/definitions.ts";
 import { createTier3Tools } from "./tools.ts";
 import type { ToolContext } from "./tools.ts";
-import type { MonarchTransaction } from "../monarch/types.ts";
 import {
   getModelId,
   getRuntime,

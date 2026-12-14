@@ -21,6 +21,7 @@ import {
   WinsSnapshotDataSchema,
   getCompetitionStatus,
   getSnapshotSchemaForCriteria,
+  type Competition,
 } from "#src/model/competitions/competition.ts";
 import {
   competitionQueueTypeToString,
@@ -33,7 +34,6 @@ import {
   DiscordChannelIdSchema,
   DiscordGuildIdSchema,
 } from "#src/model/core/discord.ts";
-import type { Competition } from "#src/model/competitions/competition.ts";
 import { QueueTypeSchema } from "#src/model/core/state.ts";
 
 const SCHEDULE_FIELDS = {

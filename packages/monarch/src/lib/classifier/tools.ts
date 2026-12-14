@@ -1,8 +1,10 @@
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 import type { MonarchTransaction } from "../monarch/types.ts";
-import type { MerchantKnowledge } from "../knowledge/types.ts";
-import type { CategoryDefinition } from "../knowledge/types.ts";
+import type {
+  MerchantKnowledge,
+  CategoryDefinition,
+} from "../knowledge/types.ts";
 
 export type ToolContext = {
   allTransactions: MonarchTransaction[];

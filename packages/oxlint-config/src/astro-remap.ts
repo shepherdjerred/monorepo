@@ -329,6 +329,12 @@ export function remapOxlintDiagnostics(
       ) {
         continue;
       }
+      if (
+        code === "import/no-named-as-default" &&
+        message.includes('.astro"')
+      ) {
+        continue;
+      }
       origOffset = remapVirtualUtf16Offset(entry.converted, virtualUtf16);
     } else {
       const scriptUtf16 = utf8ByteOffsetToUtf16(entry.virtualText, byteOffset);

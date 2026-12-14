@@ -3,6 +3,7 @@ import { assertPublicationUnfenced } from "#automation/publication-proof/fence.t
 import {
   advanceSubtitleBindings,
   ownedSubtitleSidecars,
+  videoSubtitleWhere,
 } from "./subtitle-lifecycle/ownership.ts";
 import { z } from "zod";
 import type { AcquisitionAttempt } from "#generated/prisma/client.ts";
@@ -17,7 +18,6 @@ import {
 } from "./types.ts";
 import { assertRuntime, lockMedia } from "./guards.ts";
 import { assertNoSubtitleReplacement } from "#infrastructure/subtitle-replacement/locks.ts";
-import { videoSubtitleWhere } from "./subtitle-lifecycle/ownership.ts";
 import { fileOperations } from "./file-operations.ts";
 import { quarantineInitialPublication } from "./rollback-initial.ts";
 import { preparePublicationProof } from "./content-proof.ts";

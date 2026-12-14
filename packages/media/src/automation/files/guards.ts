@@ -1,7 +1,6 @@
 import { assertDefaultFileEdition } from "#automation/files/editions/guard.ts";
 import { assertPublicationUnfenced } from "#automation/publication-proof/fence.ts";
-import { defaultIntent } from "#shared/editions/scope.ts";
-import { defaultScope } from "#shared/editions/scope.ts";
+import { defaultIntent, defaultScope } from "#shared/editions/scope.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { z } from "zod";
 import {

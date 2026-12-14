@@ -13,7 +13,10 @@
  * no limit is raised to make room for them.
  */
 
-import { MEMBER_SEARCH_LIMIT } from "#src/explore/creation/prepare-subscription.ts";
+import {
+  MEMBER_SEARCH_LIMIT,
+  prepareSubscriptionCreation,
+} from "#src/explore/creation/prepare-subscription.ts";
 import { tool } from "ai";
 import type { DiscordAccountId, DiscordGuildId } from "@scout-for-lol/data";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
@@ -26,7 +29,6 @@ import type { CreationToolContext } from "#src/explore/creation/context.ts";
 import { prepareCompetitionCreation } from "#src/explore/creation/prepare-competition.ts";
 import { prepareReportCreation } from "#src/explore/creation/prepare-report.ts";
 import { prepareReportUpdate } from "#src/explore/creation/prepare-report-update.ts";
-import { prepareSubscriptionCreation } from "#src/explore/creation/prepare-subscription.ts";
 import {
   CreationChannelsResultSchema,
   CreationPrepareResultSchema,

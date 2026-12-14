@@ -1,4 +1,7 @@
-import type { MovieRollbackIntentV1 } from "#shared/movie-editions/rollback/physical.ts";
+import type {
+  MovieRollbackIntentV1,
+  MovieRollbackPhysicalV1,
+} from "#shared/movie-editions/rollback/physical.ts";
 import { PublicationEffectRefSchema } from "#shared/publication-proof/effects.ts";
 import type { PublicationContext } from "#automation/publication-proof/invocation.ts";
 import {
@@ -11,7 +14,6 @@ import { executePublicationInverse } from "#automation/publication-proof/inverse
 import { observePublicationParticipants } from "#automation/publication-proof/participants.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { FileGuardError } from "#automation/files/types.ts";
-import type { MovieRollbackPhysicalV1 } from "#shared/movie-editions/rollback/physical.ts";
 import type { FileOperations } from "#filesystem/operations.ts";
 import type { PublicationEffectState } from "#automation/publication-proof/effect-state.ts";
 import { readMediaUpgradeAliasRetirementV1 } from "#automation/publication/upgrade-overlap/retirement.ts";

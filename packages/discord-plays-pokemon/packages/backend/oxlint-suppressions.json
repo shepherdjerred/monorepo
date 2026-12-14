@@ -24,11 +24,6 @@
       "count": 1
     }
   },
-  "src/goal/memory/catch-evidence.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/goal/control/pokemonctl-output.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -55,6 +50,11 @@
     }
   },
   "src/goal/game/game-observation.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/goal/memory/catch-evidence.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
     }

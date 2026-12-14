@@ -4,6 +4,8 @@ import { canonicalJson } from "homelab/scripts/canonical-json.ts";
 import {
   runControlPlaneUpgrade,
   ControlPlaneJobInputSchema,
+  controlPlaneSelections,
+  requireExactControlPlaneSource,
 } from "#lib/delivery/platform/control-plane.ts";
 import { renderWorkerChart } from "#lib/delivery/workers/worker-control-plane.ts";
 import { workerApplicationResources } from "#lib/delivery/workers/worker-hosts.ts";
@@ -28,11 +30,9 @@ import {
   recordedDispatchBarrier,
 } from "#lib/delivery/platform/control-plane-barrier-argo.ts";
 import {
-  controlPlaneSelections,
-  requireExactControlPlaneSource,
-} from "#lib/delivery/platform/control-plane.ts";
-import { requireControlPlaneQueueQuiescence } from "#lib/delivery/platform/control-plane-history.ts";
-import { requireFreshControlPlaneReplay } from "#lib/delivery/platform/control-plane-history.ts";
+  requireControlPlaneQueueQuiescence,
+  requireFreshControlPlaneReplay,
+} from "#lib/delivery/platform/control-plane-history.ts";
 import { deliverySelectionPatch } from "homelab/scripts/argocd/argocd-delivery.ts";
 import { replayControlPlaneCandidate } from "./control-plane-replay.ts";
 

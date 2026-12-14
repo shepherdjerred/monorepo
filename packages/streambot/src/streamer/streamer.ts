@@ -6,6 +6,7 @@ import {
   type Player,
   type ReceivedVoiceAudio,
   type VoiceReceiveObserver,
+  redactMediaUrls,
 } from "@shepherdjerred/discord-video-stream";
 import type { Config } from "@shepherdjerred/streambot/config/schema.ts";
 import { audioProcessingFlags } from "@shepherdjerred/streambot/config/media-features.ts";
@@ -27,7 +28,6 @@ import {
   type UserToken,
 } from "@shepherdjerred/streambot/types/ids.ts";
 import { getErrorMessage } from "@shepherdjerred/streambot/util/errors.ts";
-import { redactMediaUrls } from "@shepherdjerred/discord-video-stream";
 import { logger } from "@shepherdjerred/streambot/util/logger.ts";
 import {
   createStreamObserver,

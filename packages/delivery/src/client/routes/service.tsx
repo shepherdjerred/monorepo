@@ -5,7 +5,12 @@ import {
   useMatchRoute,
   useRouter,
 } from "@tanstack/react-router";
-import { NavTabs, Section, State } from "@shepherdjerred/console-ui";
+import {
+  NavTabs,
+  Section,
+  State,
+  RelativeTime,
+} from "@shepherdjerred/console-ui";
 import { RouterPager } from "#client/components/pager.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { createContext, useContext } from "react";
@@ -14,7 +19,6 @@ import type { hub } from "#client/api.ts";
 import { prefetchRouteQuery, queries } from "#client/queries.ts";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { Status } from "#client/components/status.tsx";
-import { RelativeTime } from "@shepherdjerred/console-ui";
 import { ShortSha, ToolLinks } from "#client/components/links.tsx";
 import { PipelineGraph } from "#client/components/pipeline/pipeline-graph.tsx";
 import { pipelineStages } from "#client/components/pipeline/pipeline-view-model.ts";

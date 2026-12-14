@@ -11,12 +11,12 @@ import {
   AgentChatTurnResultSchema,
   boundAgentChatFailureMessage,
   type AgentChatTurnResult,
+  AgentChatWorkflowStateSchema,
 } from "#shared/agent/agent-chat.ts";
 import {
   getAgentChatStateQuery,
   runAgentChatTurnUpdate,
 } from "#shared/agent/agent-chat-workflow.ts";
-import { AgentChatWorkflowStateSchema } from "#shared/agent/agent-chat.ts";
 import {
   AgentChatReceiptInputSchema,
   AgentChatPinnedTurnSchema,

@@ -7,6 +7,7 @@ import type {
   PrHealth,
   StaleBaseReport,
   TaskState,
+  ReviewFindingRef,
 } from "#src/domain/schemas.ts";
 import { ciOperatorBlocker } from "#src/integrations/ci.ts";
 import type { GitHubClient } from "#src/integrations/github.ts";
@@ -17,7 +18,6 @@ import type { StateStore } from "#src/runtime/state-store.ts";
 import type { JustinTelemetry } from "#src/runtime/telemetry.ts";
 import { currentTimestamp } from "#src/runtime/time.ts";
 import { AutonomousBlocker } from "#src/domain/autonomy.ts";
-import type { ReviewFindingRef } from "#src/domain/schemas.ts";
 import { privateEvidence } from "#src/reconcile-pass.ts";
 
 type Save = (

@@ -2,8 +2,8 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
 import { commandFixture } from "#infrastructure/editions/command-test-support.ts";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
-import { MovieRequestV3Schema } from "#shared/movie-editions/commands.ts";
 import {
+  MovieRequestV3Schema,
   CancelMovieRequestV3Schema,
   RevokeMovieEditionChoiceV3Schema,
 } from "#shared/movie-editions/commands.ts";

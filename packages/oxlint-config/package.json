@@ -43,6 +43,7 @@
     "eslint-plugin-no-secrets": "^2.3.3",
     "eslint-plugin-regexp": "^3.0.0",
     "eslint-plugin-sonarjs": "^4.2.0",
+    "eslint-plugin-unicorn": "^79.0.0",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
     "typescript": "catalog:",

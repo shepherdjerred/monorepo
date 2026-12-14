@@ -13,12 +13,12 @@
       "count": 1
     }
   },
-  "src/html/visualization-calendar-tooltip.ts": {
+  "src/html/snapshot/visualization-snapshot-option.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
-  "src/html/snapshot/visualization-snapshot-option.ts": {
+  "src/html/visualization-calendar-tooltip.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
     }

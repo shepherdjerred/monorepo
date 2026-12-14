@@ -2,11 +2,13 @@ import type {
   ResolvedSource,
   RunStreamInput,
 } from "@shepherdjerred/streambot/machine/types.ts";
-import type { PrepareSportsInput } from "@shepherdjerred/streambot/sports/prepared-input.ts";
+import type {
+  PrepareSportsInput,
+  PreparedSportsInput,
+} from "@shepherdjerred/streambot/sports/prepared-input.ts";
 import { SportsPlaybackError } from "@shepherdjerred/streambot/sports/failures.ts";
 import { StreamCrashError } from "@shepherdjerred/streambot/streamer/stream-errors.ts";
 import { RESOLVE_TIMEOUT_MS } from "@shepherdjerred/streambot/machine/playback-helpers.ts";
-import type { PreparedSportsInput } from "@shepherdjerred/streambot/sports/prepared-input.ts";
 import { preparedSportsInputFields } from "@shepherdjerred/streambot/sources/prepared-input-fields.ts";
 
 function providerFailure(

@@ -1,5 +1,4 @@
-import type { MonarchCategory } from "../monarch/types.ts";
-import type { MonarchTransaction } from "../monarch/types.ts";
+import type { MonarchCategory, MonarchTransaction } from "../monarch/types.ts";
 import type { WeekWindow, WeekGroup } from "../monarch/weeks.ts";
 import type { ResolvedTransaction } from "../enrichment.ts";
 

@@ -28,8 +28,7 @@ import {
   type ScoutExploreTimelineResult,
   type ScoutWorkflowStatus,
 } from "#src/contracts.ts";
-import { backgroundActivities } from "./activity-options.ts";
-import { lakeActivities } from "./activity-options.ts";
+import { backgroundActivities, lakeActivities } from "./activity-options.ts";
 import {
   scoutInitialHistoryWorkflowId,
   scoutInteractiveWorkflowId,

@@ -14,8 +14,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@scout-for-lol/design-system/components/overlays/dialog";
-import { Input } from "@scout-for-lol/design-system/components/forms/field";
-import { Textarea } from "@scout-for-lol/design-system/components/textarea";
+import {
+  Input,
+  Textarea,
+} from "@scout-for-lol/design-system/components/forms/field";
 import {
   DareEditorReview,
   type ValidatedDareDraft,

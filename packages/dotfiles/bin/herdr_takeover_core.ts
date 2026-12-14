@@ -85,7 +85,7 @@ function optionalEnvMap(v: unknown, f: string): Record<string, string> | undefin
   if (v === undefined || v === null) return undefined;
   const out: Record<string, string> = {};
   for (const [k, val] of fields(v, `Request ${f}`)) {
-    if (k.trim() === "" || typeof val !== "string" || val.length === 0)
+    if (typeof val !== "string" || val.length === 0 || k.trim() === "")
       throw new TypeError(`Request ${f} must map non-empty keys to non-empty strings.`);
     out[k] = val;
   }

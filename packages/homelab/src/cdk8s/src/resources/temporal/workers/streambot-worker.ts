@@ -1,4 +1,8 @@
-import { temporalMetricsAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
+import {
+  temporalMetricsAddressEnv,
+  temporalTelemetryEnvironment,
+  temporalTelemetryEgressRules,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
 import { temporalAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/address.ts";
 import { Size, type Chart } from "cdk8s";
 import { Cpu, EnvValue } from "cdk8s-plus-31";
@@ -11,10 +15,6 @@ import {
   nsPeer,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { metricsIngress } from "./worker-network-policies.ts";
-import {
-  temporalTelemetryEnvironment,
-  temporalTelemetryEgressRules,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
 
 export function createStreambotWorker(chart: Chart, serverServiceName: string) {
   const secret = streambotSchedulerSecret(chart);

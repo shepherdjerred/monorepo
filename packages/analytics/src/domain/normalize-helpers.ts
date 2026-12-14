@@ -141,7 +141,7 @@ export function normalizeReferrerDomain(
 ): string | null {
   if (raw === null || raw === undefined) return null;
   const trimmed = raw.trim().toLowerCase();
-  if (trimmed.length === 0 || trimmed === "$direct") return null;
+  if (trimmed === "$direct" || trimmed.length === 0) return null;
   const withoutPort = trimmed.replace(/:\d+$/u, "");
   const withoutWww = withoutPort.startsWith("www.")
     ? withoutPort.slice(4)

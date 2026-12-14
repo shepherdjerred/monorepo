@@ -22,6 +22,7 @@ import {
   Section,
   Select,
   type PickerOption,
+  isComposing,
 } from "@shepherdjerred/console-ui";
 import { IssueSearchCombobox } from "#client/controls/issue-search.tsx";
 import {
@@ -38,7 +39,6 @@ import {
   ensureIssue,
 } from "./hierarchy-actions.ts";
 import { ProgressRing } from "./progress.tsx";
-import { isComposing } from "@shepherdjerred/console-ui";
 
 type Child = IssueDetailData["children"][number];
 

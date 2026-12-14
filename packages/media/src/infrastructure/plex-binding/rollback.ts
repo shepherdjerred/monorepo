@@ -9,8 +9,10 @@ import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { loadHistoricalPublicationIntent } from "#infrastructure/publication-proof/store.ts";
 import { assertRecordedPublicationGrant } from "#infrastructure/publication-proof/authority.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import type { PublicationAssetSnapshot } from "#shared/publication-proof/intent.ts";
-import type { PublicationEntryIntent } from "#shared/publication-proof/intent.ts";
+import type {
+  PublicationAssetSnapshot,
+  PublicationEntryIntent,
+} from "#shared/publication-proof/intent.ts";
 import { PlexBindingProtection } from "./errors.ts";
 import { seriesPackLibraryRollbackOriginsV1 } from "#infrastructure/acquisition-identity/series-pack/publication/rollback-origin.ts";
 

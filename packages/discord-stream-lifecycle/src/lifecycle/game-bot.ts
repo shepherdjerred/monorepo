@@ -19,9 +19,11 @@ import {
   type RegisterableCommand,
 } from "@shepherdjerred/discord-stream-lifecycle/discord/command-registration";
 import type { GameDriver } from "./game-driver.ts";
-import type { PooledUserbot } from "@shepherdjerred/discord-stream-lifecycle/pool/pooled-userbot";
+import type {
+  PooledUserbot,
+  PooledUserbotFactory,
+} from "@shepherdjerred/discord-stream-lifecycle/pool/pooled-userbot";
 import { UserbotPool } from "@shepherdjerred/discord-stream-lifecycle/pool/userbot-pool";
-import type { PooledUserbotFactory } from "@shepherdjerred/discord-stream-lifecycle/pool/pooled-userbot";
 import {
   AloneInVoiceWatcher,
   type VoiceOccupancySnapshot,

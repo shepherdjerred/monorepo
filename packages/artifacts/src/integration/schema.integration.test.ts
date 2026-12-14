@@ -1,4 +1,4 @@
-import pg from "pg";
+import { Client, type Notification } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PrismaClient } from "#generated/prisma/client.ts";
 import { createMigratedDatabase } from "#testing/database.ts";
@@ -68,10 +68,10 @@ async function constraintViolation(work: Promise<unknown>): Promise<string> {
 describe("artifacts migration", () => {
   it("notifies artifacts_events with ids only when an Event row commits", async () => {
     const actor = await seedActor();
-    const listener = new pg.Client({ connectionString: database.url });
+    const listener = new Client({ connectionString: database.url });
     await listener.connect();
     try {
-      const received = new Promise<pg.Notification>((resolve) => {
+      const received = new Promise<Notification>((resolve) => {
         listener.on("notification", resolve);
       });
       await listener.query("LISTEN artifacts_events");
@@ -100,10 +100,10 @@ describe("artifacts migration", () => {
 
   it("does not notify for an Event row that rolls back", async () => {
     const actor = await seedActor();
-    const listener = new pg.Client({ connectionString: database.url });
+    const listener = new Client({ connectionString: database.url });
     await listener.connect();
     try {
-      const seen: pg.Notification[] = [];
+      const seen: Notification[] = [];
       listener.on("notification", (message) => seen.push(message));
       await listener.query("LISTEN artifacts_events");
       const rollback = new Error("rollback");

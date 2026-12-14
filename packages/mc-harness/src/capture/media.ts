@@ -1,14 +1,14 @@
-import type { Annotation } from "#protocol/media.ts";
-import { createHash } from "node:crypto";
-import { mkdir, readFile } from "node:fs/promises";
-import path from "node:path";
-import sharp from "sharp";
 import {
+  type Annotation,
   DocsFramesSchema,
   PresentationSchema,
   PublicMediaSchema,
   type PublicMedia,
 } from "#protocol/media.ts";
+import { createHash } from "node:crypto";
+import { mkdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import sharp from "sharp";
 import { overlaySvg } from "#protocol/media-overlay.ts";
 import { resolveAnnotations } from "./annotations.ts";
 import { verifyVideo } from "./video-validation.ts";

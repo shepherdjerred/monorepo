@@ -312,13 +312,11 @@ export class ZimukuProvider {
         if (href === undefined)
           throw new IntegrationError("zimuku", "invalid-response");
         const url = sameOriginUrl(href, this.baseUrl);
-        const simplifiedLabel = element
-          .find("td.tac.lang img")
-          .toArray()
-          .some((image) => {
-            const src = doc(image).attr("src") ?? "";
-            return src.includes("china") && !src.includes("hongkong");
-          });
+        const images = element.find("td.tac.lang img").toArray();
+        const simplifiedLabel = images.some((image) => {
+          const src = doc(image).attr("src") ?? "";
+          return src.includes("china") && !src.includes("hongkong");
+        });
         return [
           {
             id: url.pathname,

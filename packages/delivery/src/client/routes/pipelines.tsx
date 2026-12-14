@@ -1,5 +1,5 @@
 import { Link, createRoute, useNavigate } from "@tanstack/react-router";
-import { Section, State } from "@shepherdjerred/console-ui";
+import { Section, State, RelativeTime } from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
 import { RouteData } from "#client/routes/route-data.tsx";
 import {
@@ -16,7 +16,6 @@ import {
 } from "#client/components/attention-panel.tsx";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { Status, statusLabel } from "#client/components/status.tsx";
-import { RelativeTime } from "@shepherdjerred/console-ui";
 import { ShortSha, ToolLinks } from "#client/components/links.tsx";
 import {
   ciStatus,

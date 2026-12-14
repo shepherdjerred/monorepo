@@ -1,10 +1,16 @@
-import { describe, expect, test } from "vitest";
+import {
+  describe,
+  expect,
+  test,
+  beforeAll,
+  afterAll,
+  beforeEach,
+} from "vitest";
 import { DiscordGuildIdSchema } from "@scout-for-lol/data";
 import {
   initFeatureFlags,
   shutdownFeatureFlags,
 } from "@shepherdjerred/feature-flags";
-import { beforeAll, afterAll, beforeEach } from "vitest";
 import {
   addFlagOverride,
   resetFlagOverrides,

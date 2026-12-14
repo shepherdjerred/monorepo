@@ -1,6 +1,8 @@
 import { getAllSeasons } from "@scout-for-lol/data";
-import { Input } from "@scout-for-lol/design-system/components/forms/field";
-import { Label } from "@scout-for-lol/design-system/components/label";
+import {
+  Input,
+  Label,
+} from "@scout-for-lol/design-system/components/forms/field";
 import {
   BuilderFieldError,
   builderErrorAttributes,

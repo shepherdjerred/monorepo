@@ -10,5 +10,10 @@ export default recommended({
       files: ["src/client/monaco/json-editor.tsx"],
       rules: { "custom-rules/no-use-effect": "off" },
     },
+    {
+      // Vite ?worker virtual imports expose a synthetic default Worker constructor not present in the underlying .js file.
+      files: ["src/client/monaco/runtime.ts"],
+      rules: { "import/default": "off" },
+    },
   ],
 });

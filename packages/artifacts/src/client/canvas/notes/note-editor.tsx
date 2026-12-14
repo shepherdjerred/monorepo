@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef } from "react";
-import type { Camera } from "#client/canvas/camera.ts";
+import type { Camera, WorldRect } from "#client/canvas/camera.ts";
 import type { CameraController } from "#client/canvas/controller.ts";
 import { useFollowCamera } from "#client/canvas/follow.ts";
 import { paletteColor } from "./palette.ts";
 import { TITLE_FONT, type Note } from "./shapes.ts";
-import type { WorldRect } from "#client/canvas/camera.ts";
 
 const STICKY_FONT = 18;
 const MIN_TITLE_WIDTH = 160;

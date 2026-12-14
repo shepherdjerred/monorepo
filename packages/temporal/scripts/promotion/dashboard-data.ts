@@ -1,4 +1,9 @@
-import type { PromotionBatch } from "@shepherdjerred/ops-model/promotion/model.ts";
+import {
+  type PromotionBatch,
+  PromotionBatchSchema,
+  PromotionOverviewSchema,
+  type PromotionHistoryEntry,
+} from "@shepherdjerred/ops-model/promotion/model.ts";
 import type {
   PromotionTarget,
   PromotionState,
@@ -9,11 +14,6 @@ import { createHash } from "node:crypto";
 import { readdir, stat, realpath } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import {
-  PromotionBatchSchema,
-  PromotionOverviewSchema,
-  type PromotionHistoryEntry,
-} from "@shepherdjerred/ops-model/promotion/model.ts";
 import { promotionManifest } from "#activities/promotion/manifest.ts";
 import {
   PromotionStateSchema,

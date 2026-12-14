@@ -6,6 +6,7 @@ import type {
   Link as OpsLink,
   Metric,
   Section,
+  SnapshotResponse,
 } from "@shepherdjerred/ops-model/snapshot.ts";
 import {
   Banner,
@@ -42,7 +43,6 @@ import {
   type SeriesRange,
   type Trend,
 } from "#shared/ops-schema";
-import type { SnapshotResponse } from "@shepherdjerred/ops-model/snapshot.ts";
 
 export const services = new ServiceIndex();
 

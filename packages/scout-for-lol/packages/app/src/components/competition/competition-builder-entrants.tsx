@@ -1,7 +1,9 @@
 import { type DiscordGuildId, PlayerIdSchema } from "@scout-for-lol/data";
 import { useQuery } from "@tanstack/react-query";
-import { Input } from "@scout-for-lol/design-system/components/forms/field";
-import { Label } from "@scout-for-lol/design-system/components/label";
+import {
+  Input,
+  Label,
+} from "@scout-for-lol/design-system/components/forms/field";
 import { useState } from "react";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 

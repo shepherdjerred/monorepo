@@ -51,6 +51,7 @@ import {
   scoreBy,
   sha256,
   type ScoreRecord,
+  UsageSchema,
 } from "#evals/bench/lib/entries.ts";
 import {
   leaderboardIndex,
@@ -59,7 +60,6 @@ import {
 } from "#evals/bench/lib/leaderboard.ts";
 import { runTournament, type Contestant } from "#evals/bench/lib/tournament.ts";
 import { BENCH_TASKS, benchTask } from "#evals/bench/tasks.ts";
-import { UsageSchema } from "#evals/bench/lib/entries.ts";
 import { keepBuildRecord } from "#evals/lib/build-record.ts";
 
 const { positionals, values } = parseArgs({

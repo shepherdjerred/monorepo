@@ -78,8 +78,8 @@ export async function controlPlaneArtifact(
   if (
     ciUrl == null ||
     !validUri ||
-    selected.kind !== kind ||
     !validService ||
+    selected.kind !== kind ||
     selected.component !== component ||
     selected.origin.kind !== "first-party" ||
     build.repositoryId !== repositoryId

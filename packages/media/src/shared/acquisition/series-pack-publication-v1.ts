@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   PublicationEntryIntentSchema,
   PublicationIntentSchema,
+  PublicationParticipantSchema,
 } from "#shared/publication-proof/intent.ts";
 import { PublicationOutcomeSchema } from "#shared/publication-proof/outcome.ts";
 import {
@@ -9,7 +10,6 @@ import {
   PublicationHashSchema,
   PublicationJournalSchema,
 } from "#shared/publication-proof/effects.ts";
-import { PublicationParticipantSchema } from "#shared/publication-proof/intent.ts";
 
 export const SERIES_PACK_PUBLICATION_BATCH_SIZE_V1 = 4;
 const BatchIndex = z.int().nonnegative().max(24);

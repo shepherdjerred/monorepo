@@ -2,9 +2,9 @@ import {
   LOW_SAMPLE_GAME_THRESHOLD,
   laneToString,
   type Lane,
+  type DiscordGuildId,
 } from "@scout-for-lol/data";
 import { formatPercent } from "@scout-for-lol/design-system/domain/profile/win-rate-bar";
-import type { DiscordGuildId } from "@scout-for-lol/data";
 import type { PlayerProfileFilters } from "#src/lib/player/player-profile-filters.ts";
 import type { RouterOutputs } from "#src/lib/query/trpc.ts";
 

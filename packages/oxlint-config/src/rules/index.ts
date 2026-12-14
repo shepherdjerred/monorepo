@@ -14,7 +14,6 @@ import { noDtoNaming } from "./no-dto-naming.js";
 import { preferStructuredLogging } from "./prefer-structured-logging.js";
 import { noShadcnThemeTokens } from "./no-shadcn-theme-tokens.js";
 import { requireContainerResources } from "./require-container-resources.js";
-import { zodSchemaNaming } from "./zod-schema-naming.js";
 import { namingConvention } from "./naming-convention.js";
 import { noRelativePackages } from "./no-relative-packages.js";
 import { noRestrictedSyntax } from "./no-restricted-syntax.js";
@@ -22,8 +21,9 @@ import { noRestrictedSyntax } from "./no-restricted-syntax.js";
 /**
  * Custom Oxlint JS plugin containing all pure-AST custom rules.
  *
- * Note: `no-redundant-zod-parse` requires TypeScript type-checker semantics and
- * is enforced in parallel by `oxlint-run` via `checkZodTypes()`.
+ * Note: `no-redundant-zod-parse` and `zod-schema-naming` require TypeScript
+ * type-checker semantics and are enforced in parallel by `oxlint-run` via
+ * `checkZodTypes()`.
  */
 export const customRulesPlugin = {
   meta: {
@@ -46,7 +46,6 @@ export const customRulesPlugin = {
     "prefer-structured-logging": preferStructuredLogging,
     "no-shadcn-theme-tokens": noShadcnThemeTokens,
     "require-container-resources": requireContainerResources,
-    "zod-schema-naming": zodSchemaNaming,
     "naming-convention": namingConvention,
     "no-relative-packages": noRelativePackages,
     "no-restricted-syntax": noRestrictedSyntax,
@@ -70,7 +69,6 @@ export {
   preferStructuredLogging,
   noShadcnThemeTokens,
   requireContainerResources,
-  zodSchemaNaming,
   namingConvention,
   noRelativePackages,
   noRestrictedSyntax,

@@ -11,8 +11,10 @@ import {
   queueMatchesGameVariant,
 } from "@scout-for-lol/data";
 import { ChampionCombobox } from "#src/components/match/champion-combobox.tsx";
-import { Input } from "@scout-for-lol/design-system/components/forms/field";
-import { Label } from "@scout-for-lol/design-system/components/label";
+import {
+  Input,
+  Label,
+} from "@scout-for-lol/design-system/components/forms/field";
 import {
   BuilderFieldError,
   builderErrorAttributes,

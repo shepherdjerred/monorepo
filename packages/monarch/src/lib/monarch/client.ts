@@ -1,9 +1,8 @@
 import path from "node:path";
 import { homedir } from "node:os";
 import { z } from "zod";
-import type { MonarchCategory } from "./types.ts";
+import type { MonarchCategory, MonarchTransaction } from "./types.ts";
 import { MonarchTransactionSchema } from "./types.ts";
-import type { MonarchTransaction } from "./types.ts";
 import { log } from "../logger.ts";
 import {
   deleteTransactionMutation,

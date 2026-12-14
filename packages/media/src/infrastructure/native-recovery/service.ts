@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { nativeInventoryContext } from "./inventory-context.ts";
-import { NativeStoredScopeSchema } from "#shared/native-recovery/lifecycle.ts";
+import {
+  NativeStoredScopeSchema,
+  NativeLifecycleDetailSchema,
+  NativePublishedScopeSchema,
+} from "#shared/native-recovery/lifecycle.ts";
 import type { PrepareNativeArchiveSchema } from "#shared/native-recovery/archive.ts";
 import { PrismaNativeArchive } from "#infrastructure/native-archive/service.ts";
 import {
@@ -26,10 +30,6 @@ import {
 } from "./guards.ts";
 import { resolveNativeStorageRoots } from "./storage-provenance.ts";
 import { runtimeAuthority } from "#infrastructure/handoff/authority.ts";
-import {
-  NativeLifecycleDetailSchema,
-  NativePublishedScopeSchema,
-} from "#shared/native-recovery/lifecycle.ts";
 import {
   NativeQuarantineScopeSchema,
   NativeQuarantineContinuationSchema,

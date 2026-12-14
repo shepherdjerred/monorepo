@@ -1,8 +1,10 @@
 import type { Config } from "@shepherdjerred/streambot/config/schema.ts";
 import type { MediaFeatureGate } from "@shepherdjerred/streambot/config/media-features.ts";
-import type { QueuedSource } from "@shepherdjerred/streambot/machine/types.ts";
+import type {
+  QueuedSource,
+  PlaybackInput,
+} from "@shepherdjerred/streambot/machine/types.ts";
 import { withMode } from "@shepherdjerred/streambot/sources/source.ts";
-import type { PlaybackInput } from "@shepherdjerred/streambot/machine/types.ts";
 import type { UserbotProvider } from "@shepherdjerred/streambot/pool/userbot-pool.ts";
 import {
   MAX_RESUME_ATTEMPTS,

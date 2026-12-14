@@ -21,9 +21,10 @@ import type {
   UserList,
   CatalogSearch,
   CatalogDetail,
+  ReleaseList,
+  SaveQualityProfile,
+  ProfileDefaults,
 } from "#shared/api.ts";
-import type { ReleaseList, SaveQualityProfile } from "#shared/api.ts";
-import type { ProfileDefaults } from "#shared/api.ts";
 import type {
   MovieEditionContextV3,
   MovieEditionRequestListV3,

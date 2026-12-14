@@ -7,10 +7,10 @@ import {
   PipelineDefinitionSchema,
   RegisterEnvironmentSchema,
   type Principal,
+  PipelineRevisionSchema,
 } from "#shared/contract.ts";
 import { fingerprint, wire } from "#infrastructure/delivery-records.ts";
 import { environment } from "#infrastructure/delivery-data.ts";
-import { PipelineRevisionSchema } from "#shared/contract.ts";
 import { catalogDocument } from "#testing/catalog-fixture.ts";
 import { arcadeCompoundRecipe } from "#testing/model-fixture.ts";
 import {

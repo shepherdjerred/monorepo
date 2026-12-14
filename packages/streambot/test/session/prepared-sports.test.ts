@@ -7,8 +7,8 @@ import {
   queueCrashRetryUpdates,
   RESOLVE_TIMEOUT_MS,
 } from "@shepherdjerred/streambot/machine/playback-helpers.ts";
-import { UserIdSchema } from "@shepherdjerred/streambot/types/ids.ts";
 import {
+  UserIdSchema,
   ChannelIdSchema,
   GuildIdSchema,
 } from "@shepherdjerred/streambot/types/ids.ts";

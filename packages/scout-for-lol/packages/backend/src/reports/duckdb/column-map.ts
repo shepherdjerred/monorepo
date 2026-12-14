@@ -2,6 +2,7 @@ import { match } from "ts-pattern";
 import {
   PREMATCH_LAKE_COLUMNS,
   type DuckDbColumnType,
+  MATCH_LAKE_COLUMNS,
 } from "@scout-for-lol/data/model/reports/lake-columns.ts";
 import {
   MATCH_TEAM_BAN_LAKE_COLUMNS,
@@ -11,7 +12,6 @@ import {
   TIMELINE_EVENT_LAKE_COLUMNS,
   TIMELINE_PARTICIPANT_FRAME_LAKE_COLUMNS,
 } from "@scout-for-lol/data/model/reports/timeline-lake-columns.ts";
-import { MATCH_LAKE_COLUMNS } from "@scout-for-lol/data/model/reports/lake-columns.ts";
 import { LOADOUT_NAME_DEPENDENCIES } from "#src/reports/duckdb/loadout-sql.ts";
 
 /**

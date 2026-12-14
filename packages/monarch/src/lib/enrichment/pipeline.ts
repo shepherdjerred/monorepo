@@ -1,10 +1,9 @@
 import type { Config } from "../config.ts";
-import type { MonarchTransaction } from "../monarch/types.ts";
+import type { MonarchTransaction, MonarchCategory } from "../monarch/types.ts";
 import type { SeparateDeepPathsResult } from "../monarch/client.ts";
 import type { TransactionEnrichment, EnrichedTransaction } from "./types.ts";
 import type { MerchantKnowledge } from "../knowledge/types.ts";
 import type { ProposedChange } from "../classifier/types.ts";
-import type { MonarchCategory } from "../monarch/types.ts";
 import { enrichAmazon } from "../amazon/enrich.ts";
 import { enrichVenmo } from "../venmo/enrich.ts";
 import { enrichBilt } from "../conservice/enrich.ts";

@@ -3,9 +3,8 @@ import {
   MovieAttemptOperationV4Schema,
   MovieOperationV4Schema,
 } from "./lifecycle/automation-v4.ts";
-import { MovieEditionHashSchema } from "./registry.ts";
+import { MovieEditionHashSchema, MovieEditionScopeSchema } from "./registry.ts";
 import { MovieSubtitleInstallV4Schema } from "./subtitles-v4.ts";
-import { MovieEditionScopeSchema } from "./registry.ts";
 
 /** New event body; older default-only notification payloads remain literal. */
 export const MoviePublicationNoticeV4Schema = z.strictObject({

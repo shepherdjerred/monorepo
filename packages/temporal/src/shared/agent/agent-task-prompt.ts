@@ -1,5 +1,8 @@
-import { agentTaskChecksV2, type AgentTaskInput } from "./agent-task.ts";
-import type { AgentTaskResultPayloadV2 } from "./agent-task.ts";
+import {
+  agentTaskChecksV2,
+  type AgentTaskInput,
+  type AgentTaskResultPayloadV2,
+} from "./agent-task.ts";
 import type { ReportEvidenceReceiptV1 } from "#shared/reports/report.ts";
 
 export type AgentTaskPromptPhase =

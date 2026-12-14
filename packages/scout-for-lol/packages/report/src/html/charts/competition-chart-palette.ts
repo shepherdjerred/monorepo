@@ -1,4 +1,4 @@
-import chroma from "chroma-js";
+import { scale } from "chroma-js";
 import { palette } from "@scout-for-lol/design-system/satori/colors";
 
 /**
@@ -47,5 +47,5 @@ export function generateSeriesPalette(count: number): string[] {
   }
   return count === 1
     ? [palette.gold.bright]
-    : chroma.scale(SERIES_ANCHORS).mode("lch").colors(count);
+    : scale(SERIES_ANCHORS).mode("lch").colors(count);
 }

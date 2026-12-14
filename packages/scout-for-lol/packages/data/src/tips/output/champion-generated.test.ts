@@ -1,5 +1,4 @@
-import { readdir, stat } from "node:fs/promises";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { readdir, stat, mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { describe, expect, test } from "vitest";
 import { createChampionTipsReader } from "#src/tips/output/champion-reader.ts";
