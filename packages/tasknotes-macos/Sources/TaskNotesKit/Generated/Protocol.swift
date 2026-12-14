@@ -275,6 +275,8 @@ public enum SyncCommand: Codable, Sendable, Equatable, Hashable {
     case filterAdd(FilterAddArgs)
     case filterUpdate(FilterUpdateArgs)
     case filterDelete(FilterDeleteArgs)
+    case voiceNoteUpdate(VoiceNoteUpdateArgs)
+    case voiceNoteDelete(VoiceNoteDeleteArgs)
 
     enum CodingKeys: String, CodingKey, Codable {
         case taskAdd = "TaskAdd"
@@ -300,6 +302,8 @@ public enum SyncCommand: Codable, Sendable, Equatable, Hashable {
         case filterAdd = "FilterAdd"
         case filterUpdate = "FilterUpdate"
         case filterDelete = "FilterDelete"
+        case voiceNoteUpdate = "VoiceNoteUpdate"
+        case voiceNoteDelete = "VoiceNoteDelete"
     }
 
     private enum ContainerCodingKeys: String, CodingKey {
@@ -426,6 +430,16 @@ public enum SyncCommand: Codable, Sendable, Equatable, Hashable {
                     self = .filterDelete(content)
                     return
                 }
+            case .voiceNoteUpdate:
+                if let content = try? container.decode(VoiceNoteUpdateArgs.self, forKey: .args) {
+                    self = .voiceNoteUpdate(content)
+                    return
+                }
+            case .voiceNoteDelete:
+                if let content = try? container.decode(VoiceNoteDeleteArgs.self, forKey: .args) {
+                    self = .voiceNoteDelete(content)
+                    return
+                }
             }
         }
         throw DecodingError.typeMismatch(
@@ -505,6 +519,12 @@ public enum SyncCommand: Codable, Sendable, Equatable, Hashable {
             try container.encode(content, forKey: .args)
         case .filterDelete(let content):
             try container.encode(CodingKeys.filterDelete, forKey: .type)
+            try container.encode(content, forKey: .args)
+        case .voiceNoteUpdate(let content):
+            try container.encode(CodingKeys.voiceNoteUpdate, forKey: .type)
+            try container.encode(content, forKey: .args)
+        case .voiceNoteDelete(let content):
+            try container.encode(CodingKeys.voiceNoteDelete, forKey: .type)
             try container.encode(content, forKey: .args)
         }
     }
@@ -737,6 +757,92 @@ public struct Task: Codable, Sendable, Equatable, Hashable, Identifiable {
     }
 }
 
+public enum VoiceNoteStatus: String, Codable, Sendable, Equatable, Hashable {
+    case pending = "Pending"
+    case processing = "Processing"
+    case ready = "Ready"
+    case failed = "Failed"
+}
+
+public struct VoiceNoteSuggestedTask: Codable, Sendable, Equatable, Hashable {
+    public let id: String
+    public let title: String
+    public let description: String
+    public let suggested_project_name: String?
+    public let suggested_due_date: String?
+    public let suggested_priority: Priority?
+    public let created_task_id: String?
+    public let dismissed: Bool
+
+    public init(
+        id: String, title: String, description: String, suggested_project_name: String?,
+        suggested_due_date: String?, suggested_priority: Priority?, created_task_id: String?,
+        dismissed: Bool
+    ) {
+        self.id = id
+        self.title = title
+        self.description = description
+        self.suggested_project_name = suggested_project_name
+        self.suggested_due_date = suggested_due_date
+        self.suggested_priority = suggested_priority
+        self.created_task_id = created_task_id
+        self.dismissed = dismissed
+    }
+}
+
+public struct VoiceNote: Codable, Sendable, Equatable, Hashable, Identifiable {
+    public let id: String
+    public let user_id: String
+    public let title: String
+    public let summary: String
+    public let transcript: String
+    public let raw_transcript: String
+    public let status: VoiceNoteStatus
+    public let error_message: String?
+    public let duration_seconds: Double
+    public let audio_mime_type: String
+    public let audio_byte_size: Int32
+    public let source_device: String
+    public let tags: [String]
+    public let suggested_tasks: [VoiceNoteSuggestedTask]
+    public let recorded_at: String
+    public let processed_at: String?
+    public let is_archived: Bool
+    public let is_deleted: Bool
+    public let created_at: String
+    public let updated_at: String
+
+    public init(
+        id: String, user_id: String, title: String, summary: String, transcript: String,
+        raw_transcript: String, status: VoiceNoteStatus, error_message: String?,
+        duration_seconds: Double, audio_mime_type: String, audio_byte_size: Int32,
+        source_device: String, tags: [String], suggested_tasks: [VoiceNoteSuggestedTask],
+        recorded_at: String, processed_at: String?, is_archived: Bool, is_deleted: Bool,
+        created_at: String, updated_at: String
+    ) {
+        self.id = id
+        self.user_id = user_id
+        self.title = title
+        self.summary = summary
+        self.transcript = transcript
+        self.raw_transcript = raw_transcript
+        self.status = status
+        self.error_message = error_message
+        self.duration_seconds = duration_seconds
+        self.audio_mime_type = audio_mime_type
+        self.audio_byte_size = audio_byte_size
+        self.source_device = source_device
+        self.tags = tags
+        self.suggested_tasks = suggested_tasks
+        self.recorded_at = recorded_at
+        self.processed_at = processed_at
+        self.is_archived = is_archived
+        self.is_deleted = is_deleted
+        self.created_at = created_at
+        self.updated_at = updated_at
+    }
+}
+
 public struct SyncResponse: Codable, Sendable, Equatable, Hashable {
     public let sync_token: String
     public let full_sync: Bool
@@ -748,11 +854,12 @@ public struct SyncResponse: Codable, Sendable, Equatable, Hashable {
     public let labels: [Label]
     public let reminders: [Reminder]
     public let filters: [Filter]
+    public let voice_notes: [VoiceNote]?
 
     public init(
         sync_token: String, full_sync: Bool, temp_id_mapping: [String: String],
         sync_status: [String: String], tasks: [Task], projects: [Project], sections: [Section],
-        labels: [Label], reminders: [Reminder], filters: [Filter]
+        labels: [Label], reminders: [Reminder], filters: [Filter], voice_notes: [VoiceNote]? = nil
     ) {
         self.sync_token = sync_token
         self.full_sync = full_sync
@@ -764,6 +871,7 @@ public struct SyncResponse: Codable, Sendable, Equatable, Hashable {
         self.labels = labels
         self.reminders = reminders
         self.filters = filters
+        self.voice_notes = voice_notes
     }
 }
 
@@ -947,6 +1055,37 @@ public struct TaskUpdateArgs: Codable, Sendable, Equatable, Hashable {
         self.remove_attachment_id = remove_attachment_id
         self.deadline = deadline
         self.recurrence_basis = recurrence_basis
+        self.restore_deleted = restore_deleted
+    }
+}
+
+public struct VoiceNoteDeleteArgs: Codable, Sendable, Equatable, Hashable {
+    public let id: String
+
+    public init(id: String) {
+        self.id = id
+    }
+}
+
+public struct VoiceNoteUpdateArgs: Codable, Sendable, Equatable, Hashable {
+    public let id: String
+    public let title: String?
+    public let summary: String?
+    public let transcript: String?
+    public let tags: [String]?
+    public let is_archived: Bool?
+    public let restore_deleted: Bool?
+
+    public init(
+        id: String, title: String?, summary: String?, transcript: String?, tags: [String]?,
+        is_archived: Bool?, restore_deleted: Bool? = nil
+    ) {
+        self.id = id
+        self.title = title
+        self.summary = summary
+        self.transcript = transcript
+        self.tags = tags
+        self.is_archived = is_archived
         self.restore_deleted = restore_deleted
     }
 }

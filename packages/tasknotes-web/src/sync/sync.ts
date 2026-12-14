@@ -15,6 +15,7 @@ import {
   type TaskRescheduleArgs,
   type TaskScheduleEntry,
   type TaskUpdateArgs,
+  type VoiceNote,
 } from "@shepherdjerred/facet-protocol";
 import { SyncResponseSchema } from "./sync-response.ts";
 
@@ -26,6 +27,7 @@ export type WorkspaceData = {
   labels: Label[];
   reminders: Reminder[];
   filters: Filter[];
+  voiceNotes: VoiceNote[];
 };
 
 export function emptyWorkspace(): WorkspaceData {
@@ -36,6 +38,7 @@ export function emptyWorkspace(): WorkspaceData {
     labels: [],
     reminders: [],
     filters: [],
+    voiceNotes: [],
   };
 }
 
@@ -61,6 +64,7 @@ export function mergeSync(
       labels: response.labels,
       reminders: response.reminders,
       filters: response.filters,
+      voiceNotes: response.voice_notes ?? current.voiceNotes,
     };
   }
   return {
@@ -71,6 +75,10 @@ export function mergeSync(
     labels: upsert(current.labels, response.labels),
     reminders: upsert(current.reminders, response.reminders),
     filters: upsert(current.filters, response.filters),
+    voiceNotes:
+      response.voice_notes === undefined
+        ? current.voiceNotes
+        : upsert(current.voiceNotes, response.voice_notes),
   };
 }
 
@@ -131,11 +139,12 @@ export function taskRescheduleCommand(
 export class SyncHttpError extends Error {
   readonly status: number;
 
-  constructor(status: number) {
+  constructor(status: number, message?: string) {
     super(
-      status === 401
-        ? "The server rejected that token."
-        : `The server returned ${status.toString()}.`,
+      message ??
+        (status === 401
+          ? "The server rejected that token."
+          : `The server returned ${status.toString()}.`),
     );
     this.name = "SyncHttpError";
     this.status = status;

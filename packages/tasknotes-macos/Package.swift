@@ -27,16 +27,22 @@ let authoredSwiftSettings: [SwiftSetting] = [
 
 let package = Package(
     name: "TaskNotesMac",
-    platforms: [.macOS(.v15), .iOS(.v18)],
+    platforms: [.macOS(.v15), .iOS(.v18), .watchOS(.v11)],
     products: [
         .library(name: "TaskNotesKit", targets: ["TaskNotesKit"]),
         .library(name: "TaskNotesMac", targets: ["TaskNotesMac"]),
         .library(name: "TaskNotesFacetUI", targets: ["TaskNotesFacetUI"]),
+        .library(name: "TaskNotesWatchBridge", targets: ["TaskNotesWatchBridge"]),
     ],
     dependencies: [
         .package(url: "https://github.com/sindresorhus/KeyboardShortcuts.git", from: "3.1.0")
     ],
     targets: [
+        .target(
+            name: "TaskNotesWatchBridge",
+            dependencies: [],
+            swiftSettings: authoredSwiftSettings + [.defaultIsolation(nil)]
+        ),
         .target(
             name: "TaskNotesKit",
             dependencies: [],
@@ -77,7 +83,7 @@ let package = Package(
         ),
         .testTarget(
             name: "TaskNotesKitTests",
-            dependencies: ["TaskNotesKit", "TaskNotesTestSupport"],
+            dependencies: ["TaskNotesKit", "TaskNotesWatchBridge", "TaskNotesTestSupport"],
             resources: [],
             swiftSettings: authoredSwiftSettings + [.defaultIsolation(nil)]
         ),

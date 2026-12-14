@@ -169,7 +169,7 @@ extension SyncCommand {
         case .projectAdd, .projectUpdate, .projectDelete, .sectionAdd, .sectionUpdate,
             .sectionDelete, .labelAdd, .labelUpdate, .labelDelete, .reminderAdd, .reminderUpdate,
             .reminderDelete,
-            .filterAdd, .filterUpdate, .filterDelete:
+            .filterAdd, .filterUpdate, .filterDelete, .voiceNoteUpdate, .voiceNoteDelete:
             return nil
         }
     }
@@ -222,7 +222,7 @@ extension SyncCommand {
         case .taskAdd, .taskUpdate, .taskDelete, .taskComplete, .taskUncomplete, .taskReorder,
             .taskReschedule, .taskMove,
             .labelAdd, .labelUpdate, .labelDelete, .reminderAdd, .reminderUpdate, .reminderDelete,
-            .filterAdd, .filterUpdate, .filterDelete:
+            .filterAdd, .filterUpdate, .filterDelete, .voiceNoteUpdate, .voiceNoteDelete:
             return nil
         }
     }
@@ -247,6 +247,20 @@ extension SyncCommand {
             )
         case .filterDelete(let args):
             return .filterDelete(FilterDeleteArgs(id: mapping[args.id] ?? args.id))
+        case .voiceNoteUpdate(let args):
+            return .voiceNoteUpdate(
+                VoiceNoteUpdateArgs(
+                    id: mapping[args.id] ?? args.id,
+                    title: args.title,
+                    summary: args.summary,
+                    transcript: args.transcript,
+                    tags: args.tags,
+                    is_archived: args.is_archived,
+                    restore_deleted: args.restore_deleted
+                )
+            )
+        case .voiceNoteDelete(let args):
+            return .voiceNoteDelete(VoiceNoteDeleteArgs(id: mapping[args.id] ?? args.id))
         case .taskAdd, .taskUpdate, .taskDelete, .taskComplete, .taskUncomplete, .taskReorder,
             .taskReschedule, .taskMove,
             .projectAdd, .projectUpdate, .projectDelete, .sectionAdd, .sectionUpdate,
@@ -276,7 +290,7 @@ extension SyncCommand {
             .taskReschedule, .taskMove,
             .projectAdd, .projectUpdate, .projectDelete, .sectionAdd, .sectionUpdate,
             .sectionDelete, .filterAdd, .filterUpdate, .filterDelete, .reminderAdd, .reminderUpdate,
-            .reminderDelete:
+            .reminderDelete, .voiceNoteUpdate, .voiceNoteDelete:
             return nil
         }
     }

@@ -54,6 +54,10 @@ type WorkspaceScreenProps = {
   browseActive?: boolean;
   browseHref?: string;
   onBrowse?: () => void;
+  voiceNotesActive?: boolean;
+  voiceNotesHref?: string;
+  voiceNotesCount?: number;
+  onVoiceNotes?: () => void;
   upcomingDay?: CivilDay;
   upcomingDayHref?: (day: CivilDay) => string;
   onUpcomingDay?: (day: CivilDay) => void;
@@ -174,7 +178,9 @@ function WorkspaceListHeader(props: {
     ? "grid"
     : screen.screenTitle === "Search"
       ? "search"
-      : currentSectionIcon;
+      : screen.screenTitle === "Voice Notes"
+        ? "waveform"
+        : currentSectionIcon;
   const taskCount = screen.view.groups.reduce(
     (sum, group) => sum + group.tasks.length,
     0,
@@ -263,7 +269,9 @@ function WorkspacePanel(props: {
   openBrowse: () => void;
 }) {
   const { screen, browseActive, canWrite } = props;
-  const showBrowseBack = !browseActive && screen.destination.kind !== "section";
+  const showBrowseBack =
+    !browseActive &&
+    (screen.destination.kind !== "section" || screen.voiceNotesActive === true);
   return (
     <div
       className="list-panel"
@@ -285,7 +293,8 @@ function WorkspacePanel(props: {
           browseActive={browseActive}
           headingRef={props.headingRef}
         />
-        {screen.screenTitle === "Search" ? null : screen.onOpenSearch ===
+        {screen.screenTitle === "Search" ||
+        screen.screenTitle === "Voice Notes" ? null : screen.onOpenSearch ===
           undefined ? (
           <SearchForm
             className="header-search"
@@ -362,6 +371,16 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     destination: props.destination,
     destinationHref: props.destinationHref,
     extraNavigation: props.extraNavigation,
+    voiceNotesActive: props.voiceNotesActive,
+    voiceNotesHref: props.voiceNotesHref,
+    voiceNotesCount: props.voiceNotesCount,
+    onVoiceNotes:
+      props.onVoiceNotes === undefined
+        ? undefined
+        : () => {
+            setLocalBrowse(false);
+            props.onVoiceNotes?.();
+          },
     inboxCount: inboxTasks(props.data, "").length,
     todayCount: todayGroups(props.data, "", props.today, props.timeZone).reduce(
       (sum, group) => sum + group.tasks.length,

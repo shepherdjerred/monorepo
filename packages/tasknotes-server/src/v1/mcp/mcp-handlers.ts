@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { VoiceNoteStatus } from "../../protocol/generated.ts";
 import {
   ActorKindSchema,
   type MutationAction,
@@ -13,6 +14,7 @@ import {
   RestTaskMoveBodySchema,
   RestTaskRescheduleBodySchema,
   UpdateTaskBodySchema,
+  UpdateVoiceNoteBodySchema,
 } from "../rest-schemas.ts";
 import {
   parseNullableDateForUpdate,
@@ -53,6 +55,27 @@ const ListMutationsToolSchema = z.object({
   source: MutationSourceSchema.optional(),
   limit: z.number().int().min(1).max(200).optional(),
   cursor: z.string().min(1).optional(),
+});
+
+const ListVoiceNotesToolSchema = z.object({
+  q: z.string().optional(),
+  status: z
+    .enum([
+      VoiceNoteStatus.Pending,
+      VoiceNoteStatus.Processing,
+      VoiceNoteStatus.Ready,
+      VoiceNoteStatus.Failed,
+    ])
+    .optional(),
+  tag: z.string().optional(),
+  include_archived: z.boolean().optional(),
+  limit: z.number().int().min(1).max(500).optional(),
+  offset: z.number().int().min(0).optional(),
+});
+
+const PromoteVoiceNoteTaskToolSchema = z.object({
+  voice_note_id: z.string().min(1),
+  suggested_task_id: z.string().min(1),
 });
 
 function withHint(store: FacetStore, actionHint: MutationAction): FacetStore {
@@ -306,6 +329,76 @@ const MCP_TOOL_RUNNERS: Record<
     return { deleted: true, comment_id: d.comment_id };
   },
   facet_manage_organization: executeMcpOrgTool,
+  facet_list_voice_notes: async (ctx, args) => {
+    const q = ListVoiceNotesToolSchema.parse(args);
+    return await ctx.store.listVoiceNotes({
+      userId: ctx.userId,
+      q: q.q,
+      status: q.status,
+      tag: q.tag,
+      includeArchived: q.include_archived === true,
+      includeDeleted: false,
+      limit: q.limit,
+      offset: q.offset,
+    });
+  },
+  facet_get_voice_note: async (ctx, args) => {
+    const parsed = IdArgSchema.parse(args);
+    const note = await ctx.store.getVoiceNote(parsed.id, ctx.userId);
+    if (note === null || (parsed.include_deleted !== true && note.is_deleted)) {
+      throw new EntityNotFoundError("VoiceNote", parsed.id);
+    }
+    return note;
+  },
+  facet_update_voice_note: async (ctx, args) => {
+    const { id } = IdArgSchema.parse(args);
+    const d = UpdateVoiceNoteBodySchema.parse(args);
+    const updated = await ctx.store.updateVoiceNote(id, ctx.userId, {
+      title: d.title,
+      summary: d.summary,
+      transcript: d.transcript,
+      tags: d.tags,
+      isArchived: d.is_archived,
+      isDeleted: d.is_deleted,
+    });
+    if (updated === null) {
+      throw new EntityNotFoundError("VoiceNote", id);
+    }
+    return updated;
+  },
+  facet_promote_voice_note_task: async (ctx, args) => {
+    const d = PromoteVoiceNoteTaskToolSchema.parse(args);
+    const result = await ctx.store.promoteVoiceNoteSuggestedTask(
+      d.voice_note_id,
+      d.suggested_task_id,
+      ctx.userId,
+    );
+    return { task: result.task, voice_note: result.voiceNote };
+  },
+  facet_delete_voice_note: async (ctx, args) => {
+    const { id } = IdArgSchema.parse(args);
+    const ok = await ctx.store.deleteVoiceNote(id, ctx.userId);
+    if (!ok) {
+      throw new EntityNotFoundError("VoiceNote", id);
+    }
+    return { deleted: true, id };
+  },
+  facet_reprocess_voice_note: async (ctx, args) => {
+    const { id } = IdArgSchema.parse(args);
+    const existing = await ctx.store.getVoiceNote(id, ctx.userId);
+    if (existing === null || existing.is_deleted) {
+      throw new EntityNotFoundError("VoiceNote", id);
+    }
+    const updated = await ctx.store.updateVoiceNote(id, ctx.userId, {
+      status: VoiceNoteStatus.Processing,
+      errorMessage: null,
+    });
+    if (updated === null) {
+      throw new EntityNotFoundError("VoiceNote", id);
+    }
+    ctx.voiceNoteProcessor?.enqueue(id, ctx.userId);
+    return updated;
+  },
 };
 
 export async function dispatchMcpTool(

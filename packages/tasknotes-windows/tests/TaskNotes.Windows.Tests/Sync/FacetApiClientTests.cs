@@ -186,4 +186,90 @@ public sealed class FacetApiClientTests
         client.Dispose();
         Assert.IsTrue(handler.Disposed);
     }
+
+    /// <summary>Deserializes voice_notes in SyncResponse and round-trips VoiceNote SyncCommand variants.</summary>
+    [TestMethod]
+    public async Task SyncAsyncAcceptsVoiceNotesPayloadAndRoundTripsVoiceNoteCommands()
+    {
+        VoiceNote note = new(
+            Id: "vn-1",
+            UserId: ProtocolTestFactory.UserId,
+            Title: "Morning standup",
+            Summary: "Two follow-ups",
+            Transcript: "Follow up on release",
+            RawTranscript: "uh follow up on release",
+            Status: VoiceNoteStatus.Ready,
+            ErrorMessage: null,
+            DurationSeconds: 12.5,
+            AudioMimeType: "audio/mp4",
+            AudioByteSize: 4096,
+            SourceDevice: "ios",
+            Tags: ["work"],
+            SuggestedTasks:
+            [
+                new VoiceNoteSuggestedTask(
+                    Id: "st-1",
+                    Title: "Check deploy",
+                    Description: "Verify pods",
+                    SuggestedProjectName: "Ops",
+                    SuggestedDueDate: "2026-12-08",
+                    SuggestedPriority: Priority.P2,
+                    CreatedTaskId: null,
+                    Dismissed: false
+                ),
+            ],
+            RecordedAt: ProtocolTestFactory.Stamp,
+            ProcessedAt: ProtocolTestFactory.Stamp,
+            IsArchived: false,
+            IsDeleted: false,
+            CreatedAt: ProtocolTestFactory.Stamp,
+            UpdatedAt: ProtocolTestFactory.Stamp
+        );
+        RecordingHttpHandler handler = new()
+        {
+            Responder = (_, _) =>
+                Task.FromResult(
+                    RecordingHttpHandler.JsonResponse(
+                        HttpStatusCode.OK,
+                        JsonSerializer.Serialize(
+                            ProtocolTestFactory.EmptySyncResponse(
+                                syncToken: "seq:99",
+                                fullSync: true,
+                                voiceNotes: [note]
+                            ),
+                            FacetProtocolJson.Options
+                        )
+                    )
+                ),
+        };
+        using HttpClient http = new(handler);
+        using FacetApiClient client = new(http, ownsClient: false);
+
+        SyncResponse response = await client.SyncAsync(
+            "https://facet.example",
+            "tok",
+            new SyncRequest("*", null, []),
+            TestContext.CancellationToken
+        );
+
+        Assert.IsNotNull(response.VoiceNotes);
+        Assert.HasCount(1, response.VoiceNotes);
+        Assert.AreEqual(VoiceNoteStatus.Ready, response.VoiceNotes[0].Status);
+        Assert.AreEqual("Check deploy", response.VoiceNotes[0].SuggestedTasks[0].Title);
+
+        SyncCommand updateCmd = new SyncCommand.VoiceNoteUpdate(
+            new VoiceNoteUpdateArgs(Id: "vn-1", Title: "Renamed", IsArchived: true)
+        );
+        SyncCommand deleteCmd = new SyncCommand.VoiceNoteDelete(new VoiceNoteDeleteArgs("vn-1"));
+        string updateJson = JsonSerializer.Serialize(updateCmd, FacetProtocolJson.Options);
+        string deleteJson = JsonSerializer.Serialize(deleteCmd, FacetProtocolJson.Options);
+        Assert.AreEqual(
+            updateCmd,
+            JsonSerializer.Deserialize<SyncCommand>(updateJson, FacetProtocolJson.Options)
+        );
+        Assert.AreEqual(
+            deleteCmd,
+            JsonSerializer.Deserialize<SyncCommand>(deleteJson, FacetProtocolJson.Options)
+        );
+    }
 }

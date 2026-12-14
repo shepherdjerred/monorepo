@@ -38,9 +38,15 @@ enum FacetBackgroundTasks {
             return
         }
         let work = _Concurrency.Task { @MainActor in
+            await store.start()
+            _ = await store.drainPendingVoiceNoteUploads()
             let completed = await store.runBackgroundSync()
             if !_Concurrency.Task.isCancelled {
                 FacetWidgetPublisher.publish(store: store)
+                FacetWatchBridge.shared.pushStatusSnapshot(
+                    voiceNotes: store.activeVoiceNotes,
+                    pendingUploads: store.pendingVoiceNoteUploads
+                )
             }
             task.setTaskCompleted(success: completed)
         }
