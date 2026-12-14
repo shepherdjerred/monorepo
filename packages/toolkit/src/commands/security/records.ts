@@ -101,8 +101,8 @@ function parseBatchFindingItems(
     const fileProject = entry["projectSlug"];
     if (
       typeof fileProject === "string" &&
-      fileProject.trim() !== "" &&
-      fileProject !== projectSlug
+      fileProject !== projectSlug &&
+      fileProject.trim() !== ""
     ) {
       throw new SecurityUsageError(
         `Finding file specifies projectSlug "${fileProject}", which conflicts with --project "${projectSlug}"`,

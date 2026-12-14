@@ -47,7 +47,7 @@ class SecurityEventChannel {
 
   attach(listener: Listener): () => void {
     this.listeners.add(listener);
-    if (this.source === null && typeof EventSource !== "undefined") {
+    if (typeof EventSource !== "undefined" && this.source === null) {
       this.source = this.connect();
     }
     return () => {
