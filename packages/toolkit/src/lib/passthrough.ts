@@ -1,9 +1,12 @@
 import { mkdtemp } from "node:fs/promises";
 import os, { tmpdir } from "node:os";
 import path from "node:path";
-import { protectArgoTokenDefault } from "./argocd-options.ts";
+import {
+  protectArgoTokenDefault,
+  withoutHelpCredentials,
+} from "./argocd-options.ts";
 import { isArgoHelpCommand } from "./argocd-metadata.ts";
-import { hasNonAgentGcxOutput } from "./gcx-options.ts";
+import { defaultGrafanaOrigin, hasNonAgentGcxOutput } from "./gcx-options.ts";
 import { isAgentEnvironment } from "./tracker/actor.ts";
 
 export const PASSTHROUGH_COMMANDS = [
@@ -35,7 +38,9 @@ type DefaultArgument = {
 
 type DefaultEnvironment = {
   readonly name: string;
-  readonly value: string;
+  readonly value:
+    | string
+    | ((env: Record<string, string | undefined>) => string);
   readonly overrideFlags?: readonly string[] | undefined;
   readonly whenArgs?: ((args: readonly string[]) => boolean) | undefined;
 };
@@ -63,14 +68,14 @@ export type PassthroughInvocation = {
 };
 
 /**
- * gcx reads its server and token from these runtime overrides, so no context
- * or token is ever written to its config file or Keychain entry. An explicit
- * `--context` or ambient value still wins.
+ * gcx reads its server and token from runtime overrides, so no context or token
+ * is written to config or Keychain. Prefer ambient `GRAFANA_URL` before the
+ * tailnet default; explicit `--context` or `GRAFANA_SERVER` still wins.
  */
 const HOMELAB_GCX_ENVIRONMENT: readonly DefaultEnvironment[] = [
   {
     name: "GRAFANA_SERVER",
-    value: "https://grafana.tailnet-1a49.ts.net",
+    value: defaultGrafanaOrigin,
     overrideFlags: ["--context"],
   },
   { name: "GRAFANA_ORG_ID", value: "1", overrideFlags: ["--context"] },
@@ -201,34 +206,6 @@ function argsBeforeBoundary(args: readonly string[]): readonly string[] {
   return boundary === -1 ? args : args.slice(0, boundary);
 }
 
-/**
- * Help renders every token it was given, including a token passed as a flag
- * or read back from the config file that flag selected. Drop both before the
- * payload boundary. Tokens after `--` are positional and are left untouched.
- */
-function withoutHelpCredentials(args: readonly string[]): string[] {
-  const boundary = args.indexOf("--");
-  const head = boundary === -1 ? args : args.slice(0, boundary);
-  const tail = boundary === -1 ? [] : args.slice(boundary);
-  const kept: string[] = [];
-  for (let index = 0; index < head.length; index += 1) {
-    const argument = head[index];
-    if (argument === undefined) continue;
-    if (argument === "--auth-token" || argument === "--config") {
-      index += 1;
-      continue;
-    }
-    if (
-      argument.startsWith("--auth-token=") ||
-      argument.startsWith("--config=")
-    ) {
-      continue;
-    }
-    kept.push(argument);
-  }
-  return [...kept, ...tail];
-}
-
 /** Exact native metadata invocations that never need brokered credentials. */
 export function isCredentialFreePassthrough(
   command: string,
@@ -326,6 +303,13 @@ function selectDefaultArguments(
   return { prepended, appended };
 }
 
+function resolveDefaultEnvironmentValue(
+  entry: DefaultEnvironment,
+  env: Record<string, string | undefined>,
+): string {
+  return typeof entry.value === "function" ? entry.value(env) : entry.value;
+}
+
 function applySpecEnvironment(
   spec: PassthroughSpec,
   command: string,
@@ -333,11 +317,7 @@ function applySpecEnvironment(
   environment: Record<string, string | undefined>,
 ): Record<string, string | undefined> {
   const env = { ...environment };
-  // The 1Password service-account token unlocks every brokered credential;
-  // no vendor CLI needs it, so no passthrough child inherits it.
   delete env["OP_SERVICE_ACCOUNT_TOKEN"];
-  // ArgoCD prints this environment default in native help. Client-only
-  // metadata must not inherit a token even when the caller already has one.
   if (command === "argocd" && isCredentialFreePassthrough(command, args)) {
     delete env["ARGOCD_AUTH_TOKEN"];
   }
@@ -346,7 +326,7 @@ function applySpecEnvironment(
     const overriddenByFlag =
       entry.overrideFlags !== undefined && hasFlag(args, entry.overrideFlags);
     if (!overriddenByFlag && !hasEnvironmentValue(env, entry.name)) {
-      env[entry.name] = entry.value;
+      env[entry.name] = resolveDefaultEnvironmentValue(entry, env);
     }
   }
   for (const entry of spec.credentialEnvironment ?? []) {

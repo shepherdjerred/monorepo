@@ -791,26 +791,18 @@ describe("temporal homelab audit tooling access boundaries", () => {
     );
     const names = envNames(infra);
 
-    // ensureGcxContext() (packages/temporal/src/activities/gcx-context.ts) reads
-    // these two to provision the gcx `homelab` context; GCX_CONFIG pins where
-    // that config lands, independent of the base image's HOME.
+    // `toolkit prom|grafana|loki|tempo` forwards canonical GRAFANA_URL and
+    // GRAFANA_API_KEY to gcx's stateless runtime env overrides, so no gcx
+    // context or GCX_CONFIG file is written on the pod.
     for (const required of [
       "GRAFANA_URL",
       "GRAFANA_API_KEY",
-      "GCX_CONFIG",
       "GCX_NO_UPDATE_NOTIFIER",
       "GCX_TELEMETRY",
     ]) {
       expect(names).toContain(required);
     }
-
-    // /tmp is a fresh emptyDir on every pod start and nothing creates
-    // directories under it before `gcx login` runs, so the config path must
-    // stay one level deep. A nested path would need an mkdir that does not
-    // exist, and gcx would fail on every fresh pod.
-    const gcxConfig = envValue(infra, "GCX_CONFIG");
-    expect(gcxConfig).toBe("/tmp/gcx-config.yaml");
-    expect(gcxConfig?.split("/").filter(Boolean)).toHaveLength(2);
+    expect(names).not.toContain("GCX_CONFIG");
 
     // The agent worker is deliberately denied the same credentials.
     const agent = requireDeployment(

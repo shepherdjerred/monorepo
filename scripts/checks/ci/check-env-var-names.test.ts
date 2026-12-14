@@ -51,7 +51,7 @@ describe("findEnvironmentVariableViolations", () => {
   test("permits a vendor CLI's own spelling at the gcx boundary", () => {
     expect(
       findEnvironmentVariableViolations(
-        "packages/temporal/src/activities/gcx-context.ts",
+        "packages/toolkit/src/lib/passthrough.ts",
         'const GCX_TOKEN_ENV = "GRAFANA_TOKEN";',
       ),
     ).toEqual([]);
@@ -60,7 +60,7 @@ describe("findEnvironmentVariableViolations", () => {
   test("keeps the vendor exemption scoped to that boundary", () => {
     expect(
       findEnvironmentVariableViolations(
-        "packages/temporal/src/activities/other.ts",
+        "packages/toolkit/src/lib/other.ts",
         'const GCX_TOKEN_ENV = "GRAFANA_TOKEN";',
       ),
     ).toHaveLength(1);
@@ -71,12 +71,12 @@ describe("findEnvironmentVariableViolations", () => {
   test("still reports unrelated banned names inside an exempt file", () => {
     expect(
       findEnvironmentVariableViolations(
-        "packages/temporal/src/activities/gcx-context.ts",
+        "packages/toolkit/src/lib/passthrough.ts",
         "const account = CF_ACCOUNT_ID;",
       ),
     ).toEqual([
       {
-        path: "packages/temporal/src/activities/gcx-context.ts",
+        path: "packages/toolkit/src/lib/passthrough.ts",
         line: 1,
         pattern: "CF_ACCOUNT_ID",
         replacement: "CLOUDFLARE_ACCOUNT_ID",
@@ -90,7 +90,7 @@ describe("findEnvironmentVariableViolations", () => {
   test("does not exempt a file that only shares the boundary's path prefix", () => {
     expect(
       findEnvironmentVariableViolations(
-        "packages/temporal/src/activities/gcx-context-helpers.ts",
+        "packages/toolkit/src/lib/passthrough-helpers.ts",
         'const token = "GRAFANA_TOKEN";',
       ),
     ).toHaveLength(1);

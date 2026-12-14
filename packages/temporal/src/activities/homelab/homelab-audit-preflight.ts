@@ -1,5 +1,4 @@
 import { access } from "node:fs/promises";
-import { ensureGcxContext } from "#activities/gcx-context.ts";
 
 export type HomelabAuditPreflightResult = {
   markdown: string;
@@ -175,15 +174,6 @@ function collectMissingEnvGroups(): string[] {
 
 async function collectRemoteWarnings(): Promise<string[]> {
   const warnings: string[] = [];
-  let gcxReady = true;
-
-  try {
-    await ensureGcxContext();
-  } catch (error) {
-    gcxReady = false;
-    const message = error instanceof Error ? error.message : String(error);
-    warnings.push(`GCX context: ${message}`);
-  }
 
   try {
     await access(CLOUDFLARE_TOFU_DIR);
@@ -214,14 +204,10 @@ async function collectRemoteWarnings(): Promise<string[]> {
       args: ["toolkit", "temporal", "operator", "cluster", "health"],
     },
     { name: "Errors", args: ["toolkit", "errors", "projects", "--json"] },
-    ...(gcxReady
-      ? [
-          {
-            name: "Prometheus alerts",
-            args: ["toolkit", "prom", "query", 'ALERTS{alertstate="firing"}'],
-          },
-        ]
-      : []),
+    {
+      name: "Prometheus alerts",
+      args: ["toolkit", "prom", "query", 'ALERTS{alertstate="firing"}'],
+    },
     { name: "ArgoCD", args: ["toolkit", "argocd", "app", "list"] },
     { name: "Velero", args: ["velero", "backup", "get"] },
     {
