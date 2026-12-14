@@ -25,10 +25,23 @@ export const GRANDFATHERED_ZFS_SSD_POSTGRES_APPS: ReadonlySet<string> = new Set(
 );
 
 type SingleAppPostgreSQLOptions = {
-  /** Cluster `<app>-postgresql`, owner role `<app>`, database `<app>_db`. */
+  /**
+   * Cluster `<app>-postgresql`, owner role `<app>`, database
+   * `<app with '-' replaced by '_'>_db` (Zalando postgres-operator rejects
+   * hyphens in database names).
+   */
   app: string;
   userFlags: PostgresqlSpecUsers[];
 };
+
+/**
+ * Derive a valid Zalando postgres-operator database name for `app`.
+ * Hyphens are replaced with underscores because postgres-operator rejects
+ * database names containing `-`.
+ */
+export function singleAppDatabaseName(app: string): string {
+  return `${app.replaceAll("-", "_")}_db`;
+}
 
 /**
  * A single-instance Zalando postgres-operator cluster owned by one app, with
@@ -42,7 +55,7 @@ export function createSingleAppPostgreSQL(
   chart: Chart,
   { app, userFlags }: SingleAppPostgreSQLOptions,
 ) {
-  const database = `${app}_db`;
+  const database = singleAppDatabaseName(app);
   return new Postgresql(chart, `${app}-postgresql`, {
     metadata: {
       name: `${app}-postgresql`,

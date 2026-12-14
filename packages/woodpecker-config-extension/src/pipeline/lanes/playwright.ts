@@ -13,6 +13,10 @@ import {
   TURBO_CACHE_TOKEN,
   TURBO_REMOTE_CACHE_ENVIRONMENT,
 } from "#src/pipeline/turbo-cache.ts";
+import {
+  TEST_ENGINE_INGEST_ENVIRONMENT,
+  TEST_ENGINE_INGEST_TOKEN,
+} from "#src/pipeline/test-engine-ingest.ts";
 
 const BROWSER_RUNNER =
   "bun --no-install ci/scripts/selection/run-playwright.ts";
@@ -80,6 +84,7 @@ function browserStep(
       // image so a browser/toolchain change cannot reuse an older result.
       CI_PLAYWRIGHT_IMAGE: images.playwright,
       ...TURBO_REMOTE_CACHE_ENVIRONMENT,
+      ...TEST_ENGINE_INGEST_ENVIRONMENT,
     },
     commands: [
       ...(media ? [historicalSource] : []),
@@ -126,6 +131,7 @@ function browserStep(
         env: "GITHUB_DOWNLOAD_TOKEN",
       },
       TURBO_CACHE_TOKEN,
+      TEST_ENGINE_INGEST_TOKEN,
       ...HANDOFF_KEYS,
     ],
     changed: {

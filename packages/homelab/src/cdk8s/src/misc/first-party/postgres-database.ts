@@ -14,7 +14,10 @@ import {
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/cluster-label.ts";
-import { createSingleAppPostgreSQL } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/single-app-postgresql.ts";
+import {
+  createSingleAppPostgreSQL,
+  singleAppDatabaseName,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/single-app-postgresql.ts";
 
 const PG_PROTOCOL = "postgresql";
 const PG_PORT = 5432;
@@ -132,7 +135,10 @@ export function singleAppDatabase(
         key: "password",
       }),
       DATABASE_URL: EnvValue.fromValue(
-        buildPostgresUrlExpr(`${clusterName}:${String(PG_PORT)}`, `${app}_db`),
+        buildPostgresUrlExpr(
+          `${clusterName}:${String(PG_PORT)}`,
+          singleAppDatabaseName(app),
+        ),
       ),
     },
     egress: postgresEgress(clusterName),

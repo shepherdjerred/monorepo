@@ -18,18 +18,28 @@ test("inactive test-engine chart emits only the prepared ConfigMap marker", () =
   ]);
 });
 
-test("an activated service renders its workload", () => {
-  const kinds = z
+test("an activated service renders its workload with a valid Postgres database name", () => {
+  const rendered = z
     .array(Manifest)
-    .parse(createTestEngineChart(new App(), true).toJson())
-    .map((manifest) => manifest.kind);
+    .parse(createTestEngineChart(new App(), true).toJson());
+  const kinds = rendered.map((manifest) => manifest.kind);
   expect(kinds).toEqual(
     expect.arrayContaining([
       "Namespace",
+      "postgresql",
       "Deployment",
       "NetworkPolicy",
       "Service",
       "Ingress",
     ]),
+  );
+  const pg = rendered.find((manifest) => manifest.kind === "postgresql");
+  expect(JSON.stringify(pg)).toContain('"test_engine_db":"test-engine"');
+  expect(JSON.stringify(pg)).not.toContain("test-engine_db");
+  const deployment = rendered.find(
+    (manifest) => manifest.kind === "Deployment",
+  );
+  expect(JSON.stringify(deployment)).toContain(
+    "test-engine-postgresql:5432/test_engine_db",
   );
 });

@@ -29,6 +29,10 @@ import {
   TURBO_REMOTE_CACHE_ENVIRONMENT,
   signRemoteCacheSteps,
 } from "#src/pipeline/turbo-cache.ts";
+import {
+  TEST_ENGINE_INGEST_ENVIRONMENT,
+  TEST_ENGINE_INGEST_TOKEN,
+} from "#src/pipeline/test-engine-ingest.ts";
 
 /**
  * The extended test tier: suites that start PostgreSQL, the Temporal test
@@ -148,6 +152,7 @@ export function extendedSteps(
       ...TURBO_REMOTE_CACHE_ENVIRONMENT,
       ...GRADLE_BUILD_CACHE_ENVIRONMENT,
       ...SCCACHE_WEBDAV_ENVIRONMENT,
+      ...TEST_ENGINE_INGEST_ENVIRONMENT,
       // The tier runs every extended suite; there is no changed base to narrow it.
       CI_CHANGED_BASE: "",
       [EXTENDED_REQUEST_VARIABLE]: request.request,
@@ -156,7 +161,12 @@ export function extendedSteps(
     dependsOn: [],
     timeoutMinutes: 90,
     resources: TURBO_VERIFY_TIER,
-    secrets: [GITHUB_DOWNLOAD, TURBO_CACHE_TOKEN, ...HANDOFF_KEYS],
+    secrets: [
+      GITHUB_DOWNLOAD,
+      TURBO_CACHE_TOKEN,
+      TEST_ENGINE_INGEST_TOKEN,
+      ...HANDOFF_KEYS,
+    ],
     volumes: [BUN_CACHE, BUN_CACHE_CONTROL, UV_CACHE],
     concurrency: { limit: 1, group: EXTENDED_STEP_KEY },
   };
@@ -177,6 +187,7 @@ export function extendedSteps(
       ...TURBO_REMOTE_CACHE_ENVIRONMENT,
       ...GRADLE_BUILD_CACHE_ENVIRONMENT,
       ...SCCACHE_WEBDAV_ENVIRONMENT,
+      ...TEST_ENGINE_INGEST_ENVIRONMENT,
       CI_CHANGED_BASE: "",
       CI_COLLECT_COVERAGE: "1",
       [EXTENDED_REQUEST_VARIABLE]: request.request,
@@ -185,7 +196,12 @@ export function extendedSteps(
     dependsOn: [],
     timeoutMinutes: 90,
     resources: TURBO_VERIFY_TIER,
-    secrets: [GITHUB_DOWNLOAD, TURBO_CACHE_TOKEN, ...HANDOFF_KEYS],
+    secrets: [
+      GITHUB_DOWNLOAD,
+      TURBO_CACHE_TOKEN,
+      TEST_ENGINE_INGEST_TOKEN,
+      ...HANDOFF_KEYS,
+    ],
     volumes: [BUN_CACHE, BUN_CACHE_CONTROL, UV_CACHE],
     concurrency: { limit: 1, group: COVERAGE_STEP_KEY },
   };

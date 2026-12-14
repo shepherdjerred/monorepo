@@ -176,6 +176,7 @@ const defaultBranchPush = (steps: ReturnType<typeof allSteps>) =>
  * - `SEAWEEDFS_HANDOFF_*` reaches only the `ci-handoff` bucket.
  * - OpenTofu validation is offline and has no provider or state credentials.
  * - `GRADLE_BUILD_CACHE_READ_PASSWORD` is the Gradle cache's read-only user.
+ * - `TEST_ENGINE_INGEST_TOKEN` only authorizes `POST /api/ingest/run` on Test Engine (no deploy or infra access).
  *
  * Pinned as full `secret/key -> env` grants, not environment names, so a
  * release key mapped onto an allowed name such as `TURBO_TOKEN` fails here.
@@ -186,6 +187,7 @@ type Grant = readonly [secret: string, key: string, env: string];
 const GITHUB = "ci-github-credentials";
 const GRADLE = "ci-gradle-build-cache-credentials";
 const SEAWEEDFS = "ci-seaweedfs-credentials";
+const TEST_ENGINE = "ci-test-engine-credentials";
 const TURBO = "ci-turbo-cache-credentials";
 
 const PR_REACHABLE_GRANTS: readonly Grant[] = [
@@ -206,6 +208,7 @@ const PR_REACHABLE_GRANTS: readonly Grant[] = [
     "SEAWEEDFS_HANDOFF_SECRET_ACCESS_KEY",
     "SEAWEEDFS_HANDOFF_SECRET_ACCESS_KEY",
   ],
+  [TEST_ENGINE, "TEST_ENGINE_INGEST_TOKEN", "TEST_ENGINE_INGEST_TOKEN"],
   [
     TURBO,
     "TURBO_REMOTE_CACHE_SIGNATURE_KEY_PR",
@@ -237,6 +240,7 @@ const OWNER_PR_REACHABLE_GRANTS: readonly Grant[] = [
     "SEAWEEDFS_HANDOFF_SECRET_ACCESS_KEY",
     "SEAWEEDFS_HANDOFF_SECRET_ACCESS_KEY",
   ],
+  [TEST_ENGINE, "TEST_ENGINE_INGEST_TOKEN", "TEST_ENGINE_INGEST_TOKEN"],
   [
     TURBO,
     "TURBO_REMOTE_CACHE_SIGNATURE_KEY_TRUSTED",

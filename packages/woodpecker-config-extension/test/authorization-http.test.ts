@@ -891,6 +891,7 @@ describe("signed extended verification routing", () => {
       "SCCACHE_WEBDAV_PASSWORD",
       "SEAWEEDFS_HANDOFF_ACCESS_KEY_ID",
       "SEAWEEDFS_HANDOFF_SECRET_ACCESS_KEY",
+      "TEST_ENGINE_INGEST_TOKEN",
       "TURBO_REMOTE_CACHE_SIGNATURE_KEY",
       "TURBO_TOKEN",
     ]);
