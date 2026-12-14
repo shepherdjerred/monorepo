@@ -16,10 +16,10 @@ import {
 } from "#src/components/champions/matchup/pages.ts";
 import type { SnapshotChampion } from "#src/lib/champion-meta/snapshot-v2-schema.ts";
 
-interface Props {
+type Props = {
   champion: SnapshotChampion;
   role: SnapshotChampion["slices"][number]["context"]["role"];
-}
+};
 
 const { champion, role } = Astro.props;
 const opponents =

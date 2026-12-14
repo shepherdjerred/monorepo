@@ -16,11 +16,9 @@ export async function getStaticPaths() {
 }
 
 const { slug, role: roleParam, opponent } = Astro.params;
-const role = roleParam === undefined ? undefined : roleFromSlug(roleParam);
-if (slug === undefined || role === undefined || opponent === undefined) {
-  throw new Error(
-    `Unknown matchup route ${String(slug)}/${roleParam}/vs/${String(opponent)}`,
-  );
+const role = roleFromSlug(roleParam);
+if (role === undefined) {
+  throw new Error(`Unknown matchup route ${slug}/${roleParam}/vs/${opponent}`);
 }
 ---
 

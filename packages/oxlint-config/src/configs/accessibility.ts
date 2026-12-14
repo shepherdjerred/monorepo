@@ -29,6 +29,18 @@ export const jsxA11yRules: DummyRuleMap = {
 };
 
 /**
+ * Full 23-rule JSX accessibility set used on `.astro` templates (matches
+ * retired `eslint-config` accessibility policy natively in Rust Oxlint).
+ */
+export const astroJsxA11yRules: DummyRuleMap = {
+  ...jsxA11yRules,
+  "jsx-a11y/interactive-supports-focus": "error",
+  "jsx-a11y/no-interactive-element-to-noninteractive-role": "error",
+  "jsx-a11y/no-noninteractive-element-interactions": "error",
+  "jsx-a11y/no-static-element-interactions": "error",
+};
+
+/**
  * JSX accessibility override for `.tsx` and `.jsx` files.
  */
 export function accessibilityOverride(): OxlintOverride {

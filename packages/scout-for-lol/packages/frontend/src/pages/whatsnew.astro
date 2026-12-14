@@ -1,14 +1,14 @@
 ---
-import Layout from "../layouts/Layout.astro";
-import Navbar from "../components/layout/Navbar.astro";
-import Footer from "../components/layout/Footer.astro";
-import Hero from "../components/marketing/Hero.astro";
-import CTA from "../components/marketing/CTA.astro";
+import Layout from "#src/layouts/Layout.astro";
+import Navbar from "#src/components/layout/Navbar.astro";
+import Footer from "#src/components/layout/Footer.astro";
+import Hero from "#src/components/marketing/Hero.astro";
+import CTA from "#src/components/marketing/CTA.astro";
 import {
   changelog,
   formatChangelogDate,
   renderChangelogToHtml,
-} from "../data/changelog";
+} from "#src/data/changelog.tsx";
 import {
   APP_LOGIN_URL,
   DOCS_URL,

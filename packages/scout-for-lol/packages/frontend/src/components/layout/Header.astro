@@ -1,13 +1,13 @@
 ---
-import Badge from "../marketing/Badge.astro";
+import Badge from "#src/components/marketing/Badge.astro";
 
-interface Props {
+type Props = {
   title: string;
   subtitle?: string;
   badge?: string;
   centered?: boolean;
   variant?: "section" | "page";
-}
+};
 
 const {
   title,
@@ -32,12 +32,16 @@ const containerClass = isPage
 ---
 
 <div class={containerClass}>
-  {badge && <Badge text={badge} color="indigo" size="md" />}
+  {badge !== undefined && badge !== "" && (
+    <Badge text={badge} color="indigo" size="md" />
+  )}
   {isPage ? (
     <h1 class={titleClass}>{title}</h1>
   ) : (
     <p class={`mt-2 ${titleClass}`}>{title}</p>
   )}
-  {subtitle && <p class={subtitleClass}>{subtitle}</p>}
+  {subtitle !== undefined && subtitle !== "" && (
+    <p class={subtitleClass}>{subtitle}</p>
+  )}
   <slot />
 </div>

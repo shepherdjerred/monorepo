@@ -70,12 +70,7 @@ const scoutRestrictedSyntax = [
 ];
 
 export default recommended({
-  extraIgnores: [
-    "**/src-tauri/target/**/*",
-    "oxlint.config.ts",
-    "eslint.config.astro.ts",
-    "**/eslint.config.astro.ts",
-  ],
+  extraIgnores: ["**/src-tauri/target/**/*", "oxlint.config.ts"],
   react: true,
   accessibility: true,
   customRules: {

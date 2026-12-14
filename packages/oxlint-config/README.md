@@ -1,7 +1,8 @@
 # `@shepherdjerred/oxlint-config`
 
 Shared Oxlint configuration, custom pure-AST rules, bulk suppression runner,
-TypeScript Zod parse checker, and Astro template ESLint bridge for this monorepo.
+TypeScript Zod parse checker, and full type-aware `.astro` linting engine for
+this monorepo.
 
 ## Usage
 
@@ -34,27 +35,31 @@ export default recommended({
 });
 ```
 
-### Astro workspace (`.ts`/`.tsx` via Oxlint + `.astro` via untyped ESLint)
+### Astro workspace (`.ts`/`.tsx`/`.astro` via type-aware Oxlint)
 
 ```ts
-// eslint.config.astro.ts
-import { astroLintConfig } from "@shepherdjerred/oxlint-config/astro";
+// oxlint.config.ts
+import { recommended } from "@shepherdjerred/oxlint-config";
 
-export default astroLintConfig();
+export default recommended({
+  accessibility: true,
+});
 ```
 
 ```json
 {
   "scripts": {
-    "lint": "oxlint-run ."
+    "lint": "astro sync && oxlint-run . --max-warnings=0"
   }
 }
 ```
 
-When `eslint.config.astro.ts` is present in the workspace and `.astro` files
-exist, `oxlint-run` automatically runs the bundled untyped ESLint binary on
-`**/*.astro` in parallel with Oxlint (workspaces do not need `eslint` in
-`devDependencies`).
+When `.astro` files exist in the linted targets, `oxlint-run` automatically
+converts them via `@astrojs/astro2tsx` into an ephemeral workspace shadow
+directory (`.cache/oxlint-astro-<pid>-<rand>/`), runs full `--type-aware`
+Oxlint + native Rust `jsx-a11y` + `checkZodTypes` + internal 2-rule
+`eslint-plugin-astro` template checks in parallel, remaps every diagnostic back
+to exact `.astro:line:column` coordinates, and cleans up the shadow directory.
 
 ## Architecture
 
@@ -62,9 +67,15 @@ exist, `oxlint-run` automatically runs the bundled untyped ESLint binary on
   TypeScript (`typescript/*`), Unicorn (`unicorn/*`), React (`react/*`), and
   accessibility (`jsx-a11y/*`) rules alongside JS plugins (`regexp`, `sonarjs`,
   `no-secrets`, `eslint-comments`, `custom-rules`) under Node.js.
+- **Typed `.astro` linting (`astro-lint`)**: Converts `.astro` files with
+  `@astrojs/astro2tsx`, emits shadow `.astro.tsx` and client `.astro.__script_*.ts`
+  files with a shadow `tsconfig.json` (`rootDirs: [cwd, shadowDir]`) and shadow
+  Oxlint config (enabling native Rust `jsx-a11y` and disabling React-only rules),
+  and remaps UTF-8 byte spans back to `.astro` line/column offsets.
 - **Type-aware Zod check (`checkZodTypes`)**: Runs in parallel with Oxlint via
-  a fast `ts.createProgram` pass (pre-filtered on `.parse(`) to preserve 100%
-  fidelity for `custom-rules/no-redundant-zod-parse`.
+  a fast `ts.createProgram` pass (pre-filtered on `.parse(`) across `.ts`,
+  `.tsx`, and `.astro` files to preserve 100% fidelity for
+  `custom-rules/no-redundant-zod-parse`.
 - **Suppressions (`oxlint-suppressions.json`)**: Enforces exact per-`(file, rule)`
   error counts, failing on both regressions (`actual > expected`) and stale
   suppressions (`actual < expected`). Supports `--suppress-all` and

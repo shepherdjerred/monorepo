@@ -19,12 +19,12 @@ type CtaButton = {
   variant?: "primary" | "secondary";
 } & TrackingButtonProps;
 
-interface Props {
+type Props = {
   title: string;
   description?: string;
   variant?: "indigo" | "default";
   buttons?: CtaButton[];
-}
+};
 
 const { title, description, variant = "indigo", buttons = [] } = Astro.props;
 const titleClass =
@@ -45,7 +45,7 @@ const descClass =
         >
           {title}
         </h2>
-        {description && (
+        {description !== undefined && description !== "" && (
           <p class={`mx-auto mt-6 max-w-xl text-lg/8 ${descClass}`}>
             {description}
           </p>

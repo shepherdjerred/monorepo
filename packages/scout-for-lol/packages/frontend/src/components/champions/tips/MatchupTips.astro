@@ -2,9 +2,9 @@
 import { MatchupTipRows } from "#src/components/champions/tips/champion-tips.tsx";
 import type { MatchupTipsModel } from "#src/components/champions/tips/model.ts";
 
-interface Props {
+type Props = {
   tips: NonNullable<MatchupTipsModel["tips"]>;
-}
+};
 
 const { tips } = Astro.props;
 ---

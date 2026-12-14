@@ -14,11 +14,11 @@ import type {
   SnapshotIndex,
 } from "#src/lib/champion-meta/snapshot-v2-schema.ts";
 
-interface Props {
+type Props = {
   champion: SnapshotChampion;
   slice: SnapshotChampion["slices"][number];
   index: SnapshotIndex;
-}
+};
 
 const { champion, slice, index } = Astro.props;
 const winRate = slice.winRate.value * 100;

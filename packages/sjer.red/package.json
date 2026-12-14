@@ -9,8 +9,8 @@
     "preview": "astro preview",
     "astro": "astro",
     "test:update": "bun run build && bun --no-install --bun playwright test --update-snapshots=all",
-    "lint": "oxlint-run .",
-    "lint:fix": "oxlint-run . --fix",
+    "lint": "astro sync && oxlint-run . --max-warnings=0",
+    "lint:fix": "astro sync && oxlint-run . --fix",
     "typecheck": "astro check && PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
     "test:e2e": "bun --no-install --bun playwright test",
     "deploy": "bun ../../scripts/release/deploy-site.ts sjer-red"

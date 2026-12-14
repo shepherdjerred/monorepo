@@ -104,7 +104,10 @@ export const typescriptRules: DummyRuleMap = {
   "typescript/consistent-indexed-object-style": "error",
   "typescript/consistent-type-assertions": "error",
   "typescript/consistent-type-definitions": ["error", "type"],
-  "typescript/dot-notation": "error",
+  "typescript/dot-notation": [
+    "error",
+    { allowIndexSignaturePropertyAccess: true },
+  ],
   "typescript/no-confusing-non-null-assertion": "error",
   "typescript/no-inferrable-types": "error",
   "typescript/non-nullable-type-assertion-style": "error",
