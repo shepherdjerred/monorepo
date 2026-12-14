@@ -5,7 +5,7 @@ import type {
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "#ui/icons.tsx";
 import { WorkspaceLink } from "#ui/sidebar.tsx";
 import {
@@ -20,23 +20,16 @@ export function actionErrorMessage(error: unknown, fallback: string): string {
 }
 
 function AudioBlobPlayer(props: { blob: Blob }) {
-  const [objectUrl, setObjectUrl] = useState<string | null>(null);
+  const objectUrl = useMemo(
+    () => URL.createObjectURL(props.blob),
+    [props.blob],
+  );
 
   useEffect(() => {
-    const url = URL.createObjectURL(props.blob);
-    setObjectUrl(url);
     return () => {
-      URL.revokeObjectURL(url);
+      URL.revokeObjectURL(objectUrl);
     };
-  }, [props.blob]);
-
-  if (objectUrl === null) {
-    return (
-      <p className="feature-note" aria-busy="true">
-        Preparing audio…
-      </p>
-    );
-  }
+  }, [objectUrl]);
 
   return (
     <audio
@@ -247,12 +240,10 @@ export function VoiceNoteTranscriptSection(props: { note: VoiceNote }) {
   );
 
   useEffect(() => {
-    setMode("cleaned");
-    setCopied(false);
     return () => {
       if (timerRef.current !== null) globalThis.clearTimeout(timerRef.current);
     };
-  }, [props.note.id]);
+  }, []);
 
   const activeText =
     mode === "cleaned" ? props.note.transcript : props.note.raw_transcript;

@@ -3,7 +3,7 @@ import {
   type Task,
   type VoiceNote,
 } from "@shepherdjerred/facet-protocol";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import type { VoiceNotePatch } from "#sync/voice-notes-api.ts";
 import { Icon } from "#ui/icons.tsx";
 import {
@@ -30,10 +30,6 @@ function VoiceNoteTitleField(props: {
 }) {
   const [draft, setDraft] = useState(props.note.title);
   const inputId = useId();
-
-  useEffect(() => {
-    setDraft(props.note.title);
-  }, [props.note.id, props.note.title]);
 
   async function commit(): Promise<void> {
     if (!props.editable || props.saving) return;
@@ -231,12 +227,6 @@ export function VoiceNoteDetailPane(props: VoiceNoteDetailProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    setConfirmDelete(false);
-    setError(null);
-    setBusyAction(null);
-  }, [note.id]);
-
   const editable = canWrite && isConnected;
   const titleEditable = editable && !isVoiceNoteInFlight(note);
   const unreviewedCount = unreviewedSuggestedTasks(note).length;
@@ -278,6 +268,7 @@ export function VoiceNoteDetailPane(props: VoiceNoteDetailProps) {
 
       <header className="voice-note-detail-header">
         <VoiceNoteTitleField
+          key={`${note.id}:${note.title}`}
           note={note}
           editable={titleEditable}
           saving={busyAction === "title"}

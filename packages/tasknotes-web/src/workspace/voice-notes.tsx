@@ -302,6 +302,7 @@ export function VoiceNotesView(props: VoiceNotesViewProps) {
           </div>
         ) : (
           <VoiceNoteDetailPane
+            key={activeNote.id}
             note={activeNote}
             profileKey={props.profileKey}
             isConnected={isConnected}
