@@ -29,6 +29,10 @@ import {
   TURBO_CACHE_TOKEN,
   TURBO_REMOTE_CACHE_ENVIRONMENT,
 } from "#src/pipeline/turbo-cache.ts";
+import {
+  TEST_ENGINE_INGEST_ENVIRONMENT,
+  TEST_ENGINE_INGEST_TOKEN,
+} from "#src/pipeline/test-engine-ingest.ts";
 import { npmPackageArchiveSteps } from "#src/pipeline/lanes/npm-packages.ts";
 import { GRADLE_BUILD_CACHE_ENVIRONMENT } from "#src/pipeline/gradle-build-cache.ts";
 import { SCCACHE_WEBDAV_ENVIRONMENT } from "#src/pipeline/sccache-webdav.ts";
@@ -175,6 +179,7 @@ export function buildPipelineSteps({
         // their Turbo task misses; the node returns unchanged modules' outputs.
         ...GRADLE_BUILD_CACHE_ENVIRONMENT,
         ...SCCACHE_WEBDAV_ENVIRONMENT,
+        ...TEST_ENGINE_INGEST_ENVIRONMENT,
         CI_CHANGED_BASE: verifyBase,
       },
       // A first run in a new trust domain must rebuild every cache entry rather
@@ -190,6 +195,7 @@ export function buildPipelineSteps({
           env: "GITHUB_DOWNLOAD_TOKEN",
         },
         TURBO_CACHE_TOKEN,
+        TEST_ENGINE_INGEST_TOKEN,
         ...HANDOFF_KEYS,
       ],
       volumes: [BUN_CACHE, BUN_CACHE_CONTROL, UV_CACHE],

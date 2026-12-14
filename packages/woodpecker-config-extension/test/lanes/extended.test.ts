@@ -190,6 +190,7 @@ describe("extended verification step", () => {
       CARGO_INCREMENTAL: "0",
       SCCACHE_WEBDAV_ENDPOINT: "https://ci-cache.tailnet-1a49.ts.net/sccache/",
       SCCACHE_WEBDAV_USERNAME: "ci-main",
+      TEST_ENGINE_INGEST_URL: "https://tests.tailnet-1a49.ts.net",
       CI_CHANGED_BASE: "",
       CI_EXTENDED_REQUEST: REQUEST,
       CI_EXTENDED_SOURCE: fixture.pipeline.commit,
@@ -203,6 +204,7 @@ describe("extended verification step", () => {
       "SCCACHE_WEBDAV_PASSWORD",
       "SEAWEEDFS_HANDOFF_ACCESS_KEY_ID",
       "SEAWEEDFS_HANDOFF_SECRET_ACCESS_KEY",
+      "TEST_ENGINE_INGEST_TOKEN",
       "TURBO_REMOTE_CACHE_SIGNATURE_KEY",
       "TURBO_TOKEN",
     ]);
