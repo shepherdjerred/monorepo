@@ -6,7 +6,7 @@ import {
   loadRegistrationInputs,
   type Finding,
   type RegistrationInputs,
-} from "./service-registration-inputs.ts";
+} from "./service-registration/inputs.ts";
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, "..", "..");
 const IMAGE_REGISTRY = "packages/version-catalog/src/image-registry.json";

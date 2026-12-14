@@ -11,7 +11,7 @@ import {
 import {
   loadRegistrationInputs,
   parseBakeTargets,
-} from "../checks/service-registration-inputs.ts";
+} from "../checks/service-registration/inputs.ts";
 import { deviationsFor } from "../checks/check-console-stack.ts";
 import {
   cliWrittenFiles,

@@ -14,7 +14,7 @@ import {
   parseSmokeCommands,
   recipeChartComponents,
   type RegistrationInputs,
-} from "./service-registration-inputs.ts";
+} from "./service-registration/inputs.ts";
 import { privateImageProvisioningFindings } from "./service-registration-private-images.ts";
 
 /** One fully registered web service with an application image and a chart. */

@@ -28,7 +28,7 @@ import {
 import {
   loadImageTargets,
   loadRegistrationInputs,
-} from "../checks/service-registration-inputs.ts";
+} from "../checks/service-registration/inputs.ts";
 import {
   packageFiles,
   validatePackageName,

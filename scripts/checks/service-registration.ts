@@ -56,7 +56,7 @@ import {
   type CatalogService,
   type Finding,
   type RegistrationInputs,
-} from "./service-registration-inputs.ts";
+} from "./service-registration/inputs.ts";
 import { privateImageProvisioningFindings } from "./service-registration-private-images.ts";
 
 export function resolveImmutableRevisionBase(

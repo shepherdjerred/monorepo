@@ -1,14 +1,19 @@
 import path from "node:path";
 import { z } from "zod";
-import { parseImageTargetsPolicy } from "../../packages/ops-model/src/images/image-targets.ts";
+import { parseImageTargetsPolicy } from "../../../packages/ops-model/src/images/image-targets.ts";
 import { catalogEnvironmentOf } from "@shepherdjerred/ops-model/delivery-catalog/migration.ts";
 import {
   ORDINARY_DELIVERY_ENVIRONMENTS,
   SPECIALIZED_DELIVERY_ENVIRONMENTS,
-} from "../../packages/homelab/src/delivery-target-policy.ts";
-import { DEFAULT_BAKE_PATH } from "../../ci/scripts/images/bake/config.ts";
+} from "../../../packages/homelab/src/delivery-target-policy.ts";
+import { DEFAULT_BAKE_PATH } from "../../../ci/scripts/images/bake/config.ts";
 
-export const REPOSITORY_ROOT = path.resolve(import.meta.dirname, "..", "..");
+export const REPOSITORY_ROOT = path.resolve(
+  import.meta.dirname,
+  "..",
+  "..",
+  "..",
+);
 
 export const CATALOG = "packages/ops-model/catalog-document.json";
 export const IMAGE_REGISTRY =
