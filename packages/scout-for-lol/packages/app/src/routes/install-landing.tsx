@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { DiscordGuildIdSchema } from "@scout-for-lol/data";
 import { Button } from "@scout-for-lol/design-system/components/button";
 import {
@@ -18,7 +18,6 @@ import {
   type InstallLandingResult,
 } from "#src/lib/onboarding/install-landing-state.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
-import { useQuery } from "@tanstack/react-query";
 import { SESSION_QUERY_OPTIONS } from "#src/lib/query/session-query.ts";
 import { takeInstallTouch } from "#src/lib/install-touch.ts";
 

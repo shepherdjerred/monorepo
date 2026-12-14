@@ -54,7 +54,7 @@ export async function sweepCatalogReceipts(
   return {
     processed: rows.length,
     nextCursor:
-      page.length > rows.length && last !== undefined
+      last !== undefined && page.length > rows.length
         ? `${CATALOG_RECOVERY_CURSOR}${last.id}`
         : null,
   };

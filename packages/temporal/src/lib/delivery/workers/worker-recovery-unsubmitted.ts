@@ -100,7 +100,7 @@ export function requireUnsubmittedSync(
     );
   const { deployment, environment } = detail;
   const previous = deployment.previousAcceptedDeploymentId;
-  if (deployment.startedAt === null || previous === null)
+  if (previous === null || deployment.startedAt === null)
     throw new Error(
       "An unsubmitted worker sync requires a started deployment with a previous accepted release",
     );

@@ -212,8 +212,8 @@ async function readChoiceActions(
   const own = controls.ownRequests[0];
   if (
     !owner ||
-    !controls.active ||
     own === undefined ||
+    !controls.active ||
     !admission.enabled ||
     admission.reserved
   )

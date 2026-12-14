@@ -46,7 +46,7 @@ export function syncInstallTouch(owner: string | undefined): void {
       store.removeItem(KEY);
       return;
     }
-    if (parsed.data.owner === null && owner !== undefined) {
+    if (owner !== undefined && parsed.data.owner === null) {
       store.setItem(KEY, JSON.stringify({ ...parsed.data, owner }));
     }
   } catch {

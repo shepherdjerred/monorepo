@@ -54,7 +54,7 @@ class FakeMapControls {
 
   update(): void {
     const followed = this.data.followingPlayer?.position;
-    if (this.manager !== null && followed !== undefined) {
+    if (followed !== undefined && this.manager !== null) {
       this.manager.position.x = followed.x;
       this.manager.position.y = followed.y;
       this.manager.position.z = followed.z;

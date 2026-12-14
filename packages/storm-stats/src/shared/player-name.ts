@@ -18,7 +18,7 @@ export function knownPlayerName(
 ): string | null {
   if (name === null || name === undefined) return null;
   const trimmed = name.trim();
-  if (trimmed.length === 0 || trimmed === UNKNOWN_PLAYER_NAME) return null;
+  if (trimmed === UNKNOWN_PLAYER_NAME || trimmed.length === 0) return null;
   if (uuid !== null && uuid !== undefined && trimmed === uuid) return null;
   return UUID_PATTERN.test(trimmed) || UUID_PREFIX_NAME_PATTERN.test(trimmed)
     ? null

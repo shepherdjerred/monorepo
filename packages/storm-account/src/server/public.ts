@@ -122,7 +122,7 @@ export function publicApp(options: PublicOptions) {
   });
   app.get("/assets/:name", async (c) => {
     const name = c.req.param("name");
-    if (!/^[\w.-]+$/u.test(name) || name === "." || name === "..")
+    if (name === "." || name === ".." || !/^[\w.-]+$/u.test(name))
       return c.notFound();
     const file = Bun.file(path.resolve(clientRoot, "assets", name));
     if (!(await file.exists())) return c.notFound();

@@ -20,7 +20,7 @@ export async function runPhp(
     new Response(child.stderr).text(),
     child.exited,
   ]);
-  if (args[0] === "cmd.php" && args[1] === "storm:announce" && code === 65) {
+  if (code === 65 && args[0] === "cmd.php" && args[1] === "storm:announce") {
     throw new InvalidForumAnnouncementError();
   }
   if (

@@ -201,7 +201,7 @@ async function buildCatalog(): Promise<CommandCatalog> {
     .array(z.object({ id: z.string(), data: z.object({ title: z.string() }) }))
     .parse(rawDocs);
   const categoryFile = categoryFiles[0];
-  if (categoryFiles.length !== 1 || categoryFile === undefined)
+  if (categoryFile === undefined || categoryFiles.length !== 1)
     throw new Error(
       `Expected one command categories file, found ${categoryFiles.length.toString()}`,
     );

@@ -8,6 +8,7 @@ import {
   State,
 } from "@shepherdjerred/console-ui";
 import {
+  RouterLink,
   trpcErrorCode,
   trpcErrorMessage,
 } from "@shepherdjerred/console-client";
@@ -27,7 +28,6 @@ import {
   type CreateTrackerIssueInput,
 } from "#shared/contract.ts";
 import { IssueDetailView } from "./issue-detail-view.tsx";
-import { RouterLink } from "@shepherdjerred/console-client";
 import { useInvalidateTriage, useTRPC } from "./trpc.ts";
 
 /** An issue the reader may not see or that is gone: retrying cannot help. */

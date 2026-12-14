@@ -379,7 +379,7 @@ export async function reconcileDdnsWithDependencies(
           );
         }
         const removed =
-          target.allowIpv6 && addresses.ipv6 === null && ipv6Error === undefined
+          ipv6Error === undefined && target.allowIpv6 && addresses.ipv6 === null
             ? await removeUnavailableIpv6(deps.cloudflareFetch, token, zoneId)
             : false;
         const action: DdnsTargetAction =
@@ -387,7 +387,7 @@ export async function reconcileDdnsWithDependencies(
           recordOutcomes.some((record) => record.action === "updated")
             ? "updated"
             : "unchanged";
-        if (target.allowIpv6 && ipv6Error !== undefined) {
+        if (ipv6Error !== undefined && target.allowIpv6) {
           temporalDdnsUpdatesTotal.inc({
             target: target.hostname,
             action: "failed",

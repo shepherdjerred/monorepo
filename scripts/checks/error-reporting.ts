@@ -74,22 +74,32 @@ function checkComponent(
   entry: Component,
   { projects, sourceExists, findings: { errors, gaps } }: CheckContext,
 ): void {
-  if (entry.kind === "unverified")
-    gaps.push(`${id}: unverified — ${entry.reason}`);
-  else if (entry.kind === "gap")
-    gaps.push(`${id}: reporting path not established`);
-  else if (entry.kind === "project") {
-    if (!projects.has(entry.project))
-      errors.push(`${id}: unknown Errors project ${entry.project}`);
-    if (
-      !entry.source.startsWith("packages/") ||
-      !entry.source.includes("/src/") ||
-      entry.source.split("/").includes("..") ||
-      entry.source.includes("\\")
-    )
-      errors.push(`${id}: reporting source must be within packages/**/src`);
-    if (!sourceExists(entry.source))
-      errors.push(`${id}: missing reporting source ${entry.source}`);
+  switch (entry.kind) {
+    case "unverified": {
+      gaps.push(`${id}: unverified — ${entry.reason}`);
+      break;
+    }
+    case "gap": {
+      gaps.push(`${id}: reporting path not established`);
+      break;
+    }
+    case "project": {
+      if (!projects.has(entry.project))
+        errors.push(`${id}: unknown Errors project ${entry.project}`);
+      if (
+        !entry.source.startsWith("packages/") ||
+        !entry.source.includes("/src/") ||
+        entry.source.split("/").includes("..") ||
+        entry.source.includes("\\")
+      )
+        errors.push(`${id}: reporting source must be within packages/**/src`);
+      if (!sourceExists(entry.source))
+        errors.push(`${id}: missing reporting source ${entry.source}`);
+      break;
+    }
+    case "excluded": {
+      break;
+    }
   }
 }
 

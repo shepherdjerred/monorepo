@@ -147,9 +147,9 @@ function applySortDirection(
 ) {
   const listSort = next.sort === "board" ? undefined : next.sort;
   if (
+    listSort === undefined &&
     change.boardSort === undefined &&
-    change.sort === undefined &&
-    listSort === undefined
+    change.sort === undefined
   ) {
     next.sort = undefined;
   }
@@ -177,7 +177,7 @@ function applySortChanges(next: SortKeys, change: DisplayChanges) {
   const hasSearch = hasSearchQuery(next);
   if (change.sort !== undefined) {
     next.sort =
-      change.sort === defaultSort && !hasSearch ? undefined : change.sort;
+      !hasSearch && change.sort === defaultSort ? undefined : change.sort;
     if (change.sortDir === undefined) next.dir = undefined;
   }
   if (change.boardSort !== undefined) {

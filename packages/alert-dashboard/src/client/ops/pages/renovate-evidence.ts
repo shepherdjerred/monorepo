@@ -188,14 +188,14 @@ export function classifyEnrichmentEntry(
     return entry.delta?.evidenceComplete === true ? "complete" : "partial";
   }
   if (reason === "digest-only") return "digest-only";
-  if (entry.state === "unavailable" && reason === "verified-no-notes") {
+  if (reason === "verified-no-notes" && entry.state === "unavailable") {
     return "verified-none";
   }
   if (entry.state === "partial") return "partial";
   if (
-    entry.state === "pending" ||
     reason === "fetch-failed" ||
-    reason === "research-deferred"
+    reason === "research-deferred" ||
+    entry.state === "pending"
   ) {
     return "pending";
   }

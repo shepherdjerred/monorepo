@@ -91,8 +91,8 @@ export async function stormSeasonalCalendar(input: { dryRun?: string } = {}) {
   const { typedSearchAttributes } = workflowInfo();
   const scheduledAt = typedSearchAttributes.get(ScheduledAt);
   if (
-    typedSearchAttributes.get(ScheduledBy) !== STORM_SEASONAL_SCHEDULE_ID ||
-    scheduledAt === undefined
+    scheduledAt === undefined ||
+    typedSearchAttributes.get(ScheduledBy) !== STORM_SEASONAL_SCHEDULE_ID
   ) {
     throw ApplicationFailure.nonRetryable(
       "Only the production seasonal schedule can publish; provide dryRun for a preview",

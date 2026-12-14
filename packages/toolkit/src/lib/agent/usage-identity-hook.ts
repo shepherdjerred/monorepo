@@ -65,7 +65,7 @@ export async function runLocalUsageHook(
     environment["HC_TERMINAL_ID"],
   );
   const launchId = nonEmpty(environment["AGENT_LAUNCH_ID"]);
-  if (!terminal.success || launchId === undefined) return;
+  if (launchId === undefined || !terminal.success) return;
   const session =
     harness === "cursor"
       ? parseCursorObservation(input)

@@ -190,7 +190,7 @@ export function matchDiscoveredTag(
 }
 
 function addVariant(out: string[], seen: Set<string>, tag: string): void {
-  if (out.length >= MAX_TAG_VARIANTS || tag === "" || seen.has(tag)) {
+  if (tag === "" || out.length >= MAX_TAG_VARIANTS || seen.has(tag)) {
     return;
   }
   seen.add(tag);

@@ -272,7 +272,7 @@ describe("Minecraft LiveMap route pruning", () => {
     const fixture = reader();
     const fallbackRead = fixture.read;
     fixture.read = async (path) => {
-      if (path.endsWith("?refresh=hard") || path === app)
+      if (path === app || path.endsWith("?refresh=hard"))
         return structuredClone(observed);
       return await fallbackRead(path);
     };

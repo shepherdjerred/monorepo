@@ -54,9 +54,9 @@ export function createTemporalAlertErrors(dsn: string, send: Fetch = fetch) {
   const url = new URL(dsn);
   const project = /^\/(\d+)\/?$/u.exec(url.pathname)?.[1];
   if (
+    project !== "12" ||
     (url.protocol !== "http:" && url.protocol !== "https:") ||
     !url.username ||
-    project !== "12" ||
     url.password ||
     url.search ||
     url.hash

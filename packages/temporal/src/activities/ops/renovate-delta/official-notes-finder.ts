@@ -183,7 +183,7 @@ function findVersionMentionIndex(
     !probeUrl.includes(norm) &&
     (probeUrl.includes(majorMinor) ||
       probeUrl.includes(`${String(parsed.major)}-${String(parsed.minor)}`));
-  if (parsed.patch === 0 || urlTargetsMajorMinor) {
+  if (urlTargetsMajorMinor || parsed.patch === 0) {
     const mmMatch = new RegExp(
       `(?<!\\d)${escapeRegExp(majorMinor)}(?!\\d)`,
       "iu",
@@ -262,7 +262,7 @@ async function verifyOfficialProbe(input: {
   );
   if (
     readable.length < MIN_READABLE_CHARS ||
-    (input.probe.kind !== "migration" && mentionIndex === -1)
+    (mentionIndex === -1 && input.probe.kind !== "migration")
   ) {
     recordAttempt(input.attempts, input.checkedAt, {
       outcome: "miss",
@@ -290,8 +290,8 @@ async function verifyOfficialProbe(input: {
     },
     excerpt: sliceExcerptAroundMention(
       readable,
-      (input.probe.kind === "announcement" && !isMultiVersionPage) ||
-        mentionIndex === -1
+      mentionIndex === -1 ||
+        (!isMultiVersionPage && input.probe.kind === "announcement")
         ? 0
         : mentionIndex,
     ),

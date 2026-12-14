@@ -195,7 +195,7 @@ function bestShiftedDelta(search: BoxShiftSearch): number {
     srcMean,
     boxMean(dst, { x0, y0, x1: x0 + bw, y1: y0 + bh }),
   );
-  if (zero <= EARLY_MATCH_DELTA || maxShiftPx === 0) return zero;
+  if (maxShiftPx === 0 || zero <= EARLY_MATCH_DELTA) return zero;
 
   const fullBounds: ShiftBounds = {
     dxMin: Math.max(-maxShiftPx, -x0),

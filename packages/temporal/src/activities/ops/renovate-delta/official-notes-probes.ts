@@ -169,11 +169,11 @@ function buildLinkLabel(
   const cleaned = linkText.replaceAll(/[`*_]/gu, "").trim();
   const lower = cleaned.toLowerCase();
   if (
+    lower !== "here" &&
+    lower !== "link" &&
     cleaned.length >= 4 &&
     cleaned.length <= 80 &&
-    !/^https?:\/\//iu.test(cleaned) &&
-    lower !== "here" &&
-    lower !== "link"
+    !/^https?:\/\//iu.test(cleaned)
   ) {
     return cleaned;
   }
@@ -208,7 +208,7 @@ export function scoreCandidateLink(
   const hasAnnouncementContext = ANNOUNCEMENT_CONTEXT_PATTERN.test(context);
   const hasAnnouncementPath = ANNOUNCEMENT_PATH_PATTERN.test(parsed.pathname);
 
-  if (normalizeHost(parsed.hostname) === "github.com" && !isMigration)
+  if (!isMigration && normalizeHost(parsed.hostname) === "github.com")
     return undefined;
   if (!isMigration && !hasAnnouncementContext && !hasAnnouncementPath)
     return undefined;

@@ -84,8 +84,8 @@ export function selectNodeIpv6(
       r.table === "main" &&
       r.type === "unicast",
   );
-  if (candidates.length === 0 && !hasDefault) return null;
-  if (candidates.length !== 1 || !hasDefault)
+  if (!hasDefault && candidates.length === 0) return null;
+  if (!hasDefault || candidates.length !== 1)
     throw new Error("Ambiguous or incomplete public IPv6 state on Torvalds");
   return candidates[0] ?? null;
 }

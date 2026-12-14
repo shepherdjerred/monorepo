@@ -21,7 +21,7 @@ import {
  * `:mac=`. `pid` may be any live same-user descendant of the terminal's root.
  */
 
-const ESC = "\u001B";
+const ESC = "\u{1B}";
 const MAX_FRAME_BYTES = 8192;
 const MAX_ARGV_ITEMS = 64;
 
@@ -37,7 +37,7 @@ export type ResumeFrameInput = {
 function hasControlCharacter(value: string): boolean {
   for (const char of value) {
     const code = char.codePointAt(0) ?? 0;
-    if (code < 0x20 || code === 0x7f) return true;
+    if (code === 0x7f || code < 0x20) return true;
   }
   return false;
 }
@@ -315,7 +315,7 @@ export async function resolveGrok(ctx: ResolveContext): Promise<string | null> {
       );
       if (!parsed.success) continue;
       const { info, agent_id: agentId, created_at: createdAt } = parsed.data;
-      if (agentId === info.id || createdAt === undefined) continue;
+      if (createdAt === undefined || agentId === info.id) continue;
       if (Date.parse(createdAt) >= ctx.startedAtMs) created.push(info.id);
     } catch {
       // A session directory without a readable summary is skipped.

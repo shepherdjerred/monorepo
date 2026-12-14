@@ -61,11 +61,11 @@ export async function handleResumeReportSubcommand(
   const token = Bun.env["OSC7577_TOKEN"];
   const terminal = Bun.env["HC_TERMINAL_ID"];
   if (
-    process.platform === "win32" ||
     token === undefined ||
     token === "" ||
     terminal === undefined ||
     terminal === "" ||
+    process.platform === "win32" ||
     !supportsResume(wrapperName) ||
     !isInteractiveLaunch(positionals)
   ) {

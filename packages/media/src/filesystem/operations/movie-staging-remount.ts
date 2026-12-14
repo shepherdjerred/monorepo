@@ -161,7 +161,7 @@ function checkRemountedFile(
       throw new FileOperationConflict("Movie staging storage ancestry changed");
     remounted = true;
   }
-  if (previous.ctimeNs !== current.ctimeNs && !remounted)
+  if (!remounted && previous.ctimeNs !== current.ctimeNs)
     throw new FileOperationConflict(
       "Movie staging file changed without remount evidence",
     );

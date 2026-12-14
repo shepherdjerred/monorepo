@@ -189,7 +189,7 @@ export function createTrackerRouter(history?: RouterHistory) {
     traversal = traversals.has(action.type);
   });
   focusOnNavigate(router, (event) =>
-    event.pathChanged && !traversal ? ["#main-heading"] : [],
+    !traversal && event.pathChanged ? ["#main-heading"] : [],
   );
   return router;
 }

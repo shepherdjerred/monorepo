@@ -25,9 +25,9 @@ export function redditCreatedPostUrl(targetId: string, address: string) {
   const id = /^t3_([a-z0-9]+)$/.exec(
     url.searchParams.get("created") ?? "",
   )?.[1];
-  return url.origin === "https://www.reddit.com" &&
-    url.pathname.toLowerCase() === community.toLowerCase() &&
-    id !== undefined
+  return id !== undefined &&
+    url.origin === "https://www.reddit.com" &&
+    url.pathname.toLowerCase() === community.toLowerCase()
     ? `${url.origin}${community}comments/${id}/`
     : undefined;
 }
