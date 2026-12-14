@@ -5,6 +5,7 @@ import {
   type SubtitleTarget,
 } from "#domain/subtitle-quality.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
+import { hasUnresolvedSubtitleClaim } from "#automation/subtitles/claims.ts";
 import {
   currentSubtitleUpgradeScoreV1,
   subtitleSearchDueV1,
@@ -96,12 +97,18 @@ async function wantedTargetCovered(
     where: { idempotencyKey },
     select: { id: true, status: true, result: true },
   });
-  if (native === null) return false;
-  if (native.status === "queued" || native.status === "running") return true;
+  if (native?.status === "queued" || native?.status === "running") return true;
   // A runtime fence may have stopped the native job before it made any claim.
-  if (native.status === "reconciling")
-    return DownloadClaim.safeParse(native.result).success;
-  return unresolvedDownload(tx, native, work.asset.id);
+  if (
+    native !== null &&
+    DownloadClaim.safeParse(native.result).success &&
+    (await unresolvedDownload(tx, native, work.asset.id))
+  )
+    return true;
+  return hasUnresolvedSubtitleClaim(tx, work.asset.id, {
+    target,
+    epoch: input.epoch,
+  });
 }
 
 function maintenanceKey(

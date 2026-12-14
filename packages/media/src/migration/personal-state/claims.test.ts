@@ -3,6 +3,7 @@ import { personalClaims } from "./claims.ts";
 import type { MigrationRecord } from "#shared/migration.ts";
 import { captureFixture } from "#migration/bundle-test-fixtures.ts";
 import { recordKey } from "#migration/capture/capture-validation.ts";
+import { normalizeCapture } from "#migration/normalize.ts";
 
 function fixture(status = 5) {
   const mediaId = crypto.randomUUID();
@@ -113,7 +114,7 @@ test("native cancellation or Keep is preserved and explicit obsolete history is 
     mediaIds: [],
   });
 });
-test("TV claims preserve only approved selected seasons, including explicit specials", () => {
+function selectedSeasons() {
   const input = fixture();
   const record = input.snapshot.records[0];
   if (record?.kind !== "request") throw new Error("Missing test request");
@@ -140,7 +141,10 @@ test("TV claims preserve only approved selected seasons, including explicit spec
     season,
     seriesExternalIds: { tmdb: 42 },
   }));
-  const targets = [root, ...selected];
+  return { input, record, root, selected, targets: [root, ...selected] };
+}
+test("TV claims preserve only approved selected seasons, including explicit specials", () => {
+  const { input, root, selected, targets } = selectedSeasons();
   const result = personalClaims({ ...input, targets })[0];
   expect(result?.mediaIds.sort()).toEqual(
     selected
@@ -155,4 +159,69 @@ test("TV claims preserve only approved selected seasons, including explicit spec
       targets: targets.filter((item) => item.season !== 2),
     })[0]?.reason,
   ).toBe("selected_season_catalog_incomplete");
+});
+test("review maps the exact selected seasons without authorizing adoption, even for a known requester", () => {
+  const { input, record, targets } = selectedSeasons();
+  record.plexAccountId = "12";
+  record.requesterMappingEvidenceHash = "b".repeat(64);
+  record.seasons.reverse();
+  const snapshot = captureFixture("seerr", [record]);
+  const claim = personalClaims({ ...input, snapshot, targets })[0];
+  const report = normalizeCapture(snapshot, {
+    targets,
+    requesters: [{ plexAccountId: "12", userId: crypto.randomUUID() }],
+  });
+  expect(report.entries[0]).toMatchObject({
+    confidence: "exact",
+    state: "protected_exact",
+    mediaIds: claim?.mediaIds,
+    reasons: ["selected_seasons_require_personal_review"],
+    owned: false,
+  });
+  expect(report.mayTransferOwnership).toBe(false);
+});
+test("season review never widens an incomplete or contradictory selection", () => {
+  const { record, targets, selected, root } = selectedSeasons();
+  const duplicate = { ...root, mediaId: crypto.randomUUID() };
+  const blocked = {
+    state: "protected",
+    mediaIds: [],
+    reasons: expect.arrayContaining(["partial_scope_unresolved"]),
+  };
+  const snapshot = captureFixture("seerr", [record]);
+  for (const subset of [
+    selected,
+    [...targets, duplicate],
+    targets.filter((item) => item.season !== 2),
+    [...targets, ...selected],
+    [
+      { ...root, externalIds: { tmdb: 42, tvdb: 9 } },
+      ...selected.map((item) => ({
+        ...item,
+        seriesExternalIds: { tmdb: 42, tvdb: 10 },
+      })),
+    ],
+  ])
+    expect(
+      normalizeCapture(snapshot, { targets: subset }).entries[0],
+    ).toMatchObject(blocked);
+  for (const change of [
+    { active: false },
+    { sourceStatus: 3 },
+    { scope: "episode" as const },
+    { seasons: [0] },
+    { externalIds: { tmdb: 42, tvdb: 123 } },
+    { seasonStatuses: [] },
+    {
+      seasonStatuses: [
+        ...(record.seasonStatuses ?? []),
+        { season: 0, status: 3 },
+      ],
+    },
+  ]) {
+    const altered = captureFixture("seerr", [{ ...record, ...change }]);
+    expect(normalizeCapture(altered, { targets }).entries[0]).toMatchObject(
+      blocked,
+    );
+  }
 });

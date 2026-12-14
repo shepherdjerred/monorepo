@@ -21,7 +21,10 @@ async function json(
   return response.json();
 }
 
-export async function requestSystemMovie(origin: string) {
+export async function requestSystemMovie(
+  origin: string,
+  prepare: (ownerId: string) => Promise<void>,
+) {
   const browser = new SystemHttpBrowser(origin);
   const started = await browser.request("/api/v1/auth/plex/start", {
     method: "POST",
@@ -38,6 +41,7 @@ export async function requestSystemMovie(origin: string) {
   const account = z
     .object({ status: z.literal("authenticated"), user: UserSchema })
     .parse(await json(poll, 200));
+  await prepare(account.user.id);
   const created = await browser.request("/api/v1/admin/profiles", {
     key: crypto.randomUUID(),
     body: {
@@ -107,7 +111,7 @@ export async function requestSystemMovie(origin: string) {
       definitionDigest: selected.definitionDigest,
       registryVersion: context.registryVersion,
     },
-    options: { subtitleLanguages: ["en"] },
+    options: { subtitleLanguages: ["en"], keepingPolicy: "temporary" },
   });
   const key = crypto.randomUUID();
   const route = `/api/v3/media/${mediaId}/movie-requests`;

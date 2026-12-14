@@ -276,7 +276,8 @@ test("concurrent movie and generic lookups can only claim a provider candidate o
 test("a native movie download with no confirmed outcome keeps scheduled maintenance from issuing a second search", async () => {
   const f = await fixture();
   await f.queue();
-  const [native] = await f.inputs();
+  const inputs = await f.inputs();
+  const native = inputs.find((row) => row.language === "en");
   if (native === undefined) throw new Error("Missing native movie target");
   const work = await f.work();
   const target = work.targets.find(
@@ -286,11 +287,11 @@ test("a native movie download with no confirmed outcome keeps scheduled maintena
       t.hearingImpaired === native.hearingImpaired,
   );
   if (target === undefined) throw new Error("Native movie target changed");
-  const plan = () =>
+  const plan = (current = work, requested = target) =>
     f.db.$transaction((tx) =>
       planSubtitleTargetV1(tx, {
-        work,
-        target,
+        work: current,
+        target: requested,
         mode: "wanted",
         epoch: 0,
         now: new Date(),
@@ -313,6 +314,13 @@ test("a native movie download with no confirmed outcome keeps scheduled maintena
   const initial = await f.db.operation.findUniqueOrThrow({ where });
   await f.db.operation.update({ where, data: { status: "reconciling" } });
   expect(await plan()).toBeNull();
+  // A policy refresh changes the authority digest without changing the file
+  // or the unresolved English search. The other language must still run.
+  await policy(f, { edition: f.input.scope.edition, targets: [] });
+  const refreshed = await f.work();
+  expect(refreshed.authority).not.toBe(work.authority);
+  expect(refreshed.targets).toContainEqual(target);
+  expect(await plan(refreshed)).toBeNull();
   expect(await f.db.operation.findUniqueOrThrow({ where })).toMatchObject({
     status: "reconciling",
     result: initial.result,
@@ -325,6 +333,9 @@ test("a native movie download with no confirmed outcome keeps scheduled maintena
       },
     }),
   ).toBe(0);
+  const sibling = refreshed.targets.find((t) => t.language === "zh-Hans");
+  if (sibling === undefined) throw new Error("Missing sibling search");
+  expect(await plan(refreshed, sibling)).toMatchObject({ language: "zh-Hans" });
 });
 
 test("caption inventory admits one hundred records and protects overflowing history before provider or queue effects", async () => {
