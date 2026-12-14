@@ -12,6 +12,7 @@
 
     internal struct FacetMobileWorkspace: View {
         @Bindable var store: FacetStore
+        @Bindable var windowModel: FacetWindowModel
         var isExternalModalPresented: Bool = false
         let onPresentModal: (FacetPresentedEntityModal) -> Void
 
@@ -27,10 +28,22 @@
         @State private var searchOriginPath: [FacetDestination] = []
         @Environment(\.accessibilityReduceMotion) private var reducedMotion
 
+        init(
+            store: FacetStore,
+            windowModel: FacetWindowModel? = nil,
+            isExternalModalPresented: Bool = false,
+            onPresentModal: @escaping (FacetPresentedEntityModal) -> Void
+        ) {
+            self.store = store
+            self.windowModel = windowModel ?? store.defaultWindowModel
+            self.isExternalModalPresented = isExternalModalPresented
+            self.onPresentModal = onPresentModal
+        }
+
         private var anySheetPresented: Bool {
-            store.showsCapture || store.showsInspector || store.showsSettings || searching
-                || store.showsDisplaySheet || store.bulkScheduleRequest != nil
-                || isExternalModalPresented
+            windowModel.showsCapture || windowModel.showsInspector || windowModel.showsSettings
+                || windowModel.showsCommandPalette || searching || windowModel.showsDisplaySheet
+                || store.bulkScheduleRequest != nil || isExternalModalPresented
         }
 
         var body: some View {
@@ -62,11 +75,11 @@
                 }
 
                 Button {
-                    store.captureDestination =
+                    windowModel.captureDestination =
                         selectedTab == .browse && browsePath.isEmpty
-                        ? .section(.inbox) : store.destination
-                    store.captureSectionId = nil
-                    store.showsCapture = true
+                        ? .section(.inbox) : windowModel.destination
+                    windowModel.captureSectionId = nil
+                    windowModel.showsCapture = true
                 } label: {
                     Image(systemName: "plus")
                         .font(.title2.weight(.semibold))
@@ -91,32 +104,41 @@
                 )
                 .accessibilityLabel("Quick Add Task")
                 .accessibilityIdentifier(AccessibilityIdentifier.TaskList.newTask)
+
+                if windowModel.showsCommandPalette {
+                    FacetCommandPaletteView(
+                        store: store,
+                        windowModel: windowModel,
+                        onOpenSettings: { windowModel.showsSettings = true },
+                        onClose: { windowModel.showsCommandPalette = false }
+                    )
+                }
             }
             .environment(\.facetCaptureRegions, captureRegions)
             .tint(FacetNativeStyle.brand)
             .onChange(of: selectedTab) {
                 switch selectedTab {
                 case .today:
-                    store.destination = .section(.today)
+                    windowModel.destination = .section(.today)
                 case .inbox:
-                    store.destination = .section(.inbox)
+                    windowModel.destination = .section(.inbox)
                 case .upcoming:
-                    store.destination = .section(.upcoming)
+                    windowModel.destination = .section(.upcoming)
                 case .browse:
-                    if let target = browsePath.last { store.destination = target }
+                    if let target = browsePath.last { windowModel.destination = target }
                 }
             }
-            .onChange(of: store.searchFocusedRequest) { showSearch() }
-            .onChange(of: store.browseFocusedRequest) {
+            .onChange(of: windowModel.searchFocusedRequest) { showSearch() }
+            .onChange(of: windowModel.browseFocusedRequest) {
                 browsePath = []
                 selectedTab = .browse
             }
-            .onChange(of: store.destination) { previous, current in
+            .onChange(of: windowModel.destination) { previous, current in
                 guard store.resolvedDestination(previous) != current else { return }
-                if !searchState.isShowingCollection(in: store) {
+                if !searchState.isShowingCollection(in: store, windowModel: windowModel) {
                     searchState.openedCollection = nil
                 }
-                switch store.destination {
+                switch windowModel.destination {
                 case .section(.today):
                     selectedTab = .today
                 case .section(.inbox):
@@ -125,21 +147,28 @@
                     selectedTab = .upcoming
                 case .section(.completed), .section(.voiceNotes), .board, .project, .label,
                     .filter:
-                    if browsePath.last.map(store.resolvedDestination) != store.destination {
-                        browsePath = [store.destination]
+                    if browsePath.last.map(store.resolvedDestination) != windowModel.destination {
+                        browsePath = [windowModel.destination]
                     }
                     selectedTab = .browse
                 }
+            }
+            .onChange(of: store.dataRevision) {
+                windowModel.reconcileWithStore()
             }
             .sheet(
                 isPresented: $searching,
                 onDismiss: { searchState.path = [] },
                 content: {
-                    FacetWorkspaceSearch(store: store, session: searchState) { destination in
+                    FacetWorkspaceSearch(
+                        store: store,
+                        windowModel: windowModel,
+                        session: searchState
+                    ) { destination in
                         searchOriginTab = selectedTab
                         searchOriginPath = browsePath
                         searching = false
-                        store.destination = destination
+                        windowModel.destination = destination
                         if ![.section(.today), .section(.upcoming), .section(.inbox)].contains(
                             destination)
                         {
@@ -149,34 +178,45 @@
                     }
                 }
             )
-            .sheet(isPresented: $store.showsDisplaySheet) {
-                FacetMobileDisplaySheet(destination: store.destination, store: store)
+            .sheet(isPresented: $windowModel.showsDisplaySheet) {
+                FacetMobileDisplaySheet(destination: windowModel.destination, store: store)
             }
             .sheet(item: $store.bulkScheduleRequest) { request in
                 FacetBulkScheduleSheet(store: store, request: request)
             }
-            .sheet(isPresented: $store.showsInspector) {
-                if let id = store.selectedTaskId, let latest = store.task(for: id) {
+            .sheet(isPresented: $windowModel.showsInspector) {
+                if let id = windowModel.selectedTaskId, let latest = store.task(for: id) {
                     NavigationStack {
                         FacetTaskInspectorView(
                             task: latest,
                             store: store,
-                            onClose: { store.showsInspector = false }
+                            onClose: { windowModel.showsInspector = false }
                         )
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
                                 Button("Done", systemImage: "xmark") {
-                                    store.showsInspector = false
+                                    windowModel.showsInspector = false
                                 }
                             }
                         }
                     }
                 }
             }
+            .focusedSceneValue(
+                \.facetWindowCommands,
+                FacetKeyboardCommands.makeWindowActions(
+                    store: store,
+                    windowModel: windowModel,
+                    reducedMotion: reducedMotion,
+                    find: showSearch
+                )
+            )
         }
+    }
 
-        private var captureDrag: some Gesture {
+    extension FacetMobileWorkspace {
+        fileprivate var captureDrag: some Gesture {
             DragGesture(minimumDistance: 12, coordinateSpace: .global)
                 .updating($dragOffset) { drag, offset, _ in offset = drag.translation }
                 .onChanged { drag in
@@ -191,23 +231,23 @@
                 .onEnded { drag in
                     captureRegions.highlighted = nil
                     guard let target = captureRegions.target(at: drag.location) else { return }
-                    store.captureDestination = store.destination
-                    store.captureSectionId = nil
+                    windowModel.captureDestination = windowModel.destination
+                    windowModel.captureSectionId = nil
                     switch target {
-                    case .day(let civil): store.upcomingSelectedDate = civil
-                    case .section(let id): store.captureSectionId = id
+                    case .day(let civil): windowModel.upcomingSelectedDate = civil
+                    case .section(let id): windowModel.captureSectionId = id
                     }
-                    store.showsCapture = true
+                    windowModel.showsCapture = true
                 }
         }
 
-        private func mobileTaskStack(for target: FacetDestination) -> some View {
+        fileprivate func mobileTaskStack(for target: FacetDestination) -> some View {
             NavigationStack {
                 FacetTaskListView(
                     store: store,
+                    windowModel: windowModel,
                     onSelectTask: { task in
-                        store.selectedTaskId = task.id
-                        store.showsInspector = true
+                        windowModel.selectTask(task.id, openInspector: true)
                     },
                     onPresentModal: onPresentModal
                 )
@@ -216,21 +256,23 @@
                     await store.syncNow()
                 }
                 .onAppear {
-                    store.destination = target
+                    windowModel.destination = target
                 }
             }
         }
 
         internal var searchButton: some ToolbarContent {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                if store.destination != .section(.completed) && store.destination != .board {
+                if windowModel.destination != .section(.completed)
+                    && windowModel.destination != .board
+                {
                     Button("Display", systemImage: "slider.horizontal.3") {
-                        store.showsDisplaySheet = true
+                        windowModel.showsDisplaySheet = true
                     }
                     .accessibilityLabel("Display")
                     .accessibilityIdentifier(AccessibilityIdentifier.TaskList.viewMode)
                 }
-                if searchState.isShowingCollection(in: store) {
+                if searchState.isShowingCollection(in: store, windowModel: windowModel) {
                     Button("Back to Search", systemImage: "arrow.uturn.backward") { showSearch() }
                 } else {
                     Button("Search", systemImage: "magnifyingglass") { showSearch() }
@@ -239,13 +281,17 @@
         }
 
         internal func showSearch() {
-            if searchState.isShowingCollection(in: store), let origin = searchState.origin {
+            if searchState.isShowingCollection(in: store, windowModel: windowModel),
+                let origin = searchState.origin
+            {
                 searchState.openedCollection = nil
                 browsePath = searchOriginPath
                 selectedTab = searchOriginTab
-                if selectedTab != .browse || !browsePath.isEmpty { store.destination = origin }
+                if selectedTab != .browse || !browsePath.isEmpty {
+                    windowModel.destination = origin
+                }
             }
-            searchState.applySearchRequest(from: store)
+            searchState.applySearchRequest(from: windowModel)
             searching = true
         }
     }

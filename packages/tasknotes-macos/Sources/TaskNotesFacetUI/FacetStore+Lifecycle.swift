@@ -365,6 +365,35 @@ extension FacetStore {
         }
     }
 
+    public func watchSnapshot() -> FacetWatchSnapshot {
+        FacetWatchSnapshot.build(
+            tasks: localStore.tasks,
+            projects: localStore.projects,
+            labels: localStore.labels,
+            now: calendar.instant,
+            viewerTimeZone: calendar.timeZone
+        )
+    }
+
+    @discardableResult
+    public func processWatchCommand(_ command: FacetWatchCommand) -> Bool {
+        do {
+            let applied = try FacetWatchCommandIngestor.ingest(
+                command,
+                into: localStore,
+                defaultCalendar: calendar
+            )
+            if applied {
+                bumpRevision()
+                scheduleAutoSync()
+            }
+            return applied
+        } catch {
+            errorBanner = error.localizedDescription
+            return false
+        }
+    }
+
     public func reportNativeFailure(_ error: any Error) {
         errorBanner = error.localizedDescription
     }

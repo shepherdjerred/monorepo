@@ -57,6 +57,10 @@ internal struct FacetTaskListView: View {
                     onSelectTask: onSelectTask,
                     onAddSection: nil
                 )
+                #if os(iOS)
+                    .navigationTitle("Priority Board")
+                    .navigationBarTitleDisplayMode(.inline)
+                #endif
             case .project(let projectId) where store.layout(forProject: projectId) == .board:
                 FacetProjectHeaderBar(
                     projectId: projectId,
@@ -141,46 +145,66 @@ internal struct FacetTaskListView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityIdentifier.detail(windowModel.destination))
         .environment(\.facetTaskListFocus, listFocus)
+        .onKeyPress(keys: ["q"]) { press in
+            guard press.modifiers.isEmpty, !composingInline, !windowModel.showsInspector,
+                !windowModel.showsCommandPalette, !isEditingTextOnMac
+            else {
+                return .ignored
+            }
+            windowModel.showsCapture = true
+            return .handled
+        }
+        .onKeyPress(keys: ["/"]) { press in
+            guard press.modifiers.isEmpty, !composingInline, !windowModel.showsInspector,
+                !windowModel.showsCommandPalette, !isEditingTextOnMac
+            else {
+                return .ignored
+            }
+            windowModel.searchFocusedRequest &+= 1
+            return .handled
+        }
+        .onKeyPress(keys: ["m"]) { press in
+            guard press.modifiers.isEmpty, !composingInline, !windowModel.showsInspector,
+                !windowModel.showsCommandPalette, !isEditingTextOnMac
+            else {
+                return .ignored
+            }
+            windowModel.sidebarCollapsed.toggle()
+            return .handled
+        }
+        .onKeyPress(.escape) {
+            if windowModel.showsCommandPalette {
+                windowModel.showsCommandPalette = false
+                return .handled
+            }
+            guard !windowModel.selectedTaskIds.isEmpty else { return .ignored }
+            windowModel.clearMultiSelection()
+            return .handled
+        }
+        .onChange(of: inspectorDismissals) {
+            if let id = windowModel.selectedTaskId { keyboardFocus = .title(id) }
+        }
+        .onChange(of: keyboardFocus) {
+            guard let keyboardFocus, !windowModel.showsInspector else { return }
+            switch keyboardFocus {
+            case .title(let id), .completion(let id): windowModel.selectedTaskId = id
+            case .heading: windowModel.selectedTaskId = nil
+            }
+        }
+    }
+}
+
+extension FacetTaskListView {
+    fileprivate var isEditingTextOnMac: Bool {
         #if os(macOS)
-            .onKeyPress(keys: ["q"]) { press in
-                guard press.modifiers.isEmpty, !composingInline, !windowModel.showsInspector,
-                    !windowModel.showsCommandPalette
-                else {
-                    return .ignored
-                }
-                windowModel.showsCapture = true
-                return .handled
-            }
-            .onKeyPress(keys: ["m"]) { press in
-                guard press.modifiers.isEmpty, !composingInline, !windowModel.showsInspector,
-                    !windowModel.showsCommandPalette,
-                    !(NSApp.keyWindow?.firstResponder is NSTextView)
-                else {
-                    return .ignored
-                }
-                windowModel.sidebarCollapsed.toggle()
-                return .handled
-            }
-            .onKeyPress(.escape) {
-                guard !windowModel.selectedTaskIds.isEmpty else { return .ignored }
-                windowModel.clearMultiSelection()
-                return .handled
-            }
-            .onChange(of: inspectorDismissals) {
-                if let id = windowModel.selectedTaskId { keyboardFocus = .title(id) }
-            }
-            .onChange(of: keyboardFocus) {
-                guard let keyboardFocus, !windowModel.showsInspector else { return }
-                switch keyboardFocus {
-                case .title(let id), .completion(let id): windowModel.selectedTaskId = id
-                case .heading: windowModel.selectedTaskId = nil
-                }
-            }
+            NSApp.keyWindow?.firstResponder is NSTextView
+        #else
+            false
         #endif
     }
 
     @ViewBuilder
-    private func sectionListContent(_ section: FacetSection) -> some View {
+    fileprivate func sectionListContent(_ section: FacetSection) -> some View {
         switch section {
         case .inbox:
             flatListContent(inboxSpec)
@@ -189,7 +213,11 @@ internal struct FacetTaskListView: View {
         case .upcoming:
             #if os(iOS)
                 FacetMobileAgenda(
-                    store: store, onSelectTask: onSelectTask, onPresentModal: onPresentModal)
+                    store: store,
+                    windowModel: windowModel,
+                    onSelectTask: onSelectTask,
+                    onPresentModal: onPresentModal
+                )
             #else
                 groupedListContent(upcomingSpec)
             #endif
@@ -200,20 +228,18 @@ internal struct FacetTaskListView: View {
         }
     }
 
-    private func flatListContent(_ spec: FacetFlatListSpec) -> some View {
+    fileprivate func flatListContent(_ spec: FacetFlatListSpec) -> some View {
         let ids = focusableIDs(in: spec.tasks)
         return flatList(spec)
             .onChange(of: ids, listFocus.preserve)
-            #if os(macOS)
-                .environment(\.facetKeyboardTaskIDs, ids)
-            #endif
+            .environment(\.facetKeyboardTaskIDs, ids)
     }
 
-    private func focusableIDs(in tasks: [Task]) -> [String] {
+    fileprivate func focusableIDs(in tasks: [Task]) -> [String] {
         tasks.compactMap { store.completionRow(for: $0.id) == nil ? $0.id : nil }
     }
 
-    private func flatList(_ spec: FacetFlatListSpec) -> some View {
+    fileprivate func flatList(_ spec: FacetFlatListSpec) -> some View {
         #if os(iOS)
             let isTopLevelInbox = windowModel.destination == .section(.inbox)
             return List {
@@ -243,11 +269,12 @@ internal struct FacetTaskListView: View {
         #endif
     }
 
-    private func groupedListContent(_ spec: FacetGroupedListSpec) -> some View {
+    fileprivate func groupedListContent(_ spec: FacetGroupedListSpec) -> some View {
         let totalTasks = spec.groups.reduce(0) { $0 + $1.tasks.count }
         let focusable = spec.groups.flatMap { focusableIDs(in: $0.tasks) }
         #if os(iOS)
             return mobileGroupedList(spec, totalTasks: totalTasks)
+                .environment(\.facetKeyboardTaskIDs, focusable)
                 .onChange(of: focusable, listFocus.preserve)
         #else
             return desktopGroupedList(spec, totalTasks: totalTasks)
@@ -266,13 +293,23 @@ internal struct FacetTaskListView: View {
                     store: store,
                     windowModel: windowModel,
                     showProjectBadge: badges,
-                    isSelected: false
+                    isSelected: windowModel.selectedTaskId == task.id
                 ) {
                     onSelectTask(task)
                 }
                 .listRowInsets(EdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 12))
                 .alignmentGuide(.listRowSeparatorLeading) { dimensions in
                     dimensions[.leading] + 52
+                }
+                .draggable(task.id)
+                .dropDestination(for: String.self) { droppedIds, _ in
+                    guard let draggedId = droppedIds.first else { return false }
+                    store.reorderTask(
+                        draggedId: draggedId,
+                        beforeTargetId: task.id,
+                        inGroup: tasks
+                    )
+                    return true
                 }
             }
         }

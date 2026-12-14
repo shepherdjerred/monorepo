@@ -47,6 +47,7 @@ async function validateBundle(
   app: string,
   expected: string,
   extension = false,
+  watchBundle = false,
 ): Promise<void> {
   const content =
     platform === "macos" && !extension ? join(app, "Contents") : app;
@@ -62,8 +63,10 @@ async function validateBundle(
     info["CFBundleExecutable"],
   );
   const archs = (await run(["lipo", "-archs", executable])).trim().split(/\s+/);
+  const hasWatchArch = archs.includes("arm64") || archs.includes("arm64_32");
   if (
-    !archs.includes("arm64") ||
+    (watchBundle && !hasWatchArch) ||
+    (!watchBundle && !archs.includes("arm64")) ||
     (platform === "macos" && !archs.includes("x86_64"))
   )
     throw new Error("Store archive architecture set is incomplete.");
@@ -202,6 +205,29 @@ if (platform === "ios") {
       true,
     );
   }
+  const watchApps = (await readdir(join(app, "Watch"))).toSorted();
+  if (watchApps.length !== 1 || watchApps[0] !== "FacetWatch.app") {
+    throw new Error(
+      `Registered watchOS companion app does not match expected set (found: ${watchApps.join(", ")}).`,
+    );
+  }
+  const watchApp = join(app, "Watch", "FacetWatch.app");
+  await validateBundle(watchApp, `${identity}.watchkitapp`, false, true);
+  const watchPlugIns = (await readdir(join(watchApp, "PlugIns"))).toSorted();
+  if (
+    watchPlugIns.length !== 1 ||
+    watchPlugIns[0] !== "FacetWatchWidgets.appex"
+  ) {
+    throw new Error(
+      `Registered watchOS widget extensions do not match expected set (found: ${watchPlugIns.join(", ")}).`,
+    );
+  }
+  await validateBundle(
+    join(watchApp, "PlugIns", "FacetWatchWidgets.appex"),
+    `${identity}.watchkitapp.widgets`,
+    true,
+    true,
+  );
 }
 if (dryRun)
   console.log(

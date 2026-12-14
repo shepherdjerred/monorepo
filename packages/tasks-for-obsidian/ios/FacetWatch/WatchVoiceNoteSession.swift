@@ -4,19 +4,23 @@ import Observation
 import TaskNotesWatchBridge
 import WatchConnectivity
 
-/// Nonisolated `WCSessionDelegate` adapter forwarding Sendable payloads to `WatchVoiceNoteSession`.
+/// Nonisolated `WCSessionDelegate` adapter forwarding Sendable payloads to `WatchVoiceNoteSession`
+/// and `WatchTaskSyncTransport`.
 private nonisolated final class WatchSessionDelegateProxy: NSObject, WCSessionDelegate, Sendable {
+    private let taskTransport: WatchTaskSyncTransport
     private let onActivation: @Sendable (WCSessionActivationState, String?) -> Void
     private let onReachability: @Sendable (Bool) -> Void
     private let onFileTransferFinished: @Sendable (String, String?) -> Void
     private let onStatusSnapshot: @Sendable (WatchVoiceNoteStatusSnapshot) -> Void
 
     init(
+        taskTransport: WatchTaskSyncTransport,
         onActivation: @escaping @Sendable (WCSessionActivationState, String?) -> Void,
         onReachability: @escaping @Sendable (Bool) -> Void,
         onFileTransferFinished: @escaping @Sendable (String, String?) -> Void,
         onStatusSnapshot: @escaping @Sendable (WatchVoiceNoteStatusSnapshot) -> Void
     ) {
+        self.taskTransport = taskTransport
         self.onActivation = onActivation
         self.onReachability = onReachability
         self.onFileTransferFinished = onFileTransferFinished
@@ -30,13 +34,15 @@ private nonisolated final class WatchSessionDelegateProxy: NSObject, WCSessionDe
         error: (any Error)?
     ) {
         let reachable = session.isReachable
-        let contextSnapshot = WatchVoiceNoteStatusSnapshot(
-            applicationContext: session.receivedApplicationContext
-        )
+        let rawContext = session.receivedApplicationContext
+        let contextSnapshot = WatchVoiceNoteStatusSnapshot(applicationContext: rawContext)
         onActivation(activationState, error?.localizedDescription)
         onReachability(reachable)
         if let contextSnapshot {
             onStatusSnapshot(contextSnapshot)
+        }
+        if activationState == .activated {
+            taskTransport.deliverContext(from: rawContext)
         }
     }
 
@@ -61,11 +67,23 @@ private nonisolated final class WatchSessionDelegateProxy: NSObject, WCSessionDe
         _ session: WCSession,
         didReceiveApplicationContext applicationContext: [String: Any]
     ) {
-        guard let snapshot = WatchVoiceNoteStatusSnapshot(applicationContext: applicationContext)
-        else {
-            return
+        if let snapshot = WatchVoiceNoteStatusSnapshot(applicationContext: applicationContext) {
+            onStatusSnapshot(snapshot)
         }
-        onStatusSnapshot(snapshot)
+        taskTransport.deliverContext(from: applicationContext)
+    }
+
+    func session(_ session: WCSession, didReceiveMessageData messageData: Data) {
+        taskTransport.deliverCommand(messageData)
+    }
+
+    func session(
+        _ session: WCSession,
+        didReceiveMessageData messageData: Data,
+        replyHandler: @escaping (Data) -> Void
+    ) {
+        taskTransport.deliverCommand(messageData)
+        replyHandler(Data())
     }
 }
 
@@ -88,6 +106,8 @@ final class WatchVoiceNoteSession {
 
     var pendingCount: Int { pendingNotes.count }
 
+    let taskSyncTransport = WatchTaskSyncTransport()
+
     private var pendingStore: WatchVoiceNotePendingStore?
     private var delegateProxy: WatchSessionDelegateProxy?
     private var activated = false
@@ -103,6 +123,7 @@ final class WatchVoiceNoteSession {
         activated = true
 
         let proxy = WatchSessionDelegateProxy(
+            taskTransport: taskSyncTransport,
             onActivation: { [weak self] state, errorDescription in
                 Task { @MainActor in
                     self?.handleActivation(state: state, errorDescription: errorDescription)
