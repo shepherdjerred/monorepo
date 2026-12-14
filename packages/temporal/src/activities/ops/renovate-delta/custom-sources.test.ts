@@ -11,7 +11,10 @@ import {
   extractCandidateAnnouncementUrls,
 } from "./official-notes-finder.ts";
 import { resolveUpstreamRegistryInfo } from "./registry-resolver.ts";
-import { filterReleasesForComponent } from "./tag-matching.ts";
+import {
+  filterReleasesForComponent,
+  matchDiscoveredTag,
+} from "./tag-matching.ts";
 import type { ResolvedRenovateCandidate } from "./version-resolver.ts";
 
 const FIXED_NOW = new Date("2026-12-13T23:00:00.000Z");
@@ -211,6 +214,7 @@ describe("live gap regressions: link verification, tag matching, git SHA repos, 
     const codexReleases = [
       { tagName: "rust-v0.177.4" },
       { tagName: "rust-v0.177.3" },
+      { tagName: "codex-sdk-0.1.0" },
     ];
     expect(
       filterReleasesForComponent(
@@ -219,6 +223,13 @@ describe("live gap regressions: link verification, tag matching, git SHA repos, 
         "0.177.4",
       ).map((r) => r.tagName),
     ).toEqual(["rust-v0.177.4", "rust-v0.177.3"]);
+    expect(
+      matchDiscoveredTag(
+        ["rust-v0.177.4", "rust-v0.177.3", "codex-sdk-0.1.0"],
+        "0.177.4",
+        { packageName: "@openai/codex-sdk" },
+      ),
+    ).toBe("rust-v0.177.4");
   });
 
   test("resolves GitHub repo directly for 40-char git SHA digest updates and adds nginx curated probe", async () => {

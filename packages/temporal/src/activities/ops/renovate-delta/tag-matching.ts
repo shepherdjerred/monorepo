@@ -144,21 +144,13 @@ export function filterReleasesForComponent<
     }
   }
 
-  if (componentMatches.length > 0) {
-    if (
-      targetVersion === undefined ||
-      hasTargetVersionMatch(componentMatches, targetVersion) ||
-      !hasTargetVersionMatch(plainMatches, targetVersion)
-    ) {
+  if (targetVersion !== undefined) {
+    if (hasTargetVersionMatch(componentMatches, targetVersion)) {
       return componentMatches;
     }
-    return plainMatches;
-  }
-
-  if (
-    targetVersion !== undefined &&
-    !hasTargetVersionMatch(plainMatches, targetVersion)
-  ) {
+    if (hasTargetVersionMatch(plainMatches, targetVersion)) {
+      return plainMatches;
+    }
     const matchingPrefixes = new Set(
       releases
         .filter((release) => tagMatchesVersion(release.tagName, targetVersion))
@@ -169,14 +161,17 @@ export function filterReleasesForComponent<
     );
     if (matchingPrefixes.size === 1) {
       const [onlyPrefix] = matchingPrefixes;
-      return releases.filter(
+      const uniformMatches = releases.filter(
         (release) =>
           extractTagPrefix(release.tagName)?.toLowerCase() === onlyPrefix,
       );
+      if (uniformMatches.length >= 2) {
+        return uniformMatches;
+      }
     }
   }
 
-  return plainMatches;
+  return componentMatches.length > 0 ? componentMatches : plainMatches;
 }
 
 function tagMatchesVersion(tag: string, version: string): boolean {
@@ -213,6 +208,7 @@ function findMatchingDiscoveredTags(
   const filtered = filterReleasesForComponent(
     discoveredTags.map((tagName) => ({ tagName })),
     candidate,
+    version,
   );
   const rankedPrefixes = deriveTagPrefixes(candidate);
   return filtered

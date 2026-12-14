@@ -292,6 +292,7 @@ async function tryDirectTargetRelease(input: {
   const scoped = filterReleasesForComponent(
     input.history.releases,
     input.candidate,
+    input.candidate.targetVersion,
   );
   if (
     scoped.some((release) =>
