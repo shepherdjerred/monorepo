@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-08-12T00:58:53.729Z",
+  "generatedAt": "2026-12-14T18:01:12.132Z",
   "assets": [
     {
       "id": "draft-prematch",
@@ -472,7 +472,7 @@
       "status": "generated",
       "fileName": "report-graph.png",
       "src": "/generated/scout-showcase/report-graph.png",
-      "byteLength": 77202
+      "byteLength": 76483
     }
   ]
 }
