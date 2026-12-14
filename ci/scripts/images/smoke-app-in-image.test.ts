@@ -1,9 +1,18 @@
 import path from "node:path";
 import { expect, test } from "vitest";
 import { IngestBatchSchema } from "../../../packages/storm-stats/src/shared/ingest-events.ts";
+import { readConfig } from "../../../packages/alert-dashboard/src/infrastructure/config.ts";
 import { imageSmokeCommand } from "./smoke-app-in-image.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
+
+test("alert-dashboard in-image smoke env satisfies the Hub config contract", () => {
+  const { env } = imageSmokeCommand("alert-dashboard");
+  // The Hub refuses to boot when a required database URL is missing, so the
+  // smoke env must satisfy the same contract the production server parses.
+  expect(() => readConfig(env)).not.toThrow();
+  expect(env["SECURITY_DATABASE_URL"]).toMatch(/^postgres(?:ql)?:\/\//u);
+});
 
 function extractStormStatsProbeScript(): string {
   const { command } = imageSmokeCommand("storm-stats");
