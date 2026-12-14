@@ -176,6 +176,14 @@ function CreateTrackerIssueDialog({
   );
 }
 
+function recoverIssueError(error: unknown): React.JSX.Element | undefined {
+  return trpcErrorCode(error) === "NOT_FOUND" ? (
+    <ButtonLink render={<RouterLink href="/issues" />}>
+      Back to issues
+    </ButtonLink>
+  ) : undefined;
+}
+
 /** `/issues/$id`, or one of its events at `/issues/$id/events/$eventId`. */
 export function IssueDetailPage({
   issueId,
@@ -250,13 +258,7 @@ export function IssueDetailPage({
       retry={() => {
         void issueQuery.refetch();
       }}
-      recover={(error) =>
-        trpcErrorCode(error) === "NOT_FOUND" ? (
-          <ButtonLink render={<RouterLink href="/issues" />}>
-            Back to issues
-          </ButtonLink>
-        ) : undefined
-      }
+      recover={recoverIssueError}
     >
       {(issue) => {
         const activeEvent =

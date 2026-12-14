@@ -15,6 +15,13 @@ import {
 const cx = classNames(styles);
 const block = classNames(skeletonStyles)("block");
 
+const AGENDA_SKELETON_DAYS = [
+  { id: "day-1", rows: 2 },
+  { id: "day-2", rows: 1 },
+  { id: "day-3", rows: 3 },
+  { id: "day-4", rows: 1 },
+] as const;
+
 /** Which squares hold a block or two, so the grid reads as a month in use. */
 function blocksIn(day: number): number {
   return day % 5 === 0 ? 2 : day % 3 === 0 ? 1 : 0;
@@ -37,8 +44,8 @@ export function CalendarSkeleton({
     return (
       <SkeletonStatus label="Loading the calendar">
         <div className={cx("agenda")}>
-          {[2, 1, 3, 1].map((rows, index) => (
-            <div className={cx("day")} key={index}>
+          {AGENDA_SKELETON_DAYS.map(({ id, rows }) => (
+            <div className={cx("day")} key={id}>
               <div className={cx("dayHeading")}>
                 <div className={`${block} ${cx("skeletonNumeral")}`} />
               </div>

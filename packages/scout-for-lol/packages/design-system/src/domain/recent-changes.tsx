@@ -1,5 +1,5 @@
 import { normalizeBrowserChampionKey } from "@scout-for-lol/data/browser-assets";
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import type {
   RecentChange,
   RecentChangePatch,
@@ -226,7 +226,8 @@ export function RecentChanges({
   className,
 }: RecentChangesProps) {
   const headingId = useId();
-  const reference = now ?? new Date();
+  const [defaultNow] = useState(() => new Date());
+  const reference = now ?? defaultNow;
   return (
     <Panel asChild>
       <section

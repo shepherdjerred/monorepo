@@ -92,10 +92,13 @@ export function NativeCompensationIndex({ user }: { user: MediaUser }) {
       {(inventory.isPending || context.isPending) && (
         <SkeletonRows label="Loading the interrupted upgrades" rows={3} tall />
       )}
-      {[inventory.error, context.error].map((error, index) =>
+      {[
+        { source: "inventory", error: inventory.error },
+        { source: "context", error: context.error },
+      ].map(({ source, error }) =>
         error === null ? null : (
           <LoadError
-            key={index}
+            key={source}
             what="The interrupted upgrades"
             error={error}
             retry={() => {

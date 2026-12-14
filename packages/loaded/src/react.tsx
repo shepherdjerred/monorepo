@@ -72,10 +72,13 @@ export function useDelayedLoading(
         minDurationMs,
       }).visible,
   );
-  const visibleSinceRef = useRef<number | null>(visible ? Date.now() : null);
+  const visibleSinceRef = useRef<number | null>(null);
 
   useEffect(() => {
     const now = Date.now();
+    if (visible && visibleSinceRef.current === null) {
+      visibleSinceRef.current = now;
+    }
     const plan = scheduleDelayedLoading({
       busy,
       visible,

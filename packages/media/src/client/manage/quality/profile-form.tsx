@@ -38,6 +38,11 @@ const UNIT_NAMES: Readonly<Record<SizeUnit, string>> = {
   B: "bytes",
 };
 
+function createCutoffNote(cutoffQuality: string) {
+  return (quality: string) =>
+    quality === cutoffQuality && <Badge tone="ok">Upgrades stop here</Badge>;
+}
+
 function unitFrom(value: string): SizeUnit {
   const unit = SIZE_UNITS.find((item) => item === value);
   if (unit === undefined) throw new Error(`${value} is not a size unit`);
@@ -196,11 +201,7 @@ export function ProfileForm({
           addLabel="Add a quality"
           otherLabel="Quality name"
           empty="No qualities yet. A profile needs at least one."
-          note={(quality) =>
-            quality === state.cutoffQuality && (
-              <Badge tone="ok">Upgrades stop here</Badge>
-            )
-          }
+          note={createCutoffNote(state.cutoffQuality)}
         />
         <SizeField
           label="Smallest file"

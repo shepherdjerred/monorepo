@@ -86,10 +86,14 @@ function renderLineContent(
 ): React.ReactNode {
   if (segments === null) return text === "" ? NBSP : text;
   if (segments.length === 0) return NBSP;
-  return segments.map((segment, idx) => {
-    if (segment.kind === "remove") return <del key={idx}>{segment.text}</del>;
-    if (segment.kind === "add") return <ins key={idx}>{segment.text}</ins>;
-    return <span key={idx}>{segment.text}</span>;
+  let offset = 0;
+  return segments.map((segment) => {
+    const start = offset;
+    offset += segment.text.length;
+    const key = `${segment.kind}:${String(start)}:${String(offset)}`;
+    if (segment.kind === "remove") return <del key={key}>{segment.text}</del>;
+    if (segment.kind === "add") return <ins key={key}>{segment.text}</ins>;
+    return <span key={key}>{segment.text}</span>;
   });
 }
 

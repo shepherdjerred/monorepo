@@ -25,6 +25,9 @@ function delta(recent: number, act: number, digits = 1): string {
   return `${difference >= 0 ? "+" : ""}${difference.toFixed(digits)}`;
 }
 
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
+
 function ActivityHeatmap(props: { times: number[] }) {
   const counts = Array.from({ length: 7 }, () =>
     Array.from({ length: 24 }, () => 0),
@@ -35,7 +38,6 @@ function ActivityHeatmap(props: { times: number[] }) {
     if (row !== undefined)
       row[date.getHours()] = (row[date.getHours()] ?? 0) + 1;
   }
-  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   return (
     <div className="max-w-3xl space-y-1 overflow-x-auto">
       <div className="ml-9 flex w-[528px] justify-between text-[10px] text-scout-subtle">
@@ -45,20 +47,26 @@ function ActivityHeatmap(props: { times: number[] }) {
         <span>18:00</span>
         <span>23:00</span>
       </div>
-      {counts.map((hours, day) => (
-        <div key={days[day]} className="flex min-w-[564px] items-center gap-1">
-          <span className="w-8 text-[10px] text-scout-subtle">{days[day]}</span>
-          <div className="flex gap-0.5">
-            {hours.map((count, hour) => (
-              <span
-                key={hour}
-                title={`${days[day] ?? "Unknown"} ${hour.toString().padStart(2, "0")}:00 — ${count.toString()} recorded games`}
-                className={`h-4 w-5 shrink-0 rounded-sm ${count === 0 ? "bg-scout-raised" : count < 3 ? "bg-scout-brand/30" : count < 6 ? "bg-scout-brand/60" : "bg-scout-brand"}`}
-              />
-            ))}
+      {DAYS.map((dayName, dayIndex) => {
+        const hours = counts[dayIndex] ?? [];
+        return (
+          <div key={dayName} className="flex min-w-[564px] items-center gap-1">
+            <span className="w-8 text-[10px] text-scout-subtle">{dayName}</span>
+            <div className="flex gap-0.5">
+              {HOURS.map((hour) => {
+                const count = hours[hour] ?? 0;
+                return (
+                  <span
+                    key={`${dayName}-${hour.toString().padStart(2, "0")}`}
+                    title={`${dayName} ${hour.toString().padStart(2, "0")}:00 — ${count.toString()} recorded games`}
+                    className={`h-4 w-5 shrink-0 rounded-sm ${count === 0 ? "bg-scout-raised" : count < 3 ? "bg-scout-brand/30" : count < 6 ? "bg-scout-brand/60" : "bg-scout-brand"}`}
+                  />
+                );
+              })}
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
       <p className="text-xs text-scout-subtle">
         Shown in your local time zone · recorded games only
       </p>

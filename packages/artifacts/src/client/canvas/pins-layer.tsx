@@ -191,27 +191,35 @@ export function PinsLayer({
 
   useLayoutEffect(() => {
     if (viewport === null) {
-      setPlaced([]);
       return;
     }
-    const box = viewport.getBoundingClientRect();
-    setPlaced(
-      measurePins({
-        pins,
-        // The DOM is at the settled camera here, so the live camera and the
-        // settled one agree; the live one is also right for a tick mid-motion.
-        camera: controller.get(),
-        origin: { x: box.left, y: box.top },
-        rects,
-        adapters,
-      }),
-    );
+    const update = (): void => {
+      const box = viewport.getBoundingClientRect();
+      setPlaced(
+        measurePins({
+          pins,
+          // The DOM is at the settled camera here, so the live camera and the
+          // settled one agree; the live one is also right for a tick mid-motion.
+          camera: controller.get(),
+          origin: { x: box.left, y: box.top },
+          rects,
+          adapters,
+        }),
+      );
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(viewport);
+    return () => {
+      observer.disconnect();
+    };
     // `settled` and `tick` are the triggers; the rest are inputs.
   }, [controller, viewport, pins, rects, adapters, settled, tick]);
 
+  const visiblePlaced = viewport === null ? [] : placed;
+
   return (
     <div className="ar-cv-pins" data-testid="canvas-pins">
-      {placed.map((entry) => (
+      {visiblePlaced.map((entry) => (
         <PinMarker
           key={entry.key}
           controller={controller}

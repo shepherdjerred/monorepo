@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from "react";
+import { memo, useState } from "react";
 import { ToolPayloadContext } from "#src/lib/explore/tool-payload-context.ts";
 import { Pencil } from "lucide-react";
 import type {
@@ -252,14 +252,14 @@ const PendingTurn = memo(function PendingTurnView(props: {
  * stream-folding test depend on the clock.
  */
 function ActivityLine(props: { activity: string }) {
+  const now = useNow(100);
   const [span, setSpan] = useState(() => ({
     activity: props.activity,
-    startedAt: Date.now(),
+    startedAt: now,
   }));
   if (span.activity !== props.activity) {
-    setSpan({ activity: props.activity, startedAt: Date.now() });
+    setSpan({ activity: props.activity, startedAt: now });
   }
-  const now = useNow(100);
   const elapsedMs = Math.max(0, now - span.startedAt);
   return (
     <p className="flex items-center gap-2 text-sm text-scout-subtle">
@@ -301,12 +301,13 @@ const UserTurn = memo(function UserTurnView(props: {
 }) {
   const { message, actions } = props;
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(message.content);
-
-  // A late-arriving refetch shouldn't strand the textarea on stale text.
-  useEffect(() => {
-    setDraft(message.content);
-  }, [message.content]);
+  // Keyed on message.content so a late-arriving refetch resets any stale draft.
+  const [draftState, setDraftState] = useState({
+    base: message.content,
+    value: message.content,
+  });
+  const draft =
+    draftState.base === message.content ? draftState.value : message.content;
 
   if (editing) {
     return (
@@ -315,7 +316,7 @@ const UserTurn = memo(function UserTurnView(props: {
           value={draft}
           rows={3}
           onChange={(event) => {
-            setDraft(event.target.value);
+            setDraftState({ base: message.content, value: event.target.value });
           }}
         />
         <div className="flex justify-end gap-2">
@@ -323,7 +324,7 @@ const UserTurn = memo(function UserTurnView(props: {
             variant="ghost"
             size="sm"
             onClick={() => {
-              setDraft(message.content);
+              setDraftState({ base: message.content, value: message.content });
               setEditing(false);
             }}
           >

@@ -84,7 +84,7 @@ describe("ContextMenu with targets", () => {
         menu={<MenuItem>Copy ID</MenuItem>}
       >
         <div data-row-id="AI-1">
-          <button className="drag-handle">
+          <button type="button" className="drag-handle">
             <span>Drag</span>
           </button>
           <span>Issue</span>

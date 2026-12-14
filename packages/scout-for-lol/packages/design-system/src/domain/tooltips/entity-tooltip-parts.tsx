@@ -145,12 +145,28 @@ export function TooltipScoutRows(props: {
   );
 }
 
+function toTallyEntries(
+  results: readonly boolean[],
+): { id: string; won: boolean }[] {
+  let wins = 0;
+  let losses = 0;
+  return results.map((won) => {
+    if (won) {
+      wins += 1;
+      return { id: `win-${String(wins)}`, won };
+    }
+    losses += 1;
+    return { id: `loss-${String(losses)}`, won };
+  });
+}
+
 /** The last games as a row of wins and losses. */
 export function TooltipTally(props: { results: readonly boolean[] }) {
+  const entries = toTallyEntries(props.results);
   return (
     <span className="scout-tooltip__tally" aria-hidden="true">
-      {props.results.map((won, index) => (
-        <i key={index} data-result={won ? "win" : "loss"} />
+      {entries.map((entry) => (
+        <i key={entry.id} data-result={entry.won ? "win" : "loss"} />
       ))}
     </span>
   );

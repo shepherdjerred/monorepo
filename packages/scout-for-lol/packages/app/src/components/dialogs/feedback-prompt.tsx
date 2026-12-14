@@ -48,6 +48,7 @@ export function FeedbackPrompt() {
 
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
+  const [nowMs] = useState(() => Date.now());
   const promptRef = useRef<HTMLDivElement>(null);
   const impressionRecorded = useRef(false);
 
@@ -87,13 +88,16 @@ export function FeedbackPrompt() {
     }),
   );
 
+  const accountAgeDays =
+    user === null
+      ? 0
+      : (nowMs - new Date(user.createdAt).getTime()) / 86_400_000;
   const eligible =
     user !== null &&
     !hidden &&
     !isFeedbackDismissed(user.discordId) &&
     eligibility.data?.shouldAsk === true &&
-    (Date.now() - new Date(user.createdAt).getTime()) / 86_400_000 >=
-      MIN_ACCOUNT_AGE_DAYS;
+    accountAgeDays >= MIN_ACCOUNT_AGE_DAYS;
   useEffect(() => {
     if (!eligible || promptRef.current === null || impressionRecorded.current)
       return;
@@ -124,8 +128,6 @@ export function FeedbackPrompt() {
   if (isFeedbackDismissed(user.discordId)) return null;
   if (eligibility.data?.shouldAsk !== true) return null;
 
-  const accountAgeDays =
-    (Date.now() - new Date(user.createdAt).getTime()) / 86_400_000;
   if (accountAgeDays < MIN_ACCOUNT_AGE_DAYS) return null;
 
   const dismiss = () => {

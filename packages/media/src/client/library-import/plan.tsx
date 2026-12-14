@@ -138,12 +138,13 @@ function CurrentPlan({
   scope: Scope;
   actorId: string;
 }) {
+  const [renderedAt] = useState(() => Date.now());
   const plan =
     detail.plan === null
       ? null
       : FinishedLibraryHandoffV3Schema.parse(detail.plan);
   const expired =
-    detail.expiresAt !== null && Date.parse(detail.expiresAt) <= Date.now();
+    detail.expiresAt !== null && Date.parse(detail.expiresAt) <= renderedAt;
   const labelChanges = plan?.plexEdits.length ?? 0;
   return (
     <>

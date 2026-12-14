@@ -58,6 +58,20 @@ function routerLink(close: (() => void) | undefined) {
   };
 }
 
+function makeArtifactsNav(inboxActive: boolean) {
+  return (close: (() => void) | undefined): React.JSX.Element => (
+    <SidebarGroup label="Review">
+      <SidebarItem
+        href="/"
+        label="Inbox"
+        icon={InboxIcon}
+        current={inboxActive}
+        renderLink={routerLink(close)}
+      />
+    </SidebarGroup>
+  );
+}
+
 export function App(): React.JSX.Element {
   const [sheet, setSheet] = useState(false);
   const board = useMatch("/b/:slug");
@@ -119,17 +133,7 @@ export function App(): React.JSX.Element {
           apps={SWITCHER_APPS}
           theme={themeStore}
           skipLinkTarget="#content"
-          nav={(close) => (
-            <SidebarGroup label="Review">
-              <SidebarItem
-                href="/"
-                label="Inbox"
-                icon={InboxIcon}
-                current={inbox !== null}
-                renderLink={routerLink(close)}
-              />
-            </SidebarGroup>
-          )}
+          nav={makeArtifactsNav(inbox !== null)}
           sidebarActions={
             <IconButton
               icon={KeyboardIcon}

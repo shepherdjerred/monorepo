@@ -1,7 +1,7 @@
 import { pageType } from "@shepherdjerred/console-ui/page-type.ts";
 import { HeaderBar, State } from "@shepherdjerred/console-ui";
 import type { ThreadView } from "@shepherdjerred/artifacts/procedures";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { useCreateThread, useSetResolved } from "#client/data/mutations.ts";
 import { useLiveUpdates } from "#client/data/live.ts";
@@ -171,11 +171,14 @@ export function FocusedPage(): React.JSX.Element {
   usePanelInset(wide && !panel.collapsed ? PANEL_CLEARANCE : 0);
   const { expand } = panel;
 
-  useEffect(() => {
+  const [prevArtifactId, setPrevArtifactId] = useState(artifactId);
+
+  if (artifactId !== prevArtifactId) {
+    setPrevArtifactId(artifactId);
     setPlacement(null);
     setDiffMode(false);
     setDiffBaseNumber(undefined);
-  }, [artifactId]);
+  }
 
   const numbered = useMemo(
     () => new Map(all.map((thread, position) => [thread.id, position + 1])),

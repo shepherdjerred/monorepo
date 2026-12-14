@@ -13,6 +13,12 @@ import {
 } from "./shell-nav.tsx";
 import { themeStore } from "./theme.ts";
 
+function makeShellNav(
+  groups: readonly ResolvedNavGroup[],
+): (close?: () => void) => React.JSX.Element {
+  return (close) => <NavGroups groups={groups} close={close} />;
+}
+
 /**
  * The app frame around every page: the shared console shell (a quiet
  * sidebar beside an inset panel), or a top bar with a navigation drawer at
@@ -35,7 +41,7 @@ export function Shell({
         theme={themeStore}
         palette={{ store: paletteStore, label: SEARCH_LABEL }}
         skipLinkTarget="#content"
-        nav={(close) => <NavGroups groups={groups} close={close} />}
+        nav={makeShellNav(groups)}
       >
         <div className="app-content" id="content" tabIndex={-1}>
           <Outlet />

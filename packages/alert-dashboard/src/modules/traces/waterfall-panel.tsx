@@ -8,6 +8,8 @@ import { useState } from "react";
 import { statusPill } from "#client/ops/pages/cluster-page.tsx";
 import { formatValue } from "#shared/ops-format";
 
+import { withUniqueKeys } from "./traces-format.ts";
+
 function formatAttrValue(value: unknown): string {
   if (typeof value === "string") return value;
   return typeof value === "number" || typeof value === "boolean"
@@ -170,8 +172,11 @@ export function WaterfallInspector({
             {selected.events.length === 0 ? null : (
               <>
                 <h3>{`Span events (${String(selected.events.length)})`}</h3>
-                {selected.events.map((ev, idx) => (
-                  <div key={idx} className="traces-msg">
+                {withUniqueKeys(
+                  selected.events,
+                  (ev) => `${ev.name}:${String(ev.timestampMs)}`,
+                ).map(({ key, item: ev }) => (
+                  <div key={key} className="traces-msg">
                     <div className="traces-msg-role">
                       <span>{ev.name}</span>
                     </div>

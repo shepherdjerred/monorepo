@@ -37,28 +37,38 @@ export type ComboboxProps<T> = {
 
 export function Combobox<T>(props: ComboboxProps<T>) {
   const [open, setOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(-1);
   const listId = useId();
   const showPopover =
     open &&
     (props.value.trim().length > 0 || props.openOnEmptyQuery === true) &&
     (props.isLoading || props.items.length > 0);
-  // The effect below needs to notice an item list that changed contents without
-  // changing length, so this stays content-derived rather than becoming a
-  // dependency on `props.items` itself: a caller that rebuilds its array every
-  // render would otherwise have the highlighted row snap back to the first
-  // result on every parent render. Memoizing keeps that guarantee while sparing
-  // callers who pass stable `items`/`getKey` an O(n) join per render — the
-  // timezone picker hands over the whole IANA catalog at rest.
+  // Reset the highlighted row when the item list changes contents without
+  // changing length, without depending on `props.items` identity directly: a
+  // caller that rebuilds its array every render would otherwise have the
+  // highlighted row snap back to the first result on every parent render.
+  // Memoizing keeps that guarantee while sparing callers who pass stable
+  // `items`/`getKey` an O(n) join per render — the timezone picker hands over
+  // the whole IANA catalog at rest.
   const { items, getKey } = props;
   const signature = useMemo(
     () => items.map((item) => getKey(item)).join(" "),
     [items, getKey],
   );
-
-  useEffect(() => {
-    setActiveIndex(showPopover && props.items.length > 0 ? 0 : -1);
-  }, [showPopover, props.items.length, signature]);
+  const defaultActiveIndex = showPopover && props.items.length > 0 ? 0 : -1;
+  const resetKey = `${String(showPopover)}|${String(props.items.length)}|${signature}`;
+  const [activeState, setActiveState] = useState<{
+    key: string;
+    index: number;
+  }>({ key: resetKey, index: defaultActiveIndex });
+  const activeIndex =
+    activeState.key === resetKey ? activeState.index : defaultActiveIndex;
+  const setActiveIndex = (next: number | ((current: number) => number)) => {
+    setActiveState((prev) => {
+      const current = prev.key === resetKey ? prev.index : defaultActiveIndex;
+      const resolved = typeof next === "function" ? next(current) : next;
+      return { key: resetKey, index: resolved };
+    });
+  };
   const activeItem =
     !props.isLoading && activeIndex >= 0 ? props.items[activeIndex] : undefined;
   const optionId = (item: T): string =>
@@ -132,7 +142,7 @@ export function Combobox<T>(props: ComboboxProps<T>) {
           event.preventDefault();
         }}
       >
-        <ul
+        <div
           id={listId}
           role="listbox"
           aria-label="Suggestions"
@@ -140,17 +150,17 @@ export function Combobox<T>(props: ComboboxProps<T>) {
           className="scout-combobox__list"
         >
           {props.isLoading && props.items.length === 0 ? (
-            <li
+            <div
               role="option"
               aria-selected={false}
               aria-disabled="true"
               className="scout-muted"
             >
               Searching…
-            </li>
+            </div>
           ) : (
             props.items.map((item, index) => (
-              <li key={props.getKey(item)} role="presentation">
+              <div key={props.getKey(item)} role="presentation">
                 <button
                   type="button"
                   id={optionId(item)}
@@ -168,10 +178,10 @@ export function Combobox<T>(props: ComboboxProps<T>) {
                 >
                   {props.renderItem(item)}
                 </button>
-              </li>
+              </div>
             ))
           )}
-        </ul>
+        </div>
       </PopoverContent>
     </Popover>
   );

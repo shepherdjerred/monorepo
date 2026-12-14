@@ -1,3 +1,5 @@
+import { useNow } from "@shepherdjerred/console-ui";
+
 const fullDateTime = new Intl.DateTimeFormat(undefined, {
   dateStyle: "full",
   timeStyle: "short",
@@ -57,6 +59,7 @@ export function RelativeTime({
   style?: "long" | "narrow";
   className?: string;
 }) {
+  const now = useNow();
   const date = new Date(value);
   return (
     <time
@@ -64,7 +67,7 @@ export function RelativeTime({
       dateTime={value}
       title={fullDateTime.format(date)}
     >
-      {formatRelative(date, Date.now(), style)}
+      {formatRelative(date, now, style)}
     </time>
   );
 }

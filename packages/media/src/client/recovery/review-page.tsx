@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { MediaUser } from "#shared/contract.ts";
 import {
@@ -44,13 +45,14 @@ function Standing({
   user: MediaUser;
   review: RecoveryDetail;
 }) {
+  const [renderedAt] = useState(() => Date.now());
   const owner = user.role === "owner";
   const waiting = isWaitingState(review.state);
   const blockers = review.scope.blockers;
   const missing = review.scope.users.filter((person) =>
     review.missingUserIds.includes(person.id),
   );
-  const expired = waiting && Date.parse(review.expiresAt) <= Date.now();
+  const expired = waiting && Date.parse(review.expiresAt) <= renderedAt;
   const ready = owner && missing.length === 0 && blockers.length === 0;
   const tone = ready ? "ok" : blockers.length > 0 ? "neutral" : "warn";
   if (!waiting) {

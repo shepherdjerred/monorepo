@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw, Sparkles } from "lucide-react";
 import { Button } from "@scout-for-lol/design-system/components/button";
@@ -46,32 +46,35 @@ export function ExploreSuggestionChips(props: {
     [daresQuery.data, challengesQuery.data, guildsQuery.data],
   );
 
-  const [suggestionChips, setSuggestionChips] = useState<string[]>(() =>
-    pickDiverseSuggestions(
-      EXPLORE_SUGGESTIONS,
-      {},
-      { count: 4, exclude: [PERSISTENT_EXPLORE_SUGGESTION], random: () => 0 },
-    ),
-  );
-
-  useEffect(() => {
-    setSuggestionChips(
+  const defaultChips = useMemo(
+    () =>
       pickDiverseSuggestions(EXPLORE_SUGGESTIONS, featureContext, {
         count: 4,
         exclude: [PERSISTENT_EXPLORE_SUGGESTION],
         random: () => 0,
       }),
-    );
-  }, [featureContext]);
+    [featureContext],
+  );
+  const [shuffled, setShuffled] = useState<{
+    context: ExploreFeatureContext;
+    chips: string[];
+  } | null>(null);
+  const suggestionChips =
+    shuffled?.context === featureContext ? shuffled.chips : defaultChips;
 
   const handleShuffle = useCallback(() => {
-    setSuggestionChips((prev) =>
-      pickDiverseSuggestions(EXPLORE_SUGGESTIONS, featureContext, {
-        count: 4,
-        exclude: [PERSISTENT_EXPLORE_SUGGESTION, ...prev],
-      }),
-    );
-  }, [featureContext]);
+    setShuffled((prev) => {
+      const current =
+        prev?.context === featureContext ? prev.chips : defaultChips;
+      return {
+        context: featureContext,
+        chips: pickDiverseSuggestions(EXPLORE_SUGGESTIONS, featureContext, {
+          count: 4,
+          exclude: [PERSISTENT_EXPLORE_SUGGESTION, ...current],
+        }),
+      };
+    });
+  }, [featureContext, defaultChips]);
 
   return (
     <div className="space-y-3 py-4">

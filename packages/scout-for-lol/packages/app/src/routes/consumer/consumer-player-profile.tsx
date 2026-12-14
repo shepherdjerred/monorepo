@@ -1,7 +1,7 @@
 import { Loaded } from "@shepherdjerred/loaded";
 import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
   FriendlyPageLoading,
@@ -31,6 +31,7 @@ export function ConsumerPlayerProfile() {
 
 function ConsumerPlayerProfileContent() {
   const { playerId } = useConsumerPlayerParams();
+  const [nowMs] = useState(() => Date.now());
   const { filters, setFilters } = usePlayerPageUrlState();
   const trpc = useTRPC();
   // The answer depends on the viewer's current server access, so a remount
@@ -114,7 +115,6 @@ function ConsumerPlayerProfileContent() {
   ) {
     return <FriendlyPageLoading />;
   }
-  const nowMs = Date.now();
   const climb = ranks.status === "done" ? splitClimb(ranks.data) : null;
   return (
     <ProfileView

@@ -200,7 +200,7 @@ function ClashRosterSection(props: {
 
 export function ConsumerClash() {
   const trpc = useTRPC();
-  const now = Date.now();
+  const [now] = useState(() => Date.now());
   const status = useQuery(
     trpc.clash.status.queryOptions(undefined, { retry: 2 }),
   );

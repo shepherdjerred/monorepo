@@ -129,9 +129,9 @@ export function ChangelogSection({
         {title}
       </h3>
       <ul className="space-y-2 list-none pl-4">
-        {items.map((item, index) => (
+        {items.map((item) => (
           <li
-            key={index}
+            key={item}
             className={`${colors.bodyText} flex items-start gap-3`}
           >
             <span className={`${colors.arrow} font-bold text-lg leading-none`}>
@@ -201,7 +201,7 @@ export function buildChangelogEntry(
       <>
         {input.sections.map((section, index) => (
           <ChangelogSection
-            key={index}
+            key={`${section.title}-${section.color}`}
             title={section.title}
             color={section.color}
             items={section.items}

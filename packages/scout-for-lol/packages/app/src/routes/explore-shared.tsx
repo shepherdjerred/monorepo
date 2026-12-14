@@ -14,36 +14,35 @@ import { fetchSharedTranscript } from "#src/lib/explore/explore-stream.ts";
  * frozen turns exactly as stored — no queries run here — and offers a sign-in
  * path for a visitor who wants to ask their own questions.
  */
+type SharedState =
+  | { token: string; transcript: Transcript; error: null }
+  | { token: string; transcript: null; error: string };
+
 export function ExploreShared() {
   const { shareToken } = useParams();
-  const [transcript, setTranscript] = useState<Transcript | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // Keyed on shareToken so switching tokens immediately clears any previous
+  // error or transcript without calling setState synchronously in an effect.
+  const [loaded, setLoaded] = useState<SharedState | null>(null);
 
   useEffect(() => {
-    // Both reset here, not just on success: rendering checks `error` before
-    // `transcript`, so an error left over from a previous token would mask the
-    // new one permanently, and a transcript left over would briefly show the
-    // previous conversation under the new link. The effect re-runs whenever
-    // the token changes, which is the only time either can be stale.
-    setError(null);
-    setTranscript(null);
     if (shareToken === undefined) {
-      setError("This link is missing its conversation.");
       return;
     }
     const controller = new AbortController();
     const load = async (): Promise<void> => {
       try {
-        setTranscript(
-          await fetchSharedTranscript(shareToken, controller.signal),
-        );
+        const next = await fetchSharedTranscript(shareToken, controller.signal);
+        setLoaded({ token: shareToken, transcript: next, error: null });
       } catch (loadError) {
         if (controller.signal.aborted) {
           return;
         }
-        setError(
-          loadError instanceof Error ? loadError.message : String(loadError),
-        );
+        setLoaded({
+          token: shareToken,
+          transcript: null,
+          error:
+            loadError instanceof Error ? loadError.message : String(loadError),
+        });
       }
     };
     void load();
@@ -51,6 +50,17 @@ export function ExploreShared() {
       controller.abort();
     };
   }, [shareToken]);
+
+  const error =
+    shareToken === undefined
+      ? "This link is missing its conversation."
+      : loaded?.token === shareToken
+        ? loaded.error
+        : null;
+  const transcript =
+    shareToken !== undefined && loaded?.token === shareToken
+      ? loaded.transcript
+      : null;
 
   if (error !== null) {
     return (

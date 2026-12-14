@@ -265,6 +265,26 @@ function SessionRequests({ sessionId }: { readonly sessionId: string }) {
   );
 }
 
+function keyedTranscriptMessages(
+  messages: readonly {
+    readonly role: string;
+    readonly text: string;
+    readonly createdAt: string | null;
+    readonly toolName: string | null;
+  }[],
+) {
+  const counts = new Map<string, number>();
+  return messages.map((message) => {
+    const signature = `${message.createdAt ?? ""}|${message.role}|${message.toolName ?? ""}|${message.text}`;
+    const occurrence = counts.get(signature) ?? 0;
+    counts.set(signature, occurrence + 1);
+    return {
+      key: occurrence === 0 ? signature : `${signature}#${String(occurrence)}`,
+      message,
+    };
+  });
+}
+
 function SessionView({ sessionId }: { readonly sessionId: string }) {
   const [offset, setOffset] = useState(0);
   const search = new URLSearchParams({
@@ -314,20 +334,22 @@ function SessionView({ sessionId }: { readonly sessionId: string }) {
               </p>
             ) : (
               <ol className="brim-messages" start={offset + 1}>
-                {data.messages.map((message, position) => (
-                  <li key={offset + position}>
-                    <div className="brim-message-meta">
-                      <strong>
-                        {providerLabel(message.role)}
-                        {message.toolName === null
-                          ? ""
-                          : ` · ${message.toolName}`}
-                      </strong>
-                      <span>{dateLabel(message.createdAt)}</span>
-                    </div>
-                    <pre>{message.text}</pre>
-                  </li>
-                ))}
+                {keyedTranscriptMessages(data.messages).map(
+                  ({ key, message }) => (
+                    <li key={key}>
+                      <div className="brim-message-meta">
+                        <strong>
+                          {providerLabel(message.role)}
+                          {message.toolName === null
+                            ? ""
+                            : ` · ${message.toolName}`}
+                        </strong>
+                        <span>{dateLabel(message.createdAt)}</span>
+                      </div>
+                      <pre>{message.text}</pre>
+                    </li>
+                  ),
+                )}
               </ol>
             )}
             <BrimPager

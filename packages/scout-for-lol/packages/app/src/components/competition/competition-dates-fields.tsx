@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { getAllSeasons } from "@scout-for-lol/data";
 import {
   Input,
@@ -56,9 +57,9 @@ export function CompetitionDatesFields(props: {
 }) {
   const { value, disabled = false, onChange } = props;
 
-  // Compute inside the component body so "now" reflects render time rather
-  // than freezing at module load.
-  const now = new Date();
+  // Snapshot "now" on mount so render stays pure while still reflecting
+  // component mount time rather than freezing at module load.
+  const [now] = useState(() => new Date());
   const seasonChoices = getAllSeasons().filter(
     (season) => season.endDate >= now,
   );

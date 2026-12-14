@@ -172,17 +172,21 @@ function SignalsTable(): React.JSX.Element {
         selectable
         selectedKeys={selected}
         onSelectionChange={setSelected}
-        bulkActions={() => (
-          <>
-            <Button>Acknowledge</Button>
-            <Button>Silence…</Button>
-          </>
-        )}
+        bulkActions={renderSignalBulkActions}
         renderExpanded={(signal) => <SignalDetail signal={signal} />}
         virtualize
         keyboardNavigation
       />
     </Section>
+  );
+}
+
+function renderSignalBulkActions(): React.JSX.Element {
+  return (
+    <>
+      <Button>Acknowledge</Button>
+      <Button>Silence…</Button>
+    </>
   );
 }
 

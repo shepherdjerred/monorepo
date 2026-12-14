@@ -25,7 +25,12 @@ import {
 import { LibraryBundleForm } from "#client/library-import/bundle-form.tsx";
 import type { Captures } from "./captures.tsx";
 import { ReviewFailure } from "./failure.tsx";
-import { RecordList, RecordRow, recordName } from "./records.tsx";
+import {
+  RecordList,
+  RecordRow,
+  recordName,
+  type ReportEntry,
+} from "./records.tsx";
 import { REVIEW_STATUS, SOURCE_LABELS, when } from "./vocabulary.ts";
 import styles from "./migration.module.css";
 
@@ -33,6 +38,34 @@ const cx = classNames(styles);
 
 export type Reports = z.infer<typeof BundleReviewListSchema>;
 type Report = z.infer<typeof BundleReviewProtocolSchema>;
+
+function createReportRecordRow(options: {
+  selected: readonly string[];
+  approved: boolean;
+  onToggle: (provenanceKey: string, checked: boolean) => void;
+}) {
+  return (entry: ReportEntry) => (
+    <RecordRow
+      key={entry.provenanceKey}
+      entry={entry}
+      note="Review evidence only."
+      name={
+        <PickBox
+          checked={options.selected.includes(entry.provenanceKey)}
+          disabled={
+            entry.state !== "adoptable_evidence_ready" || options.approved
+          }
+          onChange={(checked) => {
+            options.onToggle(entry.provenanceKey, checked);
+          }}
+        >
+          <span className="sr-only">Select </span>
+          {recordName(entry)}
+        </PickBox>
+      }
+    />
+  );
+}
 
 /** One prepared library report, read in full. Shared by steps 3 and 4. */
 export function useReport(id: string | null) {
@@ -233,31 +266,17 @@ function ReportReview({
           entries={entries}
           label="Library report records"
           empty="This report holds no records."
-          row={(entry) => (
-            <RecordRow
-              key={entry.provenanceKey}
-              entry={entry}
-              note="Review evidence only."
-              name={
-                <PickBox
-                  checked={selected.includes(entry.provenanceKey)}
-                  disabled={
-                    entry.state !== "adoptable_evidence_ready" || approved
-                  }
-                  onChange={(checked) => {
-                    setSelected(
-                      checked
-                        ? [...selected, entry.provenanceKey]
-                        : selected.filter((key) => key !== entry.provenanceKey),
-                    );
-                  }}
-                >
-                  <span className="sr-only">Select </span>
-                  {recordName(entry)}
-                </PickBox>
-              }
-            />
-          )}
+          row={createReportRecordRow({
+            selected,
+            approved,
+            onToggle: (provenanceKey, checked) => {
+              setSelected(
+                checked
+                  ? [...selected, provenanceKey]
+                  : selected.filter((key) => key !== provenanceKey),
+              );
+            },
+          })}
         />
       </section>
       <TechnicalDetails>

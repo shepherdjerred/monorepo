@@ -331,9 +331,11 @@ export function RankedBannerReport({ match }: { match: CompletedMatch }) {
                   width: "100%",
                 }}
               >
-                {squadGroups.map((group, groupIndex) => (
+                {squadGroups.map((group) => (
                   <div
-                    key={groupIndex.toString()}
+                    key={group
+                      .map((player) => player.champion.riotIdGameName)
+                      .join("|")}
                     style={{
                       display: "flex",
                       flexDirection: "column",
