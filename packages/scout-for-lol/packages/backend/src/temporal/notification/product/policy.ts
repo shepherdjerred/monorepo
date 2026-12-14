@@ -1,5 +1,5 @@
 import type { ProductNotificationIntentRecord } from "#src/database/durable/intent-row.ts";
-import { prisma } from "#src/database/index.ts";
+import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
 import {
   productAnnouncementOf,
   type ProductAnnouncementEffect,
@@ -12,8 +12,9 @@ async function competitionSuppression(
   record: ProductNotificationIntentRecord,
   effect: Extract<ProductAnnouncementEffect, { kind: "competition" }>,
   guildId: DiscordGuildId,
+  database: ExtendedPrismaClient,
 ): Promise<Suppression> {
-  const competition = await prisma.competition.findUnique({
+  const competition = await database.competition.findUnique({
     where: { id: effect.competitionId },
   });
   if (competition === null || competition.isCancelled)
@@ -25,9 +26,34 @@ async function competitionSuppression(
     : "recipient-preference";
 }
 
+async function reportRunSuppression(
+  record: ProductNotificationIntentRecord,
+  effect: Extract<ProductAnnouncementEffect, { kind: "report-run" }>,
+  guildId: DiscordGuildId,
+  database: ExtendedPrismaClient,
+): Promise<Suppression> {
+  if (record.intent.target.kind !== "channel") return "recipient-preference";
+  const [report, run] = await Promise.all([
+    database.report.findUnique({ where: { id: effect.reportId } }),
+    database.reportRun.findUnique({ where: { id: effect.reportRunId } }),
+  ]);
+  if (
+    report?.serverId !== guildId ||
+    run?.reportId !== effect.reportId ||
+    run.deliveryState === "DELIVERED"
+  ) {
+    return "recipient-preference";
+  }
+  const destinationChannelId = run.deliveryChannelId ?? report.channelId;
+  return destinationChannelId === record.intent.target.channelId
+    ? undefined
+    : "recipient-preference";
+}
+
 export async function productAnnouncementSuppression(
   record: ProductNotificationIntentRecord,
   deliveryGuildId?: DiscordGuildId,
+  database: ExtendedPrismaClient = prisma,
 ): Promise<Suppression> {
   const announcement = productAnnouncementOf(record);
   if (deliveryGuildId !== undefined && deliveryGuildId !== announcement.guildId)
@@ -35,7 +61,7 @@ export async function productAnnouncementSuppression(
       `Product announcement ${record.intent.key} resolved to another guild`,
     );
   const { effect, guildId } = announcement;
-  const install = await prisma.guildInstall.findUnique({
+  const install = await database.guildInstall.findUnique({
     where: { serverId: guildId },
   });
   if (
@@ -46,7 +72,7 @@ export async function productAnnouncementSuppression(
     return "recipient-preference";
   switch (effect.kind) {
     case "competition":
-      return await competitionSuppression(record, effect, guildId);
+      return await competitionSuppression(record, effect, guildId, database);
     case "outreach":
       return install?.installedAt.toISOString() === effect.installedAt
         ? undefined
@@ -55,5 +81,7 @@ export async function productAnnouncementSuppression(
       // Owed to every subscribed channel, as v1's notice was; the install
       // check above already withholds it from a guild Scout has left.
       return undefined;
+    case "report-run":
+      return await reportRunSuppression(record, effect, guildId, database);
   }
 }

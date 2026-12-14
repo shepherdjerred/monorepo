@@ -90,48 +90,42 @@ describe("argument parsing", () => {
     expect(first.invocation).toEqual(second.invocation);
   });
 
-  test("resolve-report with a delivered answer carries the message", async () => {
+  test("resolve-unknown with a delivered answer carries the message", async () => {
     const parsed = await parseScoutOpsArgs([
-      "resolve-report",
+      "resolve-unknown",
       "--environment",
       "beta",
-      "--run-id",
-      "346",
-      "--channel-id",
-      "123456789012345678",
-      "--chunk-index",
-      "0",
+      "--intent-key",
+      INTENT_KEY,
       "--nonce",
-      "0123456789abcdef01234567",
+      NONCE,
       "--delivered",
       "--message-id",
       "223456789012345678",
       "--delivered-at",
       "2026-11-12T18:04:05.000Z",
       "--note",
-      "Matched post by run ID.",
+      "Matched post by intent key.",
       "--idempotency-key",
-      "ai-601:run-346:chunk-0",
+      "ai-601:intent-delivered",
     ]);
     expect(parsed.invocation).toEqual({
       action: "submit",
       dryRun: false,
       request: {
         payload: {
-          kind: "ops_resolve_report_delivery",
+          kind: "ops_resolve_unknown_delivery",
           version: 1,
-          runId: 346,
-          channelId: "123456789012345678",
-          chunkIndex: 0,
-          attemptNonce: "0123456789abcdef01234567",
+          intentKey: INTENT_KEY,
           answer: {
             outcome: "delivered",
+            attemptNonce: NONCE,
             messageId: "223456789012345678",
             deliveredAt: "2026-11-12T18:04:05.000Z",
           },
         },
-        idempotencyKey: "ai-601:run-346:chunk-0",
-        note: "Matched post by run ID.",
+        idempotencyKey: "ai-601:intent-delivered",
+        note: "Matched post by intent key.",
       },
     });
   });
@@ -282,7 +276,7 @@ describe("client", () => {
         [],
       ),
     });
-    const failure = client.reportDeliveries();
+    const failure = client.queues();
     await expect(failure).rejects.toBeInstanceOf(ScoutOperationsError);
     await expect(failure).rejects.toMatchObject({
       status: 403,

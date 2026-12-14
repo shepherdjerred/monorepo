@@ -28,10 +28,6 @@ export function createLifecycleReset(params: LifecycleResetParams) {
     analyticsLifecycleTracked: params.analyticsLifecycleTracked ?? true,
     firstCoreOutputAt: null,
     firstSubscriptionAt: null,
-    emailNudgeSentAt: null,
-    outreach3dSentAt: null,
-    outreach14dSentAt: null,
-    outreach30dSentAt: null,
     ...(params.preserveRemoval === true ? {} : { removedAt: null }),
     ...(params.resetAttribution === false
       ? {}

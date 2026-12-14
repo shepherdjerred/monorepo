@@ -2,7 +2,6 @@ import { ApplicationFailure } from "@temporalio/common";
 import type { ScoutReportActivityInput } from "@scout-for-lol/temporal/contracts";
 import { ReportRunIdSchema, type ReportRunId } from "@scout-for-lol/data";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
-import { deliverPendingReportDispatches } from "#src/reports/discord-dispatcher.ts";
 import { runReport } from "#src/reports/runner.ts";
 import { runScheduledReportOccurrence } from "#src/reports/schedule/scheduler.ts";
 import { InvalidSavedQueryError } from "#src/reports/query/query-engine.ts";
@@ -25,29 +24,16 @@ function parseManualRunId(
   return result.data;
 }
 
-async function resumeCompletedManualDelivery(
-  input: ScoutReportActivityInput,
-  report: ScoutReportRecord,
+async function isCompletedManualRun(
   manualRunId: ReportRunId | undefined,
   database: ExtendedPrismaClient,
 ): Promise<boolean> {
-  if (manualRunId === undefined || report === null) return false;
+  if (manualRunId === undefined) return false;
   const existingRun = await database.reportRun.findUnique({
     where: { id: manualRunId },
     select: { status: true },
   });
-  if (existingRun?.status !== "SUCCESS") return false;
-  if (input.post) {
-    await deliverPendingReportDispatches(
-      {
-        reportId: Number(input.reportId),
-        trigger: "MANUAL",
-        runId: manualRunId,
-      },
-      database,
-    );
-  }
-  return true;
+  return existingRun?.status === "SUCCESS";
 }
 
 function reportExecutionIsStale(
@@ -95,12 +81,10 @@ async function markStaleReportExecution(
 async function executeScheduledReport(
   input: ScoutReportActivityInput,
   report: NonNullable<ScoutReportRecord>,
-  reportId: number,
   database: ExtendedPrismaClient,
 ): Promise<void> {
-  let runId: number | null;
   try {
-    runId = await runScheduledReportOccurrence({
+    await runScheduledReportOccurrence({
       prisma: database,
       report,
       workflowRunId: input.workflowRunId,
@@ -111,15 +95,6 @@ async function executeScheduledReport(
     }
     throw error;
   }
-  if (runId === null) return;
-  await deliverPendingReportDispatches(
-    { reportId, trigger: "SCHEDULED", runId },
-    database,
-  );
-  await deliverPendingReportDispatches(
-    { reportId, trigger: "SCHEDULED", failureMode: "isolate" },
-    database,
-  );
 }
 
 async function executeManualReport(
@@ -177,12 +152,6 @@ async function executeManualReport(
     }
     throw error;
   }
-  if (input.post) {
-    await deliverPendingReportDispatches(
-      { reportId: Number(input.reportId), trigger: "MANUAL", runId },
-      database,
-    );
-  }
 }
 
 export async function runScoutReportActivity(
@@ -200,13 +169,10 @@ export async function runScoutReportActivity(
   const report = await database.report.findUnique({
     where: { id: reportId },
   });
-  // A completed manual run can still have a pending Discord delivery after an
-  // activity retry. A subsequent report edit changes the revision, but must
-  // not make that durable delivery unreachable; the persisted run already
-  // contains the validated output to deliver.
-  if (
-    await resumeCompletedManualDelivery(input, report, manualRunId, database)
-  ) {
+  // A completed manual run already minted its durable notification intent
+  // atomically with its SUCCESS commit; an Activity retry must not re-run it
+  // even if the report definition has since changed.
+  if (await isCompletedManualRun(manualRunId, database)) {
     return;
   }
   if (reportExecutionIsStale(report, input)) {
@@ -217,7 +183,7 @@ export async function runScoutReportActivity(
     throw new Error("Report disappeared after the execution staleness check");
   }
   if (input.source === "schedule") {
-    await executeScheduledReport(input, report, reportId, database);
+    await executeScheduledReport(input, report, database);
     return;
   }
   if (manualRunId === undefined) {

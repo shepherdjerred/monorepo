@@ -20,7 +20,6 @@ import {
   type OperationsAuditProvenance,
   type OperationsOutcome,
 } from "#src/operations/operations-execution.ts";
-import { OPERATIONS_QUEUE_MAX } from "#src/operations/operations-reads.ts";
 import { SCOUT_OPERATIONS_GUILD } from "#src/operations/operator-allowlist.ts";
 import {
   dispatchOperationsWorkflowStart,
@@ -227,17 +226,4 @@ export function operationsIntentStatus(
         ? null
         : z.json().parse(JSON.parse(intent.resultJson)),
   };
-}
-
-/** Report chunks whose delivery is unresolved, oldest first. */
-export async function listUnresolvedReportDeliveries() {
-  return await prisma.reportDeliveryChunk.findMany({
-    where: { state: { in: ["UNKNOWN", "SENDING"] } },
-    orderBy: [
-      { updatedAt: "asc" },
-      { reportRunId: "asc" },
-      { chunkIndex: "asc" },
-    ],
-    take: OPERATIONS_QUEUE_MAX,
-  });
 }

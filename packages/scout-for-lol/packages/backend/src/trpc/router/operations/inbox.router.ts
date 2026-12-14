@@ -160,22 +160,16 @@ export const inboxRouter = router({
           code: "NOT_FOUND",
           message: "Message not found.",
         });
-      await prisma.$transaction([
-        prisma.feedback.updateMany({
-          where: {
-            conversationId: input.id,
-            OR: [
-              { createdAt: { lt: message.createdAt } },
-              { createdAt: message.createdAt, id: { lte: message.id } },
-            ],
-          },
-          data: { readAt: new Date() },
-        }),
-        prisma.supportConversation.update({
-          where: { id: input.id },
-          data: { operatorReadAt: message.createdAt },
-        }),
-      ]);
+      await prisma.feedback.updateMany({
+        where: {
+          conversationId: input.id,
+          OR: [
+            { createdAt: { lt: message.createdAt } },
+            { createdAt: message.createdAt, id: { lte: message.id } },
+          ],
+        },
+        data: { readAt: new Date() },
+      });
       return { read: true };
     }),
   update: operatorMutationProcedure
@@ -249,14 +243,14 @@ export const inboxRouter = router({
             code: "FORBIDDEN",
             message: "Unmute this conversation before replying.",
           });
-        const existing = await tx.feedbackReply.findUnique({
-          where: { id: input.requestId },
-          include: { feedback: true },
+        const existing = await tx.feedback.findUnique({
+          where: { submissionId: input.requestId },
         });
         if (existing !== null) {
           if (
-            existing.operatorDiscordId !== ctx.operator ||
-            existing.feedback.conversationId !== conversation.id ||
+            existing.direction !== "OUTBOUND" ||
+            existing.authorDiscordId !== ctx.operator ||
+            existing.conversationId !== conversation.id ||
             existing.body !== input.body
           )
             throw new TRPCError({
@@ -266,22 +260,15 @@ export const inboxRouter = router({
           return existing;
         }
         const now = new Date();
-        const message = await tx.feedback.create({
+        const saved = await tx.feedback.create({
           data: {
             conversationId: conversation.id,
             discordId: DiscordAccountIdSchema.parse(conversation.discordId),
             body: input.body,
             direction: "OUTBOUND",
             authorDiscordId: ctx.operator,
-          },
-        });
-        const saved = await tx.feedbackReply.create({
-          data: {
-            id: input.requestId,
-            feedbackId: message.id,
-            operatorDiscordId: ctx.operator,
-            body: input.body,
-            status: "QUEUED",
+            submissionId: input.requestId,
+            deliveryStatus: "QUEUED",
           },
         });
         await tx.supportConversation.update({
@@ -290,10 +277,10 @@ export const inboxRouter = router({
         });
         await tx.supportJob.create({
           data: {
-            id: `reply:${saved.id}`,
+            id: `reply:${input.requestId}`,
             kind: "REPLY",
             conversationId: conversation.id,
-            replyId: saved.id,
+            feedbackId: saved.id,
           },
         });
         return saved;

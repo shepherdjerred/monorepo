@@ -118,9 +118,6 @@ function createBackgroundActivities(): ScoutTemporalActivityGroups["background"]
           const { runIngestionReconciliation } =
             await import("#src/league/tasks/recovery/ingestion-reconciliation.ts");
           await runIngestionReconciliation();
-          const { reconcileReportDeliveries } =
-            await import("#src/reports/discord-dispatcher.ts");
-          await reconcileReportDeliveries();
           const { prisma } = await import("#src/database/index.ts");
           const jobs = await prisma.initialMatchHistoryImport.findMany({
             where: {
