@@ -109,39 +109,51 @@ export async function createShadowTsconfig(
     const read = ts.readConfigFile(workspaceTsconfig, (filePath) =>
       ts.sys.readFile(filePath),
     );
-    const rawConfig = read.config as
-      | {
-          compilerOptions?: { paths?: Record<string, string[]> };
-          files?: string[];
-          include?: string[];
-          exclude?: string[];
-        }
-      | undefined;
-    if (rawConfig?.compilerOptions?.paths !== undefined) {
+    const rawConfig: unknown = read.config;
+    const configMap =
+      typeof rawConfig === "object" &&
+      rawConfig !== null &&
+      !Array.isArray(rawConfig)
+        ? new Map<string, unknown>(Object.entries(rawConfig))
+        : undefined;
+    const compilerOptions = configMap?.get("compilerOptions");
+    const pathsField =
+      typeof compilerOptions === "object" &&
+      compilerOptions !== null &&
+      !Array.isArray(compilerOptions)
+        ? new Map<string, unknown>(Object.entries(compilerOptions)).get("paths")
+        : undefined;
+    if (
+      typeof pathsField === "object" &&
+      pathsField !== null &&
+      !Array.isArray(pathsField)
+    ) {
       rewrittenPaths = {};
-      for (const [alias, targets] of Object.entries(
-        rawConfig.compilerOptions.paths,
+      for (const [alias, targets] of new Map<string, unknown>(
+        Object.entries(pathsField),
       )) {
-        rewrittenPaths[alias] = targets.map((target) =>
-          path.isAbsolute(target) ? target : path.resolve(cwd, target),
-        );
+        if (Array.isArray(targets)) {
+          rewrittenPaths[alias] = targets.flatMap((target) =>
+            typeof target === "string"
+              ? [path.isAbsolute(target) ? target : path.resolve(cwd, target)]
+              : [],
+          );
+        }
       }
     }
-    if (Array.isArray(rawConfig?.files)) {
-      workspaceFiles = rawConfig.files.map((entry) =>
-        path.isAbsolute(entry) ? entry : path.resolve(cwd, entry),
+    const resolveStringList = (value: unknown): string[] | undefined => {
+      if (!Array.isArray(value)) {
+        return undefined;
+      }
+      return value.flatMap((entry) =>
+        typeof entry === "string"
+          ? [path.isAbsolute(entry) ? entry : path.resolve(cwd, entry)]
+          : [],
       );
-    }
-    if (Array.isArray(rawConfig?.include)) {
-      workspaceInclude = rawConfig.include.map((entry) =>
-        path.isAbsolute(entry) ? entry : path.resolve(cwd, entry),
-      );
-    }
-    if (Array.isArray(rawConfig?.exclude)) {
-      workspaceExclude = rawConfig.exclude.map((entry) =>
-        path.isAbsolute(entry) ? entry : path.resolve(cwd, entry),
-      );
-    }
+    };
+    workspaceFiles = resolveStringList(configMap?.get("files")) ?? [];
+    workspaceInclude = resolveStringList(configMap?.get("include"));
+    workspaceExclude = resolveStringList(configMap?.get("exclude")) ?? [];
   }
 
   const includeSet = new Set<string>(workspaceInclude);
@@ -293,7 +305,7 @@ export async function runAstroTemplateEslint(
     import("eslint-plugin-astro"),
   ]);
   const astroPlugin = astroPluginModule.default;
-  const flatBase = (astroPlugin.configs?.["flat/base"] ?? []) as unknown[];
+  const flatBase = astroPlugin.configs["flat/base"];
   const tsParserPath = localRequire.resolve("@typescript-eslint/parser");
 
   const eslint = new ESLint({
@@ -317,7 +329,7 @@ export async function runAstroTemplateEslint(
           "astro/no-unused-define-vars-in-style": "error",
         },
       },
-    ] as never,
+    ],
   });
 
   const results = await eslint.lintFiles([...astroFiles]);

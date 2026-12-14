@@ -1,7 +1,7 @@
 import { ApplicationFailure } from "@temporalio/common";
-import {
-  type PlayerConfigEntry,
-  type RawCurrentGameInfo,
+import type {
+  PlayerConfigEntry,
+  RawCurrentGameInfo,
 } from "@scout-for-lol/data";
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import type { ScoutPrematchGameRef } from "@scout-for-lol/temporal/pipeline-contracts";

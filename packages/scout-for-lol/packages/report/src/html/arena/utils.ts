@@ -1,4 +1,4 @@
-import { type Augment } from "@scout-for-lol/data";
+import type { Augment } from "@scout-for-lol/data";
 
 const DUO_TEAM_CARD_WIDTH = 480;
 const TRIO_TEAM_CARD_WIDTH = 640;

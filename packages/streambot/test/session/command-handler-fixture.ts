@@ -123,7 +123,9 @@ export function makeHandler(over: {
   let resolveCalls = 0;
   const deps: CommandHandlerDeps = {
     config: makeConfig(over.adminIds ?? [], over.voiceEnabled),
-    dispatch: (event) => events.push(event),
+    dispatch: (event) => {
+      events.push(event);
+    },
     view: () => over.view ?? EMPTY_VIEW,
     library: () => over.library ?? [],
     setVolume: () => Promise.resolve(over.volumeApplied ?? true),

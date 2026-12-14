@@ -1,8 +1,8 @@
-import { type Context, type AttributeValue } from "@opentelemetry/api";
-import {
-  type ReadableSpan,
-  type Span,
-  type SpanProcessor,
+import type { Context, AttributeValue } from "@opentelemetry/api";
+import type {
+  ReadableSpan,
+  Span,
+  SpanProcessor,
 } from "@opentelemetry/sdk-trace-base";
 import {
   type ArchiveConfig,

@@ -1,9 +1,9 @@
 import { Temporal } from "@js-temporal/polyfill";
-import {
-  type TraceRange,
-  type TraceSource,
-  type TraceStatusFilter,
-  type TracesSearchQuery,
+import type {
+  TraceRange,
+  TraceSource,
+  TraceStatusFilter,
+  TracesSearchQuery,
 } from "@shepherdjerred/llm-observability/llm-traces";
 
 import { tracesSearch } from "#client/routes/search.ts";

@@ -23,17 +23,17 @@ import { workerFilePath } from "#automation/files/paths/locations.ts";
 export async function createFutureSeriesWorkflowFixture(
   options: { memberPath?: string } = {},
 ) {
-  const { db, directories, close } = await createFixtureLifecycle();
+  const { db, trackDirectory, close } = await createFixtureLifecycle();
   try {
     const original = await movieVideoFixture(1280);
     const upgrade = await movieVideoFixture(1920, undefined, {
       bitrateKbps: 160_000,
     });
-    const f = await createManagedSeriesFixture(
-      db,
-      (directory) => directories.push(directory),
-      { original, upgrade, monitorSeries: { includeSpecials: false } },
-    );
+    const f = await createManagedSeriesFixture(db, trackDirectory, {
+      original,
+      upgrade,
+      monitorSeries: { includeSpecials: false },
+    });
     const wire = futureSeriesCatalog(
       f.series.title,
       z.number().parse(f.series.tmdbId),

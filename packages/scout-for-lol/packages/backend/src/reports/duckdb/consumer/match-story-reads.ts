@@ -1,4 +1,4 @@
-import { type RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
+import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import { z } from "zod";
 import { MATCH_UI_READ_COLUMNS } from "#src/report-lake/loadout.ts";
 import { withLakePage } from "#src/reports/duckdb/consumer/pages/lake-page.ts";

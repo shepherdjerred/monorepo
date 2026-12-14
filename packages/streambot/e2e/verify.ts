@@ -13,7 +13,9 @@ import { logger } from "@shepherdjerred/streambot/util/logger.ts";
 const log = logger.child("e2e");
 
 const sleep = (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 
 /** A well-known title TMDB will always have a poster for (used by the optional poster check). */
 const TMDB_PROBE_TITLE = "Big Buck Bunny";

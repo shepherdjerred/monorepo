@@ -8,7 +8,7 @@ import { argoApplicationRequest } from "#lib/delivery/argo-client.ts";
 import { deliveryRequest } from "#lib/delivery/client.ts";
 import { workerApplicationResources } from "#lib/delivery/workers/worker-hosts.ts";
 import type { DeliveryJobReceipt } from "#shared/delivery-job.ts";
-import { type BarrierEffects } from "./control-plane-barrier.ts";
+import type { BarrierEffects } from "./control-plane-barrier.ts";
 
 export const DISPATCH_RESOURCE_QUERY = new URLSearchParams({
   resourceName: "temporal-delivery-worker",

@@ -1,7 +1,7 @@
-import {
-  type GenerationStateDocument,
-  type PeopleDocument,
-  type RelationshipsDocument,
+import type {
+  GenerationStateDocument,
+  PeopleDocument,
+  RelationshipsDocument,
 } from "@shepherdjerred/glitter-context/schema";
 import type { CurrentMessage } from "#shared/glitter/glitter-corpus.ts";
 import { buildBoundedRelationshipInput } from "./glitter-context-refresh-requests.ts";

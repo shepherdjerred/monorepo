@@ -1,5 +1,5 @@
 import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import type { MediaDetail } from "#shared/api.ts";

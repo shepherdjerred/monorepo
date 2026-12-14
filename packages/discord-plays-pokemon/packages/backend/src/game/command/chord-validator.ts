@@ -1,4 +1,4 @@
-import { type Chord } from "#src/game/command/chord.ts";
+import type { Chord } from "#src/game/command/chord.ts";
 
 // Caps for a single chord submission. Pure input (no global config read) so the
 // goal bot and Discord chat users can pass different limits through the same

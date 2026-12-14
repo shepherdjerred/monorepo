@@ -5,7 +5,7 @@ import type {
   ScoutQlPredicate,
 } from "#src/model/scoutql/parse/expression.ts";
 import type { SourceCatalog } from "#src/model/scoutql/catalog/catalog-columns.ts";
-import { type ExprTypingContext } from "#src/model/scoutql/analyze/analyze-expr-shared.ts";
+import type { ExprTypingContext } from "#src/model/scoutql/analyze/analyze-expr-shared.ts";
 import { typeOfExpr } from "#src/model/scoutql/analyze/analyze-expr.ts";
 import {
   lowerPredicate,

@@ -109,7 +109,9 @@ export type UploadRuntime = {
 const BLOB_CONCURRENCY = 4;
 
 function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 }
 
 async function withRetry<T>(

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type SeasonalAnnouncement } from "#shared/storm-seasonal-calendar.ts";
+import type { SeasonalAnnouncement } from "#shared/storm-seasonal-calendar.ts";
 import {
   kubectl,
   run,

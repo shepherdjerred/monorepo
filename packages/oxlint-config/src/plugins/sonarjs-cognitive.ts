@@ -5,9 +5,18 @@ const localRequire = createRequire(import.meta.url);
 const sonarjsPkgDir = path.dirname(
   localRequire.resolve("eslint-plugin-sonarjs/package.json"),
 );
-const s3776Module = localRequire(
+const s3776Module: unknown = localRequire(
   path.join(sonarjsPkgDir, "cjs", "S3776", "index.js"),
-) as { rule: unknown };
+);
+if (
+  typeof s3776Module !== "object" ||
+  s3776Module === null ||
+  !("rule" in s3776Module)
+) {
+  throw new Error(
+    "eslint-plugin-sonarjs/cjs/S3776/index.js did not export a rule",
+  );
+}
 
 /**
  * Lightweight shim loading only `sonarjs/cognitive-complexity` (S3776) instead

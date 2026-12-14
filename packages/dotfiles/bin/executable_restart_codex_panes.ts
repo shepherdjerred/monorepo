@@ -126,7 +126,9 @@ const runtime: Runtime = {
   },
   now: Date.now,
   sleep: (milliseconds) =>
-    new Promise((resolve) => setTimeout(resolve, milliseconds)),
+    new Promise((resolve) => {
+      setTimeout(resolve, milliseconds);
+    }),
 };
 
 async function appearance(): Promise<Appearance> {

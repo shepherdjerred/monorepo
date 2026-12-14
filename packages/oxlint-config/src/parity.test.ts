@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { jsxA11yRules } from "./configs/accessibility.js";
+import { coreRules } from "./configs/base-rules.js";
 import { importRules } from "./configs/import-rules.js";
 import { reactRules } from "./configs/react.js";
 import { typescriptRules } from "./configs/typescript-rules.js";
@@ -156,6 +157,18 @@ describe("ESLint parity regression pins", () => {
     expect(importRules["import/no-cycle"]).toBe("error");
     expect(importRules["import/no-mutable-exports"]).toBe("error");
     expect(Object.keys(importRules).length).toBeGreaterThanOrEqual(11);
+  });
+
+  it("enables strict typed TypeScript and eqeqeq upgrades", () => {
+    expect(coreRules.eqeqeq).toEqual(["error", "always", { null: "ignore" }]);
+    expect(typescriptRules["typescript/consistent-type-exports"]).toBe("error");
+    expect(typescriptRules["typescript/no-import-type-side-effects"]).toBe(
+      "error",
+    );
+    expect(typescriptRules["typescript/no-unsafe-type-assertion"]).toBe(
+      "error",
+    );
+    expect(typescriptRules["typescript/strict-void-return"]).toBe("error");
   });
 
   it("enables native + unicorn-extra rules for 100% reviewed Unicorn parity", () => {

@@ -4,7 +4,7 @@ import type { CatalogApplication } from "#application/ports.ts";
 import { requireOwner, MediaError } from "#application/errors.ts";
 import type { Database } from "#infrastructure/database.ts";
 import type { TmdbClient } from "#integrations/tmdb.ts";
-import { type MigrationRecord } from "#shared/migration.ts";
+import type { MigrationRecord } from "#shared/migration.ts";
 import {
   DiscoverMigrationCatalogSchema,
   MigrationDiscoveryResultSchema,

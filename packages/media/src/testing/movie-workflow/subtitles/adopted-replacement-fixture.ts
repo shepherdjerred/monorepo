@@ -35,7 +35,9 @@ export async function createAdoptedMovieReplacementFixture(bytes: Uint8Array) {
     const f = await libraryBindingFixture(
       db,
       "directors_cut",
-      (directory) => directories.push(directory),
+      (directory) => {
+        directories.push(directory);
+      },
       {
         bytes,
         fileName: libraryCaptionFilename("directors_cut"),

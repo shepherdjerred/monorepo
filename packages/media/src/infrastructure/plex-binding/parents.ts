@@ -22,7 +22,7 @@ import {
   assertCompensationPublicationPhase,
   assertCompensationPublicationPhaseCurrent,
 } from "#infrastructure/native-compensation/publication/phase.ts";
-import { type CompensationPublicationPhase } from "#infrastructure/native-compensation/series-pack/publication/adapter.ts";
+import type { CompensationPublicationPhase } from "#infrastructure/native-compensation/series-pack/publication/adapter.ts";
 import { assertSeriesPackNativePlexParentV1 } from "#infrastructure/native-compensation/series-pack/publication/parents.ts";
 import {
   assertNoPendingSeriesPackPublicationV1,

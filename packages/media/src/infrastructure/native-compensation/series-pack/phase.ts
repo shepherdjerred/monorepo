@@ -6,7 +6,7 @@ import {
   SeriesPackNativeDescriptorV2Schema,
   SeriesPackNativePlexRefV2Schema,
 } from "#shared/native-recovery/series-pack/evidence.ts";
-import { type SeriesPackNativeActivityV1 } from "#shared/native-recovery/series-pack/runtime.ts";
+import type { SeriesPackNativeActivityV1 } from "#shared/native-recovery/series-pack/runtime.ts";
 import { NativeCompensationActivityInputSchema } from "#shared/native-recovery/compensation-runtime.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { assertNativeStorageRoots } from "#infrastructure/native-recovery/storage-provenance.ts";

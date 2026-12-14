@@ -21,7 +21,7 @@ import {
   testChannelId,
   testGuildId,
 } from "#src/testing/test-ids.ts";
-import { type DareTargetBinding, type RawMatch } from "@scout-for-lol/data";
+import type { DareTargetBinding, RawMatch } from "@scout-for-lol/data";
 import {
   RiotMatchIdSchema,
   type RiotMatchId,

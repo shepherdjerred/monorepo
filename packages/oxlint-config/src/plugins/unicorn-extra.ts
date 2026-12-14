@@ -5,11 +5,26 @@ const localRequire = createRequire(import.meta.url);
 const unicornRequire = createRequire(
   localRequire.resolve("eslint-plugin-unicorn"),
 );
-const globalsPkg = unicornRequire("globals") as {
-  browser: Record<string, boolean | "readonly" | "writable">;
-};
 
-const allRules = unicornPlugin.rules as Record<string, unknown>;
+function toPlainRecord(value: unknown): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return {};
+  }
+  return Object.fromEntries(Object.entries(value));
+}
+
+function loadBrowserGlobals(): Record<string, unknown> {
+  const pkg: unknown = unicornRequire("globals");
+  if (typeof pkg !== "object" || pkg === null || !("browser" in pkg)) {
+    throw new Error("globals package is missing expected browser globals");
+  }
+  return toPlainRecord(pkg.browser);
+}
+
+const browserGlobals = loadBrowserGlobals();
+const allRules: Record<string, unknown> = Object.fromEntries(
+  Object.entries(unicornPlugin.rules ?? {}),
+);
 
 function pickRule(name: string): unknown {
   const rule = allRules[name];
@@ -19,14 +34,6 @@ function pickRule(name: string): unknown {
   return rule;
 }
 
-type EslintRuleObject = {
-  meta?: unknown;
-  create: (context: {
-    options?: Record<string, unknown>[];
-    languageOptions?: { globals?: Record<string, unknown> };
-  }) => unknown;
-};
-
 /**
  * Wrap `unicorn/isolated-functions` so browser globals (such as `document`,
  * `window`, `getComputedStyle`, `Node`) are recognized inside isolated browser
@@ -34,35 +41,43 @@ type EslintRuleObject = {
  * `globals.browser` configuration.
  */
 function wrapIsolatedFunctions(rawRule: unknown): unknown {
-  const rule = rawRule as EslintRuleObject;
+  if (
+    typeof rawRule !== "object" ||
+    rawRule === null ||
+    !("create" in rawRule) ||
+    typeof rawRule.create !== "function"
+  ) {
+    throw new Error("eslint-plugin-unicorn isolated-functions rule is invalid");
+  }
+  const createFn = rawRule.create;
+  const meta = "meta" in rawRule ? rawRule.meta : undefined;
   return {
-    meta: rule.meta,
+    meta,
     create(context: {
       options?: Record<string, unknown>[];
       languageOptions?: { globals?: Record<string, unknown> };
     }): unknown {
       const existingOpts = context.options?.[0] ?? {};
-      const existingOverride =
-        (existingOpts["overrideGlobals"] as
-          | Record<string, unknown>
-          | undefined) ?? {};
+      const existingOverride = toPlainRecord(existingOpts["overrideGlobals"]);
       const mergedOptions = [
         {
           ...existingOpts,
           overrideGlobals: {
-            ...globalsPkg.browser,
+            ...browserGlobals,
             ...existingOverride,
           },
         },
         ...(context.options?.slice(1) ?? []),
       ];
-      const wrappedContext = Object.create(context) as typeof context;
-      Object.defineProperty(wrappedContext, "options", {
-        value: mergedOptions,
-        enumerable: true,
-        configurable: true,
-      });
-      return rule.create(wrappedContext);
+      const wrappedContext: unknown = Object.create(context);
+      if (typeof wrappedContext === "object" && wrappedContext !== null) {
+        Object.defineProperty(wrappedContext, "options", {
+          value: mergedOptions,
+          enumerable: true,
+          configurable: true,
+        });
+      }
+      return Reflect.apply(createFn, rawRule, [wrappedContext]);
     },
   };
 }

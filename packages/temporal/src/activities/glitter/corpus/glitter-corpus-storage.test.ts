@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from "vitest";
 import { glitterCorpusStorageIntegrityFailuresTotal } from "#observability/metrics-glitter.ts";
 import { StoredObjectSchema } from "#shared/glitter/glitter-corpus.ts";
 import { discordRequestLeaseDelayMs } from "./glitter-corpus-rate-limit.ts";
-import { type CorpusStore } from "./glitter-corpus-store.ts";
+import type { CorpusStore } from "./glitter-corpus-store.ts";
 import { isTransientStorageError } from "#shared/infra/s3.ts";
 import {
   LatestSnapshotPointerSchema,

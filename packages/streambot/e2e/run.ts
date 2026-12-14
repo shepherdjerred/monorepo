@@ -169,7 +169,9 @@ async function stopSession(session: Session): Promise<void> {
 }
 
 const sleep = (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 
 /**
  * Wait until the streamer has anchored its playback clock (`getPosition()` becomes non-null after

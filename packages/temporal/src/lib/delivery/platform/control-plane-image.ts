@@ -4,7 +4,7 @@ import {
   CONTROL_PLANE_IMAGE_LABEL,
   CONTROL_PLANE_IMAGE_ABI,
 } from "@shepherdjerred/ops-model/delivery-control-plane.ts";
-import { type RolloutCommandRunner } from "#lib/worker-deployment-proofs.ts";
+import type { RolloutCommandRunner } from "#lib/worker-deployment-proofs.ts";
 
 /** Capability is immutable image metadata, never a runtime behavior switch or caller assertion. */
 export async function verifyControlPlaneImageCompatibility(

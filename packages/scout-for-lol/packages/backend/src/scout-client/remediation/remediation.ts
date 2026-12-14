@@ -1,4 +1,4 @@
-import { type DiscordAccountId, type RawMatch } from "@scout-for-lol/data";
+import type { DiscordAccountId, RawMatch } from "@scout-for-lol/data";
 import {
   RiotMatchIdSchema,
   type RiotMatchId,

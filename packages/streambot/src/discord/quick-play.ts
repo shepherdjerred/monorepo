@@ -1,4 +1,4 @@
-import { type ChatInputCommandInteraction, type Message } from "discord.js";
+import type { ChatInputCommandInteraction, Message } from "discord.js";
 import type { CommandBotDeps } from "./commands/command-bot-deps.ts";
 import { PlaybackCommandService } from "@shepherdjerred/streambot/commands/playback-command-service.ts";
 import { UserIdSchema } from "@shepherdjerred/streambot/types/ids.ts";

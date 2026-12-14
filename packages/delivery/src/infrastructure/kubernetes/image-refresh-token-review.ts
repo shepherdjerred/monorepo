@@ -67,10 +67,9 @@ export async function reviewImageRefreshToken(
           });
         },
       );
-      const timer = setTimeout(
-        () => child.destroy(new Error("TokenReview timed out")),
-        5000,
-      );
+      const timer = setTimeout(() => {
+        child.destroy(new Error("TokenReview timed out"));
+      }, 5000);
       child.on("close", () => {
         clearTimeout(timer);
       });

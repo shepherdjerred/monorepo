@@ -21,7 +21,9 @@ export async function createLibraryBindingWorkerFixture() {
     const f = await libraryBindingFixture(
       cluster.database,
       "directors_cut",
-      (directory) => directories.push(directory),
+      (directory) => {
+        directories.push(directory);
+      },
     );
     const operation = await cluster.database.operation.findUniqueOrThrow({
       where: { idempotencyKey: `library-plex:${f.receiptId}:${f.asset.id}:0` },

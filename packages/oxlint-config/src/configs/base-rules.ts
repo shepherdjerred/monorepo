@@ -98,9 +98,10 @@ export const coreRules: DummyRuleMap = {
   "no-useless-escape": "error",
   "no-with": "error",
   "preserve-caught-error": "error",
-  // Strict native bug catchers (Phase 5a)
+  // Strict native bug catchers (Phase 5a / 5c)
   "array-callback-return": "error",
   "default-case-last": "error",
+  eqeqeq: ["error", "always", { null: "ignore" }],
   "grouped-accessor-pairs": "error",
   "guard-for-in": "error",
   "no-constructor-return": "error",

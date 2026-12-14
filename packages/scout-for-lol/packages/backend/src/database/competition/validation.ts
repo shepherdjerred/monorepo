@@ -1,4 +1,4 @@
-import { type Db } from "#src/database/index.ts";
+import type { Db } from "#src/database/index.ts";
 import {
   CompetitionCriteriaSchema,
   CompetitionGameVariantSchema,

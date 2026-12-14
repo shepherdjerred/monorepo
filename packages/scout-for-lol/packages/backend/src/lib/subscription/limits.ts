@@ -1,4 +1,4 @@
-import { type DiscordGuildId } from "@scout-for-lol/data/index.ts";
+import type { DiscordGuildId } from "@scout-for-lol/data/index.ts";
 import { getLimit } from "#src/configuration/flags.ts";
 import { LIMIT_WARNING_THRESHOLD } from "#src/configuration/subscription-limits.ts";
 import { createLogger } from "#src/logger.ts";

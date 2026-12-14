@@ -300,7 +300,9 @@ type Sample = NonNullable<z.infer<typeof PollSchema>["prev"]> & {
 };
 
 function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 }
 
 const hookResult = await evaluate(HOOK);

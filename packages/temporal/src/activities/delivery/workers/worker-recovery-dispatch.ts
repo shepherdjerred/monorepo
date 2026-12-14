@@ -4,7 +4,7 @@ import {
   WorkflowNotFoundError,
 } from "@temporalio/common";
 import { z } from "zod";
-import { type WorkerRecoveryIntent } from "@shepherdjerred/delivery/contract";
+import type { WorkerRecoveryIntent } from "@shepherdjerred/delivery/contract";
 import { createTemporalClient } from "#client";
 import { deliveryRequest } from "#lib/delivery/client.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";

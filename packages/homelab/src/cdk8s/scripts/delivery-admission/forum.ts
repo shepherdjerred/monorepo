@@ -97,7 +97,9 @@ for (let attempt = 0; attempt < 30; attempt++) {
     throw new Error("Forum CONNECT policy has CEL warnings");
   if (status.status?.observedGeneration === status.metadata.generation) break;
   if (attempt === 29) throw new Error("Forum CONNECT policy was not observed");
-  await new Promise((resolve) => setTimeout(resolve, 1000));
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 1000);
+  });
 }
 let count = 0;
 for (const method of ["POST", "GET"]) {

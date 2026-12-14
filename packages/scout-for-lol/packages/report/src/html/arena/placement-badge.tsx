@@ -1,4 +1,4 @@
-import { type ArenaPlacement } from "@scout-for-lol/data";
+import type { ArenaPlacement } from "@scout-for-lol/data";
 import { palette } from "@scout-for-lol/design-system/satori/colors";
 import { font } from "@scout-for-lol/design-system/satori/fonts";
 

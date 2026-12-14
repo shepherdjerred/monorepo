@@ -30,7 +30,9 @@ export function ordinaryVoiceCloseSource(
 
 export const EMPTY_VOICE_CLOSE_SOURCE: VoiceCloseSource = {
   lastVoiceCloseInfo: () => null,
-  release: () => null,
+  release: () => {
+    // no-op
+  },
 };
 
 /**

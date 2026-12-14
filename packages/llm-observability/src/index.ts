@@ -1,6 +1,6 @@
-import { type Span } from "@opentelemetry/api";
-import { type SpanProcessor } from "@opentelemetry/sdk-trace-base";
-import { type z } from "zod";
+import type { Span } from "@opentelemetry/api";
+import type { SpanProcessor } from "@opentelemetry/sdk-trace-base";
+import type { z } from "zod";
 import {
   loadLlmObservabilityConfig as innerLoadLlmObservabilityConfig,
   LlmObservabilityConfigSchema as InnerLlmObservabilityConfigSchema,

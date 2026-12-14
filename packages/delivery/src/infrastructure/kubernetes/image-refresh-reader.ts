@@ -59,10 +59,9 @@ export function createImageRefreshReader(directory: string) {
             });
           },
         );
-        const timer = setTimeout(
-          () => child.destroy(new Error("Native read timed out")),
-          5000,
-        );
+        const timer = setTimeout(() => {
+          child.destroy(new Error("Native read timed out"));
+        }, 5000);
         child.on("close", () => {
           clearTimeout(timer);
         });

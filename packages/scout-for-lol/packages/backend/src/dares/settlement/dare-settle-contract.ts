@@ -23,7 +23,7 @@ import {
   decisiveTargetDependencies,
   executeDareSql,
 } from "#src/dares/sql/dare-sql.ts";
-import { type Db, type ExtendedPrismaClient } from "#src/database/index.ts";
+import type { Db, ExtendedPrismaClient } from "#src/database/index.ts";
 import { getLatestRankAfterAndAtOrBefore } from "#src/league/model/rank-history.ts";
 import {
   DareContractSchema,

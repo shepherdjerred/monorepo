@@ -1,5 +1,5 @@
 import { Sparkles, UserCheck, Users } from "lucide-react";
-import { type RetentionCohortRow } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import type { RetentionCohortRow } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
   OnlineActivityResponseSchema,
   type OnlineActivityResponse,

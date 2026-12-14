@@ -60,9 +60,9 @@ export async function createMovieRetentionFixture(
       ...base,
       now: () => new Date(Date.now() + (elapsed ? 8 * 86_400_000 : 0)),
       publicOrigin: page.url.origin,
-      ...fixtureNotificationReceipts("synthetic-warning", (message) =>
-        sent.push(message),
-      ),
+      ...fixtureNotificationReceipts("synthetic-warning", (message) => {
+        sent.push(message);
+      }),
     };
     if (interestScenario === undefined)
       await completeFixtureRetentionInterests(base, [f.scope.mediaId], edition);
@@ -162,7 +162,9 @@ export async function createAdoptedMovieRetentionFixture(
     const f = await createManagedMovieFixture(
       { database: () => db },
       edition,
-      (directory) => directories.push(directory),
+      (directory) => {
+        directories.push(directory);
+      },
       { original: bytes, upgrade: bytes },
     );
     const operationId = await db.$transaction((tx) =>

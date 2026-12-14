@@ -1,5 +1,5 @@
 import { RegressionSample } from "#learning/native/regression-client.ts";
-import { type RegressionCommand } from "#learning/native/regression-gate.ts";
+import type { RegressionCommand } from "#learning/native/regression-gate.ts";
 
 const match = "11111111-1111-4111-8111-111111111111";
 const body = "22222222-2222-4222-8222-222222222222";

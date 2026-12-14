@@ -2,7 +2,7 @@ import type {
   CommandEditReply,
   CommandReply,
 } from "#src/discord/commands/define-command.ts";
-import { type ChatInputCommandInteraction, type Interaction } from "discord.js";
+import type { ChatInputCommandInteraction, Interaction } from "discord.js";
 
 export type DareCommandInteraction = {
   id: string;

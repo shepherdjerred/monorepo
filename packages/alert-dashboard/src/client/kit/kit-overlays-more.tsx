@@ -145,7 +145,9 @@ function KitPalette(): React.JSX.Element {
                   label: "Copy ID",
                   icon: ICONS.copy,
                   hint: "Mod+.",
-                  run: () => toast.notify("Copied go/ha"),
+                  run: () => {
+                    toast.notify("Copied go/ha");
+                  },
                 },
               ],
             },
@@ -213,7 +215,12 @@ function KitSheets(): React.JSX.Element {
               </a>
             </li>
             <li>
-              <button type="button" onClick={() => toast.notify("Opened help")}>
+              <button
+                type="button"
+                onClick={() => {
+                  toast.notify("Opened help");
+                }}
+              >
                 <KeyboardIcon aria-hidden="true" />
                 Keyboard shortcuts
               </button>

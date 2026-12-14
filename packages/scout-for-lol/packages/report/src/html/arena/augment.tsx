@@ -1,4 +1,4 @@
-import { type Augment } from "@scout-for-lol/data";
+import type { Augment } from "@scout-for-lol/data";
 import { palette } from "@scout-for-lol/design-system/satori/colors";
 import { font } from "@scout-for-lol/design-system/satori/fonts";
 import { getAugmentIcon } from "#src/dataDragon/image-cache.ts";

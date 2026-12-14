@@ -66,7 +66,9 @@ export function memoryCatalog(): MemoryCatalog {
       for (const [path, file] of Object.entries(entries))
         files.set(`${version.versionId}\0${path}`, file);
     },
-    removeToken: (token) => versions.delete(token),
+    removeToken: (token) => {
+      versions.delete(token);
+    },
   };
 }
 

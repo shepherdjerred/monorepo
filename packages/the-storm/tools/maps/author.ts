@@ -8,7 +8,7 @@ import {
   readSchematic,
   writeSchematic,
 } from "@shepherdjerred/mc-build/core/schem.ts";
-import { type BlockGrid } from "@shepherdjerred/mc-build/core/grid.ts";
+import type { BlockGrid } from "@shepherdjerred/mc-build/core/grid.ts";
 import { lintGrid } from "@shepherdjerred/mc-build/lint/lint.ts";
 import { loadRegistry } from "@shepherdjerred/mc-build/registry/registry.ts";
 import { ensureAssets } from "@shepherdjerred/mc-build/render/assets.ts";
@@ -42,11 +42,13 @@ export function terrainHash(grid: BlockGrid): string {
   hash.update(
     `sponge-v3\n${grid.size.x.toString()} ${grid.size.y.toString()} ${grid.size.z.toString()}\n`,
   );
-  grid.palette.forEach((state, index) =>
-    hash.update(`${index.toString()}\t${state}\n`),
-  );
+  grid.palette.forEach((state, index) => {
+    hash.update(`${index.toString()}\t${state}\n`);
+  });
   const data = Buffer.alloc(grid.volume * 4);
-  grid.data.forEach((index, offset) => data.writeUInt32BE(index, offset * 4));
+  grid.data.forEach((index, offset) => {
+    data.writeUInt32BE(index, offset * 4);
+  });
   hash.update(data);
   return hash.digest("hex");
 }

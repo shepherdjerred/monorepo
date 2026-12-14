@@ -1,9 +1,9 @@
-import {
-  type MediaConnectionCloseInfo,
-  type ReceivedVoiceAudio,
-  type Streamer,
-  type VoiceJoinOptions,
-  type VoiceReceiveObserver,
+import type {
+  MediaConnectionCloseInfo,
+  ReceivedVoiceAudio,
+  Streamer,
+  VoiceJoinOptions,
+  VoiceReceiveObserver,
 } from "@shepherdjerred/discord-video-stream";
 import type { JoinVoiceInput } from "@shepherdjerred/streambot/machine/types.ts";
 import type {

@@ -224,7 +224,9 @@ export async function retainFixture(
   patches: TerrainPatch[],
   store: BlobStore,
 ): Promise<string> {
-  patches.forEach((p) => PatchSchema.parse(p));
+  for (const p of patches) {
+    PatchSchema.parse(p);
+  }
   const files = [await retainWorldFile(source, "level.dat", store)];
   const worlds = new Set(patches.map((p) => worldFolder(p.world)));
   const metadataFiles = await source.metadata(patches.map((p) => p.world));

@@ -202,7 +202,9 @@ export function createNotificationActivities(
             tx,
             {
               ...messageContext,
-              captureFreshness: (guard) => guards.push(guard),
+              captureFreshness: (guard) => {
+                guards.push(guard);
+              },
             },
             delivery,
           );
@@ -274,7 +276,9 @@ export function createNotificationActivities(
                     tx,
                     {
                       ...messageContext,
-                      captureFreshness: (guard) => guards.push(guard),
+                      captureFreshness: (guard) => {
+                        guards.push(guard);
+                      },
                     },
                     delivery,
                   )

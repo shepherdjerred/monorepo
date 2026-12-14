@@ -46,7 +46,9 @@ export async function createMovieHistoryFixture(
     const original = await libraryBindingFixture(
       db,
       edition,
-      (directory) => directories.push(directory),
+      (directory) => {
+        directories.push(directory);
+      },
       { bytes, memberAccountId: "710002", ...options },
     );
     const owner = await authenticateMovieFixtureOwner(

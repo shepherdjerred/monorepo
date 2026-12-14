@@ -1940,10 +1940,6 @@
       "clones": 1,
       "tokens": 80
     },
-    "packages/media/src/testing/series-workflow/future-role-fixture.ts|packages/media/src/testing/series-workflow/role-fixture.ts": {
-      "clones": 1,
-      "tokens": 74
-    },
     "packages/media/src/testing/series-workflow/multi-season-fixture.ts|packages/media/src/testing/series-workflow/per-episode/fixture.ts": {
       "clones": 1,
       "tokens": 78
@@ -2295,10 +2291,6 @@
     "packages/streambot/test/session/session-manager.test.ts|packages/streambot/test/session/session-manager.test.ts": {
       "clones": 4,
       "tokens": 301
-    },
-    "packages/streambot/test/voice/fake-realtime-transport.ts|packages/streambot/test/voice/fake-realtime-transport.ts": {
-      "clones": 1,
-      "tokens": 90
     },
     "packages/streambot/test/voice/realtime-transport.test.ts|packages/streambot/test/voice/realtime-transport.test.ts": {
       "clones": 1,

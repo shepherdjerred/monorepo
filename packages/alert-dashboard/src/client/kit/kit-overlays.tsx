@@ -117,18 +117,33 @@ function KitMenus(): React.JSX.Element {
         <MenuItem
           icon={Copy}
           shortcut="Mod+."
-          onSelect={() => toast.notify("Copied go/ha")}
+          onSelect={() => {
+            toast.notify("Copied go/ha");
+          }}
         >
           Copy ID
         </MenuItem>
-        <MenuItem icon={LinkIcon} onSelect={() => toast.notify("Copied link")}>
+        <MenuItem
+          icon={LinkIcon}
+          onSelect={() => {
+            toast.notify("Copied link");
+          }}
+        >
           Copy link
         </MenuItem>
         <Submenu icon={FolderIcon} label="Move to">
-          <MenuItem onSelect={() => toast.notify("Moved to Cluster")}>
+          <MenuItem
+            onSelect={() => {
+              toast.notify("Moved to Cluster");
+            }}
+          >
             Cluster
           </MenuItem>
-          <MenuItem onSelect={() => toast.notify("Moved to Storage")}>
+          <MenuItem
+            onSelect={() => {
+              toast.notify("Moved to Storage");
+            }}
+          >
             Storage
           </MenuItem>
         </Submenu>
@@ -148,11 +163,13 @@ function KitMenus(): React.JSX.Element {
       <MenuItem
         icon={ArchiveIcon}
         description="Hidden from the list, kept for 30 days"
-        onSelect={() =>
+        onSelect={() => {
           toast.undo("Archived go/ha", {
-            undo: () => toast.notify("Restored go/ha"),
-          })
-        }
+            undo: () => {
+              toast.notify("Restored go/ha");
+            },
+          });
+        }}
       >
         Archive
       </MenuItem>
@@ -263,7 +280,9 @@ function KitPickers(): React.JSX.Element {
             options={labelOptions}
             onCreate={async (query) => {
               // Like a server round trip: the picker stays usable meanwhile.
-              await new Promise((resolve) => setTimeout(resolve, 400));
+              await new Promise((resolve) => {
+                setTimeout(resolve, 400);
+              });
               const created = { value: query, label: query };
               setLabelOptions((known) => [...known, created]);
               return created;
@@ -280,29 +299,36 @@ function KitToasts(): React.JSX.Element {
     <Section title="Toasts" headingLevel={3}>
       <div className="ui-toolbar">
         <Button
-          onClick={() =>
+          onClick={() => {
             toast.notify("Silence created for velero", {
-              action: { label: "Open", run: () => toast.notify("Opened") },
-            })
-          }
+              action: {
+                label: "Open",
+                run: () => {
+                  toast.notify("Opened");
+                },
+              },
+            });
+          }}
         >
           Notify
         </Button>
         <Button
-          onClick={() =>
+          onClick={() => {
             toast.error("Could not reach Alertmanager", {
               description: "connection refused",
-            })
-          }
+            });
+          }}
         >
           Error
         </Button>
         <Button
-          onClick={() =>
+          onClick={() => {
             toast.undo("Acknowledged 4 alerts", {
-              undo: () => toast.notify("Acknowledgement undone"),
-            })
-          }
+              undo: () => {
+                toast.notify("Acknowledgement undone");
+              },
+            });
+          }}
         >
           Undo
         </Button>

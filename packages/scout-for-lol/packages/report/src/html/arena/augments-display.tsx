@@ -1,4 +1,4 @@
-import { type Augment } from "@scout-for-lol/data";
+import type { Augment } from "@scout-for-lol/data";
 import { AugmentRow } from "#src/html/arena/augment.tsx";
 import { filterDisplayAugments } from "#src/html/arena/utils.ts";
 

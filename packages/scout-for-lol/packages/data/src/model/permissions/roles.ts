@@ -6,7 +6,7 @@ import {
   P,
   permissionKey,
 } from "#src/model/permissions/catalog.ts";
-import { type PermissionSet } from "#src/model/permissions/permission-set.ts";
+import type { PermissionSet } from "#src/model/permissions/permission-set.ts";
 
 /**
  * Roles are named presets — bundles of permissions. They are NOT stored: a grant

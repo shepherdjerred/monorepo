@@ -1,6 +1,6 @@
 import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
-import { type Rank } from "@scout-for-lol/data";
+import type { Rank } from "@scout-for-lol/data";
 import { createCompetition } from "#src/database/competition/queries.ts";
 import {
   createTestDatabase,

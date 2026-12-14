@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type Connection } from "@temporalio/client";
+import type { Connection } from "@temporalio/client";
 import {
   ContentRecoveryContextSchema,
   type ContentRecoveryContext,

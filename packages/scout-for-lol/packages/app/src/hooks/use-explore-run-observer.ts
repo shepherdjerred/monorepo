@@ -205,7 +205,9 @@ export async function observeExploreRunUntilFinished(input: {
       RECONNECT_DELAYS_MS[Math.min(attempt, RECONNECT_DELAYS_MS.length - 1)] ??
       3000;
     attempt += 1;
-    await new Promise((resolve) => setTimeout(resolve, delay));
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, delay);
+    });
     if (observerWasAborted(controller.signal)) return;
 
     let discovered: ExploreActiveRun[];

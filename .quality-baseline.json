@@ -4,9 +4,7 @@
     "packages/better-skill-capped/src/vite-env.d.ts": 1,
     "packages/delivery/src/client/router.tsx": 1,
     "packages/scout-for-lol/packages/app/src/vite-env.d.ts": 1,
-    "packages/scout-for-lol/packages/backend/src/testing/discord-mocks.ts": 2,
     "packages/temporal/src/activities/fetcher.ts": 1,
-    "packages/loaded/src/index.ts": 1,
     "packages/toolkit/src/lib/brim/sync/recipient.ts": 1,
     "packages/toolkit/test/lib/credentials.test.ts": 1,
     "packages/toolkit/src/lib/spawn-forwarding.ts": 1
