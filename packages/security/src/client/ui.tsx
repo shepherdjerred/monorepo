@@ -180,6 +180,21 @@ export function TileToneLegendItem({
   );
 }
 
+function FocusablePre({
+  children,
+  ...props
+}: React.ComponentPropsWithoutRef<"pre">): React.JSX.Element {
+  return (
+    <pre tabIndex={0} {...props}>
+      {children}
+    </pre>
+  );
+}
+
+const MARKDOWN_COMPONENTS = {
+  pre: FocusablePre,
+};
+
 export function MarkdownContent({
   content,
   emptyText = "No details provided.",
@@ -192,16 +207,7 @@ export function MarkdownContent({
   }
   return (
     <div className="sec-markdown">
-      <Markdown
-        remarkPlugins={[remarkGfm]}
-        components={{
-          pre: ({ children, ...props }) => (
-            <pre tabIndex={0} {...props}>
-              {children}
-            </pre>
-          ),
-        }}
-      >
+      <Markdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
         {content}
       </Markdown>
     </div>
