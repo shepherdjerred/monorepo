@@ -130,8 +130,6 @@ const commands: Record<string, SmokeCommand> = {
   "alert-dashboard": {
     command: [
       "set -eu",
-      "cd /app",
-      "export DATABASE_URL=file:/tmp/alert-dashboard-smoke.db",
       // Kept as separate commands: `set -e` ignores a failing non-final
       // command in an AND-OR list, so chaining these with `&&` would swallow a
       // migrate failure. The server deliberately stays in the package directory
@@ -168,6 +166,9 @@ const commands: Record<string, SmokeCommand> = {
       // while /readyz/incidents reports the unreachable database.
       INCIDENTS_DATABASE_URL:
         "postgresql://smoke:smoke@127.0.0.1:15471/incidents",
+      // Required at boot, like incidents; /readyz/security reports it down.
+      SECURITY_DATABASE_URL:
+        "postgresql://smoke:smoke@127.0.0.1:15472/security_db",
       OPS_INGEST_TOKEN: "smoke-ops-ingest-token-with-at-least-32-characters",
       PORT: "17341",
       MAIL_API_TOKEN: "smoke-mail-api-token",
