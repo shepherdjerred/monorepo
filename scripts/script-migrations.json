@@ -281,6 +281,11 @@
       "source": "packages/tasks-for-obsidian/ios/ci_scripts/mise-native.sh",
       "disposition": "retain",
       "reason": "Checksum-pinned native Apple tool bootstrap runs before Bun is available in fresh Xcode Cloud checkout; isolates pinned tools and verifies both macOS architectures."
+    },
+    {
+      "source": "packages/tasks-for-obsidian/ios/ci_scripts/ci_pre_xcodebuild.sh",
+      "disposition": "retain",
+      "reason": "Xcode Cloud hook contract requires a shell ci_pre_xcodebuild.sh script to stamp CURRENT_PROJECT_VERSION dynamically via agvtool before archiving."
     }
   ]
 }
