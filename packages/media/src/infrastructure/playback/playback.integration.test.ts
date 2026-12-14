@@ -412,6 +412,54 @@ describe("Plex historical views", () => {
   });
 });
 
+function liveSession(): PlexPlaybackSession {
+  return {
+    sessionId: "actual-plex-session",
+    serverAccountId: "123",
+    ratingKey: "live",
+    title: "Live title",
+    seriesTitle: null,
+    mediaType: "movie",
+    platform: "tvOS",
+    playerId: "player",
+    state: "playing",
+    durationMs: 1_000_000,
+    progressMs: 0,
+    decision: "direct_play",
+  };
+}
+
+async function liveFixture() {
+  const f = await fixture();
+  await f.service.importHistory(f.owner, f.input);
+  await f.seal();
+  const session = liveSession();
+  const bind = (userId: string) =>
+    f.db.plexIdentityMapping.create({
+      data: {
+        userId,
+        serverMachineId: f.server,
+        serverAccountId: session.serverAccountId,
+        kind: "shared",
+        verifiedAt: f.time.now,
+      },
+    });
+  await bind(f.member.id);
+  const collector = new PrismaPlaybackCollector(
+    f.db,
+    { sessions: () => Promise.resolve([session]) },
+    f.server,
+    () => f.time.now,
+  );
+  const sample = (state: PlexPlaybackSession["state"] = "playing") => {
+    f.time.now = new Date(f.time.now.getTime() + 60_000);
+    session.state = state;
+    session.progressMs += 60_000;
+    return collector.reconcile();
+  };
+  return { ...f, bind, collector, session, sample };
+}
+
 describe("historical playback isolation and handoff", () => {
   it("imports once, preserves unmapped sessions privately, and never changes current watched state", async () => {
     const f = await fixture();
@@ -487,22 +535,7 @@ describe("historical playback isolation and handoff", () => {
 
   it("requires a sealed handoff and counts only fresh measured playing intervals", async () => {
     const f = await fixture();
-    let sessions: PlexPlaybackSession[] = [
-      {
-        sessionId: "actual-plex-session",
-        serverAccountId: "123",
-        ratingKey: "live",
-        title: "Live title",
-        seriesTitle: null,
-        mediaType: "movie",
-        platform: "tvOS",
-        playerId: "player",
-        state: "playing",
-        durationMs: 1_000_000,
-        progressMs: 0,
-        decision: "direct_play",
-      },
-    ];
+    let sessions: PlexPlaybackSession[] = [liveSession()];
     const collector = new PrismaPlaybackCollector(
       f.db,
       { sessions: () => Promise.resolve(sessions) },
@@ -551,5 +584,102 @@ describe("historical playback isolation and handoff", () => {
     );
     const history = await f.service.history(f.member, { limit: 50 });
     expect(history.items).toHaveLength(2);
+  });
+});
+
+describe("live playback observation boundaries", () => {
+  it("keeps a live session private when its Plex profile changes owners mid-play", async () => {
+    const f = await liveFixture();
+    await f.collector.reconcile();
+    await f.sample();
+    await f.sample();
+    const next = await f.db.mediaUser.create({
+      data: { plexAccountId: crypto.randomUUID(), displayName: "New viewer" },
+    });
+    await f.db.plexIdentityMapping.update({
+      where: { userId: f.member.id },
+      data: { serverAccountId: "other-profile" },
+    });
+    await f.bind(next.id);
+    await f.sample();
+    await f.sample();
+    expect(await f.service.nowPlaying(next)).toMatchObject({ items: [] });
+    expect(await f.service.nowPlaying(f.owner)).toMatchObject({
+      items: [{ title: f.session.title, userId: null, userName: null }],
+    });
+    expect(
+      await f.collector.lastMeaningfulProgress(next.id, [f.session.ratingKey]),
+    ).toBeNull();
+    await f.sample("stopped");
+    const query = { limit: 50, source: "plex" as const };
+    expect(await f.service.history(next, query)).toMatchObject({ items: [] });
+    expect(await f.service.statistics(next, query)).toMatchObject({ plays: 0 });
+    expect(await f.service.statistics(f.owner, query)).toMatchObject({
+      plays: 1,
+      watchedMs: 240_000,
+    });
+  });
+
+  it("records an explicit Plex stop once without crediting unobserved watch time", async () => {
+    const f = await liveFixture();
+    await f.collector.reconcile();
+    await f.sample();
+    await f.sample();
+    expect(await f.sample("stopped")).toEqual({ observed: 1, completed: 1 });
+    const stopped = f.time.now.toISOString();
+    expect(await f.sample("stopped")).toEqual({ observed: 1, completed: 0 });
+    expect(
+      await f.service.history(f.member, { limit: 50, source: "plex" }),
+    ).toMatchObject({
+      items: [
+        {
+          state: "stopped",
+          stoppedAt: stopped,
+          lastSeenAt: stopped,
+          watchedMs: 120_000,
+        },
+      ],
+    });
+  });
+
+  it("does not let a delayed empty response close a newer live observation", async () => {
+    const f = await liveFixture();
+    const late = Promise.withResolvers<PlexPlaybackSession[]>();
+    const delayed = new PrismaPlaybackCollector(
+      f.db,
+      { sessions: () => late.promise },
+      f.server,
+      () => f.time.now,
+    );
+    const earlier = delayed.reconcile();
+    await f.sample();
+    f.time.now = new Date(f.time.now.getTime() + 2000);
+    late.resolve([]);
+    expect(await earlier).toEqual({ observed: 0, completed: 0 });
+    expect(await f.service.nowPlaying(f.member)).toMatchObject({
+      items: [{ title: f.session.title, state: "playing" }],
+    });
+  });
+
+  it("excludes an in-flight observation started before the historical handoff", async () => {
+    const f = await fixture();
+    await f.service.importHistory(f.owner, f.input);
+    const late = Promise.withResolvers<PlexPlaybackSession[]>();
+    const collector = new PrismaPlaybackCollector(
+      f.db,
+      { sessions: () => late.promise },
+      f.server,
+      () => f.time.now,
+    );
+    const beforeSeal = collector.reconcile();
+    f.time.now = new Date(f.time.now.getTime() + 1000);
+    await f.seal();
+    late.resolve([liveSession()]);
+    expect(await beforeSeal).toEqual({ observed: 0, completed: 0 });
+    expect(await f.service.nowPlaying(f.owner)).toEqual({
+      observedAt: null,
+      stale: true,
+      items: [],
+    });
   });
 });

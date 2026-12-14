@@ -79,10 +79,11 @@ function titleMatches(value: string, reference: SubtitleScoreReferenceV1) {
  * Challenge pages stay an explicit interaction requirement. */
 export class Subf2mProvider {
   constructor(private readonly transport: FetchTransport = fetch) {}
-  private async read(url: URL, signal?: AbortSignal) {
+  private async read(url: URL, signal?: AbortSignal, consumesQuota = false) {
     try {
       return await request(this.transport, "subf2m", url, {
         method: "GET",
+        mutation: consumesQuota,
         headers: {
           "User-Agent": "Media subtitle maintenance",
           Accept: "text/html,application/zip",
@@ -146,13 +147,24 @@ export class Subf2mProvider {
     }
     return candidates.slice(0, 100);
   }
-  async download(page: string, signal?: AbortSignal) {
-    const document = await this.html(allowedPath(page), signal);
+  async download(
+    page: string,
+    beforeDownload: () => Promise<void>,
+    signal?: AbortSignal,
+  ) {
+    const detail = allowedPath(page);
+    // Only the English detail page can be fetched before the quota claim.
+    if (!/^\/subtitles\/[\w-]+\/english\/\d+$/u.test(detail.pathname))
+      throw new IntegrationError("subf2m", "invalid-response");
+    const document = await this.html(detail, signal);
     const href = document("a#downloadButton").attr("href");
     if (href === undefined)
       throw new IntegrationError("subf2m", "invalid-response");
+    const archive = allowedPath(href);
+    signal?.throwIfAborted();
+    await beforeDownload();
     return boundedBytes(
-      await this.read(allowedPath(href), signal),
+      await this.read(archive, signal, true),
       8 * 1024 * 1024,
       "subf2m",
     );

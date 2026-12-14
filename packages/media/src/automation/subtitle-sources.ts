@@ -3,6 +3,7 @@ import { realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
+import { hasUnresolvedSubtitleClaim } from "./subtitles/claims.ts";
 import {
   AssrtProvider,
   OpenSubtitlesProvider,
@@ -103,19 +104,9 @@ async function assertCandidateUnclaimed(
     { id: string }[]
   >`SELECT id FROM "LibraryAsset" WHERE id = ${assetId} FOR UPDATE`;
   if (locked.length !== 1) throw new IntegrationError(providerId, "conflict");
-  const prior = await tx.$queryRaw<{ id: string }[]>`
-    SELECT o.id FROM "Operation" o
-    WHERE o."targetId" = ${assetId}
-      AND o.kind IN ('acquire_subtitles', 'acquire_movie_subtitles_v4')
-      AND o.result #>> '{subtitleDownload,providerId}' = ${providerId}
-      AND o.result #>> '{subtitleDownload,candidateId}' = ${candidateId}
-      AND NOT EXISTS (
-        SELECT 1 FROM "SubtitleAsset" s
-        WHERE s."assetId" = o."targetId" AND s."qualityStatus" IN ('accepted', 'rejected')
-          AND s."matchingEvidence" ->> 'operationId' = o.id
-      )
-    LIMIT 1`;
-  if (prior.length > 0)
+  if (
+    await hasUnresolvedSubtitleClaim(tx, assetId, { providerId, candidateId })
+  )
     throw new IntegrationError(providerId, "outcome-unknown");
 }
 

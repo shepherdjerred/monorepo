@@ -9,6 +9,7 @@ import {
   recordKey,
 } from "#migration/capture/capture-validation.ts";
 import { snapshotHash } from "./profile-import.ts";
+import { requestScope } from "./request-scope.ts";
 import {
   buildNormalizationIndex,
   externalKeys,
@@ -119,12 +120,32 @@ function coverage(
     reasons: [...new Set(matches.flatMap((match) => match.reasons))],
   };
 }
+function seasonMatch(
+  record: Extract<MigrationRecord, { kind: "request" }>,
+  index: NormalizationIndex,
+): Match {
+  const { mediaIds, reason } = requestScope(record, index);
+  return reason === null
+    ? {
+        mediaIds,
+        confidence: "exact",
+        reasons: ["selected_seasons_require_personal_review"],
+      }
+    : {
+        mediaIds: [],
+        confidence: "unknown",
+        reasons: [reason, "partial_scope_unresolved"],
+      };
+}
 function normalizeRequest(
   record: Extract<MigrationRecord, { kind: "request" }>,
   index: NormalizationIndex,
   options: Options,
 ): Match {
-  const match = identity(record, index);
+  const match =
+    record.scope === "season"
+      ? seasonMatch(record, index)
+      : identity(record, index);
   if (
     record.plexAccountId === null ||
     record.requesterMappingEvidenceHash === null ||
@@ -133,7 +154,7 @@ function normalizeRequest(
     ) !== true
   )
     match.reasons.push("requester_unmapped");
-  if (record.scope === "episode" || record.scope === "season")
+  if (record.scope === "episode")
     match.reasons.push("partial_scope_unresolved");
   return match;
 }

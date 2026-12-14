@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { Subf2mProvider } from "./client.ts";
 import type { SubtitleScoreReferenceV1 } from "#shared/subtitle-maintenance/score.ts";
 const reference: SubtitleScoreReferenceV1 = {
@@ -82,8 +82,11 @@ test("challenge and cross-origin downloads fail explicitly without downloading",
       '<a id="downloadButton" href="https://attacker.invalid/subtitles/archive">Download</a>',
     );
   });
-  await expect(
-    client.download("/subtitles/example/english/123"),
-  ).rejects.toMatchObject({ kind: "invalid-response" });
+  const claim = vi.fn(() => Promise.resolve());
+  for (const page of ["/subtitles/example/english/123", "/download/archive"])
+    await expect(client.download(page, claim)).rejects.toMatchObject({
+      kind: "invalid-response",
+    });
+  expect(claim).not.toHaveBeenCalled();
   expect(calls).toBe(1);
 });

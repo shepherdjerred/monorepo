@@ -10,6 +10,11 @@ import type {
 } from "#shared/migration.ts";
 import type { MovieEditionKey } from "#shared/movie-editions/registry.ts";
 import { recordKey } from "#migration/capture/capture-validation.ts";
+import {
+  buildNormalizationIndex,
+  type NormalizationIndex,
+} from "#migration/normalization-index.ts";
+import { approvedRequest, requestScope } from "#migration/request-scope.ts";
 
 type Target = z.infer<typeof AdoptionTargetSchema>;
 type RequestRecord = Extract<MigrationRecord, { kind: "request" }>;
@@ -37,7 +42,7 @@ export type PersonalClaimBinding = {
   permittedMediaKinds: readonly string[];
   plexAccountId?: string;
 };
-const live = (status: number | undefined) => status === 2 || status === 5;
+type IndexedClaims = PersonalClaimsInput & { index: NormalizationIndex };
 const failed = (reason: string) => ({ mediaIds: [], reason });
 
 function claimBase(
@@ -65,30 +70,18 @@ function claimBase(
 
 function personalRequestScope(
   record: RequestRecord,
-  targets: readonly Target[],
+  index: NormalizationIndex,
   movieEditions: EditionSelection,
 ):
   | { mediaIds: string[]; reason: string; edition: null }
   | { mediaIds: string[]; reason: null; edition: MovieEditionKey } {
-  const kind = record.scope === "movie" ? "movie" : "series";
-  const ids = Object.entries(record.externalIds);
-  const roots = targets.filter(
-    (target) =>
-      target.kind === kind &&
-      ids.length > 0 &&
-      ids.every(
-        ([key, value]) => Reflect.get(target.externalIds, key) === value,
-      ),
-  );
-  const root = roots[0];
-  if (root === undefined || roots.length !== 1)
-    return { ...failed("canonical_identity_not_exact"), edition: null };
-  const selected = selectedMediaIds(record, root, targets);
+  const selected = requestScope(record, index);
   if (selected.reason !== null)
     return { ...failed(selected.reason), edition: null };
   const edition =
-    kind === "movie"
-      ? movieEditions.find((item) => item.mediaId === root.mediaId)?.edition
+    record.scope === "movie"
+      ? movieEditions.find((item) => item.mediaId === selected.mediaIds[0])
+          ?.edition
       : "default";
   if (edition === undefined)
     return {
@@ -107,7 +100,7 @@ function blocked(base: PersonalClaimBase, reason: string) {
 }
 
 function activeClaim(
-  input: PersonalClaimsInput,
+  input: IndexedClaims,
   record: RequestRecord,
   base: PersonalClaimBase,
   binding: PersonalClaimBinding | undefined,
@@ -121,11 +114,7 @@ function activeClaim(
       : "exact_plex_requester_binding_required";
   if (accessReason !== null && base.plexAccountId === undefined)
     return blocked(base, accessReason);
-  const scope = personalRequestScope(
-    record,
-    input.targets,
-    input.movieEditions,
-  );
+  const scope = personalRequestScope(record, input.index, input.movieEditions);
   if (base.plexAccountId !== undefined)
     return PersonalMigrationClaimSchema.parse({
       ...base,
@@ -152,7 +141,7 @@ function activeClaim(
   });
 }
 
-function requestClaim(input: PersonalClaimsInput, record: RequestRecord) {
+function requestClaim(input: IndexedClaims, record: RequestRecord) {
   const binding = input.bindings.find(
     (item) => item.requesterSourceId === record.requesterSourceId,
   );
@@ -182,7 +171,7 @@ function requestClaim(input: PersonalClaimsInput, record: RequestRecord) {
     });
   if (record.sourceStatus === undefined)
     return blocked(base, "source_request_status_not_captured");
-  if (!live(record.sourceStatus))
+  if (!approvedRequest(record.sourceStatus))
     return PersonalMigrationClaimSchema.parse({
       ...base,
       disposition: "history",
@@ -197,53 +186,13 @@ function requestClaim(input: PersonalClaimsInput, record: RequestRecord) {
 
 /** Source fulfillment never claims that a viewer watched or finished anything. */
 export function personalClaims(input: PersonalClaimsInput) {
-  return ["seerr", "overseerr", "jellyseerr"].includes(
-    input.snapshot.sourceKind,
-  )
-    ? input.snapshot.records
-        .filter((record) => record.kind === "request")
-        .map((record) => requestClaim(input, record))
-    : [];
-}
-
-function selectedMediaIds(
-  record: RequestRecord,
-  root: Target,
-  targets: readonly Target[],
-) {
-  if (record.scope === "movie" || record.scope === "series")
-    return { mediaIds: [root.mediaId], reason: null };
-  if (record.scope !== "season") return failed("episode_scope_not_captured");
-  if (record.seasonStatuses === undefined)
-    return failed("source_season_status_not_captured");
-  const seasons = record.seasonStatuses
-    .filter((season) => live(season.status))
-    .map((season) => season.season)
-    .sort((a, b) => a - b);
-  if (
-    seasons.length === 0 ||
-    new Set(seasons).size !== seasons.length ||
-    JSON.stringify(seasons) !==
-      JSON.stringify([...record.seasons].sort((a, b) => a - b))
-  )
-    return failed("selected_seasons_inconsistent");
-  const mediaIds: string[] = [];
-  const ids = Object.entries(record.externalIds);
-  for (const season of seasons) {
-    const matches = targets.filter(
-      (target) =>
-        target.kind === "season" &&
-        target.season === season &&
-        ids.every(
-          ([key, value]) =>
-            Reflect.get(target.seriesExternalIds ?? target.externalIds, key) ===
-            value,
-        ),
-    );
-    const match = matches[0];
-    if (match === undefined || matches.length !== 1)
-      return failed("selected_season_catalog_incomplete");
-    mediaIds.push(match.mediaId);
-  }
-  return { mediaIds, reason: null };
+  if (!["seerr", "overseerr", "jellyseerr"].includes(input.snapshot.sourceKind))
+    return [];
+  const indexed = {
+    ...input,
+    index: buildNormalizationIndex(input.snapshot, input.targets),
+  };
+  return input.snapshot.records
+    .filter((record) => record.kind === "request")
+    .map((record) => requestClaim(indexed, record));
 }

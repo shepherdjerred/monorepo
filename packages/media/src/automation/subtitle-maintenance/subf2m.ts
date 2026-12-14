@@ -25,16 +25,20 @@ export async function fromSubf2m(
   if (input.scoreReferenceV1 === undefined)
     throw new IntegrationError("subf2m", "unsupported-target");
   const provider = new Subf2mProvider(transport);
-  const candidates = await provider.search(input.scoreReferenceV1);
+  const signal = input.assrtLookupInvocation?.signal;
+  const candidates = await provider.search(input.scoreReferenceV1, signal);
   const selected = candidates.find(
     (candidate) =>
       subtitleVersionMatches(candidate.release, input.sourceFilename) &&
       subtitleProviderCandidateAllowedV1(input, "subf2m", candidate.page),
   );
   if (selected === undefined) return null;
-  await claimSubtitleDownload(context, input, "subf2m", selected.page);
   return subtitleArchive(
-    await provider.download(selected.page),
+    await provider.download(
+      selected.page,
+      () => claimSubtitleDownload(context, input, "subf2m", selected.page),
+      signal,
+    ),
     input,
     `${selected.release} ${selected.description}`,
   );

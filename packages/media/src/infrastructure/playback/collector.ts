@@ -20,8 +20,10 @@ export class PrismaPlaybackCollector {
   ) {}
 
   async reconcile(signal?: AbortSignal) {
-    const sessions = await this.client.sessions(signal);
+    // Order samples by request start. A late empty response must not close
+    // sessions seen by a newer poll or cross the sealed history boundary.
     const now = this.clock();
+    const sessions = await this.client.sessions(signal);
     // A failed or incomplete Plex response never finalizes prior sessions.
     const ids = sessions.map((session) => session.sessionId);
     if (new Set(ids).size !== ids.length)
@@ -32,8 +34,10 @@ export class PrismaPlaybackCollector {
         const checkpoint = await tx.playbackCollector.findUnique({
           where: { serverMachineId: this.serverMachineId },
         });
-        if (checkpoint === null) return { observed: 0, completed: 0 };
-        if (checkpoint.collectionStartedAt === null)
+        if (
+          checkpoint?.collectionStartedAt == null ||
+          now < checkpoint.collectionStartedAt
+        )
           return { observed: 0, completed: 0 };
         if (checkpoint.observedAt !== null && checkpoint.observedAt >= now)
           return { observed: sessions.length, completed: 0 };
@@ -65,16 +69,16 @@ export class PrismaPlaybackCollector {
             "Active playback reconciliation exceeds its bounded page",
           );
         const observed = new Set<string>();
-        for (const session of sessions) {
-          observed.add(
-            await observeSession(tx, session, {
-              serverMachineId: this.serverMachineId,
-              userId: userIds.get(session.serverAccountId) ?? null,
-              now,
-            }),
-          );
-        }
         let completed = 0;
+        for (const session of sessions) {
+          const result = await observeSession(tx, session, {
+            serverMachineId: this.serverMachineId,
+            userId: userIds.get(session.serverAccountId) ?? null,
+            now,
+          });
+          observed.add(result.id);
+          if (result.completed) completed++;
+        }
         for (const row of active) {
           if (!observed.has(row.id)) {
             // The last observed timestamp is the evidence boundary, not the next poll time.
@@ -124,6 +128,7 @@ async function observeSession(
   context: { serverMachineId: string; userId: string | null; now: Date },
 ) {
   const { serverMachineId, userId, now } = context;
+  const completed = session.state === "stopped";
   const identity = {
     source: "plex",
     sourceInstanceId: serverMachineId,
@@ -141,11 +146,12 @@ async function observeSession(
         userId,
         startedAt: now,
         lastSeenAt: now,
+        stoppedAt: completed ? now : null,
         source: "plex",
         identities: { create: identity },
       },
     });
-    return row.id;
+    return { id: row.id, completed };
   }
   const previous = prior.session;
   if (
@@ -158,7 +164,7 @@ async function observeSession(
     );
   // Late/retried samples cannot resurrect a completed identity.
   if (previous.state === "stopped" || previous.lastSeenAt >= now)
-    return previous.id;
+    return { id: previous.id, completed: false };
   const advance = playbackAdvance({
     previousAt: previous.lastSeenAt,
     observedAt: now,
@@ -170,8 +176,11 @@ async function observeSession(
   await tx.playbackSession.update({
     where: { id: previous.id },
     data: {
-      userId,
+      // A session spanning a profile reassignment has no single verified
+      // viewer. Keep it owner-only, including on subsequent samples.
+      userId: previous.userId === userId ? userId : null,
       state: session.state,
+      stoppedAt: completed ? now : null,
       decision: session.decision,
       lastSeenAt: now,
       lastProgressMs: session.progressMs,
@@ -187,7 +196,7 @@ async function observeSession(
         : {}),
     },
   });
-  return previous.id;
+  return { id: previous.id, completed };
 }
 
 function snapshot(session: PlexPlaybackSession) {

@@ -20,6 +20,8 @@ import { createSystemHttpServer } from "#testing/system/http.ts";
 import { systemExternalServices } from "#testing/system/external.ts";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
 import { grantTestLease } from "#testing/authority.ts";
+import { configureTestExclusion } from "#testing/exclusion.ts";
+import { requireLibraryPlexExclusionDatabaseProof } from "#automation/plex-exclusion/proof.ts";
 import type { NativeCompensationExecutionContext } from "#shared/native-recovery/compensation-runtime.ts";
 import { startLocalQbittorrent } from "./qbittorrent.ts";
 import {
@@ -163,12 +165,10 @@ export async function createMediaSystemSandbox(
       startWorkflow: ports.startWorkflow,
       describeWorkflow: ports.describeWorkflow,
       permittedSections: () => Promise.resolve({ movie: "1", series: "2" }),
-      refreshExclusionProofs: () =>
-        Promise.reject(
-          new Error(
-            "No exclusion proof is used by outside-library test control roots",
-          ),
-        ),
+      refreshExclusionProofs: async () => {
+        await requireLibraryPlexExclusionDatabaseProof(db, "movies");
+        await requireLibraryPlexExclusionDatabaseProof(db, "tv");
+      },
       refreshWriterLease: () => grantTestLease(db),
       gates: {
         acquisition: () => Promise.resolve(true),
@@ -189,24 +189,26 @@ export async function createMediaSystemSandbox(
       movies: {
         downloads: "/downloads",
         library: "/data/movies",
-        control: "/control/movies",
+        control: "/data/movies/.media-control",
       },
       tv: {
         downloads: "/downloads",
         library: "/data/tv",
-        control: "/control/tv",
+        control: "/data/tv/.media-control",
       },
     };
     const roots = {
       movies: {
         downloads: peers.downloadRoot,
         library: path.join(root, "library", "movies"),
-        control: path.join(root, "control", "movies"),
+        control: path.join(root, "library", "movies", ".media-control"),
+        controlPolicy: "plex-excluded" as const,
       },
       tv: {
         downloads: peers.downloadRoot,
         library: path.join(root, "library", "tv"),
-        control: path.join(root, "control", "tv"),
+        control: path.join(root, "library", "tv", ".media-control"),
+        controlPolicy: "plex-excluded" as const,
       },
     };
     for (const entry of Object.values(roots)) {
@@ -274,7 +276,10 @@ export async function createMediaSystemSandbox(
       mapping,
       refreshAuthority,
       close,
-      request: () => requestSystemMovie(http.origin),
+      request: () =>
+        requestSystemMovie(http.origin, (ownerId) =>
+          configureTestExclusion(files, ownerId, external.serverMachineId),
+        ),
       connectPeer: () => connectLocalPeer(peers, fixture.infoHash),
       facets: createPlexRuntimeFacets(context, () => Promise.resolve(false)),
       network,
