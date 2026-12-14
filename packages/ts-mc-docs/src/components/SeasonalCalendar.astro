@@ -3,8 +3,8 @@ import { themeCatalog } from "@shepherdjerred/storm-theme";
 import {
   formatSeasonalDates,
   type SeasonalEvent,
-} from "../seasonal-calendar.ts";
-import { loadSeasonalCalendar } from "../seasonal-calendar-data.ts";
+} from "#src/seasonal-calendar.ts";
+import { loadSeasonalCalendar } from "#src/seasonal-calendar-data.ts";
 
 const events = loadSeasonalCalendar();
 const weekdays = [
@@ -44,7 +44,9 @@ const cards = events.map((event) => ({ event, image: artwork(event) }));
       <button type="button" data-previous aria-label="Previous month">
         <span aria-hidden="true">‹</span> <span>Previous</span>
       </button>
-      <h2 data-month-title aria-live="polite" aria-atomic="true"></h2>
+      <h2 data-month-title aria-live="polite" aria-atomic="true">
+        Calendar month
+      </h2>
       <button type="button" data-next aria-label="Next month">
         <span>Next</span> <span aria-hidden="true">›</span>
       </button>
@@ -76,7 +78,12 @@ const cards = events.map((event) => ({ event, image: artwork(event) }));
             {weekdays.map(() => (
               <td data-day-cell>
                 <time class="event-calendar__plain-day" data-plain-day></time>
-                <a class="event-calendar__event-day" data-event-day hidden>
+                <a
+                  class="event-calendar__event-day"
+                  href="#calendar-month-details"
+                  data-event-day
+                  hidden
+                >
                   <time data-event-date></time>{" "}
                   <span
                     class="event-calendar__tile-title"
@@ -164,12 +171,12 @@ const cards = events.map((event) => ({ event, image: artwork(event) }));
     calendarMonthKey,
     formatCalendarMonth,
     pacificCalendarDay,
+    parseSeasonalEvents,
     readCalendarMonth,
     shiftCalendarMonth,
     type CalendarDay,
     type CalendarMonth,
-    type SeasonalEvent,
-  } from "../seasonal-calendar.ts";
+  } from "#src/seasonal-calendar.ts";
 
   const dayLabel = new Intl.DateTimeFormat("en-US", {
     dateStyle: "full",
@@ -207,7 +214,9 @@ const cards = events.map((event) => ({ event, image: artwork(event) }));
     else plain.removeAttribute("aria-current");
 
     link.hidden = event === undefined;
-    if (event !== undefined) {
+    if (event === undefined) {
+      detail.textContent = "";
+    } else {
       date.dateTime = day.date;
       date.textContent = String(day.day);
       link.href = `#event-${event.id}`;
@@ -218,8 +227,6 @@ const cards = events.map((event) => ({ event, image: artwork(event) }));
       else link.removeAttribute("aria-current");
       title.textContent = event.title;
       title.classList.toggle("event-calendar__visually-hidden", !startsTile);
-    } else {
-      detail.textContent = "";
     }
   }
 
@@ -228,6 +235,13 @@ const cards = events.map((event) => ({ event, image: artwork(event) }));
     if (month === undefined)
       throw new Error("Could not read the current Pacific month");
     return month;
+  }
+
+  function monthFromLocation(): CalendarMonth {
+    return (
+      readCalendarMonth(new URLSearchParams(location.search).get("month")) ??
+      currentMonth()
+    );
   }
 
   class StormSeasonalCalendar extends HTMLElement {
@@ -262,10 +276,10 @@ const cards = events.map((event) => ({ event, image: artwork(event) }));
         );
       }
 
-      const events = JSON.parse(source) as SeasonalEvent[];
-      const cells = Array.from(
-        this.querySelectorAll<HTMLTableCellElement>("[data-day-cell]"),
-      );
+      const events = parseSeasonalEvents(source);
+      const cells = [
+        ...this.querySelectorAll<HTMLTableCellElement>("[data-day-cell]"),
+      ];
       const rows = this.querySelectorAll<HTMLTableRowElement>("tbody tr");
       const cards = new Map(
         Array.from(
@@ -276,14 +290,6 @@ const cards = events.map((event) => ({ event, image: artwork(event) }));
       const connection = new AbortController();
       this.#connection = connection;
       const { signal } = connection;
-
-      function monthFromLocation() {
-        return (
-          readCalendarMonth(
-            new URLSearchParams(location.search).get("month"),
-          ) ?? currentMonth()
-        );
-      }
 
       let month = monthFromLocation();
       const render = () => {
@@ -318,7 +324,8 @@ const cards = events.map((event) => ({ event, image: artwork(event) }));
           if (card === undefined)
             throw new Error(`Missing event card for ${id}`);
           if (card === nextCard) nextCard = nextCard.nextElementSibling;
-          else cardsList.insertBefore(card, nextCard);
+          else if (nextCard === null) cardsList.append(card);
+          else nextCard.before(card);
         }
         empty.hidden = monthEvents.length > 0;
       };
@@ -334,18 +341,26 @@ const cards = events.map((event) => ({ event, image: artwork(event) }));
 
       previous.addEventListener(
         "click",
-        () => showMonth(shiftCalendarMonth(month, -1)),
+        () => {
+          showMonth(shiftCalendarMonth(month, -1));
+        },
         { signal },
       );
       next.addEventListener(
         "click",
-        () => showMonth(shiftCalendarMonth(month, 1)),
+        () => {
+          showMonth(shiftCalendarMonth(month, 1));
+        },
         { signal },
       );
-      today.addEventListener("click", () => showMonth(currentMonth()), {
-        signal,
-      });
-      window.addEventListener(
+      today.addEventListener(
+        "click",
+        () => {
+          showMonth(currentMonth());
+        },
+        { signal },
+      );
+      globalThis.addEventListener(
         "popstate",
         () => {
           month = monthFromLocation();

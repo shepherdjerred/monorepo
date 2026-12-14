@@ -3,13 +3,13 @@ import {
   commandAnchor,
   commandTopicHref,
   type CatalogCommand,
-} from "../command-catalog.ts";
+} from "#src/command-catalog.ts";
 
-interface Props {
+type Props = {
   command: CatalogCommand;
   /** The command's topic page title; omitted on the topic page itself. */
   topicTitle?: string | undefined;
-}
+};
 
 const { command, topicTitle } = Astro.props;
 ---

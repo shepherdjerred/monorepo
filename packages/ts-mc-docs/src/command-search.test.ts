@@ -66,13 +66,13 @@ describe("rankCommands", () => {
   });
 
   test("ranks an exact alias above a primary name starting with the same letters", () => {
-    const names = rankCommands("pl", [
+    const rankedNames = rankCommands("pl", [
       command("plot", [], "Manage your plot.", [["/plot", "Open plot tools."]]),
       command("plugins", ["pl"], "List plugins.", [
         ["/plugins", "Show the plugin list."],
       ]),
-    ]).map(({ command }) => command.name);
-    expect(names).toEqual(["plugins", "plot"]);
+    ]).map((ranked) => ranked.command.name);
+    expect(rankedNames).toEqual(["plugins", "plot"]);
   });
 
   test("matches names as a subsequence", () => {

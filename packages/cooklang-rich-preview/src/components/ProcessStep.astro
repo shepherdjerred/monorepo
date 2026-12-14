@@ -1,9 +1,9 @@
 ---
-interface Props {
+type Props = {
   number: number;
   title: string;
   isLast?: boolean;
-}
+};
 
 const { number, title, isLast = false } = Astro.props;
 ---

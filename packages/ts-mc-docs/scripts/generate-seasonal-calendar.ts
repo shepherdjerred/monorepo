@@ -1,5 +1,5 @@
 import { z } from "astro/zod";
-import type { SeasonalEvent } from "../src/seasonal-calendar.ts";
+import type { SeasonalEvent } from "#src/seasonal-calendar.ts";
 
 const source = new URL(
   "../../the-storm/server/owned/plugins/TheStorm/seasonal.yml",
@@ -36,7 +36,7 @@ export function projectSeasonalCalendar(value: unknown): SeasonalEvent[] {
       if (ids.has(id)) throw new Error(`Duplicate seasonal event id ${id}`);
       ids.add(id);
       // The source wraps its plain descriptions in MiniMessage color tags.
-      const tagline = copy.tagline.replace(/<\/?[a-z_]+>/giu, "").trim();
+      const tagline = copy.tagline.replaceAll(/<\/?[a-z_]+>/giu, "").trim();
       return {
         id,
         title,

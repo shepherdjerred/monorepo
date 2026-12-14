@@ -6,11 +6,11 @@
     link.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
-      const sidebar = document.getElementById("starlight__sidebar");
+      const sidebar = document.querySelector("#starlight__sidebar");
       if (sidebar instanceof HTMLElement) sidebar.hidePopover();
       const picker = document.querySelector(".stormThemeControl");
       if (!(picker instanceof HTMLDetailsElement))
-        throw new Error("Missing Storm appearance picker");
+        throw new TypeError("Missing Storm appearance picker");
       picker.open = true;
       picker.querySelector("summary")?.focus();
     });

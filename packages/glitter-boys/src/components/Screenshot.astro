@@ -2,13 +2,13 @@
 import { Image } from "astro:assets";
 import type { ImageMetadata } from "astro";
 
-interface Props {
+type Props = {
   src: ImageMetadata;
   alt: string;
   caption: string;
   sourceHref?: string;
   sourceName: string;
-}
+};
 
 const { src, alt, caption, sourceHref, sourceName } = Astro.props;
 const widths = [
@@ -23,7 +23,7 @@ const widths = [
     target="_blank"
     rel="noreferrer"
     aria-label={`Open full-size screenshot: ${alt}`}
-    style={{ "--screenshot-width": `${src.width}px` }}
+    style={{ "--screenshot-width": `${String(src.width)}px` }}
   >
     <Image
       src={src}
@@ -38,7 +38,13 @@ const widths = [
   <figcaption>
     {caption}{" "}
     <span class="credit">
-      Source: {sourceHref ? <a href={sourceHref}>{sourceName}</a> : sourceName}.
+      Source:{" "}
+      {sourceHref !== undefined && sourceHref !== "" ? (
+        <a href={sourceHref}>{sourceName}</a>
+      ) : (
+        sourceName
+      )}
+      .
     </span>
     <span class="enlarge">Click the image to enlarge.</span>
   </figcaption>

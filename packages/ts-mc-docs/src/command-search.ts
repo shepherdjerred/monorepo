@@ -8,17 +8,23 @@
  * match by substring only, so short terms do not scatter across prose.
  */
 
-export interface SearchableCommand {
+import { z } from "astro/zod";
+
+export type SearchableCommand = {
   name: string;
   aliases: readonly string[];
   summary: string;
   usage: readonly { syntax: string; does: string }[];
-}
+};
 
-export interface RankedCommand<T extends SearchableCommand> {
+export type IndexedCommand = SearchableCommand & {
+  id: string;
+};
+
+export type RankedCommand<T extends SearchableCommand> = {
   command: T;
   score: number;
-}
+};
 
 // An exact alias must outscore a prefix match on a primary name.
 const EXACT = 1200;
@@ -130,4 +136,18 @@ export function rankCommands<T extends SearchableCommand>(
       (a, b) =>
         b.score - a.score || a.command.name.localeCompare(b.command.name),
     );
+}
+
+const IndexedCommandSchema = z.strictObject({
+  id: z.string(),
+  name: z.string(),
+  aliases: z.array(z.string()),
+  summary: z.string(),
+  usage: z.array(z.strictObject({ syntax: z.string(), does: z.string() })),
+});
+
+const IndexedCommandsSchema = z.array(IndexedCommandSchema);
+
+export function parseIndexedCommands(json: string): IndexedCommand[] {
+  return IndexedCommandsSchema.parse(JSON.parse(json));
 }

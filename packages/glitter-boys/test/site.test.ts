@@ -1,6 +1,6 @@
 import { readFile, stat } from "node:fs/promises";
 import { expect, test } from "vitest";
-import { parsePublicationRecord } from "../../glitter-boys-launcher/scripts/public-release.ts";
+import { parsePublicationRecord } from "@shepherdjerred/glitter-boys-launcher/publication";
 
 const packageRoot = new URL("../", import.meta.url);
 const output = new URL("dist/", packageRoot);
@@ -60,9 +60,8 @@ test("every guide builds as its own document with working docs navigation", asyn
 });
 
 test("search, sitemap, and the 404 page are included", async () => {
-  expect(
-    (await stat(new URL("pagefind/pagefind.js", output))).size,
-  ).toBeGreaterThan(0);
+  const pagefindStat = await stat(new URL("pagefind/pagefind.js", output));
+  expect(pagefindStat.size).toBeGreaterThan(0);
   const sitemap = await readFile(new URL("sitemap-0.xml", output), "utf8");
   for (const route of routes) {
     expect(sitemap).toContain("https://glitter-boys.com/" + route + "/");
@@ -74,10 +73,12 @@ test("search, sitemap, and the 404 page are included", async () => {
   expect(robots).toContain(
     "Sitemap: https://glitter-boys.com/sitemap-index.xml",
   );
-  expect((await stat(new URL("favicon.ico", output))).size).toBeGreaterThan(0);
-  expect(
-    (await stat(new URL("apple-touch-icon.png", output))).size,
-  ).toBeGreaterThan(0);
+  const faviconStat = await stat(new URL("favicon.ico", output));
+  expect(faviconStat.size).toBeGreaterThan(0);
+  const appleTouchIconStat = await stat(
+    new URL("apple-touch-icon.png", output),
+  );
+  expect(appleTouchIconStat.size).toBeGreaterThan(0);
   const manifest = await readFile(new URL("site.webmanifest", output), "utf8");
   expect(manifest).toContain('"Glitter Boys"');
   const home = await readFile(new URL("index.html", output), "utf8");
@@ -92,19 +93,20 @@ test("every game guide has responsive screenshots with existing full-size assets
     const html = await readFile(new URL(route + "/index.html", output), "utf8");
     const figures = [
       ...html.matchAll(
-        /<figure\b[^>]*class="guide-screenshot[^>]*>[\s\S]*?<\/figure>/gu,
+        /<figure\b[^>]+class="guide-screenshot[^>]*>[\s\S]*?<\/figure>/gu,
       ),
     ];
     expect(figures.length, route).toBeGreaterThanOrEqual(2);
     for (const [figure] of figures) {
-      expect(figure).toMatch(/<img\b[^>]*alt="[^"]+"/u);
+      expect(figure).toMatch(/<img\b[^>]+alt="[^"]+"/u);
       expect(figure).toContain("srcset=");
       expect(figure).toContain("<figcaption");
       expect(figure).toContain("Source:");
       const fullSize = /href="(\/_astro\/[^"]+)"/u.exec(figure)?.[1];
       expect(fullSize, route).toBeDefined();
       const asset = new URL("." + fullSize!, output);
-      expect((await stat(asset)).size).toBeGreaterThan(0);
+      const assetStat = await stat(asset);
+      expect(assetStat.size).toBeGreaterThan(0);
     }
   }
 });

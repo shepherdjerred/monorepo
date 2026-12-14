@@ -28,7 +28,7 @@ for await (const relative of new Glob("**/*.html").scan(
 )) {
   const html = await file(path.join(root, "dist", relative)).text();
   for (const match of html.matchAll(
-    /<storm-media\b[^>]*data-manifest="([^"]+)"/gu,
+    /<storm-media\b[^>]+data-manifest="([^"]+)"/gu,
   )) {
     if (!manifests.has(match[1] ?? ""))
       throw new Error(

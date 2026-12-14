@@ -1,11 +1,49 @@
 import sitemap from "@astrojs/sitemap";
 import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
+import { z } from "astro/zod";
+import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { resolveTheme } from "@shepherdjerred/storm-theme";
 import { renderCard } from "@shepherdjerred/storm-theme/render";
 import discordInvites from "../the-storm/promotion/discord-invites.json" with { type: "json" };
 import { createAstroCacheDir } from "./src/astro-cache.mjs";
+
+const analyticsRegistry = z
+  .object({ projectToken: z.string().min(1) })
+  .parse(
+    JSON.parse(
+      readFileSync(
+        new URL("../../config/analytics-sites.json", import.meta.url),
+        "utf8",
+      ),
+    ),
+  );
+
+const forumReleases = z
+  .object({
+    schemaVersion: z.literal(1),
+    releases: z.array(z.looseObject({ stage: z.enum(["beta", "prod"]) })),
+  })
+  .strict()
+  .parse(
+    JSON.parse(
+      readFileSync(
+        new URL(
+          "../homelab/src/cdk8s/src/resources/storm-forum/releases.json",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    ),
+  ).releases;
+const productionForumActive = forumReleases.some(
+  (release) => release.stage === "prod",
+);
+const brandRevision = readFileSync(
+  new URL("../storm-theme/assets/brand/revision.txt", import.meta.url),
+  "utf8",
+).trim();
 
 export default defineConfig({
   // Starlight 0.43 stopped forcing `:where()` scoping; keep the specificity
@@ -13,13 +51,21 @@ export default defineConfig({
   scopedStyleStrategy: "where",
   vite: {
     cacheDir: createAstroCacheDir(),
-    define: process.env["TURBO_HASH"]
-      ? {
-          "import.meta.env.PUBLIC_BUGSINK_RELEASE": JSON.stringify(
-            `ts-mc-docs@turbo:${process.env["TURBO_HASH"]}`,
-          ),
-        }
-      : {},
+    define: {
+      "import.meta.env.PUBLIC_STORM_FORUM_PRODUCTION_ACTIVE": JSON.stringify(
+        productionForumActive,
+      ),
+      "import.meta.env.PUBLIC_STORM_BRAND_REVISION":
+        JSON.stringify(brandRevision),
+      ...(process.env["TURBO_HASH"] === undefined ||
+      process.env["TURBO_HASH"] === ""
+        ? {}
+        : {
+            "import.meta.env.PUBLIC_BUGSINK_RELEASE": JSON.stringify(
+              `ts-mc-docs@turbo:${process.env["TURBO_HASH"]}`,
+            ),
+          }),
+    },
   },
   devToolbar: { enabled: false },
   server: { host: "127.0.0.1", port: 18797, strictPort: true },
@@ -100,7 +146,7 @@ export default defineConfig({
             defer: true,
             src: "https://t.sjer.red/t.js",
             "data-site": "ts-mc-docs",
-            "data-token": "sjw_d68613bca4113bc11177ceed459fb035",
+            "data-token": analyticsRegistry.projectToken,
             "data-ingest": "https://t.sjer.red",
             "data-allowed-hosts": "docs.ts-mc.net",
           },

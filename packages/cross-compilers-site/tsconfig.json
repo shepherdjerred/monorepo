@@ -2,7 +2,7 @@
   "compilerOptions": {
     "lib": ["ESNext", "DOM", "DOM.Iterable"]
   },
-  "exclude": ["dist", "node_modules", "**/node_modules"],
+  "exclude": ["dist", "node_modules", "**/node_modules", "oxlint.config.ts"],
   "extends": ["../../tsconfig.base.json"],
   "files": ["./src/env.d.ts"],
   "include": [".astro/types.d.ts", "**/*"]

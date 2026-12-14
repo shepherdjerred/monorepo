@@ -1,13 +1,13 @@
 ---
 import "./landing.css";
 import { Font, getImage } from "astro:assets";
-import Base from "../../layouts/Base.astro";
+import Base from "#src/layouts/Base.astro";
 import windmill from "./assets/windmill.jpg";
 
-interface Props {
+type Props = {
   title: string;
   description: string;
-}
+};
 
 const { title, description } = Astro.props;
 const card = await getImage({

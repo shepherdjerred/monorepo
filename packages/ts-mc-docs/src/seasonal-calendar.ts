@@ -1,3 +1,5 @@
+import { z } from "astro/zod";
+
 export type SeasonalEvent = {
   id: string;
   title: string;
@@ -120,4 +122,20 @@ export function formatSeasonalDates(event: SeasonalEvent): string {
       ? String(Number(lastDay.slice(3)))
       : dateLabel.format(new Date(`2025-${lastDay}T00:00:00Z`));
   return `${start}–${end}`;
+}
+
+const SeasonalEventSchema = z.strictObject({
+  id: z.string(),
+  title: z.string(),
+  theme: z.string(),
+  firstDay: z.string(),
+  lastDay: z.string(),
+  tagline: z.string(),
+  activities: z.array(z.string()),
+});
+
+const SeasonalEventsSchema = z.array(SeasonalEventSchema);
+
+export function parseSeasonalEvents(json: string): SeasonalEvent[] {
+  return SeasonalEventsSchema.parse(JSON.parse(json));
 }

@@ -2,10 +2,10 @@ import type { StarlightRouteData } from "@astrojs/starlight/route-data";
 
 type SidebarEntry = StarlightRouteData["sidebar"][number];
 
-export interface Breadcrumb {
+export type Breadcrumb = {
   label: string;
   href: string;
-}
+};
 
 const ROOT: Breadcrumb = { label: "Docs", href: "/" };
 
