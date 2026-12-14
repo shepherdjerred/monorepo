@@ -32,7 +32,7 @@ describe("the composed module registry", () => {
     expect(prepared.nav.map((item) => item.to)).not.toContain("/experiments");
   });
 
-  it("groups the primary navigation under Ops, Alerts, and The Storm", () => {
+  it("groups the primary navigation under Ops, Alerts, The Storm, and Security", () => {
     expect(
       registry.navGroups.map((group) => ({
         label: group.label,
@@ -74,6 +74,10 @@ describe("the composed module registry", () => {
         label: "The Storm",
         items: ["Overview /the-storm", "Promotion /promotion"],
       },
+      {
+        label: "Security",
+        items: ["Attack surface /security", "Findings /security/findings"],
+      },
     ]);
   });
 
@@ -101,6 +105,8 @@ describe("the composed module registry", () => {
       "LLM traces",
       "Agents",
       "Brim",
+      "Security attack surface",
+      "Security findings",
       "Experiments",
     ]);
   });

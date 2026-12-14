@@ -25,5 +25,18 @@ export function createAlertDashboardChart(app: App) {
     { app: "alert-dashboard" },
     { name: "incidents-pg-netpol" },
   );
-  createAlertDashboardDeployment(chart, incidentsDatabase);
+  // Hub's Security module (`@shepherdjerred/security`) keeps its own
+  // PostgreSQL database.
+  const securityDatabase = singleAppDatabase(chart, {
+    app: "security",
+    provision: true,
+    userFlags: [PostgresqlSpecUsers.CREATEDB],
+    envPrefix: "SECURITY_",
+  });
+  securityDatabase.createClusterIngressPolicy(
+    "security-pg-netpol",
+    { app: "alert-dashboard" },
+    { name: "security-pg-netpol" },
+  );
+  createAlertDashboardDeployment(chart, incidentsDatabase, securityDatabase);
 }

@@ -35,6 +35,7 @@ import {
 } from "#test-fixtures/promotion";
 import { seedReportFixtures } from "#test-fixtures/reports-fixture";
 import { createFixtureIncidentsServerModule } from "../src/modules/incidents/server.ts";
+import { createFixtureSecurityServerModule } from "../src/modules/security/server.ts";
 import { createFixtureTracesServerModule } from "../src/modules/traces/fixtures.ts";
 import { createBrimFixtureModule } from "./brim-fixture.ts";
 
@@ -418,6 +419,7 @@ const app = createApp({
   opsIngestToken: "fixture-ops-ingest-token-with-32-characters",
   modules: [
     await createFixtureIncidentsServerModule(),
+    await createFixtureSecurityServerModule(),
     tracesFixture.module,
     await createBrimFixtureModule(),
   ],

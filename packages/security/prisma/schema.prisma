@@ -1,0 +1,216 @@
+// Enum-valued columns are TEXT and parsed with the wire contract's Zod enums
+// on every read, so an unknown value fails loudly instead of widening a
+// database enum behind the contract's back.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  runtime      = "bun"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Actor {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique
+  kind        String
+  name        String
+  metadata    Json?
+  firstSeenAt DateTime @default(now()) @map("first_seen_at") @db.Timestamptz(6)
+  lastSeenAt  DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  seenCount   Int      @default(1) @map("seen_count")
+
+  verifiedPoints  SecurityPoint[] @relation("PointVerifier")
+  createdFindings Finding[]       @relation("FindingCreator")
+  updatedFindings Finding[]       @relation("FindingUpdater")
+  scans           Scan[]
+  learnings       Learning[]
+
+  @@map("actors")
+}
+
+model Project {
+  id            String   @id @default(uuid()) @db.Uuid
+  slug          String   @unique
+  name          String
+  repoUrl       String?  @map("repo_url")
+  defaultBranch String   @default("main") @map("default_branch")
+  description   String   @default("")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  submodules  Submodule[]
+  points      SecurityPoint[]
+  connections PointConnection[]
+  findings    Finding[]
+  scans       Scan[]
+  learnings   Learning[]
+
+  @@map("projects")
+}
+
+model Submodule {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @map("project_id") @db.Uuid
+  slug        String
+  name        String
+  description String   @default("")
+  exposure    String   @default("unknown")
+  pathGlobs   String[] @default([]) @map("path_globs")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  project   Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  points    SecurityPoint[]
+  findings  Finding[]
+  learnings Learning[]
+
+  @@unique([projectId, slug])
+  @@map("submodules")
+}
+
+model SecurityPoint {
+  id                String    @id @default(uuid()) @db.Uuid
+  projectId         String    @map("project_id") @db.Uuid
+  submoduleId       String    @map("submodule_id") @db.Uuid
+  key               String
+  lane              String
+  title             String
+  description       String    @default("")
+  filePath          String    @map("file_path")
+  symbol            String?
+  lineStart         Int?      @map("line_start")
+  lineEnd           Int?      @map("line_end")
+  status            String    @default("unverified")
+  verifiedCommit    String?   @map("verified_commit")
+  verifiedAt        DateTime? @map("verified_at") @db.Timestamptz(6)
+  verifiedByActorId String?   @map("verified_by_actor_id") @db.Uuid
+  notes             String    @default("")
+  metadata          Json?
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  project         Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  submodule       Submodule         @relation(fields: [submoduleId], references: [id], onDelete: Cascade)
+  verifiedBy      Actor?            @relation("PointVerifier", fields: [verifiedByActorId], references: [id], onDelete: SetNull)
+  outgoing        PointConnection[] @relation("ConnectionFrom")
+  incoming        PointConnection[] @relation("ConnectionTo")
+  findingLinks    FindingPoint[]
+
+  @@unique([projectId, key])
+  @@index([projectId, submoduleId, lane])
+  @@index([projectId, status])
+  @@index([projectId, filePath])
+  @@map("security_points")
+}
+
+model PointConnection {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @map("project_id") @db.Uuid
+  fromPointId String   @map("from_point_id") @db.Uuid
+  toPointId   String   @map("to_point_id") @db.Uuid
+  relation    String   @default("flows_to")
+  note        String   @default("")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  project   Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  fromPoint SecurityPoint @relation("ConnectionFrom", fields: [fromPointId], references: [id], onDelete: Cascade)
+  toPoint   SecurityPoint @relation("ConnectionTo", fields: [toPointId], references: [id], onDelete: Cascade)
+
+  @@unique([fromPointId, toPointId, relation])
+  @@map("point_connections")
+}
+
+model Scan {
+  id         String    @id @default(uuid()) @db.Uuid
+  projectId  String    @map("project_id") @db.Uuid
+  kind       String    @default("custom")
+  title      String
+  commit     String?
+  prNumber   Int?      @map("pr_number")
+  scope      String    @default("")
+  summary    String    @default("")
+  stats      Json?
+  actorId    String?   @map("actor_id") @db.Uuid
+  startedAt  DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  project  Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  actor    Actor?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  findings Finding[]
+
+  @@index([projectId, createdAt])
+  @@map("scans")
+}
+
+model Finding {
+  id                 String   @id @default(uuid()) @db.Uuid
+  /// `SEC-<number>`; drawn from the `findings_number_seq` sequence.
+  number             Int      @unique @default(autoincrement())
+  projectId          String   @map("project_id") @db.Uuid
+  submoduleId        String?  @map("submodule_id") @db.Uuid
+  scanId             String?  @map("scan_id") @db.Uuid
+  fingerprint        String?
+  title              String
+  severity           String
+  category           String
+  cwe                String?
+  impact             String   @default("")
+  description        String   @default("")
+  reproduction       String   @default("")
+  reproductionStatus String   @default("none") @map("reproduction_status")
+  status             String   @default("open")
+  commit             String?
+  trackerIssueKey    String?  @map("tracker_issue_key")
+  notes              String   @default("")
+  createdByActorId   String?  @map("created_by_actor_id") @db.Uuid
+  updatedByActorId   String?  @map("updated_by_actor_id") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  project   Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  submodule Submodule?     @relation(fields: [submoduleId], references: [id], onDelete: SetNull)
+  scan      Scan?          @relation(fields: [scanId], references: [id], onDelete: SetNull)
+  createdBy Actor?         @relation("FindingCreator", fields: [createdByActorId], references: [id], onDelete: SetNull)
+  updatedBy Actor?         @relation("FindingUpdater", fields: [updatedByActorId], references: [id], onDelete: SetNull)
+  points    FindingPoint[]
+
+  @@unique([projectId, fingerprint])
+  @@index([projectId, status, severity])
+  @@map("findings")
+}
+
+model FindingPoint {
+  findingId String @map("finding_id") @db.Uuid
+  pointId   String @map("point_id") @db.Uuid
+
+  finding Finding       @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  point   SecurityPoint @relation(fields: [pointId], references: [id], onDelete: Cascade)
+
+  @@id([findingId, pointId])
+  @@map("finding_points")
+}
+
+model Learning {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @map("project_id") @db.Uuid
+  submoduleId String?  @map("submodule_id") @db.Uuid
+  title       String
+  body        String
+  tags        String[] @default([])
+  actorId     String?  @map("actor_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  submodule Submodule? @relation(fields: [submoduleId], references: [id], onDelete: SetNull)
+  actor     Actor?     @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, submoduleId])
+  @@map("learnings")
+}

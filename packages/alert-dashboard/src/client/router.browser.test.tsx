@@ -85,6 +85,14 @@ describe("Hub's route tree", () => {
         "/brim/sessions/$sessionId",
         "/brim/sessions/$sessionId/requests/$captureId",
         "/brim/priorities",
+        "/security",
+        "/security/findings",
+        "/security/$project",
+        "/security/$project/findings",
+        "/security/$project/findings/$ref",
+        "/security/$project/scans",
+        "/security/$project/learnings",
+        "/security/$project/settings",
         "/experiments",
         "/experiments/new",
         "/experiments/$id",
@@ -129,6 +137,19 @@ describe("Hub's route tree", () => {
       routeId: "/agents/$key",
       params: { key: "claude-code:sess-1" },
       search: { tab: "links" },
+    });
+    await expect(
+      resolve("/security/monorepo/findings/SEC-1"),
+    ).resolves.toMatchObject({
+      routeId: "/security/$project/findings/$ref",
+      params: { project: "monorepo", ref: "SEC-1" },
+    });
+    await expect(resolve("/security/findings")).resolves.toMatchObject({
+      routeId: "/security/findings",
+    });
+    await expect(resolve("/security/monorepo/scans")).resolves.toMatchObject({
+      routeId: "/security/$project/scans",
+      params: { project: "monorepo" },
     });
   });
 
