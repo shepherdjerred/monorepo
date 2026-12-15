@@ -12,12 +12,17 @@ import {
   setTheme,
   setViewport,
 } from "@shepherdjerred/console-ui/testing/browser.ts";
-import { createSeededRepository } from "@shepherdjerred/test-engine/fixtures.ts";
+import { createRichSeededRepository } from "@shepherdjerred/test-engine/fixtures-rich.ts";
 import type { TestEngineRepository } from "@shepherdjerred/test-engine/repository.ts";
 import type { AppRouter } from "@shepherdjerred/test-engine/router.ts";
 import {
+  CoverageScopeSchema,
+  EvalCadenceSchema,
+  EvalStatusSchema,
   RunStatusSchema,
   RunnerKindSchema,
+  TestClassSchema,
+  TriggerKindSchema,
   WindowDaysSchema,
 } from "@shepherdjerred/test-engine/shared/ingest-schema.ts";
 import { createAppRouter } from "./routes.tsx";
@@ -28,6 +33,11 @@ const fixedNow = new Date("2026-12-06T20:00:00.000Z");
 const BatchInputSchema = z.record(z.string(), z.unknown());
 const WindowInputSchema = z.object({
   windowDays: WindowDaysSchema.default(14),
+  trigger: TriggerKindSchema.optional(),
+});
+const CoverageInputSchema = z.object({
+  windowDays: WindowDaysSchema.default(14),
+  scope: CoverageScopeSchema.optional(),
 });
 const ListTestsInputSchema = z.object({
   windowDays: WindowDaysSchema.default(14),
@@ -39,6 +49,15 @@ const ListRunsInputSchema = z.object({
   workflow: z.string().optional(),
   branch: z.string().optional(),
   status: RunStatusSchema.optional(),
+  testClass: TestClassSchema.optional(),
+  trigger: TriggerKindSchema.optional(),
+  limit: z.number().int().optional(),
+});
+const ListEvalRunsInputSchema = z.object({
+  suite: z.string().optional(),
+  workspace: z.string().optional(),
+  cadence: EvalCadenceSchema.optional(),
+  status: EvalStatusSchema.optional(),
   limit: z.number().int().optional(),
 });
 const DetailInputSchema = z.object({ id: z.string() });
@@ -49,26 +68,46 @@ async function dispatchProcedure(
   rawInput: unknown,
 ): Promise<unknown> {
   switch (procedure) {
-    case "overview.summary":
-      return repository.getOverviewSummary(
+    case "overview.summary": {
+      const parsed = WindowInputSchema.parse(rawInput);
+      return repository.getOverviewSummary(parsed.windowDays, parsed.trigger);
+    }
+    case "overview.matrix":
+      return repository.getReadinessMatrix(
+        WindowInputSchema.parse(rawInput).windowDays,
+      );
+    case "overview.workspaces":
+      return repository.getWorkspaceHealth(
         WindowInputSchema.parse(rawInput).windowDays,
       );
     case "flakes.list":
       return repository.listFlakyTests(ListTestsInputSchema.parse(rawInput));
     case "tests.slowest":
       return repository.listSlowestTests(ListTestsInputSchema.parse(rawInput));
-    case "coverage.trends":
-      return repository.getCoverageTrends(
-        WindowInputSchema.parse(rawInput).windowDays,
-      );
-    case "coverage.byWorkspace":
-      return repository.getCoverageByWorkspace(
+    case "coverage.trends": {
+      const parsed = CoverageInputSchema.parse(rawInput);
+      return repository.getCoverageTrends(parsed.windowDays, parsed.scope);
+    }
+    case "coverage.byWorkspace": {
+      const parsed = CoverageInputSchema.parse(rawInput);
+      return repository.getCoverageByWorkspace(parsed.windowDays, parsed.scope);
+    }
+    case "coverage.comparison":
+      return repository.getCoverageComparison(
         WindowInputSchema.parse(rawInput).windowDays,
       );
     case "runs.list":
       return repository.listRuns(ListRunsInputSchema.parse(rawInput));
     case "runs.detail":
       return repository.getRunDetail(DetailInputSchema.parse(rawInput).id);
+    case "evals.suites":
+      return repository.listEvalSuites(
+        WindowInputSchema.parse(rawInput).windowDays,
+      );
+    case "evals.runs":
+      return repository.listEvalRuns(ListEvalRunsInputSchema.parse(rawInput));
+    case "evals.detail":
+      return repository.getEvalRunDetail(DetailInputSchema.parse(rawInput).id);
     default:
       throw new Error(`Unhandled procedure: ${procedure}`);
   }
@@ -82,7 +121,7 @@ async function renderAppAt(
   },
 ) {
   const { repository, runIds } =
-    seeded ?? (await createSeededRepository(fixedNow));
+    seeded ?? (await createRichSeededRepository(fixedNow));
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -141,22 +180,71 @@ afterEach(async () => {
   await setViewport();
 });
 
-describe.each(THEMES)("test-engine overview in %s theme", (theme) => {
-  test("renders seeded summary figures and passes axe-core", async () => {
-    setTheme(theme);
-    const { screen } = await renderAppAt("/?window=14");
+describe.each(THEMES)(
+  "test-engine overview, workspaces, and evals in %s theme",
+  (theme) => {
+    test("renders Concept A readiness matrix and passes axe-core", async () => {
+      setTheme(theme);
+      const { screen } = await renderAppAt("/?window=14");
 
-    await expect
-      .element(screen.getByRole("heading", { name: "Test Engine" }))
-      .toBeVisible();
-    await expect.element(screen.getByText("66.7%")).toBeVisible();
-    await expect.element(screen.getByText("83.9%")).toBeVisible();
-    await expectNoAxeViolations();
-  });
-});
+      await expect
+        .element(screen.getByRole("heading", { name: "Test Engine" }))
+        .toBeVisible();
+      await expect
+        .element(screen.getByRole("heading", { name: "Readiness matrix" }))
+        .toBeVisible();
+      await expect.element(screen.getByText("scout-lane-priors")).toBeVisible();
+      await expectNoAxeViolations();
+    });
+
+    test("renders Concept C workspaces table + inspector sheet and passes axe-core", async () => {
+      setTheme(theme);
+      const { screen } = await renderAppAt("/workspaces?window=14");
+
+      await expect
+        .element(screen.getByRole("heading", { name: "Workspaces" }))
+        .toBeVisible();
+      const wsBtn = screen.getByRole("button", {
+        name: "@shepherdjerred/alert-dashboard",
+      });
+      await expect.element(wsBtn).toBeVisible();
+      await wsBtn.click();
+      await expect
+        .element(screen.getByText("Latest runs by class"))
+        .toBeVisible();
+      await expectNoAxeViolations();
+    });
+
+    test("renders Evals view with staleness warning and passes axe-core", async () => {
+      setTheme(theme);
+      const { screen } = await renderAppAt("/evals?window=14");
+
+      await expect
+        .element(screen.getByRole("heading", { name: "Evals" }))
+        .toBeVisible();
+      await expect.element(screen.getByText("scout-lane-priors")).toBeVisible();
+      await expect
+        .element(screen.getByText("streambot-voice-corpus"))
+        .toBeVisible();
+      await expectNoAxeViolations();
+    });
+  },
+);
 
 describe("test-engine views", () => {
-  test("renders flaky tests, slowest tests, coverage, runs, and run detail", async () => {
+  test("renders 3-scope coverage, flaky tests, slowest tests, runs, and run detail", async () => {
+    const covCompare = await renderAppAt("/coverage?window=14&scope=compare");
+    await expect
+      .element(covCompare.screen.getByRole("heading", { name: "Coverage" }))
+      .toBeVisible();
+    await expect
+      .element(covCompare.screen.getByText("Side-by-side workspace coverage"))
+      .toBeVisible();
+    await expect
+      .element(covCompare.screen.getByText("packages/tasknotes-windows"))
+      .toBeVisible();
+    await covCompare.screen.unmount();
+
     const flakesView = await renderAppAt("/flakes?window=14");
     await expect
       .element(flakesView.screen.getByRole("heading", { name: "Flaky Tests" }))
@@ -180,15 +268,6 @@ describe("test-engine views", () => {
       )
       .toBeVisible();
     await slowView.screen.unmount();
-
-    const covView = await renderAppAt("/coverage?window=14");
-    await expect
-      .element(covView.screen.getByRole("heading", { name: "Coverage" }))
-      .toBeVisible();
-    await expect
-      .element(covView.screen.getByText("packages/tasknotes-windows"))
-      .toBeVisible();
-    await covView.screen.unmount();
 
     const runsView = await renderAppAt("/runs");
     await expect

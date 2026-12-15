@@ -10,17 +10,24 @@ import {
 } from "@shepherdjerred/console-ui";
 import {
   RunnerKindSchema,
+  TestClassSchema,
+  TriggerKindSchema,
   type FlakyTestRow,
   type RunnerKind,
+  type TestClass,
+  type TriggerKind,
   type WorkspaceCoverageRow,
 } from "@shepherdjerred/test-engine/shared/ingest-schema.ts";
 import {
+  TEST_CLASS_LABELS,
+  TRIGGER_SHORT_LABELS,
   coverageSeverity,
   flakeSeverity,
   formatMs,
   formatPct,
   shortSha,
   statusSeverity,
+  triggerSeverity,
 } from "./ui-helpers.tsx";
 
 export type TestCaseIdentity = {
@@ -59,6 +66,32 @@ export function runnerColumn<
   };
 }
 
+export function testClassColumn<
+  T extends { readonly testClass: TestClass },
+>(): DataTableColumn<T> {
+  return {
+    key: "testClass",
+    header: "Class",
+    sortValue: (row) => row.testClass,
+    render: (row) => <Chip>{TEST_CLASS_LABELS[row.testClass]}</Chip>,
+  };
+}
+
+export function triggerColumn<
+  T extends { readonly trigger: TriggerKind },
+>(): DataTableColumn<T> {
+  return {
+    key: "trigger",
+    header: "Trigger",
+    sortValue: (row) => row.trigger,
+    render: (row) => (
+      <Chip severity={triggerSeverity(row.trigger)}>
+        {TRIGGER_SHORT_LABELS[row.trigger]}
+      </Chip>
+    ),
+  };
+}
+
 export function statusColumn<
   T extends { readonly status: string },
 >(): DataTableColumn<T> {
@@ -67,10 +100,7 @@ export function statusColumn<
     header: "Status",
     sortValue: (row) => row.status,
     render: (row) => (
-      <span className="te-inline">
-        <StatusGlyph severity={statusSeverity(row.status)} />
-        <span>{row.status}</span>
-      </span>
+      <StatusGlyph severity={statusSeverity(row.status)} label={row.status} />
     ),
   };
 }
@@ -101,13 +131,17 @@ export function branchCommitColumn<
     readonly prNumber?: number | null;
   },
 >(
-  options: { readonly header?: string; readonly showPr?: boolean } = {},
+  options: {
+    readonly header?: string;
+    readonly showPr?: boolean;
+    readonly fill?: boolean;
+  } = {},
 ): DataTableColumn<T> {
-  const { header = "Branch", showPr = false } = options;
+  const { header = "Branch", showPr = false, fill = true } = options;
   return {
     key: "branch",
     header,
-    fill: true,
+    fill,
     sortValue: (row) => row.branch,
     render: (row) => (
       <span className="te-inline">
@@ -180,14 +214,10 @@ export function flakyBaseColumns(
   ];
 }
 
-export function workspaceCoverageColumns(
-  options: {
-    readonly includeUpdated?: boolean;
-    readonly showLineCounts?: boolean;
-  } = {},
-): readonly DataTableColumn<WorkspaceCoverageRow>[] {
-  const { includeUpdated = false, showLineCounts = false } = options;
-  const cols: DataTableColumn<WorkspaceCoverageRow>[] = [
+export function workspaceFormatColumns<
+  T extends { readonly workspace: string; readonly format: string },
+>(): readonly DataTableColumn<T>[] {
+  return [
     {
       key: "workspace",
       header: "Workspace",
@@ -201,6 +231,18 @@ export function workspaceCoverageColumns(
       sortValue: (row) => row.format,
       render: (row) => <Chip>{row.format}</Chip>,
     },
+  ];
+}
+
+export function workspaceCoverageColumns(
+  options: {
+    readonly includeUpdated?: boolean;
+    readonly showLineCounts?: boolean;
+  } = {},
+): readonly DataTableColumn<WorkspaceCoverageRow>[] {
+  const { includeUpdated = false, showLineCounts = false } = options;
+  const cols: DataTableColumn<WorkspaceCoverageRow>[] = [
+    ...workspaceFormatColumns<WorkspaceCoverageRow>(),
     {
       key: "linePct",
       header: "Lines",
@@ -259,6 +301,22 @@ const RUNNER_OPTIONS = [
   })),
 ];
 
+const TEST_CLASS_OPTIONS = [
+  { value: "", label: "All classes" },
+  ...TestClassSchema.options.map((testClass) => ({
+    value: testClass,
+    label: TEST_CLASS_LABELS[testClass],
+  })),
+];
+
+const TRIGGER_OPTIONS = [
+  { value: "", label: "All triggers" },
+  ...TriggerKindSchema.options.map((trigger) => ({
+    value: trigger,
+    label: TRIGGER_SHORT_LABELS[trigger],
+  })),
+];
+
 export function buildRunnerFilter(
   current: RunnerKind | undefined,
   onSelect: (runner: RunnerKind | undefined) => void,
@@ -273,5 +331,39 @@ export function buildRunnerFilter(
       onSelect(parsed.success ? parsed.data : undefined);
     },
     options: RUNNER_OPTIONS,
+  };
+}
+
+export function buildTestClassFilter(
+  current: TestClass | undefined,
+  onSelect: (testClass: TestClass | undefined) => void,
+): DataTableFilter {
+  return {
+    key: "testClass",
+    label: "Class",
+    value: current ?? "",
+    defaultValue: "",
+    onChange: (next) => {
+      const parsed = TestClassSchema.safeParse(next);
+      onSelect(parsed.success ? parsed.data : undefined);
+    },
+    options: TEST_CLASS_OPTIONS,
+  };
+}
+
+export function buildTriggerFilter(
+  current: TriggerKind | undefined,
+  onSelect: (trigger: TriggerKind | undefined) => void,
+): DataTableFilter {
+  return {
+    key: "trigger",
+    label: "Trigger",
+    value: current ?? "",
+    defaultValue: "",
+    onChange: (next) => {
+      const parsed = TriggerKindSchema.safeParse(next);
+      onSelect(parsed.success ? parsed.data : undefined);
+    },
+    options: TRIGGER_OPTIONS,
   };
 }
