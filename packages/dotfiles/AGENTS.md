@@ -62,18 +62,18 @@ listing what is left.
 - Work that was in the plan or is directly related to it gets done in this
   session, not deferred to a follow-up. Only genuinely out-of-scope work
   becomes a Tracker `AI` issue, named in the report.
-- Do not invent launch, beta, or soak stages. Unless told otherwise, done means
-  the plan is complete, authorized PRs are merged, proof is attached, and
-  findings are filed. When the goal is a working feature, turning on its flag
-  for the intended audience is part of done.
-- A deployment progressing through the normal release path does not keep the
-  chat open; say which acceptance layers remain.
-- Open the final report with a verdict: `Done — safe to close.` only when no
-  pending work remains (never while an open/unmerged PR, pending CI/review, or
-  work awaiting merge authorization exists), otherwise
-  `Not done: <item> (owner: me|Jerred).` Then give plan versus delivered, PR
-  states, verified acceptance layers, Tracker issues filed or upvoted, and
-  anything still running.
+- Do not invent launch, beta, or soak stages; deployments in flight do not keep
+  the chat open (list remaining layers). Done means the plan is complete,
+  authorized PRs are merged, proof is attached, findings are filed, flags are on.
+- For uncertain improvements (CI speed, SSD writes, resource/cache tuning,
+  UX/SEO), run a Hub Experiment (`experiments` skill). Short-window trials stay
+  open through measurement and decision, acting on clear, safe outcomes and
+  asking only on ambiguous or risky ones. Multi-day trials report `Not done:
+  experiment <id> until <date> (<url>) (owner: me|Jerred)` once `running`.
+- Open the final report with `Done — safe to close.` only when no pending work
+  remains (no open PR, pending CI/review, undecided experiment, or missing merge
+  auth), else `Not done: <item> (owner: me|Jerred).` Include plan vs. delivered,
+  PRs, layers, Experiment status/link, Tracker, waits.
 
 ## Safety and credentials
 

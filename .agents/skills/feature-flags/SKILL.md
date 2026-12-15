@@ -45,7 +45,10 @@ Delivery includes verifying the feature is enabled in the intended live
 deployment (`toolkit flags get <deployment> <flag>` or the Flags UI at
 `https://flags.tailnet-1a49.ts.net`) and exercising its user-visible behavior.
 A merge behind a disabled flag is incomplete unless the default-off exception
-is recorded.
+is recorded. When a flag gates an uncertain trial rather than a straightforward
+feature rollout, pair it with a Hub Experiment (`experiments` skill), link the
+flag (`--flag <deployment>:<key>`), and attach the observed flag-change receipt
+as evidence.
 
 Do not make `@shepherdjerred/config` depend on the Flags provider;
 `@shepherdjerred/feature-flags` injects the source. Never label metrics by
