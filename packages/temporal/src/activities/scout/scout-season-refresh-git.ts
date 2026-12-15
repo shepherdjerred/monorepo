@@ -193,6 +193,7 @@ export type OpenPrInput = {
   title: string;
   body: string;
   commitBody?: string;
+  draft?: boolean;
   files: readonly string[];
   ghToken: string;
   repoSlug: string;
@@ -547,6 +548,7 @@ export async function openSeasonRefreshPr(
       input.mainBranch,
       "--head",
       input.branch,
+      ...(input.draft === true ? ["--draft"] : []),
       "--title",
       input.title,
       "--body",

@@ -137,6 +137,8 @@ describe("github-app-token", () => {
       env: makeEnv(pem.replaceAll("\n", String.raw`\n`)),
       fetch: fetchFn,
       now: () => 1_800_000_000_000,
+      permissions: { contents: "read" },
+      repositories: ["model-version-scanner"],
     });
 
     expect(result.token).toBe("installation-token");
@@ -152,6 +154,12 @@ describe("github-app-token", () => {
     expect(headers.get("Authorization")?.startsWith("Bearer ")).toBe(true);
     expect(headers.get("Accept")).toBe("application/vnd.github+json");
     expect(call.init.method).toBe("POST");
+    expect(call.init.body).toBe(
+      JSON.stringify({
+        permissions: { contents: "read" },
+        repositories: ["model-version-scanner"],
+      }),
+    );
   });
 
   it("rejects token responses without a token", async () => {

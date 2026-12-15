@@ -16,6 +16,7 @@ export type GitHubAppTokenDeps = {
   readonly random?: () => number;
   readonly sleep?: (ms: number) => Promise<void>;
   readonly permissions?: Readonly<Record<string, "read">>;
+  readonly repositories?: readonly string[];
 };
 
 export type GitHubAppTokenResult = {
@@ -238,9 +239,10 @@ export async function createGitHubAppInstallationToken(
       Authorization: `Bearer ${jwt}`,
       "X-GitHub-Api-Version": GITHUB_API_VERSION,
     },
-    body: JSON.stringify(
-      deps.permissions === undefined ? {} : { permissions: deps.permissions },
-    ),
+    body: JSON.stringify({
+      permissions: deps.permissions,
+      repositories: deps.repositories,
+    }),
   };
 
   let lastError: Error | undefined;

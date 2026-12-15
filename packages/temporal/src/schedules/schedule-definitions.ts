@@ -249,7 +249,7 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
     taskQueue: TASK_QUEUES.WORKFLOWS,
     overlap: ScheduleOverlapPolicy.SKIP,
     workflowExecutionTimeout: "30 minutes",
-    memo: "Weekly LLM model-catalog cross-check vs models.dev and LiteLLM (opens a PR on drift)",
+    memo: "Weekly LLM catalog pricing cross-check and model version scan with separate PR proposals",
   },
   {
     id: "scout-season-refresh-weekly",
