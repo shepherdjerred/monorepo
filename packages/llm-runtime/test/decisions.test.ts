@@ -975,6 +975,55 @@ describe("runtime.decide wire-contract rejections", () => {
 });
 
 describe("runtime.decide error handling", () => {
+  test.each([
+    {
+      error: { code: "insufficient_quota", message: "private details" },
+      quota: true,
+    },
+    { error: { type: "billing_hard_limit_reached" }, quota: true },
+    {
+      error: {
+        message:
+          "Your project has reached its configured enforced spend limit.",
+      },
+      quota: true,
+    },
+    {
+      error: {
+        code: null,
+        message: "Your API project has reached its spend limit.",
+      },
+      quota: true,
+    },
+    {
+      error: { code: "rate_limit_exceeded", message: "private details" },
+      quota: false,
+    },
+  ])(
+    "classifies a 429 without forwarding its body: $error",
+    async ({ error, quota }) => {
+      const runtime = createLlmRuntime({
+        credentials: { openai: { apiKey: "fixture" } },
+        service: "decisions-errors",
+        appName: "Decisions Errors",
+        fetch: () => Promise.resolve(Response.json({ error }, { status: 429 })),
+      });
+      await expect(
+        runtime.decide({
+          model: "gpt-6-luna",
+          workload: "test.http-fail",
+          input: "hello",
+          questions: [{ type: "predicate", instructions: "ok?" }],
+        }),
+      ).rejects.toMatchObject({
+        quotaExhausted: quota,
+        message: quota
+          ? "OpenAI Decisions API returned HTTP 429: quota exhausted"
+          : "OpenAI Decisions API returned HTTP 429",
+      });
+    },
+  );
+
   test("records failure metrics/logs and throws sanitized DecisionApiError on HTTP, transport, parse, and abort failures", async () => {
     const register = new Registry();
     const logs: LlmRuntimeLogRecord[] = [];
@@ -1017,6 +1066,7 @@ describe("runtime.decide error handling", () => {
     }
     expect(caughtHttp.kind).toBe("http");
     expect(caughtHttp.status).toBe(429);
+    expect(caughtHttp.quotaExhausted).toBe(false);
     expect(caughtHttp.retryAfter).toBe("120");
     expect(caughtHttp.message).toContain("HTTP 429");
     expect(caughtHttp.message).not.toContain(secretKey);

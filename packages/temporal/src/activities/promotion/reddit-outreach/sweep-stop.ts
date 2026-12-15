@@ -4,7 +4,10 @@ import { z } from "zod/v4";
 import { PromotionUrlScopeError } from "#shared/promotion/model.ts";
 import { PromotionSnapshotBlocked } from "#activities/promotion/access/browser-snapshot.ts";
 import { RedditBrowserReadError } from "#activities/promotion/reddit-discovery/browser-reader.ts";
-import { DecisionHttpError } from "#activities/promotion/reddit-discovery/decisions.ts";
+import {
+  DecisionHttpError,
+  DecisionRateLimit,
+} from "#activities/promotion/reddit-discovery/decisions.ts";
 import type { PromotionStore } from "#activities/promotion/store.ts";
 import { RedditNavigationBudget } from "./browser-session.ts";
 import { RedditDatasetStorageError } from "./dataset.ts";
@@ -17,6 +20,8 @@ import type { SweepSummary } from "./sweep-audit.ts";
 
 const BackoffSchema = z.iso.datetime();
 const DECISIONS_BACKOFF_KEY = "reddit-outreach/decisions-defer-until.json";
+const DECISIONS_RATE_LIMIT_MS = 30 * 60_000;
+const DECISIONS_QUOTA_MS = 6 * 60 * 60_000;
 
 export function readRedditDecisionsBackoff(store: PromotionStore) {
   return store.read(DECISIONS_BACKOFF_KEY, BackoffSchema);
@@ -32,12 +37,27 @@ export function redditThreadReadBlockedReason(error: unknown) {
 
 async function recordDecisionsBackoff(
   store: PromotionStore,
-  retryAt: string | null,
+  error: DecisionHttpError,
 ) {
-  if (retryAt === null) return;
-  const prior = await readRedditDecisionsBackoff(store);
-  if (prior === undefined || Date.parse(retryAt) > Date.parse(prior.value))
-    await store.put(DECISIONS_BACKOFF_KEY, retryAt, prior?.etag);
+  const now = Date.now();
+  const requested = error.retryAt === null ? 0 : Date.parse(error.retryAt);
+  // Quota exhaustion requires a budget change or rollover. Probe only on a
+  // later sweep, even if the provider supplied a short rate-limit deadline.
+  const deadline =
+    error instanceof DecisionRateLimit && error.quotaExhausted
+      ? Math.max(now + DECISIONS_QUOTA_MS, requested)
+      : requested > now
+        ? requested
+        : now + DECISIONS_RATE_LIMIT_MS;
+  const until = new Date(deadline).toISOString();
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const prior = await readRedditDecisionsBackoff(store);
+    if (prior !== undefined && Date.parse(prior.value) >= deadline)
+      return prior.value;
+    if (await store.put(DECISIONS_BACKOFF_KEY, until, prior?.etag))
+      return until;
+  }
+  throw new Error("Concurrent Reddit Decisions backoff update did not settle");
 }
 
 function failureCategory(error: unknown): RedditOutreachFailureCategory {
@@ -104,8 +124,7 @@ export async function recordSweepStop(
   }
   if (error instanceof DecisionHttpError && error.status === 429) {
     summary.stopReason = "decisions-rate-limit";
-    summary.deferUntil = error.retryAt;
-    await recordDecisionsBackoff(store, error.retryAt);
+    summary.deferUntil = await recordDecisionsBackoff(store, error);
   } else {
     summary.stopReason = "blocked";
   }

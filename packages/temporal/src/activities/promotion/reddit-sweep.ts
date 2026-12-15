@@ -39,7 +39,7 @@ import { listingRejection } from "./reddit-outreach/sweep-listing.ts";
 import { publishCandidate } from "./reddit-outreach/sweep-publication.ts";
 import {
   recheckLoggedOutRedditAccount,
-  recoverClosedRedditRead,
+  recoverClosedRedditOwner,
 } from "./reddit-outreach/ownership.ts";
 import { verifyRedditPromotionFeed } from "./reddit-outreach/restore-account.ts";
 import {
@@ -210,7 +210,7 @@ export async function runRedditOutreachSweep(input: SweepInput) {
     },
   });
   if (!summary.preview) {
-    await recoverClosedRedditRead(store, signal);
+    await recoverClosedRedditOwner(store, signal);
     await recheckLoggedOutRedditAccount({
       store,
       owner: summary.occurrenceId,

@@ -1666,6 +1666,13 @@ from directory promotion. They default on with the limits above, and unavailable
 or stale flag evaluation stops publishing. Decisions and drafting share the
 daily promotion spending ledger.
 
+When Decisions returns HTTP 429, outreach saves a retry deadline before the
+next sweep opens Reddit. It honors a future provider deadline and otherwise
+waits 30 minutes. An explicit quota or project spend rejection defers scoring
+for at least six hours. The next eligible sweep retries automatically. Check
+the sweep audit for the reason and deadline. This limit is independent of
+Reddit account cooldowns and the Pacific daily reply allowance.
+
 The schedule starts paused for a signed-in preview. A workflow input of
 `{ "preview": true }` uses a separate discovery checkpoint and returns drafts
 without submitting replies. Run it again to verify incremental scanning.
@@ -1721,11 +1728,20 @@ presents a security challenge, restore the signed-in profile, then start
 `restoreStormRedditAccount` on
 `monorepo-workflows` in `prod` with `{ "reason": "..." }`. It verifies a
 signed-in read before clearing the hold.
-A sweep can release an abandoned browser read after Temporal confirms that
-the exact owning execution closed. It releases only the recorded read owner
-and preserves account holds and cooldowns. A crashed publishing owner or an
-older owner without a recorded operation stays held for inspection while a
-remote write might still settle. Comment verification
+An account can show no login hold and still be busy. Sweeps and standalone
+jobs check the exact owning Temporal run before recovering a claim. A closed
+browser read or session check can be released immediately. A standalone post
+also needs a matching target record with no uncertain submission. If that
+run still owns the target, recovery conditionally clears its target lock first
+so a late submission cannot pass the ownership check. A reply needs a settled
+reply record and an unlocked matching target. Recovery preserves holds and
+cooldowns and releases only the account version it inspected.
+
+If a run stays busy, inspect the owner in `reddit-outreach/account.json`,
+the corresponding Workflow history, and the target and reply records. A
+timeout alone cannot establish whether a submission happened. Uncertain
+submissions, unrecognized owners and missing evidence require inspection.
+Comment verification
 requires the exact author, parent post, content and creation time on a public
 comment permalink; the author's signed-in view is insufficient. Sweep audits
 and reply receipts live under `storm/promotion/v1/prod/reddit-outreach/` and feed

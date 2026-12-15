@@ -27,7 +27,8 @@ import { agentTaskSecretTokens } from "#activities/agent/agent-task-env.ts";
 import { runBudgetedPromotion } from "./control/budgeted-agent.ts";
 import {
   RedditAccountBusy,
-  recoverClosedRedditRead,
+  readRedditPromotionAccount,
+  recoverClosedRedditOwner,
   withRedditPromotionAccount,
 } from "./reddit-outreach/ownership.ts";
 import { restoreRedditPromotionAccountActivity } from "./reddit-outreach/restore-account.ts";
@@ -162,6 +163,18 @@ async function executePromotionTask(raw: PromotionRunInput): Promise<{
   const preflight = await promotionExecutionPreflight(input, target, before);
   if (preflight.result !== undefined) return preflight.result;
   const { config } = preflight;
+  if (target.account === "reddit") {
+    // A retry must not overwrite the prior owner's settlement evidence when
+    // Temporal is unavailable or the previous writer still owns the account.
+    await recoverClosedRedditOwner(store, cancellationSignal);
+    const account = await readRedditPromotionAccount(store);
+    if (account.owner !== null)
+      return {
+        targetId: target.id,
+        status: "deferred",
+        summary: "The Reddit promotion account is already owned",
+      };
+  }
   const state = await updatePromotionState(store, target.id, (current) => {
     if (
       input.mode !== "reconcile" &&
@@ -390,12 +403,6 @@ async function runWithPromotionAccount(input: {
   execute: () => ReturnType<typeof runBudgetedPromotion>;
 }) {
   if (input.target.account !== "reddit") return await input.execute();
-  // A lost outreach reader must not cost a standalone post its daily window.
-  // Recovery requires a closed Temporal read owner and never takes a writer.
-  await recoverClosedRedditRead(
-    input.store,
-    Context.current().cancellationSignal,
-  );
   return await withRedditPromotionAccount(
     input.store,
     input.occurrenceId,

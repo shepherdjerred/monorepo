@@ -12,7 +12,10 @@ import {
   RedditBrowserReadError,
   type RedditFeedPost,
 } from "./reddit-discovery/browser-reader.ts";
-import type { RedditQualification } from "./reddit-discovery/decisions.ts";
+import {
+  DecisionRateLimit,
+  type RedditQualification,
+} from "./reddit-discovery/decisions.ts";
 import type {
   RedditListingPost,
   RedditRequestPost,
@@ -95,10 +98,10 @@ function thread(post: RedditListingPost): RedditRequestPost {
   };
 }
 
-function runSweep(preview = false, subreddits?: string[]) {
+function runSweep(preview = false, subreddits?: string[], id = runId) {
   return new MockActivityEnvironment({
     namespace: "prod",
-    workflowExecution: { workflowId, runId },
+    workflowExecution: { workflowId, runId: id },
   }).run(sweepRedditOutreach, {
     preview,
     ...(subreddits === undefined ? {} : { subreddits }),
@@ -509,6 +512,66 @@ describe("Reddit outreach dataset persistence", () => {
       coverage: [{ subreddit: "AnotherSubreddit" }],
     });
     expect(executeRedditOutreachReply).not.toHaveBeenCalled();
+  });
+});
+
+describe("Reddit Decisions backoff", () => {
+  it.each([
+    { retryAt: null, quota: false, expected: "03:30" },
+    { retryAt: "2026-11-20T02:00:00.000Z", quota: false, expected: "03:30" },
+    { retryAt: "2026-11-20T03:12:00.000Z", quota: false, expected: "03:12" },
+    { retryAt: null, quota: true, expected: "09:00" },
+    { retryAt: "2026-11-20T03:12:00.000Z", quota: true, expected: "09:00" },
+    { retryAt: "2026-11-20T12:00:00.000Z", quota: true, expected: "12:00" },
+  ])(
+    "defers a 429 until $expected (quota $quota, header $retryAt)",
+    async ({ retryAt, quota, expected }) => {
+      browserFixture([listing("eligible")]);
+      const limit = new DecisionRateLimit(retryAt, quota);
+      vi.mocked(screenRedditBatch).mockRejectedValueOnce(limit);
+      const deferUntil = `2026-11-20T${expected}:00.000Z`;
+      expect(await runSweep()).toMatchObject({
+        stopReason: "decisions-rate-limit",
+        failureCategory: "decisions",
+        failures: [{ reason: limit.message }],
+        deferUntil,
+      });
+
+      vi.setSystemTime(Date.parse(deferUntil) - 1);
+      expect(await runSweep(false, undefined, "during-backoff")).toMatchObject({
+        stopReason: "decisions-rate-limit",
+        deferUntil,
+        inspected: 0,
+      });
+      expect(createRedditOutreachBrowser).toHaveBeenCalledTimes(1);
+      expect(screenRedditBatch).toHaveBeenCalledTimes(1);
+      vi.setSystemTime(Date.parse(deferUntil));
+      browserFixture();
+      await runSweep(false, undefined, "after-backoff");
+      expect(createRedditOutreachBrowser).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it("keeps a longer deadline won by a concurrent sweep", async () => {
+    const store = promotionStore();
+    const original = store.put;
+    const longer = "2026-11-20T14:00:00.000Z";
+    const put = vi
+      .spyOn(store, "put")
+      .mockImplementation(async (key, value, etag) => {
+        if (
+          key === "reddit-outreach/decisions-defer-until.json" &&
+          etag === undefined
+        )
+          await original(key, longer, undefined);
+        return original(key, value, etag);
+      });
+    browserFixture([listing("eligible")]);
+    vi.mocked(screenRedditBatch).mockRejectedValueOnce(
+      new DecisionRateLimit(null),
+    );
+    expect(await runSweep()).toMatchObject({ deferUntil: longer });
+    put.mockRestore();
   });
 });
 
