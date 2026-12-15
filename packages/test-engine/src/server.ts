@@ -65,7 +65,12 @@ export function startServer(port: number, hostname: string) {
     repository,
     ingestToken,
   });
-  const server = Bun.serve({ port, hostname, fetch: app.fetch });
+  const server = Bun.serve({
+    port,
+    hostname,
+    idleTimeout: 120,
+    fetch: app.fetch,
+  });
   console.warn(`test-engine listening on :${String(server.port)}`);
   return server;
 }

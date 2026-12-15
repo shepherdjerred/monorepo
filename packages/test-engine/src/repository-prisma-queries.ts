@@ -101,6 +101,10 @@ export async function queryOverviewExecutionStats(
   cutoff: Date,
   trigger?: TriggerKind,
 ): Promise<OverviewExecutionStats> {
+  const triggerJoin =
+    trigger === undefined
+      ? Prisma.empty
+      : Prisma.sql`JOIN test_runs tr ON tr.id = te.run_id`;
   const triggerFilter =
     trigger === undefined
       ? Prisma.empty
@@ -109,12 +113,11 @@ export async function queryOverviewExecutionStats(
   const rawRows: unknown = await prisma.$queryRaw(Prisma.sql`
     SELECT
       COUNT(*)::int AS "totalExecutions",
-      COUNT(DISTINCT CASE
-        WHEN te.status = 'flaky' OR (te.status = 'passed' AND te.retries > 0)
-        THEN te.test_case_id
-      END)::int AS "flakyTestCount"
+      COUNT(DISTINCT te.test_case_id) FILTER (
+        WHERE te.status = 'flaky' OR (te.status = 'passed' AND te.retries > 0)
+      )::int AS "flakyTestCount"
     FROM test_executions te
-    JOIN test_runs tr ON tr.id = te.run_id
+    ${triggerJoin}
     WHERE te.created_at >= ${cutoff}
       ${triggerFilter}
   `);
@@ -186,10 +189,9 @@ export async function queryWorkspaceStats(
     SELECT
       tc.workspace AS "workspace",
       COUNT(*)::int AS "totalExecutions",
-      COUNT(DISTINCT CASE
-        WHEN te.status = 'flaky' OR (te.status = 'passed' AND te.retries > 0)
-        THEN te.test_case_id
-      END)::int AS "flakyCount",
+      COUNT(DISTINCT te.test_case_id) FILTER (
+        WHERE te.status = 'flaky' OR (te.status = 'passed' AND te.retries > 0)
+      )::int AS "flakyCount",
       COALESCE(
         PERCENTILE_DISC(0.95) WITHIN GROUP (ORDER BY te.duration_ms)
           FILTER (WHERE te.status <> 'skipped'),
@@ -260,6 +262,27 @@ export async function queryWorkspaceLatestClasses(
   }));
 }
 
+function buildCaseFilters(input: {
+  readonly workspace?: string;
+  readonly runner?: string;
+}) {
+  const hasCaseFilter =
+    input.workspace !== undefined || input.runner !== undefined;
+  return {
+    caseJoin: hasCaseFilter
+      ? Prisma.sql`JOIN test_cases tc ON tc.id = te.test_case_id`
+      : Prisma.empty,
+    wsFilter:
+      input.workspace === undefined
+        ? Prisma.empty
+        : Prisma.sql`AND tc.workspace = ${input.workspace}`,
+    runnerFilter:
+      input.runner === undefined
+        ? Prisma.empty
+        : Prisma.sql`AND tc.runner = ${input.runner}`,
+  };
+}
+
 export async function queryFlakyTests(
   prisma: PrismaClient,
   input: {
@@ -269,25 +292,14 @@ export async function queryFlakyTests(
     readonly limit: number;
   },
 ): Promise<FlakyTestRow[]> {
-  const wsFilter =
-    input.workspace === undefined
-      ? Prisma.empty
-      : Prisma.sql`AND tc.workspace = ${input.workspace}`;
-  const runnerFilter =
-    input.runner === undefined
-      ? Prisma.empty
-      : Prisma.sql`AND tc.runner = ${input.runner}`;
+  const { caseJoin, wsFilter, runnerFilter } = buildCaseFilters(input);
 
+  // Group and apply LIMIT before joining test_cases and LATERAL failure lookup
+  // so PostgreSQL evaluates the correlated lookup at most `limit` times.
   const rawRows: unknown = await prisma.$queryRaw(Prisma.sql`
-    WITH agg AS (
+    WITH top_flaky AS (
       SELECT
-        tc.id AS "testCaseId",
-        tc.workspace AS "workspace",
-        tc.suite_name AS "suiteName",
-        tc.case_name AS "caseName",
-        tc.file_path AS "filePath",
-        tc.runner AS "runner",
-        tc.last_seen_at AS "lastSeenAt",
+        te.test_case_id AS "testCaseId",
         COUNT(*)::int AS "totalExecutions",
         COUNT(*) FILTER (
           WHERE te.status = 'flaky' OR (te.status = 'passed' AND te.retries > 0)
@@ -295,30 +307,40 @@ export async function queryFlakyTests(
         COUNT(*) FILTER (WHERE te.status = 'failed')::int AS "failedExecutions",
         ROUND(AVG(te.duration_ms))::int AS "avgDurationMs"
       FROM test_executions te
-      JOIN test_cases tc ON tc.id = te.test_case_id
+      ${caseJoin}
       WHERE te.created_at >= ${input.cutoff}
         ${wsFilter}
         ${runnerFilter}
-      GROUP BY tc.id
+      GROUP BY te.test_case_id
       HAVING COUNT(*) FILTER (
         WHERE te.status = 'flaky' OR (te.status = 'passed' AND te.retries > 0)
       ) > 0
+      ORDER BY
+        (COUNT(*) FILTER (
+          WHERE te.status = 'flaky' OR (te.status = 'passed' AND te.retries > 0)
+        )::double precision / COUNT(*)) DESC,
+        COUNT(*) FILTER (
+          WHERE te.status = 'flaky' OR (te.status = 'passed' AND te.retries > 0)
+        ) DESC,
+        COUNT(*) DESC
+      LIMIT ${input.limit}
     )
     SELECT
       a."testCaseId",
-      a."workspace",
-      a."suiteName",
-      a."caseName",
-      a."filePath",
-      a."runner",
-      a."lastSeenAt",
+      tc.workspace AS "workspace",
+      tc.suite_name AS "suiteName",
+      tc.case_name AS "caseName",
+      tc.file_path AS "filePath",
+      tc.runner AS "runner",
+      tc.last_seen_at AS "lastSeenAt",
       a."totalExecutions",
       a."flakyExecutions",
       a."failedExecutions",
       a."avgDurationMs",
       lf.failure_kind AS "latestFailureKind",
       lf.failure_message AS "latestFailureMessage"
-    FROM agg a
+    FROM top_flaky a
+    JOIN test_cases tc ON tc.id = a."testCaseId"
     LEFT JOIN LATERAL (
       SELECT te2.failure_kind, te2.failure_message
       FROM test_executions te2
@@ -332,25 +354,13 @@ export async function queryFlakyTests(
       (a."flakyExecutions"::double precision / a."totalExecutions") DESC,
       a."flakyExecutions" DESC,
       a."totalExecutions" DESC
-    LIMIT ${input.limit}
   `);
 
   const rows = z.array(FlakyRowSchema).parse(rawRows);
   return rows.map((row) => ({
-    testCaseId: row.testCaseId,
-    workspace: row.workspace,
-    suiteName: row.suiteName,
-    caseName: row.caseName,
-    filePath: row.filePath,
-    runner: row.runner,
-    totalExecutions: row.totalExecutions,
-    flakyExecutions: row.flakyExecutions,
-    failedExecutions: row.failedExecutions,
+    ...row,
     flakeRate: percent(row.flakyExecutions, row.totalExecutions),
-    avgDurationMs: row.avgDurationMs,
     lastSeenAt: row.lastSeenAt.toISOString(),
-    latestFailureKind: row.latestFailureKind,
-    latestFailureMessage: row.latestFailureMessage,
   }));
 }
 
@@ -363,16 +373,55 @@ export async function querySlowestTests(
     readonly limit: number;
   },
 ): Promise<SlowestTestRow[]> {
-  const wsFilter =
-    input.workspace === undefined
-      ? Prisma.empty
-      : Prisma.sql`AND tc.workspace = ${input.workspace}`;
-  const runnerFilter =
-    input.runner === undefined
-      ? Prisma.empty
-      : Prisma.sql`AND tc.runner = ${input.runner}`;
+  const { caseJoin, wsFilter, runnerFilter } = buildCaseFilters(input);
+  const seedOffset = Math.max(0, input.limit - 1);
 
+  // Exact two-stage percentile prefilter: for any non-negative duration sample,
+  // p95 <= max and (by Markov's inequality on >= 5% tail) p95 <= 20 * avg.
+  // Computing true p95 on the top-limit seed by avg establishes an exact lower
+  // bound `minP95` that narrows PERCENTILE_DISC from ~40k cases to ~limit.
   const rawRows: unknown = await prisma.$queryRaw(Prisma.sql`
+    WITH stats AS (
+      SELECT
+        te.test_case_id AS "testCaseId",
+        MAX(te.duration_ms)::int AS "maxMs",
+        AVG(te.duration_ms) AS "avgMs"
+      FROM test_executions te
+      ${caseJoin}
+      WHERE te.created_at >= ${input.cutoff}
+        AND te.status <> 'skipped'
+        ${wsFilter}
+        ${runnerFilter}
+      GROUP BY te.test_case_id
+    ),
+    seed AS (
+      SELECT "testCaseId"
+      FROM stats
+      ORDER BY "avgMs" DESC
+      LIMIT ${input.limit}
+    ),
+    seed_p95 AS (
+      SELECT
+        PERCENTILE_DISC(0.95) WITHIN GROUP (ORDER BY te.duration_ms)::int AS "p95"
+      FROM seed s
+      JOIN test_executions te ON te.test_case_id = s."testCaseId"
+        AND te.created_at >= ${input.cutoff}
+        AND te.status <> 'skipped'
+      GROUP BY te.test_case_id
+    ),
+    threshold AS (
+      SELECT COALESCE(
+        (SELECT "p95" FROM seed_p95 ORDER BY "p95" DESC OFFSET ${seedOffset} LIMIT 1),
+        0
+      ) AS "minP95"
+    ),
+    candidates AS (
+      SELECT s."testCaseId"
+      FROM stats s
+      CROSS JOIN threshold t
+      WHERE s."maxMs" >= t."minP95"
+        AND s."avgMs" * 20 >= t."minP95"
+    )
     SELECT
       tc.id AS "testCaseId",
       tc.workspace AS "workspace",
@@ -386,12 +435,11 @@ export async function querySlowestTests(
       PERCENTILE_DISC(0.95) WITHIN GROUP (ORDER BY te.duration_ms)::int AS "p95DurationMs",
       MAX(te.duration_ms)::int AS "maxDurationMs",
       ROUND(AVG(te.duration_ms))::int AS "avgDurationMs"
-    FROM test_executions te
-    JOIN test_cases tc ON tc.id = te.test_case_id
-    WHERE te.created_at >= ${input.cutoff}
+    FROM candidates c
+    JOIN test_executions te ON te.test_case_id = c."testCaseId"
+      AND te.created_at >= ${input.cutoff}
       AND te.status <> 'skipped'
-      ${wsFilter}
-      ${runnerFilter}
+    JOIN test_cases tc ON tc.id = c."testCaseId"
     GROUP BY tc.id
     ORDER BY "p95DurationMs" DESC, "avgDurationMs" DESC
     LIMIT ${input.limit}
@@ -399,17 +447,7 @@ export async function querySlowestTests(
 
   const rows = z.array(SlowestRowSchema).parse(rawRows);
   return rows.map((row) => ({
-    testCaseId: row.testCaseId,
-    workspace: row.workspace,
-    suiteName: row.suiteName,
-    caseName: row.caseName,
-    filePath: row.filePath,
-    runner: row.runner,
-    executions: row.executions,
-    p50DurationMs: row.p50DurationMs,
-    p95DurationMs: row.p95DurationMs,
-    maxDurationMs: row.maxDurationMs,
-    avgDurationMs: row.avgDurationMs,
+    ...row,
     lastSeenAt: row.lastSeenAt.toISOString(),
   }));
 }
