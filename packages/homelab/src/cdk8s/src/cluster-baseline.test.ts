@@ -120,6 +120,7 @@ const CLUSTER_PLATFORM_INVENTORY = [
   "cert-manager.io/v1/Certificate/cert-manager/homelab-issuing-ca",
   "cert-manager.io/v1/ClusterIssuer/-/homelab-ca-issuer",
   "trust.cert-manager.io/v1alpha1/Bundle/-/homelab-ca-bundle",
+  "cert-manager.io/v1/Certificate/argocd/argocd-server-tls",
   "v1/ServiceAccount/node-tuning/cpu-power-cap",
   "apps/v1/DaemonSet/node-tuning/cpu-power-cap",
   "networking.k8s.io/v1/NetworkPolicy/node-tuning/cpu-power-cap-netpol",

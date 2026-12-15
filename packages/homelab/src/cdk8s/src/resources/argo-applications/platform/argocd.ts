@@ -193,8 +193,8 @@ export function createArgoCdResources(chart: Chart): void {
     port: 443,
     hosts: [tailnetService("argocd")],
     proxyClass: "medium",
-    // argocd-server's in-cluster cert is self-signed (see the noTlsVerify
-    // comment below) — the blackbox probe needs the same TLS-skip treatment.
+    // The probe uses the same TLS verification policy as the tunnel until
+    // both clients have loaded the staged CA bundle.
     probeModule: "https_2xx_insecure",
   });
   createArgoCdNetworkPolicies(chart);
@@ -213,20 +213,10 @@ export function createArgoCdTunnel(chart: Chart): void {
   // http://, producing an infinite 307 loop and breaking the CI ArgoCD health
   // check. Target HTTPS explicitly.
   //
-  // `noTlsVerify: true` is a deliberate trade-off, not an oversight. argocd-server
-  // generates its own self-signed cert at install time (stored in the `argocd-secret`
-  // Secret, key `tls.crt`); there is no external CA to verify against, so the only
-  // way to "verify" would be to pin the cert in cloudflared's trust store and
-  // re-sync on every argocd reinstall. The actual auth boundary on this endpoint
-  // is the ArgoCD bearer token (Authorization header) — TLS-verify would only
-  // matter against an attacker that can already MITM in-cluster pod-to-pod
-  // traffic between cloudflared and argocd-server. Nothing below TLS protects
-  // that path: the CNI is flannel (VXLAN over the LAN, unencrypted), and
-  // NetworkPolicies are not enforced today (the planned enforcer is
-  // kube-network-policies, which filters but does not encrypt). The hop is
-  // still TLS-encrypted; only the server's identity goes unverified. If we
-  // ever issue argocd-server a cert from a real CA (cert-manager + private
-  // intermediate), revisit and remove this flag.
+  // The cluster PKI issues argocd-server-tls after bootstrap. Keep this route
+  // usable with Argo CD's self-signed bootstrap certificate until the served
+  // leaf and connector trust are verified. A missing route CA file prevents
+  // the shared cloudflared process from starting any origin.
   createCloudflareTunnelBinding(chart, "argocd-cf-tunnel", {
     serviceName: "argocd-server",
     namespace: "argocd",
@@ -234,8 +224,7 @@ export function createArgoCdTunnel(chart: Chart): void {
     noTlsVerify: true,
     port: 443,
     // Must match the createIngress registration above — both register the
-    // same backend probe, and argocd-server's self-signed cert needs the
-    // TLS-skip module.
+    // same backend probe, with the same TLS policy during bootstrap.
     probeModule: "https_2xx_insecure",
   });
 }
