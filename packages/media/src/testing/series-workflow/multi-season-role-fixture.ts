@@ -14,7 +14,7 @@ import {
   type WorkflowStarter,
   type WorkflowStart,
 } from "#automation/store.ts";
-import { candidateDigest } from "#infrastructure/acquisition-identity/snapshot.ts";
+import { snapshotSeriesSourceEvidence } from "./fixture.ts";
 
 /** Genuine two-season imports and current provider observation; only remote HTTP, storage attestations and media services are synthetic. */
 export async function createMultiSeasonRoleFixtureV1() {
@@ -99,14 +99,11 @@ export async function createMultiSeasonRoleFixtureV1() {
           include: { evidence: true },
           orderBy: { mediaId: "asc" },
         }),
-        personalRequests: await db.mediaRequest.count({
-          where: { mediaId: { in: [f.series.id, ...f.ids] } },
-        }),
-        sourceHash: candidateDigest(
-          await db.releaseCandidate.findUniqueOrThrow({
-            where: { id: f.retainedReleaseId },
-          }),
-        ),
+        ...(await snapshotSeriesSourceEvidence(db, {
+          seriesId: f.series.id,
+          ids: f.ids,
+          retainedReleaseId: f.retainedReleaseId,
+        })),
         source: await db.releaseCandidate.findUniqueOrThrow({
           where: { id: f.retainedReleaseId },
           select: { attributes: true, encryptedSource: true },

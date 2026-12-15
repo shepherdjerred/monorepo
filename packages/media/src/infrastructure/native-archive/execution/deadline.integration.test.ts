@@ -8,6 +8,7 @@ import { nativeLocalPath } from "#automation/native-recovery/files.ts";
 import { FileOperations } from "#filesystem/operations.ts";
 import { NativeArchiveExecutionSchema } from "#shared/native-recovery/archive.ts";
 import { readCompletedNativeArchiveCleanup } from "#infrastructure/plex-binding/native/native-archive-ack.ts";
+import { shortenStorageAuthorityOnce } from "#infrastructure/native-archive/publication-transition.test-support.ts";
 
 const harness = automationTestHarness();
 let fixture: Awaited<ReturnType<typeof readyArchiveCleanup>>;
@@ -38,7 +39,7 @@ test("shorter storage authority expires during actual archive completion SQL: du
   const storage = await db.mediaStorageAuthority.findUniqueOrThrow({
     where: { rootPath: "/data/movies" },
   });
-  let shortened = false;
+  const state = { shortened: false };
   const context = {
     ...f.context,
     files: {
@@ -46,23 +47,12 @@ test("shorter storage authority expires during actual archive completion SQL: du
       checkpoint: async (phase: string) => {
         await f.context.files.checkpoint(phase);
         if (phase !== "native-archive-execution-committed") return;
-        if (shortened)
-          throw new Error(
-            "Archive storage deadline may only be shortened once",
-          );
-        const expiresAt = new Date(Date.now() + 2000);
-        expect(expiresAt.getTime()).toBeLessThan(storage.expiresAt.getTime());
-        const changed = await db.mediaStorageAuthority.updateMany({
-          where: {
-            rootPath: storage.rootPath,
-            recoveryEpoch: f.input.recoveryEpoch,
-            revokedAt: null,
-            expiresAt: storage.expiresAt,
-          },
-          data: { expiresAt },
-        });
-        expect(changed.count).toBe(1);
-        shortened = true;
+        await shortenStorageAuthorityOnce(
+          db,
+          storage,
+          f.input.recoveryEpoch,
+          state,
+        );
       },
     },
   };
@@ -100,7 +90,7 @@ test("shorter storage authority expires during actual archive completion SQL: du
       status: "protected",
       reason: "archive_authority_expired",
     });
-    expect(shortened).toBe(true);
+    expect(state.shortened).toBe(true);
     expect(
       await db.$queryRaw<
         { is_called: boolean }[]

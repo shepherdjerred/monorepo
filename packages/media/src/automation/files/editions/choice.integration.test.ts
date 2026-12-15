@@ -1,8 +1,8 @@
-import { afterAll, beforeAll, expect, it } from "vitest";
-import { access, readFile, rm } from "node:fs/promises";
+import { expect, it } from "vitest";
+import { access, readFile } from "node:fs/promises";
 import path from "node:path";
-import { startMediaTestPostgres } from "#testing/postgres.ts";
 import { fileFixture } from "#automation/files/test-support.ts";
+import { filePostgresTestHarness } from "#automation/files/fixtures/test-harness.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
 import { FilePlanSchema } from "#automation/files/types.ts";
@@ -10,16 +10,7 @@ import { PublicationOutcomeSchema } from "#shared/publication-proof/outcome.ts";
 import { validAttempt } from "#automation/acquisition-submission.ts";
 import { QualityRulesSchema } from "#shared/api.ts";
 
-let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
-const directories: string[] = [];
-beforeAll(async () => {
-  cluster = await startMediaTestPostgres();
-}, 60_000);
-afterAll(async () => {
-  if (cluster !== undefined) await cluster.close();
-  for (const directory of directories)
-    await rm(directory, { recursive: true, force: true });
-});
+const cluster = filePostgresTestHarness();
 
 it("a revoked choice compensates an actual durable publication ACK on a fresh inspection invocation", async () => {
   const f = await fixture();
@@ -149,7 +140,7 @@ it("committed publication readback survives later choice revocation without rene
 });
 async function fixture() {
   const f = await fileFixture(cluster.database);
-  directories.push(f.directory);
+  cluster.trackDirectory(f.directory);
   const acquired = await f.acquisition();
   const app = new PrismaMediaApplication(cluster.database, {
     keepDays: 7,

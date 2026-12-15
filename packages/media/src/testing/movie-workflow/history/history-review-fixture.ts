@@ -1,6 +1,9 @@
 import { rm } from "node:fs/promises";
+import { afterEach, beforeAll, expect } from "vitest";
 import { z } from "zod";
+import { movieVideoFixture } from "#testing/movie-video.ts";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
+import type { Database } from "#infrastructure/database.ts";
 import { libraryBindingFixture } from "#automation/plex-binding/library.test-fixture.ts";
 import { verifyLibraryPlexBinding } from "#automation/plex-binding/library.ts";
 import { LibraryPlexBindingInputV1Schema } from "#shared/plex-binding/activities.ts";
@@ -17,8 +20,47 @@ import { MovieLifecycleCommands } from "#infrastructure/movie-editions/lifecycle
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
 import { PrismaMovieHistoryReviews } from "#infrastructure/movie-editions/history-review/service.ts";
 import { movieDefinitionRef } from "#infrastructure/movie-editions/definition.ts";
+import { movieRequestEnvelope } from "#shared/movie-editions/lifecycle/request-envelope.ts";
 import { authenticateMovieFixtureOwner } from "#testing/movie-workflow/owner-pin.ts";
 import { mapMovieHistoryAccounts } from "./history-review-accounts.ts";
+
+export function movieHistoryTestHarness() {
+  let bytes: Uint8Array | undefined;
+  const closers: (() => Promise<void>)[] = [];
+  beforeAll(async () => {
+    bytes = await movieVideoFixture();
+  });
+  afterEach(async () => {
+    for (const close of closers.splice(0)) await close();
+  });
+  return {
+    bytes: () => {
+      if (bytes === undefined) throw new Error("Movie video fixture not ready");
+      return bytes;
+    },
+    track: (close: () => Promise<void>) => {
+      closers.push(close);
+    },
+  };
+}
+
+export async function expectHoldAndReceiptUnchanged(
+  db: Database,
+  mediaId: string,
+  hold: unknown,
+  receipt: { id: string },
+) {
+  expect(
+    await db.recoveryHold.findUniqueOrThrow({
+      where: { mediaId_edition: { mediaId, edition: "default" } },
+    }),
+  ).toEqual(hold);
+  expect(
+    await db.recoveryReleaseReceipt.findUniqueOrThrow({
+      where: { id: receipt.id },
+    }),
+  ).toEqual(receipt);
+}
 
 /** Real owner-approved Files adoption and Plex binding; only external provider/identity boundaries are synthetic. */
 export async function createMovieHistoryFixture(
@@ -144,34 +186,11 @@ export async function createMovieHistoryFixture(
         db,
         settings,
       ).getMovieEditionContext(owner, scope.mediaId, owner.id);
-      const selected = context.options.find(
-        (option) => option.edition === edition,
-      );
-      if (selected === undefined)
-        throw new Error("Actual selected cut option disappeared");
       return commands.requestMovieEditionV4(owner, crypto.randomUUID(), {
         schemaVersion: 4,
+        ...movieRequestEnvelope(context, edition),
         mediaId: scope.mediaId,
         subjectUserId: owner.id,
-        expected: {
-          mediaVersion: context.mediaVersion,
-          targetVersion: selected.targetVersion,
-          definition: selected.storedDefinition,
-          request:
-            selected.request === null
-              ? null
-              : {
-                  id: selected.request.id,
-                  version: selected.request.version,
-                  choiceRevision: selected.request.choiceRevision,
-                },
-        },
-        selection: {
-          edition,
-          definitionVersion: selected.definitionVersion,
-          definitionDigest: selected.definitionDigest,
-          registryVersion: context.registryVersion,
-        },
         options: { subtitleLanguages: ["en"], keepingPolicy: "temporary" },
       });
     };
@@ -207,6 +226,46 @@ export async function createMovieHistoryFixture(
         });
       }
     };
+    const respondOwnerNoLongerRequest = async (
+      reviewId: string,
+      detail: z.infer<typeof MovieHistoryDetailV3Schema>,
+      claimAcknowledgements: z.infer<
+        typeof MovieHistoryDetailV3Schema
+      >["scope"]["users"][number]["claimAcknowledgements"] = [],
+    ) => {
+      await service.respond(owner, crypto.randomUUID(), reviewId, {
+        schemaVersion: 3,
+        scope,
+        scopeHash: detail.scopeHash,
+        subjectUserId: owner.id,
+        definition: detail.scope.definition,
+        registryVersion: 1,
+        declaration: { intent: "no_longer_request" },
+        claimAcknowledgements,
+        acknowledgeMissingHistory: true,
+      });
+    };
+    const releaseReview = async (reviewId: string) => {
+      const ready = MovieHistoryDetailV3Schema.parse(
+        await service.detail(owner, reviewId),
+      );
+      const released = await service.release(
+        owner,
+        crypto.randomUUID(),
+        ready.id,
+        {
+          schemaVersion: 3,
+          scope,
+          expectedVersion: ready.version,
+          scopeHash: ready.scopeHash,
+          responseHash: ready.responseHash,
+          confirmHouseholdBaseline: true,
+          confirmExistingPins: true,
+          acknowledgeMissingHistory: true,
+        },
+      );
+      return { ready, released };
+    };
     return {
       db,
       original,
@@ -220,6 +279,8 @@ export async function createMovieHistoryFixture(
       prepare,
       request,
       declareRemaining,
+      respondOwnerNoLongerRequest,
+      releaseReview,
       close,
     };
   } catch (error) {

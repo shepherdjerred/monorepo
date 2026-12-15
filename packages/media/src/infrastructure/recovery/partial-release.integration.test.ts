@@ -1,7 +1,11 @@
 import { defaultScope } from "#shared/editions/scope.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { expect, test } from "vitest";
-import { recoveryHarness, releaseInput } from "./test-support.ts";
+import {
+  createRootAndOutsideCoverage,
+  recoveryHarness,
+  releaseInput,
+} from "./test-support.ts";
 import { createCoverageActivities } from "#automation/reconciliation/coverage.ts";
 import { createTestDefaultTarget } from "#testing/editions.ts";
 
@@ -22,33 +26,11 @@ test("selected completed-root leaves reconcile without changing outside intent, 
     },
   });
   await createTestDefaultTarget(f.db, outside.id, { automationEpoch: -1 });
-  const root = await f.db.mediaRequest.create({
-    data: {
-      userId: f.member.id,
-      mediaId: series.id,
-      includeFutureEpisodes: true,
-      includeSpecials: false,
-      coverageCompletedAt: new Date(),
-    },
-  });
-  const outsideClaim = await f.db.mediaRequest.create({
-    data: { userId: f.member.id, mediaId: outside.id, direct: false },
-  });
-  await f.db.requestCoverage.createMany({
-    data: [
-      {
-        rootRequestId: root.id,
-        requestId: f.claim.id,
-        mediaId: f.media.id,
-        sourceVersion: root.version,
-      },
-      {
-        rootRequestId: root.id,
-        requestId: outsideClaim.id,
-        mediaId: outside.id,
-        sourceVersion: root.version,
-      },
-    ],
+  const { root, outsideClaim } = await createRootAndOutsideCoverage(f, {
+    seriesId: series.id,
+    outsideId: outside.id,
+    includeFutureEpisodes: true,
+    includeSpecials: false,
   });
   const pin = await f.db.retentionHold.create({
     data: { userId: f.member.id, mediaId: outside.id, isPin: true },

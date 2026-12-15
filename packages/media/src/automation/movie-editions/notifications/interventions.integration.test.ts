@@ -6,7 +6,10 @@ import { retentionMovieFixtures } from "#testing/retention/movie-fixtures.ts";
 import { fixtureNotificationReceipts } from "#testing/retention-interest.ts";
 import { grantTestRequesterAccess } from "#testing/authority.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
-import { MovieLifecycleCommands } from "#infrastructure/movie-editions/lifecycle/commands.ts";
+import {
+  cancelMovieRequestV4,
+  retryMovieEditionOperationV4,
+} from "#automation/movie-editions/test-support.ts";
 import { createNotificationActivities } from "#automation/notifications.ts";
 import { createMovieNetworkFacetV4 } from "#automation/movie-editions/activities.ts";
 import { queueOperation } from "#automation/store.ts";
@@ -156,38 +159,7 @@ async function history(f: Fixture) {
 }
 
 async function cancel(f: Fixture) {
-  const request = await f.db.mediaRequest.findFirstOrThrow({
-    where: {
-      mediaId: f.input.mediaId,
-      userId: f.source.user.id,
-      edition: f.input.scope.edition,
-    },
-  });
-  const target = await f.db.mediaIntent.findUniqueOrThrow({
-    where: {
-      mediaId_edition: {
-        mediaId: f.input.mediaId,
-        edition: f.input.scope.edition,
-      },
-    },
-  });
-  const commands = new MovieLifecycleCommands(f.db, {
-    keepDays: 30,
-    serverMachineId: "fixture-server",
-    movieSectionId: "1",
-  });
-  await commands.cancelMovieEditionRequest(f.source.user, crypto.randomUUID(), {
-    schemaVersion: 3,
-    action: "cancel_request",
-    scope: f.input.scope,
-    subjectUserId: f.source.user.id,
-    requestId: request.id,
-    expected: {
-      targetVersion: target.version,
-      requestVersion: request.version,
-      choiceRevision: request.movieEditionChoiceRevision,
-    },
-  });
+  await cancelMovieRequestV4(f.db, f.source.user, f.input.scope);
 }
 
 test.each(MovieEditionKeySchema.options)(
@@ -671,35 +643,11 @@ test("a genuine unchanged-generation retry renewal protects both old pending fai
   const f = await fixture();
   const pending = await deliveries(f);
   expect(pending).toHaveLength(2);
-  const media = await f.db.mediaItem.findUniqueOrThrow({
-    where: { id: f.input.mediaId },
-  });
-  const target = await f.db.mediaIntent.findUniqueOrThrow({
-    where: {
-      mediaId_edition: {
-        mediaId: f.input.mediaId,
-        edition: f.input.scope.edition,
-      },
-    },
-  });
-  const commands = new MovieLifecycleCommands(f.db, {
-    keepDays: 30,
-    serverMachineId: "fixture-server",
-    movieSectionId: "1",
-  });
-  const queued = await commands.retryMovieEditionV4(
+  const operation = await retryMovieEditionOperationV4(
+    f.db,
     f.source.user,
-    crypto.randomUUID(),
-    {
-      schemaVersion: 4,
-      scope: f.input.scope,
-      expected: { mediaVersion: media.version, targetVersion: target.version },
-      command: { action: "retry" },
-    },
+    f.input.scope,
   );
-  const operation = await f.db.operation.findUniqueOrThrow({
-    where: { id: z.uuid().parse(queued.result.operationId) },
-  });
   const input = MovieOperationV4Schema.parse(
     z.object(MovieOperationV4Schema.shape).parse(operation.payload),
   );

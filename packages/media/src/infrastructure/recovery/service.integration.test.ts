@@ -3,7 +3,11 @@ import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { expect, test } from "vitest";
 import { PrismaMediaCommands } from "#infrastructure/commands.ts";
 import { PrismaAuthStore } from "#infrastructure/auth-store.ts";
-import { recoveryHarness, releaseInput } from "./test-support.ts";
+import {
+  createRootAndOutsideCoverage,
+  recoveryHarness,
+  releaseInput,
+} from "./test-support.ts";
 import { createTestDefaultTarget } from "#testing/editions.ts";
 
 const { fixture } = recoveryHarness();
@@ -140,31 +144,9 @@ test("shared files expand exact coverage; noncanonical root claims and managed s
   });
   await createTestDefaultTarget(f.db, series.id);
   await createTestDefaultTarget(f.db, outside.id);
-  const root = await f.db.mediaRequest.create({
-    data: {
-      userId: f.member.id,
-      mediaId: series.id,
-      coverageCompletedAt: new Date(),
-    },
-  });
-  const outsideClaim = await f.db.mediaRequest.create({
-    data: { userId: f.member.id, mediaId: outside.id, direct: false },
-  });
-  await f.db.requestCoverage.createMany({
-    data: [
-      {
-        rootRequestId: root.id,
-        mediaId: f.media.id,
-        requestId: f.claim.id,
-        sourceVersion: 0,
-      },
-      {
-        rootRequestId: root.id,
-        mediaId: outside.id,
-        requestId: outsideClaim.id,
-        sourceVersion: 0,
-      },
-    ],
+  await createRootAndOutsideCoverage(f, {
+    seriesId: series.id,
+    outsideId: outside.id,
   });
   await f.db.plexIdentityMapping.update({
     where: { userId: f.member.id },

@@ -1,11 +1,9 @@
-import { rm, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { afterEach, beforeAll, expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { z } from "zod";
-import { automationTestHarness } from "#testing/automation.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
-import { createPerEpisodeMultiSeasonFixture } from "#testing/series-workflow/per-episode/fixture.ts";
+import { originalAllowance } from "#testing/series-workflow/per-episode/publication-acceptance.ts";
 import { createSeriesPackStagingFileFacetV1 } from "#automation/files/series-pack/staging/facet.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
@@ -19,59 +17,16 @@ import { FilePlanSchema } from "#automation/files/types.ts";
 import { validateSubtitle } from "#integrations/subtitle-validation.ts";
 import { assertSeriesPackStagingObservationCurrentV1 } from "#infrastructure/acquisition-identity/series-pack/staging/observation.ts";
 import type { SeriesPackStagingScopeV1 } from "#shared/acquisition/series-pack-staging-v1.ts";
+import { managedSeriesTestHarness } from "#automation/acquisition-management/test-support.ts";
+import {
+  assertUnpublishedStagingState,
+  readyPerEpisodePack,
+} from "./test-support.ts";
 
-const h = automationTestHarness();
-const directories: string[] = [];
-let original: Uint8Array;
-let upgrade: Uint8Array;
-beforeAll(async () => {
-  original = await movieVideoFixture(1280);
-  upgrade = await movieVideoFixture(1920, undefined, { bitrateKbps: 160_000 });
-});
-afterEach(async () => {
-  for (const directory of directories.splice(0))
-    await rm(directory, { recursive: true, force: true });
-});
-async function oneAllowance<T>(work: () => Promise<T>) {
-  const consume = vi.spyOn(PublicationAuthorityReadBudget.prototype, "consume");
-  try {
-    const result = await work();
-    expect(new Set(consume.mock.contexts).size).toBe(1);
-    const total = consume.mock.calls.reduce((sum, [count]) => sum + count, 0);
-    expect(total).toBeGreaterThan(0);
-    expect(total).toBeLessThanOrEqual(100);
-    return result;
-  } finally {
-    consume.mockRestore();
-  }
-}
-async function readyPack() {
-  const f = await createPerEpisodeMultiSeasonFixture(
-    h.database(),
-    (directory) => directories.push(directory),
-    { original, upgrade },
-  );
-  const reserved = await oneAllowance(() =>
-    f.acquired.reconcileMediaIntent(f.input),
-  );
-  expect(reserved).toMatchObject({ status: "acquire" });
-  const input = {
-    operationId: f.input.operationId,
-    attemptId: z.uuid().parse(reserved.attemptId),
-  };
-  expect(
-    await oneAllowance(() => f.acquired.submitMediaTorrent(input)),
-  ).toEqual({
-    status: "submitted",
-    reason: null,
-  });
-  expect(
-    await oneAllowance(() => f.acquired.observeMediaAcquisition(input)),
-  ).toEqual({
-    status: "ready",
-    reason: "series_pack_publication_v1",
-  });
-  return { f, input };
+const h = managedSeriesTestHarness();
+
+function readyPack() {
+  return readyPerEpisodePack(h);
 }
 
 test("the new batch facet retains a99-spent caller allowance and cannot start member effects", async () => {
@@ -97,16 +52,11 @@ test("the new batch facet retains a99-spent caller allowance and cannot start me
       },
     }),
   ).toBe(0);
-  expect(
-    await f.db.acquisitionAttempt.findUniqueOrThrow({
-      where: { id: input.attemptId },
-    }),
-  ).toMatchObject({ filePlan: null });
-  expect(
-    await f.db.assetCoverage.count({
-      where: { assetId: { in: f.originalAssetIds }, current: true },
-    }),
-  ).toBe(24);
+  await assertUnpublishedStagingState(
+    f.db,
+    input.attemptId,
+    f.originalAssetIds,
+  );
 }, 60_000);
 
 test("a later leaf revocation stops the next batch while a completed batch is only an exact immutable ACK", async () => {
@@ -179,21 +129,12 @@ test("a later leaf revocation stops the next batch while a completed batch is on
       },
     }),
   ).toBe(1);
-  expect(
-    await f.db.acquisitionAttempt.findUniqueOrThrow({
-      where: { id: input.attemptId },
-    }),
-  ).toMatchObject({ filePlan: null });
-  expect(
-    await f.db.assetCoverage.count({
-      where: { assetId: { in: f.originalAssetIds }, current: true },
-    }),
-  ).toBe(24);
-  expect(
-    await f.db.mediaPublicationTransition.count({
-      where: { attemptId: input.attemptId },
-    }),
-  ).toBe(0);
+  await assertUnpublishedStagingState(
+    f.db,
+    input.attemptId,
+    f.originalAssetIds,
+    { checkNoTransition: true },
+  );
 }, 60_000);
 
 const ReadyBody = z.object({
@@ -286,7 +227,7 @@ test("six actual member batches and the separate seal stage24 files and48 real c
   let batchIndex = 0;
   const receiptIds: string[] = [];
   for (let count = 0; count < 6; count++) {
-    const result = await oneAllowance(() =>
+    const result = await originalAllowance(() =>
       f.physical.stageSeriesPackMembersV1({ ...input, batchIndex }),
     );
     expect(result).toMatchObject({ status: "staged" });
@@ -299,7 +240,9 @@ test("six actual member batches and the separate seal stage24 files and48 real c
       f.wire.control.seedingTime = 123;
       f.wire.control.state = "stalledUP";
       expect(
-        await oneAllowance(() => f.acquired.observeMediaAcquisition(input)),
+        await originalAllowance(() =>
+          f.acquired.observeMediaAcquisition(input),
+        ),
       ).toEqual({ status: "ready", reason: "series_pack_publication_v1" });
     }
     if (result.nextBatchIndex !== null) batchIndex = result.nextBatchIndex;
@@ -325,10 +268,10 @@ test("six actual member batches and the separate seal stage24 files and48 real c
   f.wire.control.seedingTime = 456;
   f.wire.control.state = "pausedUP";
   expect(
-    await oneAllowance(() => f.acquired.observeMediaAcquisition(input)),
+    await originalAllowance(() => f.acquired.observeMediaAcquisition(input)),
   ).toEqual({ status: "ready", reason: "series_pack_publication_v1" });
   expect(
-    await oneAllowance(() => f.physical.sealSeriesPackStagingV1(input)),
+    await originalAllowance(() => f.physical.sealSeriesPackStagingV1(input)),
   ).toEqual({ status: "staged" });
   const attempt = await f.db.acquisitionAttempt.findUniqueOrThrow({
     where: { id: input.attemptId },
@@ -398,15 +341,11 @@ test("six actual member batches and the separate seal stage24 files and48 real c
       where: { assetId: { in: plan.map((entry) => entry.assetId) } },
     }),
   ).toBe(0);
-  expect(
-    await f.db.assetCoverage.count({
-      where: { assetId: { in: f.originalAssetIds }, current: true },
-    }),
-  ).toBe(24);
-  expect(
-    await f.db.mediaPublicationTransition.count({
-      where: { attemptId: input.attemptId },
-    }),
-  ).toBe(0);
+  await assertUnpublishedStagingState(
+    f.db,
+    input.attemptId,
+    f.originalAssetIds,
+    { checkFilePlanNull: false, checkNoTransition: true },
+  );
   expect(f.wire.additions()).toBe(1);
 }, 60_000);

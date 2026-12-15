@@ -1,12 +1,87 @@
 import { beforeAll, afterAll } from "vitest";
+import { Hono } from "hono";
 import { z } from "zod";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
 import { grantTestLease } from "#testing/authority.ts";
 import type { MediaActor } from "#application/auth.ts";
+import { MediaError } from "#application/errors.ts";
+import { registerRecoveryRoutes } from "#server/recovery-routes.ts";
+import type { Database } from "#infrastructure/database.ts";
 import { PrismaRecovery } from "./service.ts";
 import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
+
+export function createRecoveryMemberApp(
+  service: PrismaRecovery,
+  actor: MediaActor,
+) {
+  const app = new Hono<{
+    Variables: { actor: MediaActor; requestId: string };
+  }>();
+  app.onError((error, c) =>
+    c.json(
+      { error: error.message },
+      error instanceof MediaError ? error.status : 500,
+    ),
+  );
+  app.use("*", async (c, next) => {
+    c.set("actor", actor);
+    c.set("requestId", "fixture");
+    await next();
+  });
+  registerRecoveryRoutes(app, service);
+  return app;
+}
+
+export async function createRootAndOutsideCoverage(
+  f: {
+    db: Database;
+    member: MediaActor;
+    media: { id: string };
+    claim: { id: string };
+  },
+  options: {
+    seriesId: string;
+    outsideId: string;
+    includeFutureEpisodes?: boolean;
+    includeSpecials?: boolean;
+  },
+) {
+  const root = await f.db.mediaRequest.create({
+    data: {
+      userId: f.member.id,
+      mediaId: options.seriesId,
+      ...(options.includeFutureEpisodes === undefined
+        ? {}
+        : { includeFutureEpisodes: options.includeFutureEpisodes }),
+      ...(options.includeSpecials === undefined
+        ? {}
+        : { includeSpecials: options.includeSpecials }),
+      coverageCompletedAt: new Date(),
+    },
+  });
+  const outsideClaim = await f.db.mediaRequest.create({
+    data: { userId: f.member.id, mediaId: options.outsideId, direct: false },
+  });
+  await f.db.requestCoverage.createMany({
+    data: [
+      {
+        rootRequestId: root.id,
+        requestId: f.claim.id,
+        mediaId: f.media.id,
+        sourceVersion: root.version,
+      },
+      {
+        rootRequestId: root.id,
+        requestId: outsideClaim.id,
+        mediaId: options.outsideId,
+        sourceVersion: root.version,
+      },
+    ],
+  });
+  return { root, outsideClaim };
+}
 
 export function recoveryHarness() {
   let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;

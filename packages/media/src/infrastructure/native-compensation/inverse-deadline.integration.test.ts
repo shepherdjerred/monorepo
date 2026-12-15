@@ -1,39 +1,25 @@
-import { readFile, rm } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { afterAll, beforeAll, expect, test } from "vitest";
-import { automationTestHarness } from "#testing/automation.ts";
-import {
-  nativeCompensationFixture,
-  testCompensationExecution,
-} from "#automation/native-compensation/test-fixture.ts";
+import { expect, test } from "vitest";
+import { testCompensationExecution } from "#automation/native-compensation/test-fixture.ts";
 import { createNativeCompensationFileActivities } from "#automation/native-compensation/activities.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
 import { publicationReferences } from "#automation/publication-proof/participants.ts";
 import { inspectPublicationRecords } from "#filesystem/publication-proof/records.ts";
 import { NativeCompensationDescriptorSchema } from "#shared/native-recovery/compensation.ts";
-import type { NativeCompensationActivityInput } from "#shared/native-recovery/compensation-runtime.ts";
+import { shortenStorageAuthorityOnce } from "#infrastructure/native-archive/publication-transition.test-support.ts";
+import {
+  expectBeforeRestoreUnchanged,
+  observedCompensationHarness,
+} from "./caption.test-support.ts";
 import { readCompletedNativeCompensationState } from "./state.ts";
 
-const harness = automationTestHarness();
-let fixture: Awaited<ReturnType<typeof nativeCompensationFixture>>;
-let activity: NativeCompensationActivityInput;
-beforeAll(async () => {
-  fixture = await nativeCompensationFixture(
-    harness.database(),
-    harness.context().cipher,
-  );
-  await fixture.prepare();
-  activity = await fixture.apply();
-  await fixture.observe(activity);
-}, 60_000);
-afterAll(async () => {
-  if (fixture !== undefined)
-    await rm(fixture.file.directory, { recursive: true, force: true });
-});
+const state = observedCompensationHarness();
 
 test("shorter storage authority expires during actual inverse completion SQL: durable inverse ACKs survive but database completion and terminal ACK roll back", async () => {
-  const db = harness.database();
-  const f = fixture;
+  const db = state.harness.database();
+  const f = state.fixture();
+  const activity = state.activity();
   const before =
     await db.nativePublicationCompensationContinuation.findUniqueOrThrow({
       where: { id: activity.continuationId },
@@ -45,7 +31,7 @@ test("shorter storage authority expires during actual inverse completion SQL: du
   const originalStorage = await db.mediaStorageAuthority.findUniqueOrThrow({
     where: { rootPath: "/data/movies" },
   });
-  let shortened = false;
+  const deadlineState = { shortened: false };
   const context = {
     ...f.context,
     files: {
@@ -53,23 +39,12 @@ test("shorter storage authority expires during actual inverse completion SQL: du
       checkpoint: async (phase: string) => {
         await f.context.files.checkpoint(phase);
         if (phase !== "native-compensation-execution-committed") return;
-        if (shortened)
-          throw new Error("Storage deadline may only be shortened once");
-        const expiresAt = new Date(Date.now() + 2000);
-        expect(expiresAt.getTime()).toBeLessThan(
-          originalStorage.expiresAt.getTime(),
+        await shortenStorageAuthorityOnce(
+          db,
+          originalStorage,
+          activity.recoveryEpoch,
+          deadlineState,
         );
-        const changed = await db.mediaStorageAuthority.updateMany({
-          where: {
-            rootPath: originalStorage.rootPath,
-            recoveryEpoch: activity.recoveryEpoch,
-            revokedAt: null,
-            expiresAt: originalStorage.expiresAt,
-          },
-          data: { expiresAt },
-        });
-        expect(changed.count).toBe(1);
-        shortened = true;
       },
     },
   };
@@ -111,7 +86,7 @@ test("shorter storage authority expires during actual inverse completion SQL: du
         reason: "publication_authority_expired",
       },
     );
-    expect(shortened).toBe(true);
+    expect(deadlineState.shortened).toBe(true);
     expect(
       await db.$queryRaw<
         { is_called: boolean }[]
@@ -135,16 +110,7 @@ test("shorter storage authority expires during actual inverse completion SQL: du
         readCompletedNativeCompensationState(tx, activity),
       ),
     ).toBeNull();
-    expect(
-      await db.acquisitionAttempt.findUniqueOrThrow({
-        where: { id: f.interrupted.attempt.id },
-      }),
-    ).toEqual(f.beforeRestore.attempt);
-    expect(
-      await db.mediaPublicationTransition.findUniqueOrThrow({
-        where: { id: f.transition.id },
-      }),
-    ).toEqual(f.beforeRestore.transition);
+    await expectBeforeRestoreUnchanged(db, f);
     expect(
       await db.libraryAsset.findUniqueOrThrow({ where: { id: f.asset.id } }),
     ).toMatchObject({

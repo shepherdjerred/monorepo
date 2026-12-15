@@ -1,22 +1,16 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
-import { MovieHistoryDetailV3Schema } from "#shared/movie-editions/history-review-v3.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
-import { createMovieHistoryFixture } from "#testing/movie-workflow/history/history-review-fixture.ts";
+import { expect, test } from "vitest";
+import {
+  createMovieHistoryFixture,
+  movieHistoryTestHarness,
+} from "#testing/movie-workflow/history/history-review-fixture.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { PrismaMovieHistoryReviews } from "./service.ts";
 
-let bytes: Uint8Array;
-const closers: (() => Promise<void>)[] = [];
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  for (const close of closers.splice(0)) await close();
-});
+const harness = movieHistoryTestHarness();
 
 test("a real named request supplies explicit cut consent without changing its immutable choice or household grant", async () => {
-  const f = await createMovieHistoryFixture("directors_cut", bytes);
-  closers.push(f.close);
+  const f = await createMovieHistoryFixture("directors_cut", harness.bytes());
+  harness.track(f.close);
   const requested = await f.request();
   const choice = await f.db.movieEditionChoice.findUniqueOrThrow({
     where: { id: requested.choiceId },
@@ -63,19 +57,7 @@ test("a real named request supplies explicit cut consent without changing its im
     },
   );
   await f.declareRemaining(review.result.recoveryReviewId);
-  const ready = MovieHistoryDetailV3Schema.parse(
-    await f.service.detail(f.owner, review.result.recoveryReviewId),
-  );
-  await f.service.release(f.owner, crypto.randomUUID(), ready.id, {
-    schemaVersion: 3,
-    scope: f.scope,
-    expectedVersion: ready.version,
-    scopeHash: ready.scopeHash,
-    responseHash: ready.responseHash,
-    confirmHouseholdBaseline: true,
-    confirmExistingPins: true,
-    acknowledgeMissingHistory: true,
-  });
+  await f.releaseReview(review.result.recoveryReviewId);
   expect(
     await f.db.movieEditionChoice.findUniqueOrThrow({
       where: { id: choice.id },
@@ -94,8 +76,8 @@ test("a real named request supplies explicit cut consent without changing its im
 }, 60_000);
 
 test("an actual scoped cancellation requires a fresh review and cannot be replaced by a negative declaration", async () => {
-  const f = await createMovieHistoryFixture("extended_cut", bytes);
-  closers.push(f.close);
+  const f = await createMovieHistoryFixture("extended_cut", harness.bytes());
+  harness.track(f.close);
   const requested = await f.request();
   const choice = await f.db.movieEditionChoice.findUniqueOrThrow({
     where: { id: requested.choiceId },
@@ -154,19 +136,7 @@ test("an actual scoped cancellation requires a fresh review and cannot be replac
     },
   );
   await f.declareRemaining(fresh.result.recoveryReviewId);
-  const ready = MovieHistoryDetailV3Schema.parse(
-    await f.service.detail(f.owner, fresh.result.recoveryReviewId),
-  );
-  await f.service.release(f.owner, crypto.randomUUID(), ready.id, {
-    schemaVersion: 3,
-    scope: f.scope,
-    expectedVersion: ready.version,
-    scopeHash: ready.scopeHash,
-    responseHash: ready.responseHash,
-    confirmHouseholdBaseline: true,
-    confirmExistingPins: true,
-    acknowledgeMissingHistory: true,
-  });
+  await f.releaseReview(fresh.result.recoveryReviewId);
   expect(
     await f.db.movieEditionChoice.findUniqueOrThrow({
       where: { id: choice.id },
@@ -189,8 +159,8 @@ test("an actual scoped cancellation requires a fresh review and cannot be replac
 }, 60_000);
 
 test("the original pre-spent99 review allowance protects before any new review, release or command", async () => {
-  const f = await createMovieHistoryFixture("final_cut", bytes);
-  closers.push(f.close);
+  const f = await createMovieHistoryFixture("final_cut", harness.bytes());
+  harness.track(f.close);
   const reviewed = await f.prepare();
   const original = await f.db.recoveryHold.findUniqueOrThrow({
     where: {

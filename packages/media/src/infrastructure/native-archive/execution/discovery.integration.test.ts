@@ -2,12 +2,11 @@ import { rm } from "node:fs/promises";
 import { z } from "zod";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { automationTestHarness } from "#testing/automation.ts";
-import { nativeArchiveFixture } from "#automation/native-archive/test-fixture.ts";
+import type { nativeArchiveFixture } from "#automation/native-archive/test-fixture.ts";
 import { observeArchiveCleanup } from "#automation/native-archive/fixtures/observe.ts";
 import { bindingTestExecution } from "#automation/plex-binding/test-fixture.ts";
 import { executionFor } from "#automation/native-archive/cleanup-proof.ts";
 import {
-  CleanupNativeArchiveInputSchema,
   NativeArchiveContinuationSchema,
   type CleanupNativeArchiveInput,
 } from "#shared/native-recovery/archive.ts";
@@ -21,7 +20,7 @@ import { loadNativeArchivePlexPhase } from "#infrastructure/plex-binding/native/
 import { plexBindingFreshness } from "#infrastructure/plex-binding/freshness.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
-import { queueNativeArchiveCleanup } from "#infrastructure/native-archive/continuation.ts";
+import { setupObservedArchiveCleanup } from "#infrastructure/native-archive/publication-transition.test-support.ts";
 import { discoverNativeArchiveExecution } from "./discovery.ts";
 import {
   assertArchiveDiscovery,
@@ -32,38 +31,10 @@ const harness = automationTestHarness();
 let fixture: Awaited<ReturnType<typeof nativeArchiveFixture>>;
 let activity: CleanupNativeArchiveInput;
 beforeAll(async () => {
-  const db = harness.database();
-  fixture = await nativeArchiveFixture(db, harness.context().cipher, {
-    chain: 2,
-    publicationAgeDays: 8,
-  });
-  await fixture.prepare();
-  const receiptId = await fixture.apply();
-  await db.recoveryHold.updateMany({
-    where: { mediaId: fixture.file.media.id, edition: "default" },
-    data: { releasedAt: new Date(), releasedById: fixture.prior.actor.id },
-  });
-  await db.mediaIntent.updateMany({
-    where: { mediaId: fixture.file.media.id, edition: "default" },
-    data: {
-      automationEpoch: fixture.runtime.recoveryEpoch,
-      desiredPresence: true,
-    },
-  });
-  const row = await db.nativeArchiveCleanupContinuation.findFirstOrThrow({
-    where: { receiptId },
-  });
-  const operationId = await db.$transaction((tx) =>
-    queueNativeArchiveCleanup(tx, {
-      continuationId: row.id,
-      expectedVersion: row.version,
-    }),
-  );
-  const operation = await db.operation.findUniqueOrThrow({
-    where: { id: z.uuid().parse(operationId) },
-  });
-  activity = CleanupNativeArchiveInputSchema.parse(operation.payload);
-  await observeArchiveCleanup(fixture.observerContext, activity);
+  ({ fixture, activity } = await setupObservedArchiveCleanup(
+    harness.database(),
+    harness.context().cipher,
+  ));
 }, 60_000);
 afterAll(async () => {
   if (fixture !== undefined)

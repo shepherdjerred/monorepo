@@ -1,6 +1,9 @@
 import path from "node:path";
-import { writeFile } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
+import { afterAll, beforeAll } from "vitest";
 import { z } from "zod";
+import { startMediaTestPostgres } from "#testing/postgres.ts";
+import { PrepareLibraryHandoffV2Schema } from "#shared/handoff-v2.ts";
 import type { Database } from "#infrastructure/database.ts";
 import { CredentialCipher } from "#application/security.ts";
 import type { MediaActor } from "#application/auth.ts";
@@ -411,4 +414,46 @@ async function handoffNetworkFixture(
   return movieMetadata === undefined
     ? networkFixture(db, cipher)
     : networkFixture(db, cipher, "server", { movieMetadata });
+}
+
+export function handoffTestCluster() {
+  let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
+  const directories: string[] = [];
+  beforeAll(async () => {
+    cluster = await startMediaTestPostgres();
+  }, 60_000);
+  afterAll(async () => {
+    await cluster.close();
+    for (const directory of directories)
+      await rm(directory, { recursive: true, force: true });
+  });
+  return {
+    get database() {
+      return cluster.database;
+    },
+    directories,
+    async fixture(options?: Parameters<typeof handoffFixture>[1]) {
+      const value = await handoffFixture(cluster.database, options);
+      directories.push(value.directory);
+      return value;
+    },
+  };
+}
+
+export function prepareMigrationV2SelectedFiles(input: {
+  request: z.infer<typeof PrepareHandoffSchema>;
+  report: z.infer<typeof BundleReportSchema>;
+}) {
+  return PrepareLibraryHandoffV2Schema.parse({
+    ...input.request,
+    schemaVersion: 2,
+    purpose: "migration",
+    movies: [],
+    selected: input.report.entries
+      .filter((entry) => entry.kind === "file")
+      .map((entry) => ({
+        provenanceKey: entry.provenanceKey,
+        evidenceHash: entry.observationHash,
+      })),
+  });
 }

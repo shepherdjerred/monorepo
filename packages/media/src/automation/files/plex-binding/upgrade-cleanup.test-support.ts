@@ -14,6 +14,7 @@ import { retentionPlexContext } from "#automation/retention/fixtures/plex.ts";
 import { elapsedPublicationClient } from "./elapsed-publication.test-support.ts";
 import { storedWorkerPath } from "#automation/files/paths/locations.ts";
 import { stageAndPromoteFixtureAttempt } from "#automation/files/test-support.ts";
+import { overrideVideoDimensions } from "#automation/files/fixtures/test-harness.ts";
 
 export async function upgradeCleanupFixture(
   db: Database,
@@ -62,19 +63,7 @@ export async function upgradeCleanupFixture(
       },
     },
   });
-  const inspect = f.context.inspect;
-  if (inspect === undefined) throw new Error("Inspector missing");
-  f.context.inspect = async (path) => {
-    const probe = await inspect(path);
-    return {
-      ...probe,
-      streams: probe.streams.map((stream) =>
-        stream.codec_type === "video"
-          ? { ...stream, width: 3840, height: 1600 }
-          : stream,
-      ),
-    };
-  };
+  overrideVideoDimensions(f.context, 3840, 1600);
   const acquired = await f.acquisition("Verified upgraded video contents");
   const { activities, attempt, entry } = await stageAndPromoteFixtureAttempt(
     f.context,

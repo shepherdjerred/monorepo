@@ -1,10 +1,8 @@
 import { createManagedSeriesFixture } from "#testing/series-workflow/fixture.ts";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { readFile, rm } from "node:fs/promises";
-import { afterEach, beforeAll, expect, test } from "vitest";
-import { automationTestHarness } from "#testing/automation.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
+import { readFile } from "node:fs/promises";
+import { expect, test } from "vitest";
 import { createAcquisitionActivities } from "#automation/acquisition.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { z } from "zod";
@@ -12,26 +10,24 @@ import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proo
 import { createMediaFileActivities } from "#automation/files/activities.ts";
 import { acquisitionInvocation } from "./invocation.ts";
 import { reconcileUnconfirmedSubmission } from "./recovery.ts";
+import {
+  expectMaintainTorrentAttempt,
+  managedSeriesTestHarness,
+  reserveAndLoseAddReply,
+  stageAndPublishManagedAttempt,
+  stageManagedAttempt,
+  submitAndObserveReady,
+} from "./test-support.ts";
 
-const h = automationTestHarness();
-const directories: string[] = [];
-let original: Uint8Array;
-let upgrade: Uint8Array;
-beforeAll(async () => {
-  original = await movieVideoFixture(1280);
-  upgrade = await movieVideoFixture(1920, undefined, { bitrateKbps: 160_000 });
-});
-afterEach(async () => {
-  for (const directory of directories.splice(0))
-    await rm(directory, { recursive: true, force: true });
-});
+const h = managedSeriesTestHarness();
+
+function createFixture() {
+  return createManagedSeriesFixture(h.database(), h.trackDirectory, h.videos());
+}
 
 test("actual adopted shared TV file upgrades from the recurring sweep without personal requests or historical torrent takeover", async () => {
-  const f = await createManagedSeriesFixture(
-    h.database(),
-    (directory) => directories.push(directory),
-    { original, upgrade },
-  );
+  const { upgrade } = h.videos();
+  const f = await createFixture();
   const { db, ids, wire, acquired, physical, publication } = f;
   expect(await db.mediaRequest.count({ where: { mediaId: { in: ids } } })).toBe(
     0,
@@ -53,24 +49,8 @@ test("actual adopted shared TV file upgrades from the recurring sweep without pe
       management: { receiptId: f.receiptId },
     },
   });
-  expect(await acquired.submitMediaTorrent(command)).toEqual({
-    status: "submitted",
-    reason: null,
-  });
-  expect(await acquired.observeMediaAcquisition(command)).toEqual({
-    status: "ready",
-    reason: null,
-  });
-  expect(await physical.inspectAndStageMedia(command)).toEqual({
-    status: "staged",
-  });
-  expect(await physical.promoteMediaFiles(command)).toEqual({
-    status: "published",
-  });
-  expect(await publication.publishMediaToPlex(command)).toEqual({
-    status: "available",
-    reason: null,
-  });
+  await submitAndObserveReady(acquired, command);
+  await stageAndPublishManagedAttempt(physical, publication, command);
   await publication.finalizeMediaAcquisition(command);
   const checksum = createHash("sha256").update(upgrade).digest("hex");
   expect(
@@ -127,16 +107,7 @@ test("actual adopted shared TV file upgrades from the recurring sweep without pe
     status: "ready",
     reason: "resume_committed_publication",
   });
-  expect(await physical.inspectAndStageMedia(command)).toEqual({
-    status: "staged",
-  });
-  expect(await physical.promoteMediaFiles(command)).toEqual({
-    status: "published",
-  });
-  expect(await publication.publishMediaToPlex(command)).toEqual({
-    status: "available",
-    reason: null,
-  });
+  await stageAndPublishManagedAttempt(physical, publication, command);
   await expect(
     db.$executeRaw`UPDATE "Operation" SET result=jsonb_set(result,'{managedEpisodePlexReceiptV2,receipt,schemaVersion}','3'::jsonb) WHERE id=${command.operationId}`,
   ).rejects.toThrow("immutable");
@@ -154,11 +125,7 @@ test("actual adopted shared TV file upgrades from the recurring sweep without pe
 test.each(["leaf", "owner", "profile", "reservation"] as const)(
   "changed %s authority cancels only a known unsubmitted managed reservation",
   async (change) => {
-    const f = await createManagedSeriesFixture(
-      h.database(),
-      (directory) => directories.push(directory),
-      { original, upgrade },
-    );
+    const f = await createFixture();
     const command = await f.reserve();
     const mediaId = z.uuid().parse(f.ids[0]);
     switch (change) {
@@ -207,16 +174,8 @@ test.each(["leaf", "owner", "profile", "reservation"] as const)(
 );
 
 test("a lost add reply remains observe-only after household permission is revoked and retains new-transfer seeding responsibility", async () => {
-  const f = await createManagedSeriesFixture(
-    h.database(),
-    (directory) => directories.push(directory),
-    { original, upgrade },
-  );
-  const command = await f.reserve();
-  f.wire.control.loseReply = true;
-  expect(await f.acquired.submitMediaTorrent(command)).toMatchObject({
-    status: "blocked",
-  });
+  const f = await createFixture();
+  const command = await reserveAndLoseAddReply(f);
   f.wire.control.visible = false;
   expect(await f.acquired.submitMediaTorrent(command)).toEqual({
     status: "blocked",
@@ -229,24 +188,16 @@ test("a lost add reply remains observe-only after household permission is revoke
   });
   f.wire.control.visible = true;
   await reconcileUnconfirmedSubmission(f.context, command.attemptId);
-  const attempt = await f.db.acquisitionAttempt.findUniqueOrThrow({
-    where: { id: command.attemptId },
-    include: { torrent: true },
-  });
-  expect(attempt).toMatchObject({
-    state: "cancelled",
-    sponsorRequestId: null,
-    torrent: { owned: true },
-  });
-  expect(
-    await f.db.operation.count({
-      where: {
-        kind: "maintain_torrent",
-        targetId: z.uuid().parse(attempt.torrentId),
-      },
-    }),
-  ).toBe(1);
-  expect(f.wire.additions()).toBe(1);
+  const attempt = await expectMaintainTorrentAttempt(
+    f.db,
+    command.attemptId,
+    {
+      state: "cancelled",
+      sponsorRequestId: null,
+      torrent: { owned: true },
+    },
+    f.wire,
+  );
   expect(
     await f.db.acquisitionReservation.count({
       where: { attemptId: attempt.id },
@@ -255,23 +206,8 @@ test("a lost add reply remains observe-only after household permission is revoke
 });
 
 test("prepared managed files retain their exact reservation when permission changes", async () => {
-  const f = await createManagedSeriesFixture(
-    h.database(),
-    (directory) => directories.push(directory),
-    { original, upgrade },
-  );
-  const command = await f.reserve();
-  expect(await f.acquired.submitMediaTorrent(command)).toEqual({
-    status: "submitted",
-    reason: null,
-  });
-  expect(await f.acquired.observeMediaAcquisition(command)).toEqual({
-    status: "ready",
-    reason: null,
-  });
-  expect(await f.physical.inspectAndStageMedia(command)).toEqual({
-    status: "staged",
-  });
+  const f = await createFixture();
+  const command = await stageManagedAttempt(f);
   const prepared = await f.db.acquisitionAttempt.findUniqueOrThrow({
     where: { id: command.attemptId },
   });
@@ -298,11 +234,7 @@ test("prepared managed files retain their exact reservation when permission chan
 });
 
 test("expiry during the final qBittorrent lookup cannot renew the original SDK capability or add a torrent", async () => {
-  const f = await createManagedSeriesFixture(
-    h.database(),
-    (directory) => directories.push(directory),
-    { original, upgrade },
-  );
+  const f = await createFixture();
   const command = await f.reserve();
   const execution = f.context.plexBindingExecution();
   let expired = false;
@@ -327,23 +259,9 @@ test("expiry during the final qBittorrent lookup cannot renew the original SDK c
 });
 
 test("file publication consumes the caller's remaining provenance allowance without resetting it", async () => {
-  const f = await createManagedSeriesFixture(
-    h.database(),
-    (directory) => directories.push(directory),
-    { original, upgrade },
-  );
-  const command = await f.reserve();
-  expect(await f.acquired.submitMediaTorrent(command)).toEqual({
-    status: "submitted",
-    reason: null,
-  });
-  expect(await f.acquired.observeMediaAcquisition(command)).toEqual({
-    status: "ready",
-    reason: null,
-  });
-  expect(await f.physical.inspectAndStageMedia(command)).toEqual({
-    status: "staged",
-  });
+  const { original } = h.videos();
+  const f = await createFixture();
+  const command = await stageManagedAttempt(f);
   const budget = new PublicationAuthorityReadBudget();
   budget.consume(99);
   const physical = createMediaFileActivities({
@@ -390,11 +308,7 @@ test("a late original proof window protects TV while preserving the ordinary mov
   );
   expect(invocation.libraryManagement).toBeUndefined();
   expect(invocation.plexBindingExecution()).toBe(retained);
-  const f = await createManagedSeriesFixture(
-    h.database(),
-    (directory) => directories.push(directory),
-    { original, upgrade },
-  );
+  const f = await createFixture();
   await expect(
     acquisitionInvocation(
       { ...f.context, plexBindingExecution: () => retained },
@@ -404,16 +318,8 @@ test("a late original proof window protects TV while preserving the ordinary mov
 });
 
 test("download reconciliation keeps the sweep's exhausted allowance while retaining proven seeding responsibility", async () => {
-  const f = await createManagedSeriesFixture(
-    h.database(),
-    (directory) => directories.push(directory),
-    { original, upgrade },
-  );
-  const command = await f.reserve();
-  f.wire.control.loseReply = true;
-  expect(await f.acquired.submitMediaTorrent(command)).toMatchObject({
-    status: "blocked",
-  });
+  const f = await createFixture();
+  const command = await reserveAndLoseAddReply(f);
   const budget = new PublicationAuthorityReadBudget();
   budget.consume(99);
   const execution = f.context.plexBindingExecution();
@@ -423,21 +329,13 @@ test("download reconciliation keeps the sweep's exhausted allowance while retain
       command.attemptId,
     ),
   ).rejects.toThrow("100 total queried records");
-  const attempt = await f.db.acquisitionAttempt.findUniqueOrThrow({
-    where: { id: command.attemptId },
-    include: { torrent: true },
-  });
-  expect(attempt).toMatchObject({
-    state: "submission_observed",
-    torrent: { owned: true },
-  });
-  expect(
-    await f.db.operation.count({
-      where: {
-        kind: "maintain_torrent",
-        targetId: z.uuid().parse(attempt.torrentId),
-      },
-    }),
-  ).toBe(1);
-  expect(f.wire.additions()).toBe(1);
+  await expectMaintainTorrentAttempt(
+    f.db,
+    command.attemptId,
+    {
+      state: "submission_observed",
+      torrent: { owned: true },
+    },
+    f.wire,
+  );
 });

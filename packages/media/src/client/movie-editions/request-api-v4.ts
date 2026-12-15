@@ -9,6 +9,7 @@ import {
   type MovieRequestV4,
 } from "#shared/movie-editions/lifecycle/lifecycle-v4.ts";
 import type { MovieEditionKey } from "#shared/movie-editions/registry.ts";
+import { movieRequestEnvelope } from "#shared/movie-editions/lifecycle/request-envelope.ts";
 import { LanguageSchema } from "#shared/contract.ts";
 import { readApi, writeApi } from "#client/api.ts";
 
@@ -31,33 +32,10 @@ export function movieRequestV4(
   languages: readonly string[],
   keepingPolicy?: "keep" | "temporary",
 ): MovieRequestV4 {
-  const selected = context.options.find((option) => option.edition === edition);
-  if (selected === undefined)
-    throw new Error("Choose an edition from the current options.");
   const subtitleLanguages = z.array(LanguageSchema).max(20).parse(languages);
   return MovieRequestV4Schema.parse({
     schemaVersion: 4,
-    mediaId: context.mediaId,
-    subjectUserId: context.subjectUserId,
-    expected: {
-      mediaVersion: context.mediaVersion,
-      targetVersion: selected.targetVersion,
-      definition: selected.storedDefinition,
-      request:
-        selected.request === null
-          ? null
-          : {
-              id: selected.request.id,
-              version: selected.request.version,
-              choiceRevision: selected.request.choiceRevision,
-            },
-    },
-    selection: {
-      edition,
-      definitionVersion: selected.definitionVersion,
-      definitionDigest: selected.definitionDigest,
-      registryVersion: context.registryVersion,
-    },
+    ...movieRequestEnvelope(context, edition),
     options: {
       subtitleLanguages,
       ...(keepingPolicy === undefined ? {} : { keepingPolicy }),

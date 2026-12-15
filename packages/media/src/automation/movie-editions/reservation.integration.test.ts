@@ -11,10 +11,14 @@ import { QualityRulesSchema } from "#shared/api.ts";
 import { eligibleAcquisitionSponsors } from "#infrastructure/movie-editions/authority.ts";
 import { searchMovieCandidatesV4 } from "./candidate-search.ts";
 import { reserveMovieCandidateV4 } from "./reservation.ts";
-import { matchRelease } from "#domain/release-parser.ts";
 import { evaluateRelease } from "#domain/quality.ts";
 import { persistCandidateSnapshot } from "#automation/candidate-evidence.ts";
 import { candidateDigest } from "#infrastructure/acquisition-identity/snapshot.ts";
+import {
+  bumpQualityProfileVersion,
+  matchReleaseAgainstWrongMovie,
+  setupDefaultMovieRequestFixture,
+} from "./test-support.ts";
 
 const h = automationTestHarness();
 const labels = {
@@ -28,14 +32,10 @@ const labels = {
 } satisfies Record<MovieEditionKey, string>;
 
 async function fixture(edition: MovieEditionKey = "extended_cut") {
-  const f = await h.fixture();
-  const db = h.database();
-  await db.qualityProfileDefault.upsert({
-    where: { kind: "movie" },
-    create: { kind: "movie", profileId: f.profile.id },
-    update: { profileId: f.profile.id },
-  });
-  const requested = await requestTestMovieV4(db, f.user, f.media.id, edition);
+  const { f, db, requested } = await setupDefaultMovieRequestFixture(
+    h,
+    edition,
+  );
   const releases = MovieEditionKeySchema.options.map((key) => ({
     id: crypto.randomUUID(),
     title: `Example.2020${labels[key]}.1080p.WEB-DL.H264.ENG`,
@@ -70,23 +70,10 @@ test("a legacy-rejected source can be searched and reserved with corrected movie
   const source = sources.find((value) => value.title.includes(".EXTENDED."));
   if (source === undefined)
     throw new Error("Actual adapter omitted its named source");
-  const wrong = await f.db.mediaItem.create({
-    data: { kind: "movie", title: "Another movie", year: 2018 },
-  });
-  const attributes = matchRelease({
-    id: crypto.randomUUID(),
-    providerId: source.providerId,
-    title: source.title,
-    sizeBytes: source.sizeBytes,
-    media: {
-      id: wrong.id,
-      kind: "movie",
-      title: wrong.title,
-      year: wrong.year,
-    },
-    knownEpisodes: [],
-  }).attributes;
-  expect(attributes.identityConfidence).toBe("mismatch");
+  const { wrong, attributes } = await matchReleaseAgainstWrongMovie(
+    f.db,
+    source,
+  );
   const evaluation = evaluateRelease(
     attributes,
     {
@@ -373,13 +360,7 @@ test("profile, generation, runtime epoch and feature gate changes prevent a stal
     ...QualityRulesSchema.parse(f.profile.rules),
     minimumScore: 1,
   };
-  await f.db.qualityProfileVersion.create({
-    data: { profileId: f.profile.id, version: 1, rules },
-  });
-  await f.db.qualityProfile.update({
-    where: { id: f.profile.id },
-    data: { version: 1, rules },
-  });
+  await bumpQualityProfileVersion(f.db, f.profile.id, rules);
   await expect(
     reserveMovieCandidateV4(f.context, f.input, selected, 0),
   ).rejects.toMatchObject({ code: "movie_assessment_changed" });

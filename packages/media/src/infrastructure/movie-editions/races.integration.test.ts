@@ -1,10 +1,13 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
-import { commandFixture } from "#infrastructure/editions/command-test-support.ts";
 import {
-  MovieRequestV3Schema,
-  type CancelMovieRequestResultV3,
-  type RevokeMovieEditionChoiceResultV3,
+  commandFixture,
+  defaultMovieRequestV3,
+  holdMediaItemLock,
+} from "#infrastructure/editions/command-test-support.ts";
+import type {
+  CancelMovieRequestResultV3,
+  RevokeMovieEditionChoiceResultV3,
 } from "#shared/movie-editions/commands.ts";
 import { chooseTestMovieEdition } from "./test-support.ts";
 import { lockMovieCommand } from "./locks.ts";
@@ -15,7 +18,6 @@ import {
 
 let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
 const access = { serverMachineId: "command-server", movieSectionId: "1" };
-type Fixture = Awaited<ReturnType<typeof commandFixture>>;
 beforeAll(async () => {
   cluster = await startMediaTestPostgres();
 }, 60_000);
@@ -35,39 +37,21 @@ function protectiveExpected(applied: {
   };
 }
 
-async function requestInput(f: Fixture, subjectUserId = f.actor.id) {
-  const context = await f.service.getMovieEditionContext(
-    f.actor,
-    f.media.id,
-    subjectUserId,
-  );
-  const option = context.options.find((item) => item.edition === "default");
-  if (option === undefined) throw new Error("Default choice option missing");
-  return MovieRequestV3Schema.parse({
-    schemaVersion: 3,
+const requestInput = defaultMovieRequestV3;
+
+async function setupChosenDefaultMovie(db: typeof cluster.database) {
+  const f = await commandFixture(db);
+  const chosen = await chooseTestMovieEdition(db, {
+    actor: f.actor,
     mediaId: f.media.id,
-    subjectUserId,
-    expected: {
-      mediaVersion: context.mediaVersion,
-      targetVersion: option.targetVersion,
-      definition: option.storedDefinition,
-      request:
-        option.request === null
-          ? null
-          : {
-              id: option.request.id,
-              version: option.request.version,
-              choiceRevision: option.request.choiceRevision,
-            },
-    },
-    selection: {
-      edition: "default",
-      definitionVersion: option.definitionVersion,
-      definitionDigest: option.definitionDigest,
-      registryVersion: context.registryVersion,
-    },
-    options: { subtitleLanguages: [] },
+    access,
   });
+  const scope = {
+    rootMediaId: f.media.id,
+    mediaId: f.media.id,
+    edition: "default" as const,
+  };
+  return { f, chosen, scope };
 }
 
 async function capture<T>(promise: Promise<T>) {
@@ -185,14 +169,7 @@ test.each(["owner_demotion", "library_revocation"] as const)(
       change === "owner_demotion" ? managed.actor.id : f.actor.id;
     const input = await requestInput(f, subjectId);
     const before = await mediaState(f.media.id);
-    const held = Promise.withResolvers<undefined>();
-    const release = Promise.withResolvers<undefined>();
-    const blocker = db.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "MediaItem" WHERE id = ${f.media.id} FOR UPDATE`;
-      held.resolve(undefined);
-      await release.promise;
-    });
-    await held.promise;
+    const releaseLock = await holdMediaItemLock(db, f.media.id);
     const command = capture(
       f.service.requestMovieEdition(f.actor, crypto.randomUUID(), input),
     );
@@ -208,8 +185,7 @@ test.each(["owner_demotion", "library_revocation"] as const)(
             data: { permittedSectionIds: [], version: { increment: 1 } },
           }));
     } finally {
-      release.resolve(undefined);
-      await blocker;
+      await releaseLock();
     }
     expect(await command).toMatchObject({
       error: {
@@ -227,17 +203,7 @@ test.each(["cancel_request", "revoke_choice"] as const)(
   "attempt birth winning its locks retains immutable proof, but queued %s fences every later effect",
   async (action) => {
     const db = cluster.database;
-    const f = await commandFixture(db);
-    const chosen = await chooseTestMovieEdition(db, {
-      actor: f.actor,
-      mediaId: f.media.id,
-      access,
-    });
-    const scope = {
-      rootMediaId: f.media.id,
-      mediaId: f.media.id,
-      edition: "default" as const,
-    };
+    const { f, chosen, scope } = await setupChosenDefaultMovie(db);
     const releaseRow = await db.releaseCandidate.create({
       data: {
         providerId: "choice-race",
@@ -326,17 +292,7 @@ test.each(["cancel_request", "revoke_choice"] as const)(
 
 test("cancellation winning canonical locks prevents a delayed birth from capturing historical consent", async () => {
   const db = cluster.database;
-  const f = await commandFixture(db);
-  const chosen = await chooseTestMovieEdition(db, {
-    actor: f.actor,
-    mediaId: f.media.id,
-    access,
-  });
-  const scope = {
-    rootMediaId: f.media.id,
-    mediaId: f.media.id,
-    edition: "default" as const,
-  };
+  const { f, chosen, scope } = await setupChosenDefaultMovie(db);
   const held = Promise.withResolvers<undefined>();
   const proceed = Promise.withResolvers<undefined>();
   const delayed = db.$transaction(async (tx) => {

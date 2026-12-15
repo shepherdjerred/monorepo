@@ -11,7 +11,7 @@ import {
   type WorkflowStarter,
   type WorkflowStart,
 } from "#automation/store.ts";
-import { candidateDigest } from "#infrastructure/acquisition-identity/snapshot.ts";
+import { snapshotSeriesSourceEvidence } from "#testing/series-workflow/fixture.ts";
 import { sha256File } from "#filesystem/operations-io.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
 
@@ -95,14 +95,11 @@ export async function createPerEpisodeRollbackRoleFixtureV1() {
             },
             orderBy: { id: "asc" },
           }),
-          personalRequests: await db.mediaRequest.count({
-            where: { mediaId: { in: [f.series.id, ...f.ids] } },
-          }),
-          sourceHash: candidateDigest(
-            await db.releaseCandidate.findUniqueOrThrow({
-              where: { id: f.retainedReleaseId },
-            }),
-          ),
+          ...(await snapshotSeriesSourceEvidence(db, {
+            seriesId: f.series.id,
+            ids: f.ids,
+            retainedReleaseId: f.retainedReleaseId,
+          })),
           adds: f.wire.additions(),
         };
       },

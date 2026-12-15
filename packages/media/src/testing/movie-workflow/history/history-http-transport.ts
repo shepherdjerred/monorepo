@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { MediaActor, PlexAuthentication } from "#application/auth.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
-import type { SystemHttpBrowser } from "#testing/system/browser.ts";
+import { SystemHttpBrowser } from "#testing/system/browser.ts";
 import { UserSchema } from "#shared/contract.ts";
 
 /** Synthetic external PIN boundary; HTTP/session/CSRF and persisted subjects remain production code. */
@@ -97,6 +97,31 @@ export async function authenticateMovieHistoryHttp(browser: SystemHttpBrowser) {
   return z
     .object({ status: z.literal("authenticated"), user: UserSchema })
     .parse(await completed.json()).user;
+}
+
+export async function openOwnerAndMemberBrowsers(input: {
+  origin: string;
+  identity: ReturnType<typeof movieHistoryHttpIdentity>;
+  owner: MediaActor;
+  member: MediaActor;
+}) {
+  const login = async (
+    role: "owner" | "member",
+    browser: SystemHttpBrowser,
+  ) => {
+    const actor = role === "owner" ? input.owner : input.member;
+    input.identity.select(actor);
+    const authenticated = await authenticateMovieHistoryHttp(browser);
+    if (authenticated.id !== actor.id)
+      throw new Error("Actual HTTP PIN selected another person");
+    return authenticated;
+  };
+  const ownerBrowser = new SystemHttpBrowser(input.origin);
+  const memberBrowser = new SystemHttpBrowser(input.origin);
+  await login("owner", ownerBrowser);
+  await login("member", memberBrowser);
+  input.identity.select(input.owner);
+  return { login, ownerBrowser, memberBrowser };
 }
 
 export async function movieHistoryHttpResponse<T extends z.ZodType>(

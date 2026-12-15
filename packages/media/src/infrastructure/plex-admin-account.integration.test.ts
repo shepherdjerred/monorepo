@@ -1,20 +1,15 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
-import { movieVideoFixture } from "#testing/movie-video.ts";
-import { createMovieHistoryFixture } from "#testing/movie-workflow/history/history-review-fixture.ts";
+import { expect, test } from "vitest";
+import {
+  createMovieHistoryFixture,
+  movieHistoryTestHarness,
+} from "#testing/movie-workflow/history/history-review-fixture.ts";
 import { eligibleBindingTarget } from "#infrastructure/recovery/legacy-claims/bindings.ts";
 
-let bytes: Uint8Array;
-const closers: (() => Promise<void>)[] = [];
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  for (const close of closers.splice(0)) await close();
-});
+const harness = movieHistoryTestHarness();
 
 test("real independent PIN accounts map exact current server IDs without gaining managed-profile identity", async () => {
-  const f = await createMovieHistoryFixture("directors_cut", bytes);
-  closers.push(f.close);
+  const f = await createMovieHistoryFixture("directors_cut", harness.bytes());
+  harness.track(f.close);
   expect(f.household).toHaveLength(2);
   for (const [index, person] of f.household.entries()) {
     const current = await f.db.mediaUser.findUniqueOrThrow({

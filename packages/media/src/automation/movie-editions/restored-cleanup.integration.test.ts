@@ -1,7 +1,6 @@
 import { readFile, access } from "node:fs/promises";
 import path from "node:path";
-import { afterEach, beforeAll, expect, test } from "vitest";
-import { movieVideoFixture } from "#testing/movie-video.ts";
+import { expect, test } from "vitest";
 import { createRestoredMovieCleanupFixture } from "#testing/movie-workflow/restored-cleanup-fixture.ts";
 import { MovieEditionKeySchema } from "#shared/movie-editions/registry.ts";
 import { MovieFilePlanSchema } from "#shared/movie-editions/management/contracts.ts";
@@ -11,17 +10,12 @@ import { workerFilePath } from "#automation/files/paths/locations.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { UpgradeCleanupPlexStoredSchema } from "#shared/plex-binding/cleanup.ts";
 import { z } from "zod";
+import {
+  assertActivePlaybackProtectsCleanup,
+  movieUpgradeVideoHooks,
+} from "./test-support.ts";
 
-const closers: (() => Promise<void>)[] = [];
-let original: Uint8Array;
-let upgrade: Uint8Array;
-beforeAll(async () => {
-  original = await movieVideoFixture();
-  upgrade = await movieVideoFixture(3840);
-});
-afterEach(async () => {
-  for (const close of closers.splice(0)) await close();
-});
+const videoHooks = movieUpgradeVideoHooks();
 type Fixture = Awaited<ReturnType<typeof createRestoredMovieCleanupFixture>>;
 
 async function serving(f: Fixture) {
@@ -72,11 +66,12 @@ async function history(f: Fixture) {
 test.each(MovieEditionKeySchema.options)(
   "%s purges A using B's actual restored serving authority while retaining the original rollback deadline",
   async (edition) => {
+    const { original, upgrade } = videoHooks.videos();
     const f = await createRestoredMovieCleanupFixture(edition, {
       original,
       upgrade,
     });
-    closers.push(f.close);
+    videoHooks.trackCloser(f.close);
     const current = await serving(f);
     const originalHistory = await history(f);
     const plan = MovieFilePlanSchema.parse(f.attempt.filePlan);
@@ -171,30 +166,13 @@ test.each(MovieEditionKeySchema.options)(
 );
 
 test("an active session still protects an old rollback file when its successor was restored", async () => {
-  const f = await createRestoredMovieCleanupFixture("directors_cut", {
-    original,
-    upgrade,
-  });
-  closers.push(f.close);
+  const f = await createRestoredMovieCleanupFixture(
+    "directors_cut",
+    videoHooks.videos(),
+  );
+  videoHooks.trackCloser(f.close);
   const before = await serving(f);
-  f.wire.control.sessions = [
-    {
-      ratingKey: "synthetic-active",
-      type: "movie",
-      title: "Synthetic active playback",
-      Media: [{ Part: [{ id: 999_999, file: f.old.path }] }],
-    },
-  ];
-  expect(
-    await observeMediaUpgradeCleanup(
-      f.context,
-      f.cleanupInput,
-      testPlexBindingExecution(),
-    ),
-  ).toEqual({ status: "protected", reason: "reconciliation_required" });
-  expect(
-    await f.physical.cleanupSupersededMediaFile(f.cleanupInput),
-  ).toMatchObject({ status: "protected" });
+  await assertActivePlaybackProtectsCleanup(f);
   await access(workerFilePath(f.files, f.old.path));
   expect(await serving(f)).toEqual(before);
 }, 60_000);

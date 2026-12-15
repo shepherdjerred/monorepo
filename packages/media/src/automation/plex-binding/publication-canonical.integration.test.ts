@@ -1,28 +1,19 @@
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { rm } from "node:fs/promises";
-import { automationTestHarness } from "#testing/automation.ts";
+import { describe, expect, test } from "vitest";
 import { sharedTvFileFixture } from "#automation/native-archive/fixtures/shared-tv.ts";
 import { mappedPublicationFixture } from "#automation/publication-proof/test-fixture.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
 import { readCurrentPlexBindings } from "#infrastructure/plex-binding/read.ts";
+import { preparedDirectoryHarness } from "./test-fixture.ts";
 import { tvBindingContext } from "./tv.test-fixture.ts";
 
-const harness = automationTestHarness();
-let directory: string | undefined;
-let prepared: Awaited<ReturnType<typeof prepare>>;
-beforeAll(async () => {
-  prepared = await prepare();
-}, 60_000);
-afterAll(async () => {
-  if (directory !== undefined)
-    await rm(directory, { recursive: true, force: true });
-});
+const { harness, prepared } = preparedDirectoryHarness(prepare);
 
-async function prepare() {
-  const db = harness.database();
+async function prepare(
+  testHarness: ReturnType<typeof preparedDirectoryHarness>["harness"],
+) {
+  const db = testHarness.database();
   const file = await sharedTvFileFixture(db, mappedPublicationFixture);
-  directory = file.directory;
   const acquired = await file.acquisition();
   const birth = await db.acquisitionAttempt.findUniqueOrThrow({
     where: { id: acquired.attempt.id },
@@ -53,7 +44,7 @@ describe(
   { concurrent: false, shuffle: false },
   () => {
     test("a contradictory server show GUID cannot publish the otherwise exact shared path", async () => {
-      const { tv, acquired, original } = prepared;
+      const { tv, acquired, original } = prepared();
       const guids = tv.show.Guid;
       tv.show.Guid = [{ id: `tmdb://${String(Number(tv.series.tmdbId) + 1)}` }];
       try {
@@ -85,7 +76,7 @@ describe(
     });
 
     test("valid root GUID and full TV hierarchy publish both leaves without duplicate leaf seriesTmdb", async () => {
-      const { tv, acquired, original } = prepared;
+      const { tv, acquired, original } = prepared();
       const db = harness.database();
       expect(
         await createPublicationActivities(tv.context).publishMediaToPlex(

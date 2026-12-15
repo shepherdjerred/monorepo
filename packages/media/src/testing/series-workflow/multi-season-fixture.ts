@@ -3,7 +3,11 @@ import { writeFile } from "node:fs/promises";
 import { z } from "zod";
 import type { Database } from "#infrastructure/database.ts";
 import type { PlexItem } from "#integrations/plex.ts";
-import { createManagedSeriesFixture } from "./fixture.ts";
+import {
+  createManagedSeriesFixture,
+  retainMatchedSeriesRelease,
+  stubSeriesPlexMetadata,
+} from "./fixture.ts";
 import { managedSeriesWire } from "./wire.ts";
 import { adoptLibraryBindingSource } from "#automation/plex-binding/library.test-fixture.ts";
 import { mediaFixture } from "#migration/bundle-test-fixtures.ts";
@@ -12,10 +16,7 @@ import { LibraryPlexBindingInputV1Schema } from "#shared/plex-binding/activities
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import { createAcquisitionActivities } from "#automation/acquisition.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
-import { persistCandidateSnapshot } from "#automation/candidate-evidence.ts";
-import { matchRelease } from "#domain/release-parser.ts";
 import { loadProfile } from "#automation/acquisition-candidates.ts";
-import { evaluateRelease } from "#domain/quality.ts";
 import { createSeriesRequester } from "./requester.ts";
 import { createCoverageActivities } from "#automation/reconciliation/coverage.ts";
 
@@ -99,24 +100,20 @@ export async function createMultiSeasonSeriesFixture(
       },
     ],
   }));
-  const previousMetadata = f.network.context.plex.metadata.bind(
-    f.network.context.plex,
-  );
-  f.network.context.plex.libraryPage = () =>
-    Promise.resolve({ total: items.length, items });
-  f.network.context.plex.metadata = (key) => {
-    if (key === f.plexShow.ratingKey) return Promise.resolve(f.plexShow);
-    if (key === seasonKey)
-      return Promise.resolve({
-        ratingKey: seasonKey,
-        type: "season",
-        title: "Season 2",
-        index: 2,
-        parentRatingKey: f.plexShow.ratingKey,
-      });
-    const item = items.find((candidate) => candidate.ratingKey === key);
-    return item === undefined ? previousMetadata(key) : Promise.resolve(item);
-  };
+  stubSeriesPlexMetadata(f.network.context.plex, {
+    show: f.plexShow,
+    items,
+    extra: (key) =>
+      key === seasonKey
+        ? {
+            ratingKey: seasonKey,
+            type: "season",
+            title: "Season 2",
+            index: 2,
+            parentRatingKey: f.plexShow.ratingKey,
+          }
+        : undefined,
+  });
   const root = mediaFixture("1", "series", {
     tmdb: z.number().parse(f.series.tmdbId),
   });
@@ -181,33 +178,13 @@ export async function createMultiSeasonSeriesFixture(
   const primary = f.episodes[0];
   if (primary === undefined)
     throw new Error("Actual first-season primary missing");
-  const literal = matchRelease({
-    id: crypto.randomUUID(),
-    providerId: source.providerId,
-    title: source.title,
-    sizeBytes: source.sizeBytes,
-    media: {
-      id: z.uuid().parse(f.ids[0]),
-      kind: "episode",
-      title: primary.title,
-      year: null,
-      seriesTitle: f.series.title,
-      seriesYear: 2020,
-    },
-    knownEpisodes: [...f.episodes, ...episodes].map((episode) => ({
-      mediaId: episode.id,
-      season: z.number().parse(episode.seasonNumber),
-      episode: z.number().parse(episode.episodeNumber),
-    })),
-  }).attributes;
-  const retained = await persistCandidateSnapshot(context, {
+  const retained = await retainMatchedSeriesRelease(context, {
     source,
-    attributes: literal,
-    evaluation: evaluateRelease(literal, profile, [z.uuid().parse(f.ids[0])]),
-    searchedForMediaId: z.uuid().parse(f.ids[0]),
+    seriesTitle: f.series.title,
+    primary: { id: z.uuid().parse(f.ids[0]), title: primary.title },
+    episodes: [...f.episodes, ...episodes],
+    profile,
   });
-  if (retained === null)
-    throw new Error("Actual original legacy interpretation was not retained");
   let operation = await db.operation.findUniqueOrThrow({
     where: { id: f.input.operationId },
   });

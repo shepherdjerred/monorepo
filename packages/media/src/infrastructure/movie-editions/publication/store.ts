@@ -18,6 +18,10 @@ import {
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { snapshotMoviePublicationAssetV2 } from "./snapshot.ts";
 import { compensationSubtitleLineage } from "#infrastructure/native-compensation/subtitle-lineage.ts";
+import {
+  outcomeAssetParticipantWhere,
+  persistPublicationTransitionIntent,
+} from "#infrastructure/publication-proof/store.ts";
 import { assertPublicationSnapshotSuccessor } from "#infrastructure/publication-proof/authority.ts";
 import type { MovieEditionScope } from "#shared/movie-editions/registry.ts";
 import { assertMoviePublicationTimesV2 } from "./timestamps.ts";
@@ -42,31 +46,7 @@ export async function findMoviePublicationReferenceV2(
     where: {
       intent: { path: ["scope"], equals: input.scope },
       outcome: { not: Prisma.DbNull },
-      OR: [
-        {
-          outcome: {
-            path: ["entries"],
-            array_contains: [
-              {
-                successor: { id: input.asset.id, version: input.asset.version },
-              },
-            ],
-          },
-        },
-        {
-          outcome: {
-            path: ["entries"],
-            array_contains: [
-              {
-                predecessor: {
-                  id: input.asset.id,
-                  version: input.asset.version,
-                },
-              },
-            ],
-          },
-        },
-      ],
+      OR: outcomeAssetParticipantWhere(input.asset),
     },
     orderBy: { id: "asc" },
     take: budget.take,
@@ -185,18 +165,7 @@ export async function createMoviePublicationV2(
       "Movie publication intent differs from its original attempt and file plan",
     );
   await assertInitialEntry(tx, intent, budget, heldRollback);
-  const intentHash = hash(intent);
-  await tx.mediaPublicationTransition.create({
-    data: {
-      id: intent.transitionId,
-      attemptId: intent.attemptId,
-      birthEpoch: intent.birthEpoch,
-      filePlanHash: intent.filePlanHash,
-      intent: z.record(z.string(), z.json()).parse(intent),
-      intentHash,
-    },
-  });
-  return { transitionId: intent.transitionId, intentHash, intent };
+  return persistPublicationTransitionIntent(tx, intent);
 }
 
 async function assertInitialEntry(

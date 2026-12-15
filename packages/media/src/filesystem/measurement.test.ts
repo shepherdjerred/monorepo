@@ -1,9 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import type * as FsPromises from "node:fs/promises";
 import {
-  mkdtemp,
   mkdir,
-  realpath,
   rm,
   writeFile,
   readFile,
@@ -12,8 +10,8 @@ import {
   symlink,
   lstat,
 } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import path from "node:path";
+import { createTempMediaRoots } from "./fixtures/temp-roots.ts";
 import { captureContentMeasurement } from "./content-measurement.ts";
 import {
   measurePublicationNamespace,
@@ -113,16 +111,10 @@ test.each(["expiry", "cancel"] as const)(
   },
 );
 async function fixture() {
-  const directory = await realpath(
-    await mkdtemp(path.join(tmpdir(), "media-measurement-")),
+  const { directory, roots } = await createTempMediaRoots(
+    "media-measurement-",
+    directories,
   );
-  directories.push(directory);
-  const roots = {
-    downloads: path.join(directory, "downloads"),
-    library: path.join(directory, "library"),
-    control: path.join(directory, "control"),
-  };
-  for (const root of Object.values(roots)) await mkdir(root);
   const file = path.join(roots.library, "movie.mkv");
   await writeFile(file, "original bytes");
   const transitionId = crypto.randomUUID(),

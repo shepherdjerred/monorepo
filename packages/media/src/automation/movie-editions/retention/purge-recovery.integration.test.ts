@@ -1,58 +1,35 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { access, readFile, readdir, unlink } from "node:fs/promises";
 import path from "node:path";
-import { createMovieRetentionFixture } from "#testing/movie-workflow/retention-fixture.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
 import { queryFixtureDatabase } from "#testing/query-client.ts";
-import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import { RemovalPlanSchema } from "#automation/files/types.ts";
 import { ManifestSchema } from "#filesystem/operations-types.ts";
 import { evaluateMovieRetentionV4 } from "./evaluate.ts";
-import { quarantineMovieFilesV4 } from "./quarantine.ts";
 import { purgeMovieFilesV4 } from "./purge.ts";
+import { movieVideoFixtureHooks } from "#automation/movie-editions/test-support.ts";
+import {
+  prepareQuarantineDecision,
+  quarantineRetentionFixture,
+  readQuarantinedManifestFiles,
+  retentionFileInvocation,
+  snapshotRetentionCoreState,
+  type RetentionFixture as Fixture,
+} from "./test-support.ts";
 
-const closers: (() => Promise<void>)[] = [];
-let bytes: Uint8Array;
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  for (const close of closers.splice(0)) await close();
-});
-type Fixture = Awaited<ReturnType<typeof createMovieRetentionFixture>>;
+const videoHooks = movieVideoFixtureHooks();
 const elapsed = () => new Date(Date.now() + 8 * 86_400_000);
 
 function invocation(f: Fixture) {
-  const execution = testPublicationExecution();
-  return {
-    ...f.source.files.context,
-    now: elapsed,
-    publicationExecution: () => execution,
-    movieManagement: {
-      execution,
-      budget: new PublicationAuthorityReadBudget(),
-    },
-  };
+  return retentionFileInvocation(f, elapsed);
 }
 
 async function ready() {
-  const f = await createMovieRetentionFixture("directors_cut", bytes);
-  closers.push(f.close);
-  expect(await f.warning()).toMatchObject({ status: "warning" });
-  await f.deliverWarning();
-  const result = await f.evaluate();
-  expect(result.status).toBe("quarantine");
-  if (result.decisionId === null)
-    throw new Error("Actual warning omitted its decision");
-  const input = {
-    schemaVersion: 4 as const,
-    operationId: f.input.operationId,
-    decisionId: result.decisionId,
-    scope: f.scope,
-  };
-  await quarantineMovieFilesV4(invocation(f), input);
+  const { f, input, decisionId } = await prepareQuarantineDecision(
+    videoHooks.bytes(),
+    videoHooks.trackCloser,
+  );
+  await quarantineRetentionFixture(f, decisionId, elapsed);
   const execution = testPlexBindingExecution();
   const budget = new PublicationAuthorityReadBudget();
   expect(
@@ -67,49 +44,38 @@ async function ready() {
 }
 
 async function databaseState(f: Fixture, decisionId: string) {
+  const core = await snapshotRetentionCoreState(f, decisionId, {
+    includeCoverage: true,
+  });
   return {
-    asset: await f.db.libraryAsset.findUniqueOrThrow({
-      where: { id: f.asset.id },
-      include: { subtitles: { orderBy: { id: "asc" } }, coverage: true },
-    }),
-    decision: await f.db.retentionDecision.findUniqueOrThrow({
-      where: { id: decisionId },
-    }),
-    pointer: await f.db.plexBindingCurrent.findUniqueOrThrow({
-      where: {
-        mediaId_edition: { mediaId: f.scope.mediaId, edition: f.scope.edition },
-      },
-    }),
-    parent: await f.db.operation.findUniqueOrThrow({
-      where: { id: f.input.operationId },
-    }),
-    publication: await f.db.operation.findUniqueOrThrow({
-      where: { id: f.publicationOperationId },
-    }),
+    asset: core.asset,
+    decision: core.decision,
+    pointer: core.pointer,
+    parent: core.parent,
+    publication: core.publication,
     projection: await f.db.retentionPlexProjection.findUniqueOrThrow({
       where: { decisionId },
     }),
   };
 }
 
-async function originalFiles(f: Fixture, decisionId: string) {
-  const decision = await f.db.retentionDecision.findUniqueOrThrow({
-    where: { id: decisionId },
-  });
-  const entry = RemovalPlanSchema.parse(decision.manifest).assets[0];
-  if (entry === undefined)
-    throw new Error("Actual quarantine omitted its manifest");
-  expect(entry.sidecars).toHaveLength(2);
-  return Promise.all(
-    [entry, ...entry.sidecars].map(async (file) => {
-      const source = path.join(
-        f.source.files.roots.movies.control,
-        "quarantine",
-        file.quarantineId,
-      );
-      return { ...file, source, bytes: await readFile(source) };
-    }),
+function originalFiles(f: Fixture, decisionId: string) {
+  return readQuarantinedManifestFiles(f, decisionId);
+}
+
+async function assertFilesIntactWithoutPurgeJournals(
+  f: Fixture,
+  operationId: string,
+  files: { source: string; bytes: Buffer }[],
+) {
+  for (const file of files)
+    expect(await readFile(file.source)).toEqual(file.bytes);
+  const names = await readdir(
+    path.join(f.source.files.roots.movies.control, "journal"),
   );
+  expect(
+    names.filter((name) => name.startsWith(`${operationId}-purge-`)),
+  ).toEqual([]);
 }
 
 async function journals(
@@ -224,14 +190,11 @@ test("missing actual quarantine bytes without this purge's own journal cannot au
     reason: "purge_source_missing_without_journal",
   });
   expect(await databaseState(f, input.decisionId)).toEqual(before);
-  for (const file of original.slice(1))
-    expect(await readFile(file.source)).toEqual(file.bytes);
-  const names = await readdir(
-    path.join(f.source.files.roots.movies.control, "journal"),
+  await assertFilesIntactWithoutPurgeJournals(
+    f,
+    input.operationId,
+    original.slice(1),
   );
-  expect(
-    names.filter((name) => name.startsWith(`${input.operationId}-purge-`)),
-  ).toEqual([]);
 }, 60_000);
 
 test("purge preserves the caller's exhausted original allowance before any syscall", async () => {
@@ -246,12 +209,5 @@ test("purge preserves the caller's exhausted original allowance before any sysca
   });
   expect(() => budget.consume(0)).toThrow("100 total queried records");
   expect(await databaseState(f, input.decisionId)).toEqual(before);
-  for (const file of original)
-    expect(await readFile(file.source)).toEqual(file.bytes);
-  const names = await readdir(
-    path.join(f.source.files.roots.movies.control, "journal"),
-  );
-  expect(
-    names.filter((name) => name.startsWith(`${input.operationId}-purge-`)),
-  ).toEqual([]);
+  await assertFilesIntactWithoutPurgeJournals(f, input.operationId, original);
 }, 60_000);

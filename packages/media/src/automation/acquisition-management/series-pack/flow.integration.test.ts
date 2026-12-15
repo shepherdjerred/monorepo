@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
-import { stat, rm } from "node:fs/promises";
-import { afterEach, beforeAll, expect, test, vi } from "vitest";
+import { stat } from "node:fs/promises";
+import { beforeAll, expect, test } from "vitest";
 import { z } from "zod";
-import { automationTestHarness } from "#testing/automation.ts";
 import { movieVideoFixture } from "#testing/movie-video.ts";
+import { originalAllowance } from "#testing/series-workflow/per-episode/publication-acceptance.ts";
+import { managedSeriesTestHarness } from "#automation/acquisition-management/test-support.ts";
+import { assertTwoSeasonPlexPointers } from "./test-support.ts";
 import { createMultiSeasonSeriesFixture } from "#testing/series-workflow/multi-season-fixture.ts";
 import {
   candidateDigest,
@@ -11,7 +13,6 @@ import {
 } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { FilePlanSchema } from "#automation/files/types.ts";
 import { DefaultAcquisitionIdentitySchema } from "#shared/acquisition/library-management.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
 import {
   loadProfile,
@@ -26,14 +27,9 @@ import { bytesPerMinute } from "#domain/resolved-quality.ts";
 import { sha256File } from "#filesystem/operations-io.ts";
 import { assertAndInstallActualCaptions } from "#testing/series-workflow/per-episode/caption-acceptance.ts";
 
-const h = automationTestHarness();
-const directories: string[] = [];
-let original: Uint8Array;
-let upgrade: Uint8Array;
+const h = managedSeriesTestHarness();
 let seasonUpgrade: Uint8Array;
 beforeAll(async () => {
-  original = await movieVideoFixture(1280);
-  upgrade = await movieVideoFixture(1920, undefined, { bitrateKbps: 160_000 });
   seasonUpgrade = await movieVideoFixture(1920, undefined, {
     bitrateKbps: 1_280_000,
   });
@@ -52,34 +48,15 @@ beforeAll(async () => {
     bytesPerMinute(minimum) * 12,
   );
 });
-afterEach(async () => {
-  for (const directory of directories.splice(0))
-    await rm(directory, { recursive: true, force: true });
-});
-
-/** Call-through observation: the actual budget implementation still admits or rejects every real read. */
-async function oneOriginalAllowance<T>(work: () => Promise<T>) {
-  const consume = vi.spyOn(PublicationAuthorityReadBudget.prototype, "consume");
-  try {
-    const result = await work();
-    expect(consume.mock.calls.length).toBeGreaterThan(0);
-    expect(new Set(consume.mock.contexts).size).toBe(1);
-    const total = consume.mock.calls.reduce((sum, [count]) => sum + count, 0);
-    expect(total).toBeGreaterThan(0);
-    expect(total).toBeLessThanOrEqual(100);
-    return result;
-  } finally {
-    consume.mockRestore();
-  }
-}
 
 test.each([2, 12])(
   "an explicit two-season pack with %i leaves per season completes actual Network, Files and both Plex parents under each original allowance",
   async (episodeCount) => {
+    const { original, upgrade } = h.videos();
     const actualUpgrade = episodeCount === 12 ? seasonUpgrade : upgrade;
     const f = await createMultiSeasonSeriesFixture(
       h.database(),
-      (directory) => directories.push(directory),
+      h.trackDirectory,
       {
         original,
         upgrade: actualUpgrade,
@@ -107,7 +84,7 @@ test.each([2, 12])(
         where: { mediaIds: { hasSome: f.ids } },
       }),
     ).toBe(0);
-    const reserved = await oneOriginalAllowance(() =>
+    const reserved = await originalAllowance(() =>
       f.acquired.reconcileMediaIntent(f.input),
     );
     const diagnostic =
@@ -150,23 +127,21 @@ test.each([2, 12])(
     ).toBe(0);
     const parentHash = identityHash(nativeJson(parent));
     expect(
-      await oneOriginalAllowance(() => f.acquired.submitMediaTorrent(input)),
+      await originalAllowance(() => f.acquired.submitMediaTorrent(input)),
     ).toEqual({ status: "submitted", reason: null });
     expect(
-      await oneOriginalAllowance(() =>
-        f.acquired.observeMediaAcquisition(input),
-      ),
+      await originalAllowance(() => f.acquired.observeMediaAcquisition(input)),
     ).toEqual({ status: "ready", reason: "series_pack_publication_v1" });
     expect(
-      await oneOriginalAllowance(() => f.physical.inspectAndStageMedia(input)),
+      await originalAllowance(() => f.physical.inspectAndStageMedia(input)),
     ).toEqual({ status: "staged" });
     expect(
-      await oneOriginalAllowance(() =>
+      await originalAllowance(() =>
         f.physical.prepareSeriesPackPublication(input),
       ),
     ).toEqual({ status: "prepared" });
     expect(
-      await oneOriginalAllowance(() => f.physical.promoteMediaFiles(input)),
+      await originalAllowance(() => f.physical.promoteMediaFiles(input)),
     ).toEqual({ status: "published" });
     const staged = await f.db.acquisitionAttempt.findUniqueOrThrow({
       where: { id: input.attemptId },
@@ -180,7 +155,7 @@ test.each([2, 12])(
       new Set(f.ids),
     );
     expect(
-      await oneOriginalAllowance(() => f.publication.publishMediaToPlex(input)),
+      await originalAllowance(() => f.publication.publishMediaToPlex(input)),
     ).toEqual({ status: "available", reason: null });
     await assertAndInstallActualCaptions(f, input.attemptId, 2);
     await f.publication.finalizeMediaAcquisition(input);
@@ -207,26 +182,7 @@ test.each([2, 12])(
       expect(info.size).toBe(actualUpgrade.byteLength);
       expect(await sha256File(filename)).toBe(expected);
     }
-    const pointers = await f.db.plexBindingCurrent.findMany({
-      where: { mediaId: { in: f.ids }, edition: "default" },
-      include: { evidence: true },
-    });
-    expect(pointers).toHaveLength(episodeCount * 2);
-    expect(pointers.every((row) => row.evidence !== null)).toBe(true);
-    expect(
-      new Set(
-        pointers.map(
-          (row) =>
-            z
-              .object({
-                hierarchy: z.object({
-                  season: z.object({ ratingKey: z.string() }),
-                }),
-              })
-              .parse(row.evidence?.evidence).hierarchy.season.ratingKey,
-        ),
-      ).size,
-    ).toBe(2);
+    await assertTwoSeasonPlexPointers(f.db, f.ids, episodeCount * 2);
     const completed = await f.db.acquisitionAttempt.findUniqueOrThrow({
       where: { id: input.attemptId },
     });

@@ -1,77 +1,59 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { access, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { createMovieRetentionFixture } from "#testing/movie-workflow/retention-fixture.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
 import { requestTestMovieV4 } from "#testing/movie-v4.ts";
-import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { queueOperation } from "#automation/store.ts";
 import { observeRequesterWatch } from "#automation/watch.ts";
-import { RemovalPlanSchema } from "#automation/files/types.ts";
 import { ManifestSchema } from "#filesystem/operations-types.ts";
 import {
   MovieEditionKeySchema,
   type MovieEditionKey,
 } from "#shared/movie-editions/registry.ts";
 import { MovieOperationV4Schema } from "#shared/movie-editions/lifecycle/automation-v4.ts";
-import { warningHistory } from "#automation/retention/fixtures/elapsed.ts";
 import { evaluateMovieRetentionV4 } from "./evaluate.ts";
-import { quarantineMovieFilesV4 } from "./quarantine.ts";
 import { purgeMovieFilesV4 } from "./purge.ts";
+import { movieVideoFixtureHooks } from "#automation/movie-editions/test-support.ts";
+import {
+  applyRetentionProtectionChange,
+  createContentProofExpiryContext,
+  prepareQuarantineDecision,
+  quarantineRetentionFixture,
+  readQuarantinedManifestFiles,
+  retentionFileInvocation,
+  snapshotRetentionCoreState,
+  type RetentionFixture as Fixture,
+} from "./test-support.ts";
 
-const closers: (() => Promise<void>)[] = [];
-let bytes: Uint8Array;
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  for (const close of closers.splice(0)) await close();
-});
-type Fixture = Awaited<ReturnType<typeof createMovieRetentionFixture>>;
+const videoHooks = movieVideoFixtureHooks();
 const real = () => new Date();
 const elapsed = () => new Date(Date.now() + 8 * 86_400_000);
 
 function files(f: Fixture, now: () => Date) {
-  const execution = testPublicationExecution();
-  return {
-    ...f.source.files.context,
-    now,
-    publicationExecution: () => execution,
-    movieManagement: {
-      execution,
-      budget: new PublicationAuthorityReadBudget(),
-    },
-  };
+  return retentionFileInvocation(f, now);
 }
 
 async function ready(edition: MovieEditionKey, otherCut = false) {
-  const f = await createMovieRetentionFixture(edition, bytes);
-  closers.push(f.close);
   const otherEdition =
     edition === "directors_cut" ? "final_cut" : "directors_cut";
-  if (otherCut)
-    await requestTestMovieV4(
-      f.db,
-      f.source.user,
-      f.scope.mediaId,
-      otherEdition,
-    );
-  expect(await f.warning()).toMatchObject({ status: "warning" });
-  await f.deliverWarning();
-  const result = await f.evaluate();
-  expect(result.status).toBe("quarantine");
-  if (result.decisionId === null)
-    throw new Error("Actual warning omitted its retention decision");
-  const input = {
-    schemaVersion: 4 as const,
-    operationId: f.input.operationId,
-    decisionId: result.decisionId,
-    scope: f.scope,
-  };
-  await quarantineMovieFilesV4(files(f, elapsed), input);
+  const { f, input, decisionId } = await prepareQuarantineDecision(
+    videoHooks.bytes(),
+    videoHooks.trackCloser,
+    edition,
+    otherCut
+      ? async (fixture) => {
+          await requestTestMovieV4(
+            fixture.db,
+            fixture.source.user,
+            fixture.scope.mediaId,
+            otherEdition,
+          );
+        }
+      : undefined,
+  );
+  await quarantineRetentionFixture(f, decisionId, elapsed);
   return { f, input, otherEdition };
 }
 
@@ -118,48 +100,15 @@ async function laterCommand(f: Fixture) {
   );
 }
 
-async function state(f: Fixture, decisionId: string) {
-  return {
-    asset: await f.db.libraryAsset.findUniqueOrThrow({
-      where: { id: f.asset.id },
-      include: { subtitles: { orderBy: { id: "asc" } }, coverage: true },
-    }),
-    decision: await f.db.retentionDecision.findUniqueOrThrow({
-      where: { id: decisionId },
-    }),
-    parent: await f.db.operation.findUniqueOrThrow({
-      where: { id: f.input.operationId },
-    }),
-    publication: await f.db.operation.findUniqueOrThrow({
-      where: { id: f.publicationOperationId },
-    }),
-    pointer: await f.db.plexBindingCurrent.findUniqueOrThrow({
-      where: {
-        mediaId_edition: { mediaId: f.scope.mediaId, edition: f.scope.edition },
-      },
-    }),
-    history: await warningHistory(f.db, decisionId),
-  };
+function state(f: Fixture, decisionId: string) {
+  return snapshotRetentionCoreState(f, decisionId, {
+    includeCoverage: true,
+    includeHistory: true,
+  });
 }
 
-async function quarantinedBytes(f: Fixture, decisionId: string) {
-  const decision = await f.db.retentionDecision.findUniqueOrThrow({
-    where: { id: decisionId },
-  });
-  const entry = RemovalPlanSchema.parse(decision.manifest).assets[0];
-  if (entry === undefined)
-    throw new Error("Actual quarantine omitted its manifest");
-  expect(entry.sidecars).toHaveLength(2);
-  return Promise.all(
-    [entry, ...entry.sidecars].map(async (file) => {
-      const source = path.join(
-        f.source.files.roots.movies.control,
-        "quarantine",
-        file.quarantineId,
-      );
-      return { ...file, source, bytes: await readFile(source) };
-    }),
-  );
+function quarantinedBytes(f: Fixture, decisionId: string) {
+  return readQuarantinedManifestFiles(f, decisionId);
 }
 
 async function assertNoPurgeJournals(f: Fixture, operationId: string) {
@@ -315,22 +264,7 @@ test.each(["keep", "generation", "renewed_unwatch", "sdk"] as const)(
     });
     const original = await quarantinedBytes(f, input.decisionId);
     const before = await state(f, input.decisionId);
-    if (change === "keep")
-      await f.db.retentionHold.create({
-        data: {
-          userId: f.source.user.id,
-          mediaId: f.scope.mediaId,
-          edition: f.scope.edition,
-          until: new Date(Date.now() + 30 * 86_400_000),
-        },
-      });
-    if (change === "generation" || change === "renewed_unwatch")
-      await requestTestMovieV4(
-        f.db,
-        f.source.user,
-        f.scope.mediaId,
-        f.scope.edition,
-      );
+    await applyRetentionProtectionChange(f, change);
     if (change === "renewed_unwatch") {
       f.source.wire.setWatched(false);
       expect(
@@ -340,32 +274,16 @@ test.each(["keep", "generation", "renewed_unwatch", "sdk"] as const)(
       ).toEqual({ complete: true, reason: null });
     }
     const context = files(f, elapsed);
-    const execution = context.movieManagement.execution;
-    const expiry = new Error("Original purge SDK expired after hashing");
-    let expired = false;
-    const guarded = {
-      ...execution,
-      assertActive: () => {
-        execution.assertActive();
-        if (expired) throw expiry;
-      },
-    };
-    const active =
-      change === "sdk"
-        ? {
-            ...context,
-            publicationExecution: () => guarded,
-            movieManagement: { ...context.movieManagement, execution: guarded },
-            checkpoint: (phase: string) => {
-              if (phase === "content-proof-ready") expired = true;
-              return Promise.resolve();
-            },
-          }
-        : context;
+    const { expiry, active, wasExpired } = createContentProofExpiryContext(
+      context,
+      context.movieManagement.execution,
+      "Original purge SDK expired after hashing",
+      change === "sdk",
+    );
     await (change === "sdk"
       ? expect(purgeMovieFilesV4(active, input)).rejects.toBe(expiry)
       : expect(purgeMovieFilesV4(active, input)).rejects.toThrow());
-    expect(expired).toBe(change === "sdk");
+    expect(wasExpired()).toBe(change === "sdk");
     expect(await quarantinedBytes(f, input.decisionId)).toEqual(original);
     const after = await state(f, input.decisionId);
     expect(after.asset).toEqual(before.asset);

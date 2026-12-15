@@ -1,30 +1,27 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
-import { createHash } from "node:crypto";
+import { expect, test } from "vitest";
 import { access, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { createMovieReplacementFixture } from "#testing/movie-workflow/subtitles/subtitle-replacement-fixture.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
 import { replacementPaths } from "#automation/subtitle-replacement/files.ts";
 import { createMovieSubtitleReplacementFileFacet } from "./facet.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { ManifestSchema } from "#filesystem/operations-types.ts";
 import { MovieReplacementReceiptV2Schema } from "#shared/movie-editions/subtitle-replacement-v2.ts";
+import {
+  movieVideoFixtureHooks,
+  sha256Hex as hash,
+} from "#automation/movie-editions/test-support.ts";
+import { applyReplacementAndParseReceipt } from "./test-support.ts";
 
-let bytes: Uint8Array;
-const closers: (() => Promise<void>)[] = [];
-const hash = (value: Uint8Array) =>
-  createHash("sha256").update(value).digest("hex");
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  for (const close of closers.splice(0)) await close();
-});
+const videoHooks = movieVideoFixtureHooks();
 
 async function ready() {
-  const f = await createMovieReplacementFixture("directors_cut", bytes);
-  closers.push(f.close);
+  const f = await createMovieReplacementFixture(
+    "directors_cut",
+    videoHooks.bytes(),
+  );
+  videoHooks.trackCloser(f.close);
   const input = await f.approve();
   return {
     f,
@@ -210,10 +207,11 @@ test("the actual original 99-spent caption allowance protects before native effe
 }, 60_000);
 
 test("actual restored video captions use their immutable restore baseline before the reviewed same-path swap", async () => {
+  const bytes = videoHooks.bytes();
   const f = await createMovieReplacementFixture("extended_cut", bytes, {
     restored: true,
   });
-  closers.push(f.close);
+  videoHooks.trackCloser(f.close);
   const original = await unchangedParents(f);
   const restore = await f.db.operation.findMany({
     where: { kind: "restore_movie_edition_v4" },
@@ -223,12 +221,7 @@ test("actual restored video captions use their immutable restore baseline before
     where: { kind: "retain_movie_edition_v4" },
     orderBy: { id: "asc" },
   });
-  const input = await f.approve();
-  expect(await f.invoke("applySubtitleReplacement", input)).toEqual({
-    state: "applied",
-  });
-  const row = await f.row();
-  const receipt = MovieReplacementReceiptV2Schema.parse(row.receipt?.evidence);
+  const { row, receipt } = await applyReplacementAndParseReceipt(f);
   expect(receipt.source).toMatchObject({
     kind: "video_baseline",
     publication: {

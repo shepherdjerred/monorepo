@@ -1,7 +1,8 @@
-import { afterAll, beforeAll, expect, test } from "vitest";
-import { rm } from "node:fs/promises";
-import { startMediaTestPostgres } from "#testing/postgres.ts";
-import { handoffFixture } from "#automation/handoff/test-fixture.ts";
+import { expect, test } from "vitest";
+import {
+  handoffFixture,
+  handoffTestCluster,
+} from "#automation/handoff/test-fixture.ts";
 import { createAutomationTestContext } from "#testing/automation.ts";
 import { createHandoffNetworkActivities } from "./handoff.ts";
 import {
@@ -9,16 +10,8 @@ import {
   PrepareLibraryHandoffV2Schema,
 } from "#shared/handoff-v2.ts";
 
-let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
-const directories: string[] = [];
-beforeAll(async () => {
-  cluster = await startMediaTestPostgres();
-}, 60_000);
-afterAll(async () => {
-  await cluster.close();
-  for (const directory of directories)
-    await rm(directory, { recursive: true, force: true });
-});
+const cluster = handoffTestCluster();
+const { directories } = cluster;
 
 test("library-only network runtime never authenticates or inventories existing torrents", async () => {
   const f = await handoffFixture(cluster.database, {

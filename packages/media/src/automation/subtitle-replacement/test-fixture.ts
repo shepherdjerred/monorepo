@@ -1,4 +1,4 @@
-import { afterAll } from "vitest";
+import { afterAll, expect } from "vitest";
 import { createHash } from "node:crypto";
 import { writeFile, rm } from "node:fs/promises";
 import { z } from "zod";
@@ -216,4 +216,19 @@ export function replacementHarness() {
     };
   }
   return { setup, network: harness.context };
+}
+
+export async function interruptReplacementBeforeReceipt(
+  harness: ReturnType<typeof replacementHarness>,
+) {
+  const f = await harness.setup();
+  const input = await f.approve();
+  f.context.checkpoint = (phase) =>
+    phase === "subtitle-replacement-before-receipt"
+      ? Promise.reject(new Error("Interrupted"))
+      : Promise.resolve();
+  await expect(f.activities().applySubtitleReplacement(input)).rejects.toThrow(
+    "Interrupted",
+  );
+  return f;
 }

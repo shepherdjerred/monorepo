@@ -5,6 +5,7 @@ import { automationTestHarness } from "#testing/automation.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
 import { NativeCompensationScopeSchema } from "#shared/native-recovery/compensation.ts";
 import { nativeCompensationFixture } from "./test-fixture.ts";
+import { assertHistoricalTransitionUnchanged } from "./fixtures/test-harness.ts";
 
 const harness = automationTestHarness();
 for (const stopAt of ["sidecar_link", "video"] as const)
@@ -43,16 +44,7 @@ for (const stopAt of ["sidecar_link", "video"] as const)
           "utf8",
         ),
       ).toBe("1\n00:00:00,000 --> 00:00:01,000\nSynthetic subtitle\n");
-      expect(
-        await db.acquisitionAttempt.findUniqueOrThrow({
-          where: { id: f.interrupted.attempt.id },
-        }),
-      ).toEqual(f.beforeRestore.attempt);
-      expect(
-        await db.mediaPublicationTransition.findUniqueOrThrow({
-          where: { id: f.transition.id },
-        }),
-      ).toEqual(f.beforeRestore.transition);
+      await assertHistoricalTransitionUnchanged(db, f);
       const plan = await db.nativeRecoveryPlan.findUniqueOrThrow({
         where: { id: f.input.planId },
       });

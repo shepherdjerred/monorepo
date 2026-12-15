@@ -4,6 +4,7 @@ import type { MediaAutomationContext } from "#automation/context.ts";
 import { movieFilesV4Fixture } from "#testing/movie-files-v4.ts";
 import { inspectAndStageMovieV4 } from "#automation/files/movie-editions/inspection.ts";
 import { promoteMovieV4 } from "#automation/files/movie-editions/publication.ts";
+import { moviePlexStaticRoute } from "#testing/movie-workflow/wire.ts";
 import { PlexClient, type PlexItem } from "#integrations/plex.ts";
 import {
   MOVIE_EDITION_REGISTRY,
@@ -56,19 +57,8 @@ export async function moviePlexV4Fixture(
       async (url) => {
         calls.push(url);
         await checkpoint(url);
-        if (url.pathname === "/identity")
-          return Response.json({
-            MediaContainer: { machineIdentifier: "fixture-server" },
-          });
-        if (url.pathname === "/library/sections")
-          return Response.json({
-            MediaContainer: {
-              size: 1,
-              Directory: [{ key: "1", type: "movie", title: "Movies" }],
-            },
-          });
-        if (url.pathname === "/library/sections/1/refresh")
-          return new Response(null, { status: 200 });
+        const staticResponse = moviePlexStaticRoute(url.pathname);
+        if (staticResponse !== null) return staticResponse;
         if (url.pathname === "/library/sections/1/all")
           return Response.json({
             MediaContainer: { size: 1, totalSize: 1, Metadata: [item] },

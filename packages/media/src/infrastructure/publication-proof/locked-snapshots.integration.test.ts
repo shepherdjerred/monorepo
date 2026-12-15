@@ -1,36 +1,14 @@
-import { afterAll, beforeAll, expect, test } from "vitest";
-import { rm } from "node:fs/promises";
-import { startMediaTestPostgres } from "#testing/postgres.ts";
-import { fileFixture } from "#automation/files/test-support.ts";
-import { createMediaFileActivities } from "#automation/files/activities.ts";
+import { expect, test } from "vitest";
 import { FilePlanSchema } from "#automation/files/types.ts";
 import { PublicationAuthorityReadBudget } from "./read-budget.ts";
 import { lockPublicationSnapshots } from "./locked-snapshots.ts";
 import { readLockedPublicationSnapshot } from "./queried-snapshots.ts";
+import { publicationProofTestHarness } from "./test-support.ts";
 
-let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
-const directories: string[] = [];
-beforeAll(async () => {
-  cluster = await startMediaTestPostgres();
-}, 60_000);
-afterAll(async () => {
-  if (cluster !== undefined) await cluster.close();
-  for (const directory of directories)
-    await rm(directory, { recursive: true, force: true });
-});
+const harness = publicationProofTestHarness();
 
 test("queried publication snapshots require their live transaction, original allowance and exact locked assets", async () => {
-  const db = cluster.database;
-  const f = await fileFixture(db);
-  directories.push(f.directory);
-  const acquired = await f.acquisition();
-  const files = createMediaFileActivities(f.context);
-  expect(await files.inspectAndStageMedia(acquired.input)).toEqual({
-    status: "staged",
-  });
-  expect(await files.promoteMediaFiles(acquired.input)).toEqual({
-    status: "published",
-  });
+  const { db, f, acquired } = await harness.stageFixture({ publish: true });
   const attempt = await db.acquisitionAttempt.findUniqueOrThrow({
     where: { id: acquired.attempt.id },
   });

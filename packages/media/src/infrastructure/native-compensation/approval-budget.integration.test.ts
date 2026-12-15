@@ -20,6 +20,21 @@ import {
   CompensationPlexSelectionV3Schema,
 } from "#shared/plex-binding/native-version.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
+
+async function expectExhaustedFirstRead(
+  budget: PublicationAuthorityReadBudget,
+  run: () => Promise<void>,
+) {
+  budget.consume(budget.take - 1);
+  const consume = vi.spyOn(PublicationAuthorityReadBudget.prototype, "consume");
+  try {
+    await expect(run()).rejects.toThrow("100 total queried records");
+    expect(consume.mock.calls).toEqual([[1]]);
+    expect(consume.mock.contexts[0]).toBe(budget);
+  } finally {
+    consume.mockRestore();
+  }
+}
 import {
   finishCompensationPreparation,
   applyCompensationApproval,
@@ -167,34 +182,23 @@ describe(
       const input = await reviewedInput(fixture.input);
       const before = await durableRows();
       const budget = input.plex.budget;
-      budget.consume(budget.take - 1);
       // Default spy delegates to the real method. A fresh hidden counter would
       // let this already-finished preparation return without charging this one.
-      const consume = vi.spyOn(
-        PublicationAuthorityReadBudget.prototype,
-        "consume",
+      await expectExhaustedFirstRead(budget, () =>
+        harness.database().$transaction(async (tx) => {
+          await lockNativeCompensationScope(tx, input.scope);
+          await finishCompensationPreparation(
+            tx,
+            {
+              activity: fixture.input,
+              scope: input.scope,
+              evidence: input.evidence,
+              plex: input.plex,
+            },
+            budget,
+          );
+        }),
       );
-      try {
-        await expect(
-          harness.database().$transaction(async (tx) => {
-            await lockNativeCompensationScope(tx, input.scope);
-            await finishCompensationPreparation(
-              tx,
-              {
-                activity: fixture.input,
-                scope: input.scope,
-                evidence: input.evidence,
-                plex: input.plex,
-              },
-              budget,
-            );
-          }),
-        ).rejects.toThrow("100 total queried records");
-        expect(consume.mock.calls).toEqual([[1]]);
-        expect(consume.mock.contexts[0]).toBe(budget);
-      } finally {
-        consume.mockRestore();
-      }
       expect(await durableRows()).toEqual(before);
     });
 
@@ -230,35 +234,24 @@ describe(
       const input = await reviewedInput(activity);
       const before = await durableRows();
       const budget = input.plex.budget;
-      budget.consume(budget.take - 1);
-      const consume = vi.spyOn(
-        PublicationAuthorityReadBudget.prototype,
-        "consume",
+      // An eventual overflow in the paired loader is insufficient: every
+      // snapshot read must already belong to this exact invocation's counter.
+      await expectExhaustedFirstRead(budget, () =>
+        db.$transaction(async (tx) => {
+          await lockNativeCompensationScope(tx, input.scope);
+          await applyCompensationApproval(
+            tx,
+            input.context,
+            {
+              activity,
+              scope: input.scope,
+              evidence: input.evidence,
+              plex: input.plex,
+            },
+            budget,
+          );
+        }),
       );
-      try {
-        await expect(
-          db.$transaction(async (tx) => {
-            await lockNativeCompensationScope(tx, input.scope);
-            await applyCompensationApproval(
-              tx,
-              input.context,
-              {
-                activity,
-                scope: input.scope,
-                evidence: input.evidence,
-                plex: input.plex,
-              },
-              budget,
-            );
-          }),
-        ).rejects.toThrow("100 total queried records");
-        // An eventual overflow in the paired loader is insufficient: every
-        // snapshot read must already belong to this exact invocation's counter.
-        expect(consume.mock.calls).toEqual([[1]]);
-        expect(consume.mock.contexts[0]).toBe(budget);
-      } finally {
-        consume.mockRestore();
-      }
       expect(await durableRows()).toEqual(before);
     });
 

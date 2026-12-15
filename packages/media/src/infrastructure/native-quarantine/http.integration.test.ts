@@ -1,13 +1,10 @@
 import { afterAll, expect, test } from "vitest";
-import { Hono } from "hono";
 import { rm } from "node:fs/promises";
 import { automationTestHarness } from "#testing/automation.ts";
 import type { MediaActor } from "#application/auth.ts";
-import { PrismaNativeRecovery } from "#infrastructure/native-recovery/service.ts";
 import { NativeLifecycleDetailSchema } from "#shared/native-recovery/lifecycle.ts";
-import { MediaError } from "#application/errors.ts";
-import { registerNativeRecoveryRoutes } from "#server/native-recovery-routes.ts";
 import { nativeQuarantineFixture } from "#automation/native-quarantine/test-fixture.ts";
+import { createNativeRecoveryTestApp } from "#infrastructure/native-compensation/caption.test-support.ts";
 
 const harness = automationTestHarness();
 const directories: string[] = [];
@@ -22,30 +19,10 @@ test("native owner HTTP reads reject members and a newly restricted owner withou
   );
   directories.push(f.file.directory);
   let actor: MediaActor = f.prior.actor;
-  const app = new Hono<{
-    Variables: { actor: MediaActor; requestId: string };
-  }>();
-  app.use("*", async (c, next) => {
-    c.set("actor", actor);
-    c.set("requestId", "fixture");
-    await next();
-  });
-  app.onError((error, c) =>
-    error instanceof MediaError
-      ? c.json(
-          { error: { code: error.code, message: error.message } },
-          error.status,
-        )
-      : c.json(
-          {
-            error: { code: "internal", message: "Unexpected fixture failure" },
-          },
-          500,
-        ),
-  );
-  registerNativeRecoveryRoutes(
-    app,
-    new PrismaNativeRecovery(harness.database()),
+  const app = createNativeRecoveryTestApp(
+    harness.database(),
+    () => actor,
+    "fixture",
   );
   const inventory = await app.request("/api/v1/admin/native-recovery");
   const detail = await app.request(`/api/v1/admin/native-recovery/${f.planId}`);

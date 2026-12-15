@@ -1,47 +1,29 @@
-import { beforeEach, afterAll, expect, test } from "vitest";
-import { rm } from "node:fs/promises";
+import { expect, test } from "vitest";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { automationTestHarness } from "#testing/automation.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
 import { FilePlanSchema } from "#automation/files/types.ts";
 import { recordVerifiedPublication } from "#automation/reconciliation/upgrade-cleanup.ts";
-import {
-  QualityRulesSchema,
-  PublicReleaseAttributesSchema,
-} from "#shared/api.ts";
+import { PublicReleaseAttributesSchema } from "#shared/api.ts";
 import { PublicationIntentSchema } from "#shared/publication-proof/intent.ts";
 import {
-  compensatedCaptionFixture,
+  compensatedCaptionHarness,
   installCompensationFixtureCaption,
 } from "./caption.test-support.ts";
 import { resolvePublicationTransitionAuthority } from "#infrastructure/publication-proof/authority.ts";
 import { PrismaNativeArchive } from "#infrastructure/native-archive/service.ts";
+import { bumpProfileTagCutoff } from "#infrastructure/native-archive/publication-transition.test-support.ts";
 import { chooseCurrentTestMovieEdition } from "#infrastructure/movie-editions/test-support.ts";
 import {
   grantNativePredecessor,
   restoreNativeFixtureAgain,
 } from "#automation/native-compensation/native-grant-fixture.ts";
 
-const harness = automationTestHarness();
-const directories: string[] = [];
-let fixture: Awaited<ReturnType<typeof compensatedCaptionFixture>> | undefined;
-beforeEach(async () => {
-  fixture = await compensatedCaptionFixture(
-    harness.database(),
-    harness.context(),
-  );
-  directories.push(fixture.f.file.directory);
-});
-afterAll(async () => {
-  for (const directory of directories)
-    await rm(directory, { recursive: true, force: true });
-});
+const state = compensatedCaptionHarness();
 
 test("a new caption after a native grant retains next-upgrade eligibility", async () => {
-  if (fixture === undefined) throw new Error("Compensated predecessor missing");
-  const { f } = fixture;
-  const db = harness.database();
+  const { f } = state.get();
+  const db = state.harness.database();
   const setup = await restoreNativeFixtureAgain(db, {
     ...f,
     prior: {
@@ -50,7 +32,7 @@ test("a new caption after a native grant retains next-upgrade eligibility", asyn
     },
   });
   const receipt = await grantNativePredecessor(db, setup);
-  await installCompensationFixtureCaption(db, harness.context(), f, {
+  await installCompensationFixtureCaption(db, state.harness.context(), f, {
     assetId: f.asset.id,
     language: "zh-Hans",
   });
@@ -147,9 +129,8 @@ test("a new caption after a native grant retains next-upgrade eligibility", asyn
 });
 
 test("adjacent ordinary publication followed by a new installed caption remains eligible for the next upgrade", async () => {
-  if (fixture === undefined) throw new Error("Compensated predecessor missing");
-  const { f } = fixture;
-  const db = harness.database();
+  const { f } = state.get();
+  const db = state.harness.database();
   const activities = createMediaFileActivities(f.file.context);
   await chooseCurrentTestMovieEdition(db, {
     requestId: f.file.request.id,
@@ -186,24 +167,11 @@ test("adjacent ordinary publication followed by a new installed caption remains 
   });
   const installed = await installCompensationFixtureCaption(
     db,
-    harness.context(),
+    state.harness.context(),
     f,
     { assetId: entry.assetId },
   );
-  const profile = await db.qualityProfile.findUniqueOrThrow({
-    where: { id: f.file.profile.id },
-  });
-  await db.qualityProfile.update({
-    where: { id: profile.id },
-    data: {
-      version: { increment: 1 },
-      rules: z.record(z.string(), z.json()).parse({
-        ...QualityRulesSchema.parse(profile.rules),
-        tagScores: { next: 10 },
-        cutoffScore: 10,
-      }),
-    },
-  });
+  await bumpProfileTagCutoff(db, f.file.profile.id, "next");
   const e = await f.file.acquisition("Actual adjacent version E after caption");
   const release = await db.releaseCandidate.findUniqueOrThrow({
     where: { id: e.attempt.releaseId },

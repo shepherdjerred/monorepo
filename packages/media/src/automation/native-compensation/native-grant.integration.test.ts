@@ -5,6 +5,7 @@ import { workerFilePath } from "#automation/files/paths/locations.ts";
 import { PublicationIntentSchema } from "#shared/publication-proof/intent.ts";
 import { NativeCompensationCompletionSchema } from "#shared/native-recovery/compensation-runtime.ts";
 import { nativeCompensationFixture } from "./test-fixture.ts";
+import { assertHistoricalTransitionUnchanged } from "./fixtures/test-harness.ts";
 
 const harness = automationTestHarness();
 let fixture: Awaited<ReturnType<typeof nativeCompensationFixture>> | undefined;
@@ -72,16 +73,7 @@ test("a native-granted predecessor with an actually abandoned replacement candid
       where: { id: f.settledReplacement.receipt.id },
     }),
   ).toEqual(f.settledReplacement.receipt);
-  expect(
-    await db.acquisitionAttempt.findUniqueOrThrow({
-      where: { id: f.interrupted.attempt.id },
-    }),
-  ).toEqual(f.beforeRestore.attempt);
-  expect(
-    await db.mediaPublicationTransition.findUniqueOrThrow({
-      where: { id: f.transition.id },
-    }),
-  ).toEqual(f.beforeRestore.transition);
+  await assertHistoricalTransitionUnchanged(db, f);
   expect(completed.fenceRelease).toBeNull();
   expect(completed.verifiedPublication).toBeNull();
 });

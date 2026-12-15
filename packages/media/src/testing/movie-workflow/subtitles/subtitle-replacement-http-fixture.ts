@@ -9,11 +9,10 @@ import { createMovieSubtitleReplacementFileFacet } from "#automation/movie-editi
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { createSystemHttpServer } from "#testing/system/http.ts";
-import { SystemHttpBrowser } from "#testing/system/browser.ts";
 import { createPublishedMovieFixture } from "#testing/movie-workflow/upgrade-fixture.ts";
 import {
-  authenticateMovieHistoryHttp,
   movieHistoryHttpIdentity,
+  openOwnerAndMemberBrowsers,
 } from "#testing/movie-workflow/history/history-http-transport.ts";
 
 /** Actual served video and installation ancestry; all replacement admission goes through the production HTTP composition. */
@@ -68,22 +67,13 @@ export async function createMovieReplacementHttpFixture(
         ),
     });
     await prepareHttp?.(http);
-    const login = async (
-      role: "owner" | "member",
-      browser: SystemHttpBrowser,
-    ) => {
-      const actor = role === "owner" ? owner : member;
-      identity.select(actor);
-      const authenticated = await authenticateMovieHistoryHttp(browser);
-      if (authenticated.id !== actor.id)
-        throw new Error("Actual caption PIN selected another person");
-      return authenticated;
-    };
-    const ownerBrowser = new SystemHttpBrowser(http.origin);
-    const memberBrowser = new SystemHttpBrowser(http.origin);
-    await login("owner", ownerBrowser);
-    await login("member", memberBrowser);
-    identity.select(owner);
+    const { login, ownerBrowser, memberBrowser } =
+      await openOwnerAndMemberBrowsers({
+        origin: http.origin,
+        identity,
+        owner,
+        member,
+      });
     const old = await db.subtitleAsset.findFirstOrThrow({
       where: {
         assetId: original.asset.id,

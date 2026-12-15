@@ -1,8 +1,6 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
-import { rm } from "node:fs/promises";
+import { expect, test } from "vitest";
 import { z } from "zod";
-import { automationTestHarness } from "#testing/automation.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
+import { managedSeriesTestHarness } from "./test-support.ts";
 import { createManagedSeriesFixture } from "#testing/series-workflow/fixture.ts";
 import { createSweepActivities } from "#automation/sweeps.ts";
 import { createOutboxActivities } from "#automation/store.ts";
@@ -14,24 +12,13 @@ type WorkflowStatus = NonNullable<
   Awaited<ReturnType<MediaAutomationContext["describeWorkflow"]>>
 >["status"];
 
-const h = automationTestHarness();
-const directories: string[] = [];
-let original: Uint8Array;
-let upgrade: Uint8Array;
-beforeAll(async () => {
-  original = await movieVideoFixture(1280);
-  upgrade = await movieVideoFixture(1920, undefined, { bitrateKbps: 160_000 });
-});
-afterEach(async () => {
-  for (const directory of directories.splice(0))
-    await rm(directory, { recursive: true, force: true });
-});
+const h = managedSeriesTestHarness();
 
 async function fixture() {
   const f = await createManagedSeriesFixture(
     h.database(),
-    (directory) => directories.push(directory),
-    { original, upgrade },
+    h.trackDirectory,
+    h.videos(),
   );
   const command = await f.reserve();
   const birth = await f.db.acquisitionAttempt.findUniqueOrThrow({

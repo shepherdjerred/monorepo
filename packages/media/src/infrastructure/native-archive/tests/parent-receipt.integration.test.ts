@@ -1,42 +1,17 @@
-import { rm } from "node:fs/promises";
-import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 import { z } from "zod";
-import { automationTestHarness } from "#testing/automation.ts";
-import { nativeCompensationFixture } from "#automation/native-compensation/test-fixture.ts";
 import { compensationRecord } from "#infrastructure/native-compensation/records.ts";
+import { observedCompensationHarness } from "#infrastructure/native-compensation/caption.test-support.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { ArchiveReceiptProjection } from "#infrastructure/native-archive/receipt-projection.ts";
-import type { NativeCompensationActivityInput } from "#shared/native-recovery/compensation-runtime.ts";
 import { NativePlexProofRefSchema } from "#shared/plex-binding/native.ts";
 import { loadNativePlexProofBatch } from "#infrastructure/plex-binding/native/native.ts";
 
-const harness = automationTestHarness();
-let fixture: Awaited<ReturnType<typeof nativeCompensationFixture>>;
-let activity: NativeCompensationActivityInput;
-
-beforeAll(async () => {
-  fixture = await nativeCompensationFixture(
-    harness.database(),
-    harness.context().cipher,
-  );
-  await fixture.prepare();
-  activity = await fixture.apply();
-  await fixture.observe(activity);
-  expect(
-    await fixture.activities.compensateNativePublicationFiles(activity),
-  ).toEqual({
-    status: "compensated",
-    reason: null,
-  });
-}, 60_000);
-
-afterAll(async () => {
-  if (fixture !== undefined)
-    await rm(fixture.file.directory, { recursive: true, force: true });
-});
+const state = observedCompensationHarness({ compensateFiles: true });
 
 test("same-transaction compensation reads share complete native parents while reading mutable continuation state afresh", async () => {
-  const db = harness.database();
+  const db = state.harness.database();
+  const activity = state.activity();
   const before =
     await db.nativePublicationCompensationContinuation.findUniqueOrThrow({
       where: { id: activity.continuationId },
@@ -86,7 +61,8 @@ test("same-transaction compensation reads share complete native parents while re
 });
 
 test("a shared compensation parent validator refuses a changed raw receipt and a different counter", async () => {
-  await harness.database().$transaction(async (tx) => {
+  const activity = state.activity();
+  await state.harness.database().$transaction(async (tx) => {
     const budget = new PublicationAuthorityReadBudget();
     const projection = new ArchiveReceiptProjection(tx, budget);
     const record = await compensationRecord(
@@ -117,7 +93,8 @@ test("a shared compensation parent validator refuses a changed raw receipt and a
 });
 
 test("a completed parent closure cannot cross a transaction boundary", async () => {
-  const db = harness.database();
+  const db = state.harness.database();
+  const activity = state.activity();
   const previous = await db.$transaction(async (tx) => {
     const budget = new PublicationAuthorityReadBudget();
     const projection = new ArchiveReceiptProjection(tx, budget);
@@ -137,7 +114,8 @@ test("a completed parent closure cannot cross a transaction boundary", async () 
 });
 
 test("execution batch readback shares only immutable parents while charging and rereading its current continuation", async () => {
-  const db = harness.database();
+  const db = state.harness.database();
+  const activity = state.activity();
   const operation = await db.operation.findUniqueOrThrow({
     where: { id: activity.operationId },
   });

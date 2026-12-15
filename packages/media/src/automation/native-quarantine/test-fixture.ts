@@ -1,7 +1,8 @@
+import { afterAll } from "vitest";
 import { defaultScope } from "#shared/editions/scope.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
 import path from "node:path";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { Database } from "#infrastructure/database.ts";
@@ -10,7 +11,10 @@ import { nativeStorageFixture } from "#automation/native-recovery/test-fixture.t
 import { mappedPublicationFixture } from "#automation/publication-proof/test-fixture.ts";
 import { preparePhysicalPublication } from "#automation/plex-binding/test-fixture.ts";
 import { prepareBoundRetention } from "#automation/retention/lifecycle.test-fixture.ts";
-import { createAutomationTestContext } from "#testing/automation.ts";
+import {
+  automationTestHarness,
+  createAutomationTestContext,
+} from "#testing/automation.ts";
 import { NativeStoredScopeSchema } from "#shared/native-recovery/lifecycle.ts";
 import { nativeReviewPlexFixture } from "#automation/native-recovery/fixtures/plex.ts";
 import { PrismaNativeQuarantine } from "#infrastructure/native-quarantine/service.ts";
@@ -354,5 +358,25 @@ export async function nativeQuarantineFixture(
     apply,
     positiveRestore,
     bytes,
+  };
+}
+
+export function nativeQuarantineHarness() {
+  const harness = automationTestHarness();
+  const directories: string[] = [];
+  afterAll(async () => {
+    for (const directory of directories)
+      await rm(directory, { recursive: true, force: true });
+  });
+  return {
+    harness,
+    fixture: async () => {
+      const f = await nativeQuarantineFixture(
+        harness.database(),
+        harness.context().cipher,
+      );
+      directories.push(f.file.directory);
+      return f;
+    },
   };
 }

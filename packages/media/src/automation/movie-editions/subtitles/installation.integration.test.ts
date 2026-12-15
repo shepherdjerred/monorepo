@@ -1,25 +1,17 @@
-import { afterEach, beforeAll, expect, test, vi } from "vitest";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { expect, test, vi } from "vitest";
+import { readFile, writeFile } from "node:fs/promises";
 import { z } from "zod";
 import { automationTestHarness } from "#testing/automation.ts";
-import { movieFilesV4Fixture } from "#testing/movie-files-v4.ts";
 import { movieVideoFixture } from "#testing/movie-video.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
 import {
   MovieEditionKeySchema,
   type MovieEditionKey,
 } from "#shared/movie-editions/registry.ts";
-import {
-  MovieSubtitleOperationV4Schema,
-  type MovieSubtitleOperationV4,
-} from "#shared/movie-editions/subtitles-v4.ts";
-import { inspectAndStageMovieV4 } from "#automation/files/movie-editions/inspection.ts";
-import { promoteMovieV4 } from "#automation/files/movie-editions/publication.ts";
+import type { MovieSubtitleOperationV4 } from "#shared/movie-editions/subtitles-v4.ts";
 import { installMovieSubtitlesV4 } from "#automation/files/movie-editions/subtitles.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
-import { queueMovieSubtitleTargetsV4 } from "./queue.ts";
 import { findMovieSubtitlesV4 } from "./network.ts";
-import { currentMovieSubtitleWorkV4 } from "./authority.ts";
 import { subtitleTargetsReady } from "#automation/subtitles/authority.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { readMovieSubtitleReceiptV4 } from "#infrastructure/movie-editions/subtitle-receipt.ts";
@@ -33,65 +25,25 @@ import {
   SubtitleMatchScoreV1Schema,
   subtitleScorePercent,
 } from "#shared/subtitle-maintenance/score.ts";
+import { movieVideoFixtureHooks } from "#automation/movie-editions/test-support.ts";
+import {
+  createMovieSubtitlesFixture,
+  findMovieSubtitleInstallInput,
+} from "./test-support.ts";
 
 const h = automationTestHarness();
-const directories: string[] = [];
-const access = { serverMachineId: "fixture-server", movieSectionId: "1" };
-let bytes: Uint8Array;
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  vi.restoreAllMocks();
-  for (const directory of directories.splice(0))
-    await rm(directory, { recursive: true, force: true });
-});
+const videoHooks = movieVideoFixtureHooks({ restoreMocks: true });
 
 async function fixture(
   edition: MovieEditionKey = "extended_cut",
-  videoBytes = bytes,
+  videoBytes = videoHooks.bytes(),
   releaseGroup?: string,
 ) {
-  const db = h.database();
-  const f = await movieFilesV4Fixture(db, h.context(), await h.fixture(), {
+  return createMovieSubtitlesFixture(h, videoHooks.trackDirectory, {
     bytes: videoBytes,
     edition,
     ...(releaseGroup === undefined ? {} : { releaseGroup }),
   });
-  directories.push(f.files.directory);
-  await inspectAndStageMovieV4(f.files.context, f.input);
-  await promoteMovieV4(f.files.context, f.input);
-  const coverage = await db.assetCoverage.findFirstOrThrow({
-    where: { mediaId: f.media.id, edition, current: true },
-  });
-  const assetId = coverage.assetId;
-  const queue = () =>
-    db.$transaction((tx) =>
-      queueMovieSubtitleTargetsV4(tx, {
-        scope: f.input.scope,
-        assetId,
-        epoch: 0,
-        access,
-      }),
-    );
-  const work = () =>
-    currentMovieSubtitleWorkV4(
-      db,
-      { scope: f.input.scope, assetId, epoch: 0, access },
-      new PublicationAuthorityReadBudget(),
-    );
-  const inputs = async () => {
-    const operations = await db.operation.findMany({
-      where: { kind: "acquire_movie_subtitles_v4", targetId: assetId },
-      orderBy: { id: "asc" },
-    });
-    return operations.map((row) =>
-      MovieSubtitleOperationV4Schema.parse(
-        z.object(MovieSubtitleOperationV4Schema.shape).parse(row.payload),
-      ),
-    );
-  };
-  return { ...f, db, assetId, queue, work, inputs };
 }
 
 async function selected(f: Awaited<ReturnType<typeof fixture>>) {
@@ -362,15 +314,7 @@ test.each(MovieEditionKeySchema.options)(
     const authority = originalWork.authority;
     const completed = [];
     for (const target of await f.inputs()) {
-      const found = await findMovieSubtitlesV4(f.context, target, {});
-      expect(found.status).toBe("found");
-      const input = {
-        schemaVersion: 4 as const,
-        operationId: target.operationId,
-        scope: target.scope,
-        assetId: f.assetId,
-        subtitleId: z.uuid().parse(found.subtitleId),
-      };
+      const { input } = await findMovieSubtitleInstallInput(f, target);
       const before = await f.db.subtitleAsset.findUniqueOrThrow({
         where: { id: input.subtitleId },
       });

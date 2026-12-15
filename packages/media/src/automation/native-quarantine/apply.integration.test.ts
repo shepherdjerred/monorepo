@@ -1,30 +1,16 @@
 import { defaultScope } from "#shared/editions/scope.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
-import { afterAll, expect, test } from "vitest";
-import { rm, readFile, writeFile, rename } from "node:fs/promises";
+import { expect, test } from "vitest";
+import { readFile, writeFile, rename } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { automationTestHarness } from "#testing/automation.ts";
-import { nativeQuarantineFixture } from "./test-fixture.ts";
+import { nativeQuarantineHarness } from "./test-fixture.ts";
 import {
   FinishedNativePlexV3Schema,
   NativePlexSelectionV3Schema,
 } from "#shared/plex-binding/native-version.ts";
 
-const harness = automationTestHarness();
-const directories: string[] = [];
-afterAll(async () => {
-  for (const directory of directories)
-    await rm(directory, { recursive: true, force: true });
-});
-async function fixture() {
-  const f = await nativeQuarantineFixture(
-    harness.database(),
-    harness.context().cipher,
-  );
-  directories.push(f.file.directory);
-  return f;
-}
+const { fixture } = nativeQuarantineHarness();
 
 test("committed quarantine rebaseline preserves bytes, qualities, decisions and demand while granting only exact physical authority", async () => {
   const f = await fixture();

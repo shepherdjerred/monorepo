@@ -5,7 +5,10 @@ import { automationTestHarness } from "#testing/automation.ts";
 import { ContentProof } from "#filesystem/content-proof.ts";
 import { nativeLocalPath } from "#automation/native-recovery/files.ts";
 import { createNativeArchiveFileActivities } from "#automation/native-archive/activities.ts";
-import { readyArchiveCleanup } from "#automation/native-archive/cleanup-test-support.ts";
+import {
+  assertArchiveCleanupUnchanged,
+  readyArchiveCleanup,
+} from "#automation/native-archive/cleanup-test-support.ts";
 
 const observation = vi.hoisted(
   (): { afterStat: ((filename: string) => void) | null } => ({
@@ -104,14 +107,10 @@ test.each(["invocation", "lease", "storage", "network"] as const)(
       ? expect(result).rejects.toBe(cancellation)
       : expect(result).resolves.toMatchObject({ status: "protected" }));
     expect(reached).toBe(true);
-    expect(await readFile(filename)).toEqual(bytes);
-    expect(
-      await db.libraryAsset.findUniqueOrThrow({ where: { id: asset.id } }),
-    ).toEqual(asset);
-    expect(
-      await db.nativeArchiveCleanupContinuation.findUniqueOrThrow({
-        where: { id: f.continuation.id },
-      }),
-    ).toMatchObject({ completion: null });
+    await assertArchiveCleanupUnchanged(
+      db,
+      { continuationId: f.continuation.id, asset, filename, bytes },
+      { completion: null },
+    );
   },
 );

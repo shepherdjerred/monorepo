@@ -2,7 +2,10 @@ import { defaultScope } from "#shared/editions/scope.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { expect, test } from "vitest";
 import { readFile, copyFile, rename, writeFile } from "node:fs/promises";
-import { replacementHarness } from "./test-fixture.ts";
+import {
+  interruptReplacementBeforeReceipt,
+  replacementHarness,
+} from "./test-fixture.ts";
 
 const harness = replacementHarness();
 for (const quality of ["accepted", "unverified", "rejected"] as const)
@@ -78,15 +81,7 @@ test("promotion survives DB rollback and identical retry completes exactly one r
 });
 
 test("cancelled intent compensates an interrupted swap and both archives expire", async () => {
-  const f = await harness.setup();
-  const input = await f.approve();
-  f.context.checkpoint = async (phase) => {
-    if (phase === "subtitle-replacement-before-receipt")
-      throw new Error("Interrupted");
-  };
-  await expect(f.activities().applySubtitleReplacement(input)).rejects.toThrow(
-    "Interrupted",
-  );
+  const f = await interruptReplacementBeforeReceipt(harness);
   await f.db.mediaIntent.update({
     where: targetWhere(defaultScope(f.media.id)),
     data: { desiredPresence: false, generation: { increment: 1 } },
@@ -103,15 +98,7 @@ test("cancelled intent compensates an interrupted swap and both archives expire"
 });
 
 test("same-byte foreign promoted inode remains reserved and is never adopted", async () => {
-  const f = await harness.setup();
-  const input = await f.approve();
-  f.context.checkpoint = async (phase) => {
-    if (phase === "subtitle-replacement-before-receipt")
-      throw new Error("Interrupted");
-  };
-  await expect(f.activities().applySubtitleReplacement(input)).rejects.toThrow(
-    "Interrupted",
-  );
+  const f = await interruptReplacementBeforeReceipt(harness);
   await copyFile(f.filename, `${f.filename}.foreign`);
   await rename(`${f.filename}.foreign`, f.filename);
   f.context.checkpoint = () => Promise.resolve();

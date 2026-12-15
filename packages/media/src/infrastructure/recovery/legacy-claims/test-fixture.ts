@@ -8,7 +8,40 @@ import type { MigrationRecord } from "#shared/migration.ts";
 import { PrismaLegacyRequesterBindings } from "./service.ts";
 import { buildRecoveryClaims } from "./projection.ts";
 import { claimAccounting } from "./accounting.ts";
+import type { Database } from "#infrastructure/database.ts";
+import type { MediaActor } from "#application/auth.ts";
 import type { RecoveryClaimProjection } from "#shared/recovery-claims.ts";
+
+export async function uploadSeerrRequestSnapshot(
+  db: Database,
+  owner: MediaActor,
+  sourceInstanceId: string,
+  request: MigrationRecord,
+) {
+  const timestamp = new Date().toISOString();
+  return new PrismaMigrationAdministration(db).upload(owner, {
+    snapshot: {
+      schemaVersion: 1,
+      sourceInstanceId,
+      sourceKind: "seerr",
+      sourceVersion: "3.0.0",
+      startedAt: timestamp,
+      completedAt: timestamp,
+      records: [request],
+      endpoints: [
+        {
+          name: "requests",
+          pages: 1,
+          records: 1,
+          complete: true,
+          stable: true,
+          digest: recordDigest([request]),
+          reason: "complete",
+        },
+      ],
+    },
+  });
+}
 
 const number = () => String(crypto.getRandomValues(new Uint32Array(1))[0]);
 export function legacyClaimsHarness() {
@@ -101,31 +134,11 @@ export function legacyClaimsHarness() {
         seasons: input.seasons ?? (scope === "season" ? [1] : []),
         active: true,
       };
-      const timestamp = new Date().toISOString();
-      const uploaded = await new PrismaMigrationAdministration(db).upload(
+      const uploaded = await uploadSeerrRequestSnapshot(
+        db,
         owner,
-        {
-          snapshot: {
-            schemaVersion: 1,
-            sourceInstanceId: input.sourceInstanceId ?? instance,
-            sourceKind: "seerr",
-            sourceVersion: "3.0.0",
-            startedAt: timestamp,
-            completedAt: timestamp,
-            records: [request],
-            endpoints: [
-              {
-                name: "requests",
-                pages: 1,
-                records: 1,
-                complete: true,
-                stable: true,
-                digest: recordDigest([request]),
-                reason: "complete",
-              },
-            ],
-          },
-        },
+        input.sourceInstanceId ?? instance,
+        request,
       );
       const captureId = uploaded.captureId;
       return { captureId, request };

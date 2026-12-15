@@ -1,14 +1,15 @@
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
-import { readFile, rm, writeFile } from "node:fs/promises";
-import path from "node:path";
+import { readFile, rm } from "node:fs/promises";
 import { z } from "zod";
 import { automationTestHarness } from "#testing/automation.ts";
-import { grantTestExclusionProofs } from "#testing/exclusion.ts";
-import { prepareMediaRestore } from "#infrastructure/recovery.ts";
 import {
   nativeCompensationFixture,
   testCompensationExecution,
 } from "#automation/native-compensation/test-fixture.ts";
+import {
+  expectBeforeRestoreUnchanged,
+  prepareRestoredExclusionEpoch,
+} from "./caption.test-support.ts";
 import { createNativeCompensationFileActivities } from "#automation/native-compensation/activities.ts";
 import { createNativePlexObserver } from "#migration/native-plex/review.ts";
 import { observePairedCompensationExecution } from "#migration/native-plex/compensation.ts";
@@ -35,31 +36,9 @@ async function restoreAgain(
   previous: NativeCompensationActivityInput,
 ) {
   const db = harness.database();
-  const recoveryId = crypto.randomUUID();
-  await prepareMediaRestore(db, {
-    recoveryId,
+  const { restore, runtime } = await prepareRestoredExclusionEpoch(db, f, {
     expectedEpoch: previous.recoveryEpoch,
     reason: "Actual interrupted inverse restore",
-  });
-  for (const proof of await grantTestExclusionProofs(db, f.prior.actor.id)) {
-    const roots =
-      f.context.files.roots[
-        proof.libraryRoot === "/data/movies" ? "movies" : "tv"
-      ];
-    await writeFile(
-      path.join(roots.library, ".plexignore"),
-      proof.rootMarkerAfter,
-    );
-    await writeFile(
-      path.join(roots.control, ".plexignore"),
-      proof.controlMarkerAfter,
-    );
-  }
-  const restore = await db.operation.findUniqueOrThrow({
-    where: { idempotencyKey: `restore-observe:${recoveryId}` },
-  });
-  const runtime = await db.mediaRuntimeState.findUniqueOrThrow({
-    where: { id: "singleton" },
   });
   f.observerContext.describeWorkflow = (workflowId) => {
     expect(workflowId).toBe(`media-operation-${previous.operationId}`);
@@ -278,16 +257,7 @@ describe.each([0, 1, 2])(
       expect(
         await readFile(workerFilePath(f.file.context, f.canonicalPath), "utf8"),
       ).toBe(f.published.content);
-      expect(
-        await db.acquisitionAttempt.findUniqueOrThrow({
-          where: { id: f.interrupted.attempt.id },
-        }),
-      ).toEqual(f.beforeRestore.attempt);
-      expect(
-        await db.mediaPublicationTransition.findUniqueOrThrow({
-          where: { id: f.transition.id },
-        }),
-      ).toEqual(f.beforeRestore.transition);
+      await expectBeforeRestoreUnchanged(db, f);
       const media = await db.mediaItem.findUniqueOrThrow({
         where: { id: f.file.media.id },
       });

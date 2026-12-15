@@ -1,7 +1,35 @@
 import type { Database } from "#infrastructure/database.ts";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
 import { grantTestRequesterAccess } from "#testing/authority.ts";
+import { movieRequestV3 } from "#testing/system/movie-request-v3.ts";
 import { DefaultCommandV2Schema } from "#shared/editions/commands.ts";
+
+export async function holdMediaItemLock(db: Database, mediaId: string) {
+  const held = Promise.withResolvers<undefined>();
+  const release = Promise.withResolvers<undefined>();
+  const blocker = db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "MediaItem" WHERE id = ${mediaId} FOR UPDATE`;
+    held.resolve(undefined);
+    await release.promise;
+  });
+  await held.promise;
+  return async () => {
+    release.resolve(undefined);
+    await blocker;
+  };
+}
+
+export async function defaultMovieRequestV3(
+  f: Awaited<ReturnType<typeof commandFixture>>,
+  subjectUserId = f.actor.id,
+) {
+  const context = await f.service.getMovieEditionContext(
+    f.actor,
+    f.media.id,
+    subjectUserId,
+  );
+  return movieRequestV3(context, "default", []);
+}
 
 export async function commandFixture(
   db: Database,

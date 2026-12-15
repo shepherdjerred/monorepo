@@ -1,10 +1,7 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
-import { createHash } from "node:crypto";
+import { expect, test } from "vitest";
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
-import { movieVideoFixture } from "#testing/movie-video.ts";
 import { createAdoptedMovieReplacementFixture } from "#testing/movie-workflow/subtitles/adopted-replacement-fixture.ts";
-import { MovieReplacementReceiptV2Schema } from "#shared/movie-editions/subtitle-replacement-v2.ts";
 import { MovieReplacementCaptionNoticeV4Schema } from "#shared/movie-editions/notifications-v4.ts";
 import { replacementPaths } from "#automation/subtitle-replacement/files.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
@@ -14,21 +11,18 @@ import { createNotificationActivities } from "#automation/notifications.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { movieEditionDisplayLabel } from "#shared/movie-editions/registry.ts";
+import {
+  movieVideoFixtureHooks,
+  sha256Hex as hash,
+} from "#automation/movie-editions/test-support.ts";
+import { applyReplacementAndParseReceipt } from "./test-support.ts";
 
-let bytes: Uint8Array;
-const closers: (() => Promise<void>)[] = [];
-const hash = (value: Uint8Array) =>
-  createHash("sha256").update(value).digest("hex");
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  for (const close of closers.splice(0)) await close();
-});
+const videoHooks = movieVideoFixtureHooks();
 
 test("a genuinely adopted unverified sidecar gains only its actual scoped replacement lineage and personal ready delivery", async () => {
+  const bytes = videoHooks.bytes();
   const f = await createAdoptedMovieReplacementFixture(bytes);
-  closers.push(f.close);
+  videoHooks.trackCloser(f.close);
   expect(f.old).toMatchObject({
     state: "installed",
     qualityStatus: "unverified",
@@ -50,12 +44,7 @@ test("a genuinely adopted unverified sidecar gains only its actual scoped replac
       where: { mediaId: f.scope.mediaId, kind: "subtitles_ready" },
     }),
   ).toBe(0);
-  const input = await f.approve();
-  expect(await f.invoke("applySubtitleReplacement", input)).toEqual({
-    state: "applied",
-  });
-  const row = await f.row();
-  const receipt = MovieReplacementReceiptV2Schema.parse(row.receipt?.evidence);
+  const { input, row, receipt } = await applyReplacementAndParseReceipt(f);
   expect(receipt.source).toMatchObject({
     kind: "video_baseline",
     publication: {

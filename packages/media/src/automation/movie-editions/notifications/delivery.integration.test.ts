@@ -1,8 +1,6 @@
-import { afterEach, beforeAll, expect, test, vi } from "vitest";
-import { rm } from "node:fs/promises";
+import { expect, test, vi } from "vitest";
 import { z } from "zod";
 import { automationTestHarness } from "#testing/automation.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
 import { moviePlexV4Fixture } from "#testing/movie-plex-v4.ts";
 import { requestTestMovieV4 } from "#testing/movie-v4.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
@@ -15,20 +13,13 @@ import {
   movieEditionDisplayLabel,
   type MovieEditionKey,
 } from "#shared/movie-editions/registry.ts";
+import {
+  cancelUserMovieRequestV4,
+  movieVideoFixtureHooks,
+} from "#automation/movie-editions/test-support.ts";
 
 const h = automationTestHarness();
-const directories: string[] = [];
-const closers: (() => Promise<void>)[] = [];
-let bytes: Uint8Array;
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  vi.restoreAllMocks();
-  for (const close of closers.splice(0)) await close();
-  for (const directory of directories.splice(0))
-    await rm(directory, { recursive: true, force: true });
-});
+const videoHooks = movieVideoFixtureHooks({ restoreMocks: true });
 
 async function enableMail(userId: string) {
   await h.database().mediaUser.update({
@@ -47,9 +38,9 @@ async function fixture(edition: MovieEditionKey = "directors_cut") {
     h.database(),
     h.context(),
     await h.fixture(),
-    { edition, bytes },
+    { edition, bytes: videoHooks.bytes() },
   );
-  directories.push(f.files.directory);
+  videoHooks.trackDirectory(f.files.directory);
   await enableMail(f.result.subjectUserId);
   expect(
     await publishMoviePlexV4(f.network, f.input, testPlexBindingExecution()),
@@ -62,7 +53,7 @@ async function fixture(edition: MovieEditionKey = "directors_cut") {
         ? new Response("Synthetic Media detail route", { status: 200 })
         : new Response(null, { status: 404 }),
   });
-  closers.push(async () => {
+  videoHooks.trackCloser(async () => {
     await page.stop(true);
   });
   const sent: Parameters<MediaAutomationContext["notify"]>[0][] = [];
@@ -228,38 +219,13 @@ test("cancelling the actual edition request between claim and send prevents mail
   const notice = await delivery(f);
   const activities = createNotificationActivities({
     ...f.context,
-    checkpoint: async () => {
-      const user = await h
-        .database()
-        .mediaUser.findUniqueOrThrow({ where: { id: f.result.subjectUserId } });
-      const request = await h
-        .database()
-        .mediaRequest.findUniqueOrThrow({ where: { id: f.result.requestId } });
-      const target = await h.database().mediaIntent.findUniqueOrThrow({
-        where: {
-          mediaId_edition: {
-            mediaId: f.media.id,
-            edition: f.input.scope.edition,
-          },
-        },
-      });
-      await f.commands.cancelMovieEditionRequest(
-        { ...user, role: "member" },
-        crypto.randomUUID(),
-        {
-          schemaVersion: 3,
-          action: "cancel_request",
-          subjectUserId: user.id,
-          scope: f.input.scope,
-          requestId: request.id,
-          expected: {
-            targetVersion: target.version,
-            requestVersion: request.version,
-            choiceRevision: request.movieEditionChoiceRevision,
-          },
-        },
-      );
-    },
+    checkpoint: () =>
+      cancelUserMovieRequestV4(
+        h.database(),
+        f.result.subjectUserId,
+        f.input.scope,
+        { commands: f.commands, requestId: f.result.requestId },
+      ),
   });
   expect(await deliver(activities, notice.id)).toEqual({
     status: "failed",

@@ -1,11 +1,10 @@
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { z } from "zod";
-import { rm, writeFile, readFile, rename } from "node:fs/promises";
+import { writeFile, readFile, rename } from "node:fs/promises";
 import path from "node:path";
-import { startMediaTestPostgres } from "#testing/postgres.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import { subtitleAccepted } from "#domain/subtitle-quality.ts";
-import { handoffFixture } from "./test-fixture.ts";
+import { handoffFixture, handoffTestCluster } from "./test-fixture.ts";
 import { applyPreparedHandoff } from "./apply.ts";
 import { prepareHandoffFiles } from "./files.ts";
 import { projectHandoffSubtitles } from "#infrastructure/handoff/subtitles.ts";
@@ -16,16 +15,8 @@ import {
 } from "#shared/migration-handoff.ts";
 import { SubtitleSourceProfileSchema } from "#shared/migration-subtitles.ts";
 
-let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
-const directories: string[] = [];
-beforeAll(async () => {
-  cluster = await startMediaTestPostgres();
-}, 60_000);
-afterAll(async () => {
-  await cluster.close();
-  for (const directory of directories)
-    await rm(directory, { recursive: true, force: true });
-});
+const cluster = handoffTestCluster();
+const { directories } = cluster;
 async function fixture(
   options: {
     embedded?: boolean;

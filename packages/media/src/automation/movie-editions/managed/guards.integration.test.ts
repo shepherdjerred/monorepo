@@ -9,6 +9,7 @@ import { MovieAttemptOperationV4Schema } from "#shared/movie-editions/lifecycle/
 import { reconcileMovieIntentV4 } from "#automation/movie-editions/reconcile.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { queueLibraryMovieDue } from "#automation/reconciliation/library-movies.ts";
+import { submitAndObserveMovieV4 } from "#automation/movie-editions/test-support.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
 import {
   LibraryMovieManagementAuthoritySchema,
@@ -266,12 +267,7 @@ test("recurring management queues deduplicate their actual scoped operation and 
 test("a prepared managed publication retains its reservation after monitoring stops", async () => {
   const f = await fixture();
   const { input, attempt } = await reserve(f);
-  expect(
-    await f.movie.submitMovieTorrentV4(input, testPlexBindingExecution()),
-  ).toEqual({ status: "submitted", reason: null });
-  expect(
-    await f.movie.observeMovieAcquisitionV4(input, testPlexBindingExecution()),
-  ).toEqual({ status: "ready", reason: null });
+  await submitAndObserveMovieV4(f.movie, input);
   expect(
     await f.fileMovie.inspectAndStageMovieV4(input, testPublicationExecution()),
   ).toEqual({ status: "staged" });

@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { rm } from "node:fs/promises";
 import type { Database } from "#infrastructure/database.ts";
 import type { CredentialCipher } from "#application/security.ts";
+import type { MediaActor } from "#application/auth.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import { nativeArchiveFixture } from "#automation/native-archive/test-fixture.ts";
 import { mappedPublicationFixture } from "#automation/publication-proof/test-fixture.ts";
@@ -18,7 +19,12 @@ import { FilePlanSchema } from "#automation/files/types.ts";
 import { queueNativeArchiveCleanup } from "./continuation.ts";
 import { CleanupNativeArchiveInputSchema } from "#shared/native-recovery/archive.ts";
 import { createNativeArchiveFileActivities } from "#automation/native-archive/activities.ts";
-import { observeArchiveCleanup } from "#automation/native-archive/fixtures/observe.ts";
+import {
+  archiveReviewObserver,
+  observeArchiveCleanup,
+} from "#automation/native-archive/fixtures/observe.ts";
+import { prepareNativeArchiveFiles } from "#automation/native-archive/files.ts";
+import { finishArchivePreparation } from "#automation/native-archive/plan.ts";
 import { nativePlexWireFixture } from "#migration/native-plex/test-fixture.ts";
 import { readPlexCanonicalTargets } from "#infrastructure/plex-binding/canonical.ts";
 import { chooseCurrentTestMovieEdition } from "#infrastructure/movie-editions/test-support.ts";
@@ -55,12 +61,22 @@ export type ArchiveDiagnosticStage =
 /** Real household declarations; the only injected authority is the fixture's scoped Plex identity mapping. */
 export async function releaseTransitionHousehold(
   db: Database,
-  f: Awaited<ReturnType<typeof nativeArchiveFixture>>,
+  f: {
+    prior: { actor: MediaActor };
+    file: { user: MediaActor; media: { id: string } };
+  },
+  options: {
+    serverMachineId?: string;
+    intent?: "request" | "no_longer_request";
+    assertNativeReceipts?: number;
+  } = {},
 ) {
+  const serverMachineId = options.serverMachineId ?? "server";
+  const intent = options.intent ?? "request";
   for (const user of await db.mediaUser.findMany()) {
     const relevant = [f.prior.actor.id, f.file.user.id].includes(user.id);
     const mapping = {
-      serverMachineId: "server",
+      serverMachineId,
       kind: "account",
       homeUserId: null,
       permittedSectionIds: relevant ? ["1"] : ["2"],
@@ -74,17 +90,21 @@ export async function releaseTransitionHousehold(
       update: { ...mapping, version: { increment: 1 } },
     });
   }
-  const service = new PrismaRecovery(db, "server");
+  const service = new PrismaRecovery(db, serverMachineId);
   const prepared = await service.prepare(f.prior.actor, crypto.randomUUID(), {
     mediaIds: [f.file.media.id],
   });
   const id = z.uuid().parse(prepared.recoveryReviewId);
   const detail = await service.detail(f.prior.actor, id);
   expect(detail.scope.blockers).toEqual([]);
+  if (options.assertNativeReceipts !== undefined)
+    expect(detail.scope.nativeReceipts).toHaveLength(
+      options.assertNativeReceipts,
+    );
   for (const actor of [f.prior.actor, f.file.user])
     await service.respond(actor, crypto.randomUUID(), id, {
       scopeHash: detail.scopeHash,
-      declarations: [{ mediaId: f.file.media.id, intent: "request" }],
+      declarations: [{ mediaId: f.file.media.id, intent }],
       acknowledgePending: true,
     });
   const reviewed = await service.detail(f.prior.actor, id);
@@ -96,6 +116,114 @@ export async function releaseTransitionHousehold(
     confirmExistingPins: true,
     acknowledgeMissingHistory: true,
   });
+}
+
+export async function setupObservedArchiveCleanup(
+  db: Database,
+  cipher: CredentialCipher,
+) {
+  const fixture = await nativeArchiveFixture(db, cipher, {
+    chain: 2,
+    publicationAgeDays: 8,
+  });
+  await fixture.prepare();
+  const receiptId = await fixture.apply();
+  await db.recoveryHold.updateMany({
+    where: { mediaId: fixture.file.media.id, edition: "default" },
+    data: { releasedAt: new Date(), releasedById: fixture.prior.actor.id },
+  });
+  await db.mediaIntent.updateMany({
+    where: { mediaId: fixture.file.media.id, edition: "default" },
+    data: {
+      automationEpoch: fixture.runtime.recoveryEpoch,
+      desiredPresence: true,
+    },
+  });
+  const row = await db.nativeArchiveCleanupContinuation.findFirstOrThrow({
+    where: { receiptId },
+  });
+  const operationId = await db.$transaction((tx) =>
+    queueNativeArchiveCleanup(tx, {
+      continuationId: row.id,
+      expectedVersion: row.version,
+    }),
+  );
+  const operation = await db.operation.findUniqueOrThrow({
+    where: { id: z.uuid().parse(operationId) },
+  });
+  const activity = CleanupNativeArchiveInputSchema.parse(operation.payload);
+  await observeArchiveCleanup(fixture.observerContext, activity);
+  return { fixture, activity };
+}
+
+export async function shortenStorageAuthorityOnce(
+  db: Database,
+  storage: { rootPath: string; expiresAt: Date },
+  recoveryEpoch: number,
+  state: { shortened: boolean },
+) {
+  if (state.shortened)
+    throw new Error("Storage deadline may only be shortened once");
+  const expiresAt = new Date(Date.now() + 2000);
+  expect(expiresAt.getTime()).toBeLessThan(storage.expiresAt.getTime());
+  const changed = await db.mediaStorageAuthority.updateMany({
+    where: {
+      rootPath: storage.rootPath,
+      recoveryEpoch,
+      revokedAt: null,
+      expiresAt: storage.expiresAt,
+    },
+    data: { expiresAt },
+  });
+  expect(changed.count).toBe(1);
+  state.shortened = true;
+}
+
+export async function bumpProfileTagCutoff(
+  db: Database,
+  profileId: string,
+  tag: string,
+) {
+  const profile = await db.qualityProfile.findUniqueOrThrow({
+    where: { id: profileId },
+  });
+  await db.qualityProfile.update({
+    where: { id: profile.id },
+    data: {
+      version: { increment: 1 },
+      rules: z.record(z.string(), z.json()).parse({
+        ...QualityRulesSchema.parse(profile.rules),
+        tagScores: { [tag]: 10 },
+        cutoffScore: 10,
+      }),
+    },
+  });
+}
+
+export async function observeAndFinishArchivePlan(
+  db: Database,
+  f: Awaited<ReturnType<typeof nativeArchiveFixture>>,
+  command: {
+    nativeRecoveryId?: string | null | undefined;
+    operationId?: string | null | undefined;
+  },
+) {
+  const planId = z.uuid().parse(command.nativeRecoveryId);
+  const prepareInput = {
+    planId,
+    operationId: z.uuid().parse(command.operationId),
+  };
+  const observe = archiveReviewObserver(f.observerContext);
+  await observe(prepareInput);
+  await finishArchivePreparation(
+    f.context,
+    prepareInput,
+    await prepareNativeArchiveFiles(f.context, prepareInput),
+  );
+  const plan = await db.nativeRecoveryPlan.findUniqueOrThrow({
+    where: { id: planId },
+  });
+  return { planId, observe, plan };
 }
 
 /** A/B/C and its original approval are produced before D; no historical file path or receipt is rewritten. */
@@ -187,20 +315,7 @@ export async function archivePublicationTransitionFixture(
       where: { id: { in: f.cleanups.map((row) => row.id) } },
       orderBy: { id: "asc" },
     });
-    const profile = await db.qualityProfile.findUniqueOrThrow({
-      where: { id: f.file.profile.id },
-    });
-    await db.qualityProfile.update({
-      where: { id: profile.id },
-      data: {
-        version: { increment: 1 },
-        rules: z.record(z.string(), z.json()).parse({
-          ...QualityRulesSchema.parse(profile.rules),
-          tagScores: { preferred: 10 },
-          cutoffScore: 10,
-        }),
-      },
-    });
+    await bumpProfileTagCutoff(db, f.file.profile.id, "preferred");
     f.file.context.serverMachineId = "server";
     traceStage("fixture.successor-choice");
     await chooseCurrentTestMovieEdition(db, {

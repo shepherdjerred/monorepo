@@ -1,23 +1,16 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { createMovieRetentionFixture } from "#testing/movie-workflow/retention-fixture.ts";
 import { createRestoredMovieFixture } from "#testing/movie-workflow/restore-fixture.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { NativeArchiveScopeProtection } from "#infrastructure/native-archive/errors.ts";
 import { createNotificationActivities } from "#automation/notifications.ts";
 import { publishRestoredMovieToPlexV4 } from "./restore-plex.ts";
 import { finalizeMovieRestorationV4 } from "./restore-finalization.ts";
+import { movieVideoFixtureHooks } from "#automation/movie-editions/test-support.ts";
+import type { RetentionFixture as Fixture } from "./test-support.ts";
 
-const closers: (() => Promise<void>)[] = [];
-let bytes: Uint8Array;
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  for (const close of closers.splice(0)) await close();
-});
-type Fixture = Awaited<ReturnType<typeof createMovieRetentionFixture>>;
+const videoHooks = movieVideoFixtureHooks();
 
 function invocation(f: Fixture) {
   const execution = testPlexBindingExecution();
@@ -34,8 +27,11 @@ function invocation(f: Fixture) {
 }
 
 async function restoration() {
-  const f = await createRestoredMovieFixture("extended_cut", bytes);
-  closers.push(f.close);
+  const f = await createRestoredMovieFixture(
+    "extended_cut",
+    videoHooks.bytes(),
+  );
+  videoHooks.trackCloser(f.close);
   const rebind = invocation(f);
   expect(
     await publishRestoredMovieToPlexV4(
@@ -124,9 +120,13 @@ test.each(["warning", "restoration"] as const)(
     const f =
       kind === "restoration"
         ? await restoration()
-        : await createMovieRetentionFixture("directors_cut", bytes, false);
+        : await createMovieRetentionFixture(
+            "directors_cut",
+            videoHooks.bytes(),
+            false,
+          );
     if (kind === "warning") {
-      closers.push(f.close);
+      videoHooks.trackCloser(f.close);
       expect(await f.warning()).toMatchObject({ status: "warning" });
     }
     const { delivery, input } = await selectedDelivery(f, kind);

@@ -1,41 +1,29 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
-import { rm } from "node:fs/promises";
+import { expect, test } from "vitest";
 import { automationTestHarness } from "#testing/automation.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
-import { createManagedMovieFixture } from "#testing/movie-workflow/managed-fixture.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
-import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { MovieEditionKeySchema } from "#shared/movie-editions/registry.ts";
 import { chooseTestMovieEdition } from "#infrastructure/movie-editions/test-support.ts";
 import type { MediaActor } from "#application/auth.ts";
 import { grantTestRequesterAccess } from "#testing/authority.ts";
-import { finishMovieFixturePublication } from "#testing/movie-workflow/upgrade-fixture.ts";
+import {
+  movieUpgradeVideoHooks,
+  openManagedMovieFixture,
+  stagePromoteAndFinishMovieFixture,
+  submitAndObserveMovieV4,
+} from "#automation/movie-editions/test-support.ts";
 
 const h = automationTestHarness();
-const directories: string[] = [];
-let original: Uint8Array;
-let upgrade: Uint8Array;
-beforeAll(async () => {
-  original = await movieVideoFixture();
-  upgrade = await movieVideoFixture(3840, undefined, { bitrateKbps: 160_000 });
-});
-afterEach(async () => {
-  for (const directory of directories.splice(0))
-    await rm(directory, { recursive: true, force: true });
-});
+const videoHooks = movieUpgradeVideoHooks({ bitrateKbps: 160_000 });
 
 test.each(MovieEditionKeySchema.options)(
   "creating and cancelling a real personal %s request preserves an independent household transfer through Plex publication",
   async (edition) => {
-    const db = h.database();
-    const f = await createManagedMovieFixture(
+    const { db, f, selected } = await openManagedMovieFixture(
       h,
       edition,
-      (directory) => directories.push(directory),
-      { original, upgrade },
+      videoHooks.trackDirectory,
+      videoHooks.videos(),
     );
-    const selected = { mediaId: f.scope.mediaId, edition };
-    expect(await db.mediaRequest.count({ where: selected })).toBe(0);
     const reserved = await f.movie.reconcileMovieIntentV4(
       f.input,
       testPlexBindingExecution(),
@@ -100,25 +88,8 @@ test.each(MovieEditionKeySchema.options)(
       monitoring: true,
       desiredPresence: true,
     });
-    expect(
-      await f.movie.submitMovieTorrentV4(input, testPlexBindingExecution()),
-    ).toEqual({ status: "submitted", reason: null });
-    expect(
-      await f.movie.observeMovieAcquisitionV4(
-        input,
-        testPlexBindingExecution(),
-      ),
-    ).toEqual({ status: "ready", reason: null });
-    expect(
-      await f.fileMovie.inspectAndStageMovieV4(
-        input,
-        testPublicationExecution(),
-      ),
-    ).toEqual({ status: "staged" });
-    expect(
-      await f.fileMovie.promoteMovieFilesV4(input, testPublicationExecution()),
-    ).toEqual({ status: "published" });
-    await finishMovieFixturePublication(f, input);
+    await submitAndObserveMovieV4(f.movie, input);
+    await stagePromoteAndFinishMovieFixture(f, input);
     expect(
       await db.acquisitionAttempt.findUniqueOrThrow({
         where: { id: input.attemptId },

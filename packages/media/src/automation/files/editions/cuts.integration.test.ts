@@ -4,11 +4,9 @@ import path from "node:path";
 import { z } from "zod";
 import { automationTestHarness } from "#testing/automation.ts";
 import { fileFixture } from "#automation/files/test-support.ts";
+import { createSecondEpisodeWithIntent } from "#automation/files/fixtures/test-harness.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
 import { FilePlanSchema } from "#automation/files/types.ts";
-import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
-import { defaultScope } from "#shared/editions/scope.ts";
-import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { ResolvedEvidenceSchema } from "#domain/resolved-evidence.ts";
 
 const harness = automationTestHarness();
@@ -133,31 +131,10 @@ test.each([
   async ({ title, names }) => {
     const f = await fixture(true);
     if (f.series === null) throw new Error("Series fixture missing");
-    const second = await f.db.mediaItem.create({
-      data: {
-        kind: "episode",
-        title,
-        parentId: f.series.id,
-        seasonNumber: 1,
-        episodeNumber: 2,
-      },
-    });
-    await f.db.$transaction(async (tx) => {
-      await lockDefaultScopes(tx, [defaultScope(second.id)], {
-        createMissing: true,
-      });
-      await tx.mediaIntent.update({
-        where: targetWhere(defaultScope(second.id)),
-        data: {
-          profileId: f.profile.id,
-          automationEpoch: 0,
-          desiredPresence: true,
-          monitoring: true,
-        },
-      });
-      await tx.mediaRequest.create({
-        data: { mediaId: second.id, userId: f.user.id },
-      });
+    const second = await createSecondEpisodeWithIntent(f.db, f, {
+      seriesId: f.series.id,
+      title,
+      linkSponsorRequest: false,
     });
     const acquired = await f.acquisition(undefined, [f.media.id, second.id]);
     for (const name of names)

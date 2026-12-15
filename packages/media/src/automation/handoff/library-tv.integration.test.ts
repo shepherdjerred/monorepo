@@ -3,8 +3,10 @@ import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import { libraryAdoptionHarness } from "./library-fixture.ts";
 import { inspectMedia } from "#filesystem/media-tools.ts";
-import { PrepareLibraryHandoffV2Schema } from "#shared/handoff-v2.ts";
-import { handoffFixture } from "./test-fixture.ts";
+import {
+  handoffFixture,
+  prepareMigrationV2SelectedFiles,
+} from "./test-fixture.ts";
 import { applyPreparedHandoff } from "./apply.ts";
 import { loadLibraryAssetParentV1 } from "#infrastructure/handoff/library-asset.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
@@ -76,20 +78,7 @@ async function fixture(wrongEpisode = false) {
       }));
       file.sourceRecord.mediaSourceIds = ["episode1", "episode2"];
     },
-    prepareRequest({ request, report }) {
-      return PrepareLibraryHandoffV2Schema.parse({
-        ...request,
-        schemaVersion: 2,
-        purpose: "migration",
-        movies: [],
-        selected: report.entries
-          .filter((entry) => entry.kind === "file")
-          .map((entry) => ({
-            provenanceKey: entry.provenanceKey,
-            evidenceHash: entry.observationHash,
-          })),
-      });
-    },
+    prepareRequest: prepareMigrationV2SelectedFiles,
   });
   f.context.files.inspect = inspectMedia;
   const items = episodeIds.map((_id, index) => ({

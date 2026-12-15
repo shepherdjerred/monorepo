@@ -1,59 +1,24 @@
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { rm } from "node:fs/promises";
+import { describe, expect, test } from "vitest";
 import { z } from "zod";
-import { automationTestHarness } from "#testing/automation.ts";
 import { PrismaMediaCommands } from "#infrastructure/commands.ts";
 import { PrismaNativeCompensation } from "#infrastructure/native-compensation/service.ts";
-import type { NativeCompensationActivityInput } from "#shared/native-recovery/compensation-runtime.ts";
+import { testCompensationExecution } from "./test-fixture.ts";
 import {
-  nativeCompensationFixture,
-  testCompensationExecution,
-} from "./test-fixture.ts";
-import { reconcileCompensationHousehold } from "./fixtures/household.ts";
+  assertCompensationPublicationHeld,
+  compensatedPublicationHarness,
+} from "./fixtures/test-harness.ts";
 import { compensationPublicationContext } from "./fixtures/publication.ts";
 import { publishCompensatedMedia } from "./publication.ts";
 
-const harness = automationTestHarness();
-let fixture: Awaited<ReturnType<typeof nativeCompensationFixture>>;
-let activity: NativeCompensationActivityInput;
-let directory: string | undefined;
-
-beforeAll(async () => {
-  const db = harness.database();
-  fixture = await nativeCompensationFixture(db, harness.context().cipher);
-  directory = fixture.file.directory;
-  await fixture.prepare();
-  const inverse = await fixture.apply();
-  await fixture.observe(inverse);
-  expect(
-    await fixture.activities.compensateNativePublicationFiles(inverse),
-  ).toEqual({ status: "compensated", reason: null });
-  await reconcileCompensationHousehold(db, {
-    owner: fixture.prior.actor,
-    requester: fixture.file.user,
-    mediaIds: fixture.published.entry.mediaIds,
-    kind: "movie",
-    serverMachineId: "server",
-  });
-  const row =
-    await db.nativePublicationCompensationContinuation.findUniqueOrThrow({
-      where: { id: inverse.continuationId },
-    });
-  activity = {
-    ...inverse,
-    operationId: z.uuid().parse(row.publicationCoordinatorOperationId),
-  };
-}, 60_000);
-afterAll(async () => {
-  if (directory !== undefined)
-    await rm(directory, { recursive: true, force: true });
-});
+const state = compensatedPublicationHarness("beforeAll");
+const { harness } = state;
 
 describe(
   "current publication generation fencing",
   { concurrent: false, shuffle: false },
   () => {
     test("expiry during refresh prevents later Plex reads and availability commit", async () => {
+      const { fixture, activity } = state;
       const requests: string[] = [];
       let expired = false;
       const failure = new Error(
@@ -98,6 +63,7 @@ describe(
       "a %s change while Plex refresh is awaited cannot release playback",
       async (changed) => {
         const db = harness.database();
+        const { fixture, activity } = state;
         const requests: string[] = [];
         const coverage = {
           assetId_mediaId: {
@@ -140,16 +106,11 @@ describe(
                 : "compensation_publication_binding_changed",
           });
           expect(injected).toBe(true);
-          const row =
-            await db.nativePublicationCompensationContinuation.findUniqueOrThrow(
-              { where: { id: activity.continuationId } },
-            );
-          expect(row.fenceRelease).toBeNull();
-          expect(row.verifiedPublication).toBeNull();
-          const media = await db.mediaItem.findUniqueOrThrow({
-            where: { id: fixture.file.media.id },
-          });
-          expect(media.availability).toBe("importing");
+          await assertCompensationPublicationHeld(
+            db,
+            activity.continuationId,
+            fixture.file.media.id,
+          );
         } finally {
           // Disposable concurrent-change injection; no publication succeeds on this state.
           await (changed === "owner"
@@ -173,6 +134,7 @@ describe(
   () => {
     test("a real fresh request during Plex refresh invalidates the older immutable publication command", async () => {
       const db = harness.database();
+      const { fixture, activity } = state;
       const before = await db.operation.findUniqueOrThrow({
         where: { id: activity.operationId },
       });
@@ -236,6 +198,7 @@ describe(
 
     test("only exact terminal Workflow proof queues a fresh command that can verify Plex and release the fence", async () => {
       const db = harness.database();
+      const { fixture, activity } = state;
       const row =
         await db.nativePublicationCompensationContinuation.findUniqueOrThrow({
           where: { id: activity.continuationId },

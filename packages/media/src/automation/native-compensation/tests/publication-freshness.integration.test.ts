@@ -1,64 +1,21 @@
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { rm } from "node:fs/promises";
-import { z } from "zod";
-import { automationTestHarness } from "#testing/automation.ts";
+import { describe, expect, test } from "vitest";
+import { testCompensationExecution } from "#automation/native-compensation/test-fixture.ts";
 import {
-  nativeCompensationFixture,
-  testCompensationExecution,
-} from "#automation/native-compensation/test-fixture.ts";
-import { reconcileCompensationHousehold } from "#automation/native-compensation/fixtures/household.ts";
+  assertCompensationPublicationHeld,
+  compensatedPublicationHarness,
+} from "#automation/native-compensation/fixtures/test-harness.ts";
 import { compensationPublicationContext } from "#automation/native-compensation/fixtures/publication.ts";
 import { publishCompensatedMedia } from "#automation/native-compensation/publication.ts";
-import type { NativeCompensationActivityInput } from "#shared/native-recovery/compensation-runtime.ts";
 
-const harness = automationTestHarness();
-let fixture: Awaited<ReturnType<typeof nativeCompensationFixture>>;
-let activity: NativeCompensationActivityInput;
-let directory: string | undefined;
+const state = compensatedPublicationHarness("beforeAll");
+const { harness } = state;
 
-beforeAll(async () => {
-  const db = harness.database();
-  fixture = await nativeCompensationFixture(db, harness.context().cipher);
-  directory = fixture.file.directory;
-  await fixture.prepare();
-  const inverse = await fixture.apply();
-  await fixture.observe(inverse);
-  expect(
-    await fixture.activities.compensateNativePublicationFiles(inverse),
-  ).toEqual({ status: "compensated", reason: null });
-  await reconcileCompensationHousehold(db, {
-    owner: fixture.prior.actor,
-    requester: fixture.file.user,
-    mediaIds: fixture.published.entry.mediaIds,
-    kind: "movie",
-    serverMachineId: "server",
-  });
-  const row =
-    await db.nativePublicationCompensationContinuation.findUniqueOrThrow({
-      where: { id: inverse.continuationId },
-    });
-  activity = {
-    ...inverse,
-    operationId: z.uuid().parse(row.publicationCoordinatorOperationId),
-  };
-}, 60_000);
-afterAll(async () => {
-  if (directory !== undefined)
-    await rm(directory, { recursive: true, force: true });
-});
-
-async function assertHeld() {
-  const db = harness.database();
-  const row =
-    await db.nativePublicationCompensationContinuation.findUniqueOrThrow({
-      where: { id: activity.continuationId },
-    });
-  expect(row.fenceRelease).toBeNull();
-  expect(row.verifiedPublication).toBeNull();
-  const media = await db.mediaItem.findUniqueOrThrow({
-    where: { id: fixture.file.media.id },
-  });
-  expect(media.availability).toBe("importing");
+function assertHeld() {
+  return assertCompensationPublicationHeld(
+    harness.database(),
+    state.activity.continuationId,
+    state.fixture.file.media.id,
+  );
 }
 
 describe(
@@ -69,6 +26,7 @@ describe(
       "%s change during the second identity lookup prevents any refresh",
       async (changed) => {
         const db = harness.database();
+        const { fixture, activity } = state;
         const lease = await db.legacyWriterLease.findUniqueOrThrow({
           where: { id: "singleton" },
         });
@@ -132,6 +90,7 @@ describe(
 
     test("real lease expiry across the final awaited fence write rolls back availability and release", async () => {
       const db = harness.database();
+      const { fixture, activity } = state;
       const lease = await db.legacyWriterLease.findUniqueOrThrow({
         where: { id: "singleton" },
       });

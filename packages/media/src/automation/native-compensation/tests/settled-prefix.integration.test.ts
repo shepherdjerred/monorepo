@@ -12,6 +12,7 @@ import {
   nativeCompensationFixture,
   testCompensationExecution,
 } from "#automation/native-compensation/test-fixture.ts";
+import { assertHistoricalTransitionUnchanged } from "#automation/native-compensation/fixtures/test-harness.ts";
 import { reconcileCompensationHousehold } from "#automation/native-compensation/fixtures/household.ts";
 import { compensationPublicationContext } from "#automation/native-compensation/fixtures/publication.ts";
 import { publishCompensatedMedia } from "#automation/native-compensation/publication.ts";
@@ -133,14 +134,5 @@ test("a later native review proves settled sidecar-prefix dependencies without c
     operationId: z.uuid().parse(approved.operationId),
   });
   expect(await readFile(journalPath, "utf8")).toBe(originalJournal);
-  expect(
-    await db.mediaPublicationTransition.findUniqueOrThrow({
-      where: { id: f.transition.id },
-    }),
-  ).toEqual(f.beforeRestore.transition);
-  expect(
-    await db.acquisitionAttempt.findUniqueOrThrow({
-      where: { id: f.interrupted.attempt.id },
-    }),
-  ).toEqual(f.beforeRestore.attempt);
+  await assertHistoricalTransitionUnchanged(db, f);
 });

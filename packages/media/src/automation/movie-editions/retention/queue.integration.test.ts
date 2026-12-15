@@ -12,11 +12,10 @@ import { queueRetentionCheck } from "#automation/watch.ts";
 import { createSweepActivities } from "#automation/sweeps.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
-import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { boundRetentionFixture } from "#automation/retention/lifecycle.test-fixture.ts";
 import type { PlexItem } from "#integrations/plex.ts";
-import { quarantineMovieFilesV4 } from "./quarantine.ts";
 import { publishedWatchQueueFixture } from "./queue.test-fixture.ts";
+import { quarantineRetentionFixture } from "./test-support.ts";
 import { queueMovieRetentionCheck } from "./queue.ts";
 import { movieManagementContext } from "#automation/movie-editions/management-context.ts";
 import { PrismaPlexEventIngress } from "#infrastructure/plex-events/ingress.ts";
@@ -87,24 +86,7 @@ test("periodic named sweep queues the actual quarantined cut without reconstruct
   const result = await f.evaluate();
   if (result.decisionId === null || f.context.now === undefined)
     throw new Error("Missing actual quarantine decision or policy clock");
-  const execution = testPublicationExecution();
-  await quarantineMovieFilesV4(
-    {
-      ...f.source.files.context,
-      now: f.context.now,
-      publicationExecution: () => execution,
-      movieManagement: {
-        execution,
-        budget: new PublicationAuthorityReadBudget(),
-      },
-    },
-    {
-      schemaVersion: 4,
-      operationId: f.input.operationId,
-      decisionId: result.decisionId,
-      scope: f.scope,
-    },
-  );
+  await quarantineRetentionFixture(f, result.decisionId);
   expect(
     await createSweepActivities(f.context).sweepMediaWork({
       kind: "watch",

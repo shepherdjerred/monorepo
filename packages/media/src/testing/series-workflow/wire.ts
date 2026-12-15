@@ -3,7 +3,7 @@ import { mkdir, writeFile, rm } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import type { Database } from "#infrastructure/database.ts";
 import { KnabenProvider } from "#integrations/providers.ts";
-import { QbittorrentClient } from "#integrations/qbittorrent.ts";
+import { createFixtureQbittorrentClient } from "#testing/movie-workflow/wire.ts";
 import { PlexClient, type PlexItem } from "#integrations/plex.ts";
 
 /** External wires are synthetic; the real clients create their actual transfer and file-member observations. */
@@ -125,113 +125,101 @@ export function managedSeriesWire(
         ),
       ),
   };
-  const qbittorrent = new QbittorrentClient(
-    {
-      baseUrl: "http://qbit.fixture",
-      username: "synthetic",
-      password: "synthetic",
-      category: "media",
-    },
-    async (url, init) => {
-      if (url.pathname.endsWith("/auth/login"))
-        return new Response("Ok.", {
-          headers: { "Set-Cookie": "SID=synthetic" },
-        });
-      if (url.pathname.endsWith("/torrents/info")) {
-        await control.beforeInfo();
-        return Response.json(
-          torrent === null || !control.visible
-            ? []
-            : [
-                {
-                  ...currentTorrentObservation(torrent, control),
-                },
-              ],
-        );
-      }
-      if (url.pathname.endsWith("/torrents/files"))
-        return Response.json(
-          members.map((part, index) => ({
-            index,
-            name: part.name,
-            size: part.bytes.byteLength,
-            progress: 1,
-            priority: 1,
-          })),
-        );
-      if (url.pathname.endsWith("/torrents/delete")) {
-        await removeSeriesFixtureSource({
-          allowed: control.allowSourceRemoval === true,
-          present: torrent !== null,
-          directory: ownedDirectory,
-          body: init.body,
-          hash,
-        });
-        torrent = null;
-        removals++;
-        return new Response("Ok.");
-      }
-      if (
-        !url.pathname.endsWith("/torrents/add") ||
-        !(init.body instanceof URLSearchParams)
-      )
-        throw new Error("Unexpected series transfer route");
-      const savePath = init.body.get("savepath");
-      if (
-        savePath === null ||
-        !/^\/downloads\/media\/[a-f0-9-]{36}$/u.test(savePath)
-      )
-        throw new Error("Series transfer escaped its actual attempt");
-      const directory = path.join(
-        input.downloads,
-        savePath.slice("/downloads/".length),
+  const qbittorrent = createFixtureQbittorrentClient(async (url, init) => {
+    if (url.pathname.endsWith("/torrents/info")) {
+      await control.beforeInfo();
+      return Response.json(
+        torrent === null || !control.visible
+          ? []
+          : [
+              {
+                ...currentTorrentObservation(torrent, control),
+              },
+            ],
       );
-      await mkdir(directory, { recursive: true });
-      for (const part of members) {
-        await mkdir(path.dirname(path.join(directory, part.name)), {
-          recursive: true,
-        });
-        await writeFile(path.join(directory, part.name), part.bytes, {
-          flag: "wx",
-        });
-      }
-      ownedDirectory = directory;
-      adds++;
-      torrent = {
+    }
+    if (url.pathname.endsWith("/torrents/files"))
+      return Response.json(
+        members.map((part, index) => ({
+          index,
+          name: part.name,
+          size: part.bytes.byteLength,
+          progress: 1,
+          priority: 1,
+        })),
+      );
+    if (url.pathname.endsWith("/torrents/delete")) {
+      await removeSeriesFixtureSource({
+        allowed: control.allowSourceRemoval === true,
+        present: torrent !== null,
+        directory: ownedDirectory,
+        body: init.body,
         hash,
-        infohash_v1: hash,
-        infohash_v2: "",
-        tags: init.body.get("tags"),
-        save_path: savePath,
-        content_path:
-          members.length === 1 ? `${savePath}/${firstMember.name}` : savePath,
-        name: members.length === 1 ? firstMember.name : title,
-        category: "media",
-        state: "uploading",
-        progress: 1,
-        ratio: 0,
-        seeding_time: 0,
-        size,
-        ratio_limit: -1,
-        seeding_time_limit: -1,
-        inactive_seeding_time_limit: -1,
-        max_ratio: -1,
-        max_seeding_time: -1,
-        max_inactive_seeding_time: -1,
-        share_limit_action: "Stop",
-        auto_tmm: false,
-        force_start: false,
-      };
-      return control.loseReply
-        ? new Response("", { status: 503 })
-        : Response.json({
-            added_torrent_ids: [hash],
-            success_count: 1,
-            failure_count: 0,
-            pending_count: 0,
-          });
-    },
-  );
+      });
+      torrent = null;
+      removals++;
+      return new Response("Ok.");
+    }
+    if (
+      !url.pathname.endsWith("/torrents/add") ||
+      !(init.body instanceof URLSearchParams)
+    )
+      throw new Error("Unexpected series transfer route");
+    const savePath = init.body.get("savepath");
+    if (
+      savePath === null ||
+      !/^\/downloads\/media\/[a-f0-9-]{36}$/u.test(savePath)
+    )
+      throw new Error("Series transfer escaped its actual attempt");
+    const directory = path.join(
+      input.downloads,
+      savePath.slice("/downloads/".length),
+    );
+    await mkdir(directory, { recursive: true });
+    for (const part of members) {
+      await mkdir(path.dirname(path.join(directory, part.name)), {
+        recursive: true,
+      });
+      await writeFile(path.join(directory, part.name), part.bytes, {
+        flag: "wx",
+      });
+    }
+    ownedDirectory = directory;
+    adds++;
+    torrent = {
+      hash,
+      infohash_v1: hash,
+      infohash_v2: "",
+      tags: init.body.get("tags"),
+      save_path: savePath,
+      content_path:
+        members.length === 1 ? `${savePath}/${firstMember.name}` : savePath,
+      name: members.length === 1 ? firstMember.name : title,
+      category: "media",
+      state: "uploading",
+      progress: 1,
+      ratio: 0,
+      seeding_time: 0,
+      size,
+      ratio_limit: -1,
+      seeding_time_limit: -1,
+      inactive_seeding_time_limit: -1,
+      max_ratio: -1,
+      max_seeding_time: -1,
+      max_inactive_seeding_time: -1,
+      share_limit_action: "Stop",
+      auto_tmm: false,
+      force_start: false,
+    };
+    return control.loseReply
+      ? new Response("", { status: 503 })
+      : Response.json({
+          added_torrent_ids: [hash],
+          success_count: 1,
+          failure_count: 0,
+          pending_count: 0,
+        });
+  });
   const currentItems = async () => {
     const coverage = await db.assetCoverage.findMany({
       where: {

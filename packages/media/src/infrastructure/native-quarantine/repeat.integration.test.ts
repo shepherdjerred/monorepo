@@ -4,15 +4,14 @@ import path from "node:path";
 import { z } from "zod";
 import { automationTestHarness } from "#testing/automation.ts";
 import { nativeQuarantineFixture } from "#automation/native-quarantine/test-fixture.ts";
-import { prepareMediaRestore } from "#infrastructure/recovery.ts";
-import { grantTestExclusionProofs } from "#testing/exclusion.ts";
 import { PrismaNativeRecovery } from "#infrastructure/native-recovery/service.ts";
+import { prepareRestoredExclusionEpoch } from "#infrastructure/native-compensation/caption.test-support.ts";
 import { nativeReviewPlexFixture } from "#automation/native-recovery/fixtures/plex.ts";
 import { NativeStoredScopeSchema } from "#shared/native-recovery/lifecycle.ts";
 import { retentionPlexContext } from "#automation/retention/fixtures/plex.ts";
 import { createNativeFileActivities } from "#automation/native-recovery/activities.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
-import { PrismaRecovery } from "#infrastructure/recovery/service.ts";
+import { releaseTransitionHousehold } from "#infrastructure/native-archive/publication-transition.test-support.ts";
 import {
   replaceRecoveredSidecar,
   addRecoveredSidecar,
@@ -45,35 +44,10 @@ async function pairedObserver(f: Fixture, planId: string) {
   return network.observe;
 }
 async function secondRestore(f: Fixture, expectedEpoch = 1) {
-  const recoveryId = crypto.randomUUID();
-  await prepareMediaRestore(f.db, {
-    recoveryId,
+  const { restore, runtime } = await prepareRestoredExclusionEpoch(f.db, f, {
     expectedEpoch,
     reason: "Repeated quarantine recovery regression",
-  });
-  for (const proof of await grantTestExclusionProofs(
-    f.db,
-    f.prior.actor.id,
-    f.observerContext.expectedServerMachineId,
-  )) {
-    const roots =
-      f.context.files.roots[
-        proof.libraryRoot === "/data/movies" ? "movies" : "tv"
-      ];
-    await writeFile(
-      path.join(roots.library, ".plexignore"),
-      proof.rootMarkerAfter,
-    );
-    await writeFile(
-      path.join(roots.control, ".plexignore"),
-      proof.controlMarkerAfter,
-    );
-  }
-  const restore = await f.db.operation.findUniqueOrThrow({
-    where: { idempotencyKey: `restore-observe:${recoveryId}` },
-  });
-  const runtime = await f.db.mediaRuntimeState.findUniqueOrThrow({
-    where: { id: "singleton" },
+    serverMachineId: f.observerContext.expectedServerMachineId,
   });
   return {
     restoreOperationId: restore.id,
@@ -377,45 +351,8 @@ async function negativeHousehold(
   f: Fixture,
   intent: "request" | "no_longer_request" = "no_longer_request",
 ) {
-  for (const user of await f.db.mediaUser.findMany()) {
-    const relevant = user.id === f.prior.actor.id || user.id === f.file.user.id;
-    const mapping = {
-      serverMachineId: f.observerContext.expectedServerMachineId,
-      kind: "account",
-      permittedSectionIds: relevant ? ["1"] : ["2"],
-      permittedMediaKinds: relevant ? ["movie"] : ["series"],
-      plexRestricted: false,
-      verifiedAt: new Date(),
-    };
-    await f.db.plexIdentityMapping.upsert({
-      where: { userId: user.id },
-      create: { userId: user.id, ...mapping },
-      update: { ...mapping, version: { increment: 1 } },
-    });
-  }
-  const service = new PrismaRecovery(
-    f.db,
-    f.observerContext.expectedServerMachineId,
-  );
-  const prepared = await service.prepare(f.prior.actor, crypto.randomUUID(), {
-    mediaIds: [f.file.media.id],
-  });
-  const id = z.uuid().parse(prepared.recoveryReviewId);
-  const detail = await service.detail(f.prior.actor, id);
-  expect(detail.scope.blockers).toEqual([]);
-  for (const actor of [f.prior.actor, f.file.user])
-    await service.respond(actor, crypto.randomUUID(), id, {
-      scopeHash: detail.scopeHash,
-      declarations: [{ mediaId: f.file.media.id, intent }],
-      acknowledgePending: true,
-    });
-  const reviewed = await service.detail(f.prior.actor, id);
-  await service.release(f.prior.actor, crypto.randomUUID(), id, {
-    expectedVersion: reviewed.version,
-    scopeHash: reviewed.scopeHash,
-    responseHash: z.string().parse(reviewed.responseHash),
-    confirmHouseholdBaseline: true,
-    confirmExistingPins: true,
-    acknowledgeMissingHistory: true,
+  await releaseTransitionHousehold(f.db, f, {
+    serverMachineId: f.observerContext.expectedServerMachineId,
+    intent,
   });
 }

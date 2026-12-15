@@ -3,12 +3,12 @@ import { rm } from "node:fs/promises";
 import { z } from "zod";
 import { automationTestHarness } from "#testing/automation.ts";
 import { nativeArchiveFixture } from "#automation/native-archive/test-fixture.ts";
-import { PrismaRecovery } from "#infrastructure/recovery/service.ts";
 import { CleanupNativeArchiveInputSchema } from "#shared/native-recovery/archive.ts";
 import { observePairedArchiveCleanup } from "#migration/native-plex/archive.ts";
 import { bindingTestExecution } from "#automation/plex-binding/test-fixture.ts";
 import { createNativeArchiveFileActivities } from "#automation/native-archive/activities.ts";
 import { queueNativeArchiveCleanup } from "./continuation.ts";
+import { releaseTransitionHousehold } from "./publication-transition.test-support.ts";
 
 const harness = automationTestHarness();
 const directories: string[] = [];
@@ -63,46 +63,7 @@ test("real household review releases archive hold; closed coordinator retry pres
       }),
     ),
   ).toBeNull();
-  for (const user of await db.mediaUser.findMany()) {
-    const relevant = [f.prior.actor.id, f.file.user.id].includes(user.id);
-    const mapping = {
-      serverMachineId: "server",
-      kind: "account",
-      homeUserId: null,
-      permittedSectionIds: relevant ? ["1"] : ["2"],
-      permittedMediaKinds: relevant ? ["movie"] : ["series"],
-      plexRestricted: false,
-      verifiedAt: new Date(),
-    };
-    await db.plexIdentityMapping.upsert({
-      where: { userId: user.id },
-      create: { userId: user.id, ...mapping },
-      update: { ...mapping, version: { increment: 1 } },
-    });
-  }
-  const household = new PrismaRecovery(db, "server");
-  const prepared = await household.prepare(f.prior.actor, crypto.randomUUID(), {
-    mediaIds: [f.file.media.id],
-  });
-  const id = z.uuid().parse(prepared.recoveryReviewId);
-  const initial = await household.detail(f.prior.actor, id);
-  expect(initial.scope.blockers).toEqual([]);
-  expect(initial.scope.nativeReceipts).toHaveLength(1);
-  for (const actor of [f.prior.actor, f.file.user])
-    await household.respond(actor, crypto.randomUUID(), id, {
-      scopeHash: initial.scopeHash,
-      declarations: [{ mediaId: f.file.media.id, intent: "request" }],
-      acknowledgePending: true,
-    });
-  const reviewed = await household.detail(f.prior.actor, id);
-  await household.release(f.prior.actor, crypto.randomUUID(), id, {
-    expectedVersion: reviewed.version,
-    scopeHash: reviewed.scopeHash,
-    responseHash: z.string().parse(reviewed.responseHash),
-    confirmHouseholdBaseline: true,
-    confirmExistingPins: true,
-    acknowledgeMissingHistory: true,
-  });
+  await releaseTransitionHousehold(db, f, { assertNativeReceipts: 1 });
   const current = await db.nativeArchiveCleanupContinuation.findUniqueOrThrow({
     where: { id: blocked.id },
   });

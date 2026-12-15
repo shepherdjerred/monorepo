@@ -12,6 +12,27 @@ afterAll(async () => {
   await cluster.close();
 });
 
+async function createCompatApp(
+  db: typeof cluster.database,
+  actor: { id: string; plexAccountId: string },
+) {
+  await db.plexIdentityMapping.create({
+    data: {
+      userId: actor.id,
+      serverMachineId: "fixture-server",
+      serverAccountId: actor.plexAccountId,
+      kind: "account",
+      permittedSectionIds: ["1"],
+      permittedMediaKinds: ["movie"],
+      verifiedAt: new Date(),
+    },
+  });
+  return new PrismaMediaApplication(db, {
+    keepDays: 30,
+    serverMachineId: "fixture-server",
+  });
+}
+
 test.each(["v1", "v2"])(
   "a %s key cannot execute the other protocol and replays its original result after Keep",
   async (firstProtocol) => {
@@ -25,21 +46,7 @@ test.each(["v1", "v2"])(
     const media = await db.mediaItem.create({
       data: { kind: "movie", title: "Protocol compatibility" },
     });
-    await db.plexIdentityMapping.create({
-      data: {
-        userId: actor.id,
-        serverMachineId: "fixture-server",
-        serverAccountId: actor.plexAccountId,
-        kind: "account",
-        permittedSectionIds: ["1"],
-        permittedMediaKinds: ["movie"],
-        verifiedAt: new Date(),
-      },
-    });
-    const app = new PrismaMediaApplication(db, {
-      keepDays: 30,
-      serverMachineId: "fixture-server",
-    });
+    const app = await createCompatApp(db, actor);
     const input = {
       mediaId: media.id,
       subtitleLanguages: [],
@@ -133,21 +140,7 @@ test("literal v1 request, Keep and cancellation hashes and saved responses survi
   await db.mediaRequest.create({
     data: { id: requestId, userId: actor.id, mediaId },
   });
-  await db.plexIdentityMapping.create({
-    data: {
-      userId: actor.id,
-      serverMachineId: "fixture-server",
-      serverAccountId: actor.plexAccountId,
-      kind: "account",
-      permittedSectionIds: ["1"],
-      permittedMediaKinds: ["movie"],
-      verifiedAt: new Date(),
-    },
-  });
-  const app = new PrismaMediaApplication(db, {
-    keepDays: 30,
-    serverMachineId: "fixture-server",
-  });
+  const app = await createCompatApp(db, actor);
   const random = vi.spyOn(globalThis.crypto, "randomUUID");
   try {
     random.mockReturnValue("30000000-0000-4000-8000-000000000001");

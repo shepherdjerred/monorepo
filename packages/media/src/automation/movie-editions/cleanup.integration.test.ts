@@ -1,7 +1,7 @@
-import { rm, readFile, access } from "node:fs/promises";
+import { readFile, access } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { afterEach, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { automationTestHarness } from "#testing/automation.ts";
 import { movieVideoFixture } from "#testing/movie-video.ts";
 import { createMovieCleanupFixture } from "#testing/movie-workflow/cleanup-fixture.ts";
@@ -14,27 +14,20 @@ import { requestTestMovieV4 } from "#testing/movie-v4.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { UpgradeCleanupPlexEvidenceSchema } from "#shared/plex-binding/cleanup.ts";
+import {
+  assertActivePlaybackProtectsCleanup,
+  movieUpgradeVideoHooks,
+} from "./test-support.ts";
 
 const h = automationTestHarness();
-const directories: string[] = [];
-const closers: (() => Promise<void>)[] = [];
-let original: Uint8Array;
-let upgrade: Uint8Array;
-beforeAll(async () => {
-  original = await movieVideoFixture();
-  upgrade = await movieVideoFixture(3840);
-});
-afterEach(async () => {
-  for (const close of closers.splice(0)) await close();
-  for (const directory of directories.splice(0))
-    await rm(directory, { recursive: true, force: true });
-});
+const videoHooks = movieUpgradeVideoHooks();
 
 test.each(MovieEditionKeySchema.options)(
   "actual %s upgrade cleans only its superseded rollback file with its exact verified successor",
   async (edition) => {
+    const { original, upgrade } = videoHooks.videos();
     const f = await createMovieCleanupFixture(edition, { original, upgrade });
-    closers.push(f.close);
+    videoHooks.trackCloser(f.close);
     const oldPath = workerFilePath(f.files, f.old.path);
     expect(
       createHash("sha256")
@@ -122,29 +115,13 @@ test.each(MovieEditionKeySchema.options)(
 );
 
 test("an active session cannot grant named cleanup authority", async () => {
+  const { original, upgrade } = videoHooks.videos();
   const f = await createMovieCleanupFixture("directors_cut", {
     original,
     upgrade,
   });
-  closers.push(f.close);
-  f.wire.control.sessions = [
-    {
-      ratingKey: "synthetic-active",
-      type: "movie",
-      title: "Synthetic active playback",
-      Media: [{ Part: [{ id: 999_999, file: f.old.path }] }],
-    },
-  ];
-  expect(
-    await observeMediaUpgradeCleanup(
-      f.context,
-      f.cleanupInput,
-      testPlexBindingExecution(),
-    ),
-  ).toEqual({ status: "protected", reason: "reconciliation_required" });
-  expect(
-    await f.physical.cleanupSupersededMediaFile(f.cleanupInput),
-  ).toMatchObject({ status: "protected" });
+  videoHooks.trackCloser(f.close);
+  await assertActivePlaybackProtectsCleanup(f);
   expect(
     createHash("sha256")
       .update(await readFile(workerFilePath(f.files, f.old.path)))
@@ -153,11 +130,12 @@ test("an active session cannot grant named cleanup authority", async () => {
 }, 60_000);
 
 test("named cleanup resumes its exact purge journal after a physical effect and failed transaction", async () => {
+  const { original, upgrade } = videoHooks.videos();
   const f = await createMovieCleanupFixture("directors_cut", {
     original,
     upgrade,
   });
-  closers.push(f.close);
+  videoHooks.trackCloser(f.close);
   expect(
     await observeMediaUpgradeCleanup(
       f.context,
@@ -220,11 +198,12 @@ test("named cleanup resumes its exact purge journal after a physical effect and 
 }, 60_000);
 
 test("Network and Files retain the caller's exhausted provenance allowance", async () => {
+  const { original, upgrade } = videoHooks.videos();
   const f = await createMovieCleanupFixture("uncut_version", {
     original,
     upgrade,
   });
-  closers.push(f.close);
+  videoHooks.trackCloser(f.close);
   const networkBudget = new PublicationAuthorityReadBudget();
   networkBudget.consume(99);
   const execution = testPlexBindingExecution();
@@ -263,8 +242,9 @@ test("Network and Files retain the caller's exhausted provenance allowance", asy
 }, 60_000);
 
 test("SDK expiry during named Plex metadata cannot renew cleanup authority", async () => {
+  const { original, upgrade } = videoHooks.videos();
   const f = await createMovieCleanupFixture("final_cut", { original, upgrade });
-  closers.push(f.close);
+  videoHooks.trackCloser(f.close);
   const originalExecution = testPlexBindingExecution();
   const expiry = new Error("Original cleanup SDK expired during metadata");
   let expired = false;
@@ -297,11 +277,12 @@ test("SDK expiry during named Plex metadata cannot renew cleanup authority", asy
 test.each(["pin", "generation"] as const)(
   "a later %s protects both named rollback bytes and the serving copy",
   async (change) => {
+    const { original, upgrade } = videoHooks.videos();
     const f = await createMovieCleanupFixture("extended_cut", {
       original,
       upgrade,
     });
-    closers.push(f.close);
+    videoHooks.trackCloser(f.close);
     expect(
       await observeMediaUpgradeCleanup(
         f.context,
@@ -351,11 +332,11 @@ test.each(["pin", "generation"] as const)(
 );
 
 test("another cut's actual request and Keep do not authorize or prevent this edition's cleanup", async () => {
-  const f = await createMovieCleanupFixture("directors_cut", {
-    original,
-    upgrade,
-  });
-  closers.push(f.close);
+  const f = await createMovieCleanupFixture(
+    "directors_cut",
+    videoHooks.videos(),
+  );
+  videoHooks.trackCloser(f.close);
   const other = await requestTestMovieV4(
     f.db,
     f.network.actor,
@@ -403,15 +384,19 @@ test("another cut's actual request and Keep do not authorize or prevent this edi
 }, 60_000);
 
 test("an adopted edition retains its actual unresolved household-history hold", async () => {
+  const { original } = videoHooks.videos();
   const adoptedUpgrade = await movieVideoFixture(3840, undefined, {
     bitrateKbps: 160_000,
   });
   const f = await createMovieCleanupFixture(
     "directors_cut",
     { original, upgrade: adoptedUpgrade },
-    { h, directoryCreated: (directory) => directories.push(directory) },
+    {
+      h,
+      directoryCreated: (directory) => videoHooks.trackDirectory(directory),
+    },
   );
-  closers.push(f.close);
+  videoHooks.trackCloser(f.close);
   expect(
     await f.db.recoveryHold.count({
       where: {

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { access, readFile } from "node:fs/promises";
 import { movieVideoFixture } from "#testing/movie-video.ts";
 import { createMovieHistoryCleanupFixture } from "#testing/movie-workflow/history/history-cleanup-fixture.ts";
+import { expectHoldAndReceiptUnchanged } from "#testing/movie-workflow/history/history-review-fixture.ts";
 import { observeMediaUpgradeCleanup } from "#automation/plex-binding/cleanup.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
@@ -108,18 +109,7 @@ test("an actual default v3 claim ledger admits verified management upgrade clean
   expect(() => budget.consume(0)).not.toThrow();
   await expect(access(oldPath)).rejects.toMatchObject({ code: "ENOENT" });
   expect(checksum(await readFile(target))).toBe(checksum(upgrade));
-  expect(
-    await f.db.recoveryHold.findUniqueOrThrow({
-      where: {
-        mediaId_edition: { mediaId: f.scope.mediaId, edition: "default" },
-      },
-    }),
-  ).toEqual(hold);
-  expect(
-    await f.db.recoveryReleaseReceipt.findUniqueOrThrow({
-      where: { id: receipt.id },
-    }),
-  ).toEqual(receipt);
+  await expectHoldAndReceiptUnchanged(f.db, f.scope.mediaId, hold, receipt);
   expect(
     await f.db.libraryAsset.findUniqueOrThrow({
       where: { id: f.successor.id },

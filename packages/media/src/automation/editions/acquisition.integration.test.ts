@@ -9,6 +9,7 @@ import { validAttempt } from "#automation/acquisition-submission.ts";
 import { chooseTestMovieEdition } from "#infrastructure/movie-editions/test-support.ts";
 import { grantTestRequesterAccess } from "#testing/authority.ts";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
+import { revokeDefaultMovieEditionChoice } from "./test-support.ts";
 
 const harness = automationTestHarness();
 const access = { serverMachineId: "fixture-server", movieSectionId: "1" };
@@ -113,40 +114,10 @@ test.each([false, true])(
             keepDays: 7,
             ...access,
           });
-          const request = await db.mediaRequest.findUniqueOrThrow({
-            where: {
-              userId_mediaId_edition: {
-                userId: f.user.id,
-                mediaId: f.media.id,
-                edition: "default",
-              },
-            },
+          await revokeDefaultMovieEditionChoice(db, app, {
+            user: f.user,
+            mediaId: f.media.id,
           });
-          const target = await db.mediaIntent.findUniqueOrThrow({
-            where: {
-              mediaId_edition: { mediaId: f.media.id, edition: "default" },
-            },
-          });
-          await app.revokeMovieEditionChoice(
-            { ...f.user, role: "member" },
-            crypto.randomUUID(),
-            {
-              schemaVersion: 3,
-              action: "revoke_choice",
-              subjectUserId: f.user.id,
-              scope: {
-                rootMediaId: f.media.id,
-                mediaId: f.media.id,
-                edition: "default",
-              },
-              requestId: request.id,
-              expected: {
-                targetVersion: target.version,
-                requestVersion: request.version,
-                choiceRevision: request.movieEditionChoiceRevision,
-              },
-            },
-          );
         }
         return work({
           search: () => {
@@ -243,23 +214,10 @@ test("actual Retry renews generations without changing birth choice and revoked 
   expect(renewed.generations).not.toEqual(original.generations);
   expect(renewed.movieEditionAuthority).toEqual(original.movieEditionAuthority);
   expect(renewed.movieEditionChoiceId).toBe(original.movieEditionChoiceId);
-  const request = await db.mediaRequest.findUniqueOrThrow({
-    where: { id: renewed.sponsorRequestId ?? "" },
-  });
-  const target = await db.mediaIntent.findUniqueOrThrow({
-    where: { mediaId_edition: { mediaId: f.media.id, edition: "default" } },
-  });
-  await app.revokeMovieEditionChoice(actor, crypto.randomUUID(), {
-    schemaVersion: 3,
-    action: "revoke_choice",
-    subjectUserId: actor.id,
-    scope: { rootMediaId: f.media.id, mediaId: f.media.id, edition: "default" },
-    requestId: request.id,
-    expected: {
-      targetVersion: target.version,
-      requestVersion: request.version,
-      choiceRevision: request.movieEditionChoiceRevision,
-    },
+  await revokeDefaultMovieEditionChoice(db, app, {
+    user: f.user,
+    mediaId: f.media.id,
+    requestId: renewed.sponsorRequestId ?? "",
   });
   await expect(validAttempt(context, original.id)).rejects.toMatchObject({
     code: "movie_edition_choice_changed",
@@ -306,40 +264,10 @@ test("choice revoked during actual provider preparation prevents the final qBitt
         search: () => Promise.reject(new Error("Unexpected search")),
         download: async () => {
           prepared = true;
-          const request = await db.mediaRequest.findUniqueOrThrow({
-            where: {
-              userId_mediaId_edition: {
-                userId: f.user.id,
-                mediaId: f.media.id,
-                edition: "default",
-              },
-            },
+          await revokeDefaultMovieEditionChoice(db, app, {
+            user: f.user,
+            mediaId: f.media.id,
           });
-          const target = await db.mediaIntent.findUniqueOrThrow({
-            where: {
-              mediaId_edition: { mediaId: f.media.id, edition: "default" },
-            },
-          });
-          await app.revokeMovieEditionChoice(
-            { ...f.user, role: "member" },
-            crypto.randomUUID(),
-            {
-              schemaVersion: 3,
-              action: "revoke_choice",
-              subjectUserId: f.user.id,
-              scope: {
-                rootMediaId: f.media.id,
-                mediaId: f.media.id,
-                edition: "default",
-              },
-              requestId: request.id,
-              expected: {
-                targetVersion: target.version,
-                requestVersion: request.version,
-                choiceRevision: request.movieEditionChoiceRevision,
-              },
-            },
-          );
           return new Uint8Array([1, 2, 3]);
         },
       }),

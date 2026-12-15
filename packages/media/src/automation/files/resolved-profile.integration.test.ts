@@ -1,11 +1,11 @@
-import { afterAll, beforeAll, expect, test } from "vitest";
-import { rm } from "node:fs/promises";
-import { startMediaTestPostgres } from "#testing/postgres.ts";
+import { expect, test } from "vitest";
 import { importResolvedProfiles } from "#migration/profile-import.ts";
 import snapshot from "#migration/fixtures/resolved-profiles.json";
 import { fileFixture } from "./test-support.ts";
-import { createMediaFileActivities } from "./activities.ts";
-import { FilePlanSchema } from "./types.ts";
+import {
+  filePostgresTestHarness,
+  stageFixtureAttempt,
+} from "./fixtures/test-harness.ts";
 import { QualityRulesSchema } from "#shared/api.ts";
 import { PrismaMediaCommands } from "#infrastructure/commands.ts";
 import {
@@ -13,20 +13,11 @@ import {
   assertMeasuredUpgrade,
 } from "./quality-guide/guard.ts";
 
-let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
-const directories: string[] = [];
-beforeAll(async () => {
-  cluster = await startMediaTestPostgres();
-}, 60_000);
-afterAll(async () => {
-  if (cluster !== undefined) await cluster.close();
-  for (const directory of directories)
-    await rm(directory, { recursive: true, force: true });
-});
+const cluster = filePostgresTestHarness();
 test("real inspection/promotion uses resolved quality and preserves measured evidence for final guards", async () => {
   const db = cluster.database;
   const f = await fileFixture(db);
-  directories.push(f.directory);
+  cluster.trackDirectory(f.directory);
   const resolved = importResolvedProfiles(snapshot)[0]?.profiles.find(
     (profile) => profile.profile.name === "Best Available",
   );
@@ -51,15 +42,12 @@ test("real inspection/promotion uses resolved quality and preserves measured evi
     where: { id: acquired.attempt.releaseId },
     data: { title: "Test.Film.2026.1080p.WEB-DL.H264-GROUP" },
   });
-  const activities = createMediaFileActivities(f.context);
-  expect(await activities.inspectAndStageMedia(acquired.input)).toEqual({
-    status: "staged",
-  });
-  const attempt = await db.acquisitionAttempt.findUniqueOrThrow({
-    where: { id: acquired.attempt.id },
-  });
-  const entry = FilePlanSchema.parse(attempt.filePlan)[0];
-  if (entry === undefined) throw new Error("Missing plan");
+  const { activities, entry } = await stageFixtureAttempt(
+    f.context,
+    db,
+    acquired,
+    "Resolved profile fixture",
+  );
   const measured = storedMeasuredRelease(entry.properties);
   expect(measured.resolvedEvidence?.release).toMatchObject({
     qualityId: 3,

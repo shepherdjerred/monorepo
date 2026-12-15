@@ -1,6 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "vitest";
-import { rm } from "node:fs/promises";
-import { automationTestHarness } from "#testing/automation.ts";
+import { expect, test } from "vitest";
 import { sharedTvFileFixture } from "#automation/native-archive/fixtures/shared-tv.ts";
 import { mappedPublicationFixture } from "#automation/publication-proof/test-fixture.ts";
 import { sweepInventory } from "#automation/reconciliation/inventory.ts";
@@ -9,24 +7,19 @@ import { readCurrentPlexBindings } from "#infrastructure/plex-binding/read.ts";
 import { ReverifyPlexBindingInputSchema } from "#shared/plex-binding/activities.ts";
 import { PlexBindingExpectedSchema } from "#shared/plex-binding/expected.ts";
 import { createPlexBindingActivities } from "./activities.ts";
-import { bindingTestExecution } from "./test-fixture.ts";
+import {
+  bindingTestExecution,
+  preparedDirectoryHarness,
+} from "./test-fixture.ts";
 import { tvBindingContext } from "./tv.test-fixture.ts";
 
-const harness = automationTestHarness();
-let directory: string | undefined;
-let prepared: Awaited<ReturnType<typeof prepare>>;
-beforeAll(async () => {
-  prepared = await prepare();
-}, 60_000);
-afterAll(async () => {
-  if (directory !== undefined)
-    await rm(directory, { recursive: true, force: true });
-});
+const { harness, prepared } = preparedDirectoryHarness(prepare);
 
-async function prepare() {
-  const db = harness.database();
+async function prepare(
+  testHarness: ReturnType<typeof preparedDirectoryHarness>["harness"],
+) {
+  const db = testHarness.database();
   const file = await sharedTvFileFixture(db, mappedPublicationFixture);
-  directory = file.directory;
   const seriesId = file.media.parentId;
   if (seriesId === null) throw new Error("TV fixture omitted series");
   await db.mediaItem.createMany({
@@ -73,7 +66,7 @@ async function prepare() {
 
 test("phase2 queues before observed-path continue and binds the real shared file in a complete 1001-episode catalog", async () => {
   const db = harness.database();
-  const { file, published, tv, scanId } = prepared;
+  const { file, published, tv, scanId } = prepared();
   expect(tv.catalog).toHaveLength(1001);
   expect(published.entry.mediaIds).toHaveLength(2);
   const original = await db.acquisitionAttempt.findUniqueOrThrow({

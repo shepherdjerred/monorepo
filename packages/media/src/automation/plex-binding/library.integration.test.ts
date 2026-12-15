@@ -1,7 +1,7 @@
-import { afterAll, beforeAll, expect, test } from "vitest";
-import { rm, readFile } from "node:fs/promises";
+import { expect, test } from "vitest";
+import { readFile } from "node:fs/promises";
 import { Prisma } from "#generated/prisma/client.ts";
-import { startMediaTestPostgres } from "#testing/postgres.ts";
+import { handoffTestCluster } from "#automation/handoff/test-fixture.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import { LibraryPlexBindingInputV1Schema } from "#shared/plex-binding/activities.ts";
 import { MovieEditionKeySchema } from "#shared/movie-editions/registry.ts";
@@ -10,16 +10,8 @@ import { verifyLibraryPlexBinding } from "./library.ts";
 import { libraryTvBindingFixture } from "./library-tv.test-fixture.ts";
 import { queueLibraryPlexBinding } from "#infrastructure/plex-binding/library/queue.ts";
 
-let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
-const directories: string[] = [];
-beforeAll(async () => {
-  cluster = await startMediaTestPostgres();
-}, 60_000);
-afterAll(async () => {
-  await cluster.close();
-  for (const directory of directories)
-    await rm(directory, { recursive: true, force: true });
-});
+const cluster = handoffTestCluster();
+const { directories } = cluster;
 
 test("a changed movie identity cannot relabel the adopted physical owner", async () => {
   const f = await fixture("directors_cut");

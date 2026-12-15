@@ -1,34 +1,12 @@
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { automationTestHarness } from "#testing/automation.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
 import { createNativeCompensationFileActivities } from "./activities.ts";
-import { nativeCompensationFixture } from "./test-fixture.ts";
-import type { NativeCompensationActivityInput } from "#shared/native-recovery/compensation-runtime.ts";
+import { observedCompensationHarness } from "./fixtures/test-harness.ts";
 import { PublicationIntentSchema } from "#shared/publication-proof/intent.ts";
 
-const harness = automationTestHarness();
-let fixture: Awaited<ReturnType<typeof nativeCompensationFixture>> | undefined;
-let activity: NativeCompensationActivityInput | undefined;
-beforeEach(async () => {
-  fixture = await nativeCompensationFixture(
-    harness.database(),
-    harness.context().cipher,
-  );
-  await fixture.prepare();
-  activity = await fixture.apply();
-  await fixture.observe(activity);
-});
-afterEach(async () => {
-  if (fixture !== undefined)
-    await rm(fixture.file.directory, { recursive: true, force: true });
-});
-function current() {
-  if (fixture === undefined || activity === undefined)
-    throw new Error("Prepared protection fixture missing");
-  return { f: fixture, input: activity, db: harness.database() };
-}
+const { current } = observedCompensationHarness();
 
 test.each(["same_bytes_foreign_inode", "unexplained_missing_predecessor"])(
   "%s produces visible protection without compensation or historical mutation",

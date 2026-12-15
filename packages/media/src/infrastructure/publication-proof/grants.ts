@@ -5,7 +5,10 @@ import { findCurrentCompensationReceipts } from "#infrastructure/native-compensa
 import type { PublicationAuthorityReference } from "#shared/publication-proof/references.ts";
 import { resolvePublicationTransitionAuthority } from "./authority.ts";
 import { publicationArchiveSnapshot } from "./projection.ts";
-import { loadHistoricalPublicationIntent } from "./store.ts";
+import {
+  loadHistoricalPublicationIntent,
+  outcomeAssetParticipantWhere,
+} from "./store.ts";
 import type { NativeReceiptReadPort } from "#infrastructure/plex-binding/native/receipt-port.ts";
 import type { PublicationAuthorityReadBudget } from "./read-budget.ts";
 
@@ -52,31 +55,7 @@ export async function findPublicationOriginalGrant(
   const transitions = await tx.mediaPublicationTransition.findMany({
     where: {
       birthEpoch: input.asset.ownershipEpoch,
-      OR: [
-        {
-          outcome: {
-            path: ["entries"],
-            array_contains: [
-              {
-                successor: { id: input.asset.id, version: input.asset.version },
-              },
-            ],
-          },
-        },
-        {
-          outcome: {
-            path: ["entries"],
-            array_contains: [
-              {
-                predecessor: {
-                  id: input.asset.id,
-                  version: input.asset.version,
-                },
-              },
-            ],
-          },
-        },
-      ],
+      OR: outcomeAssetParticipantWhere(input.asset),
     },
     orderBy: { id: "asc" },
     take: budget?.take ?? 101,

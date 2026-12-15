@@ -2,8 +2,8 @@ import { z } from "zod";
 import { createMovieWorkflowFixture } from "#testing/movie-workflow/fixture.ts";
 import { requestTestMovieV4 } from "#testing/movie-v4.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
-import { MovieLifecycleCommands } from "#infrastructure/movie-editions/lifecycle/commands.ts";
 import { createMovieNetworkFacetV4 } from "#automation/movie-editions/activities.ts";
+import { cancelMovieRequestV4 } from "#automation/movie-editions/test-support.ts";
 import type { MovieEditionKey } from "#shared/movie-editions/registry.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import { QualityRulesSchema } from "#shared/api.ts";
@@ -35,33 +35,9 @@ export async function movieTransferReuseFixture(
     const original = await db.acquisitionAttempt.findUniqueOrThrow({
       where: { id: originalInput.attemptId },
     });
-    const request = await db.mediaRequest.findUniqueOrThrow({
-      where: { id: z.uuid().parse(original.sponsorRequestId) },
+    await cancelMovieRequestV4(db, f.source.user, f.input.scope, {
+      requestId: z.uuid().parse(original.sponsorRequestId),
     });
-    const target = await db.mediaIntent.findUniqueOrThrow({
-      where: { mediaId_edition: { mediaId: f.input.mediaId, edition } },
-    });
-    const commands = new MovieLifecycleCommands(db, {
-      keepDays: 30,
-      serverMachineId: "fixture-server",
-      movieSectionId: "1",
-    });
-    await commands.cancelMovieEditionRequest(
-      f.source.user,
-      crypto.randomUUID(),
-      {
-        schemaVersion: 3,
-        action: "cancel_request",
-        scope: f.input.scope,
-        subjectUserId: f.source.user.id,
-        requestId: request.id,
-        expected: {
-          targetVersion: target.version,
-          requestVersion: request.version,
-          choiceRevision: request.movieEditionChoiceRevision,
-        },
-      },
-    );
     if (options.lostReply === true) {
       const { reconcileUnconfirmedSubmission } =
         await import("#automation/acquisition-management/recovery.ts");

@@ -1,59 +1,25 @@
-import { afterAll, beforeEach, expect, test } from "vitest";
-import { rm } from "node:fs/promises";
+import { expect, test } from "vitest";
 import { z } from "zod";
-import { automationTestHarness } from "#testing/automation.ts";
 import { PrismaMigrationAdministration } from "#migration/persistence.ts";
 import { PrismaLegacyRequesterBindings } from "#infrastructure/recovery/legacy-claims/service.ts";
 import { grantTestRequesterAccess } from "#testing/authority.ts";
 import { recordDigest } from "#migration/capture/capture-validation.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import type { MigrationRecord } from "#shared/migration.ts";
-import type { NativeCompensationActivityInput } from "#shared/native-recovery/compensation-runtime.ts";
+import { testCompensationExecution } from "./test-fixture.ts";
 import {
-  nativeCompensationFixture,
-  testCompensationExecution,
-} from "./test-fixture.ts";
-import { reconcileCompensationHousehold } from "./fixtures/household.ts";
+  assertCompensationPublicationHeld,
+  compensatedPublicationHarness,
+} from "./fixtures/test-harness.ts";
 import { compensationPublicationContext } from "./fixtures/publication.ts";
 import { publishCompensatedMedia } from "./publication.ts";
 
-const harness = automationTestHarness();
-const directories: string[] = [];
-let fixture: Awaited<ReturnType<typeof nativeCompensationFixture>>;
-let activity: NativeCompensationActivityInput;
-beforeEach(async () => {
-  const db = harness.database();
-  fixture = await nativeCompensationFixture(db, harness.context().cipher);
-  directories.push(fixture.file.directory);
-  await fixture.prepare();
-  const inverse = await fixture.apply();
-  await fixture.observe(inverse);
-  expect(
-    await fixture.activities.compensateNativePublicationFiles(inverse),
-  ).toEqual({ status: "compensated", reason: null });
-  await reconcileCompensationHousehold(db, {
-    owner: fixture.prior.actor,
-    requester: fixture.file.user,
-    mediaIds: fixture.published.entry.mediaIds,
-    kind: "movie",
-    serverMachineId: "server",
-  });
-  const row =
-    await db.nativePublicationCompensationContinuation.findUniqueOrThrow({
-      where: { id: inverse.continuationId },
-    });
-  activity = {
-    ...inverse,
-    operationId: z.uuid().parse(row.publicationCoordinatorOperationId),
-  };
-});
-afterAll(async () => {
-  for (const directory of directories)
-    await rm(directory, { recursive: true, force: true });
-});
+const state = compensatedPublicationHarness("beforeEach");
+const { harness } = state;
 
 async function captureLateClaim(mapped: boolean) {
   const db = harness.database();
+  const { fixture } = state;
   const record: MigrationRecord = {
     kind: "request",
     sourceId: crypto.randomUUID(),
@@ -118,6 +84,7 @@ test.each([false, true])(
   "a mapped=%s claim arriving during Plex verification durably reopens household protection",
   async (mapped) => {
     const db = harness.database();
+    const { fixture, activity } = state;
     const where = {
       mediaId_edition: { mediaId: fixture.file.media.id, edition: "default" },
     };
@@ -151,15 +118,10 @@ test.each([false, true])(
       releasedAt: null,
       reason: "legacy_claim_reconciliation_required",
     });
-    const row =
-      await db.nativePublicationCompensationContinuation.findUniqueOrThrow({
-        where: { id: activity.continuationId },
-      });
-    expect(row.fenceRelease).toBeNull();
-    expect(row.verifiedPublication).toBeNull();
-    const media = await db.mediaItem.findUniqueOrThrow({
-      where: { id: fixture.file.media.id },
-    });
-    expect(media.availability).toBe("importing");
+    await assertCompensationPublicationHeld(
+      db,
+      activity.continuationId,
+      fixture.file.media.id,
+    );
   },
 );

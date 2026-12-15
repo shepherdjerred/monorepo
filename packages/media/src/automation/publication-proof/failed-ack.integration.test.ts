@@ -3,8 +3,7 @@ import { readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { automationTestHarness } from "#testing/automation.ts";
-import { createMediaFileActivities } from "#automation/files/activities.ts";
-import { FilePlanSchema } from "#automation/files/types.ts";
+import { stageFixtureAttempt } from "#automation/files/fixtures/test-harness.ts";
 import { mappedPublicationFixture } from "./test-fixture.ts";
 
 const harness = automationTestHarness();
@@ -19,15 +18,13 @@ test("a real conflicting ACK append after the media syscall cannot commit an out
   const f = await mappedPublicationFixture(db);
   directories.push(f.directory);
   const acquired = await f.acquisition();
-  const activities = createMediaFileActivities(f.context);
-  expect(await activities.inspectAndStageMedia(acquired.input)).toEqual({
-    status: "staged",
-  });
-  const attempt = await db.acquisitionAttempt.findUniqueOrThrow({
-    where: { id: acquired.attempt.id },
-  });
-  const entry = FilePlanSchema.parse(attempt.filePlan)[0];
-  if (entry === undefined || f.context.verifyPlexExclusion === undefined)
+  const { activities, attempt, entry } = await stageFixtureAttempt(
+    f.context,
+    db,
+    acquired,
+    "Actual staged fixture",
+  );
+  if (f.context.verifyPlexExclusion === undefined)
     throw new Error("Actual staged fixture missing");
   const canonical = path.join(
     f.context.roots.movies.library,

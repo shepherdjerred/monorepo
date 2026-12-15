@@ -1,9 +1,5 @@
-import { afterAll, beforeAll, expect, test } from "vitest";
-import { rm } from "node:fs/promises";
+import { expect, test } from "vitest";
 import { z } from "zod";
-import { startMediaTestPostgres } from "#testing/postgres.ts";
-import { fileFixture } from "#automation/files/test-support.ts";
-import { createMediaFileActivities } from "#automation/files/activities.ts";
 import {
   loadPublicationIntent,
   createPublicationIntent,
@@ -13,27 +9,12 @@ import { PublicationOutcomeSchema } from "#shared/publication-proof/outcome.ts";
 import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import { recordVerifiedPublication } from "#automation/reconciliation/upgrade-cleanup.ts";
+import { publicationProofTestHarness } from "./test-support.ts";
 
-let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
-const directories: string[] = [];
-beforeAll(async () => {
-  cluster = await startMediaTestPostgres();
-}, 60_000);
-afterAll(async () => {
-  if (cluster !== undefined) await cluster.close();
-  for (const directory of directories)
-    await rm(directory, { recursive: true, force: true });
-});
+const harness = publicationProofTestHarness();
 
 test("actual publication intent preserves raw historical FilePlan and rejects stripping-hidden drift", async () => {
-  const db = cluster.database;
-  const f = await fileFixture(db);
-  directories.push(f.directory);
-  const acquired = await f.acquisition();
-  const files = createMediaFileActivities(f.context);
-  expect(await files.inspectAndStageMedia(acquired.input)).toEqual({
-    status: "staged",
-  });
+  const { db, f, acquired, files } = await harness.stageFixture();
   const before = await db.acquisitionAttempt.findUniqueOrThrow({
     where: { id: acquired.attempt.id },
   });
@@ -70,17 +51,7 @@ test("actual publication intent preserves raw historical FilePlan and rejects st
 });
 
 test("actual committed publication has one immutable parent/outcome and exact lost-ACK replay", async () => {
-  const db = cluster.database;
-  const f = await fileFixture(db);
-  directories.push(f.directory);
-  const acquired = await f.acquisition();
-  const files = createMediaFileActivities(f.context);
-  expect(await files.inspectAndStageMedia(acquired.input)).toEqual({
-    status: "staged",
-  });
-  expect(await files.promoteMediaFiles(acquired.input)).toEqual({
-    status: "published",
-  });
+  const { db, acquired } = await harness.stageFixture({ publish: true });
   const intent = await loadPublicationIntent(db, acquired.attempt.id);
   if (intent === null)
     throw new Error("Actual producer omitted publication intent");

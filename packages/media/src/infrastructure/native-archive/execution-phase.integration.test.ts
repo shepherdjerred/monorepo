@@ -1,33 +1,31 @@
 import { rm } from "node:fs/promises";
-import { z } from "zod";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { automationTestHarness } from "#testing/automation.ts";
-import { nativeArchiveFixture } from "#automation/native-archive/test-fixture.ts";
+import type { nativeArchiveFixture } from "#automation/native-archive/test-fixture.ts";
 import { observeArchiveCleanup } from "#automation/native-archive/fixtures/observe.ts";
 import { measureArchiveCleanup } from "#automation/native-archive/cleanup/measurement.ts";
 import {
   assertArchiveCleanupCurrent,
   type ArchiveCleanupPlexProof,
 } from "#automation/native-archive/cleanup-authority.ts";
-import {
-  CleanupNativeArchiveInputSchema,
-  type CleanupNativeArchiveInput,
-} from "#shared/native-recovery/archive.ts";
+import type { CleanupNativeArchiveInput } from "#shared/native-recovery/archive.ts";
 import type { NativePlexProofRef } from "#shared/plex-binding/native.ts";
 import type { PlexBindingFreshness } from "#shared/plex-binding/contract.ts";
 import type { PlexBindingExecution } from "#shared/plex-binding/activities.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import { proofQueryAudit } from "#infrastructure/plex-binding/native/query-budget.test-support.ts";
+import {
+  assertStaleObservationAndExpiry,
+  derivePhaseProofFreshness,
+  proofQueryAudit,
+} from "#infrastructure/plex-binding/native/query-budget.test-support.ts";
 import { loadNativeArchivePlexPhase } from "#infrastructure/plex-binding/native/native-parent.ts";
 import { readCompletedNativeArchiveCleanup } from "#infrastructure/plex-binding/native/native-archive-ack.ts";
 import { plexBindingFreshness } from "#infrastructure/plex-binding/freshness.ts";
-import {
-  assertArchivePhaseCurrent,
-  queueNativeArchiveCleanup,
-} from "./continuation.ts";
+import { assertArchivePhaseCurrent } from "./continuation.ts";
 import { persistArchivePhaseExecution } from "./execution-phase.ts";
 import { discoverNativeArchiveExecution } from "./execution/discovery.ts";
 import { assertArchiveDiscovery } from "./execution/discovery-check.ts";
+import { setupObservedArchiveCleanup } from "./publication-transition.test-support.ts";
 
 const harness = automationTestHarness();
 let fixture: Awaited<ReturnType<typeof nativeArchiveFixture>>;
@@ -38,39 +36,10 @@ let execution: PlexBindingExecution;
 
 beforeAll(async () => {
   const db = harness.database();
-  fixture = await nativeArchiveFixture(db, harness.context().cipher, {
-    chain: 2,
-    publicationAgeDays: 8,
-  });
-  await fixture.prepare();
-  const receiptId = await fixture.apply();
-  // This phase test establishes the same explicit household boundary as the
-  // actual physical executor fixture; it does not fabricate any Plex proof.
-  await db.recoveryHold.updateMany({
-    where: { mediaId: fixture.file.media.id, edition: "default" },
-    data: { releasedAt: new Date(), releasedById: fixture.prior.actor.id },
-  });
-  await db.mediaIntent.updateMany({
-    where: { mediaId: fixture.file.media.id, edition: "default" },
-    data: {
-      automationEpoch: fixture.runtime.recoveryEpoch,
-      desiredPresence: true,
-    },
-  });
-  const row = await db.nativeArchiveCleanupContinuation.findFirstOrThrow({
-    where: { receiptId },
-  });
-  const operationId = await db.$transaction((tx) =>
-    queueNativeArchiveCleanup(tx, {
-      continuationId: row.id,
-      expectedVersion: row.version,
-    }),
-  );
-  const operation = await db.operation.findUniqueOrThrow({
-    where: { id: z.uuid().parse(operationId) },
-  });
-  activity = CleanupNativeArchiveInputSchema.parse(operation.payload);
-  await observeArchiveCleanup(fixture.observerContext, activity);
+  ({ fixture, activity } = await setupObservedArchiveCleanup(
+    db,
+    harness.context().cipher,
+  ));
   const observed = { wall: Date.now(), monotonic: performance.now() };
   const sdk = fixture.execution();
   const initial = plexBindingFreshness({
@@ -96,11 +65,7 @@ beforeAll(async () => {
     ),
   );
   ref = captured.proof.ref;
-  freshness = plexBindingFreshness({
-    observed,
-    expiresAtMs: captured.proof.expiresAtMs,
-    guards: [initial],
-  });
+  freshness = derivePhaseProofFreshness(observed, initial, captured.proof);
 }, 60_000);
 
 afterAll(async () => {
@@ -281,7 +246,7 @@ test("a fresh archive phase rejects coordinator drift without changing the origi
 
 test("a later real archive observation cannot replace ref A or renew the original expiry", async () => {
   await observeArchiveCleanup(fixture.observerContext, activity);
-  await expect(
+  await assertStaleObservationAndExpiry(freshness, () =>
     harness
       .database()
       .$transaction((tx) =>
@@ -292,22 +257,5 @@ test("a later real archive observation cannot replace ref A or renew the origina
           new PublicationAuthorityReadBudget(),
         ),
       ),
-  ).rejects.toMatchObject({ reason: "scope_changed" });
-  const clock = vi.spyOn(Date, "now").mockReturnValue(freshness.expiresAtMs);
-  try {
-    await expect(
-      harness
-        .database()
-        .$transaction((tx) =>
-          loadNativeArchivePlexPhase(
-            tx,
-            activity,
-            { freshness, expectedRef: ref },
-            new PublicationAuthorityReadBudget(),
-          ),
-        ),
-    ).rejects.toMatchObject({ reason: "verification_expired" });
-  } finally {
-    clock.mockRestore();
-  }
+  );
 });

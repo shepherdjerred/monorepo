@@ -1,8 +1,5 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { z } from "zod";
-import { createMovieRetentionFixture } from "#testing/movie-workflow/retention-fixture.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
-import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
@@ -20,45 +17,22 @@ import { observeRequesterWatch } from "#automation/watch.ts";
 import { RequestInterestCommands } from "#infrastructure/request-interest/commands.ts";
 import { movieFixtureConsent } from "#testing/retention/movie-fixtures.ts";
 import { evaluateMovieRetentionV4 } from "./evaluate.ts";
-import { quarantineMovieFilesV4 } from "./quarantine.ts";
+import { movieVideoFixtureHooks } from "#automation/movie-editions/test-support.ts";
+import {
+  prepareQuarantineDecision,
+  quarantineRetentionFixture,
+  type RetentionFixture as Fixture,
+} from "./test-support.ts";
 
-const closers: (() => Promise<void>)[] = [];
-let bytes: Uint8Array;
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  for (const close of closers.splice(0)) await close();
-});
-type Fixture = Awaited<ReturnType<typeof createMovieRetentionFixture>>;
+const videoHooks = movieVideoFixtureHooks();
 
 async function quarantined(edition: MovieEditionKey) {
-  const f = await createMovieRetentionFixture(edition, bytes);
-  closers.push(f.close);
-  expect(await f.warning()).toMatchObject({ status: "warning" });
-  await f.deliverWarning();
-  const result = await f.evaluate();
-  expect(result.status).toBe("quarantine");
-  if (result.decisionId === null || f.context.now === undefined)
-    throw new Error("Actual retention producer omitted physical authority");
-  const execution = testPublicationExecution();
-  await quarantineMovieFilesV4(
-    {
-      ...f.source.files.context,
-      now: f.context.now,
-      publicationExecution: () => execution,
-      movieManagement: {
-        execution,
-        budget: new PublicationAuthorityReadBudget(),
-      },
-    },
-    {
-      schemaVersion: 4,
-      operationId: f.input.operationId,
-      decisionId: result.decisionId,
-      scope: f.scope,
-    },
+  const { f, decisionId } = await prepareQuarantineDecision(
+    videoHooks.bytes(),
+    videoHooks.trackCloser,
+    edition,
   );
+  await quarantineRetentionFixture(f, decisionId);
   const operation = await f.db.operation.findUniqueOrThrow({
     where: { id: f.input.operationId },
   });
@@ -69,7 +43,7 @@ async function quarantined(edition: MovieEditionKey) {
       })
       .parse(operation.result).movieQuarantinePlexReceiptV2,
   );
-  return { f, decisionId: result.decisionId, receipt };
+  return { f, decisionId, receipt };
 }
 
 async function immutableParents(f: Fixture, decisionId: string) {

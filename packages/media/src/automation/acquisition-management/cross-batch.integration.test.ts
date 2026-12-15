@@ -1,9 +1,12 @@
-import { rm, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
-import { afterEach, beforeAll, expect, test } from "vitest";
+import { beforeAll, expect, test } from "vitest";
 import { z } from "zod";
-import { automationTestHarness } from "#testing/automation.ts";
 import { movieVideoFixture } from "#testing/movie-video.ts";
+import {
+  managedSeriesTestHarness,
+  submitAndObserveReady,
+} from "./test-support.ts";
 import { createManagedSeriesFixture } from "#testing/series-workflow/fixture.ts";
 import { extendManagedSeriesBatch } from "#testing/series-workflow/cross-batch-fixture.ts";
 import { readLibrarySeriesManagement } from "#infrastructure/acquisition-identity/library-management.ts";
@@ -13,33 +16,21 @@ import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proo
 import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
 
-const h = automationTestHarness();
-const directories: string[] = [];
-let original: Uint8Array;
-let upgrade: Uint8Array;
+const h = managedSeriesTestHarness();
 let merged: Uint8Array;
 beforeAll(async () => {
-  original = await movieVideoFixture(1280);
-  upgrade = await movieVideoFixture(1920, undefined, { bitrateKbps: 160_000 });
   merged = await movieVideoFixture(1920, undefined, { bitrateKbps: 320_000 });
-});
-afterEach(async () => {
-  for (const directory of directories.splice(0))
-    await rm(directory, { recursive: true, force: true });
 });
 
 test.each([true, false])(
   "a complete pack spans two actual library adoption batches with series policy=%s",
   async (seriesPolicy) => {
-    const f = await createManagedSeriesFixture(
-      h.database(),
-      (directory) => directories.push(directory),
-      {
-        original,
-        upgrade,
-        ...(seriesPolicy ? { monitorSeries: { includeSpecials: false } } : {}),
-      },
-    );
+    const { original, upgrade } = h.videos();
+    const f = await createManagedSeriesFixture(h.database(), h.trackDirectory, {
+      original,
+      upgrade,
+      ...(seriesPolicy ? { monitorSeries: { includeSpecials: false } } : {}),
+    });
     const approval = await f.db.mediaHandoffReceipt.findUniqueOrThrow({
       where: { id: f.receiptId },
     });
@@ -69,14 +60,7 @@ test.each([true, false])(
               .map((receiptId) => ({ receiptId })),
           },
     });
-    expect(await second.acquired.submitMediaTorrent(input)).toEqual({
-      status: "submitted",
-      reason: null,
-    });
-    expect(await second.acquired.observeMediaAcquisition(input)).toEqual({
-      status: "ready",
-      reason: null,
-    });
+    await submitAndObserveReady(second.acquired, input);
     expect(await f.physical.inspectAndStageMedia(input)).toEqual({
       status: "staged",
     });
@@ -157,11 +141,11 @@ async function readPackPolicy(
 }
 
 test("combined existing-episode approvals grant no permission for an unapproved later episode", async () => {
-  const f = await createManagedSeriesFixture(
-    h.database(),
-    (directory) => directories.push(directory),
-    { original, upgrade },
-  );
+  const { original, upgrade } = h.videos();
+  const f = await createManagedSeriesFixture(h.database(), h.trackDirectory, {
+    original,
+    upgrade,
+  });
   const second = await extendManagedSeriesBatch(f, upgrade);
   expect(
     await f.db.mediaHandoffReceipt.count({
@@ -211,11 +195,11 @@ test("combined existing-episode approvals grant no permission for an unapproved 
 }, 60_000);
 
 test("all original batch approvals consume the caller's one allowance without restarting it for the next source", async () => {
-  const f = await createManagedSeriesFixture(
-    h.database(),
-    (directory) => directories.push(directory),
-    { original, upgrade },
-  );
+  const { original, upgrade } = h.videos();
+  const f = await createManagedSeriesFixture(h.database(), h.trackDirectory, {
+    original,
+    upgrade,
+  });
   const second = await extendManagedSeriesBatch(f, upgrade);
   const exact = new PublicationAuthorityReadBudget();
   exact.consume(90);
@@ -234,15 +218,12 @@ test("all original batch approvals consume the caller's one allowance without re
 test.each([true, false])(
   "a revoked later-batch episode protects the complete pack with series policy=%s",
   async (seriesPolicy) => {
-    const f = await createManagedSeriesFixture(
-      h.database(),
-      (directory) => directories.push(directory),
-      {
-        original,
-        upgrade,
-        ...(seriesPolicy ? { monitorSeries: { includeSpecials: false } } : {}),
-      },
-    );
+    const { original, upgrade } = h.videos();
+    const f = await createManagedSeriesFixture(h.database(), h.trackDirectory, {
+      original,
+      upgrade,
+      ...(seriesPolicy ? { monitorSeries: { includeSpecials: false } } : {}),
+    });
     const second = await extendManagedSeriesBatch(f, upgrade);
     expect(await readPackPolicy(second)).not.toBeNull();
     await f.db.mediaIntent.update({
@@ -267,15 +248,12 @@ test.each([true, false])(
 );
 
 test("a pack member cannot merge separately owned file groups or rewrite either adopted path", async () => {
-  const f = await createManagedSeriesFixture(
-    h.database(),
-    (directory) => directories.push(directory),
-    {
-      original,
-      upgrade: merged,
-      monitorSeries: { includeSpecials: false },
-    },
-  );
+  const { original } = h.videos();
+  const f = await createManagedSeriesFixture(h.database(), h.trackDirectory, {
+    original,
+    upgrade: merged,
+    monitorSeries: { includeSpecials: false },
+  });
   const second = await extendManagedSeriesBatch(f, merged, "merged");
   const reserved = await second.acquired.reconcileMediaIntent(f.input);
   expect(reserved.status).toBe("acquire");
@@ -283,14 +261,7 @@ test("a pack member cannot merge separately owned file groups or rewrite either 
     operationId: f.input.operationId,
     attemptId: z.uuid().parse(reserved.attemptId),
   };
-  expect(await second.acquired.submitMediaTorrent(input)).toEqual({
-    status: "submitted",
-    reason: null,
-  });
-  expect(await second.acquired.observeMediaAcquisition(input)).toEqual({
-    status: "ready",
-    reason: null,
-  });
+  await submitAndObserveReady(second.acquired, input);
   expect(await f.physical.inspectAndStageMedia(input)).toEqual({
     status: "blocked",
     reason: "upgrade_coverage_conflict",

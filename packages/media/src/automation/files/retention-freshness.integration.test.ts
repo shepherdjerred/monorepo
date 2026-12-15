@@ -1,5 +1,3 @@
-import { defaultScope } from "#shared/editions/scope.ts";
-import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { expect, test } from "vitest";
 import { rm, readFile, access } from "node:fs/promises";
 import path from "node:path";
@@ -7,6 +5,7 @@ import { automationTestHarness } from "#testing/automation.ts";
 import { boundRetentionFixture } from "#automation/retention/lifecycle.test-fixture.ts";
 import { workerFilePath } from "./paths/locations.ts";
 import { fileFixture } from "./test-support.ts";
+import { prepareOwnerRemovalOverride } from "./fixtures/test-harness.ts";
 import { createMediaFileActivities } from "./activities.ts";
 import { z } from "zod";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
@@ -293,36 +292,11 @@ test("explicit owner removal refreshes after long hashing without bypassing quar
   const f = await fileFixture(db);
   try {
     const published = await f.published();
-    await db.mediaUser.update({
-      where: { id: f.user.id },
-      data: { role: "owner" },
-    });
-    const media = await db.mediaItem.update({
-      where: { id: f.media.id },
-      data: { version: { increment: 1 } },
-    });
-    const intent = await db.mediaIntent.update({
-      where: targetWhere(defaultScope(media.id)),
-      data: { desiredPresence: false, generation: 1 },
-    });
-    const ownerOverride = {
-      ownerId: f.user.id,
-      media: [
-        {
-          id: media.id,
-          title: media.title,
-          version: media.version,
-          generation: intent.generation,
-        },
-      ],
-      assets: [
-        {
-          id: published.entry.assetId,
-          version: 0,
-          checksum: published.entry.checksum,
-        },
-      ],
-    };
+    const { media, ownerOverride } = await prepareOwnerRemovalOverride(
+      db,
+      f,
+      published.entry,
+    );
     const operation = await db.operation.create({
       data: {
         kind: "retain_media",

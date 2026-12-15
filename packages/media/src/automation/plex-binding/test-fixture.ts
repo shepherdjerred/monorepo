@@ -1,6 +1,8 @@
+import { afterAll, beforeAll, expect } from "vitest";
 import type { Database } from "#infrastructure/database.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import type { PlexBindingExecution } from "#shared/plex-binding/activities.ts";
+import { automationTestHarness } from "#testing/automation.ts";
 import { mappedPublicationFixture } from "#automation/publication-proof/test-fixture.ts";
 import { PlexClient } from "#integrations/plex.ts";
 import { rm } from "node:fs/promises";
@@ -148,4 +150,59 @@ export function bindingTestExecution(): PlexBindingExecution {
       return Promise.resolve();
     },
   };
+}
+
+export function preparedDirectoryHarness<
+  T extends { file: { directory: string } },
+>(
+  prepare: (harness: ReturnType<typeof automationTestHarness>) => Promise<T>,
+  timeoutMs = 60_000,
+) {
+  const harness = automationTestHarness();
+  let prepared: T | undefined;
+  beforeAll(async () => {
+    prepared = await prepare(harness);
+  }, timeoutMs);
+  afterAll(async () => {
+    if (prepared !== undefined)
+      await rm(prepared.file.directory, { recursive: true, force: true });
+  });
+  return {
+    harness,
+    prepared: () => {
+      if (prepared === undefined) throw new Error("Fixture not prepared");
+      return prepared;
+    },
+  };
+}
+
+export async function setupPendingPublication(
+  harness: ReturnType<typeof automationTestHarness>,
+  directories: string[],
+) {
+  const db = harness.database();
+  const f = await plexBindingFixture(db, harness.context(), {
+    publicationPending: true,
+  });
+  directories.push(f.files.directory);
+  const before = await db.mediaItem.findUniqueOrThrow({
+    where: { id: f.files.media.id },
+  });
+  return { db, f, before };
+}
+
+export async function assertUnpublishedMovie(
+  db: Database,
+  f: Awaited<ReturnType<typeof plexBindingFixture>>,
+  before: unknown,
+) {
+  expect(
+    await db.mediaItem.findUniqueOrThrow({ where: { id: f.files.media.id } }),
+  ).toEqual(before);
+  expect(
+    await db.libraryAsset.findUniqueOrThrow({ where: { id: f.asset.id } }),
+  ).toEqual(f.asset);
+  expect(
+    await db.plexBindingCurrent.count({ where: { mediaId: f.files.media.id } }),
+  ).toBe(0);
 }

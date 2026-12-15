@@ -5,10 +5,9 @@ import { nativeArchiveFixture } from "#automation/native-archive/test-fixture.ts
 import { NativeArchiveContinuationSchema } from "#shared/native-recovery/archive.ts";
 import { resolveArchiveBindings } from "./bindings.ts";
 import { z } from "zod";
-import { archiveReviewObserver } from "#automation/native-archive/fixtures/observe.ts";
 import { prepareNativeArchiveFiles } from "#automation/native-archive/files.ts";
-import { finishArchivePreparation } from "#automation/native-archive/plan.ts";
 import { applyPreparedNativeArchive } from "#automation/native-archive/apply.ts";
+import { observeAndFinishArchivePlan } from "./publication-transition.test-support.ts";
 
 const harness = automationTestHarness();
 const directories: string[] = [];
@@ -16,6 +15,20 @@ afterAll(async () => {
   for (const directory of directories)
     await rm(directory, { recursive: true, force: true });
 });
+
+async function snapshotArchiveDurableState(
+  db: ReturnType<typeof harness.database>,
+) {
+  return {
+    assets: await db.libraryAsset.findMany({ orderBy: { id: "asc" } }),
+    subtitles: await db.subtitleAsset.findMany({ orderBy: { id: "asc" } }),
+    holds: await db.recoveryHold.findMany({ orderBy: { mediaId: "asc" } }),
+    intents: await db.mediaIntent.findMany({ orderBy: { mediaId: "asc" } }),
+    runtime: await db.mediaRuntimeState.findUniqueOrThrow({
+      where: { id: "singleton" },
+    }),
+  };
+}
 
 test("later B-only approval reuses the exact A-only grants without renewing versions, holds or runtime", async () => {
   const db = harness.database();
@@ -29,15 +42,7 @@ test("later B-only approval reuses the exact A-only grants without renewing vers
   const priorReceiptId = await f.apply();
   const later = f.cleanups.find((item) => item.id !== f.first.id);
   if (later === undefined) throw new Error("Later cleanup missing");
-  const before = {
-    assets: await db.libraryAsset.findMany({ orderBy: { id: "asc" } }),
-    subtitles: await db.subtitleAsset.findMany({ orderBy: { id: "asc" } }),
-    holds: await db.recoveryHold.findMany({ orderBy: { mediaId: "asc" } }),
-    intents: await db.mediaIntent.findMany({ orderBy: { mediaId: "asc" } }),
-    runtime: await db.mediaRuntimeState.findUniqueOrThrow({
-      where: { id: "singleton" },
-    }),
-  };
+  const before = await snapshotArchiveDurableState(db);
   const command = await f.service.prepare(f.prior.actor, crypto.randomUUID(), {
     restoreOperationId: f.restore.id,
     recoveryEpoch: before.runtime.recoveryEpoch,
@@ -45,21 +50,11 @@ test("later B-only approval reuses the exact A-only grants without renewing vers
     activation: "extend",
     cleanupIds: [later.id],
   });
-  const planId = z.uuid().parse(command.nativeRecoveryId);
-  const prepareInput = {
-    planId,
-    operationId: z.uuid().parse(command.operationId),
-  };
-  const observe = archiveReviewObserver(f.observerContext);
-  await observe(prepareInput);
-  await finishArchivePreparation(
-    f.context,
-    prepareInput,
-    await prepareNativeArchiveFiles(f.context, prepareInput),
+  const { planId, observe, plan } = await observeAndFinishArchivePlan(
+    db,
+    f,
+    command,
   );
-  const plan = await db.nativeRecoveryPlan.findUniqueOrThrow({
-    where: { id: planId },
-  });
   const approval = await f.service.apply(
     f.prior.actor,
     crypto.randomUUID(),
@@ -101,15 +96,7 @@ test("later B-only approval reuses the exact A-only grants without renewing vers
   expect(
     selection.reusedBindings.every((item) => item.receiptId === priorReceiptId),
   ).toBe(true);
-  expect({
-    assets: await db.libraryAsset.findMany({ orderBy: { id: "asc" } }),
-    subtitles: await db.subtitleAsset.findMany({ orderBy: { id: "asc" } }),
-    holds: await db.recoveryHold.findMany({ orderBy: { mediaId: "asc" } }),
-    intents: await db.mediaIntent.findMany({ orderBy: { mediaId: "asc" } }),
-    runtime: await db.mediaRuntimeState.findUniqueOrThrow({
-      where: { id: "singleton" },
-    }),
-  }).toEqual(before);
+  expect(await snapshotArchiveDurableState(db)).toEqual(before);
   expect(
     await db.nativeArchiveCleanupContinuation.count({
       where: { originalCleanupId: later.id },

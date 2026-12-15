@@ -15,16 +15,15 @@ import { adoptLibraryBindingSource } from "#automation/plex-binding/library.test
 import { mediaFixture } from "#migration/bundle-test-fixtures.ts";
 import { PrepareLibraryHandoffV2Schema } from "#shared/handoff-v2.ts";
 import { managedSeriesWire } from "#testing/series-workflow/wire.ts";
+import {
+  retainMatchedSeriesRelease,
+  sweepDueSeriesWork,
+} from "#testing/series-workflow/fixture.ts";
 import { createAutomationTestContext } from "#testing/automation.ts";
-import { createSweepActivities } from "#automation/sweeps.ts";
-import { LIBRARY_MOVIE_DUE_CURSOR } from "#automation/reconciliation/library-movies.ts";
 import { createAcquisitionActivities } from "#automation/acquisition.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
-import { persistCandidateSnapshot } from "#automation/candidate-evidence.ts";
-import { matchRelease } from "#domain/release-parser.ts";
 import { loadProfile } from "#automation/acquisition-candidates.ts";
-import { evaluateRelease } from "#domain/quality.ts";
 import { inspectMedia } from "#filesystem/media-tools.ts";
 import { perEpisodeInitialSidecarsV1 } from "./initial-sidecars.ts";
 import {
@@ -258,26 +257,10 @@ export async function createPerEpisodeMultiSeasonFixture(
     create: { id: "knaben", enabled: true, seedingPolicy: { kind: "public" } },
     update: { enabled: true },
   });
-  let cursor: string | null = null;
-  do {
-    const page = await createSweepActivities(context).sweepMediaWork({
-      kind: "due",
-      cursor,
-      sweepId: crypto.randomUUID(),
-    });
-    cursor = page.nextCursor;
-  } while (cursor !== null && !cursor.startsWith(LIBRARY_MOVIE_DUE_CURSOR));
-  const operation = await db.operation.findFirstOrThrow({
-    where: { targetId: first.id, kind: "reconcile_media", userId: null },
-    orderBy: { createdAt: "desc" },
+  const { input } = await sweepDueSeriesWork(db, context, {
+    targetId: first.id,
+    userId: null,
   });
-  const input = z
-    .object({
-      operationId: z.uuid(),
-      mediaId: z.uuid(),
-      generation: z.int().nonnegative(),
-    })
-    .parse(operation.payload);
   const profile = await loadProfile(db, first.id);
   if (profile === null) throw new Error("Imported actual profile missing");
   const sources = await wire.providers.withProvider("knaben", (client) =>
@@ -286,33 +269,13 @@ export async function createPerEpisodeMultiSeasonFixture(
   const source = sources[0];
   if (source === undefined || sources.length !== 1)
     throw new Error("Missing actual source observation");
-  const literal = matchRelease({
-    id: crypto.randomUUID(),
-    providerId: source.providerId,
-    title: source.title,
-    sizeBytes: source.sizeBytes,
-    media: {
-      id: first.id,
-      kind: "episode",
-      title: first.title,
-      year: null,
-      seriesTitle: series.title,
-      seriesYear: 2020,
-    },
-    knownEpisodes: episodes.map((episode) => ({
-      mediaId: episode.id,
-      season: z.number().parse(episode.seasonNumber),
-      episode: z.number().parse(episode.episodeNumber),
-    })),
-  }).attributes;
-  const retained = await persistCandidateSnapshot(context, {
+  const retained = await retainMatchedSeriesRelease(context, {
     source,
-    attributes: literal,
-    evaluation: evaluateRelease(literal, profile, [first.id]),
-    searchedForMediaId: first.id,
+    seriesTitle: series.title,
+    primary: first,
+    episodes,
+    profile,
   });
-  if (retained === null)
-    throw new Error("Actual retained original source missing");
   return {
     ...f,
     db,

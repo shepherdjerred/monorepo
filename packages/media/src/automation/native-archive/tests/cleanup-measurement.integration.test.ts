@@ -1,25 +1,17 @@
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { readFile, rm } from "node:fs/promises";
-import { automationTestHarness } from "#testing/automation.ts";
-import { readyArchiveCleanup } from "#automation/native-archive/cleanup-test-support.ts";
+import { expect, test, vi } from "vitest";
+import { readFile } from "node:fs/promises";
+import {
+  archiveCleanupHarness,
+  assertArchiveCleanupUnchanged,
+} from "#automation/native-archive/cleanup-test-support.ts";
 import { createNativeArchiveFileActivities } from "#automation/native-archive/activities.ts";
 import { nativeLocalPath } from "#automation/native-recovery/files.ts";
 import { queryFixtureDatabase } from "#testing/query-client.ts";
 
-const harness = automationTestHarness();
-let fixture: Awaited<ReturnType<typeof readyArchiveCleanup>> | undefined;
-beforeEach(async () => {
-  fixture = await readyArchiveCleanup(harness.database(), harness.cipher);
-});
-afterEach(async () => {
-  if (fixture !== undefined)
-    await rm(fixture.file.directory, { recursive: true, force: true });
-});
+const { harness, fixture } = archiveCleanupHarness();
 
 test("owner revocation commits during read-only measurement and blocks the first execution grant", async () => {
-  if (fixture === undefined)
-    throw new Error("Archive measurement fixture missing");
-  const f = fixture,
+  const f = fixture(),
     db = harness.database();
   const asset = await db.libraryAsset.findUniqueOrThrow({
     where: { id: f.first.assetId },
@@ -50,21 +42,15 @@ test("owner revocation commits during read-only measurement and blocks the first
     activities.cleanupNativeArchiveFiles(f.input),
   ).resolves.toMatchObject({ status: "protected" });
   expect(measured).toBe(true);
-  expect(await readFile(filename)).toEqual(bytes);
-  expect(
-    await db.libraryAsset.findUniqueOrThrow({ where: { id: asset.id } }),
-  ).toEqual(asset);
-  expect(
-    await db.nativeArchiveCleanupContinuation.findUniqueOrThrow({
-      where: { id: f.continuation.id },
-    }),
-  ).toMatchObject({ executionEvidence: null, completion: null });
+  await assertArchiveCleanupUnchanged(
+    db,
+    { continuationId: f.continuation.id, asset, filename, bytes },
+    { executionEvidence: null, completion: null },
+  );
 });
 
 test("committed execution CAS resumes with a new measurement and exact immutable parents", async () => {
-  if (fixture === undefined)
-    throw new Error("Archive measurement fixture missing");
-  const f = fixture,
+  const f = fixture(),
     db = harness.database();
   const before = await db.nativeArchiveCleanupContinuation.findUniqueOrThrow({
     where: { id: f.continuation.id },
@@ -122,9 +108,7 @@ test.each([
 ] as const)(
   "$state strict ACK retains the SDK bound across 61 seconds elapsed at $elapsedAt without renewing fresh proof",
   async ({ state, elapsedAt }) => {
-    if (fixture === undefined)
-      throw new Error("Archive delayed ACK fixture missing");
-    const f = fixture,
+    const f = fixture(),
       db = harness.database();
     if (state === "completed")
       expect(await f.activities.cleanupNativeArchiveFiles(f.input)).toEqual({

@@ -1,13 +1,13 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { z } from "zod";
-import { movieVideoFixture } from "#testing/movie-video.ts";
-import { createMovieHistoryFixture } from "#testing/movie-workflow/history/history-review-fixture.ts";
-import { PrismaMigrationAdministration } from "#migration/persistence.ts";
-import { recordDigest } from "#migration/capture/capture-validation.ts";
+import {
+  createMovieHistoryFixture,
+  movieHistoryTestHarness,
+} from "#testing/movie-workflow/history/history-review-fixture.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import { PrismaLegacyRequesterBindings } from "#infrastructure/recovery/legacy-claims/service.ts";
+import { uploadSeerrRequestSnapshot } from "#infrastructure/recovery/legacy-claims/test-fixture.ts";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
-import { MovieHistoryDetailV3Schema } from "#shared/movie-editions/history-review-v3.ts";
 import type { MigrationRecord } from "#shared/migration.ts";
 import { lockMovieCommand } from "#infrastructure/movie-editions/locks.ts";
 import { hasPendingMovieLegacyClaimsV3 } from "#infrastructure/recovery/legacy-claims/movie/protection.ts";
@@ -17,20 +17,13 @@ import { evaluateMovieRetentionV4 } from "#automation/movie-editions/retention/e
 import { MovieOperationV4Schema } from "#shared/movie-editions/lifecycle/automation-v4.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 
-let bytes: Uint8Array;
-const closers: (() => Promise<void>)[] = [];
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  for (const close of closers.splice(0)) await close();
-});
+const harness = movieHistoryTestHarness();
 
 test.each(["default", "directors_cut"] as const)(
   "actual %s Seerr accounting needs explicit cut review and cannot release another cut",
   async (edition) => {
-    const f = await createMovieHistoryFixture(edition, bytes);
-    closers.push(f.close);
+    const f = await createMovieHistoryFixture(edition, harness.bytes());
+    harness.track(f.close);
     await f.db.qualityProfileDefault.create({
       data: { kind: "movie", profileId: f.original.profile.id },
     });
@@ -71,31 +64,11 @@ test.each(["default", "directors_cut"] as const)(
       seasons: [],
       active: true,
     };
-    const timestamp = new Date().toISOString();
-    const uploaded = await new PrismaMigrationAdministration(f.db).upload(
+    const uploaded = await uploadSeerrRequestSnapshot(
+      f.db,
       f.owner,
-      {
-        snapshot: {
-          schemaVersion: 1,
-          sourceKind: "seerr",
-          sourceInstanceId: snapshotHash("synthetic-history-seerr-boundary"),
-          sourceVersion: "3.0.0",
-          startedAt: timestamp,
-          completedAt: timestamp,
-          records: [request],
-          endpoints: [
-            {
-              name: "requests",
-              pages: 1,
-              records: 1,
-              complete: true,
-              stable: true,
-              digest: recordDigest([request]),
-              reason: "complete",
-            },
-          ],
-        },
-      },
+      snapshotHash("synthetic-history-seerr-boundary"),
+      request,
     );
     const protectedReview = await f.prepare();
     expect(protectedReview.detail.scope.blockers).toContain(
@@ -140,40 +113,14 @@ test.each(["default", "directors_cut"] as const)(
     );
     if (subject === undefined)
       throw new Error("Actual reviewed requester disappeared");
-    await f.service.respond(
-      f.owner,
-      crypto.randomUUID(),
+    await f.respondOwnerNoLongerRequest(
       reviewed.result.recoveryReviewId,
-      {
-        schemaVersion: 3,
-        scope: f.scope,
-        scopeHash: reviewed.detail.scopeHash,
-        subjectUserId: f.owner.id,
-        definition: reviewed.detail.scope.definition,
-        registryVersion: 1,
-        declaration: { intent: "no_longer_request" },
-        claimAcknowledgements: subject.claimAcknowledgements,
-        acknowledgeMissingHistory: true,
-      },
+      reviewed.detail,
+      subject.claimAcknowledgements,
     );
     await f.declareRemaining(reviewed.result.recoveryReviewId);
-    const ready = MovieHistoryDetailV3Schema.parse(
-      await f.service.detail(f.owner, reviewed.result.recoveryReviewId),
-    );
-    const released = await f.service.release(
-      f.owner,
-      crypto.randomUUID(),
-      ready.id,
-      {
-        schemaVersion: 3,
-        scope: f.scope,
-        expectedVersion: ready.version,
-        scopeHash: ready.scopeHash,
-        responseHash: ready.responseHash,
-        confirmHouseholdBaseline: true,
-        confirmExistingPins: true,
-        acknowledgeMissingHistory: true,
-      },
+    const { ready, released } = await f.releaseReview(
+      reviewed.result.recoveryReviewId,
     );
     const epoch = ready.scope.recoveryEpoch;
     const pending = (scope: typeof f.scope) =>

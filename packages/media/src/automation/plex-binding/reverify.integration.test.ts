@@ -125,7 +125,7 @@ test("real cold outbox and factory bind owned bytes after demand cancellation wi
   ).toEqual(before.transition);
 });
 
-test("lost completion ACK replays the exact count after proof expiry and a throwing fresh config factory", async () => {
+async function queueReverifyInput() {
   const db = harness.database();
   const f = await plexBindingFixture(db, harness.context());
   directories.push(f.files.directory);
@@ -137,6 +137,11 @@ test("lost completion ACK replays the exact count after proof expiry and a throw
     where: { id: queued.operationId },
   });
   const input = ReverifyPlexBindingInputSchema.parse(operation.payload);
+  return { db, f, operation, input };
+}
+
+test("lost completion ACK replays the exact count after proof expiry and a throwing fresh config factory", async () => {
+  const { db, f, operation, input } = await queueReverifyInput();
   const actual = await createPlexBindingActivities(f.context).reverify(
     input,
     bindingTestExecution(),
@@ -163,17 +168,7 @@ test("lost completion ACK replays the exact count after proof expiry and a throw
 });
 
 test("an uncommitted invocation expired during lazy work does not renew its proof or read configuration", async () => {
-  const db = harness.database();
-  const f = await plexBindingFixture(db, harness.context());
-  directories.push(f.files.directory);
-  const queued = await queueExistingPlexBinding(f.context, f.asset.id);
-  if (queued.status !== "queued") {
-    throw new Error(`Expected request: ${queued.reason}`);
-  }
-  const operation = await db.operation.findUniqueOrThrow({
-    where: { id: queued.operationId },
-  });
-  const input = ReverifyPlexBindingInputSchema.parse(operation.payload);
+  const { db, f, operation, input } = await queueReverifyInput();
   const execution = bindingTestExecution();
   const result = await createPlexBindingActivities({
     ...f.context,

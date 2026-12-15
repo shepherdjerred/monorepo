@@ -6,10 +6,12 @@ import path from "node:path";
 import { z } from "zod";
 import { automationTestHarness } from "#testing/automation.ts";
 import { nativeFileFixture } from "./test-fixture.ts";
+import {
+  applySecondNativeRecovery,
+  prepareSecondRestore,
+} from "./terminal-test-support.ts";
 import { prepareNativeFiles } from "./files.ts";
 import { applyPreparedNative } from "./apply.ts";
-import { prepareMediaRestore } from "#infrastructure/recovery.ts";
-import { grantTestExclusionProofs } from "#testing/exclusion.ts";
 import { NativeStorageAuthoritySchema } from "#shared/canonical-storage.ts";
 import {
   FinishedNativePlexV3Schema,
@@ -168,70 +170,17 @@ test("a second restore resolves prior native receipt storage and grants only the
     if (root === undefined) throw new Error("Original approved root missing");
     return root;
   });
-  const recoveryId = crypto.randomUUID();
-  await prepareMediaRestore(db, {
-    recoveryId,
-    expectedEpoch: 1,
+  const { restore, runtime } = await prepareSecondRestore(db, f, {
     reason: "Second synthetic restore",
   });
-  const proofs = await grantTestExclusionProofs(db, f.prior.actor.id);
-  for (const proof of proofs) {
-    const roots =
-      f.context.files.roots[
-        proof.libraryRoot === "/data/movies" ? "movies" : "tv"
-      ];
-    await writeFile(
-      path.join(roots.library, ".plexignore"),
-      proof.rootMarkerAfter,
-    );
-    await writeFile(
-      path.join(roots.control, ".plexignore"),
-      proof.controlMarkerAfter,
-    );
-  }
-  const restore = await db.operation.findUniqueOrThrow({
-    where: { idempotencyKey: `restore-observe:${recoveryId}` },
-  });
-  const runtime = await db.mediaRuntimeState.findUniqueOrThrow({
-    where: { id: "singleton" },
-  });
-  const command = await f.service.prepare(f.prior.actor, crypto.randomUUID(), {
-    restoreOperationId: restore.id,
-    recoveryEpoch: 2,
-    runtimeVersion: runtime.version,
-    activation: "activate",
-    assetIds: [f.asset.id],
-  });
-  const planId = z.uuid().parse(command.nativeRecoveryId);
-  await f.observe({ planId, operationId: z.uuid().parse(command.operationId) });
-  await f.activities.prepareNativeRecoveryFiles({
-    planId,
-    operationId: z.uuid().parse(command.operationId),
-  });
-  const reviewed = await f.service.detail(f.prior.actor, planId);
-  expect(reviewed.scope.storageRoots).toEqual(originalRoots);
-  const approval = await f.service.apply(
-    f.prior.actor,
-    crypto.randomUUID(),
-    planId,
-    {
-      expectedVersion: reviewed.version,
-      planHash: z.string().parse(reviewed.planHash),
-      recoveryEpoch: 2,
-      runtimeVersion: runtime.version,
-      acknowledgePhysicalOwnershipOnly: true,
-      acknowledgeRecoveryHolds: true,
-      acknowledgeSubtitlePolicies: true,
+  await applySecondNativeRecovery(
+    f,
+    restore.id,
+    runtime.version,
+    (reviewed) => {
+      expect(reviewed.scope.storageRoots).toEqual(originalRoots);
     },
   );
-  await f.observe({
-    planId,
-    operationId: z.uuid().parse(approval.operationId),
-  });
-  await f.activities.applyNativeRecoveryFiles({
-    planId,
-    operationId: z.uuid().parse(approval.operationId),
-  });
   expect(
     await db.nativeRecoveryReceipt.findUniqueOrThrow({
       where: { id: originalReceipt.id },

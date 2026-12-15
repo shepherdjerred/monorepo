@@ -191,6 +191,22 @@ async function fixture(retainMetadata = false) {
   };
 }
 
+async function approveAndValidateExecution(
+  f: Awaited<ReturnType<typeof fixture>>,
+) {
+  const approved = await f.service.execute(
+    owner,
+    crypto.randomUUID(),
+    f.runId,
+    { expectedVersion: f.detail.version, planDigest: f.detail.planDigest },
+  );
+  if (approved.operationId === undefined)
+    throw new Error("Execution identity missing");
+  const input = { runId: f.runId, operationId: approved.operationId };
+  await f.network.validatePlexExclusionExecution(input);
+  return input;
+}
+
 test("owner-reviewed preparation executes real files, observes Plex cleanup, and survives same-epoch activation", async () => {
   const f = await fixture();
   expect(f.counters()).toEqual({ scans: 0, deletes: 0 });
@@ -203,16 +219,7 @@ test("owner-reviewed preparation executes real files, observes Plex cleanup, and
       planDigest: "0".repeat(64),
     }),
   ).rejects.toMatchObject({ code: "exclusion_conflict" });
-  const approved = await f.service.execute(
-    owner,
-    crypto.randomUUID(),
-    f.runId,
-    { expectedVersion: f.detail.version, planDigest: f.detail.planDigest },
-  );
-  if (approved.operationId === undefined)
-    throw new Error("Execution identity missing");
-  const input = { runId: f.runId, operationId: approved.operationId };
-  await f.network.validatePlexExclusionExecution(input);
+  const input = await approveAndValidateExecution(f);
   await f.files.stagePlexExclusionFiles(input);
   const stagedRun = await f.db.plexExclusionRun.findUniqueOrThrow({
     where: { id: f.runId },
@@ -281,16 +288,7 @@ test("owner-reviewed preparation executes real files, observes Plex cleanup, and
 
 test("epoch change after exact approval stops before probe or marker writes", async () => {
   const f = await fixture();
-  const approved = await f.service.execute(
-    owner,
-    crypto.randomUUID(),
-    f.runId,
-    { expectedVersion: f.detail.version, planDigest: f.detail.planDigest },
-  );
-  if (approved.operationId === undefined)
-    throw new Error("Execution identity missing");
-  const input = { runId: f.runId, operationId: approved.operationId };
-  await f.network.validatePlexExclusionExecution(input);
+  const input = await approveAndValidateExecution(f);
   await f.db.mediaRuntimeState.update({
     where: { id: "singleton" },
     data: { recoveryEpoch: { increment: 1 } },

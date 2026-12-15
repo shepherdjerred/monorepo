@@ -1,9 +1,11 @@
 import { expect, test, vi } from "vitest";
-import { readFile, rm, writeFile } from "node:fs/promises";
-import path from "node:path";
+import { readFile, rm } from "node:fs/promises";
 import { z } from "zod";
 import { automationTestHarness } from "#testing/automation.ts";
-import { identityFixture } from "#infrastructure/acquisition-identity/test-fixture.ts";
+import {
+  identityFixture,
+  markDownloadedAttemptReady,
+} from "#infrastructure/acquisition-identity/test-fixture.ts";
 import { nativeQuarantineFixture } from "#automation/native-quarantine/test-fixture.ts";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
 import { createAcquisitionActivities } from "#automation/acquisition.ts";
@@ -17,10 +19,7 @@ import type { DefaultCommandV2 } from "#shared/editions/commands.ts";
 import type { MediaActor } from "#application/auth.ts";
 import { mappedPublicationFixture } from "#automation/publication-proof/test-fixture.ts";
 import { retentionPlexContext } from "#automation/retention/fixtures/plex.ts";
-import {
-  storedFilePath,
-  workerFilePath,
-} from "#automation/files/paths/locations.ts";
+import { workerFilePath } from "#automation/files/paths/locations.ts";
 
 const harness = automationTestHarness();
 const MediaOperation = z.object({
@@ -141,27 +140,7 @@ test.each(["request", "select_release"])(
         coverage: [f.files.media.id],
       });
       const filename = "Example.Show.S01E01.mkv";
-      await writeFile(
-        path.join(f.files.roots.downloads, filename),
-        "Fixture media bytes!",
-      );
-      await db.torrent.update({
-        where: { id: z.uuid().parse(attempt.torrentId) },
-        data: {
-          state: "ready",
-          observation: {
-            torrent: {
-              progress: 1,
-              save_path: storedFilePath(f.files.context, "tv", "downloads", ""),
-            },
-            files: [{ index: 0, name: filename, size: 20, progress: 1 }],
-          },
-        },
-      });
-      await db.acquisitionAttempt.update({
-        where: { id: attempt.id },
-        data: { state: "ready" },
-      });
+      await markDownloadedAttemptReady(db, f.files, attempt, filename);
       const files = createMediaFileActivities(f.files.context);
       expect(await files.inspectAndStageMedia(activityInput)).toMatchObject({
         status: "staged",

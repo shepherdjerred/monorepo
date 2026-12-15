@@ -1,7 +1,7 @@
-import { afterAll, beforeAll, expect, test } from "vitest";
-import { readFile, rm } from "node:fs/promises";
-import { startMediaTestPostgres } from "#testing/postgres.ts";
+import { expect, test } from "vitest";
+import { readFile } from "node:fs/promises";
 import { fileFixture } from "#automation/files/test-support.ts";
+import { filePostgresTestHarness } from "#automation/files/fixtures/test-harness.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
 import { PublicationIntentSchema } from "#shared/publication-proof/intent.ts";
 import { PublicationOutcomeSchema } from "#shared/publication-proof/outcome.ts";
@@ -9,21 +9,12 @@ import { snapshotHash } from "#migration/profile-import.ts";
 import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
 import { mappedPublicationFixture } from "./test-fixture.ts";
 
-let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
-const directories: string[] = [];
-beforeAll(async () => {
-  cluster = await startMediaTestPostgres();
-}, 60_000);
-afterAll(async () => {
-  if (cluster !== undefined) await cluster.close();
-  for (const directory of directories)
-    await rm(directory, { recursive: true, force: true });
-});
+const cluster = filePostgresTestHarness();
 
 test("declared canonical roots survive real publication and committed retry without rewriting raw outcomes", async () => {
   const db = cluster.database;
   const f = await mappedPublicationFixture(db);
-  directories.push(f.directory);
+  cluster.trackDirectory(f.directory);
   const published = await f.acquisition();
   const activities = createMediaFileActivities(f.context);
   expect(await activities.inspectAndStageMedia(published.input)).toEqual({
@@ -65,7 +56,7 @@ test("declared canonical roots survive real publication and committed retry with
 test("ordinary publication commits the original plan intent before effects and the actual outcome atomically", async () => {
   const db = cluster.database;
   const f = await fileFixture(db);
-  directories.push(f.directory);
+  cluster.trackDirectory(f.directory);
   const acquired = await f.acquisition();
   const activities = createMediaFileActivities(f.context);
   expect(await activities.inspectAndStageMedia(acquired.input)).toEqual({

@@ -1,31 +1,17 @@
-import { afterEach, beforeEach, expect, test } from "vitest";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { expect, test } from "vitest";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { automationTestHarness } from "#testing/automation.ts";
 import { mediaTestDatabaseUrl } from "#testing/postgres.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
-import type { NativeCompensationActivityInput } from "#shared/native-recovery/compensation-runtime.ts";
-import { nativeCompensationFixture } from "./test-fixture.ts";
+import {
+  assertHistoricalTransitionUnchanged,
+  observedCompensationHarness,
+} from "./fixtures/test-harness.ts";
 
-const harness = automationTestHarness();
-let fixture: Awaited<ReturnType<typeof nativeCompensationFixture>> | undefined;
-let activity: NativeCompensationActivityInput | undefined;
-beforeEach(async () => {
-  fixture = await nativeCompensationFixture(
-    harness.database(),
-    harness.context().cipher,
-  );
-  await fixture.prepare();
-  activity = await fixture.apply();
-  await fixture.observe(activity);
-});
-afterEach(async () => {
-  if (fixture !== undefined)
-    await rm(fixture.file.directory, { recursive: true, force: true });
-});
+const { current } = observedCompensationHarness();
 
 test.each([
   "publication-effect-ack:rollback_rejected_link",
@@ -33,11 +19,7 @@ test.each([
 ])(
   "actual SIGKILL at %s cold-reconciles exact durable identities without changing the interrupted publication",
   async (phase) => {
-    const f = fixture;
-    const input = activity;
-    if (f === undefined || input === undefined)
-      throw new Error("Prepared crash fixture missing");
-    const db = harness.database();
+    const { f, input, db } = current();
     const databaseUrl = await mediaTestDatabaseUrl(db);
     const config = path.join(f.file.directory, "compensation-crash.json");
     await writeFile(
@@ -83,16 +65,7 @@ test.each([
       });
     expect(completed.executionEvidence).toEqual(interrupted.executionEvidence);
     expect(completed.completion).not.toBeNull();
-    expect(
-      await db.acquisitionAttempt.findUniqueOrThrow({
-        where: { id: f.interrupted.attempt.id },
-      }),
-    ).toEqual(f.beforeRestore.attempt);
-    expect(
-      await db.mediaPublicationTransition.findUniqueOrThrow({
-        where: { id: f.transition.id },
-      }),
-    ).toEqual(f.beforeRestore.transition);
+    await assertHistoricalTransitionUnchanged(db, f);
     expect(
       await readFile(workerFilePath(f.file.context, f.canonicalPath), "utf8"),
     ).toBe(f.published.content);

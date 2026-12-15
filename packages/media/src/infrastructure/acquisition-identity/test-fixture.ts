@@ -21,6 +21,38 @@ const MediaOperationSchema = z.object({
   generation: z.number().int().nonnegative(),
 });
 
+export async function markDownloadedAttemptReady(
+  db: Database,
+  files: {
+    roots: { downloads: string };
+    context: Parameters<typeof storedFilePath>[0];
+  },
+  attempt: { id: string; torrentId: string | null },
+  filename: string,
+) {
+  await writeFile(
+    path.join(files.roots.downloads, filename),
+    "Fixture media bytes!",
+  );
+  await db.torrent.update({
+    where: { id: z.string().parse(attempt.torrentId) },
+    data: {
+      state: "ready",
+      observation: {
+        torrent: {
+          progress: 1,
+          save_path: storedFilePath(files.context, "tv", "downloads", ""),
+        },
+        files: [{ index: 0, name: filename, size: 20, progress: 1 }],
+      },
+    },
+  });
+  await db.acquisitionAttempt.update({
+    where: { id: attempt.id },
+    data: { state: "ready" },
+  });
+}
+
 export async function identityFixture(
   db: Database,
   base: MediaAutomationContext,
@@ -239,27 +271,7 @@ export async function identityFixture(
     const filename = absolute
       ? "Example Show - 123.mkv"
       : "Example.Show.S01E01.mkv";
-    await writeFile(
-      path.join(files.roots.downloads, filename),
-      "Fixture media bytes!",
-    );
-    await db.torrent.update({
-      where: { id: z.string().parse(attempt.torrentId) },
-      data: {
-        state: "ready",
-        observation: {
-          torrent: {
-            progress: 1,
-            save_path: storedFilePath(files.context, "tv", "downloads", ""),
-          },
-          files: [{ index: 0, name: filename, size: 20, progress: 1 }],
-        },
-      },
-    });
-    await db.acquisitionAttempt.update({
-      where: { id: attempt.id },
-      data: { state: "ready" },
-    });
+    await markDownloadedAttemptReady(db, files, attempt, filename);
     return { attempt, input: activityInput, operation: input, filename };
   }
   return {

@@ -13,6 +13,7 @@ import {
   originalAllowance,
   providedAllowance,
 } from "#testing/series-workflow/per-episode/publication-acceptance.ts";
+import { assertFailedPlexTriggersRollback } from "./test-support.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { sha256File } from "#filesystem/operations-io.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
@@ -118,19 +119,7 @@ test("actual failed Plex verification rolls twenty-four committed upgrades back 
     where: { attemptId: f.input.attemptId },
   });
   const beforeHash = identityHash(nativeJson(before));
-  f.f.wire.control.rejectPublishedPlex = true;
-  expect(
-    await originalAllowance(() => f.f.publication.publishMediaToPlex(f.input)),
-  ).toMatchObject({ status: "blocked" });
-  expect(
-    await providedAllowance((budget) =>
-      f.facet.rollbackPublishedSeriesPackV1(
-        f.input,
-        testPublicationExecution(),
-        budget,
-      ),
-    ),
-  ).toEqual({ status: "rolled_back" });
+  await assertFailedPlexTriggersRollback(f);
   const expected = createHash("sha256").update(original).digest("hex");
   const restored = await f.f.db.libraryAsset.findMany({
     where: { id: { in: f.f.originalAssetIds } },

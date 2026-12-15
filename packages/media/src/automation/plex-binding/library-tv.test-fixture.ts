@@ -1,9 +1,11 @@
 import type { Database } from "#infrastructure/database.ts";
 import type { MediaItem } from "#generated/prisma/client.ts";
-import { handoffFixture } from "#automation/handoff/test-fixture.ts";
+import {
+  handoffFixture,
+  prepareMigrationV2SelectedFiles,
+} from "#automation/handoff/test-fixture.ts";
 import { mediaFixture } from "#migration/bundle-test-fixtures.ts";
 import type { MigrationRecord } from "#shared/migration.ts";
-import { PrepareLibraryHandoffV2Schema } from "#shared/handoff-v2.ts";
 import { createAutomationTestContext } from "#testing/automation.ts";
 import { adoptLibraryBindingSource } from "./library.test-fixture.ts";
 import { tvBindingContext } from "./tv.test-fixture.ts";
@@ -62,20 +64,7 @@ export async function libraryTvBindingFixture(
       ? {}
       : { canonicalStorage: options.canonicalStorage }),
     fileName: `${series.title}.S01E01-E${String(count).padStart(2, "0")}.mkv`,
-    prepareRequest({ request, report }) {
-      return PrepareLibraryHandoffV2Schema.parse({
-        ...request,
-        schemaVersion: 2,
-        purpose: "migration",
-        movies: [],
-        selected: report.entries
-          .filter((entry) => entry.kind === "file")
-          .map((entry) => ({
-            provenanceKey: entry.provenanceKey,
-            evidenceHash: entry.observationHash,
-          })),
-      });
-    },
+    prepareRequest: prepareMigrationV2SelectedFiles,
     extendReport({ report }) {
       const media = report.entries.find((entry) => entry.kind === "media");
       const file = report.entries.find(

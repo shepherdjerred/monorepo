@@ -1,46 +1,34 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
-import { rm, readFile } from "node:fs/promises";
+import { expect, test } from "vitest";
+import { readFile } from "node:fs/promises";
 import { automationTestHarness } from "#testing/automation.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
-import { createManagedMovieFixture } from "#testing/movie-workflow/managed-fixture.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
-import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { MovieEditionKeySchema } from "#shared/movie-editions/registry.ts";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { authenticateMovieFixtureOwner } from "#testing/movie-workflow/owner-pin.ts";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
 import { moviePublicTargetAssetV4 } from "#infrastructure/movie-editions/lifecycle/public/public-asset.ts";
+import { transferMovieFixture } from "#testing/movie-workflow/upgrade-fixture.ts";
 import {
-  transferMovieFixture,
-  finishMovieFixturePublication,
-} from "#testing/movie-workflow/upgrade-fixture.ts";
+  assertManagedAcquisitionCounts,
+  movieUpgradeVideoHooks,
+  openManagedMovieFixture,
+  stagePromoteAndFinishMovieFixture,
+} from "./test-support.ts";
 
 const h = automationTestHarness();
-const directories: string[] = [];
-let original: Uint8Array;
-let upgrade: Uint8Array;
-beforeAll(async () => {
-  original = await movieVideoFixture();
-  upgrade = await movieVideoFixture(3840, undefined, { bitrateKbps: 160_000 });
-});
-afterEach(async () => {
-  for (const directory of directories.splice(0))
-    await rm(directory, { recursive: true, force: true });
-});
+const videoHooks = movieUpgradeVideoHooks({ bitrateKbps: 160_000 });
 
 test.each(MovieEditionKeySchema.options)(
   "actual adopted %s policy upgrades without creating personal consent or historical acquisitions",
   async (edition) => {
-    const db = h.database();
-    const f = await createManagedMovieFixture(
+    const videos = videoHooks.videos();
+    const { db, f, selected } = await openManagedMovieFixture(
       h,
       edition,
-      (directory) => directories.push(directory),
-      { original, upgrade },
+      videoHooks.trackDirectory,
+      videos,
     );
-    const selected = { mediaId: f.scope.mediaId, edition };
-    expect(await db.mediaRequest.count({ where: selected })).toBe(0);
     expect(
       await db.acquisitionAttempt.count({
         where: { mediaIds: { has: f.scope.mediaId } },
@@ -119,27 +107,8 @@ test.each(MovieEditionKeySchema.options)(
       });
     }
     await transferMovieFixture(f, input);
-    expect(
-      await f.fileMovie.inspectAndStageMovieV4(
-        input,
-        testPublicationExecution(),
-      ),
-    ).toEqual({ status: "staged" });
-    expect(
-      await f.fileMovie.promoteMovieFilesV4(input, testPublicationExecution()),
-    ).toEqual({ status: "published" });
-    await finishMovieFixturePublication(f, input);
-    expect(await db.mediaRequest.count({ where: selected })).toBe(0);
-    expect(
-      await db.movieEditionChoice.count({
-        where: { rootMediaId: f.scope.mediaId },
-      }),
-    ).toBe(0);
-    expect(
-      await db.acquisitionAttempt.count({
-        where: { mediaIds: { has: f.scope.mediaId } },
-      }),
-    ).toBe(1);
+    await stagePromoteAndFinishMovieFixture(f, input);
+    await assertManagedAcquisitionCounts(db, f.scope.mediaId, edition);
     const current = await db.assetCoverage.findFirstOrThrow({
       where: { ...selected, current: true },
       include: { asset: true },
@@ -149,7 +118,7 @@ test.each(MovieEditionKeySchema.options)(
       createHash("sha256")
         .update(await readFile(f.target))
         .digest("hex"),
-    ).toBe(createHash("sha256").update(upgrade).digest("hex"));
+    ).toBe(createHash("sha256").update(videos.upgrade).digest("hex"));
     expect(
       await db.libraryAsset.findUniqueOrThrow({ where: { id: f.asset.id } }),
     ).toMatchObject({ state: "superseded", owned: true });

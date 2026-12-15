@@ -1,9 +1,8 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import { createRestoredMovieFixture } from "#testing/movie-workflow/restore-fixture.ts";
 import { movieWorkflowWire } from "#testing/movie-workflow/wire.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
 import { requestTestMovieV4 } from "#testing/movie-v4.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
@@ -14,24 +13,39 @@ import { PlexMovieAssociationV2Schema } from "#shared/plex-binding/contract.ts";
 import { warningHistory } from "#automation/retention/fixtures/elapsed.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
 import { publishRestoredMovieToPlexV4 } from "./restore-plex.ts";
+import {
+  cancelMovieRequestV4,
+  movieVideoFixtureHooks,
+} from "#automation/movie-editions/test-support.ts";
+import { assertRestoredInstalledSidecars } from "./test-support.ts";
 
-const closers: (() => Promise<void>)[] = [];
-let bytes: Uint8Array;
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  for (const close of closers.splice(0)) await close();
-});
+const videoHooks = movieVideoFixtureHooks();
 type Fixture = Awaited<ReturnType<typeof createRestoredMovieFixture>>;
 
 async function ready(
   edition: (typeof MovieEditionKeySchema.options)[number],
   sibling = false,
 ) {
-  const f = await createRestoredMovieFixture(edition, bytes, { sibling });
-  closers.push(f.close);
+  const f = await createRestoredMovieFixture(edition, videoHooks.bytes(), {
+    sibling,
+  });
+  videoHooks.trackCloser(f.close);
   return f;
+}
+
+async function assertRestorePublishUnchanged(
+  f: Fixture,
+  before: Awaited<ReturnType<typeof state>>,
+  bindings: Awaited<ReturnType<typeof bindingState>>,
+  command: unknown,
+) {
+  expect(await state(f)).toEqual(before);
+  expect(await bindingState(f)).toEqual(bindings);
+  expect(
+    await f.db.operation.findUniqueOrThrow({
+      where: { id: f.input.operationId },
+    }),
+  ).toEqual(command);
 }
 
 function invocation(f: Fixture) {
@@ -53,18 +67,7 @@ async function state(f: Fixture) {
   const restore = await f.db.operation.findUniqueOrThrow({
     where: { id: f.input.operationId },
   });
-  const asset = await f.db.libraryAsset.findUniqueOrThrow({
-    where: { id: f.asset.id },
-    include: { subtitles: { orderBy: { id: "asc" } } },
-  });
-  const installed = asset.subtitles.filter(
-    (subtitle) =>
-      subtitle.state === "installed" && subtitle.storageKind === "sidecar",
-  );
-  expect(installed.map((subtitle) => subtitle.language).sort()).toEqual([
-    "en",
-    "zh-Hans",
-  ]);
+  const { asset, installed } = await assertRestoredInstalledSidecars(f);
   const files = [
     asset.path,
     ...installed.map((subtitle) => {
@@ -346,39 +349,9 @@ test.each(["sdk", "abort", "section", "generation", "cancel_request"] as const)(
           f.scope.edition,
         );
       if (change === "cancel_request") {
-        const request = await f.db.mediaRequest.findUniqueOrThrow({
-          where: {
-            userId_mediaId_edition: {
-              userId: f.source.user.id,
-              mediaId: f.scope.mediaId,
-              edition: f.scope.edition,
-            },
-          },
+        await cancelMovieRequestV4(f.db, f.source.user, f.scope, {
+          commands: f.restoreRequest.commands,
         });
-        const target = await f.db.mediaIntent.findUniqueOrThrow({
-          where: {
-            mediaId_edition: {
-              mediaId: f.scope.mediaId,
-              edition: f.scope.edition,
-            },
-          },
-        });
-        await f.restoreRequest.commands.cancelMovieEditionRequest(
-          f.source.user,
-          crypto.randomUUID(),
-          {
-            schemaVersion: 3,
-            action: "cancel_request",
-            scope: f.scope,
-            subjectUserId: f.source.user.id,
-            requestId: request.id,
-            expected: {
-              targetVersion: target.version,
-              requestVersion: request.version,
-              choiceRevision: request.movieEditionChoiceRevision,
-            },
-          },
-        );
       }
     };
     const effect = publishRestoredMovieToPlexV4(
@@ -397,13 +370,7 @@ test.each(["sdk", "abort", "section", "generation", "cancel_request"] as const)(
       expect(outcome.status).not.toBe("available");
     }
     expect(injected).toBe(true);
-    expect(await state(f)).toEqual(before);
-    expect(await bindingState(f)).toEqual(bindings);
-    expect(
-      await f.db.operation.findUniqueOrThrow({
-        where: { id: f.input.operationId },
-      }),
-    ).toEqual(command);
+    await assertRestorePublishUnchanged(f, before, bindings, command);
   },
   60_000,
 );
@@ -429,13 +396,7 @@ test("restored Plex publication preserves the caller's exhausted original allowa
   });
   expect(() => call.budget.consume(0)).toThrow("100 total queried records");
   expect(metadataReads).toBe(0);
-  expect(await state(f)).toEqual(before);
-  expect(await bindingState(f)).toEqual(bindings);
-  expect(
-    await f.db.operation.findUniqueOrThrow({
-      where: { id: f.input.operationId },
-    }),
-  ).toEqual(command);
+  await assertRestorePublishUnchanged(f, before, bindings, command);
 }, 60_000);
 
 test.each(["item", "part"] as const)(
@@ -458,7 +419,7 @@ test.each(["item", "part"] as const)(
       mediaId: f.scope.mediaId,
       edition: f.scope.edition,
       downloads: f.source.files.roots.movies.downloads,
-      bytes,
+      bytes: videoHooks.bytes(),
       title: f.source.media.title,
       year: z.number().parse(f.source.media.year),
       ratingKey,
@@ -489,13 +450,7 @@ test.each(["item", "part"] as const)(
     expect(outcome).toEqual({ status: "waiting", reason: "metadata_changed" });
     expect(metadataReads).toBeGreaterThanOrEqual(1);
     expect(() => call.budget.consume(0)).not.toThrow();
-    expect(await state(f)).toEqual(before);
-    expect(await bindingState(f)).toEqual(bindings);
-    expect(
-      await f.db.operation.findUniqueOrThrow({
-        where: { id: f.input.operationId },
-      }),
-    ).toEqual(command);
+    await assertRestorePublishUnchanged(f, before, bindings, command);
   },
   60_000,
 );

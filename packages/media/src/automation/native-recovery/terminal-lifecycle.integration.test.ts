@@ -1,40 +1,26 @@
-import { afterAll, expect, test } from "vitest";
-import { rm, writeFile, readFile } from "node:fs/promises";
+import { expect, test } from "vitest";
+import { writeFile, readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { automationTestHarness } from "#testing/automation.ts";
 import { NativePublishedScopeV2Schema } from "#shared/native-recovery/lifecycle.ts";
-import { nativeFileFixture } from "./test-fixture.ts";
-import { settleTerminalPublication } from "./terminal-test-support.ts";
+import {
+  applySecondNativeRecovery,
+  prepareSecondRestore,
+  removedNativeRecoveryHarness,
+  settleTerminalPublication,
+} from "./terminal-test-support.ts";
 import { nativeLocalPath, prepareNativeFiles } from "./files.ts";
 import { applyPreparedNative } from "./apply.ts";
 import { ManifestSchema } from "#filesystem/operations-types.ts";
-import { prepareMediaRestore } from "#infrastructure/recovery.ts";
-import { grantTestExclusionProofs } from "#testing/exclusion.ts";
-import { preparePhysicalPublication } from "#automation/plex-binding/test-fixture.ts";
 
-const harness = automationTestHarness();
-const directories: string[] = [];
-afterAll(async () => {
-  for (const directory of directories)
-    await rm(directory, { recursive: true, force: true });
-});
+const { harness, fixture: runFixture } = removedNativeRecoveryHarness();
 
-async function fixture(kind: "purged" | "cancelled") {
-  const result = await nativeFileFixture(
-    harness.database(),
-    harness.context().cipher,
-    "removed",
-    {
-      serverMachineId: "fixture-server",
-      publication: preparePhysicalPublication,
-      settle: settleTerminalPublication(harness.database(), kind, {
-        context: harness.context(),
-      }),
-    },
+function fixture(kind: "purged" | "cancelled") {
+  return runFixture(
+    settleTerminalPublication(harness.database(), kind, {
+      context: harness.context(),
+    }),
   );
-  directories.push(result.file.directory);
-  return result;
 }
 
 test.each(["purged", "cancelled"] as const)(
@@ -181,36 +167,9 @@ test("a second restored backup follows the exact native receipt after a settled 
     operationId: z.uuid().parse(first.operationId),
   });
   const db = harness.database();
-  const recoveryId = crypto.randomUUID();
-  await prepareMediaRestore(db, {
-    recoveryId,
-    expectedEpoch: 1,
+  const { restore, runtime } = await prepareSecondRestore(db, f, {
     reason: "Repeated terminal rollback restore",
-  });
-  const proofs = await grantTestExclusionProofs(
-    db,
-    f.prior.actor.id,
-    z.string().parse(f.file.context.serverMachineId),
-  );
-  for (const proof of proofs) {
-    const roots =
-      f.context.files.roots[
-        proof.libraryRoot === "/data/movies" ? "movies" : "tv"
-      ];
-    await writeFile(
-      path.join(roots.library, ".plexignore"),
-      proof.rootMarkerAfter,
-    );
-    await writeFile(
-      path.join(roots.control, ".plexignore"),
-      proof.controlMarkerAfter,
-    );
-  }
-  const restore = await db.operation.findUniqueOrThrow({
-    where: { idempotencyKey: `restore-observe:${recoveryId}` },
-  });
-  const runtime = await db.mediaRuntimeState.findUniqueOrThrow({
-    where: { id: "singleton" },
+    serverMachineId: z.string().parse(f.file.context.serverMachineId),
   });
   const receipt = await db.nativeRecoveryReceipt.findUniqueOrThrow({
     where: { planId: f.planId },
@@ -221,42 +180,11 @@ test("a second restored backup follows the exact native receipt after a settled 
       data: { planHash: "f".repeat(64) },
     }),
   ).rejects.toThrow("immutable");
-  const command = await f.service.prepare(f.prior.actor, crypto.randomUUID(), {
-    restoreOperationId: restore.id,
-    recoveryEpoch: 2,
-    runtimeVersion: runtime.version,
-    activation: "activate",
-    assetIds: [f.asset.id],
-  });
-  const planId = z.uuid().parse(command.nativeRecoveryId);
-  await f.observe({ planId, operationId: z.uuid().parse(command.operationId) });
-  await f.activities.prepareNativeRecoveryFiles({
-    planId,
-    operationId: z.uuid().parse(command.operationId),
-  });
-  const detail = await f.service.detail(f.prior.actor, planId);
-  const approval = await f.service.apply(
-    f.prior.actor,
-    crypto.randomUUID(),
-    planId,
-    {
-      expectedVersion: detail.version,
-      planHash: z.string().parse(detail.planHash),
-      recoveryEpoch: 2,
-      runtimeVersion: runtime.version,
-      acknowledgePhysicalOwnershipOnly: true,
-      acknowledgeRecoveryHolds: true,
-      acknowledgeSubtitlePolicies: true,
-    },
+  const { detail } = await applySecondNativeRecovery(
+    f,
+    restore.id,
+    runtime.version,
   );
-  await f.observe({
-    planId,
-    operationId: z.uuid().parse(approval.operationId),
-  });
-  await f.activities.applyNativeRecoveryFiles({
-    planId,
-    operationId: z.uuid().parse(approval.operationId),
-  });
   expect(
     await db.libraryAsset.findUniqueOrThrow({ where: { id: f.asset.id } }),
   ).toMatchObject({ version: f.asset.version + 2, ownershipEpoch: 2 });

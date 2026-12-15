@@ -1,61 +1,35 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { access, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { createMovieRetentionFixture } from "#testing/movie-workflow/retention-fixture.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
 import { requestTestMovieV4 } from "#testing/movie-v4.ts";
 import { queryFixtureDatabase } from "#testing/query-client.ts";
-import { testPublicationExecution } from "#testing/publication-execution.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import { RemovalPlanSchema } from "#automation/files/types.ts";
 import { ManifestSchema } from "#filesystem/operations-types.ts";
 import { MovieRestoreReceiptEnvelopeV1Schema } from "#shared/movie-editions/restore-v1.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import { warningHistory } from "#automation/retention/fixtures/elapsed.ts";
-import { quarantineMovieFilesV4 } from "./quarantine.ts";
 import { restoreMovieFilesV4 } from "./restore.ts";
+import { movieVideoFixtureHooks } from "#automation/movie-editions/test-support.ts";
+import {
+  prepareQuarantineDecision,
+  quarantineRetentionFixture,
+  readQuarantinedManifestFiles,
+  retentionFileInvocation,
+  snapshotRetentionCoreState,
+  type RetentionFixture as Fixture,
+} from "./test-support.ts";
 
-const closers: (() => Promise<void>)[] = [];
-let bytes: Uint8Array;
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  for (const close of closers.splice(0)) await close();
-});
-type Fixture = Awaited<ReturnType<typeof createMovieRetentionFixture>>;
+const videoHooks = movieVideoFixtureHooks();
 
 function invocation(f: Fixture) {
-  const execution = testPublicationExecution();
-  return {
-    ...f.source.files.context,
-    publicationExecution: () => execution,
-    movieManagement: {
-      execution,
-      budget: new PublicationAuthorityReadBudget(),
-    },
-  };
+  return retentionFileInvocation(f);
 }
 
 async function ready() {
-  const f = await createMovieRetentionFixture("directors_cut", bytes);
-  closers.push(f.close);
-  expect(await f.warning()).toMatchObject({ status: "warning" });
-  await f.deliverWarning();
-  const result = await f.evaluate();
-  expect(result.status).toBe("quarantine");
-  if (result.decisionId === null || f.context.now === undefined)
-    throw new Error("Actual retention producer omitted its authority");
-  await quarantineMovieFilesV4(
-    { ...invocation(f), now: f.context.now },
-    {
-      schemaVersion: 4,
-      operationId: f.input.operationId,
-      decisionId: result.decisionId,
-      scope: f.scope,
-    },
+  const { f, decisionId } = await prepareQuarantineDecision(
+    videoHooks.bytes(),
+    videoHooks.trackCloser,
   );
+  await quarantineRetentionFixture(f, decisionId);
   const request = await requestTestMovieV4(
     f.db,
     f.source.user,
@@ -67,62 +41,34 @@ async function ready() {
       where: { id: request.input.operationId },
     }),
   ).toMatchObject({ kind: "restore_movie_edition_v4", result: null });
-  return { f, input: request.input, decisionId: result.decisionId };
+  return { f, input: request.input, decisionId };
 }
 
 async function state(f: Fixture, decisionId: string, operationId: string) {
+  const core = await snapshotRetentionCoreState(f, decisionId, {
+    includeCoverage: true,
+    includeHistory: true,
+  });
   return {
-    asset: await f.db.libraryAsset.findUniqueOrThrow({
-      where: { id: f.asset.id },
-      include: { subtitles: { orderBy: { id: "asc" } }, coverage: true },
-    }),
-    decision: await f.db.retentionDecision.findUniqueOrThrow({
-      where: { id: decisionId },
-    }),
-    pointer: await f.db.plexBindingCurrent.findUniqueOrThrow({
-      where: {
-        mediaId_edition: { mediaId: f.scope.mediaId, edition: f.scope.edition },
-      },
-    }),
-    quarantine: await f.db.operation.findUniqueOrThrow({
-      where: { id: f.input.operationId },
-    }),
-    publication: await f.db.operation.findUniqueOrThrow({
-      where: { id: f.publicationOperationId },
-    }),
+    asset: core.asset,
+    decision: core.decision,
+    pointer: core.pointer,
+    quarantine: core.parent,
+    publication: core.publication,
     command: await f.db.operation.findUniqueOrThrow({
       where: { id: operationId },
     }),
-    history: await warningHistory(f.db, decisionId),
+    history: core.history,
     publications: await f.db.mediaPublicationTransition.findMany({
       orderBy: { id: "asc" },
     }),
   };
 }
 
-async function originalFiles(f: Fixture, decisionId: string) {
-  const decision = await f.db.retentionDecision.findUniqueOrThrow({
-    where: { id: decisionId },
+function originalFiles(f: Fixture, decisionId: string) {
+  return readQuarantinedManifestFiles(f, decisionId, {
+    assertLibraryMissing: true,
   });
-  const entry = RemovalPlanSchema.parse(decision.manifest).assets[0];
-  if (entry === undefined)
-    throw new Error("Actual quarantine omitted its manifest");
-  expect(entry.sidecars).toHaveLength(2);
-  return Promise.all(
-    [entry, ...entry.sidecars].map(async (file) => {
-      const source = path.join(
-        f.source.files.roots.movies.control,
-        "quarantine",
-        file.quarantineId,
-      );
-      const target = path.join(
-        f.source.files.roots.movies.library,
-        file.libraryPath,
-      );
-      await expect(access(target)).rejects.toMatchObject({ code: "ENOENT" });
-      return { ...file, source, target, bytes: await readFile(source) };
-    }),
-  );
 }
 
 async function restoredJournals(

@@ -1,5 +1,9 @@
 import { randomBytes } from "node:crypto";
+import { expect } from "vitest";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
+import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
+import { testPublicationExecution } from "#testing/publication-execution.ts";
+import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import {
   grantTestLease,
   grantTestRequesterAccess,
@@ -21,6 +25,56 @@ import { movieWorkflowWire } from "./wire.ts";
 import { createMovieWatchFacetV4 } from "#automation/plex-events/movie-activities.ts";
 import { PrismaPlexEventIngress } from "#infrastructure/plex-events/ingress.ts";
 import { ObserveMoviePlexHintV4Schema } from "#shared/plex-events/contract.ts";
+import type { Database } from "#infrastructure/database.ts";
+
+export async function promoteMovieAcquisitionV4(
+  movie: ReturnType<typeof createMovieNetworkFacetV4>,
+  fileMovie: ReturnType<typeof createMovieFileFacetV4>,
+  input: Parameters<
+    ReturnType<typeof createMovieNetworkFacetV4>["submitMovieTorrentV4"]
+  >[0],
+) {
+  expect(
+    await movie.submitMovieTorrentV4(input, testPlexBindingExecution()),
+  ).toEqual({ status: "submitted", reason: null });
+  expect(
+    await movie.observeMovieAcquisitionV4(input, testPlexBindingExecution()),
+  ).toEqual({ status: "ready", reason: null });
+  expect(
+    await fileMovie.inspectAndStageMovieV4(input, testPublicationExecution()),
+  ).toEqual({ status: "staged" });
+  expect(
+    await fileMovie.prepareMoviePublicationV4(
+      input,
+      testPublicationExecution(),
+      new PublicationAuthorityReadBudget(),
+    ),
+  ).toEqual({ status: "prepared" });
+  expect(
+    await fileMovie.promoteMovieFilesV4(input, testPublicationExecution()),
+  ).toEqual({ status: "published" });
+}
+
+export function createTestMovieQualityProfile(db: Database, name: string) {
+  const rules = {
+    qualities: ["WEB-1080p", "WEB-2160p"],
+    rejectedCodecs: [],
+    requiredAudioLanguages: ["en"],
+    minimumBytes: 1,
+    maximumBytes: 10_000_000,
+    minimumScore: 0,
+    tagScores: {},
+    cutoffQuality: "WEB-2160p",
+    cutoffScore: 0,
+  };
+  return db.qualityProfile.create({
+    data: {
+      name,
+      rules,
+      versions: { create: { version: 0, rules } },
+    },
+  });
+}
 
 /** Full producer journey starts at real consent/outbox, before any attempt, torrent or file publication. */
 export async function createMovieWorkflowFixture(
@@ -65,24 +119,10 @@ export async function createMovieWorkflowFixture(
         originalLanguage: "en",
       },
     });
-    const rules = {
-      qualities: ["WEB-1080p", "WEB-2160p"],
-      rejectedCodecs: [],
-      requiredAudioLanguages: ["en"],
-      minimumBytes: 1,
-      maximumBytes: 10_000_000,
-      minimumScore: 0,
-      tagScores: {},
-      cutoffQuality: "WEB-2160p",
-      cutoffScore: 0,
-    };
-    const profile = await db.qualityProfile.create({
-      data: {
-        name: "Synthetic movie workflow",
-        rules,
-        versions: { create: { version: 0, rules } },
-      },
-    });
+    const profile = await createTestMovieQualityProfile(
+      db,
+      "Synthetic movie workflow",
+    );
     await db.qualityProfileDefault.create({
       data: { kind: "movie", profileId: profile.id },
     });
