@@ -480,6 +480,52 @@ describe("PostgreSQL AgentsRepository — folded Brim persistence", () => {
     );
     expect(conflict.applied).toBe(false);
 
+    const recoveredAt = new Date(T0.getTime() + 5000);
+    const recovered = await repo.heartbeatBatch(
+      {
+        entries: [],
+        vanishedTerminals: [
+          {
+            herdrCoreId: "macbook",
+            hcTerminal: "t5",
+            recoveredAgentKey: "claude-code:pg-brim",
+          },
+        ],
+      },
+      recoveredAt,
+    );
+    expect(recovered.endedKeys).toEqual(["claude-code:pg-brim"]);
+    expect(await repo.getHerdrPriority("macbook", "t5")).toMatchObject({
+      ended: false,
+      priority: "p1",
+    });
+    await repo.registerAgent(
+      {
+        agent: {
+          key: "claude-code:pg-brim",
+          kind: "agent",
+          name: "Late report",
+        },
+        status: "active",
+      },
+      T0,
+    );
+    expect(await repo.findAgentByKey("claude-code:pg-brim")).toMatchObject({
+      status: "ended",
+      exitReason: "terminal_recovered_to_shell",
+    });
+    await repo.registerAgent(
+      {
+        agent: {
+          key: "claude-code:pg-brim",
+          kind: "agent",
+          name: "Resumed report",
+        },
+        status: "active",
+      },
+      new Date(T0.getTime() + 8000),
+    );
+
     const batch = await repo.heartbeatBatch(
       {
         entries: [],

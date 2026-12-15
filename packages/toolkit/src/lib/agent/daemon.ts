@@ -7,10 +7,11 @@ import {
   type LaunchAgentSpec,
 } from "#lib/launchd.ts";
 import type { AgentsClient } from "./client.ts";
-import type {
-  HeartbeatBatchOutput,
-  HeartbeatEntry,
-  VanishedTerminal,
+import {
+  RECOVERED_SHELL_EXIT_REASON,
+  type HeartbeatBatchOutput,
+  type HeartbeatEntry,
+  type VanishedTerminal,
 } from "@shepherdjerred/agent-identity/registry-contract";
 import {
   buildHeartbeatEntry,
@@ -21,7 +22,12 @@ import {
   normalizeCodexIdentities,
   type ProbedWorktree,
 } from "./daemon-entry.ts";
-import type { HerdrClient, HerdrLocation, HerdrTerminal } from "./herdr.ts";
+import {
+  isShellProgram,
+  type HerdrClient,
+  type HerdrLocation,
+  type HerdrTerminal,
+} from "./herdr.ts";
 import {
   defaultAgentReporterPaths,
   LocalSessionRecordSchema,
@@ -43,7 +49,10 @@ export type GitWorktreeProbe = (cwd: string) => Promise<ProbedWorktree | null>;
 export type AgentDaemonClient = Pick<AgentsClient, "heartbeatBatch">;
 
 export type AgentDaemonDeps = {
-  readonly herdr: Pick<HerdrClient, "list" | "locations">;
+  readonly herdr: Pick<
+    HerdrClient,
+    "list" | "locations" | "bareShells" | "terminalEnded"
+  >;
   readonly client: AgentDaemonClient;
   readonly paths?: AgentReporterPaths | undefined;
   readonly hostname?: string | undefined;
@@ -122,10 +131,6 @@ export const defaultGitWorktreeProbe: GitWorktreeProbe = (cwd) => {
   });
 };
 
-function terminalKey(coreId: string, bare: string): string {
-  return `${coreId}::${bare}`;
-}
-
 async function probeTerminalWorktree(
   terminal: HerdrTerminal,
   localWorktree: LocalWorktreeRecord | undefined,
@@ -143,6 +148,7 @@ async function probeTerminalWorktree(
 
 async function collectEntries(params: {
   readonly terminals: readonly HerdrTerminal[];
+  readonly bareShells: ReadonlySet<string>;
   readonly locations: ReadonlyMap<string, HerdrLocation>;
   readonly sessions: readonly LocalSessionRecord[];
   readonly worktrees: readonly LocalWorktreeRecord[];
@@ -154,9 +160,9 @@ async function collectEntries(params: {
 }) {
   const entries: HeartbeatEntry[] = [];
   const liveSnapshots: DaemonTerminalSnapshot[] = [];
-  const liveSet = new Set<string>();
 
   for (const terminal of params.terminals) {
+    if (params.bareShells.has(terminal.address)) continue;
     const session = matchSessionForTerminal(terminal, params.sessions);
     const localWorktree = matchWorktreeForTerminal(terminal, params.worktrees);
     const probed = await probeTerminalWorktree(
@@ -180,9 +186,9 @@ async function collectEntries(params: {
       platform: params.platform,
       observedAt: params.observedAt,
     });
-    const coreId = session?.herdrCoreId ?? terminal.machine ?? params.machineId;
-    liveSet.add(terminalKey(coreId, terminal.bare));
     if (entry !== null) {
+      const coreId =
+        session?.herdrCoreId ?? terminal.machine ?? params.machineId;
       entries.push(entry);
       liveSnapshots.push({
         herdrCoreId: coreId,
@@ -192,22 +198,68 @@ async function collectEntries(params: {
       });
     }
   }
-  return { entries, liveSnapshots, liveSet };
+  return { entries, liveSnapshots };
 }
 
-function findVanishedTerminals(
-  previous: readonly DaemonTerminalSnapshot[],
-  liveSet: ReadonlySet<string>,
-): VanishedTerminal[] {
-  return previous
-    .filter(
-      (prev) => !liveSet.has(terminalKey(prev.herdrCoreId, prev.hcTerminal)),
-    )
-    .map((prev) => ({
-      herdrCoreId: prev.herdrCoreId,
-      hcTerminal: prev.hcTerminal,
-      reason: "terminal_vanished",
-    }));
+async function reconcileTerminals(params: {
+  readonly previous: readonly DaemonTerminalSnapshot[];
+  readonly liveSnapshots: readonly DaemonTerminalSnapshot[];
+  readonly terminals: readonly HerdrTerminal[];
+  readonly bareShells: ReadonlySet<string>;
+  readonly connectedMachines: readonly string[];
+  readonly terminalEnded: (address: string) => Promise<boolean>;
+}) {
+  const { previous, liveSnapshots, terminals, bareShells, connectedMachines } =
+    params;
+  const observed = new Set(terminals.map((terminal) => terminal.address));
+  const reported = new Set(liveSnapshots.map((snapshot) => snapshot.hcAddress));
+  const nextSnapshots = [...liveSnapshots];
+  const vanishedTerminals: VanishedTerminal[] = [];
+  // terminal.list can omit a timed-out peer while its line still appears connected.
+  const endedRemote = await Promise.all(
+    previous
+      .filter(({ hcAddress }) => {
+        const slash = hcAddress.lastIndexOf("/");
+        return (
+          slash !== -1 &&
+          !observed.has(hcAddress) &&
+          connectedMachines.includes(hcAddress.slice(0, slash))
+        );
+      })
+      .map(async ({ hcAddress }) => ({
+        hcAddress,
+        ended: await params.terminalEnded(hcAddress),
+      })),
+  );
+  const endedAddresses = new Set(
+    endedRemote.filter(({ ended }) => ended).map(({ hcAddress }) => hcAddress),
+  );
+  for (const { hcAddress, hcTerminal, herdrCoreId, agentKey } of previous) {
+    if (reported.has(hcAddress)) continue;
+    const slash = hcAddress.lastIndexOf("/");
+    const connected =
+      slash === -1 || connectedMachines.includes(hcAddress.slice(0, slash));
+    if (connected && agentKey !== undefined && bareShells.has(hcAddress)) {
+      vanishedTerminals.push({
+        herdrCoreId,
+        hcTerminal,
+        recoveredAgentKey: agentKey,
+        reason: RECOVERED_SHELL_EXIT_REASON,
+      });
+    } else if (
+      endedAddresses.has(hcAddress) ||
+      (slash === -1 && !observed.has(hcAddress))
+    ) {
+      vanishedTerminals.push({
+        herdrCoreId,
+        hcTerminal,
+        reason: "terminal_vanished",
+      });
+    } else {
+      nextSnapshots.push({ hcAddress, hcTerminal, herdrCoreId, agentKey });
+    }
+  }
+  return { vanishedTerminals, nextSnapshots };
 }
 
 export async function runAgentDaemonOnce(
@@ -222,22 +274,39 @@ export async function runAgentDaemonOnce(
     deps.gitProbe === undefined ? defaultGitWorktreeProbe : deps.gitProbe;
   const warnings: string[] = [];
 
-  const [{ terminals }, locations, rawSessions, rawCodex, worktrees, previous] =
-    await Promise.all([
-      deps.herdr.list(),
-      deps.herdr.locations().catch(() => new Map<string, HerdrLocation>()),
-      readJsonDirectory(paths.sessionsDir, LocalSessionRecordSchema),
-      readJsonDirectory(
-        paths.codexRestartIdentitiesDir,
-        CodexRestartIdentitySchema,
-      ),
-      readJsonDirectory(paths.worktreesDir, LocalWorktreeRecordSchema),
-      readDaemonState(paths.daemonStateFile),
-    ]);
+  const [
+    { terminals, connectedMachines = [] },
+    locations,
+    rawSessions,
+    rawCodex,
+    worktrees,
+    previous,
+  ] = await Promise.all([
+    deps.herdr.list(),
+    deps.herdr.locations().catch(() => new Map<string, HerdrLocation>()),
+    readJsonDirectory(paths.sessionsDir, LocalSessionRecordSchema),
+    readJsonDirectory(
+      paths.codexRestartIdentitiesDir,
+      CodexRestartIdentitySchema,
+    ),
+    readJsonDirectory(paths.worktreesDir, LocalWorktreeRecordSchema),
+    readDaemonState(paths.daemonStateFile),
+  ]);
 
+  let bareShells = new Set<string>();
+  if (terminals.some((terminal) => isShellProgram(terminal.app))) {
+    try {
+      bareShells = await deps.herdr.bareShells();
+    } catch (error: unknown) {
+      warnings.push(
+        `Could not verify Herdr shell recovery: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
   const sessions = [...rawSessions, ...normalizeCodexIdentities(rawCodex)];
-  const { entries, liveSnapshots, liveSet } = await collectEntries({
+  const { entries, liveSnapshots } = await collectEntries({
     terminals,
+    bareShells,
     locations,
     sessions,
     worktrees,
@@ -248,10 +317,14 @@ export async function runAgentDaemonOnce(
     observedAt,
   });
 
-  const vanishedTerminals = findVanishedTerminals(
-    previous?.liveTerminals ?? [],
-    liveSet,
-  );
+  const { vanishedTerminals, nextSnapshots } = await reconcileTerminals({
+    previous: previous?.liveTerminals ?? [],
+    liveSnapshots,
+    terminals,
+    bareShells,
+    connectedMachines,
+    terminalEnded: (address) => deps.herdr.terminalEnded(address),
+  });
 
   let batchResult: HeartbeatBatchOutput | null = null;
   if (entries.length > 0 || vanishedTerminals.length > 0) {
@@ -266,7 +339,7 @@ export async function runAgentDaemonOnce(
   try {
     await writeDaemonState(paths.daemonStateFile, {
       updatedAt: observedAt,
-      liveTerminals: liveSnapshots,
+      liveTerminals: nextSnapshots,
     });
   } catch (error: unknown) {
     warnings.push(

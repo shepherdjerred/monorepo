@@ -8,7 +8,11 @@ import {
   agentDaemonLaunchAgent,
   runAgentDaemonOnce,
 } from "#lib/agent/daemon.ts";
-import type { HerdrLocation, HerdrTerminal } from "#lib/agent/herdr.ts";
+import {
+  HerdrClient,
+  type HerdrLocation,
+  type HerdrTerminal,
+} from "#lib/agent/herdr.ts";
 import {
   defaultAgentReporterPaths,
   writeLocalSessionRecord,
@@ -143,8 +147,11 @@ describe("runAgentDaemonOnce", () => {
       herdr: {
         list: async () => ({
           machines: ["karpathy"],
+          connectedMachines: ["karpathy"],
           terminals: currentTerminals,
         }),
+        bareShells: async () => new Set<string>(),
+        terminalEnded: async () => true,
         locations: async () => locations,
       },
       client: {
@@ -227,4 +234,107 @@ describe("runAgentDaemonOnce", () => {
       },
     ]);
   });
+});
+
+test("retires a registered agent only when its terminal is confirmed as a bare shell", async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), "agent-daemon-recovery-"));
+  tempDirs.push(home);
+  const paths = defaultAgentReporterPaths(home);
+  const address = "karpathy/t1";
+  const agentKey = "claude-code:prior";
+  await writeLocalSessionRecord(paths.sessionsDir, "t1", {
+    agentKey,
+    harness: "claude-code",
+    sessionId: "prior",
+    hcTerminal: "t1",
+    hcAddress: address,
+    herdrCoreId: "karpathy",
+    cwd: home,
+  });
+
+  const batches: HeartbeatBatchInput[] = [];
+  let coreState = "connected";
+  let visible = true;
+  let agent = "claude";
+  let shellArgs = ["-l"];
+  const herdr = new HerdrClient(async ([bin, command]) => {
+    const terminal = { address, agent, state: "live", cwd: home };
+    const contents = {
+      machines: [{ name: "karpathy", state: coreState }],
+      terminals: visible ? [terminal] : [],
+    };
+    const facts = {
+      ...terminal,
+      argv: ["/opt/homebrew/bin/fish", ...shellArgs],
+      pid: 7,
+      created_ms: 1,
+      foreground: { pid: 7, argv: ["/opt/homebrew/bin/fish"], name: "fish" },
+    };
+    if (bin === "herdr-app") return { exitCode: 0, stdout: "{}", stderr: "" };
+    if (command === "get") {
+      return {
+        exitCode: 2,
+        stdout: "",
+        stderr: '{"error":{"kind":"unavailable"}}',
+      };
+    }
+    if (command === "connect") {
+      return {
+        exitCode: 0,
+        stdout: JSON.stringify({ id: 1, result: { terminals: [facts] } }),
+        stderr: "",
+      };
+    }
+    return { exitCode: 0, stdout: JSON.stringify(contents), stderr: "" };
+  });
+  const deps = {
+    paths,
+    gitProbe: null,
+    herdr,
+    client: {
+      heartbeatBatch: async (input: HeartbeatBatchInput) => {
+        batches.push(input);
+        return {
+          processed: input.entries.length,
+          endedKeys: [],
+          snapshotsRecorded: 0,
+        };
+      },
+    },
+  };
+  const initial = await runAgentDaemonOnce(deps);
+  expect(initial.entriesSent).toBe(1);
+
+  coreState = "disconnected";
+  visible = false;
+  const disconnected = await runAgentDaemonOnce(deps);
+  expect(disconnected.batchResult).toBeNull();
+
+  coreState = "connected";
+  const timedOut = await runAgentDaemonOnce(deps);
+  expect(timedOut.batchResult).toBeNull();
+
+  visible = true;
+  agent = "fish";
+  shellArgs = ["-lic", "run-wrapper"];
+  const wrapper = await runAgentDaemonOnce(deps);
+  expect(wrapper.vanishedCount).toBe(0);
+  expect(batches.at(-1)?.entries[0]?.agent.key).toBe(agentKey);
+
+  shellArgs = ["-l"];
+  const recovered = await runAgentDaemonOnce(deps);
+  expect(recovered.vanishedCount).toBe(1);
+  expect(batches.at(-1)).toMatchObject({
+    entries: [],
+    vanishedTerminals: [
+      {
+        herdrCoreId: "karpathy",
+        hcTerminal: "t1",
+        recoveredAgentKey: agentKey,
+        reason: "terminal_recovered_to_shell",
+      },
+    ],
+  });
+  const next = await runAgentDaemonOnce(deps);
+  expect(next.batchResult).toBeNull();
 });

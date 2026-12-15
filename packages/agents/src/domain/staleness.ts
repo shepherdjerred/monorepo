@@ -1,4 +1,5 @@
 import type { AgentStatus } from "#shared/contract.ts";
+import { RECOVERED_SHELL_EXIT_REASON } from "@shepherdjerred/agent-identity/registry-contract";
 
 export const DEFAULT_STALE_AFTER_SECONDS = 300;
 
@@ -12,6 +13,17 @@ const LIVE_STATUS_SET = new Set<AgentStatus>(LIVE_AGENT_STATUSES);
 
 export function isLiveAgentStatus(status: AgentStatus): boolean {
   return LIVE_STATUS_SET.has(status);
+}
+
+export function predatesShellRecovery(
+  agent: { readonly endedAt: Date | null; readonly exitReason: string | null },
+  observedAt: Date,
+): boolean {
+  return (
+    agent.exitReason === RECOVERED_SHELL_EXIT_REASON &&
+    agent.endedAt !== null &&
+    observedAt.getTime() < agent.endedAt.getTime()
+  );
 }
 
 export function staleCutoffDate(

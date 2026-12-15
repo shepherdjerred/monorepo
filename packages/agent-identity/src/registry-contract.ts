@@ -210,10 +210,14 @@ export const HeartbeatEntrySchema = z.strictObject({
 });
 export type HeartbeatEntry = z.input<typeof HeartbeatEntrySchema>;
 
+export const RECOVERED_SHELL_EXIT_REASON = "terminal_recovered_to_shell";
+
 export const VanishedTerminalSchema = z.strictObject({
   herdrCoreId: z.string().trim().min(1).max(500),
   hcTerminal: z.string().trim().min(1).max(500),
   reason: z.string().trim().max(500).optional(),
+  /** The previous agent vanished, but its terminal still exists. */
+  recoveredAgentKey: AgentKeySchema.optional(),
 });
 export type VanishedTerminal = z.infer<typeof VanishedTerminalSchema>;
 

@@ -854,7 +854,10 @@ toolkit agent backfill --dry-run --limit 200 --json
   Each tick collects live Herdr terminals (`hc ls --json` and `herdr-app ls`),
   correlates `~/.local/state/agent-reporter/{sessions,worktrees}/*.json` and
   `~/.local/state/codex-theme-restart/identities/*.json`, sends
-  `agents.heartbeatBatch`, and reports vanished terminals as ended.
+  `agents.heartbeatBatch`, and reports vanished terminals as ended. When Herdr
+  confirms that a previously reported agent has returned to a bare root shell,
+  the daemon ends only that prior agent and preserves the terminal's priority.
+  It retains the previous observation while a remote machine is disconnected.
 - **`identity-hook`** is the canonical `claude-code`, `cursor`, and `codex`
   session hook (`--event start|end`), writing local session state and
   best-effort registering/ending the session in `packages/agents` (`toolkit
