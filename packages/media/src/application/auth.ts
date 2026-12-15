@@ -32,7 +32,10 @@ export type PlexAuthentication = {
     deviceState: string,
   ) => Promise<PlexIdentity | null>;
   resolveServerToken: (token: string) => Promise<string | null>;
-  resolveServerAccess: (token: string) => Promise<PlexServerAccess | null>;
+  resolveServerAccess: (
+    token: string,
+    purpose?: "login",
+  ) => Promise<PlexServerAccess | null>;
   refresh: (deviceState: string) => Promise<string>;
 };
 

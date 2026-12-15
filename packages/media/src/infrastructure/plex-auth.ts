@@ -36,6 +36,21 @@ export type PlexAuthSettings = {
   returnUrl: string;
 };
 
+/** A fresh account login does not establish library access. Preserve refresh errors. */
+function failLibraryRead(error: unknown, purpose?: "login"): never {
+  if (!(error instanceof IntegrationError)) throw error;
+  if (error.kind === "unavailable") throw plexUnavailable();
+  if (purpose !== "login") throw error;
+  if (error.kind === "authentication")
+    throw new MediaError(
+      "plex_login_access_denied",
+      "Plex could not verify library access. Sign in with Plex again.",
+      403,
+    );
+  if (error.kind === "rate-limited") throw plexUnavailable(429);
+  throw error;
+}
+
 /** Dedicated device keys are registered for each login; existing apps are untouched. */
 export class PlexPinAuthentication implements PlexAuthentication {
   constructor(
@@ -171,7 +186,10 @@ export class PlexPinAuthentication implements PlexAuthentication {
     return server?.accessToken ?? null;
   }
 
-  async resolveServerAccess(token: string): Promise<PlexServerAccess | null> {
+  async resolveServerAccess(
+    token: string,
+    purpose?: "login",
+  ): Promise<PlexServerAccess | null> {
     const serverToken = await this.resolveServerToken(token);
     if (serverToken === null) return null;
     const identity = z
@@ -199,9 +217,7 @@ export class PlexPinAuthentication implements PlexAuthentication {
         );
       sections = await client.sections();
     } catch (error) {
-      if (error instanceof IntegrationError && error.kind === "unavailable")
-        throw plexUnavailable();
-      throw error;
+      failLibraryRead(error, purpose);
     }
     const permitted = sections.filter(
       (section) =>

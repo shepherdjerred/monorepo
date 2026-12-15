@@ -8,6 +8,7 @@ function fixture() {
     sections: [{ key: "1", title: "Movies", type: "movie" }],
     resource: true,
     interrupt: "",
+    libraryStatus: 200,
   };
   const calls: { url: URL; headers: Headers }[] = [];
   const auth = new PlexPinAuthentication(
@@ -42,6 +43,10 @@ function fixture() {
         return Response.json({
           MediaContainer: { machineIdentifier: state.machineId },
         });
+      if (url.pathname === "/library/sections" && state.libraryStatus !== 200)
+        return new Response("private provider detail", {
+          status: state.libraryStatus,
+        });
       if (url.pathname === "/library/sections")
         return Response.json({
           MediaContainer: {
@@ -54,6 +59,39 @@ function fixture() {
   );
   return { state, calls, auth };
 }
+
+test.each([401, 403, 412])(
+  "Plex %i refuses a new login without retrying or changing refresh behavior",
+  async (status) => {
+    const { auth, state, calls } = fixture();
+    state.libraryStatus = status;
+    await expect(
+      auth.resolveServerAccess("fixture", "login"),
+    ).rejects.toMatchObject({
+      code: "plex_login_access_denied",
+      status: 403,
+      message: "Plex could not verify library access. Sign in with Plex again.",
+    });
+    expect(
+      calls.filter(({ url }) => url.pathname === "/library/sections"),
+    ).toHaveLength(1);
+    await expect(auth.resolveServerAccess("fixture")).rejects.toMatchObject({
+      kind: "authentication",
+      status,
+    });
+  },
+);
+
+test("a rate-limited library read remains a rate limit during login", async () => {
+  const { auth, state } = fixture();
+  state.libraryStatus = 429;
+  await expect(
+    auth.resolveServerAccess("fixture", "login"),
+  ).rejects.toMatchObject({
+    code: "plex_unavailable",
+    status: 429,
+  });
+});
 
 test.each(["/api/v2/resources", "/identity", "/library/sections"])(
   "interrupted reads of %s are a bounded upstream failure",

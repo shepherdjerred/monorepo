@@ -164,6 +164,22 @@ test("pending login, rate limiting and denied library access retain their origin
   expect(commit).not.toHaveBeenCalled();
 });
 
+test("a fresh login checks scoped library access once and stops before creating a session on refusal", async () => {
+  const { plex, commit, events, poll } = await setup();
+  const access = vi.fn<PlexAuthentication["resolveServerAccess"]>(() =>
+    Promise.reject(
+      new MediaError("plex_login_access_denied", "Access refused", 403),
+    ),
+  );
+  plex.resolveServerAccess = access;
+  const response = await poll();
+  expect(response.status).toBe(403);
+  expect(response.headers.has("set-cookie")).toBe(false);
+  expect(access).toHaveBeenCalledExactlyOnceWith("private-account", "login");
+  expect(commit).not.toHaveBeenCalled();
+  expect(events).toStrictEqual([]);
+});
+
 test("a consumed login remains a conflict and cannot be replayed by the commit handler", async () => {
   const { commit, events, poll } = await setup();
   commit.mockRejectedValue(

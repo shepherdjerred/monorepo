@@ -79,7 +79,7 @@ export class MediaAuth {
     );
     if (!identity) return null;
     const access = await loginStep("library_access", () =>
-      this.plex.resolveServerAccess(identity.token),
+      this.plex.resolveServerAccess(identity.token, "login"),
     );
     if (access?.accountId !== identity.accountId) {
       throw new MediaError(
