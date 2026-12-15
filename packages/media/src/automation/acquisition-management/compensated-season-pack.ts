@@ -20,6 +20,7 @@ import {
   AcquisitionIdentitySnapshotSchema,
   CandidateSourceEvidenceSchema,
 } from "#shared/acquisition/identity.ts";
+import { ManagedSeriesAcquisitionIdentitySchema } from "#shared/acquisition/library-management.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
 import { GenerationsSchema } from "#shared/file-plan.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
@@ -31,6 +32,11 @@ export const duplicateObsolete = {
   reason: "compensated_season_source_retained",
 } as const;
 const Settlement = z.object({ reason: z.literal(duplicateObsolete.reason) });
+// Only literal sponsor and managed identities use the retained season coverage.
+const OrdinarySeasonIdentitySchema = z.discriminatedUnion("schemaVersion", [
+  AcquisitionIdentitySnapshotSchema,
+  ManagedSeriesAcquisitionIdentitySchema,
+]);
 const ownershipConflict = {
   status: "blocked",
   reason: "torrent_ownership_conflict",
@@ -94,14 +100,13 @@ async function retainedCompensations(
       state: "obsolete",
       failure: { path: ["reason"], equals: "publication_compensated" },
       filePlan: { not: Prisma.AnyNull },
-      AND: [
+      identityEvidence: {
+        path: ["source", "candidateDigest"],
+        equals: source.digest,
+      },
+      OR: [
         { identityEvidence: { path: ["schemaVersion"], equals: 1 } },
-        {
-          identityEvidence: {
-            path: ["source", "candidateDigest"],
-            equals: source.digest,
-          },
-        },
+        { identityEvidence: { path: ["schemaVersion"], equals: 4 } },
       ],
       ...(epoch === undefined ? {} : { recoveryEpoch: epoch }),
       torrent: {
@@ -129,7 +134,7 @@ function ordinaryIdentity(
   source: SeasonSource,
   epoch: number,
 ) {
-  const parsed = AcquisitionIdentitySnapshotSchema.safeParse(
+  const parsed = OrdinarySeasonIdentitySchema.safeParse(
     attempt.identityEvidence,
   );
   if (!parsed.success) return null;
