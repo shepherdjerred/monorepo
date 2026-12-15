@@ -118,7 +118,6 @@ commands:
         does: "Release the current chunk claim."
 
   - name: lock
-    aliases: [lwc]
     category: land
     page: claims-locks-and-pvp
     audience: player
