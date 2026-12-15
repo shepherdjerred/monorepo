@@ -160,9 +160,19 @@ public struct AntigravityProvider: UsageProvider {
       )
     }
     guard let remainingFraction = bucket.remainingFraction,
-      remainingFraction.isFinite, 0...1 ~= remainingFraction,
-      let resetTime = bucket.resetTime, let resetAt = ISO8601.parse(resetTime)
+      remainingFraction.isFinite, 0...1 ~= remainingFraction
     else {
+      throw QuotaError.unsupportedResponse(.antigravity)
+    }
+    let resetAt: Date?
+    if let resetTime = bucket.resetTime {
+      guard let parsed = ISO8601.parse(resetTime) else {
+        throw QuotaError.unsupportedResponse(.antigravity)
+      }
+      resetAt = parsed.timeIntervalSince1970 == 0 ? nil : parsed
+    } else if remainingFraction == 1 {
+      resetAt = nil
+    } else {
       throw QuotaError.unsupportedResponse(.antigravity)
     }
     return try UsageWindow.validated(
@@ -170,7 +180,7 @@ public struct AntigravityProvider: UsageProvider {
       label: specification.label,
       kind: .modelScoped(model: specification.model),
       usedPercent: (1 - remainingFraction) * 100,
-      resetAt: resetAt.timeIntervalSince1970 == 0 ? nil : resetAt,
+      resetAt: resetAt,
       sourceTimestamp: now
     )
   }

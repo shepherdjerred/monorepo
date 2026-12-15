@@ -215,15 +215,19 @@ private struct ClaudeUsageResponse: Decodable {
     // keyed by `limit_index`, with the per-model figures again carried by `limits`.
     // `iguana_necktie` is a codename dollar meter, not a session or weekly allowance.
     // `cedar_ember` is the saved usage-limit reset inventory and is parsed on its own.
+    // `meter` carries UI warning/critical thresholds (`show_from`, `warning`, `critical`).
+    // `usage_credits_settings_path` is a settings route string, not a usage window.
     let metadataKeys = Set([
       "cedar_ember",
       "extra_usage",
       "iguana_necktie",
       "limits",
       "member_dashboard_available",
+      "meter",
       "nimbus_quill",
       "seven_day_breakdown",
       "spend",
+      "usage_credits_settings_path",
       "weekly_scoped_shares",
     ])
     var windows: [String: ClaudeWindow] = [:]

@@ -50,6 +50,26 @@ final class ProviderParsingTests: XCTestCase {
       snapshot.windows.first(where: { $0.id == "weekly-fable" })?.usedPercent, 96)
   }
 
+  func testClaudeMeterIsMetadataNotAWindow() throws {
+    let snapshot = try ClaudeCodeProvider.parse(
+      data: Data(
+        #"""
+        {
+          "five_hour": null,
+          "seven_day": {"utilization": 100.0, "resets_at": "2026-12-16T23:59:59+00:00"},
+          "meter": {"show_from": 70.0, "warning": 75.0, "critical": 90.0},
+          "usage_credits_settings_path": "/settings/usage"
+        }
+        """#.utf8
+      ),
+      now: now
+    )
+
+    XCTAssertEqual(snapshot.windows.first(where: { $0.id == "weekly" })?.usedPercent, 100)
+    XCTAssertNil(snapshot.windows.first(where: { $0.id.contains("meter") }))
+    XCTAssertNil(snapshot.windows.first(where: { $0.id.contains("credits") }))
+  }
+
   func testClaudeIgnoresUnrecognizedBreakdownMetadata() throws {
     XCTAssertThrowsError(
       try ClaudeCodeProvider.parse(
