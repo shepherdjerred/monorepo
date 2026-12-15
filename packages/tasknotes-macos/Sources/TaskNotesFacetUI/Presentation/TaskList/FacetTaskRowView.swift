@@ -68,21 +68,19 @@ internal struct FacetTaskRowView: View {
 
                 rowMainButton(childTasks: childTasks)
                     .modifier(FacetTaskFocus(target: .title(task.id)))
-                    #if os(macOS)
-                        .onKeyPress(.return) {
-                            onSelect()
-                            return .handled
-                        }
-                        .onKeyPress(.space) {
-                            toggleCompletion()
-                            return .handled
-                        }
-                        .onKeyPress(keys: ["e"]) { press in
-                            guard press.modifiers.isEmpty else { return .ignored }
-                            onSelect()
-                            return .handled
-                        }
-                    #endif
+                    .onKeyPress(.return) {
+                        onSelect()
+                        return .handled
+                    }
+                    .onKeyPress(.space) {
+                        toggleCompletion()
+                        return .handled
+                    }
+                    .onKeyPress(keys: ["e"]) { press in
+                        guard press.modifiers.isEmpty else { return .ignored }
+                        onSelect()
+                        return .handled
+                    }
                 #if os(macOS)
                     trailingActions
                 #endif

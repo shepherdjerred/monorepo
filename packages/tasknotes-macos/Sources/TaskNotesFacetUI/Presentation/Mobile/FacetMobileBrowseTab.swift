@@ -243,7 +243,7 @@
                 }
                 .accessibilityLabel("Add project, label, or filter")
 
-                Button("Settings", systemImage: "gearshape") { store.showsSettings = true }
+                Button("Settings", systemImage: "gearshape") { windowModel.showsSettings = true }
             }
         }
 
@@ -254,21 +254,21 @@
             if target == .section(.voiceNotes) {
                 FacetVoiceNotesView(store: store)
                     .onAppear {
-                        store.destination = target
+                        windowModel.destination = target
                     }
             } else {
                 FacetTaskListView(
                     store: store,
+                    windowModel: windowModel,
                     onSelectTask: { task in
-                        store.selectedTaskId = task.id
-                        store.showsInspector = true
+                        windowModel.selectTask(task.id, openInspector: true)
                     },
                     onPresentModal: onPresentModal
                 )
                 .toolbar { searchButton }
                 .navigationBarTitleDisplayMode(.inline)
                 .onAppear {
-                    store.destination = target
+                    windowModel.destination = target
                 }
             }
         }

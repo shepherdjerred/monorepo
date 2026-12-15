@@ -9,6 +9,9 @@ public struct FacetRootView: View {
     @State private var sceneID = UUID()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if os(iOS)
+        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
     private let onOpenSettings: (@MainActor () -> Void)?
     private let afterStart: (@MainActor () async -> Void)?
 
@@ -46,21 +49,33 @@ public struct FacetRootView: View {
                 FacetNativeWorkspace(
                     store: store,
                     windowModel: windowModel,
+                    isExternalModalPresented: presentedModal != nil,
                     onPresentModal: { presentedModal = $0 },
                     onOpenSettings: openSettingsSurface
                 )
             #else
-                FacetMobileWorkspace(
-                    store: store,
-                    isExternalModalPresented: presentedModal != nil,
-                    onPresentModal: { presentedModal = $0 }
-                )
+                if horizontalSizeClass == .regular {
+                    FacetNativeWorkspace(
+                        store: store,
+                        windowModel: windowModel,
+                        isExternalModalPresented: presentedModal != nil,
+                        onPresentModal: { presentedModal = $0 },
+                        onOpenSettings: openSettingsSurface
+                    )
+                } else {
+                    FacetMobileWorkspace(
+                        store: store,
+                        windowModel: windowModel,
+                        isExternalModalPresented: presentedModal != nil,
+                        onPresentModal: { presentedModal = $0 }
+                    )
+                }
             #endif
 
             if !windowModel.showsCapture && windowModel.selectedTaskIds.isEmpty {
                 FacetUndoNotice(store: store)
                     #if os(iOS)
-                        .padding(.bottom, 136)
+                        .padding(.bottom, horizontalSizeClass == .regular ? 24 : 136)
                     #else
                         .padding(.bottom, 18)
                     #endif

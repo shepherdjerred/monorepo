@@ -29,17 +29,20 @@ private nonisolated final class IOSWatchSessionDelegateProxy: NSObject, WCSessio
         category: "WatchConnectivity"
     )
 
+    private let taskTransport: FacetIOSWatchTransport
     private let onActivation: @Sendable (WCSessionActivationState, String?) -> Void
     private let onWatchStateChanged: @Sendable () -> Void
     private let onFileIngested: @Sendable (FacetPendingVoiceNoteUpload) -> Void
     private let onFileIngestFailed: @Sendable (String) -> Void
 
     init(
+        taskTransport: FacetIOSWatchTransport,
         onActivation: @escaping @Sendable (WCSessionActivationState, String?) -> Void,
         onWatchStateChanged: @escaping @Sendable () -> Void,
         onFileIngested: @escaping @Sendable (FacetPendingVoiceNoteUpload) -> Void,
         onFileIngestFailed: @escaping @Sendable (String) -> Void
     ) {
+        self.taskTransport = taskTransport
         self.onActivation = onActivation
         self.onWatchStateChanged = onWatchStateChanged
         self.onFileIngested = onFileIngested
@@ -52,6 +55,9 @@ private nonisolated final class IOSWatchSessionDelegateProxy: NSObject, WCSessio
         activationDidCompleteWith activationState: WCSessionActivationState,
         error: (any Error)?
     ) {
+        if activationState == .activated {
+            taskTransport.deliverContext(from: session.receivedApplicationContext)
+        }
         onActivation(activationState, error?.localizedDescription)
     }
 
@@ -66,6 +72,30 @@ private nonisolated final class IOSWatchSessionDelegateProxy: NSObject, WCSessio
 
     func sessionWatchStateDidChange(_ session: WCSession) {
         onWatchStateChanged()
+    }
+
+    func session(
+        _ session: WCSession,
+        didReceiveApplicationContext applicationContext: [String: Any]
+    ) {
+        taskTransport.deliverContext(from: applicationContext)
+    }
+
+    func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        taskTransport.deliverUserInfo(userInfo)
+    }
+
+    func session(_ session: WCSession, didReceiveMessageData messageData: Data) {
+        taskTransport.deliverCommand(messageData)
+    }
+
+    func session(
+        _ session: WCSession,
+        didReceiveMessageData messageData: Data,
+        replyHandler: @escaping (Data) -> Void
+    ) {
+        taskTransport.deliverCommand(messageData)
+        replyHandler(Data())
     }
 
     func session(_ session: WCSession, didReceive file: WCSessionFile) {
@@ -104,6 +134,8 @@ final class FacetWatchBridge {
     )
     private nonisolated static let maxSnapshotItems = 10
 
+    let taskSyncTransport = FacetIOSWatchTransport()
+
     private weak var store: FacetStore?
     private var delegateProxy: IOSWatchSessionDelegateProxy?
     private var activated = false
@@ -118,6 +150,7 @@ final class FacetWatchBridge {
         activated = true
 
         let proxy = IOSWatchSessionDelegateProxy(
+            taskTransport: taskSyncTransport,
             onActivation: { [weak self] state, errorDescription in
                 _Concurrency.Task { @MainActor in
                     self?.handleActivation(state: state, errorDescription: errorDescription)
@@ -266,7 +299,7 @@ final class FacetWatchBridge {
         guard force || lastPushedItems != snapshot.items else { return }
 
         do {
-            try session.updateApplicationContext(snapshot.toApplicationContext())
+            try taskSyncTransport.updateVoiceNoteSnapshot(snapshot)
             lastPushedItems = snapshot.items
         } catch {
             Self.logger.error(

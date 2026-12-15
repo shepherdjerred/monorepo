@@ -52,6 +52,40 @@ public struct FacetWidgetEnvelope: Codable, Sendable, Equatable {
         }
         return FacetWidgetEnvelope(generatedAt: generatedAt, projections: updated)
     }
+
+    /// Returns a copy with `taskId` reopened for immediate optimistic Undo feedback.
+    public func reopening(taskId: String) -> FacetWidgetEnvelope {
+        var updated: [String: FacetWidgetDay] = [:]
+        updated.reserveCapacity(projections.count)
+        for (dayKey, day) in projections {
+            guard let match = day.todayTasks.first(where: { $0.id == taskId && $0.completed })
+            else {
+                updated[dayKey] = day
+                continue
+            }
+            let updatedTasks = day.todayTasks.map { item -> FacetWidgetTask in
+                guard item.id == taskId else { return item }
+                return FacetWidgetTask(
+                    id: item.id,
+                    title: item.title,
+                    priority: item.priority,
+                    completed: false,
+                    due: item.due,
+                    dateLabel: item.dateLabel,
+                    project: item.project
+                )
+            }
+            let wasOverdue = match.dateLabel == "Overdue"
+            let nextOverdue = wasOverdue ? day.stats.overdue + 1 : day.stats.overdue
+            let nextToday = !wasOverdue ? day.stats.today + 1 : day.stats.today
+            let nextTotal = day.stats.total + 1
+            updated[dayKey] = FacetWidgetDay(
+                todayTasks: updatedTasks,
+                stats: FacetWidgetStats(total: nextTotal, overdue: nextOverdue, today: nextToday)
+            )
+        }
+        return FacetWidgetEnvelope(generatedAt: generatedAt, projections: updated)
+    }
 }
 
 public struct FacetWidgetDay: Codable, Sendable, Equatable {

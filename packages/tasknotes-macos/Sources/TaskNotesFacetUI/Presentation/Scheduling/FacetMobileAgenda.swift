@@ -52,6 +52,7 @@
 
     internal struct FacetMobileAgenda: View {
         let store: FacetStore
+        let windowModel: FacetWindowModel
         let onSelectTask: (Task) -> Void
         let onPresentModal: (FacetPresentedEntityModal) -> Void
         @State private var first = 0
@@ -60,9 +61,21 @@
         @State private var scrolledDay: String?
         @State private var userScrolling = false
 
+        init(
+            store: FacetStore,
+            windowModel: FacetWindowModel? = nil,
+            onSelectTask: @escaping (Task) -> Void,
+            onPresentModal: @escaping (FacetPresentedEntityModal) -> Void
+        ) {
+            self.store = store
+            self.windowModel = windowModel ?? store.defaultWindowModel
+            self.onSelectTask = onSelectTask
+            self.onPresentModal = onPresentModal
+        }
+
         var body: some View {
             VStack(spacing: 0) {
-                FacetUpcomingWeekStripView(store: store)
+                FacetUpcomingWeekStripView(store: store, windowModel: windowModel)
                     .padding(.horizontal, 14)
                 ScrollViewReader { scroll in
                     let groups = store.upcomingGroups(
@@ -95,17 +108,18 @@
                         if phase == .idle, userScrolling, let day = foremostDay {
                             userScrolling = false
                             scrolledDay = day
-                            store.upcomingSelectedDate = day
+                            windowModel.upcomingSelectedDate = day
                         }
                     }
-                    .onChange(of: store.upcomingSelectedDate, initial: true) { previous, selected in
+                    .onChange(of: windowModel.upcomingSelectedDate, initial: true) {
+                        previous, selected in
                         guard selected != nil || previous != nil else { return }
                         let day = selected ?? store.calendar.today
                         if day == scrolledDay {
                             scrolledDay = nil
                             return
                         }
-                        let target = store.upcomingSelectedDayOffset
+                        let target = windowModel.upcomingSelectedDayOffset
                         if !(first..<(first + span)).contains(target) {
                             first = target
                             span = 28
@@ -135,27 +149,36 @@
         }
 
         private func dayHeader(_ group: FacetTaskGroup, day: String) -> some View {
-            FacetTaskGroupHeader(group: group, store: store, onPresentModal: onPresentModal)
-                .dropDestination(for: String.self) { ids, _ in
-                    let tasks = ids.compactMap(store.task(for:))
-                    guard !tasks.isEmpty else { return false }
-                    store.rescheduleGroup(tasks, to: day)
-                    return true
+            FacetTaskGroupHeader(
+                group: group,
+                store: store,
+                windowModel: windowModel,
+                onPresentModal: onPresentModal
+            )
+            .dropDestination(for: String.self) { ids, _ in
+                let tasks = ids.compactMap(store.task(for:))
+                guard !tasks.isEmpty else { return false }
+                store.rescheduleGroup(tasks, to: day)
+                return true
+            }
+            .background {
+                GeometryReader { geometry in
+                    Color.clear.preference(
+                        key: AgendaHeaderPositions.self,
+                        value: [day: geometry.frame(in: .named("agenda")).minY])
                 }
-                .background {
-                    GeometryReader { geometry in
-                        Color.clear.preference(
-                            key: AgendaHeaderPositions.self,
-                            value: [day: geometry.frame(in: .named("agenda")).minY])
-                    }
-                }
-                .id(day)
+            }
+            .id(day)
         }
 
         private func taskRows(_ group: FacetTaskGroup) -> some View {
             ForEach(group.tasks) { task in
                 FacetTaskRowView(
-                    task: task, store: store, showProjectBadge: true, isSelected: false
+                    task: task,
+                    store: store,
+                    windowModel: windowModel,
+                    showProjectBadge: true,
+                    isSelected: windowModel.selectedTaskId == task.id
                 ) {
                     onSelectTask(task)
                 }

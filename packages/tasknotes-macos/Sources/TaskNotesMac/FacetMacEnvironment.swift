@@ -177,8 +177,6 @@ public struct FacetMacRootView: View {
 }
 
 public struct FacetMacCommands: Commands {
-    @Environment(\.openWindow) private var openWindow
-    @FocusedValue(\.facetWindowCommands) private var window: FacetWindowCommandActions?
     private let environment: FacetMacEnvironment
 
     public init(environment: FacetMacEnvironment) {
@@ -186,86 +184,14 @@ public struct FacetMacCommands: Commands {
     }
 
     public var body: some Commands {
-        CommandGroup(replacing: .newItem) {
-            Button("New Window") { openWindow(id: "facet.workspace") }
-            Button("New Task") { window?.newTask() }
-                .keyboardShortcut("n")
-                .disabled(window == nil)
-            Button("Quick Add…") { environment.toggleQuickAdd() }
-                .keyboardShortcut("n", modifiers: [.command, .shift])
-        }
-        CommandGroup(after: .pasteboard) {
-            Divider()
-            Button("Delete") { window?.delete() }
-                .keyboardShortcut(.delete, modifiers: .command)
-                .disabled(window?.hasSelection != true)
-        }
-        CommandGroup(after: .textEditing) {
-            Divider()
-            Button("Command Palette…") { window?.toggleCommandPalette() }
-                .keyboardShortcut("k", modifiers: .command)
-                .disabled(window == nil)
-            Button("Find…") { window?.find() }
-                .keyboardShortcut("f")
-                .disabled(window == nil)
-        }
-        CommandGroup(replacing: .undoRedo) {
-            Button("Undo") {
-                if NSApp.keyWindow?.firstResponder is NSTextView {
-                    NSApp.sendAction(Selector(("undo:")), to: nil, from: nil)
-                } else {
-                    environment.store.undoLast()
-                }
-            }
-            .keyboardShortcut("z", modifiers: .command)
-            .disabled(
-                !environment.store.canUndo && !(NSApp.keyWindow?.firstResponder is NSTextView)
-            )
-
-            Button("Redo") {
-                NSApp.sendAction(Selector(("redo:")), to: nil, from: nil)
-            }
-            .keyboardShortcut("z", modifiers: [.command, .shift])
-            .disabled(!(NSApp.keyWindow?.firstResponder is NSTextView))
-        }
-        SidebarCommands()
-        ToolbarCommands()
-        CommandGroup(after: .sidebar) {
-            Button("Toggle Sidebar") {
-                window?.toggleSidebar()
-            }
-            .keyboardShortcut("s", modifiers: [.command, .option])
-            .disabled(window == nil)
-            Button(window?.inspectorPresented == true ? "Close Task" : "Open Task") {
-                window?.toggleInspector()
-            }
-            .keyboardShortcut("i", modifiers: [.command, .option])
-            .disabled(window?.hasSelection != true)
-            Divider()
-            Button("Inbox") { window?.navigate("inbox") }
-                .keyboardShortcut("1")
-                .disabled(window == nil)
-            Button("Today") { window?.navigate("today") }
-                .keyboardShortcut("2")
-                .disabled(window == nil)
-            Button("Upcoming") { window?.navigate("upcoming") }
-                .keyboardShortcut("3")
-                .disabled(window == nil)
-            Button("Completed") { window?.navigate("completed") }
-                .keyboardShortcut("4")
-                .disabled(window == nil)
-            Button("Board") { window?.navigate("board") }
-                .keyboardShortcut("5")
-                .disabled(window == nil)
-            Button("Sync Now") { window?.refresh() }
-                .keyboardShortcut("r")
-                .disabled(window == nil)
-        }
-        CommandMenu("Task") {
-            Button("Complete") { window?.complete() }
-                .keyboardShortcut("c", modifiers: [.command, .shift])
-                .disabled(window?.hasSelection != true)
-        }
+        FacetKeyboardCommands(
+            store: environment.store,
+            workspaceSceneID: "facet.workspace",
+            onQuickAddPanel: { environment.toggleQuickAdd() },
+            canUndoText: { NSApp.keyWindow?.firstResponder is NSTextView },
+            performTextUndo: { NSApp.sendAction(Selector(("undo:")), to: nil, from: nil) },
+            performTextRedo: { NSApp.sendAction(Selector(("redo:")), to: nil, from: nil) }
+        )
     }
 }
 
