@@ -40,9 +40,12 @@ export function createTrustManagerApp(chart: Chart) {
   };
 
   return helmApplication(chart, {
-    name: "trust-manager",
+    // Delivery keeps the retired trust-manager Application bound to its old
+    // environment. This Application uses a new name with the same Helm release.
+    name: "cluster-trust-manager",
     namespace: TRUST_MANAGER_TRUST_NAMESPACE,
     chart: "trust-manager",
+    helm: { releaseName: "trust-manager" },
     // https://artifacthub.io/packages/helm/cert-manager/trust-manager
     repoUrl: "https://charts.jetstack.io",
     targetRevision: versions["trust-manager"],

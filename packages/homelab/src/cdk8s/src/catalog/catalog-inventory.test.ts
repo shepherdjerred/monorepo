@@ -403,6 +403,26 @@ describe("catalog revisions", () => {
       expect(owners.has(name), name).toBe(false);
   });
 
+  test("trust-manager keeps its Helm release under a distinct Application", () => {
+    const owners = applicationOwners();
+    expect(owners.has("trust-manager")).toBe(false);
+    expect(owners.get("cluster-trust-manager")).toEqual([
+      "cluster-trust-manager/prod",
+    ]);
+    expect(
+      revisions.get("cluster-trust-manager/prod")?.recipe.definition,
+    ).toMatchObject({
+      kind: "kubernetes-application",
+      application: {
+        source: {
+          chart: "trust-manager",
+          helm: { releaseName: "trust-manager" },
+        },
+      },
+      chartComponent: "chart:trust-manager",
+    });
+  });
+
   test("the homelab target policy's Applications are their environments' recipes", () => {
     const owners = applicationOwners();
     for (const [application, v1] of Object.entries({

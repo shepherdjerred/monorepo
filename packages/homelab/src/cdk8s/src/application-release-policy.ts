@@ -61,13 +61,13 @@ const PROVIDER_APPLICATIONS = new Set([
   "argocd",
   "cert-manager",
   "cloudflare-operator",
+  "cluster-trust-manager",
   "flags",
   "intel-device-plugin-operator",
   "nfd",
   "openebs",
   "postgres-operator",
   "tailscale",
-  "trust-manager",
   "velero",
 ]);
 const ApplicationManifestSchema = z.object({

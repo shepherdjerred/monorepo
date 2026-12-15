@@ -2409,11 +2409,13 @@
       "ops": {
         "kind": "platform",
         "namespaces": [],
-        "argoApps": ["trust-manager"]
+        "argoApps": ["cluster-trust-manager"]
       },
       "legacy": {
+        "charts": ["trust-manager"],
         "rootReleaseExclusions": {
-          "trust-manager": "upstream"
+          "trust-manager": "upstream",
+          "cluster-trust-manager": "upstream"
         }
       }
     },
@@ -3407,7 +3409,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "argocd/prod/2",
-      "configurationRevisionId": "argocd/prod/34"
+      "configurationRevisionId": "argocd/prod/35"
     },
     {
       "id": "tofu-anthropic/prod",
@@ -3710,7 +3712,7 @@
       "role": "durable",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "cluster-trust-manager/prod/1",
+      "recipeRevisionId": "cluster-trust-manager/prod/2",
       "configurationRevisionId": "cluster-trust-manager/prod/1"
     },
     {
