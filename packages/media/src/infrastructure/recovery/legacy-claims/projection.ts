@@ -1,9 +1,6 @@
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
-import {
-  RecoveryClaimProjectionSchema,
-  type RecoveryClaimProjection,
-} from "#shared/recovery-claims.ts";
+import type { RecoveryClaimProjection } from "#shared/recovery-claims.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import {
   bindingIdentity,
@@ -13,7 +10,11 @@ import {
 import { accountedRecoveryClaims, claimIdentityHash } from "./accounting.ts";
 import { projectLegacyCoordinates } from "./coordinates.ts";
 import { unresolvedRecoveryClaims } from "#infrastructure/recovery/provenance.ts";
-import { parseStoredClaim, relevantRecordWhere } from "./records.ts";
+import {
+  parseRecoveryClaimProjection,
+  parseStoredClaim,
+  relevantRecordWhere,
+} from "./records.ts";
 import {
   unreviewedPersonalRecords,
   unaccountedPersonalClaim,
@@ -102,18 +103,11 @@ export async function buildRecoveryClaims(
       orderBy: { revision: "desc" },
     });
     chargeClaimRows(budget, 1);
-    const claim = RecoveryClaimProjectionSchema.parse({
-      captureId: stored.captureId,
-      captureHash: stored.capture.manifestHash,
-      sourceKind: stored.capture.sourceKind,
-      sourceInstanceId: stored.capture.sourceInstanceId,
-      provenanceKey: stored.provenanceKey,
-      recordDigest: stored.observationHash,
+    const claim = parseRecoveryClaimProjection({
+      stored,
       requesterSourceId: record.requesterSourceId,
-      bindingId: binding.id,
-      bindingRevision: binding.revision,
+      binding,
       latestBindingRevision: latest.revision,
-      userId: binding.userId,
       mediaIds: projected.mediaIds,
       outsideMediaIds: projected.outsideMediaIds,
       sourceScope: record.scope,

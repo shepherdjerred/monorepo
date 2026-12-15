@@ -187,6 +187,22 @@ async function batchMessage(
   };
 }
 
+async function loadCurrentDeliveryMedia(
+  tx: Prisma.TransactionClient,
+  item: { mediaId: string; generation: number },
+  recoveryEpoch: number,
+) {
+  const media = await tx.mediaItem.findUniqueOrThrow({
+    where: { id: item.mediaId },
+    include: { intents: { where: { edition: "default" } } },
+  });
+  const intent = defaultIntent(media.intents);
+  return intent?.generation === item.generation &&
+    intent.automationEpoch === recoveryEpoch
+    ? media
+    : null;
+}
+
 async function eligibleTitles(
   tx: Prisma.TransactionClient,
   delivery: Delivery,
@@ -199,16 +215,13 @@ async function eligibleTitles(
   const { batch } = input;
   const titles: string[] = [];
   for (const item of batch.items) {
-    const media = await tx.mediaItem.findUniqueOrThrow({
-      where: { id: item.mediaId },
-      include: { intents: { where: { edition: "default" } } },
-    });
+    const media = await loadCurrentDeliveryMedia(
+      tx,
+      item,
+      delivery.recoveryEpoch,
+    );
     if (
-      defaultIntent(media.intents)?.generation !== item.generation ||
-      defaultIntent(media.intents)?.automationEpoch !== delivery.recoveryEpoch
-    )
-      continue;
-    if (
+      media === null ||
       !(await eligibleRequester(tx, {
         ownerOnly: batch.ownerOnly,
         userId: delivery.userId,
@@ -218,10 +231,7 @@ async function eligibleTitles(
         item,
         movieAccess: input.movieAccess,
         captureFreshness: input.captureFreshness,
-      }))
-    )
-      continue;
-    if (
+      })) ||
       !(await itemCurrent(
         tx,
         delivery.event.kind,
@@ -273,14 +283,13 @@ async function sharedMessage(
     return null;
   const titles: string[] = [];
   for (const item of batch.items) {
-    const media = await tx.mediaItem.findUniqueOrThrow({
-      where: { id: item.mediaId },
-      include: { intents: { where: { edition: "default" } } },
-    });
+    const media = await loadCurrentDeliveryMedia(
+      tx,
+      item,
+      delivery.recoveryEpoch,
+    );
     if (
-      defaultIntent(media.intents)?.automationEpoch ===
-        delivery.recoveryEpoch &&
-      defaultIntent(media.intents)?.generation === item.generation &&
+      media !== null &&
       (await itemCurrent(tx, delivery.event.kind, item, delivery.recoveryEpoch))
     )
       titles.push(media.title);

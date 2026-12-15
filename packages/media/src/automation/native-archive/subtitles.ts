@@ -13,19 +13,27 @@ function snapshot(row: SubtitleAsset) {
   });
 }
 
-/** Unknown/staged participants cannot become installed or superseded through archive recovery. */
-export async function snapshotArchiveSubtitles(
+export async function snapshotActiveSubtitles<
+  T extends {
+    id: string;
+    storageKind: "sidecar" | "embedded";
+    path: string | null;
+    streamIndex: number | null;
+  },
+>(
   tx: Prisma.TransactionClient,
   assetId: string,
-): Promise<NativeArchiveFile["subtitles"]> {
+  parse: (row: SubtitleAsset) => T,
+  label: string,
+): Promise<T[]> {
   const rows = await tx.subtitleAsset.findMany({
     where: { assetId, state: { not: "purged" }, AND: [videoSubtitleWhere] },
     orderBy: { id: "asc" },
     take: 101,
   });
   if (rows.length > 100)
-    throw new Error("Archive subtitle participant bound exceeded");
-  const result = rows.map((row) => snapshot(row));
+    throw new Error(`${label} subtitle participant bound exceeded`);
+  const result = rows.map((row) => parse(row));
   for (const subtitle of result) {
     const identity =
       subtitle.storageKind === "sidecar"
@@ -45,9 +53,17 @@ export async function snapshotArchiveSubtitles(
         },
       })) > 0
     )
-      throw new Error("Archive subtitle physical identity collision");
+      throw new Error(`${label} subtitle physical identity collision`);
   }
   return result;
+}
+
+/** Unknown/staged participants cannot become installed or superseded through archive recovery. */
+export async function snapshotArchiveSubtitles(
+  tx: Prisma.TransactionClient,
+  assetId: string,
+): Promise<NativeArchiveFile["subtitles"]> {
+  return await snapshotActiveSubtitles(tx, assetId, snapshot, "Archive");
 }
 
 export function assertArchiveSubtitleBindings(file: NativeArchiveFile): void {

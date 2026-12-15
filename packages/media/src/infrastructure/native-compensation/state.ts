@@ -1,16 +1,14 @@
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { NativeCompensationActivityInput } from "#shared/native-recovery/compensation-runtime.ts";
+import { NativeCompensationContinuationViewSchema } from "#shared/native-recovery/compensation-runtime.ts";
 import {
-  NativeCompensationContinuationViewSchema,
-  NativeCompensationActivityInputSchema,
-} from "#shared/native-recovery/compensation-runtime.ts";
-import { assertNativeCompensation } from "./guards.ts";
+  assertNativeCompensation,
+  assertCompensationCoordinatorOperation,
+} from "./guards.ts";
 import { assertCompensatedPublication } from "./publication.ts";
 import { compensationRecord } from "./records.ts";
 import { NativeCompensationProtection } from "./protection.ts";
 import { readVerifiedCompensationPublication } from "./publication-receipt.ts";
-import { z } from "zod";
-import { snapshotHash } from "#migration/profile-import.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 
 /** Negative terminal lookup grants nothing; only a positive terminal is fully validated for exact ACK. */
@@ -76,27 +74,12 @@ export async function readNativeCompensationState(
       "compensation_state_coordinator_changed",
     );
   if (record.completion !== null) {
-    const operation = await tx.operation.findUniqueOrThrow({
-      where: { id: input.operationId },
+    await assertCompensationCoordinatorOperation(tx, {
+      input,
+      row: record.row,
+      budget,
+      errorCode: "compensation_state_coordinator_changed",
     });
-    budget.consume(1);
-    const payload = z
-      .strictObject({
-        ...NativeCompensationActivityInputSchema.shape,
-        kind: z.literal("compensate_native_publication"),
-      })
-      .parse(operation.payload);
-    const { kind: _kind, ...activity } = payload;
-    if (
-      operation.kind !== "compensate_native_publication" ||
-      operation.targetId !== record.row.id ||
-      operation.userId !== record.row.receipt.actorId ||
-      snapshotHash(activity) !== snapshotHash(input) ||
-      input.recoveryEpoch !== record.row.recoveryEpoch
-    )
-      throw new NativeCompensationProtection(
-        "compensation_state_coordinator_changed",
-      );
     const verified =
       record.row.publicationCoordinatorOperationId === null
         ? null

@@ -8,7 +8,10 @@ import {
   ResolvedEvidenceProtocolSchema,
   type ResolvedEvidence,
 } from "#domain/resolved-evidence.ts";
-import { parseResolvedScene } from "#domain/resolved-parser.ts";
+import {
+  parseResolvedScene,
+  type ParsedScene,
+} from "#domain/resolved-parser.ts";
 import { runRegexMatcher } from "./regex-process.ts";
 
 export type EvidenceInput = {
@@ -22,12 +25,11 @@ export type EvidenceInput = {
   audioLanguages: string[] | null;
   specialEpisode: boolean;
 };
-export function prepareResolvedEvidence(
-  profile: ResolvedProfile,
+export function buildResolvedRelease(
   input: EvidenceInput,
-): ResolvedEvidence {
-  const parsed = parseResolvedScene(profile, input.title);
-  const release: ResolvedRelease = {
+  parsed: ParsedScene,
+): ResolvedRelease {
+  return {
     id: input.id,
     qualityId: parsed.qualityId,
     identityConfirmed: input.identityConfirmed,
@@ -41,6 +43,14 @@ export function prepareResolvedEvidence(
     audioLanguages: input.audioLanguages,
     specialEpisode: input.specialEpisode,
   };
+}
+
+export function prepareResolvedEvidence(
+  profile: ResolvedProfile,
+  input: EvidenceInput,
+): ResolvedEvidence {
+  const parsed = parseResolvedScene(profile, input.title);
+  const release = buildResolvedRelease(input, parsed);
   return ResolvedEvidenceSchema.parse({
     schemaVersion: 1,
     source: profile.source,

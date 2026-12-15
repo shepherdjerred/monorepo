@@ -24,6 +24,7 @@ import {
 import { assertNativeEvidenceFresh } from "#infrastructure/native-recovery/evidence-freshness.ts";
 import { appendNativeSubtitlePolicies } from "#automation/native-subtitles/policies.ts";
 import type { NativeFileContext } from "#automation/native-recovery/files.ts";
+import { recordAppliedNativeRecoveryPlan } from "#automation/native-recovery/plan.ts";
 import type { PreparedNativeQuarantine } from "./files.ts";
 import { withQuarantineLocks } from "./physical.ts";
 import { stableQuarantineNetwork, stableQuarantineFiles } from "./plan.ts";
@@ -181,24 +182,14 @@ export async function applyPreparedQuarantine(
               },
             });
           }
-          await tx.nativeRecoveryPlan.update({
-            where: { id: plan.id },
-            data: { state: "applied", version: { increment: 1 } },
+          await recordAppliedNativeRecoveryPlan(tx, {
+            planId: plan.id,
+            receiptId: receipt.id,
+            recoveryEpoch: runtime.recoveryEpoch,
+            actorId,
+            eventKind: "native_quarantine_recovered",
+            media: prepared.scope.media,
           });
-          for (const media of prepared.scope.media)
-            await tx.applicationEvent.create({
-              data: {
-                actorId,
-                mediaId: media.id,
-                kind: "native_quarantine_recovered",
-                payload: {
-                  planId: plan.id,
-                  receiptId: receipt.id,
-                  recoveryEpoch: runtime.recoveryEpoch,
-                  physicalOwnershipOnly: true,
-                },
-              },
-            });
           assertNativeEvidenceFresh(network);
           prepared.plex.freshness.assertActive();
           return receipt.id;

@@ -17,6 +17,9 @@ import { findMoviePublicationReferenceV2 } from "#infrastructure/movie-editions/
 import { readMoviePlexReceiptV2 } from "#infrastructure/movie-editions/plex/receipt.ts";
 import { readCurrentPlexBinding } from "#infrastructure/plex-binding/read.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
+import { assertPublicationUnfenced } from "#automation/publication-proof/fence.ts";
+import { assertNoMediaSubtitleReplacement } from "#automation/files/guards.ts";
+import { assertMovieLegacyClaimsResolvedV3 } from "#infrastructure/recovery/legacy-claims/movie/protection.ts";
 
 export type RequestedMovieRollbackInvocationV1 = {
   budget: MovieManagementInvocation["budget"];
@@ -272,4 +275,44 @@ function assertRequestedMovieRollbackPairV1(
     throw requestedMovieRollbackConflict(
       "The reviewed predecessor and currently serving successor changed",
     );
+}
+
+export async function lockRequestedMovieRollbackAssets(
+  tx: Prisma.TransactionClient,
+  input: {
+    assetIds: readonly string[];
+    scope: MovieEditionScope;
+    recoveryEpoch: number;
+  },
+  budget: MovieManagementInvocation["budget"],
+  onRecoveryHold: () => Error,
+) {
+  const ids = [...input.assetIds].sort();
+  await tx.$queryRaw(
+    Prisma.sql`SELECT a.id FROM "LibraryAsset" a WHERE a.id IN (${Prisma.join(ids)}) ORDER BY a.id FOR UPDATE`,
+  );
+  await tx.$queryRaw(
+    Prisma.sql`SELECT c."assetId" FROM "AssetCoverage" c WHERE c."assetId" IN (${Prisma.join(ids)}) ORDER BY c."assetId",c."mediaId",c.edition FOR UPDATE`,
+  );
+  await tx.$queryRaw(
+    Prisma.sql`SELECT s.id FROM "SubtitleAsset" s WHERE s."assetId" IN (${Prisma.join(ids)}) ORDER BY s.id FOR UPDATE`,
+  );
+  await assertPublicationUnfenced(tx, [input.scope.mediaId], ids);
+  await assertNoMediaSubtitleReplacement(tx, [input.scope.mediaId]);
+  await assertMovieLegacyClaimsResolvedV3(
+    tx,
+    { scope: input.scope, epoch: input.recoveryEpoch },
+    budget,
+  );
+  if (
+    await tx.recoveryHold.count({
+      where: {
+        mediaId: input.scope.mediaId,
+        edition: input.scope.edition,
+        releasedAt: null,
+      },
+    })
+  )
+    throw onRecoveryHold();
+  return ids;
 }

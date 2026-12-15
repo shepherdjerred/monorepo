@@ -8,6 +8,7 @@ import { mappedPublicationFixture } from "#automation/publication-proof/test-fix
 import { recordVerifiedPublication } from "#automation/reconciliation/upgrade-cleanup.ts";
 import { compensatedCaptionFixture } from "#infrastructure/native-compensation/caption.test-support.ts";
 import { PrismaNativeArchive } from "./service.ts";
+import { approveNativeArchivePlan } from "./renewal.test-support.ts";
 import { createNativeArchiveFileActivities } from "#automation/native-archive/activities.ts";
 import { nativeReviewPlexFixture } from "#automation/native-recovery/fixtures/plex.ts";
 import { NativeStoredScopeSchema } from "#shared/native-recovery/lifecycle.ts";
@@ -190,19 +191,10 @@ export async function archiveCaptionFixture(
     const plan = await db.nativeRecoveryPlan.findUniqueOrThrow({
       where: { id: input.planId },
     });
-    const approval = await service.apply(
+    const approval = await approveNativeArchivePlan(
+      service,
       f.prior.actor,
-      crypto.randomUUID(),
-      plan.id,
-      {
-        expectedVersion: plan.version,
-        planHash: z.string().parse(plan.planHash),
-        recoveryEpoch: plan.recoveryEpoch,
-        runtimeVersion: plan.runtimeVersion,
-        acknowledgePhysicalOwnershipOnly: true,
-        acknowledgeRecoveryHolds: true,
-        acknowledgeSubtitlePolicies: true,
-      },
+      plan,
     );
     return {
       ...caption,

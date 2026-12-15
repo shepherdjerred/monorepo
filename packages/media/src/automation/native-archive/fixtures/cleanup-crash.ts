@@ -1,33 +1,24 @@
-import path from "node:path";
-import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import { createDatabase } from "#infrastructure/database.ts";
 import { requireStorageAuthority } from "#infrastructure/handoff/storage.ts";
-import { requirePlexExclusionDatabaseProof } from "#automation/plex-exclusion/proof.ts";
-import { textDigest } from "#automation/plex-exclusion/evidence.ts";
 import { CleanupNativeArchiveInputSchema } from "#shared/native-recovery/archive.ts";
 import { createNativeArchiveFileActivities } from "#automation/native-archive/activities.ts";
+import {
+  CrashFixtureBaseShape,
+  readCrashFixtureConfig,
+  verifyCrashFixtureExclusion,
+  type CrashFixtureRoot,
+} from "./crash-config.ts";
 
-const Root = z.strictObject({
-  library: z.string(),
-  control: z.string(),
-  downloads: z.string(),
-  controlPolicy: z.literal("plex-excluded"),
-});
-const config = z
-  .strictObject({
-    databaseUrl: z
-      .url()
-      .refine((value) => new URL(value).hostname === "127.0.0.1"),
-    roots: z.strictObject({ movies: Root, tv: Root }),
-    workerPodUid: z.string(),
+const config = await readCrashFixtureConfig(
+  z.strictObject({
+    ...CrashFixtureBaseShape,
     serverMachineId: z.string().min(1),
-    phase: z.string(),
     input: CleanupNativeArchiveInputSchema,
-  })
-  .parse(JSON.parse(await readFile(z.string().parse(process.argv[2]), "utf8")));
+  }),
+);
 const db = createDatabase(config.databaseUrl);
-const canonical = (root: Pick<z.infer<typeof Root>, "library">) =>
+const canonical = (root: Pick<CrashFixtureRoot, "library">) =>
   root.library === config.roots.movies.library ? "/data/movies" : "/data/tv";
 const observed = { wall: Date.now(), monotonic: performance.now() };
 const deadline = observed.monotonic + 30_000;
@@ -62,19 +53,13 @@ const activities = createNativeArchiveFileActivities(
       verifyStorageAuthority: (root) =>
         requireStorageAuthority(db, canonical(root), config.workerPodUid),
       verifyPlexExclusion: async (root) => {
-        const proof = await requirePlexExclusionDatabaseProof(db, {
-          library: canonical(root),
-          control: `${canonical(root)}/.media-control`,
-        });
-        if (
-          textDigest(
-            await readFile(path.join(root.library, ".plexignore"), "utf8"),
-          ) !== proof.rootMarkerSha256 ||
-          textDigest(
-            await readFile(path.join(root.control, ".plexignore"), "utf8"),
-          ) !== proof.controlMarkerSha256
-        )
-          throw new Error("Crash fixture marker changed");
+        const library = canonical(root);
+        await verifyCrashFixtureExclusion(
+          db,
+          root,
+          { library, control: `${library}/.media-control` },
+          "Crash fixture marker changed",
+        );
       },
       checkpoint: (phase) => {
         if (phase === config.phase) process.kill(process.pid, "SIGKILL");

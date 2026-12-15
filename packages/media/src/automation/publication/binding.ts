@@ -31,6 +31,30 @@ export type PublicationBindingSource = {
   | { compensation: CompensationPublicationPort; parent?: never }
 );
 
+export async function resolveBindingMediaAccess(
+  context: MediaAutomationContext,
+  mediaIds: readonly string[],
+  freshness: PlexBindingFreshness,
+) {
+  freshness.assertActive();
+  const media = await context.db.mediaItem.findMany({
+    where: { id: { in: [...mediaIds] } },
+    select: { kind: true },
+  });
+  freshness.assertActive();
+  if (
+    media.length !== mediaIds.length ||
+    media.some((row) => row.kind !== "movie" && row.kind !== "episode")
+  )
+    throw new PlexBindingProtection("scope_changed");
+  const access = await bindingAccess(
+    context,
+    media.map((row) => (row.kind === "movie" ? "movie" : "show")),
+  );
+  freshness.assertActive();
+  return access;
+}
+
 /** All configuration, canonical reads, and complete scans precede the final lock transaction. */
 export async function preparePublicationBindingExpected(
   context: MediaAutomationContext,
@@ -41,22 +65,11 @@ export async function preparePublicationBindingExpected(
   },
 ) {
   const { source, freshness } = input;
-  freshness.assertActive();
-  const media = await context.db.mediaItem.findMany({
-    where: { id: { in: input.mediaIds } },
-    select: { kind: true },
-  });
-  freshness.assertActive();
-  if (
-    media.length !== input.mediaIds.length ||
-    media.some((row) => row.kind !== "movie" && row.kind !== "episode")
-  )
-    throw new PlexBindingProtection("scope_changed");
-  const access = await bindingAccess(
+  const access = await resolveBindingMediaAccess(
     context,
-    media.map((row) => (row.kind === "movie" ? "movie" : "show")),
+    input.mediaIds,
+    freshness,
   );
-  freshness.assertActive();
   const prepared = await context.db.$transaction(async (tx) => {
     const budget = source.budget;
     const compensationPhase = await source.compensation?.loadPhase(tx, budget);

@@ -176,20 +176,25 @@ export const RecoverySubjectSchema =
     homeUserId: z.string().nullable(),
     serverAccountId: z.string().nullable(),
   });
+export function recoveryRosterFields(maxExcludedPairs: number) {
+  return {
+    users: z.array(RecoverySubjectSchema).max(100),
+    householdRoster: z.array(RecoverySubjectSchema).max(100),
+    excludedPairs: z
+      .array(
+        z.strictObject({
+          userId: z.uuid(),
+          mediaId: z.uuid(),
+          reason: z.literal("fresh_scope_denial_without_relevant_claim"),
+        }),
+      )
+      .max(maxExcludedPairs),
+    legacyClaims: z.array(RecoveryClaimProjectionSchema).max(1000),
+  };
+}
 export const RecoveryScopeV2Schema = LegacyRecoveryScopeSchema.extend({
   schemaVersion: z.literal(2),
-  users: z.array(RecoverySubjectSchema).max(100),
-  householdRoster: z.array(RecoverySubjectSchema).max(100),
-  excludedPairs: z
-    .array(
-      z.strictObject({
-        userId: z.uuid(),
-        mediaId: z.uuid(),
-        reason: z.literal("fresh_scope_denial_without_relevant_claim"),
-      }),
-    )
-    .max(10_000),
-  legacyClaims: z.array(RecoveryClaimProjectionSchema).max(1000),
+  ...recoveryRosterFields(10_000),
 });
 export const RecoveryScopeSchema = z.union([
   LegacyRecoveryScopeSchema,

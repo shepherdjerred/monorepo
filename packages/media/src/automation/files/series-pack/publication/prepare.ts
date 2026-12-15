@@ -1,6 +1,5 @@
 import type { FileContext } from "#automation/files/types.ts";
 import { FileGuardError } from "#automation/files/types.ts";
-import { FileOperations } from "#filesystem/operations.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { prepareRecordedPublicationProof } from "#automation/publication-proof/embedded.ts";
 import { withPublicationPaths } from "#automation/publication-proof/recording.ts";
@@ -21,6 +20,7 @@ import {
 import {
   seriesPackPublicationContextV1,
   seriesPackPublicationEntriesV1,
+  createSeriesPackReadOnlyFilesV1,
 } from "./context.ts";
 import { authorizeSeriesPackPublicationV1 } from "./current.ts";
 import { reserveSeriesPackPublicationSqlV1 } from "./sql-budget.ts";
@@ -106,15 +106,7 @@ export async function prepareSeriesPackMembersPublicationV1(
         },
         budget,
       );
-      const files = new FileOperations(context.roots.tv, {
-        ...(context.contentProof === undefined
-          ? {}
-          : { contentProof: context.contentProof }),
-        authorize: () => Promise.resolve(),
-        ...(context.verifyPlexExclusion === undefined
-          ? {}
-          : { verifyPlexExclusion: context.verifyPlexExclusion }),
-      });
+      const files = createSeriesPackReadOnlyFilesV1(context);
       return withPublicationPaths(
         context,
         selected,

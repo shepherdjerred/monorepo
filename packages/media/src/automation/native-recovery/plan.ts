@@ -1,7 +1,9 @@
 import { z } from "zod";
+import type { Prisma } from "#generated/prisma/client.ts";
 import { finishNativePlexPlan } from "#infrastructure/plex-binding/native/native-version.ts";
 import { FinishedNativePlexV3Schema } from "#shared/plex-binding/native-version.ts";
 import { PublishedPlexStableFilesSchema } from "#shared/plex-binding/native-projections.ts";
+import { buildFilesObservationData } from "#automation/handoff/plan.ts";
 import { assertNativeFilesProof } from "./plex-proof.ts";
 import type { Database } from "#infrastructure/database.ts";
 import { NativeRecoveryNetworkEvidenceSchema } from "#shared/native-recovery.ts";
@@ -97,28 +99,69 @@ export async function finishNativePreparation(
         prepared.plex.freshness,
         prepared.plex.budget,
       );
-      await tx.nativeRecoveryObservation.create({
-        data: {
-          planId,
-          kind: "files",
-          evidenceHash: snapshotHash(z.json().parse(prepared.evidence)),
-          evidence: z.record(z.string(), z.json()).parse(prepared.evidence),
-          observedAt: new Date(prepared.evidence.capturedAt),
-          expiresAt: new Date(Date.now() + 12 * 3_600_000),
-        },
-      });
-      await tx.nativeRecoveryPlan.update({
-        where: { id: planId },
-        data: {
-          state: "awaiting_review",
-          plan: z.record(z.string(), z.json()).parse(finished),
-          planHash: snapshotHash(z.json().parse(finished)),
-          expiresAt: new Date(Date.now() + 12 * 3_600_000),
-          version: { increment: 1 },
-        },
+      await recordNativeFilesObservationAndPlan(tx, {
+        planId,
+        evidence: prepared.evidence,
+        finished,
       });
       prepared.plex.freshness.assertActive();
     },
     { timeout: 30_000 },
   );
+}
+
+export async function recordNativeFilesObservationAndPlan(
+  tx: Prisma.TransactionClient,
+  input: {
+    planId: string;
+    evidence: { capturedAt: string };
+    finished: unknown;
+    afterObservation?: () => void;
+  },
+) {
+  await tx.nativeRecoveryObservation.create({
+    data: buildFilesObservationData(input.planId, input.evidence),
+  });
+  input.afterObservation?.();
+  await tx.nativeRecoveryPlan.update({
+    where: { id: input.planId },
+    data: {
+      state: "awaiting_review",
+      plan: z.record(z.string(), z.json()).parse(input.finished),
+      planHash: snapshotHash(z.json().parse(input.finished)),
+      expiresAt: new Date(Date.now() + 12 * 3_600_000),
+      version: { increment: 1 },
+    },
+  });
+}
+
+export async function recordAppliedNativeRecoveryPlan(
+  tx: Prisma.TransactionClient,
+  input: {
+    planId: string;
+    receiptId: string;
+    recoveryEpoch: number;
+    actorId: string;
+    eventKind: "native_archive_recovered" | "native_quarantine_recovered";
+    media: readonly { id: string }[];
+  },
+) {
+  await tx.nativeRecoveryPlan.update({
+    where: { id: input.planId },
+    data: { state: "applied", version: { increment: 1 } },
+  });
+  for (const media of input.media)
+    await tx.applicationEvent.create({
+      data: {
+        actorId: input.actorId,
+        mediaId: media.id,
+        kind: input.eventKind,
+        payload: {
+          planId: input.planId,
+          receiptId: input.receiptId,
+          recoveryEpoch: input.recoveryEpoch,
+          physicalOwnershipOnly: true,
+        },
+      },
+    });
 }

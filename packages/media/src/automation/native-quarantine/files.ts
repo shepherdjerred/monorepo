@@ -1,7 +1,4 @@
 import { ContentProof } from "#filesystem/content-proof.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import { captureNativeReviewProof } from "#automation/native-recovery/plex-proof.ts";
-import { requirePublicationExecution } from "#automation/publication-proof/invocation.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import {
   verifyJournalProof,
@@ -12,7 +9,10 @@ import {
   NativeQuarantineNetworkEvidenceSchema,
   NativeQuarantineFileEvidenceSchema,
 } from "#shared/native-recovery/quarantine.ts";
-import type { NativeFileContext } from "#automation/native-recovery/files.ts";
+import {
+  loadNativeFilesPlanProof,
+  type NativeFileContext,
+} from "#automation/native-recovery/files.ts";
 import { assertNativeEvidenceFresh } from "#infrastructure/native-recovery/evidence-freshness.ts";
 import {
   inspectQuarantineRoot,
@@ -25,22 +25,13 @@ export async function prepareNativeQuarantineFiles(
   context: NativeFileContext,
   input: { planId: string; operationId: string },
 ) {
-  const budget = new PublicationAuthorityReadBudget();
-  const execution = requirePublicationExecution(
-    context.files.publicationExecution?.(),
-  );
   const { planId } = input;
-  const plan = await context.files.db.nativeRecoveryPlan.findUniqueOrThrow({
-    where: { id: planId },
-  });
-  budget.consume(1);
-  if (!["preparing", "applying"].includes(plan.state))
-    throw new Error("Quarantine proof requires a current owner command");
+  const { plan, plex } = await loadNativeFilesPlanProof(
+    context,
+    input,
+    "Quarantine proof requires a current owner command",
+  );
   const scope = NativeQuarantineScopeSchema.parse(plan.scope);
-  const plex = await captureNativeReviewProof(context.files, input, plan.plan, {
-    execution,
-    budget,
-  });
   const network = NativeQuarantineNetworkEvidenceSchema.parse(plex.network);
   if (
     network.planId !== planId ||

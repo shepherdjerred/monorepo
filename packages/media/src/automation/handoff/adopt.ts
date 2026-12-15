@@ -12,7 +12,10 @@ import {
   type HandoffNetworkProtocolSchema,
   handoffFileEdition,
 } from "#shared/handoff/protocol.ts";
-import { adoptLibraryTargets } from "./library-adopt.ts";
+import {
+  updateAdoptedMediaItemPlex,
+  adoptLibraryTargets,
+} from "./library-adopt.ts";
 import { queueOperation } from "#automation/store.ts";
 import { invalidateRetention } from "#infrastructure/action-guards.ts";
 import { BundleReportSchema } from "#shared/migration-handoff.ts";
@@ -89,26 +92,7 @@ async function adoptMedia(
       },
     });
     const plex = network.plex.find((item) => item.mediaId === selected.mediaId);
-    const item = await tx.mediaItem.findUniqueOrThrow({
-      where: { id: selected.mediaId },
-    });
-    const externalIds = z.record(z.string(), z.json()).parse(item.externalIds);
-    await tx.mediaItem.update({
-      where: { id: selected.mediaId },
-      data: {
-        version: { increment: 1 },
-        ...(plex === undefined
-          ? {}
-          : {
-              availability: "available",
-              externalIds: {
-                ...externalIds,
-                plexRatingKey: plex.ratingKey,
-                plexSectionId: plex.sectionId,
-              },
-            }),
-      },
-    });
+    await updateAdoptedMediaItemPlex(tx, selected.mediaId, plex);
     await invalidateRetention(tx, selected.mediaId);
     if (plex !== undefined)
       await mirrorDefaultAvailability(tx, [selected.mediaId], "available");

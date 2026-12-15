@@ -29,22 +29,25 @@ export type NativeSubtitleSnapshot = z.infer<
   typeof NativeSubtitleSnapshotSchema
 >;
 
-export const NativeFileIdentitySchema = z.strictObject({
-  device: z.string().regex(/^\d+$/u),
-  inode: z.string().regex(/^\d+$/u),
-  mtimeNs: z.string().regex(/^-?\d+$/u),
-  ctimeNs: z.string().regex(/^-?\d+$/u),
-  ancestors: z
-    .array(
-      z.strictObject({
-        path: Path,
-        device: z.string().regex(/^\d+$/u),
-        inode: z.string().regex(/^\d+$/u),
-      }),
-    )
-    .min(1)
-    .max(128),
-});
+export function createFileIdentitySchema(maxAncestors: number) {
+  return z.strictObject({
+    device: z.string().regex(/^\d+$/u),
+    inode: z.string().regex(/^\d+$/u),
+    mtimeNs: z.string().regex(/^-?\d+$/u),
+    ctimeNs: z.string().regex(/^-?\d+$/u),
+    ancestors: z
+      .array(
+        z.strictObject({
+          path: Path,
+          device: z.string().regex(/^\d+$/u),
+          inode: z.string().regex(/^\d+$/u),
+        }),
+      )
+      .min(1)
+      .max(maxAncestors),
+  });
+}
+export const NativeFileIdentitySchema = createFileIdentitySchema(128);
 export const NativeSubtitleEvidenceSchema = z.strictObject({
   id: z.uuid(),
   assetId: z.uuid(),

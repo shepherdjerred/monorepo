@@ -4,7 +4,7 @@ import {
   NativeQuarantineSubtitleSchema,
   type NativeQuarantineFile,
 } from "#shared/native-recovery/quarantine.ts";
-import { videoSubtitleWhere } from "#automation/files/subtitle-lifecycle/ownership.ts";
+import { snapshotActiveSubtitles } from "#automation/native-archive/subtitles.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 
 function snapshot(row: SubtitleAsset) {
@@ -18,36 +18,7 @@ export async function snapshotQuarantinedSubtitles(
   tx: Prisma.TransactionClient,
   assetId: string,
 ): Promise<NativeQuarantineFile["subtitles"]> {
-  const rows = await tx.subtitleAsset.findMany({
-    where: { assetId, state: { not: "purged" }, AND: [videoSubtitleWhere] },
-    orderBy: { id: "asc" },
-    take: 101,
-  });
-  if (rows.length > 100)
-    throw new Error("Quarantine subtitle participant bound exceeded");
-  const result = rows.map((row) => snapshot(row));
-  for (const subtitle of result) {
-    const identity =
-      subtitle.storageKind === "sidecar"
-        ? { path: subtitle.path }
-        : {
-            assetId,
-            storageKind: "embedded",
-            streamIndex: subtitle.streamIndex,
-          };
-    if (
-      (await tx.subtitleAsset.count({
-        where: {
-          ...identity,
-          id: { not: subtitle.id },
-          state: { not: "purged" },
-          AND: [videoSubtitleWhere],
-        },
-      })) > 0
-    )
-      throw new Error("Quarantine subtitle physical identity collision");
-  }
-  return result;
+  return await snapshotActiveSubtitles(tx, assetId, snapshot, "Quarantine");
 }
 
 /** Pure binding validation also used before any filesystem inspection. */

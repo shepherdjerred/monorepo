@@ -16,6 +16,7 @@ import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
 import type { PlexAccess } from "#shared/plex-binding/contract.ts";
 import {
   protectLibraryManagement,
+  readLibraryOwnerActor,
   type LibraryManagementInvocation,
   type LibraryManagementResult,
 } from "./library-policy.ts";
@@ -107,12 +108,11 @@ export async function readLibrarySeriesManagement(
     orderBy: { mediaId: "asc" },
   });
   const policy = managementPolicy(approval, root, targets, input);
-  await tx.$queryRaw`SELECT id FROM "MediaUser" WHERE id=${approval.receipt.actorId} FOR SHARE`;
-  const actor = await tx.mediaUser.findUniqueOrThrow({
-    where: { id: approval.receipt.actorId },
-  });
-  invocation.budget.consume(1);
-  if (actor.role !== "owner" || actor.restricted) protectLibraryManagement();
+  const actor = await readLibraryOwnerActor(
+    tx,
+    approval.receipt.actorId,
+    invocation.budget,
+  );
   const profile = await readLibraryAuthorityProfile(
     tx,
     {
@@ -132,32 +132,29 @@ export async function readLibrarySeriesManagement(
     },
     invocation,
   );
-  const proof = LibrarySeriesManagementSchema.parse({
-    schemaVersion: 1,
-    kind: "library_series_management",
-    seriesId,
-    receiptId: approval.receipt.id,
-    planId: approval.receipt.planId,
-    planHash: approval.receipt.planHash,
-    selectionHash: hash(policy.selected),
-    actorId: actor.id,
-    serverMachineId: input.access.serverMachineId,
-    sectionId: input.access.sectionId,
-    association,
-    profileId: profile.id,
-    profileVersionAtCapture: profile.version,
-    rootGenerationAtCapture:
-      policy.root === undefined ? null : policy.root.generation,
-    birthEpoch: input.epoch,
-    targets: policy.leaves.map((target) => ({
-      mediaId: target.mediaId,
-      generation: target.generation,
-    })),
-  });
-  if (input.expected !== undefined && hash(proof) !== hash(input.expected))
-    protectLibraryManagement();
-  invocation.freshness.assertActive();
-  return { proof, freshness: invocation.freshness };
+  return finalizeLibraryManagementProof(
+    {
+      schemaVersion: 1,
+      kind: "library_series_management",
+      seriesId,
+      receiptId: approval.receipt.id,
+      planId: approval.receipt.planId,
+      planHash: approval.receipt.planHash,
+      selectionHash: hash(policy.selected),
+      actorId: actor.id,
+      serverMachineId: input.access.serverMachineId,
+      sectionId: input.access.sectionId,
+      association,
+      profileId: profile.id,
+      profileVersionAtCapture: profile.version,
+      rootGenerationAtCapture:
+        policy.root === undefined ? null : policy.root.generation,
+      birthEpoch: input.epoch,
+    },
+    policy.leaves,
+    input.expected,
+    invocation,
+  );
 }
 
 async function episodeOrigin(
@@ -259,16 +256,32 @@ async function readSeriesManagedCoverage(
         invocation.budget,
         protectLibraryManagement,
       );
+  return finalizeLibraryManagementProof(
+    {
+      ...policy,
+      profileId: profile.id,
+      profileVersionAtCapture: profile.version,
+    },
+    targets,
+    input.expected,
+    invocation,
+  );
+}
+
+function finalizeLibraryManagementProof(
+  base: Record<string, unknown>,
+  targets: readonly Pick<MediaIntent, "mediaId" | "generation">[],
+  expected: LibrarySeriesManagement | undefined,
+  invocation: LibraryManagementInvocation,
+) {
   const proof = LibrarySeriesManagementSchema.parse({
-    ...policy,
-    profileId: profile.id,
-    profileVersionAtCapture: profile.version,
+    ...base,
     targets: targets.map((target) => ({
       mediaId: target.mediaId,
       generation: target.generation,
     })),
   });
-  if (input.expected !== undefined && hash(proof) !== hash(input.expected))
+  if (expected !== undefined && hash(proof) !== hash(expected))
     protectLibraryManagement();
   invocation.freshness.assertActive();
   return { proof, freshness: invocation.freshness };

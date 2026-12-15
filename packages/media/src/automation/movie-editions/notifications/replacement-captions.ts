@@ -4,9 +4,7 @@ import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { currentMovieSubtitleWorkV4 } from "#automation/movie-editions/subtitles/authority.ts";
 import { subtitleTargetsReady } from "#automation/subtitles/authority.ts";
-import { readCurrentPlexBinding } from "#infrastructure/plex-binding/read.ts";
-import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import { queueMovieNoticesV4 } from "./queue.ts";
+import { queueBoundMovieCaptionNoticeV4 } from "./captions.ts";
 import { readMovieReplacementCaptionNoticeSourceV2 } from "./replacement-source.ts";
 
 /** Readiness uses the same logical cohort dedupe as ordinary actual caption installation. */
@@ -43,46 +41,32 @@ export async function queueReadyMovieReplacementCaptionsV2(
     !subtitleTargetsReady(work, input.epoch)
   )
     return { queued: 0, guards: [work.freshness] };
-  budget.consume(2);
-  const binding = await readCurrentPlexBinding(tx, {
-    scope: { mediaId: input.scope.mediaId, edition: input.scope.edition },
-    assetId: input.assetId,
-    access: {
-      serverMachineId: input.access.serverMachineId,
-      sectionId: input.access.movieSectionId,
-      sectionType: "movie",
-    },
-  });
-  if (binding.status !== "current")
-    return { queued: 0, guards: [work.freshness] };
-  if (identityHash(binding.association.group) !== identityHash(proof.group))
-    throw new Error(
-      "Movie replacement readiness lost its original serving owner",
-    );
-  const notices = await queueMovieNoticesV4(
+  return await queueBoundMovieCaptionNoticeV4(
     tx,
     {
-      access: input.access,
-      draft: {
-        schemaVersion: 4,
-        kind: "movie_subtitle_replacement",
-        eventKind: "subtitles_ready",
-        source,
-        captionHash: proof.publicationHash,
-        targetAuthority: work.authority,
-        recoveryEpoch: input.epoch,
-        asset: {
-          id: proof.group.assetId,
-          version: proof.group.assetVersion,
-          checksum: proof.group.checksum,
-        },
-      },
+      ...input,
+      work,
+      mismatchMessage:
+        "Movie replacement readiness lost its original serving owner",
+      loadProof: () =>
+        Promise.resolve({
+          proof,
+          draft: {
+            schemaVersion: 4,
+            kind: "movie_subtitle_replacement",
+            eventKind: "subtitles_ready",
+            source,
+            captionHash: proof.publicationHash,
+            targetAuthority: work.authority,
+            recoveryEpoch: input.epoch,
+            asset: {
+              id: proof.group.assetId,
+              version: proof.group.assetVersion,
+              checksum: proof.group.checksum,
+            },
+          },
+        }),
     },
     budget,
   );
-  work.freshness.assertActive();
-  return {
-    queued: notices.queued,
-    guards: [...notices.guards, work.freshness],
-  };
 }

@@ -1,5 +1,8 @@
 import { readRuntimeProof } from "#infrastructure/handoff/runtime-proof.ts";
-import { seedingObservation } from "#automation/seeding/observation.ts";
+import {
+  seedingObservation,
+  removeVerifiedSeedingTorrent,
+} from "#automation/seeding/observation.ts";
 import path from "node:path";
 import { z } from "zod";
 import type { Prisma, Torrent } from "#generated/prisma/client.ts";
@@ -407,26 +410,17 @@ async function removeNativeSourceV1(
   });
   await bindPlexTransactionDeadline(tx, freshness);
   freshness.assertActive();
-  await context.qbittorrent.remove(
-    {
-      hash: current.infoHash,
-      operationId: cohort.owner.operationId,
-      attemptId: cohort.owner.id,
-      savePath: cohort.isolated,
-      deleteFiles: true,
-    },
-    execution.signal,
-    () => {
-      freshness.assertActive();
-      mutation.started = true;
-    },
-  );
-  freshness.assertActive();
-  if (!mutation.started) return protect("torrent_missing");
-  await tx.torrent.update({
-    where: { id: current.id },
-    data: { state: "removed" },
+  const removed = await removeVerifiedSeedingTorrent(tx, context, {
+    torrentId: current.id,
+    hash: current.infoHash,
+    operationId: cohort.owner.operationId,
+    attemptId: cohort.owner.id,
+    savePath: cohort.isolated,
+    signal: execution.signal,
+    freshness,
+    mutation,
   });
+  if (!removed) return protect("torrent_missing");
   return record(
     tx,
     stored,

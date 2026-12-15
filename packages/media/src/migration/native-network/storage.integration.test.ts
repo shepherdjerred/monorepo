@@ -158,8 +158,10 @@ test("runtime changes while canonical storage is observed are never overwritten"
   const rows = await f.context.db.mediaStorageAuthority.findMany();
   expect(rows.every((row) => row.version === 0)).toBe(true);
 });
-test("a later native receipt can supply both durable root approvals for the next restore", async () => {
-  const f = await fixture();
+async function createAppliedReceipt(
+  f: Awaited<ReturnType<typeof fixture>>,
+  options?: { planConfigurationDigest?: string },
+) {
   const network = {
     mounts: f.canonical.mounts,
     configurationDigest: f.canonical.configurationDigest,
@@ -167,7 +169,13 @@ test("a later native receipt can supply both durable root approvals for the next
   const finished = {
     schemaVersion: 1,
     scopeHash: snapshotHash(z.json().parse(f.scope)),
-    network,
+    network:
+      options?.planConfigurationDigest === undefined
+        ? network
+        : {
+            ...network,
+            configurationDigest: options.planConfigurationDigest,
+          },
     files: [],
   };
   const planHash = snapshotHash(finished);
@@ -186,6 +194,12 @@ test("a later native receipt can supply both durable root approvals for the next
       selection: { scope: f.scope, networkEvidence: network, fileEvidence: [] },
     },
   });
+  return { receipt, planHash };
+}
+
+test("a later native receipt can supply both durable root approvals for the next restore", async () => {
+  const f = await fixture();
+  const { receipt, planHash } = await createAppliedReceipt(f);
   // Discovery keeps the installed approvals; selecting the exact newer receipt
   // is an explicit reviewed operation, never a latest-receipt fallback.
   expect(await resolveNativeStorageRoots(f.context.db)).toEqual(f.roots);
@@ -214,31 +228,8 @@ test("a later native receipt can supply both durable root approvals for the next
 });
 test("a receipt cannot approve network evidence different from its immutable reviewed plan", async () => {
   const f = await fixture();
-  const network = {
-    mounts: f.canonical.mounts,
-    configurationDigest: f.canonical.configurationDigest,
-  };
-  const finished = {
-    schemaVersion: 1,
-    scopeHash: snapshotHash(z.json().parse(f.scope)),
-    network: { ...network, configurationDigest: "f".repeat(64) },
-    files: [],
-  };
-  const planHash = snapshotHash(finished);
-  await f.context.db.nativeRecoveryPlan.update({
-    where: { id: f.nativePlan.id },
-    data: { state: "applied", plan: finished, planHash },
-  });
-  const receipt = await f.context.db.nativeRecoveryReceipt.create({
-    data: {
-      planId: f.nativePlan.id,
-      planHash,
-      recoveryEpoch: 1,
-      previousRuntimeVersion: f.nativePlan.runtimeVersion,
-      runtimeVersion: f.nativePlan.runtimeVersion + 1,
-      actorId: f.actor.id,
-      selection: { scope: f.scope, networkEvidence: network, fileEvidence: [] },
-    },
+  const { receipt, planHash } = await createAppliedReceipt(f, {
+    planConfigurationDigest: "f".repeat(64),
   });
   const roots = f.roots.map((root) => ({
     ...root,

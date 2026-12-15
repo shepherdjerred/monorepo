@@ -1,8 +1,10 @@
 import { z } from "zod";
-import { RecoverySubjectSchema } from "#shared/recovery.ts";
+import {
+  RecoverySubjectSchema,
+  recoveryRosterFields,
+} from "#shared/recovery.ts";
 import {
   RecoveryClaimAcknowledgementSchema,
-  RecoveryClaimProjectionSchema,
   RecoveryClaimAccountingSchema,
 } from "#shared/recovery-claims.ts";
 import {
@@ -123,18 +125,7 @@ export const MovieHistoryScopeV3Schema = z.strictObject({
   requests: z.array(MovieHistoryRequestV3Schema).max(100),
   choices: z.array(MovieHistoryChoiceV3Schema).max(100),
   personalHolds: z.array(MovieHistoryKeepV3Schema).max(100),
-  users: z.array(RecoverySubjectSchema).max(100),
-  householdRoster: z.array(RecoverySubjectSchema).max(100),
-  excludedPairs: z
-    .array(
-      z.strictObject({
-        userId: z.uuid(),
-        mediaId: z.uuid(),
-        reason: z.literal("fresh_scope_denial_without_relevant_claim"),
-      }),
-    )
-    .max(100),
-  legacyClaims: z.array(RecoveryClaimProjectionSchema).max(1000),
+  ...recoveryRosterFields(100),
   blockers: z.array(z.string()),
 });
 

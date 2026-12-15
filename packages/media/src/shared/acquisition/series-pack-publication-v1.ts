@@ -3,6 +3,8 @@ import {
   PublicationEntryIntentSchema,
   PublicationIntentSchema,
   PublicationParticipantSchema,
+  hasCompleteDisjointPublicationCoverage,
+  hasUniquePublicationEntries,
 } from "#shared/publication-proof/intent.ts";
 import { PublicationOutcomeSchema } from "#shared/publication-proof/outcome.ts";
 import {
@@ -78,16 +80,9 @@ export const SeriesPackPublicationIntentV3Schema = z
     }),
   })
   .superRefine((intent, ctx) => {
-    const ids = intent.entries.flatMap(({ entry }) => entry.mediaIds);
     if (
-      new Set(ids).size !== ids.length ||
-      new Set(intent.mediaIds).size !== intent.mediaIds.length ||
-      ids.length !== intent.mediaIds.length ||
-      ids.some((id) => !intent.mediaIds.includes(id)) ||
-      new Set(intent.entries.map(({ entry }) => entry.operationId)).size !==
-        intent.entries.length ||
-      new Set(intent.entries.map(({ entry }) => entry.assetId)).size !==
-        intent.entries.length ||
+      !hasCompleteDisjointPublicationCoverage(intent) ||
+      !hasUniquePublicationEntries(intent) ||
       intent.seriesPackPublication.preparations.length !==
         Math.ceil(
           intent.entries.length / SERIES_PACK_PUBLICATION_BATCH_SIZE_V1,

@@ -34,6 +34,47 @@ import {
 import { isProgressiveQualityProfile } from "#domain/progressive-quality.ts";
 import { MediaError } from "#application/errors.ts";
 
+export function matchMovieCandidateAttributes(input: {
+  id: string;
+  media: Parameters<typeof referenceConflict>[0];
+  source: Pick<
+    ProviderCandidate,
+    "providerId" | "title" | "sizeBytes" | "references"
+  >;
+  cut: Parameters<typeof matchMovieReleaseV4>[1];
+}) {
+  const catalog = canonicalReferences(input.media);
+  const attributes = matchMovieReleaseV4(
+    {
+      id: input.id,
+      providerId: input.source.providerId,
+      title: input.source.title,
+      sizeBytes: input.source.sizeBytes,
+      media: {
+        id: input.media.id,
+        kind: "movie",
+        title: input.media.title,
+        year: input.media.year,
+        aliases: catalog.aliases,
+        externalIds: Object.fromEntries(
+          catalog.references.map((ref) => [ref.namespace, ref.value]),
+        ),
+      },
+      knownEpisodes: [],
+      externalIds: Object.fromEntries(
+        (input.source.references ?? []).map((ref) => [
+          ref.namespace,
+          ref.value,
+        ]),
+      ),
+    },
+    input.cut,
+  ).attributes;
+  if (referenceConflict(input.media, input.source.references ?? []))
+    attributes.identityConfidence = "mismatch";
+  return attributes;
+}
+
 export class ObservedMovieSourceChanged extends MediaError {
   constructor() {
     super(
@@ -90,32 +131,12 @@ export async function prepareMovieAssessment(
       candidateSourceIdentity(input.observedSource)
   )
     throw new ObservedMovieSourceChanged();
-  const catalog = canonicalReferences(current.media);
-  const attributes = matchMovieReleaseV4(
-    {
-      id: release.id,
-      providerId: source.providerId,
-      title: source.title,
-      sizeBytes: source.sizeBytes,
-      media: {
-        id: current.media.id,
-        kind: "movie",
-        title: current.media.title,
-        year: current.media.year,
-        aliases: catalog.aliases,
-        externalIds: Object.fromEntries(
-          catalog.references.map((ref) => [ref.namespace, ref.value]),
-        ),
-      },
-      knownEpisodes: [],
-      externalIds: Object.fromEntries(
-        (source.references ?? []).map((ref) => [ref.namespace, ref.value]),
-      ),
-    },
+  const attributes = matchMovieCandidateAttributes({
+    id: release.id,
+    media: current.media,
+    source,
     cut,
-  ).attributes;
-  if (referenceConflict(current.media, source.references ?? []))
-    attributes.identityConfidence = "mismatch";
+  });
   const progressive =
     current.rules.resolved !== undefined &&
     isProgressiveQualityProfile(current.rules);

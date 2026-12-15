@@ -1,11 +1,34 @@
 import { z } from "zod";
 import type { Database } from "#infrastructure/database.ts";
+import type { MediaActor } from "#application/auth.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import type { compensatedCaptionFixture } from "./caption.test-support.ts";
 import { PrismaAdminApplication } from "#infrastructure/admin-service.ts";
 import { PrismaSubtitleReplacements } from "#infrastructure/subtitle-replacement/service.ts";
 import { createSubtitleReplacementActivities } from "#automation/subtitle-replacement/activities.ts";
 import { MediaRequestCommands } from "#infrastructure/request-commands.ts";
+
+export async function prepareTestSubtitleReplacement(
+  db: Database,
+  actor: MediaActor,
+  old: { id: string; version: number },
+  candidate: { id: string; version: number },
+) {
+  const service = new PrismaSubtitleReplacements(db, () =>
+    Promise.resolve({ runId: crypto.randomUUID(), status: "COMPLETED" }),
+  );
+  const command = await service.prepare(actor, crypto.randomUUID(), {
+    oldSubtitleId: old.id,
+    candidateSubtitleId: candidate.id,
+    expectedOldVersion: old.version,
+    expectedCandidateVersion: candidate.version,
+  });
+  return {
+    service,
+    command,
+    replacementId: z.uuid().parse(command.subtitleReplacementId),
+  };
+}
 
 /** Actual reviewed replacement of a caption in the immutable compensation completion. */
 export async function replaceCompensatedCaption(
@@ -51,16 +74,8 @@ export async function replaceCompensatedCaption(
   const candidate = await db.subtitleAsset.findUniqueOrThrow({
     where: { id: z.uuid().parse(uploaded.subtitleId) },
   });
-  const service = new PrismaSubtitleReplacements(db, () =>
-    Promise.resolve({ runId: crypto.randomUUID(), status: "COMPLETED" }),
-  );
-  const command = await service.prepare(f.prior.actor, crypto.randomUUID(), {
-    oldSubtitleId: old.id,
-    candidateSubtitleId: candidate.id,
-    expectedOldVersion: old.version,
-    expectedCandidateVersion: candidate.version,
-  });
-  const replacementId = z.uuid().parse(command.subtitleReplacementId);
+  const { service, command, replacementId } =
+    await prepareTestSubtitleReplacement(db, f.prior.actor, old, candidate);
   const activities = createSubtitleReplacementActivities(f.file.context);
   const prepared = await activities.prepareSubtitleReplacement({
     replacementId,

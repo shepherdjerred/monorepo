@@ -18,10 +18,10 @@ import {
   type PlexAssociationV1,
 } from "#shared/plex-binding/contract.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import { canonicalReferences } from "#infrastructure/acquisition-identity/references.ts";
 import {
   assertNativeCompensationCatalog,
   assertNativeCompensationCatalogNetwork,
+  assertNativeScopeReviewedTargets,
 } from "./native-catalog.ts";
 
 /** Validate literal snapshots before parsing. Historical reads never consult today's catalog. */
@@ -91,48 +91,12 @@ export function assertNativeReviewedTargets(
   scope: NativeCatalogScopeSnapshot,
   targets: readonly PlexCanonicalTarget[],
 ) {
-  if (
-    identityHash(targets.map((value) => value.scope.mediaId).sort()) !==
-    identityHash(scope.media.map((value) => value.id).sort())
-  )
-    throw new Error("Native canonical target coverage changed");
-  for (const target of targets) {
-    const media = reviewedTargetMedia(scope, target);
-    const root =
-      media.kind === "movie" ? media : (media.parent?.parent ?? media.parent);
-    if (
-      root?.id !== target.canonicalRootId ||
-      identityHash(
-        canonicalReferences({
-          ...root,
-          kind: media.kind === "movie" ? "movie" : "series",
-        }).references,
-      ) !== identityHash(target.references)
-    )
-      throw new Error("Native canonical root references changed");
-    if (
-      target.kind === "episode" &&
-      (target.coordinate.mediaId !== media.id ||
-        target.coordinate.seriesId !== root.id ||
-        target.coordinate.seasonNumber !== media.seasonNumber ||
-        target.coordinate.episodeNumber !== media.episodeNumber ||
-        target.coordinate.tmdbEpisodeId !== media.tmdbId)
-    )
-      throw new Error("Native reviewed episode coordinates changed");
-  }
-}
-
-function reviewedTargetMedia(
-  scope: NativeCatalogScopeSnapshot,
-  target: {
-    kind: string;
-    scope: { mediaId: string; edition: string };
-  },
-) {
-  const media = scope.media.find((value) => value.id === target.scope.mediaId);
-  if (media?.kind !== target.kind || target.scope.edition !== "default")
-    throw new Error("Native canonical target identity changed");
-  return media;
+  assertNativeScopeReviewedTargets(scope, targets, {
+    coverage: "Native canonical target coverage changed",
+    identity: "Native canonical target identity changed",
+    rootReferences: "Native canonical root references changed",
+    episodeCoordinates: "Native reviewed episode coordinates changed",
+  });
 }
 
 function assertPresent(

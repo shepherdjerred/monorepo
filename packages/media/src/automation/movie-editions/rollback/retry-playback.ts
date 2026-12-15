@@ -6,8 +6,8 @@ import { commitMovieRollbackRetryPlaybackV1 } from "#infrastructure/movie-editio
 import { observeSessionPlayback } from "#automation/retention/sessions.ts";
 import { networkMovieAccess } from "#automation/editions/access.ts";
 import { requireMovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
-import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { FileGuardError } from "#automation/files/types.ts";
+import { recheckMovieAccessAndCommit } from "./plex-shared.ts";
 
 export async function observeAutomaticMovieRollbackRetryPlaybackV1(
   context: MediaAutomationContext,
@@ -41,15 +41,10 @@ export async function observeAutomaticMovieRollbackRetryPlaybackV1(
   );
   if (sessions.active || sessions.checkedAt === null)
     return { status: "blocked" as const, reason: "active_playback" };
-  const configured = requireMovieChoiceAccess(
-    (await networkMovieAccess(context, [handoff.input.scope.mediaId])) ?? {},
-  );
-  if (identityHash(configured) !== identityHash(access))
-    throw new FileGuardError("wrong_section");
-  await context.db.$transaction(
-    async (tx) => {
-      if (!(await context.gates.acquisition()))
-        throw new FileGuardError("acquisition_disabled");
+  await recheckMovieAccessAndCommit(context, {
+    mediaId: handoff.input.scope.mediaId,
+    access,
+    commit: async (tx) => {
       const current = await capture(tx);
       if (current.status === "complete") return;
       await commitMovieRollbackRetryPlaybackV1(tx, {
@@ -59,8 +54,7 @@ export async function observeAutomaticMovieRollbackRetryPlaybackV1(
         invocation,
       });
     },
-    { timeout: 30_000, maxWait: 30_000 },
-  );
+  });
   execution.assertActive();
   return { status: "ready" as const, reason: null };
 }

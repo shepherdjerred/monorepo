@@ -24,6 +24,7 @@ import {
   type MovieEditionKey,
 } from "#shared/movie-editions/registry.ts";
 import { createAutomationTestContext } from "#testing/automation.ts";
+import { fixturePlexBaseResponse } from "#automation/plex-events/test-support.ts";
 import { PlexClient, type PlexEditionItem } from "#integrations/plex.ts";
 import type { MigrationRecord } from "#shared/migration.ts";
 import { inspectMedia } from "#filesystem/media-tools.ts";
@@ -446,21 +447,8 @@ async function movieLibraryWire(
     },
     (url) => {
       calls.push(url.pathname);
-      if (url.pathname === "/identity")
-        return Promise.resolve(
-          Response.json({
-            MediaContainer: { machineIdentifier: "fixture-server" },
-          }),
-        );
-      if (url.pathname === "/library/sections")
-        return Promise.resolve(
-          Response.json({
-            MediaContainer: {
-              size: 1,
-              Directory: [{ key: "1", type: "movie", title: "Movies" }],
-            },
-          }),
-        );
+      const baseResponse = fixturePlexBaseResponse(url.pathname);
+      if (baseResponse !== null) return Promise.resolve(baseResponse);
       if (url.pathname === "/library/sections/1/all")
         return Promise.resolve(
           Response.json({

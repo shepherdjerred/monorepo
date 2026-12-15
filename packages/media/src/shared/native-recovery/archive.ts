@@ -7,6 +7,7 @@ import {
   PublicationAuthorityReferenceSchema,
   ClosedCoordinatorObservationSchema,
 } from "#shared/publication-proof/references.ts";
+import { PublicationAssetLifecycleFields } from "#shared/publication-proof/intent.ts";
 import {
   NativeRecoveryScopeSchema,
   NativeRecoveryFileSchema,
@@ -110,19 +111,7 @@ export const NativeArchiveFileSchema = NativeRecoveryFileSchema.extend({
   edition: z.literal("default"),
   editionRootId: z.uuid(),
   sourcePath: Path.nullable(),
-  supersededByAssetId: z.uuid().nullable(),
-  plexPublishedAt: z.iso.datetime().nullable(),
-  rollbackExpiresAt: z.iso.datetime().nullable(),
-  coverage: z
-    .array(
-      z.strictObject({
-        mediaId: z.uuid(),
-        edition: z.literal("default"),
-        current: z.boolean(),
-      }),
-    )
-    .min(1)
-    .max(100),
+  ...PublicationAssetLifecycleFields,
   subtitles: z.array(NativeArchiveSubtitleSnapshotSchema).max(100),
   authority: z.discriminatedUnion("kind", [
     z.strictObject({ kind: z.literal("rebaseline") }),

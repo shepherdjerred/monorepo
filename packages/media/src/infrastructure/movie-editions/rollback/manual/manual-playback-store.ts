@@ -8,7 +8,10 @@ import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshn
 import { canonicalJson } from "#migration/profile-import.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { FileGuardError } from "#automation/files/types.ts";
-import { movieRollbackTransactionId } from "#infrastructure/movie-editions/rollback/transaction.ts";
+import {
+  movieRollbackPlaybackMetadata,
+  movieRollbackTransactionId,
+} from "#infrastructure/movie-editions/rollback/transaction.ts";
 import type { captureRequestedMovieRollbackPlaybackV1 } from "./manual-playback-context.ts";
 
 type Captured = Extract<
@@ -87,18 +90,13 @@ export async function commitRequestedMovieRollbackPlaybackV1(
     paths: current.paths,
     pathsHash: identityHash(current.paths),
     pathsRaw: canonicalJson(current.paths),
-    sessions: {
-      state: "clear",
-      pathsHash: identityHash(current.paths),
+    ...movieRollbackPlaybackMetadata({
+      paths: current.paths,
       checkedAt: sessions.checkedAt,
-    },
-    sdk: {
-      observedAt: new Date(invocation.execution.observed.wall).toISOString(),
-      expiresAt: new Date(invocation.execution.expiresAtMs).toISOString(),
-    },
-    writerExpiresAt: new Date(current.writerExpiresAtMs).toISOString(),
-    expiresAt: new Date(expiresAtMs).toISOString(),
-    completedAt: new Date().toISOString(),
+      invocation,
+      writerExpiresAtMs: current.writerExpiresAtMs,
+      expiresAtMs,
+    }),
   });
   const guardHash = identityHash(guard);
   // SQL birth validates the actual command, target, runtime, owner, writer,

@@ -4,6 +4,7 @@ import {
   MovieRestoreReferenceV1Schema,
   type MovieRestoreReferenceV1,
 } from "#shared/movie-editions/publication-v2.ts";
+import type { MovieEditionScope } from "#shared/movie-editions/registry.ts";
 import { MovieOperationV4Schema } from "#shared/movie-editions/lifecycle/automation-v4.ts";
 import type { MovieRestoreReceiptV1 } from "#shared/movie-editions/restore-v1.ts";
 import { readMovieRestoreReceiptV1 } from "#infrastructure/movie-editions/retention/restore-commit.ts";
@@ -63,4 +64,40 @@ export async function loadMovieRestorePublicationParentV1(
       "Movie restore publication reference changed its exact parent",
     );
   return parent;
+}
+
+export async function findMovieRestoreReceiptOperationsV1(
+  tx: Prisma.TransactionClient,
+  input: { scope: MovieEditionScope; assetId: string; assetVersion: number },
+  budget: PublicationAuthorityReadBudget,
+) {
+  const rows = await tx.operation.findMany({
+    where: {
+      kind: "restore_movie_edition_v4",
+      AND: [
+        {
+          result: {
+            path: ["movieRestoreReceiptV1", "receipt", "scope"],
+            equals: input.scope,
+          },
+        },
+        {
+          result: {
+            path: ["movieRestoreReceiptV1", "receipt", "after", "id"],
+            equals: input.assetId,
+          },
+        },
+        {
+          result: {
+            path: ["movieRestoreReceiptV1", "receipt", "after", "version"],
+            equals: input.assetVersion,
+          },
+        },
+      ],
+    },
+    orderBy: { id: "asc" },
+    take: budget.take,
+  });
+  budget.consume(rows.length);
+  return rows;
 }

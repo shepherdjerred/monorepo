@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Prisma } from "#generated/prisma/client.ts";
+import type { Prisma } from "#generated/prisma/client.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import type { PlexBindingFreshness } from "#shared/plex-binding/contract.ts";
 import {
@@ -11,8 +11,10 @@ import { NativeCompensationActivityInputSchema } from "#shared/native-recovery/c
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { assertNativeStorageRoots } from "#infrastructure/native-recovery/storage-provenance.ts";
 import { NativeCompensationProtection } from "#infrastructure/native-compensation/protection.ts";
-import { assertNoPendingSeriesPackPublicationV1 } from "#infrastructure/acquisition-identity/series-pack/publication/fence.ts";
-import { lockSeriesPackNativeScopeV1 } from "./locks.ts";
+import {
+  lockSeriesPackNativeScopeV1,
+  assertSeriesPackNativeUnrelatedFenceFreeV1,
+} from "./locks.ts";
 import { readSeriesPackNativeRecordV1 } from "./records.ts";
 import {
   assertSeriesPackNativeCurrentV1,
@@ -87,27 +89,13 @@ export async function loadSeriesPackNativePhaseV1(
   });
   if (runtime.version !== record.row.receipt.runtimeVersion)
     throw new NativeCompensationProtection("compensation_runtime_changed");
-  const overlaps = await tx.nativePublicationCompensationContinuation.count({
-    where: {
-      id: { not: record.row.id },
-      fenceRelease: { equals: Prisma.DbNull },
-      OR: [
-        { mediaIds: { hasSome: record.row.mediaIds } },
-        { assetIds: { hasSome: record.row.assetIds } },
-      ],
-    },
-  });
-  if (overlaps !== 0)
-    throw new NativeCompensationProtection(
-      "compensation_unrelated_fence_active",
-    );
   // The exact immutable parent and complete scope are now proved. This is the
   // existing whole-owner bypass; no generic ignore-fence flag is introduced.
-  await assertNoPendingSeriesPackPublicationV1(tx, {
+  await assertSeriesPackNativeUnrelatedFenceFreeV1(tx, {
+    continuationId: record.row.id,
     mediaIds: record.row.mediaIds,
     assetIds: record.row.assetIds,
-    seriesPackPublicationAttemptId:
-      record.graph.publication.reference.intent.attemptId,
+    attemptId: record.graph.publication.reference.intent.attemptId,
   });
   await assertNativeStorageRoots(tx, descriptor.scope.storageRoots, budget);
   const effectiveScope = await assertSeriesPackNativeCurrentV1(tx, record);

@@ -10,9 +10,6 @@ import {
 import { prepareContentProof } from "#automation/files/content-proof.ts";
 import { publicationReferences } from "#automation/publication-proof/participants.ts";
 import { recordedSubtitleDependencies } from "#automation/publication-proof/subtitle-lineage.ts";
-import { fileMovieAccess } from "#automation/editions/access.ts";
-import { requireMovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
-import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { lockMovieCommand } from "#infrastructure/movie-editions/locks.ts";
 import { lockRuntimeAuthority } from "#infrastructure/handoff/authority.ts";
 import {
@@ -24,12 +21,12 @@ import { captureMovieRollbackBindingV1 } from "#infrastructure/movie-editions/ro
 import { commitMovieRollbackPhysicalV1 } from "#infrastructure/movie-editions/rollback/commit.ts";
 import { prepareMovieRollbackEffectsV1 } from "./effects.ts";
 import { reserveMovieRollbackPhysicalSqlV1 } from "#infrastructure/movie-editions/rollback/read-budget.ts";
+import type { MovieRollbackHandoffExecutionV1 } from "#infrastructure/movie-editions/rollback/retry/handoff-execution.ts";
 import {
-  captureMovieRollbackHandoffExecutionV1,
-  movieRollbackExecutionFreshnessV1,
-  type MovieRollbackHandoffExecutionV1,
-} from "#infrastructure/movie-editions/rollback/retry/handoff-execution.ts";
-import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshness.ts";
+  loadVerifiedMovieRollbackParentV1,
+  captureMovieRollbackHandoffFreshnessV1,
+  makeMovieRollbackAuthorizerV1,
+} from "./shared.ts";
 
 type Outcome = {
   status: "physically_rolled_back" | "blocked";
@@ -50,29 +47,17 @@ export async function rollbackMoviePublicationV4(
     throw new FileGuardError("movie_management_context_missing");
   const request = { mode: "automatic_failed_plex" as const, source: input };
   const initial = publicationInvocation(base, execution);
-  const parent = await readMovieRollbackIntentV1(
-    base.db,
-    request,
-    invocation.budget,
-  );
-  execution.assertActive();
-  if (parent !== null && movieRollbackPhysicalFromIntentV1(parent) !== null)
-    return { status: "physically_rolled_back", reason: null };
   try {
-    if (parent === null)
-      throw new FileGuardError("movie_rollback_admission_required");
-    if (!(await base.enabled.acquisition()))
-      throw new FileGuardError("acquisition_disabled");
-    const access = requireMovieChoiceAccess(
-      (await fileMovieAccess(base, [input.scope.mediaId])) ?? {},
-    );
-    const owner = base.movieRollbackExecution;
-    const expectedOwner = takeover?.owner ?? parent.intent.owner;
-    if (
-      expectedOwner.workflowId !== owner?.workflowId ||
-      expectedOwner.runId !== owner.runId
-    )
-      throw new FileGuardError("movie_rollback_previous_workflow_not_closed");
+    const resolved = await loadVerifiedMovieRollbackParentV1(base, {
+      request,
+      execution,
+      budget: invocation.budget,
+      mediaId: input.scope.mediaId,
+      takeover,
+    });
+    if (resolved.status === "already_rolled_back")
+      return { status: "physically_rolled_back", reason: null };
+    const { parent, access } = resolved;
     const entry = parent.intent.source.reference.intent.entries[0].entry;
     const dependencies = recordedSubtitleDependencies(
       parent.intent.source.reference.intent,
@@ -113,22 +98,13 @@ export async function rollbackMoviePublicationV4(
           birthEpoch: parent.intent.authority.recoveryEpoch,
           intent: parent.intent,
         });
-        const handoff = await captureMovieRollbackHandoffExecutionV1(
-          tx,
-          current,
-          {
-            ...(takeover === undefined ? {} : { handoff: takeover }),
+        const { handoff, freshness } =
+          await captureMovieRollbackHandoffFreshnessV1(tx, current, {
+            takeover,
             invocation,
             access,
-            phase: "physical",
-          },
-        );
-        const freshness = movieRollbackExecutionFreshnessV1(
-          invocation,
-          authority.freshness,
-          handoff,
-        );
-        if (handoff !== null) await bindPlexTransactionDeadline(tx, freshness);
+            authorityFreshness: authority.freshness,
+          });
         const binding = await captureMovieRollbackBindingV1(
           tx,
           parent.intent,
@@ -142,17 +118,12 @@ export async function rollbackMoviePublicationV4(
           parent.intent,
           handoff !== null,
         );
-        const authorize = async () => {
-          await context.checkpoint("movie-rollback-authorization");
-          if (!(await context.enabled.acquisition()))
-            throw new FileGuardError("acquisition_disabled");
-          const configured = requireMovieChoiceAccess(
-            (await fileMovieAccess(context, [input.scope.mediaId])) ?? {},
-          );
-          if (identityHash(configured) !== identityHash(access))
-            throw new FileGuardError("wrong_section");
-          freshness.assertActive();
-        };
+        const authorize = makeMovieRollbackAuthorizerV1(context, {
+          checkpointName: "movie-rollback-authorization",
+          mediaId: input.scope.mediaId,
+          access,
+          freshness,
+        });
         await inverse.execute({
           authorize,
           assertActive: freshness.assertActive,

@@ -1,9 +1,6 @@
 import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
-import {
-  MovieDecisionOperationV4Schema,
-  type MovieDecisionOperationV4,
-} from "#shared/movie-editions/lifecycle/automation-v4.ts";
+import type { MovieDecisionOperationV4 } from "#shared/movie-editions/lifecycle/automation-v4.ts";
 import { FileGuardError, type FileContext } from "#automation/files/types.ts";
 import type { MovieRemovalScope } from "#automation/files/movie-editions/removal-scope.ts";
 import { assertOwnedAsset } from "#automation/files/removal-plan.ts";
@@ -26,15 +23,15 @@ import {
   requireFreshRetentionStart,
   awaitRetentionFreshness,
 } from "#automation/files/retention-freshness.ts";
-import {
-  publicationInvocation,
-  requirePublicationExecution,
-} from "#automation/publication-proof/invocation.ts";
+import { publicationInvocation } from "#automation/publication-proof/invocation.ts";
 import { lockMovieCommand } from "#infrastructure/movie-editions/locks.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { fileMovieAccess } from "#automation/editions/access.ts";
 import { requireMovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
-import { captureMovieQuarantineAuthorization } from "./quarantine-authorization.ts";
+import {
+  captureMovieQuarantineAuthorization,
+  parseMovieRetentionInvocationV4,
+} from "./quarantine-authorization.ts";
 import { readMoviePurgeParent, acknowledgeMoviePurge } from "./purge-parent.ts";
 import { assertMoviePurgeSources } from "./purge-sources.ts";
 
@@ -43,13 +40,10 @@ export async function purgeMovieFilesV4(
   base: FileContext,
   raw: MovieDecisionOperationV4,
 ): Promise<void> {
-  const execution = requirePublicationExecution(base.publicationExecution?.());
-  const input = MovieDecisionOperationV4Schema.parse(raw);
-  const management = base.movieManagement;
-  if (management === undefined)
-    throw new FileGuardError("movie_management_context_missing");
-  management.execution.assertActive();
-  const movie = { scope: input.scope, budget: management.budget };
+  const { execution, input, movie } = parseMovieRetentionInvocationV4(
+    base,
+    raw,
+  );
   const prior = await readMoviePurgeParent(base.db, input, movie);
   if (
     await acknowledgeMoviePurge(base, base.db, {

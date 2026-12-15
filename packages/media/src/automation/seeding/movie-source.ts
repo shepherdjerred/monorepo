@@ -27,6 +27,7 @@ import type { CleanupEvaluation } from "#shared/visibility/seeding.ts";
 import { CleanupReasonSchema } from "#shared/visibility/seeding.ts";
 import type { CleanupSnapshot } from "#infrastructure/visibility/seeding.ts";
 import { observeMovieSourceForSeeding } from "./movie-observation.ts";
+import { removeVerifiedSeedingTorrent } from "./observation.ts";
 
 type Reason = NonNullable<CleanupEvaluation["reason"]>;
 type Cohort = Awaited<ReturnType<typeof movieSourceCohort>>;
@@ -259,26 +260,17 @@ export async function scopedMovieSeeding(
           guards: [execution],
         });
         await bindPlexTransactionDeadline(tx, freshness);
-        await context.qbittorrent.remove(
-          {
-            hash: current.infoHash,
-            operationId: currentDependencies.owner.operationId,
-            attemptId: currentDependencies.owner.id,
-            savePath: isolated,
-            deleteFiles: true,
-          },
-          execution.signal,
-          () => {
-            freshness.assertActive();
-            mutation.started = true;
-          },
-        );
-        freshness.assertActive();
-        if (!mutation.started) return protect("torrent_missing");
-        await tx.torrent.update({
-          where: { id: torrentId },
-          data: { state: "removed" },
+        const removed = await removeVerifiedSeedingTorrent(tx, context, {
+          torrentId,
+          hash: current.infoHash,
+          operationId: currentDependencies.owner.operationId,
+          attemptId: currentDependencies.owner.id,
+          savePath: isolated,
+          signal: execution.signal,
+          freshness,
+          mutation,
         });
+        if (!removed) return protect("torrent_missing");
         return recordOutcome(
           tx,
           current,

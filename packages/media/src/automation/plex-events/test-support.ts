@@ -132,25 +132,31 @@ export function watchHarness() {
   return { ...harness, context, fixture, requester };
 }
 
+export function fixturePlexBaseResponse(
+  pathname: string,
+  sectionTitle = "Movies",
+): Response | null {
+  if (pathname === "/identity")
+    return Response.json({
+      MediaContainer: { machineIdentifier: "fixture-server" },
+    });
+  if (pathname === "/library/sections")
+    return Response.json({
+      MediaContainer: {
+        size: 1,
+        Directory: [{ key: "1", type: "movie", title: sectionTitle }],
+      },
+    });
+  return null;
+}
+
 export function watchedTransport(watched: boolean): FetchTransport {
   return (url) => {
-    if (url.pathname === "/identity")
-      return Promise.resolve(
-        Response.json({
-          MediaContainer: { machineIdentifier: "fixture-server" },
-        }),
-      );
-    if (url.pathname === "/library/sections")
-      return Promise.resolve(
-        Response.json({
-          MediaContainer: {
-            size: 1,
-            Directory: [
-              { key: "1", type: "movie", title: "Synthetic movie library" },
-            ],
-          },
-        }),
-      );
+    const base = fixturePlexBaseResponse(
+      url.pathname,
+      "Synthetic movie library",
+    );
+    if (base !== null) return Promise.resolve(base);
     const item = syntheticItems.get(url.pathname.split("/").at(-1) ?? "");
     if (item === undefined)
       return Promise.reject(

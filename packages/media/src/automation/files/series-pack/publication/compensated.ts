@@ -1,20 +1,15 @@
 import {
-  seriesPackSealPayload,
-  seriesPackSealOperationData,
-  seriesPackSealOutcomeData,
+  loadSeriesPackSealParentV1,
+  writeSeriesPackSealOutcomeV1,
 } from "./seal-data.ts";
 import type { FileContext } from "#automation/files/types.ts";
 import { FileGuardError } from "#automation/files/types.ts";
 import type { MediaAttemptOperation } from "#shared/automation.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import { loadSeriesPackPublicationRecordV1 } from "#infrastructure/acquisition-identity/series-pack/publication/store.ts";
 import { readSeriesPackInverseV1 } from "#infrastructure/acquisition-identity/series-pack/publication/inverse-receipts.ts";
 import { readSeriesPackPhysicalV1 } from "#infrastructure/acquisition-identity/series-pack/publication/receipts.ts";
-import {
-  SeriesPackPublicationSealInputV1Schema,
-  SeriesPackPublicationOutcomeV3Schema,
-} from "#shared/acquisition/series-pack-publication-v1.ts";
+import { SeriesPackPublicationOutcomeV3Schema } from "#shared/acquisition/series-pack-publication-v1.ts";
 import {
   preparePublicationStores,
   publicationRecording,
@@ -23,7 +18,6 @@ import {
 import { seriesPackPublicationContextV1 } from "./context.ts";
 import { prepareSeriesPackPublicationProofV1 } from "./proof.ts";
 import { authorizeSeriesPackInverseV1 } from "./inverse-current.ts";
-import { requirePublicationExecution } from "#automation/publication-proof/invocation.ts";
 import { reserveSeriesPackPublicationSqlV1 } from "./sql-budget.ts";
 
 export async function sealSeriesPackCompensationV1(
@@ -31,28 +25,12 @@ export async function sealSeriesPackCompensationV1(
   raw: MediaAttemptOperation,
   budget: PublicationAuthorityReadBudget,
 ) {
-  const execution = requirePublicationExecution(
-    initial.publicationExecution?.(),
-  );
-  const fixed = { ...initial, publicationExecution: () => execution };
-  const input = SeriesPackPublicationSealInputV1Schema.parse(raw);
-  const parent = await loadSeriesPackPublicationRecordV1(
-    initial.db,
-    input.attemptId,
-    budget,
-  );
-  if (parent === null)
-    throw new FileGuardError("publication_preparation_required");
-  if (
-    parent.reference.intent.seriesPackPublication.coordinatorOperationId !==
-    input.operationId
-  )
-    throw new FileGuardError("acquisition_obsolete");
-  if (parent.outcome !== null) {
-    if (parent.outcome.kind !== "compensated")
-      throw new FileGuardError("publication_compensation_committed");
-    return { status: "compensated" as const };
-  }
+  const { fixed, input, parent, alreadySealed } =
+    await loadSeriesPackSealParentV1(initial, raw, budget, {
+      expectedKind: "compensated",
+      mismatchError: "publication_compensation_committed",
+    });
+  if (alreadySealed) return { status: "compensated" as const };
   const invocation = await seriesPackPublicationContextV1(fixed, input, budget);
   const rows = await initial.db.operation.findMany({
     where: {
@@ -176,17 +154,12 @@ export async function sealSeriesPackCompensationV1(
           await tx.acquisitionReservation.deleteMany({
             where: { attemptId: input.attemptId },
           });
-          const payload = seriesPackSealPayload(
-            input,
-            parent.reference.intentHash,
+          await writeSeriesPackSealOutcomeV1(tx, {
+            sealOperationId,
+            request: input,
+            transitionId: parent.reference.transitionId,
+            intentHash: parent.reference.intentHash,
             outcome,
-          );
-          await tx.operation.create({
-            data: seriesPackSealOperationData(sealOperationId, payload),
-          });
-          await tx.mediaPublicationTransition.update({
-            where: { id: parent.reference.transitionId },
-            data: seriesPackSealOutcomeData(payload),
           });
           deadline.assertActive();
           await context.checkpoint(

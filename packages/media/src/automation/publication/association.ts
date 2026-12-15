@@ -5,11 +5,13 @@ import {
   type PlexVerificationProtected,
 } from "#shared/plex-binding/observations.ts";
 import { PlexBindingProtection } from "#infrastructure/plex-binding/errors.ts";
-import { plexBindingFreshness } from "#infrastructure/plex-binding/freshness.ts";
 import { associationHash } from "./association/projection.ts";
 import { assertAssociationActive } from "./association/io.ts";
-import { servingScope } from "./association/scope.ts";
-import { readSections, scanInventory } from "./association/scan.ts";
+import {
+  beginServingVerification,
+  readSections,
+  scanInventory,
+} from "./association/scan.ts";
 import { selectAssociations } from "./association/selection.ts";
 import type {
   AssociationExecution,
@@ -23,22 +25,8 @@ export async function verifyPlexAssociations(
   execution: AssociationExecution,
 ): Promise<VerifiedServingPlex | PlexVerificationProtected> {
   try {
-    const scope = servingScope(input);
-    const freshness = plexBindingFreshness({
-      observed: input.observed,
-      expiresAtMs: input.expiresAtMs,
-      guards: [
-        execution,
-        {
-          assertActive: () => {
-            execution.signal.throwIfAborted();
-          },
-        },
-        ...input.guards,
-      ],
-    });
-    const current = { ...context, execution, freshness };
-    const sections = await readSections(current, scope);
+    const { scope, freshness, current, sections } =
+      await beginServingVerification(context, input, execution);
     const first = await scanInventory(current, sections);
     const firstSelected = await selectAssociations(
       current,

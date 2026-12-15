@@ -61,10 +61,33 @@ export function readSeriesPackPreparationV1(row: Operation) {
     throw new Error("Series pack publication entry raw hash changed");
   return { operationId: row.id, preparedHash: payload.preparedHash, prepared };
 }
-export function readSeriesPackPhysicalV1(row: Operation) {
-  const payload = SeriesPackPublicationPhysicalPayloadV1Schema.parse(
-    row.payload,
-  );
+type SeriesPackBatchCommandPayload<
+  TCommand extends {
+    kind: string;
+    attemptId: string;
+    batchIndex: number;
+    entryOperationIds: readonly string[];
+  },
+> = {
+  command: TCommand;
+  commandHash: string;
+  raw: string;
+};
+
+export function readSeriesPackBatchCommandReceiptV1<
+  TCommand extends {
+    kind: string;
+    attemptId: string;
+    batchIndex: number;
+    entryOperationIds: readonly string[];
+  },
+>(
+  row: Operation,
+  parsePayload: (raw: unknown) => SeriesPackBatchCommandPayload<TCommand>,
+  keyForBatch: (attemptId: string, batchIndex: number) => string,
+  mismatchMessage: string,
+) {
+  const payload = parsePayload(row.payload);
   const result = SeriesPackPublicationPhysicalResultV1Schema.parse(row.result);
   const { command } = payload;
   if (
@@ -72,8 +95,7 @@ export function readSeriesPackPhysicalV1(row: Operation) {
     row.status !== "completed" ||
     row.userId !== null ||
     row.targetId !== command.attemptId ||
-    row.idempotencyKey !==
-      seriesPackPhysicalKeyV1(command.attemptId, command.batchIndex) ||
+    row.idempotencyKey !== keyForBatch(command.attemptId, command.batchIndex) ||
     payload.raw !== canonicalJson(z.json().parse(command)) ||
     payload.commandHash !== identityHash(command) ||
     result.raw !== canonicalJson(z.json().parse(result.completion)) ||
@@ -84,7 +106,7 @@ export function readSeriesPackPhysicalV1(row: Operation) {
         result.completion.entries.map((entry) => entry.entryOperationId),
       )
   )
-    throw new Error("Series pack physical publication receipt changed");
+    throw new Error(mismatchMessage);
   return {
     operationId: row.id,
     command,
@@ -92,6 +114,15 @@ export function readSeriesPackPhysicalV1(row: Operation) {
     completionHash: result.completionHash,
     completion: result.completion,
   };
+}
+
+export function readSeriesPackPhysicalV1(row: Operation) {
+  return readSeriesPackBatchCommandReceiptV1(
+    row,
+    (raw) => SeriesPackPublicationPhysicalPayloadV1Schema.parse(raw),
+    seriesPackPhysicalKeyV1,
+    "Series pack physical publication receipt changed",
+  );
 }
 export async function loadSeriesPackPreparationsV1(
   tx: Prisma.TransactionClient,

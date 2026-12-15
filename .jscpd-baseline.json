@@ -164,10 +164,6 @@
       "clones": 1,
       "tokens": 71
     },
-    "packages/media/src/automation/feeds/matching.ts|packages/media/src/automation/feeds/series-pack/matching.ts": {
-      "clones": 1,
-      "tokens": 95
-    },
     "packages/media/src/automation/files/acquisition-identity/activities.integration.test.ts|packages/media/src/automation/files/lifecycle-recovery.integration.test.ts": {
       "clones": 1,
       "tokens": 92
@@ -224,14 +220,6 @@
       "clones": 1,
       "tokens": 88
     },
-    "packages/media/src/automation/files/committed-publication.integration.test.ts|packages/media/src/automation/files/plex-binding/upgrade-cleanup.test-support.ts": {
-      "clones": 1,
-      "tokens": 109
-    },
-    "packages/media/src/automation/files/committed-publication.integration.test.ts|packages/media/src/automation/native-archive/test-fixture.ts": {
-      "clones": 1,
-      "tokens": 101
-    },
     "packages/media/src/automation/files/committed-publication.integration.test.ts|packages/media/src/infrastructure/native-archive/publication-transition.test-support.ts": {
       "clones": 1,
       "tokens": 76
@@ -260,21 +248,9 @@
       "clones": 1,
       "tokens": 122
     },
-    "packages/media/src/automation/files/movie-editions/publication-intent.ts|packages/media/src/automation/publication-proof/intent.ts": {
-      "clones": 1,
-      "tokens": 73
-    },
     "packages/media/src/automation/files/movie-editions/publication.integration.test.ts|packages/media/src/automation/files/movie-editions/publication.integration.test.ts": {
       "clones": 1,
       "tokens": 103
-    },
-    "packages/media/src/automation/files/movie-editions/rollback/manual-preparation.ts|packages/media/src/automation/files/movie-editions/rollback/manual-publication.ts": {
-      "clones": 1,
-      "tokens": 75
-    },
-    "packages/media/src/automation/files/movie-editions/rollback/manual-publication.ts|packages/media/src/automation/files/movie-editions/rollback/publication.ts": {
-      "clones": 3,
-      "tokens": 307
     },
     "packages/media/src/automation/files/paths/mapped-download.integration.test.ts|packages/media/src/automation/handoff/apply.integration.test.ts": {
       "clones": 1,
@@ -316,10 +292,6 @@
       "clones": 1,
       "tokens": 75
     },
-    "packages/media/src/automation/files/recovery.ts|packages/media/src/automation/publication-proof/local-compensation.ts": {
-      "clones": 1,
-      "tokens": 92
-    },
     "packages/media/src/automation/files/resolved-profile.integration.test.ts|packages/media/src/automation/publication-proof/failed-ack.integration.test.ts": {
       "clones": 1,
       "tokens": 81
@@ -335,26 +307,6 @@
     "packages/media/src/automation/files/resolved-profile.integration.test.ts|packages/media/src/infrastructure/publication-proof/store.integration.test.ts": {
       "clones": 1,
       "tokens": 71
-    },
-    "packages/media/src/automation/files/series-pack/publication/compensated.ts|packages/media/src/automation/files/series-pack/publication/complete.ts": {
-      "clones": 2,
-      "tokens": 197
-    },
-    "packages/media/src/automation/files/series-pack/publication/intent.ts|packages/media/src/automation/files/series-pack/publication/prepare.ts": {
-      "clones": 1,
-      "tokens": 70
-    },
-    "packages/media/src/automation/files/series-pack/publication/inverse.ts|packages/media/src/automation/files/series-pack/publication/physical.ts": {
-      "clones": 3,
-      "tokens": 219
-    },
-    "packages/media/src/automation/files/test-support.ts|packages/media/src/automation/native-archive/fixtures/shared-tv.ts": {
-      "clones": 1,
-      "tokens": 77
-    },
-    "packages/media/src/automation/handoff/adopt.ts|packages/media/src/automation/handoff/library-adopt.ts": {
-      "clones": 1,
-      "tokens": 84
     },
     "packages/media/src/automation/handoff/apply.integration.test.ts|packages/media/src/automation/handoff/claims.integration.test.ts": {
       "clones": 2,
@@ -372,10 +324,6 @@
       "clones": 1,
       "tokens": 80
     },
-    "packages/media/src/automation/handoff/plan.ts|packages/media/src/automation/native-recovery/plan.ts": {
-      "clones": 1,
-      "tokens": 93
-    },
     "packages/media/src/automation/handoff/plex-edit-protection.integration.test.ts|packages/media/src/automation/handoff/plex-v3.integration.test.ts": {
       "clones": 1,
       "tokens": 70
@@ -383,10 +331,6 @@
     "packages/media/src/automation/handoff/plex-v3.integration.test.ts|packages/media/src/automation/handoff/plex-v3.integration.test.ts": {
       "clones": 1,
       "tokens": 72
-    },
-    "packages/media/src/automation/movie-editions/candidates.ts|packages/media/src/automation/movie-editions/release-assessment.ts": {
-      "clones": 1,
-      "tokens": 93
     },
     "packages/media/src/automation/movie-editions/cleanup.integration.test.ts|packages/media/src/automation/movie-editions/restored-cleanup.integration.test.ts": {
       "clones": 2,
@@ -412,17 +356,9 @@
       "clones": 1,
       "tokens": 91
     },
-    "packages/media/src/automation/movie-editions/notifications/authority.ts|packages/media/src/automation/movie-editions/notifications/removal-authority.ts": {
-      "clones": 1,
-      "tokens": 88
-    },
     "packages/media/src/automation/movie-editions/notifications/captions.integration.test.ts|packages/media/src/automation/movie-editions/notifications/delivery.integration.test.ts": {
       "clones": 2,
       "tokens": 202
-    },
-    "packages/media/src/automation/movie-editions/notifications/captions.ts|packages/media/src/automation/movie-editions/notifications/replacement-captions.ts": {
-      "clones": 2,
-      "tokens": 203
     },
     "packages/media/src/automation/movie-editions/notifications/interventions.integration.test.ts|packages/media/src/automation/movie-editions/notifications/interventions.integration.test.ts": {
       "clones": 1,
@@ -443,10 +379,6 @@
     "packages/media/src/automation/movie-editions/plex-publication.integration.test.ts|packages/media/src/automation/movie-editions/subtitles/installation.integration.test.ts": {
       "clones": 1,
       "tokens": 76
-    },
-    "packages/media/src/automation/movie-editions/plex-verification.ts|packages/media/src/automation/publication/association.ts": {
-      "clones": 1,
-      "tokens": 86
     },
     "packages/media/src/automation/movie-editions/release-assessment.integration.test.ts|packages/media/src/automation/movie-editions/reservation.integration.test.ts": {
       "clones": 2,
@@ -516,10 +448,6 @@
       "clones": 2,
       "tokens": 190
     },
-    "packages/media/src/automation/movie-editions/retention/purge.ts|packages/media/src/automation/movie-editions/retention/quarantine.ts": {
-      "clones": 1,
-      "tokens": 84
-    },
     "packages/media/src/automation/movie-editions/retention/quarantine-recovery.integration.test.ts|packages/media/src/automation/movie-editions/retention/quarantine-watch.integration.test.ts": {
       "clones": 2,
       "tokens": 172
@@ -547,18 +475,6 @@
     "packages/media/src/automation/movie-editions/retention/queue.integration.test.ts|packages/media/src/automation/plex-events/movie-watch.integration.test.ts": {
       "clones": 1,
       "tokens": 94
-    },
-    "packages/media/src/automation/movie-editions/retention/queue.test-fixture.ts|packages/media/src/automation/plex-binding/library.test-fixture.ts": {
-      "clones": 1,
-      "tokens": 83
-    },
-    "packages/media/src/automation/movie-editions/retention/queue.test-fixture.ts|packages/media/src/automation/plex-events/test-support.ts": {
-      "clones": 1,
-      "tokens": 70
-    },
-    "packages/media/src/automation/movie-editions/retention/queue.test-fixture.ts|packages/media/src/testing/movie-workflow/rollback/rollback-fixture.ts": {
-      "clones": 1,
-      "tokens": 80
     },
     "packages/media/src/automation/movie-editions/retention/removal-completion.integration.test.ts|packages/media/src/automation/movie-editions/retention/removal-completion.integration.test.ts": {
       "clones": 3,
@@ -588,14 +504,6 @@
       "clones": 1,
       "tokens": 70
     },
-    "packages/media/src/automation/movie-editions/retention/restore-plex.ts|packages/media/src/automation/movie-editions/rollback/manual-verification.ts": {
-      "clones": 1,
-      "tokens": 137
-    },
-    "packages/media/src/automation/movie-editions/retention/restore-plex.ts|packages/media/src/automation/movie-editions/rollback/verification.ts": {
-      "clones": 2,
-      "tokens": 222
-    },
     "packages/media/src/automation/movie-editions/retention/restore-recovery.integration.test.ts|packages/media/src/automation/movie-editions/retention/restore.integration.test.ts": {
       "clones": 3,
       "tokens": 436
@@ -617,26 +525,6 @@
       "tokens": 175
     },
     "packages/media/src/automation/movie-editions/retry.integration.test.ts|packages/media/src/automation/movie-editions/transfer-reuse/guards.integration.test.ts": {
-      "clones": 1,
-      "tokens": 77
-    },
-    "packages/media/src/automation/movie-editions/retry/continuation.ts|packages/media/src/automation/movie-editions/retry/recovery.ts": {
-      "clones": 1,
-      "tokens": 83
-    },
-    "packages/media/src/automation/movie-editions/rollback/manual-playback.ts|packages/media/src/automation/movie-editions/rollback/retry-handoff.ts": {
-      "clones": 1,
-      "tokens": 94
-    },
-    "packages/media/src/automation/movie-editions/rollback/manual-playback.ts|packages/media/src/automation/movie-editions/rollback/retry-playback.ts": {
-      "clones": 1,
-      "tokens": 87
-    },
-    "packages/media/src/automation/movie-editions/rollback/manual-verification.ts|packages/media/src/automation/movie-editions/rollback/verification.ts": {
-      "clones": 3,
-      "tokens": 336
-    },
-    "packages/media/src/automation/movie-editions/submission-authority.ts|packages/media/src/automation/movie-editions/submission.ts": {
       "clones": 1,
       "tokens": 77
     },
@@ -692,10 +580,6 @@
       "clones": 3,
       "tokens": 287
     },
-    "packages/media/src/automation/movie-editions/subtitles/network.ts|packages/media/src/automation/movie-editions/subtitles/network.ts": {
-      "clones": 1,
-      "tokens": 82
-    },
     "packages/media/src/automation/movie-editions/subtitles/policy.integration.test.ts|packages/media/src/automation/movie-editions/subtitles/policy.integration.test.ts": {
       "clones": 2,
       "tokens": 156
@@ -715,14 +599,6 @@
     "packages/media/src/automation/movie-editions/transfer-reuse/guards.integration.test.ts|packages/media/src/automation/movie-editions/transfer-reuse/reuse.integration.test.ts": {
       "clones": 1,
       "tokens": 78
-    },
-    "packages/media/src/automation/native-archive/apply.ts|packages/media/src/automation/native-quarantine/apply.ts": {
-      "clones": 1,
-      "tokens": 72
-    },
-    "packages/media/src/automation/native-archive/cleanup-locks.ts|packages/media/src/automation/native-archive/physical.ts": {
-      "clones": 1,
-      "tokens": 136
     },
     "packages/media/src/automation/native-archive/cleanup-test-support.ts|packages/media/src/automation/native-archive/cleanup.integration.test.ts": {
       "clones": 1,
@@ -744,14 +620,6 @@
       "clones": 1,
       "tokens": 92
     },
-    "packages/media/src/automation/native-archive/fixtures/cleanup-crash.ts|packages/media/src/automation/native-compensation/fixtures/crash.ts": {
-      "clones": 1,
-      "tokens": 103
-    },
-    "packages/media/src/automation/native-archive/fixtures/cleanup-crash.ts|packages/media/src/automation/native-quarantine/fixtures/restore-crash.ts": {
-      "clones": 1,
-      "tokens": 126
-    },
     "packages/media/src/automation/native-archive/fixtures/late-claim.ts|packages/media/src/infrastructure/recovery/legacy-claims/lifecycle-fixture.ts": {
       "clones": 1,
       "tokens": 86
@@ -760,25 +628,9 @@
       "clones": 2,
       "tokens": 181
     },
-    "packages/media/src/automation/native-archive/plan.ts|packages/media/src/automation/native-quarantine/plan.ts": {
-      "clones": 1,
-      "tokens": 96
-    },
-    "packages/media/src/automation/native-archive/plan.ts|packages/media/src/automation/native-recovery/plan.ts": {
-      "clones": 1,
-      "tokens": 78
-    },
     "packages/media/src/automation/native-archive/protection.integration.test.ts|packages/media/src/automation/native-archive/protection.integration.test.ts": {
       "clones": 3,
       "tokens": 272
-    },
-    "packages/media/src/automation/native-archive/subtitles.ts|packages/media/src/automation/native-quarantine/subtitles.ts": {
-      "clones": 1,
-      "tokens": 112
-    },
-    "packages/media/src/automation/native-archive/test-fixture.ts|packages/media/src/automation/native-recovery/terminal-test-support.ts": {
-      "clones": 1,
-      "tokens": 109
     },
     "packages/media/src/automation/native-archive/tests/cleanup-measurement.integration.test.ts|packages/media/src/automation/native-archive/tests/cleanup-sdk-deadline.integration.test.ts": {
       "clones": 1,
@@ -832,7 +684,7 @@
       "clones": 1,
       "tokens": 77
     },
-    "packages/media/src/automation/native-compensation/fixtures/household.ts|packages/media/src/automation/native-compensation/native-grant-fixture.ts": {
+    "packages/media/src/automation/native-compensation/fixtures/household.ts|packages/media/src/infrastructure/native-archive/publication-transition.test-support.ts": {
       "clones": 1,
       "tokens": 74
     },
@@ -848,29 +700,9 @@
       "clones": 1,
       "tokens": 145
     },
-    "packages/media/src/automation/native-compensation/measurement.ts|packages/media/src/automation/native-compensation/proof.ts": {
-      "clones": 1,
-      "tokens": 82
-    },
-    "packages/media/src/automation/native-compensation/measurement.ts|packages/media/src/automation/native-compensation/series-pack/measurement.ts": {
-      "clones": 4,
-      "tokens": 709
-    },
-    "packages/media/src/automation/native-compensation/native-grant-fixture.ts|packages/media/src/infrastructure/native-archive/household.integration.test.ts": {
-      "clones": 1,
-      "tokens": 89
-    },
-    "packages/media/src/automation/native-compensation/native-grant-fixture.ts|packages/media/src/infrastructure/native-archive/publication-transition.test-support.ts": {
-      "clones": 1,
-      "tokens": 87
-    },
     "packages/media/src/automation/native-compensation/prefix-crash.integration.test.ts|packages/media/src/infrastructure/native-compensation/repeat.integration.test.ts": {
       "clones": 1,
       "tokens": 70
-    },
-    "packages/media/src/automation/native-compensation/proof.ts|packages/media/src/automation/native-compensation/series-pack/proof.ts": {
-      "clones": 5,
-      "tokens": 589
     },
     "packages/media/src/automation/native-compensation/protection.integration.test.ts|packages/media/src/automation/native-compensation/tests/sdk-commit-deadline.integration.test.ts": {
       "clones": 1,
@@ -883,14 +715,6 @@
     "packages/media/src/automation/native-compensation/publication-race.integration.test.ts|packages/media/src/infrastructure/native-compensation/publication/phase.integration.test.ts": {
       "clones": 1,
       "tokens": 82
-    },
-    "packages/media/src/automation/native-compensation/replacement-fixture.ts|packages/media/src/automation/subtitle-replacement/test-fixture.ts": {
-      "clones": 1,
-      "tokens": 73
-    },
-    "packages/media/src/automation/native-compensation/series-pack/measurement.ts|packages/media/src/automation/native-compensation/series-pack/proof.ts": {
-      "clones": 1,
-      "tokens": 78
     },
     "packages/media/src/automation/native-compensation/tests/measurement.integration.test.ts|packages/media/src/automation/native-compensation/tests/settled-prefix.integration.test.ts": {
       "clones": 1,
@@ -911,14 +735,6 @@
     "packages/media/src/automation/native-quarantine/adversarial.integration.test.ts|packages/media/src/infrastructure/native-quarantine/repeat.integration.test.ts": {
       "clones": 1,
       "tokens": 90
-    },
-    "packages/media/src/automation/native-quarantine/files.ts|packages/media/src/automation/native-recovery/files.ts": {
-      "clones": 1,
-      "tokens": 85
-    },
-    "packages/media/src/automation/native-quarantine/plan.ts|packages/media/src/infrastructure/native-compensation/approval.ts": {
-      "clones": 1,
-      "tokens": 78
     },
     "packages/media/src/automation/native-recovery/apply.integration.test.ts|packages/media/src/automation/native-recovery/terminal-lifecycle.integration.test.ts": {
       "clones": 3,
@@ -952,10 +768,6 @@
       "clones": 2,
       "tokens": 294
     },
-    "packages/media/src/automation/native-recovery/terminal-subtitle-test-support.ts|packages/media/src/infrastructure/native-compensation/caption-replacement.test-support.ts": {
-      "clones": 1,
-      "tokens": 71
-    },
     "packages/media/src/automation/native-recovery/terminal-subtitle-test-support.ts|packages/media/src/infrastructure/native-quarantine/repeat-replacement-support.ts": {
       "clones": 1,
       "tokens": 72
@@ -980,10 +792,6 @@
       "clones": 1,
       "tokens": 202
     },
-    "packages/media/src/automation/notifications/message.ts|packages/media/src/automation/notifications/message.ts": {
-      "clones": 1,
-      "tokens": 70
-    },
     "packages/media/src/automation/notifications/owner-health.integration.test.ts|packages/media/src/automation/notifications/owner-health.integration.test.ts": {
       "clones": 2,
       "tokens": 180
@@ -995,10 +803,6 @@
     "packages/media/src/automation/plex-binding/library-fixture/movie-paths.ts|packages/media/src/testing/library-movie.ts": {
       "clones": 1,
       "tokens": 121
-    },
-    "packages/media/src/automation/plex-binding/library.test-fixture.ts|packages/media/src/testing/movie-workflow/rollback/rollback-fixture.ts": {
-      "clones": 1,
-      "tokens": 75
     },
     "packages/media/src/automation/plex-binding/publication-expiry.integration.test.ts|packages/media/src/automation/plex-binding/publication.integration.test.ts": {
       "clones": 1,
@@ -1036,10 +840,6 @@
       "clones": 1,
       "tokens": 74
     },
-    "packages/media/src/automation/plex-events/test-support.ts|packages/media/src/testing/movie-workflow/rollback/rollback-fixture.ts": {
-      "clones": 1,
-      "tokens": 75
-    },
     "packages/media/src/automation/plex-exclusion/exclusion.integration.test.ts|packages/media/src/automation/plex-exclusion/exclusion.integration.test.ts": {
       "clones": 1,
       "tokens": 89
@@ -1047,10 +847,6 @@
     "packages/media/src/automation/publication-proof/embedded.integration.test.ts|packages/media/src/infrastructure/native-compensation/caption.integration.test.ts": {
       "clones": 1,
       "tokens": 77
-    },
-    "packages/media/src/automation/publication/binding.ts|packages/media/src/automation/publication/finalization-binding.ts": {
-      "clones": 1,
-      "tokens": 70
     },
     "packages/media/src/automation/reconciliation/coverage-authority.integration.test.ts|packages/media/src/automation/reconciliation/coverage-authority.integration.test.ts": {
       "clones": 1,
@@ -1064,21 +860,9 @@
       "clones": 1,
       "tokens": 100
     },
-    "packages/media/src/automation/seeding/movie-source.ts|packages/media/src/automation/seeding/series-pack-source.ts": {
-      "clones": 1,
-      "tokens": 70
-    },
     "packages/media/src/automation/seeding/movie-upgrade-source.integration.test.ts|packages/media/src/testing/movie-workflow/retry-continuation-fixture.ts": {
       "clones": 1,
       "tokens": 92
-    },
-    "packages/media/src/automation/seeding/series-pack-cohort.ts|packages/media/src/automation/seeding/series-pack-native/cohort.ts": {
-      "clones": 1,
-      "tokens": 77
-    },
-    "packages/media/src/automation/seeding/series-pack-native/source.ts|packages/media/src/automation/seeding/series-pack-source.ts": {
-      "clones": 1,
-      "tokens": 87
     },
     "packages/media/src/automation/subtitle-replacement/adversarial.integration.test.ts|packages/media/src/automation/subtitle-replacement/apply.integration.test.ts": {
       "clones": 2,
@@ -1116,22 +900,6 @@
       "clones": 1,
       "tokens": 73
     },
-    "packages/media/src/infrastructure/acquisition-identity/library-management.ts|packages/media/src/infrastructure/acquisition-identity/library-management.ts": {
-      "clones": 1,
-      "tokens": 72
-    },
-    "packages/media/src/infrastructure/acquisition-identity/library-management.ts|packages/media/src/infrastructure/acquisition-identity/series-policy.ts": {
-      "clones": 1,
-      "tokens": 76
-    },
-    "packages/media/src/infrastructure/acquisition-identity/locks.ts|packages/media/src/infrastructure/handoff/default-edition.ts": {
-      "clones": 1,
-      "tokens": 77
-    },
-    "packages/media/src/infrastructure/acquisition-identity/series-pack/publication/inverse-receipts.ts|packages/media/src/infrastructure/acquisition-identity/series-pack/publication/receipts.ts": {
-      "clones": 1,
-      "tokens": 80
-    },
     "packages/media/src/infrastructure/acquisition-identity/test-fixture.ts|packages/media/src/infrastructure/editions/command-v2-flow.integration.test.ts": {
       "clones": 1,
       "tokens": 71
@@ -1151,10 +919,6 @@
     "packages/media/src/infrastructure/editions/command-v1-compat.integration.test.ts|packages/media/src/infrastructure/editions/command-v1-compat.integration.test.ts": {
       "clones": 1,
       "tokens": 81
-    },
-    "packages/media/src/infrastructure/movie-editions/cleanup/expected.ts|packages/media/src/infrastructure/plex-binding/cleanup-scope.ts": {
-      "clones": 2,
-      "tokens": 186
     },
     "packages/media/src/infrastructure/movie-editions/configuration.integration.test.ts|packages/media/src/server/media/movie-edition-http.test-support.ts": {
       "clones": 1,
@@ -1188,10 +952,6 @@
       "clones": 1,
       "tokens": 70
     },
-    "packages/media/src/infrastructure/movie-editions/history-review/service.ts|packages/media/src/infrastructure/recovery/service.ts": {
-      "clones": 2,
-      "tokens": 146
-    },
     "packages/media/src/infrastructure/movie-editions/history-review/sql.integration.test.ts|packages/media/src/testing/movie-workflow/history/history-cleanup-fixture.ts": {
       "clones": 1,
       "tokens": 76
@@ -1200,37 +960,9 @@
       "clones": 1,
       "tokens": 95
     },
-    "packages/media/src/infrastructure/movie-editions/library-proof.ts|packages/media/src/infrastructure/movie-editions/publication/restore-reference.ts": {
-      "clones": 1,
-      "tokens": 85
-    },
     "packages/media/src/infrastructure/movie-editions/lifecycle/public/commands.integration.test.ts|packages/media/src/testing/movie-workflow/fixture.ts": {
       "clones": 1,
       "tokens": 71
-    },
-    "packages/media/src/infrastructure/movie-editions/lifecycle/public/public-demand.ts|packages/media/src/infrastructure/movie-editions/management/authority.ts": {
-      "clones": 2,
-      "tokens": 149
-    },
-    "packages/media/src/infrastructure/movie-editions/lifecycle/retry/retry-continuation-source.ts|packages/media/src/infrastructure/movie-editions/lifecycle/retry/retry-source.ts": {
-      "clones": 1,
-      "tokens": 179
-    },
-    "packages/media/src/infrastructure/movie-editions/plex/commit.ts|packages/media/src/infrastructure/movie-editions/retention/restore-plex-commit.ts": {
-      "clones": 1,
-      "tokens": 81
-    },
-    "packages/media/src/infrastructure/movie-editions/plex/commit.ts|packages/media/src/infrastructure/movie-editions/rollback/plex-commit.ts": {
-      "clones": 1,
-      "tokens": 81
-    },
-    "packages/media/src/infrastructure/movie-editions/publication/restore-reference.ts|packages/media/src/infrastructure/movie-editions/rollback/reference.ts": {
-      "clones": 1,
-      "tokens": 86
-    },
-    "packages/media/src/infrastructure/movie-editions/publication/restore-reference.ts|packages/media/src/infrastructure/movie-editions/subtitle-replacement/source-capture.ts": {
-      "clones": 1,
-      "tokens": 140
     },
     "packages/media/src/infrastructure/movie-editions/publication/store.ts|packages/media/src/infrastructure/publication-proof/grants.ts": {
       "clones": 1,
@@ -1248,45 +980,9 @@
       "clones": 4,
       "tokens": 1165
     },
-    "packages/media/src/infrastructure/movie-editions/retention/quarantine-watch.ts|packages/media/src/infrastructure/plex-binding/quarantine.ts": {
-      "clones": 1,
-      "tokens": 143
-    },
-    "packages/media/src/infrastructure/movie-editions/retention/restore-demand.ts|packages/media/src/infrastructure/movie-editions/retention/restore-plex-demand.ts": {
-      "clones": 2,
-      "tokens": 188
-    },
-    "packages/media/src/infrastructure/movie-editions/retention/restore-plex-commit.ts|packages/media/src/infrastructure/movie-editions/rollback/plex-commit.ts": {
-      "clones": 1,
-      "tokens": 91
-    },
-    "packages/media/src/infrastructure/movie-editions/retention/restore-plex-expected.ts|packages/media/src/infrastructure/movie-editions/rollback/manual/manual-plex-expected.ts": {
-      "clones": 1,
-      "tokens": 71
-    },
-    "packages/media/src/infrastructure/movie-editions/retention/restore-plex-expected.ts|packages/media/src/infrastructure/movie-editions/rollback/plex-expected.ts": {
-      "clones": 1,
-      "tokens": 70
-    },
-    "packages/media/src/infrastructure/movie-editions/rollback/manual/manual-authority.ts|packages/media/src/infrastructure/movie-editions/rollback/manual/manual-plex-expected.ts": {
-      "clones": 1,
-      "tokens": 170
-    },
     "packages/media/src/infrastructure/movie-editions/rollback/manual/manual-command.integration.test.ts|packages/media/src/testing/movie-workflow/rollback/manual-rollback-fixture.ts": {
       "clones": 1,
       "tokens": 71
-    },
-    "packages/media/src/infrastructure/movie-editions/rollback/manual/manual-playback-store.ts|packages/media/src/infrastructure/movie-editions/rollback/retry/retry-playback-store.ts": {
-      "clones": 1,
-      "tokens": 82
-    },
-    "packages/media/src/infrastructure/movie-editions/subtitle-replacement/service.ts|packages/media/src/infrastructure/subtitle-replacement/service.ts": {
-      "clones": 1,
-      "tokens": 75
-    },
-    "packages/media/src/infrastructure/native-archive/caption.test-support.ts|packages/media/src/infrastructure/native-archive/renewal.test-support.ts": {
-      "clones": 1,
-      "tokens": 70
     },
     "packages/media/src/infrastructure/native-archive/execution-phase.integration.test.ts|packages/media/src/infrastructure/native-archive/execution/discovery.integration.test.ts": {
       "clones": 2,
@@ -1299,22 +995,6 @@
     "packages/media/src/infrastructure/native-archive/execution/deadline.integration.test.ts|packages/media/src/infrastructure/native-compensation/inverse-deadline.integration.test.ts": {
       "clones": 1,
       "tokens": 70
-    },
-    "packages/media/src/infrastructure/native-archive/execution/discovery-check.ts|packages/media/src/infrastructure/native-compensation/execution/discovery-check.ts": {
-      "clones": 2,
-      "tokens": 248
-    },
-    "packages/media/src/infrastructure/native-archive/file-snapshot.ts|packages/media/src/infrastructure/native-recovery/scope.ts": {
-      "clones": 1,
-      "tokens": 70
-    },
-    "packages/media/src/infrastructure/native-archive/guards.ts|packages/media/src/infrastructure/native-compensation/guards.ts": {
-      "clones": 1,
-      "tokens": 96
-    },
-    "packages/media/src/infrastructure/native-archive/guards.ts|packages/media/src/infrastructure/native-recovery/guards.ts": {
-      "clones": 1,
-      "tokens": 71
     },
     "packages/media/src/infrastructure/native-archive/household.integration.test.ts|packages/media/src/infrastructure/native-archive/publication-transition.test-support.ts": {
       "clones": 1,
@@ -1340,26 +1020,6 @@
       "clones": 1,
       "tokens": 103
     },
-    "packages/media/src/infrastructure/native-archive/service.ts|packages/media/src/infrastructure/native-compensation/service.ts": {
-      "clones": 3,
-      "tokens": 265
-    },
-    "packages/media/src/infrastructure/native-archive/service.ts|packages/media/src/infrastructure/native-quarantine/service.ts": {
-      "clones": 3,
-      "tokens": 297
-    },
-    "packages/media/src/infrastructure/native-archive/service.ts|packages/media/src/infrastructure/native-recovery/service.ts": {
-      "clones": 2,
-      "tokens": 190
-    },
-    "packages/media/src/infrastructure/native-archive/snapshots.ts|packages/media/src/infrastructure/native-quarantine/scope.ts": {
-      "clones": 4,
-      "tokens": 386
-    },
-    "packages/media/src/infrastructure/native-archive/snapshots.ts|packages/media/src/infrastructure/native-recovery/scope.ts": {
-      "clones": 2,
-      "tokens": 268
-    },
     "packages/media/src/infrastructure/native-archive/tests/parent-receipt.integration.test.ts|packages/media/src/infrastructure/native-compensation/inverse-deadline.integration.test.ts": {
       "clones": 1,
       "tokens": 77
@@ -1372,58 +1032,6 @@
       "clones": 1,
       "tokens": 100
     },
-    "packages/media/src/infrastructure/native-compensation/caption-replacement.test-support.ts|packages/media/src/infrastructure/native-quarantine/repeat-replacement-support.ts": {
-      "clones": 1,
-      "tokens": 97
-    },
-    "packages/media/src/infrastructure/native-compensation/guards.ts|packages/media/src/infrastructure/native-compensation/series-pack/locks.ts": {
-      "clones": 1,
-      "tokens": 97
-    },
-    "packages/media/src/infrastructure/native-compensation/guards.ts|packages/media/src/infrastructure/native-compensation/state.ts": {
-      "clones": 1,
-      "tokens": 87
-    },
-    "packages/media/src/infrastructure/native-compensation/guards.ts|packages/media/src/infrastructure/publication-proof/locks.ts": {
-      "clones": 1,
-      "tokens": 78
-    },
-    "packages/media/src/infrastructure/native-compensation/publication.ts|packages/media/src/infrastructure/native-compensation/publication/phase.ts": {
-      "clones": 2,
-      "tokens": 564
-    },
-    "packages/media/src/infrastructure/native-compensation/publication.ts|packages/media/src/infrastructure/native-compensation/series-pack/publication/current.ts": {
-      "clones": 3,
-      "tokens": 280
-    },
-    "packages/media/src/infrastructure/native-compensation/publication/phase.ts|packages/media/src/infrastructure/native-compensation/series-pack/publication/phase.ts": {
-      "clones": 1,
-      "tokens": 77
-    },
-    "packages/media/src/infrastructure/native-compensation/series-pack/interrupted.ts|packages/media/src/infrastructure/native-recovery/snapshots.ts": {
-      "clones": 1,
-      "tokens": 76
-    },
-    "packages/media/src/infrastructure/native-compensation/series-pack/phase.ts|packages/media/src/infrastructure/native-compensation/series-pack/publication/phase.ts": {
-      "clones": 1,
-      "tokens": 116
-    },
-    "packages/media/src/infrastructure/native-compensation/series-pack/publication/commit.ts|packages/media/src/infrastructure/native-compensation/series-pack/publication/record.ts": {
-      "clones": 1,
-      "tokens": 75
-    },
-    "packages/media/src/infrastructure/native-quarantine/prior-authority.ts|packages/media/src/infrastructure/native-quarantine/settled.ts": {
-      "clones": 1,
-      "tokens": 72
-    },
-    "packages/media/src/infrastructure/native-quarantine/scope.ts|packages/media/src/infrastructure/native-recovery/scope.ts": {
-      "clones": 1,
-      "tokens": 76
-    },
-    "packages/media/src/infrastructure/plex-binding/commit.ts|packages/media/src/infrastructure/plex-binding/library/commit.ts": {
-      "clones": 1,
-      "tokens": 71
-    },
     "packages/media/src/infrastructure/plex-binding/native/execution-parent.integration.test.ts|packages/media/src/infrastructure/plex-binding/native/execution-parent.integration.test.ts": {
       "clones": 1,
       "tokens": 81
@@ -1431,18 +1039,6 @@
     "packages/media/src/infrastructure/plex-binding/native/native-catalog-tv.integration.test.ts|packages/media/src/infrastructure/plex-binding/native/native-catalog.integration.test.ts": {
       "clones": 4,
       "tokens": 399
-    },
-    "packages/media/src/infrastructure/plex-binding/native/native-catalog.ts|packages/media/src/infrastructure/plex-binding/native/native-observation.ts": {
-      "clones": 2,
-      "tokens": 161
-    },
-    "packages/media/src/infrastructure/plex-binding/native/native-parent.ts|packages/media/src/infrastructure/plex-binding/native/native-parent.ts": {
-      "clones": 1,
-      "tokens": 144
-    },
-    "packages/media/src/infrastructure/plex-binding/quarantine-commit.ts|packages/media/src/infrastructure/plex-binding/quarantine-invalidation.ts": {
-      "clones": 1,
-      "tokens": 73
     },
     "packages/media/src/infrastructure/plex-binding/schema/schema-authority.integration.test.ts|packages/media/src/infrastructure/plex-binding/schema/schema.integration.test.ts": {
       "clones": 1,
@@ -1456,17 +1052,9 @@
       "clones": 2,
       "tokens": 168
     },
-    "packages/media/src/infrastructure/plex-exclusion-service.ts|packages/media/src/infrastructure/plex-exclusion-service.ts": {
-      "clones": 1,
-      "tokens": 73
-    },
     "packages/media/src/infrastructure/publication-proof/locked-snapshots.integration.test.ts|packages/media/src/infrastructure/publication-proof/store.integration.test.ts": {
       "clones": 2,
       "tokens": 172
-    },
-    "packages/media/src/infrastructure/recovery/legacy-claims/movie/projection.ts|packages/media/src/infrastructure/recovery/legacy-claims/projection.ts": {
-      "clones": 1,
-      "tokens": 79
     },
     "packages/media/src/infrastructure/recovery/legacy-claims/release.integration.test.ts|packages/media/src/infrastructure/recovery/legacy-claims/test-fixture.ts": {
       "clones": 1,
@@ -1483,82 +1071,6 @@
     "packages/media/src/infrastructure/recovery/partial-release.integration.test.ts|packages/media/src/infrastructure/recovery/service.integration.test.ts": {
       "clones": 1,
       "tokens": 71
-    },
-    "packages/media/src/infrastructure/subtitle-replacement/service.ts|packages/media/src/infrastructure/subtitle-replacement/service.ts": {
-      "clones": 2,
-      "tokens": 196
-    },
-    "packages/media/src/migration/handoff-network/torrent-evidence.integration.test.ts|packages/media/src/migration/handoff-network/torrents.test.ts": {
-      "clones": 1,
-      "tokens": 83
-    },
-    "packages/media/src/migration/native-archive/activities.ts|packages/media/src/migration/native-plex/archive.ts": {
-      "clones": 1,
-      "tokens": 78
-    },
-    "packages/media/src/migration/native-archive/plex.ts|packages/media/src/migration/native-compensation/plex.ts": {
-      "clones": 2,
-      "tokens": 183
-    },
-    "packages/media/src/migration/native-compensation/activities.ts|packages/media/src/migration/native-plex/compensation.ts": {
-      "clones": 1,
-      "tokens": 81
-    },
-    "packages/media/src/migration/native-compensation/plex.ts|packages/media/src/migration/native-compensation/series-pack/plex.ts": {
-      "clones": 4,
-      "tokens": 1568
-    },
-    "packages/media/src/migration/native-network/producer.ts|packages/media/src/migration/native-network/quarantine.ts": {
-      "clones": 4,
-      "tokens": 338
-    },
-    "packages/media/src/migration/native-network/storage.integration.test.ts|packages/media/src/migration/native-network/storage.integration.test.ts": {
-      "clones": 1,
-      "tokens": 139
-    },
-    "packages/media/src/migration/native-plex/archive.ts|packages/media/src/migration/native-plex/compensation.ts": {
-      "clones": 2,
-      "tokens": 148
-    },
-    "packages/media/src/migration/runtime-evidence.ts|packages/media/src/migration/series-pack-evidence.ts": {
-      "clones": 1,
-      "tokens": 76
-    },
-    "packages/media/src/shared/acquisition/series-pack-publication-v1.ts|packages/media/src/shared/publication-proof/intent.ts": {
-      "clones": 1,
-      "tokens": 92
-    },
-    "packages/media/src/shared/handoff.ts|packages/media/src/shared/native-recovery.ts": {
-      "clones": 1,
-      "tokens": 92
-    },
-    "packages/media/src/shared/handoff.ts|packages/media/src/shared/native-subtitles.ts": {
-      "clones": 1,
-      "tokens": 70
-    },
-    "packages/media/src/shared/movie-editions/history-review-v3.ts|packages/media/src/shared/recovery.ts": {
-      "clones": 1,
-      "tokens": 73
-    },
-    "packages/media/src/shared/movie-editions/notifications-v4.ts|packages/media/src/shared/movie-editions/removal-v4.ts": {
-      "clones": 1,
-      "tokens": 101
-    },
-    "packages/media/src/shared/movie-editions/plex-v2.ts|packages/media/src/shared/plex-binding/publication.ts": {
-      "clones": 1,
-      "tokens": 77
-    },
-    "packages/media/src/shared/movie-editions/restore-plex-v1.ts|packages/media/src/shared/movie-editions/rollback/plex.ts": {
-      "clones": 2,
-      "tokens": 171
-    },
-    "packages/media/src/shared/native-recovery/archive.ts|packages/media/src/shared/publication-proof/intent.ts": {
-      "clones": 1,
-      "tokens": 100
-    },
-    "packages/media/src/shared/native-recovery/series-pack/evidence.ts|packages/media/src/shared/publication-proof/references.ts": {
-      "clones": 1,
-      "tokens": 76
     },
     "packages/media/src/testing/corpus/capture/privacy.test.ts|packages/media/src/testing/corpus/capture/private.test.ts": {
       "clones": 1,

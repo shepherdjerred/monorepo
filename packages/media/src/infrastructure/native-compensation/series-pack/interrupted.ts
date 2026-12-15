@@ -7,11 +7,11 @@ import {
   type InterruptedPublicationWork,
 } from "#shared/native-recovery/compensation.ts";
 import {
-  NativeLifecycleSchema,
   nativeAttempt,
   nativeJson,
+  loadNativeLifecycleRows,
+  serializeNativeLifecycleRows,
 } from "#infrastructure/native-recovery/snapshots.ts";
-import { historicalDefaultRow } from "#infrastructure/native-recovery/legacy-snapshot.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import type { SeriesPackNativeParentsV1 } from "./parents.ts";
 
@@ -60,31 +60,10 @@ export async function seriesPackInterruptedLifecycleV1(
     item.entry.assetId,
     ...(item.predecessor === null ? [] : [item.predecessor.id]),
   ]);
-  const attempts = await tx.acquisitionAttempt.findMany({
-    where: { edition: "default", mediaIds: { hasSome: intent.mediaIds } },
-    orderBy: { id: "asc" },
-    take: 101,
+  const rows = await loadNativeLifecycleRows(tx, intent.mediaIds, assetIds, {
+    reservationTake: 101,
   });
-  const reservations = await tx.acquisitionReservation.findMany({
-    where: { edition: "default", mediaId: { in: intent.mediaIds } },
-    orderBy: { mediaId: "asc" },
-    take: 101,
-  });
-  const retention = await tx.retentionDecision.findMany({
-    where: { edition: "default", mediaId: { in: intent.mediaIds } },
-    orderBy: { id: "asc" },
-    take: 101,
-  });
-  const cleanup = await tx.upgradeCleanup.findMany({
-    where: {
-      OR: [
-        { assetId: { in: assetIds } },
-        { successorAssetId: { in: assetIds } },
-      ],
-    },
-    orderBy: { id: "asc" },
-    take: 101,
-  });
+  const { attempts, reservations, retention, cleanup } = rows;
   if (
     attempts.length > 100 ||
     reservations.length > 100 ||
@@ -111,14 +90,7 @@ export async function seriesPackInterruptedLifecycleV1(
     throw new Error(
       "Unrelated current lifecycle work prevents whole native pack compensation",
     );
-  return NativeLifecycleSchema.parse(
-    nativeJson({
-      attempts: attempts.map((row) => nativeAttempt(row)),
-      reservations: reservations.map((row) => historicalDefaultRow(row)),
-      retention: retention.map((row) => historicalDefaultRow(row)),
-      cleanup,
-    }),
-  );
+  return serializeNativeLifecycleRows(rows);
 }
 
 export async function settleSeriesPackInterruptedV1(

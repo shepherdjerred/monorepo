@@ -1,9 +1,10 @@
 import { expect } from "vitest";
 import type { Database } from "#infrastructure/database.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
-import type { fileFixture } from "#automation/files/test-support.ts";
-import { createMediaFileActivities } from "#automation/files/activities.ts";
-import { FilePlanSchema } from "#automation/files/types.ts";
+import {
+  stageAndPromoteFixtureAttempt,
+  type fileFixture,
+} from "#automation/files/test-support.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
 import { retentionPlexContext } from "#automation/retention/fixtures/plex.ts";
 import { bindingTestExecution } from "#automation/plex-binding/test-fixture.ts";
@@ -51,18 +52,12 @@ export function settleTerminalPublication(
     const acquired = await file.acquisition(
       "Actual upgraded video contents for native recovery",
     );
-    const activities = createMediaFileActivities(file.context);
-    expect(await activities.inspectAndStageMedia(acquired.input)).toEqual({
-      status: "staged",
-    });
-    expect(await activities.promoteMediaFiles(acquired.input)).toEqual({
-      status: "published",
-    });
-    const attempt = await db.acquisitionAttempt.findUniqueOrThrow({
-      where: { id: acquired.attempt.id },
-    });
-    const entry = FilePlanSchema.parse(attempt.filePlan)[0];
-    if (entry === undefined) throw new Error("Upgraded fixture plan missing");
+    const { activities, attempt, entry } = await stageAndPromoteFixtureAttempt(
+      file.context,
+      db,
+      acquired,
+      { label: "Upgraded fixture" },
+    );
     const transport = await retentionPlexContext(
       db,
       options.context,

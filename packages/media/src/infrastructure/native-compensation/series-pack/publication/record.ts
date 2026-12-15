@@ -70,6 +70,33 @@ export function assertSeriesPackNativePublicationCommandV1(
   return { ...identity, command, commandHash: identityHash(command) };
 }
 
+export function seriesPackPublicationItemsMatchCompletionV1(
+  items: readonly {
+    assetId: string;
+    assetVersion: number;
+    checksum: string;
+    canonicalPath: string;
+    mediaId: string;
+  }[],
+  completion: Awaited<
+    ReturnType<typeof readSeriesPackNativeCoreRecordV1>
+  >["completion"],
+): boolean {
+  return !items.some(
+    (item) =>
+      completion?.predecessorBindings.some(
+        ({ after }) =>
+          after.id === item.assetId &&
+          after.version === item.assetVersion &&
+          after.checksum === item.checksum &&
+          after.path === item.canonicalPath &&
+          after.coverage.some(
+            (row) => row.current && row.mediaId === item.mediaId,
+          ),
+      ) !== true,
+  );
+}
+
 /** Literal terminal ACK: current demand/epoch changes cannot erase a real publication. */
 export async function readSeriesPackNativePublicationV1(
   tx: Prisma.TransactionClient,
@@ -126,18 +153,9 @@ export async function readSeriesPackNativePublicationV1(
       proof.items.length !== record.row.mediaIds.length ||
       new Set(proof.items.map((item) => item.mediaId)).size !==
         record.row.mediaIds.length ||
-      proof.items.some(
-        (item) =>
-          record.completion?.predecessorBindings.some(
-            ({ after }) =>
-              after.id === item.assetId &&
-              after.version === item.assetVersion &&
-              after.checksum === item.checksum &&
-              after.path === item.canonicalPath &&
-              after.coverage.some(
-                (row) => row.current && row.mediaId === item.mediaId,
-              ),
-          ) !== true,
+      !seriesPackPublicationItemsMatchCompletionV1(
+        proof.items,
+        record.completion,
       ) ||
       release.continuationId !== record.row.id ||
       release.transitionId !== record.row.transitionId ||

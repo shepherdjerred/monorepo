@@ -9,8 +9,20 @@ import {
 } from "#shared/movie-editions/plex-v2.ts";
 import { MoviePlexReceiptSchema } from "#shared/movie-editions/management/plex.ts";
 import type { PlexBindingExecution } from "#shared/plex-binding/activities.ts";
-import { PlexBindingSnapshotSchema } from "#shared/plex-binding/contract.ts";
+import {
+  PlexBindingSnapshotSchema,
+  type PlexAssociation,
+  type PlexBindingFreshness,
+  type PlexBindingScope,
+  type PlexBindingSnapshot,
+  type PlexPhysicalGroup,
+  type PlexPointerExpected,
+} from "#shared/plex-binding/contract.ts";
 import type { PlexBindingExpected } from "#shared/plex-binding/expected.ts";
+import type { MovieEditionScope } from "#shared/movie-editions/registry.ts";
+import type { MoviePublicationAssetV2 } from "#shared/movie-editions/publication-v2.ts";
+import type { PlexCanonicalTarget } from "#shared/plex-binding/canonical.ts";
+import type { readPlexDefinition } from "#infrastructure/plex-binding/read.ts";
 import {
   bindPlexTransactionDeadline,
   plexBindingFreshness,
@@ -72,37 +84,14 @@ export async function commitMoviePlexV2(
   });
   await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"media-plex-binding:" + input.access.serverMachineId},0))::text`;
   await bindPlexTransactionDeadline(tx, guarded);
-  const hash = identityHash(association);
-  await tx.plexAssociationEvidence.createMany({
-    data: [
-      {
-        id: crypto.randomUUID(),
-        mediaId: input.input.scope.mediaId,
-        edition: input.input.scope.edition,
-        assetId: current.asset.id,
-        serverMachineId: input.access.serverMachineId,
-        associationHash: hash,
-        evidence: z.record(z.string(), z.json()).parse(association),
-      },
-    ],
-    skipDuplicates: true,
+  const { evidence, hash } = await persistMoviePlexAssociationEvidence(tx, {
+    scope: input.input.scope,
+    assetId: current.asset.id,
+    serverMachineId: input.access.serverMachineId,
+    association,
+    budget,
+    mismatchMessage: "Movie Plex immutable evidence insert changed",
   });
-  const evidence = await tx.plexAssociationEvidence.findUniqueOrThrow({
-    where: {
-      mediaId_edition_associationHash: {
-        mediaId: input.input.scope.mediaId,
-        edition: input.input.scope.edition,
-        associationHash: hash,
-      },
-    },
-  });
-  budget.consume(1);
-  if (
-    identityHash(evidence.evidence) !== hash ||
-    evidence.assetId !== current.asset.id ||
-    evidence.serverMachineId !== input.access.serverMachineId
-  )
-    throw new Error("Movie Plex immutable evidence insert changed");
   const prior = current.expected.previous[0];
   if (prior === undefined)
     throw new Error("Movie Plex previous pointer missing");
@@ -113,27 +102,17 @@ export async function commitMoviePlexV2(
     revision:
       prior.revision + (prior.evidence?.associationHash === hash ? 0 : 1),
   });
-  await replacePlexClaims(
-    tx,
-    {
-      serverMachineId: input.access.serverMachineId,
-      oldGroups: current.expected.oldGroups,
-      members: [
-        { association, evidenceId: evidence.id, associationHash: hash },
-      ],
-    },
-    guarded,
-  );
-  await writePlexBindingPointers(
-    tx,
-    {
-      expected: current.expected,
-      bindings: [binding],
-      startedAt: observation.verification.startedAt,
-      completedAt: observation.verification.completedAt,
-    },
-    guarded,
-  );
+  await applyMoviePlexRebind(tx, {
+    serverMachineId: input.access.serverMachineId,
+    oldGroups: current.expected.oldGroups,
+    expected: current.expected,
+    association,
+    evidenceId: evidence.id,
+    hash,
+    binding,
+    verification: observation.verification,
+    freshness: guarded,
+  });
   if (prior.evidence?.associationHash !== hash) {
     await invalidateMoviePlexConsequences(tx, association.scope, guarded);
   }
@@ -155,19 +134,7 @@ export async function commitMoviePlexV2(
     current.attempt.recoveryEpoch,
     input.input.scope,
   );
-  await tx.mediaIntent.update({
-    where: { mediaId_edition: association.scope },
-    data: { availability: "available" },
-  });
-  await tx.mediaItem.update({
-    where: { id: association.scope.mediaId },
-    data: {
-      version: { increment: 1 },
-      ...(association.scope.edition === "default"
-        ? { availability: "available" as const }
-        : {}),
-    },
-  });
+  await markMovieScopeAvailable(tx, association.scope);
   const publication = current.publication;
   const receipt = MoviePlexReceiptSchema.parse({
     schemaVersion: current.attempt.sponsorRequestId === null ? 3 : 2,
@@ -219,4 +186,170 @@ function assertMoviePlexObservation(
   )
     throw new Error("Movie Plex observation differs from captured authority");
   return association;
+}
+
+export async function persistMoviePlexAssociationEvidence(
+  tx: Prisma.TransactionClient,
+  input: {
+    scope: Pick<PlexBindingScope, "mediaId" | "edition">;
+    assetId: string;
+    serverMachineId: string;
+    association: PlexAssociation;
+    budget: PublicationAuthorityReadBudget;
+    mismatchMessage: string;
+  },
+) {
+  const hash = identityHash(input.association);
+  await tx.plexAssociationEvidence.createMany({
+    data: [
+      {
+        id: crypto.randomUUID(),
+        mediaId: input.scope.mediaId,
+        edition: input.scope.edition,
+        assetId: input.assetId,
+        serverMachineId: input.serverMachineId,
+        associationHash: hash,
+        evidence: z.record(z.string(), z.json()).parse(input.association),
+      },
+    ],
+    skipDuplicates: true,
+  });
+  const evidence = await tx.plexAssociationEvidence.findUniqueOrThrow({
+    where: {
+      mediaId_edition_associationHash: {
+        mediaId: input.scope.mediaId,
+        edition: input.scope.edition,
+        associationHash: hash,
+      },
+    },
+  });
+  input.budget.consume(1);
+  if (
+    identityHash(evidence.evidence) !== hash ||
+    evidence.assetId !== input.assetId ||
+    evidence.serverMachineId !== input.serverMachineId
+  )
+    throw new Error(input.mismatchMessage);
+  return { evidence, hash };
+}
+
+export async function applyMoviePlexRebind(
+  tx: Prisma.TransactionClient,
+  input: {
+    serverMachineId: string;
+    oldGroups: PlexPhysicalGroup[];
+    expected: Pick<PlexBindingExpected, "previous">;
+    association: PlexAssociation;
+    evidenceId: string;
+    hash: string;
+    binding: PlexBindingSnapshot;
+    verification: { startedAt: string; completedAt: string };
+    freshness: PlexBindingFreshness;
+  },
+) {
+  await replacePlexClaims(
+    tx,
+    {
+      serverMachineId: input.serverMachineId,
+      oldGroups: input.oldGroups,
+      members: [
+        {
+          association: input.association,
+          evidenceId: input.evidenceId,
+          associationHash: input.hash,
+        },
+      ],
+    },
+    input.freshness,
+  );
+  await writePlexBindingPointers(
+    tx,
+    {
+      expected: input.expected,
+      bindings: [input.binding],
+      startedAt: input.verification.startedAt,
+      completedAt: input.verification.completedAt,
+    },
+    input.freshness,
+  );
+}
+
+export async function markMovieScopeAvailable(
+  tx: Prisma.TransactionClient,
+  scope: PlexBindingScope,
+) {
+  await tx.mediaIntent.update({
+    where: { mediaId_edition: scope },
+    data: { availability: "available" },
+  });
+  await tx.mediaItem.update({
+    where: { id: scope.mediaId },
+    data: {
+      version: { increment: 1 },
+      ...(scope.edition === "default"
+        ? { availability: "available" as const }
+        : {}),
+    },
+  });
+}
+
+export function movieRebindPlexExpectedFields(input: {
+  scope: MovieEditionScope;
+  access: MovieChoiceAccess;
+  mediaVersion: number;
+  target: { version: number; generation: number; automationEpoch: number };
+  definition: Awaited<ReturnType<typeof readPlexDefinition>>;
+  canonical: Pick<
+    PlexCanonicalTarget,
+    "canonicalIdentityHash" | "numberingHash"
+  >;
+  previousPointer: PlexPointerExpected;
+  asset: Pick<
+    MoviePublicationAssetV2,
+    "id" | "version" | "checksum" | "sizeBytes" | "path"
+  >;
+  ownershipEpoch: number;
+}) {
+  const bindingScope = {
+    mediaId: input.scope.mediaId,
+    edition: input.scope.edition,
+  };
+  return {
+    access: [
+      {
+        serverMachineId: input.access.serverMachineId,
+        sectionId: input.access.movieSectionId,
+        sectionType: "movie" as const,
+      },
+    ],
+    targets: [
+      {
+        scope: bindingScope,
+        editionRootId: input.scope.rootMediaId,
+        mediaVersion: input.mediaVersion,
+        intentVersion: input.target.version,
+        generation: input.target.generation,
+        automationEpoch: input.target.automationEpoch,
+        definition: input.definition,
+        canonicalIdentityHash: input.canonical.canonicalIdentityHash,
+        numberingHash: input.canonical.numberingHash,
+      },
+    ],
+    previous: [input.previousPointer],
+    oldGroups: [],
+    newGroups: [
+      {
+        assetId: input.asset.id,
+        assetVersion: input.asset.version,
+        checksum: input.asset.checksum,
+        sizeBytes: input.asset.sizeBytes,
+        canonicalPath: input.asset.path,
+        ownershipEpoch: input.ownershipEpoch,
+        canonicalRootId: input.scope.rootMediaId,
+        edition: input.scope.edition,
+        coverage: [bindingScope],
+        coverageHash: identityHash([bindingScope]),
+      },
+    ],
+  };
 }

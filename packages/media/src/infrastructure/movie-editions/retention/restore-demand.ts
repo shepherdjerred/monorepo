@@ -77,6 +77,37 @@ async function captureLibraryRestoreDemand(
     where: { id: input.source.entry.assetId },
   });
   invocation.budget.consume(1);
+  return assertLibraryMovieRestorePolicy(
+    tx,
+    {
+      scope: input.command.scope,
+      assetId: asset.id,
+      assetProperties: asset.properties,
+      target: input.target,
+      recoveryEpoch: input.source.receipt.recoveryEpoch,
+      access: input.access,
+      onPolicyMismatch: () =>
+        new FileGuardError("library_management_unconfirmed"),
+      onSectionMismatch: () => new FileGuardError("wrong_section"),
+    },
+    invocation,
+  );
+}
+
+export async function assertLibraryMovieRestorePolicy(
+  tx: Prisma.TransactionClient,
+  input: {
+    scope: { mediaId: string; edition: string };
+    assetId: string;
+    assetProperties: unknown;
+    target: Pick<MediaIntent, "profileId">;
+    recoveryEpoch: number;
+    access: MovieChoiceAccess;
+    onPolicyMismatch: () => Error;
+    onSectionMismatch: () => Error;
+  },
+  invocation: MovieManagementInvocation,
+) {
   const marker = z
     .object({
       libraryAdoptionV2: z.object({
@@ -84,7 +115,7 @@ async function captureLibraryRestoreDemand(
         planId: z.uuid(),
       }),
     })
-    .parse(asset.properties).libraryAdoptionV2;
+    .parse(input.assetProperties).libraryAdoptionV2;
   const row = await tx.mediaHandoffReceipt.findUniqueOrThrow({
     where: { planId: marker.planId },
   });
@@ -94,15 +125,15 @@ async function captureLibraryRestoreDemand(
     row.id,
     invocation.budget,
   );
+  const { scope } = input;
   await lockMovieChoiceIdentities(tx, {
-    mediaIds: [input.command.mediaId],
+    mediaIds: [scope.mediaId],
     extraUserIds: [original.receipt.actorId],
   });
   const owner = await tx.mediaUser.findUniqueOrThrow({
     where: { id: original.receipt.actorId },
   });
   invocation.budget.consume(1);
-  const scope = input.command.scope;
   const policies = original.selection.scope.media.filter(
     (policy) => policy.mediaId === scope.mediaId,
   );
@@ -114,16 +145,16 @@ async function captureLibraryRestoreDemand(
     policy?.profileId == null ||
     !policy.monitored ||
     input.target.profileId !== policy.profileId ||
-    original.receipt.recoveryEpoch !== input.source.receipt.recoveryEpoch ||
+    original.receipt.recoveryEpoch !== input.recoveryEpoch ||
     !original.selection.scope.files.some(
       (file) =>
-        file.assetId === asset.id &&
+        file.assetId === input.assetId &&
         file.edition === scope.edition &&
         file.mediaIds.length === 1 &&
         file.mediaIds[0] === scope.mediaId,
     )
   )
-    throw new FileGuardError("library_management_unconfirmed");
+    throw input.onPolicyMismatch();
   const plex = z
     .object({
       plex: z.array(
@@ -143,7 +174,7 @@ async function captureLibraryRestoreDemand(
         value.sectionId === input.access.movieSectionId,
     )
   )
-    throw new FileGuardError("wrong_section");
+    throw input.onSectionMismatch();
   return {
     expiresAtMs: invocation.execution.expiresAtMs,
     assertActive: invocation.execution.assertActive,

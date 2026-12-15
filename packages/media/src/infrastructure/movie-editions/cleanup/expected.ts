@@ -20,11 +20,14 @@ import {
   deriveUpgradeCleanupPlan,
   UpgradeCleanupPlanSchema,
 } from "#automation/files/upgrade-cleanup-plan.ts";
-import { videoSubtitleWhere } from "#automation/files/subtitle-lifecycle/ownership.ts";
 import { CAPACITY_ROOTS } from "#shared/capacity/contract.ts";
 import { PlexBindingProtection } from "#infrastructure/plex-binding/errors.ts";
 import { readPlexIdentityCohort } from "#infrastructure/plex-binding/groups.ts";
 import { cleanupAuthorityDeadline } from "#infrastructure/plex-binding/cleanup/deadline.ts";
+import {
+  loadUpgradeCleanupAssets,
+  upgradeCleanupExpectedHeader,
+} from "#infrastructure/plex-binding/cleanup/expected-fields.ts";
 import { assertCleanupPhysicalAsset } from "./authority.ts";
 import { movieCleanupServing } from "./serving.ts";
 
@@ -60,16 +63,7 @@ export async function captureMovieUpgradeCleanupExpected(
   const birth = MovieFilePlanSchema.parse(attempt.filePlan);
   const scope = birth.scope;
   const entry = birth.entries[0];
-  const asset = await tx.libraryAsset.findUniqueOrThrow({
-    where: { id: cleanup.assetId },
-    include: {
-      coverage: { include: { media: true }, orderBy: { mediaId: "asc" } },
-      subtitles: { where: videoSubtitleWhere, orderBy: { id: "asc" } },
-    },
-  });
-  const successor = await tx.libraryAsset.findUniqueOrThrow({
-    where: { id: cleanup.successorAssetId },
-  });
+  const { asset, successor } = await loadUpgradeCleanupAssets(tx, cleanup);
   const controlRoot = `${CAPACITY_ROOTS.movies}/.media-control`;
   const derived = deriveUpgradeCleanupPlan({ asset, successor, controlRoot });
   const plan =
@@ -102,25 +96,14 @@ export async function captureMovieUpgradeCleanupExpected(
           ? 3
           : 2,
     scope,
-    operationId: operation.id,
-    cleanupId: cleanup.id,
-    commandHash: identityHash(operation.payload),
-    recoveryEpoch: cleanup.recoveryEpoch,
-    cleanup: {
-      version: cleanup.version,
+    ...upgradeCleanupExpectedHeader({
+      operation,
+      cleanup,
       assetId: asset.id,
       successorAssetId: successor.id,
-      expiresAt: cleanup.expiresAt.toISOString(),
-      manifestHash:
-        cleanup.manifest === null ? null : identityHash(cleanup.manifest),
-    },
-    publication: {
-      attemptId: attempt.id,
-      operationId: attempt.operationId,
-      filePlanHash: identityHash(attempt.filePlan),
-    },
-    plan,
-    descriptorHash: identityHash(plan),
+      attempt,
+      plan,
+    }),
     mediaIds: [scope.mediaId],
     assetIds: [
       ...new Set([asset.id, successor.id, serving.group.assetId]),

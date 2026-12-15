@@ -2,6 +2,7 @@ import { z } from "zod";
 import { NativeArchiveNetworkEvidenceSchema } from "#shared/native-recovery/archive.ts";
 import { finishNativePlexPlan } from "#infrastructure/plex-binding/native/native-version.ts";
 import { assertNativeFilesProof } from "#automation/native-recovery/plex-proof.ts";
+import { recordNativeFilesObservationAndPlan } from "#automation/native-recovery/plan.ts";
 import {
   lockNativeArchiveScope,
   assertNativeArchiveSnapshot,
@@ -9,7 +10,6 @@ import {
 import { stableArchiveFiles } from "#infrastructure/native-archive/plan.ts";
 import { assertNativeOwner } from "#infrastructure/native-recovery/owner.ts";
 import { assertNativeEvidenceFresh } from "#infrastructure/native-recovery/evidence-freshness.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
 import { assertArchiveActive, type ArchiveFileContext } from "./execution.ts";
 import type { PreparedNativeArchive } from "./files.ts";
 import { withArchiveLocks } from "./physical.ts";
@@ -74,25 +74,12 @@ export async function finishArchivePreparation(
           plex.freshness,
           plex.budget,
         );
-        await tx.nativeRecoveryObservation.create({
-          data: {
-            planId: plan.id,
-            kind: "files",
-            evidenceHash: snapshotHash(z.json().parse(prepared.evidence)),
-            evidence: prepared.evidence,
-            observedAt: new Date(prepared.evidence.capturedAt),
-            expiresAt: new Date(Date.now() + 12 * 3_600_000),
-          },
-        });
-        assertArchiveActive(context.execution);
-        await tx.nativeRecoveryPlan.update({
-          where: { id: plan.id },
-          data: {
-            state: "awaiting_review",
-            plan: z.record(z.string(), z.json()).parse(finished),
-            planHash: snapshotHash(z.json().parse(finished)),
-            expiresAt: new Date(Date.now() + 12 * 3_600_000),
-            version: { increment: 1 },
+        await recordNativeFilesObservationAndPlan(tx, {
+          planId: plan.id,
+          evidence: prepared.evidence,
+          finished,
+          afterObservation: () => {
+            assertArchiveActive(context.execution);
           },
         });
         assertArchiveActive(context.execution);

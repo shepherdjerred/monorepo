@@ -4,18 +4,20 @@ import {
   MovieRollbackOperationV1Schema,
   type MovieRollbackOperationV1,
 } from "#shared/movie-editions/rollback/operation.ts";
-import { movieManagementContext } from "#automation/movie-editions/management-context.ts";
 import { networkMovieAccess } from "#automation/editions/access.ts";
 import { requireMovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
 import { PlexBindingProtection } from "#infrastructure/plex-binding/errors.ts";
 import { FileGuardError } from "#automation/files/types.ts";
 import { MediaError } from "#application/errors.ts";
-import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { captureRequestedMovieRollbackPlaybackV1 } from "#infrastructure/movie-editions/rollback/manual/manual-playback-context.ts";
 import { commitRequestedMovieRollbackPlaybackV1 } from "#infrastructure/movie-editions/rollback/manual/manual-playback-store.ts";
 import { verifyMoviePlexV2 } from "#automation/movie-editions/plex-verification.ts";
 import { observeSessionPlayback } from "#automation/retention/sessions.ts";
 import type { MovieRollbackHandoffExecutionV1 } from "#infrastructure/movie-editions/rollback/retry/handoff-execution.ts";
+import {
+  createMoviePlexExecutionContext,
+  recheckMovieAccessAndCommit,
+} from "./plex-shared.ts";
 
 /** Sessions are observed last, within the original Network invocation. Files
  * receives an immutable phase-specific observation and cannot renew it. */
@@ -28,18 +30,11 @@ export async function observeRequestedMovieRollbackV1(
   status: "ready" | "blocked" | "obsolete";
   reason: string | null;
 }> {
-  execution.assertActive();
-  execution.signal.throwIfAborted();
-  const initial = movieManagementContext({
-    ...base,
-    plexBindingExecution: () => execution,
-  });
-  const context = {
-    ...initial,
-    movieManagement: { ...initial.movieManagement, execution },
-  };
+  const { context, invocation } = createMoviePlexExecutionContext(
+    base,
+    execution,
+  );
   const input = MovieRollbackOperationV1Schema.parse(raw);
-  const invocation = context.movieManagement;
   try {
     if (!(await context.gates.acquisition()))
       return { status: "blocked", reason: "acquisition_disabled" };
@@ -89,15 +84,10 @@ export async function observeRequestedMovieRollbackV1(
     );
     if (sessions.active || sessions.checkedAt === null)
       return { status: "blocked", reason: "active_playback" };
-    const configured = requireMovieChoiceAccess(
-      (await networkMovieAccess(context, [input.scope.mediaId])) ?? {},
-    );
-    if (identityHash(configured) !== identityHash(access))
-      throw new FileGuardError("wrong_section");
-    await context.db.$transaction(
-      async (tx) => {
-        if (!(await context.gates.acquisition()))
-          throw new FileGuardError("acquisition_disabled");
+    await recheckMovieAccessAndCommit(context, {
+      mediaId: input.scope.mediaId,
+      access,
+      commit: async (tx) => {
         const current = await capture(tx);
         if (current.status === "complete") return;
         await commitRequestedMovieRollbackPlaybackV1(tx, {
@@ -108,8 +98,7 @@ export async function observeRequestedMovieRollbackV1(
           invocation,
         });
       },
-      { timeout: 30_000, maxWait: 30_000 },
-    );
+    });
     execution.assertActive();
     return { status: "ready", reason: null };
   } catch (error) {

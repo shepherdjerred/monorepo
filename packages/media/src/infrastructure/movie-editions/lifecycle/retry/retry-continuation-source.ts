@@ -1,17 +1,11 @@
-import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
-import { MovieOperationV4Schema } from "#shared/movie-editions/lifecycle/automation-v4.ts";
 import type { MovieEditionScope } from "#shared/movie-editions/registry.ts";
 import {
   MovieRetryPlexCaptureV1Schema,
   MovieRetryCaptureV2Schema,
 } from "#shared/movie-editions/retry/v2.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import {
-  movieRetryBirthHash,
-  RetryProfile,
-} from "#infrastructure/movie-editions/lifecycle/retry/retry-source.ts";
-import { readMovieAttemptIdentityV4 } from "#infrastructure/movie-editions/lifecycle/attempt-identity.ts";
+import { readMovieRetryCoordinatorSource } from "#infrastructure/movie-editions/lifecycle/retry/retry-source.ts";
 import { readMoviePlexReceiptV2 } from "#infrastructure/movie-editions/plex/receipt.ts";
 import { captureMovieRetryContinuationV2 } from "#infrastructure/movie-editions/lifecycle/retry/retry-continuation-parents.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
@@ -41,56 +35,23 @@ export async function readMoviePreparedRetrySourceV2(
       "This acquisition has no actual prepared movie continuation",
       409,
     );
-  if (attempt.coordinatorOperationId === null)
-    throw new Error("Prepared movie retry has no actual coordinator");
-  const operation = await tx.operation.findUniqueOrThrow({
-    where: { id: attempt.coordinatorOperationId },
-  });
-  budget.consume(1);
-  const raw = z
-    .object({
-      ...MovieOperationV4Schema.shape,
-      kind: z.enum(["reconcile_movie_edition_v4", "acquire_movie_edition_v4"]),
-      recoveryEpoch: z.int().nonnegative(),
-    })
-    .parse(operation.payload);
-  const generation = z
-    .record(z.string(), z.int().nonnegative())
-    .parse(attempt.generations)[input.scope.mediaId];
-  if (
-    raw.operationId !== operation.id ||
-    operation.kind !== raw.kind ||
-    operation.targetId !== input.scope.mediaId ||
-    raw.recoveryEpoch !== attempt.recoveryEpoch ||
-    raw.generation !== generation ||
-    identityHash(raw.scope) !== identityHash(input.scope)
-  )
-    throw new Error(
-      "Prepared movie coordinator changed its actual original scope",
-    );
-  const recorded = await readMovieAttemptIdentityV4(
+  const coordinator = await readMovieRetryCoordinatorSource(
     tx,
-    attempt,
-    input.scope,
+    {
+      attempt,
+      scope: input.scope,
+      messages: {
+        missingCoordinator: "Prepared movie retry has no actual coordinator",
+        scopeMismatch:
+          "Prepared movie coordinator changed its actual original scope",
+        profileMismatch:
+          "Prepared movie retry lost its original assessment profile",
+      },
+    },
     budget,
   );
-  const profile = RetryProfile.parse(attempt.failure);
-  if (
-    recorded.assessment.profile.id !== profile.profileId ||
-    recorded.assessment.profile.version !== profile.profileVersion
-  )
-    throw new Error(
-      "Prepared movie retry lost its original assessment profile",
-    );
-  const birthHash = movieRetryBirthHash(attempt);
-  const source = {
-    attempt,
-    operation,
-    recorded,
-    generation,
-    profile: { id: profile.profileId, version: profile.profileVersion },
-    birthHash,
-  };
+  const { operation, generation, birthHash } = coordinator;
+  const source = { attempt, ...coordinator };
   const originalInput = {
     schemaVersion: 4 as const,
     operationId: operation.id,

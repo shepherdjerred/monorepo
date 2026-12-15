@@ -5,7 +5,10 @@ import type { PlexBindingExecution } from "#shared/plex-binding/activities.ts";
 import type { PlexBindingFreshness } from "#shared/plex-binding/contract.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import { plexBindingFreshness } from "#infrastructure/plex-binding/freshness.ts";
+import {
+  assertExecutionDiscoveryPhaseMatch,
+  assertDiscoveryExecutionReadback,
+} from "#infrastructure/native-recovery/execution-discovery.ts";
 import {
   assertArchivePhaseTransaction,
   type ArchiveExecutionPhase,
@@ -27,31 +30,15 @@ export function assertArchiveDiscovery(
   },
 ): void {
   const authority = assertArchivePhaseTransaction(tx, phase);
-  const { execution, budget } = input;
-  plexBindingFreshness({
-    observed: execution.observed,
-    expiresAtMs: Math.min(execution.expiresAtMs, discovery.expiresAtMs),
-    guards: [execution],
-  }).assertActive();
-  if (
-    phase.budget !== budget ||
-    identityHash(discovery.observed) !== identityHash(execution.observed) ||
-    discovery.expiresAtMs >
-      Math.min(execution.expiresAtMs, execution.observed.wall + 60_000) ||
-    identityHash(phase.activity) !== identityHash(discovery.activity) ||
-    phase.operation.userId !== discovery.actorId ||
-    identityHash(phase.operation.payload) !== discovery.commandHash ||
-    phase.plex === null ||
-    identityHash(phase.plex.ref) !== identityHash(discovery.ref) ||
-    phase.plex.expiresAtMs > discovery.expiresAtMs ||
-    identityHash(authority.networkScope) !==
-      identityHash(discovery.effectiveScope) ||
-    identityHash(archiveMeasurementEntry(authority.row)) !==
-      identityHash(discovery.entry)
-  )
-    throw new Error(
-      "Archive measurement changed before its full authority phase",
-    );
+  assertExecutionDiscoveryPhaseMatch(phase, discovery, {
+    ...input,
+    extraMismatch:
+      identityHash(authority.networkScope) !==
+        identityHash(discovery.effectiveScope) ||
+      identityHash(archiveMeasurementEntry(authority.row)) !==
+        identityHash(discovery.entry),
+    message: "Archive measurement changed before its full authority phase",
+  });
 }
 
 /** The unchanged writer performs the actual CAS and charged full scalar readback. */
@@ -78,24 +65,14 @@ export async function persistArchiveDiscoveryExecution(
   const after = archiveMeasurementEntry(
     assertArchivePhaseTransaction(tx, phase).row,
   );
-  if (
-    identityHash(discovery) !== originalHash ||
-    identityHash(before.descriptor) !== identityHash(after.descriptor) ||
-    after.locator.executionHash !== identityHash(execution) ||
-    identityHash(after.locator) !==
-      identityHash(
-        before.execution === null
-          ? {
-              ...before.locator,
-              executionHash: identityHash(execution),
-              version: before.locator.version + 1,
-            }
-          : before.locator,
-      )
-  )
-    throw new Error(
-      "Archive measurement advance lacks its exact own-write readback",
-    );
+  assertDiscoveryExecutionReadback({
+    discovery,
+    originalHash,
+    before,
+    after,
+    execution,
+    message: "Archive measurement advance lacks its exact own-write readback",
+  });
   const advanced = { ...discovery, entry: after };
   assertArchiveDiscovery(tx, phase, advanced, options);
   freshness.assertActive();

@@ -1,11 +1,7 @@
 import { readRuntimeProof } from "#infrastructure/handoff/runtime-proof.ts";
-import {
-  movieNoticeConfigurationError,
-  assertMovieNoticeAccessUnchanged,
-} from "#automation/movie-editions/notifications/configuration.ts";
+import { assertPreparedMovieNoticeAccess } from "#automation/movie-editions/notifications/configuration.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
-import { networkMovieAccess } from "#automation/editions/access.ts";
 import {
   readMovieNoticeV4,
   movieNoticeSourceHash,
@@ -88,16 +84,7 @@ export async function assertMovieNoticeConfiguration(
   >,
   prepared: PreparedMovieNoticeV4 | undefined,
 ) {
-  if (prepared === undefined) return;
-  prepared.freshness.assertActive();
-  const access = await networkMovieAccess(context, [
-    prepared.payload.source.scope.mediaId,
-  ]).catch((error: unknown) => {
-    prepared.freshness.assertActive();
-    throw movieNoticeConfigurationError(error);
-  });
-  prepared.freshness.assertActive();
-  assertMovieNoticeAccessUnchanged(access, prepared.access);
+  await assertPreparedMovieNoticeAccess(context, prepared);
 }
 
 /** The same invocation allowance and original SDK/writer/mapping deadline span claim and send. */

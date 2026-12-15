@@ -20,6 +20,7 @@ import {
   bindPlexTransactionDeadline,
 } from "#infrastructure/plex-binding/freshness.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
+import { movieRebindPlexExpectedFields } from "#infrastructure/movie-editions/plex/commit.ts";
 import { readMovieRollbackPhysicalV1 } from "./records.ts";
 import {
   captureMovieRollbackPlexHandoffExecutionV1,
@@ -165,50 +166,26 @@ export async function captureMovieRollbackPlexExpectedV1(
     throw new PlexBindingProtection("scope_changed");
   const writer = await readRuntimeProof(tx);
   invocation.budget.consume(1);
+  const definition = await readPlexDefinition(
+    tx,
+    scope,
+    source.scope.rootMediaId,
+  );
   const expected = MovieRollbackPlexExpectedV1Schema.parse({
     schemaVersion: 4,
     originalItem: parent.intent.originalItem,
     recoveryEpoch: epoch,
-    access: [
-      {
-        serverMachineId: access.serverMachineId,
-        sectionId: access.movieSectionId,
-        sectionType: "movie",
-      },
-    ],
-    targets: [
-      {
-        scope,
-        editionRootId: source.scope.rootMediaId,
-        mediaVersion: media.version,
-        intentVersion: target.version,
-        generation: target.generation,
-        automationEpoch: target.automationEpoch,
-        definition: await readPlexDefinition(
-          tx,
-          scope,
-          source.scope.rootMediaId,
-        ),
-        canonicalIdentityHash: canonical.canonicalIdentityHash,
-        numberingHash: canonical.numberingHash,
-      },
-    ],
-    previous: [pointer.expected],
-    oldGroups: [],
-    newGroups: [
-      {
-        assetId: asset.id,
-        assetVersion: asset.version,
-        checksum: asset.checksum,
-        sizeBytes: asset.sizeBytes,
-        canonicalPath: asset.path,
-        ownershipEpoch: epoch,
-        canonicalRootId: source.scope.rootMediaId,
-        edition: source.scope.edition,
-        coverage: [scope],
-        coverageHash: identityHash([scope]),
-      },
-    ],
+    ...movieRebindPlexExpectedFields({
+      scope: source.scope,
+      access,
+      mediaVersion: media.version,
+      target,
+      definition,
+      canonical,
+      previousPointer: pointer.expected,
+      asset,
+      ownershipEpoch: epoch,
+    }),
     parents: [
       {
         kind: "movie_rollback_publication_v1",

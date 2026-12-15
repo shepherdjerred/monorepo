@@ -4,17 +4,17 @@ import {
   NativeArchiveScopeSchema,
   type NativeArchiveScope,
 } from "#shared/native-recovery/archive.ts";
-import { lockDefaultMedia } from "#infrastructure/handoff/default-edition.ts";
-import { lockEffectiveRequests } from "#infrastructure/request-claims.ts";
 import { hasPendingLegacyClaims } from "#infrastructure/recovery/legacy-claims/protection.ts";
 import { lockNativeSubtitleRows } from "#automation/native-subtitles/snapshot.ts";
-import { lockSubtitlePolicies } from "#infrastructure/subtitle-policy.ts";
-import { assertNativeExclusion } from "#infrastructure/native-recovery/guards.ts";
+import {
+  assertNativeExclusion,
+  lockNativeScopeHead,
+  lockNativeScopeTail,
+} from "#infrastructure/native-recovery/guards.ts";
 import { runtimeAuthority } from "#infrastructure/handoff/authority.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import { buildNativeArchiveScopeProjection } from "./scope.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import { assertNoPublicationCompensationFence } from "#infrastructure/native-compensation/fence.ts";
 import { ArchiveReceiptProjection } from "./receipt-projection.ts";
 
 export async function lockNativeArchiveScope(
@@ -22,13 +22,11 @@ export async function lockNativeArchiveScope(
   scope: NativeArchiveScope,
 ) {
   const ids = scope.media.map((row) => row.id);
-  await lockDefaultMedia(tx, ids);
-  await assertNoPublicationCompensationFence(tx, {
-    mediaIds: ids,
-    assetIds: scope.files.map((row) => row.assetId),
-  });
-  await lockEffectiveRequests(tx, ids);
-  await tx.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id='singleton' FOR UPDATE`;
+  await lockNativeScopeHead(
+    tx,
+    ids,
+    scope.files.map((row) => row.assetId),
+  );
   await tx.$queryRaw`SELECT id FROM "LegacyWriterLease" WHERE id='singleton' FOR UPDATE`;
   // Acquire the same hold/user/mapping/knowledge fence used by destructive guards.
   // Unresolved household knowledge remains protected by the holds created at apply.
@@ -61,17 +59,7 @@ export async function lockNativeArchiveScope(
   await tx.$queryRaw(
     Prisma.sql`SELECT id FROM "AcquisitionAttempt" WHERE "mediaIds" && ARRAY[${Prisma.join(ids)}]::text[] ORDER BY id FOR SHARE`,
   );
-  await lockSubtitlePolicies(tx);
-  const profiles = scope.media.flatMap((row) =>
-    row.profile === null
-      ? []
-      : [z.object({ id: z.uuid() }).parse(row.profile).id],
-  );
-  if (profiles.length > 0)
-    await tx.$queryRaw(
-      Prisma.sql`SELECT id FROM "QualityProfile" WHERE id IN (${Prisma.join(profiles)}) ORDER BY id FOR SHARE`,
-    );
-  await tx.$queryRaw`SELECT "rootPath" FROM "MediaStorageAuthority" ORDER BY "rootPath" FOR UPDATE`;
+  await lockNativeScopeTail(tx, scope.media);
 }
 export async function assertNativeArchiveSnapshot(
   tx: Prisma.TransactionClient,

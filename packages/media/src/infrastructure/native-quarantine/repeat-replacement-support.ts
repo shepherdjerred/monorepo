@@ -2,8 +2,8 @@ import { z } from "zod";
 import { expect } from "vitest";
 import type { nativeQuarantineFixture } from "#automation/native-quarantine/test-fixture.ts";
 import { PrismaAdminApplication } from "#infrastructure/admin-service.ts";
-import { PrismaSubtitleReplacements } from "#infrastructure/subtitle-replacement/service.ts";
 import { createSubtitleReplacementActivities } from "#automation/subtitle-replacement/activities.ts";
+import { prepareTestSubtitleReplacement } from "#infrastructure/native-compensation/caption-replacement.test-support.ts";
 import type { CredentialCipher } from "#application/security.ts";
 import { PrismaMediaCommands } from "#infrastructure/commands.ts";
 import { grantTestRequesterAccess } from "#testing/authority.ts";
@@ -44,16 +44,8 @@ export async function replaceRecoveredSidecar(
   const candidate = await f.db.subtitleAsset.findUniqueOrThrow({
     where: { id: z.uuid().parse(uploaded.subtitleId) },
   });
-  const service = new PrismaSubtitleReplacements(f.db, () =>
-    Promise.resolve({ runId: crypto.randomUUID(), status: "COMPLETED" }),
-  );
-  const command = await service.prepare(f.prior.actor, crypto.randomUUID(), {
-    oldSubtitleId: old.id,
-    candidateSubtitleId: candidate.id,
-    expectedOldVersion: old.version,
-    expectedCandidateVersion: candidate.version,
-  });
-  const replacementId = z.uuid().parse(command.subtitleReplacementId);
+  const { service, command, replacementId } =
+    await prepareTestSubtitleReplacement(f.db, f.prior.actor, old, candidate);
   const activities = createSubtitleReplacementActivities(f.context.files);
   expect(
     await activities.prepareSubtitleReplacement({

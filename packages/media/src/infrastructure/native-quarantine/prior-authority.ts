@@ -21,6 +21,23 @@ const SelectionSchema = z.object({
 });
 const digest = (value: unknown) => snapshotHash(z.json().parse(value));
 
+export async function findBoundedQuarantineContinuations(
+  tx: Prisma.TransactionClient,
+  where: Prisma.NativeQuarantineContinuationWhereInput,
+  budget: PublicationAuthorityReadBudget,
+  boundMessage: string,
+) {
+  const rows = await tx.nativeQuarantineContinuation.findMany({
+    where,
+    include: { receipt: { include: { plan: true } } },
+    orderBy: { id: "asc" },
+    take: Math.floor((budget.take - 1) / 2) + 1,
+  });
+  budget.consume(rows.length * 2);
+  if (rows.length > 100) throw new Error(boundMessage);
+  return rows;
+}
+
 /** Original manifests remain immutable; a later binding needs its exact committed receipt. */
 export async function assertQuarantineGroupAuthority(
   tx: Prisma.TransactionClient,
@@ -44,20 +61,17 @@ export async function assertQuarantineGroupAuthority(
     )
   )
     return;
-  const rows = await tx.nativeQuarantineContinuation.findMany({
-    where: {
+  const rows = await findBoundedQuarantineContinuations(
+    tx,
+    {
       descriptor: {
         path: ["group", "decisions"],
         array_contains: [{ id: first.id }],
       },
     },
-    include: { receipt: { include: { plan: true } } },
-    orderBy: { id: "asc" },
-    take: Math.floor((budget.take - 1) / 2) + 1,
-  });
-  budget.consume(rows.length * 2);
-  if (rows.length > 100)
-    throw new Error("Quarantine prior authority lookup exceeds bound");
+    budget,
+    "Quarantine prior authority lookup exceeds bound",
+  );
   for (const row of rows)
     await validateNativePlexReceipt(tx, row.receipt, budget);
   const matches = rows.filter((row) => {

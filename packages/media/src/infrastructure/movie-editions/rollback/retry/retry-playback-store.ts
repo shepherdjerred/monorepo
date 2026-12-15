@@ -6,7 +6,10 @@ import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { canonicalJson } from "#migration/profile-import.ts";
 import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshness.ts";
 import { FileGuardError } from "#automation/files/types.ts";
-import { movieRollbackTransactionId } from "#infrastructure/movie-editions/rollback/transaction.ts";
+import {
+  movieRollbackPlaybackMetadata,
+  movieRollbackTransactionId,
+} from "#infrastructure/movie-editions/rollback/transaction.ts";
 import type { captureMovieRollbackRetryPlaybackV1 } from "./retry-playback-capture.ts";
 
 type Captured = Extract<
@@ -61,18 +64,13 @@ export async function commitMovieRollbackRetryPlaybackV1(
     paths: current.paths,
     pathsRaw: canonicalRaw(current.paths),
     pathsHash: identityHash(current.paths),
-    sessions: {
-      state: "clear",
+    ...movieRollbackPlaybackMetadata({
+      paths: current.paths,
       checkedAt: sessions.checkedAt,
-      pathsHash: identityHash(current.paths),
-    },
-    sdk: {
-      observedAt: new Date(invocation.execution.observed.wall).toISOString(),
-      expiresAt: new Date(invocation.execution.expiresAtMs).toISOString(),
-    },
-    writerExpiresAt: new Date(current.writerExpiresAtMs).toISOString(),
-    expiresAt: new Date(expiresAtMs).toISOString(),
-    completedAt: new Date().toISOString(),
+      invocation,
+      writerExpiresAtMs: current.writerExpiresAtMs,
+      expiresAtMs,
+    }),
   });
   // Original Op, target/runtime/profile/writer/pointer/original association;
   // A/B+coverage/full captions; the four exact execution-fence parents and

@@ -27,7 +27,10 @@ import {
 } from "#shared/movie-editions/lifecycle/automation-v4.ts";
 import type { MovieEditionScope } from "#shared/movie-editions/registry.ts";
 import type { MediaNetworkActivities } from "#shared/automation.ts";
-import { authorizedMovieSubmissionV4 } from "./submission-authority.ts";
+import {
+  authorizedMovieSubmissionV4,
+  lockActiveMovieAttemptV4,
+} from "./submission-authority.ts";
 import { MediaError } from "#application/errors.ts";
 import { claimMovieTransferReuseV1 } from "./transfer-reuse/claim.ts";
 import { refreshMovieAttemptRequesterAccessV4 } from "./requester-access.ts";
@@ -242,16 +245,8 @@ async function registerMovieSubmissionV4(
     where: { id: source.providerId },
   });
   const recorded = await serializable(context.db, async (tx) => {
-    await lockMovieCommand(tx, scope);
-    await assertNoPublicationCompensationFence(tx, {
-      mediaIds: [scope.mediaId],
-    });
-    if (!(await lockRuntimeAuthority(tx, attempt.recoveryEpoch))) return false;
-    const current = await tx.acquisitionAttempt.findUniqueOrThrow({
-      where: { id: attempt.id },
-    });
-    if (current.coordinatorOperationId !== attempt.coordinatorOperationId)
-      return false;
+    const current = await lockActiveMovieAttemptV4(tx, attempt, scope);
+    if (current === null) return false;
     await readMovieAttemptIdentityV4(
       tx,
       current,

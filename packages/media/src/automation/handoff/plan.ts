@@ -19,6 +19,20 @@ import {
 import type { PreparedHandoffFiles } from "./files.ts";
 import { assertPassiveRegistrationAssociations } from "#infrastructure/handoff/passive-registration.ts";
 
+export function buildFilesObservationData(
+  planId: string,
+  evidence: { capturedAt: string },
+) {
+  return {
+    planId,
+    kind: "files" as const,
+    evidenceHash: snapshotHash(z.json().parse(evidence)),
+    evidence: z.record(z.string(), z.json()).parse(evidence),
+    observedAt: new Date(evidence.capturedAt),
+    expiresAt: new Date(Date.now() + 12 * 3_600_000),
+  };
+}
+
 export function stableNetwork(raw: unknown) {
   const network = HandoffNetworkProtocolSchema.parse(raw);
   const torrents = network.torrents.map(
@@ -176,14 +190,7 @@ export async function finishHandoffPreparation(
         ...handoffPlexEditionChanges(prepared.scope, network.evidence),
       });
       await tx.mediaHandoffObservation.create({
-        data: {
-          planId,
-          kind: "files",
-          evidenceHash: snapshotHash(z.json().parse(prepared.evidence)),
-          evidence: z.record(z.string(), z.json()).parse(prepared.evidence),
-          observedAt: new Date(prepared.evidence.capturedAt),
-          expiresAt: new Date(Date.now() + 12 * 3_600_000),
-        },
+        data: buildFilesObservationData(planId, prepared.evidence),
       });
       await tx.mediaHandoffPlan.update({
         where: { id: planId },

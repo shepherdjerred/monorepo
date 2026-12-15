@@ -7,6 +7,7 @@ import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
 export async function lockDefaultMedia(
   tx: Prisma.TransactionClient,
   mediaIds: readonly string[],
+  unresolvedMessage = "Default media lineage requires reconciliation",
 ): Promise<void> {
   const targets = await lockDefaultScopes(
     tx,
@@ -16,11 +17,7 @@ export async function lockDefaultMedia(
     },
   );
   if (targets.some(({ target }) => target.lineage !== "resolved"))
-    throw new MediaError(
-      "lineage_unresolved",
-      "Default media lineage requires reconciliation",
-      409,
-    );
+    throw new MediaError("lineage_unresolved", unresolvedMessage, 409);
 }
 
 /** Caller holds canonical/target locks. A physical file must have one proven root. */

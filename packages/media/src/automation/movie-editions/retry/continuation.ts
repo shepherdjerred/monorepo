@@ -1,4 +1,3 @@
-import { readRuntimeProof } from "#infrastructure/handoff/runtime-proof.ts";
 import type { Operation } from "#generated/prisma/client.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import type { MovieOperationV4 } from "#shared/movie-editions/lifecycle/automation-v4.ts";
@@ -18,11 +17,13 @@ import {
   readMovieRetryRenewalV2,
 } from "#infrastructure/movie-editions/lifecycle/retry/retry-continuation-commit.ts";
 import { readMovieContinuationHistoryV2 } from "#infrastructure/movie-editions/lifecycle/retry/retry-continuation-history.ts";
-import { resumeMovieAttempt } from "./resume.ts";
+import {
+  resumeMovieAttempt,
+  captureMovieRetryRenewalFreshness,
+} from "./resume.ts";
 import { lockMovieCommand } from "#infrastructure/movie-editions/locks.ts";
 import { lockRuntimeAuthority } from "#infrastructure/handoff/authority.ts";
 import { assertNoPublicationCompensationFence } from "#infrastructure/native-compensation/fence.ts";
-import { plexBindingFreshness } from "#infrastructure/plex-binding/freshness.ts";
 import { serializable } from "#automation/store.ts";
 import { networkMovieAccess } from "#automation/editions/access.ts";
 import { requireMovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
@@ -168,26 +169,12 @@ export async function reconcileMovieContinuationV2(
       invocation,
       budget,
     });
-    const writer = await readRuntimeProof(tx);
-    const freshness = plexBindingFreshness({
-      observed: execution.observed,
-      expiresAtMs: Math.min(
-        execution.expiresAtMs,
-        writer.expiresAt.getTime(),
-        authority.expiresAtMs,
-      ),
-      guards: [execution, authority],
+    const freshness = await captureMovieRetryRenewalFreshness(tx, context, {
+      mediaId: input.command.mediaId,
+      access,
+      execution,
+      authority,
     });
-    const configured = requireMovieChoiceAccess(
-      (await networkMovieAccess(context, [input.command.mediaId])) ?? {},
-    );
-    freshness.assertActive();
-    if (identityHash(configured) !== identityHash(access))
-      throw new MediaError(
-        "plex_scope_unconfigured",
-        "Movie retry configured library changed",
-        409,
-      );
     const receipt = MovieRetryRenewalV2Schema.parse({
       schemaVersion: 2,
       scope: input.command.scope,

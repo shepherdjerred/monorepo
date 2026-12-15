@@ -24,6 +24,7 @@ import {
 } from "#shared/plex-binding/contract.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { canonicalReferences } from "#infrastructure/acquisition-identity/references.ts";
+import type { NativeCatalogScopeSnapshot } from "#shared/plex-binding/native-scope.ts";
 import { PublicationPathSchema } from "#shared/publication-proof/effects.ts";
 
 type Expected = Omit<NativeCompensationCatalogEntry, "items">;
@@ -143,17 +144,29 @@ export function nativeCompensationCatalogExpected(
   return result;
 }
 
-function assertReviewedTargets(
-  scope: z.infer<typeof NativeCompensationScopeSchema>,
-  targets: PlexCanonicalTarget[],
+type ReviewedTargetMessages = {
+  coverage: string;
+  identity: string;
+  rootReferences: string;
+  episodeCoordinates: string;
+};
+
+export function assertNativeScopeReviewedTargets(
+  scope: NativeCatalogScopeSnapshot,
+  targets: readonly PlexCanonicalTarget[],
+  messages: ReviewedTargetMessages,
 ) {
   if (
     identityHash(targets.map((value) => value.scope.mediaId).sort()) !==
     identityHash(scope.media.map((value) => value.id).sort())
   )
-    throw new Error("Compensation catalog target coverage changed");
+    throw new Error(messages.coverage);
   for (const target of targets) {
-    const media = reviewedTargetMedia(scope, target);
+    const media = scope.media.find(
+      (value) => value.id === target.scope.mediaId,
+    );
+    if (media?.kind !== target.kind || target.scope.edition !== "default")
+      throw new Error(messages.identity);
     const root =
       media.kind === "movie" ? media : (media.parent?.parent ?? media.parent);
     if (
@@ -165,7 +178,7 @@ function assertReviewedTargets(
         }).references,
       ) !== identityHash(target.references)
     )
-      throw new Error("Compensation catalog canonical root references changed");
+      throw new Error(messages.rootReferences);
     if (
       target.kind === "episode" &&
       (target.coordinate.mediaId !== media.id ||
@@ -174,23 +187,21 @@ function assertReviewedTargets(
         target.coordinate.episodeNumber !== media.episodeNumber ||
         target.coordinate.tmdbEpisodeId !== media.tmdbId)
     )
-      throw new Error(
-        "Compensation catalog reviewed episode coordinates changed",
-      );
+      throw new Error(messages.episodeCoordinates);
   }
 }
 
-function reviewedTargetMedia(
-  scope: NativeCompensationScope,
-  target: {
-    kind: string;
-    scope: { mediaId: string; edition: string };
-  },
+function assertReviewedTargets(
+  scope: z.infer<typeof NativeCompensationScopeSchema>,
+  targets: PlexCanonicalTarget[],
 ) {
-  const media = scope.media.find((value) => value.id === target.scope.mediaId);
-  if (media?.kind !== target.kind || target.scope.edition !== "default")
-    throw new Error("Compensation catalog target identity changed");
-  return media;
+  assertNativeScopeReviewedTargets(scope, targets, {
+    coverage: "Compensation catalog target coverage changed",
+    identity: "Compensation catalog target identity changed",
+    rootReferences: "Compensation catalog canonical root references changed",
+    episodeCoordinates:
+      "Compensation catalog reviewed episode coordinates changed",
+  });
 }
 
 /** No current DB/catalog/config reads: an old paired receipt retains its exact recorded targets. */

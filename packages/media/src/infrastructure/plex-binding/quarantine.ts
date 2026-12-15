@@ -21,8 +21,7 @@ import {
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { recordsAuthorized } from "#infrastructure/handoff/authority.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import { readPlexCanonicalTargets } from "./canonical.ts";
-import { readPlexDefinition, readPlexPhysicalGroup } from "./read.ts";
+import { readPlexPhysicalGroup } from "./read.ts";
 import { parsePlexRecord } from "./records.ts";
 import { assertQuarantineOperation } from "./quarantine-commit.ts";
 import { quarantinePlexRebindings } from "./native/quarantine-native.ts";
@@ -31,6 +30,7 @@ import { NativeQuarantineContinuationSchema } from "#shared/native-recovery/quar
 import {
   readMovieQuarantinedPlexWatchAuthority,
   assertCapturedMovieQuarantinedPlexWatchScope,
+  assertQuarantineAssociationIdentity,
 } from "#infrastructure/movie-editions/retention/quarantine-watch.ts";
 
 type QuarantineWatchInput = {
@@ -330,7 +330,7 @@ async function resolveQuarantine(
     { original, current: group, decisionId: decision.id },
     budget ?? new PublicationAuthorityReadBudget(),
   );
-  await assertQuarantineIdentity(tx, association, input.access);
+  await assertQuarantineAssociationIdentity(tx, association, input.access);
   const assets = receipt.groups.map((value) =>
     quarantineManifestAsset(manifest, value),
   );
@@ -424,32 +424,6 @@ async function readOriginalAssociations(
     associations.set(row.id, association);
   }
   return associations;
-}
-
-async function assertQuarantineIdentity(
-  tx: Prisma.TransactionClient,
-  association: PlexAssociationV1,
-  access: PlexAccess,
-) {
-  if (association.access.serverMachineId !== access.serverMachineId)
-    throw new PlexBindingProtection("wrong_server");
-  if (identityHash(association.access) !== identityHash(access))
-    throw new PlexBindingProtection("wrong_section");
-  const targets = await readPlexCanonicalTargets(tx, [association.scope]);
-  const canonical = targets[0];
-  if (
-    canonical?.canonicalRootId !== association.editionRootId ||
-    canonical.canonicalIdentityHash !== association.canonicalIdentityHash ||
-    canonical.numberingHash !== association.numberingHash
-  )
-    throw new PlexBindingProtection("metadata_changed");
-  const definition = await readPlexDefinition(
-    tx,
-    association.scope,
-    association.editionRootId,
-  );
-  if (identityHash(definition) !== identityHash(association.definition))
-    throw new PlexBindingProtection("binding_changed");
 }
 
 function quarantineManifestAsset(

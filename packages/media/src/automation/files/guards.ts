@@ -15,6 +15,7 @@ import type { MovieChoiceFreshness } from "#infrastructure/movie-editions/freshn
 import {
   FileGuardError,
   GenerationsSchema,
+  type FilePlanEntry,
   type Transaction,
   type FileContext,
   now,
@@ -75,6 +76,30 @@ export async function assertRuntime(
 ): Promise<void> {
   if (!(await lockRuntimeAuthority(tx, recoveryEpoch)))
     throw new FileGuardError("runtime_protected");
+}
+
+export async function assertPredecessorCoverageAuthorized(
+  tx: Transaction,
+  entry: Pick<FilePlanEntry, "mediaIds" | "previousAssetId">,
+  epoch: number,
+): Promise<void> {
+  if (
+    !(await recordsAuthorized(tx, {
+      epoch,
+      mediaIds: entry.mediaIds,
+      assetIds: entry.previousAssetId === null ? [] : [entry.previousAssetId],
+    }))
+  )
+    throw new FileGuardError("record_ownership_unconfirmed");
+  const coverage = await tx.assetCoverage.findMany({
+    where: {
+      mediaId: { in: entry.mediaIds },
+      edition: "default",
+      current: true,
+    },
+  });
+  if (coverage.some((item) => item.assetId !== entry.previousAssetId))
+    throw new FileGuardError("recovery_asset_changed");
 }
 
 export async function assertAcquisition(

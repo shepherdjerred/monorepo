@@ -33,6 +33,45 @@ import { readFeedSourceV1 } from "./source.ts";
 import { selectFeedCandidateV1, type FeedMatchTarget } from "./selection.ts";
 import { feedTargetMayMatch } from "./prefilter.ts";
 import type { ProviderCandidate } from "#integrations/providers.ts";
+
+export async function findMonitoredFeedTargets(
+  db: MediaAutomationContext["db"],
+  input: {
+    runtimeEpoch: number;
+    cursor: { mediaId: string; edition: string } | null;
+    mediaWhere: Prisma.MediaItemWhereInput;
+    edition?: string;
+    take: number;
+  },
+) {
+  return await db.mediaIntent.findMany({
+    where: {
+      ...(input.edition === undefined ? {} : { edition: input.edition }),
+      desiredPresence: true,
+      monitoring: true,
+      intentionallyRemovedAt: null,
+      automationEpoch: input.runtimeEpoch,
+      media: {
+        ...input.mediaWhere,
+        OR: [{ airDate: null }, { airDate: { lte: new Date() } }],
+      },
+      ...(input.cursor === null
+        ? {}
+        : {
+            OR: [
+              { mediaId: { gt: input.cursor.mediaId } },
+              {
+                mediaId: input.cursor.mediaId,
+                edition: { gt: input.cursor.edition },
+              },
+            ],
+          }),
+    },
+    orderBy: [{ mediaId: "asc" }, { edition: "asc" }],
+    take: input.take,
+    include: { media: { include: { parent: { include: { parent: true } } } } },
+  });
+}
 import { movieManagementContext } from "#automation/movie-editions/management-context.ts";
 import { MediaError } from "#application/errors.ts";
 import { queueManagedFeedMatchV1 } from "./managed-commit.ts";
@@ -120,28 +159,11 @@ export async function matchProviderFeedSourceV1(
     !(await context.gates.acquisition())
   )
     return { status: "paused" as const, processed: 0, nextCursor: cursor };
-  const targets = await context.db.mediaIntent.findMany({
-    where: {
-      desiredPresence: true,
-      monitoring: true,
-      intentionallyRemovedAt: null,
-      automationEpoch: runtime.epoch,
-      media: {
-        kind: { in: ["movie", "episode"] },
-        OR: [{ airDate: null }, { airDate: { lte: new Date() } }],
-      },
-      ...(cursor === null
-        ? {}
-        : {
-            OR: [
-              { mediaId: { gt: cursor.mediaId } },
-              { mediaId: cursor.mediaId, edition: { gt: cursor.edition } },
-            ],
-          }),
-    },
-    orderBy: [{ mediaId: "asc" }, { edition: "asc" }],
+  const targets = await findMonitoredFeedTargets(context.db, {
+    runtimeEpoch: runtime.epoch,
+    cursor,
+    mediaWhere: { kind: { in: ["movie", "episode"] } },
     take: 25,
-    include: { media: { include: { parent: { include: { parent: true } } } } },
   });
   let processed = 0;
   let nextCursor = cursor;

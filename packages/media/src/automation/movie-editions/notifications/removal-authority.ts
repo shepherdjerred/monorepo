@@ -1,8 +1,5 @@
 import { readRuntimeProof } from "#infrastructure/handoff/runtime-proof.ts";
-import {
-  movieNoticeConfigurationError,
-  assertMovieNoticeAccessUnchanged,
-} from "#automation/movie-editions/notifications/configuration.ts";
+import { assertPreparedMovieNoticeAccess } from "#automation/movie-editions/notifications/configuration.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { NotificationContext } from "#automation/notifications/types.ts";
 import type { MovieNoticeDelivery } from "./authority.ts";
@@ -20,7 +17,6 @@ import {
 import { runtimeAuthority } from "#infrastructure/handoff/authority.ts";
 import { plexBindingFreshness } from "#infrastructure/plex-binding/freshness.ts";
 import { PlexBindingProtection } from "#infrastructure/plex-binding/errors.ts";
-import { networkMovieAccess } from "#automation/editions/access.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { readMovieRemovalSourceV4 } from "./removal-source.ts";
 import { currentMovieRemovalV4 } from "./removal-current.ts";
@@ -67,16 +63,7 @@ export async function assertMovieRemovalNoticeConfiguration(
   context: NotificationContext,
   prepared: PreparedMovieRemovalNoticeV4,
 ) {
-  if (prepared === undefined) return;
-  prepared.freshness.assertActive();
-  const access = await networkMovieAccess(context, [
-    prepared.payload.source.scope.mediaId,
-  ]).catch((error: unknown) => {
-    prepared.freshness.assertActive();
-    throw movieNoticeConfigurationError(error);
-  });
-  prepared.freshness.assertActive();
-  assertMovieNoticeAccessUnchanged(access, prepared.access);
+  await assertPreparedMovieNoticeAccess(context, prepared);
 }
 
 export async function assertPreparedMovieRemovalNoticeV4(

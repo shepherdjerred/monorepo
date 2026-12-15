@@ -1,10 +1,14 @@
-import path from "node:path";
 import { FileOperations } from "#filesystem/operations.ts";
 import { verifyJournalProof } from "#automation/handoff/journals.ts";
 import { nativeLocalPath } from "#automation/native-recovery/files.ts";
 import { nativePhysicalIdentity } from "#infrastructure/native-archive/physical-identity.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
-import { archiveAllPaths, archiveOriginalJournals } from "./paths.ts";
+import {
+  archiveAllPaths,
+  archiveOriginalJournals,
+  archiveContentLockTargets,
+  archiveJournalOperationIds,
+} from "./paths.ts";
 import {
   verifyArchiveOriginalJournals,
   type PreparedNativeArchive,
@@ -132,25 +136,10 @@ export async function withArchiveLocks<T>(
         : { verifyPlexExclusion: context.files.verifyPlexExclusion }),
     });
     return await operations.withContentPaths(
-      selected.map((name) => {
-        const control = name.startsWith(`/data/${kind}/.media-control/`);
-        return {
-          root: control ? ("control" as const) : ("library" as const),
-          path: path.relative(
-            control ? roots.control : roots.library,
-            nativeLocalPath(context, name),
-          ),
-        };
-      }),
+      archiveContentLockTargets(context, kind, selected),
       () => enter(index + 1),
       [
-        ...journals
-          .filter(
-            (journal) =>
-              journal.target.startsWith(roots.library + path.sep) ||
-              journal.target.startsWith(roots.control + path.sep),
-          )
-          .map((journal) => journal.operationId),
+        ...archiveJournalOperationIds(roots, journals),
         ...prepared.supersessions.selections.flatMap((selection) =>
           selection.participants
             .filter((item) => item.libraryKind === kind)

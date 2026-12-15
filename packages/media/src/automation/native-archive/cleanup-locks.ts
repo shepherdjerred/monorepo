@@ -1,8 +1,10 @@
-import path from "node:path";
 import { FileOperations } from "#filesystem/operations.ts";
-import { nativeLocalPath } from "#automation/native-recovery/files.ts";
 import { assertArchiveActive, type ArchiveFileContext } from "./execution.ts";
-import { archiveOriginalJournals } from "./paths.ts";
+import {
+  archiveOriginalJournals,
+  archiveContentLockTargets,
+  archiveJournalOperationIds,
+} from "./paths.ts";
 import {
   assertCleanupContent,
   archiveCleanupSubtitleDependencies,
@@ -62,25 +64,10 @@ export async function withCleanupLocks<T>(
     });
     operations.set(kind, instance);
     return await instance.withContentPaths(
-      selected.map((name) => {
-        const control = name.startsWith(`/data/${kind}/.media-control/`);
-        return {
-          root: control ? ("control" as const) : ("library" as const),
-          path: path.relative(
-            control ? roots.control : roots.library,
-            nativeLocalPath(context, name),
-          ),
-        };
-      }),
+      archiveContentLockTargets(context, kind, selected),
       () => enter(index + 1),
       [
-        ...journals
-          .filter(
-            (journal) =>
-              journal.target.startsWith(roots.library + path.sep) ||
-              journal.target.startsWith(roots.control + path.sep),
-          )
-          .map((journal) => journal.operationId),
+        ...archiveJournalOperationIds(roots, journals),
         ...archiveCleanupSubtitleDependencies(proof.descriptor)
           .filter((item) => item.kind === kind)
           .flatMap((item) => item.operationIds),

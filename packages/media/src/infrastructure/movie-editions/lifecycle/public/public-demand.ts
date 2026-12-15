@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { MediaError } from "#application/errors.ts";
 import type { MediaIntent, Prisma } from "#generated/prisma/client.ts";
 import type { MovieEditionScope } from "#shared/movie-editions/registry.ts";
@@ -6,6 +5,10 @@ import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts
 import { movieChoiceSubject } from "#infrastructure/movie-editions/access.ts";
 import { eligibleAcquisitionSponsors } from "#infrastructure/movie-editions/authority.ts";
 import { readLibraryHandoffReceipt } from "#infrastructure/handoff/library-receipt.ts";
+import {
+  findMovieLibraryHandoffReceipts,
+  matchesMovieLibrarySelection,
+} from "#infrastructure/movie-editions/management/authority.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 
 /** Admission queues ordinary scoped work only; its Network/Files consumers retain their full SDK authority. */
@@ -56,20 +59,7 @@ async function libraryDemandV4(
   input: Parameters<typeof readMovieActionDemandV4>[1],
   budget: PublicationAuthorityReadBudget,
 ) {
-  const receipts = await tx.mediaHandoffReceipt.findMany({
-    where: {
-      recoveryEpoch: input.epoch,
-      selection: {
-        path: ["scope", "targets"],
-        array_contains: [
-          { mediaId: input.scope.mediaId, edition: input.scope.edition },
-        ],
-      },
-    },
-    orderBy: { id: "asc" },
-    take: 2,
-    select: { id: true },
-  });
+  const receipts = await findMovieLibraryHandoffReceipts(tx, input);
   budget.consume(receipts.length);
   const candidate = receipts[0];
   if (candidate === undefined || receipts.length !== 1) return null;
@@ -82,36 +72,15 @@ async function libraryDemandV4(
     (row) => row.mediaId === input.scope.mediaId,
   );
   const policy = policies[0];
-  const sections = z
-    .object({
-      plex: z.array(
-        z.object({
-          mediaId: z.string(),
-          edition: z.string(),
-          sectionId: z.string(),
-        }),
-      ),
-    })
-    .parse(selection.networkEvidence)
-    .plex.filter(
-      (row) =>
-        row.mediaId === input.scope.mediaId &&
-        row.edition === input.scope.edition,
-    );
   if (
     policies.length !== 1 ||
     policy?.profileId == null ||
     !policy.monitored ||
     policy.profileId !== input.target.profileId ||
-    sections.length !== 1 ||
-    sections[0]?.sectionId !== input.access.movieSectionId ||
-    !selection.scope.files.some(
-      (file) =>
-        file.libraryKind === "movies" &&
-        file.edition === input.scope.edition &&
-        file.mediaIds.length === 1 &&
-        file.mediaIds[0] === input.scope.mediaId,
-    )
+    !matchesMovieLibrarySelection(selection, {
+      scope: input.scope,
+      movieSectionId: input.access.movieSectionId,
+    })
   )
     return null;
   const owner = await currentLibraryOwnerV4(tx, receipt.actorId, input.access);

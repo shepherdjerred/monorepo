@@ -11,10 +11,12 @@ import {
 } from "#shared/native-recovery/compensation.ts";
 import { ClosedCoordinatorObservationSchema } from "#shared/publication-proof/references.ts";
 import { assertNativeOwner } from "#infrastructure/native-recovery/owner.ts";
-import { assertNativeExclusion } from "#infrastructure/native-recovery/guards.ts";
 import { runtimeAuthority } from "#infrastructure/handoff/authority.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
 import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
+import {
+  prepareNativeRecoveryPlan,
+  applyNativeRecoveryPlan,
+} from "#infrastructure/native-recovery/plan-commands.ts";
 import { queueOperation } from "#automation/store.ts";
 import { buildNativeCompensationScope } from "./scope.ts";
 import {
@@ -42,60 +44,19 @@ export class PrismaNativeCompensation extends MediaCommandBase {
       actor,
       key,
       { kind: "prepare_native_compensation", input },
-      async (tx) => {
-        const initial = await buildNativeCompensationScope(tx, input);
-        await lockNativeCompensationScope(tx, initial);
-        await assertNativeOwner(tx, actor.id);
-        await assertNativeExclusion(tx);
-        const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-          where: { id: "singleton" },
-        });
-        const authority = await runtimeAuthority(tx);
-        if (
-          runtime.recoveryEpoch !== input.recoveryEpoch ||
-          runtime.version !== input.runtimeVersion ||
-          (input.activation === "activate"
-            ? runtime.mode !== "observe" || runtime.ownershipConfirmed
-            : !authority.active)
-        )
-          throw new MediaError(
-            "native_runtime_changed",
+      (tx) =>
+        prepareNativeRecoveryPlan(tx, {
+          actor,
+          input,
+          buildScope: buildNativeCompensationScope,
+          lockScope: lockNativeCompensationScope,
+          serializeScope: nativeJson,
+          operationKeyPrefix: "native-compensation-prepare",
+          operationKind: "prepare_native_compensation",
+          runtimeChangedMessage:
             "Inspect the current restore state before preparing compensation",
-            409,
-          );
-        const scope = await buildNativeCompensationScope(tx, input);
-        if (
-          snapshotHash(nativeJson(scope)) !== snapshotHash(nativeJson(initial))
-        )
-          throw new MediaError(
-            "native_scope_changed",
-            "The complete interrupted publication changed",
-            409,
-          );
-        const plan = await tx.nativeRecoveryPlan.create({
-          data: {
-            actorId: actor.id,
-            restoreOperationId: input.restoreOperationId,
-            recoveryEpoch: input.recoveryEpoch,
-            runtimeVersion: input.runtimeVersion,
-            requestHash: snapshotHash(input),
-            scope: z.record(z.string(), z.json()).parse(scope),
-          },
-        });
-        const operationId = await queueOperation(tx, {
-          key: `native-compensation-prepare:${plan.id}`,
-          kind: "prepare_native_compensation",
-          targetId: plan.id,
-          userId: actor.id,
-          payload: { planId: plan.id },
-        });
-        return {
-          nativeRecoveryId: plan.id,
-          operationId,
-          status: "queued",
-          version: plan.version,
-        };
-      },
+          scopeChangedMessage: "The complete interrupted publication changed",
+        }),
     );
   }
   async apply(
@@ -110,50 +71,19 @@ export class PrismaNativeCompensation extends MediaCommandBase {
       actor,
       key,
       { kind: "apply_native_compensation", input: { id, ...input } },
-      async (tx) => {
-        const initial = await tx.nativeRecoveryPlan.findUniqueOrThrow({
-          where: { id },
-        });
-        const scope = NativeCompensationScopeSchema.parse(initial.scope);
-        await lockNativeCompensationScope(tx, scope);
-        await tx.$queryRaw`SELECT id FROM "NativeRecoveryPlan" WHERE id=${id} FOR UPDATE`;
-        await assertNativeOwner(tx, actor.id);
-        const { plan } = await assertNativeCompensationSnapshot(tx, {
-          planId: id,
-          scope,
-        });
-        if (
-          plan.state !== "awaiting_review" ||
-          plan.version !== input.expectedVersion ||
-          plan.planHash !== input.planHash ||
-          plan.recoveryEpoch !== input.recoveryEpoch ||
-          plan.runtimeVersion !== input.runtimeVersion ||
-          plan.expiresAt === null ||
-          plan.expiresAt <= new Date()
-        )
-          throw new MediaError(
-            "native_review_changed",
-            "Review a fresh exact compensation plan",
-            409,
-          );
-        await tx.nativeRecoveryPlan.update({
-          where: { id },
-          data: { state: "applying", version: { increment: 1 } },
-        });
-        const operationId = await queueOperation(tx, {
-          key: `native-compensation-apply:${id}:${input.planHash}`,
-          kind: "apply_native_compensation",
-          targetId: id,
-          userId: actor.id,
-          payload: { planId: id, planHash: input.planHash, actorId: actor.id },
-        });
-        return {
-          nativeRecoveryId: id,
-          operationId,
-          status: "queued",
-          version: plan.version + 1,
-        };
-      },
+      (tx) =>
+        applyNativeRecoveryPlan(tx, {
+          actor,
+          id,
+          input,
+          scopeSchema: NativeCompensationScopeSchema,
+          lockScope: lockNativeCompensationScope,
+          assertSnapshot: (txInner, planId, scope) =>
+            assertNativeCompensationSnapshot(txInner, { planId, scope }),
+          operationKeyPrefix: "native-compensation-apply",
+          operationKind: "apply_native_compensation",
+          reviewChangedMessage: "Review a fresh exact compensation plan",
+        }),
     );
   }
   async retry(

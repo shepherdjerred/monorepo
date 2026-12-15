@@ -11,6 +11,7 @@ import { captureMovieRollbackHandoffV1 } from "#infrastructure/movie-editions/ro
 import { grantMovieRollbackOwnerV1 } from "#infrastructure/movie-editions/rollback/retry/handoff-store.ts";
 import { movieRetryTerminalV1 } from "#automation/movie-editions/retry/terminal.ts";
 import { observeMovieRollbackClosedOwnerV1 } from "./closed-owner.ts";
+import { recheckMovieAccessAndCommit } from "./plex-shared.ts";
 
 /** First retry observation hands over execution. Its Files preparation only
  * ACKs the existing admission; the second observation must prove playback. */
@@ -43,15 +44,10 @@ export async function prepareMovieRollbackOwnerHandoffV1(
   prepared.freshness.assertActive();
   if (closed.state !== "closed")
     throw new FileGuardError("movie_rollback_previous_workflow_not_closed");
-  const configured = requireMovieChoiceAccess(
-    (await networkMovieAccess(context, [input.scope.mediaId])) ?? {},
-  );
-  if (identityHash(configured) !== identityHash(access))
-    throw new FileGuardError("wrong_section");
-  await context.db.$transaction(
-    async (tx) => {
-      if (!(await context.gates.acquisition()))
-        throw new FileGuardError("acquisition_disabled");
+  await recheckMovieAccessAndCommit(context, {
+    mediaId: input.scope.mediaId,
+    access,
+    commit: async (tx) => {
       const current = await capture(tx);
       if (current.status !== "prepared") return;
       if (
@@ -77,8 +73,7 @@ export async function prepareMovieRollbackOwnerHandoffV1(
         writerExpiresAtMs: current.writerExpiresAtMs,
       });
     },
-    { timeout: 30_000, maxWait: 30_000 },
-  );
+  });
   execution.assertActive();
   return {
     acquired: true,

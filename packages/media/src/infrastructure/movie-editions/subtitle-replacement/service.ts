@@ -25,7 +25,7 @@ import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proo
 import { subtitleDestination } from "#domain/subtitle-path.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
-import { queueOperation } from "#automation/store.ts";
+import { createPreparedSubtitleReplacement } from "#infrastructure/subtitle-replacement/queue.ts";
 import { captureMovieReplacementSnapshotV2 } from "./snapshot.ts";
 import { PrismaSubtitleReplacements } from "#infrastructure/subtitle-replacement/service.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
@@ -273,44 +273,21 @@ export class PrismaMovieSubtitleReplacements extends MediaCommandBase {
           );
         const id = crypto.randomUUID();
         reserveMovieRollbackCaptionSqlV1(budget, snapshot, "capture");
-        const row = await tx.subtitleReplacement.create({
-          data: {
-            id,
-            ownerId: actor.id,
-            assetId: old.assetId,
-            oldSubtitleId: old.id,
-            candidateSubtitleId: input.candidateSubtitleId,
-            recoveryEpoch: runtime.epoch,
-            runtimeVersion: snapshot.runtimeVersion,
-            snapshot: z
-              .record(z.string(), z.json())
-              .parse(nativeJson(snapshot)),
-            snapshotHash: identityHash(nativeJson(snapshot)),
-            importOperationId: `subtitle-replace-${id}`,
-            rollbackOperationId: `subtitle-revert-${id}`,
-          },
-        });
-        const queuedAt = new Date();
-        const operationId = await queueOperation(tx, {
-          key: `subtitle-replacement-prepare:${id}`,
-          kind: "prepare_subtitle_replacement",
-          targetId: id,
-          userId: actor.id,
-          createdAt: queuedAt,
-          availableAt: queuedAt,
+        const prepared = await createPreparedSubtitleReplacement(tx, {
+          id,
+          ownerId: actor.id,
+          assetId: old.assetId,
+          oldSubtitleId: old.id,
+          candidateSubtitleId: input.candidateSubtitleId,
+          recoveryEpoch: runtime.epoch,
+          runtimeVersion: snapshot.runtimeVersion,
+          snapshot: z.record(z.string(), z.json()).parse(nativeJson(snapshot)),
+          snapshotHash: identityHash(nativeJson(snapshot)),
           payload: { replacementId: id, movieScope: input.scope },
-        });
-        await tx.subtitleReplacement.update({
-          where: { id },
-          data: { coordinatorOperationId: operationId },
+          timestamps: new Date(),
         });
         freshness.assertActive();
-        return {
-          subtitleReplacementId: id,
-          operationId,
-          status: "queued",
-          version: row.version,
-        };
+        return prepared;
       },
     );
   }

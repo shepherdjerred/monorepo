@@ -14,7 +14,10 @@ import {
   type SeriesPackNativePublicationPhaseV1,
 } from "./phase.ts";
 import { z } from "zod";
-import { assertSeriesPackNativePublicationCommandV1 } from "./record.ts";
+import {
+  assertSeriesPackNativePublicationCommandV1,
+  seriesPackPublicationItemsMatchCompletionV1,
+} from "./record.ts";
 import { reserveSeriesPackNativePublicationSqlV1 } from "./sql-ledger.ts";
 import { queueNativeSeriesPackSourceV1 } from "./source.ts";
 
@@ -57,18 +60,9 @@ export async function commitSeriesPackNativePublicationV1(
     proof.items.length !== authority.mediaIds.length ||
     new Set(proof.items.map((item) => item.mediaId)).size !==
       authority.mediaIds.length ||
-    proof.items.some(
-      (item) =>
-        phase.record.completion?.predecessorBindings.some(
-          ({ after }) =>
-            after.id === item.assetId &&
-            after.version === item.assetVersion &&
-            after.checksum === item.checksum &&
-            after.path === item.canonicalPath &&
-            after.coverage.some(
-              (row) => row.current && row.mediaId === item.mediaId,
-            ),
-        ) !== true,
+    !seriesPackPublicationItemsMatchCompletionV1(
+      proof.items,
+      phase.record.completion,
     )
   )
     throw new Error(

@@ -3,9 +3,8 @@ import { automationTestHarness } from "#testing/automation.ts";
 import { PrismaMigrationAdministration } from "#migration/persistence.ts";
 import { captureFixture } from "#migration/bundle-test-fixtures.ts";
 import { normalizeTorrentObservation } from "#migration/capture/torrent-capture.ts";
-import { TorrentPolicySchema } from "#integrations/qbittorrent-policy.ts";
 import protocol from "#integrations/fixtures/qbittorrent-5.2.4.json";
-import { networkFixture } from "./test-fixture.ts";
+import { networkFixture, syntheticTorrentObservation } from "./test-fixture.ts";
 import { readHandoffPlan } from "./plan.ts";
 import { observeTorrents } from "./torrents.ts";
 
@@ -17,22 +16,7 @@ test("fresh torrent evidence preserves stable handoff identity across normal see
   );
   const upload = protocol.uploads.find((item) => item.kind === "hybrid");
   if (!upload) throw new Error("Hybrid protocol fixture missing");
-  const observed = {
-    ...TorrentPolicySchema.parse(protocol.explicitMinutes),
-    hash: upload.hash,
-    infohash_v1: upload.infohash_v1,
-    infohash_v2: upload.infohash_v2,
-    name: "Synthetic",
-    state: "uploading",
-    category: "radarr",
-    tags: "film",
-    progress: 1,
-    ratio: { kind: "finite" as const, value: 1 },
-    seeding_time: 10,
-    size: 1,
-    save_path: "/downloads",
-    content_path: "/downloads/file",
-  };
+  const observed = syntheticTorrentObservation(upload);
   const snapshot = captureFixture("qbittorrent", [
     normalizeTorrentObservation(observed),
   ]);
