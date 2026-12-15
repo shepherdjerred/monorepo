@@ -11,7 +11,7 @@ import {
 test("passes catalog validation and maintains category, hidden, and rule counts", () => {
   expect(() => validateCatalog(DECLARED_FEEDS)).not.toThrow();
 
-  expect(DECLARED_FEEDS).toHaveLength(65);
+  expect(DECLARED_FEEDS).toHaveLength(64);
 
   const engInfra = DECLARED_FEEDS.filter(
     (f) => f.category === "Engineering & Infra",
@@ -20,7 +20,7 @@ test("passes catalog validation and maintains category, hidden, and rule counts"
   const essays = DECLARED_FEEDS.filter(
     (f) => f.category === "Essays & Personal Blogs",
   );
-  expect(engInfra).toHaveLength(36);
+  expect(engInfra).toHaveLength(35);
   expect(ai).toHaveLength(4);
   expect(essays).toHaveLength(25);
 

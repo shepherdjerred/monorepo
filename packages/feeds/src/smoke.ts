@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
+import { DECLARED_FEEDS } from "@shepherdjerred/feeds/catalog/catalog.ts";
 
 function reservePort(): number {
   const listener = Bun.listen({
@@ -136,9 +137,9 @@ try {
     throw new Error("ReaderAPI subscription/list failed during smoke check");
   }
   const subs = SubscriptionsSchema.parse(await subsRes.json());
-  if (subs.subscriptions.length !== 65) {
+  if (subs.subscriptions.length !== DECLARED_FEEDS.length) {
     throw new Error(
-      `Expected 65 seeded catalog feeds, got ${String(subs.subscriptions.length)}`,
+      `Expected ${String(DECLARED_FEEDS.length)} seeded catalog feeds, got ${String(subs.subscriptions.length)}`,
     );
   }
 } finally {
