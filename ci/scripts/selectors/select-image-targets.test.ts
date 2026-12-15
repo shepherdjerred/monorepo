@@ -131,6 +131,7 @@ test("service catalog changes rebuild only the images that copy the catalog", as
     "golink",
     "mail",
     "temporal-worker",
+    "test-engine",
     "tracker",
   ]);
   // Every image that installs ops-model's manifest also copies its source,

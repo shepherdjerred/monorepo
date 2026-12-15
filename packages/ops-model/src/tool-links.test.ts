@@ -95,6 +95,12 @@ describe("tool links", () => {
       url: "https://ci-cache.tailnet-1a49.ts.net",
       group: "Apps",
     });
+    expect(CONSOLE_LINKS.find((link) => link.id === "test-engine")).toEqual({
+      id: "test-engine",
+      label: "Test Engine",
+      url: "https://tests.tailnet-1a49.ts.net",
+      group: "Apps",
+    });
     expect(chartmuseumChartLink("arcade", "2.0.0-100")).toEqual({
       kind: "registry",
       label: "Chart arcade 2.0.0-100",
