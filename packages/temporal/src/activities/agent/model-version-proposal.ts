@@ -24,7 +24,7 @@ import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
 
 const SCANNER_REPOSITORY = "model-version-scanner";
 const SCANNER_URL = `https://github.com/shepherdjerred/${SCANNER_REPOSITORY}.git`;
-export const SCANNER_REVISION = "09ef0246fb0eacbd76a296a95216afeb341a37b2";
+export const SCANNER_REVISION = "3cba04a40e96be7b20016b2bbb5317f1d3653094";
 const MONOREPO = "shepherdjerred/monorepo";
 const CATALOG_FILE = "packages/llm-models/src/catalog.json";
 const REVIEW_FILE = "model-version-scan-review.json";
