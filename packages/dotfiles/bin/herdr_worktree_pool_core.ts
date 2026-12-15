@@ -11,8 +11,8 @@ import {
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
+import { fields } from "./herdr_worker_cli.ts";
 import {
-  fields,
   shareWithMainCheckout,
   slug,
   type Toolkit,

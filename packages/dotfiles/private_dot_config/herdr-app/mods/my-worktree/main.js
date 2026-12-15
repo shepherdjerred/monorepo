@@ -40,6 +40,9 @@ import {
   parseKimiModels,
 } from "./agents.js";
 
+// The detached worktree worker can switch modes before the first prompt.
+const WORKTREE_MODES = { codexPlan: true };
+
 // Each agent's model list, from its own catalog on the space's machine (`on`,
 // null for this one; `userHome` is that machine's home). Lists are cached in
 // localStorage per machine and refreshed once per window per agent.
@@ -66,6 +69,47 @@ async function output(command, args, on) {
       (r.stderr || r.stdout).trim().split("\n")[0] || `${command} failed`,
     );
   return r.stdout;
+}
+
+// GPUI handles ordinary text itself. A snip arrives as a bitmap on the
+// Windows desktop, even when the worktree will live on another machine.
+async function clipboardPng() {
+  const path = await output("powershell.exe", [
+    "-NoProfile",
+    "-NonInteractive",
+    "-STA",
+    "-Command",
+    `$ErrorActionPreference = 'Stop'
+    Add-Type -AssemblyName System.Windows.Forms
+    $image = [Windows.Forms.Clipboard]::GetImage()
+    if ($null -eq $image) { exit 0 }
+    try {
+      $path = Join-Path ([IO.Path]::GetTempPath()) ('herdr-' + [guid]::NewGuid() + '.png')
+      $image.Save($path, [Drawing.Imaging.ImageFormat]::Png)
+      [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+      [Console]::Write($path)
+    } finally { $image.Dispose() }`,
+  ]);
+  return path.trim().replaceAll("\\", "/");
+}
+
+// Only transfer images still in the submitted prompt. Pipe the PNG as bytes
+// to hc (Windows PowerShell pipelines convert binary input to text).
+async function sendPng(path, machine, userHome) {
+  if (!machine) return path;
+  const dest = `${userHome}/.cache/herdr/${path.split("/").pop()}`;
+  await output("bun", [
+    "-e",
+    `const [, file, on, dest] = Bun.argv;
+     const r = Bun.spawnSync(["hc", "file", "write", "--on", on, dest],
+       { stdin: Bun.file(file), stderr: "inherit" });
+     process.exit(r.exitCode);`,
+    "--",
+    path,
+    machine,
+    dest,
+  ]);
+  return dest;
 }
 
 function stored(key) {
@@ -414,8 +458,13 @@ export default class Worktree extends View {
     this.list = undefined; // open: the checkouts, once read
     this.at = 0;
     this.inputFocused = true;
+    this.snips = new Map();
+    this.firstMessageHint =
+      window()?.platform === "windows"
+        ? "First message for the agent…  Ctrl+V to paste an image"
+        : "First message for the agent…";
     this.input = this.messaging
-      ? this.makeTextarea("First message for the agent…")
+      ? this.makeTextarea(this.firstMessageHint)
       : this.bindInput(
           InputState.new({
             value: this.text,
@@ -652,8 +701,12 @@ export default class Worktree extends View {
   bindInput(state) {
     state.on("change", (_e, cx) => {
       const next = state.value();
-      if (next === this.text) return;
-      const prev = this.text;
+      if (next === this.text) {
+        // Replacing a token with identical plain text still removes the image.
+        if (this.messaging && this.snips.size)
+          this.messageContent = state.content();
+        return;
+      }
       if (this.messaging) {
         const range = state.selected_range();
         const pos = range?.start ?? next.length;
@@ -666,7 +719,8 @@ export default class Worktree extends View {
           const { prev: saved, cursor } = this.suppressNextNewline;
           this.suppressNextNewline = null;
           this.lastNewline = null;
-          this.text = saved;
+          this.text = saved.text;
+          this.messageContent = saved;
           state.set_value(saved);
           state.set_selected_range({ start: cursor, end: cursor });
           cx.notify();
@@ -674,8 +728,13 @@ export default class Worktree extends View {
         }
         this.suppressNextNewline = null;
         this.lastNewline = insertedNewline
-          ? { prev, cursor: Math.max(0, pos - 1), at: Date.now() }
+          ? {
+              prev: this.messageContent,
+              cursor: Math.max(0, pos - 1),
+              at: Date.now(),
+            }
           : null;
+        this.messageContent = state.content();
       }
       this.text = next;
       this.error = "";
@@ -700,14 +759,15 @@ export default class Worktree extends View {
           const { prev, cursor } = this.lastNewline;
           this.lastNewline = null;
           this.suppressNextNewline = null;
-          this.text = prev;
+          this.text = prev.text;
+          this.messageContent = prev;
           state.set_value(prev);
           state.set_selected_range({ start: cursor, end: cursor });
           cx.notify();
         } else {
           const range = state.selected_range();
           this.suppressNextNewline = {
-            prev: this.text,
+            prev: this.messageContent,
             cursor: range?.start ?? this.text.length,
             at: Date.now(),
           };
@@ -731,14 +791,57 @@ export default class Worktree extends View {
     this.lastPlaceholder = placeholder;
     const state = TextareaState.new({ placeholder, value: this.text });
     state.set_auto_grow(3, 8);
+    // Enter can insert a newline before or after submit. Restore the whole
+    // snapshot in either case so inline images survive that edit.
+    this.messageContent = state.content();
+    if (window()?.platform === "windows")
+      state.on("paste_other", (_e, cx) => this.pasteImage(state, cx));
     return this.bindInput(state);
+  }
+
+  pasteImage(state, cx) {
+    if (this.busy || !this.sendMessage || !this.hasAgentTarget()) return;
+    this.busy = true;
+    this.error = "";
+    const before = state.value();
+    const selection = state.selected_range();
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        const path = await clipboardPng();
+        if (!path) throw new Error("No image on the clipboard.");
+        if (state !== this.input || !this.sendMessage || !this.hasAgentTarget())
+          return;
+        const range = state.selected_range();
+        if (
+          range.start !== range.end &&
+          (before !== state.value() ||
+            range.start !== selection.start ||
+            range.end !== selection.end)
+        )
+          throw new Error("Selection changed. Paste the image again.");
+        const number = this.snips.size + 1;
+        const id = `snip-${number}`;
+        const text = `[Image ${number}]`;
+        this.snips.set(id, path);
+        state.replace_with_token({ id, text, label: `Image ${number}` });
+        this.messageContent = state.content();
+        this.text = this.messageContent.text;
+        this.lastNewline = this.suppressNextNewline = null;
+      } catch (error) {
+        this.error = error.message ?? String(error);
+      } finally {
+        this.busy = false;
+        cx.notify();
+      }
+    });
   }
 
   refreshPlaceholder() {
     if (!this.messaging || this.text !== "") return;
     const placeholder =
       this.sendMessage && this.hasAgentTarget()
-        ? "First message for the agent…"
+        ? this.firstMessageHint
         : "Describe the worktree (names the branch and space)…";
     if (this.lastPlaceholder === placeholder) return;
     this.lastPlaceholder = placeholder;
@@ -766,7 +869,7 @@ export default class Worktree extends View {
 
   // Hands the work to the detached worker; "" once it is started.
   async startInBackground() {
-    const message = this.messaging ? this.text.trim() : "";
+    let message = this.messaging ? this.text.trim() : "";
     const branch = this.messaging ? undefined : this.text.trim();
     const sendMessage = Boolean(
       this.messaging && this.sendMessage && this.hasAgentTarget(),
@@ -784,9 +887,24 @@ export default class Worktree extends View {
     let env = {};
     try {
       if (provider)
-        ({ args, safe, env } = agentArgs(provider, this.choiceFor(provider)));
+        ({ args, safe, env } = agentArgs(
+          provider,
+          this.choiceFor(provider),
+          WORKTREE_MODES,
+        ));
     } catch (error) {
       return error.message;
+    }
+    if (sendMessage && this.snips.size) {
+      for (const { token } of this.input.tokens()) {
+        const local = this.snips.get(token.id);
+        if (!local) continue;
+        const path = await sendPng(local, this.on, this.userHome);
+        // --image alone starts a Codex turn before we can switch to Plan.
+        if (provider === "codex" && this.choiceFor(provider).mode !== "plan")
+          args.push("--image", path);
+        else message += `\n${token.text} Open the screenshot at "${path}".`;
+      }
     }
     const request = {
       message,
@@ -869,7 +987,7 @@ export default class Worktree extends View {
 
   // The choices for one control: [{ id, label }], the default first.
   options(kind, provider) {
-    const caps = capabilities(provider);
+    const caps = capabilities(provider, WORKTREE_MODES);
     const none = { id: null, label: "Default" };
     if (kind === "mode")
       return [none, ...caps.modes.map((m) => ({ id: m.id, label: m.label }))];
@@ -883,7 +1001,7 @@ export default class Worktree extends View {
   }
 
   offers(kind, provider) {
-    const caps = capabilities(provider);
+    const caps = capabilities(provider, WORKTREE_MODES);
     return kind === "mode"
       ? caps.modes.length > 0
       : kind === "model"
@@ -1655,6 +1773,19 @@ export default class Worktree extends View {
       .when(!remove && !blocked && this.messaging, (el) =>
         el.child(
           Textarea.new(this.input)
+            .token(({ token, line_height, selected }) => {
+              if (!this.snips.has(token.id)) return null;
+              return div()
+                .h(line_height)
+                .flex()
+                .items_center()
+                .px(6)
+                .rounded(4)
+                .bg(selected ? t.selection : t.selected)
+                .text_size(12)
+                .text_color(t.accent)
+                .child(token.label);
+            })
             .px(10)
             .py(6)
             .rounded(6)

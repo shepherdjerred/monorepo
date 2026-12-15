@@ -550,6 +550,161 @@ test("headless hc run fallback matches only missing-GUI errors and builds exact 
   );
 });
 
+const planRequest: Request = {
+  ...base,
+  choice: { mode: "plan", model: null, effort: null },
+};
+
+function recordStep(update: { step: string }) {
+  steps.push(update.step);
+}
+
+function planRuntime(
+  screens: string[],
+  { turn = 0, started = true, app = "codex" } = {},
+) {
+  let state = "blocked";
+  const fake = fakeRuntime({
+    hc(args) {
+      fake.hc.push(args);
+      if (args[0] === "keys" && args[2] === "enter") state = "working";
+      let stdout = "";
+      if (args[0] === "get") {
+        stdout = JSON.stringify({
+          state: "live",
+          turn,
+          status: { app, state },
+        });
+        if (state === "blocked") state = "idle";
+      }
+      if (args[0] === "read") stdout = screens.shift() ?? "";
+      if (args[0] === "send") stdout = JSON.stringify({ started });
+      return Promise.resolve({ ...ok, stdout });
+    },
+  });
+  return fake;
+}
+
+test("Codex waits for the Plan footer before sending a remote first message exactly once", async () => {
+  const fake = planRuntime([
+    "› Ask Codex to do anything\n? for shortcuts",
+    "• Model changed to high for Plan mode.\n? for shortcuts",
+    "  Vim: Insert · Plan mode (shift+tab to cycle) · ⚠ 1 warning\n",
+  ]);
+  const outcome = await createWorktree(
+    { ...planRequest, machine: "mac-mini", agentArgs: ["-m", "model"] },
+    fake.runtime,
+    recordStep,
+  );
+  expect(outcome.messageSent).toBe("typed");
+  expect(fake.spaces[0]?.["argv"]).toEqual([
+    "env",
+    "AGENT_SAFE=1",
+    "brim",
+    "--provider",
+    "codex",
+    "--",
+    "-m",
+    "model",
+  ]);
+  expect(fake.spaces[0]).not.toHaveProperty("task");
+  expect(fake.hc.map(([command]) => command)).toEqual([
+    "label",
+    "get",
+    "get",
+    "read",
+    "keys",
+    "get",
+    "read",
+    "get",
+    "read",
+    "send",
+  ]);
+  expect(fake.hc).toContainEqual(["keys", "mac-mini/t9", "shift+tab"]);
+  expect(fake.hc.at(-1)).toEqual([
+    "send",
+    "mac-mini/t9",
+    "--json",
+    "--if",
+    "idle",
+    "--",
+    base.message,
+  ]);
+});
+
+test("Codex Plan works on Windows with sending off and preserves an already-selected Plan", async () => {
+  const fake = planRuntime(["  Plan mode\n"]);
+  const outcome = await createWorktree(
+    { ...planRequest, launcher: "profile", sendMessage: false },
+    fake.runtime,
+    recordStep,
+  );
+  expect(outcome.messageSent).toBe("none");
+  expect(fake.spaces[0]?.["argv"]).toEqual(["agent-safe", "codex"]);
+  expect(fake.spaces[0]).not.toHaveProperty("task");
+  expect(fake.hc.map(([command]) => command)).toEqual([
+    "label",
+    "get",
+    "get",
+    "read",
+  ]);
+});
+
+test("Codex Plan never submits on a missing footer, another app, or an existing turn", async () => {
+  for (const fake of [
+    planRuntime(["Plan mode\n? for shortcuts"]),
+    planRuntime(["Plan mode"], { app: "shell" }),
+    planRuntime(["Plan mode"], { turn: 1 }),
+  ]) {
+    await expect(
+      createWorktree(planRequest, fake.runtime, recordStep),
+    ).rejects.toThrow(/Plan/);
+    expect(
+      fake.hc.filter(([cmd]) => cmd === "keys").length,
+    ).toBeLessThanOrEqual(1);
+    expect(fake.hc.some(([cmd]) => cmd === "send")).toBe(false);
+  }
+  expect(() =>
+    launch({ ...planRequest, agentArgs: ["--image", "snip.png"] }, named),
+  ).toThrow("images");
+});
+
+test("an unconfirmed Codex send is reported without a second submission", async () => {
+  const fake = planRuntime(
+    ["Plan mode", "› edited draft\n\n  GPT\n  Plan mode"],
+    { started: false },
+  );
+  await expect(
+    createWorktree(planRequest, fake.runtime, recordStep),
+  ).rejects.toThrow("could not confirm");
+  expect(fake.hc.filter(([cmd]) => cmd === "send")).toHaveLength(1);
+  expect(fake.hc.some(([cmd]) => cmd === "keys")).toBe(false);
+});
+
+test("only Enter is retried for an unchanged multiline Windows Plan draft", async () => {
+  const fake = planRuntime(
+    [
+      "Plan mode",
+      '› Check [Image 1]\n  Open "C:/Temp/file.png"\n\n\n  GPT\n  Vim: Insert · Plan mode\n',
+    ],
+    { started: false },
+  );
+  const outcome = await createWorktree(
+    {
+      ...planRequest,
+      launcher: "profile",
+      message: 'Check [Image 1]\nOpen "C:/Temp/file.png"',
+    },
+    fake.runtime,
+    recordStep,
+  );
+  expect(outcome.messageSent).toBe("typed");
+  expect(fake.hc.filter(([cmd]) => cmd === "send")).toHaveLength(1);
+  expect(fake.hc.filter(([cmd]) => cmd === "keys")).toEqual([
+    ["keys", "t9", "enter"],
+  ]);
+});
+
 test("Kimi's message is typed once it is idle, at its machine address", async () => {
   let gets = 0;
   const fake = fakeRuntime({

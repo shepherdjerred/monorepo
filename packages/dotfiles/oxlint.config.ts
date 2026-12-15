@@ -20,7 +20,7 @@ export default recommended({
         "bin/executable_restart_codex_panes.ts",
         "bin/codex_theme_restart_*.ts",
         "bin/executable_herdr_new_worktree.ts",
-        "bin/herdr_new_worktree_core.ts",
+        "bin/herdr_new_worktree_*.ts",
         "bin/*herdr_worktree_pool*.ts",
         "bin/executable_herdr_takeover.ts",
         "bin/herdr_takeover_core.ts",
