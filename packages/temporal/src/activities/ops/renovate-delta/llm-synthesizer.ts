@@ -25,6 +25,10 @@ import { z } from "zod";
 import { temporalLlmRuntime } from "#activities/agent/synthesis-runtime.ts";
 import { createStructuredLogger } from "#observability/logging.ts";
 import type { ChangelogEvidence } from "./changelog-fetcher.ts";
+import {
+  clampLlmDeltaPayload,
+  stripJsonCodeFence,
+} from "./changelog-window-helpers.ts";
 import { approximateVersionsBehind } from "./semver-utils.ts";
 import type { ResolvedRenovateCandidate } from "./version-resolver.ts";
 
@@ -92,19 +96,28 @@ export async function isRenovateLlmDeltaEnabled(
   }
 }
 
-function stripJsonCodeFence(text: string): string {
-  const trimmed = text.trim();
-  if (!trimmed.startsWith("```") || !trimmed.endsWith("```")) return trimmed;
-  const nl = trimmed.indexOf("\n");
-  return nl === -1 ? trimmed : trimmed.slice(nl + 1, -3).trim();
-}
-
-function parseLlmDeltaOutput(rawText: string): LlmDeltaOutput | undefined {
+function parseLlmDeltaOutput(
+  rawText: string,
+):
+  | { readonly ok: true; readonly data: LlmDeltaOutput }
+  | { readonly ok: false; readonly reason: string } {
+  let parsed: unknown;
   try {
-    return LlmDeltaOutputSchema.parse(JSON.parse(stripJsonCodeFence(rawText)));
-  } catch {
-    return undefined;
+    parsed = JSON.parse(stripJsonCodeFence(rawText));
+  } catch (error: unknown) {
+    return {
+      ok: false,
+      reason: error instanceof Error ? error.message : String(error),
+    };
   }
+  const result = LlmDeltaOutputSchema.safeParse(clampLlmDeltaPayload(parsed));
+  if (result.success) return { ok: true, data: result.data };
+  return {
+    ok: false,
+    reason: result.error.issues
+      .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)
+      .join("; "),
+  };
 }
 
 const IMPACT_BY_UPDATE_TYPE: Readonly<
@@ -423,12 +436,14 @@ export async function synthesizeRenovateVersionDelta(input: {
   let synthesized: LlmDeltaOutput | undefined;
   if (evidence.evidenceSource !== "none") {
     try {
-      synthesized = parseLlmDeltaOutput(await generator(prompt));
-      if (synthesized === undefined) {
+      const parsed = parseLlmDeltaOutput(await generator(prompt));
+      if (parsed.ok) {
+        synthesized = parsed.data;
+      } else {
         log(
           "warning",
           "Renovate delta LLM output failed schema validation; using deterministic fallback",
-          { packageName: candidate.packageName },
+          { packageName: candidate.packageName, reason: parsed.reason },
         );
       }
     } catch (error: unknown) {
