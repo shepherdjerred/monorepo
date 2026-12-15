@@ -12,6 +12,7 @@ export type WorkflowVisibilityClient = {
       runId: string;
       type: string;
       taskQueue: string;
+      historyLength?: number;
       startTime: Date;
       closeTime?: Date;
       status: { name: string };

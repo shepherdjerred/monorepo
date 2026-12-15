@@ -9,9 +9,21 @@ calls, not every activation or replay failure; its worker activation methods
 are protected rather than a supported interception API. Sinks can export
 observations without returning a value to workflow code, but calls are
 best-effort and may repeat when a task fails or times out. They therefore do
-not provide complete or deduplicated workflow-task error reporting.
+not provide complete or deduplicated workflow-task error reporting inside
+workflow code.
 
-Prometheus monitors these failures independently of Errors:
+Instead, the `pollWorkflowFailures` maintenance activity inspects bounded
+Visibility and History outside the workflow sandbox
+(`packages/temporal/src/activities/maintenance/workflow-failure/workflow-task-failures.ts`).
+It scans `Running` executions (and already-fetched `TIMED_OUT` histories) with
+per-run page, inspection, and report caps plus rotating/retry cursor recovery, filters benign concurrency/sticky-cache retries
+(`UNHANDLED_COMMAND`, `UNHANDLED_UPDATE`, `RESET_STICKY_TASK_QUEUE`, and
+sticky `SCHEDULE_TO_START` task timeouts), and forwards one privacy-safe,
+`event_id`-deduplicated report per execution (`temporalNamespace`,
+`workflowType`, `workflowId`, `runId`, `taskQueue`, `cause`) to `errors/prod`
+via `sanitizeWorkerError`.
+
+Prometheus also monitors these failures independently of Errors:
 `TemporalWorkflowTaskFailing` covers workflow task execution failures and
 `TemporalWorkflowNondeterministic` covers nondeterministic replay. Inspect
 the workflow history and worker logs when either alert fires.

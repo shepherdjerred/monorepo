@@ -35,7 +35,9 @@ const TIMEOUT_CLASSIFICATIONS: Readonly<
   EVENT_TYPE_WORKFLOW_EXECUTION_TIMED_OUT: "execution",
 };
 
-function eventRecord(event: unknown): Record<string, unknown> | undefined {
+export function eventRecord(
+  event: unknown,
+): Record<string, unknown> | undefined {
   return typeof event !== "object" || event === null
     ? undefined
     : UnknownRecordSchema.parse(event);
@@ -176,7 +178,7 @@ function activityTaskTimedOutAsScheduleToStart(event: unknown): boolean {
   );
 }
 
-function historyEvents(history: unknown): readonly unknown[] {
+export function historyEvents(history: unknown): readonly unknown[] {
   if (Array.isArray(history)) {
     return history;
   }
@@ -185,7 +187,7 @@ function historyEvents(history: unknown): readonly unknown[] {
     : (HistorySchema.parse(history).events ?? []);
 }
 
-function eventTypeName(value: unknown): string | undefined {
+export function eventTypeName(value: unknown): string | undefined {
   if (typeof value === "string") {
     return value.toUpperCase().replaceAll(/[^A-Z0-9]+/g, "_");
   }
@@ -203,6 +205,8 @@ function eventTypeName(value: unknown): string | undefined {
       return "EVENT_TYPE_WORKFLOW_TASK_STARTED";
     case 8:
       return "EVENT_TYPE_WORKFLOW_TASK_TIMED_OUT";
+    case 9:
+      return "EVENT_TYPE_WORKFLOW_TASK_FAILED";
     case 10:
       return "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED";
     case 11:
@@ -214,7 +218,7 @@ function eventTypeName(value: unknown): string | undefined {
   }
 }
 
-function eventType(event: unknown): unknown {
+export function eventType(event: unknown): unknown {
   const record = eventRecord(event);
   return record?.["eventType"] ?? record?.["event_type"];
 }
