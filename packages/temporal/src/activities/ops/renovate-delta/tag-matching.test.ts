@@ -154,6 +154,11 @@ describe("tag-matching", () => {
       lookupName: "oven-sh/bun",
     });
     expect(bunVariants).toContain("bun-v1.3.2");
+
+    const mavenVariants = candidateTagVariants("3.3.1", {
+      packageName: "tools.jackson.core:jackson-databind",
+    });
+    expect(mavenVariants.slice(0, 5)).toContain("jackson-databind-3.3.1");
   });
 
   test("matchDiscoveredTag selects the highest-ranked matching tag", () => {

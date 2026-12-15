@@ -31,7 +31,7 @@ import type { ResolvedRenovateCandidate } from "./version-resolver.ts";
 export const RENOVATE_LLM_DELTA_FLAG_KEY =
   "temporal-renovate-llm-delta-enabled";
 const SYNTHESIS_MODEL = "gpt-6.1-sol";
-const SYNTHESIS_MAX_OUTPUT_TOKENS = 1200;
+const SYNTHESIS_MAX_OUTPUT_TOKENS = 3000;
 const log = createStructuredLogger("ops.renovate-delta.llm");
 
 export type SynthesisEvidenceInput = ChangelogEvidence & {

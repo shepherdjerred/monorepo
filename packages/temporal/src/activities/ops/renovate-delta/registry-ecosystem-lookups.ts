@@ -185,13 +185,31 @@ export async function verifyGithubRepo(
   }
 }
 
+function parseRegistryHost(rawUrl: string | undefined): string | undefined {
+  if (rawUrl === undefined || rawUrl === "") return;
+  try {
+    return new URL(rawUrl).hostname;
+  } catch {
+    return;
+  }
+}
+
 export async function lookupDockerMetadata(
   ctx: LookupContext,
   hasDirect: boolean,
 ): Promise<PartialRegistryResult> {
-  const imageRef = ctx.candidate.packageName.includes("/")
+  const rawRef = ctx.candidate.packageName.includes("/")
     ? ctx.candidate.packageName
     : ctx.packageName;
+  const registryHost = parseRegistryHost(ctx.candidate.repoPin?.registryUrl);
+  const firstSegment = rawRef.split("/")[0] ?? "";
+  const imageRef =
+    registryHost !== undefined &&
+    registryHost !== "docker.io" &&
+    registryHost !== "index.docker.io" &&
+    !firstSegment.includes(".")
+      ? `${registryHost}/${rawRef}`
+      : rawRef;
   const parsed = parseDockerImageRef(imageRef, ctx.splitOwnerRepo);
   if (parsed.registryLabel !== undefined && parsed.registryUrl !== undefined) {
     addLink(ctx.links, "registry", parsed.registryLabel, parsed.registryUrl);
