@@ -204,6 +204,21 @@ describe("InMemoryTestEngineRepository", () => {
     const smokeRuns = await repository.listRuns({ testClass: "smoke" });
     expect(smokeRuns).toHaveLength(1);
     expect(smokeRuns[0]?.workflow).toBe("alert-dashboard-sqlite");
+
+    const browserRuns = await repository.listRuns({ testClass: "browser" });
+    expect(browserRuns.map((r) => r.pipelineNumber)).toContain(413);
+    expect(browserRuns.map((r) => r.pipelineNumber)).toContain(414);
+
+    const suites7d = await repository.listEvalSuites(7);
+    const staleVoice7d = suites7d.find(
+      (s) => s.suite === "streambot-voice-corpus",
+    );
+    expect(staleVoice7d?.stale).toBe(true);
+    expect(staleVoice7d?.runCount).toBe(0);
+    expect(staleVoice7d?.trend).toHaveLength(0);
+    const lanePriors7d = suites7d.find((s) => s.suite === "scout-lane-priors");
+    expect(lanePriors7d?.runCount).toBe(1);
+    expect(lanePriors7d?.trend).toHaveLength(1);
   });
 });
 

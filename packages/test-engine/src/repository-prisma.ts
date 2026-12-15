@@ -165,12 +165,14 @@ export class PrismaTestEngineRepository implements TestEngineRepository {
     );
   }
 
-  private async fetchAllEvalSuites(): Promise<EvalSuiteSummary[]> {
+  private async fetchAllEvalSuites(
+    windowDays?: WindowDays,
+  ): Promise<EvalSuiteSummary[]> {
     const evalRuns = await this.prisma.evalRun.findMany({
       include: { cases: { select: { status: true } } },
       orderBy: { startedAt: "asc" },
     });
-    return buildEvalSuiteSummaries(evalRuns, this.now());
+    return buildEvalSuiteSummaries(evalRuns, this.now(), windowDays);
   }
 
   ingestRun(payload: IngestRunPayload): Promise<IngestRunResult> {
@@ -318,7 +320,19 @@ export class PrismaTestEngineRepository implements TestEngineRepository {
         ...(params.status === undefined ? {} : { status: params.status }),
         ...(params.testClass === undefined
           ? {}
-          : { testClass: params.testClass }),
+          : params.testClass === "browser"
+            ? {
+                OR: [
+                  { testClass: "browser" },
+                  {
+                    testClass: "e2e",
+                    executions: {
+                      some: { testCase: { runner: "vitest-browser" } },
+                    },
+                  },
+                ],
+              }
+            : { testClass: params.testClass }),
         ...(params.trigger === undefined ? {} : { trigger: params.trigger }),
       },
       include: {
@@ -371,8 +385,8 @@ export class PrismaTestEngineRepository implements TestEngineRepository {
     };
   }
 
-  listEvalSuites(_windowDays: WindowDays): Promise<EvalSuiteSummary[]> {
-    return this.fetchAllEvalSuites();
+  listEvalSuites(windowDays: WindowDays): Promise<EvalSuiteSummary[]> {
+    return this.fetchAllEvalSuites(windowDays);
   }
 
   async listEvalRuns(params: ListEvalRunsParams): Promise<EvalRunSummary[]> {

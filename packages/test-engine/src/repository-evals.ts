@@ -13,6 +13,7 @@ import {
   type EvalStatus,
   type EvalSuiteSummary,
   type IngestEvalPayload,
+  type WindowDays,
 } from "./shared/ingest-schema.ts";
 
 export function normalizeEvalRunFields(payload: IngestEvalPayload, now: Date) {
@@ -164,7 +165,12 @@ export function summarizeEvalRun(raw: RawEvalRun): EvalRunSummary {
 export function buildEvalSuiteSummaries(
   runs: readonly RawEvalRun[],
   now: Date,
+  windowDays?: WindowDays,
 ): EvalSuiteSummary[] {
+  const cutoffMs =
+    windowDays === undefined
+      ? Number.NEGATIVE_INFINITY
+      : now.getTime() - windowDays * MS_PER_DAY;
   const bySuite = new Map<string, RawEvalRun[]>();
   for (const run of runs) {
     const existing = bySuite.get(run.suite);
@@ -184,6 +190,9 @@ export function buildEvalSuiteSummaries(
     if (latest === undefined) {
       continue;
     }
+    const windowedAsc = orderedAsc.filter(
+      (item) => item.startedAt.getTime() >= cutoffMs,
+    );
     summaries.push({
       suite,
       workspace: latest.workspace,
@@ -196,9 +205,9 @@ export function buildEvalSuiteSummaries(
       primaryMetricUnit: latest.primaryMetricUnit,
       primaryThreshold: latest.primaryThreshold,
       latestStartedAt: latest.startedAt.toISOString(),
-      runCount: orderedAsc.length,
+      runCount: windowedAsc.length,
       stale: isEvalStale(latest.startedAt, now),
-      trend: orderedAsc.map((item) => ({
+      trend: windowedAsc.map((item) => ({
         runId: item.id,
         startedAt: item.startedAt.toISOString(),
         value: item.primaryMetricValue,
