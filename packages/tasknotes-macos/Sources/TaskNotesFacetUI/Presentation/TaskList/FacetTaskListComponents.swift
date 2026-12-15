@@ -8,6 +8,7 @@ internal struct FacetFlatListSpec {
     let tasks: [Task]
     let showProjectBadge: Bool
     var allowInlineCompose: Bool = true
+    var emptyIcon: String = "checkmark.seal.fill"
     let emptyTitle: String
     let emptyMessage: String
 }
@@ -20,6 +21,7 @@ internal struct FacetGroupedListSpec {
     let showWeekStrip: Bool
     let projectIdForSections: String?
     var allowInlineCompose: Bool = true
+    var emptyIcon: String = "checkmark.seal.fill"
     let emptyTitle: String
     let emptyMessage: String
 }

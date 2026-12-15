@@ -34,7 +34,7 @@ type RuntimeEvidence = {
   schemaVersion: 1;
   runId: string;
   scenario: StandaloneScenarioId;
-  composition: "FacetTaskNotesStore";
+  composition: "FacetSyncStore";
   completed: true;
   assertions: string[];
 };

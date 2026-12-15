@@ -355,6 +355,8 @@ namespace TaskNotes.Windows.App.Tests
                 _ = serverUrl;
                 _ = token;
             }
+
+            public void Clear() { }
         }
     }
 }

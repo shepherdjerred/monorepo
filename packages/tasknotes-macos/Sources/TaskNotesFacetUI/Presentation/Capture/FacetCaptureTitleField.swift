@@ -3,7 +3,56 @@
     import TaskNotesKit
     import UIKit
 
-    /// Use the field editor's own character positions so taps also work with RTL and emoji.
+    /// Multi-line auto-growing UITextView that never clips long titles and resolves token taps
+    /// using the text layout's native character positions (supporting RTL and emoji).
+    internal final class AutoGrowingCaptureTextView: UITextView {
+        let placeholderLabel = UILabel()
+
+        override init(frame: CGRect, textContainer: NSTextContainer?) {
+            super.init(frame: frame, textContainer: textContainer)
+            configure()
+        }
+
+        required init?(coder: NSCoder) {
+            super.init(coder: coder)
+            configure()
+        }
+
+        private func configure() {
+            isScrollEnabled = false
+            backgroundColor = .clear
+            textContainer.lineFragmentPadding = 0
+            textContainerInset = UIEdgeInsets(top: 6, left: 0, bottom: 6, right: 0)
+            returnKeyType = .done
+            autocorrectionType = .no
+            tintColor = UIColor(FacetNativeStyle.brand)
+            font = .preferredFont(forTextStyle: .title3)
+            textColor = .label
+            adjustsFontForContentSizeCategory = true
+            setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            accessibilityIdentifier = AccessibilityIdentifier.QuickAdd.field
+            accessibilityLabel = "Task name"
+
+            placeholderLabel.text = "Task name"
+            placeholderLabel.font = .preferredFont(forTextStyle: .title3)
+            placeholderLabel.adjustsFontForContentSizeCategory = true
+            placeholderLabel.textColor = .placeholderText
+            placeholderLabel.numberOfLines = 1
+            placeholderLabel.isAccessibilityElement = false
+            placeholderLabel.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(placeholderLabel)
+            NSLayoutConstraint.activate([
+                placeholderLabel.topAnchor.constraint(equalTo: topAnchor, constant: 6),
+                placeholderLabel.leadingAnchor.constraint(equalTo: leadingAnchor),
+                placeholderLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
+            ])
+        }
+
+        func updatePlaceholderVisibility() {
+            placeholderLabel.isHidden = !text.isEmpty
+        }
+    }
+
     internal struct FacetCaptureTitleField: UIViewRepresentable {
         @Binding var text: String
         let tokens: [FacetCaptureToken]
@@ -13,95 +62,117 @@
 
         func makeCoordinator() -> Coordinator { Coordinator(self) }
 
-        func makeUIView(context: Context) -> UITextField {
-            let field = UITextField()
-            field.placeholder = "Task name"
-            field.returnKeyType = .done
-            field.autocorrectionType = .no
-            field.tintColor = UIColor(FacetNativeStyle.brand)
-            field.font = .preferredFont(forTextStyle: .title3)
-            field.adjustsFontForContentSizeCategory = true
-            field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-            field.delegate = context.coordinator
-            field.accessibilityIdentifier = AccessibilityIdentifier.QuickAdd.field
-            field.addTarget(
-                context.coordinator, action: #selector(Coordinator.changed(_:)),
-                for: .editingChanged)
+        func makeUIView(context: Context) -> AutoGrowingCaptureTextView {
+            let textView = AutoGrowingCaptureTextView()
+            textView.delegate = context.coordinator
             let tap = UITapGestureRecognizer(
                 target: context.coordinator, action: #selector(Coordinator.tapped(_:)))
             tap.cancelsTouchesInView = false
             tap.delegate = context.coordinator
-            field.addGestureRecognizer(tap)
-            return field
+            textView.addGestureRecognizer(tap)
+            return textView
         }
 
-        func updateUIView(_ field: UITextField, context: Context) {
+        func sizeThatFits(
+            _ proposal: ProposedViewSize,
+            uiView: AutoGrowingCaptureTextView,
+            context: Context
+        ) -> CGSize? {
+            let proposedWidth = proposal.width ?? uiView.bounds.width
+            let width = proposedWidth > 0 ? proposedWidth : 320
+            let fitting = uiView.sizeThatFits(
+                CGSize(width: width, height: CGFloat.greatestFiniteMagnitude)
+            )
+            return CGSize(width: width, height: max(38, ceil(fitting.height)))
+        }
+
+        func updateUIView(_ textView: AutoGrowingCaptureTextView, context: Context) {
             let coordinator = context.coordinator
             coordinator.parent = self
+            let textChangedExternally = textView.text != text && textView.markedTextRange == nil
             if coordinator.focusRequest != focusRequest {
                 coordinator.focusRequest = focusRequest
                 if text.isEmpty {
-                    field.text = ""
+                    textView.text = ""
                     coordinator.styledTokens = []
+                    textView.updatePlaceholderVisibility()
                 }
-                _Concurrency.Task { @MainActor [weak field] in field?.becomeFirstResponder() }
+                _Concurrency.Task { @MainActor [weak textView] in
+                    textView?.becomeFirstResponder()
+                }
             }
-            guard field.markedTextRange == nil, field.text == text,
-                coordinator.styledTokens != tokens
+            if textChangedExternally {
+                textView.text = text
+                coordinator.styledTokens = []
+            }
+            textView.updatePlaceholderVisibility()
+            guard textView.markedTextRange == nil, textView.text == text,
+                textChangedExternally || coordinator.styledTokens != tokens
             else { return }
             coordinator.styledTokens = tokens
             let base: [NSAttributedString.Key: Any] = [
-                .font: UIFont.preferredFont(forTextStyle: .title3), .foregroundColor: UIColor.label,
+                .font: UIFont.preferredFont(forTextStyle: .title3),
+                .foregroundColor: UIColor.label,
             ]
             let styled = NSMutableAttributedString(string: text, attributes: base)
             let accent = UIColor(FacetNativeStyle.brand)
             for token in tokens {
+                guard NSMaxRange(token.range) <= styled.length else { continue }
                 styled.addAttributes(
                     [
                         .foregroundColor: accent,
-                        .backgroundColor: accent.withAlphaComponent(0.12),
+                        .backgroundColor: accent.withAlphaComponent(0.14),
                     ], range: token.range)
             }
-            guard field.attributedText != styled else { return }
-            let selection = field.selectedTextRange.map {
-                (
-                    field.offset(from: field.beginningOfDocument, to: $0.start),
-                    field.offset(from: field.beginningOfDocument, to: $0.end)
-                )
+            if textView.attributedText != styled {
+                let selection = textView.selectedRange
+                textView.attributedText = styled
+                textView.typingAttributes = base
+                let clampedLoc = min(selection.location, styled.length)
+                let clampedLen = min(selection.length, max(0, styled.length - clampedLoc))
+                textView.selectedRange = NSRange(location: clampedLoc, length: clampedLen)
             }
-            field.attributedText = styled
-            field.typingAttributes = base
-            if let selection,
-                let start = field.position(
-                    from: field.beginningOfDocument, offset: min(selection.0, styled.length)),
-                let end = field.position(
-                    from: field.beginningOfDocument, offset: min(selection.1, styled.length))
-            {
-                field.selectedTextRange = field.textRange(from: start, to: end)
-            }
+            textView.updatePlaceholderVisibility()
+            textView.invalidateIntrinsicContentSize()
         }
 
         @MainActor
-        final class Coordinator: NSObject, UITextFieldDelegate, UIGestureRecognizerDelegate {
+        final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate {
             var parent: FacetCaptureTitleField
             var focusRequest: Int?
             var styledTokens: [FacetCaptureToken] = []
             init(_ parent: FacetCaptureTitleField) { self.parent = parent }
 
-            @objc func changed(_ field: UITextField) { parent.text = field.text ?? "" }
-            func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-                parent.submit()
-                return false
+            func textViewDidChange(_ textView: UITextView) {
+                parent.text = textView.text ?? ""
+                if let captureView = textView as? AutoGrowingCaptureTextView {
+                    captureView.updatePlaceholderVisibility()
+                }
+                textView.invalidateIntrinsicContentSize()
             }
+
+            func textView(
+                _ textView: UITextView,
+                shouldChangeTextIn range: NSRange,
+                replacementText text: String
+            ) -> Bool {
+                if text == "\n" {
+                    parent.submit()
+                    return false
+                }
+                return true
+            }
+
             func gestureRecognizer(
                 _ gestureRecognizer: UIGestureRecognizer,
                 shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
             ) -> Bool { true }
+
             @objc func tapped(_ gesture: UITapGestureRecognizer) {
-                guard let field = gesture.view as? UITextField,
-                    let range = field.characterRange(at: gesture.location(in: field))
+                guard let textView = gesture.view as? UITextView,
+                    let position = textView.closestPosition(to: gesture.location(in: textView))
                 else { return }
-                let offset = field.offset(from: field.beginningOfDocument, to: range.start)
+                let offset = textView.offset(from: textView.beginningOfDocument, to: position)
                 if let token = parent.tokens.first(where: { NSLocationInRange(offset, $0.range) }) {
                     parent.makeLiteral(token)
                 }

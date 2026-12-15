@@ -6,13 +6,16 @@ namespace TaskNotes.Windows.E2E;
 
 public sealed partial class StandaloneProductionScenarios
 {
-    /// <summary>Exercises current standalone accessible properties, keyboard focus and native announcements.</summary>
+    /// <summary>Exercises accessible properties, keyboard focus, and native live-region announcements.</summary>
     [TestMethod, TestCategory("accessibility-keyboard")]
     public async Task StandaloneAccessibility()
     {
-        var cancellation = TestContext.CancellationToken;
+        CancellationToken cancellation = TestContext.CancellationToken;
+        await using LiveServerFixture server = await LiveServerFixture.StartAsync(cancellation);
+        await server.SeedWorkspaceAsync(cancellation);
         var run = await LaunchRunAsync(cancellation);
         await using var session = run.Session;
+        await ConnectToLiveServerAsync(session, server, [], cancellation);
         List<string> passed = [];
         await AccessibilityAsync(session, passed, cancellation);
         await WriteEvidenceAsync(run.Descriptor, "accessibility-keyboard", passed, cancellation);
@@ -83,7 +86,7 @@ public sealed partial class StandaloneProductionScenarios
                 schemaVersion = 1,
                 runId = descriptor.RunId,
                 scenario,
-                composition = "FacetTaskNotesStore",
+                composition = "FacetSyncStore",
                 completed = true,
                 assertions,
             }

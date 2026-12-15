@@ -35,6 +35,7 @@ public final class FacetWindowModel {
     public var showsCapture: Bool = false
     public var showsCommandPalette: Bool = false
     public var showsSettings: Bool = false
+    public var showsDisplaySheet: Bool = false
     public var sidebarCollapsed: Bool = false
     public var searchQuery: String = ""
     public var searchFocusedRequest: Int = 0

@@ -96,7 +96,7 @@ extension FacetMobileUITests {
     private func capture(_ title: String, in app: XCUIApplication, captureScreenshot: String? = nil)
     {
         app.buttons[AccessibilityIdentifier.TaskList.newTask].tap()
-        let field = app.textFields[AccessibilityIdentifier.QuickAdd.field]
+        let field = app.textViews[AccessibilityIdentifier.QuickAdd.field]
         XCTAssertTrue(field.waitForExistence(timeout: 6))
         if app.buttons["Continue"].exists { app.buttons["Continue"].tap() }
         field.typeText(title)

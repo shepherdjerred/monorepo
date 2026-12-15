@@ -52,7 +52,7 @@
             "visual-modes"
           ]
         },
-        "composition": { "const": "FacetTaskNotesStore" },
+        "composition": { "const": "FacetSyncStore" },
         "completed": { "const": true },
         "assertions": { "$ref": "#/$defs/assertionList" }
       }

@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using TaskNotes.Windows.Host;
 using TaskNotes.Windows.Presentation;
@@ -9,7 +10,7 @@ using Windows.UI.ViewManagement;
 
 namespace TaskNotes.Windows.App.Views;
 
-/// <summary>Native compact desktop list, query menus and responsive persistent inspector.</summary>
+/// <summary>Native Todoist-meets-Fluent editorial task list, unified Display menu, contextual bulk bar, and 2-pane Task Detail.</summary>
 public sealed partial class TaskListWorkspaceView : UserControl
 {
     /// <summary>Shell presentation dependency.</summary>
@@ -20,7 +21,7 @@ public sealed partial class TaskListWorkspaceView : UserControl
         new PropertyMetadata(null)
     );
 
-    /// <summary>Inspector presentation dependency.</summary>
+    /// <summary>Task detail presentation dependency.</summary>
     public static readonly DependencyProperty EditorViewModelProperty = DependencyProperty.Register(
         nameof(EditorViewModel),
         typeof(TaskEditorViewModel),
@@ -28,7 +29,7 @@ public sealed partial class TaskListWorkspaceView : UserControl
         new PropertyMetadata(null)
     );
 
-    /// <summary>Inline compose owns its own draft, independent from the Quick Add dialog.</summary>
+    /// <summary>Inline compose owns its own draft, independent from the floating Quick Add window.</summary>
     public static readonly DependencyProperty QuickAddViewModelProperty =
         DependencyProperty.Register(
             nameof(QuickAddViewModel),
@@ -36,6 +37,7 @@ public sealed partial class TaskListWorkspaceView : UserControl
             typeof(TaskListWorkspaceView),
             new PropertyMetadata(null)
         );
+
     private readonly HashSet<string> _selection = new(StringComparer.Ordinal);
     private readonly PresentationTokens _tokens = PresentationTokens.Bundled();
     private TaskListQuery _query = TaskListQuery.Today;
@@ -50,6 +52,8 @@ public sealed partial class TaskListWorkspaceView : UserControl
         InitializeComponent();
         SyncListTransitions();
         Composer.SubmitRequested += InlineAdd_Click;
+        Composer.CancelRequested += CollapseInlineComposer_Click;
+        InspectorPane.CloseRequested += (_, _) => InspectorVisible = false;
     }
 
     /// <summary>Portable shell.</summary>
@@ -80,27 +84,34 @@ public sealed partial class TaskListWorkspaceView : UserControl
     internal event Action<string>? GroupChanged;
     internal event Action<TaskListQuery>? QueryChanged;
     internal event RoutedEventHandler? SaveViewRequested;
-    internal event RoutedEventHandler? NewTaskRequested;
     internal event RoutedEventHandler? InlineAddRequested;
-    internal event RoutedEventHandler? InspectorRequested;
     internal event RoutedEventHandler? CompleteSelectedRequested;
     internal event RoutedEventHandler? ScheduleSelectedRequested;
+    internal event RoutedEventHandler? MoveSelectedRequested;
     internal event RoutedEventHandler? PrioritizeSelectedRequested;
     internal event RoutedEventHandler? DeleteSelectedRequested;
     internal event RoutedEventHandler? UndoRequested;
     internal event RoutedEventHandler? CompletionRequested;
     internal event RoutedEventHandler? EditTaskRequested;
     internal event RoutedEventHandler? ScheduleTaskRequested;
+    internal event RoutedEventHandler? MoveTaskRequested;
     internal event RoutedEventHandler? DeleteTaskRequested;
-    internal event RoutedEventHandler? MoveStatusRequested;
+    internal event Action<string>? RescheduleOverdueRequested;
+    internal event Action<string>? UpcomingDaySelected;
+    internal event RoutedEventHandler? SwitchToBoardRequested;
+    internal event RoutedEventHandler? AddSectionRequested;
     internal event Action<TaskItem>? TaskInvoked;
+
     internal TaskEditorView Editor => InspectorPane;
     internal QuickAddView Composer => InlineComposer;
+    internal string? FocusedTaskId => _focusedTaskId;
+
     internal string SearchText
     {
         get => SearchBox.Text;
         set => SearchBox.Text = value;
     }
+
     internal bool InspectorVisible
     {
         get => InspectorPane.Visibility == Visibility.Visible;
@@ -119,6 +130,8 @@ public sealed partial class TaskListWorkspaceView : UserControl
         _previousVisibleTaskIds = [];
         _focusedTaskId = null;
         _pendingRemovedTaskId = null;
+        BulkActionBar.Visibility = Visibility.Collapsed;
+        UpdateContextualBanners();
     }
 
     internal void TrackPendingRemoval(string taskId)
@@ -133,19 +146,21 @@ public sealed partial class TaskListWorkspaceView : UserControl
     internal void SetQueryControls(TaskListQuery query)
     {
         _query = query;
-        foreach (var item in SortMenu.Items.OfType<RadioMenuFlyoutItem>())
-            item.IsChecked = item.Tag as string == query.Sort.ToString();
-        foreach (var item in GroupMenu.Items.OfType<RadioMenuFlyoutItem>())
-            item.IsChecked = item.Tag as string == query.Group.ToString();
-        DescendingMenuItem.IsChecked = query.Descending;
+        UpdateContextualBanners();
     }
 
     internal void SetStatus(string message, PresentationStatusSeverity severity, bool canUndo)
     {
+        _ = canUndo;
         StatusText.Text = message;
-        UndoButton.IsEnabled = canUndo;
+        ToolTipService.SetToolTip(SyncDotButton, message);
+        UpdateSyncDotBrush(severity);
         StatusBar.IsOpen =
-            severity != PresentationStatusSeverity.Success || ViewModel?.State.PendingCount > 0;
+            severity is PresentationStatusSeverity.Error or PresentationStatusSeverity.Warning
+            || (
+                severity == PresentationStatusSeverity.Information
+                && ViewModel?.State.SyncState == TaskNotesSyncState.Unconfigured
+            );
         StatusBar.Severity = severity switch
         {
             PresentationStatusSeverity.Error => InfoBarSeverity.Error,
@@ -156,10 +171,42 @@ public sealed partial class TaskListWorkspaceView : UserControl
         };
         EmptyState.Visibility =
             ViewModel?.VisibleTasks.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateContextualBanners();
         SyncListTransitions();
         PreserveFocusOnRowRemoval();
         _ = DispatcherQueue.TryEnqueue(RestoreSelection);
         RaiseLiveRegionChanged(StatusText);
+    }
+
+    private void UpdateSyncDotBrush(PresentationStatusSeverity severity)
+    {
+        string key = severity switch
+        {
+            PresentationStatusSeverity.Success => "FacetSemanticSuccessBrush",
+            PresentationStatusSeverity.Warning => "FacetSemanticWarningBrush",
+            PresentationStatusSeverity.Error => "FacetSemanticErrorBrush",
+            _ => "FacetBrandBrush",
+        };
+        if (
+            Application.Current?.Resources.TryGetValue(key, out object? resource) == true
+            && resource is Brush brush
+        )
+        {
+            SyncStatusDot.Fill = brush;
+        }
+    }
+
+    private void UpdateContextualBanners()
+    {
+        if (ViewModel is null)
+            return;
+        OverdueBar.Visibility =
+            ViewModel.IsTodayView && ViewModel.HasOverdueTasks
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        UpcomingWeekStrip.Visibility = ViewModel.IsUpcomingView
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     private void PreserveFocusOnRowRemoval()
@@ -170,7 +217,7 @@ public sealed partial class TaskListWorkspaceView : UserControl
             candidate is not null
             && _previousVisibleTaskIds.Length > 0
             && _previousVisibleTaskIds.Contains(candidate, StringComparer.Ordinal)
-            && !currentIds.Contains(candidate, StringComparer.Ordinal)
+            && !currentIds.Contains(candidate, StringComparison.Ordinal)
         )
         {
             string? focusTargetId = ShellViewModel.SelectFocusTargetAfterRemoval(
@@ -184,7 +231,7 @@ public sealed partial class TaskListWorkspaceView : UserControl
         }
         else if (
             _pendingRemovedTaskId is not null
-            && !currentIds.Contains(_pendingRemovedTaskId, StringComparer.Ordinal)
+            && !currentIds.Contains(_pendingRemovedTaskId, StringComparison.Ordinal)
         )
         {
             _pendingRemovedTaskId = null;
@@ -196,7 +243,7 @@ public sealed partial class TaskListWorkspaceView : UserControl
     {
         if (taskId is null)
         {
-            InlineComposer.FocusInput();
+            _ = InlineGhostAddButton.Focus(FocusState.Programmatic);
             return;
         }
         TaskRowPresentation? target = TaskList
@@ -229,25 +276,70 @@ public sealed partial class TaskListWorkspaceView : UserControl
     internal TaskItem[] SelectedTaskRows() =>
         TaskList.SelectedItems.OfType<TaskRowPresentation>().Select(row => row.Task).ToArray();
 
+    internal void OpenInlineComposer(string? prefill = null)
+    {
+        InlineGhostAddButton.Visibility = Visibility.Collapsed;
+        InlineComposerContainer.Visibility = Visibility.Visible;
+        if (
+            !string.IsNullOrEmpty(prefill)
+            && QuickAddViewModel is not null
+            && !QuickAddViewModel.HasDraft
+        )
+            QuickAddViewModel.Input = prefill;
+        InlineComposer.FocusInput();
+    }
+
+    private void ExpandInlineComposer_Click(object sender, RoutedEventArgs args)
+    {
+        _ = sender;
+        _ = args;
+        OpenInlineComposer();
+    }
+
+    private void CollapseInlineComposer_Click(object sender, RoutedEventArgs args)
+    {
+        _ = sender;
+        _ = args;
+        InlineComposerContainer.Visibility = Visibility.Collapsed;
+        InlineGhostAddButton.Visibility = Visibility.Visible;
+    }
+
+    private void GroupAddTask_Click(object sender, RoutedEventArgs args)
+    {
+        _ = args;
+        string? groupKey = (sender as FrameworkElement)?.Tag as string;
+        string? prefill =
+            groupKey is not null && groupKey.StartsWith("upcoming.", StringComparison.Ordinal)
+                ? $" {groupKey[9..]}"
+                : null;
+        OpenInlineComposer(prefill);
+    }
+
     private void TaskList_SelectionChanged(object sender, SelectionChangedEventArgs args)
     {
         _ = sender;
         if (!_restoringSelection)
         {
-            foreach (var row in args.AddedItems.OfType<TaskRowPresentation>())
+            foreach (TaskRowPresentation row in args.AddedItems.OfType<TaskRowPresentation>())
                 _selection.Add(RowKey(row.Task));
-            // Replacing an immutable projection removes the old row object; retain its selection
-            // until the new revision arrives. A user deselection still has a live item.
-            foreach (var row in args.RemovedItems.OfType<TaskRowPresentation>())
+            foreach (TaskRowPresentation row in args.RemovedItems.OfType<TaskRowPresentation>())
+            {
                 if (TaskList.Items.Contains(row))
                     _selection.Remove(RowKey(row.Task));
+            }
         }
-        bool enabled = TaskList.SelectedItems.Count > 0;
-        CompleteSelectedButton.IsEnabled =
-            ScheduleSelectedButton.IsEnabled =
-            PrioritizeSelectedButton.IsEnabled =
-            DeleteSelectedButton.IsEnabled =
-                enabled;
+        int selectedCount = TaskList.SelectedItems.Count;
+        BulkActionBar.Visibility = selectedCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+        BulkCountText.Text = $"{selectedCount} selected";
+    }
+
+    private void ClearSelection_Click(object sender, RoutedEventArgs args)
+    {
+        _ = sender;
+        _ = args;
+        _selection.Clear();
+        TaskList.SelectedItems.Clear();
+        BulkActionBar.Visibility = Visibility.Collapsed;
     }
 
     private void RestoreSelection()
@@ -255,11 +347,19 @@ public sealed partial class TaskListWorkspaceView : UserControl
         _restoringSelection = true;
         try
         {
-            var rows = TaskList.Items.OfType<TaskRowPresentation>().ToArray();
+            TaskRowPresentation[] rows = TaskList.Items.OfType<TaskRowPresentation>().ToArray();
             _selection.IntersectWith(rows.Select(row => RowKey(row.Task)));
-            foreach (var row in rows.Where(row => _selection.Contains(RowKey(row.Task))))
+            foreach (
+                TaskRowPresentation row in rows.Where(row => _selection.Contains(RowKey(row.Task)))
+            )
+            {
                 if (!TaskList.SelectedItems.Contains(row))
                     TaskList.SelectedItems.Add(row);
+            }
+            int selectedCount = TaskList.SelectedItems.Count;
+            BulkActionBar.Visibility =
+                selectedCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+            BulkCountText.Text = $"{selectedCount} selected";
         }
         finally
         {
@@ -276,53 +376,119 @@ public sealed partial class TaskListWorkspaceView : UserControl
             TaskInvoked?.Invoke(row.Task);
     }
 
-    private void FilterMenu_Opening(object sender, object args)
+    private void DisplayMenu_Opening(object sender, object args)
     {
         _ = sender;
         _ = args;
-        FilterMenu.Items.Clear();
+        DisplayMenu.Items.Clear();
         if (ViewModel is not { } model)
             return;
-        AddFilters("Status", model.State.StatusChoices, _query.Statuses, values =>
-            _query with
+
+        if (model.IsProjectView)
+        {
+            MenuFlyoutItem boardItem = new() { Text = "Switch to Board layout" };
+            boardItem.Click += (s, e) => SwitchToBoardRequested?.Invoke(s, e);
+            DisplayMenu.Items.Add(boardItem);
+
+            MenuFlyoutItem addSectionItem = new() { Text = "Add section…" };
+            addSectionItem.Click += (s, e) => AddSectionRequested?.Invoke(s, e);
+            DisplayMenu.Items.Add(addSectionItem);
+            DisplayMenu.Items.Add(new MenuFlyoutSeparator());
+        }
+
+        MenuFlyoutSubItem groupSub = new() { Text = "Grouping" };
+        foreach (
+            (string Tag, string Label) option in new[]
             {
-                Statuses = values,
+                ("None", "Default"),
+                ("Section", "Section"),
+                ("Date", "Due date"),
+                ("Priority", "Priority"),
+                ("Project", "Project"),
             }
-        );
-        AddFilters("Priority", model.State.PriorityChoices, _query.Priorities, values =>
+        )
+        {
+            RadioMenuFlyoutItem item = new()
+            {
+                GroupName = "DisplayGroup",
+                Text = option.Label,
+                IsChecked = _query.Group.ToString() == option.Tag,
+            };
+            string tag = option.Tag;
+            item.Click += (_, _) => GroupChanged?.Invoke(tag);
+            groupSub.Items.Add(item);
+        }
+        DisplayMenu.Items.Add(groupSub);
+
+        MenuFlyoutSubItem sortSub = new() { Text = "Sorting" };
+        foreach (
+            (string Tag, string Label) option in new[]
+            {
+                ("AsSynchronized", "Manual"),
+                ("DueDate", "Due date"),
+                ("Priority", "Priority"),
+                ("Title", "Name"),
+            }
+        )
+        {
+            RadioMenuFlyoutItem item = new()
+            {
+                GroupName = "DisplaySort",
+                Text = option.Label,
+                IsChecked = _query.Sort.ToString() == option.Tag,
+            };
+            string tag = option.Tag;
+            item.Click += (_, _) => SortChanged?.Invoke(tag);
+            sortSub.Items.Add(item);
+        }
+        sortSub.Items.Add(new MenuFlyoutSeparator());
+        ToggleMenuFlyoutItem descItem = new()
+        {
+            Text = "Descending",
+            IsChecked = _query.Descending,
+        };
+        descItem.Click += (_, _) =>
+            QueryChanged?.Invoke(_query with { Descending = descItem.IsChecked });
+        sortSub.Items.Add(descItem);
+        DisplayMenu.Items.Add(sortSub);
+
+        ToggleMenuFlyoutItem showCompleted = new()
+        {
+            Text = "Show completed tasks",
+            IsChecked = _query.ShowCompleted,
+        };
+        showCompleted.Click += (_, _) =>
+            QueryChanged?.Invoke(_query with { ShowCompleted = showCompleted.IsChecked });
+        DisplayMenu.Items.Add(showCompleted);
+
+        DisplayMenu.Items.Add(new MenuFlyoutSeparator());
+        AddFilterSubmenu("Priority", model.State.PriorityChoices, _query.Priorities, values =>
             _query with
             {
                 Priorities = values,
             }
         );
-        AddFilters(
-            "Projects",
-            model.State.Projects.Select(value => new WorkflowChoice(value, value)),
-            _query.Projects,
-            values => _query with { Projects = values }
-        );
-        AddFilters(
-            "Contexts",
-            model.State.Contexts.Select(value => new WorkflowChoice(value, value)),
-            _query.Contexts,
-            values => _query with { Contexts = values }
-        );
-        AddFilters(
-            "Tags",
+        AddFilterSubmenu(
+            "Labels",
             model.State.Tags.Select(value => new WorkflowChoice(value, value)),
             _query.Tags,
             values => _query with { Tags = values }
         );
-        var noDue = new ToggleMenuFlyoutItem
+        ToggleMenuFlyoutItem noDue = new()
         {
             Text = "Without a due date",
             IsChecked = _query.HasNoDueDate,
         };
         noDue.Click += (_, _) =>
             QueryChanged?.Invoke(_query with { HasNoDueDate = noDue.IsChecked });
-        FilterMenu.Items.Add(noDue);
-        FilterMenu.Items.Add(new MenuFlyoutSeparator());
-        var clear = new MenuFlyoutItem { Text = "Clear filters" };
+        DisplayMenu.Items.Add(noDue);
+
+        DisplayMenu.Items.Add(new MenuFlyoutSeparator());
+        MenuFlyoutItem saveFilter = new() { Text = "Save current view as filter…" };
+        saveFilter.Click += (s, e) => SaveViewRequested?.Invoke(s, e);
+        DisplayMenu.Items.Add(saveFilter);
+
+        MenuFlyoutItem clear = new() { Text = "Reset display & filters" };
         clear.Click += (_, _) =>
             QueryChanged?.Invoke(
                 _query with
@@ -333,22 +499,26 @@ public sealed partial class TaskListWorkspaceView : UserControl
                     Contexts = [],
                     Tags = [],
                     HasNoDueDate = false,
+                    ShowCompleted = false,
+                    Sort = TaskSortChoice.AsSynchronized,
+                    Descending = false,
+                    Group = TaskGroupChoice.None,
                 }
             );
-        FilterMenu.Items.Add(clear);
+        DisplayMenu.Items.Add(clear);
     }
 
-    private void AddFilters(
+    private void AddFilterSubmenu(
         string label,
         IEnumerable<WorkflowChoice> choices,
         IReadOnlyList<string> selected,
         Func<IReadOnlyList<string>, TaskListQuery> update
     )
     {
-        var submenu = new MenuFlyoutSubItem { Text = label };
-        foreach (var choice in choices)
+        MenuFlyoutSubItem submenu = new() { Text = label };
+        foreach (WorkflowChoice choice in choices)
         {
-            var item = new ToggleMenuFlyoutItem
+            ToggleMenuFlyoutItem item = new()
             {
                 Text = choice.Label,
                 IsChecked = selected.Contains(choice.Value, StringComparer.Ordinal),
@@ -364,7 +534,7 @@ public sealed partial class TaskListWorkspaceView : UserControl
             submenu.Items.Add(item);
         }
         if (submenu.Items.Count > 0)
-            FilterMenu.Items.Add(submenu);
+            DisplayMenu.Items.Add(submenu);
     }
 
     private void Workspace_SizeChanged(object sender, SizeChangedEventArgs args)
@@ -376,9 +546,9 @@ public sealed partial class TaskListWorkspaceView : UserControl
 
     private void UpdatePaneLayout()
     {
-        double width = _tokens.Number("desktop", "inspector", "ideal");
-        bool narrow = ActualWidth < width + 360;
-        InspectorPane.Width = Math.Min(width, Math.Max(0, ActualWidth));
+        double idealWidth = Math.Max(560, _tokens.Number("desktop", "inspector", "ideal") * 1.6);
+        bool narrow = ActualWidth < idealWidth + 360;
+        InspectorPane.Width = Math.Min(idealWidth, Math.Max(0, ActualWidth));
         Grid.SetColumn(InspectorPane, narrow ? 0 : 1);
         Grid.SetColumnSpan(InspectorPane, narrow ? 2 : 1);
         InspectorPane.HorizontalAlignment = HorizontalAlignment.Right;
@@ -394,7 +564,7 @@ public sealed partial class TaskListWorkspaceView : UserControl
     private void Row_PointerExited(object sender, PointerRoutedEventArgs args)
     {
         _ = args;
-        var row = (Grid)sender;
+        Grid row = (Grid)sender;
         if (!ContainsFocus(row))
             SetRowActions(row, false);
     }
@@ -402,7 +572,7 @@ public sealed partial class TaskListWorkspaceView : UserControl
     private void Row_GotFocus(object sender, RoutedEventArgs args)
     {
         _ = args;
-        var row = (Grid)sender;
+        Grid row = (Grid)sender;
         if (row.DataContext is TaskRowPresentation presentation)
             _focusedTaskId = presentation.Task.Id;
         SetRowActions(row, true);
@@ -411,7 +581,7 @@ public sealed partial class TaskListWorkspaceView : UserControl
     private void Row_LostFocus(object sender, RoutedEventArgs args)
     {
         _ = args;
-        var row = (Grid)sender;
+        Grid row = (Grid)sender;
         if (!ContainsFocus(row))
             SetRowActions(row, false);
     }
@@ -423,7 +593,7 @@ public sealed partial class TaskListWorkspaceView : UserControl
         {
             if (ReferenceEquals(focused, row))
                 return true;
-            focused = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(focused);
+            focused = VisualTreeHelper.GetParent(focused);
         }
         return false;
     }
@@ -431,20 +601,20 @@ public sealed partial class TaskListWorkspaceView : UserControl
     private void SetRowActions(Grid row, bool visible)
     {
         if (row.FindName("RowActions") is not FrameworkElement actions)
-            throw new InvalidOperationException("The row action area is missing.");
+            return;
         if (!new UISettings().AnimationsEnabled)
         {
             actions.Opacity = visible ? 1 : 0;
             return;
         }
-        var animation = new DoubleAnimation
+        DoubleAnimation animation = new()
         {
             To = visible ? 1 : 0,
             Duration = TimeSpan.FromMilliseconds(_tokens.Number("motion", "milliseconds", "hover")),
         };
         Storyboard.SetTarget(animation, actions);
         Storyboard.SetTargetProperty(animation, "Opacity");
-        var storyboard = new Storyboard();
+        Storyboard storyboard = new();
         storyboard.Children.Add(animation);
         storyboard.Begin();
     }
@@ -470,31 +640,6 @@ public sealed partial class TaskListWorkspaceView : UserControl
         SearchSubmitted?.Invoke(sender.Text);
     }
 
-    private void SortMenu_Click(object sender, RoutedEventArgs args)
-    {
-        _ = args;
-        SortChanged?.Invoke((string)((RadioMenuFlyoutItem)sender).Tag);
-    }
-
-    private void GroupMenu_Click(object sender, RoutedEventArgs args)
-    {
-        _ = args;
-        GroupChanged?.Invoke((string)((RadioMenuFlyoutItem)sender).Tag);
-    }
-
-    private void Descending_Click(object sender, RoutedEventArgs args)
-    {
-        _ = sender;
-        _ = args;
-        QueryChanged?.Invoke(_query with { Descending = DescendingMenuItem.IsChecked });
-    }
-
-    private void SaveView_Click(object sender, RoutedEventArgs args) =>
-        SaveViewRequested?.Invoke(sender, args);
-
-    private void NewTask_Click(object sender, RoutedEventArgs args) =>
-        NewTaskRequested?.Invoke(sender, args);
-
     private void InlineAdd_Click(object sender, RoutedEventArgs args) =>
         InlineAddRequested?.Invoke(sender, args);
 
@@ -503,6 +648,9 @@ public sealed partial class TaskListWorkspaceView : UserControl
 
     private void ScheduleSelected_Click(object sender, RoutedEventArgs args) =>
         ScheduleSelectedRequested?.Invoke(sender, args);
+
+    private void MoveSelected_Click(object sender, RoutedEventArgs args) =>
+        MoveSelectedRequested?.Invoke(sender, args);
 
     private void PrioritizeSelected_Click(object sender, RoutedEventArgs args) =>
         PrioritizeSelectedRequested?.Invoke(sender, args);
@@ -513,9 +661,6 @@ public sealed partial class TaskListWorkspaceView : UserControl
     private void Undo_Click(object sender, RoutedEventArgs args) =>
         UndoRequested?.Invoke(sender, args);
 
-    private void Inspector_Click(object sender, RoutedEventArgs args) =>
-        InspectorRequested?.Invoke(sender, args);
-
     private void Completion_Click(object sender, RoutedEventArgs args) =>
         CompletionRequested?.Invoke(sender, args);
 
@@ -525,15 +670,29 @@ public sealed partial class TaskListWorkspaceView : UserControl
     private void ScheduleTask_Click(object sender, RoutedEventArgs args) =>
         ScheduleTaskRequested?.Invoke(sender, args);
 
+    private void MoveTask_Click(object sender, RoutedEventArgs args) =>
+        MoveTaskRequested?.Invoke(sender, args);
+
     private void DeleteTask_Click(object sender, RoutedEventArgs args) =>
         DeleteTaskRequested?.Invoke(sender, args);
 
-    private void MoveStatus_Click(object sender, RoutedEventArgs args) =>
-        MoveStatusRequested?.Invoke(sender, args);
+    private void RescheduleOverduePreset_Click(object sender, RoutedEventArgs args)
+    {
+        _ = args;
+        if (sender is FrameworkElement { Tag: string preset })
+            RescheduleOverdueRequested?.Invoke(preset);
+    }
+
+    private void UpcomingDayChip_Click(object sender, RoutedEventArgs args)
+    {
+        _ = args;
+        if (sender is FrameworkElement { Tag: string civilDate })
+            UpcomingDaySelected?.Invoke(civilDate);
+    }
 
     private static void RaiseLiveRegionChanged(FrameworkElement element)
     {
-        var peer =
+        FrameworkElementAutomationPeer peer =
             FrameworkElementAutomationPeer.FromElement(element) as FrameworkElementAutomationPeer
             ?? new FrameworkElementAutomationPeer(element);
         peer.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);

@@ -7,120 +7,204 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:presentation="using:TaskNotes.Windows.Presentation"
     mc:Ignorable="d">
-    <StackPanel Spacing="12">
-        <TextBox
-            x:Name="InputTextBox"
-            AutomationProperties.AutomationId="TaskNotes.QuickAdd.Input"
-            AutomationProperties.Name="Quick Add task description"
-            KeyDown="Input_KeyDown"
-            PlaceholderText="Add a task… dates, #tags and @contexts"
-            Text="{x:Bind ViewModel.Input, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-            TextChanged="Input_TextChanged" />
-        <TextBlock
-            AutomationProperties.AutomationId="TaskNotes.QuickAdd.Preview"
-            AutomationProperties.LiveSetting="Polite"
-            AutomationProperties.Name="Quick Add parsed fields"
-            Text="{x:Bind ViewModel.PreviewDescription, Mode=OneWay}"
-            TextWrapping="Wrap" />
-        <Button
-            HorizontalAlignment="Left"
-            Click="Discard_Click"
-            Content="Discard draft" />
-        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-            <ItemsControl ItemsSource="{x:Bind ViewModel.CaptureChips, Mode=OneWay}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <StackPanel Orientation="Horizontal" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="presentation:CaptureChip">
-                        <Border
-                            Margin="0,0,6,0"
-                            Padding="8,4"
-                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                            CornerRadius="{StaticResource FacetChipRadius}">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <TextBlock
-                                    VerticalAlignment="Center"
-                                    FontSize="{StaticResource FacetCaptionSize}"
-                                    Text="{x:Bind Label}" />
-                                <Button
-                                    Padding="4,0"
-                                    AutomationProperties.Name="Remove parsed field"
-                                    Click="RemoveChip_Click"
-                                    Content="×"
-                                    Tag="{x:Bind}" />
-                            </StackPanel>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </ScrollViewer>
-        <Expander
-            HorizontalAlignment="Stretch"
-            HorizontalContentAlignment="Stretch"
-            Header="Details">
-            <StackPanel Spacing="12">
-                <TextBox
-                    MinHeight="80"
-                    MaxHeight="160"
-                    AcceptsReturn="True"
-                    Header="Notes"
-                    Text="{x:Bind ViewModel.Body, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                    TextWrapping="Wrap" />
+    <Border
+        Padding="12"
+        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+        BorderThickness="1"
+        CornerRadius="{StaticResource FacetMediumRadius}">
+        <StackPanel Spacing="8">
+            <TextBox
+                x:Name="InputTextBox"
+                AutomationProperties.AutomationId="TaskNotes.QuickAdd.Input"
+                AutomationProperties.Name="Task name"
+                BorderThickness="0"
+                FontSize="15"
+                FontWeight="SemiBold"
+                KeyDown="Input_KeyDown"
+                PlaceholderText="Task name — e.g. Ship v1 tomorrow p1 #Work @focus {2026-05-01}"
+                Text="{x:Bind ViewModel.Input, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                TextChanged="Input_TextChanged" />
+            <RichTextBlock
+                x:Name="HighlightPreview"
+                Margin="12,0,12,0"
+                FontSize="12"
+                IsTextSelectionEnabled="False"
+                Visibility="Collapsed" />
+            <TextBox
+                x:Name="DescriptionTextBox"
+                MaxHeight="96"
+                AcceptsReturn="True"
+                AutomationProperties.Name="Task description"
+                BorderThickness="0"
+                FontSize="13"
+                PlaceholderText="Description"
+                Text="{x:Bind ViewModel.Body, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                TextWrapping="Wrap" />
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button
+                        Padding="8,4"
+                        AutomationProperties.Name="Set due date"
+                        CornerRadius="{StaticResource FacetChipRadius}">
+                        <Button.Flyout>
+                            <Flyout>
+                                <StackPanel Spacing="8">
+                                    <CalendarDatePicker
+                                        Date="{x:Bind ViewModel.Due, Mode=TwoWay}"
+                                        DateChanged="DetailsDate_Changed"
+                                        Header="Due date" />
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon
+                                FontFamily="Segoe Fluent Icons"
+                                FontSize="12"
+                                Glyph="&#xE787;" />
+                            <TextBlock FontSize="12" Text="Date" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        Padding="8,4"
+                        AutomationProperties.Name="Set priority"
+                        CornerRadius="{StaticResource FacetChipRadius}">
+                        <Button.Flyout>
+                            <Flyout>
+                                <ComboBox
+                                    MinWidth="160"
+                                    DisplayMemberPath="Label"
+                                    Header="Priority"
+                                    ItemsSource="{x:Bind ViewModel.PriorityChoices, Mode=OneWay}"
+                                    SelectedItem="{x:Bind ViewModel.Priority, Mode=TwoWay}"
+                                    SelectionChanged="DetailsPriority_Changed" />
+                            </Flyout>
+                        </Button.Flyout>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon
+                                FontFamily="Segoe Fluent Icons"
+                                FontSize="12"
+                                Glyph="&#xE7C1;" />
+                            <TextBlock FontSize="12" Text="Priority" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        Padding="8,4"
+                        AutomationProperties.Name="Set deadline"
+                        CornerRadius="{StaticResource FacetChipRadius}">
+                        <Button.Flyout>
+                            <Flyout>
+                                <CalendarDatePicker
+                                    Date="{x:Bind ViewModel.Deadline, Mode=TwoWay}"
+                                    DateChanged="DetailsDate_Changed"
+                                    Header="Deadline" />
+                            </Flyout>
+                        </Button.Flyout>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon
+                                FontFamily="Segoe Fluent Icons"
+                                FontSize="12"
+                                Glyph="&#xE916;" />
+                            <TextBlock FontSize="12" Text="Deadline" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        Padding="8,4"
+                        AutomationProperties.Name="Add label"
+                        CornerRadius="{StaticResource FacetChipRadius}">
+                        <Button.Flyout>
+                            <Flyout>
+                                <AutoSuggestBox
+                                    x:Name="LabelsInput"
+                                    MinWidth="180"
+                                    Header="Label"
+                                    ItemsSource="{x:Bind ViewModel.TagChoices, Mode=OneWay}"
+                                    PlaceholderText="Choose or enter a label"
+                                    QuerySubmitted="Token_QuerySubmitted"
+                                    Tag="tags"
+                                    Text="{x:Bind ViewModel.TagEntry, Mode=TwoWay}" />
+                            </Flyout>
+                        </Button.Flyout>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon
+                                FontFamily="Segoe Fluent Icons"
+                                FontSize="12"
+                                Glyph="&#xE8EC;" />
+                            <TextBlock FontSize="12" Text="Labels" />
+                        </StackPanel>
+                    </Button>
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.CaptureChips, Mode=OneWay}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="presentation:CaptureChip">
+                                <Border
+                                    Margin="0,0,6,0"
+                                    Padding="8,4"
+                                    Background="{ThemeResource FacetBrandPillBrush}"
+                                    CornerRadius="{StaticResource FacetChipRadius}">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <TextBlock
+                                            VerticalAlignment="Center"
+                                            FontSize="{StaticResource FacetCaptionSize}"
+                                            Foreground="{ThemeResource FacetBrandBrush}"
+                                            Text="{x:Bind Label}" />
+                                        <Button
+                                            Padding="4,0"
+                                            AutomationProperties.Name="Remove parsed field"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            Click="RemoveChip_Click"
+                                            Content="×"
+                                            Tag="{x:Bind}" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+            <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <DropDownButton
+                    x:Name="ProjectPickerButton"
+                    Padding="8,4"
+                    AutomationProperties.Name="Choose target project">
+                    <DropDownButton.Content>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock FontWeight="SemiBold" Text="#" />
+                            <TextBlock Text="{x:Bind ViewModel.SelectedProjectName, Mode=OneWay}" />
+                        </StackPanel>
+                    </DropDownButton.Content>
+                    <DropDownButton.Flyout>
+                        <MenuFlyout x:Name="ProjectPickerMenu" Opening="ProjectPickerMenu_Opening" />
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+                <TextBlock
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="TaskNotes.QuickAdd.Preview"
+                    AutomationProperties.LiveSetting="Polite"
+                    AutomationProperties.Name="Quick Add parsed fields"
+                    FontSize="{StaticResource FacetCaptionSize}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="{x:Bind ViewModel.PreviewDescription, Mode=OneWay}"
+                    TextTrimming="CharacterEllipsis" />
                 <Button
-                    HorizontalAlignment="Left"
-                    Click="ClearBody_Click"
-                    Content="Clear notes" />
-                <Grid ColumnSpacing="12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <CalendarDatePicker
-                        Date="{x:Bind ViewModel.Scheduled, Mode=TwoWay}"
-                        DateChanged="DetailsDate_Changed"
-                        Header="Planned" />
-                    <CalendarDatePicker
-                        Grid.Column="1"
-                        Date="{x:Bind ViewModel.Due, Mode=TwoWay}"
-                        DateChanged="DetailsDate_Changed"
-                        Header="Due" />
-                </Grid>
-                <ComboBox
-                    HorizontalAlignment="Stretch"
-                    DisplayMemberPath="Label"
-                    Header="Priority"
-                    ItemsSource="{x:Bind ViewModel.PriorityChoices, Mode=OneWay}"
-                    SelectedItem="{x:Bind ViewModel.Priority, Mode=TwoWay}"
-                    SelectionChanged="DetailsPriority_Changed" />
-                <TextBlock Text="Add a whole project, context or tag. Punctuation is kept; parsed chips above can be removed." TextWrapping="Wrap" />
-                <AutoSuggestBox
-                    x:Name="ProjectsInput"
-                    Header="Project"
-                    ItemsSource="{x:Bind ViewModel.ProjectChoices, Mode=OneWay}"
-                    PlaceholderText="Choose or enter a project"
-                    QuerySubmitted="Token_QuerySubmitted"
-                    Tag="projects"
-                    Text="{x:Bind ViewModel.ProjectEntry, Mode=TwoWay}" />
-                <AutoSuggestBox
-                    x:Name="ContextsInput"
-                    Header="Context"
-                    ItemsSource="{x:Bind ViewModel.ContextChoices, Mode=OneWay}"
-                    PlaceholderText="Choose or enter a context"
-                    QuerySubmitted="Token_QuerySubmitted"
-                    Tag="contexts"
-                    Text="{x:Bind ViewModel.ContextEntry, Mode=TwoWay}" />
-                <AutoSuggestBox
-                    x:Name="TagsInput"
-                    Header="Tag"
-                    ItemsSource="{x:Bind ViewModel.TagChoices, Mode=OneWay}"
-                    PlaceholderText="Choose or enter a tag"
-                    QuerySubmitted="Token_QuerySubmitted"
-                    Tag="tags"
-                    Text="{x:Bind ViewModel.TagEntry, Mode=TwoWay}" />
-            </StackPanel>
-        </Expander>
-    </StackPanel>
+                    Grid.Column="2"
+                    Padding="8,4"
+                    AutomationProperties.Name="Clear draft"
+                    Click="Discard_Click"
+                    Content="Clear" />
+            </Grid>
+        </StackPanel>
+    </Border>
 </UserControl>

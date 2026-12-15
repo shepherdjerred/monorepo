@@ -70,6 +70,7 @@ namespace TaskNotes.Windows.Presentation
                     OnPropertyChanged(nameof(StatusSeverity));
                     OnPropertyChanged(nameof(SavedNotice));
                     OnPropertyChanged(nameof(SavedMaintenance));
+                    NotifyWorkspacePropertiesChanged();
                     UndoCompletionCommand.NotifyCanExecuteChanged();
                 }
             }
@@ -84,6 +85,11 @@ namespace TaskNotes.Windows.Presentation
                 if (SetProperty(ref _route, value))
                 {
                     OnPropertyChanged(nameof(CurrentQuery));
+                    OnPropertyChanged(nameof(HeaderTitle));
+                    OnPropertyChanged(nameof(HeaderSubtitle));
+                    OnPropertyChanged(nameof(IsTodayView));
+                    OnPropertyChanged(nameof(IsUpcomingView));
+                    OnPropertyChanged(nameof(IsProjectView));
                 }
             }
         }
@@ -232,7 +238,7 @@ namespace TaskNotes.Windows.Presentation
                 string detail = State.UserFacingError is null
                     ? string.Empty
                     : $" · {State.UserFacingError}";
-                return $"{State.SyncState}{pending}{parked}{detail}";
+                return $"{SyncStatusDisplay.Label(State.SyncState)}{pending}{parked}{detail}";
             }
         }
 
@@ -376,7 +382,8 @@ namespace TaskNotes.Windows.Presentation
                     ? State.BoardColumns.Select(col => new BoardColumn(
                         col.Value,
                         col.Label,
-                        col.Tasks
+                        col.Tasks,
+                        col.IsSectionColumn
                     ))
                     : State.StatusChoices.Select(choice => new BoardColumn(
                         choice.Value,
@@ -384,6 +391,7 @@ namespace TaskNotes.Windows.Presentation
                         State.AllTasks.Where(task => task.Status == choice.Value).ToArray()
                     ));
             Replace(BoardColumns, projectedColumns);
+            RebuildUpcomingWeekStrip();
             Replace(OpenBoardTasks, State.AllTasks.Where(task => task.Status == "open"));
             Replace(
                 InProgressBoardTasks,
@@ -522,10 +530,18 @@ namespace TaskNotes.Windows.Presentation
         Error,
     }
 
-    /// <summary>A board column displays one open configured workflow string.</summary>
-    public sealed record BoardColumn(string Value, string Label, IReadOnlyList<TaskItem> Tasks)
+    /// <summary>A board column displays one section or priority column.</summary>
+    public sealed record BoardColumn(
+        string Value,
+        string Label,
+        IReadOnlyList<TaskItem> Tasks,
+        bool IsSectionColumn = false
+    )
     {
-        /// <summary>Stable automation identity retains the exact configured workflow value.</summary>
+        /// <summary>Stable automation identity retains the exact column value.</summary>
         public string AutomationId => AutomationIds.BoardColumn(Value);
+
+        /// <summary>Gets the count of tasks in this column.</summary>
+        public int Count => Tasks.Count;
     }
 }

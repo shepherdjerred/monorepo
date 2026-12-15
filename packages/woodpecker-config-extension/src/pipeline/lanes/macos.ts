@@ -139,6 +139,26 @@ const LANES: readonly MacosLane[] = [
       "packages/tasknotes-server/**",
     ],
   },
+  {
+    key: "facet-ios-simulator",
+    label: "Facet iOS Simulator Build",
+    timeoutMinutes: 45,
+    commands: [
+      "bun --no-install run --cwd packages/tasks-for-obsidian check:ios-native-deps",
+      "bun --no-install run --cwd packages/tasks-for-obsidian lint:swift",
+      "bun --no-install run --cwd packages/tasks-for-obsidian format:swift:check",
+      "xcodebuild -project packages/tasks-for-obsidian/ios/TasksForObsidian.xcodeproj -scheme TasksForObsidian -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build-for-testing",
+    ],
+    changed: [
+      "bun.lock",
+      "bunfig.toml",
+      "package.json",
+      "patches/**",
+      "packages/facet-protocol/**",
+      "packages/tasknotes-macos/**",
+      "packages/tasks-for-obsidian/**",
+    ],
+  },
 ];
 
 export function macosSteps(): CiStep[] {

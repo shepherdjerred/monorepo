@@ -6,10 +6,13 @@ extension FacetTaskListView {
         FacetFlatListSpec(
             heading: "Inbox",
             subtitle: "",
-            tasks: store.inboxTasks(from: store.openListPresentationTasks),
+            tasks: store.inboxTasks(
+                from: store.tasksForListPresentation(destination: .section(.inbox))
+            ),
             showProjectBadge: false,
+            emptyIcon: "tray.fill",
             emptyTitle: "Your Inbox is clear",
-            emptyMessage: "Capture tasks with Quick Add and organize them later."
+            emptyMessage: "Capture ideas with Quick Add and organize them when you're ready."
         )
     }
 
@@ -19,12 +22,15 @@ extension FacetTaskListView {
             subtitle: store.calendar.instant.formatted(
                 Date.FormatStyle(date: .complete, time: .omitted, timeZone: store.calendar.timeZone)
             ),
-            groups: store.todayGroups(from: store.openListPresentationTasks),
+            groups: store.todayGroups(
+                from: store.tasksForListPresentation(destination: .section(.today))
+            ),
             showProjectBadge: true,
             showWeekStrip: false,
             projectIdForSections: nil,
+            emptyIcon: "sun.max.fill",
             emptyTitle: "All clear for today",
-            emptyMessage: "Enjoy your day or add a task scheduled for today."
+            emptyMessage: "Take a breath, or add a task scheduled for today."
         )
     }
 
@@ -33,14 +39,15 @@ extension FacetTaskListView {
             heading: "Upcoming",
             subtitle: "",
             groups: store.upcomingGroups(
-                from: store.openListPresentationTasks,
+                from: store.tasksForListPresentation(destination: .section(.upcoming)),
                 windowModel: windowModel
             ),
             showProjectBadge: true,
             showWeekStrip: true,
             projectIdForSections: nil,
+            emptyIcon: "calendar",
             emptyTitle: "Nothing scheduled ahead",
-            emptyMessage: "Assign due dates to tasks to plan your week."
+            emptyMessage: "Assign due dates to plan out your upcoming days."
         )
     }
 
@@ -53,8 +60,9 @@ extension FacetTaskListView {
             showWeekStrip: false,
             projectIdForSections: nil,
             allowInlineCompose: false,
+            emptyIcon: "checkmark.seal.fill",
             emptyTitle: "No completed tasks yet",
-            emptyMessage: "Check off a task to see your progress here."
+            emptyMessage: "Check off tasks as you go and your finished work will gather here."
         )
     }
 

@@ -12,6 +12,7 @@ public struct FacetSettingsAndOnboardingView: View {
     @State private var tokenInput: String = ""
     @State private var statusFeedback: String?
     @State private var confirmServerSwitch = false
+    @State private var confirmDisconnect = false
 
     public init(store: FacetStore, embeddedInTab: Bool = false) {
         self.store = store
@@ -38,32 +39,7 @@ public struct FacetSettingsAndOnboardingView: View {
                 )
                 .accessibilityIdentifier(AccessibilityIdentifier.settingsServerToken)
 
-                HStack(spacing: 10) {
-                    Button(store.hasConfiguredToken ? "Save & Sync Now" : "Connect Server") {
-                        if store.requiresServerSwitchConfirmation(for: urlInput) {
-                            confirmServerSwitch = true
-                        } else {
-                            submitConnection(discardUnsyncedChanges: false)
-                        }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(FacetNativeStyle.actionFill)
-                    .disabled(store.isSyncing)
-                    .accessibilityIdentifier(AccessibilityIdentifier.settingsConnect)
-
-                    if store.hasConfiguredToken {
-                        Button("Sync Now") {
-                            _Concurrency.Task { await store.syncNow() }
-                        }
-                        .disabled(store.isSyncing || store.isPersistenceDegraded)
-                        .accessibilityIdentifier(AccessibilityIdentifier.settingsSyncNow)
-
-                        Button("Disconnect", role: .destructive) {
-                            store.disconnectServer()
-                            statusFeedback = "Cleared stored token from Keychain."
-                        }
-                    }
-                }
+                connectionActionButtons
 
                 connectionStatusRow
             }
@@ -104,6 +80,12 @@ public struct FacetSettingsAndOnboardingView: View {
                 }
             }
 
+            #if os(iOS)
+                SwiftUI.Section("Swipe Actions") {
+                    FacetSwipeActionSettings()
+                }
+            #endif
+
             SwiftUI.Section("Appearance") {
                 FacetAppearanceSettings()
             }
@@ -133,6 +115,17 @@ public struct FacetSettingsAndOnboardingView: View {
             Text(
                 "You have \(unsynced) unsynced local change(s). "
                     + "Switching servers resets the local cache and permanently discards them."
+            )
+        }
+        .alert("Disconnect Sync Server?", isPresented: $confirmDisconnect) {
+            Button("Disconnect", role: .destructive) {
+                store.disconnectServer()
+                statusFeedback = "Cleared stored token from Keychain."
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(
+                "This clears the stored API token from Keychain and switches Facet to offline-only mode."
             )
         }
         .accessibilityIdentifier(AccessibilityIdentifier.settings)
@@ -248,6 +241,68 @@ public struct FacetSettingsAndOnboardingView: View {
                     .font(.caption)
                     .foregroundStyle(.green)
             }
+        }
+    }
+}
+
+extension FacetSettingsAndOnboardingView {
+    @ViewBuilder
+    fileprivate var connectionActionButtons: some View {
+        #if os(iOS)
+            Button {
+                handleConnectTap()
+            } label: {
+                Text(store.hasConfiguredToken ? "Save & Sync Now" : "Connect Server")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(FacetNativeStyle.actionFill)
+            .disabled(store.isSyncing)
+            .accessibilityIdentifier(AccessibilityIdentifier.settingsConnect)
+
+            if store.hasConfiguredToken {
+                Button("Sync Now") {
+                    _Concurrency.Task { await store.syncNow() }
+                }
+                .disabled(store.isSyncing || store.isPersistenceDegraded)
+                .accessibilityIdentifier(AccessibilityIdentifier.settingsSyncNow)
+
+                Button("Disconnect", role: .destructive) {
+                    confirmDisconnect = true
+                }
+                .accessibilityIdentifier("facet.settings.disconnect")
+            }
+        #else
+            HStack(spacing: 10) {
+                Button(store.hasConfiguredToken ? "Save & Sync Now" : "Connect Server") {
+                    handleConnectTap()
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(FacetNativeStyle.actionFill)
+                .disabled(store.isSyncing)
+                .accessibilityIdentifier(AccessibilityIdentifier.settingsConnect)
+
+                if store.hasConfiguredToken {
+                    Button("Sync Now") {
+                        _Concurrency.Task { await store.syncNow() }
+                    }
+                    .disabled(store.isSyncing || store.isPersistenceDegraded)
+                    .accessibilityIdentifier(AccessibilityIdentifier.settingsSyncNow)
+
+                    Button("Disconnect", role: .destructive) {
+                        confirmDisconnect = true
+                    }
+                    .accessibilityIdentifier("facet.settings.disconnect")
+                }
+            }
+        #endif
+    }
+
+    private func handleConnectTap() {
+        if store.requiresServerSwitchConfirmation(for: urlInput) {
+            confirmServerSwitch = true
+        } else {
+            submitConnection(discardUnsyncedChanges: false)
         }
     }
 }

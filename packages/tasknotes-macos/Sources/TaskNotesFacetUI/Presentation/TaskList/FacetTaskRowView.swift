@@ -14,9 +14,11 @@ internal struct FacetTaskRowView: View {
 
     @State private var hovering = false
     @State private var showingSchedulePopover = false
+    @State private var showingPriorityDialog = false
     @State private var subtasksExpanded = false
     @Environment(\.accessibilityReduceMotion) var reducedMotion
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
+    @Environment(\.dynamicTypeSize) internal var dynamicTypeSize
 
     init(
         task: Task,
@@ -113,18 +115,27 @@ internal struct FacetTaskRowView: View {
         }
         #if os(iOS)
             .swipeActions(edge: .leading) {
-                Button(task.completed ? "Reopen" : "Complete", systemImage: "checkmark") {
-                    toggleCompletion()
-                }.tint(.green)
+                swipeActionButton(for: FacetSwipeActionPreference.shared.leading)
             }
             .swipeActions(edge: .trailing) {
-                Button("Schedule", systemImage: "calendar") { showingSchedulePopover = true }
-                .tint(FacetNativeStyle.brand)
+                swipeActionButton(for: FacetSwipeActionPreference.shared.trailing)
             }
             .sheet(isPresented: $showingSchedulePopover) {
                 FacetSchedulePopoverView(task: task, store: store) {
                     showingSchedulePopover = false
                 }
+            }
+            .confirmationDialog(
+                "Set Priority",
+                isPresented: $showingPriorityDialog,
+                titleVisibility: .visible
+            ) {
+                ForEach(Priority.allCases, id: \.self) { level in
+                    Button(FacetNativeStyle.priorityFullTitle(level)) {
+                        store.patchTask(id: task.id, patch: FacetTaskPatch(priority: level))
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
             }
         #endif
         .accessibilityElement(children: .contain)
@@ -172,6 +183,7 @@ internal struct FacetTaskRowView: View {
                         .strikethrough(isChecked)
                         .foregroundStyle(isChecked ? .secondary : .primary)
                         .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
 
                     if differentiateWithoutColor && task.priority != .p4 {
                         Text(FacetNativeStyle.priorityTitle(task.priority))
@@ -190,7 +202,8 @@ internal struct FacetTaskRowView: View {
                     Text(task.description)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 metadataRow(subtaskList: childTasks)
@@ -236,6 +249,34 @@ internal struct FacetTaskRowView: View {
 }
 
 extension FacetTaskRowView {
+    #if os(iOS)
+        @ViewBuilder
+        fileprivate func swipeActionButton(for action: FacetSwipeAction) -> some View {
+            switch action {
+            case .complete:
+                Button(task.completed ? "Reopen" : "Complete", systemImage: "checkmark") {
+                    toggleCompletion()
+                }
+                .tint(FacetNativeStyle.success)
+            case .schedule:
+                Button("Schedule", systemImage: "calendar") {
+                    showingSchedulePopover = true
+                }
+                .tint(FacetNativeStyle.brand)
+            case .priority:
+                Button("Priority", systemImage: "flag") {
+                    showingPriorityDialog = true
+                }
+                .tint(FacetNativeStyle.warning)
+            case .delete:
+                Button("Delete", systemImage: "trash", role: .destructive) {
+                    store.deleteTask(task)
+                }
+            case .none:
+                EmptyView()
+            }
+        }
+    #endif
     @ViewBuilder
     fileprivate var trailingActions: some View {
         #if os(macOS)

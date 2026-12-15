@@ -147,10 +147,11 @@ public sealed class QuickCaptureParserTests
             Contexts: new FacetCaptureField<IReadOnlyList<string>>(["home"]),
             Tags: new FacetCaptureField<IReadOnlyList<string>>([]),
             Scheduled: new FacetCaptureField<string?>("2026-10-20"),
-            Recurrence: new FacetCaptureField<string?>(null)
+            Recurrence: new FacetCaptureField<string?>(null),
+            Deadline: new FacetCaptureField<string?>(null)
         );
         ParsedQuickCapture overridden = QuickCaptureParser.Parse(
-            "Review #Work @errands tomorrow daily",
+            "Review #Work @errands tomorrow daily {2026-10-25}",
             AnchorThursday,
             null,
             cleared
@@ -158,12 +159,27 @@ public sealed class QuickCaptureParserTests
         Assert.IsNull(overridden.Preview.Due);
         Assert.AreEqual("2026-10-20", overridden.Preview.Scheduled);
         Assert.AreEqual("2026-10-20", overridden.CommandArgs.DueDate);
+        Assert.IsNull(overridden.Preview.Deadline);
+        Assert.IsNull(overridden.CommandArgs.Deadline);
         Assert.AreEqual("p1", overridden.Preview.Priority);
         Assert.IsEmpty(overridden.Preview.Projects);
         Assert.IsEmpty(overridden.Preview.Tags);
         Assert.AreSequenceEqual(["home"], overridden.Preview.Contexts);
         Assert.IsNull(overridden.Preview.Recurrence);
         Assert.AreEqual("Detailed notes", overridden.Description);
+
+        FacetCaptureOptions explicitDeadline = new(
+            Deadline: new FacetCaptureField<string?>("2026-11-01")
+        );
+        Assert.IsTrue(explicitDeadline.HasOverrides);
+        ParsedQuickCapture withDeadline = QuickCaptureParser.Parse(
+            "Ship release {2026-10-25}",
+            AnchorThursday,
+            null,
+            explicitDeadline
+        );
+        Assert.AreEqual("2026-11-01", withDeadline.Preview.Deadline);
+        Assert.AreEqual("2026-11-01", withDeadline.CommandArgs.Deadline);
 
         Assert.AreEqual(Priority.P1, QuickCaptureParser.ParseProtocolPriority("urgent"));
         Assert.AreEqual(Priority.P2, QuickCaptureParser.ParseProtocolPriority("high"));

@@ -34,8 +34,8 @@ extension FacetTaskInspectorView {
         } label: {
             Label(names.isEmpty ? "Add label" : names.joined(separator: ", "), systemImage: "tag")
                 .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .buttonStyle(.borderless)
         .accessibilityIdentifier(AccessibilityIdentifier.Inspector.labels)
     }
 
@@ -171,8 +171,8 @@ extension FacetTaskInspectorView {
         } label: {
             Label(recurrenceSummary, systemImage: "repeat")
                 .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .buttonStyle(.borderless)
         .accessibilityIdentifier(AccessibilityIdentifier.Inspector.recurrenceEdit)
     }
 
