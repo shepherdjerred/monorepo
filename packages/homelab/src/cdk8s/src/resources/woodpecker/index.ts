@@ -31,6 +31,9 @@ import {
   WOODPECKER_PUBLIC_HOST,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/woodpecker.ts";
 import { CONFIG_EXTENSION_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/config-extension.ts";
+import { homelabCaBundleVolume } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cluster-pki.ts";
+import { WOODPECKER_POSTGRES_SERVER_NAME } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/woodpecker-db.ts";
+import { HOMELAB_CA_BUNDLE_FILE } from "@shepherdjerred/ops-model/kubernetes/homelab-ca.ts";
 import { escapeHelmGoTemplate } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/shared.ts";
 import {
   nsPeer,
@@ -42,6 +45,8 @@ import {
   dnsEgressRule,
   externalHttpsEgressRule,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
+
+const POSTGRES_CA_DIRECTORY = "/etc/woodpecker/postgres-ca";
 
 /**
  * Compose the Postgres DSN from parts.
@@ -55,11 +60,12 @@ function buildWoodpeckerDsn(): string {
   const protocol = "postgres";
   const userRef = "$(DB_USER)";
   const passRef = "$(DB_" + "PASSWORD)";
-  // Trailing dot avoids Kubernetes ndots:5 search-path amplification under
-  // CoreDNS stress; sslmode=require stays valid without hostname verification.
-  const host = "woodpecker-postgresql.woodpecker.svc.cluster.local.:5432";
+  // The trailing dot bypasses the DNS search path. Go's TLS hostname check
+  // accepts the absolute name against the undotted DNS SAN.
+  const host = `${WOODPECKER_POSTGRES_SERVER_NAME}.:5432`;
   const db = "woodpecker_db";
-  return `${protocol}://${userRef}:${passRef}@${host}/${db}?sslmode=require`;
+  const caPath = `${POSTGRES_CA_DIRECTORY}/${HOMELAB_CA_BUNDLE_FILE}`;
+  return `${protocol}://${userRef}:${passRef}@${host}/${db}?sslmode=verify-full&sslrootcert=${caPath}`;
 }
 
 export function createWoodpeckerServer(chart: Chart) {
@@ -206,7 +212,14 @@ export function createWoodpeckerServer(chart: Chart) {
         readOnlyRootFilesystem: false,
         seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
       },
-      volumeMounts: [{ path: "/var/lib/woodpecker", volume: stateVolume }],
+      volumeMounts: [
+        { path: "/var/lib/woodpecker", volume: stateVolume },
+        {
+          path: POSTGRES_CA_DIRECTORY,
+          volume: homelabCaBundleVolume(chart, "woodpecker-postgres-ca"),
+          readOnly: true,
+        },
+      ],
       // Explicit probe budgets prevent kubelet's 1s default timeout from killing
       // woodpecker-server during brief CoreDNS/Postgres stalls; a mid-pipeline
       // restart drops GitHub webhooks and causes agents to re-dispatch workflows
