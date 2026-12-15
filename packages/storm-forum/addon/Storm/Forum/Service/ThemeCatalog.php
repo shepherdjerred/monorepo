@@ -1,34 +1,42 @@
 <?php
 namespace Storm\Forum\Service;
 
+if (!class_exists(ErrorBoundary::class)) {
+    require_once __DIR__ . '/ErrorBoundary.php';
+}
+
 final class ThemeCatalog
 {
     private static ?string $cachedAssetsRevision = null;
 
     public static function brandRevision(): string
     {
-        $revision = file_get_contents('/opt/storm-theme/assets/brand/revision.txt');
-        if ($revision === false || !preg_match('/^[a-f0-9]{12}\n$/D', $revision)) {
-            throw new \RuntimeException('Missing or invalid Storm artwork revision');
-        }
-        return trim($revision);
+        return ErrorBoundary::run(__METHOD__, static function (): string {
+            $revision = file_get_contents('/opt/storm-theme/assets/brand/revision.txt');
+            if ($revision === false || !preg_match('/^[a-f0-9]{12}\n$/D', $revision)) {
+                throw new \RuntimeException('Missing or invalid Storm artwork revision');
+            }
+            return trim($revision);
+        }, __FILE__, __LINE__);
     }
 
     public static function assetsRevision(): string
     {
-        if (self::$cachedAssetsRevision !== null) {
-            return self::$cachedAssetsRevision;
-        }
-        $files = ['/opt/storm-theme/assets/effects.css', '/opt/storm-theme/dist/browser.js'];
-        $context = hash_init('sha256');
-        foreach ($files as $file) {
-            if (!is_file($file)) {
-                throw new \RuntimeException('Missing Storm theme runtime asset: ' . $file);
+        return ErrorBoundary::run(__METHOD__, static function (): string {
+            if (self::$cachedAssetsRevision !== null) {
+                return self::$cachedAssetsRevision;
             }
-            hash_update_file($context, $file);
-        }
-        self::$cachedAssetsRevision = substr(hash_final($context), 0, 12);
-        return self::$cachedAssetsRevision;
+            $files = ['/opt/storm-theme/assets/effects.css', '/opt/storm-theme/dist/browser.js'];
+            $context = hash_init('sha256');
+            foreach ($files as $file) {
+                if (!is_file($file)) {
+                    throw new \RuntimeException('Missing Storm theme runtime asset: ' . $file);
+                }
+                hash_update_file($context, $file);
+            }
+            self::$cachedAssetsRevision = substr(hash_final($context), 0, 12);
+            return self::$cachedAssetsRevision;
+        }, __FILE__, __LINE__);
     }
 
     public static function load(bool $validateAssets = false): array

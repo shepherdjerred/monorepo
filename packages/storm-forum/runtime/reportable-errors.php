@@ -6,25 +6,96 @@ set_exception_handler(static function (Throwable $error): void {
     fwrite(STDERR, "Forum error import query failed\n");
     exit(1);
 });
+require_once __DIR__ . '/reportable-errors-lib.php';
+
 $app = XF::setupApp('XF\Cli\App');
 $app->start();
 $db = $app->db();
-$anchorSql = "SHA2(CONCAT(error_id, ':', exception_date, ':', filename, ':', line), 256)";
-if (($argv[1] ?? '') === '--latest' && count($argv) === 2) {
-    $latest = $db->fetchRow("SELECT error_id, $anchorSql AS anchor FROM xf_error_log ORDER BY error_id DESC LIMIT 1");
-    echo json_encode(['latest' => (int)($latest['error_id'] ?? 0), 'anchor' => $latest['anchor'] ?? null], JSON_THROW_ON_ERROR), "\n";
+
+$mode = null;
+$afterId = null;
+$boundaryAfter = null;
+$boundaryAnchor = null;
+$spoolPath = \Storm\Forum\Service\ErrorBoundary::DEFAULT_SPOOL_PATH;
+$now = null;
+$settleSeconds = 2;
+
+for ($i = 1; $i < $argc; $i++) {
+    $arg = $argv[$i];
+    if ($arg === '--latest') {
+        if ($mode !== null) {
+            throw new InvalidArgumentException('Invalid error cursor');
+        }
+        $mode = 'latest';
+    } elseif ($arg === '--after') {
+        if ($mode !== null || !isset($argv[$i + 1]) || preg_match('/^(0|[1-9][0-9]*)$/D', $argv[$i + 1]) !== 1) {
+            throw new InvalidArgumentException('Invalid error cursor');
+        }
+        $mode = 'after';
+        $afterId = (int)$argv[++$i];
+    } elseif ($arg === '--boundary-after') {
+        if (!isset($argv[$i + 1]) || preg_match('/^[a-f0-9]{32}$/D', $argv[$i + 1]) !== 1) {
+            throw new InvalidArgumentException('Invalid boundary cursor');
+        }
+        $boundaryAfter = $argv[++$i];
+    } elseif ($arg === '--boundary-anchor') {
+        if (!isset($argv[$i + 1]) || preg_match('/^[a-f0-9]{64}$/D', $argv[$i + 1]) !== 1) {
+            throw new InvalidArgumentException('Invalid boundary anchor');
+        }
+        $boundaryAnchor = $argv[++$i];
+    } elseif ($arg === '--spool') {
+        if (!isset($argv[$i + 1])) {
+            throw new InvalidArgumentException('Invalid spool path');
+        }
+        $candidate = str_replace('\\', '/', $argv[++$i]);
+        if (str_contains($candidate, '..')
+            || (!str_starts_with($candidate, '/var/lib/storm-forum/') && !str_starts_with($candidate, '/tmp/'))) {
+            throw new InvalidArgumentException('Invalid spool path');
+        }
+        $spoolPath = $candidate;
+    } elseif ($arg === '--now') {
+        if (!isset($argv[$i + 1]) || preg_match('/^(0|[1-9][0-9]*)$/D', $argv[$i + 1]) !== 1) {
+            throw new InvalidArgumentException('Invalid timestamp');
+        }
+        $now = (int)$argv[++$i];
+    } elseif ($arg === '--settle-seconds') {
+        if (!isset($argv[$i + 1]) || preg_match('/^(0|[1-9][0-9]*)$/D', $argv[$i + 1]) !== 1) {
+            throw new InvalidArgumentException('Invalid settle window');
+        }
+        $settleSeconds = (int)$argv[++$i];
+    } else {
+        throw new InvalidArgumentException('Unknown error import option');
+    }
+}
+
+if ($boundaryAnchor !== null && $boundaryAfter === null) {
+    throw new InvalidArgumentException('Boundary anchor requires boundary cursor');
+}
+
+if ($mode === 'latest') {
+    if ($boundaryAfter !== null || $now !== null || $settleSeconds !== 2) {
+        throw new InvalidArgumentException('Invalid error cursor');
+    }
+    echo json_encode(
+        stormForumLatestErrors($db, $spoolPath),
+        JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES,
+    ), "\n";
     exit(0);
 }
-if (($argv[1] ?? '') !== '--after' || count($argv) !== 3 || !preg_match('/^(0|[1-9][0-9]*)$/D', $argv[2])) {
+
+if ($mode !== 'after' || $afterId === null) {
     throw new InvalidArgumentException('Invalid error cursor');
 }
-// Never select message, trace_string, request_state, user_id or ip_address.
-$rows = $db->fetchAll(
-    "SELECT error_id, exception_date, filename, line, $anchorSql AS anchor FROM xf_error_log WHERE error_id > ? AND filename LIKE ? ORDER BY error_id ASC LIMIT 10",
-    [(int)$argv[2], 'src/addons/Storm/Forum/%']
-);
-echo json_encode([
-    'latest' => (int)$db->fetchOne('SELECT COALESCE(MAX(error_id), 0) FROM xf_error_log'),
-    'anchor' => $db->fetchOne("SELECT $anchorSql FROM xf_error_log WHERE error_id = ?", [(int)$argv[2]]) ?: null,
-    'errors' => $rows,
-], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES), "\n";
+
+echo json_encode(
+    stormForumReportableErrorsBatch(
+        $db,
+        $afterId,
+        $boundaryAfter,
+        $boundaryAnchor,
+        $spoolPath,
+        $now,
+        $settleSeconds,
+    ),
+    JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES,
+), "\n";

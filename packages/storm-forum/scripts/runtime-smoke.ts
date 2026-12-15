@@ -53,6 +53,7 @@ assert.match(
   /^[a-f0-9]{12}$/,
   "Storm theme runtime asset revision must be a 12-char hex digest",
 );
+await execute(["php", "/opt/storm-forum/test/error-attribution.php"]);
 for (const [setup, expectedStatus] of [
   ["putenv('DELIVERY_FORUM_OBSERVATION_TOKEN');", 503],
   ["putenv('DELIVERY_FORUM_OBSERVATION_TOKEN=' . str_repeat('a', 40));", 401],

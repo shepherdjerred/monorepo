@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { z } from "zod";
 import { expect, test } from "vitest";
 import { forumErrorEnvelope, importForumErrors } from "#src/error-import.ts";
 
@@ -223,6 +224,292 @@ test("replays after the old ID is reused even when the new maximum exceeds it", 
     });
     expect(delivered).toBe(1);
     expect(await Bun.file(cursorPath).json()).toEqual({ lastId: 8, anchor });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+const boundaryId = "1".repeat(32);
+const boundaryAnchor = "c".repeat(64);
+const boundaryEntry = {
+  source: "addon_boundary" as const,
+  boundary_id: boundaryId,
+  exception_date: 1_700_000_050,
+  filename: "src/addons/Storm/Forum/Mail/RequiredStartTlsTransport.php",
+  line: 22,
+  entrypoint: String.raw`Storm\Forum\Mail\RequiredStartTlsTransport::doHeloCommand`,
+  origin: "addon" as const,
+  exception_class: String.raw`Symfony\Component\Mailer\Exception\TransportException`,
+  anchor: boundaryAnchor,
+};
+
+const BoundaryEnvelopeSchema = z.object({
+  tags: z.record(z.string(), z.string()),
+  exception: z.object({
+    values: z.array(
+      z.object({
+        type: z.string(),
+        value: z.string(),
+        stacktrace: z.object({
+          frames: z.array(z.record(z.string(), z.unknown())),
+        }),
+      }),
+    ),
+  }),
+});
+
+test("builds deterministic redacted envelopes for boundary-attributed errors", () => {
+  const first = forumErrorEnvelope("prod", boundaryEntry);
+  expect(
+    forumErrorEnvelope("prod", {
+      ...boundaryEntry,
+      boundary_id: "2".repeat(32),
+    }).id,
+  ).not.toBe(first.id);
+  expect(forumErrorEnvelope("beta", boundaryEntry).id).not.toBe(first.id);
+  const payload = BoundaryEnvelopeSchema.parse(
+    JSON.parse(first.body.trim().split("\n")[2] ?? ""),
+  );
+  expect(payload.tags).toEqual({
+    attribution: "boundary",
+    origin: "addon",
+    exception_class: String.raw`Symfony\Component\Mailer\Exception\TransportException`,
+  });
+  expect(payload.exception.values[0]).toEqual({
+    type: "ForumAddonError",
+    value: "Forum addon error (details redacted)",
+    stacktrace: {
+      frames: [
+        {
+          filename: "src/addons/Storm/Forum/Mail/RequiredStartTlsTransport.php",
+          lineno: 22,
+          function: String.raw`Storm\Forum\Mail\RequiredStartTlsTransport::doHeloCommand`,
+          in_app: true,
+        },
+      ],
+    },
+  });
+});
+
+test("imports wrapped boundary errors, retries safely, and advances deduplicated cursor", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "forum-errors-"));
+  const cursorPath = path.join(directory, "cursor.json");
+  const seenArgs: (readonly string[])[] = [];
+  const bodies: string[] = [];
+  const nextBoundaryId = "2".repeat(32);
+  const nextBoundaryAnchor = "d".repeat(64);
+  const dedupedBoundaryId = "3".repeat(32);
+  const dedupedBoundaryAnchor = "e".repeat(64);
+  let failSecond = true;
+
+  const runner = async (args: readonly string[]) => {
+    seenArgs.push(args);
+    if (args.includes("--latest")) {
+      return JSON.stringify({
+        latest: 7,
+        anchor,
+        boundary_latest: null,
+        boundary_anchor: null,
+      });
+    }
+    const afterIndex = args.indexOf("--after");
+    const after = afterIndex === -1 ? "0" : args[afterIndex + 1];
+    const boundaryAfterIndex = args.indexOf("--boundary-after");
+    const boundaryAfter =
+      boundaryAfterIndex === -1 ? null : args[boundaryAfterIndex + 1];
+    if (after === "7" && boundaryAfter === null) {
+      return JSON.stringify({
+        latest: 8,
+        anchor,
+        boundary_latest: boundaryId,
+        boundary_anchor: boundaryAnchor,
+        errors: [row, boundaryEntry],
+      });
+    }
+    if (after === "8" && boundaryAfter === null) {
+      return JSON.stringify({
+        latest: 8,
+        anchor,
+        boundary_latest: boundaryId,
+        boundary_anchor: boundaryAnchor,
+        errors: [boundaryEntry],
+      });
+    }
+    if (after === "8" && boundaryAfter === boundaryId) {
+      return JSON.stringify({
+        latest: 8,
+        anchor,
+        boundary_latest: dedupedBoundaryId,
+        boundary_anchor: dedupedBoundaryAnchor,
+        errors: [
+          {
+            ...boundaryEntry,
+            boundary_id: nextBoundaryId,
+            anchor: nextBoundaryAnchor,
+          },
+        ],
+      });
+    }
+    return JSON.stringify({
+      latest: 8,
+      anchor,
+      boundary_latest: dedupedBoundaryId,
+      boundary_anchor: dedupedBoundaryAnchor,
+      errors: [],
+    });
+  };
+
+  const send = async (_url: URL, init: RequestInit) => {
+    if (typeof init.body !== "string")
+      throw new TypeError("Expected envelope text");
+    bodies.push(init.body);
+    if (failSecond && bodies.length === 2) {
+      return new Response(null, { status: 503 });
+    }
+    return accepted(init);
+  };
+
+  try {
+    await importForumErrors({
+      stage: "prod",
+      dsn,
+      cursorPath,
+      run: runner,
+      send,
+    });
+    expect(await Bun.file(cursorPath).json()).toEqual({
+      lastId: 7,
+      anchor,
+      boundaryLastId: null,
+      boundaryAnchor: null,
+    });
+
+    await expect(
+      importForumErrors({ stage: "prod", dsn, cursorPath, run: runner, send }),
+    ).rejects.toThrow("HTTP 503");
+    expect(await Bun.file(cursorPath).json()).toEqual({
+      lastId: 8,
+      anchor,
+      boundaryLastId: null,
+      boundaryAnchor: null,
+    });
+
+    failSecond = false;
+    await importForumErrors({
+      stage: "prod",
+      dsn,
+      cursorPath,
+      run: runner,
+      send,
+    });
+    expect(bodies[1]).toBe(bodies[2]);
+    expect(await Bun.file(cursorPath).json()).toEqual({
+      lastId: 8,
+      anchor,
+      boundaryLastId: boundaryId,
+      boundaryAnchor,
+    });
+
+    await importForumErrors({
+      stage: "prod",
+      dsn,
+      cursorPath,
+      run: runner,
+      send,
+    });
+    expect(seenArgs.at(-1)).toContain("--boundary-after");
+    expect(seenArgs.at(-1)).toContain(boundaryId);
+    expect(seenArgs.at(-1)).toContain("--boundary-anchor");
+    expect(seenArgs.at(-1)).toContain(boundaryAnchor);
+    expect(await Bun.file(cursorPath).json()).toEqual({
+      lastId: 8,
+      anchor,
+      boundaryLastId: dedupedBoundaryId,
+      boundaryAnchor: dedupedBoundaryAnchor,
+    });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("rejects unsafe boundary payloads and keeps boundary cursor across xf_error_log reset", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "forum-errors-"));
+  const cursorPath = path.join(directory, "cursor.json");
+  try {
+    await Bun.write(
+      cursorPath,
+      JSON.stringify({
+        lastId: 0,
+        anchor: null,
+        boundaryLastId: null,
+        boundaryAnchor: null,
+      }),
+    );
+    for (const badEntry of [
+      { ...boundaryEntry, filename: "src/XF/Mail/Mailer.php" },
+      {
+        ...boundaryEntry,
+        entrypoint: String.raw`Storm\Forum\Evil::run secret=1`,
+      },
+      { ...boundaryEntry, exception_class: "RuntimeException: leaked" },
+      { ...boundaryEntry, message: "leaked user text" },
+      { ...boundaryEntry, trace_string: "leaked trace" },
+    ]) {
+      await expect(
+        importForumErrors({
+          stage: "prod",
+          dsn,
+          cursorPath,
+          send: success,
+          run: async () =>
+            JSON.stringify({
+              latest: 1,
+              anchor: null,
+              boundary_latest: boundaryId,
+              boundary_anchor: boundaryAnchor,
+              errors: [badEntry],
+            }),
+        }),
+      ).rejects.toThrow();
+    }
+
+    await Bun.write(
+      cursorPath,
+      JSON.stringify({
+        lastId: 50,
+        anchor,
+        boundaryLastId: boundaryId,
+        boundaryAnchor,
+      }),
+    );
+    let delivered = 0;
+    await importForumErrors({
+      stage: "prod",
+      dsn,
+      cursorPath,
+      run: async (args) => {
+        const afterIndex = args.indexOf("--after");
+        const after = afterIndex === -1 ? "0" : args[afterIndex + 1];
+        return JSON.stringify({
+          latest: 8,
+          anchor,
+          boundary_latest: boundaryId,
+          boundary_anchor: boundaryAnchor,
+          errors: after === "0" ? [row] : [],
+        });
+      },
+      send: async (_url, init) => {
+        delivered += 1;
+        return accepted(init);
+      },
+    });
+    expect(delivered).toBe(1);
+    expect(await Bun.file(cursorPath).json()).toEqual({
+      lastId: 8,
+      anchor,
+      boundaryLastId: boundaryId,
+      boundaryAnchor,
+    });
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
