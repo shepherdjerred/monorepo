@@ -416,13 +416,19 @@ export class DecisionHttpError extends Error {
 }
 
 export class DecisionRateLimit extends DecisionHttpError {
-  constructor(retryAt: string | null) {
+  readonly quotaExhausted: boolean;
+  constructor(retryAt: string | null, quotaExhausted = false) {
     super(429, retryAt);
     this.name = "DecisionRateLimit";
+    this.quotaExhausted = quotaExhausted;
+    if (quotaExhausted)
+      this.message =
+        "Reddit Decisions returned HTTP 429: provider quota or spend limit reached";
   }
 }
 
-function decisionHttpError(status: number, header: string | undefined) {
+function decisionHttpError(status: number, error: DecisionApiError) {
+  const header = error.retryAfter;
   const seconds =
     header === undefined || header.trim() === "" ? Number.NaN : Number(header);
   const deadline =
@@ -430,18 +436,16 @@ function decisionHttpError(status: number, header: string | undefined) {
       ? Date.now() + seconds * 1000
       : Date.parse(header ?? "");
   const retryDate = new Date(deadline);
-  const retryAt = Number.isNaN(retryDate.getTime())
-    ? null
-    : retryDate.toISOString();
+  const retryAt =
+    retryDate.getUTCFullYear() <= 9999 ? retryDate.toISOString() : null;
   return status === 429
-    ? new DecisionRateLimit(retryAt)
+    ? new DecisionRateLimit(retryAt, error.quotaExhausted)
     : new DecisionHttpError(status, retryAt);
 }
 
 /** Keep provider diagnostics out of workflow state while retaining spend evidence. */
 function promotionDecisionError(error: DecisionApiError): Error {
-  if (error.status !== undefined)
-    return decisionHttpError(error.status, error.retryAfter);
+  if (error.status !== undefined) return decisionHttpError(error.status, error);
   if (error.usage !== undefined)
     return new StructuredOutputUsageError(
       "Decisions returned an invalid classification response",

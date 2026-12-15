@@ -10,6 +10,7 @@ import {
   type RedditOutreachSettings,
 } from "#config/reddit-outreach.ts";
 import { REDDIT_OUTREACH_INTERVAL_MS } from "#shared/promotion/cadence.ts";
+import { PromotionUrlScopeError } from "#shared/promotion/model.ts";
 import { promotionConfig } from "#config/promotion.ts";
 import { promotionStore, type PromotionStore } from "./store.ts";
 import { eligibleRedditRequest } from "./reddit-discovery/index.ts";
@@ -39,7 +40,7 @@ import { listingRejection } from "./reddit-outreach/sweep-listing.ts";
 import { publishCandidate } from "./reddit-outreach/sweep-publication.ts";
 import {
   recheckLoggedOutRedditAccount,
-  recoverClosedRedditRead,
+  recoverClosedRedditOwner,
 } from "./reddit-outreach/ownership.ts";
 import { verifyRedditPromotionFeed } from "./reddit-outreach/restore-account.ts";
 import {
@@ -210,7 +211,7 @@ export async function runRedditOutreachSweep(input: SweepInput) {
     },
   });
   if (!summary.preview) {
-    await recoverClosedRedditRead(store, signal);
+    await recoverClosedRedditOwner(store, signal);
     await recheckLoggedOutRedditAccount({
       store,
       owner: summary.occurrenceId,
@@ -246,8 +247,20 @@ export async function runRedditOutreachSweep(input: SweepInput) {
       error instanceof RedditBrowserReadError && error.kind === "cursor",
     readPage: async (page) => {
       summary.listingPages = (summary.listingPages ?? 0) + 1;
-      const read = await browser.readListing(page);
-      return { posts: read.posts, after: read.next };
+      try {
+        const read = await browser.readListing(page);
+        return { posts: read.posts, after: read.next };
+      } catch (error) {
+        if (!(error instanceof PromotionUrlScopeError)) throw error;
+        signal.throwIfAborted();
+        recordSweepFailure(
+          summary,
+          page.subreddit,
+          new Error("Reddit listing was outside its allowed URL scope"),
+          "browser",
+        );
+        return "blocked";
+      }
     },
     onInspected: () => {
       summary.inspected++;

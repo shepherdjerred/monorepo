@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { memoryPromotionStore } from "#activities/promotion/test-support.ts";
+import {
+  memoryPromotionStore,
+  redditNextPage as next,
+} from "#activities/promotion/test-support.ts";
 import {
   redditCheckpointKey,
   RedditScanCheckpointSchema,
@@ -13,9 +16,6 @@ const now = Date.parse("2026-11-20T12:00:00Z");
 type Post = { id: string; createdAt: string; pinned?: boolean };
 function post(id: string, time = now - 60_000): Post {
   return { id, createdAt: new Date(time).toISOString() };
-}
-function next(subreddit = "MinecraftServer", token = "abc123") {
-  return `https://old.reddit.com/r/${subreddit}/new/?count=25&after=t3_${token}`;
 }
 function fixture(): RedditIncrementalInput<Post> {
   return {
@@ -239,6 +239,75 @@ describe("Reddit durable incremental windows", () => {
     expect(process.mock.calls[0]?.[0].posts.map((item) => item.id)).toEqual([
       "second",
     ]);
+  });
+});
+
+describe("blocked Reddit listing pages", () => {
+  it("rewinds a blocked cursor without revisiting or completing its window until the next sweep", async () => {
+    const input = fixture();
+    await runIncrementalRedditDiscovery({
+      ...input,
+      pageLimit: 1,
+      readPage: async () => ({ posts: [post("first")], after: next() }),
+    });
+    const before = await checkpoint(input);
+    const readPage = vi
+      .fn<typeof input.readPage>()
+      .mockResolvedValueOnce("blocked")
+      .mockResolvedValueOnce({ posts: [post("other")], after: null });
+    const result = await runIncrementalRedditDiscovery({
+      ...input,
+      now: now + 5 * 60_000,
+      subreddits: ["MinecraftServer", "MinecraftSMPs"],
+      readPage,
+    });
+    expect(result).toMatchObject({
+      stopReason: "blocked",
+      pages: 2,
+      completedCommunities: ["MinecraftSMPs"],
+    });
+    expect(readPage.mock.calls.map(([page]) => page.after)).toEqual([
+      next(),
+      null,
+    ]);
+    expect(await checkpoint(input)).toEqual({
+      ...before,
+      pending: { ...before.pending, after: null, visited: [] },
+    });
+
+    const process = vi.fn(input.process);
+    readPage.mockResolvedValueOnce({
+      posts: [post("first"), post("second")],
+      after: null,
+    });
+    await runIncrementalRedditDiscovery({
+      ...input,
+      readPage,
+      process,
+      now: now + 10 * 60_000,
+    });
+    expect(readPage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ after: null }),
+    );
+    expect(process).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ posts: [post("second")], until: now }),
+    );
+  });
+
+  it("charges the blocked first page to the sweep budget without marking it complete", async () => {
+    const input = fixture();
+    const result = await runIncrementalRedditDiscovery({
+      ...input,
+      subreddits: ["MinecraftServer", "MinecraftSMPs"],
+      pageLimit: 1,
+      readPage: async () => "blocked",
+    });
+    expect(result).toMatchObject({
+      stopReason: "listing-page-limit",
+      pages: 1,
+      completedCommunities: [],
+    });
+    expect(await checkpoint(input)).toMatchObject({ pending: { after: null } });
   });
 });
 

@@ -47,6 +47,7 @@ export class DecisionApiError extends Error {
   readonly kind: DecisionErrorKind;
   readonly status?: number | undefined;
   readonly retryAfter?: string | undefined;
+  readonly quotaExhausted: boolean;
   readonly usage?: DecisionWireUsage | undefined;
 
   constructor(
@@ -55,6 +56,7 @@ export class DecisionApiError extends Error {
       readonly kind: DecisionErrorKind;
       readonly status?: number | undefined;
       readonly retryAfter?: string | undefined;
+      readonly quotaExhausted?: boolean;
       readonly usage?: DecisionWireUsage | undefined;
       readonly cause?: unknown;
     },
@@ -67,38 +69,48 @@ export class DecisionApiError extends Error {
     this.kind = options.kind;
     this.status = options.status;
     this.retryAfter = options.retryAfter;
+    this.quotaExhausted = options.quotaExhausted ?? false;
     this.usage = options.usage;
   }
 }
 
-const ProviderErrorBodySchema = z
-  .object({
-    error: z
-      .object({
-        message: z.string().optional(),
-      })
-      .loose()
-      .optional(),
-  })
-  .loose();
+const ProviderErrorBodySchema = z.looseObject({
+  error: z.looseObject({ message: z.string().optional() }).optional(),
+});
+const quotaCodes = new Set<unknown>([
+  "insufficient_quota",
+  "billing_hard_limit_reached",
+]);
 
-function sanitizeErrorBody(rawBody: string, apiKey: string): string {
+function sanitizeErrorBody(rawBody: string, apiKey: string, status: number) {
   let candidate = rawBody;
+  let quotaCode = false;
   try {
-    const parsed = ProviderErrorBodySchema.safeParse(JSON.parse(rawBody));
-    if (parsed.success && parsed.data.error?.message !== undefined) {
-      candidate = parsed.data.error.message;
-    }
+    const error = ProviderErrorBodySchema.safeParse(JSON.parse(rawBody)).data
+      ?.error;
+    candidate = error?.message ?? rawBody;
+    quotaCode =
+      quotaCodes.has(error?.["code"]) || quotaCodes.has(error?.["type"]);
   } catch {
     // Raw text body; sanitize directly below.
+  }
+  if (status === 429) {
+    const quotaExhausted =
+      quotaCode ||
+      candidate.trim() === "Your API project has reached its spend limit." ||
+      candidate.trim() ===
+        "Your project has reached its configured enforced spend limit.";
+    return { detail: quotaExhausted ? "quota exhausted" : "", quotaExhausted };
   }
   const redacted = redactSecrets(candidate, [apiKey]);
   const text = (typeof redacted === "string" ? redacted : String(redacted))
     .replaceAll(/\s+/g, " ")
     .trim();
-  return text.length > MAX_ERROR_DETAIL_CHARS
-    ? `${text.slice(0, MAX_ERROR_DETAIL_CHARS)}...`
-    : text;
+  const detail =
+    text.length > MAX_ERROR_DETAIL_CHARS
+      ? `${text.slice(0, MAX_ERROR_DETAIL_CHARS)}...`
+      : text;
+  return { detail, quotaExhausted: false };
 }
 
 function buildWirePayload(
@@ -224,19 +236,19 @@ async function sendDecisionRequest(input: {
   }
 
   if (!response.ok) {
-    let rawText: string;
-    try {
-      rawText = await response.text();
-    } catch {
-      rawText = "";
-    }
-    const detail = sanitizeErrorBody(rawText, input.apiKey);
+    const rawText = await response.text().catch(() => "");
+    const { detail, quotaExhausted } = sanitizeErrorBody(
+      rawText,
+      input.apiKey,
+      response.status,
+    );
     const suffix = detail === "" ? "" : `: ${detail}`;
     throw new DecisionApiError(
       `OpenAI Decisions API returned HTTP ${String(response.status)}${suffix}`,
       {
         kind: "http",
         status: response.status,
+        quotaExhausted,
         retryAfter: response.headers.get("retry-after") ?? undefined,
       },
     );

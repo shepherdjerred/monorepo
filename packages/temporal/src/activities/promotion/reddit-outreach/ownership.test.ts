@@ -1,11 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
+import { z } from "zod/v4";
+import {
+  initialPromotionState,
+  PromotionStateSchema,
+  type PromotionState,
+} from "#shared/promotion/model.ts";
 import { memoryPromotionStore } from "#activities/promotion/test-support.ts";
+import { assertPromotionOwnership } from "#activities/promotion/store.ts";
 import { checkRedditAccountRead } from "#activities/promotion/access/reddit-account.ts";
 import { RedditBrowserReadError } from "#activities/promotion/reddit-discovery/browser-reader.ts";
 import {
   readRedditPromotionAccount,
+  RedditAccountStateSchema,
   recheckLoggedOutRedditAccount,
-  reconcileClosedRedditReadOwner,
+  reconcileClosedRedditOwner,
   recordRedditAccountFailure,
   recordRedditAccountSuccess,
   restoreRedditPromotionAccount,
@@ -32,11 +40,34 @@ describe("closed Reddit read owners", () => {
     });
   });
 
+  it("marks a session verification as read-only without changing its audit ID", async () => {
+    const store = memoryPromotionStore();
+    await restoreRedditPromotionAccount({
+      store,
+      owner: occurrenceId,
+      reason: "Verify the active login",
+      verify: async () => {
+        expect(await readRedditPromotionAccount(store)).toMatchObject({
+          owner: readOwner,
+        });
+      },
+    });
+    expect(await readRedditPromotionAccount(store)).toMatchObject({
+      owner: null,
+    });
+    expect(
+      await store.read(
+        `reddit-outreach/account-restorations/${encodeURIComponent(occurrenceId)}.json`,
+        z.object({ owner: z.string() }),
+      ),
+    ).toMatchObject({ value: { owner: occurrenceId } });
+  });
+
   it("releases a proven closed read owner while preserving the existing hold", async () => {
     const store = memoryPromotionStore();
     await store.put(key, { owner: readOwner, hold: "challenge" }, undefined);
     const closed = vi.fn(async () => true);
-    expect(await reconcileClosedRedditReadOwner(store, closed)).toBe(readOwner);
+    expect(await reconcileClosedRedditOwner(store, closed)).toBe(readOwner);
     expect(closed).toHaveBeenCalledExactlyOnceWith(workflowId, runId);
     expect(await readRedditPromotionAccount(store)).toMatchObject({
       owner: null,
@@ -48,7 +79,7 @@ describe("closed Reddit read owners", () => {
     const readStore = memoryPromotionStore();
     await readStore.put(key, { owner: readOwner }, undefined);
     expect(
-      await reconcileClosedRedditReadOwner(readStore, async () => false),
+      await reconcileClosedRedditOwner(readStore, async () => false),
     ).toBeNull();
     expect(await readRedditPromotionAccount(readStore)).toMatchObject({
       owner: readOwner,
@@ -57,7 +88,7 @@ describe("closed Reddit read owners", () => {
     const writeStore = memoryPromotionStore();
     await writeStore.put(key, { owner: occurrenceId }, undefined);
     const closed = vi.fn(async () => true);
-    expect(await reconcileClosedRedditReadOwner(writeStore, closed)).toBeNull();
+    expect(await reconcileClosedRedditOwner(writeStore, closed)).toBeNull();
     expect(closed).not.toHaveBeenCalled();
     expect(await readRedditPromotionAccount(writeStore)).toMatchObject({
       owner: occurrenceId,
@@ -67,7 +98,7 @@ describe("closed Reddit read owners", () => {
   it("keeps a record changed while the closed execution is being checked", async () => {
     const store = memoryPromotionStore();
     await store.put(key, { owner: readOwner }, undefined);
-    const released = await reconcileClosedRedditReadOwner(store, async () => {
+    const released = await reconcileClosedRedditOwner(store, async () => {
       await recordRedditAccountFailure(store, { kind: "challenge" });
       return true;
     });
@@ -88,7 +119,7 @@ describe("closed Reddit read owners", () => {
     });
     await started.promise;
     const stopped = expect(read).rejects.toThrow("ownership changed");
-    await reconcileClosedRedditReadOwner(store, async () => true);
+    await reconcileClosedRedditOwner(store, async () => true);
     await withRedditPromotionAccount(store, "new-publisher", async () => {
       finish.resolve(undefined);
       await stopped;
@@ -96,6 +127,141 @@ describe("closed Reddit read owners", () => {
         owner: "new-publisher",
       });
     });
+  });
+});
+
+describe("closed Reddit publishers", () => {
+  const accountKey = "reddit-outreach/account.json";
+  const targetId = "reddit-minecraftserver";
+  const targetKey = `targets/${targetId}.json`;
+  const workflowId = `storm-promotion/${targetId}`;
+  const runId = "00000000-0000-4000-8000-000000000001";
+  const owner = `${workflowId}/${runId}`;
+  const at = "2026-01-01T12:00:00.000Z";
+  const settled = {
+    ...initialPromotionState(targetId, 1200),
+    lastOccurrenceId: owner,
+    blockedReason: "API project spend limit reached",
+  };
+  const locked = { ...settled, lock: { occurrenceId: owner, acquiredAt: at } };
+  const pending: PromotionState = {
+    ...locked,
+    attempts: [
+      {
+        occurrenceId: owner,
+        attemptedAt: at,
+        settledAt: null,
+        status: "uncertain",
+        receiptUrl: null,
+        evidenceKey: null,
+        contentHash: "pending",
+        beforeSubmission: [],
+      },
+    ],
+  };
+  const account = {
+    owner,
+    hold: "challenge",
+    consecutiveRateLimits: 2,
+    retryAt: "2026-01-01T12:30:00.000Z",
+    lastFailureAt: at,
+  };
+
+  async function seed(target: PromotionState | undefined) {
+    const store = memoryPromotionStore();
+    await store.put(accountKey, account, undefined);
+    if (target !== undefined) await store.put(targetKey, target, undefined);
+    return store;
+  }
+
+  it("clears only a settled standalone owner's account claim", async () => {
+    const store = await seed(settled);
+    const closed = vi.fn(async () => true);
+    const before = await store.read(targetKey, PromotionStateSchema);
+    expect(await reconcileClosedRedditOwner(store, closed)).toBe(owner);
+    expect(closed).toHaveBeenCalledExactlyOnceWith(workflowId, runId);
+    expect(await readRedditPromotionAccount(store)).toEqual({
+      ...account,
+      owner: null,
+    });
+    expect(await store.read(targetKey, PromotionStateSchema)).toEqual(before);
+    expect(await reconcileClosedRedditOwner(store, closed)).toBeNull();
+    expect(closed).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["missing target", undefined],
+    ["wrong target", { ...settled, targetId: "reddit-mcservers" }],
+    ["different run", { ...settled, lastOccurrenceId: "other" }],
+    [
+      "different lock",
+      { ...settled, lock: { occurrenceId: "other", acquiredAt: at } },
+    ],
+    ["unresolved submission", pending],
+    ["unresolved submission without a lock", { ...pending, lock: null }],
+  ] satisfies [string, PromotionState | undefined][])(
+    "keeps a closed owner's claim with %s",
+    async (_, target) => {
+      const store = await seed(target);
+      expect(
+        await reconcileClosedRedditOwner(store, async () => true),
+      ).toBeNull();
+      expect(await readRedditPromotionAccount(store)).toEqual(account);
+      const saved = await store.read(targetKey, PromotionStateSchema);
+      expect(saved?.value).toEqual(target);
+    },
+  );
+
+  it("does not reclaim a running writer or overwrite a newer account revision", async () => {
+    const store = await seed(locked);
+    expect(
+      await reconcileClosedRedditOwner(store, async () => false),
+    ).toBeNull();
+    expect(await readRedditPromotionAccount(store)).toEqual(account);
+    const replacement = { ...account, owner: "another-writer" };
+    const released = await reconcileClosedRedditOwner(store, async () => {
+      const current = await store.read(accountKey, RedditAccountStateSchema);
+      await store.put(accountKey, replacement, current?.etag);
+      return true;
+    });
+    expect(released).toBeNull();
+    expect(await readRedditPromotionAccount(store)).toEqual(replacement);
+    expect(await store.read(targetKey, PromotionStateSchema)).toMatchObject({
+      value: locked,
+    });
+  });
+
+  it("fences an abandoned standalone writer before allowing another account claim", async () => {
+    const store = await seed(locked);
+    expect(await reconcileClosedRedditOwner(store, async () => true)).toBe(
+      owner,
+    );
+    const target = await store.read(targetKey, PromotionStateSchema);
+    if (target === undefined) throw new Error("Missing target");
+    expect(target.value).toEqual(settled);
+    expect(() => assertPromotionOwnership(target.value, owner)).toThrow(
+      "no longer owns",
+    );
+    expect(await readRedditPromotionAccount(store)).toEqual({
+      ...account,
+      owner: null,
+    });
+  });
+
+  it("keeps both claims when a submit checkpoint wins the target update", async () => {
+    const store = await seed(locked);
+    const put = store.put;
+    store.put = async (key, value, etag) => {
+      if (key === targetKey) await put(key, pending, etag);
+      return await put(key, value, etag);
+    };
+    expect(
+      await reconcileClosedRedditOwner(store, async () => true),
+    ).toBeNull();
+    expect(await store.read(targetKey, PromotionStateSchema)).toMatchObject({
+      value: pending,
+    });
+    expect(await readRedditPromotionAccount(store)).toEqual(account);
   });
 });
 

@@ -1,6 +1,13 @@
 import type { z } from "zod/v4";
 import type { PromotionStore } from "./store.ts";
 
+export function redditNextPage(
+  subreddit = "MinecraftServer",
+  token = "abc123",
+) {
+  return `https://old.reddit.com/r/${subreddit}/new/?count=25&after=t3_${token}`;
+}
+
 export function memoryPromotionStore(): PromotionStore {
   const values = new Map<string, { value: unknown; etag: string }>();
   let generation = 0;

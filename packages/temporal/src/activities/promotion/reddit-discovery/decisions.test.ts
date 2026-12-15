@@ -514,6 +514,32 @@ describe("Decisions HTTP adapter", () => {
     },
   );
 
+  it("preserves a typed spend refusal without retaining the provider message", async () => {
+    const action = judgeRedditRequest(input(), {
+      credentials: { openai: { apiKey: "fixture" } },
+      fetcher: () =>
+        Promise.resolve(
+          Response.json(
+            {
+              error: {
+                type: "insufficient_quota",
+                message: "private account diagnostic",
+              },
+            },
+            { status: 429 },
+          ),
+        ),
+    });
+    await expect(action).rejects.toBeInstanceOf(DecisionRateLimit);
+    await expect(action).rejects.toMatchObject({
+      status: 429,
+      quotaExhausted: true,
+      retryAt: null,
+      message:
+        "Reddit Decisions returned HTTP 429: provider quota or spend limit reached",
+    });
+  });
+
   it("accepts an HTTP-date Retry-After and retains no invented deadline when absent", async () => {
     const options = {
       credentials: { openai: { apiKey: "fixture" } },
@@ -533,7 +559,7 @@ describe("Decisions HTTP adapter", () => {
         ...options,
         fetcher: () => Promise.resolve(new Response("", { status: 429 })),
       }),
-    ).rejects.toMatchObject({ retryAt: null });
+    ).rejects.toMatchObject({ retryAt: null, quotaExhausted: false });
   });
 
   it("sanitizes thrown transport messages and fails missing credentials before requesting", async () => {

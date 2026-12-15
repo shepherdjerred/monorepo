@@ -4,6 +4,11 @@ import { createTemporalReadClient } from "#client";
 import { parseTemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 import type { PromotionStore } from "#activities/promotion/store.ts";
 import { RedditBrowserReadError } from "#activities/promotion/reddit-discovery/browser-reader.ts";
+import {
+  fenceClosedRedditPublisher,
+  parseRedditOwner,
+  READ_OWNER_SUFFIX,
+} from "./ownership-recovery.ts";
 
 export const RedditAccountStateSchema = z.strictObject({
   owner: z.string().nullable(),
@@ -13,7 +18,6 @@ export const RedditAccountStateSchema = z.strictObject({
   lastFailureAt: z.iso.datetime().nullable().default(null),
 });
 const ACCOUNT_KEY = "reddit-outreach/account.json";
-const READ_OWNER_SUFFIX = "/read";
 const SESSION_RECHECK_KEY = "reddit-outreach/session-recheck-at.json";
 const SessionRecheckAtSchema = z.iso.datetime();
 const REDDIT_SESSION_RECHECK_MS = 30 * 60_000;
@@ -191,36 +195,52 @@ export function withRedditPromotionAccountRead<T>(
   );
 }
 
-export async function reconcileClosedRedditReadOwner(
+export async function reconcileClosedRedditOwner(
   store: PromotionStore,
   ownerClosed: (workflowId: string, runId: string) => Promise<boolean>,
+  signal?: AbortSignal,
 ): Promise<string | null> {
-  const current = await store.read(ACCOUNT_KEY, RedditAccountStateSchema);
+  const current = await store.read(
+    ACCOUNT_KEY,
+    RedditAccountStateSchema,
+    signal,
+  );
   if (current === undefined) return null;
   const { owner } = current.value;
-  if (owner?.endsWith(READ_OWNER_SUFFIX) !== true) return null;
-  const execution = owner.slice(0, -READ_OWNER_SUFFIX.length);
-  const separator = execution.lastIndexOf("/");
-  const runId = z.uuid().safeParse(execution.slice(separator + 1));
-  if (separator <= 0 || !runId.success) return null;
-  if (!(await ownerClosed(execution.slice(0, separator), runId.data)))
+  if (owner === null) return null;
+  const execution = parseRedditOwner(owner);
+  if (
+    execution === undefined ||
+    !(await ownerClosed(execution.workflowId, execution.runId))
+  )
     return null;
+  if (execution.kind !== "read") {
+    const observed = await store.read(
+      ACCOUNT_KEY,
+      RedditAccountStateSchema,
+      signal,
+    );
+    if (observed?.etag !== current.etag) return null;
+    if (!(await fenceClosedRedditPublisher(store, owner, execution, signal)))
+      return null;
+  }
 
   return (await store.put(
     ACCOUNT_KEY,
     { ...current.value, owner: null },
     current.etag,
+    signal,
   ))
     ? owner
     : null;
 }
 
-export async function recoverClosedRedditRead(
+export async function recoverClosedRedditOwner(
   store: PromotionStore,
   signal: AbortSignal,
 ) {
   const context = Context.current();
-  const owner = await reconcileClosedRedditReadOwner(
+  const owner = await reconcileClosedRedditOwner(
     store,
     async (workflowId, runId) => {
       const lookupSignal = AbortSignal.any([signal, AbortSignal.timeout(4000)]);
@@ -235,16 +255,17 @@ export async function recoverClosedRedditRead(
         );
         return execution.closeTime !== undefined;
       } catch {
-        context.log.warn("Could not verify a Reddit read owner", {
+        context.log.warn("Could not verify a Reddit account owner", {
           workflowId,
           runId,
         });
         return false;
       }
     },
+    signal,
   );
   if (owner !== null)
-    context.log.info("Released a closed Reddit read owner", { owner });
+    context.log.info("Released a closed Reddit account owner", { owner });
 }
 
 async function releaseRedditPromotionAccount(
@@ -308,6 +329,7 @@ export async function restoreRedditPromotionAccount(
 ) {
   const reason = z.string().trim().min(10).max(1000).parse(input.reason);
   const owner = z.string().min(1).parse(input.owner);
+  const readOwner = `${owner}${READ_OWNER_SUFFIX}`;
   const now = input.now ?? Date.now;
   const previous = await updateAccount(input.store, (state) => {
     if (state.owner !== null)
@@ -320,7 +342,7 @@ export async function restoreRedditPromotionAccount(
       throw new RedditAccountBusy(
         "Reddit account changed before session verification",
       );
-    return { ...state, owner };
+    return { ...state, owner: readOwner };
   });
   try {
     await input.verify();
@@ -341,7 +363,7 @@ export async function restoreRedditPromotionAccount(
     )
       throw new Error("Reddit restoration audit already exists");
     return await updateAccount(input.store, (state) => {
-      if (state.owner !== owner)
+      if (state.owner !== readOwner)
         throw new Error("Reddit restoration lost account ownership");
       if (state.retryAt !== null && Date.parse(state.retryAt) > now())
         throw new RedditAccountUnavailable("rate-limit", state.retryAt);
@@ -359,6 +381,6 @@ export async function restoreRedditPromotionAccount(
     await recordRedditAccountError(input.store, error, now());
     throw error;
   } finally {
-    await releaseRedditPromotionAccount(input.store, owner);
+    await releaseRedditPromotionAccount(input.store, readOwner);
   }
 }

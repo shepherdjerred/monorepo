@@ -33,7 +33,7 @@ export type RedditIncrementalInput<Post extends PostIdentity> = {
     subreddit: string;
     after: string | null;
     limit: number;
-  }) => Promise<RedditPage<Post>>;
+  }) => Promise<RedditPage<Post> | "blocked">;
   process: (
     input: ProcessPage<Post>,
   ) => Promise<{ settledIds?: readonly string[]; stopReason?: string }>;
@@ -53,7 +53,7 @@ export type RedditIncrementalResult = {
 type Community = {
   input: RedditCheckpointInput;
   checkpoint: RedditScanCheckpoint;
-  restarted: boolean;
+  pageState: "active" | "restarted" | "blocked";
   coverage: RedditOutreachCoverage;
   discovered: Set<string>;
 };
@@ -104,7 +104,7 @@ async function communities<Post extends PostIdentity>(
     sources.set(subreddit, {
       input: checkpointInput,
       checkpoint,
-      restarted: false,
+      pageState: "active",
       coverage,
       discovered: new Set(),
     });
@@ -135,7 +135,10 @@ export async function runIncrementalRedditDiscovery<Post extends PostIdentity>(
         community.coverage.complete = community.checkpoint.pending === null;
         input.onCoverage?.({ ...community.coverage });
       });
-      if (community.checkpoint.pending === null) {
+      if (community.pageState === "blocked") {
+        sources.delete(subreddit);
+        result.stopReason = "blocked";
+      } else if (community.checkpoint.pending === null) {
         sources.delete(subreddit);
         result.completedCommunities.push(subreddit);
       }
@@ -152,7 +155,7 @@ async function readCommunity<Post extends PostIdentity>(
   const { input, result } = scan;
   const window = pending(community);
   result.pages++;
-  let page: RedditPage<Post>;
+  let page: RedditPage<Post> | "blocked";
   try {
     page = await input.readPage({
       subreddit: community.input.subreddit,
@@ -162,12 +165,22 @@ async function readCommunity<Post extends PostIdentity>(
   } catch (error) {
     if (
       window.after === null ||
-      community.restarted ||
+      community.pageState === "restarted" ||
       input.isExpiredCursor?.(error) !== true
     )
       throw error;
     community.checkpoint = await restartRedditScanPage(community.input, window);
-    community.restarted = true;
+    community.pageState = "restarted";
+    return;
+  }
+  if (page === "blocked") {
+    // Revisit the frozen window from its first page on the next sweep only.
+    if (window.after !== null)
+      community.checkpoint = await restartRedditScanPage(
+        community.input,
+        window,
+      );
+    community.pageState = "blocked";
     return;
   }
   return await processCommunityPage(scan, community, page);

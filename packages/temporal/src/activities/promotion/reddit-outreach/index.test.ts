@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { initialPromotionState } from "#shared/promotion/model.ts";
 import { memoryPromotionStore } from "#activities/promotion/test-support.ts";
 import { PromotionTaskJournal } from "#activities/promotion/publication/task.ts";
 import type { PromotionTaskResult } from "#activities/promotion/publication/task-contract.ts";
@@ -19,7 +20,12 @@ import {
   reserveRedditReplyAllowance,
   type RedditReplyRecord,
 } from "./ledger.ts";
-import { RedditAccountBusy, withRedditPromotionAccount } from "./ownership.ts";
+import {
+  readRedditPromotionAccount,
+  reconcileClosedRedditOwner,
+  RedditAccountBusy,
+  withRedditPromotionAccount,
+} from "./ownership.ts";
 
 const now = new Date("2026-11-15T18:00:00Z");
 const post: RedditRequestPost = {
@@ -149,7 +155,8 @@ async function seedPriorReply(
     release = false,
   } = options;
   const postId = "prior";
-  const occurrenceId = "earlier/reply/prior";
+  const runId = "00000000-0000-4000-8000-000000000002";
+  const occurrenceId = `earlier/${runId}/reply/${postId}`;
   const reservedAt = new Date(timestamp);
   const url = `https://www.reddit.com/r/${subreddit}/comments/${postId}/`;
   const releaseAllowance = await reserveRedditReplyAllowance(
@@ -177,7 +184,51 @@ async function seedPriorReply(
       summary: "Earlier reply attempt",
     });
   if (release) await releaseAllowance();
+  return { runId, postId, occurrenceId };
 }
+
+it.each(["claimed", "uncertain", "blocked", "verified"] as const)(
+  "requires a settled account owner and ledger for a %s reply",
+  async (status) => {
+    const store = memoryPromotionStore();
+    const { runId, postId, occurrenceId } = await seedPriorReply(
+      store,
+      now.toISOString(),
+      { status },
+    );
+    const id = `reddit-outreach-${postId}`;
+    const final = status === "blocked" || status === "verified";
+    await store.put(
+      "reddit-outreach/account.json",
+      { owner: occurrenceId },
+      undefined,
+    );
+    const closed = vi.fn(async () => true);
+    expect(await reconcileClosedRedditOwner(store, closed)).toBeNull();
+    expect(closed).toHaveBeenCalledExactlyOnceWith("earlier", runId);
+    await store.put(
+      `targets/${id}.json`,
+      {
+        ...initialPromotionState(id, 1200),
+        lastOccurrenceId: occurrenceId,
+      },
+      undefined,
+    );
+    expect(await reconcileClosedRedditOwner(store, closed)).toBe(
+      final ? occurrenceId : null,
+    );
+    expect(await readRedditPromotionAccount(store)).toMatchObject({
+      owner: final ? null : occurrenceId,
+    });
+    expect(await readRedditReplyRecord(store, postId)).toMatchObject({
+      status,
+      occurrenceId,
+    });
+    expect(await readRedditReplyReservations(store, "2026-11-15")).toEqual([
+      postId,
+    ]);
+  },
+);
 
 describe("Reddit reply repetition", () => {
   it.each(["verified", "claimed", "uncertain", "blocked"] as const)(
