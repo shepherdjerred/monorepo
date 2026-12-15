@@ -19,6 +19,7 @@ import {
   type MotionKind,
 } from "./controller.ts";
 import type { CanvasFrameModel } from "./model.ts";
+import { MIN_LOAD_BUTTON_SCALE } from "./placeholder.tsx";
 import { adaptPreviewCap, initialPreviewCap } from "./tiers.ts";
 
 const CAMERA_KEY = "artifacts.canvas.camera.v1";
@@ -109,7 +110,18 @@ export function useCanvasCamera(
 
   useEffect(() => {
     if (world === null) return;
-    return controller.attach(world);
+    const updateLoadTarget = (camera: Camera) => {
+      world.dataset["loadOnThumbnail"] = String(
+        camera.s < MIN_LOAD_BUTTON_SCALE,
+      );
+    };
+    updateLoadTarget(controller.get());
+    const detach = controller.attach(world);
+    const stopFollowing = controller.onFrame(updateLoadTarget);
+    return () => {
+      stopFollowing();
+      detach();
+    };
   }, [controller, world]);
 
   useEffect(() => {

@@ -54,6 +54,9 @@
   height: 0;
   transform-origin: 0 0;
 }
+.ar-cv-world[data-load-on-thumbnail="true"] .ar-placeholder-load {
+  display: none;
+}
 .ar-cf {
   position: absolute;
   top: 0;
@@ -128,17 +131,23 @@
   text-align: left;
   cursor: pointer;
 }
-/*
- * Touch screens keep the 28px chip but give its button a 44px hit area. A
- * zoomed-out board has frames closer together than a chip is wide, and chips
- * that cover each other leave no 24px target: the chip of a tiny frame is
- * invisible until keyboard focus reaches it (a tap on the frame selects it).
- */
+/* Collapsed chips leave their thumbnails tappable and stay in keyboard order. */
+.ar-cv-chip[data-tiny="true"] {
+  opacity: 0;
+  pointer-events: none;
+}
+.ar-cv-chips[data-single-selection="true"]
+  > .ar-cv-chip[data-tiny="true"][data-selected="true"],
+.ar-cv-chip[data-tiny="true"]:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+  z-index: 1;
+}
+.ar-cv-chip:focus-within {
+  z-index: 2;
+}
+/* Touch screens keep the chip compact and extend its button's hit area. */
 @media (pointer: coarse) {
-  .ar-cv-chip[data-tiny="true"]:not(:focus-within) {
-    opacity: 0;
-    pointer-events: none;
-  }
   .ar-cv-chip-main {
     position: relative;
   }

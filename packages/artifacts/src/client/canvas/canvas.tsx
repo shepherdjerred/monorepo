@@ -13,10 +13,15 @@ import { Toasts, useNewFrameToasts } from "./arrange/toasts.tsx";
 import { useArrange } from "./arrange/use-arrange.ts";
 import { useArrangeKeys } from "./arrange/use-keys.ts";
 import { useArrangeSessions } from "./arrange/use-sessions.ts";
-import { screenToWorld, type WorldRect } from "./camera.ts";
+import { screenToWorld, type Camera, type WorldRect } from "./camera.ts";
 import { CanvasFrame } from "./canvas-frame.tsx";
-import type { Tap } from "./gestures.ts";
-import { readingOrder, type CanvasPin } from "./model.ts";
+import type { Tap, Tool } from "./gestures.ts";
+import {
+  readingOrder,
+  type CanvasFrameModel,
+  type CanvasPin,
+} from "./model.ts";
+import { MIN_LOAD_BUTTON_SCALE } from "./placeholder.tsx";
 import { commentTool, drawingTools, pointerTools } from "./toolbar.tsx";
 import { CanvasOverlay } from "./canvas-overlay.tsx";
 import { NoteWorld } from "./notes/note-parts.tsx";
@@ -25,12 +30,35 @@ import { useNotes } from "./notes/use-notes.ts";
 import { useCanvasCamera } from "./use-camera.ts";
 import { useCanvasKeys } from "./use-canvas-keys.ts";
 import { useCanvasInput } from "./use-input.ts";
-import { useFrameTiers } from "./use-tiers.ts";
+import { useFrameTiers, type FrameTiers } from "./use-tiers.ts";
 import { useToolModes } from "./use-tools.ts";
 
 /** Rounds a placed pin to a tenth of a pixel so the stored anchor is tidy. */
 function tidy(value: number): number {
   return Math.round(value * 10) / 10;
+}
+
+function requestThumbnailPreview(
+  tap: Tap,
+  state: { tool: Tool; byId: ReadonlyMap<string, CanvasFrameModel> },
+  camera: Camera,
+  tiers: FrameTiers,
+): void {
+  if (
+    tap.targetId === null ||
+    tap.shiftKey ||
+    state.tool !== "select" ||
+    camera.s >= MIN_LOAD_BUTTON_SCALE
+  )
+    return;
+  const frame = state.byId.get(tap.targetId);
+  if (
+    frame !== undefined &&
+    frame.summary.kind !== "file" &&
+    tiers.tierOf(frame.id) === "placeholder"
+  ) {
+    tiers.requestLoad(frame.id);
+  }
 }
 
 type CanvasPlacement = Placement & { readonly frameId: string | null };
@@ -172,10 +200,13 @@ export function Canvas({
       if (!latest.current.commentMode) {
         if (tap.targetId === null) {
           if (!tap.shiftKey) setSelection(new Set());
-        } else
+        } else {
           setSelection(
             clickSelection(selectionRef.current, tap.targetId, tap.shiftKey),
           );
+          // At overview zoom a direct thumbnail tap also requests its preview.
+          requestThumbnailPreview(tap, latest.current, controller.get(), tiers);
+        }
         return;
       }
       // On a frame, the frame's own stage places the pin; empty canvas places a board pin.
@@ -190,7 +221,7 @@ export function Canvas({
         frameId: null,
       });
     },
-    [controller, viewport, setSelection, notes],
+    [controller, viewport, setSelection, notes, tiers],
   );
 
   const onDoubleTap = useCallback(

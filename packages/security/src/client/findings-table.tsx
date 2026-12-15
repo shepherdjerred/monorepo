@@ -334,6 +334,7 @@ export function FindingsTableView({
         header: "Finding",
         isRowHeader: true,
         fill: true,
+        wrap: true,
         sortValue: (row) => row.number,
         render: (row) => (
           <div className="sec-finding-cell">
@@ -360,6 +361,7 @@ export function FindingsTableView({
       {
         key: "impact",
         header: "Impact",
+        wrap: true,
         sortValue: (row) => row.impact,
         render: (row) => (
           <span className="sec-impact-cell ui-muted">
