@@ -13,6 +13,19 @@ final class AntigravityCursorProviderTests: XCTestCase {
     XCTAssertNotNil(snapshot.windows[1].resetAt)
   }
 
+  func testAntigravityFullRemainingWindowAllowsOmittedResetTime() throws {
+    let source = try XCTUnwrap(String(data: fixture("antigravity-success"), encoding: .utf8))
+    let data = Data(
+      source.replacingOccurrences(
+        of: "\"remaining_fraction\": 0.65,\n              \"reset_time\": \"2026-08-30T23:00:00Z\"",
+        with: "\"remaining_fraction\": 1"
+      ).utf8)
+    let snapshot = try AntigravityProvider.parse(data: data, now: date("2026-08-30T20:00:00Z"))
+    XCTAssertEqual(try XCTUnwrap(snapshot.windows[2].usedPercent), 0, accuracy: 0.0001)
+    XCTAssertNil(snapshot.windows[2].resetAt)
+    XCTAssertNotNil(snapshot.windows[3].resetAt)
+  }
+
   func testAntigravityParsesExactPoolsInDisplayOrder() throws {
     let now = date("2026-08-30T20:00:00Z")
     let snapshot = try AntigravityProvider.parse(data: fixture("antigravity-success"), now: now)
