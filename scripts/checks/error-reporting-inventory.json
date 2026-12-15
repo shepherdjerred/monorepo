@@ -378,7 +378,15 @@
         "kind": "unverified",
         "reason": "Pollers have scoped Errors egress and provider UID firewall blocks port 7371; runtime delivery and sandbox enforcement require live verification."
       },
-      "workflow-task-failures": { "kind": "gap" },
+      "workflow-task-failures": {
+        "kind": "project",
+        "project": "temporal",
+        "source": "packages/temporal/src/activities/maintenance/workflow-failure/workflow-task-failures.ts"
+      },
+      "workflow-task-failures-live": {
+        "kind": "unverified",
+        "reason": "Bounded Visibility/History Workflow Task failure reporting is source-configured in packages/temporal/src/activities/maintenance/workflow-failure/workflow-task-failures.ts; live delivery, replay, retention, and alert behavior remain unverified."
+      },
       "worker-pools": {
         "kind": "unverified",
         "reason": "Each active and retained worker pool requires live acceptance."

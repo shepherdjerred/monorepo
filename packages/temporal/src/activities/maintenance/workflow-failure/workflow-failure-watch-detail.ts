@@ -22,6 +22,8 @@ import {
   withWorkflowFailureRpcTimeout,
 } from "./workflow-failure-watch-timeout.ts";
 import type { WorkflowVisibilityClient } from "#shared/infra/workflow-visibility-client.ts";
+import { extractWorkflowTaskFailureFromHistory } from "./workflow-task-failure-history.ts";
+import type { WorkflowTaskFailureReporter } from "./workflow-task-failures.ts";
 
 const COMPONENT = "temporal-failure-watch";
 
@@ -54,6 +56,7 @@ function failureTypeName(failure: TemporalFailure): string {
 
 type TimeoutInspection = {
   classification: WorkflowTimeoutHistoryClassification | undefined;
+  workflowTaskFailureCause: string | undefined;
   historyError: string | undefined;
 };
 
@@ -62,14 +65,14 @@ async function inspectTimeoutHistory(
   rpcTimeoutMs: number,
 ): Promise<TimeoutInspection> {
   try {
+    const history = await withWorkflowFailureRpcTimeout(
+      handle.fetchHistory(),
+      "fetch-history",
+      rpcTimeoutMs,
+    );
     return {
-      classification: classifyWorkflowTimeoutHistory(
-        await withWorkflowFailureRpcTimeout(
-          handle.fetchHistory(),
-          "fetch-history",
-          rpcTimeoutMs,
-        ),
-      ),
+      classification: classifyWorkflowTimeoutHistory(history),
+      workflowTaskFailureCause: extractWorkflowTaskFailureFromHistory(history),
       historyError: undefined,
     };
   } catch (error: unknown) {
@@ -84,6 +87,7 @@ async function inspectTimeoutHistory(
         activityScheduledButNotStarted: false,
         activityScheduleToStartTimedOut: false,
       },
+      workflowTaskFailureCause: undefined,
       historyError: error instanceof Error ? error.message : String(error),
     };
   }
@@ -184,6 +188,7 @@ async function fetchFailureDetail(
   client: WorkflowVisibilityClient,
   execution: FailedWorkflowExecution,
   rpcTimeoutMs: number,
+  onWorkflowTaskFailure?: WorkflowTaskFailureReporter,
 ): Promise<WorkflowFailureDetail> {
   const handle = client.workflow.getHandle(
     execution.workflowId,
@@ -211,7 +216,21 @@ async function fetchFailureDetail(
         terminalCause instanceof TimeoutFailure;
       const inspection = shouldInspectTimeout
         ? await inspectTimeoutHistory(handle, rpcTimeoutMs)
-        : { classification: undefined, historyError: undefined };
+        : {
+            classification: undefined,
+            workflowTaskFailureCause: undefined,
+            historyError: undefined,
+          };
+      if (inspection.workflowTaskFailureCause !== undefined) {
+        onWorkflowTaskFailure?.({
+          temporalNamespace: execution.temporalNamespace,
+          workflowId: execution.workflowId,
+          runId: execution.runId,
+          workflowType: execution.workflowType,
+          taskQueue: execution.taskQueue,
+          cause: inspection.workflowTaskFailureCause,
+        });
+      }
       return workflowFailureDetail(error, execution, inspection);
     }
     throw error;
@@ -222,6 +241,7 @@ export type BuildFailureAlertOptions = {
   now: Date;
   ttlMs: number;
   rpcTimeoutMs?: number;
+  onWorkflowTaskFailure?: WorkflowTaskFailureReporter;
 };
 
 export async function buildFailureAlertForExecution(
@@ -232,7 +252,12 @@ export async function buildFailureAlertForExecution(
   const rpcTimeoutMs =
     options.rpcTimeoutMs ?? DEFAULT_WORKFLOW_FAILURE_RPC_TIMEOUT_MS;
   try {
-    const failure = await fetchFailureDetail(client, execution, rpcTimeoutMs);
+    const failure = await fetchFailureDetail(
+      client,
+      execution,
+      rpcTimeoutMs,
+      options.onWorkflowTaskFailure,
+    );
     return buildWorkflowFailureAlert(
       execution,
       failure,

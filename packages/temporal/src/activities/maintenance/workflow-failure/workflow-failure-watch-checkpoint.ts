@@ -48,6 +48,23 @@ export type WorkflowFailureWatchCheckpoint = {
   cursor?: WorkflowFailureWatchCursor;
   overflow?: WorkflowFailureOverflowSummary;
 };
+export type WorkflowTaskFailureCursor = {
+  startTime: Date;
+  workflowId: string;
+  runId: string;
+  processedExecutionKeys?: string[];
+};
+
+export type WorkflowTaskFailureCheckpoint = {
+  inspectedExecutions: number;
+  reportedFailures: number;
+  cursor?: WorkflowTaskFailureCursor;
+};
+
+export type WorkflowTaskFailureCheckpoints = Partial<
+  Record<TemporalNamespace, WorkflowTaskFailureCheckpoint>
+>;
+
 export type WorkflowFailureWatchCheckpoints = Partial<
   Record<
     TemporalNamespace,
@@ -203,6 +220,87 @@ export function serializedCheckpoints(
     Object.entries(checkpoints).map(([namespace, checkpoint]) => [
       namespace,
       serializedCheckpoint(checkpoint),
+    ]),
+  );
+}
+
+const WorkflowTaskFailureCursorSchema = z.object({
+  startTime: z.iso.datetime({ offset: true }),
+  workflowId: z.string().min(1),
+  runId: z.string().min(1),
+  processedExecutionKeys: z.array(z.string().min(1)).optional(),
+});
+
+const WorkflowTaskFailureCheckpointSchema = z.object({
+  inspectedExecutions: z.number().int().nonnegative(),
+  reportedFailures: z.number().int().nonnegative(),
+  cursor: WorkflowTaskFailureCursorSchema.optional(),
+});
+
+export function parseWorkflowTaskFailureCheckpoints(
+  details: unknown,
+): WorkflowTaskFailureCheckpoints {
+  if (details === undefined) return {};
+  const detailsRecord = z.record(z.string(), z.unknown()).parse(details);
+  const rawCheckpoints = detailsRecord["workflowTaskCheckpoints"];
+  if (rawCheckpoints === undefined || rawCheckpoints === null) return {};
+  const checkpointsRecord = z
+    .record(z.string(), z.unknown())
+    .parse(rawCheckpoints);
+  return Object.fromEntries(
+    Object.entries(checkpointsRecord).map(([namespace, checkpoint]) => {
+      const parsed = WorkflowTaskFailureCheckpointSchema.parse(checkpoint);
+      return [
+        TemporalNamespaceSchema.parse(namespace),
+        {
+          inspectedExecutions: parsed.inspectedExecutions,
+          reportedFailures: parsed.reportedFailures,
+          ...(parsed.cursor === undefined
+            ? {}
+            : {
+                cursor: {
+                  startTime: new Date(parsed.cursor.startTime),
+                  workflowId: parsed.cursor.workflowId,
+                  runId: parsed.cursor.runId,
+                  ...(parsed.cursor.processedExecutionKeys === undefined
+                    ? {}
+                    : {
+                        processedExecutionKeys:
+                          parsed.cursor.processedExecutionKeys,
+                      }),
+                },
+              }),
+        } satisfies WorkflowTaskFailureCheckpoint,
+      ];
+    }),
+  );
+}
+
+export function serializedWorkflowTaskFailureCheckpoints(
+  checkpoints: WorkflowTaskFailureCheckpoints,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(checkpoints).map(([namespace, checkpoint]) => [
+      namespace,
+      {
+        inspectedExecutions: checkpoint.inspectedExecutions,
+        reportedFailures: checkpoint.reportedFailures,
+        ...(checkpoint.cursor === undefined
+          ? {}
+          : {
+              cursor: {
+                startTime: checkpoint.cursor.startTime.toISOString(),
+                workflowId: checkpoint.cursor.workflowId,
+                runId: checkpoint.cursor.runId,
+                ...(checkpoint.cursor.processedExecutionKeys === undefined
+                  ? {}
+                  : {
+                      processedExecutionKeys:
+                        checkpoint.cursor.processedExecutionKeys,
+                    }),
+              },
+            }),
+      },
     ]),
   );
 }

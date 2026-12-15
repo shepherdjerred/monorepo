@@ -24,6 +24,7 @@ import {
 } from "./workflow-failure-watch-timeout.ts";
 import type { WorkflowVisibilityClient } from "#shared/infra/workflow-visibility-client.ts";
 import type { TemporalNamespace } from "#shared/infra/temporal-namespace.ts";
+import type { WorkflowTaskFailureReporter } from "./workflow-task-failures.ts";
 
 /**
  * Polls the Temporal visibility API for workflow executions that closed as
@@ -242,6 +243,9 @@ async function postFailureBatch(
           now,
           ttlMs,
           rpcTimeoutMs,
+          ...(options.onWorkflowTaskFailure === undefined
+            ? {}
+            : { onWorkflowTaskFailure: options.onWorkflowTaskFailure }),
         }),
       ),
     );
@@ -405,6 +409,7 @@ export type PollWorkflowFailuresOptions = {
    * Alertmanager posts. Defaults to 30s; tests inject millisecond values.
    */
   rpcTimeoutMs?: number;
+  onWorkflowTaskFailure?: WorkflowTaskFailureReporter;
 };
 
 /**

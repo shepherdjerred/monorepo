@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/bun";
 import { Context } from "@temporalio/activity";
 import { createTemporalVisibilityClient } from "#client";
 import {
@@ -14,10 +15,18 @@ import {
 import {
   parseWorkflowFailureWatchCheckpoints,
   parseWorkflowFailureWatchLookbackSince,
+  parseWorkflowTaskFailureCheckpoints,
   serializedCheckpoints,
+  serializedWorkflowTaskFailureCheckpoints,
   type WorkflowFailureWatchCheckpoints,
   type WorkflowFailureWatchCheckpoint,
+  type WorkflowTaskFailureCheckpoint,
+  type WorkflowTaskFailureCheckpoints,
 } from "./workflow-failure-watch-checkpoint.ts";
+import {
+  pollWorkflowTaskFailuresOnce,
+  reportWorkflowTaskFailureToErrors,
+} from "./workflow-task-failures.ts";
 import {
   parseTemporalNamespace,
   temporalNamespacesForMonitoring,
@@ -35,14 +44,30 @@ function checkpointForPolling(
     : checkpoint;
 }
 
-async function runPollWorkflowFailuresImpl(
-  checkpoints: WorkflowFailureWatchCheckpoints,
-  lookbackSince: Date,
-  onCheckpoint: (
+type RunPollWorkflowFailuresInput = {
+  readonly checkpoints: WorkflowFailureWatchCheckpoints;
+  readonly workflowTaskCheckpoints: WorkflowTaskFailureCheckpoints;
+  readonly lookbackSince: Date;
+  readonly onCheckpoint: (
     namespace: TemporalNamespace,
     checkpoint: WorkflowFailureWatchCheckpoint,
-  ) => void,
+  ) => void;
+  readonly onWorkflowTaskCheckpoint: (
+    namespace: TemporalNamespace,
+    checkpoint: WorkflowTaskFailureCheckpoint,
+  ) => void;
+};
+
+async function runPollWorkflowFailuresImpl(
+  input: RunPollWorkflowFailuresInput,
 ): Promise<PollWorkflowFailuresResult> {
+  const {
+    checkpoints,
+    workflowTaskCheckpoints,
+    lookbackSince,
+    onCheckpoint,
+    onWorkflowTaskCheckpoint,
+  } = input;
   const poster: AlertPoster = createAlertmanagerPoster(
     requiredEnv("ALERTMANAGER_URL"),
   );
@@ -55,6 +80,7 @@ async function runPollWorkflowFailuresImpl(
     errored: 0,
     overflowed: false,
   };
+  let workflowTaskReported = 0;
   for (const namespace of namespaces) {
     const client = await createTemporalVisibilityClient(namespace);
     const checkpoint = checkpointForPolling(checkpoints[namespace]);
@@ -67,12 +93,35 @@ async function runPollWorkflowFailuresImpl(
       onCheckpoint: (nextCheckpoint) => {
         onCheckpoint(namespace, nextCheckpoint);
       },
+      onWorkflowTaskFailure: (failure) => {
+        workflowTaskReported += 1;
+        reportWorkflowTaskFailureToErrors(failure);
+      },
       ...(checkpoint === undefined ? {} : { checkpoint }),
     });
     aggregate.scanned += result.scanned;
     aggregate.alerted += result.alerted;
     aggregate.errored += result.errored;
     aggregate.overflowed ||= result.overflowed;
+
+    const taskCheckpoint = workflowTaskCheckpoints[namespace];
+    await pollWorkflowTaskFailuresOnce(
+      client,
+      (failure) => {
+        workflowTaskReported += 1;
+        reportWorkflowTaskFailureToErrors(failure);
+      },
+      {
+        namespace,
+        onCheckpoint: (nextCheckpoint) => {
+          onWorkflowTaskCheckpoint(namespace, nextCheckpoint);
+        },
+        ...(taskCheckpoint === undefined ? {} : { checkpoint: taskCheckpoint }),
+      },
+    );
+  }
+  if (workflowTaskReported > 0) {
+    await Sentry.flush(2000);
   }
   return aggregate;
 }
@@ -86,6 +135,8 @@ export const workflowFailureWatchActivities = {
     const heartbeatDetails: unknown = Context.current().info.heartbeatDetails;
     const checkpoints: WorkflowFailureWatchCheckpoints =
       parseWorkflowFailureWatchCheckpoints(heartbeatDetails);
+    const workflowTaskCheckpoints: WorkflowTaskFailureCheckpoints =
+      parseWorkflowTaskFailureCheckpoints(heartbeatDetails);
     let lookbackSince =
       parseWorkflowFailureWatchLookbackSince(heartbeatDetails) ??
       new Date(start - DEFAULT_LOOKBACK_MS);
@@ -95,20 +146,28 @@ export const workflowFailureWatchActivities = {
         elapsedMs: Date.now() - start,
         lookbackSince: lookbackSince.toISOString(),
         checkpoints: serializedCheckpoints(checkpoints),
+        workflowTaskCheckpoints: serializedWorkflowTaskFailureCheckpoints(
+          workflowTaskCheckpoints,
+        ),
       });
     };
     sendHeartbeat();
     const heartbeat = setInterval(sendHeartbeat, HEARTBEAT_INTERVAL_MS);
     try {
-      return await runPollWorkflowFailuresImpl(
+      return await runPollWorkflowFailuresImpl({
         checkpoints,
+        workflowTaskCheckpoints,
         lookbackSince,
-        (namespace, nextCheckpoint) => {
+        onCheckpoint: (namespace, nextCheckpoint) => {
           checkpoints[namespace] = nextCheckpoint;
           lookbackSince = nextCheckpoint.cursor?.lookbackSince ?? lookbackSince;
           sendHeartbeat();
         },
-      );
+        onWorkflowTaskCheckpoint: (namespace, nextCheckpoint) => {
+          workflowTaskCheckpoints[namespace] = nextCheckpoint;
+          sendHeartbeat();
+        },
+      });
     } finally {
       clearInterval(heartbeat);
     }

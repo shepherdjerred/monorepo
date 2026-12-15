@@ -132,4 +132,18 @@ describe("error reporting inventory", () => {
     // A declaration is not evidence of successful delivery. The standalone
     // check with --strict also exits nonzero for every known gap.
   });
+
+  test("tracks temporal-workers workflow-task-failures as source-configured without claiming live verification", async () => {
+    const result = await checkErrorReporting();
+    expect(result.gaps).not.toContain(
+      "temporal-workers/workflow-task-failures: reporting path not established",
+    );
+    expect(
+      result.gaps.some((gap) =>
+        gap.startsWith(
+          "temporal-workers/workflow-task-failures-live: unverified",
+        ),
+      ),
+    ).toBe(true);
+  });
 });
