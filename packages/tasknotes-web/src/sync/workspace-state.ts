@@ -110,38 +110,9 @@ export function syncFailureSnapshot(
   };
 }
 
-export function clearRecordDraft(
-  record: WorkspaceRecord,
-  key: string,
-): WorkspaceRecord {
-  const draftKey = resolvedDraftKey(record, key);
-  return {
-    ...record,
-    drafts: Object.fromEntries(
-      Object.entries(record.drafts).filter(([name]) => name !== draftKey),
-    ),
-  };
-}
-
 export function workspaceLock(
   name: string,
   action: () => Promise<void>,
 ): Promise<void> {
   return navigator.locks.request(name, action);
-}
-
-export function subscribeWorkspaceBrowserEvents(handlers: {
-  onChannelChange: () => void;
-  onStorage: (event: StorageEvent) => void;
-  onSyncTrigger: () => void;
-}): BroadcastChannel | undefined {
-  if (typeof window === "undefined") return undefined;
-  const channel = new BroadcastChannel("facet-workspace");
-  channel.addEventListener("message", handlers.onChannelChange);
-  globalThis.addEventListener("storage", (event) => {
-    if (event instanceof StorageEvent) handlers.onStorage(event);
-  });
-  globalThis.addEventListener("online", handlers.onSyncTrigger);
-  globalThis.addEventListener("focus", handlers.onSyncTrigger);
-  return channel;
 }
