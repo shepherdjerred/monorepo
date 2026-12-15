@@ -42,7 +42,7 @@ public final class Catalog {
         out,
         "a_survival/lock",
         "a_survival",
-        new Copy("Locked with LWC", "Lock a container you own.", "minecraft:iron_door"));
+        new Copy("You shall not pass", "Lock a container you own.", "minecraft:iron_door"));
     chain(
         out,
         "a_survival",
