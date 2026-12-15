@@ -262,10 +262,10 @@ function resolveDirectGithubRepo(
     candidate.targetDigest !== null &&
     /^[a-f0-9]{40}$/u.test(candidate.currentDigest) &&
     /^[a-f0-9]{40}$/u.test(candidate.targetDigest);
-  return candidate.ecosystem === "github-tags" ||
+  return hasGitShaDigests ||
+    candidate.ecosystem === "github-tags" ||
     candidate.ecosystem === "github-releases" ||
-    candidate.ecosystem === "git-refs" ||
-    hasGitShaDigests
+    candidate.ecosystem === "git-refs"
     ? splitOwnerRepo(candidate.lookupName ?? candidate.packageName)
     : undefined;
 }
