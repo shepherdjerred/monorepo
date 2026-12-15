@@ -403,6 +403,7 @@ export const THE_STORM_BOOLEAN_FLAG_KEYS = [
   "the-storm-letters-enabled",
   "the-storm-ip-enforcement-enabled",
   "the-storm-stargates-enabled",
+  "the-storm-npc-professions-enabled",
   "the-storm-grave-labels-enabled",
   "the-storm-game-announcements-enabled",
   "the-storm-client-surfaces-enabled",

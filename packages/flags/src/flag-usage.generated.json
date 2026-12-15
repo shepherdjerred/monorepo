@@ -2727,6 +2727,7 @@
   "unreferenced": [
     "mvp_votes_enabled",
     "scout_durable_orchestration_enabled",
+    "the-storm-npc-professions-enabled",
     "the-storm-snd-bomb-effects-enabled",
     "the-storm-snd-candidate-visits-enabled",
     "the-storm-snd-carry-over-enabled",
