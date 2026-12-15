@@ -3,6 +3,10 @@ import {
   isProviderCredentialKey,
   PROVIDER_CREDENTIAL_KEYS,
 } from "#shared/agent/provider-credentials.ts";
+import {
+  requireOpenAiWorkloadKey,
+  type OpenAiWorkload,
+} from "#shared/agent/openai-workload-credentials.ts";
 import { z } from "zod/v4";
 
 const CodexCredentialTokensSchema = z.object({
@@ -287,6 +291,7 @@ export function envForProvider(
   provider: AgentTaskProvider,
   workdir: string,
   sourceEnv: Readonly<Record<string, string | undefined>> = Bun.env,
+  workload: OpenAiWorkload = "agent-task",
 ): Record<string, string> {
   const env = filterSourceEnv(sourceEnv, isAgentTaskCommonEnvironmentKey);
   env["HOME"] = workdir;
@@ -296,11 +301,7 @@ export function envForProvider(
     );
   }
   const credentialKey = PROVIDER_CREDENTIAL_KEYS[provider];
-  const credential = sourceEnv[credentialKey];
-  if (credential === undefined || credential === "") {
-    throw new Error(`${credentialKey} is required for ${provider} agent tasks`);
-  }
-  env[credentialKey] = credential;
+  env[credentialKey] = requireOpenAiWorkloadKey(workload, sourceEnv);
   return env;
 }
 

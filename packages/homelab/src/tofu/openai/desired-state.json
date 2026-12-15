@@ -2,6 +2,42 @@
   "$schema": "../platform-desired-state.schema.json",
   "platform": "openai",
   "openai_projects": {
+    "temporal-workload-renovate-enrichment": {
+      "name": "Temporal / renovate-enrichment"
+    },
+    "temporal-workload-renovate-proposal": {
+      "name": "Temporal / renovate-proposal"
+    },
+    "temporal-workload-reddit-outreach": {
+      "name": "Temporal / reddit-outreach"
+    },
+    "temporal-workload-storm-promotion": {
+      "name": "Temporal / storm-promotion"
+    },
+    "temporal-workload-glitter-context": {
+      "name": "Temporal / glitter-context"
+    },
+    "temporal-workload-scout-queue-windows": {
+      "name": "Temporal / scout-queue-windows"
+    },
+    "temporal-workload-scout-season-refresh": {
+      "name": "Temporal / scout-season-refresh"
+    },
+    "temporal-workload-homelab-audit": {
+      "name": "Temporal / homelab-audit"
+    },
+    "temporal-workload-deps-summary": {
+      "name": "Temporal / deps-summary"
+    },
+    "temporal-workload-main-vuln-remediation": {
+      "name": "Temporal / main-vuln-remediation"
+    },
+    "temporal-workload-link-rot-remediation": {
+      "name": "Temporal / link-rot-remediation"
+    },
+    "temporal-workload-agent-task": {
+      "name": "Temporal / agent-task"
+    },
     "misc": {
       "project_id": "proj_2JVXsupL8Fuilnhtw8NVoKjv",
       "name": "Misc"
@@ -49,6 +85,12 @@
     "scout-beta-active-2026-09": {
       "name": "Scout for LoL (beta)"
     },
+    "scout-local": {
+      "name": "Scout for LoL (local development)"
+    },
+    "herdr-naming": {
+      "name": "Herdr workstation naming"
+    },
     "storm-brain": {
       "name": "Storm Brain"
     },
@@ -60,6 +102,141 @@
     }
   },
   "openai_service_accounts": {
+    "temporal-workload-renovate-enrichment": {
+      "project_key": "temporal-workload-renovate-enrichment",
+      "name": "temporal renovate-enrichment",
+      "key_scopes": ["api.responses.write"],
+      "onepassword_targets": [
+        {
+          "vault_item_id": "mjgnqqh37jxyzseqrddde2jgaq",
+          "vault_field": "OPENAI_API_KEY_RENOVATE_ENRICHMENT"
+        }
+      ]
+    },
+    "temporal-workload-renovate-proposal": {
+      "project_key": "temporal-workload-renovate-proposal",
+      "name": "temporal renovate-proposal",
+      "key_scopes": ["api.model.read", "api.responses.write"],
+      "onepassword_targets": [
+        {
+          "vault_item_id": "mjgnqqh37jxyzseqrddde2jgaq",
+          "vault_field": "OPENAI_API_KEY_RENOVATE_PROPOSAL"
+        }
+      ]
+    },
+    "temporal-workload-reddit-outreach": {
+      "project_key": "temporal-workload-reddit-outreach",
+      "name": "temporal reddit-outreach",
+      "key_scopes": [
+        "api.decisions.write",
+        "api.model.read",
+        "api.responses.write"
+      ],
+      "onepassword_targets": [
+        {
+          "vault_item_id": "mjgnqqh37jxyzseqrddde2jgaq",
+          "vault_field": "OPENAI_API_KEY_REDDIT_OUTREACH"
+        }
+      ]
+    },
+    "temporal-workload-storm-promotion": {
+      "project_key": "temporal-workload-storm-promotion",
+      "name": "temporal storm-promotion",
+      "key_scopes": ["api.model.read", "api.responses.write"],
+      "onepassword_targets": [
+        {
+          "vault_item_id": "mjgnqqh37jxyzseqrddde2jgaq",
+          "vault_field": "OPENAI_API_KEY_STORM_PROMOTION"
+        }
+      ]
+    },
+    "temporal-workload-glitter-context": {
+      "project_key": "temporal-workload-glitter-context",
+      "name": "temporal glitter-context",
+      "key_scopes": ["api.responses.write"],
+      "onepassword_targets": [
+        {
+          "vault_item_id": "mjgnqqh37jxyzseqrddde2jgaq",
+          "vault_field": "OPENAI_API_KEY_GLITTER_CONTEXT"
+        }
+      ]
+    },
+    "temporal-workload-scout-queue-windows": {
+      "project_key": "temporal-workload-scout-queue-windows",
+      "name": "temporal scout-queue-windows",
+      "key_scopes": ["api.responses.write"],
+      "onepassword_targets": [
+        {
+          "vault_item_id": "mjgnqqh37jxyzseqrddde2jgaq",
+          "vault_field": "OPENAI_API_KEY_SCOUT_QUEUE_WINDOWS"
+        }
+      ]
+    },
+    "temporal-workload-scout-season-refresh": {
+      "project_key": "temporal-workload-scout-season-refresh",
+      "name": "temporal scout-season-refresh",
+      "key_scopes": ["api.model.read", "api.responses.write"],
+      "onepassword_targets": [
+        {
+          "vault_item_id": "mjgnqqh37jxyzseqrddde2jgaq",
+          "vault_field": "OPENAI_API_KEY_SCOUT_SEASON_REFRESH"
+        }
+      ]
+    },
+    "temporal-workload-homelab-audit": {
+      "project_key": "temporal-workload-homelab-audit",
+      "name": "temporal homelab-audit",
+      "key_scopes": ["api.model.read", "api.responses.write"],
+      "onepassword_targets": [
+        {
+          "vault_item_id": "mjgnqqh37jxyzseqrddde2jgaq",
+          "vault_field": "OPENAI_API_KEY_HOMELAB_AUDIT"
+        }
+      ]
+    },
+    "temporal-workload-deps-summary": {
+      "project_key": "temporal-workload-deps-summary",
+      "name": "temporal deps-summary",
+      "key_scopes": ["api.responses.write"],
+      "onepassword_targets": [
+        {
+          "vault_item_id": "mjgnqqh37jxyzseqrddde2jgaq",
+          "vault_field": "OPENAI_API_KEY_DEPS_SUMMARY"
+        }
+      ]
+    },
+    "temporal-workload-main-vuln-remediation": {
+      "project_key": "temporal-workload-main-vuln-remediation",
+      "name": "temporal main-vuln-remediation",
+      "key_scopes": ["api.model.read", "api.responses.write"],
+      "onepassword_targets": [
+        {
+          "vault_item_id": "mjgnqqh37jxyzseqrddde2jgaq",
+          "vault_field": "OPENAI_API_KEY_MAIN_VULN_REMEDIATION"
+        }
+      ]
+    },
+    "temporal-workload-link-rot-remediation": {
+      "project_key": "temporal-workload-link-rot-remediation",
+      "name": "temporal link-rot-remediation",
+      "key_scopes": ["api.model.read", "api.responses.write"],
+      "onepassword_targets": [
+        {
+          "vault_item_id": "mjgnqqh37jxyzseqrddde2jgaq",
+          "vault_field": "OPENAI_API_KEY_LINK_ROT_REMEDIATION"
+        }
+      ]
+    },
+    "temporal-workload-agent-task": {
+      "project_key": "temporal-workload-agent-task",
+      "name": "temporal agent-task",
+      "onepassword_targets": [
+        {
+          "vault_item_id": "mjgnqqh37jxyzseqrddde2jgaq",
+          "vault_field": "OPENAI_API_KEY_AGENT_TASK"
+        }
+      ]
+    },
     "streambot-2026-08": {
       "project_key": "streambot-active-2026-09",
       "name": "streambot 2026-08",
@@ -97,6 +274,28 @@
         {
           "vault_item_id": "rtu44pohnp5ixdp2njuv5f6t2e",
           "vault_field": "OPENAI_API_KEY"
+        }
+      ]
+    },
+    "scout-local": {
+      "project_key": "scout-local",
+      "name": "Scout local development",
+      "key_scopes": ["api.decisions.write", "api.responses.write"],
+      "onepassword_targets": [
+        {
+          "vault_item_id": "gjigikzw2nr2wsf35ctmvkrvhe",
+          "vault_field": "credential"
+        }
+      ]
+    },
+    "herdr-naming": {
+      "project_key": "herdr-naming",
+      "name": "Herdr workstation naming",
+      "key_scopes": ["api.responses.write"],
+      "onepassword_targets": [
+        {
+          "vault_item_id": "wcbpht5znppahzgk6s4tdy56xu",
+          "vault_field": "credential"
         }
       ]
     },
@@ -149,6 +348,114 @@
   },
   "openai_project_users": {},
   "openai_project_spend_alerts": {
+    "temporal-workload-renovate-enrichment-monthly": {
+      "project_key": "temporal-workload-renovate-enrichment",
+      "threshold_amount": 2000,
+      "currency": "USD",
+      "interval": "month",
+      "notification_channel_type": "email",
+      "notification_channel_recipients": ["openai@sjer.red"],
+      "notification_channel_subject_prefix": "temporal-workload-renovate-enrichment-openai"
+    },
+    "temporal-workload-renovate-proposal-monthly": {
+      "project_key": "temporal-workload-renovate-proposal",
+      "threshold_amount": 800,
+      "currency": "USD",
+      "interval": "month",
+      "notification_channel_type": "email",
+      "notification_channel_recipients": ["openai@sjer.red"],
+      "notification_channel_subject_prefix": "temporal-workload-renovate-proposal-openai"
+    },
+    "temporal-workload-reddit-outreach-monthly": {
+      "project_key": "temporal-workload-reddit-outreach",
+      "threshold_amount": 800,
+      "currency": "USD",
+      "interval": "month",
+      "notification_channel_type": "email",
+      "notification_channel_recipients": ["openai@sjer.red"],
+      "notification_channel_subject_prefix": "temporal-workload-reddit-outreach-openai"
+    },
+    "temporal-workload-storm-promotion-monthly": {
+      "project_key": "temporal-workload-storm-promotion",
+      "threshold_amount": 1600,
+      "currency": "USD",
+      "interval": "month",
+      "notification_channel_type": "email",
+      "notification_channel_recipients": ["openai@sjer.red"],
+      "notification_channel_subject_prefix": "temporal-workload-storm-promotion-openai"
+    },
+    "temporal-workload-glitter-context-monthly": {
+      "project_key": "temporal-workload-glitter-context",
+      "threshold_amount": 800,
+      "currency": "USD",
+      "interval": "month",
+      "notification_channel_type": "email",
+      "notification_channel_recipients": ["openai@sjer.red"],
+      "notification_channel_subject_prefix": "temporal-workload-glitter-context-openai"
+    },
+    "temporal-workload-scout-queue-windows-monthly": {
+      "project_key": "temporal-workload-scout-queue-windows",
+      "threshold_amount": 800,
+      "currency": "USD",
+      "interval": "month",
+      "notification_channel_type": "email",
+      "notification_channel_recipients": ["openai@sjer.red"],
+      "notification_channel_subject_prefix": "temporal-workload-scout-queue-windows-openai"
+    },
+    "temporal-workload-scout-season-refresh-monthly": {
+      "project_key": "temporal-workload-scout-season-refresh",
+      "threshold_amount": 800,
+      "currency": "USD",
+      "interval": "month",
+      "notification_channel_type": "email",
+      "notification_channel_recipients": ["openai@sjer.red"],
+      "notification_channel_subject_prefix": "temporal-workload-scout-season-refresh-openai"
+    },
+    "temporal-workload-homelab-audit-monthly": {
+      "project_key": "temporal-workload-homelab-audit",
+      "threshold_amount": 800,
+      "currency": "USD",
+      "interval": "month",
+      "notification_channel_type": "email",
+      "notification_channel_recipients": ["openai@sjer.red"],
+      "notification_channel_subject_prefix": "temporal-workload-homelab-audit-openai"
+    },
+    "temporal-workload-deps-summary-monthly": {
+      "project_key": "temporal-workload-deps-summary",
+      "threshold_amount": 800,
+      "currency": "USD",
+      "interval": "month",
+      "notification_channel_type": "email",
+      "notification_channel_recipients": ["openai@sjer.red"],
+      "notification_channel_subject_prefix": "temporal-workload-deps-summary-openai"
+    },
+    "temporal-workload-main-vuln-remediation-monthly": {
+      "project_key": "temporal-workload-main-vuln-remediation",
+      "threshold_amount": 800,
+      "currency": "USD",
+      "interval": "month",
+      "notification_channel_type": "email",
+      "notification_channel_recipients": ["openai@sjer.red"],
+      "notification_channel_subject_prefix": "temporal-workload-main-vuln-remediation-openai"
+    },
+    "temporal-workload-link-rot-remediation-monthly": {
+      "project_key": "temporal-workload-link-rot-remediation",
+      "threshold_amount": 800,
+      "currency": "USD",
+      "interval": "month",
+      "notification_channel_type": "email",
+      "notification_channel_recipients": ["openai@sjer.red"],
+      "notification_channel_subject_prefix": "temporal-workload-link-rot-remediation-openai"
+    },
+    "temporal-workload-agent-task-monthly": {
+      "project_key": "temporal-workload-agent-task",
+      "threshold_amount": 800,
+      "currency": "USD",
+      "interval": "month",
+      "notification_channel_type": "email",
+      "notification_channel_recipients": ["openai@sjer.red"],
+      "notification_channel_subject_prefix": "temporal-workload-agent-task-openai"
+    },
     "scout-active-monthly-2026-10": {
       "project_key": "scout-active-2026-10",
       "threshold_amount": 1000,
@@ -187,7 +494,7 @@
     },
     "hermes-monthly": {
       "project_key": "hermes",
-      "threshold_amount": 1500,
+      "threshold_amount": 2000,
       "currency": "USD",
       "interval": "month",
       "notification_channel_type": "email",
@@ -196,12 +503,30 @@
     },
     "streambot-monthly": {
       "project_key": "streambot-active-2026-09",
-      "threshold_amount": 500,
+      "threshold_amount": 800,
       "currency": "USD",
       "interval": "month",
       "notification_channel_type": "email",
       "notification_channel_recipients": ["openai@sjer.red"],
       "notification_channel_subject_prefix": "streambot-openai"
+    },
+    "scout-local-monthly": {
+      "project_key": "scout-local",
+      "threshold_amount": 800,
+      "currency": "USD",
+      "interval": "month",
+      "notification_channel_type": "email",
+      "notification_channel_recipients": ["openai@sjer.red"],
+      "notification_channel_subject_prefix": "scout-local-openai"
+    },
+    "herdr-naming-monthly": {
+      "project_key": "herdr-naming",
+      "threshold_amount": 800,
+      "currency": "USD",
+      "interval": "month",
+      "notification_channel_type": "email",
+      "notification_channel_recipients": ["openai@sjer.red"],
+      "notification_channel_subject_prefix": "herdr-naming-openai"
     },
     "woodpecker-monthly": {
       "project_key": "woodpecker",
@@ -248,7 +573,7 @@
   "openai_certificates": {},
   "openai_organization_spend_alerts": {
     "monthly": {
-      "threshold_amount": 10000,
+      "threshold_amount": 20000,
       "currency": "USD",
       "interval": "month",
       "notification_channel_type": "email",
@@ -258,7 +583,7 @@
   },
   "openai_organization_spend_limits": {
     "monthly": {
-      "threshold_amount": 15000,
+      "threshold_amount": 25000,
       "currency": "USD",
       "interval": "month"
     }
@@ -267,6 +592,138 @@
   "openai_project_group_roles": {},
   "openai_project_data_retention": {},
   "openai_project_model_permissions": {
+    "temporal-workload-renovate-enrichment": {
+      "project_key": "temporal-workload-renovate-enrichment",
+      "mode": "allow_list",
+      "model_ids": ["gpt-5.6-sol", "gpt-6.1-sol"]
+    },
+    "temporal-workload-renovate-proposal": {
+      "project_key": "temporal-workload-renovate-proposal",
+      "mode": "allow_list",
+      "model_ids": [
+        "gpt-5.4-mini",
+        "gpt-5.4-nano",
+        "gpt-5.6-luna",
+        "gpt-5.6-sol",
+        "gpt-5.6-terra",
+        "gpt-6-luna",
+        "gpt-6.1-sol",
+        "text-embedding-3-small"
+      ]
+    },
+    "temporal-workload-reddit-outreach": {
+      "project_key": "temporal-workload-reddit-outreach",
+      "mode": "allow_list",
+      "model_ids": [
+        "gpt-5.4-mini",
+        "gpt-5.4-nano",
+        "gpt-5.6-luna",
+        "gpt-5.6-sol",
+        "gpt-5.6-terra",
+        "gpt-6-luna",
+        "gpt-6.1-sol",
+        "text-embedding-3-small"
+      ]
+    },
+    "temporal-workload-storm-promotion": {
+      "project_key": "temporal-workload-storm-promotion",
+      "mode": "allow_list",
+      "model_ids": [
+        "gpt-5.4-mini",
+        "gpt-5.4-nano",
+        "gpt-5.6-luna",
+        "gpt-5.6-sol",
+        "gpt-5.6-terra",
+        "gpt-6-luna",
+        "gpt-6.1-sol",
+        "text-embedding-3-small"
+      ]
+    },
+    "temporal-workload-glitter-context": {
+      "project_key": "temporal-workload-glitter-context",
+      "mode": "allow_list",
+      "model_ids": ["gpt-6-luna"]
+    },
+    "temporal-workload-scout-queue-windows": {
+      "project_key": "temporal-workload-scout-queue-windows",
+      "mode": "allow_list",
+      "model_ids": ["gpt-5.6-sol"]
+    },
+    "temporal-workload-scout-season-refresh": {
+      "project_key": "temporal-workload-scout-season-refresh",
+      "mode": "allow_list",
+      "model_ids": [
+        "gpt-5.4-mini",
+        "gpt-5.4-nano",
+        "gpt-5.6-luna",
+        "gpt-5.6-sol",
+        "gpt-5.6-terra",
+        "gpt-6-luna",
+        "gpt-6.1-sol",
+        "text-embedding-3-small"
+      ]
+    },
+    "temporal-workload-homelab-audit": {
+      "project_key": "temporal-workload-homelab-audit",
+      "mode": "allow_list",
+      "model_ids": [
+        "gpt-5.4-mini",
+        "gpt-5.4-nano",
+        "gpt-5.6-luna",
+        "gpt-5.6-sol",
+        "gpt-5.6-terra",
+        "gpt-6-luna",
+        "gpt-6.1-sol",
+        "text-embedding-3-small"
+      ]
+    },
+    "temporal-workload-deps-summary": {
+      "project_key": "temporal-workload-deps-summary",
+      "mode": "allow_list",
+      "model_ids": ["gpt-6.1-sol"]
+    },
+    "temporal-workload-main-vuln-remediation": {
+      "project_key": "temporal-workload-main-vuln-remediation",
+      "mode": "allow_list",
+      "model_ids": [
+        "gpt-5.4-mini",
+        "gpt-5.4-nano",
+        "gpt-5.6-luna",
+        "gpt-5.6-sol",
+        "gpt-5.6-terra",
+        "gpt-6-luna",
+        "gpt-6.1-sol",
+        "text-embedding-3-small"
+      ]
+    },
+    "temporal-workload-link-rot-remediation": {
+      "project_key": "temporal-workload-link-rot-remediation",
+      "mode": "allow_list",
+      "model_ids": [
+        "gpt-5.4-mini",
+        "gpt-5.4-nano",
+        "gpt-5.6-luna",
+        "gpt-5.6-sol",
+        "gpt-5.6-terra",
+        "gpt-6-luna",
+        "gpt-6.1-sol",
+        "text-embedding-3-small"
+      ]
+    },
+    "temporal-workload-agent-task": {
+      "project_key": "temporal-workload-agent-task",
+      "mode": "allow_list",
+      "model_ids": [
+        "gpt-5.4-mini",
+        "gpt-5.4-nano",
+        "gpt-5.6-luna",
+        "gpt-5.6-sol",
+        "gpt-5.6-terra",
+        "gpt-6-luna",
+        "gpt-6.1-sol",
+        "text-embedding-3-small"
+      ]
+    },
     "scout-prod-active-2026-10": {
       "project_key": "scout-prod-active-2026-10",
       "mode": "allow_list",
@@ -311,6 +768,35 @@
         "text-embedding-3-small"
       ]
     },
+    "scout-local": {
+      "project_key": "scout-local",
+      "mode": "allow_list",
+      "model_ids": [
+        "gpt-5.4-mini",
+        "gpt-5.4-nano",
+        "gpt-5.6-luna",
+        "gpt-5.6-sol",
+        "gpt-5.6-terra",
+        "gpt-6-luna",
+        "gpt-6.1-sol",
+        "gpt-6.1-terra"
+      ]
+    },
+    "herdr-naming": {
+      "project_key": "herdr-naming",
+      "mode": "allow_list",
+      "model_ids": ["gpt-6-luna"]
+    },
+    "streambot-active-2026-09": {
+      "project_key": "streambot-active-2026-09",
+      "mode": "allow_list",
+      "model_ids": [
+        "gpt-4o-mini-tts",
+        "gpt-4o-transcribe",
+        "gpt-6-luna",
+        "gpt-realtime-2.1"
+      ]
+    },
     "woodpecker": {
       "project_key": "woodpecker",
       "mode": "allow_list",
@@ -339,8 +825,89 @@
       "model_ids": ["gpt-5.4-mini", "gpt-4o-mini-transcribe"]
     }
   },
-  "openai_project_hosted_tool_permissions": {},
+  "openai_project_hosted_tool_permissions": {
+    "herdr-naming": {
+      "project_key": "herdr-naming",
+      "file_search_enabled": false,
+      "web_search_enabled": false,
+      "image_generation_enabled": false,
+      "mcp_enabled": false,
+      "code_interpreter_enabled": false
+    }
+  },
   "openai_project_spend_limits": {
+    "temporal-workload-renovate-enrichment-monthly": {
+      "project_key": "temporal-workload-renovate-enrichment",
+      "threshold_amount": 3000,
+      "currency": "USD",
+      "interval": "month"
+    },
+    "temporal-workload-renovate-proposal-monthly": {
+      "project_key": "temporal-workload-renovate-proposal",
+      "threshold_amount": 1000,
+      "currency": "USD",
+      "interval": "month"
+    },
+    "temporal-workload-reddit-outreach-monthly": {
+      "project_key": "temporal-workload-reddit-outreach",
+      "threshold_amount": 1000,
+      "currency": "USD",
+      "interval": "month"
+    },
+    "temporal-workload-storm-promotion-monthly": {
+      "project_key": "temporal-workload-storm-promotion",
+      "threshold_amount": 2000,
+      "currency": "USD",
+      "interval": "month"
+    },
+    "temporal-workload-glitter-context-monthly": {
+      "project_key": "temporal-workload-glitter-context",
+      "threshold_amount": 1000,
+      "currency": "USD",
+      "interval": "month"
+    },
+    "temporal-workload-scout-queue-windows-monthly": {
+      "project_key": "temporal-workload-scout-queue-windows",
+      "threshold_amount": 1000,
+      "currency": "USD",
+      "interval": "month"
+    },
+    "temporal-workload-scout-season-refresh-monthly": {
+      "project_key": "temporal-workload-scout-season-refresh",
+      "threshold_amount": 1000,
+      "currency": "USD",
+      "interval": "month"
+    },
+    "temporal-workload-homelab-audit-monthly": {
+      "project_key": "temporal-workload-homelab-audit",
+      "threshold_amount": 1000,
+      "currency": "USD",
+      "interval": "month"
+    },
+    "temporal-workload-deps-summary-monthly": {
+      "project_key": "temporal-workload-deps-summary",
+      "threshold_amount": 1000,
+      "currency": "USD",
+      "interval": "month"
+    },
+    "temporal-workload-main-vuln-remediation-monthly": {
+      "project_key": "temporal-workload-main-vuln-remediation",
+      "threshold_amount": 1000,
+      "currency": "USD",
+      "interval": "month"
+    },
+    "temporal-workload-link-rot-remediation-monthly": {
+      "project_key": "temporal-workload-link-rot-remediation",
+      "threshold_amount": 1000,
+      "currency": "USD",
+      "interval": "month"
+    },
+    "temporal-workload-agent-task-monthly": {
+      "project_key": "temporal-workload-agent-task",
+      "threshold_amount": 1000,
+      "currency": "USD",
+      "interval": "month"
+    },
     "misc-monthly": {
       "project_key": "misc",
       "threshold_amount": 4000,
@@ -373,7 +940,7 @@
     },
     "temporal-monthly": {
       "project_key": "temporal-active-2026-09",
-      "threshold_amount": 7500,
+      "threshold_amount": 6000,
       "currency": "USD",
       "interval": "month"
     },
@@ -385,6 +952,18 @@
     },
     "streambot-monthly": {
       "project_key": "streambot-active-2026-09",
+      "threshold_amount": 1000,
+      "currency": "USD",
+      "interval": "month"
+    },
+    "scout-local-monthly": {
+      "project_key": "scout-local",
+      "threshold_amount": 1000,
+      "currency": "USD",
+      "interval": "month"
+    },
+    "herdr-naming-monthly": {
+      "project_key": "herdr-naming",
       "threshold_amount": 1000,
       "currency": "USD",
       "interval": "month"
@@ -422,6 +1001,54 @@
   },
   "openai_project_rate_limits": {},
   "openai_project_api_key_spend_limits": {
+    "temporal-workload-renovate-enrichment": {
+      "project_spend_limit_key": "temporal-workload-renovate-enrichment-monthly",
+      "service_account_key": "temporal-workload-renovate-enrichment"
+    },
+    "temporal-workload-renovate-proposal": {
+      "project_spend_limit_key": "temporal-workload-renovate-proposal-monthly",
+      "service_account_key": "temporal-workload-renovate-proposal"
+    },
+    "temporal-workload-reddit-outreach": {
+      "project_spend_limit_key": "temporal-workload-reddit-outreach-monthly",
+      "service_account_key": "temporal-workload-reddit-outreach"
+    },
+    "temporal-workload-storm-promotion": {
+      "project_spend_limit_key": "temporal-workload-storm-promotion-monthly",
+      "service_account_key": "temporal-workload-storm-promotion"
+    },
+    "temporal-workload-glitter-context": {
+      "project_spend_limit_key": "temporal-workload-glitter-context-monthly",
+      "service_account_key": "temporal-workload-glitter-context"
+    },
+    "temporal-workload-scout-queue-windows": {
+      "project_spend_limit_key": "temporal-workload-scout-queue-windows-monthly",
+      "service_account_key": "temporal-workload-scout-queue-windows"
+    },
+    "temporal-workload-scout-season-refresh": {
+      "project_spend_limit_key": "temporal-workload-scout-season-refresh-monthly",
+      "service_account_key": "temporal-workload-scout-season-refresh"
+    },
+    "temporal-workload-homelab-audit": {
+      "project_spend_limit_key": "temporal-workload-homelab-audit-monthly",
+      "service_account_key": "temporal-workload-homelab-audit"
+    },
+    "temporal-workload-deps-summary": {
+      "project_spend_limit_key": "temporal-workload-deps-summary-monthly",
+      "service_account_key": "temporal-workload-deps-summary"
+    },
+    "temporal-workload-main-vuln-remediation": {
+      "project_spend_limit_key": "temporal-workload-main-vuln-remediation-monthly",
+      "service_account_key": "temporal-workload-main-vuln-remediation"
+    },
+    "temporal-workload-link-rot-remediation": {
+      "project_spend_limit_key": "temporal-workload-link-rot-remediation-monthly",
+      "service_account_key": "temporal-workload-link-rot-remediation"
+    },
+    "temporal-workload-agent-task": {
+      "project_spend_limit_key": "temporal-workload-agent-task-monthly",
+      "service_account_key": "temporal-workload-agent-task"
+    },
     "misc-macbook": {
       "project_spend_limit_key": "misc-monthly",
       "api_key_id": "key_wQjZizzTiwGYRcZu"
@@ -457,6 +1084,14 @@
     "scout-beta": {
       "project_spend_limit_key": "scout-beta-active-monthly-2026-09",
       "api_key_id": "key_MqP8XK6bqUZEqe5K"
+    },
+    "scout-local": {
+      "project_spend_limit_key": "scout-local-monthly",
+      "service_account_key": "scout-local"
+    },
+    "herdr-naming": {
+      "project_spend_limit_key": "herdr-naming-monthly",
+      "service_account_key": "herdr-naming"
     },
     "woodpecker": {
       "project_spend_limit_key": "woodpecker-monthly",

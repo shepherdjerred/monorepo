@@ -12,11 +12,12 @@ why the three providers differ, see [LLM stack](/explanation/llm-stack/).
 Rotate one workload at a time. Keep the previous credential active until its
 consumer proves the replacement works, then revoke it.
 
-| Provider  | Stack                  | Applied by                    | Credential in 1Password                   |
-| --------- | ---------------------- | ----------------------------- | ----------------------------------------- |
-| OpenAI    | `openai`               | Delivery, on an approved plan | `OPENAI_API_KEY` field                    |
-| Google    | `google`               | Operator                      | Per-workload item, written by OpenTofu    |
-| Anthropic | `anthropic-federation` | Operator                      | Per-workload ID item, written by OpenTofu |
+| Provider  | Stack                  | Applied by                    | Credential in 1Password                      |
+| --------- | ---------------------- | ----------------------------- | -------------------------------------------- |
+| OpenAI    | `openai`               | Delivery, on an approved plan | `OPENAI_API_KEY` field                       |
+| Google    | `google`               | Operator                      | Per-workload item, written by OpenTofu       |
+| Anthropic | `anthropic`            | Delivery, on an approved plan | `ANTHROPIC_API_KEY` field for a local client |
+| Anthropic | `anthropic-federation` | Operator                      | Per-workload ID item, written by OpenTofu    |
 
 Each workload's 1Password target is in its stack's `desired-state.json` under
 [`packages/homelab/src/tofu/`](https://github.com/shepherdjerred/monorepo/tree/main/packages/homelab/src/tofu).
@@ -54,7 +55,10 @@ command output, or chat, and do not pipe a template into `op item edit` over
 
 5. From a clean `main` checkout at the applied commit, preview and apply the
    unit's handoff from `openai_service_account_handoffs` to its target field,
-   then confirm `verify` reports `matches`:
+   then confirm `verify` reports `matches` for the vault field. For a key with
+   declared endpoint scopes, resolve the approved `OPENAI_ADMIN_KEY` in the
+   `op run` environment for apply and verify. The handoff applies the scopes
+   before writing the inference key to 1Password.
 
    ```bash
    scripts/onepassword/with-service-account.sh \
@@ -73,7 +77,10 @@ command output, or chat, and do not pipe a template into `op item edit` over
 6. Wait for the 1Password Connect operator to refresh the Kubernetes Secret, then
    restart the workload.
 7. Confirm a live call succeeds and its project shows usage in the OpenAI
-   dashboard. Remove the old service account entry and apply to revoke it. Then
+   dashboard. If the scope receipt says `update-acknowledged`, use a read-only
+   request outside the allowed endpoints to confirm the provider denies access.
+   Check the required operations for the workload before retiring the old key.
+   Remove the old service account entry and apply to revoke it. Then
    remove its key-limit entry and apply again. Read back the remaining active
    keys and their limits; removing a limit from an active key clears that cap.
 
@@ -85,6 +92,37 @@ thresholds are in cents; see the
 Data sharing is set per project in the OpenAI dashboard, under the project's
 data controls. The provider cannot manage it. Enable it only on projects whose
 traffic may be shared.
+
+### Move a Temporal workload to its own OpenAI project
+
+1. Add the project's hard cap and alert to the OpenAI desired state. Give its
+   service account a dedicated concealed field on the Temporal vault item.
+   Refresh the vault snapshot with the empty field present.
+2. Add the matching key cap with `service_account_key` set to the managed
+   service account entry. OpenTofu resolves the generated key ID during apply.
+   Review and approve the saved plan in Delivery.
+3. Use the handoff commands above to populate the field. Refresh the vault
+   snapshot after `verify` reports `matches`. Confirm the live project and
+   key limits before switching the worker's required secret reference.
+4. Switch one workload at a time. Check that the next normal run reaches its
+   own project and that the provider cost appears in Hub **Ops → AI**.
+   Keep the existing shared key through the last cutover and retained worker
+   drain. Review the remaining consumers before retiring it.
+
+### Move recurring OpenAI desktop clients to their own projects
+
+1. Apply the `herdr-naming` and `scout-local` service accounts and verify their
+   limits and vault handoffs. Each project starts at $10 per month.
+2. Copy the 1Password secret reference for the `credential` field in
+   `openai-local-herdr-naming`. Enroll it under the existing
+   `monorepo-workstation-herdr-naming-openai-key` service on each active Herdr
+   workstation. Use `scripts/onepassword/enroll-workstation-secret.ps1` on
+   Windows or `scripts/onepassword/enroll-workstation-secret.swift` on macOS.
+3. After its vault handoff verifies, copy the secret reference for the
+   `credential` field in `openai-local-scout-development`. Use it as
+   `OPENAI_API_KEY` in Scout's `dev-web.env.tpl`. Run each client's normal
+   request and verify usage in the intended project before retiring its
+   previous credentials.
 
 ## 2. Mint or rotate a Gemini API key
 
@@ -110,8 +148,13 @@ the workload's own 1Password item, named by `onepassword_item_title`, as
    bun packages/homelab/scripts/tofu/tofu-stack.ts google apply
    ```
 
-4. Restart the workload and confirm a Gemini call succeeds.
-5. When the apply created a new workload project, let the read-only plan
+4. For each new project or changed limit, find the approved amount in
+   `google_gemini_spend_caps`. In AI Studio **Spend**, select the project and
+   save the amount under **Monthly spend cap → Edit spend cap**. Reopen the
+   setting and verify the saved amount before binding the key to the workload.
+   [Gemini project spend caps](https://aistudio.google.com/docs/billing#project-spend-caps)
+5. Restart the workload and confirm a Gemini call succeeds.
+6. When the apply created a new workload project, let the read-only plan
    account see it:
 
    ```bash
@@ -122,10 +165,9 @@ the workload's own 1Password item, named by `onepassword_item_title`, as
    done
    ```
 
-The apply prints `google_gemini_spend_caps`. Set each project's spend cap in
-Google AI Studio, under the project's billing settings, to
-`ai_studio_spend_cap_usd`. The cap has no API. The `google_billing_budget` in
-the stack only sends alerts.
+If the cap setting is unavailable, leave the key unbound. The OpenTofu budget
+sends alerts on gross Gemini API spend at 50%, 80%, and 100% of the declared cap.
+Keep the workload's request quotas in place because cap enforcement can lag.
 
 :::caution
 Without a GCP organization only a user can create projects, so this stack
@@ -139,7 +181,13 @@ both in `google/desired-state.json`.
 Federated workloads hold no secret, so there is no key to rotate. Apply the
 stack when a workload, rule, service account, or workspace changes.
 
-1. Authenticate with an organization-admin OAuth token. The federation admin
+1. When changing a Kubernetes account, first release the new `serviceAccountName`
+   and confirm the calling pods have all rolled over. For Scout, check that the
+   backend, gateway, and activity worker in `scout-beta` and `scout-prod` use
+   `scout-llm` and still exchange tokens. The existing namespace-wide rules
+   accept the new account during the rollout.
+
+2. Authenticate with an organization-admin OAuth token. The federation admin
    endpoints reject API keys:
 
    ```bash
@@ -150,7 +198,10 @@ stack when a workload, rule, service account, or workspace changes.
    Supply that token as `ANTHROPIC_AUTH_TOKEN`, with `ANTHROPIC_ADMIN_API_KEY`
    and the stack's state passphrase from 1Password.
 
-2. Edit `anthropic-federation/desired-state.json` and apply:
+3. Review the OpenTofu plan for each rule. Confirm it matches only
+   `system:serviceaccount:<namespace>:<kubernetes_service_account>` for the
+   `https://api.anthropic.com` audience and retains its existing workspace ID.
+   Apply after the pods have rolled over.
 
    ```bash
    bun packages/homelab/scripts/tofu/tofu-stack.ts anthropic-federation apply
@@ -160,12 +211,17 @@ stack when a workload, rule, service account, or workspace changes.
    workspace IDs into its item, named by `onepassword_item_title`. The cluster
    syncs them as `ANTHROPIC_*` variables with no further commit.
 
-3. Restart the workload. Check the Claude Console's workload-identity history
-   for successful exchanges, and watch at least three token rotations, about 30
-   minutes, for `jti_reused` failures.
+4. Confirm the Claude Console workload-identity history shows a new successful
+   exchange for each approved account. Confirm the default account and an
+   account in the other environment are denied by the rule. A successful
+   exchange after the projected token changes verifies that rotation still works.
 
-Workspace spend limits are Console-only. Set them in the Claude Console under
-each workspace's limits.
+Set each `monthly_spend_limit_cents` amount on the existing workspace in the
+Claude Console before enabling new inference traffic there. Keep
+`anthropic_federation_manage_workspace_spend_limits` false while the organization
+lacks spend-limit API access. With verified API access, enabling the setting
+lets OpenTofu adopt the existing monthly caps by workspace and period. Read the
+amounts back in the Console after either method.
 
 :::danger
 Never give a federated workload `ANTHROPIC_API_KEY`. It outranks federation, so
@@ -173,6 +229,20 @@ the workload would appear healthy on a static key. The runtime refuses to start
 in that state, and the architecture check rejects the variable in deployment
 manifests.
 :::
+
+### Rotate a local Anthropic API key
+
+1. Apply `anthropic/desired-state.json` through Delivery to create the dedicated
+   workspace. Verify its monthly cap in the Claude Console. Hermes and the
+   developer desktop have separate workspaces.
+2. Create a key in the client's workspace in the Claude Console and put it in
+   the client's 1Password item. The pinned provider imports key metadata and
+   cannot mint credentials. Record the new key ID, status, and vault target in
+   `anthropic_api_keys` and apply the reviewed import.
+3. Update the client and confirm its next successful request shows usage in the
+   intended workspace. Retire the old key once its clients are using the
+   replacement. If OpenTofu tracks the old key, mark it archived and remove its
+   vault target from desired state.
 
 ## 4. Refresh federation after a cluster signing-key rotation
 
@@ -188,7 +258,7 @@ workload until that copy is updated.
 
 2. Replace `jwks_keys_json` in `anthropic-federation/desired-state.json`. During
    the rotation window, include both the old and new keys.
-3. Apply the stack as in step 3, then confirm exchanges succeed.
+3. Apply the federation stack, then confirm exchanges succeed.
 4. Remove the old key after every pod has restarted onto the new signing key.
 
 ## Related

@@ -13,6 +13,7 @@ import {
 } from "@shepherdjerred/ops-model/snapshot.ts";
 
 import { toContractDate } from "#shared/time";
+import { fixtureApiSpendSignals } from "#test-fixtures/ops-snapshot-ai";
 
 export type FixtureMetric = Metric & { section: SectionId };
 
@@ -195,6 +196,7 @@ function signals(now: Temporal.Instant): SignalInput[] {
     },
     ...quotaSignals(now),
     ...toolUsageSignals(),
+    ...fixtureApiSpendSignals(now),
   ];
 }
 
@@ -344,14 +346,26 @@ function metrics(): FixtureMetric[] {
     ),
     metric(
       { section: "ai", source: "ai" },
+      METRIC_IDS.aiCodexApiKeyEstimateUsd,
+      "API-key Codex estimate (MTD)",
+      { value: 8.25, unit: "usd" },
+    ),
+    metric(
+      { section: "ai", source: "ai" },
+      METRIC_IDS.aiPaidTopUpsUsd,
+      "Paid API charges (MTD)",
+      { value: 12.5, unit: "usd" },
+    ),
+    metric(
+      { section: "ai", source: "ai" },
       METRIC_IDS.aiCostMonthToDateUsd,
-      "Spend MTD",
+      "Catalog-priced usage (MTD)",
       { value: 86.4, unit: "usd" },
     ),
     metric(
       { section: "ai", source: "ai" },
       METRIC_IDS.aiCostProjectedUsd,
-      "Projected month",
+      "Catalog-priced month projection",
       { value: 112.1, unit: "usd" },
     ),
     metric(

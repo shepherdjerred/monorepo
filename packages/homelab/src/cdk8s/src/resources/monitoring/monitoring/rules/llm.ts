@@ -136,6 +136,21 @@ export function getLlmRuleGroups(): PrometheusRuleSpecGroups[] {
       interval: "30s",
       rules: [
         {
+          alert: "TemporalAiProviderBudgetDeferred",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            "sum by (workload, code) (increase(temporal_ai_provider_budget_deferred_total[1h])) > 0",
+          ),
+          labels: { severity: "warning", category: "llm" },
+          annotations: {
+            summary: escapePrometheusTemplate(
+              "OpenAI budget deferred Temporal workload {{ $labels.workload }}",
+            ),
+            description: escapePrometheusTemplate(
+              "OpenAI deferred new work with {{ $labels.code }} in the last hour. Check the workload project cap and provider credit balance in Hub Ops AI.",
+            ),
+          },
+        },
+        {
           alert: "LlmBilledReconciliationStale",
           // Gated on worker uptime so a fresh pod, whose gauges start empty,
           // has two hourly runs to succeed before this fires. `absent` covers a

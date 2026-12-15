@@ -5,6 +5,9 @@ export type CommonLlmMetrics = {
   duration: Histogram<"service" | "workload" | "provider" | "model">;
   tokens: Counter<"service" | "workload" | "provider" | "model" | "type">;
   cost: Counter<"service" | "workload" | "provider" | "model" | "type">;
+  codexCatalogCost: Counter<
+    "service" | "workload" | "model" | "credential_kind"
+  >;
 };
 
 const metricsByRegister = new WeakMap<Registry, CommonLlmMetrics>();
@@ -42,6 +45,12 @@ export function commonLlmMetrics(register: Registry): CommonLlmMetrics {
       name: "llm_cost_usd_total",
       help: "LLM cost in USD by accounting source.",
       labelNames: ["service", "workload", "provider", "model", "type"],
+      registers: [register],
+    }),
+    codexCatalogCost: new Counter({
+      name: "llm_codex_catalog_cost_usd_total",
+      help: "Catalog-priced native Codex usage by credential kind, separate from provider bills",
+      labelNames: ["service", "workload", "model", "credential_kind"],
       registers: [register],
     }),
   };

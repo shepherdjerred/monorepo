@@ -77,20 +77,22 @@
         "amount": {
           "specified_amount": {
             "currency_code": "USD",
-            "units": "${tostring(each.value.monthly_budget_usd)}"
+            "nanos": "${tonumber(split(\".\", format(\"%.9f\", each.value.ai_studio_spend_cap_usd))[1])}",
+            "units": "${split(\".\", format(\"%.9f\", each.value.ai_studio_spend_cap_usd))[0]}"
           }
         },
         "billing_account": "${data.google_billing_account.llm.id}",
         "budget_filter": {
           "calendar_period": "MONTH",
-          "credit_types_treatment": "INCLUDE_ALL_CREDITS",
-          "projects": ["projects/${google_project.workload[each.key].number}"]
+          "credit_types_treatment": "EXCLUDE_ALL_CREDITS",
+          "projects": ["projects/${google_project.workload[each.key].number}"],
+          "services": ["services/AEFD-7695-64FA"]
         },
         "display_name": "llm ${each.key}",
         "for_each": "${var.google_workloads}",
         "threshold_rules": [
           { "threshold_percent": 0.5 },
-          { "threshold_percent": 0.9 },
+          { "threshold_percent": 0.8 },
           { "threshold_percent": 1 },
           { "spend_basis": "FORECASTED_SPEND", "threshold_percent": 1 }
         ]

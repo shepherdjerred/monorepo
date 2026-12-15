@@ -17,10 +17,13 @@ import {
   createTemporalAgentEventHandler,
 } from "#lib/agent-runner/callbacks.ts";
 import { runCodexAgentTurn } from "#lib/agent-runner/codex.ts";
+import { requireOpenAiWorkloadKey } from "#shared/agent/openai-workload-credentials.ts";
 import {
   AgentTurnExecutionError,
+  deferredProviderBudget,
   nonRetryableGenerationFailure,
 } from "#lib/agent-runner/errors.ts";
+import { providerBudgetFailure } from "#lib/agent-runner/provider-budget.ts";
 
 const HEARTBEAT_INTERVAL_MS = 10_000;
 
@@ -54,10 +57,7 @@ function safeHeartbeat(payload: Record<string, unknown>): void {
 export async function runSeasonAgent(
   input: SeasonAgentRunInput,
 ): Promise<SeasonAgentRunResult> {
-  const openAiApiKey = Bun.env["OPENAI_API_KEY"];
-  if (openAiApiKey === undefined || openAiApiKey === "") {
-    throw new Error("OPENAI_API_KEY is required");
-  }
+  const openAiApiKey = requireOpenAiWorkloadKey("scout-season-refresh");
   const prompt = buildSeasonRefreshPrompt({
     today: new Date().toISOString().slice(0, 10),
     workdir: input.workdir,
@@ -109,7 +109,7 @@ export async function runSeasonAgent(
       turnBudgetKind: "turns",
       cwd: input.workdir,
       auth: { kind: "openai-api-key", apiKey: openAiApiKey },
-      env: envForTrustedAgent({ OPENAI_API_KEY: openAiApiKey }),
+      env: envForTrustedAgent({}),
       signal,
       sandboxPolicy: {
         sandboxMode: "danger-full-access",
@@ -131,6 +131,8 @@ export async function runSeasonAgent(
     if (error instanceof AgentTurnExecutionError && error.generationStarted) {
       throw nonRetryableGenerationFailure(error, "ScoutSeasonRefresh");
     }
+    const budget = providerBudgetFailure(error);
+    if (budget !== undefined) throw deferredProviderBudget(budget);
     throw error;
   } finally {
     clearInterval(heartbeat);

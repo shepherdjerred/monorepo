@@ -1,5 +1,5 @@
 import { Context } from "@temporalio/activity";
-import { AISDKError, generateText } from "ai";
+import { generateText } from "ai";
 import { z } from "zod/v4";
 import { costForTextUsage } from "@shepherdjerred/llm-models";
 import {
@@ -12,6 +12,11 @@ import {
   type TokenBreakdown,
 } from "@shepherdjerred/llm-runtime";
 import { temporalLlmRuntime } from "#activities/agent/synthesis-runtime.ts";
+import {
+  MAX_RATIONALE_CHARS,
+  queueLivenessFailure,
+  unresolvedQueueCheck,
+} from "./scout-queue-liveness-failure.ts";
 import { riotSourceFamily } from "./riot-source-family.ts";
 import {
   queueWarningFinding,
@@ -47,7 +52,6 @@ const RESEARCH_TIMEOUT_MS = 4 * 60_000;
 const FINALIZE_TIMEOUT_MS = 2 * 60_000;
 const MAX_RESEARCH_EVIDENCE_CHARS = 20_000;
 const MAX_PATCH_NOTES = 12;
-const MAX_RATIONALE_CHARS = 600;
 const MAX_SOURCES = 8;
 
 export type QueueLivenessStatus = "live" | "ended" | "unknown";
@@ -141,7 +145,7 @@ function providerExecutedWebSearches(content: readonly unknown[]): number {
 
 export const runtimeQueueLivenessLlm: QueueLivenessLlm = {
   async research(input) {
-    const llm = temporalLlmRuntime();
+    const llm = temporalLlmRuntime("scout-queue-windows");
     const result = await generateText({
       model: llm.languageModel(QUEUE_LIVENESS_MODEL, ["tools", "webSearch"]),
       instructions: input.system,
@@ -175,17 +179,20 @@ export const runtimeQueueLivenessLlm: QueueLivenessLlm = {
     };
   },
   async finalize(input) {
-    const result = await generateValidatedObject(temporalLlmRuntime(), {
-      model: QUEUE_LIVENESS_MODEL,
-      schema: QueueLivenessVerdictSchema,
-      schemaName: "queue_liveness_verdict",
-      system: input.system,
-      prompt: input.prompt,
-      workload: QUEUE_LIVENESS_FINALIZE_WORKLOAD,
-      maxOutputTokens: FINALIZE_MAX_OUTPUT_TOKENS,
-      reasoningEffort: "low",
-      abortSignal: input.abortSignal,
-    });
+    const result = await generateValidatedObject(
+      temporalLlmRuntime("scout-queue-windows"),
+      {
+        model: QUEUE_LIVENESS_MODEL,
+        schema: QueueLivenessVerdictSchema,
+        schemaName: "queue_liveness_verdict",
+        system: input.system,
+        prompt: input.prompt,
+        workload: QUEUE_LIVENESS_FINALIZE_WORKLOAD,
+        maxOutputTokens: FINALIZE_MAX_OUTPUT_TOKENS,
+        reasoningEffort: "low",
+        abortSignal: input.abortSignal,
+      },
+    );
     return { verdict: result.object, usage: result.usage };
   },
 };
@@ -365,24 +372,6 @@ function textTokenCostUsd(tokens: TokenBreakdown): number {
   return cost;
 }
 
-function errorClass(error: unknown): string {
-  return error instanceof Error ? error.name : typeof error;
-}
-
-/**
- * Provider, transport, timeout, and structured-output failures are external
- * boundary errors: the check degrades to `unknown` and the warning stays
- * active. Anything else (a missing credential, a programming error) is a
- * broken internal contract and fails the activity.
- */
-function isLlmBoundaryError(error: unknown): boolean {
-  return (
-    AISDKError.isInstance(error) ||
-    error instanceof StructuredOutputUsageError ||
-    (error instanceof Error && error.name === "TimeoutError")
-  );
-}
-
 function callSignal(
   outer: AbortSignal | undefined,
   timeoutMs: number,
@@ -423,23 +412,9 @@ export async function verifyQueueLiveness(
       usage: usageFrom(research.metadata, finalized.usage),
     };
   } catch (error: unknown) {
-    if (input.abortSignal?.aborted === true || !isLlmBoundaryError(error)) {
-      throw error;
-    }
-    const message = error instanceof Error ? error.message : String(error);
-    console.warn(
-      `scout queue liveness check for ${input.queue} failed (${errorClass(error)}): ${message}`,
-    );
+    input.abortSignal?.throwIfAborted();
     return {
-      findingId: input.findingId,
-      queue: input.queue,
-      status: "unknown",
-      rationale: `Liveness check failed: ${message}`.slice(
-        0,
-        MAX_RATIONALE_CHARS,
-      ),
-      sources: [],
-      errorClass: errorClass(error),
+      ...queueLivenessFailure(input.findingId, input.queue, error),
       usage: usageFrom(
         research?.metadata,
         error instanceof StructuredOutputUsageError ? error.usage : undefined,
@@ -482,6 +457,7 @@ export async function checkSparseQueueLiveness(input: {
   );
   const today = new Date().toISOString().slice(0, 10);
   const checks: QueueLivenessCheck[] = [];
+  let providerBudget: QueueLivenessCheck | undefined;
   for (const warning of sparse) {
     const queue = warning.queue;
     const findingId = queueWarningFinding(warning).id;
@@ -491,9 +467,11 @@ export async function checkSparseQueueLiveness(input: {
       );
     }
     const window = file.queues[queue]?.at(-1);
-    Context.current().heartbeat({ phase: "queue-liveness", queue });
-    checks.push(
-      await verifyQueueLiveness({
+    const context = Context.current();
+    context.cancellationSignal.throwIfAborted();
+    context.heartbeat({ phase: "queue-liveness", queue });
+    if (providerBudget === undefined) {
+      const check = await verifyQueueLiveness({
         findingId,
         queue,
         window:
@@ -503,9 +481,20 @@ export async function checkSparseQueueLiveness(input: {
         patchNotes: input.report.patchNotes,
         lookbackDays: input.lookbackDays,
         today,
-        abortSignal: Context.current().cancellationSignal,
-      }),
-    );
+        abortSignal: context.cancellationSignal,
+      });
+      checks.push(check);
+      if (check.errorClass === "provider-budget") providerBudget = check;
+    } else {
+      checks.push(
+        unresolvedQueueCheck(
+          findingId,
+          queue,
+          providerBudget.rationale,
+          "provider-budget",
+        ),
+      );
+    }
   }
   return checks;
 }

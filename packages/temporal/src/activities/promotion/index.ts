@@ -1,5 +1,6 @@
 import { randomInt } from "node:crypto";
 import { Context } from "@temporalio/activity";
+import { deferredProviderBudgetReason } from "#lib/agent-runner/errors.ts";
 import {
   states,
   solverSpend,
@@ -302,7 +303,11 @@ async function failedExecution(input: {
   error: unknown;
 }) {
   const { store, target, occurrenceId, state, error } = input;
-  if (error instanceof PromotionBudgetStop) {
+  const budgetStop =
+    error instanceof PromotionBudgetStop
+      ? error.message
+      : deferredProviderBudgetReason(error);
+  if (budgetStop !== undefined) {
     await updatePromotionState(store, target.id, (current) => {
       assertPromotionOwnership(current, occurrenceId);
       return { ...current, lock: null };
@@ -310,7 +315,7 @@ async function failedExecution(input: {
     return {
       targetId: target.id,
       status: "deferred",
-      summary: error.message,
+      summary: budgetStop,
     };
   }
   await recordPromotionExecutionHealth({

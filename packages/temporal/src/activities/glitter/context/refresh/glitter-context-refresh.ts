@@ -10,6 +10,8 @@ import {
   type StyleCard,
 } from "@shepherdjerred/glitter-context/schema";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
+import { deferredProviderBudget } from "#lib/agent-runner/errors.ts";
+import { providerBudgetFailure } from "#lib/agent-runner/provider-budget.ts";
 import {
   glitterContextRefreshPeople,
   glitterContextRefreshRelationshipProposals,
@@ -493,6 +495,13 @@ export const glitterContextRefreshActivities = {
         prUrl,
       };
     } catch (error: unknown) {
+      const budget = providerBudgetFailure(error);
+      if (budget !== undefined) {
+        glitterContextRefreshRunsTotal.inc({
+          outcome: "provider-budget-deferred",
+        });
+        throw deferredProviderBudget(budget);
+      }
       glitterContextRefreshRunsTotal.inc({ outcome: "failed" });
       throw error;
     } finally {

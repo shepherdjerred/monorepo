@@ -8,22 +8,52 @@ import {
   withLlmSpan,
 } from "@shepherdjerred/llm-observability/span-helpers";
 import { register } from "#observability/metrics.ts";
+import {
+  openAiWorkloadKey,
+  type OpenAiWorkload,
+} from "#shared/agent/openai-workload-credentials.ts";
+import { rejectOpenAiBudgetResponses } from "#lib/agent-runner/provider-budget.ts";
 
-let runtime: ReturnType<typeof createLlmRuntime> | undefined;
+type Runtime = ReturnType<typeof createLlmRuntime>;
+type RequestGuard = <T>(request: () => Promise<T>) => Promise<T>;
+const runtimes = new Map<OpenAiWorkload, Runtime>();
 
-export function temporalLlmRuntime(): ReturnType<typeof createLlmRuntime> {
-  if (runtime !== undefined) return runtime;
+export function temporalLlmCredentials(workload: OpenAiWorkload) {
+  return providerCredentialsFromEnv({
+    ...Bun.env,
+    OPENAI_API_KEY: openAiWorkloadKey(workload),
+  });
+}
 
+export function temporalLlmRuntime(
+  // Renovate's public researcher and summarizer also serve the local eval runner.
+  workload: OpenAiWorkload = "renovate-enrichment",
+): Runtime {
+  const existing = runtimes.get(workload);
+  if (existing !== undefined) return existing;
+  const runtime = createTemporalLlmRuntime(workload);
+  runtimes.set(workload, runtime);
+  return runtime;
+}
+
+export function createTemporalLlmRuntime(
+  workload: OpenAiWorkload,
+  guard?: RequestGuard,
+): Runtime {
   // No up-front credential check: which provider a call needs depends on the
   // model it asks for, and the runtime refuses loudly at that point. Demanding
   // every provider here would stop a Temporal worker that only ever calls one.
-  runtime = createLlmRuntime({
-    credentials: providerCredentialsFromEnv(),
+  const fetchProvider = rejectOpenAiBudgetResponses(fetch);
+  return createLlmRuntime({
+    credentials: temporalLlmCredentials(workload),
     service: "temporal",
     appName: "shepherdjerred-temporal",
     metricsRegister: register,
+    fetch:
+      guard === undefined
+        ? fetchProvider
+        : (input, init) => guard(() => fetchProvider(input, init)),
   });
-  return runtime;
 }
 
 const SYNTHESIS_MODEL = "gpt-6.1-sol";
@@ -40,13 +70,14 @@ function firstWords(value: string, maximum: number): string {
  * cannot be produced must degrade to `undefined` rather than fail the report.
  */
 export async function generateBoundedSynthesis(input: {
+  credentialWorkload: OpenAiWorkload;
   callSite: string;
   workload: string;
   prompt: string;
   maxWords: number;
 }): Promise<string | undefined> {
   try {
-    const llm = temporalLlmRuntime();
+    const llm = temporalLlmRuntime(input.credentialWorkload);
     return await withLlmSpan(
       {
         service: "temporal",

@@ -1,12 +1,15 @@
 {
   "$schema": "../platform-desired-state.schema.json",
   "platform": "anthropic-federation",
+  "anthropic_federation_manage_workspace_spend_limits": false,
   "anthropic_federation_workspaces": {
     "beta": {
-      "name": "beta"
+      "name": "beta",
+      "monthly_spend_limit_cents": "1000"
     },
     "prod": {
-      "name": "prod"
+      "name": "prod",
+      "monthly_spend_limit_cents": "1000"
     }
   },
   "anthropic_federation_issuer": {
@@ -19,12 +22,14 @@
     "scout-beta": {
       "workspace_key": "beta",
       "namespace": "scout-beta",
+      "kubernetes_service_account": "scout-llm",
       "token_lifetime_seconds": 1200,
       "onepassword_item_title": "llm-anthropic-federation-scout-beta"
     },
     "scout-prod": {
       "workspace_key": "prod",
       "namespace": "scout-prod",
+      "kubernetes_service_account": "scout-llm",
       "token_lifetime_seconds": 1200,
       "onepassword_item_title": "llm-anthropic-federation-scout-prod"
     }

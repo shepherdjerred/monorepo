@@ -131,18 +131,21 @@ export async function generateGlitterObject<SCHEMA extends z.ZodType>(input: {
   usage: GenerationUsage;
 }> {
   try {
-    const result = await generateValidatedObject(temporalLlmRuntime(), {
-      model: input.model,
-      schema: input.schema,
-      schemaName: input.schemaName,
-      system: input.system,
-      prompt: input.prompt,
-      workload: input.workload,
-      maxOutputTokens: input.maxOutputTokens,
-      semanticRetryMaxOutputTokens: input.semanticRetryMaxOutputTokens,
-      reasoningEffort: input.reasoningEffort,
-      seed: input.seed,
-    });
+    const result = await generateValidatedObject(
+      temporalLlmRuntime("glitter-context"),
+      {
+        model: input.model,
+        schema: input.schema,
+        schemaName: input.schemaName,
+        system: input.system,
+        prompt: input.prompt,
+        workload: input.workload,
+        maxOutputTokens: input.maxOutputTokens,
+        semanticRetryMaxOutputTokens: input.semanticRetryMaxOutputTokens,
+        reasoningEffort: input.reasoningEffort,
+        seed: input.seed,
+      },
+    );
     return glitterObjectArtifact<z.output<SCHEMA>>({
       model: input.model,
       parsed: result.object,

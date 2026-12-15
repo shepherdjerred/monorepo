@@ -32,6 +32,7 @@ describe("anthropic-federation", () => {
       "anthropic_federation_rule.workload",
       "anthropic_service_account.workload",
       "anthropic_service_account_workspace.workload",
+      "anthropic_spend_limit.workspace_managed",
       "anthropic_workspace.managed",
       "onepassword_item.workload_identity",
     ]);
@@ -41,6 +42,7 @@ describe("anthropic-federation", () => {
     ]);
     expect(Object.keys(variable).toSorted()).toEqual([
       "anthropic_federation_issuer",
+      "anthropic_federation_manage_workspace_spend_limits",
       "anthropic_federation_workloads",
       "anthropic_federation_workspaces",
       "tofu_state_encryption_passphrase",
@@ -62,7 +64,31 @@ describe("anthropic-federation", () => {
     }
     expect(resource["anthropic_federation_rule"]?.["workload"]).toMatchObject({
       depends_on: ["anthropic_service_account_workspace.workload"],
+      match: {
+        audience: "https://api.anthropic.com",
+        subject_prefix:
+          "system:serviceaccount:${each.value.namespace}:${each.value.kubernetes_service_account}",
+      },
       oauth_scope: "workspace:inference",
+      workspace_id:
+        "${anthropic_workspace.managed[each.value.workspace_key].id}",
+    });
+  });
+
+  test("scopes each monthly cap to its existing inference workspace", () => {
+    const { resource } = federation();
+    expect(
+      resource["anthropic_spend_limit"]?.["workspace_managed"],
+    ).toMatchObject({
+      for_each:
+        "${var.anthropic_federation_manage_workspace_spend_limits ? var.anthropic_federation_workspaces : {}}",
+      amount: "${each.value.monthly_spend_limit_cents}",
+      period: "monthly",
+      lifecycle: { prevent_destroy: true },
+      scope: {
+        type: "workspace",
+        workspace_id: "${anthropic_workspace.managed[each.key].id}",
+      },
     });
   });
 

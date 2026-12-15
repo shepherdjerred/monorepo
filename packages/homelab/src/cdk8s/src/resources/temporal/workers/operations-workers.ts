@@ -13,6 +13,7 @@ import {
 } from "cdk8s-plus-31";
 import { llmArchiveEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-archive-env.ts";
 import { createTemporalDomainWorker } from "./domain-worker.ts";
+import { temporalWorkloadOpenAiEnv } from "./openai-workload-env.ts";
 import { temporalRuntimeEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/runtime-env.ts";
 import { opsSnapshotEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/ops-snapshot-env.ts";
 import { rwfArchiveEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/rwf-archive-env.ts";
@@ -155,6 +156,10 @@ export function createTemporalOperationsWorkers(
         secret: props.secret,
         key: "OPENAI_API_KEY",
       }),
+      ...temporalWorkloadOpenAiEnv(props.secret, [
+        "renovate-enrichment",
+        "homelab-audit",
+      ]),
       ...llmArchiveEnvVars(),
       ...s3Env(props.secret),
       ...githubEnv(props.secret),
@@ -293,6 +298,11 @@ export function createTemporalOperationsWorkers(
         secret: props.secret,
         key: "OPENAI_API_KEY",
       }),
+      ...temporalWorkloadOpenAiEnv(props.secret, [
+        "deps-summary",
+        "link-rot-remediation",
+        "main-vuln-remediation",
+      ]),
       ...seaweedfsS3.bucketEnv("S3_BUCKET_NAME", "temporal"),
       S3_KEY: EnvValue.fromValue("data/manifest.json"),
       WOODPECKER_TOKEN: EnvValue.fromSecretValue({
@@ -359,6 +369,10 @@ export function createTemporalOperationsWorkers(
         secret: props.secret,
         key: "OPENAI_API_KEY",
       }),
+      ...temporalWorkloadOpenAiEnv(props.secret, [
+        "scout-queue-windows",
+        "scout-season-refresh",
+      ]),
     },
   });
 

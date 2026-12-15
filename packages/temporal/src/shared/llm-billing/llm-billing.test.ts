@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { fetchOpenAiBilling, openAiBillingUrl } from "./openai.ts";
+import {
+  fetchOpenAiBilling,
+  fetchOpenAiProjectCaps,
+  openAiBillingUrl,
+} from "./openai.ts";
 import { fetchAnthropicBilling } from "./anthropic.ts";
 import { DEFAULT_ACCOUNT, type BillingFetch } from "./shared.ts";
 
@@ -82,6 +86,35 @@ function fetchCostsOnly(costs: (url: URL) => unknown) {
     fetcher,
   });
 }
+
+test("reads capped Temporal projects and skips projects with no limit", async () => {
+  const { fetcher, seen } = router({
+    "/v1/organization/projects": () => ({
+      data: [
+        { id: "proj_a", name: "Temporal / renovate-enrichment" },
+        { id: "proj_b", name: "Temporal / new-workload" },
+        { id: "proj_c", name: "Scout" },
+      ],
+      has_more: false,
+    }),
+    "/v1/organization/projects/proj_a/spend_limit": () => ({
+      threshold_amount: 3000,
+      currency: "USD",
+      interval: "month",
+    }),
+  });
+  const result = await fetchOpenAiProjectCaps({
+    adminKey: "k",
+    fetcher,
+    cancellationSignal: undefined,
+  });
+  expect([...result]).toEqual([["Temporal / renovate-enrichment", 30]]);
+  expect(seen.map((url) => url.pathname)).toEqual([
+    "/v1/organization/projects",
+    "/v1/organization/projects/proj_a/spend_limit",
+    "/v1/organization/projects/proj_b/spend_limit",
+  ]);
+});
 
 describe("OpenAI billed cost", () => {
   test("splits today from the trailing week and names each project", async () => {

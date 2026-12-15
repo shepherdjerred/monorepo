@@ -1,21 +1,19 @@
 import {
   ButtonLink,
-  FigureStrip,
-  Meter,
   Section as SectionBlock,
   StatusGlyph,
 } from "@shepherdjerred/console-ui";
-import { findMetric, findSection } from "@shepherdjerred/ops-model/assemble.ts";
+import { findSection } from "@shepherdjerred/ops-model/assemble.ts";
 import { METRIC_IDS } from "@shepherdjerred/ops-model/metric-ids.ts";
-import { OPS_POLICY } from "@shepherdjerred/ops-model/policy.ts";
-import type { Severity } from "@shepherdjerred/ops-model/severity.ts";
-import type {
-  Section,
-  SnapshotResponse,
-} from "@shepherdjerred/ops-model/snapshot.ts";
+import type { SnapshotResponse } from "@shepherdjerred/ops-model/snapshot.ts";
 import { RouterLink } from "@shepherdjerred/console-client";
 
 import { QuotaPanel } from "./ai-quota-table.tsx";
+import {
+  API_SPEND_SIGNAL_KINDS,
+  PaidApiSpendPanel,
+  ProviderApiSpendPanel,
+} from "./ai-api-spend.tsx";
 import { ToolSpendPanel } from "./ai-tool-spend.tsx";
 import {
   MetricStrip,
@@ -26,63 +24,6 @@ import {
 import { SignalList } from "./signal-list.tsx";
 import { SeriesChart } from "#client/charts/series-chart.tsx";
 import { useRange } from "#client/charts/use-range.ts";
-import { formatValue, unitFormatter } from "#shared/ops-format";
-
-function SpendPanel({
-  section,
-}: {
-  readonly section: Section;
-}): React.JSX.Element {
-  const budget = OPS_POLICY.monthlyApiBudgetUsd;
-  const spent =
-    findMetric(section, METRIC_IDS.aiCostMonthToDateUsd)?.value ?? null;
-  const projected =
-    findMetric(section, METRIC_IDS.aiCostProjectedUsd)?.value ?? null;
-  const overBudget =
-    projected !== null &&
-    projected > budget * OPS_POLICY.budgetProjectionWarningRatio;
-  const severity: Severity =
-    spent === null ? "unknown" : overBudget ? "warning" : "ok";
-  return (
-    <SectionBlock
-      title="API spend this month"
-      actions={<StatusGlyph severity={severity} />}
-    >
-      <FigureStrip
-        label="API spend"
-        figures={[
-          {
-            label: "Month to date",
-            value: formatValue(spent, "usd"),
-            hint: `of ${formatValue(budget, "usd")} budget`,
-          },
-        ]}
-      />
-      <div className="spend-meter">
-        <Meter
-          block
-          label="Month-to-date spend against budget"
-          value={spent}
-          max={budget}
-          format={unitFormatter("usd")}
-          projected={projected}
-          severity={severity === "unknown" ? undefined : severity}
-        />
-      </div>
-      <p className="spend-summary">
-        Projected month end {formatValue(projected, "usd")}
-        {overBudget ? ", over budget" : ", within budget"}. Cluster LLM spend
-        for the UTC month, priced from the catalog; subscriptions are fixed.
-      </p>
-    </SectionBlock>
-  );
-}
-
-/** The metrics the spend panel already shows as its figure and projection. */
-const SPEND_METRICS: ReadonlySet<string> = new Set([
-  METRIC_IDS.aiCostMonthToDateUsd,
-  METRIC_IDS.aiCostProjectedUsd,
-]);
 
 /**
  * In reading order: the verdict and why, spend beside the other headline
@@ -103,10 +44,17 @@ function AiBody({
     (signal) => signal.kind === "tool-usage",
   );
   const other = section.signals.filter(
-    (signal) => signal.kind !== "quota-window" && signal.kind !== "tool-usage",
+    (signal) =>
+      signal.kind !== "quota-window" &&
+      signal.kind !== "tool-usage" &&
+      !API_SPEND_SIGNAL_KINDS.has(signal.kind),
   );
   const tiles = section.metrics.filter(
-    (metric) => !SPEND_METRICS.has(metric.id),
+    (metric) =>
+      metric.id !== METRIC_IDS.aiPaidTopUpsUsd &&
+      metric.id !== METRIC_IDS.aiCodexApiKeyEstimateUsd &&
+      metric.id !== METRIC_IDS.aiCostProjectedUsd &&
+      metric.id !== METRIC_IDS.aiCostMonthToDateUsd,
   );
   return (
     <>
@@ -121,9 +69,10 @@ function AiBody({
         </div>
       </PageHeading>
       <div className="ai-row">
-        <SpendPanel section={section} />
+        <PaidApiSpendPanel section={section} />
         {tiles.length === 0 ? null : <MetricStrip metrics={tiles} />}
       </div>
+      <ProviderApiSpendPanel section={section} />
       <div className="ai-row">
         <QuotaPanel signals={quotas} generatedAt={snapshot.generatedAt} />
         <ToolSpendPanel signals={tools} />

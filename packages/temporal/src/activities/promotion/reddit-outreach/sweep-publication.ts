@@ -42,7 +42,7 @@ export async function publishCandidate(
       "Insufficient Reddit page-open budget for posting and verification",
     );
   let archiveFailure: RedditDatasetStorageError | undefined;
-  const result = await executeRedditOutreachReply({
+  const { providerBudget, ...result } = await executeRedditOutreachReply({
     post: input.post,
     replyText: input.reply,
     relevanceReason: input.qualification.reason,
@@ -66,6 +66,7 @@ export async function publishCandidate(
   summary.replies.push(result);
   countReason(summary, `publish-${result.status}`);
   if (archiveFailure !== undefined) throw archiveFailure;
+  if (providerBudget !== undefined) throw providerBudget;
   return result.status;
 }
 

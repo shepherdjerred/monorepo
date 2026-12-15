@@ -95,6 +95,12 @@ describe("openai", () => {
     ]);
     expect(output["openai_service_account_handoffs"]).toMatchObject({
       sensitive: true,
+      value: expect.stringContaining("service_account_id = account.id"),
+      depends_on: [
+        "openai_project_hosted_tool_permissions.managed",
+        "openai_project_model_permissions.managed",
+        "openai_project_api_key_spend_limit.managed",
+      ],
     });
   });
 
@@ -118,7 +124,9 @@ describe("openai", () => {
     expect(
       resource["openai_project_api_key_spend_limit"]?.["managed"],
     ).toMatchObject({
-      api_key_id: "${each.value.api_key_id}",
+      api_key_id:
+        "${each.value.service_account_key != null ? openai_project_service_account.service_accounts[each.value.service_account_key].api_key_id : each.value.api_key_id}",
+      depends_on: ["openai_project_spend_limit.managed"],
       project_id: `\${openai_project.managed[${linked}.project_key].id}`,
       threshold_amount: `\${${linked}.threshold_amount}`,
       currency: `\${${linked}.currency}`,

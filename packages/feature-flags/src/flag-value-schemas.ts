@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { ManagedVariantFlagKey } from "./managed-flag-keys.generated.ts";
 import {
+  ApiCreditLedgerSchema,
   CodeReviewSettingsSchema,
   ExploreQuotaLimitsSchema,
   ExploreSpendPolicySchema,
@@ -336,6 +337,7 @@ export const flagValueSchemas = {
     RedditOutreachSettingsSchema,
   ),
   "temporal-code-review-settings": variantJson(CodeReviewSettingsSchema),
+  "temporal-api-credit-ledger": variantJson(ApiCreditLedgerSchema),
 
   // mail (`mail/src/server/config.ts`)
   "mail-settings": variantJson(MailSettingsSchema),

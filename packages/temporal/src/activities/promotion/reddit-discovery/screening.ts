@@ -7,6 +7,7 @@ import {
   type DecisionAnswer,
 } from "@shepherdjerred/llm-runtime";
 import { reservePromotionAi } from "#activities/promotion/control/budget.ts";
+import { providerBudgetFailure } from "#lib/agent-runner/provider-budget.ts";
 import type { PromotionStore } from "#activities/promotion/store.ts";
 import {
   DecisionHttpError,
@@ -182,6 +183,7 @@ function decisionUsage(
   if (result.status === "fulfilled") return result.value.usage;
   const error: unknown = result.reason;
   if (error instanceof StructuredOutputUsageError) return error.usage;
+  if (providerBudgetFailure(error) !== undefined) return null;
   // An ambiguous provider call keeps the spend reservation unresolved.
   return error instanceof DecisionHttpError &&
     [400, 401, 403, 404, 429].includes(error.status)

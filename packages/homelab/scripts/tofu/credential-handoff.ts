@@ -20,6 +20,7 @@ import {
   type HandoffStack,
 } from "./secret-read.ts";
 import { writeSecretTargets, type SecretFieldWrite } from "./secret-write.ts";
+import { reconcileOpenAiKeyScopes } from "./openai-key-scopes.ts";
 import { resolveAuditItem } from "#cdk8s/scripts/onepassword/field-map.ts";
 import type { OpItem } from "#cdk8s/scripts/onepassword-lib.ts";
 import { STATE_CREDENTIALS } from "./tofu-stack-manifest.ts";
@@ -223,6 +224,8 @@ const OWNED_SOURCE_PATHS = [
   "packages/homelab/src/delivery-platform-grants.ts",
   "packages/homelab/src/tofu",
   "packages/homelab/scripts/tofu",
+  "packages/homelab/scripts/anthropic-desired-state.ts",
+  "packages/homelab/scripts/platform-desired-state-fields.ts",
   "packages/homelab/scripts/platform-desired-state.ts",
   "packages/homelab/scripts/openai-key-limits.ts",
   "packages/homelab/src/cdk8s/scripts/onepassword",
@@ -372,10 +375,17 @@ export async function main(args: string[]): Promise<void> {
 
   if (action === "apply" || action === "write") {
     const writes = selectHandoffWrites(raw, targets, owners, requestedUnits);
-    const results = await writeSecretTargets(writes, { dryRun });
     const selectedUnits = [
       ...new Set(writes.flatMap((w) => (w.unit === undefined ? [] : [w.unit]))),
     ];
+    const openAiKeyScopes =
+      stack === "openai"
+        ? await reconcileOpenAiKeyScopes(desired, raw, selectedUnits, {
+            action: dryRun ? "dry-run" : "apply",
+            adminKey: Bun.env["OPENAI_ADMIN_KEY"],
+          })
+        : undefined;
+    const results = await writeSecretTargets(writes, { dryRun });
     console.log(
       JSON.stringify(
         {
@@ -383,6 +393,7 @@ export async function main(args: string[]): Promise<void> {
           action,
           dry_run: dryRun,
           selected_units: selectedUnits,
+          openai_key_scopes: openAiKeyScopes,
           results,
           prerequisites: [
             "wait for 1Password Connect to refresh the Kubernetes Secret and restart consumers",
@@ -397,12 +408,26 @@ export async function main(args: string[]): Promise<void> {
   }
 
   const items = await readVault();
+  const results = verifyHandoffs(raw, targets, items, owners);
+  const openAiKeyScopes =
+    stack === "openai"
+      ? await reconcileOpenAiKeyScopes(
+          desired,
+          raw,
+          [...new Set(results.map(({ unit }) => unit))],
+          {
+            action: "verify",
+            adminKey: Bun.env["OPENAI_ADMIN_KEY"],
+          },
+        )
+      : undefined;
   console.log(
     JSON.stringify(
       {
         source_revision: head,
         state_revision_proven: false,
-        results: verifyHandoffs(raw, targets, items, owners),
+        results,
+        openai_key_scopes: openAiKeyScopes,
         prerequisites: [
           "confirm state was applied from this revision",
           "consumer probe before revoking superseded credentials",

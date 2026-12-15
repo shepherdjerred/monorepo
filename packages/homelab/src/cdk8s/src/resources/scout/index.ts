@@ -21,7 +21,10 @@ import type { Stage } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/scout
 import { match } from "ts-pattern";
 import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
 import { llmArchiveEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-archive-env.ts";
-import { addAnthropicFederation } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
+import {
+  addAnthropicFederation,
+  createAnthropicFederationServiceAccount,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import {
   applyZfsVolumeSelinuxRelabeling,
   zfsVolumeSelinuxLevels,
@@ -59,11 +62,16 @@ export function createScoutDeployment(
   bootstrap?: { riotSignOnProvisioned: boolean },
 ) {
   const analytics = scoutAnalyticsConfiguration(stage);
+  const serviceAccount = createAnthropicFederationServiceAccount(
+    chart,
+    `scout-${stage}`,
+  );
   const deployment = new Deployment(chart, "scout-backend", {
     replicas: 1,
     strategy: DeploymentStrategy.recreate(),
     progressDeadline: Duration.seconds(2400),
     terminationGracePeriod: Duration.seconds(45),
+    serviceAccount,
     securityContext: {},
     // Stable pod label so the namespace NetworkPolicies select only the
     // backend — a bare podSelector would also catch the Patroni/Spilo
@@ -438,6 +446,7 @@ export function createScoutDeployment(
 
   // Hosted roles share the stage claim and SELinux level.
   createScoutGatewayDeployment(chart, stage, {
+    serviceAccount,
     envVariables: { ...envVariables, ...voiceEnvVariables },
     claim: localPathVolume.claim,
     selinuxLevel,
@@ -445,6 +454,7 @@ export function createScoutDeployment(
     voiceSecretMount: stage === "beta" ? voiceSecretMount : undefined,
   });
   createScoutActivityWorkerDeployment(chart, stage, {
+    serviceAccount,
     envVariables,
     claim: localPathVolume.claim,
     selinuxLevel,

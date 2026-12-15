@@ -371,8 +371,10 @@ function deriveEnrichmentReason(
   return evidence.complete === true ? "notes-found" : "truncated";
 }
 
-async function defaultGenerateWithRuntime(prompt: string): Promise<string> {
-  const llm = temporalLlmRuntime();
+export async function generateRenovateSummary(
+  prompt: string,
+  llm = temporalLlmRuntime(),
+): Promise<string> {
   return await withLlmSpan(
     {
       service: "temporal",
@@ -416,7 +418,7 @@ export async function synthesizeRenovateVersionDelta(input: {
   const { candidate, evidence } = input;
   const generatedAt = (input.now ?? new Date()).toISOString();
   const prompt = buildSynthesisPrompt(candidate, evidence);
-  const generator = input.generateLlmText ?? defaultGenerateWithRuntime;
+  const generator = input.generateLlmText ?? generateRenovateSummary;
 
   let synthesized: LlmDeltaOutput | undefined;
   if (evidence.evidenceSource !== "none") {

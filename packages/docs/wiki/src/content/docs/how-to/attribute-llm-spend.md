@@ -117,6 +117,39 @@ organization-wide credentials.
 For the worker rollout procedure, use the
 [Temporal worker deployment rollout guide](/how-to/roll-out-a-temporal-worker-deployment/).
 
+## Reconcile the paid API budget
+
+Use the paid API charges meter in Hub **Ops → AI** to check how much cash has been
+spent this UTC month. Provider usage and credit balances are shown alongside it.
+
+1. In the production billing consoles, confirm automatic credit purchases are
+   off. Verify each provider's free balance and any grant expiration or renewal
+   date it shows. Follow the [OpenAI billing guide](https://help.openai.com/en/articles/8264644-setting-up-and-managing-prepaid-api-billing)
+   and [Anthropic billing guide](https://support.claude.com/en/articles/8977456-how-do-i-pay-for-my-claude-api-usage).
+2. Read the current ledger with
+   `toolkit flags get temporal/prod temporal-api-credit-ledger --json`.
+   Compare its receipts against each active AI provider's billing history. Resolve
+   any pending purchase before starting another top-up.
+3. Check that the proposed top-up plus confirmed charges fits the combined
+   budget in Hub. For each settled top-up or directly billed AI charge, record
+   the provider, transaction identifier, UTC charge timestamp in `purchasedAt`,
+   and amount in cents. When using `other` as the provider, prefix the transaction
+   identifier with the provider name. Count prepaid usage when the credits were
+   purchased.
+4. Update the ledger in a
+   [revision-checked Flags batch](/how-to/check-flag-inventory/). Set
+   `receiptsReconciledAt` to the time you checked the providers' billing histories.
+   For each provider's credit snapshot, set `balanceCents` and `verifiedAt`.
+   Enter `expiresAt` and `renewsAt` when the provider confirms each date.
+   Enter timestamps in UTC.
+5. Read the flag back, then verify the next Hub snapshot reflects the new
+   totals and timestamps. If Flags reports a revision conflict, reread the
+   histories and incorporate newly recorded receipts before retrying.
+
+Keep payment details and credentials out of the ledger. OpenAI API-key Codex
+usage can draw on purchased credits. Check eligibility in the
+[OpenAI API credit terms](https://developers.openai.com/api/docs/guides/chatgpt-api-credits).
+
 ## Related
 
 - [LLM stack](/explanation/llm-stack/) — why subject IDs stay out of Prometheus,

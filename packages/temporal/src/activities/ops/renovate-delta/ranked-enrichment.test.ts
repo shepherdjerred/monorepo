@@ -12,7 +12,10 @@ import {
 import { describe, expect, test } from "vitest";
 import { fetchCandidateChangelogEvidence } from "./changelog-fetcher.ts";
 import { EMPTY_CLUSTER_SNAPSHOT } from "./cluster-versions.ts";
-import { runRenovateDeltaEnrichmentPipeline } from "./renovate-delta.ts";
+import {
+  runRenovateDeltaEnrichmentPipeline,
+  type RenovateDeltaDependencies,
+} from "./renovate-delta.ts";
 import { EMPTY_REPO_MANIFESTS } from "./repo-pins.ts";
 import {
   createS3RenovateDeltaStore,
@@ -181,6 +184,25 @@ describe("Ranked Renovate summary enrichment", () => {
     ).toBe(true);
 
     await expect(
+      runRenovateDeltaEnrichmentPipeline({
+        ...inputs,
+        generateLlmText: () =>
+          Promise.reject(new Error("project_spend_limit_exceeded")),
+      }),
+    ).resolves.toMatchObject({
+      synthesizedCount: 0,
+      cacheHits: 2,
+      deferredMisses: 1,
+      providerBudget: {
+        code: "project_spend_limit_exceeded",
+        deferredResearch: 0,
+      },
+    });
+    const deferred = await readLatestRenovateEnrichment(snapshot, store);
+    expect(deferred["held"]?.[0]?.state).toBe("pending");
+    expect(deferred["ready"]).toEqual(first["ready"]);
+
+    await expect(
       runRenovateDeltaEnrichmentPipeline(inputs),
     ).resolves.toMatchObject({
       skipped: false,
@@ -278,7 +300,7 @@ describe("Range deduplication and web research stage", () => {
       ],
     });
     let researchCalls = 0;
-    const result = await runRenovateDeltaEnrichmentPipeline({
+    const deps = {
       isFlagEnabled: () => Promise.resolve(true),
       readRanking: () => Promise.resolve(snapshot),
       loadManifests: () => Promise.resolve(EMPTY_REPO_MANIFESTS),
@@ -336,7 +358,19 @@ describe("Range deduplication and web research stage", () => {
             repoRelevance: "Used by packages/a and packages/b.",
           }),
         ),
+    } satisfies RenovateDeltaDependencies;
+
+    await expect(
+      runRenovateDeltaEnrichmentPipeline({
+        ...deps,
+        researchLlm: () =>
+          Promise.reject(new Error("credit_balance_exhausted")),
+      }),
+    ).resolves.toMatchObject({
+      researchedCount: 0,
+      providerBudget: { code: "credit_balance_exhausted", deferredResearch: 1 },
     });
+    const result = await runRenovateDeltaEnrichmentPipeline(deps);
 
     expect(result).toMatchObject({
       skipped: false,

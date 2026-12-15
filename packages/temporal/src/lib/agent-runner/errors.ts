@@ -1,4 +1,8 @@
 import { ApplicationFailure } from "@temporalio/common";
+import {
+  providerBudgetFailure,
+  type ProviderBudgetExceeded,
+} from "./provider-budget.ts";
 
 /**
  * Whether an error message names an authentication, credit, or quota problem.
@@ -7,6 +11,7 @@ import { ApplicationFailure } from "@temporalio/common";
  * Moved verbatim from the two runners this module replaces.
  */
 export function isAuthOrQuotaFailure(error: unknown): boolean {
+  if (providerBudgetFailure(error) !== undefined) return true;
   const message = error instanceof Error ? error.message : String(error);
   const normalized = message.toLowerCase();
   return [
@@ -20,6 +25,24 @@ export function isAuthOrQuotaFailure(error: unknown): boolean {
     "weekly limit",
     "credits required",
   ].some((needle) => normalized.includes(needle));
+}
+
+export function deferredProviderBudget(
+  error: ProviderBudgetExceeded,
+): ApplicationFailure {
+  return ApplicationFailure.nonRetryable(
+    error.message,
+    "ProviderBudgetDeferred",
+  );
+}
+
+export function deferredProviderBudgetReason(
+  error: unknown,
+): string | undefined {
+  return error instanceof ApplicationFailure &&
+    error.type === "ProviderBudgetDeferred"
+    ? error.message
+    : undefined;
 }
 
 /**

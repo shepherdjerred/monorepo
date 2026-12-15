@@ -1,4 +1,5 @@
 import { Context } from "@temporalio/activity";
+import { deferredProviderBudgetReason } from "#lib/agent-runner/errors.ts";
 import { promotionConfig } from "#config/promotion.ts";
 import {
   promotionExecutionStopped,
@@ -62,7 +63,7 @@ async function scanStormNews(input: {
     !config.enabled ||
     promotionExecutionStopped(ledger.health)
   )
-    return;
+    return { status: "skipped" };
   const { cancellationSignal: signal } = Context.current();
   const commits = await readStormCommitHistory(
     cycle.head,
@@ -81,11 +82,17 @@ async function scanStormNews(input: {
     dailySpendUsd: config.dailySpendUsd,
     occurrenceId: input.occurrenceId,
     signal,
+  }).catch((error: unknown) => {
+    const reason = deferredProviderBudgetReason(error);
+    if (reason !== undefined) return { status: "deferred", reason };
+    throw error;
   });
+  if ("status" in draft) return draft;
   await storeStormNewsScan(
     { cycle, ...draft, occurrenceId: input.occurrenceId, at: input.at },
     store,
   );
+  return { status: "recorded" };
 }
 
 async function recordStormNewsFailure(input: {

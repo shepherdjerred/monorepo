@@ -16,7 +16,7 @@ import {
   type PromotionTarget,
 } from "#shared/promotion/model.ts";
 import { envForProvider } from "#activities/agent/agent-task-env.ts";
-import { PROVIDER_CREDENTIAL_KEYS } from "#shared/agent/provider-credentials.ts";
+import { requireOpenAiWorkloadKey } from "#shared/agent/openai-workload-credentials.ts";
 import { redactSecrets } from "#shared/redact.ts";
 import { redactAgentTaskPayloadStrings } from "#activities/agent/agent-task-result.ts";
 import {
@@ -39,7 +39,7 @@ import {
   promotionTransport,
   promotionRequiredEnv as required,
 } from "./transport.ts";
-import { recordPromotionDiagnostic } from "./publication/diagnostic.ts";
+import { failPromotionAgent, promotionErrorDetail } from "./agent-failure.ts";
 import { PromotionControlError } from "./control-error.ts";
 import { recordPromotionExecutionHealth } from "./control/execution-health.ts";
 import { promotionWindow } from "#shared/promotion/cadence.ts";
@@ -300,8 +300,12 @@ export async function runPromotionAgent(input: PromotionAgentInput) {
     files["maintenance.md"] = await promotionMaintenanceContext();
     for (const [name, body] of Object.entries(files))
       await Bun.write(path.join(workdir, name), body);
+    const credentialWorkload =
+      input.replyAssignment === undefined
+        ? "storm-promotion"
+        : "reddit-outreach";
     const env = {
-      ...envForProvider("codex", workdir),
+      ...envForProvider("codex", workdir, Bun.env, credentialWorkload),
       PROMOTION_SOCKET: socket,
     };
     progress.start();
@@ -321,7 +325,7 @@ export async function runPromotionAgent(input: PromotionAgentInput) {
       env,
       auth: {
         kind: "openai-api-key",
-        apiKey: required(PROVIDER_CREDENTIAL_KEYS.codex),
+        apiKey: requireOpenAiWorkloadKey(credentialWorkload),
       },
       signal,
       sandboxPolicy: {
@@ -399,24 +403,22 @@ export async function runPromotionAgent(input: PromotionAgentInput) {
       ...transport.audit(),
     };
   } catch (error: unknown) {
-    await recordPromotionExecutionHealth({
-      ...input,
-      targetId: input.target.id,
-      outcome: "failure",
-    });
-    await recordDiagnosticSafely({
-      store: input.store,
-      occurrenceId: input.occurrenceId,
-      tokens: redact,
+    return await failPromotionAgent({
+      error,
+      health: { ...input, targetId: input.target.id },
       diagnostic: {
-        error: error instanceof Error ? error.message : String(error),
-        draft: draft ?? null,
-        observations: transport.journal.observations,
-        browserTrace,
-        ...transport.audit(),
+        store: input.store,
+        occurrenceId: input.occurrenceId,
+        tokens: redact,
+        diagnostic: {
+          error: promotionErrorDetail(error),
+          draft: draft ?? null,
+          observations: transport.journal.observations,
+          browserTrace,
+          ...transport.audit(),
+        },
       },
     });
-    throw error;
   } finally {
     completion.abort();
     clearInterval(heartbeat);
@@ -432,29 +434,10 @@ export async function runPromotionAgent(input: PromotionAgentInput) {
         jsonLog("warning", "Promotion cleanup failed", {
           targetId: input.target.id,
           step,
-          detail: redactSecrets(
-            error instanceof Error ? error.message : String(error),
-            redact,
-          ),
+          detail: redactSecrets(promotionErrorDetail(error), redact),
         });
       },
     );
-  }
-}
-
-async function recordDiagnosticSafely(
-  input: Parameters<typeof recordPromotionDiagnostic>[0],
-) {
-  try {
-    await recordPromotionDiagnostic(input);
-  } catch (error) {
-    jsonLog("warning", "Promotion diagnostic could not be recorded", {
-      occurrenceId: input.occurrenceId,
-      detail: redactSecrets(
-        error instanceof Error ? error.message : String(error),
-        input.tokens,
-      ),
-    });
   }
 }
 

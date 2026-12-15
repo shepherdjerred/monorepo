@@ -22,6 +22,7 @@ import { onePasswordWrite } from "#src/onepassword.ts";
 import { retire } from "#src/state-migrations.ts";
 
 const GEMINI_API = "generativelanguage.googleapis.com";
+const GEMINI_BILLING_SERVICE = "services/AEFD-7695-64FA";
 const PAGESPEED_API = "pagespeedonline.googleapis.com";
 const CRUX_API = "chromeuxreport.googleapis.com";
 
@@ -157,8 +158,7 @@ export class GoogleStack extends HomelabStack {
         "${alltrue([for workload in values(var.google_workloads) : length(workload.project_id) >= 6 && length(workload.project_id) <= 30])}",
       errorMessage: "Google project IDs must be 6 to 30 characters.",
     });
-    // A cap above the budget would let the alert fire only after the money
-    // is already spent past the point the cap should have stopped it.
+    // Keep the manual hard cap within the workload's approved monthly budget.
     workloads.addValidation({
       condition:
         "${alltrue([for workload in values(var.google_workloads) : workload.ai_studio_spend_cap_usd <= workload.monthly_budget_usd])}",
@@ -278,31 +278,31 @@ export class GoogleStack extends HomelabStack {
       billingAccount: billingAccount.stringValue,
     });
 
-    // Early warning, not the stop. The hard stop is the Gemini API's
-    // per-project monthly spend cap, which exists only in AI Studio's Spend
-    // tab (there is no API for it), so its value lives in
-    // `ai_studio_spend_cap_usd` for review and is applied by hand. That cap
-    // enforces with roughly a ten-minute delay, so this budget fires at
-    // fractions of the monthly amount and on forecast, to be seen before the
-    // cap has to do anything.
+    // Alert on the gross Gemini API spend that counts toward the project cap.
+    // The pinned Google provider cannot configure cap enforcement. The
+    // operator sets the cap in AI Studio before enabling workload traffic.
+    const alertAmount =
+      'split(".", format("%.9f", each.value.ai_studio_spend_cap_usd))';
     new BillingBudget(this, "billing_budget_workload", {
       forEach: byWorkload(),
       billingAccount: "${data.google_billing_account.llm.id}",
       displayName: "llm ${each.key}",
       budgetFilter: {
         projects: ["projects/${google_project.workload[each.key].number}"],
+        services: [GEMINI_BILLING_SERVICE],
         calendarPeriod: "MONTH",
-        creditTypesTreatment: "INCLUDE_ALL_CREDITS",
+        creditTypesTreatment: "EXCLUDE_ALL_CREDITS",
       },
       amount: {
         specifiedAmount: {
           currencyCode: "USD",
-          units: "${tostring(each.value.monthly_budget_usd)}",
+          units: `\${${alertAmount}[0]}`,
+          nanos: Token.asNumber(`\${tonumber(${alertAmount}[1])}`),
         },
       },
       thresholdRules: [
         { thresholdPercent: 0.5 },
-        { thresholdPercent: 0.9 },
+        { thresholdPercent: 0.8 },
         { thresholdPercent: 1 },
         { thresholdPercent: 1, spendBasis: "FORECASTED_SPEND" },
       ],
@@ -310,10 +310,8 @@ export class GoogleStack extends HomelabStack {
 
     // Hard per-model request ceilings for each workload's Gemini project.
     //
-    // The AI Studio spend cap is the monthly dollar stop, but it has no API
-    // and lags about ten minutes. These quotas apply immediately and live in
-    // code: the per-minute limit throttles a runaway loop, and an optional
-    // per-day limit bounds a single day.
+    // The AI Studio spend cap can lag by about ten minutes. Use per-minute
+    // limits for runaway loops and optional per-day limits to bound daily use.
     //
     // Google rejects a decrease of more than 10% unless the request ignores
     // both the below-usage and the percentage safety check, and this
@@ -374,8 +372,7 @@ export class GoogleStack extends HomelabStack {
       },
     }).overrideLogicalId("gemini");
 
-    // What still needs a person: the AI Studio spend cap has no API. Not
-    // secrets.
+    // Non-secret values for the operator to verify in AI Studio.
     new TerraformOutput(this, "google_gemini_spend_caps", {
       description:
         "Per-workload project and the AI Studio spend cap to set by hand",

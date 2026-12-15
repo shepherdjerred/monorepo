@@ -1,6 +1,8 @@
 import { generateText, Output, type LanguageModelUsage } from "ai";
 import type { z } from "zod/v4";
 import { temporalLlmRuntime } from "#activities/agent/synthesis-runtime.ts";
+import { deferredProviderBudget } from "#lib/agent-runner/errors.ts";
+import { providerBudgetFailure } from "#lib/agent-runner/provider-budget.ts";
 import {
   StormNewsDecisionSchema,
   StormNewsScreeningSchema,
@@ -51,7 +53,7 @@ export async function draftStormNews(input: {
       reason: "No new commit evidence or configured news destinations.",
       updates: [],
     };
-  const runtime = temporalLlmRuntime();
+  const runtime = temporalLlmRuntime("storm-promotion");
   const model = runtime.languageModel(input.model);
 
   async function decide<T>(
@@ -74,6 +76,10 @@ export async function draftStormNews(input: {
       maxRetries: 0,
       abortSignal: input.signal,
       ...runtime.callOptions({ workload: "storm-promotion.weekly-news" }),
+    }).catch((error: unknown) => {
+      const budget = providerBudgetFailure(error);
+      if (budget !== undefined) throw deferredProviderBudget(budget);
+      throw error;
     });
     await recordUsage(creditUsage(result.usage));
     return result.output;

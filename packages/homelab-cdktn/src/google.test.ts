@@ -152,9 +152,24 @@ describe("google", () => {
       ).toMatchObject({ depends_on: ["google_project_service.workload"] });
     }
     expect(resource["google_billing_budget"]?.["workload"]).toMatchObject({
+      budget_filter: {
+        calendar_period: "MONTH",
+        credit_types_treatment: "EXCLUDE_ALL_CREDITS",
+        projects: ["projects/${google_project.workload[each.key].number}"],
+        services: ["services/AEFD-7695-64FA"],
+      },
+      amount: {
+        specified_amount: {
+          currency_code: "USD",
+          units:
+            '${split(".", format("%.9f", each.value.ai_studio_spend_cap_usd))[0]}',
+          nanos:
+            '${tonumber(split(".", format("%.9f", each.value.ai_studio_spend_cap_usd))[1])}',
+        },
+      },
       threshold_rules: [
         { threshold_percent: 0.5 },
-        { threshold_percent: 0.9 },
+        { threshold_percent: 0.8 },
         { threshold_percent: 1 },
         { threshold_percent: 1, spend_basis: "FORECASTED_SPEND" },
       ],

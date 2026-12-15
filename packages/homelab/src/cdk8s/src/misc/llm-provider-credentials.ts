@@ -1,5 +1,11 @@
 import { ApiObject, Chart, JsonPatch } from "cdk8s";
-import { type Deployment, EnvValue, Secret, type ISecret } from "cdk8s-plus-31";
+import {
+  type Deployment,
+  EnvValue,
+  Secret,
+  type ISecret,
+  ServiceAccount,
+} from "cdk8s-plus-31";
 import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { loadLlmCredentialItems } from "@shepherdjerred/homelab/scripts/platform-desired-state.ts";
@@ -35,18 +41,31 @@ const FEDERATION_KEYS = [
   "ANTHROPIC_WORKSPACE_ID",
 ] as const;
 
-function requireTitle(
-  titles: Readonly<Record<string, string>>,
-  workload: string,
-  stack: string,
-): string {
-  const title = titles[workload];
-  if (title === undefined) {
+function federationIdentity(chart: Chart, workload: string) {
+  const identity = ITEMS.anthropicFederation[workload];
+  if (identity === undefined) {
     throw new Error(
-      `LLM workload ${workload} is not declared in the ${stack} desired state`,
+      `LLM workload ${workload} is not declared in anthropic-federation desired state`,
     );
   }
-  return title;
+  if (chart.namespace !== undefined && chart.namespace !== identity.namespace) {
+    throw new Error(
+      `Anthropic identity ${workload} belongs to namespace ${identity.namespace}`,
+    );
+  }
+  return identity;
+}
+
+/** The dedicated pod identity matched by the Anthropic federation rule. */
+export function createAnthropicFederationServiceAccount(
+  chart: Chart,
+  workload: string,
+): ServiceAccount {
+  const identity = federationIdentity(chart, workload);
+  return new ServiceAccount(chart, identity.kubernetes_service_account, {
+    metadata: { name: identity.kubernetes_service_account },
+    automountToken: false,
+  });
 }
 
 const SYNCED = new WeakMap<Chart, Map<string, ISecret>>();
@@ -95,14 +114,14 @@ export function addAnthropicFederation(
   deployment: Deployment,
   options: { workload: string; containerIndex?: number },
 ): void {
-  const secretName = syncedItem(
-    Chart.of(deployment),
-    requireTitle(
-      ITEMS.anthropicFederation,
-      options.workload,
-      "anthropic-federation",
-    ),
-  ).name;
+  const chart = Chart.of(deployment);
+  const identity = federationIdentity(chart, options.workload);
+  if (deployment.serviceAccount?.name !== identity.kubernetes_service_account) {
+    throw new Error(
+      `Anthropic identity ${options.workload} requires service account ${identity.kubernetes_service_account}`,
+    );
+  }
+  const secretName = syncedItem(chart, identity.onepassword_item_title).name;
   const container = `/spec/template/spec/containers/${String(options.containerIndex ?? 0)}`;
 
   ApiObject.of(deployment).addJsonPatch(

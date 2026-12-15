@@ -64,7 +64,7 @@ export class OpenaiStack extends HomelabStack {
     const serviceAccounts = map(
       "openai_service_accounts",
       "OpenAI project service accounts whose generated keys are handed to 1Password",
-      "project_key = string, name = string, onepassword_targets = list(object({ vault_item_id = string, vault_field = string, vault_json_path = optional(string) }))",
+      "project_key = string, name = string, key_scopes = optional(list(string)), onepassword_targets = list(object({ vault_item_id = string, vault_field = string, vault_json_path = optional(string) }))",
     );
     const organizationUsers = map(
       "openai_organization_users",
@@ -365,17 +365,22 @@ export class OpenaiStack extends HomelabStack {
     ).overrideLogicalId("managed");
 
     const projectSpendLimit = each(projectSpendLimits);
-    new ProjectSpendLimit(this, "project_spend_limit_managed", {
-      forEach: projectSpendLimit,
-      // OpenAI rejects hard-limit writes while spend alerts are being updated.
-      dependsOn: [projectSpendAlertResource],
-      projectId: PROJECT_ID,
-      thresholdAmount: projectSpendLimit.getNumber("threshold_amount"),
-      currency: projectSpendLimit.getString("currency"),
-      interval: projectSpendLimit.getString("interval"),
-    }).overrideLogicalId("managed");
+    const projectSpendLimitResource = new ProjectSpendLimit(
+      this,
+      "project_spend_limit_managed",
+      {
+        forEach: projectSpendLimit,
+        // OpenAI rejects hard-limit writes while spend alerts are being updated.
+        dependsOn: [projectSpendAlertResource],
+        projectId: PROJECT_ID,
+        thresholdAmount: projectSpendLimit.getNumber("threshold_amount"),
+        currency: projectSpendLimit.getString("currency"),
+        interval: projectSpendLimit.getString("interval"),
+      },
+    );
+    projectSpendLimitResource.overrideLogicalId("managed");
 
-    addOpenAiKeySpendLimits(this);
+    addOpenAiKeySpendLimits(this, projectSpendLimitResource);
 
     const rateLimit = each(projectRateLimits);
     new ProjectRateLimit(this, "project_rate_limit_managed", {
@@ -396,9 +401,7 @@ export class OpenaiStack extends HomelabStack {
       maxTokensPer1Minute: Token.asNumber(optional("max_tokens_per_1_minute")),
     }).overrideLogicalId("managed");
 
-    // The one resource of the companion provider. Its type also starts with
-    // `openai_`, so without the explicit provider OpenTofu would hand it to
-    // the official one.
+    // Select the companion explicitly because both providers use `openai_`.
     const serviceAccount = each(serviceAccounts);
     new ProjectServiceAccount(this, "service_accounts", {
       forEach: serviceAccount,
@@ -440,12 +443,21 @@ export class OpenaiStack extends HomelabStack {
         "${{ for name, project in openai_project.managed : name => project.id }}",
     });
 
-    new TerraformOutput(this, "openai_service_account_handoffs", {
-      description:
-        "Generated service-account keys and their existing 1Password rotation units",
-      sensitive: true,
-      value:
-        "${{ for name, account in openai_project_service_account.service_accounts : name => { api_key = account.api_key, onepassword_targets = var.openai_service_accounts[name].onepassword_targets } }}",
-    });
+    const handoffs = new TerraformOutput(
+      this,
+      "openai_service_account_handoffs",
+      {
+        description: "Service-account keys, identities and 1Password targets",
+        sensitive: true,
+        value:
+          "${{ for name, account in openai_project_service_account.service_accounts : name => { api_key = account.api_key, api_key_id = account.api_key_id, project_id = account.project_id, service_account_id = account.id, project_key = var.openai_service_accounts[name].project_key, onepassword_targets = var.openai_service_accounts[name].onepassword_targets } }}",
+      },
+    );
+    // cdktn encodes TerraformOutput dependencies as interpolation expressions.
+    handoffs.addOverride("depends_on", [
+      "openai_project_hosted_tool_permissions.managed",
+      "openai_project_model_permissions.managed",
+      "openai_project_api_key_spend_limit.managed",
+    ]);
   }
 }

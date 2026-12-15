@@ -1,6 +1,8 @@
 import { S3ServiceException } from "@aws-sdk/client-s3";
 import type { RedditOutreachFailureCategory } from "@shepherdjerred/ops-model/promotion/reddit-outreach.ts";
 import { z } from "zod/v4";
+import { providerBudgetFailure } from "#lib/agent-runner/provider-budget.ts";
+import { providerBudgetDeferredTotal } from "#observability/metrics-ai-budget.ts";
 import { PromotionUrlScopeError } from "#shared/promotion/model.ts";
 import { PromotionSnapshotBlocked } from "#activities/promotion/access/browser-snapshot.ts";
 import { RedditBrowserReadError } from "#activities/promotion/reddit-discovery/browser-reader.ts";
@@ -120,6 +122,16 @@ export async function recordSweepStop(
   }
   if (error instanceof RedditAccountBusy) {
     summary.stopReason = "account-busy";
+    return;
+  }
+  const budget = providerBudgetFailure(error);
+  if (budget !== undefined) {
+    providerBudgetDeferredTotal.inc({
+      workload: "reddit-outreach",
+      code: budget.code,
+    });
+    summary.stopReason = "provider-budget";
+    recordSweepFailure(summary, "sweep", budget, "decisions");
     return;
   }
   if (error instanceof DecisionHttpError && error.status === 429) {

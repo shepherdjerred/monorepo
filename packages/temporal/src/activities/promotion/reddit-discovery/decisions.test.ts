@@ -496,6 +496,30 @@ describe("Decisions HTTP adapter", () => {
     },
   );
 
+  it("reports an exhausted project budget separately from a rate limit", async () => {
+    let calls = 0;
+    const decision = judgeRedditRequest(input(), {
+      credentials: { openai: { apiKey: "fixture-key" } },
+      fetcher: async () => {
+        calls += 1;
+        return Response.json(
+          {
+            error: {
+              code: "project_spend_limit_exceeded",
+              message: "fixture-key",
+            },
+          },
+          { status: 429 },
+        );
+      },
+    });
+    await expect(decision).rejects.toMatchObject({
+      code: "project_spend_limit_exceeded",
+      message: "OpenAI budget unavailable (project_spend_limit_exceeded)",
+    });
+    expect(calls).toBe(1);
+  });
+
   it.each([
     { answers: null },
     { answers: [predicate("strong_main_match", 2)] },

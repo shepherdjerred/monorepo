@@ -1,4 +1,5 @@
 import type { AgentTaskProvider } from "./agent-task.ts";
+import { OPENAI_WORKLOAD_CREDENTIALS } from "./openai-workload-credentials.ts";
 
 // Direct inference-provider keys. No agent may inherit one from the worker.
 export const DIRECT_PROVIDER_CREDENTIAL_KEYS = [
@@ -10,6 +11,7 @@ export const DIRECT_PROVIDER_CREDENTIAL_KEYS = [
   "GOOGLE_GENERATIVE_AI_API_KEY",
   "GROQ_API_KEY",
   "OPENAI_API_KEY",
+  ...Object.values(OPENAI_WORKLOAD_CREDENTIALS),
   "XAI_API_KEY",
 ] as const;
 
