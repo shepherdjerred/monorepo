@@ -304,6 +304,7 @@ final class ShippedContentTest {
     Files.writeString(
         folder.resolve("b.yml"), "places: {}\nskins: {}\nschedules: {}\ndialogues: {}\n");
     Files.writeString(folder.resolve("notes.txt"), "not content");
+    Files.writeString(data.resolve("npcs-presentation.yml"), "outfits: {}\npets: {}\n");
     var problems =
         problems(ContentLoader.load(data, RULES).fold(content -> List.of(), found -> found));
     assertThat(problems)
@@ -317,6 +318,7 @@ final class ShippedContentTest {
   @Test
   void anEmptyFolderMeansNoNpcs(@TempDir Path data) throws IOException {
     Files.createDirectories(data.resolve(ContentLoader.DIRECTORY));
+    Files.writeString(data.resolve("npcs-presentation.yml"), "outfits: {}\npets: {}\n");
     assertThat(ContentLoader.load(data, RULES).isOk()).isTrue();
   }
 

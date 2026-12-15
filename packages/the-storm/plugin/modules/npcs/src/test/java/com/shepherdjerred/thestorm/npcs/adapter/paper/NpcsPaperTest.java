@@ -64,9 +64,10 @@ final class NpcsPaperTest {
   private @Nullable NpcsTestPlugin loaded;
 
   @BeforeEach
-  void start() {
+  void start() throws IOException {
     server = MockBukkit.mock();
     world = server.addSimpleWorld("world");
+    Files.writeString(directory.resolve("npcs-presentation.yml"), "outfits: {}\npets: {}\n");
     NpcsTestPlugin.directory = directory;
   }
 

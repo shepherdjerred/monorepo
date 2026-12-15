@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.npcs.domain.Fixtures;
 import com.shepherdjerred.thestorm.npcs.domain.content.Content;
+import com.shepherdjerred.thestorm.npcs.domain.content.ContentProblem;
+import com.shepherdjerred.thestorm.npcs.domain.npc.NpcAppearance;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcAppearance.Item;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcAppearance.Pet;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcAppearance.Slot;
@@ -82,5 +84,31 @@ final class AppearanceLoaderTest {
     var problems = AppearanceLoader.load(folder, base).fold(content -> List.of(), errors -> errors);
     assertThat(problems).hasSize(2);
     assertThat(problems.toString()).contains("NPC has multiple outfits: rowan", "pets.stranger");
+  }
+
+  @Test
+  void aMissingPresentationManifestIsAProblem(@TempDir Path folder) {
+    var problems =
+        AppearanceLoader.load(folder, base)
+            .fold(content -> List.<ContentProblem>of(), errors -> errors);
+    assertThat(problems)
+        .singleElement()
+        .satisfies(problem -> {
+          assertThat(problem.source()).isEqualTo(AppearanceLoader.FILE);
+          assertThat(problem.message()).contains("cannot read");
+        });
+  }
+
+  @Test
+  void anExplicitEmptyPresentationManifestIsValid(@TempDir Path folder) throws IOException {
+    Files.writeString(folder.resolve(AppearanceLoader.FILE), "outfits: {}\npets: {}\n");
+    var loaded =
+        AppearanceLoader.load(folder, base)
+            .fold(
+                content -> content,
+                problems -> {
+                  throw new AssertionError(problems);
+                });
+    assertThat(loaded.npc("rowan").orElseThrow().appearance()).isEqualTo(NpcAppearance.EMPTY);
   }
 }

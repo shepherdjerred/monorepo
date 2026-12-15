@@ -10,7 +10,6 @@ import com.shepherdjerred.thestorm.npcs.domain.npc.NpcAppearance.Pet;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcAppearance.Slot;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -18,7 +17,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/** Loads optional presentation content during the same read as the NPC definitions. */
+/**
+ * Loads presentation content ({@code npcs-presentation.yml}) during the same read as the NPC
+ * definitions.
+ */
 final class AppearanceLoader {
   static final String FILE = "npcs-presentation.yml";
 
@@ -45,8 +47,6 @@ final class AppearanceLoader {
     String yaml;
     try {
       yaml = Files.readString(directory.resolve(FILE));
-    } catch (NoSuchFileException absent) {
-      return Result.ok(content);
     } catch (IOException failure) {
       return Result.err(List.of(new ContentProblem(FILE, "", "cannot read: " + failure)));
     }
