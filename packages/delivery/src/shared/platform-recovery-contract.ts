@@ -1,5 +1,9 @@
 import { RecoveryIntentSchema } from "./recovery-intent.ts";
 import { z } from "zod";
+import {
+  StoredTofuStackSchema,
+  TofuStackSchema,
+} from "@shepherdjerred/ops-model/platform-policy.ts";
 import { IdentifierSchema } from "./artifact-contract.ts";
 import {
   TofuPlanReceiptSchema,
@@ -9,13 +13,18 @@ import {
 } from "./platform-contract.ts";
 const Hash = z.string().regex(/^[a-f0-9]{64}$/u);
 const Generation = z.number().int().nonnegative();
-export const PlatformRecoveryPlanReceiptSchema = SavedPlanFieldsSchema.extend({
+const StoredPlatformRecoveryPlanReceiptSchema = SavedPlanFieldsSchema.extend({
   schema: z.literal("delivery-tofu-recovery-plan/v1"),
   recoveryIntentId: IdentifierSchema,
+  stack: StoredTofuStackSchema,
 }).refine(
   validSavedPlanWindow,
   "A saved recovery plan expires within 24 hours of creation",
 );
+export const PlatformRecoveryPlanReceiptSchema =
+  StoredPlatformRecoveryPlanReceiptSchema.safeExtend({
+    stack: TofuStackSchema,
+  });
 export type PlatformRecoveryPlanReceipt = z.infer<
   typeof PlatformRecoveryPlanReceiptSchema
 >;
@@ -67,7 +76,7 @@ export const PlatformRecoveryIntentSchema = RecoveryIntentSchema.extend({
     .array(PlatformRecoveryNativeReceiptSchema)
     .max(20)
     .default([]),
-  planReceipt: PlatformRecoveryPlanReceiptSchema.nullable().default(null),
+  planReceipt: StoredPlatformRecoveryPlanReceiptSchema.nullable().default(null),
   planFingerprint: Hash.nullable().default(null),
   planApproval: PlatformRecoveryPlanApprovalSchema.nullable().default(null),
 });

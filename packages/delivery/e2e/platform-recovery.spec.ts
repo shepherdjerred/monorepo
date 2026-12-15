@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { DeploymentDetailSchema } from "#shared/contract.ts";
+import { DeploymentDetailV2Schema } from "#shared/model/contract.ts";
 import { expectNoHorizontalOverflow, openDeployment } from "./helpers.ts";
 
 test("controller upgrade shows original cross-owner image and independent chart inputs", async ({
@@ -47,6 +48,44 @@ test("controller upgrade shows original cross-owner image and independent chart 
     fullPage: true,
   });
   await expectNoHorizontalOverflow(page);
+});
+
+test("archived recovery receipts render without current stack policy or approval controls", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/deployments/*", async (route) => {
+    const response = await route.fetch();
+    const detail = DeploymentDetailV2Schema.parse(await response.json());
+    const [intent] = detail.platformRecoveries;
+    if (intent?.planReceipt === undefined || intent.planReceipt === null)
+      throw new Error("Expected a saved recovery plan in the fixture");
+    await route.fulfill({
+      response,
+      json: {
+        ...detail,
+        deployment: { ...detail.deployment, recoveryRequired: false },
+        platformRecoveries: [
+          {
+            ...intent,
+            planReceipt: { ...intent.planReceipt, stack: "posthog" },
+            status: "succeeded",
+            finishedAt: intent.planReceipt.expiresAt,
+            planApproval: null,
+          },
+        ],
+      },
+    });
+  });
+  await openDeployment(page, "gitops/tofu:discord", { status: "failed" });
+  const main = page.getByRole("main");
+  await expect(main).toContainText("Recovery plan digest");
+  await expect(main).toContainText("disposable-state");
+  await expect(
+    main.getByRole("button", { name: "Approve exact recovery plan" }),
+  ).toHaveCount(0);
+  await expect(
+    main.getByRole("button", { name: "Reject recovery plan" }),
+  ).toHaveCount(0);
 });
 
 // Runs before the approval below, which settles the discord plan on a phone.

@@ -1,6 +1,9 @@
 import { Fact, Facts } from "#client/components/facts.tsx";
 import { useState } from "react";
-import { tofuStackPolicy } from "@shepherdjerred/ops-model/platform-policy.ts";
+import {
+  TofuStackSchema,
+  tofuStackPolicy,
+} from "@shepherdjerred/ops-model/platform-policy.ts";
 import type {
   DeploymentDetail,
   Principal,
@@ -38,7 +41,9 @@ function RecoveryPlan({
   const [reason, setReason] = useState("");
   const plan = intent.planReceipt;
   if (plan === null) return null;
-  const reviewed = tofuStackPolicy(plan.stack).mode === "reviewed-plan";
+  const stack = TofuStackSchema.safeParse(plan.stack);
+  const reviewed =
+    stack.success && tofuStackPolicy(stack.data).mode === "reviewed-plan";
   return (
     <>
       <Facts>
@@ -113,13 +118,13 @@ function RecoveryPlan({
               ))}
             </div>
           </form>
-        ) : (
+        ) : stack.success ? (
           <p className="ui-section-body">
             {reviewed
               ? "Exact plan requires a trusted human decision."
               : "Existing automatic stack policy applies to this exact saved plan."}
           </p>
-        )
+        ) : null
       ) : (
         <p className="ui-section-body">
           Plan {intent.planApproval.decision} by {intent.planApproval.actorId}:{" "}

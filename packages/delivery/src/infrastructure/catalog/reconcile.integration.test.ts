@@ -1,9 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { serviceLineage } from "#shared/model/catalog-contract.ts";
 import { RecipeDefinitionSchema } from "#shared/model/recipe-contract.ts";
+import { PlatformRecoveryPlanReceiptSchema } from "#shared/platform-recovery-contract.ts";
 import { catalogDocument } from "#testing/catalog-fixture.ts";
 import { arcadePipeline } from "#testing/model-fixture.ts";
 import { useCatalogCluster } from "#testing/catalog-cluster.ts";
+import { savedPlan } from "#testing/model-fixtures.ts";
 import { testExecutor, testOperator, testPublisher } from "#testing/seed.ts";
 import { registerTestService } from "#testing/services.ts";
 import { V1_CATALOG_MIGRATION, type CatalogMigration } from "./reconcile.ts";
@@ -971,22 +973,25 @@ describe("catalog retirement of a removed OpenTofu stack", () => {
         lineage: "0".repeat(64),
       },
     });
+    const frozen = {
+      environmentId,
+      serviceId,
+      versionSetRevisionId: set.id,
+      pipelineRevisionId: revisionId,
+      configurationId: revisionId,
+      catalogRevision: "test-catalog",
+      expectedGeneration: 0,
+      kind: "deploy",
+      requestedBy: testOperator.id,
+      finishedAt: new Date(),
+      monitorState: "unmonitored",
+    };
     const accepted = await db.deployment.create({
       data: {
+        ...frozen,
         id: "posthog-accepted",
         requestId: "posthog/accepted",
-        environmentId,
-        serviceId,
-        versionSetRevisionId: set.id,
-        pipelineRevisionId: revisionId,
-        configurationId: revisionId,
-        catalogRevision: "test-catalog",
-        expectedGeneration: 0,
-        kind: "deploy",
         status: "succeeded",
-        requestedBy: testOperator.id,
-        finishedAt: new Date(),
-        monitorState: "unmonitored",
       },
     });
     await db.environment.update({
@@ -1013,6 +1018,40 @@ describe("catalog retirement of a removed OpenTofu stack", () => {
       ),
     ).rejects.toThrow("This OpenTofu stack is retired");
 
+    const failed = await db.deployment.create({
+      data: {
+        ...frozen,
+        id: "posthog-failed",
+        requestId: "posthog/failed",
+        status: "failed",
+      },
+    });
+    const recoveryIntentId = "posthog-recovery";
+    const { deploymentId: _deploymentId, ...planFields } = savedPlan;
+    const planReceipt = {
+      ...planFields,
+      schema: "delivery-tofu-recovery-plan/v1",
+      recoveryIntentId,
+      sourceBuildId: "tofu-posthog:build:1",
+      stack: "posthog",
+    };
+    await db.recoveryIntent.create({
+      data: {
+        id: recoveryIntentId,
+        kind: "platform",
+        deploymentId: failed.id,
+        sequence: 1,
+        requestedBy: testOperator.id,
+        reason: "Settled retired stack recovery",
+        expectedGeneration: 0,
+        fingerprint: `sha256:${"a".repeat(64)}`,
+        status: "succeeded",
+        workflowId: "delivery/posthog-recovery",
+        finishedAt: new Date(),
+        detail: { planReceipt },
+      },
+    });
+
     const result = await context.delivery.reconcileCatalog(
       await catalogDocument(),
       testOperator,
@@ -1022,5 +1061,12 @@ describe("catalog retirement of a removed OpenTofu stack", () => {
     expect(result.services.retired).toContain(serviceId);
     const history = await context.delivery.detail(accepted.id);
     expect(history.pipeline.definition).toEqual(recipe.definition);
+    const recovered = await context.delivery.detail(failed.id);
+    expect(recovered.platformRecoveries).toMatchObject([
+      { id: recoveryIntentId, status: "succeeded", planReceipt },
+    ]);
+    expect(
+      PlatformRecoveryPlanReceiptSchema.safeParse(planReceipt).success,
+    ).toBe(false);
   });
 });
