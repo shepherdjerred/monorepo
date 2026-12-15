@@ -42,7 +42,7 @@ const summary: SummaryResponse = {
       label: "Engineering & Infra",
       managed: true,
       unreadCount: 11,
-      feedCount: 36,
+      feedCount: 35,
     },
     {
       id: 2,

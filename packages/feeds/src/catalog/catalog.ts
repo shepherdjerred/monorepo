@@ -48,7 +48,7 @@ function aiFeed(
 }
 
 export const DECLARED_FEEDS: readonly DeclaredFeed[] = [
-  // Engineering & Infra (36 feeds)
+  // Engineering & Infra (35 feeds)
   engInfra(
     "PostgreSQL News",
     "https://www.postgresql.org/news/pgsql.rss",

@@ -6,6 +6,8 @@ import type {
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 
 const SCANNED_AT = "2026-11-26T11:00:00Z";
+const ANALYTICS_SDK = "Analytics SDK";
+const ANALYTICS_SDK_PACKAGE = "analytics-node";
 const JS_TARGET: RenovateTarget = {
   manager: "npm",
   datasource: "npm",
@@ -122,9 +124,9 @@ export const FIXTURE_RENOVATE_RANKING: RenovateRankedQueue = {
         },
       }),
       candidate({
-        name: "Analytics SDK",
+        name: ANALYTICS_SDK,
         target: {
-          packageName: "analytics-node",
+          packageName: ANALYTICS_SDK_PACKAGE,
           filePath: "packages/streambot/package.json",
           currentValue: "^5.0.0",
           targetValue: "^6.0.5",
@@ -154,7 +156,7 @@ export const FIXTURE_RENOVATE_RANKING: RenovateRankedQueue = {
       updatedAt: SCANNED_AT,
       prUrl: "https://github.com/shepherdjerred/monorepo/pull/5165",
     },
-    "Analytics SDK": {
+    [ANALYTICS_SDK]: {
       status: "published",
       reason: "The JavaScript libraries bundle is awaiting review.",
       updatedAt: SCANNED_AT,
@@ -379,16 +381,16 @@ export const FIXTURE_RENOVATE_ENRICHMENT: NonNullable<
       targetDigest: "sha256:bbb222",
     },
   ],
-  "PostHog SDK": [
+  [ANALYTICS_SDK]: [
     {
-      packageName: "posthog-node",
+      packageName: ANALYTICS_SDK_PACKAGE,
       state: "unavailable",
       reason: "verified-no-notes",
       checkedAt: SCANNED_AT,
       currentVersion: "5.0.0",
       targetVersion: "6.0.5",
       delta: {
-        cacheKey: "npm:posthog-node:5.0.0->6.0.5",
+        cacheKey: `npm:${ANALYTICS_SDK_PACKAGE}:5.0.0->6.0.5`,
         generatedAt: SCANNED_AT,
         runningVersion: null,
         pinnedVersion: "5.0.0",
@@ -405,19 +407,11 @@ export const FIXTURE_RENOVATE_ENRICHMENT: NonNullable<
         synthesisSucceeded: false,
         reason: "verified-no-notes",
         releaseUrls: [],
-        bestLinks: [
-          {
-            kind: "registry",
-            label: "npm package",
-            url: "https://www.npmjs.com/package/posthog-node/v/6.0.5",
-          },
-        ],
         attempts: [
           {
             source: "github-releases",
-            url: "https://github.com/PostHog/posthog-js/releases",
             outcome: "miss",
-            detail: "No GitHub Release published for posthog-node@6.0.5.",
+            detail: "No GitHub Release published for the target version.",
             checkedAt: SCANNED_AT,
           },
           {

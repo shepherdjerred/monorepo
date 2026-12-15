@@ -7,12 +7,12 @@ export async function reconcilesCatalog(open: OpenStore): Promise<void> {
   try {
     const initialEtag = await store.subscriptionsEtag();
     const first = await store.reconcileCatalog(DECLARED_FEEDS);
-    expect(first).toEqual({ upserted: 65, pruned: 0 });
+    expect(first).toEqual({ upserted: DECLARED_FEEDS.length, pruned: 0 });
     const afterFirstEtag = await store.subscriptionsEtag();
     expect(afterFirstEtag).not.toBe(initialEtag);
 
     const second = await store.reconcileCatalog(DECLARED_FEEDS);
-    expect(second).toEqual({ upserted: 65, pruned: 0 });
+    expect(second).toEqual({ upserted: DECLARED_FEEDS.length, pruned: 0 });
     expect(await store.subscriptionsEtag()).toBe(afterFirstEtag);
 
     const createdUser = await store.createUserFeed({
@@ -24,7 +24,7 @@ export async function reconcilesCatalog(open: OpenStore): Promise<void> {
     expect(createdUser.ok).toBe(true);
 
     const third = await store.reconcileCatalog(SAMPLE_CATALOG);
-    expect(third).toEqual({ upserted: 4, pruned: 61 });
+    expect(third).toEqual({ upserted: 4, pruned: DECLARED_FEEDS.length - 4 });
 
     const allFeeds = await store.listAllFeeds();
     expect(allFeeds).toHaveLength(5);

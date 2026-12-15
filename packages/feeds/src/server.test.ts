@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
+import { DECLARED_FEEDS } from "@shepherdjerred/feeds/catalog/catalog.ts";
 import {
   PollRunSummarySchema,
   SummaryResponseSchema,
@@ -83,7 +84,7 @@ describe("feeds dual-listener isolation and end-to-end HTTP surfaces", () => {
     );
     expect(readerInternalRefresh.status).toBe(404);
 
-    // Reader port authenticates NetNewsWire ClientLogin and lists seeded 65 feeds
+    // Reader port authenticates NetNewsWire ClientLogin and lists seeded catalog feeds
     const loginRes = await fetch(
       `${readerOrigin}/api/greader.php/accounts/ClientLogin`,
       {
@@ -108,7 +109,7 @@ describe("feeds dual-listener isolation and end-to-end HTTP surfaces", () => {
     );
     expect(subsRes.status).toBe(200);
     const subsJson = SubscriptionsBodySchema.parse(await subsRes.json());
-    expect(subsJson.subscriptions).toHaveLength(65);
+    expect(subsJson.subscriptions).toHaveLength(DECLARED_FEEDS.length);
 
     // Console port enforces Tailscale operator login and CSRF Origin on /api/v1/*
     const unauthSummary = await fetch(`${consoleOrigin}/api/v1/summary`);
@@ -119,7 +120,7 @@ describe("feeds dual-listener isolation and end-to-end HTTP surfaces", () => {
     });
     expect(summaryRes.status).toBe(200);
     const summary = SummaryResponseSchema.parse(await summaryRes.json());
-    expect(summary.stats.codeFeeds).toBe(65);
+    expect(summary.stats.codeFeeds).toBe(DECLARED_FEEDS.length);
     expect(summary.stats.userFeeds).toBe(0);
 
     // Cross-origin POST is rejected even with valid Tailscale login
@@ -152,7 +153,7 @@ describe("feeds dual-listener isolation and end-to-end HTTP surfaces", () => {
     expect(metricsRes.status).toBe(200);
     const metricsText = await metricsRes.text();
     expect(metricsText).toContain(
-      'feeds_subscriptions_total{source="code"} 65',
+      `feeds_subscriptions_total{source="code"} ${String(DECLARED_FEEDS.length)}`,
     );
     expect(metricsText).toContain(
       'surface="reader",route="greader_login",status="200"',
@@ -253,8 +254,8 @@ describe("feeds-refresh-enabled feature-flag evaluation", () => {
     expect(res.status).toBe(200);
     const summary = PollRunSummarySchema.parse(await res.json());
     expect(summary.skippedByFlag).toBe(false);
-    expect(summary.notModified).toBe(65);
-    expect(getFetchCalls()).toBe(65);
+    expect(summary.notModified).toBe(DECLARED_FEEDS.length);
+    expect(getFetchCalls()).toBe(DECLARED_FEEDS.length);
   });
 
   test("falls back to default true when the flags service is unreachable", async () => {
@@ -268,7 +269,7 @@ describe("feeds-refresh-enabled feature-flag evaluation", () => {
     expect(res.status).toBe(200);
     const summary = PollRunSummarySchema.parse(await res.json());
     expect(summary.skippedByFlag).toBe(false);
-    expect(getFetchCalls()).toBe(65);
+    expect(getFetchCalls()).toBe(DECLARED_FEEDS.length);
   });
 
   test("fails loudly when feeds-refresh-enabled is absent from static inventory or overrides are invalid", async () => {

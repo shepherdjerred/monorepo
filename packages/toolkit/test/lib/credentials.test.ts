@@ -17,6 +17,7 @@ type RunFn = CredentialRun;
 
 const MANAGED_VARS = [
   "GRAFANA_API_KEY",
+  "AGENTS_DEVICE_TOKEN",
   "CF_API_TOKEN",
   "ARGOCD_AUTH_TOKEN",
   "DISCORD_USER_TOKEN",
@@ -192,10 +193,10 @@ describe("credential resolver precedence", () => {
         return { exit: 0, stdout: "memo-secret", stderr: "" };
       }, calls);
       const deps = { run, configPath: `${missing}.absent` };
-      await resolveCredentials(["GRAFANA_API_KEY"], deps);
-      await resolveCredentials(["GRAFANA_API_KEY"], deps);
+      await resolveCredentials(["AGENTS_DEVICE_TOKEN"], deps);
+      await resolveCredentials(["AGENTS_DEVICE_TOKEN"], deps);
       expect(calls).toHaveLength(1);
-      expect(Bun.env["GRAFANA_API_KEY"]).toBe("memo-secret");
+      expect(Bun.env["AGENTS_DEVICE_TOKEN"]).toBe("memo-secret");
     });
   });
 });
