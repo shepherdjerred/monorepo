@@ -38,7 +38,7 @@ export function createTestApp(
     drain?: Drain;
     load?: RequestLoad;
     reportError?: (error: Error) => void;
-  } = {},
+  } & Pick<AppOptions, "upstreamFetch" | "revisionCatalog"> = {},
 ) {
   return createApp({
     ...(sourceRevision === undefined ? {} : { sourceRevision }),

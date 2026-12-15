@@ -10,6 +10,7 @@ import { DeliveryError } from "#domain/error.ts";
 import type { Delivery } from "#infrastructure/delivery.ts";
 import type { QualificationRequest } from "#infrastructure/qualification.ts";
 import type { UpstreamFetch } from "#infrastructure/upstream-artifact.ts";
+import type { RevisionCatalogReader } from "#infrastructure/acquisition/revision-catalog.ts";
 import type { RetainableQualificationOutcome } from "./metrics.ts";
 import { createRetainableQualifier } from "./qualification-routes.ts";
 
@@ -18,7 +19,9 @@ export function registerArtifactRoutes(
   delivery: Delivery,
   options: {
     repositoryId: number;
-    transport?: UpstreamFetch;
+    transport: UpstreamFetch | undefined;
+    /** The version catalog at an acquisition's own main revision (AI-396). */
+    catalogAt: RevisionCatalogReader | undefined;
     qualifyBuild: (
       input: QualificationRequest,
     ) => Promise<RetainableQualificationOutcome>;
@@ -71,11 +74,14 @@ export function registerArtifactRoutes(
         "Acquisition pipeline must belong to the configured CI repository",
       );
     return c.json(
-      await delivery.acquireUpstreamArtifact(
-        input,
-        c.get("principal"),
-        options.transport === undefined ? {} : { transport: options.transport },
-      ),
+      await delivery.acquireUpstreamArtifact(input, c.get("principal"), {
+        ...(options.transport === undefined
+          ? {}
+          : { transport: options.transport }),
+        ...(options.catalogAt === undefined
+          ? {}
+          : { catalogAt: options.catalogAt }),
+      }),
       201,
     );
   });
