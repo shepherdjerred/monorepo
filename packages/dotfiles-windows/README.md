@@ -219,8 +219,10 @@ When an app rewrites its own settings file, bring the change back with
 `~/.local/bin`, Chrome for Testing `158.0.8127.107` under
 `%LOCALAPPDATA%\pinchtab`, and the same two unpacked extensions as the Mac
 daemon: uBlock Origin Lite (Cookie Notices ruleset, complete mode) and
-AntiCaptcha. It registers the logon task `PinchTab`, which runs
-`pinchtab server` because the Windows daemon is not the supported path.
+AntiCaptcha. The `PinchTab` logon task uses `pythonw.exe` and
+`~/.local/bin/pinchtab-server.pyw` to run `pinchtab server` without opening
+a terminal. The launcher returns the server's exit code to Task Scheduler
+for automatic restarts. Stopping the task also stops its bridge and browser.
 Config stays at `%APPDATA%\pinchtab\config.json`. Remove it with
 `Unregister-ScheduledTask PinchTab`.
 

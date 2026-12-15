@@ -13,6 +13,7 @@ $AlreadyInstalled = -1978335135
 
 $BinDir = Join-Path $env:USERPROFILE '.local\bin'
 $PinchTab = Join-Path $BinDir 'pinchtab.exe'
+$Launcher = (Resolve-Path -LiteralPath (Join-Path $BinDir 'pinchtab-server.pyw')).Path
 $Root = Join-Path $env:LOCALAPPDATA 'pinchtab'
 $Chrome = Join-Path $Root 'browsers\chrome-win64\chrome.exe'
 $Extensions = Join-Path $Root 'extensions'
@@ -85,7 +86,30 @@ function Install-ChromeForTesting {
 }
 
 $Python = Install-PythonLauncher
-Stop-ScheduledTask -TaskName 'PinchTab' -ErrorAction SilentlyContinue
+$Interpreter = & $Python -3 -c 'import sys; print(sys.executable)'
+if ($LASTEXITCODE -ne 0) { throw 'Could not locate pythonw.exe for the PinchTab task' }
+$Pythonw = (Resolve-Path -LiteralPath (Join-Path (Split-Path $Interpreter) 'pythonw.exe')).Path
+
+# The old direct action leaves its bridges holding the terminal open on stop.
+# Capture only children of that task instance before its server disappears.
+$task = 'PinchTab'
+$previous = Get-ScheduledTask -TaskPath '\' | Where-Object TaskName -eq $task
+if ($previous) {
+    $bridges = @()
+    if ($previous.Actions.Execute -eq $PinchTab -and $previous.State -eq 'Running') {
+        $scheduler = New-Object -ComObject 'Schedule.Service'
+        $scheduler.Connect()
+        $serverIds = $scheduler.GetFolder('\').GetTask($task).GetInstances(0) |
+            ForEach-Object { $_.EnginePID }
+        $bridges = Get-CimInstance Win32_Process -Filter "Name = 'pinchtab.exe'" |
+            Where-Object { $_.ParentProcessId -in $serverIds -and $_.ExecutablePath -eq $PinchTab } |
+            ForEach-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
+    }
+    $previous | Stop-ScheduledTask
+    foreach ($bridge in $bridges) {
+        if (-not $bridge.HasExited) { $bridge.Kill($true) }
+    }
+}
 Install-PinchTabBinary
 Install-ChromeForTesting
 
@@ -401,8 +425,7 @@ Remove-Item Env:UBOL_PATH, Env:AC_PATH -ErrorAction SilentlyContinue
 & $PinchTab config validate
 if ($LASTEXITCODE -ne 0) { throw "pinchtab config validate failed" }
 
-$task = 'PinchTab'
-$action = New-ScheduledTaskAction -Execute $PinchTab -Argument 'server'
+$action = New-ScheduledTaskAction -Execute $Pythonw -Argument "-I `"$Launcher`" `"$PinchTab`""
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $account
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
     -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew `
