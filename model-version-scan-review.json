@@ -1,0 +1,844 @@
+{
+  "revision": "4d9ebb8770ec384364a239f81bbaf98a72bf0e70",
+  "findings": [
+    {
+      "kind": "catalog-added",
+      "model": "gpt-6.3-astra",
+      "reason": "Added with provider-documented metadata corroborated by the two direct-provider datasets",
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.3-astra"
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/arcade/config.example.toml",
+      "line": 34
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/discord-plays-pokemon/config.example.toml",
+      "line": 112
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/discord-plays-pokemon/packages/backend/scripts/goal-benchmark.ts",
+      "line": 58
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/discord-plays-pokemon/packages/backend/src/config/schema.ts",
+      "line": 18
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/discord-plays-pokemon/packages/backend/src/config/schema.ts",
+      "line": 62
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/discord-plays-pokemon/packages/backend/src/goal/benchmark/benchmark-harness.ts",
+      "line": 16
+    },
+    {
+      "kind": "upgrade",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Latest stable release in the same provider and tier",
+      "path": "packages/dotfiles/private_dot_codex/agents/ci-driver.toml",
+      "line": 3
+    },
+    {
+      "kind": "upgrade",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Latest stable release in the same provider and tier",
+      "path": "packages/dotfiles/private_dot_codex/private_config.toml",
+      "line": 1
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gpt-5.1-codex-max",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/dotfiles/private_dot_codex/private_config.toml",
+      "line": 14
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gpt-5.4",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/dotfiles/private_dot_codex/private_config.toml",
+      "line": 14
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.5",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/dotfiles/private_dot_codex/private_config.toml",
+      "line": 89
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/dotfiles/private_dot_codex/private_config.toml",
+      "line": 90
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6-astra",
+      "replacement": "gpt-6.3-astra",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/dotfiles/private_dot_codex/private_config.toml",
+      "line": 91
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/dotfiles/private_dot_codex/private_config.toml",
+      "line": 92
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/feature-flags/src/managed-flag-inventory.json",
+      "line": 2421
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/cdk8s/src/resources/arcade.ts",
+      "line": 193
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 254
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 255
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 256
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 258
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 269
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 270
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 271
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 273
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 284
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 285
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 286
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 288
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 298
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 299
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 300
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 307
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "omni-moderation-latest",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 307
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gpt-4o-mini-transcribe",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/llm-runtime/src/audio-transcription.ts",
+      "line": 6
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "omni-moderation-latest",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/llm-runtime/src/text-moderation.ts",
+      "line": 43
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/mc-harness/src/build/judge.ts",
+      "line": 50
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/scout-for-lol/packages/app/src/components/explore/transcript/explore-assistant-turn.tsx",
+      "line": 238
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/scout-for-lol/packages/app/src/hooks/use-explore-turn-actions.ts",
+      "line": 15
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/scout-for-lol/packages/app/src/lib/explore/explore-runs-contract.ts",
+      "line": 16
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/scout-for-lol/packages/backend/scripts/explore-replay/config-seed.ts",
+      "line": 13
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/scout-for-lol/packages/backend/scripts/explore-scenarios/scenario-run.ts",
+      "line": 277
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/scout-for-lol/packages/backend/src/config/dynamic.ts",
+      "line": 158
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/scout-for-lol/packages/backend/src/config/dynamic.ts",
+      "line": 518
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/scout-for-lol/packages/backend/src/configuration.ts",
+      "line": 328
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/scout-for-lol/packages/backend/src/explore/explore-scenario-eval-report.json",
+      "line": 5
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/scout-for-lol/packages/backend/src/explore/explore-scenario-eval-report.json",
+      "line": 6
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gpt-4o-transcribe",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/scout-for-lol/packages/backend/src/explore/spending/ledger.ts",
+      "line": 171
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gpt-4o-mini-tts",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/scout-for-lol/packages/backend/src/explore/spending/ledger.ts",
+      "line": 172
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/scout-for-lol/packages/backend/src/index.ts",
+      "line": 79
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6-astra",
+      "replacement": "gpt-6.3-astra",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/scout-for-lol/packages/backend/src/lib/openai-service-tier.ts",
+      "line": 7
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/scout-for-lol/packages/backend/src/lib/openai-service-tier.ts",
+      "line": 7
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/scout-for-lol/packages/data/src/model/reports/explore-model.ts",
+      "line": 10
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/scout-for-lol/packages/data/src/model/reports/explore-model.ts",
+      "line": 12
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/scout-for-lol/packages/desktop/crates/scout-client-core/src/desktop_api.rs",
+      "line": 386
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/scout-for-lol/packages/desktop/crates/scout-desktop-ipc/src/lib.rs",
+      "line": 868
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/scout-for-lol/packages/desktop/crates/scout-desktop-ui/src/chat_model.rs",
+      "line": 1567
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/scout-for-lol/scripts/dev/dev-web-environment.ts",
+      "line": 50
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gpt-realtime-2.1",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/streambot/src/voice/constants.ts",
+      "line": 37
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gpt-4o-mini-tts",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/streambot/src/voice/corpus-generator.ts",
+      "line": 66
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gpt-4o-mini-tts",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/streambot/src/voice/corpus-recipes.ts",
+      "line": 242
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/temporal/evals/renovate-delta/grade-quality.ts",
+      "line": 17
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/temporal/src/activities/agent/synthesis-runtime.ts",
+      "line": 29
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/temporal/src/activities/ops/renovate-delta/llm-synthesizer.ts",
+      "line": 33
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/temporal/src/activities/ops/renovate-delta/web-researcher.ts",
+      "line": 26
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/temporal/src/activities/ops/renovate-delta/web-researcher.ts",
+      "line": 27
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/temporal/src/activities/scout/scout-queue-window-liveness.ts",
+      "line": 37
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gemini-2.5-pro",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/toolkit/src/lib/history/sources/antigravity/antigravity-models.ts",
+      "line": 11
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gemini-2.5-flash",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/toolkit/src/lib/history/sources/antigravity/antigravity-models.ts",
+      "line": 13
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gemini-2.5-flash-lite",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/toolkit/src/lib/history/sources/antigravity/antigravity-models.ts",
+      "line": 18
+    },
+    {
+      "kind": "review-usage",
+      "model": "gemini-3.7-flash",
+      "replacement": "gemini-3.8-flash",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/toolkit/src/lib/history/sources/antigravity/antigravity-models.ts",
+      "line": 46
+    },
+    {
+      "kind": "review-usage",
+      "model": "gemini-3.7-flash",
+      "replacement": "gemini-3.8-flash",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/toolkit/src/lib/history/sources/antigravity/antigravity-models.ts",
+      "line": 47
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gemini-3.6-flash",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/toolkit/src/lib/history/sources/antigravity/antigravity-models.ts",
+      "line": 50
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gemini-3.6-flash",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/toolkit/src/lib/history/sources/antigravity/antigravity-models.ts",
+      "line": 51
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gemini-2.5-flash",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/toolkit/src/lib/history/sources/antigravity/antigravity-models.ts",
+      "line": 55
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gemini-2.5-pro",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/toolkit/src/lib/history/sources/antigravity/antigravity-models.ts",
+      "line": 56
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "claude-opus-4-6",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/toolkit/src/lib/history/sources/antigravity/antigravity-models.ts",
+      "line": 62
+    },
+    {
+      "kind": "review-usage",
+      "model": "claude-sonnet-4-6",
+      "replacement": "claude-sonnet-5-5",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/toolkit/src/lib/history/sources/antigravity/antigravity-models.ts",
+      "line": 63
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gemini-3-flash-preview",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/toolkit/src/lib/history/sources/antigravity/antigravity-models.ts",
+      "line": 67
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gemini-3-flash-preview",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/toolkit/src/lib/history/sources/antigravity/antigravity-models.ts",
+      "line": 68
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gemini-3-flash-preview",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/toolkit/src/lib/history/sources/antigravity/antigravity-models.ts",
+      "line": 69
+    },
+    {
+      "kind": "review-usage",
+      "model": "gemini-3.7-flash",
+      "replacement": "gemini-3.8-flash",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/toolkit/src/lib/history/sources/antigravity/antigravity-models.ts",
+      "line": 79
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gemini-3-flash-preview",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/toolkit/src/lib/history/sources/antigravity/antigravity-models.ts",
+      "line": 111
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gemini-3-flash-preview",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/toolkit/src/lib/history/sources/antigravity/antigravity-models.ts",
+      "line": 112
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gpt-4o-transcribe",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/voice-assistant/src/openai-audio.ts",
+      "line": 5
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gpt-4o-mini-tts",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/voice-assistant/src/openai-audio.ts",
+      "line": 6
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gpt-transcribe",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/voice-assistant/src/realtime/realtime-transcript.ts",
+      "line": 12
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gpt-4o-mini",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "sandbox/poc/interview-practice/src/config.ts",
+      "line": 27
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "gpt-4o-mini-transcribe",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "sandbox/poc/interview-practice/src/lib/voice/session-config.ts",
+      "line": 39
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "claude-sonnet-4-20250514",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "sandbox/poc/sentinel/scripts/verify-e2e.ts",
+      "line": 54
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "claude-sonnet-4-20250514",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "sandbox/practice/a2ui-poc/.env.example",
+      "line": 5
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "claude-3-sonnet-20240229",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "sandbox/practice/langchain/tutorial/serve.py",
+      "line": 25
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "scripts/lib/release-refiner.ts",
+      "line": 7
+    }
+  ]
+}
