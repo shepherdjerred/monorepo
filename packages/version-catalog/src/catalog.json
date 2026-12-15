@@ -94,7 +94,7 @@
         "datasource": "custom.unmined",
         "versioning": "semver"
       },
-      "value": "0.20.10",
+      "value": "0.20.11",
       "notes": [
         "Storm archive's bounded 2D preview renderer. Apple Silicon CLI artifact is checksum-pinned in the archive catalogue; never redistribute the tool binary."
       ]
