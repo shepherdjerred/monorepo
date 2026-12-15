@@ -139,6 +139,43 @@ export function modulePath(basePath: string, path: string): string {
   return `${basePath}/${path}`;
 }
 
+function normalizePathname(pathname: string): string {
+  if (pathname.length > 1 && pathname.endsWith("/")) {
+    return pathname.slice(0, -1);
+  }
+  return pathname;
+}
+
+/**
+ * Pick the single most-specific navigation target matching `pathname`.
+ * Prefix matches keep a section active on detail pages (`/services/foo` ->
+ * `/services`, `/security/monorepo` -> `/security`), while a more specific
+ * sibling (`/security/findings`) beats its parent (`/security`) so at most
+ * one sidebar entry is marked current.
+ */
+export function resolveActiveNavTarget(
+  pathname: string,
+  groups: readonly ResolvedNavGroup[],
+): string | undefined {
+  const current = normalizePathname(pathname);
+  let bestTarget: string | undefined;
+  let bestLength = -1;
+  for (const group of groups) {
+    for (const item of group.items) {
+      const target = normalizePathname(item.to);
+      const matches =
+        target === "/"
+          ? current === "/"
+          : current === target || current.startsWith(`${target}/`);
+      if (matches && target.length > bestLength) {
+        bestTarget = item.to;
+        bestLength = target.length;
+      }
+    }
+  }
+  return bestTarget;
+}
+
 function firstSegment(path: string): string {
   return path.split("/")[1] ?? "";
 }

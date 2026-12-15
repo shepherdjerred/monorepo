@@ -236,6 +236,25 @@ test("the sidebar marks the current page, including its detail pages", async ({
     "page",
   );
   await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+
+  await page.goto("/security/findings");
+  await expect(nav.getByRole("link", { name: "Findings" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(
+    nav.getByRole("link", { name: "Attack surface" }),
+  ).not.toHaveAttribute("aria-current");
+  await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+
+  await page.goto("/security/monorepo");
+  await expect(
+    nav.getByRole("link", { name: "Attack surface" }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "Findings" })).not.toHaveAttribute(
+    "aria-current",
+  );
+  await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
 });
 
 test("the skip link moves focus to the content without changing the URL", async ({

@@ -5,6 +5,7 @@ import { createClientRegistry } from "./modules.ts";
 import {
   checkNavTargets,
   CORE_MODULE_ID,
+  resolveActiveNavTarget,
   resolveModules,
   type ClientModule,
 } from "./platform/module.ts";
@@ -250,5 +251,41 @@ describe("module validation", () => {
         module({ nav: [{ label: "E", icon: GaugeIcon, path: "*" }] }),
       ]),
     ).toThrow("must be relative");
+  });
+});
+
+describe("resolveActiveNavTarget", () => {
+  it("picks the single most-specific matching sidebar item", () => {
+    expect(resolveActiveNavTarget("/", registry.navGroups)).toBe("/");
+    expect(resolveActiveNavTarget("/history", registry.navGroups)).toBe(
+      "/history",
+    );
+    expect(
+      resolveActiveNavTarget("/services/scout-for-lol", registry.navGroups),
+    ).toBe("/services");
+    expect(resolveActiveNavTarget("/security", registry.navGroups)).toBe(
+      "/security",
+    );
+    expect(resolveActiveNavTarget("/security/", registry.navGroups)).toBe(
+      "/security",
+    );
+    expect(
+      resolveActiveNavTarget("/security/findings", registry.navGroups),
+    ).toBe("/security/findings");
+    expect(
+      resolveActiveNavTarget("/security/findings/", registry.navGroups),
+    ).toBe("/security/findings");
+    expect(
+      resolveActiveNavTarget("/security/monorepo", registry.navGroups),
+    ).toBe("/security");
+    expect(
+      resolveActiveNavTarget("/security/monorepo/findings", registry.navGroups),
+    ).toBe("/security");
+    expect(
+      resolveActiveNavTarget("/security-other", registry.navGroups),
+    ).toBeUndefined();
+    expect(
+      resolveActiveNavTarget("/unknown", registry.navGroups),
+    ).toBeUndefined();
   });
 });
