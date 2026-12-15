@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using TaskNotes.Protocol;
 using TaskNotes.Windows.Host;
 using ProtocolTask = TaskNotes.Protocol.Task;
@@ -357,5 +358,380 @@ public sealed class FacetSqliteCacheTests
 
         cache.Dispose();
         _ = Assert.ThrowsExactly<ObjectDisposedException>(() => cache.ReadSnapshot());
+    }
+
+    /// <summary>Enables WAL, busy_timeout, schema user_version, and performs incremental per-row SQLite delta updates without wiping untouched rows.</summary>
+    [TestMethod]
+    public void FileCacheEnablesWalVersioningAndIncrementalDeltaUpserts()
+    {
+        using TemporaryDirectory directory = new();
+        string dbPath = Path.Combine(directory.Path, "facet-sync.sqlite3");
+
+        using (FacetSqliteCache cache = FacetSqliteCache.OpenDirectory(directory.Path))
+        {
+            _ = cache.ApplySyncResponse(
+                ProtocolTestFactory.EmptySyncResponse(
+                    syncToken: "seq:1",
+                    fullSync: true,
+                    projects: [ProtocolTestFactory.MakeProject("p1", "Inbox", isInbox: true)],
+                    tasks:
+                    [
+                        ProtocolTestFactory.MakeTask("t-keep", "p1", "Keep untouched"),
+                        ProtocolTestFactory.MakeTask("t-edit", "p1", "Original"),
+                        ProtocolTestFactory.MakeTask("t-del", "p1", "To delete"),
+                    ]
+                ),
+                new HashSet<string>(StringComparer.Ordinal),
+                Now,
+                "https://facet.example"
+            );
+
+            long initialKeepRowId = ReadScalar<long>(
+                dbPath,
+                "SELECT rowid FROM tasks WHERE id = 't-keep';"
+            );
+            string journalMode = ReadScalar<string>(dbPath, "PRAGMA journal_mode;");
+            long schemaVersion = ReadScalar<long>(dbPath, "PRAGMA user_version;");
+            Assert.IsTrue(string.Equals("wal", journalMode, StringComparison.OrdinalIgnoreCase));
+            Assert.AreEqual(FacetSqliteCache.CurrentSchemaVersion, schemaVersion);
+
+            FacetCacheSnapshot afterDelta = cache.ApplySyncResponse(
+                ProtocolTestFactory.EmptySyncResponse(
+                    syncToken: "seq:2",
+                    fullSync: false,
+                    tasks:
+                    [
+                        ProtocolTestFactory.MakeTask("t-edit", "p1", "Updated"),
+                        ProtocolTestFactory.MakeTask("t-del", "p1", "Gone", isDeleted: true),
+                        ProtocolTestFactory.MakeTask("t-new", "p1", "Added incrementally"),
+                    ]
+                ),
+                new HashSet<string>(StringComparer.Ordinal),
+                Now,
+                "https://facet.example"
+            );
+
+            long afterDeltaKeepRowId = ReadScalar<long>(
+                dbPath,
+                "SELECT rowid FROM tasks WHERE id = 't-keep';"
+            );
+            Assert.AreEqual(initialKeepRowId, afterDeltaKeepRowId);
+            Assert.HasCount(3, afterDelta.Tasks);
+            Assert.AreEqual("Updated", afterDelta.Tasks.Single(t => t.Id == "t-edit").Title);
+            Assert.AreEqual(
+                "Added incrementally",
+                afterDelta.Tasks.Single(t => t.Id == "t-new").Title
+            );
+            Assert.IsFalse(afterDelta.Tasks.Any(t => t.Id == "t-del"));
+        }
+    }
+
+    /// <summary>Reverts rejected edits on existing tasks back to authoritative base and cascades temp-ID rejections across park/retry/discard.</summary>
+    [TestMethod]
+    public void RejectionRecoveryRevertsDivergenceAndCascadesTempIdDependencies()
+    {
+        using FacetSqliteCache cache = FacetSqliteCache.OpenSharedMemory();
+        _ = cache.ApplySyncResponse(
+            ProtocolTestFactory.EmptySyncResponse(
+                syncToken: "seq:1",
+                fullSync: true,
+                projects: [ProtocolTestFactory.MakeProject("p1", "Inbox", isInbox: true)],
+                tasks: [ProtocolTestFactory.MakeTask("srv-1", "p1", "Authoritative Title")]
+            ),
+            new HashSet<string>(StringComparer.Ordinal),
+            Now,
+            "https://facet.example"
+        );
+
+        FacetCacheSnapshot optimistic = cache.EnqueueAndApply(
+            [
+                new QueuedCommand(
+                    "cmd-bad-edit",
+                    null,
+                    new SyncCommand.TaskUpdate(
+                        new TaskUpdateArgs(Id: "srv-1", Title: "Rejected Local Edit")
+                    )
+                ),
+                new QueuedCommand(
+                    "cmd-add-parent",
+                    "tmp-parent",
+                    new SyncCommand.TaskAdd(new TaskAddArgs(Title: "Parent", ProjectId: "p1"))
+                ),
+                new QueuedCommand(
+                    "cmd-edit-parent",
+                    null,
+                    new SyncCommand.TaskUpdate(
+                        new TaskUpdateArgs(Id: "tmp-parent", Title: "Parent Edited")
+                    )
+                ),
+                new QueuedCommand(
+                    "cmd-add-child",
+                    "tmp-child",
+                    new SyncCommand.TaskAdd(
+                        new TaskAddArgs(Title: "Child", ProjectId: "p1", ParentId: "tmp-parent")
+                    )
+                ),
+                new QueuedCommand(
+                    "cmd-complete-child",
+                    null,
+                    new SyncCommand.TaskComplete(new TaskCompleteArgs("tmp-child"))
+                ),
+            ],
+            Now
+        );
+        Assert.AreEqual("Rejected Local Edit", optimistic.Tasks.Single(t => t.Id == "srv-1").Title);
+        Assert.HasCount(3, optimistic.Tasks);
+
+        ApplySyncResponseOutcome outcome = cache.ApplySyncResponseWithOutcome(
+            ProtocolTestFactory.EmptySyncResponse(
+                syncToken: "seq:2",
+                fullSync: false,
+                syncStatus: new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["cmd-bad-edit"] = "error: Conflict on server",
+                    ["cmd-add-parent"] = "error: Parent creation failed",
+                }
+            ),
+            new HashSet<string>(["cmd-bad-edit", "cmd-add-parent"], StringComparer.Ordinal),
+            Now,
+            "https://facet.example"
+        );
+
+        Assert.AreEqual(5, outcome.NewlyParkedCount);
+        Assert.IsEmpty(outcome.Snapshot.Outbox);
+        Assert.HasCount(5, outcome.Snapshot.ParkedMutations);
+        Assert.HasCount(1, outcome.Snapshot.Tasks);
+        Assert.AreEqual("Authoritative Title", outcome.Snapshot.Tasks.Single().Title);
+
+        FacetCacheSnapshot retried = cache.RetryParkedMutation(
+            "cmd-add-parent",
+            "cmd-retry-p",
+            Now
+        );
+        Assert.HasCount(1, retried.ParkedMutations);
+        Assert.HasCount(4, retried.Outbox);
+        Assert.IsTrue(retried.Tasks.Any(t => t.Id == "tmp-parent"));
+        Assert.IsTrue(retried.Tasks.Any(t => t.Id == "tmp-child"));
+
+        _ = cache.ApplySyncResponseWithOutcome(
+            ProtocolTestFactory.EmptySyncResponse(
+                syncToken: "seq:3",
+                fullSync: false,
+                syncStatus: new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["cmd-retry-p"] = "error: Still rejected",
+                }
+            ),
+            new HashSet<string>(["cmd-retry-p"], StringComparer.Ordinal),
+            Now,
+            "https://facet.example"
+        );
+
+        FacetCacheSnapshot discarded = cache.DiscardParkedMutation("cmd-retry-p");
+        Assert.HasCount(1, discarded.ParkedMutations);
+        Assert.AreEqual("cmd-bad-edit", discarded.ParkedMutations[0].Id);
+        Assert.IsEmpty(discarded.Outbox);
+    }
+
+    /// <summary>Supports TaskMove, TaskReschedule, RestoreDeleted, persisted temp_id_mapping, canonical swatches, and guarded ResetForServer.</summary>
+    [TestMethod]
+    public void TaskMoveRescheduleRestoreDeletedTempIdPersistenceAndResetGuardWork()
+    {
+        using TemporaryDirectory directory = new();
+        using (FacetSqliteCache cache = FacetSqliteCache.OpenDirectory(directory.Path))
+        {
+            FacetCacheSnapshot created = cache.EnqueueAndApply(
+                [
+                    new QueuedCommand(
+                        "u-p1",
+                        "tmp-p1",
+                        new SyncCommand.ProjectAdd(new ProjectAddArgs(Name: "One"))
+                    ),
+                    new QueuedCommand(
+                        "u-p2",
+                        "tmp-p2",
+                        new SyncCommand.ProjectAdd(new ProjectAddArgs(Name: "Two"))
+                    ),
+                    new QueuedCommand(
+                        "u-l1",
+                        "tmp-l1",
+                        new SyncCommand.LabelAdd(new LabelAddArgs(Name: "ops"))
+                    ),
+                    new QueuedCommand(
+                        "u-f1",
+                        "tmp-f1",
+                        new SyncCommand.FilterAdd(new FilterAddArgs(Name: "All", Query: "today"))
+                    ),
+                    new QueuedCommand(
+                        "u-s2",
+                        "tmp-s2",
+                        new SyncCommand.SectionAdd(
+                            new SectionAddArgs(ProjectId: "tmp-p2", Name: "Ready")
+                        )
+                    ),
+                    new QueuedCommand(
+                        "u-t1",
+                        "tmp-t1",
+                        new SyncCommand.TaskAdd(
+                            new TaskAddArgs(Title: "Movable", ProjectId: "tmp-p1")
+                        )
+                    ),
+                    new QueuedCommand(
+                        "u-move",
+                        null,
+                        new SyncCommand.TaskMove(
+                            new TaskMoveArgs([
+                                new TaskMoveEntry("tmp-t1", "tmp-p2", "tmp-s2", null, 4.0),
+                            ])
+                        )
+                    ),
+                    new QueuedCommand(
+                        "u-resched",
+                        null,
+                        new SyncCommand.TaskReschedule(
+                            new TaskRescheduleArgs([
+                                new TaskScheduleEntry(
+                                    Id: "tmp-t1",
+                                    DueDate: "2026-10-15",
+                                    DueDatetime: "2026-10-15T14:30:00.000Z",
+                                    DueTimezone: "UTC",
+                                    DueString: "Oct 15 14:30"
+                                ),
+                            ])
+                        )
+                    ),
+                    new QueuedCommand(
+                        "u-del",
+                        null,
+                        new SyncCommand.TaskDelete(new TaskDeleteArgs("tmp-t1"))
+                    ),
+                    new QueuedCommand(
+                        "u-restore",
+                        null,
+                        new SyncCommand.TaskUpdate(
+                            new TaskUpdateArgs(
+                                Id: "tmp-t1",
+                                Title: "Movable",
+                                ProjectId: "tmp-p2",
+                                SectionId: "tmp-s2",
+                                ChildOrder: 4.0,
+                                DueDate: "2026-10-15",
+                                DueDatetime: "2026-10-15T14:30:00.000Z",
+                                DueTimezone: "UTC",
+                                DueString: "Oct 15 14:30",
+                                RestoreDeleted: true
+                            )
+                        )
+                    ),
+                ],
+                Now
+            );
+
+            Assert.AreEqual("charcoal", created.Projects.First(p => p.Id == "tmp-p1").Color);
+            Assert.AreEqual("charcoal", created.Labels.Single().Color);
+            Assert.AreEqual("charcoal", created.Filters.Single().Color);
+            ProtocolTask moved = created.Tasks.Single();
+            Assert.AreEqual("tmp-p2", moved.ProjectId);
+            Assert.AreEqual("tmp-s2", moved.SectionId);
+            Assert.AreEqual(4.0, moved.ChildOrder);
+            Assert.AreEqual("2026-10-15", moved.DueDate);
+            Assert.AreEqual("2026-10-15T14:30:00.000Z", moved.DueDatetime);
+
+            // Remapping covers TaskMove and TaskReschedule entries.
+            Dictionary<string, string> mapping = new(StringComparer.Ordinal)
+            {
+                ["tmp-t1"] = "srv-t1",
+                ["tmp-p2"] = "srv-p2",
+                ["tmp-s2"] = "srv-s2",
+            };
+            QueuedCommand remappedMove = FacetSqliteCache.RemapQueuedCommand(
+                created.Outbox.Single(c => c.Uuid == "u-move"),
+                mapping
+            );
+            SyncCommand.TaskMove moveCmd = Assert.IsInstanceOfType<SyncCommand.TaskMove>(
+                remappedMove.Command
+            );
+            Assert.AreEqual("srv-t1", moveCmd.Args.Tasks[0].Id);
+            Assert.AreEqual("srv-p2", moveCmd.Args.Tasks[0].ProjectId);
+            Assert.AreEqual("srv-s2", moveCmd.Args.Tasks[0].SectionId);
+
+            QueuedCommand remappedResched = FacetSqliteCache.RemapQueuedCommand(
+                created.Outbox.Single(c => c.Uuid == "u-resched"),
+                mapping
+            );
+            SyncCommand.TaskReschedule reschedCmd =
+                Assert.IsInstanceOfType<SyncCommand.TaskReschedule>(remappedResched.Command);
+            Assert.AreEqual("srv-t1", reschedCmd.Args.Tasks[0].Id);
+
+            // Unsynced outbox blocks unconfirmed ResetForServer.
+            _ = Assert.ThrowsExactly<FacetValidationException>(() =>
+                cache.ResetForServer("https://other.example")
+            );
+
+            // Persist temp_id_mapping across restart.
+            _ = cache.ApplySyncResponse(
+                ProtocolTestFactory.EmptySyncResponse(
+                    syncToken: "seq:5",
+                    fullSync: true,
+                    tempIdMapping: mapping,
+                    syncStatus: created.Outbox.ToDictionary(
+                        c => c.Uuid,
+                        _ => "ok",
+                        StringComparer.Ordinal
+                    ),
+                    projects: [ProtocolTestFactory.MakeProject("srv-p2", "Two")],
+                    tasks: [ProtocolTestFactory.MakeTask("srv-t1", "srv-p2", "Movable")]
+                ),
+                created.Outbox.Select(c => c.Uuid).ToHashSet(StringComparer.Ordinal),
+                Now,
+                "https://facet.example"
+            );
+        }
+
+        using FacetSqliteCache reopened = FacetSqliteCache.OpenDirectory(directory.Path);
+        FacetCacheSnapshot persisted = reopened.ReadSnapshot();
+        Assert.AreEqual("srv-t1", persisted.TempIdMapping["tmp-t1"]);
+        Assert.AreEqual(
+            "srv-t1",
+            FacetSqliteCache.ResolveEntityId("tmp-t1", persisted.TempIdMapping)
+        );
+
+        _ = reopened.EnqueueAndApply(
+            [
+                new QueuedCommand(
+                    "u-pending",
+                    null,
+                    new SyncCommand.TaskUpdate(new TaskUpdateArgs(Id: "srv-t1", Title: "Unsynced"))
+                ),
+            ],
+            Now
+        );
+        FacetCacheSnapshot forcedReset = reopened.ResetForServer(
+            "https://other.example",
+            allowDiscardPendingOutbox: true
+        );
+        Assert.IsEmpty(forcedReset.Outbox);
+        Assert.IsEmpty(forcedReset.TempIdMapping);
+        Assert.AreEqual("https://other.example", forcedReset.ServerUrl);
+    }
+
+    private static T ReadScalar<T>(string dbPath, string sql)
+    {
+        SqliteConnectionStringBuilder builder = new()
+        {
+            DataSource = dbPath,
+            Mode = SqliteOpenMode.ReadWrite,
+            Pooling = false,
+        };
+        using SqliteConnection connection = new(builder.ToString());
+        connection.Open();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = sql;
+        return (T)
+            Convert.ChangeType(
+                command.ExecuteScalar()!,
+                typeof(T),
+                System.Globalization.CultureInfo.InvariantCulture
+            );
     }
 }

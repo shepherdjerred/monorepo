@@ -40,6 +40,51 @@ extension FacetSQLiteDatabase {
     }
 
     @unsafe
+    internal static func applyVoiceNotesDelta(
+        on handle: OpaquePointer,
+        delta: FacetEntityDelta<VoiceNote>,
+        encoder: JSONEncoder
+    ) throws {
+        guard !delta.isEmpty else { return }
+        var seenIDs: Set<String> = []
+        for note in delta.upserts {
+            guard seenIDs.insert(note.id).inserted else {
+                throw FacetSQLiteError.sqliteFailure(
+                    code: SQLITE_CONSTRAINT,
+                    message: "UNIQUE constraint failed: voice_notes.id"
+                )
+            }
+        }
+
+        var idsToDelete = delta.deletedIDs
+        if delta.replaceAll {
+            let existing = try unsafe readIDSet(
+                from: handle,
+                sql: "SELECT id FROM voice_notes;"
+            )
+            idsToDelete.formUnion(existing.subtracting(seenIDs))
+        }
+        try unsafe deleteRows(on: handle, table: "voice_notes", column: "id", keys: idsToDelete)
+        guard !delta.upserts.isEmpty else { return }
+
+        let sql =
+            "INSERT OR REPLACE INTO voice_notes (id, recorded_at, payload) VALUES (?1, ?2, ?3);"
+        let stmt = try unsafe prepare(on: handle, sql: sql)
+        defer { _ = unsafe sqlite3_finalize(stmt) }
+
+        for note in delta.upserts {
+            let payloadData = try encoder.encode(note)
+            try unsafe stepVoiceNoteInsert(
+                stmt: stmt,
+                handle: handle,
+                idValue: note.id,
+                recordedAt: note.recorded_at,
+                payload: payloadData
+            )
+        }
+    }
+
+    @unsafe
     internal static func replaceVoiceNotes(
         on handle: OpaquePointer,
         voiceNotes: [VoiceNote],

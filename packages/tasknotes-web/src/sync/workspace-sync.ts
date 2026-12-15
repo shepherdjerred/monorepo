@@ -6,6 +6,8 @@ import type {
   TaskScheduleEntry,
 } from "@shepherdjerred/facet-protocol";
 import { applyLocal, LOCAL_INBOX_ID } from "./local-projection.ts";
+import { compactLocalOutbox } from "./outbox-compaction.ts";
+import { entryAttachmentCommentId } from "./outbox-helpers.ts";
 import { mergeSync, queuedCommand } from "./sync.ts";
 import {
   projectWorkspace,
@@ -75,20 +77,46 @@ function remapReferences(
     args.label_ids = args.label_ids.map((id) => remap(id));
 }
 
-export function activeBatch(record: WorkspaceRecord): QueuedCommand[] {
-  const commands: QueuedCommand[] = [];
-  let encodedBytes = 0;
-  for (const { queued, rejection } of record.outbox) {
-    if (rejection !== undefined) continue;
-    const { command } = queued;
-    if (command.type === "TaskUpdate") {
-      encodedBytes +=
-        command.args.append_comment?.attachment_base64?.length ?? 0;
-    }
-    if (commands.length > 0 && encodedBytes > ATTACHMENT_BATCH_LIMIT) break;
-    commands.push(queued);
+function entryEncodedAttachmentBytes(entry: OutboxEntry): number {
+  if (entry.attachmentEncodedBytes !== undefined) {
+    return entry.attachmentEncodedBytes;
   }
-  return commands;
+  const { command } = entry.queued;
+  if (command.type === "TaskUpdate") {
+    return command.args.append_comment?.attachment_base64?.length ?? 0;
+  }
+  return 0;
+}
+
+export function activeBatchEntries(record: WorkspaceRecord): OutboxEntry[] {
+  const entries: OutboxEntry[] = [];
+  let encodedBytes = 0;
+  for (const entry of record.outbox) {
+    if (entry.rejection !== undefined) continue;
+    encodedBytes += entryEncodedAttachmentBytes(entry);
+    if (entries.length > 0 && encodedBytes > ATTACHMENT_BATCH_LIMIT) break;
+    entries.push(entry);
+  }
+  return entries;
+}
+
+export function syncedAttachmentCommentIds(
+  record: WorkspaceRecord,
+  sent: readonly QueuedCommand[],
+  response: SyncResponse,
+): string[] {
+  const okUuids = new Set(
+    sent
+      .filter(({ uuid }) => response.sync_status[uuid] === "ok")
+      .map(({ uuid }) => uuid),
+  );
+  const commentIds: string[] = [];
+  for (const entry of record.outbox) {
+    if (!okUuids.has(entry.queued.uuid)) continue;
+    const commentId = entryAttachmentCommentId(entry);
+    if (commentId !== undefined) commentIds.push(commentId);
+  }
+  return commentIds;
 }
 
 export function reconcileBatch(
@@ -142,10 +170,10 @@ export function reconcileBatch(
   });
 }
 
-export function attachLocalEntries(
+export function attachLocalEntriesWithCleanup(
   local: WorkspaceRecord,
   connected: WorkspaceRecord,
-): WorkspaceRecord {
+): { record: WorkspaceRecord; droppedAttachmentCommentIds: string[] } {
   const inbox = connected.base.projects.find(
     (item) => item.is_inbox && !item.is_deleted,
   );
@@ -153,45 +181,17 @@ export function attachLocalEntries(
     throw new Error("The connected workspace has no Inbox.");
   const mapping = { ...connected.tempIdMapping, [LOCAL_INBOX_ID]: inbox.id };
   const known = new Set(connected.outbox.map((item) => item.queued.uuid));
-  const transferred = local.outbox
+  const compacted = compactLocalOutbox(local.outbox);
+  const transferred = compacted.entries
     .filter((item) => !known.has(item.queued.uuid))
     .map((item) => ({ ...item, queued: remapQueued(item.queued, mapping) }));
-  return projectWorkspace({
-    ...connected,
-    outbox: [...connected.outbox, ...transferred],
-    tempIdMapping: mapping,
-    drafts: { ...connected.drafts, ...local.drafts },
-  });
-}
-
-export function retryOutboxDraft(
-  record: WorkspaceRecord,
-  uuid: string,
-  replacement?: SyncCommand,
-): WorkspaceRecord {
-  const outbox = record.outbox.map((entry) => {
-    if (entry.queued.uuid !== uuid || entry.rejection === undefined)
-      return entry;
-    const { rejection: _rejection, ...pending } = entry;
-    return replacement === undefined
-      ? pending
-      : {
-          ...pending,
-          queued: remapQueued(
-            { ...entry.queued, command: replacement },
-            record.tempIdMapping,
-          ),
-        };
-  });
-  return projectWorkspace({ ...record, outbox });
-}
-
-export function discardOutboxDraft(
-  record: WorkspaceRecord,
-  uuid: string,
-): WorkspaceRecord {
-  const outbox = record.outbox.filter(
-    (entry) => entry.rejection === undefined || entry.queued.uuid !== uuid,
-  );
-  return projectWorkspace({ ...record, outbox });
+  return {
+    record: projectWorkspace({
+      ...connected,
+      outbox: [...connected.outbox, ...transferred],
+      tempIdMapping: mapping,
+      drafts: { ...connected.drafts, ...local.drafts },
+    }),
+    droppedAttachmentCommentIds: compacted.droppedAttachmentCommentIds,
+  };
 }

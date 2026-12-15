@@ -132,26 +132,13 @@ extension FacetLocalStore {
         let now = Self.nowTimestamp()
         let wireArchived =
             isArchived == .set(true) ? true : (isArchived == .set(false) ? false : nil)
-        if let index = sections.firstIndex(where: { $0.id == id }) {
-            let current = sections[index]
-            sections[index] = Section(
-                id: current.id,
-                project_id: current.project_id,
-                user_id: current.user_id,
-                name: name ?? current.name,
-                section_order: sectionOrder ?? current.section_order,
-                is_archived: wireArchived ?? current.is_archived,
-                is_deleted: current.is_deleted,
-                created_at: current.created_at,
-                updated_at: now
-            )
-        }
         let args = SectionUpdateArgs(
             id: id,
             name: name,
             section_order: sectionOrder,
             is_archived: wireArchived
         )
+        applySectionUpdate(args, now: now)
         outbox.append(
             QueuedCommand(uuid: UUID().uuidString, temp_id: nil, command: .sectionUpdate(args))
         )

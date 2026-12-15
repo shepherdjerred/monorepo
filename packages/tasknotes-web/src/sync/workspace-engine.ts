@@ -3,51 +3,50 @@ import type {
   Task,
   VoiceNote,
 } from "@shepherdjerred/facet-protocol";
-import { clearSession, loadSession, type VerifiedSession } from "./session.ts";
-import { SyncHttpError, type SyncFetch } from "./sync.ts";
-import { loadAttachment } from "./workspace-attachments.ts";
+import type { VerifiedSession } from "./session.ts";
+import { bindEngineBrowserEvents, SyncScheduler } from "./sync-scheduler.ts";
+import type { SyncFetch } from "./sync.ts";
 import {
-  establishConnection,
-  inspectSavedSession,
+  initializeLocalWorkspace,
   type ConnectionInput,
 } from "./workspace-connect.ts";
+import { IndexedWorkspaceStorage } from "./workspace-idb.ts";
 import {
-  createWorkspace,
-  IndexedWorkspaceStorage,
-  LOCAL_WORKSPACE_KEY,
-  type WorkspaceRecord,
-  type WorkspaceStorage,
-} from "./workspace-storage.ts";
-import { createWorkspaceVoiceNotes } from "./workspace-voice-notes.ts";
+  clearWorkspaceSessionStores,
+  connectWorkspaceSession,
+  enqueueWorkspaceEntries,
+  isLogoutStorageEvent,
+  mappedDraftOps,
+  markWorkspaceSignedOut,
+  readRequiredRecord,
+  readWorkspaceAttachment,
+  removeRejectedEntry,
+  retryRejectedEntry,
+  runEngineStartup,
+  runEngineSyncCycle,
+  updateActiveRecord,
+  type Receipt,
+} from "./workspace-record-ops.ts";
 import {
-  appendEntries,
-  discardOutboxDraft,
-  newEntry,
-  remapQueued,
-  retryOutboxDraft,
-  type PendingCommand,
-} from "./workspace-sync.ts";
-import {
-  clearRecordDraft,
   EMPTY_SNAPSHOT,
   errorMessage,
-  LOGOUT_KEY,
-  resolvedDraftKey,
   snapshotForRecord,
-  subscribeWorkspaceBrowserEvents,
-  syncCompletion,
-  syncFailureSnapshot,
   workspaceLock,
   type WorkspaceProfile,
   type WorkspaceSnapshot,
 } from "./workspace-state.ts";
 import {
-  verifyAndFlushWorkspace,
+  LOCAL_WORKSPACE_KEY,
+  type WorkspaceRecord,
+  type WorkspaceStorage,
+} from "./workspace-storage.ts";
+import type { PendingCommand } from "./workspace-sync.ts";
+import {
+  purgeWorkspaceStorage,
   type BrowserSessionStores,
   type WorkspaceLock,
 } from "./workspace-transport.ts";
-
-type Receipt = { uuid: string; tempId?: string };
+import { createWorkspaceVoiceNotes } from "./workspace-voice-notes.ts";
 
 type EngineOptions = {
   storage?: WorkspaceStorage;
@@ -55,6 +54,9 @@ type EngineOptions = {
   fetchImpl?: SyncFetch;
   pageOrigin?: string;
   lock?: WorkspaceLock;
+  pollIntervalMs?: number;
+  backoffScheduleMs?: readonly number[];
+  isVisible?: () => boolean;
 };
 
 const LOCAL_MODE_KEY = "tasknotes.web.local";
@@ -65,12 +67,16 @@ export class WorkspaceEngine {
   private readonly storage: WorkspaceStorage;
   private readonly lock: WorkspaceLock;
   private readonly options: EngineOptions;
+  private readonly scheduler: SyncScheduler;
   private session: VerifiedSession | null = null;
+  private principalVerified = false;
   private sessionAction = new AbortController();
   private channel: BroadcastChannel | undefined;
+  private cleanupEvents: (() => void) | undefined;
   private initial?: Promise<void>;
   private syncing: Promise<void> | undefined;
   private syncRequests = 0;
+  private destroyed = false;
   readonly voiceNotes: ReturnType<typeof createWorkspaceVoiceNotes>;
 
   constructor(options: EngineOptions = {}) {
@@ -83,6 +89,17 @@ export class WorkspaceEngine {
       fetchImpl: options.fetchImpl,
       mutate: (transform) =>
         this.updateRecord(this.requireProfile(), transform),
+    });
+    this.scheduler = new SyncScheduler({
+      pollIntervalMs: options.pollIntervalMs,
+      backoffScheduleMs: options.backoffScheduleMs,
+      isVisible: options.isVisible,
+      canRun: () =>
+        this.session !== null && this.snapshot.profile?.kind === "connected",
+      isSyncing: () => this.syncing !== undefined,
+      trigger: () => {
+        void this.triggerSync(false);
+      },
     });
   }
 
@@ -98,6 +115,15 @@ export class WorkspaceEngine {
   initialize(): Promise<void> {
     this.initial ??= this.load();
     return this.initial;
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    this.scheduler.destroy();
+    this.sessionAction.abort();
+    this.cleanupEvents?.();
+    this.cleanupEvents = undefined;
+    this.channel = undefined;
   }
 
   private stores(): BrowserSessionStores {
@@ -122,13 +148,6 @@ export class WorkspaceEngine {
     this.setSnapshot(
       snapshotForRecord(profile, record, this.session?.origin ?? ""),
     );
-  }
-
-  private async readRecord(key: string): Promise<WorkspaceRecord> {
-    const record = await this.storage.read(key);
-    if (record === undefined)
-      throw new Error("This workspace is no longer stored on this browser.");
-    return record;
   }
 
   private requireProfile(write = false): WorkspaceProfile {
@@ -172,69 +191,62 @@ export class WorkspaceEngine {
   }
 
   private browserEvents(): void {
-    this.channel = subscribeWorkspaceBrowserEvents({
-      onChannelChange: () => {
+    if (this.cleanupEvents !== undefined) return;
+    const attached = bindEngineBrowserEvents({
+      scheduler: this.scheduler,
+      isSyncing: () => this.syncing !== undefined,
+      isConnected: () => this.session !== null,
+      isLogoutMatch: (key, newValue) =>
+        isLogoutStorageEvent(
+          this.snapshot.profile,
+          this.session,
+          key,
+          newValue,
+        ),
+      onWorkspaceChanged: () => {
         void this.onWorkspaceChanged();
       },
-      onStorage: (event) => {
-        const profile = this.snapshot.profile;
-        if (
-          profile?.kind === "connected" &&
-          event.key === LOGOUT_KEY + profile.key &&
-          event.newValue !== this.session?.logoutEpoch
-        ) {
-          this.lockWorkspace();
-        }
+      onLockWorkspace: () => {
+        this.lockWorkspace();
       },
-      onSyncTrigger: () => {
+      onSync: () => {
         void this.sync();
+      },
+    });
+    this.channel = attached.channel;
+    this.cleanupEvents = attached.cleanup;
+  }
+
+  private load(): Promise<void> {
+    this.browserEvents();
+    return runEngineStartup({
+      stores: this.stores(),
+      storage: this.storage,
+      pageOrigin: this.pageOrigin,
+      localModeKey: LOCAL_MODE_KEY,
+      onReady: (key, session, record) => {
+        this.session = session;
+        this.principalVerified = false;
+        this.applyRecord(
+          { kind: "connected", key, principal: session.principal },
+          record,
+        );
+        this.scheduler.updatePoll();
+        void this.sync();
+      },
+      onConnect: (session) => this.connect(session),
+      onStartLocal: () => this.startLocal(),
+      onSetup: (error) => {
+        this.setSnapshot(
+          error === undefined ? { phase: "setup" } : { phase: "setup", error },
+        );
       },
     });
   }
 
-  private async load(): Promise<void> {
-    try {
-      this.browserEvents();
-      const stores = this.stores();
-      const saved = loadSession(stores);
-      if (saved !== null) {
-        const inspected = await inspectSavedSession({
-          saved,
-          stores,
-          storage: this.storage,
-          pageOrigin: this.pageOrigin,
-        });
-        if (inspected.kind === "logged_out") {
-          this.setSnapshot({ phase: "setup" });
-        } else if (inspected.kind === "cached") {
-          this.session = inspected.session;
-          this.applyRecord(
-            {
-              kind: "connected",
-              key: inspected.key,
-              principal: inspected.session.principal,
-            },
-            inspected.record,
-          );
-          void this.sync();
-        } else {
-          await this.connect({ ...saved, origin: inspected.origin });
-        }
-        return;
-      }
-      if (stores.local.getItem(LOCAL_MODE_KEY) === "1") {
-        await this.startLocal();
-        return;
-      }
-      this.setSnapshot({ phase: "setup" });
-    } catch (error) {
-      if (error instanceof SyncHttpError && error.status === 401)
-        clearSession(this.stores());
-      this.setSnapshot({ phase: "setup", error: errorMessage(error) });
-    }
-  }
-
   private beginChange(): AbortSignal {
+    this.scheduler.stopPoll();
+    this.scheduler.resetBackoff();
     this.sessionAction.abort();
     this.sessionAction = new AbortController();
     return this.sessionAction.signal;
@@ -242,56 +254,52 @@ export class WorkspaceEngine {
 
   async startLocal(): Promise<void> {
     const signal = this.beginChange();
-    const key = LOCAL_WORKSPACE_KEY;
-    await this.storage.update([key], (records) => {
-      signal.throwIfAborted();
-      if (!records.has(key)) records.set(key, createWorkspace(true));
-    });
-    signal.throwIfAborted();
+    await initializeLocalWorkspace(
+      this.storage,
+      this.stores(),
+      LOCAL_MODE_KEY,
+      signal,
+    );
     this.session = null;
-    const stores = this.stores();
-    clearSession(stores);
-    stores.local.setItem(LOCAL_MODE_KEY, "1");
+    this.principalVerified = false;
     this.setSnapshot({ syncStatus: "local", error: null });
-    this.applyRecord({ kind: "local", key }, await this.readRecord(key));
+    this.applyRecord(
+      { kind: "local", key: LOCAL_WORKSPACE_KEY },
+      await readRequiredRecord(this.storage, LOCAL_WORKSPACE_KEY),
+    );
   }
 
-  async connect(
+  connect(
     input: ConnectionInput,
     options: { attachLocal?: boolean } = {},
   ): Promise<void> {
     const signal = this.beginChange();
-    this.setSnapshot({ syncStatus: "syncing", error: null });
-    try {
-      const stores = this.stores();
-      const { key, session } = await establishConnection(
-        input,
-        options.attachLocal === true,
-        {
-          stores,
-          storage: this.storage,
-          pageOrigin: this.pageOrigin,
-          fetchImpl: this.options.fetchImpl,
-          lock: this.lock,
-          signal,
-        },
-      );
-      const record = await this.readRecord(key);
-      signal.throwIfAborted();
-      this.session = session;
-      stores.local.removeItem(LOCAL_MODE_KEY);
-      this.setSnapshot({ syncStatus: "synced" });
-      this.applyRecord(
-        { kind: "connected", key, principal: session.principal },
-        record,
-      );
-      this.notifyOtherTabs();
-      void this.sync();
-    } catch (error) {
-      if (!signal.aborted)
-        this.setSnapshot({ syncStatus: "error", error: errorMessage(error) });
-      throw error;
-    }
+    return connectWorkspaceSession({
+      connection: input,
+      attachLocal: options.attachLocal === true,
+      stores: this.stores(),
+      storage: this.storage,
+      pageOrigin: this.pageOrigin,
+      localModeKey: LOCAL_MODE_KEY,
+      fetchImpl: this.options.fetchImpl,
+      lock: this.lock,
+      signal,
+      onStatus: (changes) => {
+        this.setSnapshot(changes);
+      },
+      onConnected: (key, session, record) => {
+        this.session = session;
+        this.principalVerified = true;
+        this.setSnapshot({ syncStatus: "synced" });
+        this.applyRecord(
+          { kind: "connected", key, principal: session.principal },
+          record,
+        );
+        this.scheduler.updatePoll();
+        this.notifyOtherTabs();
+        void this.sync();
+      },
+    });
   }
 
   async enqueue(
@@ -306,83 +314,83 @@ export class WorkspaceEngine {
 
   async enqueueBatch(inputs: PendingCommand[]): Promise<Receipt[]> {
     const profile = this.requireProfile(true);
-    const now = new Date().toISOString();
-    const entries = inputs.map((input) => newEntry(input, now));
-    await this.updateRecord(profile, (record) =>
-      appendEntries(
-        record,
-        entries.map((entry) => ({
-          ...entry,
-          queued: remapQueued(entry.queued, record.tempIdMapping),
-        })),
-      ),
-    );
-    if (profile.kind === "connected") void this.sync();
-    return entries.map(({ queued }) => ({
-      uuid: queued.uuid,
-      ...(queued.temp_id === undefined ? {} : { tempId: queued.temp_id }),
-    }));
+    const receipts = await enqueueWorkspaceEntries({
+      storage: this.storage,
+      profile,
+      inputs,
+      updateRecord: (target, update) => this.updateRecord(target, update),
+    });
+    if (profile.kind === "connected") {
+      this.scheduler.resetBackoff();
+      void this.sync();
+    }
+    return receipts;
   }
 
-  private async updateRecord(
+  private updateRecord(
     profile: WorkspaceProfile,
     update: (record: WorkspaceRecord) => WorkspaceRecord,
   ): Promise<void> {
-    await this.storage.update([profile.key], (records) => {
-      if (this.snapshot.profile?.key !== profile.key)
-        throw new Error("The active workspace changed.");
-      const record = records.get(profile.key);
-      if (record === undefined)
-        throw new Error("This workspace is no longer stored on this browser.");
-      records.set(profile.key, update(record));
+    return updateActiveRecord({
+      storage: this.storage,
+      profile,
+      currentProfileKey: () => this.snapshot.profile?.key,
+      update,
+      refreshFromDisk: () => this.refreshFromDisk(),
+      notifyOtherTabs: () => {
+        this.notifyOtherTabs();
+      },
     });
-    await this.refreshFromDisk();
-    this.notifyOtherTabs();
   }
 
-  async getDraft(key: string): Promise<unknown> {
-    const record = await this.readRecord(this.requireProfile().key);
-    const draftKey = resolvedDraftKey(record, key);
-    return Object.hasOwn(record.drafts, draftKey)
-      ? record.drafts[draftKey]
-      : undefined;
+  private draftContext(write = false) {
+    return {
+      storage: this.storage,
+      profile: this.requireProfile(write),
+      tempIdMapping: this.snapshot.tempIdMapping,
+    };
+  }
+
+  getDraft(key: string): Promise<unknown> {
+    return mappedDraftOps.read(this.draftContext(), key);
   }
 
   saveDraft(key: string, value: unknown): Promise<void> {
-    return this.updateRecord(this.requireProfile(true), (record) => ({
-      ...record,
-      drafts: { ...record.drafts, [resolvedDraftKey(record, key)]: value },
-    }));
+    return mappedDraftOps.write(this.draftContext(true), key, value);
   }
 
   clearDraft(key: string): Promise<void> {
-    return this.updateRecord(this.requireProfile(), (record) =>
-      clearRecordDraft(record, key),
-    );
+    return mappedDraftOps.clear(this.draftContext(), key);
   }
 
   async retryRejected(uuid: string, replacement?: SyncCommand): Promise<void> {
-    await this.updateRecord(this.requireProfile(true), (record) =>
-      retryOutboxDraft(record, uuid, replacement),
+    await retryRejectedEntry(
+      this.requireProfile(true),
+      uuid,
+      replacement,
+      (profile, update) => this.updateRecord(profile, update),
     );
     await this.sync();
   }
 
   removeRejected(uuid: string): Promise<void> {
-    return this.updateRecord(this.requireProfile(), (record) =>
-      discardOutboxDraft(record, uuid),
-    );
+    return removeRejectedEntry({
+      storage: this.storage,
+      profile: this.requireProfile(),
+      uuid,
+      updateRecord: (profile, update) => this.updateRecord(profile, update),
+    });
   }
 
-  async attachment(taskId: string, commentId: string): Promise<Blob> {
-    const signal = this.sessionAction.signal;
-    const record = await this.readRecord(this.requireProfile().key);
-    signal.throwIfAborted();
-    return await loadAttachment(taskId, commentId, {
-      record,
+  attachment(taskId: string, commentId: string): Promise<Blob> {
+    return readWorkspaceAttachment({
+      storage: this.storage,
+      profile: this.requireProfile(),
+      taskId,
+      commentId,
       session: this.session,
       fetchImpl: this.options.fetchImpl,
-      signal,
+      signal: this.sessionAction.signal,
     });
   }
 
@@ -398,7 +406,12 @@ export class WorkspaceEngine {
   syncNow = (): Promise<void> => this.sync();
 
   sync(): Promise<void> {
-    if (this.session === null) return Promise.resolve();
+    return this.triggerSync(true);
+  }
+
+  private triggerSync(resetBackoff: boolean): Promise<void> {
+    if (this.session === null || this.destroyed) return Promise.resolve();
+    if (resetBackoff) this.scheduler.resetBackoff();
     this.syncRequests += 1;
     this.syncing ??= this.runSync();
     return this.syncing;
@@ -416,77 +429,57 @@ export class WorkspaceEngine {
     }
   }
 
-  private async syncOnce(): Promise<void> {
+  private syncOnce(): Promise<void> {
     const profile = this.snapshot.profile;
     const session = this.session;
-    const signal = this.sessionAction.signal;
-    if (session === null || profile?.kind !== "connected") return;
-    this.setSnapshot({ syncStatus: "syncing", error: null });
-    try {
-      await this.lock(profile.key, () =>
-        verifyAndFlushWorkspace(
-          session,
-          {
-            read: () => this.readRecord(profile.key),
-            onVerified: (verifiedSession, record) => {
-              this.session = verifiedSession;
-              this.applyRecord(
-                { ...profile, principal: verifiedSession.principal },
-                record,
-              );
-              return this.snapshot.canWrite;
-            },
-            update: (verifiedSession, reconcile) =>
-              this.updateRecord(
-                { ...profile, principal: verifiedSession.principal },
-                reconcile,
-              ),
-          },
-          { fetchImpl: this.options.fetchImpl, signal },
-        ),
-      );
-      if (!signal.aborted) this.setSnapshot(syncCompletion(this.snapshot));
-    } catch (error) {
-      if (!signal.aborted) this.syncFailure(error);
+    if (session === null || profile?.kind !== "connected") {
+      return Promise.resolve();
     }
-  }
-
-  private syncFailure(error: unknown): void {
-    if (error instanceof SyncHttpError && error.status === 401) {
-      this.signOut();
-      this.setSnapshot({ error: errorMessage(error) });
-      return;
-    }
-    this.setSnapshot(syncFailureSnapshot(error));
+    return runEngineSyncCycle({
+      lock: this.lock,
+      storage: this.storage,
+      stores: this.stores(),
+      scheduler: this.scheduler,
+      profile,
+      session,
+      principalVerified: this.principalVerified,
+      canWrite: this.snapshot.canWrite,
+      signal: this.sessionAction.signal,
+      fetchImpl: this.options.fetchImpl,
+      getSnapshot: () => this.snapshot,
+      setSnapshot: (changes) => {
+        this.setSnapshot(changes);
+      },
+      updateRecord: (active, reconcile) => this.updateRecord(active, reconcile),
+      onVerified: (verifiedProfile, verifiedSession, record) => {
+        this.session = verifiedSession;
+        this.principalVerified = true;
+        this.applyRecord(verifiedProfile, record);
+      },
+      onUnauthorized: (error) => {
+        this.signOut();
+        this.setSnapshot({ error: errorMessage(error) });
+      },
+    });
   }
 
   private lockWorkspace(): void {
     this.beginChange();
     this.session = null;
-    const stores = this.stores();
-    clearSession(stores);
-    stores.local.removeItem(LOCAL_MODE_KEY);
+    this.principalVerified = false;
+    clearWorkspaceSessionStores(this.stores(), LOCAL_MODE_KEY);
     this.setSnapshot({ ...EMPTY_SNAPSHOT, phase: "setup" });
   }
 
   signOut(): void {
-    const profile = this.snapshot.profile;
-    if (profile?.kind === "connected") {
-      this.stores().local.setItem(
-        LOGOUT_KEY + profile.key,
-        crypto.randomUUID(),
-      );
-    }
+    markWorkspaceSignedOut(this.stores(), this.snapshot.profile);
     this.lockWorkspace();
   }
 
   async removeLocalData(): Promise<void> {
     const profile = this.requireProfile();
     this.signOut();
-    const remove = () =>
-      this.storage.update([profile.key], (records) => {
-        records.delete(profile.key);
-      });
+    const remove = () => purgeWorkspaceStorage(this.storage, profile.key);
     await (profile.kind === "connected"
       ? this.lock(profile.key, remove)
       : remove());

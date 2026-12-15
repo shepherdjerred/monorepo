@@ -8,6 +8,7 @@ import {
   taskDraftChanges,
   type TaskDraft,
 } from "#workspace/task-draft.ts";
+import { createDraftPersister } from "./draft-persister.ts";
 import { reportAction } from "./ui-action.ts";
 import type { CommandHandler } from "#workspace/workspace-commands.ts";
 import { DecisionDialog } from "./workspace-dialog.tsx";
@@ -27,35 +28,56 @@ export function TaskEditor(props: {
   onClose: () => void;
   onToggle: () => void;
   onOpenTask: (task: Task) => void;
+  tempIdMapping?: Readonly<Record<string, string>>;
 }) {
   const id = props.task.id;
+  const [initialId] = useState(id);
+  const taskIdRef = useRef(id);
   const [draft, setDraft] = useState<RecoveredDraft | null>(null);
   const [askDelete, setAskDelete] = useState(false);
   const [storageError, setStorageError] = useState(false);
-  const hasStoredDraft = useRef(false);
+
+  const [persister] = useState(() =>
+    createDraftPersister({
+      save: (draftId, value) => workspaceEngine.saveDraft(draftId, value),
+      clear: (draftId) => workspaceEngine.clearDraft(draftId),
+      onSaved: () => {
+        setStorageError(false);
+      },
+      onError: () => {
+        setStorageError(true);
+      },
+    }),
+  );
+
+  useEffect(() => {
+    taskIdRef.current = id;
+  }, [id]);
+
+  useEffect(() => {
+    const onBeforeUnload = () => {
+      void persister.flush();
+    };
+    globalThis.addEventListener("beforeunload", onBeforeUnload);
+    return () => {
+      globalThis.removeEventListener("beforeunload", onBeforeUnload);
+      persister.dispose();
+    };
+  }, [persister]);
+
   const persistDraft = useCallback(
     (value: TaskDraft | null): void => {
-      if (value === null && !hasStoredDraft.current) return;
-      hasStoredDraft.current = value !== null;
-      void reportAction(
-        async () => {
-          await (value === null
-            ? workspaceEngine.clearDraft(id)
-            : workspaceEngine.saveDraft(id, value));
-          setStorageError(false);
-        },
-        () => {
-          setStorageError(true);
-        },
-      );
+      persister.schedule(taskIdRef.current, value);
     },
-    [id],
+    [persister],
   );
+
   useEffect(() => {
     let active = true;
     void reportAction(
       async () => {
-        const saved = readTaskDraft(await workspaceEngine.getDraft(id));
+        const saved = readTaskDraft(await workspaceEngine.getDraft(initialId));
+        if (saved !== undefined) persister.markStored();
         if (active) setDraft({ value: saved, warning: null });
       },
       () => {
@@ -69,7 +91,7 @@ export function TaskEditor(props: {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [initialId, persister]);
 
   if (draft === null)
     return (
@@ -91,11 +113,15 @@ export function TaskEditor(props: {
         today={props.today}
         timeZone={props.timeZone}
         canWrite={props.canWrite}
+        {...(props.tempIdMapping === undefined
+          ? {}
+          : { tempIdMapping: props.tempIdMapping })}
         {...(draft.value === undefined ? {} : { initialDraft: draft.value })}
         onDirtyChange={props.onDirtyChange}
         onDraftChange={persistDraft}
         onCommand={props.onCommand}
         onSave={async (values, original) => {
+          await persister.flush();
           const changes = taskDraftChanges(
             props.task,
             values,
@@ -141,6 +167,7 @@ export function TaskEditor(props: {
                   !(await props.onCommand({ type: "TaskDelete", args: { id } }))
                 )
                   return;
+                persister.schedule(id, null);
                 await workspaceEngine.clearDraft(id);
                 props.onDirtyChange(false);
                 props.onClose();

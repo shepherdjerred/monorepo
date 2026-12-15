@@ -5,6 +5,7 @@ import TaskNotesKit
 public struct FacetRootView: View {
     @State private var store: FacetStore
     @State private var presentedModal: FacetPresentedEntityModal?
+    @State private var sceneID = UUID()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let afterStart: (@MainActor () async -> Void)?
@@ -43,14 +44,23 @@ public struct FacetRootView: View {
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: store.undoToastMessage)
         .task {
             await store.start()
+            if !store.isIsolatedLaunch {
+                store.setSceneActive(scenePhase == .active, sceneID: sceneID)
+            }
             await afterStart?()
         }
         .onChange(of: scenePhase) {
-            guard scenePhase == .active, !store.isIsolatedLaunch else { return }
+            guard !store.isIsolatedLaunch else { return }
+            store.setSceneActive(scenePhase == .active, sceneID: sceneID)
+            guard scenePhase == .active else { return }
             store.calendar = ViewerCalendar()
             if store.hasConfiguredToken {
                 _Concurrency.Task { await store.syncNow() }
             }
+        }
+        .onDisappear {
+            guard !store.isIsolatedLaunch else { return }
+            store.setSceneActive(false, sceneID: sceneID)
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
             if !store.isIsolatedLaunch { store.calendar = ViewerCalendar() }

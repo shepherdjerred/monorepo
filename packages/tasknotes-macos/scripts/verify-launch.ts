@@ -5,11 +5,11 @@
 // ## Why this exists
 //
 // A Release build shipped that could not start. `ENABLE_HARDENED_RUNTIME: YES`
-// plus ad-hoc signing makes dyld's library validation reject the app's own
-// embedded `TaskNotesCore.framework` — every loaded library must share the main
-// executable's Team ID, and ad-hoc signing has none. Debug hid it completely,
-// because Xcode adds `com.apple.security.get-task-allow` for debugging and that
-// entitlement disables library validation as a side effect.
+// plus ad-hoc signing makes dyld's library validation reject embedded libraries
+// or frameworks that do not share the main executable's Team ID, and ad-hoc
+// signing has none. Debug hid it completely, because Xcode adds
+// `com.apple.security.get-task-allow` for debugging and that entitlement
+// disables library validation as a side effect.
 //
 // So Debug launched, Release crashed, and `xcodebuild` said BUILD SUCCEEDED for
 // both. A bundle that cannot start is still a bundle that built. `mac:verify`

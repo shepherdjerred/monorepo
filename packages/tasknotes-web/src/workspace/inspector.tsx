@@ -35,7 +35,27 @@ type InspectorProps = {
     filename: string,
   ) => Promise<void>;
   onOpenTask?: (task: Task) => void;
+  tempIdMapping?: Readonly<Record<string, string>>;
 };
+
+function remapDraftIds(
+  draft: TaskDraft,
+  mapping: Readonly<Record<string, string>>,
+): TaskDraft {
+  const mapId = (id: string) =>
+    Object.hasOwn(mapping, id) ? (mapping[id] ?? id) : id;
+  const projectId = mapId(draft.projectId);
+  const sectionId = mapId(draft.sectionId);
+  const labelIds = draft.labelIds.map(mapId);
+  if (
+    projectId === draft.projectId &&
+    sectionId === draft.sectionId &&
+    labelIds.every((id, index) => id === draft.labelIds[index])
+  ) {
+    return draft;
+  }
+  return { ...draft, projectId, sectionId, labelIds };
+}
 
 const recurrenceFrequency =
   /(?:^|[;\n])(?:RRULE:)?FREQ=(?:DAILY|WEEKLY|MONTHLY|YEARLY)(?:$|[;\n])/i;
@@ -174,11 +194,27 @@ function useTaskDraftSync(
   task: Task,
   timeZone: string,
   initialDraft: TaskDraft | undefined,
+  tempIdMapping: Readonly<Record<string, string>> | undefined,
 ) {
   const [baseline, setBaseline] = useState(() => taskDraft(task, timeZone));
   const [draft, setDraft] = useState(() => initialDraft ?? baseline);
   const [received, setReceived] = useState(() => JSON.stringify(baseline));
-  const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
+  const [appliedMapping, setAppliedMapping] = useState(tempIdMapping);
+
+  let currentBaseline = baseline;
+  let currentDraft = draft;
+  if (tempIdMapping !== appliedMapping) {
+    setAppliedMapping(tempIdMapping);
+    if (tempIdMapping !== undefined && Object.keys(tempIdMapping).length > 0) {
+      currentBaseline = remapDraftIds(baseline, tempIdMapping);
+      currentDraft = remapDraftIds(draft, tempIdMapping);
+      if (currentBaseline !== baseline) setBaseline(currentBaseline);
+      if (currentDraft !== draft) setDraft(currentDraft);
+    }
+  }
+
+  const dirty =
+    JSON.stringify(currentDraft) !== JSON.stringify(currentBaseline);
 
   const next = taskDraft(task, timeZone);
   const serialized = JSON.stringify(next);
@@ -190,7 +226,13 @@ function useTaskDraftSync(
     }
   }
 
-  return { baseline, setBaseline, draft, setDraft, dirty };
+  return {
+    baseline: currentBaseline,
+    setBaseline,
+    draft: currentDraft,
+    setDraft,
+    dirty,
+  };
 }
 
 export function InspectorForm(props: InspectorProps) {
@@ -198,6 +240,7 @@ export function InspectorForm(props: InspectorProps) {
     props.task,
     props.timeZone,
     props.initialDraft,
+    props.tempIdMapping,
   );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");

@@ -762,7 +762,7 @@ namespace TaskNotes.Windows.App
                         SavedViewDefinition view = await Store.CreateSavedViewAsync(
                             name.Text,
                             "Filter",
-                            "Accent",
+                            "blue",
                             favorite.IsChecked == true,
                             query
                         );
@@ -846,6 +846,20 @@ namespace TaskNotes.Windows.App
                 _ = await RunUiOperationAsync(async () =>
                 {
                     bool ok = await _settingsViewModel.SaveAndSyncAsync();
+                    if (!ok && _settingsViewModel.RequiresDiscardConfirmation)
+                    {
+                        bool confirmed = await ConfirmAsync(
+                            "Discard unsynced changes?",
+                            _settingsViewModel.ValidationError
+                                ?? "Switching servers will discard pending local edits."
+                        );
+                        if (confirmed)
+                        {
+                            ok = await _settingsViewModel.SaveAndSyncAsync(
+                                allowDiscardPendingOutbox: true
+                            );
+                        }
+                    }
                     SettingsDestination.ConnectionStatus = _settingsViewModel.StatusMessage;
                     if (!ok && _settingsViewModel.ValidationError is string validation)
                         TaskWorkspace.ShowError(validation);

@@ -12,6 +12,8 @@ public final class FacetMacEnvironment {
 
     public let store: FacetStore
     @ObservationIgnored internal let bootstrap: _Concurrency.Task<Void, Never>
+    @ObservationIgnored internal let terminationController = FacetAutomaticTerminationController()
+    @ObservationIgnored private var defaultsObserver: (any NSObjectProtocol)?
     @ObservationIgnored private var panel: QuickAddPanel?
     fileprivate var focusRequest = 0
 
@@ -28,6 +30,15 @@ public final class FacetMacEnvironment {
             KeyboardShortcuts.onKeyDown(for: .quickAdd) { [weak self] in
                 MainActor.assumeIsolated { self?.toggleQuickAdd() }
             }
+            defaultsObserver = NotificationCenter.default.addObserver(
+                forName: UserDefaults.didChangeNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.syncAutomaticTerminationGuards() }
+            }
+            syncAutomaticTerminationGuards()
+            observeOutboxForTerminationGuard()
         }
     }
 
@@ -36,6 +47,28 @@ public final class FacetMacEnvironment {
     internal init(store: FacetStore, startup: @escaping @MainActor () async -> Void) {
         self.store = store
         bootstrap = _Concurrency.Task { await startup() }
+    }
+
+    internal func syncAutomaticTerminationGuards() {
+        let hasHotkey =
+            !store.isIsolatedLaunch && KeyboardShortcuts.getShortcut(for: .quickAdd) != nil
+        let hasPendingOutbox = store.pendingOutboxCount > 0
+        terminationController.update(
+            hasGlobalHotkey: hasHotkey,
+            hasPendingOutbox: hasPendingOutbox
+        )
+    }
+
+    private func observeOutboxForTerminationGuard() {
+        withObservationTracking {
+            _ = store.pendingOutboxCount
+        } onChange: { [weak self] in
+            _Concurrency.Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.syncAutomaticTerminationGuards()
+                self.observeOutboxForTerminationGuard()
+            }
+        }
     }
 
     public func toggleQuickAdd() {
