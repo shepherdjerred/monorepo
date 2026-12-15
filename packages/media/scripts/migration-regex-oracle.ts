@@ -7,6 +7,8 @@ export async function observeSourceRegexes(value: unknown) {
     [
       "dotnet",
       "run",
+      // Use the pinned runtime even when a newer SDK patch is installed.
+      "--self-contained",
       "--project",
       `${import.meta.dirname}/regex-oracle/RegexOracle.csproj`,
       "--verbosity",

@@ -3248,7 +3248,7 @@ original-language evidence, or required release metadata protect the candidate.
 
 The production matcher invokes the self-contained `RegexOracle` executable from
 `PATH` on Node or Bun. The image links `/usr/local/bin/RegexOracle` to the packaged
-`/opt/media-regex/RegexOracle` binary. It uses .NET 10.0.11,
+`/opt/media-regex/RegexOracle` binary. It uses .NET 10.0.15,
 explicit `en-US` culture, a 25 ms regex deadline and a 60 second process deadline.
 The production image excludes the .NET SDK. Input and output are bounded and
 validated through a Node child-process protocol. Matching happens before database
@@ -3374,9 +3374,11 @@ synthetic release fixtures, run from this package:
 bun scripts/migration-fixtures.ts
 ```
 
-This uses the repository's .NET SDK and the bounded
-[`RegexOracle`](scripts/regex-oracle/RegexOracle.csproj) process. TypeScript and
-C# validate the shared [protocol](src/migration/regex-protocol.schema.json).
+This uses the repository's .NET SDK to run
+[`RegexOracle`](scripts/regex-oracle/RegexOracle.csproj) as a self-contained
+process. That keeps the observations on the pinned runtime even when a newer
+patch is installed locally. TypeScript and C# validate the shared
+[protocol](src/migration/regex-protocol.schema.json).
 The command reads committed fixtures and writes the regex evidence fixture;
 it does not contact a tracker or modify a live library.
 
