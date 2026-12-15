@@ -20,6 +20,7 @@ export const ENVIRONMENT_APPLICATIONS: Readonly<Record<string, string>> = {
   "minecraft/tsmc": "minecraft-tsmc",
   "ops-dashboard/prod": "alert-dashboard",
   "outbound-mail/prod": "mail",
+  "cluster-trust-manager/prod": "trust-manager",
 };
 
 /**
