@@ -16,9 +16,9 @@
 const pinned = Bun.env["SCOUT_DESIGN_AUDIT_NOW"];
 
 if (
-  Bun.env["SCOUT_DESIGN_AUDIT_LOCAL_BOOT"] === "true" &&
   pinned !== undefined &&
-  pinned !== ""
+  pinned !== "" &&
+  Bun.env["SCOUT_DESIGN_AUDIT_LOCAL_BOOT"] === "true"
 ) {
   const instant = Date.parse(pinned);
   if (Number.isNaN(instant)) {
