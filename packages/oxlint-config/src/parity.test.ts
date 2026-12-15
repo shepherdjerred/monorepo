@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { recommended } from "./index.js";
 import { jsxA11yRules } from "./configs/accessibility.js";
 import { coreRules } from "./configs/base-rules.js";
 import { importRules } from "./configs/import-rules.js";
@@ -175,5 +176,19 @@ describe("ESLint parity regression pins", () => {
     expect(unicornRules["unicorn/prefer-dom-node-dataset"]).toBe("error");
     expect(unicornRules["unicorn/no-useless-iterator-to-array"]).toBe("error");
     expect(Object.keys(unicornExtraRules)).toHaveLength(6);
+  });
+
+  it("allows interface declaration merging in ambient .d.ts files while requiring type elsewhere", () => {
+    expect(typescriptRules["typescript/consistent-type-definitions"]).toEqual([
+      "error",
+      "type",
+    ]);
+    const config = recommended();
+    const dtsOverride = config.overrides?.find((entry) =>
+      entry.files.includes("**/*.d.ts"),
+    );
+    expect(dtsOverride?.rules?.["typescript/consistent-type-definitions"]).toBe(
+      "off",
+    );
   });
 });

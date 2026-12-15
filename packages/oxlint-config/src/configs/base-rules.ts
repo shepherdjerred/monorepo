@@ -205,7 +205,11 @@ export const jsPluginBaseRules: DummyRuleMap = {
     "error",
     {
       tolerance: 4.5,
-      ignoreContent: ["vaults/[a-z0-9]+/items/[a-z0-9-]+"],
+      ignoreContent: [
+        "vaults/[a-z0-9]+/items/[a-z0-9-]+",
+        "^op://[a-z0-9]+/[a-z0-9]+/",
+        "^age1(?:pq1)?[a-z0-9]+$",
+      ],
     },
   ],
 

@@ -328,7 +328,6 @@ describe("credential resolver backends", () => {
       description: "Woodpecker CI API token",
       source: {
         kind: "op",
-        // eslint-disable-next-line no-secrets/no-secrets -- op:// vault/item locator, not a secret value
         ref: "op://v64ocnykdqju4ui6j6pua56xw4/covttsojandjk7fx62a3dbk7em/WOODPECKER_API_TOKEN",
       },
     });

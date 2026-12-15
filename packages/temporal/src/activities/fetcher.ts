@@ -1,5 +1,3 @@
-import { initializeApp, type FirebaseApp } from "firebase/app";
-import { getFirestore, doc, getDoc } from "firebase/firestore/lite";
 import { z } from "zod/v4";
 import { putS3Object } from "#shared/infra/s3.ts";
 
@@ -21,23 +19,25 @@ export type ManifestUploadResult = {
   uploadedAt: string;
 };
 
-// Firebase config for Skill Capped
-const FIREBASE_CONFIG = {
-  // eslint-disable-next-line no-secrets/no-secrets -- public Firebase web API key, client-side safe
-  apiKey: "AIzaSyAgHWuN2OEx5R827dHlKO9HsOuBwZ017n0",
-  authDomain: "sc-site-a8f24.firebaseapp.com",
-  databaseURL: "https://sc-site-a8f24.firebaseio.com",
-  projectId: "sc-site-a8f24",
-  storageBucket: "sc-site-a8f24.appspot.com",
-  messagingSenderId: "385410121336",
-};
+// Public Firestore REST document holding the current Skill Capped LoL manifest URL.
+const FIRESTORE_MANIFEST_DOCUMENT_URL =
+  "https://firestore.googleapis.com/v1/projects/sc-site-a8f24/databases/(default)/documents/content-location/lol-content-location";
 
-let firebaseApp: FirebaseApp | undefined;
+const FirestoreDocumentSchema = z.object({
+  fields: z.object({
+    dumpUrl: z.object({
+      stringValue: z.string(),
+    }),
+  }),
+});
 
-function getFirebaseApp(): FirebaseApp {
-  firebaseApp ??= initializeApp(FIREBASE_CONFIG);
-  return firebaseApp;
-}
+const FirestoreErrorSchema = z.object({
+  error: z.object({
+    code: z.number().optional(),
+    status: z.string().optional(),
+    message: z.string().optional(),
+  }),
+});
 
 function loadS3Config(): S3UploadConfig | undefined {
   const bucket = Bun.env["S3_BUCKET_NAME"];
@@ -72,18 +72,39 @@ function loadS3Config(): S3UploadConfig | undefined {
   };
 }
 
+async function formatFirestoreErrorDetail(response: Response): Promise<string> {
+  const fallback = `${String(response.status)} ${response.statusText}`.trim();
+  try {
+    const parsedError = FirestoreErrorSchema.safeParse(await response.json());
+    if (!parsedError.success) {
+      return fallback;
+    }
+    const { status, message } = parsedError.data.error;
+    const parts = [status, message].filter(
+      (part) => part !== undefined && part !== "",
+    );
+    return parts.length > 0
+      ? `${String(response.status)} (${parts.join(": ")})`
+      : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export type FetcherActivities = typeof fetcherActivities;
 
 export const fetcherActivities = {
   async getFirestoreManifestUrl(): Promise<string> {
-    const app = getFirebaseApp();
-    const db = getFirestore(app);
-    const docRef = doc(db, "content-location/lol-content-location");
-    const docSnap = await getDoc(docRef);
-    const FirestoreDoc = z.object({ dumpUrl: z.string() });
-    const data = FirestoreDoc.parse(docSnap.data());
-    console.warn(`Found manifest URL: ${data.dumpUrl}`);
-    return data.dumpUrl;
+    const response = await fetch(FIRESTORE_MANIFEST_DOCUMENT_URL);
+    if (!response.ok) {
+      const detail = await formatFirestoreErrorDetail(response);
+      throw new Error(`Failed to fetch Firestore manifest document: ${detail}`);
+    }
+    const payload: unknown = await response.json();
+    const document = FirestoreDocumentSchema.parse(payload);
+    const dumpUrl = document.fields.dumpUrl.stringValue;
+    console.warn(`Found manifest URL: ${dumpUrl}`);
+    return dumpUrl;
   },
 
   // Fetches the manifest and uploads it to S3 in a single activity so the

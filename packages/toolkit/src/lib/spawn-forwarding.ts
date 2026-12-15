@@ -1,7 +1,6 @@
 // Bun can write to a spawned child's extra pipe fd but never closes it
 // (`Bun.write` and `FileSink.end` both leave it open), so the child would wait
 // for EOF forever. Only the synchronous fd calls hand over /dev/fd/3 payloads.
-// eslint-disable-next-line no-restricted-imports -- see above
 import { closeSync, writeSync } from "node:fs";
 import { constants } from "node:os";
 

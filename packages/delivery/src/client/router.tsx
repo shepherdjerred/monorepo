@@ -99,12 +99,3 @@ export function createDeliveryRouter(
   });
   return router;
 }
-
-declare module "@tanstack/react-router" {
-  // TanStack Router discovers the route tree through declaration merging,
-  // which only works with an interface — a type alias cannot merge.
-  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires `interface`
-  interface Register {
-    router: ReturnType<typeof createDeliveryRouter>;
-  }
-}

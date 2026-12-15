@@ -57,7 +57,7 @@ const RULES: GrepRule[] = [
     key: "ts-suppressions",
     pattern: String.raw`^\s*//\s*@ts-(expect-error|ignore|nocheck)`,
     searchPaths: ["packages/"],
-    includes: ["*.ts", "*.tsx"],
+    includes: ["*.ts", "*.tsx", "!*.test-d.ts"],
     excludeDirs: QUALITY_RATCHET_EXCLUDED_DIRECTORIES,
     excludePathPatterns: ["/generated/"],
   },
