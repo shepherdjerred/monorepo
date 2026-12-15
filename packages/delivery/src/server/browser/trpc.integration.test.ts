@@ -386,4 +386,43 @@ describe("the browser API's guards and signals over tRPC", () => {
     expect(metrics).not.toContain("no.such.procedure");
     expect(metrics).not.toContain("missing-deployment");
   });
+
+  test("extension methods share one bounded metric series", async () => {
+    const metered = createTestApp(delivery, {
+      machineCredentials: [],
+      writesEnabled: () => Promise.resolve(true),
+      enabledEnvironments: () => Promise.resolve([]),
+    });
+    await metered.request("/healthz", { method: "PROPFIND" });
+    await metered.request("/healthz", { method: "REPORT" });
+    const scrape = await metered.request("/metrics");
+    const metrics = await scrape.text();
+    expect(metrics).toContain(
+      'delivery_http_requests_total{method="_OTHER",route="unmatched",status="404"} 2',
+    );
+  });
+
+  test("unexpected tRPC failures reach Delivery's error reporter", async () => {
+    const failure = new Error("could not read the write gate");
+    const reported: Error[] = [];
+    const failing = createTestApp(
+      delivery,
+      {
+        machineCredentials: [],
+        writesEnabled: () => Promise.reject(failure),
+        enabledEnvironments: () => Promise.resolve([]),
+      },
+      undefined,
+      { reportError: (error) => reported.push(error) },
+    );
+    const result = await refusal(
+      trpcFor(failing).deployment.cancel.mutate({ id: "missing" }),
+    );
+    expect(result).toEqual({
+      status: 500,
+      code: "INTERNAL",
+      message: "Delivery request failed",
+    });
+    expect(reported).toEqual([failure]);
+  });
 });

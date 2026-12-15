@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from "react";
-import type { QueryClient } from "@tanstack/react-query";
+import { focusManager, type QueryClient } from "@tanstack/react-query";
 import type { ChangeFeedEvent } from "#shared/hub/change-contract.ts";
 import { keysForChange } from "./change-keys.ts";
 
 export type FeedStatus = "connecting" | "live" | "reconnecting";
 
 const CHANGE_COALESCE_MS = 150;
+const FALLBACK_POLL_MS = 30_000;
 
 /**
  * How long a refused or ended stream waits before it subscribes again: the
@@ -42,6 +43,7 @@ export function createChangeFeed(
   let status: FeedStatus = "connecting";
   let missed = false;
   let flushTimer: ReturnType<typeof setTimeout> | undefined;
+  let pollTimer: ReturnType<typeof setInterval> | undefined;
   const pendingKeys = new Map<string, readonly unknown[]>();
   const listeners = new Set<() => void>();
   function set(next: FeedStatus) {
@@ -67,13 +69,25 @@ export function createChangeFeed(
       pendingKeys.set(JSON.stringify(queryKey), queryKey);
     flushTimer ??= setTimeout(flushPending, coalesceMs);
   }
+  function startPolling() {
+    pollTimer ??= setInterval(() => {
+      if (focusManager.isFocused())
+        void queryClient.refetchQueries(
+          { type: "active" },
+          { cancelRefetch: false },
+        );
+    }, FALLBACK_POLL_MS);
+  }
   function lost() {
     missed = true;
+    startPolling();
     set("reconnecting");
   }
   function onData(event: ChangeFeedEvent) {
     switch (event.type) {
       case "ready": {
+        clearInterval(pollTimer);
+        pollTimer = undefined;
         if (missed) {
           clearPending();
           void queryClient.invalidateQueries();
@@ -94,6 +108,7 @@ export function createChangeFeed(
     }
   }
   function start() {
+    startPolling();
     subscribe({
       onData,
       onConnectionLost: lost,

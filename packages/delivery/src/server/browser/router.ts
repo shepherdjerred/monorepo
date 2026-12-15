@@ -101,7 +101,8 @@ async function* changeStream(
   signal?.addEventListener("abort", onAbort);
   try {
     yield { type: "ready" };
-    while (signal?.aborted !== true) {
+    for (;;) {
+      if (signal?.aborted === true) return;
       const message = queue.shift();
       if (message === undefined) {
         await new Promise<void>((resolve) => {

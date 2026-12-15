@@ -223,6 +223,9 @@ export function createApp(options: Options) {
     router: browserRouter,
     config: options.config,
     peerAddress: options.peerAddress,
+    ...(options.reportError === undefined
+      ? {}
+      : { reportError: options.reportError }),
     writable: async (restPath) => {
       if (
         (await options.config.writesEnabled()) ||

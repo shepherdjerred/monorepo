@@ -50,7 +50,7 @@ export type ConsoleTRPCRootOptions<TErrorData extends object> = {
  */
 export function createConsoleTRPC<
   TContext extends ConsoleTRPCContext,
-  TErrorData extends object = Record<never, never>,
+  TErrorData extends object = object,
 >(options: ConsoleTRPCRootOptions<TErrorData> = {}) {
   const t = initTRPC.context<TContext>().create({
     errorFormatter: ({ shape, error }) => ({

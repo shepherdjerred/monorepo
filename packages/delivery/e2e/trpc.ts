@@ -96,7 +96,7 @@ type Fixture = (input: unknown) => Answer | Promise<Answer>;
 /** Each page's fixtures by procedure, newest last; one route serves them all. */
 const fixtures = new WeakMap<Page, Map<string, Fixture[]>>();
 
-function answerFor(page: Page, call: TrpcCall): Answer | Promise<Answer> {
+async function answerFor(page: Page, call: TrpcCall): Promise<Answer> {
   const fixture = fixtures.get(page)?.get(call.path)?.at(-1);
   return fixture === undefined ? { real: true } : fixture(call.input);
 }
@@ -104,9 +104,7 @@ function answerFor(page: Page, call: TrpcCall): Answer | Promise<Answer> {
 async function serve(page: Page, route: Route) {
   const request = route.request();
   const calls = trpcCalls(request);
-  const answers = await Promise.all(
-    calls.map((call) => Promise.resolve(answerFor(page, call))),
-  );
+  const answers = await Promise.all(calls.map((call) => answerFor(page, call)));
   if (answers.includes("abort")) {
     await route.abort("failed");
     return;

@@ -39,6 +39,7 @@ const TRPC_CODES = {
   PAUSED: "SERVICE_UNAVAILABLE",
   UNAVAILABLE: "SERVICE_UNAVAILABLE",
   CONFLICT: "CONFLICT",
+  SOURCE_SUPERSEDED: "CONFLICT",
   BUSY: "CONFLICT",
   INVALID: "BAD_REQUEST",
 } as const satisfies Record<DeliveryError["code"], TRPC_ERROR_CODE_KEY>;
@@ -154,6 +155,7 @@ export function mountDeliveryTRPC(
     router: AnyTRPCRouter;
     config: RuntimeConfig;
     peerAddress: (request: Request) => string | null;
+    reportError?: (error: Error) => void;
     /** Throws `PAUSED` unless a write to `restPath` may run now. */
     writable: (restPath: string) => Promise<void>;
   },
@@ -189,6 +191,7 @@ export function mountDeliveryTRPC(
           !isTransientDatabaseFailure(cause)
         )
           return;
+        options.reportError?.(cause);
         console.error(
           JSON.stringify({
             message: "delivery_request_failed",

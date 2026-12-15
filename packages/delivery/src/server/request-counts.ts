@@ -9,6 +9,17 @@ export type RequestCount = {
 };
 
 const TRPC_PREFIX = "/trpc/";
+const KNOWN_HTTP_METHODS: ReadonlySet<string> = new Set([
+  "CONNECT",
+  "DELETE",
+  "GET",
+  "HEAD",
+  "OPTIONS",
+  "PATCH",
+  "POST",
+  "PUT",
+  "TRACE",
+]);
 
 /**
  * What a request asked for, as a bounded label: the REST route pattern that
@@ -54,10 +65,11 @@ export function createRequestCounts() {
   const counts = new Map<string, RequestCount>();
   return {
     record(method: string, route: string, status: number) {
-      const key = `${method} ${route} ${String(status)}`;
+      const methodLabel = KNOWN_HTTP_METHODS.has(method) ? method : "_OTHER";
+      const key = `${methodLabel} ${route} ${String(status)}`;
       const previous = counts.get(key);
       counts.set(key, {
-        method,
+        method: methodLabel,
         route,
         status: String(status),
         value: (previous?.value ?? 0) + 1,

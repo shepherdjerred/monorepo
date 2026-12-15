@@ -274,8 +274,9 @@ The REST routes stay until every first-party caller has moved (Delivery-A2):
 `toolkit deploy` and the other toolkit commands, the Temporal activities and
 workers, the Woodpecker lanes and the Helm publication scripts still call
 `/api/v1`. `delivery_http_requests_total{route}` counts each REST route and
-tRPC procedure, and a REST route is deleted only once its count stayed at zero
-across a release of every caller.
+tRPC procedure. Extension methods share the `_OTHER` method label. A REST
+route is deleted only once its count stayed at zero across a release of every
+caller.
 
 Commit, CI and runtime panels read Woodpecker, GitHub and ArgoCD on request.
 Finished pipelines and merged commits are cached in `IntegrationSnapshot`

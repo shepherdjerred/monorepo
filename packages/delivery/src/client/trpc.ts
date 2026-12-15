@@ -6,9 +6,6 @@ import { createConsoleTRPCClient } from "@shepherdjerred/console-client";
 import type { AppRouter } from "#shared/trpc-contract.ts";
 import { createChangeFeed } from "./change-feed.ts";
 
-/** Without a live change feed, visible data still refreshes. */
-const FALLBACK_POLL_MS = 30_000;
-
 /** The browser's tRPC client: `/trpc` on this origin, queries batched. */
 export const trpcClient = createConsoleTRPCClient<AppRouter>();
 
@@ -44,8 +41,6 @@ export const queryClient = new QueryClient({
         const failure = deliveryFailure(error);
         return failures < 1 && !(failure !== null && failure.status < 500);
       },
-      refetchInterval: () =>
-        feed.getSnapshot() === "live" ? false : FALLBACK_POLL_MS,
     },
   },
 });

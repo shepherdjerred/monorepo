@@ -307,6 +307,43 @@ function fakeSubscription() {
 }
 
 describe("createChangeFeed", () => {
+  it("polls visible queries only while connecting or reconnecting", async () => {
+    vi.useFakeTimers();
+    try {
+      const queryClient = new QueryClient();
+      const refetch = vi
+        .spyOn(queryClient, "refetchQueries")
+        .mockResolvedValue();
+      const fake = fakeSubscription();
+      const feed = createChangeFeed(queryClient, fake.subscribe);
+      feed.start();
+
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(refetch).toHaveBeenCalledWith(
+        { type: "active" },
+        { cancelRefetch: false },
+      );
+
+      refetch.mockClear();
+      fake.handlers().onData({ type: "ready" });
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(refetch).not.toHaveBeenCalled();
+
+      fake.handlers().onConnectionLost();
+      fake.handlers().onConnectionLost();
+      await vi.advanceTimersByTimeAsync(30_000);
+      // Repeated reconnect signals still leave a single poll timer.
+      expect(refetch).toHaveBeenCalledTimes(1);
+
+      fake.handlers().onData({ type: "ready" });
+      refetch.mockClear();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(refetch).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("coalesces rapid change events into one deduplicated invalidation batch and flushes resync immediately", async () => {
     vi.useFakeTimers();
     try {
