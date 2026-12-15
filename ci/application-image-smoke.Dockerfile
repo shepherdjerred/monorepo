@@ -22,16 +22,16 @@ ARG EXPECTED_CONTRACT_HASH
 
 USER 0:0
 
-# Scout, Media, and Errors images exclude PostgreSQL. Their exact-digest smokes
-# start ephemeral databases to exercise deployed migrations, so install it
-# before switching to the deployment uid.
+# Scout, Media, Errors, and Feeds images exclude PostgreSQL. Their exact-digest
+# smokes start ephemeral databases to exercise deployed migrations, so install
+# it before switching to the deployment uid.
 # Unpinned on purpose: Debian/Ubuntu drop superseded point releases from the
 # archive, so an exact `pkg=version` pin turns every upstream security respin
 # into a build failure here. Reproducibility would need a snapshot archive, not
 # a version pin. Acknowledged per-site so a NEW unpinned install still fails.
 # hadolint ignore=DL3008
 RUN case "${SMOKE_TARGET}" in \
-      scout-for-lol|media|errors) \
+      scout-for-lol|media|errors|feeds) \
         apt-get update \
         && apt-get install -y --no-install-recommends postgresql postgresql-client \
         && rm -rf /var/lib/apt/lists/* \

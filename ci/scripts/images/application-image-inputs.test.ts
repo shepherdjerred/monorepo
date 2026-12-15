@@ -212,9 +212,9 @@ describe("application image runtime inputs", () => {
     );
   });
 
-  test("provisions Scout, Media, and Errors throwaway databases for their exact-digest smokes", async () => {
+  test("provisions Scout, Media, Errors, and Feeds throwaway databases for their exact-digest smokes", async () => {
     const dockerfile = await read("ci/application-image-smoke.Dockerfile");
-    expect(dockerfile).toContain("scout-for-lol|media|errors)");
+    expect(dockerfile).toContain("scout-for-lol|media|errors|feeds)");
     expect(dockerfile).toContain("postgresql postgresql-client");
     expect(dockerfile).toContain(
       "--mount=type=bind,source=ci/scripts/images/smoke/errors-postgres.ts,target=/app/ci/scripts/images/smoke/errors-postgres.ts",
