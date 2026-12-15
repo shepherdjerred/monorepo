@@ -69,9 +69,7 @@ test("retires unused alert-dashboard email flags in alert-dashboard/prod only", 
   }
 });
 
-test("prod-only namespaces carry no phantom beta overrides or exceptions outside tracked in-flight keys", () => {
-  // Owned by concurrent in-flight workstreams; left untouched to avoid conflicts.
-  const inFlightKeys = new Set(["woodpecker-delivery-catalog-v2-enabled"]);
+test("prod-only namespaces carry no phantom beta overrides or exceptions", () => {
   const flagsByKey = new Map(
     managedFlagInventory.flags.map((flag) => [flag.key, flag]),
   );
@@ -79,14 +77,13 @@ test("prod-only namespaces carry no phantom beta overrides or exceptions outside
     managedFlagInventory.environments.find((env) => env.key === "beta")
       ?.overrides ?? [];
   for (const override of betaOverrides) {
-    if (inFlightKeys.has(override.key)) continue;
     const flag = flagsByKey.get(override.key);
     expect(flag).toBeDefined();
     if (flag === undefined) continue;
     expect(flagDeploymentForSelector(flag.namespace, "beta")).toBeDefined();
   }
   for (const flag of managedFlagInventory.flags) {
-    if (flag.type !== "boolean" || inFlightKeys.has(flag.key)) continue;
+    if (flag.type !== "boolean") continue;
     if (flagDeploymentForSelector(flag.namespace, "beta") !== undefined) {
       continue;
     }
@@ -182,19 +179,10 @@ const streambotEsportsFlags = [
 ];
 
 test.each(streambotEsportsFlags)(
-  "keeps both beta Streambot guilds and global prod enablement for %s",
+  "enables %s globally in streambot/prod without overridden base guild rollouts",
   (key) => {
-    const beta = materializeManagedNamespaceEnvironment(
-      managedFlagInventory,
-      "beta",
-      "streambot",
-    ).find((flag) => flag.key === key);
-    if (beta?.type !== "boolean") throw new Error(`${key} missing in beta`);
-    expect(beta.default).toBe(false);
-    expect(beta.rollouts.map((rollout) => rollout.segmentKey)).toEqual([
-      "streambot-guild-1337623164146155593",
-      "streambot-guild-208425771172102144",
-    ]);
+    const base = managedFlagInventory.flags.find((flag) => flag.key === key);
+    expect(base?.rollouts).toEqual([]);
     const prod = materializeManagedNamespaceEnvironment(
       managedFlagInventory,
       "prod",
@@ -269,20 +257,25 @@ function scoutPolicyFlag(environment: string, key: string) {
   return flag;
 }
 
-function verifySportsGuildRollout(): void {
+function verifySportsGlobalProd(): void {
   const sports = managedFlagInventory.flags.find(
     (flag) => flag.key === "streambot-sports-streaming-enabled",
   );
   if (sports === undefined) throw new Error("Streambot sports flag missing");
   expect(sports.default).toBe(false);
-  expect(sports.rollouts).toHaveLength(2);
-  expect(
-    sports.rollouts.every((rollout) =>
-      rollout.constraints.every(
-        (constraint) => constraint.property === "server",
-      ),
-    ),
-  ).toBe(true);
+  expect(sports.rollouts).toEqual([]);
+  const prod = materializeManagedNamespaceEnvironment(
+    managedFlagInventory,
+    "prod",
+    "streambot",
+  ).find((flag) => flag.key === "streambot-sports-streaming-enabled");
+  expect(prod).toMatchObject({
+    type: "boolean",
+    default: true,
+    rollouts: [],
+    rules: [],
+    thresholdRollouts: [],
+  });
 }
 
 function verifyRwfEnabledInProd(key: string): void {
@@ -315,8 +308,8 @@ describe("ManagedFlagInventorySchema", () => {
   );
 
   test(
-    "limits Streambot sports rollout to named guilds",
-    verifySportsGuildRollout,
+    "enables Streambot sports globally in prod without overridden base guild rollouts",
+    verifySportsGlobalProd,
   );
 
   test("enables Arcade in production while keeping safe base fallbacks", () => {

@@ -7,7 +7,7 @@ describe("flag deployments", () => {
     const selectors = flagDeployments.map(
       (deployment) => `${deployment.catalog}/${deployment.stage}`,
     );
-    expect(flagDeployments).toHaveLength(19);
+    expect(flagDeployments).toHaveLength(20);
     expect(ids).toEqual([...ids].toSorted());
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(selectors).size).toBe(selectors.length);
@@ -18,6 +18,7 @@ describe("flag deployments", () => {
     expect(flagDeploymentForSelector("artifacts", "prod")?.id).toBe(
       "artifacts/prod",
     );
+    expect(flagDeploymentForSelector("justin", "prod")?.id).toBe("justin/prod");
   });
 
   test("only Scout and Karma have a second stage", () => {

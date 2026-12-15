@@ -236,4 +236,21 @@ export const retiredFlagDeclarations = [
     namespace: "the-storm",
     key: "the-storm-crier-enabled",
   },
+  // Retired rollout and cutover flags whose consumer gates were removed;
+  // each belongs to a prod-only active deployment.
+  {
+    environment: "prod",
+    namespace: "woodpecker",
+    key: "woodpecker-delivery-catalog-v2-enabled",
+  },
+  {
+    environment: "prod",
+    namespace: "tracker",
+    key: "tracker-writes-enabled",
+  },
+  {
+    environment: "prod",
+    namespace: "streambot",
+    key: "streambot-assistant-v2-enabled",
+  },
 ] as const;
