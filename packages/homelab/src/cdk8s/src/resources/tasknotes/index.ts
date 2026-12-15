@@ -12,6 +12,7 @@ import { Size } from "cdk8s";
 import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { bugsinkEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
+import { codexApiKeyEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
   dnsEgressRule,
@@ -138,14 +139,13 @@ export function createTasknotesDeployment(chart: Chart) {
               ),
               key: "AUTH_TOKEN",
             }),
-            OPENAI_API_KEY: EnvValue.fromSecretValue({
-              secret: Secret.fromSecretName(
+            ...codexApiKeyEnvVars(
+              Secret.fromSecretName(
                 chart,
                 "tasknotes-openai-api-key-secret",
                 onePasswordItem.name,
               ),
-              key: "OPENAI_API_KEY",
-            }),
+            ),
 
             // Bugsink error reporting
             ...bugsinkEnv(
