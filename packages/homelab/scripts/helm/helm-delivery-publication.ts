@@ -11,7 +11,6 @@ import {
 import type { ArtifactVersion } from "@shepherdjerred/delivery/contract";
 import {
   fingerprintChart,
-  latestPublishedVersion,
   verifyArchiveDigest,
   type ChartInput,
   type PublishedChart,
@@ -30,14 +29,13 @@ import {
   isRetainableChartOrigin,
   type RetainProducerOptions,
 } from "./helm-oci-bootstrap.ts";
+import {
+  CHARTMUSEUM_ORIGIN,
+  fetchChartMuseumRelease,
+  type ChartMuseumRelease,
+} from "./helm-chartmuseum-inventory.ts";
 
 const BUILD_REVISION_RE = /^2\.0\.0-[1-9]\d*$/u;
-export const CHARTMUSEUM_ORIGIN = "https://charts.tailnet-1a49.ts.net";
-export const CHARTMUSEUM_API = `${CHARTMUSEUM_ORIGIN}/api/charts`;
-
-export type ChartMuseumRelease = NonNullable<
-  ReturnType<typeof latestPublishedVersion>
->;
 
 /** Required selection inputs used only by producer lint/render, outside the packaged chart. */
 function selectionValidationValues(name: string) {
@@ -210,21 +208,6 @@ export type ChartPlanningBase = PublishedChart & {
   readonly artifactId?: string;
   readonly archivePath?: string;
 };
-
-/** ChartMuseum's newest build-versioned release of a chart; no archive bytes are read. */
-export async function fetchChartMuseumRelease(
-  chartName: string,
-): Promise<ChartMuseumRelease | undefined> {
-  const response = await fetch(
-    `${CHARTMUSEUM_API}/${encodeURIComponent(chartName)}`,
-  );
-  if (response.status === 404) return undefined;
-  if (!response.ok)
-    throw new Error(
-      `ChartMuseum inventory failed for ${chartName}: HTTP ${response.status.toString()}`,
-    );
-  return latestPublishedVersion(await response.json());
-}
 
 /** ChartMuseum's newest release per chart: the version list behind staleness and retry checks. */
 export async function chartMuseumInventory(

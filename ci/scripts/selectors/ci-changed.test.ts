@@ -294,8 +294,13 @@ test("release lanes include their complete imported helper closure", () => {
     "packages/homelab/scripts/helm/helm-release-core.ts",
   );
   expect(lanePaths["helm"]).toContain(
+    "packages/homelab/scripts/helm/helm-chartmuseum-inventory.ts",
+  );
+  expect(lanePaths["helm"]).toContain(
     "packages/homelab/scripts/helm/helm-delivery-publication.ts",
   );
+  expect(lanePaths["helm"]).toContain("scripts/lib/transient.ts");
+  expect(lanePaths["helm"]).toContain("scripts/lib/transient-error.ts");
   expect(lanePaths["helm"]).toContain("packages/ops-model");
   expect(lanePaths["argocd"]).toContain("packages/ops-model");
   for (const lane of ["ci-base", "ci-playwright"]) {

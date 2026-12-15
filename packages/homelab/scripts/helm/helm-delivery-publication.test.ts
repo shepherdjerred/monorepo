@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import {
@@ -21,6 +21,10 @@ import {
   type ChartPublication,
 } from "@shepherdjerred/ops-model/chart-publication.ts";
 import { workerPoolTemplate } from "#cdk8s/scripts/delivery/worker-pool-template.ts";
+import {
+  CHARTMUSEUM_API,
+  fetchChartMuseumRelease,
+} from "./helm-chartmuseum-inventory.ts";
 import {
   planningBases,
   retainCurrentProducerArchives,
@@ -50,6 +54,160 @@ const parameter = (field: string, name: string) =>
 
 const version = "2.0.0-1000042";
 const digest = `sha256:${"a".repeat(64)}`;
+
+describe("ChartMuseum inventory read", () => {
+  const chartName = "alloy-gateway-companion";
+  const chartDigest = digest.slice("sha256:".length);
+  const archiveUrl = `charts/${chartName}-${version}.tgz`;
+  const reset = new Error("fetch failed", {
+    cause: Object.assign(new Error("connection closed"), {
+      code: "ECONNRESET",
+    }),
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test.each([502, 503, 504])(
+    "retries HTTP %i and reads the release",
+    async (status) => {
+      const fetch = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValueOnce(new Response("gateway unavailable", { status }))
+        .mockResolvedValueOnce(
+          Response.json([{ version, urls: [archiveUrl], digest: chartDigest }]),
+        );
+      const sleep = vi.spyOn(Bun, "sleep").mockResolvedValue(undefined);
+
+      await expect(fetchChartMuseumRelease(chartName)).resolves.toEqual({
+        version,
+        url: archiveUrl,
+        digest: chartDigest,
+      });
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(fetch).toHaveBeenLastCalledWith(
+        `${CHARTMUSEUM_API}/${chartName}`,
+        {
+          signal: expect.any(AbortSignal),
+        },
+      );
+      expect(sleep.mock.calls).toEqual([[1000]]);
+    },
+  );
+
+  test("retries transport failures before and after response headers", async () => {
+    const interruptedBody = new ReadableStream({
+      start(controller) {
+        controller.error(reset);
+      },
+    });
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValueOnce(reset)
+      .mockResolvedValueOnce(new Response(interruptedBody))
+      .mockResolvedValueOnce(Response.json([]));
+    const sleep = vi.spyOn(Bun, "sleep").mockResolvedValue(undefined);
+
+    await expect(fetchChartMuseumRelease(chartName)).resolves.toBeUndefined();
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(sleep.mock.calls).toEqual([[1000], [2000]]);
+  });
+
+  test("retries a gateway error when canceling its failed response body rejects", async () => {
+    const failedBody = new ReadableStream({
+      start(controller) {
+        controller.error(reset);
+      },
+    });
+    const cancel = vi.spyOn(failedBody, "cancel");
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(failedBody, { status: 502 }))
+      .mockResolvedValueOnce(Response.json([]));
+    const sleep = vi.spyOn(Bun, "sleep").mockResolvedValue(undefined);
+
+    await expect(fetchChartMuseumRelease(chartName)).resolves.toBeUndefined();
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(sleep.mock.calls).toEqual([[1000]]);
+  });
+
+  test("fails within the bounded retry budget when the gateway stays unavailable", async () => {
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(
+        async () => new Response("gateway unavailable", { status: 502 }),
+      );
+    const sleep = vi.spyOn(Bun, "sleep").mockResolvedValue(undefined);
+
+    await expect(fetchChartMuseumRelease(chartName)).rejects.toThrow(
+      `ChartMuseum inventory failed for ${chartName}: HTTP 502`,
+    );
+    expect(fetch).toHaveBeenCalledTimes(7);
+    expect(sleep.mock.calls).toEqual([
+      [1000],
+      [2000],
+      [4000],
+      [8000],
+      [16_000],
+      [32_000],
+    ]);
+  });
+
+  test("stops on a missing chart even after a retry", async () => {
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(null, { status: 502 }))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }));
+    const sleep = vi.spyOn(Bun, "sleep").mockResolvedValue(undefined);
+
+    await expect(fetchChartMuseumRelease(chartName)).resolves.toBeUndefined();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(sleep.mock.calls).toEqual([[1000]]);
+  });
+
+  test.each([403, 500])("fails immediately on HTTP %i", async (status) => {
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(null, { status }));
+
+    await expect(fetchChartMuseumRelease(chartName)).rejects.toThrow(
+      `ChartMuseum inventory failed for ${chartName}: HTTP ${status.toString()}`,
+    );
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  test("fails immediately on an unrecognized fetch error", async () => {
+    const error = new TypeError("Unexpected request option");
+    const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(error);
+
+    await expect(fetchChartMuseumRelease(chartName)).rejects.toBe(error);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  test("fails immediately on malformed inventory JSON", async () => {
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response("Bad Gateway"));
+
+    await expect(fetchChartMuseumRelease(chartName)).rejects.toBeInstanceOf(
+      SyntaxError,
+    );
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  test("fails immediately on an invalid inventory entry", async () => {
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json([{ version }]));
+
+    await expect(fetchChartMuseumRelease(chartName)).rejects.toBeInstanceOf(
+      z.ZodError,
+    );
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+});
 
 async function validationChart(
   root: string,

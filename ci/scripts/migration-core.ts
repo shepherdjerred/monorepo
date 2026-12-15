@@ -231,9 +231,12 @@ export const lanePaths: Readonly<Record<string, readonly string[]>> = {
     "packages/ops-model",
     "packages/homelab/src/cdk8s",
     "packages/homelab/scripts/helm/helm-release-core.ts",
+    "packages/homelab/scripts/helm/helm-chartmuseum-inventory.ts",
     "packages/homelab/scripts/helm/helm-delivery-publication.ts",
     "packages/homelab/scripts/helm/helm-push.ts",
     "scripts/lib/run.ts",
+    "scripts/lib/transient.ts",
+    "scripts/lib/transient-error.ts",
   ],
   argocd: [
     ...workspacePaths,

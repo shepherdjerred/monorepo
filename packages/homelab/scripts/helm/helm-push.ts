@@ -22,6 +22,9 @@ import {
 import { workerPoolTemplate } from "#cdk8s/scripts/delivery/worker-pool-template.ts";
 import {
   CHARTMUSEUM_API,
+  type ChartMuseumRelease,
+} from "./helm-chartmuseum-inventory.ts";
+import {
   chartMuseumInventory,
   fetchPublishedArchive,
   planningBases,
@@ -32,7 +35,6 @@ import {
   stagedChartFingerprint,
   validateChartProducerVersion,
   chartValidationValues,
-  type ChartMuseumRelease,
   type ChartPlanningBase,
   type ChartPlanningClient,
 } from "./helm-delivery-publication.ts";
