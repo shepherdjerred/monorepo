@@ -41,6 +41,36 @@ const CompletedQueueTypeSchema = QueueTypeSchema.exclude([
   "classic aram mayhem",
 ]);
 
+function logParticipantMismatch(params: {
+  message: string;
+  rawMatch: CanonicalMatch;
+  searchingFor: string;
+  playerAlias: string;
+  queueTypeLabel: string;
+}): void {
+  const metadataPuuids = params.rawMatch.metadata.participants;
+  const infoPuuids = params.rawMatch.info.participants.map((p) => p.puuid);
+
+  // Known Riot API bug: metadata.participants lists a PUUID but info.participants has no matching entry
+  // https://github.com/RiotGames/developer-relations/issues/898
+  logger.warn(params.message, {
+    searchingFor: params.searchingFor,
+    playerAlias: params.playerAlias,
+    matchId: params.rawMatch.metadata.matchId,
+    queueId: params.rawMatch.info.queueId,
+    inMetadata: metadataPuuids.includes(params.searchingFor),
+    inInfo: infoPuuids.includes(params.searchingFor),
+    metadataPuuids,
+    infoPuuids,
+    metadataCount: metadataPuuids.length,
+    infoCount: infoPuuids.length,
+    mismatchedCounts: metadataPuuids.length !== infoPuuids.length,
+    emptyPuuidsInInfo: infoPuuids.filter((p) => p === "").length,
+  });
+
+  participantMismatchTotal.inc({ queue_type: params.queueTypeLabel });
+}
+
 export function toMatch(
   players: Player[],
   rawMatch: CanonicalMatch,
@@ -95,31 +125,14 @@ export function toMatch(
       rawMatch.info.participants,
     );
     if (participantRaw === undefined) {
-      const searchingFor = player.config.league.leagueAccount.puuid;
-      const metadataPuuids = rawMatch.metadata.participants;
-      const infoPuuids = rawMatch.info.participants.map((p) => p.puuid);
-
-      // Known Riot API bug: metadata.participants lists a PUUID but info.participants has no matching entry
-      // https://github.com/RiotGames/developer-relations/issues/898
-      logger.warn(
-        "Participant mismatch: in metadata but not in info (skipping player)",
-        {
-          searchingFor,
-          playerAlias: player.config.alias,
-          matchId: rawMatch.metadata.matchId,
-          queueId: rawMatch.info.queueId,
-          inMetadata: metadataPuuids.includes(searchingFor),
-          inInfo: infoPuuids.includes(searchingFor),
-          metadataPuuids,
-          infoPuuids,
-          metadataCount: metadataPuuids.length,
-          infoCount: infoPuuids.length,
-          mismatchedCounts: metadataPuuids.length !== infoPuuids.length,
-          emptyPuuidsInInfo: infoPuuids.filter((p) => p === "").length,
-        },
-      );
-
-      participantMismatchTotal.inc({ queue_type: queueType ?? "unknown" });
+      logParticipantMismatch({
+        message:
+          "Participant mismatch: in metadata but not in info (skipping player)",
+        rawMatch,
+        searchingFor: player.config.league.leagueAccount.puuid,
+        playerAlias: player.config.alias,
+        queueTypeLabel: queueType ?? "unknown",
+      });
       return [];
     }
 
@@ -300,31 +313,14 @@ export function toArenaMatch(
       rawMatch.info.participants,
     );
     if (participant === undefined) {
-      const searchingFor = validatedConfig.league.leagueAccount.puuid;
-      const metadataPuuids = rawMatch.metadata.participants;
-      const infoPuuids = rawMatch.info.participants.map((p) => p.puuid);
-
-      // Known Riot API bug: metadata.participants lists a PUUID but info.participants has no matching entry
-      // https://github.com/RiotGames/developer-relations/issues/898
-      logger.warn(
-        "Arena participant mismatch: in metadata but not in info (skipping player)",
-        {
-          searchingFor,
-          playerAlias: validatedConfig.alias,
-          matchId: rawMatch.metadata.matchId,
-          queueId: rawMatch.info.queueId,
-          inMetadata: metadataPuuids.includes(searchingFor),
-          inInfo: infoPuuids.includes(searchingFor),
-          metadataPuuids,
-          infoPuuids,
-          metadataCount: metadataPuuids.length,
-          infoCount: infoPuuids.length,
-          mismatchedCounts: metadataPuuids.length !== infoPuuids.length,
-          emptyPuuidsInInfo: infoPuuids.filter((p) => p === "").length,
-        },
-      );
-
-      participantMismatchTotal.inc({ queue_type: "arena" });
+      logParticipantMismatch({
+        message:
+          "Arena participant mismatch: in metadata but not in info (skipping player)",
+        rawMatch,
+        searchingFor: validatedConfig.league.leagueAccount.puuid,
+        playerAlias: validatedConfig.alias,
+        queueTypeLabel: "arena",
+      });
       return [];
     }
     const subteamId = validateArenaSubteamId(participant);

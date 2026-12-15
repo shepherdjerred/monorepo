@@ -215,50 +215,14 @@ describe("buildCompetitionChartAttachment", () => {
   });
 
   test("HIGHEST_RANK renders trend line when ≥2 snapshots exist", async () => {
-    const day0 = START;
-    const day1 = new Date(START.valueOf() + 86_400_000);
-    setRankTrendSnapshots(day0, day1);
-    reportRenderCalls.image = 0;
-    const result = await buildCompetitionChartAttachment(
-      competitionWith({
-        type: "HIGHEST_RANK",
-        aggregation: "MAX",
-        queues: ["solo"],
-      }),
-      [
-        {
-          playerId: PlayerIdSchema.parse(1),
-          playerName: "Dan",
-          score: GOLD_I,
-          rank: 1,
-        },
-      ],
-    );
+    const result = await buildTwoDayRankTrendChart();
     expect(result).not.toBeNull();
     expect(reportRenderCalls.image).toBe(1);
     expect(result?.name).toBe("competition-123-trend.png");
   });
 
   test("rankToLeaguePoints monotonic across rank tiers", async () => {
-    const day0 = START;
-    const day1 = new Date(START.valueOf() + 86_400_000);
-    setRankTrendSnapshots(day0, day1);
-    reportRenderCalls.image = 0;
-    const result = await buildCompetitionChartAttachment(
-      competitionWith({
-        type: "HIGHEST_RANK",
-        aggregation: "MAX",
-        queues: ["solo"],
-      }),
-      [
-        {
-          playerId: PlayerIdSchema.parse(1),
-          playerName: "Dan",
-          score: GOLD_I,
-          rank: 1,
-        },
-      ],
-    );
+    const result = await buildTwoDayRankTrendChart();
     expect(result).not.toBeNull();
     // Sanity check: rankToLeaguePoints monotonic across the two snapshots
     expect(rankToLeaguePoints(GOLD_I)).toBeGreaterThan(
@@ -268,3 +232,25 @@ describe("buildCompetitionChartAttachment", () => {
     expect(NOW).toBeDefined();
   });
 });
+
+async function buildTwoDayRankTrendChart() {
+  const day0 = START;
+  const day1 = new Date(START.valueOf() + 86_400_000);
+  setRankTrendSnapshots(day0, day1);
+  reportRenderCalls.image = 0;
+  return buildCompetitionChartAttachment(
+    competitionWith({
+      type: "HIGHEST_RANK",
+      aggregation: "MAX",
+      queues: ["solo"],
+    }),
+    [
+      {
+        playerId: PlayerIdSchema.parse(1),
+        playerName: "Dan",
+        score: GOLD_I,
+        rank: 1,
+      },
+    ],
+  );
+}

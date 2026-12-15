@@ -395,14 +395,51 @@ function recoveryArgs(): readonly string[] {
   ];
 }
 
+async function expectTerminatedSync(
+  lifecycle: ReturnType<typeof serveLifecycle>,
+  args: readonly string[] = recoveryArgs(),
+  options: {
+    readonly minStatusGets?: number;
+    readonly checkTerminatedStdout?: boolean;
+  } = {},
+): Promise<void> {
+  try {
+    const result = await runArgocd(args, lifecycle.server.url.origin);
+    expect(result.exitCode).toBe(0);
+    expect(result.stderr).toBe("");
+    if (options.checkTerminatedStdout !== false) {
+      expect(result.stdout).toContain(
+        "terminated applied sync operation: apps",
+      );
+    }
+    expect(lifecycle.observations.deleteRequests).toBe(1);
+    if (options.minStatusGets !== undefined) {
+      expect(lifecycle.observations.statusGets).toBeGreaterThanOrEqual(
+        options.minStatusGets,
+      );
+    }
+  } finally {
+    await lifecycle.server.stop(true);
+  }
+}
+
 async function expectTerminatedRecovery(
   lifecycle: ReturnType<typeof serveLifecycle>,
 ): Promise<void> {
+  await expectTerminatedSync(lifecycle, recoveryArgs());
+}
+
+async function expectAdoptedAtomicSync(
+  lifecycle: ReturnType<typeof serveLifecycle>,
+  expectedStdout: readonly string[] = ["adopted active sync operation: apps"],
+): Promise<void> {
   try {
-    const result = await runArgocd(recoveryArgs(), lifecycle.server.url.origin);
+    const result = await runArgocd(atomicArgs(), lifecycle.server.url.origin);
     expect(result.exitCode).toBe(0);
-    expect(result.stderr).toBe("");
-    expect(result.stdout).toContain("terminated applied sync operation: apps");
+    for (const expected of expectedStdout) {
+      expect(result.stdout).toContain(expected);
+    }
+    expect(lifecycle.observations.syncPosts).toBe(0);
     expect(lifecycle.observations.deleteRequests).toBe(1);
   } finally {
     await lifecycle.server.stop(true);
@@ -546,16 +583,10 @@ test("atomic Argo sync waits for every rendered resource across sync waves", asy
     [renderedApplication("wave-zero"), renderedApplication("wave-three")],
   );
 
-  try {
-    const result = await runArgocd(atomicArgs(), lifecycle.server.url.origin);
-
-    expect(result.exitCode).toBe(0);
-    expect(result.stderr).toBe("");
-    expect(lifecycle.observations.deleteRequests).toBe(1);
-    expect(lifecycle.observations.statusGets).toBeGreaterThanOrEqual(3);
-  } finally {
-    await lifecycle.server.stop(true);
-  }
+  await expectTerminatedSync(lifecycle, atomicArgs(), {
+    checkTerminatedStdout: false,
+    minStatusGets: 3,
+  });
 });
 
 test("atomic Argo sync waits for every validated prune candidate", async () => {
@@ -592,16 +623,10 @@ test("atomic Argo sync waits for every validated prune candidate", async () => {
     { prunableChildren: ["removed-worker"] },
   );
 
-  try {
-    const result = await runArgocd(atomicArgs(), lifecycle.server.url.origin);
-
-    expect(result.exitCode).toBe(0);
-    expect(result.stderr).toBe("");
-    expect(lifecycle.observations.deleteRequests).toBe(1);
-    expect(lifecycle.observations.statusGets).toBeGreaterThanOrEqual(4);
-  } finally {
-    await lifecycle.server.stop(true);
-  }
+  await expectTerminatedSync(lifecycle, atomicArgs(), {
+    checkTerminatedStdout: false,
+    minStatusGets: 4,
+  });
 });
 
 test("atomic Argo sync adopts the exact active operation without another POST", async () => {
@@ -618,16 +643,7 @@ test("atomic Argo sync adopts the exact active operation without another POST", 
     }),
   ]);
 
-  try {
-    const result = await runArgocd(atomicArgs(), lifecycle.server.url.origin);
-
-    expect(result.exitCode).toBe(0);
-    expect(result.stdout).toContain("adopted active sync operation: apps");
-    expect(lifecycle.observations.syncPosts).toBe(0);
-    expect(lifecycle.observations.deleteRequests).toBe(1);
-  } finally {
-    await lifecycle.server.stop(true);
-  }
+  await expectAdoptedAtomicSync(lifecycle);
 });
 
 test("atomic Argo sync can finalize an applied degraded non-hook resource", async () => {
@@ -640,16 +656,7 @@ test("atomic Argo sync can finalize an applied degraded non-hook resource", asyn
     }),
   ]);
 
-  try {
-    const result = await runArgocd(atomicArgs(), lifecycle.server.url.origin);
-
-    expect(result.exitCode).toBe(0);
-    expect(result.stderr).toBe("");
-    expect(result.stdout).toContain("terminated applied sync operation: apps");
-    expect(lifecycle.observations.deleteRequests).toBe(1);
-  } finally {
-    await lifecycle.server.stop(true);
-  }
+  await expectTerminatedSync(lifecycle, atomicArgs());
 });
 
 test("atomic Argo sync never finalizes a failed Argo hook", async () => {
@@ -713,17 +720,10 @@ test("atomic Argo sync finalizes a stable applied operation when adopting a retr
     }),
   ]);
 
-  try {
-    const result = await runArgocd(atomicArgs(), lifecycle.server.url.origin);
-
-    expect(result.exitCode).toBe(0);
-    expect(result.stdout).toContain("adopted active sync operation: apps");
-    expect(result.stdout).toContain("terminated applied sync operation: apps");
-    expect(lifecycle.observations.syncPosts).toBe(0);
-    expect(lifecycle.observations.deleteRequests).toBe(1);
-  } finally {
-    await lifecycle.server.stop(true);
-  }
+  await expectAdoptedAtomicSync(lifecycle, [
+    "adopted active sync operation: apps",
+    "terminated applied sync operation: apps",
+  ]);
 });
 
 test("atomic Argo sync re-requests a termination the controller discarded", async () => {
@@ -1097,7 +1097,31 @@ test("atomic Argo sync accepts termination when live state clears before status"
   }
 });
 
-test("atomic Argo sync fails if another operation starts after DELETE", async () => {
+test.each([
+  {
+    name: "another operation starts after DELETE",
+    replacement: {
+      phase: "Running" as const,
+      requestId: OTHER_REQUEST_ID,
+    },
+  },
+  {
+    name: "a completed unrelated operation replaces it after DELETE",
+    replacement: {
+      phase: "Succeeded" as const,
+      requestId: OTHER_REQUEST_ID,
+    },
+  },
+  {
+    name: "another attempt with the same request replaces it after DELETE",
+    replacement: {
+      live: false,
+      operationId: OTHER_OPERATION_ID,
+      phase: "Succeeded" as const,
+      requestId: CURRENT_REQUEST_ID,
+    },
+  },
+])("atomic Argo sync fails if $name", async ({ replacement }) => {
   const lifecycle = serveLifecycle(
     [
       { status: {} },
@@ -1110,72 +1134,7 @@ test("atomic Argo sync fails if another operation starts after DELETE", async ()
     ],
     [
       applicationOperation({
-        phase: "Running",
-        requestId: OTHER_REQUEST_ID,
-        resources: [{ status: "Synced" }],
-        startedAt: "2026-08-10T01:00:02Z",
-      }),
-    ],
-  );
-
-  try {
-    const result = await runArgocd(atomicArgs(), lifecycle.server.url.origin);
-
-    expect(result.exitCode).not.toBe(0);
-    expect(result.stderr).toContain("while waiting for request");
-  } finally {
-    await lifecycle.server.stop(true);
-  }
-});
-
-test("atomic Argo sync fails if a completed unrelated operation replaces it after DELETE", async () => {
-  const lifecycle = serveLifecycle(
-    [
-      { status: {} },
-      applicationOperation({
-        phase: "Running",
-        requestId: CURRENT_REQUEST_ID,
-        resources: [{ status: "Synced" }],
-        startedAt: "2026-08-10T01:00:01Z",
-      }),
-    ],
-    [
-      applicationOperation({
-        phase: "Succeeded",
-        requestId: OTHER_REQUEST_ID,
-        resources: [{ status: "Synced" }],
-        startedAt: "2026-08-10T01:00:02Z",
-      }),
-    ],
-  );
-
-  try {
-    const result = await runArgocd(atomicArgs(), lifecycle.server.url.origin);
-
-    expect(result.exitCode).not.toBe(0);
-    expect(result.stderr).toContain("while waiting for request");
-  } finally {
-    await lifecycle.server.stop(true);
-  }
-});
-
-test("atomic Argo sync fails if another attempt with the same request replaces it after DELETE", async () => {
-  const lifecycle = serveLifecycle(
-    [
-      { status: {} },
-      applicationOperation({
-        phase: "Running",
-        requestId: CURRENT_REQUEST_ID,
-        resources: [{ status: "Synced" }],
-        startedAt: "2026-08-10T01:00:01Z",
-      }),
-    ],
-    [
-      applicationOperation({
-        live: false,
-        operationId: OTHER_OPERATION_ID,
-        phase: "Succeeded",
-        requestId: CURRENT_REQUEST_ID,
+        ...replacement,
         resources: [{ status: "Synced" }],
         startedAt: "2026-08-10T01:00:02Z",
       }),
@@ -1349,16 +1308,10 @@ test("Argo recovery waits for the exact operation before finalizing it", async (
     }),
   ]);
 
-  try {
-    const result = await runArgocd(recoveryArgs(), lifecycle.server.url.origin);
-
-    expect(result.exitCode).toBe(0);
-    expect(result.stderr).toBe("");
-    expect(lifecycle.observations.deleteRequests).toBe(1);
-    expect(lifecycle.observations.statusGets).toBeGreaterThanOrEqual(2);
-  } finally {
-    await lifecycle.server.stop(true);
-  }
+  await expectTerminatedSync(lifecycle, recoveryArgs(), {
+    checkTerminatedStdout: false,
+    minStatusGets: 2,
+  });
 });
 
 test("Argo recovery finalizes an exact pre-operation-ID sync", async () => {
@@ -1415,16 +1368,10 @@ test("Argo recovery waits past a stale attempt with the same request", async () 
     appliedRootPrune(),
   ]);
 
-  try {
-    const result = await runArgocd(recoveryArgs(), lifecycle.server.url.origin);
-
-    expect(result.exitCode).toBe(0);
-    expect(result.stderr).toBe("");
-    expect(lifecycle.observations.deleteRequests).toBe(1);
-    expect(lifecycle.observations.statusGets).toBeGreaterThanOrEqual(2);
-  } finally {
-    await lifecycle.server.stop(true);
-  }
+  await expectTerminatedSync(lifecycle, recoveryArgs(), {
+    checkTerminatedStdout: false,
+    minStatusGets: 2,
+  });
 });
 
 test("Argo recovery never terminates matching status without a live operation", async () => {

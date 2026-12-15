@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ExploreMessageSchema } from "@scout-for-lol/data";
+import { MemoryStorage } from "#src/lib/testing/memory-storage.ts";
 import {
   EXPLORE_RUN_MARKERS_KEY,
   clearFailedExploreRunMarker,
@@ -17,34 +18,6 @@ const CONVERSATION_ID = "22222222-2222-4222-8222-222222222222";
 const QUESTION_ID = "33333333-3333-4333-8333-333333333333";
 const OLD_ANSWER_ID = "44444444-4444-4444-8444-444444444444";
 const NEW_ANSWER_ID = "55555555-5555-4555-8555-555555555555";
-
-class MemoryStorage implements Storage {
-  readonly #values = new Map<string, string>();
-
-  get length(): number {
-    return this.#values.size;
-  }
-
-  clear(): void {
-    this.#values.clear();
-  }
-
-  getItem(key: string): string | null {
-    return this.#values.get(key) ?? null;
-  }
-
-  key(index: number): string | null {
-    return [...this.#values.keys()][index] ?? null;
-  }
-
-  removeItem(key: string): void {
-    this.#values.delete(key);
-  }
-
-  setItem(key: string, value: string): void {
-    this.#values.set(key, value);
-  }
-}
 
 function marker(state: ExploreRunMarker["state"]): ExploreRunMarker {
   return {

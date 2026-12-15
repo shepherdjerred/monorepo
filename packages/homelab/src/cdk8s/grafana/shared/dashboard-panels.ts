@@ -12,15 +12,29 @@ const PROMETHEUS_DS = {
   uid: "Prometheus",
 };
 
+export type ThresholdStep = { value: number; color: string };
+type PanelDatasource = { type: string; uid: string };
+
+export function createAbsoluteThresholds(
+  steps: ThresholdStep[],
+): dashboard.ThresholdsConfigBuilder {
+  return new dashboard.ThresholdsConfigBuilder()
+    .mode(dashboard.ThresholdsMode.Absolute)
+    .steps(steps);
+}
+
 export function createStatPanel(options: {
   title: string;
   description?: string;
+  datasource?: PanelDatasource;
   query: string;
   legend: string;
   gridPos: { x: number; y: number; w: number; h: number };
   unit?: string;
+  decimals?: number;
+  graphMode?: common.BigValueGraphMode;
   instant?: boolean;
-  thresholds?: { value: number; color: string }[];
+  thresholds?: ThresholdStep[];
 }) {
   const target = new prometheus.DataqueryBuilder()
     .expr(options.query)
@@ -32,23 +46,23 @@ export function createStatPanel(options: {
 
   const panel = new stat.PanelBuilder()
     .title(options.title)
-    .datasource(PROMETHEUS_DS)
+    .datasource(options.datasource ?? PROMETHEUS_DS)
     .withTarget(target)
     .unit(options.unit ?? "short")
     .colorMode(common.BigValueColorMode.Value)
-    .graphMode(common.BigValueGraphMode.Area)
+    .graphMode(options.graphMode ?? common.BigValueGraphMode.Area)
     .gridPos(options.gridPos);
 
   if (options.description !== undefined) {
     panel.description(options.description);
   }
 
-  if (options.thresholds) {
-    panel.thresholds(
-      new dashboard.ThresholdsConfigBuilder()
-        .mode(dashboard.ThresholdsMode.Absolute)
-        .steps(options.thresholds),
-    );
+  if (options.decimals !== undefined) {
+    panel.decimals(options.decimals);
+  }
+
+  if (options.thresholds !== undefined) {
+    panel.thresholds(createAbsoluteThresholds(options.thresholds));
   }
 
   return panel;
@@ -57,9 +71,14 @@ export function createStatPanel(options: {
 export function createTimeseriesPanel(options: {
   title: string;
   description?: string;
+  datasource?: PanelDatasource;
   targets: { query: string; legend: string }[];
   gridPos: { x: number; y: number; w: number; h: number };
   unit?: string;
+  decimals?: number;
+  fillOpacity?: number;
+  noValue?: string;
+  thresholds?: ThresholdStep[];
   /**
    * Stack the series. `referenceLegends` names the series (by legend) that stay
    * out of the stack and draw as dashed lines instead: limits and totals to
@@ -69,14 +88,26 @@ export function createTimeseriesPanel(options: {
 }) {
   const panel = new timeseries.PanelBuilder()
     .title(options.title)
-    .datasource(PROMETHEUS_DS)
+    .datasource(options.datasource ?? PROMETHEUS_DS)
     .unit(options.unit ?? "short")
     .lineWidth(2)
-    .fillOpacity(10)
+    .fillOpacity(options.fillOpacity ?? 10)
     .gridPos(options.gridPos);
 
   if (options.description !== undefined) {
     panel.description(options.description);
+  }
+
+  if (options.decimals !== undefined) {
+    panel.decimals(options.decimals);
+  }
+
+  if (options.noValue !== undefined) {
+    panel.noValue(options.noValue);
+  }
+
+  if (options.thresholds !== undefined) {
+    panel.thresholds(createAbsoluteThresholds(options.thresholds));
   }
 
   if (options.stacked !== undefined) {

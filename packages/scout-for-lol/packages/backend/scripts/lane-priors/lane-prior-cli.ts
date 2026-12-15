@@ -1,33 +1,7 @@
 import { z } from "zod";
+import { optionalFlagValue, requiredFlagValue } from "../cli-flags.ts";
 
 const RawArgsSchema = z.array(z.string());
-
-function flagValue(args: readonly string[], flag: string): string {
-  const index = args.indexOf(flag);
-  if (index === -1) {
-    throw new Error(`Missing required flag ${flag}`);
-  }
-  const value = args[index + 1];
-  if (value === undefined || value.startsWith("--")) {
-    throw new Error(`Missing value for ${flag}`);
-  }
-  return value;
-}
-
-function optionalFlagValue(
-  args: readonly string[],
-  flag: string,
-): string | undefined {
-  const index = args.indexOf(flag);
-  if (index === -1) {
-    return undefined;
-  }
-  const value = args[index + 1];
-  if (value === undefined || value.startsWith("--")) {
-    throw new Error(`Missing value for ${flag}`);
-  }
-  return value;
-}
 
 function parseQueueIds(raw: string): number[] {
   const ids = raw.split(",").map((value) => Number(value.trim()));
@@ -62,32 +36,30 @@ export type LanePriorEvalCliConfig = z.infer<
   typeof LanePriorEvalCliConfigSchema
 >;
 
-export function parseLanePriorCliConfig(): LanePriorCliConfig {
-  const args = RawArgsSchema.parse(Bun.argv.slice(2));
-  return LanePriorCliConfigSchema.parse({
-    bucket: flagValue(args, "--bucket"),
-    startDate: flagValue(args, "--start-date"),
-    endDate: flagValue(args, "--end-date"),
-    queueIds: parseQueueIds(flagValue(args, "--queue-ids")),
-    output: flagValue(args, "--output"),
+function readBaseLanePriorArgs(args: readonly string[]) {
+  return {
+    bucket: requiredFlagValue(args, "--bucket"),
+    startDate: requiredFlagValue(args, "--start-date"),
+    endDate: requiredFlagValue(args, "--end-date"),
+    queueIds: parseQueueIds(requiredFlagValue(args, "--queue-ids")),
+    output: requiredFlagValue(args, "--output"),
     awsProfile: optionalFlagValue(args, "--aws-profile"),
     endpointUrl: optionalFlagValue(args, "--endpoint-url"),
-  });
+  };
+}
+
+export function parseLanePriorCliConfig(): LanePriorCliConfig {
+  const args = RawArgsSchema.parse(Bun.argv.slice(2));
+  return LanePriorCliConfigSchema.parse(readBaseLanePriorArgs(args));
 }
 
 export function parseLanePriorEvalCliConfig(): LanePriorEvalCliConfig {
   const args = RawArgsSchema.parse(Bun.argv.slice(2));
   return LanePriorEvalCliConfigSchema.parse({
-    bucket: flagValue(args, "--bucket"),
-    startDate: flagValue(args, "--start-date"),
-    endDate: flagValue(args, "--end-date"),
-    queueIds: parseQueueIds(flagValue(args, "--queue-ids")),
-    output: flagValue(args, "--output"),
-    awsProfile: optionalFlagValue(args, "--aws-profile"),
-    endpointUrl: optionalFlagValue(args, "--endpoint-url"),
-    sampleSize: Number(flagValue(args, "--sample-size")),
-    seed: flagValue(args, "--seed"),
-    artifactPath: flagValue(args, "--artifact"),
-    threshold: Number(flagValue(args, "--threshold")),
+    ...readBaseLanePriorArgs(args),
+    sampleSize: Number(requiredFlagValue(args, "--sample-size")),
+    seed: requiredFlagValue(args, "--seed"),
+    artifactPath: requiredFlagValue(args, "--artifact"),
+    threshold: Number(requiredFlagValue(args, "--threshold")),
   });
 }

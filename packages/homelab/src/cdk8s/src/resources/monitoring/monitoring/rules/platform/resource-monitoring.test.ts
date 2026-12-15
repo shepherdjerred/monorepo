@@ -37,20 +37,20 @@ describe("production burst-memory headroom alerts", () => {
   });
 });
 
+function securityRules() {
+  const groups = getResourceMonitoringRuleGroups();
+  const group = groups.find(
+    (candidate) => candidate.name === "resource-security-monitoring",
+  );
+  if (group?.rules === undefined) {
+    throw new Error("expected resource-security-monitoring rules");
+  }
+  return group.rules;
+}
+
 describe("CriticalSystemLoad alert", () => {
   it("fires on node_load1, not the slower node_load15 UnusualSystemLoad uses", () => {
-    const groups = getResourceMonitoringRuleGroups();
-    const cpuGroup = groups.find(
-      (group) => group.name === "resource-security-monitoring",
-    );
-    if (cpuGroup === undefined) {
-      throw new Error("expected resource-security-monitoring rule group");
-    }
-    if (cpuGroup.rules === undefined) {
-      throw new Error("expected resource-security-monitoring rules");
-    }
-
-    const alert = cpuGroup.rules.find(
+    const alert = securityRules().find(
       (rule) => rule.alert === "CriticalSystemLoad",
     );
     if (alert === undefined) {
@@ -66,18 +66,7 @@ describe("CriticalSystemLoad alert", () => {
   });
 
   it("keeps the existing slower UnusualSystemLoad alert as a separate, lower-severity signal", () => {
-    const groups = getResourceMonitoringRuleGroups();
-    const cpuGroup = groups.find(
-      (group) => group.name === "resource-security-monitoring",
-    );
-    if (cpuGroup === undefined) {
-      throw new Error("expected resource-security-monitoring rule group");
-    }
-    if (cpuGroup.rules === undefined) {
-      throw new Error("expected resource-security-monitoring rules");
-    }
-
-    const alert = cpuGroup.rules.find(
+    const alert = securityRules().find(
       (rule) => rule.alert === "UnusualSystemLoad",
     );
     if (alert === undefined) {
@@ -135,17 +124,6 @@ describe("generic disk write alerts", () => {
     }
   });
 });
-
-function securityRules() {
-  const groups = getResourceMonitoringRuleGroups();
-  const group = groups.find(
-    (candidate) => candidate.name === "resource-security-monitoring",
-  );
-  if (group?.rules === undefined) {
-    throw new Error("expected resource-security-monitoring rules");
-  }
-  return group.rules;
-}
 
 describe("process-count anomaly alert", () => {
   it("is not defined, because CI bursts make a 7-day-mean ratio meaningless", () => {

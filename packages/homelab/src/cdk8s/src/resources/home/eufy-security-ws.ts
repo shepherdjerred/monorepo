@@ -1,16 +1,14 @@
 import {
-  Cpu,
   Deployment,
   DeploymentStrategy,
   EnvValue,
-  Probe,
   Protocol,
   Secret,
   Service,
   Volume,
 } from "cdk8s-plus-31";
 import type { Chart } from "cdk8s";
-import { Duration, Size } from "cdk8s";
+import { Size } from "cdk8s";
 import {
   setRevisionHistoryLimit,
   withCommonProps,
@@ -19,6 +17,7 @@ import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports
 import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
+import { tcpBridgeProbesAndResources } from "./bridge-defaults.ts";
 
 export function createEufySecurityWsDeployment(chart: Chart) {
   const deployment = new Deployment(chart, "eufy-security-ws", {
@@ -95,26 +94,7 @@ export function createEufySecurityWsDeployment(chart: Chart) {
         privileged: false,
         allowPrivilegeEscalation: false,
       },
-      startup: Probe.fromTcpSocket({
-        port: 3000,
-        periodSeconds: Duration.seconds(5),
-        failureThreshold: 24,
-      }),
-      liveness: Probe.fromTcpSocket({
-        port: 3000,
-        periodSeconds: Duration.seconds(30),
-        failureThreshold: 3,
-      }),
-      resources: {
-        cpu: {
-          request: Cpu.millis(50),
-          limit: Cpu.millis(500),
-        },
-        memory: {
-          request: Size.mebibytes(128),
-          limit: Size.mebibytes(512),
-        },
-      },
+      ...tcpBridgeProbesAndResources(3000),
     }),
   );
 

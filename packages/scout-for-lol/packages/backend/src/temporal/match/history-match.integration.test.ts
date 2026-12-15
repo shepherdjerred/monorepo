@@ -15,12 +15,8 @@ import {
   DiscordAccountIdSchema,
   DiscordGuildIdSchema,
 } from "@scout-for-lol/data";
-import {
-  createTestDatabase,
-  testDatabaseModule,
-} from "#src/testing/test-database.ts";
 import { createTestScoutClientDevice } from "#src/testing/scout-client/scout-client-device.ts";
-import type { fetchMatchData } from "#src/league/tasks/postmatch/match-data-fetcher.ts";
+import { setupMatchPipelineTestHarness } from "#src/testing/scout-client/match-pipeline-doubles.ts";
 import { LeaguePuuidSchema } from "@scout-for-lol/domain/identity/league-account.ts";
 
 /**
@@ -31,66 +27,14 @@ import { LeaguePuuidSchema } from "@scout-for-lol/domain/identity/league-account
  * observation and the lake staging files.
  */
 
-const { prisma } = createTestDatabase("scout-history-match-record");
-const io = vi.hoisted(() => ({
-  fetchMatch: vi.fn<typeof fetchMatchData>(),
-  objects: new Map<string, string>(),
-  lakeDir: "",
-  render: vi.fn(async () => "rendered"),
-}));
-vi.mock("#src/database/index.ts", async () => await testDatabaseModule(prisma));
-vi.mock("#src/evidence/recovery-gate.ts", () => ({
-  evidenceRecoveryEnabled: () => true,
-}));
-vi.mock("#src/scout-client/access/policy.ts", async (original) => ({
+const { prisma, io } = setupMatchPipelineTestHarness(
+  "scout-history-match-record",
+  "history-record-fixture",
+);
+vi.doMock("#src/scout-client/access/policy.ts", async (original) => ({
   ...(await original()),
   isScoutClientLive: async () => true,
   isScoutClientEvidenceLive: async () => true,
-}));
-vi.mock("#src/configuration.ts", async (original) => {
-  const actual = await original<{ default: object }>();
-  return {
-    ...actual,
-    default: { ...actual.default, s3BucketName: "history-record-fixture" },
-  };
-});
-vi.mock("#src/report-lake/paths.ts", async (original) => ({
-  ...(await original()),
-  resolveLakeDir: () => io.lakeDir,
-}));
-vi.mock("#src/storage/s3-helpers.ts", async (original) => {
-  const { inMemoryS3 } =
-    await import("#src/testing/scout-client/match-pipeline-doubles.ts");
-  return {
-    ...(await original()),
-    saveToS3: inMemoryS3(io.objects, "history-record-fixture").saveToS3,
-  };
-});
-vi.mock("#src/report-store/s3-raw-source.ts", async (original) => {
-  const { inMemoryS3 } =
-    await import("#src/testing/scout-client/match-pipeline-doubles.ts");
-  return {
-    ...(await original()),
-    readVerifiedRawObjectText: inMemoryS3(io.objects, "history-record-fixture")
-      .readVerifiedRawObjectText,
-  };
-});
-vi.mock("#src/storage/s3-client.ts", () => ({
-  createS3Client: () => ({ destroy: vi.fn() }),
-}));
-vi.mock("@temporalio/activity", async (original) => ({
-  ...(await original()),
-  Context: { current: () => ({ heartbeat: vi.fn() }) },
-}));
-vi.mock("#src/league/tasks/postmatch/match-data-fetcher.ts", () => ({
-  fetchMatchData: io.fetchMatch,
-  fetchMatchTimeline: vi.fn(),
-}));
-vi.mock("#src/discord/utils/guild-membership.ts", () => ({
-  getActiveServerIds: vi.fn(),
-}));
-vi.mock("#src/temporal/notification-lane/notification-render.ts", () => ({
-  renderMatchNotificationArtifact: io.render,
 }));
 
 const { reconcileMatchHistory } = await import("./history-recovery.ts");

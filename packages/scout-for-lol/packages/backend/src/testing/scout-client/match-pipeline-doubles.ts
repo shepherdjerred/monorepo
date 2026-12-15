@@ -1,3 +1,4 @@
+import { vi } from "vitest";
 import {
   CanonicalMatchRecordSchema,
   type DiscordAccountId,
@@ -6,7 +7,12 @@ import {
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import type { fetchMatchData } from "#src/league/tasks/postmatch/match-data-fetcher.ts";
 import { listStagingFiles } from "#src/report-lake/staging.ts";
+import {
+  createTestDatabase,
+  testDatabaseModule,
+} from "#src/testing/test-database.ts";
 
 /**
  * Doubles for integration tests that run match archiving and history
@@ -118,4 +124,61 @@ export async function stagedMatchRows(lakeDir: string): Promise<unknown[]> {
     .flatMap((text) => text.split("\n"))
     .filter((line) => line.trim().length > 0)
     .map((line): unknown => JSON.parse(line));
+}
+
+export function setupMatchPipelineTestHarness(dbName: string, bucket: string) {
+  const { prisma } = createTestDatabase(dbName);
+  const io = {
+    fetchMatch: vi.fn<typeof fetchMatchData>(),
+    objects: new Map<string, string>(),
+    lakeDir: "",
+    render: vi.fn(() => Promise.resolve("rendered")),
+  };
+  const s3 = inMemoryS3(io.objects, bucket);
+
+  vi.doMock(
+    "#src/database/index.ts",
+    async () => await testDatabaseModule(prisma),
+  );
+  vi.doMock("#src/evidence/recovery-gate.ts", () => ({
+    evidenceRecoveryEnabled: () => true,
+  }));
+  vi.doMock("#src/configuration.ts", async (original) => {
+    const actual = await original<{ default: object }>();
+    return {
+      ...actual,
+      default: { ...actual.default, s3BucketName: bucket },
+    };
+  });
+  vi.doMock("#src/report-lake/paths.ts", async (original) => ({
+    ...(await original()),
+    resolveLakeDir: () => io.lakeDir,
+  }));
+  vi.doMock("#src/storage/s3-helpers.ts", async (original) => ({
+    ...(await original()),
+    saveToS3: s3.saveToS3,
+  }));
+  vi.doMock("#src/report-store/s3-raw-source.ts", async (original) => ({
+    ...(await original()),
+    readVerifiedRawObjectText: s3.readVerifiedRawObjectText,
+  }));
+  vi.doMock("#src/storage/s3-client.ts", () => ({
+    createS3Client: () => ({ destroy: vi.fn() }),
+  }));
+  vi.doMock("@temporalio/activity", async (original) => ({
+    ...(await original()),
+    Context: { current: () => ({ heartbeat: vi.fn() }) },
+  }));
+  vi.doMock("#src/league/tasks/postmatch/match-data-fetcher.ts", () => ({
+    fetchMatchData: io.fetchMatch,
+    fetchMatchTimeline: vi.fn(),
+  }));
+  vi.doMock("#src/discord/utils/guild-membership.ts", () => ({
+    getActiveServerIds: vi.fn(),
+  }));
+  vi.doMock("#src/temporal/notification-lane/notification-render.ts", () => ({
+    renderMatchNotificationArtifact: io.render,
+  }));
+
+  return { prisma, io };
 }

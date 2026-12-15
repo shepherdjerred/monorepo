@@ -16,6 +16,7 @@ import {
   notNode,
   ruleChildren,
   tokenChildren,
+  visitNumberOrStringLiteral,
   type VisitState,
 } from "#src/model/scoutql/parse/cst-to-ast-shared.ts";
 import {
@@ -353,17 +354,9 @@ function visitCastPrimary(
 }
 
 function visitLiteralPrimary(node: CstNode, span: ScoutQlSpan): ScoutQlExprAst {
-  const [numberToken] = tokenChildren(node, "NumberLiteral");
-  if (numberToken !== undefined) {
-    return { kind: "number", value: Number(numberToken.image), span };
-  }
-  const [stringToken] = tokenChildren(node, "StringLiteral");
-  if (stringToken !== undefined) {
-    return {
-      kind: "string",
-      value: decodeScoutQlString(stringToken.image),
-      span,
-    };
+  const literal = visitNumberOrStringLiteral(node, span);
+  if (literal !== undefined) {
+    return literal;
   }
   if (hasChild(node, "True")) return { kind: "boolean", value: true, span };
   if (hasChild(node, "False")) return { kind: "boolean", value: false, span };

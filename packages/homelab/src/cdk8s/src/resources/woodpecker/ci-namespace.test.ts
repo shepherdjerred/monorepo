@@ -16,6 +16,7 @@ import {
   CI_POD_GUARD_POLICY,
   createWoodpeckerCiPodGuard,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/ci-pod-guard.ts";
+import { KubernetesManifestSchema } from "@shepherdjerred/homelab/cdk8s/src/testing/synth-manifests.ts";
 
 function documents(yamlContent: string): unknown[] {
   return yamlContent
@@ -25,21 +26,7 @@ function documents(yamlContent: string): unknown[] {
     .map((document) => parseYaml(document));
 }
 
-const ManifestSchema = z
-  .object({
-    kind: z.string(),
-    metadata: z
-      .object({
-        name: z.string(),
-        namespace: z.string().optional(),
-        labels: z.record(z.string(), z.string()).optional(),
-        annotations: z.record(z.string(), z.string()).optional(),
-      })
-      .loose(),
-  })
-  .loose();
-
-type Manifest = z.infer<typeof ManifestSchema>;
+type Manifest = z.infer<typeof KubernetesManifestSchema>;
 
 function woodpeckerManifests(): Manifest[] {
   const app = new App({ outdir: ".test-synth-woodpecker-ci-namespace" });
@@ -52,7 +39,7 @@ function woodpeckerManifests(): Manifest[] {
     ]),
   );
   return documents(bindChartImageDependencies(app.synthYaml(), images))
-    .map((document) => ManifestSchema.safeParse(document))
+    .map((document) => KubernetesManifestSchema.safeParse(document))
     .filter((parsed) => parsed.success)
     .map((parsed) => parsed.data);
 }
@@ -162,6 +149,17 @@ it("pins review execution to the deployed configuration policy image", () => {
   expect(container.image).toMatch(/@sha256:[a-f\d]{64}$/u);
 });
 
+const ContainerResourcesSchema = z
+  .object({
+    resources: z
+      .object({
+        requests: z.record(z.string(), z.string()).optional(),
+        limits: z.record(z.string(), z.string()).optional(),
+      })
+      .optional(),
+  })
+  .loose();
+
 const PodTemplateSchema = z.object({
   metadata: z.object({ name: z.string(), namespace: z.string() }).loose(),
   spec: z.object({
@@ -169,32 +167,8 @@ const PodTemplateSchema = z.object({
       spec: z
         .object({
           nodeSelector: z.record(z.string(), z.string()).optional(),
-          containers: z.array(
-            z
-              .object({
-                resources: z
-                  .object({
-                    requests: z.record(z.string(), z.string()).optional(),
-                    limits: z.record(z.string(), z.string()).optional(),
-                  })
-                  .optional(),
-              })
-              .loose(),
-          ),
-          initContainers: z
-            .array(
-              z
-                .object({
-                  resources: z
-                    .object({
-                      requests: z.record(z.string(), z.string()).optional(),
-                      limits: z.record(z.string(), z.string()).optional(),
-                    })
-                    .optional(),
-                })
-                .loose(),
-            )
-            .optional(),
+          containers: z.array(ContainerResourcesSchema),
+          initContainers: z.array(ContainerResourcesSchema).optional(),
         })
         .loose(),
     }),

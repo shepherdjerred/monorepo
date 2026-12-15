@@ -1,13 +1,13 @@
 import * as dashboard from "@grafana/grafana-foundation-sdk/dashboard";
 import * as common from "@grafana/grafana-foundation-sdk/common";
-import * as timeseries from "@grafana/grafana-foundation-sdk/timeseries";
-import * as stat from "@grafana/grafana-foundation-sdk/stat";
-import * as prometheus from "@grafana/grafana-foundation-sdk/prometheus";
 import { exportDashboardWithHelmEscaping } from "@shepherdjerred/homelab/cdk8s/grafana/dashboard-export.ts";
+import { createTimeseriesPanel } from "@shepherdjerred/homelab/cdk8s/grafana/shared/dashboard-panels.ts";
 import * as text from "@grafana/grafana-foundation-sdk/text";
 import {
   addBackupCoveragePanels,
   addBackupOperationsPanels,
+  createVeleroStatPanel,
+  VELERO_SUCCESS_RATE_THRESHOLDS,
 } from "./velero-panels.ts";
 
 // Helper function to build schedule filter expression
@@ -23,6 +23,12 @@ function buildNamespaceFilter() {
 function backupEnabledPvcStorage(namespaceFilter: string): string {
   return `kube_persistentvolumeclaim_resource_requests_storage_bytes{${namespaceFilter}} * on(namespace, persistentvolumeclaim) group_left() kube_persistentvolumeclaim_labels{${namespaceFilter},label_velero_io_backup="enabled"}`;
 }
+
+const VELERO_ERROR_THRESHOLDS = [
+  { value: 0, color: "green" },
+  { value: 1, color: "yellow" },
+  { value: 5, color: "red" },
+];
 
 /**
  * Creates a Grafana dashboard for Velero backup monitoring
@@ -84,65 +90,24 @@ This usually means that Prometheus is not successfully scraping metrics from the
       .gridPos({ x: 0, y: 0, w: 24, h: 4 }),
   );
 
-  const overallStatusPanel = new stat.PanelBuilder()
-    .title("Recorded Failures (24h)")
-    .description(
+  const overallStatusPanel = createVeleroStatPanel(prometheusDatasource, {
+    title: "Recorded Failures (24h)",
+    description:
       "Recorded failure events in the past 24 hours. Zero is an event count; schedule freshness and missing telemetry are evaluated in Ops maintenance and backup alerts.",
-    )
-    .datasource(prometheusDatasource)
-    .withTarget(
-      new prometheus.DataqueryBuilder()
-        .expr(`sum(increase(velero_backup_failure_total{schedule!=""}[24h]))`)
-        .legendFormat("Failures"),
-    )
-    .gridPos({ x: 0, y: 4, w: 24, h: 4 })
-    .graphMode(common.BigValueGraphMode.None)
-    .colorMode(common.BigValueColorMode.None);
+    expr: `sum(increase(velero_backup_failure_total{schedule!=""}[24h]))`,
+    legend: "Failures",
+    gridPos: { x: 0, y: 4, w: 24, h: 4 },
+    graphMode: common.BigValueGraphMode.None,
+  }).colorMode(common.BigValueColorMode.None);
 
   builder.withPanel(overallStatusPanel);
-
-  const createStatPanel = (options: {
-    title: string;
-    description: string;
-    expr: string;
-    legend: string;
-    gridPos: dashboard.GridPos;
-    unit?: string;
-    graphMode?: common.BigValueGraphMode;
-    decimals?: number;
-  }) => {
-    const panel = new stat.PanelBuilder()
-      .title(options.title)
-      .description(options.description)
-      .datasource(prometheusDatasource)
-      .withTarget(
-        new prometheus.DataqueryBuilder()
-          .expr(options.expr)
-          .legendFormat(options.legend),
-      )
-      .gridPos(options.gridPos);
-
-    if (options.unit != null && options.unit !== "") {
-      panel.unit(options.unit);
-    }
-
-    if (options.graphMode !== undefined) {
-      panel.graphMode(options.graphMode);
-    }
-
-    if (options.decimals !== undefined) {
-      panel.decimals(options.decimals);
-    }
-
-    return panel;
-  };
 
   // Row 1: Backup Health Overview
   builder.withRow(new dashboard.RowBuilder("Backup Health Overview"));
 
   // Backup Success Rate by Schedule
   builder.withPanel(
-    createStatPanel({
+    createVeleroStatPanel(prometheusDatasource, {
       title: "Backup Success Rate",
       description: "Percentage of successful backups per schedule",
       // The `> 0` guard drops schedules with zero attempts in the window so
@@ -153,20 +118,13 @@ This usually means that Prometheus is not successfully scraping metrics from the
       unit: "percent",
       graphMode: common.BigValueGraphMode.Area,
       decimals: 1,
-    }).thresholds(
-      new dashboard.ThresholdsConfigBuilder()
-        .mode(dashboard.ThresholdsMode.Absolute)
-        .steps([
-          { value: 0, color: "red" },
-          { value: 95, color: "yellow" },
-          { value: 99, color: "green" },
-        ]),
-    ),
+      thresholds: VELERO_SUCCESS_RATE_THRESHOLDS,
+    }),
   );
 
   // Total Backup Attempts (7 days)
   builder.withPanel(
-    createStatPanel({
+    createVeleroStatPanel(prometheusDatasource, {
       title: "Total Backup Attempts (7d)",
       description: "Total backup attempts in the last 7 days",
       expr: `sum by (schedule) (increase(velero_backup_attempt_total{${buildScheduleFilter()}}[7d]))`,
@@ -177,7 +135,7 @@ This usually means that Prometheus is not successfully scraping metrics from the
 
   // Total Successful Backups (7 days)
   builder.withPanel(
-    createStatPanel({
+    createVeleroStatPanel(prometheusDatasource, {
       title: "Successful Backups (7d)",
       description: "Total successful backups in the last 7 days",
       expr: `sum by (schedule) (increase(velero_backup_success_total{${buildScheduleFilter()}}[7d]))`,
@@ -188,21 +146,14 @@ This usually means that Prometheus is not successfully scraping metrics from the
 
   // Total Failed Backups (7 days)
   builder.withPanel(
-    createStatPanel({
+    createVeleroStatPanel(prometheusDatasource, {
       title: "Failed Backups (7d)",
       description: "Total failed backups in the last 7 days",
       expr: `sum by (schedule) (increase(velero_backup_failure_total{${buildScheduleFilter()}}[7d]))`,
       legend: "{{schedule}}",
       gridPos: { x: 18, y: 9, w: 6, h: 4 },
-    }).thresholds(
-      new dashboard.ThresholdsConfigBuilder()
-        .mode(dashboard.ThresholdsMode.Absolute)
-        .steps([
-          { value: 0, color: "green" },
-          { value: 1, color: "yellow" },
-          { value: 5, color: "red" },
-        ]),
-    ),
+      thresholds: VELERO_ERROR_THRESHOLDS,
+    }),
   );
 
   // Row 2: Schedule Status
@@ -210,7 +161,7 @@ This usually means that Prometheus is not successfully scraping metrics from the
 
   // Last Successful Backup Time
   builder.withPanel(
-    createStatPanel({
+    createVeleroStatPanel(prometheusDatasource, {
       title: "Last Successful Backup",
       description: "Time since last successful backup per schedule",
       expr: `time() - velero_backup_last_successful_timestamp{${buildScheduleFilter()}}`,
@@ -223,7 +174,7 @@ This usually means that Prometheus is not successfully scraping metrics from the
 
   // Total Backup Items
   builder.withPanel(
-    createStatPanel({
+    createVeleroStatPanel(prometheusDatasource, {
       title: "Total Backup Items",
       description: "Total items backed up per schedule",
       expr: `velero_backup_items_total{${buildScheduleFilter()}}`,
@@ -234,26 +185,19 @@ This usually means that Prometheus is not successfully scraping metrics from the
 
   // Backup Item Errors
   builder.withPanel(
-    createStatPanel({
+    createVeleroStatPanel(prometheusDatasource, {
       title: "Backup Item Errors",
       description: "Number of items with errors per schedule",
       expr: `velero_backup_items_errors{${buildScheduleFilter()}}`,
       legend: "{{schedule}}",
       gridPos: { x: 12, y: 13, w: 6, h: 4 },
-    }).thresholds(
-      new dashboard.ThresholdsConfigBuilder()
-        .mode(dashboard.ThresholdsMode.Absolute)
-        .steps([
-          { value: 0, color: "green" },
-          { value: 1, color: "yellow" },
-          { value: 5, color: "red" },
-        ]),
-    ),
+      thresholds: VELERO_ERROR_THRESHOLDS,
+    }),
   );
 
   // Backup Success Status (Current)
   builder.withPanel(
-    createStatPanel({
+    createVeleroStatPanel(prometheusDatasource, {
       title: "Completed Backups (1h)",
       description:
         "Completed backup events in the past hour. A zero count is normal between scheduled runs and does not determine backup health.",
@@ -268,105 +212,81 @@ This usually means that Prometheus is not successfully scraping metrics from the
 
   // Backup Duration (95th percentile)
   builder.withPanel(
-    new timeseries.PanelBuilder()
-      .title("Average Backup Duration")
-      .description("Average time taken for backups to complete")
-      .datasource(prometheusDatasource)
-      .withTarget(
-        new prometheus.DataqueryBuilder()
-          .expr(
-            `sum(rate(velero_backup_duration_seconds_sum{${buildScheduleFilter()}}[5m])) by (schedule) / sum(rate(velero_backup_duration_seconds_count{${buildScheduleFilter()}}[5m])) by (schedule)`,
-          )
-          .legendFormat("{{schedule}}"),
-      )
-      .unit("s")
-      .lineWidth(2)
-      .fillOpacity(10)
-      .gridPos({ x: 0, y: 21, w: 12, h: 8 }),
+    createTimeseriesPanel({
+      title: "Average Backup Duration",
+      description: "Average time taken for backups to complete",
+      datasource: prometheusDatasource,
+      targets: [
+        {
+          query: `sum(rate(velero_backup_duration_seconds_sum{${buildScheduleFilter()}}[5m])) by (schedule) / sum(rate(velero_backup_duration_seconds_count{${buildScheduleFilter()}}[5m])) by (schedule)`,
+          legend: "{{schedule}}",
+        },
+      ],
+      unit: "s",
+      gridPos: { x: 0, y: 21, w: 12, h: 8 },
+    }),
   );
 
   // Backup Success Rate Over Time
   builder.withPanel(
-    new timeseries.PanelBuilder()
-      .title("Backup Success Rate Over Time")
-      .description("Percentage of successful backups")
-      .datasource(prometheusDatasource)
-      .withTarget(
-        new prometheus.DataqueryBuilder()
-          .expr(
-            `(sum by (schedule) (rate(velero_backup_success_total{${buildScheduleFilter()}}[5m])) / (sum by (schedule) (rate(velero_backup_attempt_total{${buildScheduleFilter()}}[5m])) > 0)) * 100`,
-          )
-          .legendFormat("{{schedule}}"),
-      )
-      .unit("percent")
-      .decimals(1)
-      .lineWidth(2)
-      .fillOpacity(10)
-      .thresholds(
-        new dashboard.ThresholdsConfigBuilder()
-          .mode(dashboard.ThresholdsMode.Absolute)
-          .steps([
-            { value: 0, color: "red" },
-            { value: 95, color: "yellow" },
-            { value: 99, color: "green" },
-          ]),
-      )
-      .gridPos({ x: 12, y: 21, w: 12, h: 8 }),
+    createTimeseriesPanel({
+      title: "Backup Success Rate Over Time",
+      description: "Percentage of successful backups",
+      datasource: prometheusDatasource,
+      targets: [
+        {
+          query: `(sum by (schedule) (rate(velero_backup_success_total{${buildScheduleFilter()}}[5m])) / (sum by (schedule) (rate(velero_backup_attempt_total{${buildScheduleFilter()}}[5m])) > 0)) * 100`,
+          legend: "{{schedule}}",
+        },
+      ],
+      unit: "percent",
+      decimals: 1,
+      thresholds: VELERO_SUCCESS_RATE_THRESHOLDS,
+      gridPos: { x: 12, y: 21, w: 12, h: 8 },
+    }),
   );
 
   // Backup Attempt Rate
   builder.withPanel(
-    new timeseries.PanelBuilder()
-      .title("Backup Attempt Rate")
-      .description("Number of backup attempts per hour")
-      .datasource(prometheusDatasource)
-      .withTarget(
-        new prometheus.DataqueryBuilder()
-          .expr(
-            `sum by (schedule) (rate(velero_backup_attempt_total{${buildScheduleFilter()}}[5m])) * 3600`,
-          )
-          .legendFormat("{{schedule}}"),
-      )
-      .unit("ops/hr")
-      .lineWidth(2)
-      .fillOpacity(10)
-      .gridPos({ x: 0, y: 29, w: 12, h: 8 }),
+    createTimeseriesPanel({
+      title: "Backup Attempt Rate",
+      description: "Number of backup attempts per hour",
+      datasource: prometheusDatasource,
+      targets: [
+        {
+          query: `sum by (schedule) (rate(velero_backup_attempt_total{${buildScheduleFilter()}}[5m])) * 3600`,
+          legend: "{{schedule}}",
+        },
+      ],
+      unit: "ops/hr",
+      gridPos: { x: 0, y: 29, w: 12, h: 8 },
+    }),
   );
 
   // Backup Item Error Rate
   builder.withPanel(
-    new timeseries.PanelBuilder()
-      .title("Backup Item Error Rate")
-      .description("Percentage of backup items with errors")
-      .datasource(prometheusDatasource)
-      .withTarget(
-        new prometheus.DataqueryBuilder()
-          .expr(
-            `(sum by (schedule) (velero_backup_items_errors{${buildScheduleFilter()}}) / sum by (schedule) (velero_backup_items_total{${buildScheduleFilter()}})) * 100`,
-          )
-          .legendFormat("{{schedule}}"),
-      )
-      .unit("percent")
-      .decimals(2)
-      .lineWidth(2)
-      .fillOpacity(10)
-      .thresholds(
-        new dashboard.ThresholdsConfigBuilder()
-          .mode(dashboard.ThresholdsMode.Absolute)
-          .steps([
-            { value: 0, color: "green" },
-            { value: 1, color: "yellow" },
-            { value: 5, color: "red" },
-          ]),
-      )
-      .gridPos({ x: 12, y: 29, w: 12, h: 8 }),
+    createTimeseriesPanel({
+      title: "Backup Item Error Rate",
+      description: "Percentage of backup items with errors",
+      datasource: prometheusDatasource,
+      targets: [
+        {
+          query: `(sum by (schedule) (velero_backup_items_errors{${buildScheduleFilter()}}) / sum by (schedule) (velero_backup_items_total{${buildScheduleFilter()}})) * 100`,
+          legend: "{{schedule}}",
+        },
+      ],
+      unit: "percent",
+      decimals: 2,
+      thresholds: VELERO_ERROR_THRESHOLDS,
+      gridPos: { x: 12, y: 29, w: 12, h: 8 },
+    }),
   );
 
   // Row 4: Storage Size Monitoring
   builder.withRow(new dashboard.RowBuilder("PVC Storage Monitoring"));
 
   builder.withPanel(
-    createStatPanel({
+    createVeleroStatPanel(prometheusDatasource, {
       title: "Backup-Enabled PVC Storage",
       description: "Requested storage for PVCs explicitly included in Velero",
       expr: `sum(${backupEnabledPvcStorage(buildNamespaceFilter())})`,
@@ -377,7 +297,7 @@ This usually means that Prometheus is not successfully scraping metrics from the
   );
 
   builder.withPanel(
-    createStatPanel({
+    createVeleroStatPanel(prometheusDatasource, {
       title: "Backup-Enabled Storage by Namespace",
       description: "Velero-included requested PVC storage by namespace",
       expr: `sum by (namespace) (${backupEnabledPvcStorage(buildNamespaceFilter())})`,
@@ -388,7 +308,7 @@ This usually means that Prometheus is not successfully scraping metrics from the
   );
 
   builder.withPanel(
-    createStatPanel({
+    createVeleroStatPanel(prometheusDatasource, {
       title: "Backup-Enabled PVC Count",
       description: "PVCs whose source-defined Velero policy is enabled",
       expr: `count(${backupEnabledPvcStorage(buildNamespaceFilter())})`,
@@ -399,7 +319,7 @@ This usually means that Prometheus is not successfully scraping metrics from the
   );
 
   builder.withPanel(
-    createStatPanel({
+    createVeleroStatPanel(prometheusDatasource, {
       title: "Healthy Schedules",
       description: "Velero schedules whose latest backup status is successful.",
       expr: `count(max by (schedule) (velero_backup_last_status{${buildScheduleFilter()}}) == 1) or on() vector(0)`,
@@ -407,50 +327,45 @@ This usually means that Prometheus is not successfully scraping metrics from the
       gridPos: { x: 18, y: 37, w: 6, h: 4 },
       unit: "short",
       graphMode: common.BigValueGraphMode.None,
-    }).thresholds(
-      new dashboard.ThresholdsConfigBuilder()
-        .mode(dashboard.ThresholdsMode.Absolute)
-        .steps([
-          { value: 0, color: "red" },
-          { value: 1, color: "green" },
-        ]),
-    ),
+      thresholds: [
+        { value: 0, color: "red" },
+        { value: 1, color: "green" },
+      ],
+    }),
   );
 
   // Storage Size Over Time
   builder.withPanel(
-    new timeseries.PanelBuilder()
-      .title("Backup-Enabled PVC Storage Over Time")
-      .description("Total requested storage explicitly included in Velero")
-      .datasource(prometheusDatasource)
-      .withTarget(
-        new prometheus.DataqueryBuilder()
-          .expr(`sum(${backupEnabledPvcStorage(buildNamespaceFilter())})`)
-          .legendFormat("Backup-enabled PVCs"),
-      )
-      .unit("bytes")
-      .lineWidth(2)
-      .fillOpacity(10)
-      .gridPos({ x: 0, y: 41, w: 12, h: 8 }),
+    createTimeseriesPanel({
+      title: "Backup-Enabled PVC Storage Over Time",
+      description: "Total requested storage explicitly included in Velero",
+      datasource: prometheusDatasource,
+      targets: [
+        {
+          query: `sum(${backupEnabledPvcStorage(buildNamespaceFilter())})`,
+          legend: "Backup-enabled PVCs",
+        },
+      ],
+      unit: "bytes",
+      gridPos: { x: 0, y: 41, w: 12, h: 8 },
+    }),
   );
 
   // Storage by Namespace Over Time
   builder.withPanel(
-    new timeseries.PanelBuilder()
-      .title("Backup-Enabled Storage by Namespace Over Time")
-      .description("Velero-included requested PVC storage by namespace")
-      .datasource(prometheusDatasource)
-      .withTarget(
-        new prometheus.DataqueryBuilder()
-          .expr(
-            `sum by (namespace) (${backupEnabledPvcStorage(buildNamespaceFilter())})`,
-          )
-          .legendFormat("{{namespace}}"),
-      )
-      .unit("bytes")
-      .lineWidth(2)
-      .fillOpacity(10)
-      .gridPos({ x: 12, y: 41, w: 12, h: 8 }),
+    createTimeseriesPanel({
+      title: "Backup-Enabled Storage by Namespace Over Time",
+      description: "Velero-included requested PVC storage by namespace",
+      datasource: prometheusDatasource,
+      targets: [
+        {
+          query: `sum by (namespace) (${backupEnabledPvcStorage(buildNamespaceFilter())})`,
+          legend: "{{namespace}}",
+        },
+      ],
+      unit: "bytes",
+      gridPos: { x: 12, y: 41, w: 12, h: 8 },
+    }),
   );
 
   // Backup coverage and operations panels

@@ -194,17 +194,19 @@ export async function fetchSnapshotData(options: {
         return allRanks;
       };
 
+      const recordCurrentRankSnapshot = async () => {
+        // Just fetch current rank from Riot API - this will be saved as the snapshot
+        const currentRankData = await fetchCurrentRanks();
+        const firstAccountRanks = Object.values(currentRankData)[0];
+        if (firstAccountRanks && hasAnyRank(firstAccountRanks)) {
+          currentRanks[playerId.toString()] = firstAccountRanks;
+        }
+      };
+
       // For MOST_RANK_CLIMB, we need START (stored) and current/end (stored if ended, live if active)
       if (criteria.type === "MOST_RANK_CLIMB") {
         await match(purpose)
-          .with("create_snapshot", async () => {
-            // Just fetch current rank from Riot API - this will be saved as the snapshot
-            const currentRankData = await fetchCurrentRanks();
-            const firstAccountRanks = Object.values(currentRankData)[0];
-            if (firstAccountRanks && hasAnyRank(firstAccountRanks)) {
-              currentRanks[playerId.toString()] = firstAccountRanks;
-            }
-          })
+          .with("create_snapshot", recordCurrentRankSnapshot)
           .with("calculate_leaderboard", async () => {
             // When calculating leaderboard, we need the START snapshot to compare against
             // Always get START snapshot (captured when competition began)
@@ -268,14 +270,7 @@ export async function fetchSnapshotData(options: {
       // For HIGHEST_RANK, we just need current rank
       if (criteria.type === "HIGHEST_RANK") {
         await match(purpose)
-          .with("create_snapshot", async () => {
-            // Just fetch current rank from Riot API - this will be saved as the snapshot
-            const currentRankData = await fetchCurrentRanks();
-            const firstAccountRanks = Object.values(currentRankData)[0];
-            if (firstAccountRanks && hasAnyRank(firstAccountRanks)) {
-              currentRanks[playerId.toString()] = firstAccountRanks;
-            }
-          })
+          .with("create_snapshot", recordCurrentRankSnapshot)
           .with("calculate_leaderboard", async () => {
             const rankHistoryEndDate =
               competitionStatus === "ACTIVE" ? new Date() : competitionEndDate;

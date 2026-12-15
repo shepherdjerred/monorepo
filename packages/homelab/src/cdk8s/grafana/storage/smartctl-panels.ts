@@ -1,6 +1,5 @@
 import * as dashboard from "@grafana/grafana-foundation-sdk/dashboard";
-import * as timeseries from "@grafana/grafana-foundation-sdk/timeseries";
-import * as prometheus from "@grafana/grafana-foundation-sdk/prometheus";
+import { createTimeseriesPanel } from "@shepherdjerred/homelab/cdk8s/grafana/shared/dashboard-panels.ts";
 
 type Datasource = { type: string; uid: string };
 
@@ -23,48 +22,40 @@ export function addErrorTrackingPanels(
 
   // UDMA CRC Errors
   builder.withPanel(
-    new timeseries.PanelBuilder()
-      .title("UDMA CRC Errors")
-      .description("UDMA CRC error count (indicates cable/interface issues)")
-      .datasource(ds)
-      .withTarget(
-        new prometheus.DataqueryBuilder()
-          .expr(
-            `(${bySerial("smartmon_udma_crc_error_count_raw_value")}) or on() vector(0)`,
-          )
-          .legendFormat(DRIVE_LEGEND),
-      )
-      .unit("short")
-      .lineWidth(2)
-      .fillOpacity(10)
-      .thresholds(
-        new dashboard.ThresholdsConfigBuilder()
-          .mode(dashboard.ThresholdsMode.Absolute)
-          .steps([
-            { value: 0, color: "green" },
-            { value: 1, color: "yellow" },
-          ]),
-      )
-      .gridPos({ x: 0, y: 21, w: 12, h: 8 }),
+    createTimeseriesPanel({
+      title: "UDMA CRC Errors",
+      description: "UDMA CRC error count (indicates cable/interface issues)",
+      datasource: ds,
+      targets: [
+        {
+          query: `(${bySerial("smartmon_udma_crc_error_count_raw_value")}) or on() vector(0)`,
+          legend: DRIVE_LEGEND,
+        },
+      ],
+      unit: "short",
+      thresholds: [
+        { value: 0, color: "green" },
+        { value: 1, color: "yellow" },
+      ],
+      gridPos: { x: 0, y: 21, w: 12, h: 8 },
+    }),
   );
 
   // Raw Read Error Rate
   builder.withPanel(
-    new timeseries.PanelBuilder()
-      .title("Raw Read Error Rate")
-      .description("Raw read error rate per device")
-      .datasource(ds)
-      .withTarget(
-        new prometheus.DataqueryBuilder()
-          .expr(
-            `(${bySerial("smartmon_raw_read_error_rate_raw_value")}) or on() vector(0)`,
-          )
-          .legendFormat(DRIVE_LEGEND),
-      )
-      .unit("short")
-      .lineWidth(2)
-      .fillOpacity(10)
-      .gridPos({ x: 12, y: 21, w: 12, h: 8 }),
+    createTimeseriesPanel({
+      title: "Raw Read Error Rate",
+      description: "Raw read error rate per device",
+      datasource: ds,
+      targets: [
+        {
+          query: `(${bySerial("smartmon_raw_read_error_rate_raw_value")}) or on() vector(0)`,
+          legend: DRIVE_LEGEND,
+        },
+      ],
+      unit: "short",
+      gridPos: { x: 12, y: 21, w: 12, h: 8 },
+    }),
   );
 }
 
@@ -80,44 +71,40 @@ export function addLifecyclePanels(
 
   // Power On Hours
   builder.withPanel(
-    new timeseries.PanelBuilder()
-      .title("Power On Hours")
-      .description("Total power-on hours per device")
-      .datasource(ds)
-      .withTarget(
-        new prometheus.DataqueryBuilder()
-          .expr(bySerial("smartmon_power_on_hours_raw_value"))
-          .legendFormat(DRIVE_LEGEND),
-      )
-      .unit("h")
-      .lineWidth(2)
-      .fillOpacity(10)
-      .gridPos({ x: 0, y: 29, w: 12, h: 8 }),
+    createTimeseriesPanel({
+      title: "Power On Hours",
+      description: "Total power-on hours per device",
+      datasource: ds,
+      targets: [
+        {
+          query: bySerial("smartmon_power_on_hours_raw_value"),
+          legend: DRIVE_LEGEND,
+        },
+      ],
+      unit: "h",
+      gridPos: { x: 0, y: 29, w: 12, h: 8 },
+    }),
   );
 
   // Power Cycle Count
   builder.withPanel(
-    new timeseries.PanelBuilder()
-      .title("Power Cycle Count")
-      .description("Number of power cycles per device")
-      .datasource(ds)
-      .withTarget(
-        new prometheus.DataqueryBuilder()
-          .expr(bySerial("smartmon_power_cycle_count_raw_value"))
-          .legendFormat(DRIVE_LEGEND),
-      )
-      .unit("short")
-      .lineWidth(2)
-      .fillOpacity(10)
-      .thresholds(
-        new dashboard.ThresholdsConfigBuilder()
-          .mode(dashboard.ThresholdsMode.Absolute)
-          .steps([
-            { value: 0, color: "green" },
-            { value: 10_000, color: "yellow" },
-          ]),
-      )
-      .gridPos({ x: 12, y: 29, w: 12, h: 8 }),
+    createTimeseriesPanel({
+      title: "Power Cycle Count",
+      description: "Number of power cycles per device",
+      datasource: ds,
+      targets: [
+        {
+          query: bySerial("smartmon_power_cycle_count_raw_value"),
+          legend: DRIVE_LEGEND,
+        },
+      ],
+      unit: "short",
+      thresholds: [
+        { value: 0, color: "green" },
+        { value: 10_000, color: "yellow" },
+      ],
+      gridPos: { x: 12, y: 29, w: 12, h: 8 },
+    }),
   );
 }
 
@@ -133,80 +120,66 @@ export function addSectorHealthPanels(
 
   // Reallocated Sectors
   builder.withPanel(
-    new timeseries.PanelBuilder()
-      .title("Reallocated Sectors")
-      .description("Number of reallocated sectors per device")
-      .datasource(ds)
-      .withTarget(
-        new prometheus.DataqueryBuilder()
-          .expr(bySerial("smartmon_reallocated_sector_ct_raw_value"))
-          .legendFormat(DRIVE_LEGEND),
-      )
-      .unit("short")
-      .lineWidth(2)
-      .fillOpacity(10)
-      .thresholds(
-        new dashboard.ThresholdsConfigBuilder()
-          .mode(dashboard.ThresholdsMode.Absolute)
-          .steps([
-            { value: 0, color: "green" },
-            { value: 1, color: "yellow" },
-            { value: 10, color: "red" },
-          ]),
-      )
-      .gridPos({ x: 0, y: 13, w: 8, h: 8 }),
+    createTimeseriesPanel({
+      title: "Reallocated Sectors",
+      description: "Number of reallocated sectors per device",
+      datasource: ds,
+      targets: [
+        {
+          query: bySerial("smartmon_reallocated_sector_ct_raw_value"),
+          legend: DRIVE_LEGEND,
+        },
+      ],
+      unit: "short",
+      thresholds: [
+        { value: 0, color: "green" },
+        { value: 1, color: "yellow" },
+        { value: 10, color: "red" },
+      ],
+      gridPos: { x: 0, y: 13, w: 8, h: 8 },
+    }),
   );
 
   // Pending Sectors
   builder.withPanel(
-    new timeseries.PanelBuilder()
-      .title("Pending Sectors")
-      .description("Number of pending sectors waiting for reallocation")
-      .datasource(ds)
-      .withTarget(
-        new prometheus.DataqueryBuilder()
-          .expr(
-            `(${bySerial("smartmon_current_pending_sector_raw_value")}) or on() vector(0)`,
-          )
-          .legendFormat(DRIVE_LEGEND),
-      )
-      .unit("short")
-      .lineWidth(2)
-      .fillOpacity(10)
-      .thresholds(
-        new dashboard.ThresholdsConfigBuilder()
-          .mode(dashboard.ThresholdsMode.Absolute)
-          .steps([
-            { value: 0, color: "green" },
-            { value: 1, color: "yellow" },
-            { value: 5, color: "red" },
-          ]),
-      )
-      .gridPos({ x: 8, y: 13, w: 8, h: 8 }),
+    createTimeseriesPanel({
+      title: "Pending Sectors",
+      description: "Number of pending sectors waiting for reallocation",
+      datasource: ds,
+      targets: [
+        {
+          query: `(${bySerial("smartmon_current_pending_sector_raw_value")}) or on() vector(0)`,
+          legend: DRIVE_LEGEND,
+        },
+      ],
+      unit: "short",
+      thresholds: [
+        { value: 0, color: "green" },
+        { value: 1, color: "yellow" },
+        { value: 5, color: "red" },
+      ],
+      gridPos: { x: 8, y: 13, w: 8, h: 8 },
+    }),
   );
 
   // Uncorrectable Errors
   builder.withPanel(
-    new timeseries.PanelBuilder()
-      .title("Uncorrectable Errors")
-      .description("Number of uncorrectable errors per device")
-      .datasource(ds)
-      .withTarget(
-        new prometheus.DataqueryBuilder()
-          .expr(bySerial("smartmon_offline_uncorrectable_raw_value"))
-          .legendFormat(DRIVE_LEGEND),
-      )
-      .unit("short")
-      .lineWidth(2)
-      .fillOpacity(10)
-      .thresholds(
-        new dashboard.ThresholdsConfigBuilder()
-          .mode(dashboard.ThresholdsMode.Absolute)
-          .steps([
-            { value: 0, color: "green" },
-            { value: 1, color: "red" },
-          ]),
-      )
-      .gridPos({ x: 16, y: 13, w: 8, h: 8 }),
+    createTimeseriesPanel({
+      title: "Uncorrectable Errors",
+      description: "Number of uncorrectable errors per device",
+      datasource: ds,
+      targets: [
+        {
+          query: bySerial("smartmon_offline_uncorrectable_raw_value"),
+          legend: DRIVE_LEGEND,
+        },
+      ],
+      unit: "short",
+      thresholds: [
+        { value: 0, color: "green" },
+        { value: 1, color: "red" },
+      ],
+      gridPos: { x: 16, y: 13, w: 8, h: 8 },
+    }),
   );
 }

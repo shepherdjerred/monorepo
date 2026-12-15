@@ -1,12 +1,22 @@
 import * as dashboard from "@grafana/grafana-foundation-sdk/dashboard";
 import * as common from "@grafana/grafana-foundation-sdk/common";
-import * as timeseries from "@grafana/grafana-foundation-sdk/timeseries";
 import * as stat from "@grafana/grafana-foundation-sdk/stat";
 import * as prometheus from "@grafana/grafana-foundation-sdk/prometheus";
+import {
+  createAbsoluteThresholds,
+  createTimeseriesPanel,
+  type ThresholdStep,
+} from "@shepherdjerred/homelab/cdk8s/grafana/shared/dashboard-panels.ts";
 
 type Datasource = { type: string; uid: string };
 
-type StatPanelOptions = {
+export const VELERO_SUCCESS_RATE_THRESHOLDS: ThresholdStep[] = [
+  { value: 0, color: "red" },
+  { value: 95, color: "yellow" },
+  { value: 99, color: "green" },
+];
+
+type VeleroStatPanelOptions = {
   title: string;
   description: string;
   expr: string;
@@ -15,9 +25,13 @@ type StatPanelOptions = {
   unit?: string;
   graphMode?: common.BigValueGraphMode;
   decimals?: number;
+  thresholds?: ThresholdStep[];
 };
 
-function createStatPanel(ds: Datasource, options: StatPanelOptions) {
+export function createVeleroStatPanel(
+  ds: Datasource,
+  options: VeleroStatPanelOptions,
+) {
   const panel = new stat.PanelBuilder()
     .title(options.title)
     .description(options.description)
@@ -41,6 +55,10 @@ function createStatPanel(ds: Datasource, options: StatPanelOptions) {
     panel.decimals(options.decimals);
   }
 
+  if (options.thresholds !== undefined) {
+    panel.thresholds(createAbsoluteThresholds(options.thresholds));
+  }
+
   return panel;
 }
 
@@ -55,7 +73,7 @@ export function addBackupCoveragePanels(
   builder.withRow(new dashboard.RowBuilder("PVC Inventory"));
 
   builder.withPanel(
-    createStatPanel(ds, {
+    createVeleroStatPanel(ds, {
       title: "Largest PVC",
       description: "Largest PVC request by namespace and claim",
       expr: `topk(1, kube_persistentvolumeclaim_resource_requests_storage_bytes{${buildNamespaceFilter()}})`,
@@ -66,7 +84,7 @@ export function addBackupCoveragePanels(
   );
 
   builder.withPanel(
-    createStatPanel(ds, {
+    createVeleroStatPanel(ds, {
       title: "PVC Namespaces",
       description: "Namespaces with at least one PVC",
       expr: `count(count by (namespace) (kube_persistentvolumeclaim_resource_requests_storage_bytes{${buildNamespaceFilter()}}))`,
@@ -78,7 +96,7 @@ export function addBackupCoveragePanels(
   );
 
   builder.withPanel(
-    createStatPanel(ds, {
+    createVeleroStatPanel(ds, {
       title: "PVC Count",
       description: "PVCs discovered by kube-state-metrics",
       expr: `count(kube_persistentvolumeclaim_resource_requests_storage_bytes{${buildNamespaceFilter()}})`,
@@ -90,7 +108,7 @@ export function addBackupCoveragePanels(
   );
 
   builder.withPanel(
-    createStatPanel(ds, {
+    createVeleroStatPanel(ds, {
       title: "Total PVC Storage",
       description: "Total requested storage across all PVCs",
       expr: `sum(kube_persistentvolumeclaim_resource_requests_storage_bytes{${buildNamespaceFilter()}})`,
@@ -113,61 +131,45 @@ export function addBackupOperationsPanels(
 
   // Backup Deletion Success Rate
   builder.withPanel(
-    new timeseries.PanelBuilder()
-      .title("Backup Deletion Success Rate")
-      .description(
+    createTimeseriesPanel({
+      title: "Backup Deletion Success Rate",
+      description:
         "Successful deletion percentage when attempts occurred. No deletions is normal between cleanup operations.",
-      )
-      .noValue("No deletions")
-      .datasource(ds)
-      .withTarget(
-        new prometheus.DataqueryBuilder()
-          .expr(
-            `(sum(rate(velero_backup_deletion_success_total[5m])) / (sum(rate(velero_backup_deletion_attempt_total[5m])) > 0)) * 100`,
-          )
-          .legendFormat("Success Rate"),
-      )
-      .unit("percent")
-      .decimals(1)
-      .lineWidth(2)
-      .fillOpacity(10)
-      .thresholds(
-        new dashboard.ThresholdsConfigBuilder()
-          .mode(dashboard.ThresholdsMode.Absolute)
-          .steps([
-            { value: 0, color: "red" },
-            { value: 95, color: "yellow" },
-            { value: 99, color: "green" },
-          ]),
-      )
-      .gridPos({ x: 0, y: 57, w: 12, h: 8 }),
+      noValue: "No deletions",
+      datasource: ds,
+      targets: [
+        {
+          query: `(sum(rate(velero_backup_deletion_success_total[5m])) / (sum(rate(velero_backup_deletion_attempt_total[5m])) > 0)) * 100`,
+          legend: "Success Rate",
+        },
+      ],
+      unit: "percent",
+      decimals: 1,
+      thresholds: VELERO_SUCCESS_RATE_THRESHOLDS,
+      gridPos: { x: 0, y: 57, w: 12, h: 8 },
+    }),
   );
 
   // Backup Deletion Failures
   builder.withPanel(
-    new timeseries.PanelBuilder()
-      .title("Backup Deletion Failures")
-      .description(
+    createTimeseriesPanel({
+      title: "Backup Deletion Failures",
+      description:
         "Rate of backup deletion failures (may cause storage exhaustion)",
-      )
-      .datasource(ds)
-      .withTarget(
-        new prometheus.DataqueryBuilder()
-          .expr(`sum(rate(velero_backup_deletion_failure_total[5m]))`)
-          .legendFormat("Deletion Failures"),
-      )
-      .unit("ops")
-      .lineWidth(2)
-      .fillOpacity(10)
-      .thresholds(
-        new dashboard.ThresholdsConfigBuilder()
-          .mode(dashboard.ThresholdsMode.Absolute)
-          .steps([
-            { value: 0, color: "green" },
-            { value: 0.01, color: "yellow" },
-            { value: 0.1, color: "red" },
-          ]),
-      )
-      .gridPos({ x: 12, y: 57, w: 12, h: 8 }),
+      datasource: ds,
+      targets: [
+        {
+          query: `sum(rate(velero_backup_deletion_failure_total[5m]))`,
+          legend: "Deletion Failures",
+        },
+      ],
+      unit: "ops",
+      thresholds: [
+        { value: 0, color: "green" },
+        { value: 0.01, color: "yellow" },
+        { value: 0.1, color: "red" },
+      ],
+      gridPos: { x: 12, y: 57, w: 12, h: 8 },
+    }),
   );
 }

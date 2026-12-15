@@ -7,7 +7,6 @@ import type {
 } from "#src/reports/query/query-types.ts";
 import {
   chartNumber,
-  chartSeries,
   columnDisplay,
   formattedChartValue,
   uniqueDimensions,
@@ -17,6 +16,7 @@ import { resolveHeatmapAxes } from "#src/reports/heatmap-axes.ts";
 import { planGroupingNames } from "#src/reports/query/plan-columns.ts";
 import type { ScoutQlPlan } from "@scout-for-lol/data/model/scoutql/parse/plan.ts";
 import {
+  cartesianSeriesOptions,
   chartBase,
   chartRows,
   requireFirst,
@@ -144,13 +144,7 @@ function renderCartesianAnalytics(context: AnalyticsRenderContext): Buffer {
   return analyticsChartToImage({
     ...base,
     chartType: render.kind === "STACKED_BAR" ? "stacked_bar" : "area",
-    categories: rows.map((row) => row.label),
-    series: chartSeries(plan, rows, columns),
-    yAxisLabel: render.options.yAxisLabel ?? display.label,
-    valueSuffix: display.percent ? "%" : "",
-    ...(render.options.xAxisLabel === undefined
-      ? {}
-      : { xAxisLabel: render.options.xAxisLabel }),
+    ...cartesianSeriesOptions({ plan, rows, columns, display, render }),
     ...(render.options.orientation === undefined
       ? {}
       : { orientation: render.options.orientation }),

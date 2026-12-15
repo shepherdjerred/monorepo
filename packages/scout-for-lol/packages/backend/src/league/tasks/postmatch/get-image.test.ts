@@ -9,7 +9,7 @@ import { describe, expect, test, beforeEach, afterEach } from "vitest";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { mockClient } from "aws-sdk-client-mock";
 import { resetConfigurationForTests } from "#src/configuration.ts";
-import { RiotMatchIdSchema } from "@scout-for-lol/data";
+import { RiotMatchIdSchema, type QueueType } from "@scout-for-lol/data";
 
 // Create S3 mock
 const s3Mock = mockClient(S3Client);
@@ -30,6 +30,24 @@ afterEach(() => {
   resetConfigurationForTests();
   s3Mock.reset();
 });
+
+async function uploadImageAndGetFirstPutCommand(
+  matchIdRaw: string,
+  imageBuffer: Uint8Array,
+  queueType: QueueType,
+) {
+  const { saveImageToS3 } = await import("../../../storage/s3.js");
+  const matchId = RiotMatchIdSchema.parse(matchIdRaw);
+
+  s3Mock.on(PutObjectCommand).resolves({
+    $metadata: { httpStatusCode: 200 },
+  });
+
+  const result = await saveImageToS3(matchId, imageBuffer, queueType, []);
+  expect(s3Mock.calls().length).toBe(1);
+  expect(result).toBeDefined();
+  return s3Mock.call(0).args[0];
+}
 
 describe("getImage S3 Integration", () => {
   test("saveImageToS3 is called for ranked matches", async () => {
@@ -52,23 +70,11 @@ describe("getImage S3 Integration", () => {
   });
 
   test("saveImageToS3 is called for arena matches", async () => {
-    const { saveImageToS3 } = await import("../../../storage/s3.js");
-
-    const matchId = RiotMatchIdSchema.parse("NA1_9100000000");
-    const imageBuffer = new TextEncoder().encode("arena-match-image");
-    const queueType = "arena";
-
-    s3Mock.on(PutObjectCommand).resolves({
-      $metadata: { httpStatusCode: 200 },
-    });
-
-    const result = await saveImageToS3(matchId, imageBuffer, queueType, []);
-
-    expect(s3Mock.calls().length).toBe(1);
-    expect(result).toBeDefined();
-
-    const call = s3Mock.call(0);
-    const command = call.args[0];
+    const command = await uploadImageAndGetFirstPutCommand(
+      "NA1_9100000000",
+      new TextEncoder().encode("arena-match-image"),
+      "arena",
+    );
     if (command instanceof PutObjectCommand) {
       expect(command.input.Metadata?.["queueType"]).toBe("arena");
     }
@@ -135,23 +141,11 @@ describe("Image Buffer Handling", () => {
   });
 
   test("handles empty image buffer", async () => {
-    const { saveImageToS3 } = await import("../../../storage/s3.js");
-
-    const matchId = RiotMatchIdSchema.parse("NA1_9100000070");
-    const imageBuffer = new Uint8Array(0);
-    const queueType = "solo";
-
-    s3Mock.on(PutObjectCommand).resolves({
-      $metadata: { httpStatusCode: 200 },
-    });
-
-    const result = await saveImageToS3(matchId, imageBuffer, queueType, []);
-
-    expect(s3Mock.calls().length).toBe(1);
-    expect(result).toBeDefined();
-
-    const call = s3Mock.call(0);
-    const command = call.args[0];
+    const command = await uploadImageAndGetFirstPutCommand(
+      "NA1_9100000070",
+      new Uint8Array(0),
+      "solo",
+    );
     if (command instanceof PutObjectCommand) {
       const body = command.input.Body;
       let bodyLength = 0;

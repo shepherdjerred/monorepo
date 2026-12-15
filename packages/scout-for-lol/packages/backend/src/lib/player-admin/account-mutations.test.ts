@@ -1,13 +1,10 @@
 import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
-import type {
-  LeaguePuuid,
-  PlayerId,
-  Region,
-  RiotId,
-} from "@scout-for-lol/data";
+import type { LeaguePuuid, Region, RiotId } from "@scout-for-lol/data";
 import {
+  createPlayerAdminFixtures,
   createTestDatabase,
   deleteIfExists,
+  resetPlayerAdminTables,
 } from "#src/testing/test-database.ts";
 import {
   testAccountId,
@@ -49,6 +46,11 @@ const { addAccount, deleteAccount, transferAccount } =
 
 const guildId = testGuildId("9931");
 const actorDiscordId = testAccountId("9932");
+const { createPlayer, createAccount } = createPlayerAdminFixtures(
+  prisma,
+  guildId,
+  actorDiscordId,
+);
 const ctx = {
   user: createTestUser(actorDiscordId),
   webSession: { ipAddress: "127.0.0.1", userAgent: "bun-test" },
@@ -58,12 +60,7 @@ beforeEach(async () => {
   resetFlagOverrides("initial_match_history_import_enabled");
   puuidsByRiotName.clear();
   await deleteIfExists(() => prisma.initialMatchHistoryImport.deleteMany());
-  await deleteIfExists(() => prisma.auditLog.deleteMany());
-  await deleteIfExists(() => prisma.subscription.deleteMany());
-  await deleteIfExists(() => prisma.account.deleteMany());
-  await deleteIfExists(() => prisma.competitionParticipant.deleteMany());
-  await deleteIfExists(() => prisma.competitionSnapshot.deleteMany());
-  await deleteIfExists(() => prisma.player.deleteMany());
+  await resetPlayerAdminTables(prisma);
 });
 
 afterAll(async () => {
@@ -151,33 +148,3 @@ describe("account admin mutations", () => {
     expect(await prisma.auditLog.count()).toBe(0);
   });
 });
-
-async function createPlayer(alias: string) {
-  const now = new Date();
-  return prisma.player.create({
-    data: {
-      alias,
-      discordId: null,
-      serverId: guildId,
-      creatorDiscordId: actorDiscordId,
-      createdTime: now,
-      updatedTime: now,
-    },
-  });
-}
-
-async function createAccount(playerId: PlayerId, puuid: LeaguePuuid) {
-  const now = new Date();
-  return prisma.account.create({
-    data: {
-      alias: "account",
-      puuid,
-      region: "AMERICA_NORTH",
-      playerId,
-      serverId: guildId,
-      creatorDiscordId: actorDiscordId,
-      createdTime: now,
-      updatedTime: now,
-    },
-  });
-}

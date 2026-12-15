@@ -1,9 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import { runArgocdCommand } from "./argocd-script-support.ts";
+import {
+  runArgocdCommand,
+  serveAppsReleaseRoutes,
+  serveFakeArgo,
+  withExpectedInventory,
+} from "./argocd-script-support.ts";
 
 const SyncRequestSchema = z.object({
   infos: z.array(z.object({ name: z.string(), value: z.string() })),
@@ -72,46 +75,40 @@ const ChangedExternalApplication = JSON.stringify({
 });
 
 async function runReconciliation(origin: string, pollIntervalMs?: string) {
-  const directory = await mkdtemp(path.join(tmpdir(), "argocd-release-"));
-  const expectedPath = path.join(directory, "expected.json");
-  await Bun.write(
-    expectedPath,
-    JSON.stringify([
+  return withExpectedInventory(
+    "argocd-release-",
+    [
       { name: "apps", revision: "2.0.0-42" },
       { name: "worker", revision: "2.0.0-42" },
-    ]),
-  );
-  try {
-    const { exitCode, stdout, stderr } = await runArgocdCommand(
-      [
-        "bun",
-        "--no-install",
-        "scripts/argocd/argocd.ts",
-        "reconcile-release",
-        expectedPath,
-        "--skip-health-wait",
-        "--request-id",
-        CHILD_REQUEST_ID,
-        "--timeout",
-        "1",
-      ],
-      {
-        cwd: path.resolve(import.meta.dir, "../../.."),
-        env: {
-          ...Bun.env,
-          ARGOCD_SERVER_URL: origin,
-          ARGOCD_TOKEN: "test-token",
-          CHARTMUSEUM_ORIGIN: origin,
-          ...(pollIntervalMs === undefined
-            ? {}
-            : { ARGOCD_POLL_INTERVAL_MS: pollIntervalMs }),
+    ],
+    (expectedPath) =>
+      runArgocdCommand(
+        [
+          "bun",
+          "--no-install",
+          "scripts/argocd/argocd.ts",
+          "reconcile-release",
+          expectedPath,
+          "--skip-health-wait",
+          "--request-id",
+          CHILD_REQUEST_ID,
+          "--timeout",
+          "1",
+        ],
+        {
+          cwd: path.resolve(import.meta.dir, "../../.."),
+          env: {
+            ...Bun.env,
+            ARGOCD_SERVER_URL: origin,
+            ARGOCD_TOKEN: "test-token",
+            CHARTMUSEUM_ORIGIN: origin,
+            ...(pollIntervalMs === undefined
+              ? {}
+              : { ARGOCD_POLL_INTERVAL_MS: pollIntervalMs }),
+          },
         },
-      },
-    );
-    return { exitCode, stdout, stderr };
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
+      ),
+  );
 }
 
 function initialApplicationStatus(appName: string): Response {
@@ -171,6 +168,20 @@ function initialApplicationStatus(appName: string): Response {
   });
 }
 
+function emptyChildPreflightResponse(
+  request: Request,
+  url: URL,
+): Response | null {
+  if (request.method !== "GET") return null;
+  if (url.pathname.endsWith("/managed-resources")) {
+    return Response.json({ items: [] });
+  }
+  if (url.pathname.endsWith("/manifests")) {
+    return Response.json({ manifests: [] });
+  }
+  return null;
+}
+
 function reconciliationServer(pruneStable: boolean) {
   const syncOrder: string[] = [];
   const observedCompletedApplications = new Set<string>();
@@ -196,73 +207,51 @@ function reconciliationServer(pruneStable: boolean) {
     }
     return initialApplicationStatus(appName);
   };
-  const server = Bun.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    async fetch(request) {
-      const url = new URL(request.url);
-      if (url.pathname === "/api/charts/apps") {
-        return Response.json([
-          {
-            version: "2.0.0-42",
-            urls: ["charts/apps-2.0.0-42.tgz"],
-            digest: "a".repeat(64),
-          },
-        ]);
+  const server = serveFakeArgo(async (request, url) => {
+    const releaseRoute = serveAppsReleaseRoutes(request, url, {
+      version: "2.0.0-42",
+      // The external prerequisite follows the repository child in render
+      // order but must run first because its root sync wave is lower.
+      manifests: [
+        RepositoryApplication,
+        stableExternalApplication(pruneStable),
+        ChangedExternalApplication,
+      ],
+      onManifestsRequest(revision) {
+        expect(revision).toBe("2.0.0-42");
+      },
+    });
+    if (releaseRoute !== null) return releaseRoute;
+    const preflight = emptyChildPreflightResponse(request, url);
+    if (preflight !== null) return preflight;
+    const syncMatch = /^\/api\/v1\/applications\/([^/]+)\/sync$/.exec(
+      url.pathname,
+    );
+    if (syncMatch !== null && request.method === "POST") {
+      const appName = syncMatch[1];
+      if (appName === undefined) {
+        return new Response("missing app", { status: 500 });
       }
-      if (
-        request.method === "GET" &&
-        url.pathname === "/api/v1/applications/apps/manifests"
-      ) {
-        expect(url.searchParams.get("revision")).toBe("2.0.0-42");
-        return Response.json({
-          // The external prerequisite follows the repository child in render
-          // order but must run first because its root sync wave is lower.
-          manifests: [
-            RepositoryApplication,
-            stableExternalApplication(pruneStable),
-            ChangedExternalApplication,
-          ],
-        });
+      const body: unknown = await request.json();
+      const syncRequest = SyncRequestSchema.parse(body);
+      if (appName !== "external") {
+        expect(observedCompletedApplications.has("external")).toBe(true);
       }
-      if (
-        request.method === "GET" &&
-        url.pathname.endsWith("/managed-resources")
-      ) {
-        return Response.json({ items: [] });
-      }
-      if (request.method === "GET" && url.pathname.endsWith("/manifests")) {
-        return Response.json({ manifests: [] });
-      }
-      const syncMatch = /^\/api\/v1\/applications\/([^/]+)\/sync$/.exec(
-        url.pathname,
-      );
-      if (syncMatch !== null && request.method === "POST") {
-        const appName = syncMatch[1];
-        if (appName === undefined) {
-          return new Response("missing app", { status: 500 });
-        }
-        const body: unknown = await request.json();
-        const syncRequest = SyncRequestSchema.parse(body);
-        if (appName !== "external") {
-          expect(observedCompletedApplications.has("external")).toBe(true);
-        }
-        requestedSyncs.set(appName, syncRequest);
-        syncOrder.push(appName);
-        requestedRevisions.set(appName, syncRequest.revision);
-        const operation = operationForSyncRequest(body);
-        requestedOperations.set(appName, operation);
-        return Response.json({ operation });
-      }
-      const getMatch = /^\/api\/v1\/applications\/([^/]+)$/.exec(url.pathname);
-      if (getMatch === null || request.method !== "GET") {
-        return new Response("not found", { status: 404 });
-      }
-      const appName = getMatch[1];
-      return appName === undefined
-        ? new Response("missing app", { status: 500 })
-        : handleApplicationGet(appName);
-    },
+      requestedSyncs.set(appName, syncRequest);
+      syncOrder.push(appName);
+      requestedRevisions.set(appName, syncRequest.revision);
+      const operation = operationForSyncRequest(body);
+      requestedOperations.set(appName, operation);
+      return Response.json({ operation });
+    }
+    const getMatch = /^\/api\/v1\/applications\/([^/]+)$/.exec(url.pathname);
+    if (getMatch === null || request.method !== "GET") {
+      return new Response("not found", { status: 404 });
+    }
+    const appName = getMatch[1];
+    return appName === undefined
+      ? new Response("missing app", { status: 500 })
+      : handleApplicationGet(appName);
   });
   return { server, syncOrder, requestedRevisions, requestedSyncs };
 }
@@ -326,56 +315,50 @@ describe("Argo CD release inventory validation", () => {
   test("rejects an incomplete inventory before staging mutates the root", async () => {
     let syncPosts = 0;
     const renderedRevisions: (string | null)[] = [];
-    const server = Bun.serve({
-      hostname: "127.0.0.1",
-      port: 0,
-      fetch(request) {
-        const url = new URL(request.url);
-        if (
-          request.method === "GET" &&
-          url.pathname === "/api/v1/applications/apps/manifests"
-        ) {
-          renderedRevisions.push(url.searchParams.get("revision"));
-          return Response.json({ manifests: [RepositoryApplication] });
-        }
-        if (request.method === "POST" && url.pathname.endsWith("/sync")) {
-          syncPosts += 1;
-        }
-        return new Response("not found", { status: 404 });
-      },
+    const server = serveFakeArgo((request, url) => {
+      if (
+        request.method === "GET" &&
+        url.pathname === "/api/v1/applications/apps/manifests"
+      ) {
+        renderedRevisions.push(url.searchParams.get("revision"));
+        return Response.json({ manifests: [RepositoryApplication] });
+      }
+      if (request.method === "POST" && url.pathname.endsWith("/sync")) {
+        syncPosts += 1;
+      }
+      return new Response("not found", { status: 404 });
     });
-    const directory = await mkdtemp(path.join(tmpdir(), "argocd-release-"));
-    const expectedPath = path.join(directory, "expected.json");
-    await Bun.write(
-      expectedPath,
-      JSON.stringify([{ name: "apps", revision: "2.0.0-42" }]),
-    );
 
     try {
-      const { exitCode, stdout, stderr } = await runArgocdCommand(
-        [
-          "bun",
-          "--no-install",
-          "scripts/argocd/argocd.ts",
-          "release-root",
-          "apps",
-          expectedPath,
-          "--revision",
-          "2.0.0-42",
-          "--request-id",
-          "11111111-1111-4111-8111-111111111111",
-          "--timeout",
-          "1",
-        ],
-        {
-          cwd: path.resolve(import.meta.dir, "../../.."),
-          env: {
-            ...Bun.env,
-            ARGOCD_SERVER_URL: server.url.origin,
-            ARGOCD_TOKEN: "test-token",
-            CHARTMUSEUM_ORIGIN: server.url.origin,
-          },
-        },
+      const { exitCode, stdout, stderr } = await withExpectedInventory(
+        "argocd-release-",
+        [{ name: "apps", revision: "2.0.0-42" }],
+        (expectedPath) =>
+          runArgocdCommand(
+            [
+              "bun",
+              "--no-install",
+              "scripts/argocd/argocd.ts",
+              "release-root",
+              "apps",
+              expectedPath,
+              "--revision",
+              "2.0.0-42",
+              "--request-id",
+              "11111111-1111-4111-8111-111111111111",
+              "--timeout",
+              "1",
+            ],
+            {
+              cwd: path.resolve(import.meta.dir, "../../.."),
+              env: {
+                ...Bun.env,
+                ARGOCD_SERVER_URL: server.url.origin,
+                ARGOCD_TOKEN: "test-token",
+                CHARTMUSEUM_ORIGIN: server.url.origin,
+              },
+            },
+          ),
       );
 
       expect(exitCode).not.toBe(0);
@@ -387,7 +370,6 @@ describe("Argo CD release inventory validation", () => {
       expect(syncPosts).toBe(0);
     } finally {
       await server.stop(true);
-      await rm(directory, { recursive: true, force: true });
     }
   });
 });
@@ -419,51 +401,29 @@ async function reconcileAgainstActiveChildOperation(
   syncPosts: number;
 }> {
   let syncPosts = 0;
-  const server = Bun.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    fetch(request) {
-      const url = new URL(request.url);
-      if (url.pathname === "/api/charts/apps") {
-        return Response.json([
-          {
-            version: "2.0.0-42",
-            urls: ["charts/apps-2.0.0-42.tgz"],
-            digest: "a".repeat(64),
-          },
-        ]);
-      }
-      if (
-        request.method === "GET" &&
-        url.pathname === "/api/v1/applications/apps/manifests"
-      ) {
-        return Response.json({ manifests: [RepositoryApplication] });
-      }
-      if (
-        request.method === "GET" &&
-        url.pathname.endsWith("/managed-resources")
-      ) {
-        return Response.json({ items: [] });
-      }
-      if (request.method === "GET" && url.pathname.endsWith("/manifests")) {
-        return Response.json({ manifests: [] });
-      }
-      if (request.method === "POST" && url.pathname.endsWith("/sync")) {
-        syncPosts += 1;
-        return Response.json({});
-      }
-      if (
-        request.method === "GET" &&
-        url.pathname === "/api/v1/applications/worker"
-      ) {
-        return Response.json({
-          operation: activeOperation,
-          ...workerApplication,
-          status: { sync: { status: "OutOfSync", revision: "2.0.0-41" } },
-        });
-      }
-      return new Response("not found", { status: 404 });
-    },
+  const server = serveFakeArgo((request, url) => {
+    const releaseRoute = serveAppsReleaseRoutes(request, url, {
+      version: "2.0.0-42",
+      manifests: [RepositoryApplication],
+    });
+    if (releaseRoute !== null) return releaseRoute;
+    const preflight = emptyChildPreflightResponse(request, url);
+    if (preflight !== null) return preflight;
+    if (request.method === "POST" && url.pathname.endsWith("/sync")) {
+      syncPosts += 1;
+      return Response.json({});
+    }
+    if (
+      request.method === "GET" &&
+      url.pathname === "/api/v1/applications/worker"
+    ) {
+      return Response.json({
+        operation: activeOperation,
+        ...workerApplication,
+        status: { sync: { status: "OutOfSync", revision: "2.0.0-41" } },
+      });
+    }
+    return new Response("not found", { status: 404 });
   });
   try {
     return { ...(await runReconciliation(server.url.origin)), syncPosts };

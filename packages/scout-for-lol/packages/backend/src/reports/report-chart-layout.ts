@@ -5,7 +5,11 @@ import type {
   ReportQueryResult,
   ReportResultRow,
 } from "#src/reports/query/query-types.ts";
-import { chartNumber } from "#src/reports/report-chart-values.ts";
+import {
+  chartNumber,
+  chartSeries,
+  type MetricDisplay,
+} from "#src/reports/report-chart-values.ts";
 
 export type ReportChartRender = Extract<
   ReportRenderSpec,
@@ -81,4 +85,23 @@ export function chartRows(
       direction *
       (chartNumber(plan, left, column) - chartNumber(plan, right, column)),
   );
+}
+
+export function cartesianSeriesOptions(params: {
+  plan: ScoutQlPlan;
+  rows: ReportResultRow[];
+  columns: string[];
+  display: MetricDisplay;
+  render: ReportChartRender;
+}) {
+  const { plan, rows, columns, display, render } = params;
+  return {
+    categories: rows.map((row) => row.label),
+    series: chartSeries(plan, rows, columns),
+    yAxisLabel: render.options.yAxisLabel ?? display.label,
+    valueSuffix: display.percent ? "%" : "",
+    ...(render.options.xAxisLabel === undefined
+      ? {}
+      : { xAxisLabel: render.options.xAxisLabel }),
+  };
 }

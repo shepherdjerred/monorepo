@@ -31,14 +31,15 @@ export type MuteResultInput =
  * `.exhaustive()` throws at runtime) instead of silently becoming
  * "Something went wrong."
  */
-export function removeResultOutcome(
-  result: RemoveResultInput,
+type SharedSubscriptionErrorInput =
+  | { kind: "player-not-found" }
+  | { kind: "not-subscribed-in-channel" }
+  | { kind: "internal-error"; message: string };
+
+function sharedErrorOutcome(
+  result: SharedSubscriptionErrorInput,
 ): SubscriptionResultOutcome {
   return match(result)
-    .with({ kind: "removed" }, () => ({
-      ok: true,
-      message: "Subscription removed.",
-    }))
     .with({ kind: "player-not-found" }, () => ({
       ok: false,
       message: "Player not found.",
@@ -54,28 +55,29 @@ export function removeResultOutcome(
     .exhaustive();
 }
 
+export function removeResultOutcome(
+  result: RemoveResultInput,
+): SubscriptionResultOutcome {
+  if (result.kind === "removed") {
+    return {
+      ok: true,
+      message: "Subscription removed.",
+    };
+  }
+  return sharedErrorOutcome(result);
+}
+
 export function muteResultOutcome(
   result: MuteResultInput,
   isMuted: boolean,
 ): SubscriptionResultOutcome {
-  return match(result)
-    .with({ kind: "updated" }, () => ({
+  if (result.kind === "updated") {
+    return {
       ok: true,
       message: isMuted
         ? "Subscription muted — no more match notifications."
         : "Subscription unmuted.",
-    }))
-    .with({ kind: "player-not-found" }, () => ({
-      ok: false,
-      message: "Player not found.",
-    }))
-    .with({ kind: "not-subscribed-in-channel" }, () => ({
-      ok: false,
-      message: "Player is not subscribed in that channel.",
-    }))
-    .with({ kind: "internal-error" }, (error) => ({
-      ok: false,
-      message: error.message,
-    }))
-    .exhaustive();
+    };
+  }
+  return sharedErrorOutcome(result);
 }

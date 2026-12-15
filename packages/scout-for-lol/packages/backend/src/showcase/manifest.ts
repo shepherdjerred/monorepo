@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { QueueTypeSchema } from "@scout-for-lol/data";
+import {
+  generatedShowcaseAssetFields,
+  ShowcaseStateSchema,
+} from "@scout-for-lol/data/model/core/showcase.ts";
 
-export const ShowcaseStateSchema = z.enum(["prematch", "postmatch"]);
 const BaseEntrySchema = z.strictObject({
   id: z
     .string()
@@ -138,18 +141,9 @@ const BaseGeneratedAssetSchema = BaseEntrySchema.extend({
   sourceKeys: z.array(z.string().min(1)),
 });
 
-export const GeneratedShowcaseAssetSchema = BaseGeneratedAssetSchema.extend({
-  kind: z.enum([
-    "s3-image",
-    "discord-screenshot",
-    "competition-graph",
-    "report-graph",
-  ]),
-  status: z.literal("generated"),
-  fileName: z.string().min(1),
-  src: z.string().min(1),
-  byteLength: z.number().int().positive(),
-});
+export const GeneratedShowcaseAssetSchema = BaseGeneratedAssetSchema.extend(
+  generatedShowcaseAssetFields,
+);
 
 export const UnsupportedGeneratedShowcaseAssetSchema =
   BaseGeneratedAssetSchema.extend({

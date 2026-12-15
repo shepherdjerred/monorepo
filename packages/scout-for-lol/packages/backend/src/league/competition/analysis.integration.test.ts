@@ -217,16 +217,7 @@ describe("competition preset date bounds", () => {
     expect(result.visualization?.series.map((series) => series.metric)).toEqual(
       ["games", "wins"],
     );
-    expect(
-      result.visualization?.series
-        .find((series) => series.metric === "games")
-        ?.points.reduce((total, point) => total + (point.value ?? 0), 0),
-    ).toBe(1);
-    expect(result.visualization?.temporal?.window).toEqual({
-      kind: "calendar",
-      startDate: "2026-05-01",
-      endDate: "2026-05-31",
-    });
+    expectMayClampedSingleGame(result.visualization);
   });
 
   test("clamps match-criterion presets to competition dates", async () => {
@@ -280,18 +271,26 @@ describe("competition preset date bounds", () => {
     });
 
     expect(result.standings[0]?.score).toBe(1);
-    expect(
-      result.visualization?.series
-        .find((series) => series.metric === "games")
-        ?.points.reduce((total, point) => total + (point.value ?? 0), 0),
-    ).toBe(1);
-    expect(result.visualization?.temporal?.window).toEqual({
-      kind: "calendar",
-      startDate: "2026-05-01",
-      endDate: "2026-05-31",
-    });
+    expectMayClampedSingleGame(result.visualization);
   });
 });
+
+function expectMayClampedSingleGame(
+  visualization: Awaited<
+    ReturnType<typeof analyzeCompetition>
+  >["visualization"],
+) {
+  expect(
+    visualization?.series
+      .find((series) => series.metric === "games")
+      ?.points.reduce((total, point) => total + (point.value ?? 0), 0),
+  ).toBe(1);
+  expect(visualization?.temporal?.window).toEqual({
+    kind: "calendar",
+    startDate: "2026-05-01",
+    endDate: "2026-05-31",
+  });
+}
 
 describe("competition analysis behavior", () => {
   test("ignores selected dates in official mode", async () => {

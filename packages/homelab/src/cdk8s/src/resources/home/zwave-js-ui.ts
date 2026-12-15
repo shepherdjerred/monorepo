@@ -1,11 +1,9 @@
 import {
-  Cpu,
   Deployment,
   DeploymentStrategy,
   EnvValue,
   Node,
   NodeLabelQuery,
-  Probe,
   Protocol,
   Secret,
   Service,
@@ -13,7 +11,7 @@ import {
 } from "cdk8s-plus-31";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import type { Chart } from "cdk8s";
-import { Duration, Size } from "cdk8s";
+import { Size } from "cdk8s";
 import {
   setRevisionHistoryLimit,
   withCommonProps,
@@ -24,6 +22,7 @@ import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zf
 import { TailscaleIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { PROD_NODE_HOSTNAME } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
+import { tcpBridgeProbesAndResources } from "./bridge-defaults.ts";
 
 // Hostname of the Talos node where the Zooz ZST39 USB stick is plugged in.
 // Update after physically inserting the stick (verify via `kubectl get nodes`).
@@ -149,26 +148,7 @@ export function createZwaveJsUiDeployment(chart: Chart) {
       // TCP-only probes: zwave-js-ui's /health endpoint requires both MQTT and
       // Z-Wave to be connected, which fails by design here (no MQTT broker, and
       // Z-Wave only connects after the serial port is configured in the UI).
-      startup: Probe.fromTcpSocket({
-        port: 8091,
-        periodSeconds: Duration.seconds(5),
-        failureThreshold: 24,
-      }),
-      liveness: Probe.fromTcpSocket({
-        port: 8091,
-        periodSeconds: Duration.seconds(30),
-        failureThreshold: 3,
-      }),
-      resources: {
-        cpu: {
-          request: Cpu.millis(50),
-          limit: Cpu.millis(500),
-        },
-        memory: {
-          request: Size.mebibytes(128),
-          limit: Size.mebibytes(512),
-        },
-      },
+      ...tcpBridgeProbesAndResources(8091),
     }),
   );
 

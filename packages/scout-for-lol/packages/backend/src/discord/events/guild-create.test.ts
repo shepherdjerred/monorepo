@@ -9,44 +9,74 @@ import { ChannelType } from "discord.js";
 import { mockGuild, mockTextChannel } from "#src/testing/discord-mocks.ts";
 import { testGuildId, testAccountId } from "#src/testing/test-ids.ts";
 
+const MessageSchema = z.object({ content: z.string() });
+
+function createTestGuild(options: {
+  id: string;
+  memberCount?: number;
+  available?: boolean;
+  name?: string;
+  systemChannel?: ReturnType<typeof mockTextChannel> | null;
+  fetchChannels?: () => Promise<Map<unknown, unknown>>;
+}) {
+  return mockGuild({
+    name: options.name ?? "Test Server",
+    id: testGuildId(options.id),
+    ...(options.memberCount === undefined
+      ? {}
+      : { memberCount: options.memberCount }),
+    ...(options.available === undefined
+      ? {}
+      : { available: options.available }),
+    systemChannel: options.systemChannel ?? null,
+    channels: {
+      fetch: vi.fn(options.fetchChannels ?? (() => Promise.resolve(new Map()))),
+    },
+    members: {
+      me: { id: testAccountId("999") },
+    },
+    client: {
+      user: { id: testAccountId("999") },
+    },
+  });
+}
+
+function createWritableTextChannel(
+  name: string,
+  send: ReturnType<typeof vi.fn>,
+) {
+  return mockTextChannel({
+    type: ChannelType.GuildText,
+    name,
+    permissionsFor: vi.fn(() => ({
+      has: vi.fn(() => true),
+    })),
+    send,
+  });
+}
+
+function getSentContent(sendMock: ReturnType<typeof vi.fn>): string {
+  const firstCall: unknown = sendMock.mock.calls[0]?.[0];
+  const result = MessageSchema.safeParse(firstCall);
+  if (!result.success) {
+    throw new Error(`Invalid message structure: ${result.error.message}`);
+  }
+  return result.data.content;
+}
+
 describe("handleGuildCreate", () => {
   it("should send welcome message to system channel when available", async () => {
     const sendMock = vi.fn((_msg: unknown) => Promise.resolve({}));
-
-    const guild = mockGuild({
-      name: "Test Server",
-      id: testGuildId("123"),
+    const guild = createTestGuild({
+      id: "123",
       memberCount: 100,
-      systemChannel: mockTextChannel({
-        type: ChannelType.GuildText,
-        name: "general",
-        permissionsFor: vi.fn(() => ({
-          has: vi.fn(() => true),
-        })),
-        send: sendMock,
-      }),
-      channels: {
-        fetch: vi.fn(() => Promise.resolve(new Map())),
-      },
-      members: {
-        me: { id: testAccountId("999") },
-      },
-      client: {
-        user: { id: testAccountId("999") },
-      },
+      systemChannel: createWritableTextChannel("general", sendMock),
     });
 
     await handleGuildCreate(guild);
 
     expect(sendMock).toHaveBeenCalledTimes(1);
-    // Verify the welcome message contains expected content
-    const MessageSchema = z.object({ content: z.string() });
-    const firstCall: unknown = sendMock.mock.calls[0]?.[0];
-    const result = MessageSchema.safeParse(firstCall);
-    if (!result.success) {
-      throw new Error(`Invalid message structure: ${result.error.message}`);
-    }
-    const { content } = result.data;
+    const content = getSentContent(sendMock);
     expect(content).toContain("Thanks for adding Scout");
     // Leads with the web dashboard; lightweight commands are the optional path.
     expect(content).toContain("https://scout-for-lol.com/app/");
@@ -57,78 +87,42 @@ describe("handleGuildCreate", () => {
 
   it("should find first available text channel if system channel unavailable", async () => {
     const sendMock = vi.fn((_msg: unknown) => Promise.resolve({}));
-
-    const mockChannel = mockTextChannel({
-      type: ChannelType.GuildText,
-      name: "welcome",
-      permissionsFor: vi.fn(() => ({
-        has: vi.fn(() => true),
-      })),
-      send: sendMock,
-    });
-
-    const guild = mockGuild({
-      name: "Test Server",
-      id: testGuildId("456"),
+    const mockChannel = createWritableTextChannel("welcome", sendMock);
+    const guild = createTestGuild({
+      id: "456",
       memberCount: 50,
-      systemChannel: null,
-      channels: {
-        fetch: vi.fn(() => {
-          const channelMap = new Map();
-          channelMap.set("channel1", { type: ChannelType.GuildVoice });
-          channelMap.set("channel2", mockChannel);
-          return Promise.resolve(channelMap);
-        }),
-      },
-      members: {
-        me: { id: testAccountId("999") },
-      },
-      client: {
-        user: { id: testAccountId("999") },
+      fetchChannels: () => {
+        const channelMap = new Map();
+        channelMap.set("channel1", { type: ChannelType.GuildVoice });
+        channelMap.set("channel2", mockChannel);
+        return Promise.resolve(channelMap);
       },
     });
 
     await handleGuildCreate(guild);
 
     expect(sendMock).toHaveBeenCalledTimes(1);
-    // Verify the welcome message contains expected content
-    const MessageSchema = z.object({ content: z.string() });
-    const firstCall: unknown = sendMock.mock.calls[0]?.[0];
-    const result = MessageSchema.safeParse(firstCall);
-    if (!result.success) {
-      throw new Error(`Invalid message structure: ${result.error.message}`);
-    }
-    const { content } = result.data;
+    const content = getSentContent(sendMock);
     expect(content).toContain("Thanks for adding Scout");
     expect(content).toContain("/help");
   });
 
   it("should handle case when no suitable channel found", async () => {
-    const guild = mockGuild({
-      name: "Test Server",
-      id: testGuildId("789"),
+    const guild = createTestGuild({
+      id: "789",
       memberCount: 25,
-      systemChannel: null,
-      channels: {
-        fetch: vi.fn(() => {
-          const channelMap = new Map();
-          channelMap.set(
-            "channel1",
-            mockTextChannel({
-              type: ChannelType.GuildText,
-              permissionsFor: vi.fn(() => ({
-                has: vi.fn(() => false), // No permissions
-              })),
-            }),
-          );
-          return Promise.resolve(channelMap);
-        }),
-      },
-      members: {
-        me: { id: testAccountId("999") },
-      },
-      client: {
-        user: { id: testAccountId("999") },
+      fetchChannels: () => {
+        const channelMap = new Map();
+        channelMap.set(
+          "channel1",
+          mockTextChannel({
+            type: ChannelType.GuildText,
+            permissionsFor: vi.fn(() => ({
+              has: vi.fn(() => false), // No permissions
+            })),
+          }),
+        );
+        return Promise.resolve(channelMap);
       },
     });
 
@@ -138,20 +132,11 @@ describe("handleGuildCreate", () => {
 
   it("does nothing when the guild is unavailable (Discord outage replay)", async () => {
     const sendMock = vi.fn((_msg: unknown) => Promise.resolve({}));
-
-    const guild = mockGuild({
+    const guild = createTestGuild({
       name: "Long-standing Server",
-      id: testGuildId("202"),
+      id: "202",
       available: false,
-      systemChannel: mockTextChannel({
-        type: ChannelType.GuildText,
-        name: "general",
-        permissionsFor: vi.fn(() => ({ has: vi.fn(() => true) })),
-        send: sendMock,
-      }),
-      channels: { fetch: vi.fn(() => Promise.resolve(new Map())) },
-      members: { me: { id: testAccountId("999") } },
-      client: { user: { id: testAccountId("999") } },
+      systemChannel: createWritableTextChannel("general", sendMock),
     });
 
     await expect(handleGuildCreate(guild)).resolves.toBeUndefined();
@@ -164,28 +149,10 @@ describe("handleGuildCreate", () => {
     const sendMock = vi.fn(() =>
       Promise.reject(new Error("Permission denied")),
     );
-
-    const guild = mockGuild({
-      name: "Test Server",
-      id: testGuildId("101"),
+    const guild = createTestGuild({
+      id: "101",
       memberCount: 75,
-      systemChannel: mockTextChannel({
-        type: ChannelType.GuildText,
-        name: "general",
-        permissionsFor: vi.fn(() => ({
-          has: vi.fn(() => true),
-        })),
-        send: sendMock,
-      }),
-      channels: {
-        fetch: vi.fn(() => Promise.resolve(new Map())),
-      },
-      members: {
-        me: { id: testAccountId("999") },
-      },
-      client: {
-        user: { id: testAccountId("999") },
-      },
+      systemChannel: createWritableTextChannel("general", sendMock),
     });
 
     // Should not throw error, just log it

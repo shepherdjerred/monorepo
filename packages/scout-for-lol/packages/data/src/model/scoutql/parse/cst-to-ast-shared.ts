@@ -8,6 +8,7 @@ import type {
   ScoutQlExprAst,
 } from "#src/model/scoutql/parse/ast.ts";
 import { unionSpan } from "#src/model/scoutql/parse/ast.ts";
+import { decodeScoutQlString } from "#src/model/scoutql/parse/tokens.ts";
 
 // ── CST→AST shared machinery ─────────────────────────────────────────────────
 // Typed access into Chevrotain's untyped CST children, span sanitation, the
@@ -182,4 +183,34 @@ export function notNode(
   span: ScoutQlSpan,
 ): ScoutQlExprAst {
   return { kind: "unary", op: "not", operand, span };
+}
+
+export function visitNumberOrStringLiteral(
+  node: CstNode,
+  span: ScoutQlSpan,
+):
+  | {
+      readonly kind: "number";
+      readonly value: number;
+      readonly span: ScoutQlSpan;
+    }
+  | {
+      readonly kind: "string";
+      readonly value: string;
+      readonly span: ScoutQlSpan;
+    }
+  | undefined {
+  const [numberToken] = tokenChildren(node, "NumberLiteral");
+  if (numberToken !== undefined) {
+    return { kind: "number", value: Number(numberToken.image), span };
+  }
+  const [stringToken] = tokenChildren(node, "StringLiteral");
+  if (stringToken !== undefined) {
+    return {
+      kind: "string",
+      value: decodeScoutQlString(stringToken.image),
+      span,
+    };
+  }
+  return undefined;
 }

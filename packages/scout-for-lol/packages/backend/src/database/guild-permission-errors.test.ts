@@ -109,46 +109,33 @@ describe("recordSuccessfulSend", () => {
       errorType: "channel_missing",
     });
 
-    // Record successful send
-    await recordSuccessfulSend(
-      prisma,
-      testGuildId("12300000000"),
-      testChannelId("456000000"),
-    );
-
-    const record = await prisma.guildPermissionError.findUnique({
-      where: {
-        serverId_channelId: {
-          serverId: testGuildId("12300000000"),
-          channelId: testChannelId("456000000"),
-        },
-      },
-    });
-
-    expect(record?.consecutiveErrorCount).toBe(0);
-    expect(record?.lastSuccessfulSend).toBeDefined();
+    await recordSuccessfulSendAndVerifyReset();
   });
 
   test("creates record with successful send if none exists", async () => {
-    await recordSuccessfulSend(
-      prisma,
-      testGuildId("12300000000"),
-      testChannelId("456000000"),
-    );
-
-    const record = await prisma.guildPermissionError.findUnique({
-      where: {
-        serverId_channelId: {
-          serverId: testGuildId("12300000000"),
-          channelId: testChannelId("456000000"),
-        },
-      },
-    });
-
-    expect(record?.consecutiveErrorCount).toBe(0);
-    expect(record?.lastSuccessfulSend).toBeDefined();
+    await recordSuccessfulSendAndVerifyReset();
   });
 });
+
+async function recordSuccessfulSendAndVerifyReset() {
+  await recordSuccessfulSend(
+    prisma,
+    testGuildId("12300000000"),
+    testChannelId("456000000"),
+  );
+
+  const record = await prisma.guildPermissionError.findUnique({
+    where: {
+      serverId_channelId: {
+        serverId: testGuildId("12300000000"),
+        channelId: testChannelId("456000000"),
+      },
+    },
+  });
+
+  expect(record?.consecutiveErrorCount).toBe(0);
+  expect(record?.lastSuccessfulSend).toBeDefined();
+}
 
 describe("cleanupOldErrorRecords", () => {
   test("removes records with successful sends older than 30 days", async () => {

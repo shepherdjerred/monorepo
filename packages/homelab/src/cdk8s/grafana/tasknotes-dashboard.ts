@@ -1,9 +1,8 @@
 import * as dashboard from "@grafana/grafana-foundation-sdk/dashboard";
-import * as common from "@grafana/grafana-foundation-sdk/common";
 import * as timeseries from "@grafana/grafana-foundation-sdk/timeseries";
-import * as stat from "@grafana/grafana-foundation-sdk/stat";
 import * as prometheus from "@grafana/grafana-foundation-sdk/prometheus";
 import { exportDashboardWithHelmEscaping } from "./dashboard-export.ts";
+import { createStatPanel } from "./shared/dashboard-panels.ts";
 
 /**
  * Creates a Grafana dashboard for TaskNotes API & Sync metrics
@@ -13,28 +12,6 @@ export function createTasknotesDashboard() {
   const prometheusDatasource = {
     type: "prometheus",
     uid: "Prometheus",
-  };
-
-  const createStatPanel = (options: {
-    title: string;
-    query: string;
-    legend: string;
-    gridPos: { x: number; y: number; w: number; h: number };
-    unit?: string;
-    graphMode?: common.BigValueGraphMode;
-  }) => {
-    return new stat.PanelBuilder()
-      .title(options.title)
-      .datasource(prometheusDatasource)
-      .withTarget(
-        new prometheus.DataqueryBuilder()
-          .expr(options.query)
-          .legendFormat(options.legend),
-      )
-      .unit(options.unit ?? "short")
-      .colorMode(common.BigValueColorMode.Value)
-      .graphMode(options.graphMode ?? common.BigValueGraphMode.Area)
-      .gridPos(options.gridPos);
   };
 
   const builder = new dashboard.DashboardBuilder("TaskNotes — API & Sync")

@@ -201,32 +201,22 @@ describe("pruneOrphanedPlayers", () => {
     expect(afterCount).toBe(0);
   });
 
+  async function expectSinglePlayerSurvivesPrune() {
+    expect(await prisma.player.count()).toBe(1);
+    const result = await pruneOrphanedPlayers(prisma, false, null);
+    expect(result.totalPlayersPruned).toBe(0);
+    expect(await prisma.player.count()).toBe(1);
+  }
+
   it("should NOT prune players with subscriptions", async () => {
     const now = new Date();
-
-    // Create a player with a subscription
     await createPlayerWithSubscription(prisma, "subscribed", now);
-
-    // Verify player exists
-    const beforeCount = await prisma.player.count();
-    expect(beforeCount).toBe(1);
-
-    // Prune orphaned players (disable notifications in tests)
-    const result = await pruneOrphanedPlayers(prisma, false, null);
-
-    // Verify player was NOT pruned
-    expect(result.totalPlayersPruned).toBe(0);
-    const afterCount = await prisma.player.count();
-    expect(afterCount).toBe(1);
+    await expectSinglePlayerSurvivesPrune();
   });
 
   it("should NOT prune players with active competition participations", async () => {
     const now = new Date();
-
-    // Create a competition
     const competition = await createTestCompetition(prisma, now);
-
-    // Create a player with active competition participation
     await createPlayerWithCompetition({
       prisma,
       alias: "competing",
@@ -234,18 +224,7 @@ describe("pruneOrphanedPlayers", () => {
       status: "JOINED",
       now,
     });
-
-    // Verify player exists
-    const beforeCount = await prisma.player.count();
-    expect(beforeCount).toBe(1);
-
-    // Prune orphaned players (disable notifications in tests)
-    const result = await pruneOrphanedPlayers(prisma, false, null);
-
-    // Verify player was NOT pruned
-    expect(result.totalPlayersPruned).toBe(0);
-    const afterCount = await prisma.player.count();
-    expect(afterCount).toBe(1);
+    await expectSinglePlayerSurvivesPrune();
   });
 
   it("should prune players with LEFT or INVITED competition status", async () => {

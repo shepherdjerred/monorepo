@@ -22,15 +22,7 @@ import {
   PVC_BACKUP_ADMISSION_POLICY_SYNC_WAVE,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/pvc-backup-admission.ts";
 
-const ManifestSchema = z.object({
-  kind: z.string(),
-  metadata: z.object({
-    name: z.string(),
-    namespace: z.string().optional(),
-    labels: z.record(z.string(), z.string()).optional(),
-    annotations: z.record(z.string(), z.string()).optional(),
-  }),
-});
+import { KubernetesManifestSchema } from "@shepherdjerred/homelab/cdk8s/src/testing/synth-manifests.ts";
 
 const OperatorPostgresqlSchema = z.object({
   kind: z.literal("postgresql"),
@@ -201,7 +193,7 @@ function inspectSynthesizedManifest(
   manifest: unknown,
   state: BackupPolicyAuditState,
 ): void {
-  const parsed = ManifestSchema.safeParse(manifest);
+  const parsed = KubernetesManifestSchema.safeParse(manifest);
   if (!parsed.success) {
     return;
   }
@@ -296,7 +288,7 @@ describe("PVC backup policy", () => {
     const chart = new Chart(app, "pvc-backup-admission");
     createPvcBackupAdmissionPolicies(chart);
     const admissionObjects = parseAllDocuments(app.synthYaml())
-      .map((document) => ManifestSchema.parse(document.toJS()))
+      .map((document) => KubernetesManifestSchema.parse(document.toJS()))
       .filter((manifest) => manifest.kind.includes("AdmissionPolicy"));
 
     expect(admissionObjects).toHaveLength(6);

@@ -20,6 +20,7 @@ import {
 } from "#src/metrics/index.ts";
 import { z } from "zod";
 import { validateS3Metadata } from "#src/storage/s3-metadata.ts";
+import { generateLeaderboardSnapshotKey } from "#src/storage/s3-helpers.ts";
 import { resolveLakeDir } from "#src/report-lake/paths.ts";
 import { writeCompetitionRankHistoryStagingFile } from "#src/report-lake/staging.ts";
 
@@ -50,11 +51,7 @@ function generateSnapshotLeaderboardKey(
   competitionId: number,
   date: Date,
 ): string {
-  const year = date.getUTCFullYear();
-  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(date.getUTCDate()).padStart(2, "0");
-
-  return `leaderboards/competition-${competitionId.toString()}/snapshots/${year.toString()}-${month}-${day}.json`;
+  return generateLeaderboardSnapshotKey(competitionId, date, "json");
 }
 
 // ============================================================================
@@ -109,39 +106,26 @@ export async function saveCachedLeaderboard(
 
     const startTime = Date.now();
 
-    // Save to current location (overwrites)
-    const currentCommand = new PutObjectCommand({
-      Bucket: bucket,
-      Key: currentKey,
-      Body: body,
-      ContentType: "application/json",
-      Metadata: validateS3Metadata({
-        competitionId: leaderboard.competitionId.toString(),
-        version: leaderboard.version,
-        calculatedAt: leaderboard.calculatedAt,
-        entryCount: leaderboard.entries.length.toString(),
-        uploadedAt: new Date().toISOString(),
-      }),
+    const uploadMetadata = validateS3Metadata({
+      competitionId: leaderboard.competitionId.toString(),
+      version: leaderboard.version,
+      calculatedAt: leaderboard.calculatedAt,
+      entryCount: leaderboard.entries.length.toString(),
+      uploadedAt: new Date().toISOString(),
     });
 
-    await client.send(currentCommand);
-
-    // Save to snapshot location (preserves history)
-    const snapshotCommand = new PutObjectCommand({
-      Bucket: bucket,
-      Key: snapshotKey,
-      Body: body,
-      ContentType: "application/json",
-      Metadata: validateS3Metadata({
-        competitionId: leaderboard.competitionId.toString(),
-        version: leaderboard.version,
-        calculatedAt: leaderboard.calculatedAt,
-        entryCount: leaderboard.entries.length.toString(),
-        uploadedAt: new Date().toISOString(),
-      }),
-    });
-
-    await client.send(snapshotCommand);
+    // Save to current location (overwrites) and snapshot location (preserves history)
+    for (const key of [currentKey, snapshotKey]) {
+      await client.send(
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: key,
+          Body: body,
+          ContentType: "application/json",
+          Metadata: uploadMetadata,
+        }),
+      );
+    }
     await writeCompetitionRankHistoryStagingFile(
       resolveLakeDir(),
       leaderboard,

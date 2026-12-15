@@ -381,6 +381,22 @@ const validData = {
   gameStartTime: Date.now(),
 };
 
+function makeCustomLobby(
+  blueIds: readonly string[],
+  redIds: readonly string[],
+) {
+  return {
+    ...validData,
+    queueType: "custom" as const,
+    queueDisplayName: makeQueueDisplayName("custom"),
+    isRanked: false,
+    participants: [
+      ...blueIds.map((id) => makeNonStandardParticipant(makePuuid(id), "blue")),
+      ...redIds.map((id) => makeNonStandardParticipant(makePuuid(id), "red")),
+    ],
+  };
+}
+
 describe("LoadingScreenDataSchema", () => {
   test("accepts valid standard game data", () => {
     const result = LoadingScreenDataSchema.parse(validData);
@@ -408,56 +424,26 @@ describe("LoadingScreenDataSchema", () => {
   test("accepts a laneless sub-five custom lobby", () => {
     // Riot reports an empty teamPosition for a side that is not a full five,
     // so there is no lane to infer and none is asserted.
-    const result = LoadingScreenDataSchema.parse({
-      ...validData,
-      queueType: "custom",
-      queueDisplayName: makeQueueDisplayName("custom"),
-      isRanked: false,
-      participants: [
-        makeNonStandardParticipant(makePuuid("01"), "blue"),
-        makeNonStandardParticipant(makePuuid("02"), "blue"),
-        makeNonStandardParticipant(makePuuid("03"), "blue"),
-        makeNonStandardParticipant(makePuuid("06"), "red"),
-        makeNonStandardParticipant(makePuuid("07"), "red"),
-        makeNonStandardParticipant(makePuuid("08"), "red"),
-      ],
-    });
+    const result = LoadingScreenDataSchema.parse(
+      makeCustomLobby(["01", "02", "03"], ["06", "07", "08"]),
+    );
     expect(result.participants).toHaveLength(6);
   });
 
   test("accepts an uneven custom lobby", () => {
     // A 3v2 is a real outcome: someone dodged or never connected.
-    const result = LoadingScreenDataSchema.parse({
-      ...validData,
-      queueType: "custom",
-      queueDisplayName: makeQueueDisplayName("custom"),
-      isRanked: false,
-      participants: [
-        makeNonStandardParticipant(makePuuid("01"), "blue"),
-        makeNonStandardParticipant(makePuuid("02"), "blue"),
-        makeNonStandardParticipant(makePuuid("03"), "blue"),
-        makeNonStandardParticipant(makePuuid("06"), "red"),
-        makeNonStandardParticipant(makePuuid("07"), "red"),
-      ],
-    });
+    const result = LoadingScreenDataSchema.parse(
+      makeCustomLobby(["01", "02", "03"], ["06", "07"]),
+    );
     expect(result.participants).toHaveLength(5);
   });
 
   test("rejects a side with nobody on it", () => {
     // The bare 2..10 length bound would happily accept a 4v0.
     expect(() =>
-      LoadingScreenDataSchema.parse({
-        ...validData,
-        queueType: "custom",
-        queueDisplayName: makeQueueDisplayName("custom"),
-        isRanked: false,
-        participants: [
-          makeNonStandardParticipant(makePuuid("01"), "blue"),
-          makeNonStandardParticipant(makePuuid("02"), "blue"),
-          makeNonStandardParticipant(makePuuid("03"), "blue"),
-          makeNonStandardParticipant(makePuuid("04"), "blue"),
-        ],
-      }),
+      LoadingScreenDataSchema.parse(
+        makeCustomLobby(["01", "02", "03", "04"], []),
+      ),
     ).toThrow();
   });
 

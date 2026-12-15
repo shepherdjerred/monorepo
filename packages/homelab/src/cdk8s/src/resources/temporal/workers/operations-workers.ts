@@ -46,7 +46,7 @@ function s3Env(secret: ISecret): Record<string, EnvValue> {
   };
 }
 
-function githubEnv(secret: ISecret): Record<string, EnvValue> {
+export function githubEnv(secret: ISecret): Record<string, EnvValue> {
   return {
     GITHUB_APP_ID: EnvValue.fromSecretValue({
       secret,

@@ -24,7 +24,10 @@ import {
 import { createTemporalGlitterWorkers } from "./glitter-worker.ts";
 import { createTemporalIngressWorkers } from "./ingress-workers.ts";
 import { homelabAuditEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/homelab-audit-env.ts";
-import { createTemporalOperationsWorkers } from "./operations-workers.ts";
+import {
+  createTemporalOperationsWorkers,
+  githubEnv,
+} from "./operations-workers.ts";
 import { createTemporalWorkflowWorkers } from "./workflow-worker.ts";
 import {
   createTemporalWorkerMaintenanceRbac,
@@ -415,24 +418,7 @@ export function createTemporalWorkerDeployment(
           "temporal-glitter-context-worker",
         ),
         ...codexApiKeyEnvVars(secret),
-        GITHUB_APP_ID: EnvValue.fromSecretValue({
-          secret,
-          key: "GITHUB_APP_ID",
-        }),
-        GITHUB_APP_INSTALLATION_ID: EnvValue.fromSecretValue({
-          secret,
-          key: "GITHUB_APP_INSTALLATION_ID",
-        }),
-        GITHUB_APP_PRIVATE_KEY: EnvValue.fromSecretValue({
-          secret,
-          key: "GITHUB_APP_PRIVATE_KEY",
-        }),
-        GIT_AUTHOR_NAME: EnvValue.fromValue("temporal-worker[bot]"),
-        GIT_AUTHOR_EMAIL: EnvValue.fromValue("temporal-worker@homelab.local"),
-        GIT_COMMITTER_NAME: EnvValue.fromValue("temporal-worker[bot]"),
-        GIT_COMMITTER_EMAIL: EnvValue.fromValue(
-          "temporal-worker@homelab.local",
-        ),
+        ...githubEnv(secret),
         ...glitterContextEnv(secret),
       },
     },

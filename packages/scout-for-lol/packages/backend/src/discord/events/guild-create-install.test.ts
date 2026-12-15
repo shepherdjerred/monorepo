@@ -354,28 +354,11 @@ describe("handleGuildCreate — GuildInstall bookkeeping", () => {
   it("preserves outreach progress when the guild was never removed", async () => {
     const originalInstall = new Date("2026-01-01T00:00:00.000Z");
     const sentAt = new Date("2026-01-04T10:00:00.000Z");
-    await prisma.guildInstall.create({
-      data: {
-        serverId: SERVER_ID,
-        serverName: "Fixture Server",
-        ownerDiscordId: testAccountId("77"),
-        addedByDiscordId: testAccountId("77"),
-        memberCount: 10,
-        installedAt: originalInstall,
-        firstSubscriptionAt: sentAt,
-      },
+    const originalRow = await seedInstallAndTriggerGuildCreate({
+      installedAt: originalInstall,
+      firstSubscriptionAt: sentAt,
     });
-
-    const originalRow = await prisma.guildInstall.findUnique({
-      where: { serverId: SERVER_ID },
-    });
-    const originalAnalyticsInstallationId =
-      originalRow?.analyticsInstallationId;
-    await handleGuildCreate(guildFixture());
-
-    const row = await prisma.guildInstall.findUnique({
-      where: { serverId: SERVER_ID },
-    });
+    const { row, originalAnalyticsInstallationId } = originalRow;
     // The whole point: no reset, so the outreach ladder cannot replay.
     expect(row?.installedAt).toEqual(originalInstall);
     expect(row?.analyticsInstallationId).toBe(originalAnalyticsInstallationId);
@@ -386,6 +369,31 @@ describe("handleGuildCreate — GuildInstall bookkeeping", () => {
     expect(reconcilePendingInstallAttribution).toHaveBeenCalledWith(SERVER_ID);
   });
 });
+
+async function seedInstallAndTriggerGuildCreate(overrides: {
+  installedAt: Date;
+  removedAt?: Date;
+  firstSubscriptionAt?: Date;
+}) {
+  const originalRow = await prisma.guildInstall.create({
+    data: {
+      serverId: SERVER_ID,
+      serverName: "Fixture Server",
+      ownerDiscordId: testAccountId("77"),
+      addedByDiscordId: testAccountId("77"),
+      memberCount: 10,
+      ...overrides,
+    },
+  });
+  await handleGuildCreate(guildFixture());
+  const row = await prisma.guildInstall.findUnique({
+    where: { serverId: SERVER_ID },
+  });
+  return {
+    row,
+    originalAnalyticsInstallationId: originalRow.analyticsInstallationId,
+  };
+}
 
 describe("handleGuildCreate — lifecycle transitions", () => {
   it("keeps an availability restore out of the install lifecycle", async () => {
@@ -417,29 +425,12 @@ describe("handleGuildCreate — lifecycle transitions", () => {
 
   it("restarts onboarding after a genuine re-install and clears removedAt", async () => {
     const sentAt = new Date("2026-01-04T10:00:00.000Z");
-    await prisma.guildInstall.create({
-      data: {
-        serverId: SERVER_ID,
-        serverName: "Fixture Server",
-        ownerDiscordId: testAccountId("77"),
-        addedByDiscordId: testAccountId("77"),
-        memberCount: 10,
+    const { row, originalAnalyticsInstallationId } =
+      await seedInstallAndTriggerGuildCreate({
         installedAt: new Date("2026-01-01T00:00:00.000Z"),
         removedAt: new Date("2026-02-01T00:00:00.000Z"),
         firstSubscriptionAt: sentAt,
-      },
-    });
-
-    const originalRow = await prisma.guildInstall.findUnique({
-      where: { serverId: SERVER_ID },
-    });
-    const originalAnalyticsInstallationId =
-      originalRow?.analyticsInstallationId;
-    await handleGuildCreate(guildFixture());
-
-    const row = await prisma.guildInstall.findUnique({
-      where: { serverId: SERVER_ID },
-    });
+      });
     expect(row?.removedAt).toBeNull();
     expect(row?.analyticsInstallationId).not.toBe(
       originalAnalyticsInstallationId,

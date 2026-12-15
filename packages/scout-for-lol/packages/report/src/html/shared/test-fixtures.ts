@@ -268,3 +268,19 @@ export function rankedFixture(options: RankedFixtureOptions): CompletedMatch {
     commentary: options.commentary,
   };
 }
+
+export function hashSvg(svg: string): string {
+  const hasher = new Bun.CryptoHasher("sha256");
+  hasher.update(svg);
+  return hasher.digest("hex");
+}
+
+export async function writeSnapshotOutputs(
+  metaUrl: string,
+  name: string,
+  svg: string,
+  png: Uint8Array,
+): Promise<void> {
+  await Bun.write(new URL(`__snapshots__/${name}.svg`, metaUrl), svg);
+  await Bun.write(new URL(`__snapshots__/${name}.png`, metaUrl), png);
+}

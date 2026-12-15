@@ -3,16 +3,10 @@ import { ChampionSchema } from "#src/model/riot/champion.ts";
 import { PlayerConfigEntrySchema } from "#src/model/riot/player-config.ts";
 import { match } from "ts-pattern";
 import { AugmentSchema } from "#src/model/arena/augment.ts";
+import { RawMissionsSchema } from "#src/league/raw-missions.schema.ts";
+
 export const PlayerMetricsSchema = z.strictObject({
-  playerScore0: z.number(), // Likely kills/eliminations
-  playerScore1: z.number(), // Likely assists
-  playerScore2: z.number(), // Possibly damage per minute
-  playerScore3: z.number(), // Unknown percentage metric
-  playerScore4: z.number(), // Unknown - could be survival time/rounds
-  playerScore5: z.number(), // Unknown damage-related metric
-  playerScore6: z.number(), // Unknown - possibly total damage
-  playerScore7: z.number(), // Unknown - possibly economy metric
-  playerScore8: z.number(), // Unknown percentage metric
+  ...RawMissionsSchema.shape,
   playerScore9: z.number().optional(), // Unknown - likely unused
   playerScore10: z.number().optional(), // Unknown - likely unused
   playerScore11: z.number().optional(), // Unknown - likely unused

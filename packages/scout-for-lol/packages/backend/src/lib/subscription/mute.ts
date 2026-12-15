@@ -1,6 +1,6 @@
-import { getErrorMessage } from "#src/utils/errors.ts";
 import { createLogger } from "#src/logger.ts";
 import type { Db } from "#src/database/index.ts";
+import { updateChannelSubscription } from "#src/lib/subscription/update-channel-subscription.ts";
 import type {
   SetSubscriptionMutedInput,
   SetSubscriptionMutedResult,
@@ -19,34 +19,18 @@ export async function setSubscriptionMuted(
   db: Db,
 ): Promise<SetSubscriptionMutedResult> {
   const { guildId, channelId, alias, isMuted } = input;
-
-  try {
-    const player = await db.player.findUnique({
-      where: { serverId_alias: { serverId: guildId, alias } },
-      include: { subscriptions: true },
-    });
-    if (!player) {
-      return { kind: "player-not-found" };
-    }
-
-    const subscription = player.subscriptions.find(
-      (s) => s.channelId === channelId,
-    );
-    if (!subscription) {
-      return { kind: "not-subscribed-in-channel" };
-    }
-
-    await db.subscription.update({
-      where: { id: subscription.id },
-      data: { isMuted, updatedTime: new Date() },
-    });
-
-    logger.info(
-      `✅ ${isMuted ? "Muted" : "Unmuted"} "${alias}" in ${channelId}`,
-    );
-    return { kind: "updated" };
-  } catch (error) {
-    logger.error("❌ Error setting subscription mute state:", error);
-    return { kind: "internal-error", message: getErrorMessage(error) };
-  }
+  return updateChannelSubscription(db, {
+    guildId,
+    channelId,
+    alias,
+    data: { isMuted },
+    onUpdated: () => {
+      logger.info(
+        `✅ ${isMuted ? "Muted" : "Unmuted"} "${alias}" in ${channelId}`,
+      );
+    },
+    onError: (error) => {
+      logger.error("❌ Error setting subscription mute state:", error);
+    },
+  });
 }

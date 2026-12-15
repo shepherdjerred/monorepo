@@ -1,13 +1,10 @@
 import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { COMPETITIVE_PROGRESSION_CATALOG_VERSION } from "@scout-for-lol/data";
 import {
-  COMPETITIVE_PROGRESSION_CATALOG_VERSION,
-  type DiscordChannelId,
-  type LeaguePuuid,
-  type PlayerId,
-} from "@scout-for-lol/data";
-import {
+  createPlayerAdminFixtures,
   createTestDatabase,
   deleteIfExists,
+  resetPlayerAdminTables,
 } from "#src/testing/test-database.ts";
 import {
   testAccountId,
@@ -34,6 +31,8 @@ const { deletePlayer, linkDiscord, mergePlayers, renamePlayer, unlinkDiscord } =
 
 const guildId = testGuildId("9901");
 const actorDiscordId = testAccountId("9902");
+const { createPlayer, createAccount, createSubscription } =
+  createPlayerAdminFixtures(prisma, guildId, actorDiscordId);
 const ctx = {
   user: createTestUser(actorDiscordId),
   webSession: { ipAddress: "127.0.0.1", userAgent: "bun-test" },
@@ -41,12 +40,7 @@ const ctx = {
 
 beforeEach(async () => {
   await deleteIfExists(() => prisma.hallSettings.deleteMany());
-  await deleteIfExists(() => prisma.auditLog.deleteMany());
-  await deleteIfExists(() => prisma.subscription.deleteMany());
-  await deleteIfExists(() => prisma.account.deleteMany());
-  await deleteIfExists(() => prisma.competitionParticipant.deleteMany());
-  await deleteIfExists(() => prisma.competitionSnapshot.deleteMany());
-  await deleteIfExists(() => prisma.player.deleteMany());
+  await resetPlayerAdminTables(prisma);
 });
 
 afterAll(async () => {
@@ -195,50 +189,3 @@ describe("player admin mutations", () => {
     ]);
   });
 });
-
-async function createPlayer(alias: string) {
-  const now = new Date();
-  return prisma.player.create({
-    data: {
-      alias,
-      discordId: null,
-      serverId: guildId,
-      creatorDiscordId: actorDiscordId,
-      createdTime: now,
-      updatedTime: now,
-    },
-  });
-}
-
-async function createAccount(playerId: PlayerId, puuid: LeaguePuuid) {
-  const now = new Date();
-  return prisma.account.create({
-    data: {
-      alias: "account",
-      puuid,
-      region: "AMERICA_NORTH",
-      playerId,
-      serverId: guildId,
-      creatorDiscordId: actorDiscordId,
-      createdTime: now,
-      updatedTime: now,
-    },
-  });
-}
-
-async function createSubscription(
-  playerId: PlayerId,
-  channelId: DiscordChannelId,
-) {
-  const now = new Date();
-  return prisma.subscription.create({
-    data: {
-      playerId,
-      channelId,
-      serverId: guildId,
-      creatorDiscordId: actorDiscordId,
-      createdTime: now,
-      updatedTime: now,
-    },
-  });
-}

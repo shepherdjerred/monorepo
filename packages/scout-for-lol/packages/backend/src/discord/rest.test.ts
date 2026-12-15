@@ -39,6 +39,15 @@ afterEach(() => {
   resetConfigurationForTests();
 });
 
+function createCommandPutRecorder() {
+  const calls: { route: string; names: string[] }[] = [];
+  const put: DiscordCommandPut = (route, body) => {
+    calls.push({ route, names: body.map((command) => command.name) });
+    return Promise.resolve(undefined);
+  };
+  return { calls, put };
+}
+
 function dareGuild(): string {
   const guildId = listGuildsWithFlagEnabled("dares_enabled")[0];
   if (guildId === undefined) {
@@ -70,11 +79,7 @@ describe("Discord command reconciliation", () => {
     Bun.env["ENVIRONMENT"] = "beta";
     Bun.env["EXPLORE_GUILD_ALLOWLIST"] = "";
     resetConfigurationForTests();
-    const calls: { route: string; names: string[] }[] = [];
-    const put: DiscordCommandPut = (route, body) => {
-      calls.push({ route, names: body.map((command) => command.name) });
-      return Promise.resolve(undefined);
-    };
+    const { calls, put } = createCommandPutRecorder();
 
     await reconcileGuildScopedCommands(["100000000000000099"], put);
 
@@ -86,11 +91,7 @@ describe("Discord command reconciliation", () => {
   test("reconciles globals and the complete connected-guild set after ready", async () => {
     Bun.env["ENVIRONMENT"] = "prod";
     resetConfigurationForTests();
-    const calls: { route: string; names: string[] }[] = [];
-    const put: DiscordCommandPut = (route, body) => {
-      calls.push({ route, names: body.map((command) => command.name) });
-      return Promise.resolve(undefined);
-    };
+    const { calls, put } = createCommandPutRecorder();
 
     await registerDiscordCommands(["100000000000000097"], put);
 

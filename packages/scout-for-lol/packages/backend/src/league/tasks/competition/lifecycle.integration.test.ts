@@ -220,35 +220,14 @@ describe("Competition Lifecycle - Durable Start Queueing", () => {
 
 describe("Competition Lifecycle - Query for Ending", () => {
   test("finds competition with past end date and START but no END snapshots", async () => {
-    const criteria = mostSoloGamesCriteria;
-
     const now = new Date("2025-01-20T12:00:00Z");
     const startDate = new Date("2025-01-15T10:00:00Z");
     const endDate = new Date("2025-01-20T10:00:00Z"); // Past
 
-    const { competitionId } = await createTestCompetition(
-      criteria,
+    const { competitionId } = await createStartedCompetition(
       startDate,
       endDate,
     );
-
-    // Add a player and create START snapshot
-    const { playerId } = await createTestPlayer(
-      "Player1",
-      testPuuid("lifecycle-player1"),
-      "AMERICA_NORTH",
-    );
-    await addTestParticipant(competitionId, playerId);
-
-    await prisma.competitionSnapshot.create({
-      data: {
-        competitionId,
-        playerId,
-        snapshotType: "START",
-        snapshotData: JSON.stringify({ soloGames: 10 }),
-        snapshotTime: startDate,
-      },
-    });
 
     const competitionsToEnd = await findCompetitionsToEnd(now);
 

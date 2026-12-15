@@ -5,6 +5,7 @@ import * as Sentry from "@sentry/bun";
 import { createLogger } from "#src/logger.ts";
 import { z } from "zod";
 import { validateS3Metadata } from "#src/storage/s3-metadata.ts";
+import { loadS3BufferOrNull } from "#src/storage/s3-helpers.ts";
 import {
   VisualizationSnapshotSchema,
   type VisualizationSnapshot,
@@ -167,38 +168,20 @@ export async function loadReportRunImage(
   reportId: number,
   runId: number,
 ): Promise<Buffer | null> {
-  const bucket = configuration.s3BucketName;
-  if (bucket === undefined) {
-    return null;
-  }
-
-  const key = generateReportRunImageKey(reportId, runId);
-  try {
-    const client = createS3Client();
-    const response = await client.send(
-      new GetObjectCommand({ Bucket: bucket, Key: key }),
-    );
-    if (!response.Body) {
-      return null;
-    }
-    const bytes = await response.Body.transformToByteArray();
-    return Buffer.from(bytes);
-  } catch (error) {
-    const notFoundResult = AwsS3NotFoundErrorSchema.safeParse(error);
-    if (notFoundResult.success) {
-      return null;
-    }
-    logger.error(
-      `[S3ReportRun] ❌ Error loading report run image for report ${reportId.toString()} run ${runId.toString()}:`,
-      error,
-    );
-    Sentry.captureException(error, {
-      tags: {
-        source: "s3-report-run-image-load",
-        reportId: reportId.toString(),
-        runId: runId.toString(),
-      },
-    });
-    return null;
-  }
+  return loadS3BufferOrNull({
+    key: generateReportRunImageKey(reportId, runId),
+    onError: (error) => {
+      logger.error(
+        `[S3ReportRun] ❌ Error loading report run image for report ${reportId.toString()} run ${runId.toString()}:`,
+        error,
+      );
+      Sentry.captureException(error, {
+        tags: {
+          source: "s3-report-run-image-load",
+          reportId: reportId.toString(),
+          runId: runId.toString(),
+        },
+      });
+    },
+  });
 }

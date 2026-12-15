@@ -21,6 +21,12 @@ import {
   TEST_LAKE_FILES,
   paramValues,
 } from "#src/testing/report-lake/test-lake-files.ts";
+import {
+  col,
+  eq,
+  killsBucketExpr,
+  sumKillsOutput,
+} from "#src/testing/run-compiled-plan.ts";
 
 function countOutput(name: string): ScoutQlOutput {
   return {
@@ -57,22 +63,6 @@ function makeInput(overrides: Partial<PlanQueryInput> = {}): PlanQueryInput {
     },
     limit: 25,
     ...overrides,
-  };
-}
-
-function col(column: string): ScoutQlScalarExpr {
-  return { kind: "column", column };
-}
-
-function eq(
-  column: string,
-  value: number | string | boolean,
-): ScoutQlPredicate {
-  return {
-    kind: "compare",
-    op: "=",
-    left: col(column),
-    right: { kind: "literal", value },
   };
 }
 
@@ -553,23 +543,7 @@ describe("evidence, having, and grouping arms", () => {
   });
 
   test("bucket expression grouping binds the width and validates the shape", () => {
-    const bucket: ScoutQlScalarExpr = {
-      kind: "arithmetic",
-      op: "*",
-      left: {
-        kind: "scalar-call",
-        func: "floor",
-        args: [
-          {
-            kind: "arithmetic",
-            op: "/",
-            left: col("kills"),
-            right: { kind: "literal", value: 5 },
-          },
-        ],
-      },
-      right: { kind: "literal", value: 5 },
-    };
+    const bucket = killsBucketExpr();
     const compiled = mustCompile(
       makeInput({
         plan: makePlan({
@@ -666,20 +640,7 @@ describe("evidence, having, and grouping arms", () => {
 function groupPlan(overrides: Partial<ScoutQlPlan> = {}): ScoutQlPlan {
   return makePlan({
     source: "player_groups",
-    outputs: [
-      {
-        name: "kills",
-        expr: {
-          kind: "aggregate",
-          func: "sum",
-          arg: col("kills"),
-          distinct: false,
-        },
-        displayKind: "count",
-        additive: true,
-        evidence: { kind: "sample" },
-      },
-    ],
+    outputs: [sumKillsOutput()],
     groupings: [{ kind: "group", size: 2, name: "group" }],
     ...overrides,
   });

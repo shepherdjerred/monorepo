@@ -180,26 +180,7 @@ describe("buildClassicMatch", () => {
         gameMode,
         mapId: mapName === "Classic Rift" ? 453 : 35,
       });
-      const trackedParticipant = rawMatch.info.participants[0];
-      if (trackedParticipant === undefined) {
-        throw new Error("Classic fixture is missing its tracked participant");
-      }
-      const trackedPlayer = PlayerConfigEntrySchema.parse({
-        alias: "Scout Classic",
-        league: {
-          leagueAccount: {
-            puuid: trackedParticipant.puuid,
-            region: "AMERICA_NORTH",
-          },
-        },
-      });
-
-      const result = buildClassicMatch(rawMatch, [trackedPlayer]);
-      if (result === undefined) {
-        throw new Error(
-          "Classic match unexpectedly omitted its tracked player",
-        );
-      }
+      const { result } = buildTrackedClassicMatch(rawMatch, 0);
 
       expect(result.queueType).toBe(
         mapName === "Classic Rift" ? "classic" : "classic aram mayhem",
@@ -300,27 +281,37 @@ describe("buildClassicMatch", () => {
   });
 });
 
+function buildTrackedClassicMatch(
+  rawMatch: Awaited<ReturnType<typeof classicMatchFixture>>,
+  participantIndex: number,
+) {
+  const trackedParticipant = rawMatch.info.participants[participantIndex];
+  if (trackedParticipant === undefined) {
+    throw new Error("Classic fixture is missing its tracked participant");
+  }
+  const trackedPlayer = PlayerConfigEntrySchema.parse({
+    alias: "Scout Classic",
+    league: {
+      leagueAccount: {
+        puuid: trackedParticipant.puuid,
+        region: "AMERICA_NORTH",
+      },
+    },
+  });
+  const result = buildClassicMatch(rawMatch, [trackedPlayer]);
+  if (result === undefined) {
+    throw new Error("Classic match unexpectedly omitted its tracked player");
+  }
+  return { trackedParticipant, result };
+}
+
 describe("buildClassicMatch roster handling", () => {
   test("groups full rosters by team ID and keeps the narrow Classic model", async () => {
     const rawMatch = await classicMatchFixture();
-    const trackedParticipant = rawMatch.info.participants[6];
-    if (trackedParticipant === undefined) {
-      throw new Error("Classic fixture is missing its tracked participant");
-    }
-    const trackedPlayer = PlayerConfigEntrySchema.parse({
-      alias: "Scout Classic",
-      league: {
-        leagueAccount: {
-          puuid: trackedParticipant.puuid,
-          region: "AMERICA_NORTH",
-        },
-      },
-    });
-
-    const result = buildClassicMatch(rawMatch, [trackedPlayer]);
-    if (result === undefined) {
-      throw new Error("Classic match unexpectedly omitted its tracked player");
-    }
+    const { trackedParticipant, result } = buildTrackedClassicMatch(
+      rawMatch,
+      6,
+    );
 
     expect(result.queueType).toBe("classic");
     expect(result.mapName).toBe("Classic Rift");

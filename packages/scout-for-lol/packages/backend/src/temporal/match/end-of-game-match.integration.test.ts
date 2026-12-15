@@ -19,13 +19,9 @@ import {
   HallSettingsSchema,
 } from "@scout-for-lol/data";
 import { SCOUT_MATCH_RECEIPT_KINDS } from "@scout-for-lol/temporal/match-receipts";
-import {
-  createTestDatabase,
-  testDatabaseModule,
-} from "#src/testing/test-database.ts";
 import { createTestScoutClientDevice } from "#src/testing/scout-client/scout-client-device.ts";
 import { makeRiotTransportFailure } from "#src/testing/riot-mocks.ts";
-import type { fetchMatchData } from "#src/league/tasks/postmatch/match-data-fetcher.ts";
+import { setupMatchPipelineTestHarness } from "#src/testing/scout-client/match-pipeline-doubles.ts";
 import { LeaguePuuidSchema } from "@scout-for-lol/domain/identity/league-account.ts";
 import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
 import { testChannelId } from "#src/testing/test-ids.ts";
@@ -42,18 +38,11 @@ import type * as PolicyFlags from "#src/configuration/flags.ts";
  * observation, the stage receipts, the intents and the lake staging files.
  */
 
-const { prisma } = createTestDatabase("scout-end-of-game-match-pipeline");
-const io = vi.hoisted(() => ({
-  fetchMatch: vi.fn<typeof fetchMatchData>(),
-  objects: new Map<string, string>(),
-  lakeDir: "",
-  render: vi.fn(async () => "rendered"),
-}));
-vi.mock("#src/database/index.ts", async () => await testDatabaseModule(prisma));
-vi.mock("#src/evidence/recovery-gate.ts", () => ({
-  evidenceRecoveryEnabled: () => true,
-}));
-vi.mock("#src/configuration/flags.ts", async (original) => {
+const { prisma, io } = setupMatchPipelineTestHarness(
+  "scout-end-of-game-match-pipeline",
+  "end-of-game-fixture",
+);
+vi.doMock("#src/configuration/flags.ts", async (original) => {
   const actual = await original<typeof PolicyFlags>();
   const isPolicyEnabled: typeof actual.isPolicyEnabled = async (
     name,
@@ -63,62 +52,12 @@ vi.mock("#src/configuration/flags.ts", async (original) => {
     (await actual.isPolicyEnabled(name, attributes));
   return { ...actual, isPolicyEnabled };
 });
-vi.mock("#src/configuration.ts", async (original) => {
-  const actual = await original<{ default: object }>();
-  return {
-    ...actual,
-    default: { ...actual.default, s3BucketName: "end-of-game-fixture" },
-  };
-});
-vi.mock("#src/report-lake/paths.ts", async (original) => ({
-  ...(await original()),
-  resolveLakeDir: () => io.lakeDir,
-}));
-// The S3 transport: content-addressed puts into a map, verified reads back.
-vi.mock("#src/storage/s3-helpers.ts", async (original) => {
-  const { inMemoryS3 } =
-    await import("#src/testing/scout-client/match-pipeline-doubles.ts");
-  return {
-    ...(await original()),
-    saveToS3: inMemoryS3(io.objects, "end-of-game-fixture").saveToS3,
-  };
-});
-vi.mock("#src/report-store/s3-raw-source.ts", async (original) => {
-  const { inMemoryS3 } =
-    await import("#src/testing/scout-client/match-pipeline-doubles.ts");
-  return {
-    ...(await original()),
-    readVerifiedRawObjectText: inMemoryS3(io.objects, "end-of-game-fixture")
-      .readVerifiedRawObjectText,
-  };
-});
-// The doubles above stand in for every S3 call; no real client is built.
-vi.mock("#src/storage/s3-client.ts", () => ({
-  createS3Client: () => ({ destroy: vi.fn() }),
-}));
-// `stageLakeProjection` heartbeats; outside a worker there is no Context.
-vi.mock("@temporalio/activity", async (original) => ({
-  ...(await original()),
-  Context: { current: () => ({ heartbeat: vi.fn() }) },
-}));
-vi.mock("#src/league/tasks/postmatch/match-data-fetcher.ts", () => ({
-  fetchMatchData: io.fetchMatch,
-  // An end-of-game record never asks; a complete match finds none from Riot.
-  fetchMatchTimeline: vi.fn(),
-}));
-vi.mock("#src/discord/utils/guild-membership.ts", () => ({
-  // No gateway: the roster is every registered account.
-  getActiveServerIds: vi.fn(),
-}));
-vi.mock("#src/league/tasks/notification-filters.ts", () => ({
+vi.doMock("#src/league/tasks/notification-filters.ts", () => ({
   resolvePostmatchDeliveryChannels: async () => ({
     deliverable: [{ channel: "1337623164146155594" }],
     guildIds: [],
     subscribed: [],
   }),
-}));
-vi.mock("#src/temporal/notification-lane/notification-render.ts", () => ({
-  renderMatchNotificationArtifact: io.render,
 }));
 
 const { archiveMatchArtifacts, commitMatchObservation } =

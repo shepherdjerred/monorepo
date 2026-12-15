@@ -185,22 +185,35 @@ export async function addAccount(ctx: WebCtx, input: AddAccountInputData) {
   return { accountId: created.id, accountAlias: created.alias };
 }
 
+async function lockAccountAndPlayer(
+  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+  guildId: RiotAccountInputData["guildId"],
+  puuid: Awaited<ReturnType<typeof resolvePuuidOrThrow>>,
+) {
+  const account = await tx.account.findUnique({
+    where: { serverId_puuid: { serverId: guildId, puuid } },
+    include: { player: true },
+  });
+  if (account === null) throw notFound("Account was not found");
+
+  await lockAccountRow(tx, account.id);
+  const currentAccount = await tx.account.findUniqueOrThrow({
+    where: { id: account.id },
+    include: { player: true },
+  });
+  await lockPlayerAccountMutations(tx, currentAccount.player.id);
+  return { account, currentAccount };
+}
+
 export async function deleteAccount(ctx: WebCtx, input: RiotAccountInputData) {
   const puuid = await resolvePuuidOrThrow(input);
 
   const deleted = await prisma.$transaction(async (tx) => {
-    const account = await tx.account.findUnique({
-      where: { serverId_puuid: { serverId: input.guildId, puuid } },
-      include: { player: true },
-    });
-    if (account === null) throw notFound("Account was not found");
-
-    await lockAccountRow(tx, account.id);
-    const currentAccount = await tx.account.findUniqueOrThrow({
-      where: { id: account.id },
-      include: { player: true },
-    });
-    await lockPlayerAccountMutations(tx, currentAccount.player.id);
+    const { account, currentAccount } = await lockAccountAndPlayer(
+      tx,
+      input.guildId,
+      puuid,
+    );
     const sourceAccountCount = await tx.account.count({
       where: { playerId: currentAccount.player.id },
     });
@@ -255,18 +268,11 @@ export async function transferAccount(
 
   const now = new Date();
   const transferred = await prisma.$transaction(async (tx) => {
-    const account = await tx.account.findUnique({
-      where: { serverId_puuid: { serverId: input.guildId, puuid } },
-      include: { player: true },
-    });
-    if (account === null) throw notFound("Account was not found");
-
-    await lockAccountRow(tx, account.id);
-    const currentAccount = await tx.account.findUniqueOrThrow({
-      where: { id: account.id },
-      include: { player: true },
-    });
-    await lockPlayerAccountMutations(tx, currentAccount.player.id);
+    const { account, currentAccount } = await lockAccountAndPlayer(
+      tx,
+      input.guildId,
+      puuid,
+    );
     const targetPlayer = await tx.player.findUnique({
       where: {
         serverId_alias: {

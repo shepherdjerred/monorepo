@@ -1,9 +1,10 @@
-import { PutObjectCommand } from "@aws-sdk/client-s3";
+import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { createS3Client } from "#src/storage/s3-client.ts";
 import configuration from "#src/configuration.ts";
 import { getErrorMessage } from "#src/utils/errors.ts";
 import type { RiotMatchId } from "@scout-for-lol/data/index.ts";
 import { format } from "date-fns";
+import { z } from "zod";
 import { createLogger } from "#src/logger.ts";
 import {
   putContentAddressedObject,
@@ -218,5 +219,56 @@ export async function saveFailedPayloadToS3(
       `[S3Storage] ❌ Failed to save failed payload for ${matchId}:`,
       error,
     );
+  }
+}
+
+const AwsS3NotFoundErrorSchema = z.object({
+  name: z.enum(["NoSuchKey", "NotFound"]),
+});
+
+/**
+ * Format a UTC daily snapshot key under `leaderboards/competition-{id}/snapshots/`.
+ */
+export function generateLeaderboardSnapshotKey(
+  competitionId: number,
+  date: Date,
+  extension: "json" | "png",
+): string {
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(date.getUTCDate()).padStart(2, "0");
+
+  return `leaderboards/competition-${competitionId.toString()}/snapshots/${year.toString()}-${month}-${day}.${extension}`;
+}
+
+/**
+ * Fetch an S3 object as a Buffer, returning `null` if unconfigured, missing, or
+ * on error (delegating non-404 errors to `onError`).
+ */
+export async function loadS3BufferOrNull(params: {
+  key: string;
+  onError: (error: unknown) => void;
+}): Promise<Buffer | null> {
+  const bucket = configuration.s3BucketName;
+  if (bucket === undefined) {
+    return null;
+  }
+
+  try {
+    const client = createS3Client();
+    const response = await client.send(
+      new GetObjectCommand({ Bucket: bucket, Key: params.key }),
+    );
+    if (!response.Body) {
+      return null;
+    }
+    const bytes = await response.Body.transformToByteArray();
+    return Buffer.from(bytes);
+  } catch (error) {
+    if (AwsS3NotFoundErrorSchema.safeParse(error).success) {
+      return null;
+    }
+    params.onError(error);
+    return null;
   }
 }
