@@ -80,7 +80,6 @@ const SettledDeploymentInspectionSchema = z.object({
   recoveryIntents: z.array(RecoveryIntentInspectionSchema),
   contentRecoveries: z.array(RecoveryIntentInspectionSchema).default([]),
   platformRecoveries: z.array(RecoveryIntentInspectionSchema).default([]),
-  minecraftRecoveries: z.array(RecoveryIntentInspectionSchema).default([]),
 });
 
 function parseTimestampMs(
@@ -204,7 +203,6 @@ export function isDeploymentSettledForJobReap(
     ...parsed.data.recoveryIntents,
     ...parsed.data.contentRecoveries,
     ...parsed.data.platformRecoveries,
-    ...parsed.data.minecraftRecoveries,
   ];
   return allIntents.every((intent) => isRecoveryIntentSettled(intent));
 }

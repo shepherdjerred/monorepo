@@ -241,26 +241,15 @@ describe("pooled CI admission budget", () => {
     });
   });
 
-  test("checks the overlap rather than only the new workflow cap", () => {
-    // 22 PR and main slots hold 55Gi of services beside a 4Gi step, inside
-    // the 64Gi compute quota; 12 more legacy slots overflow it.
+  test("checks the compute pool workflow cap against the compute quota", () => {
     const largeServices = step({
       services: [
         { name: "db", resources: { ...SMALL, memoryRequest: "2560Mi" } },
       ],
     });
-    expect(
-      pooledAdmissionBudgetViolations([largeServices], {
-        ...budget,
-        legacyMaxWorkflows: 0,
-      }),
-    ).toEqual([]);
-    expect(
-      pooledAdmissionBudgetViolations([largeServices], {
-        ...budget,
-        legacyMaxWorkflows: 12,
-      }),
-    ).toEqual([expect.stringContaining("memory:")]);
+    expect(pooledAdmissionBudgetViolations([largeServices], budget)).toEqual(
+      [],
+    );
   });
 
   test("rejects budget growth and a mismatched workflow total", () => {

@@ -41,7 +41,6 @@ test("routine Minecraft restart keeps the ordinary lock notice without preservat
       detail.pipeline.id = "minecraft-tsmc/2";
       detail.deployment.pipelineRevisionId = "minecraft-tsmc/2";
       detail.environment.pipelineRevisionId = "minecraft-tsmc/2";
-      detail.minecraftRecoveries = [];
       detail.stages = [];
     }
     await route.fulfill({ response, json: detail });

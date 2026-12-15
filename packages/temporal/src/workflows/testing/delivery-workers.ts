@@ -7,7 +7,6 @@ export function quietDispatchActivities() {
   return {
     reconcileQualifiedReferences: () => ({ processed: 0, waiting: 0 }),
     dispatchDeliveryWorkerRecoveries: () => Promise.resolve(),
-    dispatchDeliveryMinecraftRecoveries: () => Promise.resolve(),
     qualifyDeliveryForumBundles: () => Promise.resolve(),
     dispatchDeliveryForumBaselines: () => Promise.resolve(),
     dispatchDeliveryPlatformRecoveries: () => Promise.resolve(),

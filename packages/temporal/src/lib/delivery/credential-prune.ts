@@ -33,24 +33,12 @@ type Scope = {
   item: string;
   replacements: readonly { name: string; itemId: string }[];
 };
+const MEDIA_INGRESS_SCOPE = {
+  namespace: "media",
+  environment: "streambot/prod",
+} as const;
+
 const SCOPES: Readonly<Record<string, Scope>> = {
-  media: {
-    namespace: "media",
-    environment: "streambot/prod",
-    bindingNamespace: "media",
-    retired: "recyclarr-config-homelab",
-    item: "fu5ufvg6bx3kkcp7lqi5pmwj2a",
-    replacements: [
-      {
-        name: "recyclarr-radarr-credential",
-        itemId: "tvy75zdvgyajf57rvzywc7nqbu",
-      },
-      {
-        name: "recyclarr-sonarr-credential",
-        itemId: "ou5byilomqmlx7askklqonyxfi",
-      },
-    ],
-  },
   woodpecker: {
     namespace: "woodpecker",
     environment: "woodpecker/prod",
@@ -264,17 +252,32 @@ async function assertCredentialPrunes(input: {
   }
 }
 
+function hasScopedPruneTarget(
+  obsolete: readonly ManagedResource[],
+  mediaIngressRetirement: boolean,
+  scope: Scope | undefined,
+): boolean {
+  if (mediaIngressRetirement) return true;
+  return obsolete.some(
+    (resource) =>
+      enforcementStagingNamespace(resource) !== null ||
+      (scope !== undefined && isRetiredCredentialBinding(resource, scope)),
+  );
+}
+
 /** Authorize only the reviewed credential or Media ingress retirements. */
 export async function credentialSyncPrunes(
   selection: Selection,
   read: ArgoRead,
 ): Promise<boolean | MediaIngressPruning> {
   const scope = SCOPES[selection.name];
-  if (scope === undefined) return false;
+  const expectedScope =
+    scope ?? (selection.name === "media" ? MEDIA_INGRESS_SCOPE : undefined);
+  if (expectedScope === undefined) return false;
   if (
     selection.source.chart !== selection.name ||
-    selection.namespace !== scope.namespace ||
-    selection.environmentId !== scope.environment
+    selection.namespace !== expectedScope.namespace ||
+    selection.environmentId !== expectedScope.environment
   )
     throw new Error("Credential pruning requires its exact registered scope");
   const app = encodeURIComponent(selection.name);
@@ -282,7 +285,7 @@ export async function credentialSyncPrunes(
   const frozen = requireRenderedSource(before, selection);
   if (
     z.object({ namespace: z.string() }).parse(frozen.spec["destination"])
-      .namespace !== scope.namespace
+      .namespace !== expectedScope.namespace
   )
     throw new Error(
       "Credential Application destination differs from its registered scope",
@@ -316,14 +319,8 @@ export async function credentialSyncPrunes(
   const mediaIngressRetirement =
     selection.name === "media" &&
     obsolete.some(({ kind }) => kind === "Ingress");
-  const hasScopedPruneTarget =
-    mediaIngressRetirement ||
-    obsolete.some(
-      (resource) =>
-        enforcementStagingNamespace(resource) !== null ||
-        isRetiredCredentialBinding(resource, scope),
-    );
-  if (!hasScopedPruneTarget) return false;
+  if (!hasScopedPruneTarget(obsolete, mediaIngressRetirement, scope))
+    return false;
   let mediaIngressPrunes: MediaIngressPruning | undefined;
   if (mediaIngressRetirement) {
     assertIdleMediaApplication(frozen);
@@ -338,6 +335,7 @@ export async function credentialSyncPrunes(
       resources,
     };
   } else {
+    if (scope === undefined) return false;
     await assertCredentialPrunes({
       application: selection.name,
       app,

@@ -1,6 +1,7 @@
 import {
   CancellationScope,
   continueAsNew,
+  deprecatePatch,
   isCancellation,
   patched,
   proxyActivities,
@@ -15,10 +16,6 @@ import {
   admissionRolloverDue,
 } from "./delivery/admission.ts";
 import { runStepAcrossReplacements } from "./delivery/executor-replacement.ts";
-import {
-  replayDeliveryColdStart,
-  replicatePendingArtifacts,
-} from "./delivery/backup-replay.ts";
 import { reapSettledJobs } from "./delivery/job-reaper.ts";
 import { proposeDrainedRetirements } from "./delivery/retirement.ts";
 import { inspectWorkerRecovery } from "./delivery/worker-recovery.ts";
@@ -78,6 +75,7 @@ const controlPlane = proxyActivities<PlatformDeliveryActivities>({
     maximumInterval: "30 seconds",
   },
 });
+/** Replay-only TRMNL activity scheduled by pre-retirement TRMNL histories. */
 type RetiredTrmnlActivities = {
   applyDeliveryTrmnlPlugins: (
     deploymentId: string,
@@ -89,25 +87,6 @@ const retiredMutation = proxyActivities<RetiredTrmnlActivities>({
   heartbeatTimeout: "5 minutes",
   retry: { maximumAttempts: 1 },
 });
-
-/**
- * Dispatch ticks started before replication existed replay without it: the
- * worker auto-upgrades open executions, and those histories begin with the
- * qualification and dispatch Activities.
- */
-export const DELIVERY_REPLICATION_PATCH = "delivery-dispatch-replication-v1";
-/**
- * Off-cluster replication was retired: histories that recorded the
- * replication marker keep its commands, and new ticks record this marker
- * instead and never replicate.
- */
-export const DROP_DELIVERY_REPLICATION_PATCH = "drop-delivery-replication-v1";
-/** Histories that already scheduled preservation keep that command; new runs do not. */
-export const DROP_MINECRAFT_PRESERVATION_PATCH =
-  "drop-minecraft-preservation-v1";
-/** Histories that already scheduled recovery dispatch keep that command; new runs do not. */
-export const DROP_MINECRAFT_RECOVERY_DISPATCH_PATCH =
-  "drop-minecraft-recovery-dispatch-v1";
 
 /**
  * Deployments of model recipes run the step executor (T3). Histories recorded
@@ -123,12 +102,6 @@ export const DELIVERY_MODEL_EXECUTOR_PATCH = "delivery-model-executor-v1";
 export const DELIVERY_DISPATCH_MODEL_PATCH = "delivery-dispatch-model-v1";
 
 /**
- * Retired with the cold-start snapshot: histories that recorded an
- * acceptance's write keep their retrying or bounded attempts on replay.
- */
-export const DELIVERY_COLD_START_RETRY_PATCH = "delivery-cold-start-retry-v1";
-
-/**
  * D8: a self-hosted service's outgoing executor hands off after applying
  * instead of accepting; its successor verifies and finishes. Histories
  * recorded before it accept as they always did.
@@ -140,26 +113,11 @@ type Ready = Extract<
   Awaited<ReturnType<DeliveryActivities["prepareDelivery"]>>,
   { status: "ready" }
 > & {
-  /** Replay-only flags recorded by pre-retirement TRMNL histories. */
+  /** Replay-only flags recorded by pre-retirement histories. */
+  readonly minecraftUpgrade?: boolean;
   readonly trmnlRepair?: boolean;
   readonly trmnlPlugins?: boolean;
 };
-
-/**
- * Histories recorded before the preservation command was dropped still run it.
- * New runs restart the retained volume and do not call it.
- */
-async function preservedMinecraftHistory(
-  deploymentId: string,
-  minecraftUpgrade: boolean,
-) {
-  if (!minecraftUpgrade || patched(DROP_MINECRAFT_PRESERVATION_PATCH)) return;
-  let preservation = await jobs.preserveDeliveryMinecraft(deploymentId);
-  while (preservation.status === "waiting") {
-    await sleep("30 seconds");
-    preservation = await jobs.preserveDeliveryMinecraft(deploymentId);
-  }
-}
 
 /** Control-plane, platform, and replay-only retired TRMNL repair releases run one Activity each. */
 async function specializedRelease(deploymentId: string, ready: Ready) {
@@ -170,6 +128,33 @@ async function specializedRelease(deploymentId: string, ready: Ready) {
   return ready.platform
     ? await platform.executeDeliveryPlatform(deploymentId)
     : null;
+}
+
+async function executeStandardDeployment(
+  deploymentId: string,
+  readyState: Ready,
+): Promise<void> {
+  if (readyState.workerHosts)
+    await jobs.inspectDeliveryWorkerImages(deploymentId);
+  if (readyState.minecraftUpgrade === true)
+    deprecatePatch("drop-minecraft-preservation-v1");
+  await mutation.applyDelivery(deploymentId);
+  if (readyState.workerRollout) {
+    const plan = await jobs.prepareDeliveryWorker(deploymentId);
+    await jobs.stepDeliveryWorker(deploymentId, plan, "promote");
+    await jobs.stepDeliveryWorker(deploymentId, plan, "verify");
+  }
+  const evidence = await observation.verifyDelivery(deploymentId);
+  if (readyState.scoutSite)
+    evidence.push(...(await mutation.applyDeliveryScoutSite(deploymentId)));
+  if (readyState.trmnlPlugins === true)
+    evidence.push(
+      ...(await retiredMutation.applyDeliveryTrmnlPlugins(deploymentId)),
+    );
+  await metadata.finishDelivery(deploymentId, {
+    status: "succeeded",
+    evidence,
+  });
 }
 
 export async function deliveryDeploymentWorkflow(input: {
@@ -207,33 +192,7 @@ export async function deliveryDeploymentWorkflow(input: {
       });
       return;
     }
-    if (readyState.workerHosts)
-      await jobs.inspectDeliveryWorkerImages(input.deploymentId);
-    await preservedMinecraftHistory(
-      input.deploymentId,
-      readyState.minecraftUpgrade,
-    );
-    await mutation.applyDelivery(input.deploymentId);
-    if (readyState.workerRollout) {
-      const plan = await jobs.prepareDeliveryWorker(input.deploymentId);
-      await jobs.stepDeliveryWorker(input.deploymentId, plan, "promote");
-      await jobs.stepDeliveryWorker(input.deploymentId, plan, "verify");
-    }
-    const evidence = await observation.verifyDelivery(input.deploymentId);
-    if (readyState.scoutSite)
-      evidence.push(
-        ...(await mutation.applyDeliveryScoutSite(input.deploymentId)),
-      );
-    if (readyState.trmnlPlugins === true)
-      evidence.push(
-        ...(await retiredMutation.applyDeliveryTrmnlPlugins(
-          input.deploymentId,
-        )),
-      );
-    await metadata.finishDelivery(input.deploymentId, {
-      status: "succeeded",
-      evidence,
-    });
+    await executeStandardDeployment(input.deploymentId, readyState);
   } catch (error) {
     if (!claimed) throw error;
     await CancellationScope.nonCancellable(async () => {
@@ -323,16 +282,7 @@ async function settleModelAcceptance(
 ) {
   // A handed-off deployment is settled by its successor (D8).
   if (outcome === "handed-off") return;
-  // Settlement now always returns null. Histories recorded while the
-  // cold-start snapshot existed returned one here and then wrote it; replay
-  // keeps those commands.
-  const recorded: unknown = await metadata.settleDeliveryModel(deploymentId);
-  if (recorded === null) return;
-  await replayDeliveryColdStart(
-    deploymentId,
-    recorded,
-    patched(DELIVERY_COLD_START_RETRY_PATCH),
-  );
+  await metadata.settleDeliveryModel(deploymentId);
 }
 
 /** Every observation runs whatever dispatch did; failures surface after it. */
@@ -349,19 +299,12 @@ async function observeAcceptedSelections(): Promise<unknown[]> {
 }
 
 export async function deliveryDispatchWorkflow() {
-  // New ticks record the drop marker and never replicate. A history recorded
-  // with the replication marker replays its list, copy and receipt commands;
-  // one recorded before replication existed has neither marker.
-  const replicationFailures =
-    !patched(DROP_DELIVERY_REPLICATION_PATCH) &&
-    patched(DELIVERY_REPLICATION_PATCH)
-      ? await replicatePendingArtifacts()
-      : [];
+  deprecatePatch("drop-delivery-replication-v1");
+  deprecatePatch("drop-minecraft-recovery-dispatch-v1");
   const [
     qualified,
     dispatched,
     recovered,
-    minecraftRecovered,
     forumQualified,
     forumBaseline,
     platformRecovered,
@@ -369,11 +312,6 @@ export async function deliveryDispatchWorkflow() {
     qualification.qualifyDeliveryBuilds(),
     metadata.dispatchPendingDeliveries(),
     metadata.dispatchDeliveryWorkerRecoveries(),
-    // Same command slot as histories that already scheduled this activity.
-    // patched() is true only after its marker, so those histories still dispatch.
-    patched(DROP_MINECRAFT_RECOVERY_DISPATCH_PATCH)
-      ? Promise.resolve()
-      : metadata.dispatchDeliveryMinecraftRecoveries(),
     qualification.qualifyDeliveryForumBundles(),
     metadata.dispatchDeliveryForumBaselines(),
     metadata.dispatchDeliveryPlatformRecoveries(),
@@ -394,13 +332,11 @@ export async function deliveryDispatchWorkflow() {
     dispatched,
     qualified,
     recovered,
-    minecraftRecovered,
     forumQualified,
     forumBaseline,
     platformRecovered,
   ])
     if (result.status === "rejected") throw result.reason;
-  if (replicationFailures.length > 0) throw replicationFailures[0];
   for (const result of referenceResults)
     if (result.status === "rejected") throw result.reason;
   if (tickFailures.length > 0) throw tickFailures[0];
@@ -425,19 +361,6 @@ export async function deliveryWorkerRecoveryWorkflow(input: {
   intentId: string;
 }): Promise<void> {
   await inspectWorkerRecovery(input.intentId);
-}
-
-export async function deliveryMinecraftRecoveryWorkflow(input: {
-  intentId: string;
-}): Promise<void> {
-  try {
-    await jobs.recoverDeliveryMinecraft(input.intentId);
-  } catch (error) {
-    await CancellationScope.nonCancellable(async () => {
-      await metadata.failDeliveryMinecraftRecovery(input.intentId);
-    });
-    throw error;
-  }
 }
 
 export async function deliveryForumBaselineWorkflow(input: {

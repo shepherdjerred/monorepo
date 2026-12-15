@@ -48,11 +48,8 @@ const pipeline = (
 });
 afterEach(() => vi.unstubAllGlobals());
 
-test("classifies executed workflow shapes, retaining legacy expensive drafts", () => {
+test("classifies executed workflow shapes", () => {
   expect(pipelineKind(pipeline())).toBe("ready-pr");
-  expect(pipelineKind(pipeline({ pr_draft: true }))).toBe(
-    "legacy-draft-verification",
-  );
   for (const [name = "", kind] of [
     ["ci-noop", "noop"],
     ["draft-preflight", "draft"],

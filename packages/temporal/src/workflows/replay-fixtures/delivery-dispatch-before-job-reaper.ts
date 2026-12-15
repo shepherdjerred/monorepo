@@ -10,14 +10,10 @@ const delivery = proxyActivities<DeliveryActivities>({
 });
 
 export async function deliveryDispatchWorkflow() {
-  patched("drop-delivery-replication-v1");
   await Promise.allSettled([
     delivery.qualifyDeliveryBuilds(),
     delivery.dispatchPendingDeliveries(),
     delivery.dispatchDeliveryWorkerRecoveries(),
-    patched("drop-minecraft-recovery-dispatch-v1")
-      ? Promise.resolve()
-      : delivery.dispatchDeliveryMinecraftRecoveries(),
     delivery.qualifyDeliveryForumBundles(),
     delivery.dispatchDeliveryForumBaselines(),
     delivery.dispatchDeliveryPlatformRecoveries(),

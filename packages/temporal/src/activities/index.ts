@@ -118,7 +118,6 @@ export const infraActivities = {
   ...homelabCrdImportsRefreshActivities,
   ...ciWorkspaceReaperActivities,
   ...ciWorkspaceGoldenActivities,
-  ...opsActivities,
   refreshBrimArchive,
   ...agentDeliverySyncActivities,
   ...llmArchiveIndexActivities,
@@ -132,8 +131,6 @@ export const stormWorkerActivities = {
   ...rwfRecordingArchiveActivities,
 };
 
-// Keep the legacy infra registration above to drain recorded histories.
-// This queue exposes only bounded snapshot collection/publication operations.
 export const opsWorkerActivities = {
   ...opsActivities,
   ...opsCiDashboardActivities,

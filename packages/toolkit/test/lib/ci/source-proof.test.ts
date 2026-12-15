@@ -43,25 +43,6 @@ function merged(): Snapshot {
   return snapshot;
 }
 
-function legacyMerged(postCutoverRules = true): Snapshot {
-  const snapshot = merged();
-  if (snapshot.pipeline === null)
-    throw new Error("Expected native fixture pipeline");
-  snapshot.pipeline.workflows = [
-    { name: "verify", state: "success" },
-    { name: "codex-review-gate", state: "success" },
-    { name: "ci-complete", state: "success" },
-  ];
-  if (!postCutoverRules) {
-    snapshot.rules.checks = snapshot.rules.checks.filter(
-      (check) => check.name !== "ci/code-review",
-    );
-  }
-  snapshot.checks = snapshot.checks.filter(
-    (check) => check.name !== "ci/code-review",
-  );
-  return snapshot;
-}
 function effects(snapshot = merged(), after = snapshot) {
   let reads = 0;
   return {
@@ -405,68 +386,4 @@ test("unrelated main verdict remains evidence rather than replacing the exact-so
     mainRevision: CI_BASE,
     mainState: "red",
   });
-});
-test("legacy pre-cutover pipelines satisfy review proof under both pre- and post-cutover rulesets", async () => {
-  for (const postCutoverRules of [true, false]) {
-    await expect(prove(legacyMerged(postCutoverRules))).resolves.toMatchObject({
-      sourceRevision: CI_HEAD,
-      reviewEvidence: {
-        requiredChecks: [
-          { name: "ci/merge-conflict", state: "pass" },
-          { name: "ci/woodpecker/pr/ci-complete", state: "pass" },
-        ],
-      },
-    });
-  }
-
-  const missingLegacy = legacyMerged();
-  if (missingLegacy.pipeline === null) throw new Error("Expected fixture");
-  missingLegacy.pipeline.workflows = missingLegacy.pipeline.workflows.filter(
-    (workflow) => workflow.name !== "codex-review-gate",
-  );
-  await expect(prove(missingLegacy)).rejects.toThrow("required checks");
-  const missingLegacyPreCutover = legacyMerged(false);
-  if (missingLegacyPreCutover.pipeline === null)
-    throw new Error("Expected fixture");
-  missingLegacyPreCutover.pipeline.workflows =
-    missingLegacyPreCutover.pipeline.workflows.filter(
-      (workflow) => workflow.name !== "codex-review-gate",
-    );
-  await expect(prove(missingLegacyPreCutover)).rejects.toThrow(
-    "native review gate",
-  );
-
-  const failedLegacy = legacyMerged();
-  if (failedLegacy.pipeline === null) throw new Error("Expected fixture");
-  failedLegacy.pipeline.workflows = failedLegacy.pipeline.workflows.map(
-    (workflow) =>
-      workflow.name === "codex-review-gate"
-        ? { ...workflow, state: "failure" }
-        : workflow,
-  );
-  await expect(prove(failedLegacy)).rejects.toThrow();
-
-  const inventedAlias = legacyMerged(false);
-  if (inventedAlias.pipeline === null) throw new Error("Expected fixture");
-  inventedAlias.pipeline.workflows = inventedAlias.pipeline.workflows.map(
-    (workflow) =>
-      workflow.name === "codex-review-gate"
-        ? { ...workflow, name: "code-review" }
-        : workflow,
-  );
-  await expect(prove(inventedAlias)).rejects.toThrow("native review gate");
-
-  for (const state of ["fail", "pending"] as const) {
-    const transitional = legacyMerged(false);
-    if (transitional.pipeline === null) throw new Error("Expected fixture");
-    transitional.checks.push({
-      name: "ci/code-review",
-      state,
-      url: null,
-      appId: null,
-    });
-    await expect(prove(transitional)).rejects.toThrow(
-      "required checks have not all passed",
-    );
-  }
 });

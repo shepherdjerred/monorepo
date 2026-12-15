@@ -1,13 +1,11 @@
-import { ApplicationFailure, log, patched } from "@temporalio/workflow";
+import { ApplicationFailure, deprecatePatch, log } from "@temporalio/workflow";
 import {
   everyoneAway,
   sendNotification,
   setOutcome,
   startEligibleVacuums,
   VACUUMS,
-  verifyStartedVacuums,
   verifyVacuumStartHistory,
-  VACUUM_HISTORY_PATCH,
 } from "./util.ts";
 
 export async function runVacuumIfNotHome(): Promise<void> {
@@ -17,7 +15,7 @@ export async function runVacuumIfNotHome(): Promise<void> {
     return;
   }
 
-  const useHistory = patched(VACUUM_HISTORY_PATCH);
+  deprecatePatch("vacuum-start-history-v1");
   const { active, started, requestedAt } = await startEligibleVacuums();
 
   if (started.length === 0) {
@@ -49,18 +47,14 @@ export async function runVacuumIfNotHome(): Promise<void> {
     retries: 3,
     retryDelaySeconds: 60,
   };
-  if (useHistory) {
-    const interrupted = await verifyVacuumStartHistory(
-      started,
-      requestedAt,
-      options,
-    );
-    if (interrupted) {
-      await setOutcome("interrupted", "commanded-return");
-      return;
-    }
-  } else {
-    await verifyStartedVacuums(started, options);
+  const interrupted = await verifyVacuumStartHistory(
+    started,
+    requestedAt,
+    options,
+  );
+  if (interrupted) {
+    await setOutcome("interrupted", "commanded-return");
+    return;
   }
   await setOutcome("executed", "started");
 }

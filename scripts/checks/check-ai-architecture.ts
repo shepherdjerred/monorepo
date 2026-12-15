@@ -169,8 +169,6 @@ const PROVIDER_CREDENTIAL_WIRING_PATHS = new Set([
 // project key. The Codex SDK takes the key directly, not through llm-runtime.
 const CODEX_AND_RELEASE_CREDENTIAL_PATHS = new Set([
   "packages/temporal/src/activities/agent/agent-task-sdk.ts",
-  "packages/temporal/src/activities/homelab/homelab-audit-preflight.ts",
-  "packages/temporal/src/activities/homelab/homelab-audit.ts",
   "packages/temporal/src/activities/scout/scout-season-refresh-codex.ts",
   "packages/temporal/src/schedules/schedule-definitions.ts",
   "scripts/checks/ci/check-ci-env.ts",

@@ -10,7 +10,6 @@ import { ApiToken } from "#generated/providers/cloudflare/api-token/index.ts";
 import { CloudflareProvider } from "#generated/providers/cloudflare/provider/index.ts";
 import { encryptStateAndPlans } from "#src/encryption.ts";
 import { HomelabStack } from "#src/homelab-stack.ts";
-import { moved } from "#src/state-migrations.ts";
 
 /**
  * The 1Password fields of an R2 S3 credential, by handoff unit suffix.
@@ -77,12 +76,6 @@ export class CloudflareTokensStack extends HomelabStack {
     // The binding types `condition` as a struct; the HCL passes the optional
     // object through.
     managed.addOverride("condition", "${try(each.value.condition, null)}");
-
-    moved(
-      this,
-      'cloudflare_api_token.managed["buildkite"]',
-      'cloudflare_api_token.managed["woodpecker"]',
-    );
 
     // R2's S3 API authenticates with a credential derived from an API token:
     // the access key id is the token id and the secret access key is the
