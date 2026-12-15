@@ -198,22 +198,8 @@ extension FacetSQLiteDatabase {
         outbox: [QueuedCommand],
         encoder: JSONEncoder
     ) throws {
-        if outbox.isEmpty {
-            try unsafe execute(on: handle, sql: "DELETE FROM outbox;")
-            return
-        }
-        let existing = try unsafe readIDSet(
-            from: handle,
-            sql: "SELECT uuid FROM outbox WHERE uuid IS NOT NULL;"
-        )
-        let incoming = Set(outbox.map(\.uuid))
-        let removed = existing.subtracting(incoming)
-        try unsafe deleteRows(on: handle, table: "outbox", column: "uuid", keys: removed)
-        let updateStmt = try unsafe prepare(
-            on: handle,
-            sql: "UPDATE outbox SET payload = ?2 WHERE uuid = ?1;"
-        )
-        defer { _ = unsafe sqlite3_finalize(updateStmt) }
+        try unsafe execute(on: handle, sql: "DELETE FROM outbox;")
+        guard !outbox.isEmpty else { return }
         let insertStmt = try unsafe prepare(
             on: handle,
             sql: "INSERT INTO outbox (uuid, payload) VALUES (?1, ?2);"
@@ -223,9 +209,8 @@ extension FacetSQLiteDatabase {
             guard let payload = String(data: try encoder.encode(command), encoding: .utf8) else {
                 throw FacetSQLiteError.corruptedPayload(table: "outbox")
             }
-            let stmt = unsafe existing.contains(command.uuid) ? updateStmt : insertStmt
             try unsafe stepTwoTexts(
-                stmt: stmt, handle: handle, first: command.uuid, second: payload)
+                stmt: insertStmt, handle: handle, first: command.uuid, second: payload)
         }
     }
 

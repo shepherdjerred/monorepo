@@ -12,6 +12,7 @@ import { join } from "node:path";
 import {
   applyProjectVersionUpdates,
   atomicSwapDirectory,
+  finalizeStagedRelease,
   parseReleaseArgs,
 } from "./release.ts";
 
@@ -99,6 +100,37 @@ test("atomicSwapDirectory rolls back previous target when promotion rename fails
     expect(await readFile(join(target, "marker.txt"), "utf8")).toBe(
       "preserved",
     );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("finalizeStagedRelease keeps existing release directory intact during dry-run", async () => {
+  const root = await mkdtemp(join(tmpdir(), "release-dryrun-"));
+  const staging = join(root, "release-staging-abc");
+  const releaseDir = join(root, "release");
+  try {
+    await mkdir(staging, { recursive: true });
+    await mkdir(releaseDir, { recursive: true });
+    await writeFile(
+      join(releaseDir, "TaskNotes-1.0.0.zip"),
+      "notarized-distributable",
+    );
+    await writeFile(join(staging, "TaskNotes.xcarchive"), "unexported-dry-run");
+
+    const result = await finalizeStagedRelease(staging, releaseDir, {
+      dryRun: true,
+    });
+    expect(result.promotedToRelease).toBe(false);
+    expect(result.outputDir).toBe(join(root, "release-dry-run"));
+    // Existing notarized release directory must remain untouched.
+    expect(
+      await readFile(join(releaseDir, "TaskNotes-1.0.0.zip"), "utf8"),
+    ).toBe("notarized-distributable");
+    // Dry-run staging is moved into the separate dry-run output directory.
+    expect(
+      await readFile(join(result.outputDir, "TaskNotes.xcarchive"), "utf8"),
+    ).toBe("unexported-dry-run");
   } finally {
     await rm(root, { recursive: true, force: true });
   }

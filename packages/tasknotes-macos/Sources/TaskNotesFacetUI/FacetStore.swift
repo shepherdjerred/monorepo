@@ -158,7 +158,8 @@ public final class FacetStore {
     internal let urlSession: URLSession
     internal let voiceNoteUploadQueue: FacetVoiceNoteUploadQueue?
     internal let databaseFolderName: String
-    internal var isSceneActive: Bool = false
+    internal var activeSceneIDs: Set<UUID> = []
+    public var isSceneActive: Bool { !activeSceneIDs.isEmpty }
     internal var consecutiveTransientFailures: Int = 0
     @ObservationIgnored internal var pathMonitor: NWPathMonitor?
     @ObservationIgnored internal var periodicSyncTask: _Concurrency.Task<Void, Never>?

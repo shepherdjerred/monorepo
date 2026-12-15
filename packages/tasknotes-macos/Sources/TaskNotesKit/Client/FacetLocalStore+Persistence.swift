@@ -48,6 +48,13 @@ extension FacetLocalStore {
 
     /// Resets all cached workspace data and sync state cleanly when switching servers.
     public func resetForServerSwitch() async throws {
+        if let database, !isPersistenceBlocked {
+            if let pending = pendingPersistenceTask {
+                _ = await pending.result
+            }
+            persistenceRevision &+= 1
+            try await persist(FacetPersistedState(), revision: persistenceRevision, to: database)
+        }
         tasks = []
         projects = []
         sections = []
@@ -62,9 +69,6 @@ extension FacetLocalStore {
         undoStack = []
         lastSyncedAt = nil
         syncError = nil
-        if database != nil && !isPersistenceBlocked {
-            try await flushPersistence()
-        }
     }
 
     /// Replaces a corrupted database with a fresh handle and clears the persistence block.

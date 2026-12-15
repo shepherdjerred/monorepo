@@ -219,11 +219,22 @@ extension FacetStore {
         }
     }
 
-    private static func normalizedServerIdentity(_ raw: String) -> String {
-        var value = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        while value.hasSuffix("/") {
-            value.removeLast()
+    internal static func normalizedServerIdentity(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard var components = URLComponents(string: trimmed) else {
+            var fallback = trimmed
+            while fallback.hasSuffix("/") {
+                fallback.removeLast()
+            }
+            return fallback
         }
-        return value
+        components.scheme = components.scheme?.lowercased()
+        components.host = components.host?.lowercased()
+        var path = components.percentEncodedPath
+        while path.hasSuffix("/") {
+            path.removeLast()
+        }
+        components.percentEncodedPath = path
+        return components.string ?? trimmed
     }
 }

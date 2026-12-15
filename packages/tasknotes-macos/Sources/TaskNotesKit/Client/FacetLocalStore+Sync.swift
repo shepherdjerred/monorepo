@@ -19,7 +19,17 @@ extension FacetLocalStore {
 
         let runner = _Concurrency.Task<Void, any Error> { @MainActor in
             var activeClient = client
+            defer {
+                isSyncing = false
+                syncRequested = false
+                pendingSyncClient = nil
+                activeSyncTask = nil
+            }
             while true {
+                if let nextClient = pendingSyncClient {
+                    activeClient = nextClient
+                    pendingSyncClient = nil
+                }
                 syncRequested = false
                 try await runSyncPass(client: activeClient)
                 if syncRequested {
@@ -34,12 +44,6 @@ extension FacetLocalStore {
             }
         }
         activeSyncTask = runner
-        defer {
-            isSyncing = false
-            syncRequested = false
-            pendingSyncClient = nil
-            activeSyncTask = nil
-        }
         try await runner.value
     }
 

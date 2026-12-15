@@ -102,21 +102,27 @@ export async function establishConnection(
         attachState.droppedAttachmentCommentIds =
           attached.droppedAttachmentCommentIds;
         records.set(key, attached.record);
-        records.delete(LOCAL_WORKSPACE_KEY);
       });
+      if (attachState.attachedLocal) {
+        if (attachState.droppedAttachmentCommentIds.length > 0) {
+          await storage.deleteAttachments(
+            LOCAL_WORKSPACE_KEY,
+            attachState.droppedAttachmentCommentIds,
+          );
+        }
+        await storage.moveDrafts(LOCAL_WORKSPACE_KEY, key);
+        await storage.moveAttachments(LOCAL_WORKSPACE_KEY, key);
+        await storage.update([LOCAL_WORKSPACE_KEY], (records) => {
+          signal.throwIfAborted();
+          records.delete(LOCAL_WORKSPACE_KEY);
+        });
+      } else if (attachLocal) {
+        await storage.moveDrafts(LOCAL_WORKSPACE_KEY, key);
+        await storage.moveAttachments(LOCAL_WORKSPACE_KEY, key);
+      }
     } catch (error) {
       if (!signal.aborted) restoreSession(stores, previous);
       throw error;
-    }
-    if (attachState.attachedLocal) {
-      if (attachState.droppedAttachmentCommentIds.length > 0) {
-        await storage.deleteAttachments(
-          LOCAL_WORKSPACE_KEY,
-          attachState.droppedAttachmentCommentIds,
-        );
-      }
-      await storage.moveDrafts(LOCAL_WORKSPACE_KEY, key);
-      await storage.moveAttachments(LOCAL_WORKSPACE_KEY, key);
     }
   });
   return { key, session };

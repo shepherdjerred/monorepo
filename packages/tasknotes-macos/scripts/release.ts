@@ -217,6 +217,38 @@ export async function atomicSwapDirectory(
   }
 }
 
+/**
+ * Finalizes a staged release directory. Real releases atomically replace
+ * `targetDir`; dry runs promote into a sibling `*-dry-run` directory so any
+ * existing notarized release in `targetDir` is never overwritten.
+ */
+export async function finalizeStagedRelease(
+  stagingDir: string,
+  targetDir: string,
+  options: {
+    readonly dryRun: boolean;
+    readonly dryRunTargetDir?: string;
+    readonly renameImpl?: (from: string, to: string) => Promise<void>;
+  },
+): Promise<{
+  readonly outputDir: string;
+  readonly promotedToRelease: boolean;
+}> {
+  const swapOptions =
+    options.renameImpl === undefined
+      ? undefined
+      : { renameImpl: options.renameImpl };
+  if (options.dryRun) {
+    const dryRunDir =
+      options.dryRunTargetDir ??
+      join(dirname(targetDir), `${basename(targetDir)}-dry-run`);
+    await atomicSwapDirectory(stagingDir, dryRunDir, swapOptions);
+    return { outputDir: dryRunDir, promotedToRelease: false };
+  }
+  await atomicSwapDirectory(stagingDir, targetDir, swapOptions);
+  return { outputDir: targetDir, promotedToRelease: true };
+}
+
 // ─── Small process helpers ──────────────────────────────────────────────────
 
 type RunOptions = {
@@ -615,7 +647,12 @@ async function main(): Promise<void> {
           join(releaseDirectory, `TaskNotes-${versionPlan.nextVersion}.zip`),
         ),
       );
-      await atomicSwapDirectory(stagingDirectory, releaseDirectory);
+      const { outputDir } = await finalizeStagedRelease(
+        stagingDirectory,
+        releaseDirectory,
+        { dryRun: true },
+      );
+      console.log(`  dry-run output ${outputDir}`);
       console.log(
         "\nUnproven without a Developer ID certificate and App Store Connect " +
           "credentials: the export, the notarization round trip, stapling, and the " +
@@ -660,7 +697,9 @@ async function main(): Promise<void> {
     await run(notarizationArchiveCommand(exportedApp, stagedDistributable));
 
     announce("promoting staged release atomically");
-    await atomicSwapDirectory(stagingDirectory, releaseDirectory);
+    await finalizeStagedRelease(stagingDirectory, releaseDirectory, {
+      dryRun: false,
+    });
 
     const finalExportedApp = join(releaseDirectory, "export", "TaskNotes.app");
     const finalDistributable = join(releaseDirectory, archiveName);

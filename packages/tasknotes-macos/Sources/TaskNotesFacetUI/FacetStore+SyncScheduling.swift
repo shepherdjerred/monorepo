@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 import Network
 import OSLog
 import TaskNotesKit
@@ -7,6 +7,7 @@ extension FacetStore {
     internal static let periodicPollInterval: Duration = .seconds(45)
     internal static let backoffBaseSeconds: Double = 2.0
     internal static let backoffMaxSeconds: Double = 60.0
+    private static let defaultSceneID = UUID()
 
     /// Returns whether a sync failure is transient and eligible for bounded exponential backoff.
     /// Authentication/authorization failures (401/403) and other permanent 4xx errors are skipped.
@@ -37,16 +38,26 @@ extension FacetStore {
         return .seconds(seconds)
     }
 
-    /// Updates foreground scene activity, starting/stopping periodic polling and reachability.
-    public func setSceneActive(_ active: Bool) {
-        isSceneActive = active
-        guard !isIsolatedLaunch else { return }
+    /// Updates foreground scene activity for a specific window/scene, keeping periodic polling
+    /// and retries active while at least one scene remains active.
+    public func setSceneActive(_ active: Bool, sceneID: UUID) {
         if active {
+            activeSceneIDs.insert(sceneID)
+        } else {
+            activeSceneIDs.remove(sceneID)
+        }
+        guard !isIsolatedLaunch else { return }
+        if isSceneActive {
             startReachabilityMonitorIfNeeded()
             startPeriodicSyncIfNeeded()
         } else {
             stopPeriodicAndBackoffTasks()
         }
+    }
+
+    /// Updates foreground scene activity, starting/stopping periodic polling and reachability.
+    public func setSceneActive(_ active: Bool) {
+        setSceneActive(active, sceneID: Self.defaultSceneID)
     }
 
     internal func startReachabilityMonitorIfNeeded() {
