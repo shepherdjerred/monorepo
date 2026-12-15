@@ -1,6 +1,7 @@
 import { lockUnchangedRuntime } from "./authority.ts";
 import type { Database } from "#infrastructure/database.ts";
 import type { StorageObserver } from "#integrations/legacy-observer/runtime.ts";
+import { LegacyObservationError } from "#integrations/legacy-observer/wire.ts";
 import {
   observeReplacement,
   planReplacement,
@@ -13,6 +14,11 @@ import { snapshotHash } from "#migration/profile-import.ts";
 import { isManagedStorage } from "./runtime-proof.ts";
 import { revokeObservedStorage } from "./storage.ts";
 import { z } from "zod";
+
+function observationFailure(interruption: unknown, hasProof: boolean) {
+  if (interruption instanceof LegacyObservationError) return interruption.code;
+  return hasProof ? "storage_identity_changed" : "invalid_or_missing_proof";
+}
 
 /** A fresh installation observes its own ready file worker, independently of old apps. */
 export async function refreshManagedStorage(
@@ -101,6 +107,15 @@ export async function refreshManagedStorage(
     ) {
       if (current.length === 0) return;
       const plan = await planReplacement(tx, runtime, current, replacement);
+      if (plan === null && runtime.mode === "active")
+        console.warn(
+          JSON.stringify({
+            level: "warn",
+            event: "media.storage.observation_failed",
+            runtimeVersion: runtime.version,
+            reason: observationFailure(interruption, proof !== null),
+          }),
+        );
       await revokeObservedStorage(tx, {
         where: { rootPath: { in: ["/data/movies", "/data/tv"] } },
         revokeRuntime: runtime.mode === "active",

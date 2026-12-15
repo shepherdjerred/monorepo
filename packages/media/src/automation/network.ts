@@ -418,7 +418,10 @@ export async function createMediaNetworkRuntime(
       context,
       bootstrap.PLEX_SERVER_MACHINE_ID,
     ),
-    ...createLibraryMaintenanceFacets(context, behavior),
+    ...createLibraryMaintenanceFacets(
+      context,
+      createGates(bootstrap.ENVIRONMENT).subtitleMaintenance,
+    ),
     plexPresentation: presentationActivities(
       context,
       bootstrap,

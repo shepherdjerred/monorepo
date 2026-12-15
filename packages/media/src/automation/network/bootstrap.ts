@@ -34,19 +34,21 @@ export const FilesBootstrapSchema = CommonBootstrapSchema.extend({
 });
 
 export function createGates(stage: string) {
-  const behavior = mediaBehaviorConfig(stage, true);
   const read = async (
     key:
+      | "requestsEnabled"
       | "acquisitionEnabled"
       | "subtitleMaintenanceEnabled"
       | "sourceCleanupEnabled"
       | "quarantineEnabled"
       | "purgeEnabled",
   ) => {
-    const result = await behavior.get(key);
-    return result.value;
+    // The source shares its freshness check for its lifetime. Scope it to one decision.
+    const result = await mediaBehaviorConfig(stage, true).get(key);
+    return result.source === "flag" && result.value;
   };
   return {
+    requests: () => read("requestsEnabled"),
     acquisition: () => read("acquisitionEnabled"),
     subtitleMaintenance: () => read("subtitleMaintenanceEnabled"),
     sourceCleanup: () => read("sourceCleanupEnabled"),

@@ -33,6 +33,28 @@ async function readCanonical(request: ObserverRequest, signal: AbortSignal) {
   return mounts;
 }
 
+// One transport retry across both passes. Repeat only the interrupted GET so
+// previously observed identities still participate in the comparison.
+function canonicalReads(request: ObserverRequest): ObserverRequest {
+  let retried = false;
+  return async (path, signal) => {
+    try {
+      return await request(path, signal);
+    } catch (error) {
+      if (
+        retried ||
+        signal.aborted ||
+        !(error instanceof LegacyObservationError) ||
+        (error.code !== "request_failed" &&
+          error.code !== "response_interrupted")
+      )
+        throw error;
+      retried = true;
+      return request(path, signal);
+    }
+  };
+}
+
 /** Canonical storage is read from the actual ready Pod; no legacy source alias is invented. */
 export async function observeCanonicalMounts(input: {
   request: ObserverRequest;
@@ -40,8 +62,9 @@ export async function observeCanonicalMounts(input: {
   now: () => number;
 }): Promise<ReturnType<typeof CanonicalMountEvidenceSchema.parse>> {
   const capturedAt = input.now();
-  const first = await readCanonical(input.request, input.signal);
-  const second = await readCanonical(input.request, input.signal);
+  const request = canonicalReads(input.request);
+  const first = await readCanonical(request, input.signal);
+  const second = await readCanonical(request, input.signal);
   if (observerDigest(first) !== observerDigest(second))
     throw new LegacyObservationError("canonical_mount_inventory_changed");
   return CanonicalMountEvidenceSchema.parse({
