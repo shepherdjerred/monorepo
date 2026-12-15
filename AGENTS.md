@@ -56,7 +56,7 @@ or in-process timers.
 - Do not add fallbacks for corrupt data, unknown enums, missing assets, or
   required tools. Fix the producer or contract.
 - Do not skip tests because generated output is missing; build the prerequisite.
-- Verify all new software is at least 30 days old, including transitive versions
+- Verify new upstream software is at least 30 days old, including transitive versions
   and digests. Hold unknown dates. Only [critical security fixes](README.md#software-updates)
   can qualify early. Fix upgrades forward with migration guides and validation tools.
 - Use one language-neutral data source and validate it in each language.

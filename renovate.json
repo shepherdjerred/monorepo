@@ -467,7 +467,7 @@
       "defaultRegistryUrlTemplate": "https://fill.papermc.io/v3/projects/paper/versions/26.3/builds",
       "format": "json",
       "transformTemplates": [
-        "{\"releases\": [$[channel = \"STABLE\"].{\"version\": \"26.3-\" & $string(id)}]}"
+        "{\"releases\": [$[channel = \"STABLE\"].{\"version\": \"26.3-\" & $string(id), \"releaseTimestamp\": time}]}"
       ]
     },
     "storm-coreprotect": {

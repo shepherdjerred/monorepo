@@ -54,7 +54,7 @@ execution without the generated fingerprint fails. Do not set or reuse
 
 ## Software updates
 
-Wait **30 full days after publication** before adopting any software release.
+Wait **30 full days after publication** before adopting any upstream software release.
 This gives maintainers and users time to detect compromised releases.
 Apply the same rule to manual changes and automation, including new dependencies,
 transitive upgrades, tools, plugins, actions, charts, images and Git revisions.
@@ -64,8 +64,10 @@ diff. A rebuilt image has its own publication date even if the tag stayed the
 same. For a group, use the newest member's date or split out the older updates.
 If the date is missing, hold the update until you can verify it from an
 authoritative source. Record that evidence in the PR for manual updates.
-The wait applies when choosing new software. It adds no delay to deploying
-our own code with unchanged dependencies.
+Ship first-party changes as soon as they pass normal verification. Check any
+new upstream software they introduce separately. For example, The Storm's own
+plugin can ship immediately. The `the-storm/paper` dashboard entry tracks
+PaperMC's server, so use the publication time of the exact Paper build.
 
 [Bun](bunfig.toml) applies the limit to new resolutions and preserves existing
 lockfile entries. [Renovate](renovate.json) requires release timestamps.
