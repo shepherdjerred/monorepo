@@ -60,6 +60,26 @@ export function createReportCapture(reportRunId: string): {
   return { reports, deliverActivityReport };
 }
 
+function observeWorkflowResult<T>(workflowResult: Promise<T>): {
+  state: { outcome: "pending" | "fulfilled" | "rejected" };
+  promise: Promise<T>;
+} {
+  const state: { outcome: "pending" | "fulfilled" | "rejected" } = {
+    outcome: "pending",
+  };
+  const promise = (async () => {
+    try {
+      const value = await workflowResult;
+      state.outcome = "fulfilled";
+      return value;
+    } catch (error: unknown) {
+      state.outcome = "rejected";
+      throw error;
+    }
+  })();
+  return { state, promise };
+}
+
 export async function runWorkflowWithActivityWorker<T>(
   environment: TestWorkflowEnvironment,
   options: {
@@ -84,24 +104,11 @@ export async function runWorkflowWithActivityWorker<T>(
   });
   const activityRun = activityWorker.run();
   try {
-    const workflowResult = options.execute();
-    const workflowState: {
-      outcome: "pending" | "fulfilled" | "rejected";
-    } = { outcome: "pending" };
-    const observedWorkflowResult = (async () => {
-      try {
-        const value = await workflowResult;
-        workflowState.outcome = "fulfilled";
-        return value;
-      } catch (error: unknown) {
-        workflowState.outcome = "rejected";
-        throw error;
-      }
-    })();
+    const observed = observeWorkflowResult(options.execute());
     try {
-      return await workflowWorker.runUntil(observedWorkflowResult);
+      return await workflowWorker.runUntil(observed.promise);
     } catch {
-      return await observedWorkflowResult;
+      return await observed.promise;
     }
   } finally {
     activityWorker.shutdown();
@@ -125,28 +132,15 @@ export async function runWithReportWorker(
   });
   const reportRun = reportWorker.run();
   try {
-    const workflowResult = options.runWorkflow();
-    const workflowState: {
-      outcome: "pending" | "fulfilled" | "rejected";
-    } = { outcome: "pending" };
-    const observedWorkflowResult = (async () => {
-      try {
-        const value = await workflowResult;
-        workflowState.outcome = "fulfilled";
-        return value;
-      } catch (error: unknown) {
-        workflowState.outcome = "rejected";
-        throw error;
-      }
-    })();
+    const observed = observeWorkflowResult(options.runWorkflow());
     try {
-      return await primaryWorker.runUntil(observedWorkflowResult);
+      return await primaryWorker.runUntil(observed.promise);
     } catch (error: unknown) {
       // The SDK can report a worker-thread shutdown race after the workflow
       // result has already settled when two workers share a test server. A
       // worker failure before successful workflow completion must propagate.
-      if (workflowState.outcome === "fulfilled") {
-        return await observedWorkflowResult;
+      if (observed.state.outcome === "fulfilled") {
+        return await observed.promise;
       }
       throw error;
     }

@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
 import { createMovieRollbackTimezoneFixture } from "@shepherdjerred/media/testing/movie-rollback-timezone";
-import { movieRollbackSdkEnvironment } from "./rollback-sdk.test-support.ts";
-import { manualMovieRollbackWorkers } from "./manual-rollback-sdk.test-support.ts";
+import { createManualRollbackRunner } from "./manual-rollback-sdk.test-support.ts";
 
 import { useMovieRollbackVideos } from "#activities/media/testing/rollback-fixtures.ts";
 
@@ -15,30 +14,11 @@ test.each(["America/Los_Angeles", "Asia/Tokyo"] as const)(
       rollbackInputs.videos(),
     );
     rollbackInputs.closeAfterTest(f.close);
-    const workers = manualMovieRollbackWorkers(() => Promise.resolve(f.manual));
-    const runId = crypto.randomUUID();
-    const sdk = (activityId: string) =>
-      movieRollbackSdkEnvironment({
-        workflowExecution: {
-          workflowId: `media-operation-${f.input.operationId}`,
-          runId,
-        },
-        activityId,
-        scheduledTimestampMs: Date.now(),
-        currentAttemptScheduledTimestampMs: Date.now(),
-        startToCloseTimeoutMs: 120_000,
-        scheduleToCloseTimeoutMs: 180_000,
-        heartbeatTimeoutMs: 30_000,
-      });
-    async function phase<T>(name: string, work: () => Promise<T>) {
-      try {
-        return await sdk(name).run(work);
-      } catch {
-        throw new Error(
-          `Actual timezone rollback phase: ${JSON.stringify({ timezone, name, invocation: workers.invocations.at(-1) })}`,
-        );
-      }
-    }
+    const { workers, phase } = createManualRollbackRunner(
+      f,
+      (name, invocation) =>
+        `Actual timezone rollback phase: ${JSON.stringify({ timezone, name, invocation })}`,
+    );
     const before = await f.state();
     const immutable = await f.immutable();
     const dispatched = await f.dispatch();

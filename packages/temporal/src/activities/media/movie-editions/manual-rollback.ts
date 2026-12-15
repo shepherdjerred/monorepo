@@ -8,8 +8,8 @@ import type {
   createMediaNetworkRuntime,
 } from "@shepherdjerred/media/automation/network";
 import { PublicationAuthorityReadBudget } from "@shepherdjerred/media/publication-authority-budget";
-import { compensationCall } from "#activities/media/compensation-execution.ts";
 import { plexBindingCall } from "#activities/media/plex-binding-execution.ts";
+import { invokeMovieRollbackFileActivity } from "./rollback.ts";
 
 type FileRuntime = Pick<
   Awaited<ReturnType<typeof createMediaFileRuntime>>,
@@ -19,60 +19,43 @@ type NetworkRuntime = Pick<
   Awaited<ReturnType<typeof createMediaNetworkRuntime>>,
   "movie"
 >;
-type FileMethod = keyof RequestedMovieRollbackFileActivitiesV1;
 type NetworkMethod = keyof RequestedMovieRollbackNetworkActivitiesV1;
 
 /** Each actual Activity captures one original capability before lazy loading. */
 export function createRequestedMovieRollbackFileWorkerActivitiesV1(
   load: () => Promise<FileRuntime>,
 ): RequestedMovieRollbackFileActivitiesV1 {
-  function invoke<T>(
-    method: FileMethod,
-    input: Parameters<RequestedMovieRollbackFileActivitiesV1[FileMethod]>[0],
-    dispatch: (
-      movie: FileRuntime["movie"],
-      ...args: Parameters<
-        FileRuntime["movie"]["prepareRequestedMovieRollbackV1"]
-      >
-    ) => Promise<T>,
-  ) {
-    const observed = { wall: Date.now(), monotonic: performance.now() };
-    const budget = new PublicationAuthorityReadBudget();
-    return compensationCall(async (sdk) => {
-      const info = Context.current().info;
-      if (info.workflowExecution === undefined)
-        throw new Error(
-          "Requested movie rollback requires an actual Workflow Activity",
-        );
-      const owner = {
-        workflowId: info.workflowExecution.workflowId,
-        runId: info.workflowExecution.runId,
-        activityId: info.activityId,
-      };
-      const runtime = await load();
-      sdk.assertActive();
-      return dispatch(
-        runtime.movie,
-        input,
-        {
-          ...sdk,
-          observed,
-          checkpoint: () => sdk.checkpoint(method),
-        },
-        owner,
-        budget,
-      );
-    });
-  }
   return {
     prepareRequestedMovieRollbackV1: (input) =>
-      invoke("prepareRequestedMovieRollbackV1", input, (movie, ...args) =>
-        movie.prepareRequestedMovieRollbackV1(...args),
-      ),
+      invokeMovieRollbackFileActivity({
+        load,
+        method: "prepareRequestedMovieRollbackV1",
+        input,
+        missingWorkflowMessage:
+          "Requested movie rollback requires an actual Workflow Activity",
+        dispatch: (movie, call) =>
+          movie.prepareRequestedMovieRollbackV1(
+            call.input,
+            call.execution,
+            call.owner,
+            call.budget,
+          ),
+      }),
     rollbackRequestedMoviePublicationV1: (input) =>
-      invoke("rollbackRequestedMoviePublicationV1", input, (movie, ...args) =>
-        movie.rollbackRequestedMoviePublicationV1(...args),
-      ),
+      invokeMovieRollbackFileActivity({
+        load,
+        method: "rollbackRequestedMoviePublicationV1",
+        input,
+        missingWorkflowMessage:
+          "Requested movie rollback requires an actual Workflow Activity",
+        dispatch: (movie, call) =>
+          movie.rollbackRequestedMoviePublicationV1(
+            call.input,
+            call.execution,
+            call.owner,
+            call.budget,
+          ),
+      }),
   };
 }
 

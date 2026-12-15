@@ -6,6 +6,7 @@ import {
   createMovieFileWorkerActivitiesV4,
 } from "./movie-editions.ts";
 import { assertPrivateHistory } from "./testing/history.ts";
+import { createRetainedClockCheck } from "./testing/plex-binding-test-env.ts";
 import { createMovieWatchWorkerActivitiesV4 } from "./movie-watch.ts";
 import type { PublicationAuthorityReadBudget } from "@shepherdjerred/media/publication-authority-budget";
 import {
@@ -444,11 +445,7 @@ test.each(networkMethods)(
   async (method) => {
     const at = Date.now();
     const clock = vi.spyOn(Date, "now").mockReturnValue(at);
-    const check = vi.fn((execution: PlexBindingExecution) => {
-      expect(execution.observed.wall).toBe(at);
-      expect(execution.expiresAtMs).toBe(at + 60_000);
-      execution.assertActive();
-    });
+    const check = createRetainedClockCheck(at, 60_000);
     const activities = createMovieNetworkWorkerActivitiesV4(() => {
       clock.mockReturnValue(at + 61_000);
       return Promise.resolve(networkRuntime(check));
@@ -463,11 +460,7 @@ test.each(fileMethods)(
   async (method) => {
     const at = Date.now();
     const clock = vi.spyOn(Date, "now").mockReturnValue(at);
-    const check = vi.fn((execution: PlexBindingExecution) => {
-      expect(execution.observed.wall).toBe(at);
-      expect(execution.expiresAtMs).toBe(at + 120_000);
-      execution.assertActive();
-    });
+    const check = createRetainedClockCheck(at, 120_000);
     const activities = createMovieFileWorkerActivitiesV4(() => {
       clock.mockReturnValue(at + 61_000);
       return Promise.resolve(fileRuntime(check));

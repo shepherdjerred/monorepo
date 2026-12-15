@@ -10,7 +10,10 @@ import {
   type OpenPrCandidate,
 } from "#shared/data-dragon-util.ts";
 import { runCommand } from "#activities/data-dragon/data-dragon-shell.ts";
-import { rootInstallWithoutHooks } from "#activities/bot-clone.ts";
+import {
+  cleanupBotCloneTempDir,
+  rootInstallWithoutHooks,
+} from "#activities/bot-clone.ts";
 import { discardFormattingOnlyChanges } from "#activities/scout/scout-generated-preflight.ts";
 import {
   changedFilesInPaths,
@@ -189,11 +192,7 @@ export const homelabCrdImportsRefreshActivities = {
       };
     } finally {
       clearInterval(heartbeat);
-      try {
-        await runCommand(["rm", "-rf", tempDir], { cwd: "/tmp" });
-      } catch {
-        // best-effort cleanup
-      }
+      await cleanupBotCloneTempDir(tempDir);
     }
   },
 };

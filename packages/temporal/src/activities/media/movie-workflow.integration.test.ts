@@ -5,7 +5,11 @@ import type { Worker } from "@temporalio/worker";
 import type { TestWorkflowEnvironment } from "@temporalio/testing";
 import { expect, test } from "vitest";
 import { createMovieWorkflowFixture } from "@shepherdjerred/media/testing/movie-workflow";
-import { startMovieRoleActivitiesV4 } from "./testing/movie-role-activities.ts";
+import {
+  createReconcileMovieEditionDispatcher,
+  runDispatchedReconcileMovieEdition,
+  startMovieRoleActivitiesV4,
+} from "./testing/movie-role-activities.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { verifyMovieHistory } from "./testing/replay.ts";
 import { createMovieWatchWorkerActivitiesV4 } from "./movie-watch.ts";
@@ -97,28 +101,18 @@ test.each([
           Promise.resolve({ movieWatch: scenario.movieWatch }),
         ),
       );
-      const dispatched = await scenario.dispatch(async (start) => {
-        if (start.input["operationId"] !== scenario.input.operationId)
-          throw new Error(
-            "Only the actual request coordinator is dispatched in this fixture",
-          );
-        expect(start.workflowType).toBe("reconcileMovieEditionV4Workflow");
-        await environment.client.workflow.start(start.workflowType, {
-          workflowId: start.workflowId,
-          taskQueue: TASK_QUEUES.WORKFLOWS,
-          args: [start.input],
-        });
-      });
-      expect(dispatched).toEqual({ dispatched: 1, deferred: 0 });
-      const parent = environment.client.workflow.getHandle(
-        `media-operation-${scenario.input.operationId}`,
+      const dispatch = createReconcileMovieEditionDispatcher(
+        environment,
+        scenario,
+        "Only the actual request coordinator is dispatched in this fixture",
       );
-      expect(
-        await environment.client.connection.withDeadline(
-          Date.now() + 20_000,
-          () => parent.result(),
-        ),
-      ).toEqual({ status: "completed" });
+      const parent = await runDispatchedReconcileMovieEdition({
+        environment,
+        dispatch,
+        operationId: scenario.input.operationId,
+        expectedOutcome: "completed",
+        expectZeroDeferred: true,
+      });
       const evidence = await scenario.evidence();
       expect(evidence.operation).toMatchObject({ status: "completed" });
       expect(evidence.attempts).toHaveLength(1);

@@ -5,36 +5,21 @@ import type { Worker } from "@temporalio/worker";
 
 import { expect, test } from "vitest";
 import { createMovieRetryWorkflowFixture } from "@shepherdjerred/media/testing/movie-retry-workflow";
-import { startMovieRoleActivitiesV4 as roleActivities } from "#activities/media/testing/movie-role-activities.ts";
-import { TASK_QUEUES } from "#shared/task-queues.ts";
+import {
+  attemptBirthIdentity,
+  createReconcileMovieEditionDispatcher,
+  runDispatchedReconcileMovieEdition,
+  startMovieRoleActivitiesV4 as roleActivities,
+} from "#activities/media/testing/movie-role-activities.ts";
 import { verifyMovieHistory } from "#activities/media/testing/replay.ts";
 import {
+  createWorkflowDescriptionRecorder,
   mediaWorkflowWorkerScript,
   createMovieRoleEnvironment,
   closeMovieRoleFixture as closeRoleFixture,
   pinnedMovieRuntimes,
   startMovieWorkflowWorker,
 } from "#activities/media/testing/role-worker.ts";
-
-type Scenario = Awaited<ReturnType<typeof createMovieRetryWorkflowFixture>>;
-
-function literalBirth(
-  attempt: Awaited<ReturnType<Scenario["evidence"]>>["attempts"][number],
-) {
-  return {
-    operationId: attempt.operationId,
-    edition: attempt.edition,
-    mediaIds: attempt.mediaIds,
-    generations: attempt.generations,
-    releaseId: attempt.releaseId,
-    recoveryEpoch: attempt.recoveryEpoch,
-    sponsorRequestId: attempt.sponsorRequestId,
-    movieEditionChoiceId: attempt.movieEditionChoiceId,
-    movieEditionChoiceRevision: attempt.movieEditionChoiceRevision,
-    movieEditionAuthority: attempt.movieEditionAuthority,
-    identityEvidence: attempt.identityEvidence,
-  };
-}
 
 test("native failed movie root and child resume through a real same-choice retry and replay all four histories", async () => {
   const { temporal, node } = pinnedMovieRuntimes();
@@ -49,23 +34,9 @@ test("native failed movie root and child resume through a real same-choice retry
   const workers: Worker[] = [];
   const running: Promise<void>[] = [];
   try {
-    const descriptions: {
-      workflowId: string;
-      runId: string;
-      status: string;
-    }[] = [];
-    fixture = await createMovieRetryWorkflowFixture(async (workflowId) => {
-      const observed = await environment.client.workflow
-        .getHandle(workflowId)
-        .describe();
-      const description = {
-        workflowId,
-        runId: observed.runId,
-        status: observed.status.name,
-      };
-      descriptions.push(description);
-      return { runId: observed.runId, status: observed.status.name };
-    });
+    const { descriptions, describe } =
+      createWorkflowDescriptionRecorder(environment);
+    fixture = await createMovieRetryWorkflowFixture(describe);
     const scenario = fixture;
     const script = mediaWorkflowWorkerScript;
     const childEnvironment = { PATH: Bun.env["PATH"] ?? "/usr/bin:/bin" };
@@ -77,31 +48,18 @@ test("native failed movie root and child resume through a real same-choice retry
       childEnvironment,
     });
     await roleActivities(environment, scenario, { workers, running });
-    const dispatch = (operationId: string) =>
-      scenario.dispatch(async (start) => {
-        if (start.input["operationId"] !== operationId)
-          throw new Error(
-            "Only the actual movie coordinator is dispatched in this retry journey",
-          );
-        expect(start.workflowType).toBe("reconcileMovieEditionV4Workflow");
-        await environment.client.workflow.start(start.workflowType, {
-          workflowId: start.workflowId,
-          taskQueue: TASK_QUEUES.WORKFLOWS,
-          args: [start.input],
-        });
-      });
-    expect(await dispatch(scenario.input.operationId)).toEqual({
-      dispatched: 1,
-      deferred: 0,
-    });
-    const original = environment.client.workflow.getHandle(
-      `media-operation-${scenario.input.operationId}`,
+    const dispatch = createReconcileMovieEditionDispatcher(
+      environment,
+      scenario,
+      "Only the actual movie coordinator is dispatched in this retry journey",
     );
-    await expect(
-      environment.client.connection.withDeadline(Date.now() + 20_000, () =>
-        original.result(),
-      ),
-    ).rejects.toThrow();
+    const original = await runDispatchedReconcileMovieEdition({
+      environment,
+      dispatch,
+      operationId: scenario.input.operationId,
+      expectedOutcome: "rejected",
+      expectZeroDeferred: true,
+    });
     const failed = await scenario.evidence();
     expect(failed.operation).toMatchObject({ status: "reconciling" });
     expect(failed.attempts).toHaveLength(1);
@@ -126,7 +84,7 @@ test("native failed movie root and child resume through a real same-choice retry
       { name: "failed-child", history: await failedChild.fetchHistory() },
     ];
     const before = await scenario.authority();
-    const birth = literalBirth(attempt);
+    const birth = attemptBirthIdentity(attempt);
     scenario.allowTransferObservation();
     const retryId = await scenario.retry();
     expect(retryId).not.toBe(scenario.input.operationId);

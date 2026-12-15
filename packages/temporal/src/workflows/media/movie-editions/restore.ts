@@ -11,6 +11,7 @@ import type { MediaWorkflowResult } from "@shepherdjerred/media/automation";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import {
   finishMovieOperationV4 as finish,
+  normalizeMovieLifecycleInputV4,
   recoverableMovieOperationV4 as recoverable,
 } from "./lifecycle.ts";
 
@@ -44,17 +45,7 @@ const files = proxyActivities<
 export function restoreMovieEditionV4Workflow(
   raw: Input,
 ): Promise<MediaWorkflowResult> {
-  const input: Input = {
-    schemaVersion: raw.schemaVersion,
-    operationId: raw.operationId,
-    mediaId: raw.mediaId,
-    generation: raw.generation,
-    scope: {
-      rootMediaId: raw.scope.rootMediaId,
-      mediaId: raw.scope.mediaId,
-      edition: raw.scope.edition,
-    },
-  };
+  const input = normalizeMovieLifecycleInputV4(raw);
   return recoverable(input.operationId, async () => {
     const physical = await files.restoreMovieFilesV4(input);
     if (physical.status !== "restored")

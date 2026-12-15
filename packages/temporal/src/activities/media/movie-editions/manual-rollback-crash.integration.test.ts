@@ -3,7 +3,7 @@ import { lstat } from "node:fs/promises";
 import path from "node:path";
 import { createManualMovieRollbackFixture } from "@shepherdjerred/media/testing/movie-manual-rollback-workflow";
 import { inspectPublicationRecords } from "@shepherdjerred/media/filesystem/publication-proof/records";
-import { movieRollbackSdkEnvironment } from "./rollback-sdk.test-support.ts";
+import { createMovieRollbackSdk } from "./rollback-sdk.test-support.ts";
 import { manualMovieRollbackWorkers } from "./manual-rollback-sdk.test-support.ts";
 
 import { useMovieRollbackVideos } from "#activities/media/testing/rollback-fixtures.ts";
@@ -19,20 +19,9 @@ test.each(["move_link", "move_unlink", "journal_complete"] as const)(
     );
     rollbackInputs.closeAfterTest(f.close);
     const workers = manualMovieRollbackWorkers(() => Promise.resolve(f.manual));
-    const runId = crypto.randomUUID();
-    const sdk = (activityId: string) =>
-      movieRollbackSdkEnvironment({
-        workflowExecution: {
-          workflowId: `media-operation-${f.input.operationId}`,
-          runId,
-        },
-        activityId,
-        scheduledTimestampMs: Date.now(),
-        currentAttemptScheduledTimestampMs: Date.now(),
-        startToCloseTimeoutMs: 120_000,
-        scheduleToCloseTimeoutMs: 180_000,
-        heartbeatTimeoutMs: 30_000,
-      });
+    const sdk = createMovieRollbackSdk(
+      `media-operation-${f.input.operationId}`,
+    );
     expect(
       await sdk("admission-observation").run(
         workers.observeRequestedMovieRollbackV1,

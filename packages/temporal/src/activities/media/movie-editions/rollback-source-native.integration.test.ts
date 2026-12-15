@@ -4,7 +4,7 @@ import { movieRollbackSourceHarness } from "@shepherdjerred/media/testing/movie-
 import { createSeedingWorkerActivities } from "#activities/media/seeding.ts";
 import { createMovieNetworkWorkerActivitiesV4 } from "#activities/media/movie-editions.ts";
 import { rollbackGuardScenario } from "./rollback-guards.test-support.ts";
-import { movieRollbackSdkEnvironment } from "./rollback-sdk.test-support.ts";
+import { createMovieRollbackSdk } from "./rollback-sdk.test-support.ts";
 import { manualMovieRollbackWorkers } from "./manual-rollback-sdk.test-support.ts";
 
 import { useMovieRollbackVideos } from "#activities/media/testing/rollback-fixtures.ts";
@@ -77,20 +77,7 @@ test("actual manual rollback source drains after real closure before its queued 
   const originalNetwork = createMovieNetworkWorkerActivitiesV4(() =>
     Promise.resolve({ movie: f.movie }),
   );
-  const runId = crypto.randomUUID();
-  const sdk = (activityId: string) =>
-    movieRollbackSdkEnvironment({
-      workflowExecution: {
-        workflowId: `media-operation-${f.input.operationId}`,
-        runId,
-      },
-      activityId,
-      scheduledTimestampMs: Date.now(),
-      currentAttemptScheduledTimestampMs: Date.now(),
-      startToCloseTimeoutMs: 120_000,
-      scheduleToCloseTimeoutMs: 180_000,
-      heartbeatTimeoutMs: 30_000,
-    });
+  const sdk = createMovieRollbackSdk(`media-operation-${f.input.operationId}`);
   expect(
     await sdk("admission-session").run(
       workers.observeRequestedMovieRollbackV1,

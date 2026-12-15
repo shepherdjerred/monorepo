@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { z } from "zod";
 import { createManualMovieRollbackFixture } from "@shepherdjerred/media/testing/movie-manual-rollback-workflow";
-import { movieRollbackSdkEnvironment } from "./rollback-sdk.test-support.ts";
+import { createMovieRollbackSdk } from "./rollback-sdk.test-support.ts";
 import { manualMovieRollbackWorkers } from "./manual-rollback-sdk.test-support.ts";
 
 import { useMovieRollbackVideos } from "#activities/media/testing/rollback-fixtures.ts";
@@ -14,20 +14,7 @@ async function scenario() {
     rollbackInputs.videos(),
   );
   rollbackInputs.closeAfterTest(f.close);
-  const runId = crypto.randomUUID();
-  const sdk = (activityId: string) =>
-    movieRollbackSdkEnvironment({
-      workflowExecution: {
-        workflowId: `media-operation-${f.input.operationId}`,
-        runId,
-      },
-      activityId,
-      scheduledTimestampMs: Date.now(),
-      currentAttemptScheduledTimestampMs: Date.now(),
-      startToCloseTimeoutMs: 120_000,
-      scheduleToCloseTimeoutMs: 180_000,
-      heartbeatTimeoutMs: 30_000,
-    });
+  const sdk = createMovieRollbackSdk(`media-operation-${f.input.operationId}`);
   return {
     ...f,
     sdk,

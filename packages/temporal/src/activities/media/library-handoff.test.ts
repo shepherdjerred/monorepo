@@ -1,10 +1,12 @@
-import { MockActivityEnvironment } from "@temporalio/testing";
 import { afterEach, expect, test, vi } from "vitest";
-import type { PlexBindingExecution } from "@shepherdjerred/media/plex-binding";
 import {
   createLibraryHandoffFileActivities,
   createLibraryHandoffNetworkActivities,
 } from "./library-handoff.ts";
+import {
+  createPlexBindingTestEnvironment,
+  createRetainedDispatch,
+} from "./testing/plex-binding-test-env.ts";
 
 afterEach(() => vi.restoreAllMocks());
 const input = {
@@ -19,24 +21,13 @@ const reference = {
 };
 const edit = { ...input, filesObservation: reference };
 function environment(at: number, startToCloseTimeoutMs: number) {
-  return new MockActivityEnvironment({
-    scheduledTimestampMs: at,
-    currentAttemptScheduledTimestampMs: at,
-    scheduleToCloseTimeoutMs: startToCloseTimeoutMs * 2,
-    startToCloseTimeoutMs,
-    heartbeatTimeoutMs: 30_000,
-  });
+  return createPlexBindingTestEnvironment(at, { startToCloseTimeoutMs });
 }
 
 test("network label edits retain the entry clock across lazy initialization, including historical ACKs", async () => {
   const at = Date.now();
   const clock = vi.spyOn(Date, "now").mockReturnValue(at);
-  const dispatch = vi.fn((_input: unknown, execution: PlexBindingExecution) => {
-    expect(execution.observed.wall).toBe(at);
-    expect(execution.expiresAtMs).toBe(at + 60_000);
-    execution.assertActive();
-    return Promise.resolve(reference);
-  });
+  const dispatch = createRetainedDispatch(at, 60_000, reference);
   const activities = createLibraryHandoffNetworkActivities(() => {
     clock.mockReturnValue(at + 61_000);
     return Promise.resolve({
@@ -56,12 +47,7 @@ test("network label edits retain the entry clock across lazy initialization, inc
 test("file hashing retains its original twelve-hour SDK deadline without resetting the observation clock", async () => {
   const at = Date.now();
   const clock = vi.spyOn(Date, "now").mockReturnValue(at);
-  const dispatch = vi.fn((_input: unknown, execution: PlexBindingExecution) => {
-    expect(execution.observed.wall).toBe(at);
-    expect(execution.expiresAtMs).toBe(at + 43_200_000);
-    execution.assertActive();
-    return Promise.resolve(reference);
-  });
+  const dispatch = createRetainedDispatch(at, 43_200_000, reference);
   const activities = createLibraryHandoffFileActivities(() => {
     clock.mockReturnValue(at + 90_000);
     return Promise.resolve({ libraryHandoff: { prepareEditFile: dispatch } });

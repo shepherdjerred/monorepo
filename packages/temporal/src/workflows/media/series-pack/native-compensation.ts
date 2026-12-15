@@ -1,8 +1,6 @@
 import {
-  ActivityCancellationType,
   ApplicationFailure,
   CancellationScope,
-  condition,
   proxyActivities,
   sleep,
 } from "@temporalio/workflow";
@@ -15,6 +13,13 @@ import type {
   MediaNetworkActivities,
 } from "@shepherdjerred/media/automation";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import {
+  NATIVE_FILE_ACTIVITY_OPTIONS,
+  NATIVE_NETWORK_ACTIVITY_OPTIONS,
+  finishNativeMediaOperation,
+  runNativeRecoveryReview,
+  withRefresh,
+} from "#workflows/media/shared/native-refresh.ts";
 
 type Review = Parameters<
   SeriesPackNativeFileActivitiesV1["prepareSeriesPackNativeCompensationV1"]
@@ -30,99 +35,39 @@ const network = proxyActivities<
     Pick<NativeRecoveryNetworkActivities, "nativeRecoveryState"> &
     Pick<MediaNetworkActivities, "finishMediaOperation">
 >({
+  ...NATIVE_NETWORK_ACTIVITY_OPTIONS,
   taskQueue: TASK_QUEUES.MEDIA_NETWORK,
-  startToCloseTimeout: "2 minutes",
-  scheduleToCloseTimeout: "5 minutes",
-  retry: { maximumAttempts: 2, initialInterval: "5 seconds" },
 });
 const files = proxyActivities<SeriesPackNativeFileActivitiesV1>({
+  ...NATIVE_FILE_ACTIVITY_OPTIONS,
   taskQueue: TASK_QUEUES.MEDIA_FILES,
-  startToCloseTimeout: "12 hours",
-  scheduleToCloseTimeout: "25 hours",
-  heartbeatTimeout: "1 minute",
-  cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
-  retry: { maximumAttempts: 2, initialInterval: "5 seconds" },
 });
 
-/** Observation refresh shares the physical scope; failure drains the original executor before settlement. */
-async function withRefresh<T>(
-  work: () => Promise<T>,
-  observe: () => Promise<void>,
-): Promise<T> {
-  const scope = new CancellationScope();
-  let physical: Promise<T> | undefined;
-  try {
-    return await scope.run(async () => {
-      await observe();
-      let done = false;
-      physical = (async () => {
-        try {
-          return await work();
-        } finally {
-          done = true;
-        }
-      })();
-      const refresh = async () => {
-        while (!(await condition(() => done, "30 seconds"))) {
-          try {
-            await observe();
-          } catch (error) {
-            if (!done) throw error;
-          }
-        }
-      };
-      const [result] = await Promise.all([physical, refresh()]);
-      return result;
-    });
-  } catch (error) {
-    scope.cancel();
-    await CancellationScope.nonCancellable(async () => {
-      if (physical !== undefined) await Promise.allSettled([physical]);
-    });
-    throw error;
-  }
-}
 async function finish(
   operationId: string,
   success: boolean,
   reason: string | null,
 ) {
-  await network.finishMediaOperation({
+  await finishNativeMediaOperation(
+    network.finishMediaOperation,
     operationId,
-    status: success ? "completed" : "reconciling",
+    success,
     reason,
-  });
+  );
 }
 async function review(input: Review, applying?: Apply) {
-  try {
-    const state = await network.nativeRecoveryState(input);
-    if (
-      !state.applied &&
-      (applying !== undefined || state.state !== "awaiting_review")
-    )
-      await withRefresh(
-        () =>
-          applying === undefined
-            ? files.prepareSeriesPackNativeCompensationV1(input)
-            : files.applySeriesPackNativeCompensationV1(applying),
-        () => network.observeSeriesPackNativeCompensationV1(input),
-      );
-    await finish(input.operationId, true, null);
-  } catch (error) {
-    const settled = await CancellationScope.nonCancellable(async () => {
-      const state = await network.nativeRecoveryState(input);
-      const success =
-        state.applied ||
-        (applying === undefined && state.state === "awaiting_review");
-      await finish(
-        input.operationId,
-        success,
-        success ? null : "series_pack_native_compensation_review_protected",
-      );
-      return success;
-    });
-    if (!settled) throw error;
-  }
+  await runNativeRecoveryReview({
+    operationId: input.operationId,
+    applying: applying !== undefined,
+    failureReason: () => "series_pack_native_compensation_review_protected",
+    getState: () => network.nativeRecoveryState(input),
+    runFiles: () =>
+      applying === undefined
+        ? files.prepareSeriesPackNativeCompensationV1(input)
+        : files.applySeriesPackNativeCompensationV1(applying),
+    observe: () => network.observeSeriesPackNativeCompensationV1(input),
+    finishMediaOperation: network.finishMediaOperation,
+  });
 }
 export async function prepare(input: Review) {
   await review({ planId: input.planId, operationId: input.operationId });

@@ -9,7 +9,28 @@ import type {
   MediaNetworkActivities,
   MediaWorkflowResult,
 } from "@shepherdjerred/media/automation";
+import type { MovieFileActivitiesV4 } from "@shepherdjerred/media/movie-lifecycle";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+
+type MovieLifecycleInputV4 = Parameters<
+  MovieFileActivitiesV4["restoreMovieFilesV4"]
+>[0];
+
+export function normalizeMovieLifecycleInputV4(
+  raw: MovieLifecycleInputV4,
+): MovieLifecycleInputV4 {
+  return {
+    schemaVersion: raw.schemaVersion,
+    operationId: raw.operationId,
+    mediaId: raw.mediaId,
+    generation: raw.generation,
+    scope: {
+      rootMediaId: raw.scope.rootMediaId,
+      mediaId: raw.scope.mediaId,
+      edition: raw.scope.edition,
+    },
+  };
+}
 
 const network = proxyActivities<
   Pick<MediaNetworkActivities, "finishMediaOperation">

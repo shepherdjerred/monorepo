@@ -1,7 +1,6 @@
 import { replayWorkflowFile } from "#activities/media/testing/process.ts";
 import path from "node:path";
-import { mkdtemp, readFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile } from "node:fs/promises";
 import type { Worker } from "@temporalio/worker";
 import type { TestWorkflowEnvironment } from "@temporalio/testing";
 import { historyToJSON } from "@temporalio/common/proto-utils";
@@ -14,11 +13,12 @@ import { HISTORICAL_MEDIA_SCHEDULE_TO_CLOSE_MS } from "#shared/media-activity-bu
 import { verifyMovieHistory } from "#activities/media/testing/replay.ts";
 import { assertPrivateHistory } from "#activities/media/testing/history.ts";
 import {
-  mediaWorkflowWorkerScript,
+  createMovieRoleTempDir,
+  createWorkflowDescriptionRecorder,
   createMovieRoleEnvironment,
   closeMovieRoleFixture as closeRoles,
   pinnedMovieRuntimes,
-  startMovieWorkflowWorker,
+  startPinnedMovieWorkflowWorker,
 } from "#activities/media/testing/role-worker.ts";
 
 type Scenario = Awaited<
@@ -184,8 +184,8 @@ function scenarioCommandStarter(
 
 test("native closed cancelled movie source is reused by a genuine new birth and removed by its one seed work while every actual history replays", async () => {
   const { temporal, node } = pinnedMovieRuntimes();
-  const directory = await mkdtemp(
-    path.join(tmpdir(), "media-movie-transfer-reuse-role-"),
+  const directory = await createMovieRoleTempDir(
+    "media-movie-transfer-reuse-role-",
   );
   const environment = await createMovieRoleEnvironment(temporal);
   let fixture: Scenario | undefined;
@@ -193,34 +193,17 @@ test("native closed cancelled movie source is reused by a genuine new birth and 
   const workers: Worker[] = [];
   const running: Promise<void>[] = [];
   try {
-    const descriptions: {
-      workflowId: string;
-      runId: string;
-      status: string;
-    }[] = [];
-    fixture = await createMovieTransferReuseWorkflowFixture(
-      async (workflowId) => {
-        const actual = await environment.client.workflow
-          .getHandle(workflowId)
-          .describe();
-        descriptions.push({
-          workflowId,
-          runId: actual.runId,
-          status: actual.status.name,
-        });
-        return { runId: actual.runId, status: actual.status.name };
-      },
-    );
+    const { descriptions, describe } =
+      createWorkflowDescriptionRecorder(environment);
+    fixture = await createMovieTransferReuseWorkflowFixture(describe);
     const scenario = fixture;
-    const script = mediaWorkflowWorkerScript;
-    const childEnvironment = { PATH: Bun.env["PATH"] ?? "/usr/bin:/bin" };
-    workflow = await startMovieWorkflowWorker({
+    const startedWorker = await startPinnedMovieWorkflowWorker({
       node,
-      script,
       address: environment.address,
       directory,
-      childEnvironment,
     });
+    workflow = startedWorker.workflow;
+    const { script, childEnvironment } = startedWorker;
     await startRoles(environment, scenario, { workers, running });
     const start = scenarioCommandStarter(environment, scenario);
     const original = await start(scenario.input.operationId);

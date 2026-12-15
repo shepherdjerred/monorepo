@@ -8,19 +8,15 @@ import {
   retentionInput,
   workflowsPath,
 } from "./retention.test-support.ts";
+import { assertLongRetentionSuccess } from "#workflows/media/testing/retention.test-support.ts";
 import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 test.each(["quarantine", "purge"] as const)(
   "scoped %s retains authoritative refresh while Files verifies for over sixty seconds and replays",
   async (effect) => {
     const result = await runRetentionScenario(effect, "success");
-    expect(result.result).toEqual({ status: "completed" });
-    expect(result.fileCalls).toBe(1);
-    expect(result.effects).toBe(1);
-    expect(result.elapsed).toBeGreaterThan(60_000);
-    expect(result.observations).toBeGreaterThanOrEqual(4);
+    assertLongRetentionSuccess(result);
     expect(result.completions).toEqual([effect]);
-    expect(result.finishes).toEqual(["completed"]);
   },
   120_000,
 );

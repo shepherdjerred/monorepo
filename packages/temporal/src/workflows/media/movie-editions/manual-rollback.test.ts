@@ -1,4 +1,3 @@
-import { createWorkflowTestWorker } from "#workflows/test-support.ts";
 import { Context } from "@temporalio/activity";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
@@ -6,7 +5,10 @@ import { expect, test } from "vitest";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { assertScopedMovieActivityBudgets } from "#activities/media/testing/history.ts";
 import type { WorkflowHandle } from "@temporalio/client";
-import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
+import {
+  recordMediaFinish,
+  runMediaWorkflowWithReplay,
+} from "#workflows/media/testing/workflow-test-helpers.test-support.ts";
 
 const workflowsPath = new URL("manual-rollback.ts", import.meta.url).pathname;
 type Mode =
@@ -112,45 +114,28 @@ async function run(mode: Mode) {
               : { status: "available", reason: null },
         );
       },
-      finishMediaOperation: (value: {
-        operationId: string;
-        status: string;
-        reason: string | null;
-      }) => {
+      finishMediaOperation: recordMediaFinish(calls, (value) => {
         expect(value.operationId).toBe(input.operationId);
         expect(value.operationId).not.toBe(input.sourceAttemptId);
-        calls.push(`finish:${value.status}:${String(value.reason)}`);
-        return Promise.resolve();
-      },
+      }),
     },
   });
-  const workflow = await createWorkflowTestWorker(environment, workflowsPath);
-  const running = [files.run(), network.run()];
-  try {
-    const handle = await environment.client.workflow.start(
-      "rollbackMovieEditionV1Workflow",
-      {
-        workflowId: `media-operation-${input.operationId}`,
-        taskQueue: TASK_QUEUES.WORKFLOWS,
-        args: [input],
-      },
-    );
-    const cancellation = cancel(mode, started.promise, handle);
-    const result: unknown = await workflow.runUntil(complete(mode, handle));
-    await cancellation;
-    const history = await handle.fetchHistory();
-    assertScopedMovieActivityBudgets(history);
-    await Worker.runReplayHistory(
-      { workflowBundle: await workflowBundleFor(workflowsPath) },
-      history,
-    );
-    return { result, calls };
-  } finally {
-    files.shutdown();
-    network.shutdown();
-    await Promise.all(running);
-    await environment.teardown();
-  }
+  const { result } = await runMediaWorkflowWithReplay({
+    environment,
+    workflowsPath,
+    workflowName: "rollbackMovieEditionV1Workflow",
+    workflowId: `media-operation-${input.operationId}`,
+    args: [input],
+    activityWorkers: [files, network],
+    drive: async (workflow, handle) => {
+      const cancellation = cancel(mode, started.promise, handle);
+      const outcome: unknown = await workflow.runUntil(complete(mode, handle));
+      await cancellation;
+      return outcome;
+    },
+    assertHistory: assertScopedMovieActivityBudgets,
+  });
+  return { result, calls };
 }
 
 test("owner rollback restores and verifies before completing its separate command and replays", async () => {

@@ -5,8 +5,11 @@ import type { Worker } from "@temporalio/worker";
 
 import { expect, test } from "vitest";
 import { createManagedMovieWorkflowFixture } from "@shepherdjerred/media/testing/managed-movie-workflow";
-import { startMovieRoleActivitiesV4 } from "./testing/movie-role-activities.ts";
-import { TASK_QUEUES } from "#shared/task-queues.ts";
+import {
+  createReconcileMovieEditionDispatcher,
+  runDispatchedReconcileMovieEdition,
+  startMovieRoleActivitiesV4,
+} from "./testing/movie-role-activities.ts";
 import { verifyMovieHistory } from "./testing/replay.ts";
 import {
   mediaWorkflowWorkerScript,
@@ -58,28 +61,17 @@ test.each([
         workers,
         running,
       });
-      const dispatched = await scenario.dispatch(async (start) => {
-        if (start.input["operationId"] !== scenario.input.operationId)
-          throw new Error(
-            "Other import and independent seeding commands remain queued in this upgrade fixture",
-          );
-        expect(start.workflowType).toBe("reconcileMovieEditionV4Workflow");
-        await environment.client.workflow.start(start.workflowType, {
-          workflowId: start.workflowId,
-          taskQueue: TASK_QUEUES.WORKFLOWS,
-          args: [start.input],
-        });
-      });
-      expect(dispatched.dispatched).toBe(1);
-      const parent = environment.client.workflow.getHandle(
-        `media-operation-${scenario.input.operationId}`,
+      const dispatch = createReconcileMovieEditionDispatcher(
+        environment,
+        scenario,
+        "Other import and independent seeding commands remain queued in this upgrade fixture",
       );
-      expect(
-        await environment.client.connection.withDeadline(
-          Date.now() + 20_000,
-          () => parent.result(),
-        ),
-      ).toEqual({ status: "completed" });
+      const parent = await runDispatchedReconcileMovieEdition({
+        environment,
+        dispatch,
+        operationId: scenario.input.operationId,
+        expectedOutcome: "completed",
+      });
       const evidence = await scenario.evidence();
       expect(evidence.operation).toMatchObject({
         status: "completed",

@@ -1,8 +1,10 @@
 import path from "node:path";
-import { rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import type { Worker } from "@temporalio/worker";
 import type { TestWorkflowEnvironment } from "@temporalio/testing";
 import { createLeasedLocalTemporalEnvironment } from "#lib/fixtures/temporal-lease.ts";
+import { TASK_QUEUES } from "#shared/task-queues.ts";
 
 export const mediaWorkflowWorkerScript = new URL(
   "../../../../scripts/media-system/workflow-worker.ts",
@@ -78,6 +80,94 @@ export async function closeMovieRoleFixture(
   } finally {
     await closeMovieFixtureResources(input);
   }
+}
+
+export async function stopRoleWorkers(
+  roles:
+    | {
+        workers: readonly Pick<Worker, "shutdown">[];
+        running: readonly Promise<void>[];
+      }
+    | undefined,
+): Promise<void> {
+  if (roles === undefined) return;
+  for (const worker of roles.workers) worker.shutdown();
+  await Promise.all(roles.running);
+}
+
+export async function stopOptionalWorker(
+  worker: Pick<Worker, "shutdown"> | undefined,
+  running: Promise<void> | undefined,
+): Promise<void> {
+  if (running === undefined) return;
+  worker?.shutdown();
+  await running;
+}
+
+export function createWorkflowDescriptionRecorder(
+  environment: Pick<TestWorkflowEnvironment, "client">,
+) {
+  const descriptions: {
+    workflowId: string;
+    runId: string;
+    status: string;
+  }[] = [];
+  const describe = async (workflowId: string) => {
+    const actual = await environment.client.workflow
+      .getHandle(workflowId)
+      .describe();
+    const record = {
+      workflowId,
+      runId: actual.runId,
+      status: actual.status.name,
+    };
+    descriptions.push(record);
+    return { runId: actual.runId, status: actual.status.name };
+  };
+  return { descriptions, describe };
+}
+
+export async function startWorkflowOnMediaQueue(
+  environment: Pick<TestWorkflowEnvironment, "client">,
+  start: { workflowType: string; workflowId: string; input: unknown },
+) {
+  return environment.client.workflow.start(start.workflowType, {
+    workflowId: start.workflowId,
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    args: [start.input],
+  });
+}
+
+export async function awaitWorkflowResultWithDeadline(
+  environment: Pick<TestWorkflowEnvironment, "client">,
+  workflowId: string,
+  timeoutMs = 20_000,
+): Promise<unknown> {
+  const handle = environment.client.workflow.getHandle(workflowId);
+  return environment.client.connection.withDeadline(
+    Date.now() + timeoutMs,
+    () => handle.result(),
+  );
+}
+
+export function createMovieRoleTempDir(prefix: string) {
+  return mkdtemp(path.join(tmpdir(), prefix));
+}
+
+export async function startPinnedMovieWorkflowWorker(options: {
+  node: string;
+  address: string;
+  directory: string;
+  namespace?: "dev" | "default";
+}) {
+  const script = mediaWorkflowWorkerScript;
+  const childEnvironment = movieWorkflowChildEnvironment();
+  const workflow = await startMovieWorkflowWorker({
+    ...options,
+    script,
+    childEnvironment,
+  });
+  return { workflow, script, childEnvironment };
 }
 
 export function pinnedMovieRuntimes() {

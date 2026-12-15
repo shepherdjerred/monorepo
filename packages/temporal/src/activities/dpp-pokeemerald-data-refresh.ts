@@ -2,7 +2,10 @@ import { Context } from "@temporalio/activity";
 import { simpleGit } from "simple-git";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
 import { runCommand } from "./data-dragon/data-dragon-shell.ts";
-import { rootInstallWithoutHooks } from "./bot-clone.ts";
+import {
+  cleanupBotCloneTempDir,
+  rootInstallWithoutHooks,
+} from "./bot-clone.ts";
 import { discardFormattingOnlyChanges } from "./scout/scout-generated-preflight.ts";
 import {
   changedFilesInPaths,
@@ -140,11 +143,7 @@ export const pokeemeraldDataRefreshActivities = {
       };
     } finally {
       clearInterval(heartbeat);
-      try {
-        await runCommand(["rm", "-rf", tempDir], { cwd: "/tmp" });
-      } catch {
-        // best-effort cleanup
-      }
+      await cleanupBotCloneTempDir(tempDir);
     }
   },
 };

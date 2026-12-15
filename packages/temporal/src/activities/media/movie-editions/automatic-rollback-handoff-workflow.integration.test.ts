@@ -11,8 +11,10 @@ import {
   pinnedMovieRuntimes,
   startMovieWorkflowWorker,
   closeMovieRoleFixtureSequential,
+  stopRoleWorkers,
 } from "#activities/media/testing/role-worker.ts";
-import { verifyMovieHistory } from "#activities/media/testing/replay.ts";
+import { verifyMovieHistories } from "#activities/media/testing/replay.ts";
+import { completeReplacementRollback } from "./rollback-handoff.test-support.ts";
 import {
   automaticHandoffInterruption,
   automaticHandoffRoles,
@@ -230,14 +232,11 @@ test("a real interrupted automatic rollback closes both original runs and resume
         confirmResumeAdmittedRollback: true,
       },
     );
-    const retryDispatch = await dispatch();
-    expect(retryDispatch.dispatched).toBe(1);
-    const replacement = environment.client.workflow.getHandle(
-      `media-operation-${queued.operationId}`,
+    const { replacement, closed } = await completeReplacementRollback(
+      environment,
+      dispatch,
+      queued.operationId,
     );
-    expect(await replacement.result()).toEqual({ status: "completed" });
-    const closed = await replacement.describe();
-    expect(closed.status.name).toBe("COMPLETED");
     const records = await fixture.inverseRecords();
     expect(records.records.slice(0, prefix.records.length)).toEqual(
       prefix.records,
@@ -248,28 +247,22 @@ test("a real interrupted automatic rollback closes both original runs and resume
       child: originalChild.runId,
       replacement: closed.runId,
     });
-    for (const [name, handle] of [
-      ["automatic-root", root],
-      ["automatic-child", child],
-      ["automatic-resumed", replacement],
-    ] as const)
-      await verifyMovieHistory(await handle.fetchHistory(), {
-        node,
-        script,
-        directory,
-        name,
-        childEnvironment,
-      });
+    await verifyMovieHistories(
+      [
+        { name: "automatic-root", history: await root.fetchHistory() },
+        { name: "automatic-child", history: await child.fetchHistory() },
+        {
+          name: "automatic-resumed",
+          history: await replacement.fetchHistory(),
+        },
+      ],
+      { node, script, directory, childEnvironment },
+    );
   } finally {
     interruption?.continueAdmission();
     interruption?.continueAck();
     await closeMovieRoleFixtureSequential({
-      stopActivities: async () => {
-        if (roles !== undefined) {
-          for (const worker of roles.workers) worker.shutdown();
-          await Promise.all(roles.running);
-        }
-      },
+      stopActivities: () => stopRoleWorkers(roles),
       workflow,
       fixture: scenario,
       environment,

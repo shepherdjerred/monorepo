@@ -5,6 +5,7 @@ import type { createManualMovieRollbackFixture } from "@shepherdjerred/media/tes
 import { PublicationAuthorityReadBudget } from "@shepherdjerred/media/publication-authority-budget";
 import { compensationCall } from "#activities/media/compensation-execution.ts";
 import { plexBindingCall } from "#activities/media/plex-binding-execution.ts";
+import { createMovieRollbackSdk } from "./rollback-sdk.test-support.ts";
 
 type Runtime = Awaited<
   ReturnType<typeof createManualMovieRollbackFixture>
@@ -120,6 +121,31 @@ export function manualMovieRollbackWorkers(load: () => Promise<Runtime>) {
         runtime.verifyRequestedMovieRollbackV1(...args),
       ),
   };
+}
+
+export function createManualRollbackRunner(
+  fixture: { manual: Runtime; input: { operationId: string } },
+  formatFailure: (
+    name: string,
+    invocation: InvocationTrace | undefined,
+  ) => string,
+) {
+  const runId = crypto.randomUUID();
+  const workers = manualMovieRollbackWorkers(() =>
+    Promise.resolve(fixture.manual),
+  );
+  const sdk = createMovieRollbackSdk(
+    `media-operation-${fixture.input.operationId}`,
+    runId,
+  );
+  async function phase<T>(name: string, work: () => Promise<T>) {
+    try {
+      return await sdk(name).run(work);
+    } catch {
+      throw new Error(formatFailure(name, workers.invocations.at(-1)));
+    }
+  }
+  return { runId, workers, phase };
 }
 
 function safeFault(error: unknown) {

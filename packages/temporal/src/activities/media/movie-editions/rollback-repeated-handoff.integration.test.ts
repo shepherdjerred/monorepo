@@ -4,16 +4,20 @@ import { tmpdir } from "node:os";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { expect, test } from "vitest";
 import { createMovieRollbackHandoffRoleFixture } from "@shepherdjerred/media/testing/movie-rollback-handoff";
-import { TASK_QUEUES } from "#shared/task-queues.ts";
 import {
   mediaWorkflowWorkerScript,
   movieWorkflowChildEnvironment,
   pinnedMovieRuntimes,
   startMovieWorkflowWorker,
   closeMovieRoleFixtureSequential,
+  stopRoleWorkers,
 } from "#activities/media/testing/role-worker.ts";
-import { verifyMovieHistory } from "#activities/media/testing/replay.ts";
-import type { HandoffScenario } from "./rollback-handoff.test-support.ts";
+import { verifyMovieHistories } from "#activities/media/testing/replay.ts";
+import {
+  createRollbackWorkflowDispatcher,
+  describeHandoffWorkflow,
+  type HandoffScenario,
+} from "./rollback-handoff.test-support.ts";
 import {
   repeatedOwnerInterruption,
   repeatedHandoffRoles,
@@ -31,12 +35,7 @@ test("a second terminated rollback owner is replaced through the current handoff
   let interruption: ReturnType<typeof repeatedOwnerInterruption> | undefined;
   try {
     scenario = await createMovieRollbackHandoffRoleFixture(
-      async (workflowId) => {
-        const actual = await environment.client.workflow
-          .getHandle(workflowId)
-          .describe();
-        return { status: actual.status.name, runId: actual.runId };
-      },
+      describeHandoffWorkflow(environment),
     );
     const fixture = scenario;
     const immutable = await fixture.immutable();
@@ -53,18 +52,7 @@ test("a second terminated rollback owner is replaced through the current handoff
     });
     interruption = repeatedOwnerInterruption(fixture);
     roles = await repeatedHandoffRoles(environment, fixture, interruption);
-    const dispatch = () =>
-      fixture.dispatch(async (start) => {
-        if (start.workflowType !== "rollbackMovieEditionV1Workflow")
-          throw new Error(
-            "Unrelated outbox command remains for its own worker",
-          );
-        await environment.client.workflow.start(start.workflowType, {
-          workflowId: start.workflowId,
-          taskQueue: TASK_QUEUES.WORKFLOWS,
-          args: [start.input],
-        });
-      });
+    const dispatch = createRollbackWorkflowDispatcher(environment, fixture);
     let operationId = fixture.input.operationId;
     const stopped = [];
     const admissions = [];
@@ -163,26 +151,23 @@ test("a second terminated rollback owner is replaced through the current handoff
     });
     expect(await fixture.immutable()).toEqual(immutable);
     expect(fixture.wire.additions()).toBe(1);
-    for (const [index, handle] of [
-      ...stopped.map(({ run }) => run),
-      final,
-    ].entries())
-      await verifyMovieHistory(await handle.fetchHistory(), {
-        node,
-        script,
-        directory,
+    const handles = [...stopped.map(({ run }) => run), final];
+    const histories = await Promise.all(
+      handles.map(async (handle, index) => ({
         name: `owner-${String(index)}`,
-        childEnvironment,
-      });
+        history: await handle.fetchHistory(),
+      })),
+    );
+    await verifyMovieHistories(histories, {
+      node,
+      script,
+      directory,
+      childEnvironment,
+    });
   } finally {
     interruption?.release();
     await closeMovieRoleFixtureSequential({
-      stopActivities: async () => {
-        if (roles !== undefined) {
-          for (const worker of roles.workers) worker.shutdown();
-          await Promise.all(roles.running);
-        }
-      },
+      stopActivities: () => stopRoleWorkers(roles),
       workflow,
       fixture: scenario,
       environment,

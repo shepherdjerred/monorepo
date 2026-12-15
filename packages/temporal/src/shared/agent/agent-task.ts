@@ -219,19 +219,8 @@ export const AgentTaskFindingV2Schema = z.object({
   evidenceReceiptIds: z.array(z.string().min(1)),
 });
 
-const AgentTaskFollowUpV2BaseSchema = z.object({
-  title: z.string().min(1),
-  prompt: z.string().min(1),
-  provider: AgentTaskProviderSchema.optional(),
-  runAt: z.iso.datetime({ offset: true }).optional(),
-  cron: z.string().min(1).optional(),
-  model: z.string().min(1).optional(),
-  maxTurns: z.number().int().positive().optional(),
-  agentTimeoutMinutes: z.number().int().positive().max(90).optional(),
-});
-
 export const AgentTaskFollowUpV2Schema =
-  AgentTaskFollowUpV2BaseSchema.superRefine((value, ctx) => {
+  AgentTaskFollowUpBaseSchema.superRefine((value, ctx) => {
     const scheduleFieldCount =
       Number(value.runAt !== undefined) + Number(value.cron !== undefined);
     if (scheduleFieldCount !== 1) {
