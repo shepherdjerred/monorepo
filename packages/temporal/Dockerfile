@@ -65,55 +65,16 @@ RUN mkdir -p /out/temporal-test-server \
     && TMPDIR=/out/temporal-test-server node --input-type=module -e 'import { TestWorkflowEnvironment } from "@temporalio/testing"; const environment = await TestWorkflowEnvironment.createTimeSkipping(); await environment.teardown();' \
     && test -x "$(find /out/temporal-test-server -type f -name 'temporal-test-server-sdk-typescript-*')"
 
-# ── build: gitignored artifacts (shared dist + compiled toolkit) ────────────
-# Toolkit needs the shared daemon helpers, MC protocol exports, and their
-# shared lighting schema and Tracker contract at compile time. Workspace
-# manifests are in deps.
+# ── build: Git-ignored shared dist artifacts and the Argo CD bundle ──────────
 FROM deps AS build
 COPY --parents \
   tsconfig.base.json \
-  packages/scout-for-lol/tsconfig.base.json \
-  packages/temporal \
-  packages/the-storm/package.json \
-  packages/the-storm/promotion/ \
-  packages/delivery/src/shared \
   packages/homelab \
   scripts/lib \
-  packages/media \
-  packages/the-storm/server/owned/plugins/TheStorm/plot-reconcile.json \
-  packages/the-storm/server/owned/plugins/TheStorm/fountain-reconcile.json \
-  packages/the-storm/server/owned/plugins/TheStorm/rwf-archive.json \
-  packages/the-storm/server/owned/plugins/TheStorm/seasonal.yml \
-  packages/homelab/src/domain-registry.ts \
-  packages/homelab/src/domain-registry.json \
-  packages/homelab/src/node-addresses.ts \
-  packages/feature-flags \
-  packages/code-review \
+  packages/ops-model \
   packages/glitter-context \
   packages/home-assistant \
   packages/llm-models \
-  packages/scout-for-lol/packages/domain \
-  packages/scout-for-lol/packages/data \
-  packages/toolkit \
-  packages/agent-identity \
-  packages/analytics/src/shared \
-  packages/artifacts/src/shared \
-  packages/errors/src/shared \
-  packages/console-server/src \
-  packages/experiments/src/contract.ts \
-  packages/incidents/src/shared \
-  packages/security/src/shared \
-  packages/tracker/src/shared \
-  packages/unix-socket-daemon/src \
-  packages/mc-harness/src/protocol \
-  packages/mc-build/src/registry/lighting.ts \
-  packages/config \
-  packages/bugsink-config \
-  packages/text \
-  packages/ops-model \
-  packages/ops-clients \
-  packages/version-catalog/package.json \
-  packages/version-catalog/src \
   ./
 # Home Assistant is published with a dist-based export. Build it in the
 # artifact stage so the runtime image does not resolve the workspace link to a
@@ -129,17 +90,47 @@ RUN cd packages/llm-models && bun run build
 # bundles the language-neutral JSON before Temporal imports it at startup.
 RUN cd packages/glitter-context && bun run build
 RUN bun build packages/homelab/scripts/argocd/argocd.ts --target=bun --outfile=packages/temporal/dist/delivery-argocd.js
+
+# ── media-generate: the Prisma client and sealed verifier engine cache ───────
+FROM deps AS media-generate
+COPY --parents packages/media ./
 # Media activities use the generated Prisma client, including on Node workers.
 # Retain Prisma's versioned engine and checksum for the sealed verifier.
 RUN cd packages/media \
     && XDG_CACHE_HOME=/out/renovate-cache bun run generate \
     && test -n "$(find /out/renovate-cache/prisma -type f -name schema-engine.sha256 -print -quit)"
-# Compile the in-tree toolkit CLI into a single static binary. The
-# homelab-audit runbook + preflight shell out through toolkit workflows and
-# native CLI passthroughs (`alerts`, `bugsink`, `prom`, `loki`, `grafana`);
-# it's compiled here (not `bun add -g`) because it lives in the workspace
-# source. `--external ffmpeg-static` matches the package's own build script (a
-# native shim that must not be bundled).
+# ── toolkit-build: the compiled CLI, keyed on its source closure ────────────
+# Workspace manifests are in deps. Keep the bundle independent of Temporal
+# sources. ffmpeg-static is a native shim and stays external.
+FROM deps AS toolkit-build
+COPY --parents \
+  tsconfig.base.json \
+  packages/toolkit \
+  packages/agent-identity \
+  packages/code-review \
+  packages/config \
+  packages/feature-flags \
+  packages/llm-models \
+  packages/ops-clients \
+  packages/ops-model \
+  packages/analytics/src/shared \
+  packages/artifacts/src/shared \
+  packages/console-server/src/caller.ts \
+  packages/delivery/src/shared \
+  packages/errors/src/shared \
+  packages/experiments/src/contract.ts \
+  packages/incidents/src/shared \
+  packages/security/src/shared \
+  packages/tracker/src/shared \
+  packages/unix-socket-daemon/src \
+  packages/mc-harness/src/protocol \
+  packages/mc-build/src/registry/lighting.ts \
+  packages/scout-for-lol/tsconfig.base.json \
+  packages/scout-for-lol/packages/domain \
+  packages/scout-for-lol/packages/data \
+  packages/version-catalog/package.json \
+  packages/version-catalog/src \
+  ./
 RUN cd packages/toolkit && bun build ./src/index.ts --compile --external ffmpeg-static --outfile=/usr/local/bin/toolkit \
     && chmod +x /usr/local/bin/toolkit \
     && toolkit --version
@@ -531,6 +522,21 @@ RUN set -e; \
 # the source COPY so a source edit doesn't re-push this layer.
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 
+# Copy artifacts before the worker sources to retain their layers across
+# source edits. The context excludes dist/ and generated/ from the source COPY.
+COPY --from=build /app/packages/llm-models/dist packages/llm-models/dist
+COPY --from=build /app/packages/glitter-context/dist packages/glitter-context/dist
+COPY --from=build /app/packages/home-assistant/dist packages/home-assistant/dist
+COPY --from=build /app/packages/temporal/dist/delivery-argocd.js packages/temporal/dist/delivery-argocd.js
+COPY --from=media-generate /app/packages/media/generated packages/media/generated
+COPY --from=toolkit-build /usr/local/bin/toolkit /usr/local/bin/toolkit
+COPY --from=media-regex-build /out/media-regex /opt/media-regex
+COPY --from=renovate-test-server /out/temporal-test-server /opt/renovate-test-server
+COPY --from=media-generate /out/renovate-cache/prisma /opt/renovate-prisma-cache/prisma
+COPY .mise.toml /app/.mise.toml
+RUN ln -s /opt/media-regex/RegexOracle /usr/local/bin/RegexOracle \
+    && bun -e 'const request = {protocolVersion: 1, requests: [{pattern: "(?<=Movie[ .])2160p", value: "Movie.2160P.WEB"}, {pattern: "(?<!HD)TV", value: "HDTV"}, {pattern: "(", value: "invalid"}]}; const result = Bun.spawnSync(["RegexOracle"], {stdin: Buffer.from(JSON.stringify(request)), stdout: "pipe", stderr: "pipe"}); if (result.exitCode !== 0) throw new Error("Media regex runtime failed"); const output = JSON.parse(result.stdout.toString()); if (output.protocolVersion !== 1 || output.engine !== "dotnet-ignorecase" || output.culture !== "en-US" || JSON.stringify(output.observations.map(item => item.result)) !== JSON.stringify(["match", "no_match", "unknown"])) throw new Error("Media regex protocol mismatch");'
+
 # Scoped source closure (toolkit ships only as the compiled binary below).
 COPY --parents \
   tsconfig.base.json \
@@ -608,19 +614,6 @@ COPY --parents \
   packages/mail/src/shared \
   ./
 
-# Built artifacts from the build stage.
-COPY --from=build /app/packages/llm-models/dist packages/llm-models/dist
-COPY --from=build /app/packages/glitter-context/dist packages/glitter-context/dist
-COPY --from=build /app/packages/home-assistant/dist packages/home-assistant/dist
-COPY --from=build /app/packages/temporal/dist/delivery-argocd.js packages/temporal/dist/delivery-argocd.js
-COPY --from=build /app/packages/media/generated packages/media/generated
-COPY --from=build /usr/local/bin/toolkit /usr/local/bin/toolkit
-COPY --from=media-regex-build /out/media-regex /opt/media-regex
-COPY --from=renovate-test-server /out/temporal-test-server /opt/renovate-test-server
-COPY --from=build /out/renovate-cache/prisma /opt/renovate-prisma-cache/prisma
-COPY .mise.toml /app/.mise.toml
-RUN ln -s /opt/media-regex/RegexOracle /usr/local/bin/RegexOracle
-
 # Verify the copied toolkit binary boots, then ensure the HA schema: the worker
 # imports `#generated/ha-schema.ts` (type-only, but keep the file present so
 # any runtime `import` resolves). ensure-ha-schema copies the committed stub
@@ -634,8 +627,6 @@ RUN toolkit --version \
     && 7zz i >/dev/null \
     && python3 -c 'import fcntl' \
     && test -f packages/media/src/filesystem/lock-helper.py
-RUN bun -e 'const request = {protocolVersion: 1, requests: [{pattern: "(?<=Movie[ .])2160p", value: "Movie.2160P.WEB"}, {pattern: "(?<!HD)TV", value: "HDTV"}, {pattern: "(", value: "invalid"}]}; const result = Bun.spawnSync(["RegexOracle"], {stdin: Buffer.from(JSON.stringify(request)), stdout: "pipe", stderr: "pipe"}); if (result.exitCode !== 0) throw new Error("Media regex runtime failed"); const output = JSON.parse(result.stdout.toString()); if (output.protocolVersion !== 1 || output.engine !== "dotnet-ignorecase" || output.culture !== "en-US" || JSON.stringify(output.observations.map(item => item.result)) !== JSON.stringify(["match", "no_match", "unknown"])) throw new Error("Media regex protocol mismatch");'
-
 ARG VERSION=dev
 ARG GIT_SHA=unknown
 ENV VERSION=${VERSION}
