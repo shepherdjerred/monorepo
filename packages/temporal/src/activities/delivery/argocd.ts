@@ -13,6 +13,7 @@ import { serviceProbesSyncPrunes } from "#lib/delivery/service-probes/prune.ts";
 import { clusterObservabilitySyncPrunes } from "#lib/delivery/cluster-observability/prune.ts";
 import { livemapSyncPrunes } from "#lib/delivery/livemap/prune.ts";
 import { selectionRelease } from "#lib/delivery/retired-route-prune.ts";
+import { enforcementStagingSyncPrunes } from "#lib/delivery/network-policy/enforcement-staging-sync-prune.ts";
 import { redactSecrets } from "#shared/redact.ts";
 import {
   deliverySelectionPatch,
@@ -46,7 +47,8 @@ export async function syncArgoRelease(
     (await alertDashboardSyncPrunes(release, argoRequest)) ||
     (await serviceProbesSyncPrunes(release, argoRequest)) ||
     (await clusterObservabilitySyncPrunes(release, argoRequest)) ||
-    (await livemapSyncPrunes(release, argoRequest));
+    (await livemapSyncPrunes(release, argoRequest)) ||
+    (await enforcementStagingSyncPrunes(release, argoRequest));
   await runGuardedArgoCommand(
     [
       "sync-managed",
