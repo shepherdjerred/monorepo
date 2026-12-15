@@ -1,4 +1,7 @@
-import type { RankedRenovateUpdate } from "@shepherdjerred/ops-model/renovate-ranking.ts";
+import {
+  RENOVATE_MIN_RELEASE_AGE_MS,
+  type RankedRenovateUpdate,
+} from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { z } from "zod";
 
 export const AgeConfigSchema = z
@@ -12,15 +15,6 @@ export const AgeConfigSchema = z
   })
   .loose();
 
-const PackageAgeRuleSchema = z.object({
-  matchPackageNames: z.array(z.string()).min(1).optional(),
-  matchDatasources: z.array(z.string()).min(1).optional(),
-  matchUpdateTypes: z.array(z.string()).min(1).optional(),
-  minimumReleaseAge: z.string().nullish(),
-  minimumReleaseAgeBuffer: z.string().nullish(),
-  minimumReleaseAgeBehaviour: z.string().optional(),
-});
-
 export type AgeConfig = z.infer<typeof AgeConfigSchema>;
 type Bake = RankedRenovateUpdate["bake"];
 
@@ -30,19 +24,12 @@ type Release = {
   readonly pendingChecks?: boolean | undefined;
 };
 
-const AGE_TYPES_WITHOUT_RELEASE = new Set([
-  "bump",
-  "lockFileMaintenance",
-  "lockfileUpdate",
-  "pin",
-  "replacement",
-  "rollback",
-]);
 const AGE_SETTING_KEYS = [
   "minimumReleaseAge",
   "minimumReleaseAgeBuffer",
   "minimumReleaseAgeBehaviour",
   "minimumReleaseAgePackageManagerSync",
+  "internalChecksFilter",
 ] as const;
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -63,101 +50,42 @@ function durationMs(value: string | null): number | undefined {
   return Number.isSafeInteger(result) ? result : undefined;
 }
 
-function hasScopedAgeSettings(config: AgeConfig): boolean {
-  return Object.values(config).some((nested) => {
-    const parsed = z.record(z.string(), z.unknown()).safeParse(nested);
-    return parsed.success && AGE_SETTING_KEYS.some((key) => key in parsed.data);
-  });
-}
-
-function isExactSelector(name: string): boolean {
-  return !name.startsWith("/") && !/[*?!{}()[\]\\]/u.test(name);
-}
-
-function parseAgeRule(rule: Record<string, unknown>) {
-  const supported = Object.keys(rule).every(
-    (key) =>
-      !key.startsWith("match") ||
-      key === "matchPackageNames" ||
-      key === "matchDatasources" ||
-      key === "matchUpdateTypes",
-  );
-  const parsed = PackageAgeRuleSchema.safeParse(rule);
-  if (
-    !supported ||
-    !parsed.success ||
-    rule["minimumReleaseAgePackageManagerSync"] === true
-  )
-    return null;
-  const selectors = [
-    ...(parsed.data.matchPackageNames ?? []),
-    ...(parsed.data.matchDatasources ?? []),
-    ...(parsed.data.matchUpdateTypes ?? []),
-  ];
-  return selectors.every((name) => isExactSelector(name)) ? parsed.data : null;
-}
-
-function ageRuleMatches(
-  rule: z.infer<typeof PackageAgeRuleSchema>,
-  lookupName: string,
-  datasource: string | null,
-  updateType = "",
-): boolean {
-  const matchesName =
-    rule.matchPackageNames?.some(
-      (name) => name.toLowerCase() === lookupName.toLowerCase(),
-    ) ?? true;
+function overridesAge(value: unknown): boolean {
   return (
-    matchesName &&
-    (rule.matchDatasources?.includes(datasource ?? "") ?? true) &&
-    (rule.matchUpdateTypes?.includes(updateType) ?? true)
+    typeof value === "object" &&
+    value !== null &&
+    AGE_SETTING_KEYS.some((key) => key in value)
   );
 }
 
-function effectiveAge(
-  config: AgeConfig,
-  lookupName: string,
-  datasource: string | null,
-  updateType: string | undefined,
-):
-  | {
-      ageMs: number;
-      timestampOptional: boolean;
-    }
-  | undefined {
+// A scan may still use a checkout from before the uniform policy. Never
+// interpret a scoped override or a weaker policy as permission to publish.
+function effectiveAge(config: AgeConfig): number | undefined {
   if (
+    config.minimumReleaseAgeBehaviour !== "timestamp-required" ||
     config.minimumReleaseAgePackageManagerSync === true ||
-    hasScopedAgeSettings(config)
-  ) {
+    Object.values(config).some((value) => overridesAge(value)) ||
+    config.packageRules?.some((rule) => overridesAge(rule)) === true
+  )
     return undefined;
-  }
-  let age = config.minimumReleaseAge ?? null;
-  // Renovate 44 defaults to a 30-minute buffer where a nonzero age applies.
-  let buffer =
+
+  const age = durationMs(config.minimumReleaseAge ?? null);
+  // Renovate adds this default buffer when minimumReleaseAge is set.
+  const buffer = durationMs(
     config.minimumReleaseAgeBuffer === undefined
       ? "30 minutes"
-      : config.minimumReleaseAgeBuffer;
-  let behavior = config.minimumReleaseAgeBehaviour;
-  for (const rule of config.packageRules ?? []) {
-    if (!AGE_SETTING_KEYS.some((key) => key in rule)) continue;
-    // These are the selector shapes currently used by the repo's age rules.
-    // Keep unsupported selectors out of the publishable set.
-    const parsed = parseAgeRule(rule);
-    if (parsed === null) return undefined;
-    if (!ageRuleMatches(parsed, lookupName, datasource, updateType)) continue;
-    if (parsed.minimumReleaseAge !== undefined) age = parsed.minimumReleaseAge;
-    if (parsed.minimumReleaseAgeBuffer !== undefined)
-      buffer = parsed.minimumReleaseAgeBuffer;
-    behavior = parsed.minimumReleaseAgeBehaviour ?? behavior;
-  }
-  const ageMs = durationMs(age);
-  const bufferMs = durationMs(buffer);
-  if (ageMs === undefined || bufferMs === undefined) return undefined;
-  return {
-    ageMs: ageMs === 0 ? 0 : ageMs + bufferMs,
-    timestampOptional: behavior === "timestamp-optional",
-  };
+      : config.minimumReleaseAgeBuffer,
+  );
+  if (
+    age === undefined ||
+    buffer === undefined ||
+    age < RENOVATE_MIN_RELEASE_AGE_MS
+  )
+    return undefined;
+  return age + buffer;
 }
+
+const ReleaseTimestamp = z.iso.datetime({ offset: true });
 
 export function bakeForUpdate(input: {
   config: AgeConfig;
@@ -166,90 +94,56 @@ export function bakeForUpdate(input: {
   update: Release;
   now: Date;
 }): Bake {
-  const { config, lookupName, datasource, update, now } = input;
-  const policy = effectiveAge(
-    config,
-    lookupName,
-    datasource,
-    update.updateType,
-  );
-  if (policy === undefined) {
+  const { config, update, now } = input;
+  const age = effectiveAge(config);
+  if (age === undefined) {
     return {
       state: "unknown",
       eligibleAt: null,
       reason: "Release-age policy needs verification.",
     };
   }
-  if (config.internalChecksFilter !== "strict" && policy.ageMs > 0) {
+  if (config.internalChecksFilter !== "strict") {
     return {
       state: "unknown",
       eligibleAt: null,
       reason: "Renovate lookup did not use strict release-age checks.",
     };
   }
+  const parsed = ReleaseTimestamp.safeParse(update.releaseTimestamp);
+  const timestamp = parsed.success ? Date.parse(parsed.data) : Number.NaN;
+  const readyAt = timestamp + age;
   if (
-    policy.ageMs === 0 ||
-    AGE_TYPES_WITHOUT_RELEASE.has(update.updateType ?? "")
+    !Number.isFinite(now.getTime()) ||
+    !Number.isFinite(new Date(readyAt).getTime())
   ) {
-    return update.pendingChecks === true
-      ? {
-          state: "unknown",
-          eligibleAt: null,
-          reason: "Renovate reports pending internal checks.",
-        }
-      : {
-          state: "ready",
-          eligibleAt: null,
-          reason: "No release-age wait applies.",
-        };
-  }
-  const timestamp = Date.parse(update.releaseTimestamp ?? "");
-  if (!Number.isFinite(timestamp)) {
-    if (update.pendingChecks === true) {
-      return {
-        state: "unknown",
-        eligibleAt: null,
-        reason:
-          "Renovate reports pending checks without an exact release timestamp.",
-      };
-    }
-    if (
-      policy.timestampOptional ||
-      update.updateType === "digest" ||
-      update.updateType === "pinDigest"
-    ) {
-      // Digest-only updates are checked by Renovate against the registry
-      // timestamp, which is not copied to the exact update's releaseTimestamp.
-      return {
-        state: "ready",
-        eligibleAt: null,
-        reason: "The strict Renovate lookup passed the release-age policy.",
-      };
-    }
     return {
       state: "unknown",
       eligibleAt: null,
-      reason: "The exact release timestamp is missing.",
+      reason:
+        "The exact release timestamp or eligibility date is missing or invalid.",
     };
   }
-  const readyAt = timestamp + policy.ageMs;
-  const eligibleAt = new Date(readyAt).toISOString();
+  const dates = {
+    latestReleaseAt: new Date(timestamp).toISOString(),
+    eligibleAt: new Date(readyAt).toISOString(),
+  };
   if (readyAt > now.getTime()) {
     return {
       state: "waiting",
-      eligibleAt,
+      ...dates,
       reason: "The target is still within its release-age wait.",
     };
   }
   return update.pendingChecks === true
     ? {
         state: "unknown",
-        eligibleAt,
+        ...dates,
         reason: "Renovate still reports pending checks.",
       }
     : {
         state: "ready",
-        eligibleAt,
+        ...dates,
         reason: "The exact release passed its release-age wait.",
       };
 }

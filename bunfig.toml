@@ -1,4 +1,7 @@
 [install]
+# Require 30 full days for newly resolved direct and transitive packages.
+minimumReleaseAge = 2592000
+
 # Isolated linker: strict per-instance peer/dep resolution (no phantom deps,
 # no hoisting split-brain). The experimental globalStore is deliberately NOT
 # set here: parallel CI installs against a shared store hit oven-sh/bun#12917;

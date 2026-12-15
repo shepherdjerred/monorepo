@@ -78,6 +78,7 @@ function candidate(id = "first", pin = target(id)): RankedRenovateUpdate {
     evidenceUrls: [],
     bake: {
       state: "ready",
+      latestReleaseAt: "2026-07-01T00:00:00.000Z",
       eligibleAt: "2026-08-01T00:00:00.000Z",
       reason: "Aged",
     },
@@ -247,6 +248,18 @@ describe("Renovate exact bundle pins", () => {
     expect(
       isRenovateUpdateEligible(update, Date.parse("2026-08-01T00:00:00.000Z")),
     ).toBe(true);
+    for (const bake of [
+      { ...update.bake, eligibleAt: null },
+      { ...update.bake, latestReleaseAt: "2026-07-02T00:00:00.001Z" },
+      { ...update.bake, latestReleaseAt: undefined },
+    ]) {
+      expect(
+        isRenovateUpdateEligible(
+          { ...update, bake },
+          Date.parse("2026-08-01T00:00:00Z"),
+        ),
+      ).toBe(false);
+    }
     expect(
       isRenovateUpdateEligible(
         { ...update, effort: "l" },

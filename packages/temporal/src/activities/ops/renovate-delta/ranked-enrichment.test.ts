@@ -59,7 +59,12 @@ function candidate(
     needed,
     rationale: "Updates a used dependency.",
     evidenceUrls: [],
-    bake: { state: "ready", eligibleAt: null, reason: "Ready" },
+    bake: {
+      state: "ready",
+      latestReleaseAt: "2026-10-21T00:00:00.000Z",
+      eligibleAt: "2026-11-20T00:30:00.000Z",
+      reason: "Ready",
+    },
     blockers: [],
   };
 }

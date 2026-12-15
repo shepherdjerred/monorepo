@@ -43,5 +43,8 @@ test("tracks archive renderers from their upstream release feeds", async () => {
     (entry: { matchPackageNames?: string[] }) =>
       entry.matchPackageNames?.includes("unmined/unmined-cli"),
   );
-  expect(rule?.minimumReleaseAge).toBe("0 days");
+  expect(rule?.minimumReleaseAge).toBeUndefined();
+  expect(rule?.prBodyNotes).toContainEqual(
+    expect.stringContaining("macOS ARM64 CLI"),
+  );
 });

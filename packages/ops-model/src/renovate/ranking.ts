@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const RENOVATE_MAX_SCAN_AGE_MS = 36 * 60 * 60 * 1000;
+export const RENOVATE_MIN_RELEASE_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const CommitShaSchema = z.string().regex(/^[a-f0-9]{40}$/u);
 const UpstreamUrlSchema = z.url({ protocol: /^https?$/u });
 
@@ -39,6 +40,9 @@ export const RankedRenovateUpdateSchema = z.object({
   bake: z.object({
     state: z.enum(["ready", "waiting", "unknown"]),
     eligibleAt: z.iso.datetime().nullable(),
+    // Older snapshots did not verify every member of a group. Keep them
+    // readable for diagnostics, but never admit them for publication.
+    latestReleaseAt: z.iso.datetime().optional(),
     reason: z.string().min(1),
   }),
   blockers: z.array(z.string()),
@@ -119,8 +123,11 @@ export function isRenovateUpdateEligible(
     effort.indexOf(update.effort) <= effort.indexOf("m") &&
     update.blockers.length === 0 &&
     update.bake.state === "ready" &&
-    (update.bake.eligibleAt === null ||
-      Date.parse(update.bake.eligibleAt) <= now)
+    update.bake.latestReleaseAt !== undefined &&
+    update.bake.eligibleAt !== null &&
+    Date.parse(update.bake.eligibleAt) >=
+      Date.parse(update.bake.latestReleaseAt) + RENOVATE_MIN_RELEASE_AGE_MS &&
+    Date.parse(update.bake.eligibleAt) <= now
   );
 }
 
