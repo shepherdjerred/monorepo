@@ -389,4 +389,59 @@ describe("test-engine bulk chunked ingest", () => {
       "flaky",
     ]);
   });
+
+  it("ranks slowest tests identically under heavy-tail spikes where p95 < avg", async () => {
+    if (handle === undefined) {
+      throw new Error("Test database handle was not initialized");
+    }
+
+    const fixedNow = new Date("2026-12-06T22:00:00.000Z");
+    const repo = new PrismaTestEngineRepository(handle.prisma, () => fixedNow);
+
+    // Case A ("outlier-spike"): 19 fast runs (10ms) + 1 huge spike (10_000ms) -> avg=509.5ms, p95=10ms.
+    // Case B ("bimodal-tail"): 18 fast runs (5ms) + 2 slow runs (400ms) -> avg=44.5ms, p95=400ms.
+    // With limit=1, the seed by avg picks Case A (true p95=10ms), yet the exact Markov
+    // prefilter must still retain Case B (max=400 >= 10, 20*avg=890 >= 10) and rank B #1.
+    for (let i = 0; i < 20; i += 1) {
+      await repo.ingestRun({
+        pipelineNumber: 9100 + i,
+        workflow: "verify",
+        commitSha: `tailsha${String(i)}`,
+        branch: "main",
+        event: "push",
+        status: "passed",
+        durationMs: 1000,
+        startedAt: fixedNow.toISOString(),
+        testCases: [
+          {
+            workspace: "@shepherdjerred/tail-test",
+            suiteName: "tail.test.ts",
+            caseName: "outlier-spike",
+            runner: "vitest",
+            status: "passed",
+            durationMs: i === 19 ? 10_000 : 10,
+            retries: 0,
+          },
+          {
+            workspace: "@shepherdjerred/tail-test",
+            suiteName: "tail.test.ts",
+            caseName: "bimodal-tail",
+            runner: "vitest",
+            status: "passed",
+            durationMs: i >= 18 ? 400 : 5,
+            retries: 0,
+          },
+        ],
+      });
+    }
+
+    const topOne = await repo.listSlowestTests({
+      windowDays: 14,
+      workspace: "@shepherdjerred/tail-test",
+      limit: 1,
+    });
+    expect(topOne).toHaveLength(1);
+    expect(topOne[0]?.caseName).toBe("bimodal-tail");
+    expect(topOne[0]?.p95DurationMs).toBe(400);
+  });
 });

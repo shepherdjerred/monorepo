@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import { createTRPCClient, httpLink } from "@trpc/client";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import type { AppRouter } from "@shepherdjerred/test-engine/router.ts";
@@ -11,7 +11,7 @@ import "./styles.css";
 
 const queryClient = new QueryClient();
 const trpcClient = createTRPCClient<AppRouter>({
-  links: [httpBatchLink({ url: "/trpc" })],
+  links: [httpLink({ url: "/trpc" })],
 });
 const router = createAppRouter();
 
