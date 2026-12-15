@@ -2302,6 +2302,22 @@ If publication needs to stop, pause `renovate-bundle-dispatch` and disable
 `temporal-renovate-publishing-enabled` in production. The publishing flag also
 allows pausing submissions while keeping the scheduled PR status readback active.
 
+### Weekly LLM catalog refresh
+
+`llm-catalog-refresh-weekly` runs the pricing refresh and model version scan
+on Mondays. The scanner checks stable releases in the catalog's model lines and
+stale references across tracked text outside `sandbox/archive/`. It runs on a
+clean checkout of monorepo main and opens a draft PR with verified changes and
+findings that need review. Remove `model-version-scan-review.json` from the
+draft before marking it ready. The repo worker uses its GitHub App to read the
+private `shepherdjerred/model-version-scanner` repository.
+
+Run both checks on demand with the production schedule command.
+
+```bash
+toolkit temporal --namespace prod schedule trigger --schedule-id llm-catalog-refresh-weekly
+```
+
 ### Scheduled report PR remediation
 
 `temporal-report-auto-remediation-enabled` (`src/config/report-remediation.ts`,

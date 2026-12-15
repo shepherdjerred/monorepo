@@ -103,17 +103,6 @@ a remediated finding closes on the next refresh. A field no upstream covers gets
 no drift occurrence at all; `LlmCatalogEvidenceMissing` fires for it instead, so
 the gap is stated rather than left as silence.
 
-The same schedule runs the standalone model version scanner on a clean
-checkout of monorepo main. The scanner checks for stable releases in the
-catalog's model lines and stale references across tracked text outside
-`sandbox/archive/`. It proposes verified catalog additions and model
-substitutions in a separate draft PR and includes findings that need review.
-When the draft contains `model-version-scan-review.json`, remove that evidence
-file before marking the PR ready. The repo worker needs read access to the
-private `shepherdjerred/model-version-scanner` repository through its GitHub App.
-Use `toolkit temporal --namespace prod schedule trigger --schedule-id llm-catalog-refresh-weekly`
-to run both checks on demand.
-
 ## Development
 
 ```bash
