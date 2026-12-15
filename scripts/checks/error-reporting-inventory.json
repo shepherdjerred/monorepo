@@ -343,7 +343,10 @@
         "kind": "unverified",
         "reason": "Temporal imports bounded addon-origin XenForo error logs; errors originating outside its addon path are excluded and deployed delivery remains unverified."
       },
-      "php-wrapped-addon-errors": { "kind": "gap" }
+      "php-wrapped-addon-errors": {
+        "kind": "unverified",
+        "reason": "Storm Forum entrypoints record sanitized in-process Throwable boundary attributions deduplicated against xf_error_log by reportable-errors.php and error-import.ts; live delivery against the pinned licensed XenForo release remains unverified."
+      }
     }
   },
   "glitter-boys-launcher": {

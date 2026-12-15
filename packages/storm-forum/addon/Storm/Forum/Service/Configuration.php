@@ -1,31 +1,37 @@
 <?php
 namespace Storm\Forum\Service;
 
+if (!class_exists(ErrorBoundary::class)) {
+    require_once __DIR__ . '/ErrorBoundary.php';
+}
+
 final class Configuration extends \XF\Service\AbstractService
 {
     private array $map = [];
 
     public function apply(array $manifest, string $stage): void
     {
-        $this->map = $this->app->registry()->get('stormForumMap') ?: [];
-        $db = $this->db();
-        $db->beginTransaction();
-        try {
-            $this->groups($manifest);
-            $this->nodes($manifest);
-            $this->hideEmptyInstallerForums();
-            $this->reactions($manifest);
-            $this->options($manifest, $stage);
-            $this->widgets($manifest);
-            $this->navigation();
-            $this->app->registry()->set('stormForumMap', $this->map);
-            $this->app->registry()->set('stormForumConfigured', $manifest['schemaVersion']);
-            $db->commit();
-        } catch (\Throwable $e) {
-            $db->rollback();
-            throw $e;
-        }
-        $this->app->jobManager()->enqueueUnique('stormPermissions', 'XF:PermissionRebuild');
+        ErrorBoundary::run(__METHOD__, function () use ($manifest, $stage): void {
+            $this->map = $this->app->registry()->get('stormForumMap') ?: [];
+            $db = $this->db();
+            $db->beginTransaction();
+            try {
+                $this->groups($manifest);
+                $this->nodes($manifest);
+                $this->hideEmptyInstallerForums();
+                $this->reactions($manifest);
+                $this->options($manifest, $stage);
+                $this->widgets($manifest);
+                $this->navigation();
+                $this->app->registry()->set('stormForumMap', $this->map);
+                $this->app->registry()->set('stormForumConfigured', $manifest['schemaVersion']);
+                $db->commit();
+            } catch (\Throwable $e) {
+                $db->rollback();
+                throw $e;
+            }
+            $this->app->jobManager()->enqueueUnique('stormPermissions', 'XF:PermissionRebuild');
+        }, __FILE__, __LINE__);
     }
 
     private function managed(string $key, string $type): \XF\Mvc\Entity\Entity

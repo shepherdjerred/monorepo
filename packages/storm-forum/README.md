@@ -74,11 +74,14 @@ volumes are the only backup.
 | `bun src/cli.ts worker`   | Poll the stage's Temporal activity queue for housekeeping.                                                                                                                                            |
 
 The separate error-import activity reports XenForo error-log entries originating
-in `src/addons/Storm/Forum/` to Errors when scheduled. It reads only the error ID, timestamp,
-owned source filename and line; it never reads the message, trace, request,
-user or IP fields. Wrapped exceptions originating outside that directory are
-not included. The initial run records the current high-water ID without
-backfilling old entries; each later run handles at most 10 entries.
+in `src/addons/Storm/Forum/` plus sanitized in-process `Throwable` boundary
+records for add-on failures that external XenForo or vendor code wraps before
+logging. Both paths record only timestamps, owned add-on filenames and lines,
+and static entrypoint/exception-class identifiers; neither ever reads the
+message, trace string, request state, user, or IP fields, and the importer
+deduplicates matching `xf_error_log` and boundary records. The initial run
+records the current high-water IDs without backfilling old entries; each later
+run handles at most 10 entries.
 
 The cursor is `/var/lib/storm-forum/errors-cursor.json` on the files volume.
 It advances only after Errors accepts each event. Event IDs are deterministic,
