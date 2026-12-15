@@ -4,6 +4,8 @@ import type { PlexAuthentication } from "#application/auth.ts";
 import { MediaError } from "#application/errors.ts";
 import type { PlexServerAccess } from "#application/plex-access.ts";
 import { PlexClient } from "#integrations/plex.ts";
+import { IntegrationError } from "#integrations/http.ts";
+import { plexUnavailable } from "#application/plex-login.ts";
 
 const DeviceSchema = z.object({
   clientId: z.string(),
@@ -53,12 +55,18 @@ export class PlexPinAuthentication implements PlexAuthentication {
     headers.set("Accept", "application/json");
     headers.set("X-Plex-Product", this.settings.applicationName);
     headers.set("X-Plex-Client-Identifier", clientId);
-    const response = await this.request(url, {
+    const options = {
       ...init,
       headers,
       signal: AbortSignal.timeout(15_000),
       redirect: "error",
-    });
+    } satisfies RequestInit;
+    let response: Response;
+    try {
+      response = await this.request(url, options);
+    } catch {
+      throw plexUnavailable();
+    }
     if (!response.ok) {
       if (response.status === 401 || response.status === 498)
         throw new MediaError(
@@ -66,11 +74,7 @@ export class PlexPinAuthentication implements PlexAuthentication {
           "Plex credentials require refresh",
           401,
         );
-      throw new MediaError(
-        "plex_unavailable",
-        "Plex authentication is temporarily unavailable",
-        response.status === 429 ? 429 : 502,
-      );
+      throw plexUnavailable(response.status === 429 ? 429 : 502);
     }
     const value: unknown = await response.json();
     return value;
@@ -185,13 +189,20 @@ export class PlexPinAuthentication implements PlexAuthentication {
       },
       this.request,
     );
-    if ((await client.machineIdentifier()) !== this.settings.serverMachineId)
-      throw new MediaError(
-        "plex_server_mismatch",
-        "The configured Plex endpoint belongs to another server",
-        503,
-      );
-    const sections = await client.sections();
+    let sections;
+    try {
+      if ((await client.machineIdentifier()) !== this.settings.serverMachineId)
+        throw new MediaError(
+          "plex_server_mismatch",
+          "The configured Plex endpoint belongs to another server",
+          503,
+        );
+      sections = await client.sections();
+    } catch (error) {
+      if (error instanceof IntegrationError && error.kind === "unavailable")
+        throw plexUnavailable();
+      throw error;
+    }
     const permitted = sections.filter(
       (section) =>
         (section.key === this.settings.permittedMovieSectionId &&

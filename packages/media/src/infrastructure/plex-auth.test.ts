@@ -7,6 +7,7 @@ function fixture() {
     machineId: "configured-server",
     sections: [{ key: "1", title: "Movies", type: "movie" }],
     resource: true,
+    interrupt: "",
   };
   const calls: { url: URL; headers: Headers }[] = [];
   const auth = new PlexPinAuthentication(
@@ -21,6 +22,8 @@ function fixture() {
     async (input, init) => {
       const url = new URL(input);
       calls.push({ url, headers: new Headers(init?.headers) });
+      if (url.pathname === state.interrupt)
+        throw new TypeError("private transport detail");
       if (url.pathname === "/api/v2/resources")
         return Response.json(
           state.resource
@@ -52,6 +55,19 @@ function fixture() {
   return { state, calls, auth };
 }
 
+test.each(["/api/v2/resources", "/identity", "/library/sections"])(
+  "interrupted reads of %s are a bounded upstream failure",
+  async (path) => {
+    const { auth, state, calls } = fixture();
+    state.interrupt = path;
+    await expect(auth.resolveServerAccess("fixture")).rejects.toMatchObject({
+      code: "plex_unavailable",
+      message: "Plex authentication is temporarily unavailable",
+      status: 502,
+    });
+    expect(calls.filter(({ url }) => url.pathname === path)).toHaveLength(1);
+  },
+);
 test("authorizes exact scoped permitted libraries and never forwards account token to PMS", async () => {
   const { auth, calls } = fixture();
   await expect(

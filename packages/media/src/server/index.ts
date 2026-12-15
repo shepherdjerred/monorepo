@@ -3,6 +3,7 @@ import {
   shutdownFeatureFlags,
 } from "@shepherdjerred/feature-flags";
 import { MediaAuth } from "#application/media-auth.ts";
+import { mediaRequestFailure } from "./validation.ts";
 import { CredentialCipher } from "#application/security.ts";
 import { PrismaAuthStore } from "#infrastructure/auth-store.ts";
 import { TmdbCatalogApplication } from "#infrastructure/catalog.ts";
@@ -411,18 +412,7 @@ const app = createMediaApp({
   },
   requestsEnabled: createGates(bootstrap.ENVIRONMENT).requests,
   onError: (error, requestId) => {
-    console.error(
-      JSON.stringify({
-        event: "media_request_failed",
-        requestId,
-        category:
-          error instanceof TypeError
-            ? "type_contract"
-            : error instanceof SyntaxError
-              ? "serialized_contract"
-              : "unexpected",
-      }),
-    );
+    console.error(JSON.stringify(mediaRequestFailure(error, requestId)));
   },
 });
 app.get("/readyz", async (c) => {
