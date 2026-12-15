@@ -6,7 +6,7 @@
  */
 .board {
   display: flex;
-  gap: var(--ui-space-3);
+  gap: var(--ui-space-4);
   padding: var(--ui-space-4) var(--ui-gutter) var(--ui-gutter);
   border-top: 1px solid var(--ui-line);
   overflow-x: auto;
@@ -35,7 +35,6 @@
   min-height: var(--ui-row);
   margin: 0 calc(-1 * var(--ui-space-2)) var(--ui-space-2);
   padding: 0 var(--ui-space-3);
-  border-bottom: 1px solid var(--ui-line-soft);
   font-size: var(--ui-text-base);
   font-weight: var(--ui-weight-strong);
 }
@@ -44,7 +43,7 @@
 .board-card,
 .skeleton-card,
 .lifted-card {
-  padding: 10px var(--ui-space-3);
+  padding: var(--ui-space-3);
   background: var(--ui-panel);
   border: 1px solid var(--ui-line);
   box-shadow: none;
@@ -53,6 +52,7 @@
 }
 .board-card:hover {
   border-color: var(--ui-btn-edge);
+  background: var(--ui-hover);
 }
 /* The slot a lifted card left (motion.css draws it as a dashed outline). */
 .board-card[data-dragging] {
@@ -76,6 +76,7 @@
 }
 .card-title {
   display: block;
+  overflow-wrap: anywhere;
   font-size: var(--ui-text-base);
   line-height: 1.45;
   font-weight: var(--ui-weight-medium);

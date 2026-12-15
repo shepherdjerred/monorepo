@@ -70,25 +70,22 @@ export function RowEffort({
   if (issue.effort === null) {
     return null;
   }
-  // Rows show effort as a T-shirt size chip: the label, not the glyph.
   return (
-    <span className="effort-pill">
-      <Select
-        variant="icon"
-        label={`Effort of ${issue.identifier}: ${effortLabels[issue.effort]}`}
-        value={issue.effort}
-        options={options.map(({ value, label }) => ({ value, label }))}
-        tabIndex={-1}
-        data={{ picker: "effort", issue: issue.identifier }}
-        onFocus={onFocus}
-        onValueChange={(value) => {
-          applyChange([issue.identifier], {
-            kind: "effort",
-            effort: parseEffort(value),
-          });
-        }}
-      />
-    </span>
+    <Select
+      variant="icon"
+      label={`Effort of ${issue.identifier}: ${effortLabels[issue.effort]}`}
+      value={issue.effort}
+      options={options.map(({ value, label }) => ({ value, label }))}
+      tabIndex={-1}
+      data={{ picker: "effort", issue: issue.identifier }}
+      onFocus={onFocus}
+      onValueChange={(value) => {
+        applyChange([issue.identifier], {
+          kind: "effort",
+          effort: parseEffort(value),
+        });
+      }}
+    />
   );
 }
 

@@ -227,7 +227,7 @@ function LiftedCard({
       <div className="card-bottom">
         <Priority value={issue.priority} compact />
         {!hidden.has("effort") && issue.effort !== null && (
-          <span className="effort-pill">{effortLabels[issue.effort]}</span>
+          <span className="card-meta">{effortLabels[issue.effort]}</span>
         )}
         {!hidden.has("project") && issue.project !== null && (
           <span className="card-meta">{issue.project.name}</span>

@@ -1,31 +1,39 @@
-/*
- * The issue list in console-ui's table rhythm: the view's heading, its
- * `FilterBar`, then full-bleed rows (--ui-row with the separator, soft
- * separators, hover on --ui-hover) under --ui-group-row group rows on
- * --ui-head. Side padding is the panel's gutter throughout. Every size is a
- * console-ui token; issue-list.tsx estimates rows from the same tokens.
- */
+/* Use the same gutters for the title, toolbar and list. */
 .view-heading {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--ui-space-3);
-  padding: var(--ui-space-4) var(--ui-gutter) 0;
+  padding: var(--ui-space-5) var(--ui-gutter) var(--ui-space-1);
 }
 .view-title {
   display: flex;
   gap: var(--ui-space-2);
   align-items: baseline;
-  font-size: var(--ui-text-lg);
+  font-size: 18px;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
   font-weight: var(--ui-weight-strong);
 }
 .view-title .heading-icon {
   align-self: center;
 }
 .view-tagline {
-  margin-top: 2px;
+  margin-top: var(--ui-space-1);
   color: var(--ui-muted);
   font-size: var(--ui-text-md);
+}
+/* Leave room for the wrapped filter bar on phones. */
+@media (width <= 600px) {
+  .view-heading {
+    padding-block: var(--ui-space-4) 0;
+  }
+  .view-title {
+    font-size: var(--ui-text-lg);
+  }
+  .view-tagline {
+    margin-top: 2px;
+  }
 }
 /* List / board: two icon links in one 28px control. */
 .view-toggle {
@@ -114,7 +122,7 @@
   }
 }
 
-/* Rows: full-bleed, console table density. */
+/* Keep the row estimates in issue-list.tsx in step with these sizes. */
 .issue-list {
   position: relative;
   margin: 0;
@@ -137,14 +145,13 @@
   grid-template-columns:
     [select] var(--row-select, 24px) [priority] 36px [status] 30px
     [main] minmax(0, 1fr) [children] var(--row-children, 48px)
-    [labels] var(--row-labels, 154px) [effort] var(--row-effort, 52px)
+    [labels] var(--row-labels, 132px) [effort] var(--row-effort, 42px)
     [project] var(--row-project, 120px) [votes] var(--row-votes, 44px)
     [due] var(--row-due, 90px) [date] var(--row-date, 64px)
     [assignee] var(--row-assignee, 32px);
   align-items: center;
   padding: 0 var(--ui-gutter) 0 14px;
-  /* --ui-row with the separator. */
-  min-height: calc(var(--ui-row) - 1px);
+  min-height: 48px;
   border-bottom: 1px solid var(--ui-line-soft);
 }
 .issue-row
@@ -262,11 +269,11 @@
 }
 .issue-row-main {
   display: grid;
-  grid-template-columns: min(14ch, 38%) minmax(0, 1fr);
+  grid-template-columns: min(12ch, 38%) minmax(0, 1fr);
   gap: var(--ui-space-2);
   align-items: center;
   min-width: 0;
-  min-height: calc(var(--ui-row) - 1px);
+  min-height: 47px;
   padding-inline-end: var(--ui-space-2);
   border: 0;
   border-radius: 0;
@@ -284,7 +291,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--ui-space-3);
-  min-height: var(--ui-row);
+  min-height: 48px;
   color: var(--ui-muted);
   font-size: var(--ui-text-md);
 }
@@ -299,6 +306,9 @@
   font-size: var(--ui-text-sm);
   white-space: nowrap;
 }
+.issue-row-main .identifier {
+  flex: none;
+}
 .issue-row-main .row-parent,
 .row-project-name {
   min-width: 0;
@@ -307,8 +317,9 @@
 }
 .issue-row-title {
   overflow: hidden;
-  font-size: var(--ui-text-base);
-  font-weight: var(--ui-weight-medium);
+  font-size: var(--ui-text-lg);
+  font-weight: var(--ui-weight-regular);
+  letter-spacing: -0.01em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -379,8 +390,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  /* --ui-group-row with the separator. */
-  min-height: calc(var(--ui-group-row) - 1px);
+  min-height: 39px;
   padding: 0 var(--ui-space-2) 0 14px;
 }
 .group-title {
@@ -417,6 +427,22 @@
   font-weight: var(--ui-weight-medium);
 }
 
+/* Spend some of the wider title track on complete project and parent names.
+   Hidden properties still collapse their tracks via the more specific rule. */
+@container issue-list (width >= 1120px) {
+  .issue-list {
+    --row-project: 164px;
+  }
+}
+@container issue-list (width >= 1400px) {
+  .issue-list {
+    --row-project: 184px;
+    --row-labels: 192px;
+  }
+  .issue-row-main {
+    grid-template-columns: 128px minmax(0, 1fr);
+  }
+}
 @container issue-list (width < 960px) {
   .issue-list {
     --row-labels: 0px;
@@ -430,7 +456,7 @@
 
 /*
  * A narrow list stacks each title under its identifier: rows grow to
- * 56px and group rows to 40px, as issue-list.tsx estimates.
+ * 56px while group rows stay at 40px, as issue-list.tsx estimates.
  */
 @container issue-list (width < 640px) {
   .issue-list {
@@ -448,7 +474,13 @@
     padding: 0 var(--ui-space-4) 0 10px;
   }
   .issue-row
-    > :is(.row-check, .sub-issue-badge, .effort-pill, .row-due, .row-date) {
+    > :is(
+      .row-check,
+      .sub-issue-badge,
+      [data-picker="effort"],
+      .row-due,
+      .row-date
+    ) {
     display: none;
   }
   .issue-list-frame[data-selecting="true"] .row-check {
@@ -463,11 +495,12 @@
     padding: 9px 4px;
   }
   .issue-row-title {
+    font-size: var(--ui-text-base);
+    font-weight: var(--ui-weight-medium);
     white-space: normal;
     overflow-wrap: anywhere;
   }
   .group-heading {
-    min-height: 39px;
     padding: 0 var(--ui-space-2) 0 6px;
   }
 }

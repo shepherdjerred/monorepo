@@ -143,10 +143,10 @@ filters, then save view, sort, team and Display. The Filter control is a
 console-ui `Popover` holding a searchable list of menu rows: pick a field,
 then its values; Escape on the values steps back to the fields. A selection
 brings up console-ui's `BulkBar` at the foot of the view. The issue rows and
-group rows are Tracker's own windowed list, drawn on console-ui tokens; its
-size estimates come from console-ui's `ROW_HEIGHTS` (36px rows, 32px group
-rows), or 56px and 40px once the list is narrower than 640px and stacks each
-title under its identifier.
+group rows belong to Tracker's windowed list. Keep its initial size estimates
+in `issue-list.tsx` aligned with `list.css`. Issue rows start at 48px and group
+rows at 40px. Below 640px the title stacks under the identifier and issue rows
+start at 56px. The list measures wrapped titles as they render.
 
 The board is Tracker's own dnd-kit widget, drawn on console-ui tokens and
 pieces: each column is a labelled region whose heading is a `StatusGlyph`

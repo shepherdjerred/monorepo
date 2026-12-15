@@ -10,7 +10,7 @@ import {
   defaultRangeExtractor,
   useWindowVirtualizer,
 } from "@tanstack/react-virtual";
-import { Button, ROW_HEIGHTS } from "@shepherdjerred/console-ui";
+import { Button } from "@shepherdjerred/console-ui";
 import { listRestore } from "#client/data/list-restore.ts";
 import { localToday } from "#client/due/dates.ts";
 import {
@@ -39,13 +39,12 @@ import { GroupHeading, IssueRowItem, type RowOptions } from "./issue-row.tsx";
 import { feedback } from "#client/feedback/index.ts";
 
 /**
- * Row heights under `list.css`, used until a row has been measured: the
- * console-ui row tokens, or the taller stacked rows of a list narrower than
- * its 640px container query.
+ * Initial estimates match list.css, including the separator. Under 640px
+ * the title stacks beneath the identifier and can wrap to multiple lines.
  */
 const narrowList = 640;
 const rowHeights = {
-  wide: { issue: ROW_HEIGHTS.row, group: ROW_HEIGHTS.group },
+  wide: { issue: 48, group: 40 },
   narrow: { issue: 56, group: 40 },
 } as const;
 /** Before the list is measured, the viewport stands in for its width. */
