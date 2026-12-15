@@ -70,7 +70,7 @@ function parseCookies(header: string | null): Map<string, string> {
 }
 
 /**
- * `User.lastSeenAt` is a DB-side activity marker (MAU/WAU without PostHog).
+ * `User.lastSeenAt` is a DB-side activity marker (MAU/WAU without analytics).
  * One write per user per hour bounds the write amplification of running on
  * every authenticated request. The update repeats the hour predicate in the
  * database so concurrent requests cannot all pass a stale in-memory check.

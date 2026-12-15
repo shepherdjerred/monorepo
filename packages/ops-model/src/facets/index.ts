@@ -18,7 +18,7 @@ import {
   gitHubFacetShape,
   gitHubRateLimitBucketShape,
   golinkFacetShape,
-  postHogFacetShape,
+  analyticsFacetShape,
   tailscaleFacetShape,
   trackerFacetShape,
 } from "./service-shapes.ts";
@@ -26,7 +26,7 @@ import {
 export const FACET_KEYS = [
   "renovate",
   "github",
-  "posthog",
+  "analytics",
   "bugsink",
   "flags",
   "tracker",
@@ -38,9 +38,11 @@ export const FACET_KEYS = [
   "observability",
   "temporal",
 ] as const;
+// Stored facet rows retain the retired `posthog` key during retention.
+export const LEGACY_FACET_KEYS = ["posthog"] as const;
 export const FacetKeySchema = z
-  .enum([...FACET_KEYS, "analytics"])
-  .transform((key) => (key === "analytics" ? ("posthog" as const) : key));
+  .enum([...FACET_KEYS, ...LEGACY_FACET_KEYS])
+  .transform((key) => (key === "posthog" ? ("analytics" as const) : key));
 export type FacetKey = z.infer<typeof FacetKeySchema>;
 
 const StringCountMapSchema = z.record(z.string(), z.number());
@@ -297,14 +299,14 @@ export type GitHubFacet = z.infer<typeof GitHubFacetSchema>;
 export type GitHubOpenPr = GitHubFacet["openPrs"][number];
 export type GitHubMergedPr = GitHubFacet["merged7d"][number];
 
-/** PostHog traffic, web vitals, exceptions, and funnels. */
-export const PostHogFacetSchema = z.object(postHogFacetShape);
-export type PostHogFacet = z.infer<typeof PostHogFacetSchema>;
-export type PostHogSite = PostHogFacet["sites"][number];
-export type PostHogTopPage = PostHogFacet["topPages"][number];
-export type PostHogTopReferrer = PostHogFacet["topReferrers"][number];
-export type PostHogFunnel = PostHogFacet["funnels"][number];
-export type PostHogFunnelStep = PostHogFunnel["steps"][number];
+/** First-party analytics traffic, web vitals, exceptions, and funnels. */
+export const AnalyticsFacetSchema = z.object(analyticsFacetShape);
+export type AnalyticsFacet = z.infer<typeof AnalyticsFacetSchema>;
+export type AnalyticsSite = AnalyticsFacet["sites"][number];
+export type AnalyticsTopPage = AnalyticsFacet["topPages"][number];
+export type AnalyticsTopReferrer = AnalyticsFacet["topReferrers"][number];
+export type AnalyticsFunnel = AnalyticsFacet["funnels"][number];
+export type AnalyticsFunnelStep = AnalyticsFunnel["steps"][number];
 
 /** Bugsink projects and top unresolved error issues. */
 export const BugsinkFacetSchema = z.object(bugsinkFacetShape);
@@ -421,7 +423,7 @@ export type TemporalScheduleItem = TemporalFacet["schedules"][number];
 export const FACET_SCHEMAS = {
   renovate: RenovateFacetSchema,
   github: GitHubFacetSchema,
-  posthog: PostHogFacetSchema,
+  analytics: AnalyticsFacetSchema,
   bugsink: BugsinkFacetSchema,
   flags: FlagsFacetSchema,
   tracker: TrackerFacetSchema,
@@ -441,8 +443,9 @@ export type FacetByKey = {
 const OpsFacetsObjectSchema = z.object({
   renovate: RenovateFacetSchema.optional(),
   github: GitHubFacetSchema.optional(),
-  posthog: PostHogFacetSchema.optional(),
-  analytics: PostHogFacetSchema.optional(),
+  analytics: AnalyticsFacetSchema.optional(),
+  // Retired key. Reads become `analytics`; a stored `analytics` value wins.
+  posthog: AnalyticsFacetSchema.optional(),
   bugsink: BugsinkFacetSchema.optional(),
   flags: FlagsFacetSchema.optional(),
   tracker: TrackerFacetSchema.optional(),
@@ -456,14 +459,12 @@ const OpsFacetsObjectSchema = z.object({
 });
 type NormalizedOpsFacets = Omit<
   z.output<typeof OpsFacetsObjectSchema>,
-  "analytics"
+  "posthog"
 >;
-// Keep the deployed Hub's response format stable while accepting either writer.
-// If both are present, preserve the existing posthog value.
 export const OpsFacetsSchema = OpsFacetsObjectSchema.transform(
-  ({ analytics, posthog, ...rest }): NormalizedOpsFacets => {
-    const facet = posthog ?? analytics;
-    return facet === undefined ? rest : { ...rest, posthog: facet };
+  ({ posthog, analytics, ...rest }): NormalizedOpsFacets => {
+    const facet = analytics ?? posthog;
+    return facet === undefined ? rest : { ...rest, analytics: facet };
   },
 );
 export type OpsFacets = z.infer<typeof OpsFacetsSchema>;

@@ -118,46 +118,6 @@ const STEP_REQUIREMENT_EXCEPTIONS: readonly {
 }[] = [
   {
     step: "pr-dryrun",
-    script: "packages/homelab/scripts/tofu/tofu-stack.ts",
-    names: ["POSTHOG_CLI_API_KEY", "POSTHOG_TOFU_STATE_PASSPHRASE"],
-    reason:
-      "The shared PR Tofu pod plans only seaweedfs, tailscale, arr, " +
-      "github, and cloudflare. posthog has its own credential-isolated plan pod.",
-  },
-  {
-    step: "tofu-apply",
-    script: "packages/homelab/scripts/tofu/tofu-stack.ts",
-    names: ["POSTHOG_CLI_API_KEY", "POSTHOG_TOFU_STATE_PASSPHRASE"],
-    reason:
-      "The infra-state apply loop excludes posthog, which has a dedicated " +
-      "credential-isolated main apply lane.",
-  },
-  {
-    step: "tofu-github",
-    script: "packages/homelab/scripts/tofu/tofu-stack.ts",
-    names: ["POSTHOG_CLI_API_KEY", "POSTHOG_TOFU_STATE_PASSPHRASE"],
-    reason: "This lane invokes only the github stack.",
-  },
-  {
-    step: "tofu-cloudflare",
-    script: "packages/homelab/scripts/tofu/tofu-stack.ts",
-    names: ["POSTHOG_CLI_API_KEY", "POSTHOG_TOFU_STATE_PASSPHRASE"],
-    reason: "This lane invokes only the cloudflare stack.",
-  },
-  {
-    step: "tofu-posthog-plan",
-    script: "packages/homelab/scripts/tofu/tofu-stack.ts",
-    names: [
-      "AWS_ACCESS_KEY_ID",
-      "AWS_SECRET_ACCESS_KEY",
-      "POSTHOG_CLI_API_KEY",
-      "POSTHOG_TOFU_STATE_PASSPHRASE",
-    ],
-    reason:
-      "PR validation uses backend-free OpenTofu with a placeholder; main alone gets credentials.",
-  },
-  {
-    step: "pr-dryrun",
     script: "scripts/release/deploy-site.ts",
     names: [
       "AWS_ACCESS_KEY_ID",

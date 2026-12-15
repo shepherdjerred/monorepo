@@ -28,4 +28,4 @@ Choose the matching `toolkit` surface instead of crafting raw API curls or guess
 - **Single-boot local site quality battery** (`toolkit audit`):
   - `toolkit audit <pkg-or-url>` — Boots a package preview server once and runs **axe-core WCAG 2.2 AA** (`--viewport desktop|mobile|both`, `--color-scheme light|dark|both`, `--fail-on serious|moderate|none`), **local Lighthouse** (`--preset mobile|desktop|both`, `--min-score`), enhanced **`seo check`**, and **`check-built-site-health.ts`** (automatically for local static packages with `validateDist: true`).
 
-Pair with `toolkit analytics ai-referrals` (`analytics-operations`) for first-party AI referral attribution, funnels, and field Web Vitals, and `toolkit posthog` (`posthog-operations`) for historical PostHog queries. Never print or persist brokered keys or service-account JSON.
+Pair with `toolkit analytics` (`analytics-operations`) for first-party AI referral attribution, funnels, and field Web Vitals. Never print or persist brokered keys or service-account JSON.

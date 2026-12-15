@@ -66,7 +66,7 @@ An agent host keeps no credential files. Do not run `talosctl kubeconfig`,
   `b2-seaweedfs-backups` profiles, plus `seaweedfs`, `brim-sync`, and
   `agent-share`, a `credential_process` of `toolkit aws credential <profile>`.
 - `~/.local/share/toolkit/shims` holds `talosctl`, `argocd`, `gcx`,
-  `woodpecker-cli`, `temporal`, and `posthog-cli` shims that run the matching
+  `woodpecker-cli`, and `temporal` shims that run the matching
   `toolkit` passthrough. Fish, bash, and zsh put that directory ahead of the
   mise shims and Homebrew.
 
@@ -243,10 +243,6 @@ decisions as part of routine setup.
 - `temporal --profile homelab operator cluster health` reports `SERVING`, and
   `temporal config get --profile default` still points at `localhost:7233`.
 - `toolkit tracker whoami --json` reports the native actor without credentials.
-- `posthog-cli --version` succeeds, and
-  `posthog-cli api call read-data-schema '{"query":{"kind":"events"}}'`
-  returns the configured project's event schema through
-  `POSTHOG_CLI_API_KEY`.
 - `psql --version` resolves through the keg-only `libpq` on PATH, in both fish
   and `bash -lc`.
 - `tailscale version` succeeds, `launchctl print system/com.tailscale.tailscaled`

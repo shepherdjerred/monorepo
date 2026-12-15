@@ -31,11 +31,11 @@ async function ingested(clock = clockAt(NOW)) {
 }
 
 describe("ops ingest", () => {
-  it("accepts analytics-named snapshots and serves the existing Hub contract", async () => {
+  it("accepts analytics-named snapshots and serves the analytics Hub contract", async () => {
     const fixture = createOpsFixture(clockAt(NOW));
     const body = {
       ...fixtureOpsIngest(NOW),
-      facets: { analytics: FIXTURE_OPS_FACETS.posthog },
+      facets: { analytics: FIXTURE_OPS_FACETS.analytics },
     };
     const newWriterPayload = JSON.stringify(body)
       .replaceAll('"posthog"', '"analytics"')
@@ -44,11 +44,11 @@ describe("ops ingest", () => {
     await fixture.ops.ingest(newWriterPayload);
 
     const all = await fixture.ops.facets();
-    expect(all.facets.posthog).toEqual(FIXTURE_OPS_FACETS.posthog);
-    expect(all.facets).not.toHaveProperty("analytics");
+    expect(all.facets.analytics).toEqual(FIXTURE_OPS_FACETS.analytics);
+    expect(all.facets).not.toHaveProperty("posthog");
     expect(fixture.repository.snapshots).toHaveLength(1);
     expect(fixture.repository.snapshots[0]?.snapshot.sources).toEqual(
-      expect.arrayContaining([expect.objectContaining({ source: "posthog" })]),
+      expect.arrayContaining([expect.objectContaining({ source: "analytics" })]),
     );
   });
 
@@ -131,7 +131,7 @@ describe("ops ingest", () => {
     expect(Object.keys(all.facets).toSorted()).toEqual(
       [...FACET_KEYS].toSorted(),
     );
-    expect(all.facets.posthog?.sites).toHaveLength(14);
+    expect(all.facets.analytics?.sites).toHaveLength(14);
 
     const renovate = await fixture.ops.facet("renovate");
     expect(renovate.stale).toBe(false);

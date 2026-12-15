@@ -35,6 +35,29 @@ const summary: OpsPublishSummary = {
   changes: 0,
 };
 
+function legacyCollectorResult(source: "posthog" | "tracker") {
+  return Promise.resolve({
+    status: {
+      source,
+      ok: true,
+      observedAt: summary.generatedAt,
+      durationMs: 1,
+    },
+    signals: [],
+    metrics: [],
+    changes: [],
+  });
+}
+
+/** Histories recorded before ops-analytics-source still schedule this command. */
+function legacyPosthogActivity() {
+  return { collectOpsPosthog: () => legacyCollectorResult("posthog") };
+}
+
+function legacyLinearActivity() {
+  return { collectOpsLinear: () => legacyCollectorResult("tracker") };
+}
+
 function collectorActivities(attempts: Map<string, number>) {
   return Object.fromEntries(
     OPS_COLLECTORS.map(([source, name]) => [
@@ -72,6 +95,7 @@ test("replays the pre-Tracker collector command and payload unchanged", async ()
     ),
     activities: {
       ...collectorActivities(attempts),
+      ...legacyPosthogActivity(),
       collectOpsLinear: () => {
         legacyCalls++;
         return {
@@ -124,18 +148,8 @@ describe("ops snapshot workflow", () => {
       ),
       activities: {
         ...collectorActivities(attempts),
-        collectOpsLinear: () =>
-          Promise.resolve({
-            status: {
-              source: "tracker",
-              ok: true,
-              observedAt: summary.generatedAt,
-              durationMs: 1,
-            },
-            signals: [],
-            metrics: [],
-            changes: [],
-          }),
+        ...legacyPosthogActivity(),
+        ...legacyLinearActivity(),
         assembleAndPublishOpsSnapshot: () => Promise.resolve(summary),
       },
       execute: () =>
@@ -171,18 +185,8 @@ describe("ops snapshot workflow", () => {
         ),
         activities: {
           ...collectorActivities(new Map()),
-          collectOpsLinear: () =>
-            Promise.resolve({
-              status: {
-                source: "tracker",
-                ok: true,
-                observedAt: summary.generatedAt,
-                durationMs: 1,
-              },
-              signals: [],
-              metrics: [],
-              changes: [],
-            }),
+          ...legacyPosthogActivity(),
+          ...legacyLinearActivity(),
           assembleAndPublishOpsSnapshot: () => Promise.resolve(summary),
           triggerOpsDigest: (kind: string) => Promise.resolve({ kind }),
         },

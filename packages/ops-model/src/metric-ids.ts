@@ -29,7 +29,7 @@ export const METRIC_IDS = {
   bugsinkUnresolved: "bugsink.issues.unresolved",
 
   probesDown: "probes.down",
-  pageviews24h: "posthog.pageviews_24h",
+  pageviews24h: "analytics.pageviews_24h",
 
   aiCostMonthToDateUsd: "ai.cost.month_to_date_usd",
   aiCostProjectedUsd: "ai.cost.projected_month_usd",

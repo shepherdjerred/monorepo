@@ -66,9 +66,9 @@ export function RootLayout() {
   );
   const navigation = shellMode === "workspace" ? <AppNavigation /> : undefined;
 
-  // PostHog is initialised opted out, and this is the one place that opens it.
+  // analytics is initialised opted out, and this is the one place that opens it.
   // Nothing — pageview or autocapture — may leave the browser until the session
-  // has answered and the route's own context is attached, because PostHog
+  // has answered and the route's own context is attached, because analytics
   // cannot reattribute an event after the fact.
   const requiredContextRoute = analyticsContextRoute(location.pathname);
   const settledContextRoute = useSyncExternalStore(

@@ -3,7 +3,7 @@ import { registry } from "#src/metrics/registry.ts";
 
 export const productAnalyticsEventsTotal = new Counter({
   name: "scout_product_analytics_events_total",
-  help: "Scout product analytics events accepted by the local PostHog queue",
+  help: "Scout product analytics events accepted by the local analytics queue",
   labelNames: ["event"] as const,
   registers: [registry],
 });

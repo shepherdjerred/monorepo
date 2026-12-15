@@ -112,7 +112,7 @@ export function buildProdContainerRunCommand(
     "-e",
     "FEATURE_FLAGS_MODE=disabled",
     "-e",
-    // No PostHog destination here, so usage capture is switched off explicitly.
+    // No analytics destination here, so usage capture is switched off explicitly.
     "USAGE_ANALYTICS_ENABLED=false",
     "-e",
     "STATE_DIR=/tmp/videos",

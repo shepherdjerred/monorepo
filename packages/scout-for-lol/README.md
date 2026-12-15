@@ -156,7 +156,7 @@ are one-shot and each command starts a new saved conversation.
   the retired economy, and migration removes its terminal delivery/work metadata
   while retaining Dare receipts and refusing unfinished or uncertain deliveries.
   Temporal wire aliases and historical result vocabulary remain solely for replay.
-- PostHog for privacy-scoped server-side product analytics
+- analytics for privacy-scoped server-side product analytics
 - CI builds and publishes the image; Delivery releases beta automatically and
   promotes prod with human approval
 

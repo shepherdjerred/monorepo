@@ -32,7 +32,6 @@ Platform commands (native CLI passthroughs):
   gh          GitHub CLI (GH_REPO=shepherdjerred/monorepo)
   woodpecker  Woodpecker CI CLI
   git-spice   Stacked branch and PR workflow (alias: spice)
-  posthog     PostHog CLI (project 549883)
   grafana     GCX (homelab Grafana, brokered token)
   prom        GCX metrics (homelab Grafana)
   loki        GCX logs (homelab Grafana)

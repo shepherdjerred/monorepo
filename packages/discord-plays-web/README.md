@@ -34,7 +34,7 @@ the shared browser primitives:
 - `src/vite/game-vite-config.ts` — `defineGameViteConfig()`: shared plugins
   and the `vite dev` proxies for `/socket.io`, `/video`, and `/api`.
 
-This package carries no analytics. A site that adds PostHog keeps the snippet
+This package carries no analytics. A site that adds analytics keeps the snippet
 in its own `index.html`, because `scripts/checks/check-analytics-sites.ts`
 verifies every site's snippet and masking settings statically.
 

@@ -18,7 +18,6 @@ import {
   OPENAI_NOISE_RULES,
   OTEL_NOISE_RULES,
   PATCH_VERSION_RULE,
-  POSTHOG_NOISE_RULES,
   PRERELEASE_RULE,
   PRISMA_NOISE_RULES,
   STRICT_RELEASE_RULES,
@@ -276,15 +275,6 @@ export const DECLARED_FEEDS: readonly DeclaredFeed[] = [
     "Prometheus Blog",
     "https://prometheus.io/blog/feed.xml",
     "https://prometheus.io/blog/",
-  ),
-  engInfra(
-    "PostHog Blog",
-    "https://posthog.com/rss.xml",
-    "https://posthog.com/blog",
-    {
-      description: "PostHog engineering blog and product updates",
-      autoRead: POSTHOG_NOISE_RULES,
-    },
   ),
   engInfra(
     "Home Assistant",

@@ -218,22 +218,22 @@ export const SERIES_PRESETS: Record<SeriesPresetId, SeriesPreset> = {
   ),
 
   // Product / Analytics / Gaming / Media
-  "posthog-pageviews-by-site": single(
+  "analytics-pageviews-by-site": single(
     "Analytics pageviews (24h) by site",
     "count",
-    "sum by (site) (posthog_site_pageviews_24h)",
+    "sum by (site) (analytics_site_pageviews_24h)",
     { legendLabel: "site", name: "pageviews" },
   ),
-  "posthog-dau-by-site": single(
+  "analytics-dau-by-site": single(
     "Analytics daily active users by site",
     "count",
-    "sum by (site) (posthog_site_dau_24h)",
+    "sum by (site) (analytics_site_dau_24h)",
     { legendLabel: "site", name: "dau" },
   ),
-  "posthog-lcp-p75": single(
+  "analytics-lcp-p75": single(
     "Analytics p75 LCP by site",
     "ms",
-    "max by (site) (posthog_site_lcp_p75_ms)",
+    "max by (site) (analytics_site_lcp_p75_ms)",
     { legendLabel: "site", name: "p75 lcp" },
   ),
   "scout-guilds": single(

@@ -9,7 +9,7 @@ import {
   FlagsFacetSchema,
   GitHubFacetSchema,
   GolinkFacetSchema,
-  PostHogFacetSchema,
+  AnalyticsFacetSchema,
   TailscaleFacetSchema,
   TrackerFacetSchema,
 } from "@shepherdjerred/ops-model/facets.ts";
@@ -26,17 +26,14 @@ import {
 import { collectFlagsFacet } from "./flags-facet.ts";
 import { buildGitHubFacet } from "./github-facet.ts";
 import { collectGolinkFacet } from "./golink-facet.ts";
-import {
-  buildPostHogFacet,
-  recordPostHogFacetGauges,
-} from "./posthog-facet.ts";
+import { recordAnalyticsFacetGauges } from "./analytics-facet.ts";
 import { collectTailscaleFacet } from "./tailscale-facet.ts";
 import { buildTrackerFacet } from "./tracker-facet.ts";
 
 const now = new Date("2026-11-21T22:00:00.000Z");
 const services = new ServiceIndex();
 
-describe("github and posthog facets", () => {
+describe("github and analytics facets", () => {
   test("github facet populates openPrs, merged7d, mergesByAuthor7d, and rateLimits", () => {
     const facet = buildGitHubFacet({
       open: [
@@ -93,9 +90,13 @@ describe("github and posthog facets", () => {
     expect(facet.mergesByAuthor7d).toEqual({ shepherdjerred: 1 });
   });
 
-  test("posthog facet joins traffic, vitals, referrers, funnels, 14+ sites, and gauges", async () => {
-    const facet = buildPostHogFacet({
-      traffic: [
+  test("analytics facet gauges record pageviews, dau, and lcp", async () => {
+    const facet = {
+      totalPageviews24h: 450,
+      totalDau24h: 110,
+      totalWau7d: 620,
+      totalExceptions24h: 1,
+      sites: [
         {
           siteKey: "sjer-red",
           host: "sjer.red",
@@ -103,46 +104,29 @@ describe("github and posthog facets", () => {
           dau24h: 110,
           wau7d: 620,
           dailySeries7d: [50, 60, 55, 70, 80, 65, 70],
+          p75LcpMs: 920,
+          p75InpMs: 44,
           exceptions24h: 1,
           rageclicks24h: 2,
         },
       ],
-      topPages: [{ host: "sjer.red", path: "/", pageviews: 210 }],
-      webVitals: [{ host: "sjer.red", lcpP75: 920, inpP75: 44, samples: 80 }],
-      topReferrers: [{ domain: "github.com", count: 35 }],
-      funnelCounts: [
-        { event: "guild_installed", count24h: 4, count7d: 19 },
-        { event: "storm_session_started", count24h: 12, count7d: 58 },
-        { event: "streambot_play_requested", count24h: 30, count7d: 180 },
-      ],
-      services,
-    });
+      topPages: [{ host: "sjer.red", path: "/", pageviews24h: 210 }],
+      topReferrers: [{ referrer: "github.com", pageviews24h: 35 }],
+      funnels: [],
+    };
 
-    expect(PostHogFacetSchema.safeParse(facet).success).toBe(true);
-    expect(facet.sites.length).toBeGreaterThanOrEqual(14);
-    const sjer = facet.sites.find((s) => s.host === "sjer.red");
-    expect(sjer).toMatchObject({
-      pageviews24h: 450,
-      dau24h: 110,
-      p75LcpMs: 920,
-      p75InpMs: 44,
-    });
-    expect(facet.funnels.map((f) => f.id)).toEqual([
-      "scout",
-      "storm",
-      "streambot",
-    ]);
+    expect(AnalyticsFacetSchema.safeParse(facet).success).toBe(true);
 
-    recordPostHogFacetGauges(facet);
+    recordAnalyticsFacetGauges(facet);
     const metrics = await register.metrics();
     expect(metrics).toContain(
-      'posthog_site_pageviews_24h{site="sjer-red",host="sjer.red",component="temporal-worker"} 450',
+      'analytics_site_pageviews_24h{site="sjer-red",host="sjer.red",component="temporal-worker"} 450',
     );
     expect(metrics).toContain(
-      'posthog_site_dau_24h{site="sjer-red",host="sjer.red",component="temporal-worker"} 110',
+      'analytics_site_dau_24h{site="sjer-red",host="sjer.red",component="temporal-worker"} 110',
     );
     expect(metrics).toContain(
-      'posthog_site_lcp_p75_ms{site="sjer-red",host="sjer.red",component="temporal-worker"} 920',
+      'analytics_site_lcp_p75_ms{site="sjer-red",host="sjer.red",component="temporal-worker"} 920',
     );
   });
 });

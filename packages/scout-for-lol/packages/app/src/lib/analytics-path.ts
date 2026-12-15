@@ -45,7 +45,7 @@ export function normalizePath(pathname: string): string {
     .replace(/^\/dares\/(?!settings$)[^/]+/, "/dares/:dareId")
     // Share token first, so the conversation rule's lookahead then sees the
     // already-templated `s` segment. The token is the share credential — it
-    // is templated away before anything reaches PostHog.
+    // is templated away before anything reaches analytics.
     .replace(/^\/explore\/s\/[^/]+/, "/explore/s/:shareToken")
     .replace(/^\/explore\/matches\/[^/]+/, "/explore/matches/:matchId")
     .replace(

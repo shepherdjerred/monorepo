@@ -5,7 +5,7 @@ import {
   type DataTableColumn,
 } from "@shepherdjerred/console-ui";
 import { RouterLink } from "@shepherdjerred/console-client";
-import type { PostHogFunnel } from "@shepherdjerred/ops-model/facets.ts";
+import type { AnalyticsFunnel } from "@shepherdjerred/ops-model/facets.ts";
 import {
   createCoreVitalColumns,
   createIntegerColumn,
@@ -155,7 +155,7 @@ export function TopPagesAndReferrers({
 export function ProductFunnelsSection({
   funnels,
 }: {
-  readonly funnels: readonly PostHogFunnel[];
+  readonly funnels: readonly AnalyticsFunnel[];
 }): React.JSX.Element {
   return (
     <Section title="Product Funnels" count={funnels.length}>

@@ -37,7 +37,6 @@ const STATIC_COMMAND_CREDENTIALS: Readonly<Record<string, readonly string[]>> =
   {
     ci: ["WOODPECKER_TOKEN"],
     woodpecker: ["WOODPECKER_TOKEN"],
-    posthog: ["POSTHOG_CLI_API_KEY"],
     argocd: ["ARGOCD_AUTH_TOKEN"],
     grafana: ["GRAFANA_API_KEY"],
     prom: ["GRAFANA_API_KEY"],

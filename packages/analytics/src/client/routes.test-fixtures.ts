@@ -1,4 +1,4 @@
-import type { PostHogFacet } from "@shepherdjerred/ops-model/facets.ts";
+import type { AnalyticsFacet } from "@shepherdjerred/ops-model/facets.ts";
 import type {
   FrictionOutput,
   FunnelOutput,
@@ -96,7 +96,7 @@ export const MOCK_OVERVIEW: OverviewOutput = {
   ],
 };
 
-export const MOCK_FACET: PostHogFacet = {
+export const MOCK_FACET: AnalyticsFacet = {
   totalPageviews24h: 620,
   totalDau24h: 215,
   totalWau7d: 980,
