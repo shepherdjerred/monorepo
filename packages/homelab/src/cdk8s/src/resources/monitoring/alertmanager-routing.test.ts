@@ -13,6 +13,7 @@ import { z } from "zod";
 import { chartValidationValues } from "homelab/scripts/helm/helm-delivery-publication.ts";
 import { deliveryAlertRules } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/monitoring.ts";
 import { INCIDENT_ALERTNAMES } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/incidents-alerts.ts";
+import { HUB_EDITORIAL_PALETTE } from "@shepherdjerred/ops-model/email/themes.ts";
 
 const CDK8S_DIR = import.meta.dir.replace(/\/src\/resources\/monitoring$/u, "");
 const DIST_DIR = `${CDK8S_DIR}/dist`;
@@ -462,7 +463,9 @@ describe("rendered Alerts receiver", () => {
       expect(rendered.html).toContain("Open Hub Alerts");
       expect(rendered.html).toContain("https://hub.tailnet-1a49.ts.net/alerts");
       expect(rendered.html).toContain("Workflow stuck after a code change");
-      expect(rendered.html).toContain("Technical details");
+      expect(rendered.html).toContain(
+        `<div class="e-sec" style="margin-bottom:8px;font-size:13px;font-weight:650;color:${HUB_EDITORIAL_PALETTE.secondaryInkLight};">Technical details</div>`,
+      );
       expect(rendered.html).toContain("runHomelabAudit");
       expect(rendered.html).toContain("monorepo-workflows");
       expect(rendered.html).not.toContain("10.244.0.48:9100");
