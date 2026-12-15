@@ -1,9 +1,19 @@
 package com.shepherdjerred.thestorm.npcs.adapter.paper;
 
+import com.shepherdjerred.thestorm.npcs.domain.brain.NpcBrain;
+import com.shepherdjerred.thestorm.npcs.domain.content.Content;
+import com.shepherdjerred.thestorm.npcs.domain.geo.Spot;
 import com.shepherdjerred.thestorm.npcs.domain.npc.Mount;
+import com.shepherdjerred.thestorm.npcs.domain.npc.NpcDefinition;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -42,6 +52,7 @@ final class NpcPlacement {
   private static final double SUPPORT_DEPTH = 0.125;
   private static final double SUPPORT_HALF_WIDTH = 0.125;
   private static final double FINAL_STEP_RANGE = 1.5;
+  private static final double MOUNTED_FINAL_STEP_RANGE = 2.0;
   private static final Set<Material> HAZARDS =
       EnumSet.of(
           Material.LAVA,
@@ -61,6 +72,38 @@ final class NpcPlacement {
 
   private NpcPlacement() {}
 
+  static List<String> reloadProblems(
+      Content proposed,
+      Function<Spot, Location> locate,
+      BiFunction<Location, Mount, Optional<String>> placementProblem) {
+    var problems = new ArrayList<String>();
+    BiFunction<Spot, Mount, Optional<String>> check =
+        (spot, mount) -> placementProblem.apply(locate.apply(spot), mount);
+    for (var npc : proposed.sortedNpcs()) {
+      checkPlace(npc, "home", npc.home(), check).ifPresent(problems::add);
+      var places = new LinkedHashSet<String>();
+      proposed
+          .schedule(npc)
+          .ifPresent(schedule -> {
+            schedule.shelter().ifPresent(places::add);
+            schedule.slots().forEach(slot -> places.addAll(slot.activity().places()));
+          });
+      places.remove(NpcBrain.HOME);
+      for (var place : places) {
+        checkPlace(npc, place, Objects.requireNonNull(proposed.places().get(place)), check)
+            .ifPresent(problems::add);
+      }
+    }
+    return List.copyOf(problems);
+  }
+
+  private static Optional<String> checkPlace(
+      NpcDefinition npc, String place, Spot spot, BiFunction<Spot, Mount, Optional<String>> check) {
+    return check
+        .apply(spot, npc.mount())
+        .map(problem -> npc.id() + " " + place + " " + spot + ": " + problem);
+  }
+
   static Optional<Problem> problem(Location at, Mount mount) {
     var body = body(at, mount);
     var world = at.getWorld();
@@ -78,10 +121,11 @@ final class NpcPlacement {
   /** A short connector over nearly level ground after the native path ends near its goal. */
   static boolean clearFinalStep(Location start, Location end, Mount mount) {
     var world = start.getWorld();
+    var range = mount instanceof Mount.Horse ? MOUNTED_FINAL_STEP_RANGE : FINAL_STEP_RANGE;
     if (mount instanceof Mount.Boat
         || !world.equals(end.getWorld())
         || Math.abs(start.getY() - end.getY()) > SUPPORT_DEPTH
-        || start.distanceSquared(end) > FINAL_STEP_RANGE * FINAL_STEP_RANGE) {
+        || start.distanceSquared(end) > range * range) {
       return false;
     }
     // The union of both body boxes conservatively covers the whole swept body.

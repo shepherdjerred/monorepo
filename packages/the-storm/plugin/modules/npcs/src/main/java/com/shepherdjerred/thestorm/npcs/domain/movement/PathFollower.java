@@ -121,13 +121,13 @@ public final class PathFollower {
   public Tick tick(Walker walker, Observation seen) {
     return switch (walker.phase()) {
       case Phase.Resting(var until) -> rest(walker, until, seen);
-      case Phase.Retrying(var target, var at) ->
+      case Phase.Retrying(var target, var at, var attempt) ->
           seen.tick() < at
               ? new Tick(walker, List.of())
               : request(
                   walker.intent(),
                   walker.stop(),
-                  planning(target, seen.position(), seen.tick(), 0));
+                  planning(target, seen.position(), seen.tick(), attempt));
       case Phase.Blocked(var until) ->
           seen.tick() >= until ? nextLeg(walker, seen) : new Tick(walker, List.of());
       case Phase.Planning planning -> plan(walker, planning, seen);
@@ -177,11 +177,11 @@ public final class PathFollower {
                   new Phase.Following(
                       planning.target(), planning.startDistance(), planning.replans())),
               List.of());
-      case STOPPED -> retry(walker, planning.target(), seen.tick());
+      case STOPPED -> retry(walker, planning.target(), seen.tick(), planning.replans());
       case PLANNING ->
           seen.tick() < planning.deadline()
               ? new Tick(walker, List.of())
-              : retry(walker, planning.target(), seen.tick());
+              : retry(walker, planning.target(), seen.tick(), planning.replans());
     };
   }
 
@@ -195,7 +195,7 @@ public final class PathFollower {
             walker.intent(),
             walker.stop(),
             planning(target, seen.position(), seen.tick(), following.replans() + 1))
-        : retry(walker, target, seen.tick());
+        : retry(walker, target, seen.tick(), following.replans());
   }
 
   private static boolean progressed(Observation seen, Vec3 target, double startDistance) {
@@ -207,13 +207,16 @@ public final class PathFollower {
         .after(List.of(new Move.ReleaseNavigator()));
   }
 
-  private Tick retry(Walker walker, Vec3 target, long now) {
+  private Tick retry(Walker walker, Vec3 target, long now, int attempt) {
     var pause = Math.max(1, settings.dwellMinTicks());
     // A random point can be unusable terrain. Choose a new one after the pause.
     if (walker.intent() instanceof Intent.Wander) {
       return waitAt(walker, new Phase.Resting(now + pause));
     }
     if (guard && walker.intent() instanceof Intent.Patrol) {
+      if (attempt < settings.maxReplans()) {
+        return waitAt(walker, new Phase.Retrying(target, now + pause, attempt + 1));
+      }
       return waitAt(walker, new Phase.Blocked(now + Math.max(1, dwell(walker.intent()))));
     }
     return waitAt(walker, new Phase.Retrying(target, now + pause));

@@ -2321,6 +2321,14 @@
         "count": 1
       }
     ],
+    "the-storm-npc-professions-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/core/src/main/java/com/shepherdjerred/thestorm/core/expansion/ManagedGameplay.java",
+        "kind": "java",
+        "count": 1
+      }
+    ],
     "the-storm-promotion-enabled": [
       {
         "package": "@shepherdjerred/temporal",
@@ -2803,7 +2811,6 @@
   "unreferenced": [
     "mvp_votes_enabled",
     "scout_durable_orchestration_enabled",
-    "the-storm-npc-professions-enabled",
     "the-storm-snd-bomb-effects-enabled",
     "the-storm-snd-candidate-visits-enabled",
     "the-storm-snd-carry-over-enabled",

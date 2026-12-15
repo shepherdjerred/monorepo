@@ -4,7 +4,6 @@ import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.season.ActiveSeasons;
 import com.shepherdjerred.thestorm.npcs.app.MarkerService;
 import com.shepherdjerred.thestorm.npcs.app.NpcCatalog;
-import com.shepherdjerred.thestorm.npcs.domain.ambient.AmbientDirector;
 import com.shepherdjerred.thestorm.npcs.domain.brain.Intent;
 import com.shepherdjerred.thestorm.npcs.domain.brain.NpcBrain;
 import com.shepherdjerred.thestorm.npcs.domain.config.NpcsConfig;
@@ -17,7 +16,6 @@ import com.shepherdjerred.thestorm.npcs.domain.movement.Observation.Travel;
 import com.shepherdjerred.thestorm.npcs.domain.movement.PathFollower;
 import com.shepherdjerred.thestorm.npcs.domain.movement.Walker;
 import com.shepherdjerred.thestorm.npcs.domain.npc.Mount;
-import com.shepherdjerred.thestorm.npcs.domain.npc.MountWatch;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcDefinition;
 import com.shepherdjerred.thestorm.npcs.domain.reconcile.Reconciler;
 import com.shepherdjerred.thestorm.npcs.domain.reconcile.Reconciler.Assigned;
@@ -27,7 +25,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -115,7 +112,7 @@ final class NpcWorld {
   private @Nullable NpcCombat combat;
   private @Nullable NpcAmbience ambience;
   private @Nullable NpcProfessions professions;
-  private final MountWatch mounts = new MountWatch();
+  private final NpcMounts mounts;
   private long tick;
   private boolean reconciled;
   private boolean checkingReload;
@@ -127,6 +124,7 @@ final class NpcWorld {
     this.follower = follower;
     this.seasonal = new NpcSeasonalPresence(parts.seasons());
     this.watchFollower = follower.forWatch();
+    this.mounts = new NpcMounts(parts.bodies());
   }
 
   /** Connects the quest markers, whose displays need NPC locations from this world. */
@@ -268,25 +266,13 @@ final class NpcWorld {
     var current = catalog.content().chunks();
     var staged = new HashSet<>(current);
     staged.addAll(proposed.chunks());
-    List<String> problems = new ArrayList<>();
+    List<String> problems;
     var approved = false;
     checkingReload = true;
     try {
       parts.tickets().hold(staged);
-      for (var npc : proposed.sortedNpcs()) {
-        checkPlace(problems, npc, "home", npc.home());
-        var places = new LinkedHashSet<String>();
-        proposed
-            .schedule(npc)
-            .ifPresent(schedule -> {
-              schedule.shelter().ifPresent(places::add);
-              schedule.slots().forEach(slot -> places.addAll(slot.activity().places()));
-            });
-        places.remove(NpcBrain.HOME);
-        for (var place : places) {
-          checkPlace(problems, npc, place, Objects.requireNonNull(proposed.places().get(place)));
-        }
-      }
+      problems =
+          NpcPlacement.reloadProblems(proposed, this::location, parts.bodies()::placementProblem);
       approved = problems.isEmpty();
     } finally {
       checkingReload = false;
@@ -295,18 +281,10 @@ final class NpcWorld {
       }
     }
     if (!problems.isEmpty()) {
-      return Result.err(List.copyOf(problems));
+      return Result.err(problems);
     }
     catalog.replace(proposed);
     return Result.ok(reconcile());
-  }
-
-  private void checkPlace(List<String> problems, NpcDefinition npc, String place, Spot spot) {
-    var at = location(spot);
-    parts
-        .bodies()
-        .placementProblem(at, npc.mount())
-        .ifPresent(problem -> problems.add(npc.id() + " " + place + " " + spot + ": " + problem));
   }
 
   /** The loaded NPC id of {@code entity}, if it is one of ours. */
@@ -341,10 +319,7 @@ final class NpcWorld {
   }
 
   private void recordDismount(Live entry, Entity mount) {
-    if (entry.entity.isValid() && parts.bodies().pauseRemount(entry.entity)) {
-      pause(entry);
-      mounts.dismounted(entry.npc.id(), AmbientDirector.worldDay(mount.getWorld().getFullTime()));
-    }
+    mounts.dismounted(new NpcMounts.Rider(entry.npc, entry.entity), mount, () -> pause(entry));
   }
 
   /** Makes the world match the catalog: holds chunks, then spawns, updates and removes NPCs. */
@@ -467,23 +442,14 @@ final class NpcWorld {
 
   /** A rider whose mount fell goes on foot for the rest of the day and remounts at dawn. */
   private void remountAtDawn() {
-    for (var entry : live.values()) {
-      var id = entry.npc.id();
-      if (entry.npc.mount() instanceof Mount.None || !entry.entity.isValid()) {
-        mounts.forget(id);
-        continue;
-      }
-      var day = AmbientDirector.worldDay(entry.entity.getWorld().getFullTime());
-      if (mounts.shouldRemount(id, parts.bodies().mounted(entry.entity), day)) {
-        var at = parts.bodies().feet(entry.entity);
-        if (parts.bodies().placementProblem(at, entry.npc.mount()).isEmpty()) {
-          pause(entry);
-          parts.bodies().remount(entry.entity, entry.npc);
-        } else {
-          mounts.dismounted(id, day - 1);
-        }
-      }
-    }
+    var riders =
+        live.values().stream().map(entry -> new NpcMounts.Rider(entry.npc, entry.entity)).toList();
+    mounts.remountAtDawn(
+        riders,
+        id -> {
+          var entry = live.get(id);
+          if (entry != null) pause(entry);
+        });
   }
 
   /** Stops Citizens navigation and releases chunks; Citizens owns the saved NPC entities. */
@@ -690,7 +656,7 @@ final class NpcWorld {
     var movement = entry.npc.roles().contains("guard") ? watchFollower : follower;
     var walker = entry.walker;
     if (shouldReconsider(walker, workChanged || thinkingNow(entry.npc), threat.isPresent())) {
-      var decided = decide(entry, walker, feet, threat, movement);
+      var decided = decide(entry, feet, threat, movement);
       walker = decided.walker();
       entry.walker = walker;
       apply(entry, decided.moves());
@@ -735,6 +701,7 @@ final class NpcWorld {
   static boolean shouldAttend(Optional<Player> listener, Optional<? extends LivingEntity> threat) {
     return listener.isPresent() && threat.isEmpty();
   }
+
   static boolean shouldReconsider(@Nullable Walker walker, boolean scheduled, boolean threatened) {
     if (walker == null || scheduled) return true;
     var reacting =
@@ -776,12 +743,9 @@ final class NpcWorld {
   }
 
   private PathFollower.Tick decide(
-      Live entry,
-      @Nullable Walker walker,
-      Location feet,
-      Optional<LivingEntity> threat,
-      PathFollower movement) {
+      Live entry, Location feet, Optional<LivingEntity> threat, PathFollower movement) {
     var npc = entry.npc;
+    var walker = entry.walker;
     var at = new PathFollower.At(Mannequins.position(feet), Mannequins.facing(feet));
     var station = entry.workStation;
     var intent =

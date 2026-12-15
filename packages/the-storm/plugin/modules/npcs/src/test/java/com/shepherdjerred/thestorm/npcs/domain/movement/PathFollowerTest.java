@@ -237,12 +237,22 @@ final class PathFollowerTest {
     var start = watch.start(intent, new At(a.position(), Rotation.SOUTH), 0);
     var arrived = (Phase.Resting) start.walker().phase();
     assertThat(arrived.until()).isBetween(5L, 10L);
-    var legB = watch.tick(start.walker(), seen(arrived.until(), a.position(), Travel.STOPPED));
-    assertThat(legB.walker().stop()).isEqualTo(1);
-    var blocked = watch.tick(legB.walker(), seen(arrived.until() + 1, a.position(), Travel.STOPPED));
+    var walker =
+        watch.tick(start.walker(), seen(arrived.until(), a.position(), Travel.STOPPED)).walker();
+    assertThat(walker.stop()).isEqualTo(1);
+    var now = arrived.until();
+    for (var retry = 0; retry < MOVEMENT.maxReplans(); retry++) {
+      var waiting = watch.tick(walker, seen(++now, a.position(), Travel.STOPPED));
+      assertThat(waiting.moves()).containsExactly(new Move.ReleaseNavigator());
+      var retrying = (Phase.Retrying) waiting.walker().phase();
+      assertThat(waiting.walker().stop()).isEqualTo(1);
+      now = retrying.at();
+      walker = watch.tick(waiting.walker(), seen(now, a.position(), Travel.STOPPED)).walker();
+    }
+    var blocked = watch.tick(walker, seen(++now, a.position(), Travel.STOPPED));
     assertThat(blocked.moves()).containsExactly(new Move.ReleaseNavigator());
     var cooldown = (Phase.Blocked) blocked.walker().phase();
-    assertThat(cooldown.until() - (arrived.until() + 1)).isBetween(5L, 10L);
+    assertThat(cooldown.until() - now).isBetween(5L, 10L);
     var next = watch.tick(blocked.walker(), seen(cooldown.until(), a.position(), Travel.STOPPED));
     assertThat(next.walker().stop()).isZero();
     assertThat(next.walker().phase()).isInstanceOf(Phase.Resting.class);

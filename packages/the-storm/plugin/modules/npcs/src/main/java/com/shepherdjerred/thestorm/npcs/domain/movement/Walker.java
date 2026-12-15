@@ -32,7 +32,11 @@ public record Walker(Intent intent, int stop, Phase phase) {
     record Following(Vec3 target, double startDistance, int replans) implements Phase {}
 
     /** Waiting in place before another attempt at the same destination. */
-    record Retrying(Vec3 target, long at) implements Phase {}
+    record Retrying(Vec3 target, long at, int attempt) implements Phase {
+      Retrying(Vec3 target, long at) {
+        this(target, at, 0);
+      }
+    }
   }
 
   /** The destination the navigator should find a path to, while one is wanted. */

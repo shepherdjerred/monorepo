@@ -552,7 +552,6 @@ public final class CitizensBodies implements NpcBodies, Listener {
   }
 
   @Override
-  @Override
   public void suspend(LivingEntity entity) {
     var rider = require(entity);
     String id = rider.data().get(OWNER);
@@ -602,10 +601,9 @@ public final class CitizensBodies implements NpcBodies, Listener {
     if (onFoot && navigator.isNavigating()) {
       navigator
           .getLocalParameters()
-          .addSingleUseCallback(
-              reason -> {
-                if (reason == null) targetNpc.data().set(COMPLETED_FOOT_PATH, destination);
-              });
+          .addSingleUseCallback(reason -> {
+            if (reason == null) targetNpc.data().set(COMPLETED_FOOT_PATH, destination);
+          });
     }
   }
 
