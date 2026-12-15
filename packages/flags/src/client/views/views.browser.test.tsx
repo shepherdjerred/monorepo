@@ -401,9 +401,11 @@ test("selecting a compared flag shows its diff and links to both editors", async
   expect(page.location()).toBe(
     "/compare?left=scout%2Fbeta&right=golink%2Fprod&key=dares",
   );
-  expect(page.query('dl[aria-label="Comparison"] dd').textContent).toBe(
-    "Only in scout/beta",
-  );
+  await vi.waitFor(() => {
+    expect(page.query('dl[aria-label="Comparison"] dd').textContent).toBe(
+      "Only in scout/beta",
+    );
+  });
 });
 
 test("a deployment heading links to compare and to its drift", async () => {
