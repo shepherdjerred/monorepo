@@ -1,0 +1,17 @@
+# Keep the command and its position stable for existing Codex hook trust.
+[[hooks.SessionStart]]
+[[hooks.SessionStart.hooks]]
+type = "command"
+command = 'bun "$HOME/bin/codex_theme_restart_identity.ts"'
+timeout = 3
+
+[[hooks.SessionStart.hooks]]
+type = "command"
+command = 'toolkit agent identity-hook codex'
+timeout = 3
+
+[[hooks.UserPromptSubmit]]
+[[hooks.UserPromptSubmit.hooks]]
+type = "command"
+command = 'bun "$HOME/bin/codex_theme_restart_identity.ts"'
+timeout = 3

@@ -7,6 +7,32 @@ const profile = path.resolve(
 );
 const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
 
+test("Windows Codex wrappers leave syntax colors to Codex and keep Herdr launches local", async () => {
+  const powershell = await Bun.file(profile).text();
+  const fish = await Bun.file(
+    path.resolve(
+      import.meta.dirname,
+      "../../../dotfiles-windows/private_dot_config/private_fish/config.fish.tmpl",
+    ),
+  ).text();
+  const wrappers = [
+    powershell.slice(
+      powershell.indexOf("if ($agent -eq 'codex')"),
+      powershell.indexOf("} elseif ($agent -eq 'muse')"),
+    ),
+    fish.slice(
+      fish.indexOf("command -q codex; and function codex"),
+      fish.indexOf("\nend", fish.indexOf("command -q codex; and function codex")),
+    ),
+  ];
+  for (const wrapper of wrappers) {
+    expect(wrapper).toContain("--no-daemon");
+    expect(wrapper).toContain("features.memories=false");
+    expect(wrapper).not.toContain("tui.theme");
+    expect(wrapper).not.toContain("AppsUseLightTheme");
+  }
+});
+
 async function safeFlags(name: string, args: readonly string[]) {
   const text = await Bun.file(profile).text();
   const start = text.indexOf("function Get-AgentSafeFlags {");

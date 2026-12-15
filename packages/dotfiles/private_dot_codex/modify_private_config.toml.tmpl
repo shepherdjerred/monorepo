@@ -1,0 +1,6 @@
+{{- $prefs := (include "agent-policy/agent-preferences.json" | fromJson).codex.toml -}}
+{{- $shell := dict "EDITOR" "\"true\"" "VISUAL" "\"true\"" "GIT_EDITOR" "\"true\"" "PAGER" "\"cat\"" "GIT_PAGER" "\"cat\"" -}}
+{{- $_ := set $shell "GIT_CONFIG_GLOBAL" (joinPath .chezmoi.homeDir ".config/agent/gitconfig" | toJson) -}}
+{{- $_ := set $prefs.sections "shell_environment_policy.set" $shell -}}
+{{- $_ := set $prefs "hookDefaults" (include "agent-policy/codex-hooks.toml" | fromToml).hooks -}}
+{{- template "modify-toml.py.tmpl" $prefs -}}

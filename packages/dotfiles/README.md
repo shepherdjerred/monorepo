@@ -67,9 +67,8 @@ override, so safe launches refuse to start instead of silently bypassing review.
 | `kimi`                  | `--auto`                         |
 | `muse`                  | `--yolo --disable-sandbox`       |
 
-`codex` and `muse` also pass the `tui.theme` (`catppuccin-latte` or
-`catppuccin-mocha`) for the current macOS appearance on interactive launches
-(see below).
+Muse selects Catppuccin Latte or Mocha for the current macOS appearance.
+The Codex wrapper passes `--no-daemon` once so commands run inside Herdr.
 
 ### Shared coding-agent preferences
 
@@ -79,7 +78,9 @@ memory and telemetry opt-outs, and bypass defaults) live in
 and are applied through byte-preserving chezmoi `modify_` scripts across
 macOS/Linux (`.chezmoitemplates/modify-{json,toml}.py.tmpl`) and Windows
 (`../dotfiles-windows/.chezmoitemplates/modify-{json,toml}.ps1.tmpl`). Runtime
-keys (`model`, `effortLevel`, `trustedWorkspaces`, caches) remain untouched.
+keys such as trusted workspaces and caches remain local. Codex model and
+reasoning defaults are managed across hosts. Explicit launch options take
+precedence for that session.
 
 ### Coding-agent status lines
 
@@ -215,9 +216,6 @@ Right-click an agent in the Agents sidebar to rename its tab or space, rename
 a parked agent, or close the named target. The menu scrolls and follows the
 selection when you use the arrow keys or Home and End. Close actions from
 this sidebar ask for confirmation and identify the selected target.
-For Codex sessions on a macOS agent host, the same menu offers
-**Restart Codex session**. When the agent is working, choose **Wait until
-idle** or confirm **Interrupt and restart** for its current turn.
 
 The personal layout's toast shows the agent and host and opens the session
 when clicked. Herdr Desktop still decides when to notify you. **Settings →
@@ -275,90 +273,25 @@ prints the last runs and exits non-zero when the latest failed:
 /usr/bin/log show --last 1d --style compact --predicate 'eventMessage CONTAINS "herdr-takeover"'
 ```
 
-## Codex appearance changes
+## Codex defaults and appearance
 
-macOS switches between light and dark at local sunrise and sunset. Herdr and
-the terminals recolor, but a running Codex TUI keeps the theme it launched with
-([openai/codex#45163](https://github.com/openai/codex/issues/45163)) and becomes
-unreadable. Until Codex follows the appearance itself, each local Codex terminal
-is restarted into the same conversation with the matching theme.
+New sessions default to GPT-6.2 Sol with high reasoning and extra-high
+reasoning in Plan mode. Select a model or effort in Herdr to override it
+for one launch. The managed configuration keeps the Vim editor, session
+working directory on resume, and session ID in the footer.
 
-The theme comes from the `codex` wrapper in `~/.local/share/agent-bin`: on
-macOS every launch appends `-c tui.theme="catppuccin-latte"` or
-`"catppuccin-mocha"` for the current `AppleInterfaceStyle`. The
-`tui.theme = "catppuccin-latte"` in `~/.codex/config.toml` is only the default
-elsewhere, and `tui.resume_cwd = "session"` is set there statically. Nothing
-writes the Codex config or uses the Codex daemon socket, so this works with
-the `--no-daemon` clients that Herdr requires.
+Chezmoi leaves `tui.theme` unset. Codex selects Catppuccin Latte or Mocha
+from the terminal background. In a direct macOS Herdr pane, the composer
+and visible user messages follow appearance changes without interrupting
+the conversation. Existing syntax highlighting can keep the original
+colors. Use `/theme` to change it in place. The next managed configuration
+apply restores automatic selection.
 
-The `dark-notify` LaunchAgent calls `sync-theme.sh`, which starts an independent
-`restart-codex-panes --on-change` worker. Each event reconciles the actual
-launch theme of managed Codex terminals on that Mac. Working turns, blocked
-prompts, and drafts wait up to one hour for a safely idle composer. Another
-appearance event or an ordinary theme sync rechecks remaining mismatches.
-
-After installing the managed configuration, open `/hooks` in Codex and
-trust the two exact Herdr identity hooks, then reopen the session. The
-`SessionStart` hook binds the current thread and saved transcript to the
-terminal's Codex process after the first prompt. `UserPromptSubmit` updates
-the transcript path when a new conversation first gets saved. Restart checks
-the current thread using Codex's configured `session-id` footer, verifies the
-transcript, and resumes the same thread in the same terminal. Because the
-replacement may defer its start hook until the next prompt, a matching live
-footer confirms the resume and carries the process binding forward. Restart
-requires a managed `codex` wrapper running inside a macOS fish,
-zsh, or Bash terminal. The Windows core currently reports the root shell as
-the foreground process, so this action is available on macOS.
-
-Check the result with `~/bin/restart-codex-panes --status`. It is read-only and
-prints the last run, the recorded appearance against the current one, and the
-theme each live local Codex terminal was launched with (`config default` when it
-has no override) against the expected theme. It exits non-zero on any mismatch
-or when the last run failed. Every worker run, including one that throws,
-appends one JSON line (`ts`, `host`, `trigger`, `previous`, `mode`, `theme`,
-`ok`, `error`, `panes`, `counts`) to
-`~/.local/state/codex-theme-restart/events.jsonl`, which keeps the last 500
-runs. Each run summary and each failed or skipped terminal is also mirrored to
-the macOS unified log:
-
-```bash
-/usr/bin/log show --last 1d --style compact --predicate 'eventMessage CONTAINS "codex-theme-restart"'
-```
-
-Preview eligible terminals with `~/bin/restart-codex-panes --dry-run` or verify
-the hook and saved transcript with `~/bin/restart-codex-panes --probe-identities`.
-Both commands are read-only. Use **Restart Codex session** in the Agents
-context menu to select a client. Working sessions offer a queued restart or a
-confirmed interruption of the current turn. For CLI use, `--terminal t7`
-targets a single local address and `--wait` queues that conversation. Use
-`--status` or `events.jsonl` to check the result of a queued restart.
-
-Restarts preserve the exact conversation, directory, and supported launch
-options, including `--no-daemon` and bypass flags. The worker types
-`codex resume <uuid> ...` into the terminal's interactive shell after Codex
-exits, so `codex` resolves to the wrapper and picks the current theme. Any
-launch-time `-c tui.theme=...` override is dropped so it cannot pin the stale
-theme. A relaunch whose process does not carry the expected theme is reported
-as failed after the conversation is restored. When a client offers "Run in
-background" on exit, the worker chooses it so a running task keeps running. If a
-working conversation needs continuation after restart, it receives at most one
-prompt across all views. Idle terminals receive no continuation prompt.
-Terminals with composer drafts, dialogs, or uncertain input state stay running.
-Live subprocess state is not restored. When a restarted client offers to resume
-a paused goal, the worker selects "Leave paused" so the restart preserves the
-goal's state. Empty conversations without saved history also stay running:
-their UUIDs cannot yet be resumed after a client exit. The worker checks the
-current local Codex `state_5.sqlite` catalog read-only before stopping a client.
-
-Neither `hc` nor Codex reports the current conversation, and launch arguments go
-stale after `/new` or `/resume`. The worker therefore reads a fresh native
-`/status` card before stopping each client and again after resuming it, and
-verifies the full conversation UUID. Unidentified terminals stay running and are
-reported as skipped. Changed targets, unsupported launch options (including any
-argument that cannot be shell-quoted safely), failed exits, and blocked startups
-are reported without force-killing or blindly retrying continuation prompts.
-Failed or skipped terminals require inspection and an explicit manual retry;
-duplicate appearance events do not replay partial restarts.
+The Mac identity hooks in `agent-policy/codex-hooks.toml` bind the current
+Herdr terminal and process to the Codex thread and transcript for Toolkit.
+Review them in `/hooks` on a new machine. The hook keeps its historical
+filename and state directory so existing trust records and usage reporting
+continue to work. It never sends input or restarts a session.
 
 ## Herdr core daemon
 
@@ -421,7 +354,7 @@ beside every interactive agent launched inside a Herdr terminal (when
 `~/.local/share/agent-bin/<wrapper> --resume <id>` (`codex resume <id>`,
 `muse resume <id>`) for the conversation the agent is in now, again whenever
 that conversation changes, and every ten minutes. Recovery runs it through the
-wrapper, so bypass flags, the Codex theme, and credential scrubbing apply as
+wrapper, so bypass flags and credential scrubbing apply as
 for a normal launch. The reporter exits when the agent does, and does nothing
 for one-shot launches (`-p`, `codex exec`), kimi, or Windows, where hc cannot
 resume.

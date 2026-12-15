@@ -1,3 +1,10 @@
+{{- /* Parse policy literals while rendering instead of starting chezmoi per key. */ -}}
+{{- $literals := dict -}}
+{{- range $settings := append (values .sections) .topLevel -}}
+    {{- range $literal := $settings -}}
+        {{- $_ := set $literals $literal (index (fromToml (printf "value = %s" $literal)) "value") -}}
+    {{- end -}}
+{{- end -}}
 $ErrorActionPreference = 'Stop'
 [Console]::InputEncoding = [Text.UTF8Encoding]::new($false)
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -22,6 +29,7 @@ $removeJson = '{{ .remove | toJson | replace "'" "''" }}'
 $topLevel = [System.Text.Json.Nodes.JsonNode]::Parse($topLevelJson).AsObject()
 $sections = [System.Text.Json.Nodes.JsonNode]::Parse($sectionsJson).AsObject()
 $removeList = [System.Text.Json.Nodes.JsonNode]::Parse($removeJson).AsArray()
+$literals = [System.Text.Json.Nodes.JsonNode]::Parse('{{ $literals | toJson | replace "'" "''" }}').AsObject()
 
 $anyHeaderPattern = '^\s*\[.+\]\s*(#.*)?$'
 
@@ -194,9 +202,9 @@ function Edit-TomlInlineTable {
                 $old = $entries[$found]
                 $match = [regex]::Match($old, $keyPattern)
                 $oldValue = $old.Substring($match.Length).Trim()
+                if ($oldValue.Equals($Value)) { return $false }
                 $current = Read-Toml -Text ("value = " + $oldValue)
-                $desired = Read-Toml -Text ("value = " + $Value)
-                if ([System.Text.Json.Nodes.JsonNode]::DeepEquals($current['value'], $desired['value'])) { return $false }
+                if ([System.Text.Json.Nodes.JsonNode]::DeepEquals($current['value'], $literals[$Value])) { return $false }
                 $leading = $old.Substring(0, $old.Length - $old.TrimStart().Length)
                 $entries[$found] = "$leading$Key = $Value"
             }
@@ -236,6 +244,7 @@ function Set-TomlKey {
         if ($active[$i] -and $Lines[$i] -match $keyPattern) {
             $indent = $Matches[1]
             $valueText = $Matches[2]
+            if ($valueText.Trim().Equals($Value)) { return $false }
             $last = $i
             while ($true) {
                 try { $current = Read-Toml -Text ("value = " + $valueText); break }
@@ -245,8 +254,7 @@ function Set-TomlKey {
                     $valueText += "`n" + $Lines[$last]
                 }
             }
-            $desired = Read-Toml -Text ("value = " + $Value)
-            if ([System.Text.Json.Nodes.JsonNode]::DeepEquals($current['value'], $desired['value'])) {
+            if ([System.Text.Json.Nodes.JsonNode]::DeepEquals($current['value'], $literals[$Value])) {
                 return $false
             }
             $Lines[$i] = "$indent$assignment"
@@ -340,14 +348,12 @@ if ($lines.Count -eq 0) {
         if ($null -ne $node) { [void]$node.Remove($item['key'].GetValue[string]()) }
     }
     foreach ($prop in $topLevel.GetEnumerator()) {
-        $parsed = Read-Toml -Text ("value = " + $prop.Value.GetValue[string]())
-        $before.set_Item($prop.Key, $parsed['value'].DeepClone())
+        $before.set_Item($prop.Key, $literals[$prop.Value.GetValue[string]()].DeepClone())
     }
     foreach ($secProp in $sections.GetEnumerator()) {
         $node = Get-TomlSectionNode -Root $before -Section $secProp.Key -Create
         foreach ($kv in $secProp.Value.AsObject().GetEnumerator()) {
-            $parsed = Read-Toml -Text ("value = " + $kv.Value.GetValue[string]())
-            $node.set_Item($kv.Key, $parsed['value'].DeepClone())
+            $node.set_Item($kv.Key, $literals[$kv.Value.GetValue[string]()].DeepClone())
         }
     }
     if (-not [System.Text.Json.Nodes.JsonNode]::DeepEquals($before, $after)) {

@@ -130,6 +130,7 @@ describe("codex Caskroom runtime pinning (AI-791)", () => {
 
     const baseEnv = {
       ...Bun.env,
+      AGENT_SAFE: "",
       HOME: homeDir,
       PATH: [
         wrapperDir,
@@ -152,6 +153,7 @@ describe("codex Caskroom runtime pinning (AI-791)", () => {
     });
     expect(first.exitCode).toBe(0);
     const firstReport = ReportSchema.parse(JSON.parse(first.stdout.toString()));
+    expect(firstReport.args).toEqual(["--no-daemon", "prompt-1"]);
     expect(firstReport.hostOutput).toBe("host-ok:0.168.0");
     expect(firstReport.agentCli).toBe("codex");
     expect(firstReport.aiAgent).toBe("codex");
@@ -188,7 +190,8 @@ describe("codex Caskroom runtime pinning (AI-791)", () => {
     await rm(brewSymlink);
     await symlink(path.join(v0171Dir, "bin", "codex"), brewSymlink);
 
-    const upgraded = Bun.spawnSync(["/bin/sh", wrapperCodex, "prompt-2"], {
+    const explicitArgs = ["--no-daemon", "-c", 'tui.theme="ansi"', "prompt-2"];
+    const upgraded = Bun.spawnSync(["/bin/sh", wrapperCodex, ...explicitArgs], {
       env: {
         ...baseEnv,
         SIMULATE_CASK_UPGRADE_REMOVE: v0171Dir,
@@ -200,6 +203,7 @@ describe("codex Caskroom runtime pinning (AI-791)", () => {
     const upgradedReport = ReportSchema.parse(
       JSON.parse(upgraded.stdout.toString()),
     );
+    expect(upgradedReport.args).toEqual(explicitArgs);
     expect(upgradedReport.hostOutput).toBe("host-ok:0.171.0");
     expect(upgradedReport.exePath).toBe(
       path.join(homeDir, ".local/state/codex-cask/0.171.0/bin/codex"),

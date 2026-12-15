@@ -281,6 +281,27 @@ except ValueError as exc:
 lines, newline = split_lines(raw)
 changed = False
 
+{{ if hasKey . "hookDefaults" -}}
+# Append missing Codex commands without moving existing hooks. Their array
+# indices are part of the user's trust records, even for unrelated hooks.
+for event, defaults in json.loads({{ .hookDefaults | toJson | quote }}).items():
+    groups = before.setdefault("hooks", {}).setdefault(event, [])
+    installed = {hook.get("command") for group in groups for hook in group.get("hooks", [])}
+    for group in defaults:
+        missing = [hook for hook in group["hooks"] if hook["command"] not in installed]
+        if not missing:
+            continue
+        if lines and lines[-1].strip():
+            lines.append("")
+        lines.append(f"[[hooks.{event}]]")
+        for hook in missing:
+            lines.append(f"[[hooks.{event}.hooks]]")
+            lines.extend(f"{key} = {json.dumps(value)}" for key, value in hook.items())
+            installed.add(hook["command"])
+        groups.append({"hooks": missing})
+        changed = True
+
+{{ end -}}
 for entry in REMOVE:
     if remove_key(lines, entry["section"], entry["key"]):
         changed = True

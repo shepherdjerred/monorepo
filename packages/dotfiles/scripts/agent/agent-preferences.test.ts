@@ -40,7 +40,16 @@ async function runModify(
   );
   expect(rendered.exitCode, new TextDecoder().decode(rendered.stderr)).toBe(0);
   const script = new TextDecoder().decode(rendered.stdout);
-  const scriptPath = path.join(directory, `modify-${kind}.${extension}`);
+  return runScript(kind, script, input);
+}
+
+async function runScript(kind: "json" | "toml", script: string, input: string) {
+  const extension = windows ? "ps1" : "py";
+  // Timed-out runs can still have a PowerShell process reading their script.
+  const scriptPath = path.join(
+    directory,
+    `modify-${kind}-${crypto.randomUUID()}.${extension}`,
+  );
   await Bun.write(scriptPath, script);
   const command = windows
     ? ["pwsh", "-NoProfile", "-File", scriptPath]
@@ -286,7 +295,7 @@ test("TOML manages nested sections and preserves their parent and siblings", asy
   });
 });
 
-test("static Codex settings match the shared preference policy", async () => {
+test("Codex merges defaults into new and existing homes without replacing app or hook state", async () => {
   const policy = z
     .object({
       codex: z.object({
@@ -301,18 +310,81 @@ test("static Codex settings match the shared preference policy", async () => {
         path.join(import.meta.dir, "../../agent-policy/agent-preferences.json"),
       ).json(),
     );
+  const template = await Bun.file(
+    path.join(
+      source,
+      "private_dot_codex",
+      windows
+        ? "modify_private_config.toml.ps1.tmpl"
+        : "modify_private_config.toml.tmpl",
+    ),
+  ).text();
+  const rendered = Bun.spawnSync(
+    ["chezmoi", "--source", source, "execute-template"],
+    {
+      stdin: new TextEncoder().encode(template),
+      stdout: "pipe",
+      stderr: "pipe",
+    },
+  );
+  expect(rendered.exitCode, new TextDecoder().decode(rendered.stderr)).toBe(0);
+  const script = new TextDecoder().decode(rendered.stdout);
+  const fresh = await runScript("toml", script, "");
+  expect(fresh.status, fresh.error).toBe(0);
   const config = z
     .record(z.string(), z.unknown())
-    .parse(
-      Bun.TOML.parse(
-        await Bun.file(
-          path.join(
-            import.meta.dir,
-            "../../private_dot_codex/private_config.toml",
-          ),
-        ).text(),
-      ),
+    .parse(Bun.TOML.parse(fresh.output));
+  expect(config).toMatchObject({
+    model: "gpt-6.2-sol",
+    model_reasoning_effort: "high",
+    plan_mode_reasoning_effort: "xhigh",
+  });
+  const existing = `model = "previous"
+[features]
+js_repl = false
+[tui]
+theme = "catppuccin-latte"
+[projects."/work"]
+trust_level = "trusted"
+[mcp_servers.local]
+command = "/local/tool"
+[[hooks.SessionStart]]
+[[hooks.SessionStart.hooks]]
+command = "unrelated"
+type = "command"
+[hooks.state."local:session_start:0:0"]
+trusted_hash = "preserve"
+`;
+  const first = await runScript("toml", script, existing);
+  expect(first.status, first.error).toBe(0);
+  const merged = Bun.TOML.parse(first.output);
+  expect(merged).toMatchObject({
+    model: "gpt-6.2-sol",
+    projects: { "/work": { trust_level: "trusted" } },
+    mcp_servers: { local: { command: "/local/tool" } },
+    hooks: {
+      state: { "local:session_start:0:0": { trusted_hash: "preserve" } },
+    },
+  });
+  expect(merged).not.toHaveProperty("tui.theme");
+  expect(merged).not.toHaveProperty("features.js_repl");
+  expect(merged).toHaveProperty(
+    "hooks.SessionStart.0.hooks.0.command",
+    "unrelated",
+  );
+  if (!windows) {
+    expect(merged).toHaveProperty(
+      "hooks.SessionStart.1.hooks.1.command",
+      "toolkit agent identity-hook codex",
     );
+    expect(merged).toHaveProperty(
+      "hooks.UserPromptSubmit.0.hooks.0.command",
+      'bun "$HOME/bin/codex_theme_restart_identity.ts"',
+    );
+  }
+  const again = await runScript("toml", script, first.output);
+  expect(again.status, again.error).toBe(0);
+  expect(again.output).toBe(first.output);
   for (const [key, literal] of Object.entries(policy.codex.toml.topLevel)) {
     expect(config[key], key).toEqual(
       z
@@ -330,4 +402,4 @@ test("static Codex settings match the shared preference policy", async () => {
       );
     }
   }
-});
+}, 30_000);

@@ -86,8 +86,10 @@ of `claude`, `codex`, `agy`, `cursor-agent`, `grok`, `kimi` and `muse` becomes
 a wrapper when it is installed. The wrapper removes provider API keys and
 homelab tokens, adds the agent's approval and sandbox bypass flags (none with
 `AGENT_SAFE=1`), and points the editor at Git's `true.exe` with `cat` as the
-pager. `codex` also gets `--no-daemon` and a theme matching the Windows light or
-dark setting. Muse selects Catppuccin on interactive launch and its saved theme
+pager. `codex` also gets `--no-daemon` and selects syntax colors from the
+terminal at startup. New sessions default to GPT-6.2 Sol with high reasoning
+and extra-high reasoning in Plan mode. Windows Codex can retain its launch
+colors after an appearance change. Muse selects Catppuccin on interactive launch and its saved theme
 is synchronized when fish starts. Agent wrappers and persistent user settings
 disable memory and telemetry where supported; Muse contributor mode remains on.
 `AGENT_SAFE=1` selects request-review and the terminal sandbox for Antigravity,

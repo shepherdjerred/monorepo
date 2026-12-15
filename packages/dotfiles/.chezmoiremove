@@ -18,3 +18,12 @@
 .agents/skills/oai-solution-reviewer
 .local/bin/tailscale
 .local/bin/mmdc
+bin/restart-codex-panes
+bin/restart_codex_panes.ts
+bin/codex_theme_restart_config.ts
+bin/codex_theme_restart_core.ts
+bin/codex_theme_restart_events.ts
+bin/codex_theme_restart_launch.ts
+bin/codex_theme_restart_options.ts
+bin/codex_theme_restart_status.ts
+bin/codex_theme_restart_terminal.ts
