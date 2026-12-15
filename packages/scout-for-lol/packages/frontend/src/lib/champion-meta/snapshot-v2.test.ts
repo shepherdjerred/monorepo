@@ -6,7 +6,7 @@ import { BASE_MANIFEST } from "./__fixtures__/manifest-base.ts";
 import fixture from "./__fixtures__/champion-meta.fixture.json";
 import {
   buildChampionMetaSnapshot,
-  buildChampionMetaSnapshots,
+  buildChampionMetaSnapshotV2,
   type FetchLike,
 } from "./refresh.ts";
 import {
@@ -178,17 +178,12 @@ function api(overrides: Routes = {}, requested: string[] = []): FetchLike {
 
 const noSleep = (): Promise<void> => Promise.resolve();
 
-async function built(overrides: Routes = {}, requested: string[] = []) {
-  return await buildChampionMetaSnapshots({
+async function splitSnapshot(overrides: Routes = {}, requested: string[] = []) {
+  return await buildChampionMetaSnapshotV2({
     origin: ORIGIN,
     fetch: api(overrides, requested),
     sleep: noSleep,
   });
-}
-
-async function splitSnapshot(overrides: Routes = {}) {
-  const { split } = await built(overrides);
-  return split;
 }
 
 function sortedByPath(files: ReadonlyMap<string, string>) {
@@ -210,7 +205,7 @@ afterEach(async () => {
 describe("snapshot v2 from the meta API", () => {
   test("splits one answer into an index, champion files and matchup files", async () => {
     const requested: string[] = [];
-    const { split } = await built({}, requested);
+    const split = await splitSnapshot({}, requested);
 
     expect([...split.champions.keys()]).toEqual([
       "champions/ahri.json",
@@ -254,7 +249,7 @@ describe("snapshot v2 from the meta API", () => {
   });
 
   test("a matchup file holds both sides, their slices and the lane figure with its count", async () => {
-    const { split } = await built();
+    const split = await splitSnapshot();
     const matchup = split.matchups.get("matchups/ahri/middle/zed.json");
     expect(matchup).toMatchObject({
       buildId: "build-1",
@@ -287,7 +282,7 @@ describe("snapshot v2 from the meta API", () => {
   });
 
   test("a champion file lists every opponent per role with its record", async () => {
-    const { split } = await built();
+    const split = await splitSnapshot();
     const champion = split.champions.get("champions/ahri.json");
     expect(champion?.slices.map((slice) => slice.context.role)).toEqual([
       "MIDDLE",
@@ -305,19 +300,16 @@ describe("snapshot v2 from the meta API", () => {
     expect(split.champions.get("champions/kaisa.json")?.matchups).toEqual([]);
   });
 
-  test("keeps the single-file snapshot the same as the v1 refresh builds", async () => {
-    const { single } = await built();
-    const alone = await buildChampionMetaSnapshot({
+  test("lists the same champions as the single-file export", async () => {
+    const split = await splitSnapshot();
+    const single = await buildChampionMetaSnapshot({
       origin: ORIGIN,
       fetch: api(),
       sleep: noSleep,
     });
-    expect(single).toEqual(alone);
-    expect(single.champions.map((champion) => champion.slug)).toEqual([
-      "ahri",
-      "kaisa",
-      "zed",
-    ]);
+    expect(split.index.champions.map((champion) => champion.slug)).toEqual(
+      single.champions.map((champion) => champion.slug),
+    );
   });
 
   test("the v1 refresh does not fetch matchups", async () => {
@@ -331,7 +323,7 @@ describe("snapshot v2 from the meta API", () => {
   });
 
   test("is the empty snapshot while the API has published nothing", async () => {
-    const { split } = await built({
+    const split = await splitSnapshot({
       "/api/meta/v1/manifest": () => apiError(503, "meta_unavailable"),
     });
     expect(split).toEqual(EMPTY_SNAPSHOT_V2);
@@ -340,7 +332,7 @@ describe("snapshot v2 from the meta API", () => {
 
   test("rejects matchups served from a different build than the manifest", async () => {
     await expect(
-      built({
+      splitSnapshot({
         [`/api/meta/v1/matchups/103?${QUERY}`]: () =>
           json(matchupsBody(103, "Ahri", [AHRI_VS_ZED], "build-2")),
       }),
@@ -350,7 +342,7 @@ describe("snapshot v2 from the meta API", () => {
   test("rejects matchups made at another patch than the snapshot's", async () => {
     const body = matchupsBody(103, "Ahri", [AHRI_VS_ZED]);
     await expect(
-      built({
+      splitSnapshot({
         [`/api/meta/v1/matchups/103?${QUERY}`]: () =>
           json({
             ...body,
@@ -364,7 +356,7 @@ describe("snapshot v2 from the meta API", () => {
 
   test("fails loudly on an unexpected matchups answer", async () => {
     await expect(
-      built({
+      splitSnapshot({
         [`/api/meta/v1/matchups/103?${QUERY}`]: () => apiError(500, "internal"),
       }),
     ).rejects.toThrow(/500/u);
@@ -373,7 +365,7 @@ describe("snapshot v2 from the meta API", () => {
 
 describe("snapshot v2 files", () => {
   test("round-trips through the serialized files and the directory", async () => {
-    const { split } = await built();
+    const split = await splitSnapshot();
     const files = serializeSnapshotV2(split);
     expect(parseSnapshotV2(files)).toEqual(split);
 
@@ -390,16 +382,16 @@ describe("snapshot v2 files", () => {
 
   test("replaces the directory wholesale, so a dropped matchup does not linger", async () => {
     const target = path.join(directory, "champion-meta");
-    const { split } = await built();
+    const split = await splitSnapshot();
     await writeSnapshotDirectory(target, serializeSnapshotV2(split));
-    const without = await built({
+    const without = await splitSnapshot({
       [`/api/meta/v1/matchups/103?${QUERY}`]: () =>
         json(matchupsBody(103, "Ahri", [AHRI_VS_ZED])),
     });
-    await writeSnapshotDirectory(target, serializeSnapshotV2(without.split));
+    await writeSnapshotDirectory(target, serializeSnapshotV2(without));
     const read = await readSnapshotDirectory(target);
     expect(read.has("matchups/ahri/middle/annie.json")).toBe(false);
-    expect(parseSnapshotV2(read)).toEqual(without.split);
+    expect(parseSnapshotV2(read)).toEqual(without);
   });
 
   test("only replaces a directory named champion-meta", async () => {

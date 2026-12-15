@@ -21,9 +21,8 @@ import { MetaManifestSchema } from "@scout-for-lol/data/meta/meta-serving.ts";
  * workflow runs this through `scripts/refresh-champion-meta.ts` in a scratch
  * clone and opens a PR when the result differs.
  *
- * It writes both snapshots from the one set of API answers: the single-file
- * snapshot `meta/v1` consumers read, and the split snapshot v2
- * (`snapshot-v2-schema.ts`) the public pages move to.
+ * The public pages read the split snapshot v2 (`snapshot-v2-schema.ts`). An
+ * ad hoc export can build a single file from the same API.
  *
  * Nothing published yet is an expected state, not an error: the API answers
  * 503 `meta_unavailable` until the crawl has produced a build, and the
@@ -189,13 +188,9 @@ export async function buildChampionMetaSnapshot(
   );
 }
 
-/** Both snapshots from one set of API answers. */
-export async function buildChampionMetaSnapshots(
+export async function buildChampionMetaSnapshotV2(
   options: RefreshOptions,
-): Promise<{ single: ChampionMetaSnapshot; split: SnapshotV2 }> {
+): Promise<SnapshotV2> {
   const source = await fetchMetaSource(options, { matchups: true });
-  return {
-    single: singleFileSnapshot(source),
-    split: source === undefined ? EMPTY_SNAPSHOT_V2 : buildSnapshotV2(source),
-  };
+  return source === undefined ? EMPTY_SNAPSHOT_V2 : buildSnapshotV2(source);
 }
