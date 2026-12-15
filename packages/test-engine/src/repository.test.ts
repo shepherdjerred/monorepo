@@ -1,12 +1,16 @@
 import { describe, expect, test } from "vitest";
 import { createRichSeededRepository } from "./fixtures-rich.ts";
 import { buildSampleRuns, createSeededRepository } from "./fixtures.ts";
+import { buildEvalRunDetail, summarizeEvalRun } from "./repository-evals.ts";
 import { InMemoryTestEngineRepository } from "./repository-memory.ts";
 import { percent, percentile } from "./repository.ts";
 import {
   deriveCoverageScope,
   deriveTestClass,
   deriveTrigger,
+  parseCoverageScope,
+  parseTestClass,
+  parseTriggerKind,
 } from "./shared/classification.ts";
 
 describe("math helpers", () => {
@@ -200,5 +204,83 @@ describe("InMemoryTestEngineRepository", () => {
     const smokeRuns = await repository.listRuns({ testClass: "smoke" });
     expect(smokeRuns).toHaveLength(1);
     expect(smokeRuns[0]?.workflow).toBe("alert-dashboard-sqlite");
+  });
+});
+
+describe("persisted enum validation", () => {
+  const fixedNow = new Date("2026-12-06T20:00:00.000Z");
+
+  test("rejects unknown persisted classification and eval enum values loudly", () => {
+    expect(parseTestClass("browser")).toBe("browser");
+    expect(parseTriggerKind("nightly")).toBe("nightly");
+    expect(parseCoverageScope("extended")).toBe("extended");
+
+    expect(() => parseTestClass("unknown-class")).toThrow();
+    expect(() => parseTriggerKind("unknown-trigger")).toThrow();
+    expect(() => parseCoverageScope("unknown-scope")).toThrow();
+
+    const sampleMetric = {
+      id: "m-1",
+      name: "accuracy",
+      value: 0.91,
+      unit: "%",
+      threshold: 0.85,
+      comparator: "gte",
+      passed: true,
+    };
+    const sampleCase = {
+      id: "c-1",
+      caseName: "mid",
+      status: "passed",
+      score: 0.91,
+      durationMs: 400,
+      detail: null,
+    };
+    const baseRawEval = {
+      id: "eval-1",
+      suite: "scout-lane-priors",
+      workspace: "@scout-for-lol/data",
+      cadence: "scheduled",
+      target: null,
+      commitSha: "abc1234",
+      branch: "main",
+      status: "passed",
+      primaryMetricName: "accuracy",
+      primaryMetricValue: 0.91,
+      primaryMetricUnit: "%",
+      primaryThreshold: 0.85,
+      durationMs: 1200,
+      startedAt: fixedNow,
+      s3Prefix: null,
+      ingestedAt: fixedNow,
+      metrics: [sampleMetric],
+      cases: [sampleCase],
+    };
+
+    expect(summarizeEvalRun(baseRawEval).status).toBe("passed");
+    expect(() =>
+      summarizeEvalRun({ ...baseRawEval, cadence: "invalid" }),
+    ).toThrow();
+    expect(() =>
+      summarizeEvalRun({ ...baseRawEval, status: "corrupt" }),
+    ).toThrow();
+    expect(() =>
+      summarizeEvalRun({
+        ...baseRawEval,
+        cases: [{ status: "corrupt" }],
+      }),
+    ).toThrow();
+    expect(() =>
+      buildEvalRunDetail({
+        ...baseRawEval,
+        metrics: [{ ...sampleMetric, comparator: "invalid" }],
+      }),
+    ).toThrow();
+    expect(() =>
+      buildEvalRunDetail({
+        ...baseRawEval,
+        cases: [{ ...sampleCase, status: "invalid" }],
+      }),
+    ).toThrow();
   });
 });

@@ -1,4 +1,11 @@
-import type { CoverageScope, TestClass, TriggerKind } from "./ingest-schema.ts";
+import {
+  CoverageScopeSchema,
+  TestClassSchema,
+  TriggerKindSchema,
+  type CoverageScope,
+  type TestClass,
+  type TriggerKind,
+} from "./ingest-schema.ts";
 
 export const TEST_CLASS_ORDER: readonly TestClass[] = [
   "unit",
@@ -84,38 +91,13 @@ export function deriveCoverageScope(workflow: string): CoverageScope {
 }
 
 export function parseTestClass(value: string): TestClass {
-  switch (value) {
-    case "unit":
-    case "integration":
-    case "browser":
-    case "e2e":
-    case "smoke":
-    case "design-audit":
-      return value;
-    default:
-      return "unit";
-  }
+  return TestClassSchema.parse(value);
 }
 
 export function parseTriggerKind(value: string): TriggerKind {
-  switch (value) {
-    case "pr":
-    case "main":
-    case "nightly":
-    case "local":
-      return value;
-    default:
-      return "main";
-  }
+  return TriggerKindSchema.parse(value);
 }
 
 export function parseCoverageScope(value: string): CoverageScope {
-  switch (value) {
-    case "unit":
-    case "extended":
-    case "browser":
-      return value;
-    default:
-      return "unit";
-  }
+  return CoverageScopeSchema.parse(value);
 }

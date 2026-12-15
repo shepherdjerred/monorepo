@@ -1,14 +1,18 @@
-import type {
-  EvalCadence,
-  EvalCaseRow,
-  EvalCaseStatus,
-  EvalComparator,
-  EvalMetricRow,
-  EvalRunDetail,
-  EvalRunSummary,
-  EvalStatus,
-  EvalSuiteSummary,
-  IngestEvalPayload,
+import {
+  EvalCadenceSchema,
+  EvalCaseStatusSchema,
+  EvalComparatorSchema,
+  EvalStatusSchema,
+  type EvalCadence,
+  type EvalCaseRow,
+  type EvalCaseStatus,
+  type EvalComparator,
+  type EvalMetricRow,
+  type EvalRunDetail,
+  type EvalRunSummary,
+  type EvalStatus,
+  type EvalSuiteSummary,
+  type IngestEvalPayload,
 } from "./shared/ingest-schema.ts";
 
 export function normalizeEvalRunFields(payload: IngestEvalPayload, now: Date) {
@@ -104,25 +108,19 @@ export type RawEvalRunFull = Omit<RawEvalRun, "cases"> & {
 };
 
 function parseCadence(value: string): EvalCadence {
-  return value === "scheduled" ? "scheduled" : "manual";
+  return EvalCadenceSchema.parse(value);
 }
 
 function parseEvalStatus(value: string): EvalStatus {
-  return value === "failed" ? "failed" : "passed";
+  return EvalStatusSchema.parse(value);
 }
 
 function parseComparator(value: string | null): EvalComparator | null {
-  if (value === "gte" || value === "lte" || value === "eq") {
-    return value;
-  }
-  return null;
+  return value === null ? null : EvalComparatorSchema.parse(value);
 }
 
 function parseCaseStatus(value: string): EvalCaseStatus {
-  if (value === "failed" || value === "skipped") {
-    return value;
-  }
-  return "passed";
+  return EvalCaseStatusSchema.parse(value);
 }
 
 export function isEvalStale(startedAt: Date, now: Date): boolean {
@@ -133,9 +131,10 @@ export function summarizeEvalRun(raw: RawEvalRun): EvalRunSummary {
   let passedCases = 0;
   let failedCases = 0;
   for (const item of raw.cases) {
-    if (item.status === "passed") {
+    const status = parseCaseStatus(item.status);
+    if (status === "passed") {
       passedCases += 1;
-    } else if (item.status === "failed") {
+    } else if (status === "failed") {
       failedCases += 1;
     }
   }
