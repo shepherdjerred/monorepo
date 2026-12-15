@@ -369,7 +369,8 @@ describe("phone", () => {
 
       await userEvent.keyboard("{Escape}");
       await expect.element(sheet).not.toBeInTheDocument();
-      expect(document.activeElement).toBe(item);
+      // The sheet restores focus asynchronously after it unmounts.
+      await expect.poll(() => document.activeElement).toBe(item);
     }
   });
 
