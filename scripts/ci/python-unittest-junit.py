@@ -5,58 +5,93 @@ Writes standard JUnit XML to `--junit <path>` or `CI_JUNIT_REPORT_PATH` when set
 using only the Python standard library.
 """
 
+from __future__ import annotations
+
 import argparse
 import os
 import sys
 import time
+import traceback
 import unittest
 import xml.etree.ElementTree as ET
+from types import TracebackType
+from typing import TYPE_CHECKING, Any
+
+ExcInfo = (
+    tuple[type[BaseException], BaseException, TracebackType]
+    | tuple[None, None, None]
+)
+TestRecord = tuple[str, str, float, str | None]
 
 
-class RecordingTestResult(unittest.TextTestResult):
-    def __init__(self, stream, descriptions, verbosity):
-        super().__init__(stream, descriptions, verbosity)
+def _format_exc_info(err: ExcInfo) -> str:
+    if err[0] is None:
+        return "unittest failure"
+    return "".join(traceback.format_exception(err[0], err[1], err[2]))
+
+
+if TYPE_CHECKING:
+    _BaseTextTestResult = unittest.TextTestResult[Any]
+else:
+    _BaseTextTestResult = unittest.TextTestResult
+
+
+class RecordingTestResult(_BaseTextTestResult):
+    records: list[TestRecord]
+    _started_at: dict[str, float]
+
+    def __init__(
+        self,
+        stream: Any,
+        descriptions: bool,
+        verbosity: int,
+        *,
+        durations: int | None = None,
+    ) -> None:
+        super().__init__(stream, descriptions, verbosity, durations=durations)
         self.records = []
         self._started_at = {}
 
-    def startTest(self, test):
+    def startTest(self, test: unittest.TestCase) -> None:
         self._started_at[test.id()] = time.monotonic()
         super().startTest(test)
 
-    def _elapsed(self, test):
+    def _elapsed(self, test: unittest.TestCase) -> float:
         started = self._started_at.pop(test.id(), None)
         return 0.0 if started is None else max(0.0, time.monotonic() - started)
 
-    def addSuccess(self, test):
+    def addSuccess(self, test: unittest.TestCase) -> None:
         super().addSuccess(test)
         self.records.append((test.id(), "passed", self._elapsed(test), None))
 
-    def addFailure(self, test, err):
+    def addFailure(self, test: unittest.TestCase, err: ExcInfo) -> None:
         super().addFailure(test, err)
-        msg = self._exc_info_to_string(err, test)
-        self.records.append((test.id(), "failed", self._elapsed(test), msg))
+        self.records.append(
+            (test.id(), "failed", self._elapsed(test), _format_exc_info(err))
+        )
 
-    def addError(self, test, err):
+    def addError(self, test: unittest.TestCase, err: ExcInfo) -> None:
         super().addError(test, err)
-        msg = self._exc_info_to_string(err, test)
-        self.records.append((test.id(), "failed", self._elapsed(test), msg))
+        self.records.append(
+            (test.id(), "failed", self._elapsed(test), _format_exc_info(err))
+        )
 
-    def addSkip(self, test, reason):
+    def addSkip(self, test: unittest.TestCase, reason: str) -> None:
         super().addSkip(test, reason)
         self.records.append((test.id(), "skipped", self._elapsed(test), reason))
 
-    def addExpectedFailure(self, test, err):
+    def addExpectedFailure(self, test: unittest.TestCase, err: ExcInfo) -> None:
         super().addExpectedFailure(test, err)
         self.records.append((test.id(), "passed", self._elapsed(test), None))
 
-    def addUnexpectedSuccess(self, test):
+    def addUnexpectedSuccess(self, test: unittest.TestCase) -> None:
         super().addUnexpectedSuccess(test)
         self.records.append(
             (test.id(), "failed", self._elapsed(test), "unexpected success")
         )
 
 
-def write_junit(path: str, suite_name: str, records: list) -> None:
+def write_junit(path: str, suite_name: str, records: list[TestRecord]) -> None:
     parent = os.path.dirname(path)
     if parent:
         os.makedirs(parent, exist_ok=True)
@@ -124,6 +159,10 @@ def main() -> int:
     result = runner.run(combined)
     junit_path = (args.junit or "").strip()
     if junit_path:
+        if not isinstance(result, RecordingTestResult):
+            raise TypeError(
+                f"Expected RecordingTestResult, got {type(result).__name__}"
+            )
         suite_name = args.suite_name or ",".join(args.start_directory)
         write_junit(junit_path, suite_name, result.records)
 
