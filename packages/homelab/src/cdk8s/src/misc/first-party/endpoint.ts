@@ -246,3 +246,11 @@ export const MAIL_SMTP_ENDPOINT = defineEndpoint({
   port: 25,
   portName: "smtp",
 });
+
+/** Test Engine's tailnet console and authenticated ingest API (`resources/test-engine`). */
+export const TEST_ENGINE_ENDPOINT = defineEndpoint({
+  namespace: "test-engine",
+  app: "test-engine",
+  port: 7420,
+  portName: "http",
+});

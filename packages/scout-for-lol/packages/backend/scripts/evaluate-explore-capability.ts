@@ -1,3 +1,5 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   capabilityAnswerIssues,
   EXPLORE_CAPABILITY_EVAL_MODEL,
@@ -172,6 +174,7 @@ async function evaluateCase(
 
 async function main(): Promise<void> {
   requireCredentialsFor(EXPLORE_CAPABILITY_EVAL_MODEL);
+  const startedAt = Date.now();
   const { corpus, raw } = await loadCorpus();
   const runtime = createLlmRuntime({
     credentials: providerCredentialsFromEnv(),
@@ -195,6 +198,76 @@ async function main(): Promise<void> {
     cases,
   });
   await emitEvalReport(report, REPORT_URL);
+  const shouldUpload =
+    Bun.argv.includes("--upload") ||
+    (Bun.env["TEST_ENGINE_INGEST_URL"]?.trim() ?? "") !== "";
+  if (shouldUpload) {
+    const passedCases = cases.filter((entry) => entry.passed).length;
+    const passRate = cases.length === 0 ? 0 : passedCases / cases.length;
+    const repoRoot = path.resolve(import.meta.dir, "../../../../..");
+    const uploader = path.join(
+      repoRoot,
+      "scripts",
+      "ci",
+      "test-engine",
+      "upload.ts",
+    );
+    const payload = {
+      suite: "scout-explore-capability",
+      workspace: "@scout-for-lol/backend",
+      cadence: "manual",
+      target: report.model,
+      status: report.passed ? "passed" : "failed",
+      primaryMetricName: "case_pass_rate",
+      primaryMetricValue: passRate,
+      primaryMetricUnit: "ratio",
+      primaryThreshold: 1,
+      durationMs: Math.max(0, Date.now() - startedAt),
+      startedAt: report.generatedAt,
+      metrics: [
+        {
+          name: "case_pass_rate",
+          value: passRate,
+          unit: "ratio",
+          threshold: 1,
+          comparator: "gte",
+          passed: report.passed,
+        },
+        {
+          name: "retry_cases",
+          value: cases.filter((entry) => entry.attempts > 1).length,
+          unit: "count",
+          passed: true,
+        },
+      ],
+      cases: cases.map((entry) => ({
+        caseName: entry.id,
+        status: entry.passed ? "passed" : "failed",
+        durationMs: 0,
+        ...(entry.issues.length > 0
+          ? { detail: entry.issues.join("; ").slice(0, 500) }
+          : {}),
+      })),
+    };
+    await Bun.spawn(
+      [
+        process.execPath,
+        "--no-install",
+        uploader,
+        "--eval",
+        "-",
+        "--raw-artifact",
+        fileURLToPath(REPORT_URL),
+        "--root",
+        repoRoot,
+      ],
+      {
+        stdin: new Blob([JSON.stringify(payload)]),
+        stdout: "ignore",
+        stderr: "inherit",
+      },
+    ).exited.catch(() => null);
+  }
 }
 
 await main();

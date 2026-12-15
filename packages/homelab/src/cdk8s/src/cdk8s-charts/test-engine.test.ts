@@ -42,4 +42,10 @@ test("an activated service renders its workload with a valid Postgres database n
   expect(JSON.stringify(deployment)).toContain(
     "test-engine-postgresql:5432/test_engine_db",
   );
+  const appNetpol = rendered.find(
+    (manifest) =>
+      manifest.kind === "NetworkPolicy" &&
+      JSON.stringify(manifest).includes("test-engine-app-netpol"),
+  );
+  expect(JSON.stringify(appNetpol)).toContain('"component":"scout-worker"');
 });

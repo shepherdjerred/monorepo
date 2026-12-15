@@ -5,6 +5,7 @@ import { ZfsSataVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zf
 import { codexApiKeyEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import { EnvValue, Secret, ServiceAccount, Volume } from "cdk8s-plus-31";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { CI_TEST_ENGINE_INGEST_ITEM } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/ci-credential-items.ts";
 import {
   createTemporalWorkerAuditRbac,
   createTemporalWorkerTasknotesCanaryRbac,
@@ -441,6 +442,17 @@ export function createTemporalWorkerDeployment(
       defaultMode: 0o400,
     },
   );
+  const testEngineIngestItem = onePasswordSecret(
+    chart,
+    "temporal-test-engine-ingest-1p",
+    CI_TEST_ENGINE_INGEST_ITEM,
+    { name: "temporal-test-engine-ingest" },
+  );
+  const testEngineIngestSecret = Secret.fromSecretName(
+    chart,
+    "temporal-test-engine-ingest-secret",
+    testEngineIngestItem.name,
+  );
   const {
     infraDeployment,
     repoDeployment,
@@ -456,6 +468,7 @@ export function createTemporalWorkerDeployment(
     bingWebmasterSecret,
     stormDiscordSecret,
     ciGithubSecret,
+    testEngineIngestSecret,
     infraServiceAccount,
     homelabAuditEnvironment: homelabAuditEnv(secret, argocdSecret),
     talosConfigVolume,

@@ -37,6 +37,7 @@ import {
   GOLINK_ENDPOINT,
   MAIL_API_ENDPOINT,
   MAIL_SMTP_ENDPOINT,
+  TEST_ENGINE_ENDPOINT,
   TRACKER_ENDPOINT,
   EXPERIMENTS_INTERNAL_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
@@ -389,6 +390,23 @@ export function createTemporalWorkerNetworkPolicies(
         {
           to: [ARTIFACTS_ENDPOINT.peer()],
           ports: [ARTIFACTS_ENDPOINT.tcp()],
+        },
+      ],
+    },
+  });
+
+  // The weekly lane-prior refresh Activity runs on the scout queue and reports
+  // its eval scorecard to Test Engine over cluster DNS. Matching ingress is in
+  // `resources/test-engine`.
+  new KubeNetworkPolicy(chart, "temporal-worker-test-engine-netpol", {
+    metadata: { name: "temporal-worker-test-engine-netpol" },
+    spec: {
+      podSelector: { matchLabels: { component: "scout-worker" } },
+      policyTypes: ["Egress"],
+      egress: [
+        {
+          to: [TEST_ENGINE_ENDPOINT.peer()],
+          ports: [TEST_ENGINE_ENDPOINT.tcp()],
         },
       ],
     },
