@@ -2503,6 +2503,17 @@ Starting requires fresh trusted canonical storage observations from the workers;
 it does not require importing a migration bundle or stopping legacy controllers.
 Pausing stops Media automation while the existing stack continues operating.
 
+Each request admission and each acquisition, subtitle maintenance, cleanup,
+quarantine and purge check requires a fresh affirmative decision from Flags.
+If Flags is unavailable, the affected action waits for a fresh decision.
+Restoring connectivity does not require a worker restart.
+
+The storage observer can retry one interrupted Kubernetes GET across both
+mount checks within their original deadline. A second failure, conflicting
+evidence or a denied read still prevents renewal. For an unexpected pause,
+check the Network worker for `media.storage.observation_failed` and verify
+both mounts against the original approval before resuming through the owner API.
+
 A planned Files worker replacement can briefly interrupt both managed mounts.
 Media revokes storage access immediately. For an active, independently managed
 library it can carry forward the original approval once, after verifying the

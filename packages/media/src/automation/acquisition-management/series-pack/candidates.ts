@@ -107,6 +107,7 @@ export async function storeSeriesPackCandidateV1(
   const ranked = await selectProviderCandidate(context, {
     releaseId,
     mediaId: input.literal.media.id,
+    mediaIds: candidate.mediaIds,
     rank: selected.evaluation.qualityRank,
     profile: input.profile,
     upgrade: selected.upgrade,

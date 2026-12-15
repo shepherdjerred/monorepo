@@ -2,6 +2,9 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import { LEGACY_OBSERVER_CONFIG } from "#integrations/legacy-observer/config.ts";
+import { canonicalFixture } from "#integrations/legacy-observer/canonical-fixture.ts";
+import { legacyObserver } from "#integrations/legacy-observer/runtime.ts";
+import { LegacyObservationError } from "#integrations/legacy-observer/wire.ts";
 import type { CanonicalMountEvidence } from "#shared/canonical-storage.ts";
 import { refreshManagedStorage } from "./managed-storage.ts";
 import { setManagedRuntime as activateRuntime } from "./parallel-runtime.ts";
@@ -42,6 +45,44 @@ beforeEach(async () => {
       version: 0,
     },
   });
+});
+
+test("a transient Kubernetes read preserves managed automation, but a second failure revokes it", async () => {
+  const db = cluster.database;
+  const fixture = canonicalFixture();
+  let failures = 0;
+  const observer = legacyObserver((path, signal) => {
+    if (failures > 0) {
+      failures--;
+      throw new LegacyObservationError("request_failed");
+    }
+    return fixture.request(path, signal);
+  });
+  await refreshManagedStorage(db, observer);
+  await db.$transaction((tx) =>
+    setManagedRuntime(tx, { mode: "active", expectedVersion: 0 }),
+  );
+  failures = 1;
+  await refreshManagedStorage(db, observer);
+  expect(await runtimeAuthority(db)).toEqual({ active: true, epoch: 0 });
+  expect(
+    await db.applicationEvent.count({ where: { kind: "owner_health" } }),
+  ).toBe(0);
+
+  failures = 2;
+  await refreshManagedStorage(db, observer);
+  expect(failures).toBe(0);
+  expect(await runtimeAuthority(db)).toEqual({ active: false, epoch: 0 });
+  expect(
+    await db.mediaStorageAuthority.count({
+      where: { revokedAt: { not: null } },
+    }),
+  ).toBe(2);
+  expect(
+    await db.applicationEvent.count({ where: { kind: "owner_health" } }),
+  ).toBe(1);
+  await refreshManagedStorage(db, observer);
+  expect(await runtimeAuthority(db)).toEqual({ active: false, epoch: 0 });
 });
 
 function mounts(

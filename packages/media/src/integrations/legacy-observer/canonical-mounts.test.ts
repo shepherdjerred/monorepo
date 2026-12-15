@@ -1,7 +1,69 @@
 import { expect, test } from "vitest";
 import { legacyObserver } from "./runtime.ts";
 import { canonicalFixture } from "./canonical-fixture.ts";
-import type { Resource } from "./wire.ts";
+import { LegacyObservationError, type Resource } from "./wire.ts";
+
+test("one interrupted GET shares the original deadline and does not hide a PVC change", async () => {
+  const fixture = canonicalFixture();
+  let reads = 0;
+  let deadline: AbortSignal | undefined;
+  const observer = legacyObserver((path, signal) => {
+    if (path.endsWith("/persistentvolumeclaims/movies")) {
+      reads++;
+      if (reads === 2) {
+        deadline = signal;
+        throw new LegacyObservationError("response_interrupted");
+      }
+      if (reads === 3) {
+        expect(signal).toBe(deadline);
+        const [movies] = fixture.claims;
+        if (movies === undefined) throw new Error("Missing movie claim");
+        movies.metadata.uid = "replaced";
+      }
+    }
+    return fixture.request(path, signal);
+  });
+  await expect(observer.observeCanonicalMounts()).rejects.toThrow(
+    "canonical_mount_inventory_changed",
+  );
+  expect(reads).toBe(3);
+});
+
+test("both canonical passes share one retry", async () => {
+  const fixture = canonicalFixture();
+  let reads = 0;
+  const observer = legacyObserver((path, signal) => {
+    if (path.endsWith("/persistentvolumeclaims/movies")) {
+      reads++;
+      if (reads !== 2) throw new LegacyObservationError("request_failed");
+    }
+    return fixture.request(path, signal);
+  });
+  await expect(observer.observeCanonicalMounts()).rejects.toThrow(
+    "request_failed",
+  );
+  expect(reads).toBe(3);
+});
+
+test.each([
+  "api_forbidden",
+  "response_invalid_json",
+  "api_unavailable",
+  "cancelled",
+])("does not retry a canonical read after %s", async (failure) => {
+  const controller = new AbortController();
+  const code = failure === "cancelled" ? "request_failed" : failure;
+  let reads = 0;
+  const observer = legacyObserver(() => {
+    reads++;
+    if (failure === "cancelled") controller.abort();
+    throw new LegacyObservationError(code);
+  });
+  await expect(
+    observer.observeCanonicalMounts(controller.signal),
+  ).rejects.toThrow(code);
+  expect(reads).toBe(1);
+});
 
 test("canonical-only observation binds both real Pod mounts without requesting a fictitious legacy mount", async () => {
   const f = canonicalFixture();

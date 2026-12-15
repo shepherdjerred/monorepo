@@ -172,6 +172,23 @@ describe("First-party Flags consumer deployments", () => {
     },
   );
 
+  test("Media API and both workers evaluate Media flags independently of Streambot", async () => {
+    const consumers = await flagsConsumers((app) =>
+      createMediaChart(app, "docker.io/shepherdjerred/media:delivery-recipe"),
+    );
+    const media = {
+      mode: "flags",
+      deployment: "media/prod",
+      url: FLAGS_EVALUATION_URL,
+    };
+    expect(consumers.toSorted((a, b) => a.name.localeCompare(b.name))).toEqual([
+      { ...media, name: "media-media-api" },
+      { ...media, name: "media-media-files" },
+      { ...media, name: "media-media-network" },
+      { ...media, name: "media-streambot", deployment: "streambot/prod" },
+    ]);
+  });
+
   test("temporal-temporal-gateway selects temporal/prod", async () => {
     const consumers = await flagsConsumers((app) => {
       createTemporalWorkersChart(app);

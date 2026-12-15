@@ -8,7 +8,12 @@ import {
   ensureTestProvider,
 } from "#testing/automation.ts";
 import { createAcquisitionActivities } from "#automation/acquisition.ts";
-import { loadProfile } from "#automation/acquisition-candidates.ts";
+import {
+  assessDefaultFeedCandidate,
+  loadProfile,
+} from "#automation/acquisition-candidates.ts";
+import { acquisitionInvocation } from "./invocation.ts";
+import { readRetainedProviderSource } from "./retained-source.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
 import { sharedTvFileFixture } from "#automation/native-archive/fixtures/shared-tv.ts";
 import { tvBindingContext } from "#automation/plex-binding/tv.test-fixture.ts";
@@ -16,6 +21,8 @@ import { createPublicationActivities } from "#automation/publication.ts";
 import { mappedPublicationFixture } from "#automation/publication-proof/test-fixture.ts";
 import { readProviderCandidateAdmission } from "#automation/provider-selection.ts";
 import { acquisitionIdentity } from "#infrastructure/acquisition-identity/acquisition.ts";
+import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
+import { defaultScope } from "#shared/editions/scope.ts";
 import { TorrentObservationSchema } from "#integrations/qbittorrent.ts";
 import type { Database } from "#infrastructure/database.ts";
 
@@ -122,7 +129,47 @@ test("a compensated season's retained source blocks new selection and releases o
   expect(await f.unchangedServingState()).toEqual(f.servingBefore);
 });
 
-async function duplicateFixture() {
+test("an explicit range preview uses its full assessed coverage even when the literal parser only saw S01", async () => {
+  // The underscore hides the second token from the legacy word-boundary parser.
+  const f = await duplicateFixture({
+    seasonToken: "S01-_S02",
+    ratingKeyBase: 3000,
+  });
+  const sibling = await f.db.mediaItem.create({
+    data: {
+      parentId: f.file.media.parentId,
+      kind: "episode",
+      title: "Second season premiere",
+      seasonNumber: 2,
+      episodeNumber: 1,
+    },
+  });
+  await f.db.$transaction((tx) =>
+    lockDefaultScopes(tx, [defaultScope(sibling.id)], { createMissing: true }),
+  );
+  const mediaId = f.file.media.id;
+  const context = await acquisitionInvocation(f.context, { mediaId });
+  const source = readRetainedProviderSource(
+    context.cipher,
+    z.string().parse(f.release.encryptedSource),
+    f.release,
+  );
+  expect(
+    await assessDefaultFeedCandidate(context, mediaId, source),
+  ).toMatchObject({
+    id: f.release.id,
+    seriesPackV1: {
+      attributes: { mediaIds: [...f.release.mediaIds, sibling.id].sort() },
+    },
+  });
+});
+
+async function duplicateFixture(
+  options: {
+    seasonToken?: string;
+    ratingKeyBase?: number;
+  } = {},
+) {
   const db = h.database();
   const file = await sharedTvFileFixture(db, mappedPublicationFixture);
   directories.push(file.directory);
@@ -135,7 +182,7 @@ async function duplicateFixture() {
     status: "published",
   });
   const mediaIds = serving.attempt.mediaIds.toSorted();
-  const tv = await tvBindingContext(db, h.context(), mediaIds);
+  const tv = await tvBindingContext(db, h.context(), mediaIds, options);
   const published = createPublicationActivities(tv.context);
   expect(await published.publishMediaToPlex(serving.input)).toMatchObject({
     status: "available",
@@ -173,7 +220,7 @@ async function duplicateFixture() {
   };
   await ensureTestProvider(db);
   const createRelease = (infoHash: string) =>
-    seasonRelease(tv.context, { attributes, infoHash });
+    seasonRelease(tv.context, { attributes, infoHash }, options.seasonToken);
   const release = await createRelease(hash);
   const torrent = await db.torrent.create({
     data: {
@@ -326,12 +373,13 @@ async function seasonRelease(
       sizeBytes: number;
     };
   },
+  seasonToken = "S01",
 ) {
   const { infoHash, attributes } = input;
   const source = {
     providerId: "knaben",
     providerReleaseId: crypto.randomUUID(),
-    title: "Coastlines.2026.S01.2160p.WEB-DL.H264.ENG",
+    title: `Coastlines.2026.${seasonToken}.2160p.WEB-DL.H264.ENG`,
     sizeBytes: attributes.sizeBytes,
     seeders: 2,
     infoHash,

@@ -39,6 +39,7 @@ import { MigrationCatalogDiscovery } from "#migration/catalog-discovery.ts";
 import { PrismaPlexExclusionAdministration } from "#infrastructure/plex-exclusion-service.ts";
 import { DiscordOAuth } from "#infrastructure/discord-auth.ts";
 import { createMediaWorkflowStarter } from "#automation/temporal-client.ts";
+import { createGates } from "#automation/network/bootstrap.ts";
 import { createOutboxActivities } from "#automation/store.ts";
 import { renderMediaMetrics } from "#infrastructure/metrics.ts";
 import { PrismaCapacityAdministration } from "#infrastructure/capacity/service.ts";
@@ -408,10 +409,7 @@ const app = createMediaApp({
     dispatching ??= dispatchCommittedCommands();
     return dispatching;
   },
-  requestsEnabled: async () => {
-    const result = await behavior.get("requestsEnabled");
-    return result.value;
-  },
+  requestsEnabled: createGates(bootstrap.ENVIRONMENT).requests,
   onError: (error, requestId) => {
     console.error(
       JSON.stringify({
