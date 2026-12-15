@@ -12,6 +12,10 @@ import { rootInstallWithoutHooks } from "#activities/bot-clone.ts";
 import { runCommand } from "#activities/data-dragon/data-dragon-shell.ts";
 import { discardFormattingOnlyChanges } from "#activities/scout/scout-generated-preflight.ts";
 import { openSeasonRefreshPr } from "#activities/scout/scout-season-refresh-git.ts";
+import {
+  proposeModelVersions,
+  type ModelVersionResult,
+} from "#activities/agent/model-version-proposal.ts";
 
 const REPO_URL = "https://github.com/shepherdjerred/monorepo.git";
 const REPO_SLUG = "shepherdjerred/monorepo";
@@ -72,6 +76,7 @@ export type LlmCatalogRefreshResult = {
   /** Edits the plausibility guards withheld — each needs a human to adjudicate. */
   withheld: string[];
   outcome: "pr-created" | "no-diff" | "withheld-only";
+  modelVersions?: ModelVersionResult;
 };
 
 /**
@@ -110,14 +115,13 @@ async function publishWithheldAlerts(
 
 export type LlmCatalogRefreshActivities = typeof llmCatalogRefreshActivities;
 
-export const llmCatalogRefreshActivities = {
+const pricingRefresh = {
   /**
    * Run the deterministic catalog cross-check (packages/llm-models/scripts/
    * sync-from-upstreams.ts) against models.dev and LiteLLM and,
    * if our metadata drifted, open a PR. No LLM, no scraping.
    */
   async refreshLlmCatalog(): Promise<LlmCatalogRefreshResult> {
-    const start = Date.now();
     // Scratch directory only. Deliberately per-attempt so a retry cannot trip
     // over a previous attempt's half-cleaned clone — never reuse it for the
     // branch name, which must be stable across attempts (catalogRefreshBranch).
@@ -125,15 +129,6 @@ export const llmCatalogRefreshActivities = {
     const tempDir = `/tmp/llm-catalog-refresh-${id}`;
     const repoDir = `${tempDir}/monorepo`;
     const catalogDir = `${repoDir}/packages/llm-models`;
-
-    // Heartbeat every 10s while the long subprocesses (clone, install, sync) run;
-    // pairs with the activity's heartbeatTimeout in workflows/llm-catalog-refresh.ts.
-    const heartbeat = setInterval(() => {
-      Context.current().heartbeat({
-        phase: "refreshLlmCatalog",
-        elapsedMs: Date.now() - start,
-      });
-    }, 10_000);
 
     try {
       const { token: githubToken } = await createGitHubAppInstallationToken();
@@ -271,12 +266,49 @@ export const llmCatalogRefreshActivities = {
         outcome: "pr-created",
       });
     } finally {
-      clearInterval(heartbeat);
       try {
         await runCommand(["rm", "-rf", tempDir], { cwd: "/tmp" });
       } catch {
         // best-effort cleanup
       }
+    }
+  },
+};
+
+export const llmCatalogRefreshActivities = {
+  async refreshLlmCatalog(): Promise<LlmCatalogRefreshResult> {
+    const activity = Context.current();
+    const start = Date.now();
+    const heartbeat = setInterval(() => {
+      activity.heartbeat({
+        phase: "refreshLlmCatalog",
+        elapsedMs: Date.now() - start,
+      });
+    }, 10_000);
+    try {
+      // Both proposals start from main, with fresh checkouts. Finish pricing
+      // before allocating the second clone on the single-slot worker, and
+      // attempt the version phase even when the pricing phase fails.
+      const [pricing] = await Promise.allSettled([
+        pricingRefresh.refreshLlmCatalog(),
+      ]);
+      activity.cancellationSignal.throwIfAborted();
+      const [versions] = await Promise.allSettled([
+        proposeModelVersions(activity.cancellationSignal),
+      ]);
+      if (pricing.status === "rejected" && versions.status === "rejected") {
+        activity.log.error("Model version proposal failed", {
+          message:
+            versions.reason instanceof Error
+              ? versions.reason.message
+              : "Unknown error",
+        });
+      }
+      if (pricing.status === "rejected") throw pricing.reason;
+      if (versions.status === "rejected") throw versions.reason;
+      return { ...pricing.value, modelVersions: versions.value };
+    } finally {
+      clearInterval(heartbeat);
     }
   },
 };
