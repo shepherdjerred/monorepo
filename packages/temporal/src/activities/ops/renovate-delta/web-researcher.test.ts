@@ -502,8 +502,9 @@ describe("web-researcher verified-no-notes and upgrade-noisy fallbacks", () => {
     },
   );
 
-  test("strips Docker architecture suffixes when verifying target version and accepts grounded repo subpaths", async () => {
-    const forumUrl = "https://forums.plex.tv/t/plex-media-server/30447?page=36";
+  test("strips Docker architecture suffixes when verifying target version and accepts grounded repo and Discourse topic subpaths", async () => {
+    const forumTopicUrl = "https://forums.plex.tv/t/plex-media-server/30447";
+    const forumPostUrl = "https://forums.plex.tv/t/plex-media-server/30447/723";
     const plexResult = await researchCandidateReleaseNotes({
       candidate: makeCandidate({
         packageName: "plexinc/pms-docker",
@@ -515,13 +516,13 @@ describe("web-researcher verified-no-notes and upgrade-noisy fallbacks", () => {
       existingLinks: [],
       priorAttempts: [],
       researchLlm: staticLlm({
-        searchedSources: [forumUrl],
+        searchedSources: [forumTopicUrl],
         proposal: {
           verdict: "found",
           rationale: "Official Plex Media Server release notes thread.",
-          proposedUrls: [forumUrl],
+          proposedUrls: [forumPostUrl],
           bestLinks: [
-            { kind: "announcement", label: "Plex Forum", url: forumUrl },
+            { kind: "announcement", label: "Plex Forum", url: forumPostUrl },
           ],
         },
       }),

@@ -149,6 +149,86 @@ describe("llm-synthesizer LLM outputs", () => {
       "Adds ETag headers to chart index responses.",
     ]);
   });
+
+  test("clamps oversized LLM strings and arrays while still rejecting invalid enum values", async () => {
+    const oversized = await synthesizeRenovateVersionDelta({
+      candidate: makeCandidate({
+        packageName: "kueue",
+        targetVersion: "0.21.1",
+      }),
+      evidence: {
+        evidenceSource: "github-releases",
+        text: "### v0.21.1\n- Added multi-cluster queue fairness controls.",
+        compareUrl: undefined,
+        releaseUrls: [
+          "https://github.com/kubernetes-sigs/kueue/releases/tag/v0.21.1",
+        ],
+        intermediateReleaseCount: 4,
+        complete: true,
+      },
+      now: FIXED_NOW,
+      generateLlmText: async () =>
+        JSON.stringify({
+          headline: "H".repeat(210),
+          summary: "S".repeat(950),
+          impactLevel: "high",
+          breakingChanges: Array.from(
+            { length: 10 },
+            (_, idx) => `${String(idx)}:${"B".repeat(320)}`,
+          ),
+          migrationNotes: Array.from(
+            { length: 8 },
+            (_, idx) => `${String(idx)}:${"M".repeat(320)}`,
+          ),
+          categorizedHighlights: Array.from({ length: 12 }, (_, idx) => ({
+            category: "feature",
+            text: `${String(idx)}:${"C".repeat(320)}`,
+          })),
+          highlights: [
+            "",
+            ...Array.from(
+              { length: 12 },
+              (_, idx) => `${String(idx)}:${"L".repeat(320)}`,
+            ),
+          ],
+          repoRelevance: "R".repeat(700),
+        }),
+    });
+
+    expect(oversized.synthesisSucceeded).toBe(true);
+    expect(oversized.reason).toBe("notes-found");
+    expect(oversized.headline?.length).toBeLessThanOrEqual(160);
+    expect(oversized.summary.length).toBeLessThanOrEqual(800);
+    expect(oversized.repoRelevance.length).toBeLessThanOrEqual(600);
+    expect(oversized.breakingChanges).toHaveLength(8);
+    expect(oversized.migrationNotes).toHaveLength(6);
+    expect(oversized.categorizedHighlights).toHaveLength(10);
+    expect(oversized.highlights).toHaveLength(10);
+    expect(oversized.highlights[0]?.length).toBeLessThanOrEqual(300);
+
+    const invalidEnum = await synthesizeRenovateVersionDelta({
+      candidate: makeCandidate(),
+      evidence: {
+        evidenceSource: "github-releases",
+        text: "### v0.16.0\n- Added ETag headers.",
+        compareUrl: undefined,
+        releaseUrls: [],
+        intermediateReleaseCount: 1,
+        complete: true,
+      },
+      now: FIXED_NOW,
+      generateLlmText: async () =>
+        JSON.stringify({
+          summary: "Valid summary.",
+          impactLevel: "catastrophic",
+          breakingChanges: [],
+          repoRelevance: "Consumed by packages/homelab.",
+        }),
+    });
+
+    expect(invalidEnum.synthesisSucceeded).toBe(false);
+    expect(invalidEnum.reason).toBe("synthesis-failed");
+  });
 });
 
 describe("llm-synthesizer deterministic fallbacks and reason states", () => {

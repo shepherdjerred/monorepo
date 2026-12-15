@@ -296,3 +296,83 @@ export function sliceCenteredExcerpt(
   if (nl !== -1 && nl < idx && nl - start < 200) start = nl + 1;
   return text.slice(start, start + maxChars).trim();
 }
+
+export function stripJsonCodeFence(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed.startsWith("```") || !trimmed.endsWith("```")) return trimmed;
+  const nl = trimmed.indexOf("\n");
+  return nl === -1 ? trimmed : trimmed.slice(nl + 1, -3).trim();
+}
+
+function clampText(value: unknown, maxChars: number): unknown {
+  if (typeof value !== "string") return value;
+  const trimmed = value.trim();
+  if (trimmed.length <= maxChars) return trimmed;
+  return `${graphemePrefix(trimmed, maxChars - 1).trimEnd()}…`;
+}
+
+function clampStringArray(
+  value: unknown,
+  maxItems: number,
+  maxChars: number,
+): unknown {
+  if (!Array.isArray(value)) return value;
+  const items: unknown[] = value;
+  const out: unknown[] = [];
+  for (const item of items) {
+    if (typeof item === "string") {
+      const clamped = clampText(item, maxChars);
+      if (typeof clamped === "string" && clamped !== "") out.push(clamped);
+    } else {
+      out.push(item);
+    }
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
+function clampCategorizedHighlights(value: unknown): unknown {
+  if (!Array.isArray(value)) return value;
+  const items: unknown[] = value;
+  const out: unknown[] = [];
+  for (const item of items) {
+    if (typeof item === "object" && item !== null && !Array.isArray(item)) {
+      const entries = Object.entries(item);
+      const textEntry = entries.find(([key]) => key === "text");
+      const clampedText = clampText(textEntry?.[1], 300);
+      if (clampedText === "") continue;
+      out.push({ ...Object.fromEntries(entries), text: clampedText });
+    } else {
+      out.push(item);
+    }
+    if (out.length >= 10) break;
+  }
+  return out;
+}
+
+export function clampLlmDeltaPayload(parsed: unknown): unknown {
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    return parsed;
+  }
+  const raw = Object.fromEntries(Object.entries(parsed));
+  const headline = clampText(raw["headline"], 160);
+  return {
+    ...raw,
+    headline: headline === null || headline === "" ? undefined : headline,
+    summary: clampText(raw["summary"], 800),
+    breakingChanges: clampStringArray(raw["breakingChanges"], 8, 300),
+    migrationNotes:
+      raw["migrationNotes"] === null
+        ? undefined
+        : clampStringArray(raw["migrationNotes"], 6, 300),
+    highlights:
+      raw["highlights"] === null
+        ? undefined
+        : clampStringArray(raw["highlights"], 10, 300),
+    categorizedHighlights:
+      raw["categorizedHighlights"] === null
+        ? undefined
+        : clampCategorizedHighlights(raw["categorizedHighlights"]),
+    repoRelevance: clampText(raw["repoRelevance"], 600),
+  };
+}

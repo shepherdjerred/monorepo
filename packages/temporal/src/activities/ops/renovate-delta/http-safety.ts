@@ -103,6 +103,23 @@ export function normalizedSourceUrls(urls: readonly string[]): Set<string> {
   );
 }
 
+function discourseTopicScope(
+  hostname: string,
+  segments: readonly string[],
+): string | undefined {
+  if (segments[0] !== "t") return undefined;
+  const first = segments[1] ?? "";
+  const second = segments[2] ?? "";
+  const topicId = /^\d+$/u.test(first)
+    ? first
+    : /^\d+$/u.test(second)
+      ? second
+      : undefined;
+  return topicId === undefined
+    ? undefined
+    : `discourse:${hostname}/t/${topicId}`;
+}
+
 function groundedScopeKey(normUrl: string): string | undefined {
   try {
     const parsed = new URL(`https://${normUrl}`);
@@ -123,10 +140,10 @@ function groundedScopeKey(normUrl: string): string | undefined {
     ) {
       return `crate:${segments[1].toLowerCase()}`;
     }
+    return discourseTopicScope(parsed.hostname, segments);
   } catch {
     return undefined;
   }
-  return undefined;
 }
 
 export function isGroundedSourceUrl(
