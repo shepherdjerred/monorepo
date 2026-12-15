@@ -134,6 +134,8 @@ On Windows, take a snip with **Win+Shift+S**, then press **Ctrl+V** in the
 first message. Each paste adds a numbered **Image** marker. Delete a marker
 to omit that image. Herdr saves the PNG in the Windows temporary folder and
 copies it to `~/.cache/herdr` on a remote agent's machine only on submission.
+Deleted markers can be restored with Undo while the dialog is open. Closing
+the dialog removes draft PNGs, keeping only those handed to a local agent.
 Codex in Default mode receives image attachments. In Plan mode an image on
 the command line would start a turn too early, so Herdr sends the screenshot
 paths in the first message, as it does for other agents. Keep **Send as

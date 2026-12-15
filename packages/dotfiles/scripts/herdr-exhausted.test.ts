@@ -511,10 +511,12 @@ test("Windows first-message paste keeps live image tokens through Enter and send
     const files = ['', 'C:\\Temp Dir\\one.png', 'C:\\Temp Dir\\two.png'];
     export const requests = [], copies = [];
     setExec(async (command, args, options) => {
+      if (command === 'bun' && args.length === 2)
+        return { code: 0, stdout: files[0] || 'C:/Temp Dir/empty.png' };
       if (command === 'bun') copies.push(args.slice(-3));
       else if (args.includes('-STA')) {
         if (options.on) throw Error('Clipboard read was not local');
-        return { code: 0, stdout: files.shift() };
+        return { code: 0, stdout: files.shift() ? 'saved' : '' };
       } else {
         const payload = args.at(-1).split(" = '")[1].split("'; Start-Process")[0];
         requests.push(JSON.parse(payload.replaceAll("''", "'")));
@@ -586,6 +588,62 @@ test("Windows first-message paste keeps live image tokens through Enter and send
       { sendMessage: false, message: "Look [Image 2]", agentArgs: [] },
       { message: "Only text", agentArgs: [] },
     ],
+  });
+});
+
+test("closing a Windows draft cleans abandoned snips and protects only local worker inputs", async () => {
+  const result = await runWindowsWorktree(String.raw`
+    export const outcomes = {};
+    for (const action of ['cancel', 'local', 'remote', 'failed', 'during-capture']) {
+      const view = new Worktree();
+      view.init({}, cx);
+      view.repo = { name: 'repo', main: 'C:/repo', top: 'C:/repo' };
+      view.agents = { choices: [{ provider: 'codex' }] };
+      let pending;
+      cx.spawn = (fn) => { pending = fn(cx); };
+      setExec(async (command, args) => {
+        if (args.includes('-STA')) {
+          if (!args.at(-1).includes("'Open', 'Write', 'Delete'")) throw Error('Capture could recreate a discarded file');
+          if (action === 'during-capture') await view.close();
+          return { code: 0, stdout: 'saved' };
+        }
+        if (command === 'powershell.exe')
+          return { code: action === 'failed' ? 1 : 0, stderr: 'failed' };
+        if (args[1].includes('spawnSync')) return { code: 0, stdout: '' };
+        // Exercise the real reservation and cleanup helpers inside the fixture.
+        const proc = Bun.spawnSync([process.execPath, ...args], {
+          env: { ...Bun.env, TMPDIR: import.meta.dir, TEMP: import.meta.dir, TMP: import.meta.dir },
+        });
+        return { code: proc.exitCode, stdout: proc.stdout.toString(), stderr: proc.stderr.toString() };
+      });
+      view.input.events.paste_other({}, cx);
+      await pending;
+      if (view.error) throw Error(view.error);
+      const paths = () => Promise.all([...view.draftPngs].map((p) => Bun.file(p).exists()));
+      if (action !== 'during-capture') {
+        view.input.events.paste_other({}, cx);
+        await pending;
+        if (view.error) throw Error(view.error);
+        const tokens = view.input.tokens();
+        view.input.set_value({ text: '[Image 2]', tokens: tokens.slice(1) });
+        view.input.events.change({}, cx);
+        outcomes.beforeClose = await paths();
+        if (action === 'remote') view.on = 'mac';
+        if (action !== 'cancel') await view.startInBackground();
+        await view.close();
+      }
+      outcomes[action] = await paths();
+    }
+  `);
+  expect(result).toMatchObject({
+    outcomes: {
+      beforeClose: [true, true],
+      cancel: [false, false],
+      local: [false, true],
+      remote: [false, false],
+      failed: [false, false],
+      "during-capture": [false],
+    },
   });
 });
 

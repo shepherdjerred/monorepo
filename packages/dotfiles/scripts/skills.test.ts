@@ -281,6 +281,24 @@ test("every skill has unique actionable frontmatter", async () => {
   }
 });
 
+async function checkMarkdownResources(markdownFile: string): Promise<void> {
+  const content = await Bun.file(markdownFile).text();
+  for (const link of localLinks(content)) {
+    const target = path.resolve(path.dirname(markdownFile), link);
+    if (!(await exists(target))) {
+      throw new Error(`Missing local link ${link} from ${markdownFile}`);
+    }
+  }
+  for (const reference of resourceReferences(content)) {
+    const target = path.resolve(path.dirname(markdownFile), reference);
+    if (!(await exists(target))) {
+      throw new Error(
+        `Missing referenced resource ${reference} from ${markdownFile}`,
+      );
+    }
+  }
+}
+
 test("skill markdown references resolve to local resources", async () => {
   const manifest = parseManifest(
     JSON.parse(await Bun.file(manifestPath).text()),
@@ -297,21 +315,7 @@ test("skill markdown references resolve to local resources", async () => {
 
   for (const directory of directories) {
     for (const markdownFile of await markdownFiles(directory)) {
-      const content = await Bun.file(markdownFile).text();
-      for (const link of localLinks(content)) {
-        const target = path.resolve(path.dirname(markdownFile), link);
-        if (!(await exists(target))) {
-          throw new Error(`Missing local link ${link} from ${markdownFile}`);
-        }
-      }
-      for (const reference of resourceReferences(content)) {
-        const target = path.resolve(path.dirname(markdownFile), reference);
-        if (!(await exists(target))) {
-          throw new Error(
-            `Missing referenced resource ${reference} from ${markdownFile}`,
-          );
-        }
-      }
+      await checkMarkdownResources(markdownFile);
     }
   }
 });

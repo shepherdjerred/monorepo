@@ -111,6 +111,17 @@ test("an explicit Codex effort applies in Plan and after returning to Default", 
     safe: true,
     env: { AGENT_EFFORT: "xhigh" },
   });
+  expect(
+    agentArgs(
+      "codex",
+      { mode: null, model: "gpt-6-sol", effort: "xhigh" },
+      { codexPlan: true },
+    ),
+  ).toEqual({
+    args: ["-m", "gpt-6-sol", "-c", 'model_reasoning_effort="xhigh"'],
+    safe: false,
+    env: { AGENT_EFFORT: "xhigh" },
+  });
 });
 
 test("a choice the agent doesn't offer is an error", () => {

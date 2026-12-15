@@ -73,8 +73,24 @@ async function output(command, args, on) {
 
 // GPUI handles ordinary text itself. A snip arrives as a bitmap on the
 // Windows desktop, even when the worktree will live on another machine.
-async function clipboardPng() {
-  const path = await output("powershell.exe", [
+async function clipboardPng(drafts) {
+  // Reserve an empty file first. The view can close while PowerShell is
+  // reading the clipboard, so cleanup must already know what to unlink.
+  const path = (
+    await output("bun", [
+      "-e",
+      `import { writeFileSync } from "node:fs";
+     import { tmpdir } from "node:os";
+     import { join } from "node:path";
+     const file = join(tmpdir(), "herdr-" + crypto.randomUUID() + ".png");
+     writeFileSync(file, "", { flag: "wx" });
+     console.log(file);`,
+    ])
+  )
+    .trim()
+    .replaceAll("\\", "/");
+  drafts.add(path);
+  const saved = await output("powershell.exe", [
     "-NoProfile",
     "-NonInteractive",
     "-STA",
@@ -84,13 +100,13 @@ async function clipboardPng() {
     $image = [Windows.Forms.Clipboard]::GetImage()
     if ($null -eq $image) { exit 0 }
     try {
-      $path = Join-Path ([IO.Path]::GetTempPath()) ('herdr-' + [guid]::NewGuid() + '.png')
-      $image.Save($path, [Drawing.Imaging.ImageFormat]::Png)
-      [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-      [Console]::Write($path)
+      $stream = [IO.File]::Open('${path.replaceAll("'", "''")}', 'Open', 'Write', 'Delete')
+      try { $image.Save($stream, [Drawing.Imaging.ImageFormat]::Png) }
+      finally { $stream.Dispose() }
+      [Console]::Write('saved')
     } finally { $image.Dispose() }`,
   ]);
-  return path.trim().replaceAll("\\", "/");
+  return saved.trim() ? path : "";
 }
 
 // Only transfer images still in the submitted prompt. Pipe the PNG as bytes
@@ -459,6 +475,7 @@ export default class Worktree extends View {
     this.at = 0;
     this.inputFocused = true;
     this.snips = new Map();
+    this.draftPngs = new Set();
     this.firstMessageHint =
       window()?.platform === "windows"
         ? "First message for the agent…  Ctrl+V to paste an image"
@@ -658,8 +675,31 @@ export default class Worktree extends View {
     );
   }
 
-  close() {
+  dismiss() {
     closeOverlay(props().overlay);
+  }
+
+  // GPUI calls this even on outside click, Esc, reload, or shutdown.
+  // A deleted marker can still be undone until the draft actually closes.
+  async close() {
+    const unused = [...this.draftPngs].filter(
+      (path) => !this.launchedPngs?.has(path),
+    );
+    if (!unused.length) return;
+    await output("bun", [
+      "-e",
+      `import { rmSync } from "node:fs";
+       import { tmpdir } from "node:os";
+       import { basename, dirname, resolve } from "node:path";
+       for (const file of Bun.argv.slice(1)) {
+         if (dirname(resolve(file)) !== resolve(tmpdir()) ||
+             !/^herdr-[a-f0-9-]{36}[.]png$/.test(basename(file)))
+           throw Error("Unexpected draft image path");
+         rmSync(file, { force: true });
+       }`,
+      "--",
+      ...unused,
+    ]);
   }
 
   go(cx) {
@@ -681,7 +721,7 @@ export default class Worktree extends View {
       this.error = error instanceof Error ? error.message : String(error);
     }
     this.busy = false;
-    if (!this.error) this.close();
+    if (!this.error) this.dismiss();
     cx.notify();
   }
 
@@ -808,7 +848,7 @@ export default class Worktree extends View {
     cx.notify();
     cx.spawn(async (cx) => {
       try {
-        const path = await clipboardPng();
+        const path = await clipboardPng(this.draftPngs);
         if (!path) throw new Error("No image on the clipboard.");
         if (state !== this.input || !this.sendMessage || !this.hasAgentTarget())
           return;
@@ -895,11 +935,13 @@ export default class Worktree extends View {
     } catch (error) {
       return error.message;
     }
+    const localPngs = new Set();
     if (sendMessage && this.snips.size) {
       for (const { token } of this.input.tokens()) {
         const local = this.snips.get(token.id);
         if (!local) continue;
         const path = await sendPng(local, this.on, this.userHome);
+        if (!this.on) localPngs.add(local);
         // --image alone starts a Codex turn before we can switch to Plan.
         if (provider === "codex" && this.choiceFor(provider).mode !== "plan")
           args.push("--image", path);
@@ -932,15 +974,23 @@ export default class Worktree extends View {
       // Start-Process does not quote arguments, so the request travels in a
       // variable, single-quoted for PowerShell.
       const quoted = (s) => `'${s.replaceAll("'", "''")}'`;
-      const result = await exec("powershell.exe", [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        [
-          `$env:HERDR_WORKTREE_REQUEST = ${quoted(JSON.stringify(request))}`,
-          `Start-Process -WindowStyle Hidden -WorkingDirectory ${quoted(home())} -FilePath bun -ArgumentList ${quoted(`"${home()}/bin/herdr-new-worktree.ts"`)}, '--request-env'`,
-        ].join("; "),
-      ]);
+      // Closing the overlay can cancel this await while Start-Process keeps
+      // running. Protect local inputs before handing them to the worker.
+      this.launchedPngs = localPngs;
+      let result;
+      try {
+        result = await exec("powershell.exe", [
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          [
+            `$env:HERDR_WORKTREE_REQUEST = ${quoted(JSON.stringify(request))}`,
+            `Start-Process -WindowStyle Hidden -WorkingDirectory ${quoted(home())} -FilePath bun -ArgumentList ${quoted(`"${home()}/bin/herdr-new-worktree.ts"`)}, '--request-env'`,
+          ].join("; "),
+        ]);
+      } finally {
+        if (result?.code !== 0) this.launchedPngs = null;
+      }
       return result.code === 0
         ? ""
         : result.stderr.trim() || "Could not start the worktree worker.";
@@ -1053,7 +1103,7 @@ export default class Worktree extends View {
   open(c) {
     if (!c || this.opened) return;
     this.opened = true;
-    this.close();
+    this.dismiss();
     const s = spaceOf(c.path, this.list, this.on, spaces(), panes());
     if (s) run("space.select", { id: s.id });
     else run("space.new", { folder: c.path, machine: this.on });
@@ -1103,7 +1153,7 @@ export default class Worktree extends View {
       cx.stop_propagation();
       return cx.notify();
     }
-    if (e.key === "escape") return this.close();
+    if (e.key === "escape") return this.dismiss();
     if (this.opening) {
       const n = this.shown().length;
       // With the filter focused, its submit handles Enter.
@@ -1648,7 +1698,7 @@ export default class Worktree extends View {
                   .flex()
                   .items_center()
                   .hover((s) => s.bg(t.hover))
-                  .on_click(() => this.close())
+                  .on_click(() => this.dismiss())
                   .child("Cancel"),
               )
               .when(rows.length > 0, (el) =>
@@ -1860,7 +1910,7 @@ export default class Worktree extends View {
                     if (this.choosing) {
                       this.choosing = null;
                       cx.notify();
-                    } else this.close();
+                    } else this.dismiss();
                   })
                   .child(this.choosing ? "Back" : blocked ? "Close" : "Cancel"),
               )
