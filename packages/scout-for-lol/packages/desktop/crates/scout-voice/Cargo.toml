@@ -10,7 +10,7 @@ publish.workspace = true
 [dependencies]
 hex.workspace = true
 hound = "3.5.1"
-rubato = "5.1.0"
+rubato = "5.1.1"
 scout-client-core = { path = "../scout-client-core" }
 serde.workspace = true
 serde_json.workspace = true
@@ -19,7 +19,7 @@ thiserror.workspace = true
 # The phrase verifier runs in pure Rust, not a second ONNX Runtime: sherpa-onnx
 # links ONNX Runtime 1.28 statically, and adding `ort` beside it duplicates 525
 # symbols at link time (see README "Spike results").
-tract-onnx = "0.23.10"
+tract-onnx = "0.23.11"
 
 # The microphone and the sherpa-onnx runtime exist only where the app ships.
 # Linux builds and tests the contract, resampler, verifier, state machine and
