@@ -1509,6 +1509,11 @@ Cancellation reaches the Temporal RPCs and queued reads. An incomplete
 collection fails the source and preserves the last complete metric
 observation.
 
+The Ops snapshot packs the Renovate facet with gzip before crossing the
+Activity boundary and restores its full typed contents before Hub ingest.
+The other sources retain their independent collectors and retries. An
+Ops Workflow patch keeps the original Activity sequence for earlier histories.
+
 Ops digest Activity results retain the dashboard's `periodKey`, `status`
 (`sent` or `skipped`), and `duplicate` outcome in Workflow history and results.
 `sent` means the dashboard's mailer accepted the message; it does not establish

@@ -6,10 +6,8 @@ import {
   proxyActivities,
 } from "@temporalio/workflow";
 import type { OpsActivities } from "#activities/ops/ops-activities.ts";
-import type {
-  OpsCollectorOutcome,
-  OpsPublishSummary,
-} from "#activities/ops/ops-publish.ts";
+import type { OpsPublishSummary } from "#activities/ops/ops-publish.ts";
+import type { OpsSnapshotTransportOutcome } from "#activities/ops/facets/renovate-snapshot-transport.ts";
 import type {
   SourceId,
   SourceInputId,
@@ -17,9 +15,10 @@ import type {
 import type { DigestKind as OpsDigestKind } from "@shepherdjerred/ops-model/digest.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 
-type CollectorName = {
-  [K in keyof OpsActivities]: K extends `collectOps${string}` ? K : never;
-}[keyof OpsActivities];
+type CollectorName = Exclude<
+  Extract<keyof OpsActivities, `collectOps${string}`>,
+  "collectOpsRenovatePacked"
+>;
 
 /**
  * One collector Activity per source, so each upstream fails on its own.
@@ -58,16 +57,17 @@ const collectors = proxyActivities<OpsActivities>({
   },
 });
 
-const { assembleAndPublishOpsSnapshot } = proxyActivities<OpsActivities>({
-  taskQueue: TASK_QUEUES.OPS,
-  startToCloseTimeout: "30 seconds",
-  retry: {
-    maximumAttempts: 3,
-    initialInterval: "5 seconds",
-    backoffCoefficient: 2,
-    maximumInterval: "20 seconds",
-  },
-});
+const { assembleAndPublishOpsSnapshot, assembleAndPublishPackedOpsSnapshot } =
+  proxyActivities<OpsActivities>({
+    taskQueue: TASK_QUEUES.OPS,
+    startToCloseTimeout: "30 seconds",
+    retry: {
+      maximumAttempts: 3,
+      initialInterval: "5 seconds",
+      backoffCoefficient: 2,
+      maximumInterval: "20 seconds",
+    },
+  });
 
 // The dashboard renders and sends the digest and is idempotent per period,
 // so a retried trigger never sends twice.
@@ -91,6 +91,7 @@ function failureReason(error: unknown): string {
 
 export const OPS_ANALYTICS_PATCH = "ops-analytics-source";
 export const OPS_EXPERIMENTS_PATCH = "ops-experiments-collector";
+const OPS_RENOVATE_TRANSPORT_PATCH = "ops-renovate-packed-facet";
 
 function recordedCollectorFor(
   source: SourceId,
@@ -110,35 +111,45 @@ export async function runOpsSnapshot(): Promise<OpsPublishSummary> {
   deprecatePatch("ops-tracker-source");
   const collectAnalytics = patched(OPS_ANALYTICS_PATCH);
   const collectExperiments = patched(OPS_EXPERIMENTS_PATCH);
+  const packRenovate = patched(OPS_RENOVATE_TRANSPORT_PATCH);
   const outcomes = await Promise.all(
     OPS_COLLECTORS.filter(
       ([source]) => source !== "experiments" || collectExperiments,
-    ).map(async ([source, collector]): Promise<OpsCollectorOutcome | null> => {
-      const [recordedSource, recordedCollector] = recordedCollectorFor(
+    ).map(
+      async ([
         source,
         collector,
-        collectAnalytics,
-      );
-      try {
-        const result = await collectors[recordedCollector]();
-        return result === null
-          ? null
-          : { source: recordedSource, ok: true, result };
-      } catch (error: unknown) {
-        if (isCancellation(error)) {
-          throw error;
-        }
-        return {
+      ]): Promise<OpsSnapshotTransportOutcome | null> => {
+        const [recordedSource, recordedCollector] = recordedCollectorFor(
           source,
-          ok: false,
-          error: failureReason(error),
-        };
-      }
-    }),
+          collector,
+          collectAnalytics,
+        );
+        try {
+          if (source === "renovate" && packRenovate) {
+            return await collectors.collectOpsRenovatePacked();
+          }
+          const result = await collectors[recordedCollector]();
+          return result === null
+            ? null
+            : { source: recordedSource, ok: true, result };
+        } catch (error: unknown) {
+          if (isCancellation(error)) {
+            throw error;
+          }
+          return {
+            source,
+            ok: false,
+            error: failureReason(error),
+          };
+        }
+      },
+    ),
   );
-  return await assembleAndPublishOpsSnapshot({
-    outcomes: outcomes.filter((outcome) => outcome !== null),
-  });
+  const input = { outcomes: outcomes.filter((outcome) => outcome !== null) };
+  return packRenovate
+    ? await assembleAndPublishPackedOpsSnapshot(input)
+    : await assembleAndPublishOpsSnapshot(input);
 }
 
 export async function runOpsDigest(input: { kind: OpsDigestKind }) {
