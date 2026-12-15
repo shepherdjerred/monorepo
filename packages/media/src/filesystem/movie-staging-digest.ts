@@ -19,20 +19,20 @@ type NativeStat = Pick<
   size: bigint;
 };
 const StagingDigestBinding = {
-  // Version 1 uses the hash-wasm 4.12.0 SHA-256 state format.
-  schemaVersion: z.literal(1),
   path: z.string().min(1).max(4096),
   expected: FileIdentitySchema,
   checksum: DigestSchema.nullable(),
 };
 export const VerifiedMovieStagingDigestStateSchema = z.strictObject({
   ...StagingDigestBinding,
+  schemaVersion: z.literal(1),
   status: z.literal("verified"),
   sha256: DigestSchema,
 });
 export const MovieStagingDigestStateSchema = z.discriminatedUnion("status", [
   z.strictObject({
     ...StagingDigestBinding,
+    schemaVersion: z.union([z.literal(1), z.literal(2)]),
     status: z.literal("hashing"),
     offsetBytes: z
       .string()
@@ -68,6 +68,9 @@ type DigestResult =
 
 export const MOVIE_DIGEST_WINDOW_BYTES = 512 * 1024 * 1024;
 const ReadBufferBytes = 1024 * 1024;
+// hash-wasm 4.12.0 save() includes a four-byte implementation ID.
+const LegacySha256StateBytes = 116;
+const LegacySha256ImplementationId = 0x8c_18_dd_94;
 
 /** Snapshot the staged pathname and exact regular inode through a pinned descriptor. */
 export async function snapshotMovieStagingDigestFile(
@@ -111,12 +114,14 @@ export async function advanceMovieStagingDigest({
   try {
     const native = await handle.stat({ bigint: true });
     assertDigestFile(native, expected);
-    const binding = { schemaVersion: 1 as const, path, expected, checksum };
+    const binding = { path, expected, checksum };
     let sha256: string;
     if (state?.status === "verified") {
       sha256 = state.sha256;
     } else {
-      const hash = await loadStagedDigest(state);
+      const hash = await loadStagedDigest(
+        range.offset === 0 ? undefined : state,
+      );
       await hashWindow(handle, hash, range, checkpoint);
       if (range.end < range.size) {
         await checkpoint();
@@ -125,6 +130,7 @@ export async function advanceMovieStagingDigest({
           status: "checkpoint",
           state: {
             ...binding,
+            schemaVersion: 2,
             status: "hashing",
             offsetBytes: String(range.end),
             sha256State: Buffer.from(hash.save()).toString("base64"),
@@ -140,7 +146,7 @@ export async function advanceMovieStagingDigest({
     await assertDigestWindow(handle, path, expected);
     return {
       status: "verified",
-      state: { ...binding, status: "verified", sha256 },
+      state: { ...binding, schemaVersion: 1, status: "verified", sha256 },
       proof: Object.freeze({
         target: path,
         libraryPath: path,
@@ -180,6 +186,18 @@ function digestRange(
     throw new FileOperationConflict(
       "Invalid staged digest file size or offset",
     );
+  }
+  // hash-wasm 4.13 cannot resume a 4.12 digest. Validate the old receipt
+  // before restarting from the same pinned file, one bounded window at a time.
+  if (state?.status === "hashing" && state.schemaVersion === 1) {
+    const saved = Buffer.from(state.sha256State, "base64");
+    if (
+      saved.length !== LegacySha256StateBytes ||
+      saved.readUInt32BE(0) !== LegacySha256ImplementationId
+    ) {
+      throw new FileOperationConflict("Invalid staged SHA-256 checkpoint");
+    }
+    return { size, offset: 0, end: Math.min(size, chunkBytes) };
   }
   return { size, offset, end: Math.min(size, offset + chunkBytes) };
 }

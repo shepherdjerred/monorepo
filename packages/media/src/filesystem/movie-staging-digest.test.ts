@@ -109,6 +109,48 @@ it("resumes a serialized SHA-256 checkpoint after a window is interrupted", asyn
   expect(check).toHaveBeenCalledTimes(2);
 });
 
+it("rehashes a 4.12 checkpoint in bounded windows and keeps verified receipts at v1", async () => {
+  const f = await fixture();
+  const input = { ...f.input, chunkBytes: 71 };
+  const legacy = readPersistedDigestState(
+    JSON.stringify({
+      schemaVersion: 1,
+      path: input.path,
+      expected: input.expected,
+      checksum: input.checksum,
+      status: "hashing",
+      offsetBytes: "142",
+      // hash-wasm 4.12.0 save() after the first 142 synthetic fixture bytes.
+      sha256State:
+        "jBjdlICNmqe0wc7b6PUCDxwpAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACOAAAAAAAAALjPT9d3fM/fgnXOijQqfXdk8jINGJrWuChyvnlCdojoIAAAAAAAAAA=",
+    }),
+  );
+  const first = await advanceMovieStagingDigest({ ...input, state: legacy });
+  expect(first.state).toMatchObject({
+    schemaVersion: 2,
+    status: "hashing",
+    offsetBytes: "71",
+  });
+  const second = await advanceMovieStagingDigest({
+    ...input,
+    state: first.state,
+  });
+  expect(second.state).toMatchObject({
+    schemaVersion: 2,
+    status: "hashing",
+    offsetBytes: "142",
+  });
+  const final = await advanceMovieStagingDigest({
+    ...input,
+    state: second.state,
+  });
+  expect(final.state).toMatchObject({
+    schemaVersion: 1,
+    status: "verified",
+    sha256: input.checksum,
+  });
+});
+
 it("rejects a changed path, checksum, or hash checkpoint format", async () => {
   const f = await fixture();
   const first = await advanceMovieStagingDigest({ ...f.input, chunkBytes: 71 });
@@ -133,6 +175,12 @@ it("rejects a changed path, checksum, or hash checkpoint format", async () => {
     advanceMovieStagingDigest({
       ...f.input,
       state: { ...first.state, sha256State: "AA==" },
+    }),
+  ).rejects.toThrow("Invalid staged SHA-256 checkpoint");
+  await expect(
+    advanceMovieStagingDigest({
+      ...f.input,
+      state: { ...first.state, schemaVersion: 1 },
     }),
   ).rejects.toThrow("Invalid staged SHA-256 checkpoint");
 });

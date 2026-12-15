@@ -560,7 +560,10 @@ each window of work. Movie staging records completed copy ranges and independent
 SHA-256 verification in the private control directory. A new Workflow run
 continues the same acquisition from a durable checkpoint, with fresh checks
 before accepting staging or publishing files. Physical verification for
-publication can also resume across windows. The final staged journal retains
+publication can also resume across windows. An unfinished version-1 SHA-256
+checkpoint from hash-wasm 4.12 restarts at byte zero on the same verified
+file. The worker saves subsequent windows as version 2 for hash-wasm 4.13.
+Completed receipts remain valid. The final staged journal retains
 its literal version-1 shape, and the previous Plex copy stays available through
 upgrade verification. Embedded English and Simplified Chinese text tracks
 follow requests and applicable policy for that exact edition.
