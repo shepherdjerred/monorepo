@@ -44,6 +44,8 @@ export {
   type EndAgentInput,
   ListAgentsInputSchema,
   type ListAgentsInput,
+  AgentLinkCountsSchema,
+  type AgentLinkCounts,
   ListAgentsOutputSchema,
   type ListAgentsOutput,
   DISCOVER_HIT_KINDS,

@@ -331,7 +331,7 @@ export async function buildLiveBackfillSources(
   const tracker = trackerClient(tUrl);
   const incidents = incidentsApi(hUrl);
   const actorName = await config.value("trackerActorName");
-  let detectedArtifactsActor: ArtifactsActor | null = null;
+  let detectedArtifactsActor: ArtifactsActor | null;
   try {
     detectedArtifactsActor = await detectArtifactsActor(Bun.env, actorName);
   } catch {
