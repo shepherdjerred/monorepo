@@ -245,6 +245,38 @@ function isKnownRepositoryOnlyPath(relativePath: string): boolean {
   );
 }
 
+function classifyChangedFile(
+  file: string,
+  packagePath: string,
+  packageJsonChange: boolean,
+  publishedFiles?: readonly string[],
+): string | undefined {
+  const relativePath = relativePackagePath(file, packagePath);
+  if (relativePath === "package.json") {
+    return packageJsonChange ? "public package metadata changed" : undefined;
+  }
+  if (relativePath === "README.md") return "published README changed";
+  if (relativePath === "LICENSE") return "published license changed";
+  if (
+    publishedFiles !== undefined &&
+    !isIncludedByPackageFiles(relativePath, publishedFiles)
+  ) {
+    return undefined;
+  }
+  if (
+    isTestOrExamplePath(relativePath) ||
+    isKnownRepositoryOnlyPath(relativePath)
+  ) {
+    return undefined;
+  }
+  if (relativePath.startsWith("src/") || relativePath.startsWith("dist/")) {
+    return `published source changed: ${relativePath}`;
+  }
+  throw new Error(
+    `Could not classify changed file ${file} for npm package ${packagePath}`,
+  );
+}
+
 export function classifyConsumerChanges(
   packagePath: string,
   changedFiles: readonly string[],
@@ -253,34 +285,13 @@ export function classifyConsumerChanges(
 ): ConsumerChangeResult {
   const reasons: string[] = [];
   for (const file of changedFiles) {
-    const relativePath = relativePackagePath(file, packagePath);
-    if (relativePath === "package.json") {
-      if (packageJsonChange) reasons.push("public package metadata changed");
-      continue;
-    }
-    if (relativePath === "README.md") {
-      reasons.push("published README changed");
-      continue;
-    }
-    if (relativePath === "LICENSE") {
-      reasons.push("published license changed");
-      continue;
-    }
-    if (
-      publishedFiles !== undefined &&
-      !isIncludedByPackageFiles(relativePath, publishedFiles)
-    ) {
-      continue;
-    }
-    if (isTestOrExamplePath(relativePath)) continue;
-    if (isKnownRepositoryOnlyPath(relativePath)) continue;
-    if (relativePath.startsWith("src/") || relativePath.startsWith("dist/")) {
-      reasons.push(`published source changed: ${relativePath}`);
-      continue;
-    }
-    throw new Error(
-      `Could not classify changed file ${file} for npm package ${packagePath}`,
+    const reason = classifyChangedFile(
+      file,
+      packagePath,
+      packageJsonChange,
+      publishedFiles,
     );
+    if (reason !== undefined) reasons.push(reason);
   }
   return { eligible: reasons.length > 0, reasons };
 }

@@ -186,70 +186,36 @@ async function checkMailBoundary(): Promise<void> {
   }
 }
 
-async function main(): Promise<void> {
-  console.log("Checking for new code quality suppressions...\n");
-  await checkMailBoundary();
-  await checkExclusionsAreLive();
+function parseDiffTargetFile(line: string): string | undefined {
+  const match = /^\+\+\+ [a-z]\/(.*)/.exec(line);
+  if (match?.[1] === undefined) return undefined;
+  return isExcluded(match[1]) ? "" : match[1];
+}
 
-  // In CI mode, skip staged-diff check (quality-ratchet enforces total counts)
-  if (process.argv.includes("--ci")) {
-    console.log(
-      "Mail boundary and exclusions passed; staged suppression diff is covered elsewhere in CI",
-    );
-    return;
-  }
+function parseHunkLineNumber(line: string): number | undefined {
+  const match = /\+(\d+)/.exec(line);
+  return match?.[1] === undefined ? undefined : Number.parseInt(match[1], 10);
+}
 
-  // Get the diff of staged files (bypass external diff tools)
-  const diffResult =
-    await $`git diff --cached --unified=0 --no-ext-diff`.quiet();
-  const diff = diffResult.text();
-
-  if (!diff) {
-    console.log("No staged changes to check");
-    return;
-  }
-
+function scanDiffForSuppressions(diff: string): Finding[] {
   const findings: Finding[] = [];
-  const lines = diff.split("\n");
   let currentFile = "";
   let currentLineNumber = 0;
 
-  for (const line of lines) {
-    // Track which file we're in
+  for (const line of diff.split("\n")) {
     if (line.startsWith("+++ ")) {
-      const match = /^\+\+\+ [a-z]\/(.*)/.exec(line);
-      if (match?.[1] !== undefined) {
-        currentFile = match[1];
-        // Skip checking excluded files
-        if (isExcluded(currentFile)) {
-          currentFile = "";
-        }
-      }
+      const target = parseDiffTargetFile(line);
+      if (target !== undefined) currentFile = target;
       continue;
     }
-
-    // Skip if we're in an excluded file
-    if (!currentFile) {
-      continue;
-    }
-
-    // Track line numbers from diff hunks
+    if (!currentFile) continue;
     if (line.startsWith("@@")) {
-      const match = /\+(\d+)/.exec(line);
-      if (match?.[1] !== undefined) {
-        currentLineNumber = Number.parseInt(match[1], 10);
-      }
+      currentLineNumber = parseHunkLineNumber(line) ?? currentLineNumber;
       continue;
     }
+    if (!line.startsWith("+") || line.startsWith("+++")) continue;
 
-    // Only check added lines (starting with +)
-    if (!line.startsWith("+") || line.startsWith("+++")) {
-      continue;
-    }
-
-    const cleanedLine = line.slice(1); // Remove the + prefix
-
-    // Check if line matches any suppression pattern
+    const cleanedLine = line.slice(1);
     if (hasSuppressionPattern(cleanedLine)) {
       findings.push({
         file: currentFile,
@@ -257,19 +223,13 @@ async function main(): Promise<void> {
         line: cleanedLine.trim(),
       });
     }
-
     currentLineNumber++;
   }
+  return findings;
+}
 
-  if (findings.length === 0) {
-    console.log("No new code quality suppressions found");
-    return;
-  }
-
-  // Report findings
+function reportFindings(findings: readonly Finding[]): void {
   console.error("Found new code quality suppressions:\n");
-
-  // Group by file
   const byFile = findings.reduce<Record<string, Finding[]>>((acc, finding) => {
     const bucket = (acc[finding.file] ??= []);
     bucket.push(finding);
@@ -295,7 +255,38 @@ async function main(): Promise<void> {
   console.error("  1. Add a comment explaining why");
   console.error("  2. Run: git commit --no-verify");
   console.error("");
+}
 
+async function main(): Promise<void> {
+  console.log("Checking for new code quality suppressions...\n");
+  await checkMailBoundary();
+  await checkExclusionsAreLive();
+
+  // In CI mode, skip staged-diff check (quality-ratchet enforces total counts)
+  if (process.argv.includes("--ci")) {
+    console.log(
+      "Mail boundary and exclusions passed; staged suppression diff is covered elsewhere in CI",
+    );
+    return;
+  }
+
+  // Get the diff of staged files (bypass external diff tools)
+  const diffResult =
+    await $`git diff --cached --unified=0 --no-ext-diff`.quiet();
+  const diff = diffResult.text();
+
+  if (!diff) {
+    console.log("No staged changes to check");
+    return;
+  }
+
+  const findings = scanDiffForSuppressions(diff);
+  if (findings.length === 0) {
+    console.log("No new code quality suppressions found");
+    return;
+  }
+
+  reportFindings(findings);
   process.exit(1);
 }
 

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
 import {
+  findSuppressionFiles,
   grepSuppressions,
   QUALITY_RATCHET_EXCLUDED_DIRECTORIES,
   suppressionPath,
@@ -48,4 +49,25 @@ test("normalizes Windows paths without mistaking the drive colon for the line nu
   expect(suppressionPath(String.raw`C:\work\file.ts:4:match`)).toBe(
     "C:/work/file.ts",
   );
+});
+
+test("detects banned oxlint-suppressions.json and eslint-suppressions.json files", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "quality-ratchet-files-"));
+  try {
+    for (const file of [
+      "packages/demo/oxlint-suppressions.json",
+      "scripts/eslint-suppressions.json",
+      "sandbox/legacy/eslint-suppressions.json",
+      "packages/demo/node_modules/pkg/oxlint-suppressions.json",
+    ]) {
+      await mkdir(path.dirname(path.join(root, file)), { recursive: true });
+      await writeFile(path.join(root, file), "{}\n");
+    }
+    expect(await findSuppressionFiles(root)).toEqual([
+      "packages/demo/oxlint-suppressions.json",
+      "scripts/eslint-suppressions.json",
+    ]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

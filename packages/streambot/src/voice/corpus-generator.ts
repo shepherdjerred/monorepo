@@ -366,6 +366,56 @@ export type GenerateVoiceCorpusOptions = {
   };
 };
 
+async function shouldSkipExistingClip(
+  previous: VoiceCorpusManifest["entries"][number] | undefined,
+  recipe: VoiceCorpusRecipe,
+  destination: string,
+  refresh: boolean,
+): Promise<boolean> {
+  if (refresh || !(await Bun.file(destination).exists())) return false;
+  if (previous === undefined) {
+    throw new Error(
+      `Canonical fixture exists without a manifest entry: ${recipe.file}`,
+    );
+  }
+  if (!sameRecipe(previous, recipe)) {
+    throw new Error(
+      `Canonical recipe changed for ${recipe.id}; pass --refresh to replace it`,
+    );
+  }
+  return true;
+}
+
+async function renderRecipeEntry(
+  recipe: VoiceCorpusRecipe,
+  destination: string,
+  options: GenerateVoiceCorpusOptions,
+): Promise<VoiceCorpusManifest["entries"][number]> {
+  let pcm = await synthesizeRecipe(recipe, options.clients);
+  pcm =
+    options.normalize === undefined
+      ? await normalizePcm(pcm, options.ffmpegPath ?? "ffmpeg")
+      : await options.normalize(pcm);
+  if (recipe.augmentation.echo) pcm = addEcho(pcm);
+  if (recipe.augmentation.snrDb !== null) {
+    pcm = addNoise(pcm, recipe.augmentation.snrDb, recipe.id);
+  }
+  const speechEndMs = Math.round((pcm.byteLength / 2 / SAMPLE_RATE) * 1000);
+  const packets = applyPacketLoss(
+    (options.encode ?? encodeOpus)(appendSilence(pcm)),
+    recipe.augmentation.packetLossPercent,
+  );
+  const container = encodeDiscordOpusContainer(packets);
+  await atomicWrite(destination, container);
+  return {
+    ...recipe,
+    durationMs: packets.length * 20,
+    speechEndMs: recipe.provider === "procedural" ? null : speechEndMs,
+    packetCount: packets.length,
+    sha256: sha256(container),
+  };
+}
+
 export async function generateVoiceCorpus(
   options: GenerateVoiceCorpusOptions,
 ): Promise<VoiceCorpusManifest> {
@@ -386,47 +436,20 @@ export async function generateVoiceCorpus(
   const entries = new Map(existing.entries.map((entry) => [entry.id, entry]));
   for (const recipe of options.recipes ?? expandVoiceCorpusRecipes(spec)) {
     const destination = path.join(corpusDir, recipe.file);
-    const previous = entries.get(recipe.id);
     if (
-      previous !== undefined &&
-      (await Bun.file(destination).exists()) &&
-      options.refresh !== true
+      await shouldSkipExistingClip(
+        entries.get(recipe.id),
+        recipe,
+        destination,
+        options.refresh === true,
+      )
     ) {
-      if (!sameRecipe(previous, recipe)) {
-        throw new Error(
-          `Canonical recipe changed for ${recipe.id}; pass --refresh to replace it`,
-        );
-      }
       continue;
     }
-    if ((await Bun.file(destination).exists()) && options.refresh !== true) {
-      throw new Error(
-        `Canonical fixture exists without a manifest entry: ${recipe.file}`,
-      );
-    }
-    let pcm = await synthesizeRecipe(recipe, options.clients);
-    pcm =
-      options.normalize === undefined
-        ? await normalizePcm(pcm, options.ffmpegPath ?? "ffmpeg")
-        : await options.normalize(pcm);
-    if (recipe.augmentation.echo) pcm = addEcho(pcm);
-    if (recipe.augmentation.snrDb !== null) {
-      pcm = addNoise(pcm, recipe.augmentation.snrDb, recipe.id);
-    }
-    const speechEndMs = Math.round((pcm.byteLength / 2 / SAMPLE_RATE) * 1000);
-    const packets = applyPacketLoss(
-      (options.encode ?? encodeOpus)(appendSilence(pcm)),
-      recipe.augmentation.packetLossPercent,
+    entries.set(
+      recipe.id,
+      await renderRecipeEntry(recipe, destination, options),
     );
-    const container = encodeDiscordOpusContainer(packets);
-    await atomicWrite(destination, container);
-    entries.set(recipe.id, {
-      ...recipe,
-      durationMs: packets.length * 20,
-      speechEndMs: recipe.provider === "procedural" ? null : speechEndMs,
-      packetCount: packets.length,
-      sha256: sha256(container),
-    });
     const manifest = ManifestSchema.parse({
       ...existing,
       entries: [...entries.values()].sort((left, right) =>

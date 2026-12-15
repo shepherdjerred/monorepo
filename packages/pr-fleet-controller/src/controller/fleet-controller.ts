@@ -257,15 +257,10 @@ export class FleetController implements MasterControllerTools {
     const busyStacks = busyStackIds(this.store);
 
     for (const candidate of candidates) {
-      if (this.store.activeWorkers.size >= this.store.workerLimit) {
-        this.store.prs.set(candidate.identity.number, {
-          ...candidate,
-          classification: "queued",
-          status: "queued",
-        });
-        continue;
-      }
-      if (busyStacks.has(candidate.stackId)) {
+      if (
+        this.store.activeWorkers.size >= this.store.workerLimit ||
+        busyStacks.has(candidate.stackId)
+      ) {
         this.store.prs.set(candidate.identity.number, {
           ...candidate,
           classification: "queued",

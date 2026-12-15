@@ -1,7 +1,0 @@
-{
-  "src/stream/stream-observer.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  }
-}

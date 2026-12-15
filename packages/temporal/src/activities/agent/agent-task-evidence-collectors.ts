@@ -204,21 +204,8 @@ function prometheusValues(
     : undefined;
 }
 
-function comparePrometheusValue(
-  value: number,
-  operator: NonNullable<
-    Extract<AgentTaskEvidenceCollectorV2, { kind: "prometheus" }>["expectation"]
-  >["operator"],
-  threshold: number,
-): boolean {
-  if (operator === "eq") return value === threshold;
-  if (operator === "gt") return value > threshold;
-  if (operator === "gte") return value >= threshold;
-  return operator === "lt" ? value < threshold : value <= threshold;
-}
-
 function prometheusSemanticStatus(
-  collector: Extract<AgentTaskEvidenceCollectorV2, { kind: "prometheus" }>,
+  collector: PrometheusCollector,
   data: z.infer<typeof PrometheusQueryResponseSchema>["data"],
 ): ReportEvidenceReceiptV1["semanticStatus"] {
   const expectation = collector.expectation;
@@ -226,15 +213,13 @@ function prometheusSemanticStatus(
   const values = prometheusValues(data);
   if (values === undefined) return "failed";
   const matches = values.map((value) =>
-    comparePrometheusValue(value, expectation.operator, expectation.threshold),
+    compareJsonValue(value, expectation.operator, expectation.threshold),
   );
-  return expectation.quantifier === "all"
-    ? matches.every(Boolean)
-      ? "passed"
-      : "failed"
-    : matches.some(Boolean)
-      ? "passed"
-      : "failed";
+  const passed =
+    expectation.quantifier === "all"
+      ? matches.every(Boolean)
+      : matches.some(Boolean);
+  return passed ? "passed" : "failed";
 }
 
 async function collectCommandEvidence(
@@ -349,58 +334,112 @@ async function collectCommandEvidence(
   }
 }
 
-async function collectPrometheusEvidence(
-  checkId: string,
-  collector: Extract<AgentTaskEvidenceCollectorV2, { kind: "prometheus" }>,
-  dependencies: CollectorDependencies,
-): Promise<ReportEvidenceReceiptV1> {
-  const id = agentTaskCollectorReceiptId(checkId, collector.id);
-  const observedAt = new Date().toISOString();
-  const baseUrl = dependencies.environment["PROMETHEUS_URL"];
-  if (baseUrl === undefined || baseUrl.length === 0) {
-    return {
-      id,
-      source: `prometheus:${collector.id}`,
-      origin: "declared-collector",
-      observedAt,
-      status: "failure",
-      excerpt: "PROMETHEUS_URL is not configured for the collector.",
-    };
-  }
+type PrometheusCollector = Extract<
+  AgentTaskEvidenceCollectorV2,
+  { kind: "prometheus" }
+>;
 
+function resolvePrometheusQueryUrl(
+  collector: PrometheusCollector,
+  baseUrl: string | undefined,
+): { url: URL } | { error: string } {
+  if (baseUrl === undefined || baseUrl.length === 0) {
+    return { error: "PROMETHEUS_URL is not configured for the collector." };
+  }
   const end = new Date();
-  const url = URL.parse(
+  const path =
     collector.windowSeconds === undefined
       ? "/api/v1/query"
-      : "/api/v1/query_range",
-    baseUrl,
-  );
+      : "/api/v1/query_range";
+  const url = URL.parse(path, baseUrl);
   if (url === null) {
     return {
-      id,
-      source: `prometheus:${collector.id}`,
-      origin: "declared-collector",
-      observedAt,
-      status: "failure",
-      excerpt:
+      error:
         "PROMETHEUS_URL is not a parseable absolute URL for the collector.",
     };
   }
   url.searchParams.set("query", collector.query);
   if (collector.windowSeconds !== undefined) {
-    url.searchParams.set(
-      "start",
-      new Date(end.getTime() - collector.windowSeconds * 1000).toISOString(),
-    );
+    const start = new Date(end.getTime() - collector.windowSeconds * 1000);
+    url.searchParams.set("start", start.toISOString());
     url.searchParams.set("end", end.toISOString());
     url.searchParams.set("step", String(collector.stepSeconds ?? 60));
   }
+  return { url };
+}
+
+function prometheusFailureReceipt(
+  id: string,
+  collectorId: string,
+  excerpt: string,
+  url?: string,
+): ReportEvidenceReceiptV1 {
+  return {
+    id,
+    source: `prometheus:${collectorId}`,
+    origin: "declared-collector",
+    observedAt: new Date().toISOString(),
+    status: "failure",
+    ...(url === undefined ? {} : { url }),
+    excerpt,
+  };
+}
+
+function buildPrometheusResponseReceipt(input: {
+  id: string;
+  collector: PrometheusCollector;
+  url: string;
+  response: Response;
+  rawBody: string;
+  redactTokens: readonly (string | undefined)[];
+}): ReportEvidenceReceiptV1 {
+  const parsed = PrometheusQueryResponseSchema.safeParse(
+    JSON.parse(input.rawBody),
+  );
+  const body = redactSecrets(input.rawBody, input.redactTokens);
+  let failure: string | undefined;
+  if (!input.response.ok) {
+    failure = `Prometheus returned HTTP ${String(input.response.status)}.`;
+  } else if (!parsed.success) {
+    failure =
+      "Prometheus response did not satisfy the successful query schema.";
+  }
+  const semanticStatus =
+    failure === undefined && parsed.success
+      ? prometheusSemanticStatus(input.collector, parsed.data.data)
+      : undefined;
+  return {
+    id: input.id,
+    source: `prometheus:${input.collector.id}`,
+    origin: "declared-collector",
+    observedAt: new Date().toISOString(),
+    status: failure === undefined ? "success" : "failure",
+    ...(semanticStatus === undefined ? {} : { semanticStatus }),
+    url: input.url,
+    ...receiptContent(body, failure),
+  };
+}
+
+async function collectPrometheusEvidence(
+  checkId: string,
+  collector: PrometheusCollector,
+  dependencies: CollectorDependencies,
+): Promise<ReportEvidenceReceiptV1> {
+  const id = agentTaskCollectorReceiptId(checkId, collector.id);
+  const resolved = resolvePrometheusQueryUrl(
+    collector,
+    dependencies.environment["PROMETHEUS_URL"],
+  );
+  if ("error" in resolved) {
+    return prometheusFailureReceipt(id, collector.id, resolved.error);
+  }
+  const { url } = resolved;
   const timeoutSignal = AbortSignal.timeout(COLLECTOR_TIMEOUT_MS);
-  const activityCancellationSignal = activityCancellationSignalOrUndefined();
+  const activitySignal = activityCancellationSignalOrUndefined();
   const signal =
-    activityCancellationSignal === undefined
+    activitySignal === undefined
       ? timeoutSignal
-      : AbortSignal.any([activityCancellationSignal, timeoutSignal]);
+      : AbortSignal.any([activitySignal, timeoutSignal]);
   const secretTokenState = await createAgentTaskSecretTokenState(
     undefined,
     dependencies.environment,
@@ -408,41 +447,25 @@ async function collectPrometheusEvidence(
   try {
     const response = await dependencies.fetch(url, { signal });
     const rawBody = await response.text();
-    const parsed = PrometheusQueryResponseSchema.safeParse(JSON.parse(rawBody));
     await secretTokenState.refresh();
-    const body = redactSecrets(rawBody, secretTokenState.tokens);
-    const failure = response.ok
-      ? parsed.success
-        ? undefined
-        : "Prometheus response did not satisfy the successful query schema."
-      : `Prometheus returned HTTP ${String(response.status)}.`;
-    const semanticStatus =
-      failure === undefined && parsed.success
-        ? prometheusSemanticStatus(collector, parsed.data.data)
-        : undefined;
-    return {
+    return buildPrometheusResponseReceipt({
       id,
-      source: `prometheus:${collector.id}`,
-      origin: "declared-collector",
-      observedAt: new Date().toISOString(),
-      status: failure === undefined ? "success" : "failure",
-      ...(semanticStatus === undefined ? {} : { semanticStatus }),
+      collector,
       url: url.toString(),
-      ...receiptContent(body, failure),
-    };
+      response,
+      rawBody,
+      redactTokens: secretTokenState.tokens,
+    });
   } catch (error: unknown) {
     const failure = timeoutSignal.aborted
       ? "Prometheus collector timed out after 60 seconds."
       : `Prometheus collector failed: ${error instanceof Error ? error.message : String(error)}`;
-    return {
+    return prometheusFailureReceipt(
       id,
-      source: `prometheus:${collector.id}`,
-      origin: "declared-collector",
-      observedAt: new Date().toISOString(),
-      status: "failure",
-      url: url.toString(),
-      excerpt: failure.slice(0, 2000),
-    };
+      collector.id,
+      failure.slice(0, 2000),
+      url.toString(),
+    );
   }
 }
 

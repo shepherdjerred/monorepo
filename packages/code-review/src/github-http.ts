@@ -194,6 +194,42 @@ export async function* eachIssueComment(input: {
   }
 }
 
+export async function fetchPaginatedRecords(
+  initialUrl: string,
+  token: string,
+): Promise<Record<string, unknown>[]> {
+  let url: string | null = initialUrl;
+  const records: Record<string, unknown>[] = [];
+  while (url !== null) {
+    const { payload, linkNext } = await getJsonWithLink(url, token);
+    if (Array.isArray(payload)) {
+      for (const rawItem of payload) {
+        const item = asRecord(rawItem);
+        if (item !== null) records.push(item);
+      }
+    }
+    url = linkNext;
+  }
+  return records;
+}
+
+export function pickLatestByTimestamp<T>(
+  items: readonly T[],
+  getTimestamp: (item: T) => string | null,
+): T | null {
+  let chosen: T | null = null;
+  let chosenScore = Number.NEGATIVE_INFINITY;
+  for (const item of items) {
+    const parsed = Date.parse(getTimestamp(item) ?? "");
+    const score = Number.isFinite(parsed) ? parsed : Number.NEGATIVE_INFINITY;
+    if (chosen === null || score >= chosenScore) {
+      chosen = item;
+      chosenScore = score;
+    }
+  }
+  return chosen;
+}
+
 export function splitRepo(repo: string): { owner: string; name: string } {
   const [owner, name] = repo.split("/");
   if (

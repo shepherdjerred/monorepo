@@ -276,7 +276,7 @@ const impossible = fixed === "hello" ? parsed : "fallback";
     });
   }, 30_000);
 
-  it("respects inline HTML comment disable directives and oxlint-suppressions.json", async () => {
+  it("respects inline HTML comment disable directives and ignores retired oxlint-suppressions.json", async () => {
     const tagNext = ["oxlint", "disable", "next", "line"].join("-");
     const dir = createAstroFixture({
       "src/Suppressed.astro": `---
@@ -286,7 +286,7 @@ const label = "demo";
 <!-- ${tagNext} jsx-a11y/alt-text -- decorative -->
 <img src="/decor.png" />
 <p>{label}</p>
-<img src="/suppressed-via-json.png" />
+<img src="/unsuppressed-despite-json.png" />
 `,
       "oxlint-suppressions.json": JSON.stringify({
         "src/Suppressed.astro": {
@@ -303,7 +303,14 @@ const label = "demo";
       runZodCheck: false,
     });
 
-    expect(result.diagnostics).toEqual([]);
-    expect(result.errorCount).toBe(0);
+    expect(result.errorCount).toBe(1);
+    expect(result.diagnostics).toEqual([
+      expect.objectContaining({
+        filename: "src/Suppressed.astro",
+        line: 8,
+        code: "jsx-a11y/alt-text",
+        severity: "error",
+      }),
+    ]);
   }, 30_000);
 });

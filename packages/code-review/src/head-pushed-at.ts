@@ -164,6 +164,21 @@ export function pickRefUpdateTime(
  * return null and stay unbound rather than fall back to an unreliable timestamp
  * — correct-but-unmeasured beats a false completion.
  */
+function collectForcePushTimestamps(
+  timeline: Record<string, unknown>,
+  sha: string,
+): (string | null)[] {
+  const timestamps: (string | null)[] = [];
+  for (const rawNode of arrayField(timeline, "nodes")) {
+    const node = asRecord(rawNode);
+    if (node === null) continue;
+    const afterCommit = recordField(node, "afterCommit");
+    const oid = afterCommit === null ? null : stringField(afterCommit, "oid");
+    if (oid === sha) timestamps.push(stringField(node, "createdAt"));
+  }
+  return timestamps;
+}
+
 export function resolveHeadPushedAt(
   repository: Record<string, unknown> | null,
   sha: string,
@@ -180,18 +195,12 @@ export function resolveHeadPushedAt(
     pullRequest === null ? null : stringField(pullRequest, "headRefOid");
   if (headRefOid !== sha) return null;
 
-  const candidates: (string | null)[] = [refUpdateTime];
   const timeline =
     pullRequest === null ? null : recordField(pullRequest, "timelineItems");
-  if (timeline !== null) {
-    for (const rawNode of arrayField(timeline, "nodes")) {
-      const node = asRecord(rawNode);
-      if (node === null) continue;
-      const afterCommit = recordField(node, "afterCommit");
-      const oid = afterCommit === null ? null : stringField(afterCommit, "oid");
-      if (oid === sha) candidates.push(stringField(node, "createdAt"));
-    }
-  }
+  const candidates: (string | null)[] = [
+    refUpdateTime,
+    ...(timeline === null ? [] : collectForcePushTimestamps(timeline, sha)),
+  ];
   return latestIso(candidates);
 }
 

@@ -37,25 +37,18 @@ function newlyOwnedDex(prev: Uint8Array, next: Uint8Array): number[] {
   return numbers;
 }
 
-/**
- * Compute the events between two consecutive valid snapshots. Pure and
- * edge-triggered: every event corresponds to a state transition, so the same
- * standing condition never fires twice.
- */
-export function diffSnapshots(
-  prev: GameSnapshot,
-  next: GameSnapshot,
+function diffPartyEvents(
+  prevParty: readonly ParsedPartyMon[],
+  nextParty: readonly ParsedPartyMon[],
 ): GameEvent[] {
   const events: GameEvent[] = [];
-
-  const prevById = new Map(prev.party.map((mon) => [identity(mon), mon]));
-
+  const prevById = new Map(prevParty.map((mon) => [identity(mon), mon]));
   const whiteout =
-    aliveCount(prev.party) > 0 &&
-    aliveCount(next.party) === 0 &&
-    next.party.length > 0;
+    aliveCount(prevParty) > 0 &&
+    aliveCount(nextParty) === 0 &&
+    nextParty.length > 0;
 
-  for (const mon of next.party) {
+  for (const mon of nextParty) {
     const before = prevById.get(identity(mon));
     if (before === undefined) continue; // newly added mon: never an event here
 
@@ -94,6 +87,19 @@ export function diffSnapshots(
   }
 
   if (whiteout) events.push({ kind: "whiteout" });
+  return events;
+}
+
+/**
+ * Compute the events between two consecutive valid snapshots. Pure and
+ * edge-triggered: every event corresponds to a state transition, so the same
+ * standing condition never fires twice.
+ */
+export function diffSnapshots(
+  prev: GameSnapshot,
+  next: GameSnapshot,
+): GameEvent[] {
+  const events = diffPartyEvents(prev.party, next.party);
 
   // Badges: each flag flipping 0→1.
   for (let i = 0; i < next.badges.length; i++) {

@@ -397,6 +397,24 @@ async function classifyBatchWithCheckpoint(params: {
   return { changes, fromCheckpoint: false };
 }
 
+function throwBatchFailures(failures: readonly unknown[]): void {
+  if (failures.length === 0) return;
+  if (failures.length === 1) {
+    const failure = failures[0];
+    if (failure instanceof Error) throw failure;
+    throw new Error(describeThrownValue(failure));
+  }
+  const failureDescriptions = failures
+    .map(
+      (failure, index) =>
+        `${String(index + 1)}. ${describeThrownValue(failure)}`,
+    )
+    .join("\n");
+  throw new Error(
+    `Tier 2 classification failed for ${String(failures.length)} batches:\n${failureDescriptions}`,
+  );
+}
+
 export async function classifyTier2(
   params: ClassifyTier2Params,
 ): Promise<ProposedChange[]> {
@@ -463,23 +481,7 @@ export async function classifyTier2(
       .reduce((sum, work) => sum + work.batch.length, 0);
     log.progress(completed, transactions.length, "tier 2 classified");
 
-    if (failures.length === 1) {
-      const failure = failures[0];
-      if (failure instanceof Error) throw failure;
-      throw new Error(describeThrownValue(failure));
-    }
-
-    if (failures.length > 1) {
-      const failureDescriptions = failures
-        .map(
-          (failure, index) =>
-            `${String(index + 1)}. ${describeThrownValue(failure)}`,
-        )
-        .join("\n");
-      throw new Error(
-        `Tier 2 classification failed for ${String(failures.length)} batches:\n${failureDescriptions}`,
-      );
-    }
+    throwBatchFailures(failures);
   }
 
   log.info(

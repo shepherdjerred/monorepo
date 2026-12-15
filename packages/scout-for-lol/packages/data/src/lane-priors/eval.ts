@@ -229,6 +229,53 @@ function addWrongExample(input: {
   });
 }
 
+type EvalAccumulators = {
+  laneTotals: Record<Lane, { correct: number; total: number }>;
+  queueTotals: Map<number, { correct: number; total: number }>;
+  confusionMatrix: Record<Lane, Record<Lane, number>>;
+  wrongExamples: LanePriorEvalExample[];
+  participantCount: number;
+  correctParticipantCount: number;
+};
+
+function evaluateTeamInMatch(
+  match: RawMatch,
+  teamId: 100 | 200,
+  artifact: LanePriorArtifact,
+  acc: EvalAccumulators,
+): void {
+  const { inferenceParticipants, actualLanes } = blindTeamParticipants(
+    match,
+    teamId,
+  );
+  const result = inferStandardLanes(inferenceParticipants, artifact);
+  for (const assignment of result.assignments) {
+    const actualLane = actualLanes.get(assignment.participantKey);
+    if (actualLane === undefined) {
+      throw new Error(`Missing actual lane for ${assignment.participantKey}`);
+    }
+    const correct = assignment.lane === actualLane;
+    acc.participantCount += 1;
+    acc.correctParticipantCount += correct ? 1 : 0;
+    acc.laneTotals[actualLane] = {
+      correct: acc.laneTotals[actualLane].correct + (correct ? 1 : 0),
+      total: acc.laneTotals[actualLane].total + 1,
+    };
+    acc.confusionMatrix[actualLane][assignment.lane] += 1;
+    addQueueTotals(acc.queueTotals, match.info.queueId, correct);
+
+    if (!correct) {
+      addWrongExample({
+        wrongExamples: acc.wrongExamples,
+        match,
+        assignment,
+        inferenceParticipants,
+        actualLane,
+      });
+    }
+  }
+}
+
 export function evaluateLanePriors(input: {
   matches: readonly RawMatch[];
   artifact: LanePriorArtifact;
@@ -242,54 +289,23 @@ export function evaluateLanePriors(input: {
 }): LanePriorEvalReport {
   const artifact = LanePriorArtifactSchema.parse(input.artifact);
   const queueIds = new Set(input.queueIds);
-  const laneTotals = emptyLaneTotals();
-  const queueTotals = new Map<number, { correct: number; total: number }>();
-  const confusionMatrix = emptyConfusionMatrix();
-  const wrongExamples: LanePriorEvalExample[] = [];
+  const acc: EvalAccumulators = {
+    laneTotals: emptyLaneTotals(),
+    queueTotals: new Map<number, { correct: number; total: number }>(),
+    confusionMatrix: emptyConfusionMatrix(),
+    wrongExamples: [],
+    participantCount: 0,
+    correctParticipantCount: 0,
+  };
   let matchCount = 0;
-  let participantCount = 0;
-  let correctParticipantCount = 0;
 
   for (const match of input.matches) {
     if (!queueIds.has(match.info.queueId)) {
       continue;
     }
     matchCount += 1;
-    for (const teamId of [100, 200]) {
-      const { inferenceParticipants, actualLanes } = blindTeamParticipants(
-        match,
-        teamId,
-      );
-      const result = inferStandardLanes(inferenceParticipants, artifact);
-      for (const assignment of result.assignments) {
-        const actualLane = actualLanes.get(assignment.participantKey);
-        if (actualLane === undefined) {
-          throw new Error(
-            `Missing actual lane for ${assignment.participantKey}`,
-          );
-        }
-        const correct = assignment.lane === actualLane;
-        participantCount += 1;
-        correctParticipantCount += correct ? 1 : 0;
-        laneTotals[actualLane] = {
-          correct: laneTotals[actualLane].correct + (correct ? 1 : 0),
-          total: laneTotals[actualLane].total + 1,
-        };
-        confusionMatrix[actualLane][assignment.lane] += 1;
-        addQueueTotals(queueTotals, match.info.queueId, correct);
-
-        if (correct) {
-          continue;
-        }
-        addWrongExample({
-          wrongExamples,
-          match,
-          assignment,
-          inferenceParticipants,
-          actualLane,
-        });
-      }
-    }
+    evaluateTeamInMatch(match, 100, artifact, acc);
+    evaluateTeamInMatch(match, 200, artifact, acc);
   }
 
   const report = LanePriorEvalReportSchema.parse({
@@ -303,13 +319,16 @@ export function evaluateLanePriors(input: {
     },
     threshold: input.threshold,
     matchCount,
-    participantCount,
-    correctParticipantCount,
-    participantAccuracy: accuracy(correctParticipantCount, participantCount),
-    perLaneAccuracy: serializeLaneTotals(laneTotals),
-    perQueueAccuracy: serializeQueueTotals(queueTotals),
-    confusionMatrix,
-    worstExamples: wrongExamples.slice(0, 25),
+    participantCount: acc.participantCount,
+    correctParticipantCount: acc.correctParticipantCount,
+    participantAccuracy: accuracy(
+      acc.correctParticipantCount,
+      acc.participantCount,
+    ),
+    perLaneAccuracy: serializeLaneTotals(acc.laneTotals),
+    perQueueAccuracy: serializeQueueTotals(acc.queueTotals),
+    confusionMatrix: acc.confusionMatrix,
+    worstExamples: acc.wrongExamples.slice(0, 25),
   });
 
   if (report.participantAccuracy < input.threshold) {

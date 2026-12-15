@@ -441,6 +441,86 @@ async function prepareDmDelivery(
   return { kind: "ready", message, reservedRowId };
 }
 
+async function executeDmDelivery(input: {
+  options: SendDmOptions;
+  deliveryOptions: SendDmOptions;
+  db: Db;
+  reservedRowId: number | null;
+  message: string;
+}): Promise<
+  { status: "unknown" } | { status: "sent"; recipientTag: string | undefined }
+> {
+  const { options, deliveryOptions, db, reservedRowId, message } = input;
+  const { userId } = options;
+  if (options.client === undefined) {
+    if (reservedRowId !== null && !(await beginReservedDm(db, reservedRowId))) {
+      return { status: "unknown" };
+    }
+    deliveryOptions.onSendAttempt?.();
+    await options.delivery(userId, message);
+    return { status: "sent", recipientTag: options.recipientTag };
+  }
+  const user = await options.client.users.fetch(userId);
+  const recipientTag = options.recipientTag ?? user.tag;
+  if (reservedRowId !== null && !(await beginReservedDm(db, reservedRowId))) {
+    return { status: "unknown" };
+  }
+  await deliverOverRest(options.client.rest, userId, deliveryOptions, message);
+  return { status: "sent", recipientTag };
+}
+
+async function handleDmDeliveryError(input: {
+  error: unknown;
+  options: SendDmOptions;
+  db: ExtendedPrismaClient;
+  reservedRowId: number | null;
+  message: string;
+  recipientTag: string | undefined;
+  attemptSent: boolean;
+}): Promise<DmStatus> {
+  const {
+    error,
+    options,
+    db,
+    reservedRowId,
+    message,
+    recipientTag,
+    attemptSent,
+  } = input;
+  const { userId, kind, guildId } = options;
+  const dmDisabled =
+    error instanceof DiscordAPIError && CANNOT_DM_USER_CODES.has(error.code);
+  const errorMsg = kind.startsWith("support_")
+    ? "Support delivery failed (details redacted)"
+    : getErrorMessage(error);
+
+  if (dmDisabled) {
+    logger.info(
+      `[DM] User ${userId} has DMs disabled or has blocked the bot (${kind})`,
+    );
+  } else {
+    logger.error(`[DM] Failed to send ${kind} DM to user ${userId}:`, errorMsg);
+  }
+
+  const status: DmStatus = dmDisabled
+    ? "dm_disabled"
+    : reservedRowId !== null && attemptSent
+      ? "unknown"
+      : "failed";
+  await recordSendOutcome(db, {
+    reservedRowId,
+    recipientId: userId,
+    recipientTag,
+    guildId,
+    kind,
+    content: message,
+    status,
+    retainFailedReservation: options.reservationId !== undefined,
+    errorMessage: errorMsg,
+  });
+  return status;
+}
+
 async function sendDmUnsynchronized(options: SendDmOptions): Promise<DmStatus> {
   const { userId, kind, guildId } = options;
   const db = options.prisma ?? prisma;
@@ -458,23 +538,15 @@ async function sendDmUnsynchronized(options: SendDmOptions): Promise<DmStatus> {
     },
   };
   try {
-    if (options.client === undefined) {
-      if (reservedRowId !== null && !(await beginReservedDm(db, reservedRowId)))
-        return "unknown";
-      deliveryOptions.onSendAttempt?.();
-      await options.delivery(userId, message);
-    } else {
-      const user = await options.client.users.fetch(userId);
-      recipientTag = recipientTag ?? user.tag;
-      if (reservedRowId !== null && !(await beginReservedDm(db, reservedRowId)))
-        return "unknown";
-      await deliverOverRest(
-        options.client.rest,
-        userId,
-        deliveryOptions,
-        message,
-      );
-    }
+    const delivered = await executeDmDelivery({
+      options,
+      deliveryOptions,
+      db,
+      reservedRowId,
+      message,
+    });
+    if (delivered.status === "unknown") return "unknown";
+    recipientTag = delivered.recipientTag;
     logger.info(`[DM] Successfully sent ${kind} DM to user ${userId}`);
     await recordSendOutcome(db, {
       reservedRowId,
@@ -487,40 +559,15 @@ async function sendDmUnsynchronized(options: SendDmOptions): Promise<DmStatus> {
     });
     return "sent";
   } catch (error) {
-    const dmDisabled =
-      error instanceof DiscordAPIError && CANNOT_DM_USER_CODES.has(error.code);
-    const errorMsg = kind.startsWith("support_")
-      ? "Support delivery failed (details redacted)"
-      : getErrorMessage(error);
-
-    if (dmDisabled) {
-      logger.info(
-        `[DM] User ${userId} has DMs disabled or has blocked the bot (${kind})`,
-      );
-    } else {
-      logger.error(
-        `[DM] Failed to send ${kind} DM to user ${userId}:`,
-        errorMsg,
-      );
-    }
-
-    const status: DmStatus = dmDisabled
-      ? "dm_disabled"
-      : reservedRowId !== null && attempt.sent
-        ? "unknown"
-        : "failed";
-    await recordSendOutcome(db, {
+    return await handleDmDeliveryError({
+      error,
+      options,
+      db,
       reservedRowId,
-      recipientId: userId,
+      message,
       recipientTag,
-      guildId,
-      kind,
-      content: message,
-      status,
-      retainFailedReservation: options.reservationId !== undefined,
-      errorMessage: errorMsg,
+      attemptSent: attempt.sent,
     });
-    return status;
   }
 }
 

@@ -158,6 +158,75 @@ export function prepareResults(
     .map((cluster) => resultForCluster(cluster));
 }
 
+function resolvePromptCluster(
+  record: IndexedHistoryRecord,
+  cachedClusters: Map<string, IndexedHistoryRecord[][]>,
+  readPromptMatches: (
+    openingPromptHash: string,
+  ) => readonly IndexedHistoryRecord[],
+  options: ResultOptions,
+): IndexedHistoryRecord[] {
+  const hash = record.openingPromptHash;
+  if (hash === null) {
+    return [record];
+  }
+  let clusters = cachedClusters.get(hash);
+  if (clusters === undefined) {
+    clusters = promptClusters(
+      readPromptMatches(hash).filter((member) => isVisible(member, options)),
+    );
+    cachedClusters.set(hash, clusters);
+  }
+  const cluster = clusters.find((members) =>
+    members.some((member) => member.id === record.id),
+  );
+  if (cluster === undefined) {
+    throw new Error(
+      `History prompt cluster did not contain indexed record ${String(record.id)}`,
+    );
+  }
+  return cluster;
+}
+
+type CollectState = {
+  readonly results: HistoryResult[];
+  readonly consumedIds: Set<number>;
+  readonly cachedClusters: Map<string, IndexedHistoryRecord[][]>;
+};
+
+function appendRecordResult(
+  record: IndexedHistoryRecord,
+  state: CollectState,
+  readPromptMatches: (
+    openingPromptHash: string,
+  ) => readonly IndexedHistoryRecord[],
+  options: ResultOptions,
+): void {
+  if (!isVisible(record, options) || state.consumedIds.has(record.id)) {
+    return;
+  }
+  if (options.includeDuplicates || record.openingPromptHash === null) {
+    state.consumedIds.add(record.id);
+    state.results.push(singleton(record));
+    return;
+  }
+  const cluster = resolvePromptCluster(
+    record,
+    state.cachedClusters,
+    readPromptMatches,
+    options,
+  );
+  for (const member of cluster) {
+    state.consumedIds.add(member.id);
+  }
+  state.results.push(
+    resultForCluster([
+      record,
+      ...cluster.filter((member) => member.id !== record.id),
+    ]),
+  );
+}
+
 export function collectHistoryResults(
   readPage: (offset: number, limit: number) => readonly IndexedHistoryRecord[],
   readPromptMatches: (
@@ -165,51 +234,19 @@ export function collectHistoryResults(
   ) => readonly IndexedHistoryRecord[],
   options: ResultOptions,
 ): HistoryResult[] {
-  const results: HistoryResult[] = [];
-  const consumedIds = new Set<number>();
-  const cachedClusters = new Map<string, IndexedHistoryRecord[][]>();
+  const state: CollectState = {
+    results: [],
+    consumedIds: new Set<number>(),
+    cachedClusters: new Map<string, IndexedHistoryRecord[][]>(),
+  };
   let offset = 0;
 
-  while (results.length < options.limit) {
+  while (state.results.length < options.limit) {
     const page = readPage(offset, RESULT_PAGE_SIZE);
     offset += page.length;
     for (const record of page) {
-      if (!isVisible(record, options) || consumedIds.has(record.id)) {
-        continue;
-      }
-      if (options.includeDuplicates || record.openingPromptHash === null) {
-        consumedIds.add(record.id);
-        results.push(singleton(record));
-      } else {
-        const hash = record.openingPromptHash;
-        let clusters = cachedClusters.get(hash);
-        if (clusters === undefined) {
-          clusters = promptClusters(
-            readPromptMatches(hash).filter((member) =>
-              isVisible(member, options),
-            ),
-          );
-          cachedClusters.set(hash, clusters);
-        }
-        const cluster = clusters.find((members) =>
-          members.some((member) => member.id === record.id),
-        );
-        if (cluster === undefined) {
-          throw new Error(
-            `History prompt cluster did not contain indexed record ${String(record.id)}`,
-          );
-        }
-        for (const member of cluster) {
-          consumedIds.add(member.id);
-        }
-        results.push(
-          resultForCluster([
-            record,
-            ...cluster.filter((member) => member.id !== record.id),
-          ]),
-        );
-      }
-      if (results.length === options.limit) {
+      appendRecordResult(record, state, readPromptMatches, options);
+      if (state.results.length === options.limit) {
         break;
       }
     }
@@ -217,7 +254,7 @@ export function collectHistoryResults(
       break;
     }
   }
-  return results;
+  return state.results;
 }
 
 export function sourceWarnings(

@@ -464,19 +464,26 @@ export async function assertRenderedContrast(page: Page): Promise<void> {
       }
       return false;
     };
-    const contrastIssues: string[] = [];
-    for (const element of document.querySelectorAll<HTMLElement>("*")) {
-      const style = getComputedStyle(element);
+    const isSkippedElement = (element: HTMLElement): boolean => {
       const rectangle = element.getBoundingClientRect();
-      if (
-        style.display === "none" ||
-        style.visibility === "hidden" ||
-        style.opacity === "0" ||
+      return (
         rectangle.width === 0 ||
         rectangle.height === 0 ||
-        hasHiddenAncestor(element)
-      )
-        continue;
+        hasHiddenAncestor(element) ||
+        element.closest(':disabled, [aria-disabled="true"]') !== null
+      );
+    };
+    const isLargeText = (style: CSSStyleDeclaration): boolean => {
+      const fontSize = Number.parseFloat(style.fontSize);
+      return (
+        fontSize >= 24 ||
+        (fontSize >= 18.66 && Number.parseInt(style.fontWeight, 10) >= 700)
+      );
+    };
+    const contrastIssues: string[] = [];
+    for (const element of document.querySelectorAll<HTMLElement>("*")) {
+      if (isSkippedElement(element)) continue;
+      const style = getComputedStyle(element);
       const hasDirectText = [...element.childNodes].some(
         (node) =>
           node.nodeType === Node.TEXT_NODE &&
@@ -485,23 +492,13 @@ export async function assertRenderedContrast(page: Page): Promise<void> {
       const isControl = element.matches(
         "button, a, input, select, textarea, [role=button], [role=link]",
       );
-      if (
-        element.matches(':disabled, [aria-disabled="true"]') ||
-        element.closest(':disabled, [aria-disabled="true"]') !== null
-      ) {
-        continue;
-      }
-      const hasSvg = element.querySelector("svg") !== null;
-      const isGraphicControl = !hasDirectText && isControl && hasSvg;
+      const isGraphicControl =
+        !hasDirectText && isControl && element.querySelector("svg") !== null;
       if (!hasDirectText && !isGraphicControl) continue;
       const foreground = color(style.color);
       if (foreground === null) continue;
       const background = renderedBackground(element);
-      const largeText =
-        Number.parseFloat(style.fontSize) >= 24 ||
-        (Number.parseFloat(style.fontSize) >= 18.66 &&
-          Number.parseInt(style.fontWeight, 10) >= 700);
-      const minimum = isGraphicControl || largeText ? 3 : 4.5;
+      const minimum = isGraphicControl || isLargeText(style) ? 3 : 4.5;
       if (
         ratio(renderedForeground(element, foreground, background), background) <
         minimum

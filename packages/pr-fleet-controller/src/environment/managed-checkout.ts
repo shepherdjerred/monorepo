@@ -164,6 +164,118 @@ async function refersToSameDirectory(
   }
 }
 
+async function verifyExistingManagedCheckout(
+  run: PrepareManagedCheckoutOptions["run"],
+  sourceCheckout: string,
+  checkout: string,
+): Promise<void> {
+  const repository = await mustRunGit(
+    run,
+    checkout,
+    ["rev-parse", "--is-inside-work-tree"],
+    `Managed checkout ${checkout} is not a Git repository`,
+  );
+  if (repository.stdout.trim() !== "true") {
+    throw new Error(`Managed checkout ${checkout} is not a Git repository`);
+  }
+  const status = await mustRunGit(
+    run,
+    checkout,
+    ["status", "--porcelain=v1", "-z", "--untracked-files=all"],
+    `Could not inspect managed checkout ${checkout}`,
+  );
+  if (status.stdout.length > 0) {
+    throw new Error(
+      `Managed checkout ${checkout} has local changes; refusing to reset or reuse it`,
+    );
+  }
+  const sourceRemote = await mustRunGit(
+    run,
+    sourceCheckout,
+    ["remote", "get-url", "origin"],
+    `Could not read origin from source checkout ${sourceCheckout}`,
+  );
+  const managedRemote = await mustRunGit(
+    run,
+    checkout,
+    ["remote", "get-url", "origin"],
+    `Could not read origin from managed checkout ${checkout}`,
+  );
+  if (
+    normalizeRemoteUrl(sourceRemote.stdout) !==
+    normalizeRemoteUrl(managedRemote.stdout)
+  ) {
+    throw new Error(
+      `Managed checkout ${checkout} points to a different repository than ${sourceCheckout}`,
+    );
+  }
+}
+
+async function cloneManagedCheckout(
+  run: PrepareManagedCheckoutOptions["run"],
+  sourceCheckout: string,
+  checkout: string,
+): Promise<void> {
+  await mkdir(path.dirname(checkout), { recursive: true, mode: 0o700 });
+  const remote = await mustRunGit(
+    run,
+    sourceCheckout,
+    ["remote", "get-url", "origin"],
+    `Could not read origin from source checkout ${sourceCheckout}`,
+  );
+  const remoteUrl = remote.stdout.trim();
+  if (remoteUrl.length === 0) {
+    throw new Error(
+      `Source checkout ${sourceCheckout} has an empty origin URL`,
+    );
+  }
+  try {
+    await mustRunGit(
+      run,
+      path.dirname(checkout),
+      ["clone", "--origin", "origin", sourceCheckout, checkout],
+      `Could not create managed checkout ${checkout}`,
+    );
+    await setManagedOrigin(run, checkout, remoteUrl);
+  } catch (error) {
+    await rm(checkout, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+async function syncGitSpiceMetadata(
+  run: PrepareManagedCheckoutOptions["run"],
+  sourceCheckout: string,
+  checkout: string,
+): Promise<void> {
+  const spiceRef = await runGit(run, sourceCheckout, [
+    "show-ref",
+    "--verify",
+    "--quiet",
+    GIT_SPICE_DATA_REF,
+  ]);
+  if (spiceRef.exitCode === 0) {
+    await mustRunGit(
+      run,
+      checkout,
+      ["fetch", sourceCheckout, `+${GIT_SPICE_DATA_REF}:${GIT_SPICE_DATA_REF}`],
+      `Could not copy git-spice metadata into managed checkout ${checkout}`,
+    );
+  } else if (spiceRef.exitCode === 1) {
+    await mustRunGit(
+      run,
+      checkout,
+      ["update-ref", "-d", GIT_SPICE_DATA_REF],
+      `Could not clear stale git-spice metadata from managed checkout ${checkout}`,
+    );
+  } else {
+    throw commandFailure(
+      `Could not inspect git-spice metadata in source checkout ${sourceCheckout}`,
+      spiceRef,
+    );
+  }
+}
+
 /**
  * Creates or refreshes the controller's own clone. The checkout from which the
  * CLI was launched is used only to discover the remote and local git-spice
@@ -186,102 +298,11 @@ export async function prepareManagedCheckout(
     );
   }
 
-  if (await directoryExists(checkout)) {
-    const repository = await mustRunGit(
-      options.run,
-      checkout,
-      ["rev-parse", "--is-inside-work-tree"],
-      `Managed checkout ${checkout} is not a Git repository`,
-    );
-    if (repository.stdout.trim() !== "true") {
-      throw new Error(`Managed checkout ${checkout} is not a Git repository`);
-    }
-    const status = await mustRunGit(
-      options.run,
-      checkout,
-      ["status", "--porcelain=v1", "-z", "--untracked-files=all"],
-      `Could not inspect managed checkout ${checkout}`,
-    );
-    if (status.stdout.length > 0) {
-      throw new Error(
-        `Managed checkout ${checkout} has local changes; refusing to reset or reuse it`,
-      );
-    }
-    const sourceRemote = await mustRunGit(
-      options.run,
-      sourceCheckout,
-      ["remote", "get-url", "origin"],
-      `Could not read origin from source checkout ${sourceCheckout}`,
-    );
-    const managedRemote = await mustRunGit(
-      options.run,
-      checkout,
-      ["remote", "get-url", "origin"],
-      `Could not read origin from managed checkout ${checkout}`,
-    );
-    if (
-      normalizeRemoteUrl(sourceRemote.stdout) !==
-      normalizeRemoteUrl(managedRemote.stdout)
-    ) {
-      throw new Error(
-        `Managed checkout ${checkout} points to a different repository than ${sourceCheckout}`,
-      );
-    }
-  } else {
-    await mkdir(path.dirname(checkout), { recursive: true, mode: 0o700 });
-    const remote = await mustRunGit(
-      options.run,
-      sourceCheckout,
-      ["remote", "get-url", "origin"],
-      `Could not read origin from source checkout ${sourceCheckout}`,
-    );
-    const remoteUrl = remote.stdout.trim();
-    if (remoteUrl.length === 0) {
-      throw new Error(
-        `Source checkout ${sourceCheckout} has an empty origin URL`,
-      );
-    }
-    try {
-      await mustRunGit(
-        options.run,
-        path.dirname(checkout),
-        ["clone", "--origin", "origin", sourceCheckout, checkout],
-        `Could not create managed checkout ${checkout}`,
-      );
-      await setManagedOrigin(options.run, checkout, remoteUrl);
-    } catch (error) {
-      await rm(checkout, { recursive: true, force: true });
-      throw error;
-    }
-  }
+  await ((await directoryExists(checkout))
+    ? verifyExistingManagedCheckout(options.run, sourceCheckout, checkout)
+    : cloneManagedCheckout(options.run, sourceCheckout, checkout));
 
-  const spiceRef = await runGit(options.run, sourceCheckout, [
-    "show-ref",
-    "--verify",
-    "--quiet",
-    GIT_SPICE_DATA_REF,
-  ]);
-  if (spiceRef.exitCode === 0) {
-    await mustRunGit(
-      options.run,
-      checkout,
-      ["fetch", sourceCheckout, `+${GIT_SPICE_DATA_REF}:${GIT_SPICE_DATA_REF}`],
-      `Could not copy git-spice metadata into managed checkout ${checkout}`,
-    );
-  } else if (spiceRef.exitCode === 1) {
-    await mustRunGit(
-      options.run,
-      checkout,
-      ["update-ref", "-d", GIT_SPICE_DATA_REF],
-      `Could not clear stale git-spice metadata from managed checkout ${checkout}`,
-    );
-  } else {
-    throw commandFailure(
-      `Could not inspect git-spice metadata in source checkout ${sourceCheckout}`,
-      spiceRef,
-    );
-  }
-
+  await syncGitSpiceMetadata(options.run, sourceCheckout, checkout);
   await mustRunGit(
     options.run,
     checkout,

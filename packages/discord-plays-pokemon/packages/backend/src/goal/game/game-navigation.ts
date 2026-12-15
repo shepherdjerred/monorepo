@@ -86,13 +86,34 @@ function movementReady(observation: GameObservationV2): boolean {
   );
 }
 
-function findNextPathStep(options: {
+type PathStepSearch = {
   readMapTile: (x: number, y: number) => EngineMapTile | null;
   start: Readonly<{ x: number; y: number }>;
   target: Readonly<{ x: number; y: number }>;
   bounds: Readonly<{ minX: number; maxX: number; minY: number; maxY: number }>;
   blocked: ReadonlySet<string>;
-}): CardinalDirection | null {
+};
+
+function isTileTraversable(
+  options: PathStepSearch,
+  x: number,
+  y: number,
+  visited: ReadonlySet<string>,
+): boolean {
+  if (
+    x < options.bounds.minX ||
+    x > options.bounds.maxX ||
+    y < options.bounds.minY ||
+    y > options.bounds.maxY
+  ) {
+    return false;
+  }
+  const key = coordinateKey(x, y);
+  if (visited.has(key) || options.blocked.has(key)) return false;
+  return options.readMapTile(x, y)?.passable === true;
+}
+
+function findNextPathStep(options: PathStepSearch): CardinalDirection | null {
   const startKey = coordinateKey(options.start.x, options.start.y);
   const targetKey = coordinateKey(options.target.x, options.target.y);
   const queue: { x: number; y: number }[] = [
@@ -110,18 +131,8 @@ function findNextPathStep(options: {
     for (const candidate of DIRECTIONS) {
       const x = current.x + candidate.dx;
       const y = current.y + candidate.dy;
-      if (
-        x < options.bounds.minX ||
-        x > options.bounds.maxX ||
-        y < options.bounds.minY ||
-        y > options.bounds.maxY
-      ) {
-        continue;
-      }
+      if (!isTileTraversable(options, x, y, visited)) continue;
       const key = coordinateKey(x, y);
-      if (visited.has(key) || options.blocked.has(key)) continue;
-      const tile = options.readMapTile(x, y);
-      if (tile?.passable !== true) continue;
       visited.add(key);
       const initial = firstStep.get(currentKey) ?? candidate.direction;
       firstStep.set(key, initial);
@@ -178,6 +189,59 @@ function navigationBudgetResult(options: {
   });
 }
 
+function preStepStopReason(
+  before: GameObservationV2,
+  current: GameObservationV2,
+  target: Readonly<{ x: number; y: number }>,
+): NavigationStopReason | null {
+  if (current.phase !== "overworld") return "phase-changed";
+  if (current.world === null || !movementReady(current)) {
+    return "field-input-not-ready";
+  }
+  if (mapChanged(before, current)) return "map-changed";
+  if (current.world.x === target.x && current.world.y === target.y) {
+    return "target-reached";
+  }
+  return null;
+}
+
+function chooseNavigationStep(
+  options: NavigationOptions,
+  world: NonNullable<GameObservationV2["world"]>,
+  bounds: PathStepSearch["bounds"],
+  failedMovementTiles: ReadonlySet<string>,
+): CardinalDirection | null {
+  const currentlyOccupiedTiles = new Set<string>();
+  for (const object of world.nearby) {
+    currentlyOccupiedTiles.add(
+      coordinateKey(world.x + object.dx, world.y + object.dy),
+    );
+  }
+  const blocked = new Set([...failedMovementTiles, ...currentlyOccupiedTiles]);
+  const direction = findNextPathStep({
+    readMapTile: options.readMapTile,
+    start: { x: world.x, y: world.y },
+    target: options.target,
+    bounds,
+    blocked,
+  });
+  if (direction !== null || failedMovementTiles.size === 0) {
+    return direction;
+  }
+  // A zero-movement press can be caused by an NPC that entered the tile
+  // after the preceding observation. Revalidate learned failures once
+  // against the current static map and object positions before declaring
+  // no route. Retried presses still consume maxSteps, preserving the
+  // navigation bound even when an unobserved blocker never moves.
+  return findNextPathStep({
+    readMapTile: options.readMapTile,
+    start: { x: world.x, y: world.y },
+    target: options.target,
+    bounds,
+    blocked: currentlyOccupiedTiles,
+  });
+}
+
 export async function navigateGame(
   options: NavigationOptions,
 ): Promise<NavigationOutcomeV1> {
@@ -220,11 +284,11 @@ export async function navigateGame(
 
   while (attemptsMade < options.maxSteps) {
     const current = options.observe();
-    const world = current.world;
     after = current;
-    if (current.phase !== "overworld") {
+    const stopReason = preStepStopReason(before, current, options.target);
+    if (stopReason !== null || current.world === null) {
       return navigationResult({
-        stopReason: "phase-changed",
+        stopReason: stopReason ?? "field-input-not-ready",
         target: options.target,
         attemptsMade,
         stepsTaken,
@@ -232,68 +296,12 @@ export async function navigateGame(
         after,
       });
     }
-    if (world === null || !movementReady(current)) {
-      return navigationResult({
-        stopReason: "field-input-not-ready",
-        target: options.target,
-        attemptsMade,
-        stepsTaken,
-        before,
-        after,
-      });
-    }
-    if (mapChanged(before, current)) {
-      return navigationResult({
-        stopReason: "map-changed",
-        target: options.target,
-        attemptsMade,
-        stepsTaken,
-        before,
-        after,
-      });
-    }
-    if (world.x === options.target.x && world.y === options.target.y) {
-      return navigationResult({
-        stopReason: "target-reached",
-        target: options.target,
-        attemptsMade,
-        stepsTaken,
-        before,
-        after,
-      });
-    }
-
-    const currentlyOccupiedTiles = new Set<string>();
-    for (const object of world.nearby) {
-      currentlyOccupiedTiles.add(
-        coordinateKey(world.x + object.dx, world.y + object.dy),
-      );
-    }
-    const blocked = new Set([
-      ...failedMovementTiles,
-      ...currentlyOccupiedTiles,
-    ]);
-    let direction = findNextPathStep({
-      readMapTile: options.readMapTile,
-      start: { x: world.x, y: world.y },
-      target: options.target,
+    const direction = chooseNavigationStep(
+      options,
+      current.world,
       bounds,
-      blocked,
-    });
-    if (direction === null && failedMovementTiles.size > 0) {
-      // A zero-movement press can be caused by an NPC that entered the tile
-      // after the preceding observation. Revalidate learned failures once
-      // against the current static map and object positions before declaring
-      // no route. Retried presses still consume maxSteps, preserving the
-      // navigation bound even when an unobserved blocker never moves.
-      direction = findNextPathStep({
-        readMapTile: options.readMapTile,
-        start: { x: world.x, y: world.y },
-        target: options.target,
-        bounds,
-        blocked: currentlyOccupiedTiles,
-      });
-    }
+      failedMovementTiles,
+    );
     if (direction === null) {
       return navigationResult({
         stopReason: "no-route",
@@ -304,7 +312,11 @@ export async function navigateGame(
         after,
       });
     }
-    const intended = nextCoordinate(world.x, world.y, direction);
+    const intended = nextCoordinate(
+      current.world.x,
+      current.world.y,
+      direction,
+    );
     attemptsMade += 1;
     const step = await options.moveOne(direction);
     after = step.after;

@@ -79,6 +79,14 @@ export function structuralParens(line: string): string {
   return structural;
 }
 
+function recordLineAssignments(trimmed: string, assigned: Set<string>): void {
+  if (!/(?:^|\s|;)(?:export\s|[A-Z_][A-Z0-9_]*=)/u.test(trimmed)) return;
+  for (const match of trimmed.matchAll(ASSIGNMENT)) {
+    const name = match[1];
+    if (name !== undefined) assigned.add(name);
+  }
+}
+
 export function commandScopes(command: string): CommandScope[] {
   const root: CommandScope = { assigned: new Set(), scripts: [] };
   const scopes: CommandScope[] = [root];
@@ -97,12 +105,7 @@ export function commandScopes(command: string): CommandScope[] {
       scopes.push(child);
     }
     const current = innermost();
-    if (/(?:^|\s|;)(?:export\s|[A-Z_][A-Z0-9_]*=)/u.test(trimmed)) {
-      for (const match of trimmed.matchAll(ASSIGNMENT)) {
-        const name = match[1];
-        if (name !== undefined) current.assigned.add(name);
-      }
-    }
+    recordLineAssignments(trimmed, current.assigned);
     current.scripts.push(...scriptPathsInCommand(trimmed));
     for (const _ of structural.matchAll(/\)/gu)) {
       if (stack.length > 1) stack.pop();

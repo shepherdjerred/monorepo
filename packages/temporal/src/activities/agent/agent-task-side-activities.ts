@@ -331,22 +331,62 @@ export async function sendFailureReport(
   };
 }
 
+type FailureStageKey = NonNullable<
+  SendAgentTaskFailureReportInput["failureStage"]
+>;
+
+const FAILURE_STAGE_COPY: Readonly<
+  Record<
+    FailureStageKey,
+    {
+      checkId: string;
+      checkLabel: string;
+      headline: string;
+      summary: string;
+      limitationPrefix: string;
+      action: string;
+    }
+  >
+> = {
+  "follow-up-dispatch": {
+    checkId: "agent-follow-up-dispatch",
+    checkLabel: "Agent follow-up dispatch",
+    headline:
+      "The validated agent report was delivered, but its requested follow-up was not scheduled.",
+    summary: "The follow-up scheduling activity failed after report delivery.",
+    limitationPrefix:
+      "The validated result was delivered, but the requested follow-up is absent",
+    action:
+      "Open the linked Temporal run, inspect the failed scheduling activity, and resubmit the follow-up if it is still needed.",
+  },
+  "workdir-cleanup": {
+    checkId: "agent-workdir-cleanup",
+    checkLabel: "Agent workdir cleanup",
+    headline:
+      "The validated agent report was delivered, but cleanup of its disposable workdir failed.",
+    summary: "The workdir cleanup activity failed after report delivery.",
+    limitationPrefix:
+      "The validated result was delivered, but its disposable workdir may remain",
+    action:
+      "Open the linked Temporal run and inspect the failed workdir cleanup activity.",
+  },
+  execution: {
+    checkId: "agent-execution",
+    checkLabel: "Agent execution",
+    headline:
+      "The agent workflow failed before it could produce a validated report.",
+    summary: "The Temporal execution failed.",
+    limitationPrefix: "No validated agent result is available",
+    action: "Open the linked Temporal run and inspect the failed activity.",
+  },
+};
+
 export function agentTaskFailureReportInput(
   input: SendAgentTaskFailureReportInput,
 ): ActivityReportInput {
   const prefix = input.input.emailSubjectPrefix ?? "Agent Task";
-  const followUpDispatchFailed = input.failureStage === "follow-up-dispatch";
-  const workdirCleanupFailed = input.failureStage === "workdir-cleanup";
-  const checkId = followUpDispatchFailed
-    ? "agent-follow-up-dispatch"
-    : workdirCleanupFailed
-      ? "agent-workdir-cleanup"
-      : "agent-execution";
-  const checkLabel = followUpDispatchFailed
-    ? "Agent follow-up dispatch"
-    : workdirCleanupFailed
-      ? "Agent workdir cleanup"
-      : "Agent execution";
+  const stage = FAILURE_STAGE_COPY[input.failureStage ?? "execution"];
+  const excerpt = input.error.slice(0, 2000);
   return {
     reportType: "agent-task",
     title: `${prefix}: ${input.input.title}`,
@@ -356,49 +396,29 @@ export function agentTaskFailureReportInput(
     startedAt: input.startedAt,
     execution: "failed",
     verdict: "attention",
-    headline: followUpDispatchFailed
-      ? "The validated agent report was delivered, but its requested follow-up was not scheduled."
-      : workdirCleanupFailed
-        ? "The validated agent report was delivered, but cleanup of its disposable workdir failed."
-        : "The agent workflow failed before it could produce a validated report.",
+    headline: stage.headline,
     checks: [
       {
-        id: checkId,
-        label: checkLabel,
+        id: stage.checkId,
+        label: stage.checkLabel,
         required: true,
         status: "failed",
-        summary: followUpDispatchFailed
-          ? "The follow-up scheduling activity failed after report delivery."
-          : workdirCleanupFailed
-            ? "The workdir cleanup activity failed after report delivery."
-            : "The Temporal execution failed.",
-        evidenceReceiptIds: [`${checkId}-failure`],
+        summary: stage.summary,
+        evidenceReceiptIds: [`${stage.checkId}-failure`],
       },
     ],
     evidence: [
       {
-        id: `${checkId}-failure`,
+        id: `${stage.checkId}-failure`,
         source: "Temporal agent-task workflow",
         observedAt: new Date().toISOString(),
         status: "failure",
-        excerpt: input.error.slice(0, 2000),
+        excerpt,
       },
     ],
     findings: [],
-    limitations: [
-      followUpDispatchFailed
-        ? `The validated result was delivered, but the requested follow-up is absent: ${input.error.slice(0, 2000)}`
-        : workdirCleanupFailed
-          ? `The validated result was delivered, but its disposable workdir may remain: ${input.error.slice(0, 2000)}`
-          : `No validated agent result is available: ${input.error.slice(0, 2000)}`,
-    ],
-    actions: [
-      followUpDispatchFailed
-        ? "Open the linked Temporal run, inspect the failed scheduling activity, and resubmit the follow-up if it is still needed."
-        : workdirCleanupFailed
-          ? "Open the linked Temporal run and inspect the failed workdir cleanup activity."
-          : "Open the linked Temporal run and inspect the failed activity.",
-    ],
+    limitations: [`${stage.limitationPrefix}: ${excerpt}`],
+    actions: [stage.action],
   };
 }
 

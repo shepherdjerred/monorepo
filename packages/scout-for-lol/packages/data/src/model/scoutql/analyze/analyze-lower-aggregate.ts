@@ -111,6 +111,39 @@ export type AggregateLowerContext = {
   outputNames: ReadonlySet<string>;
 };
 
+function filterPart(
+  filter: ScoutQlPredicate | undefined,
+): { filter: ScoutQlPredicate } | Record<string, never> {
+  return filter === undefined ? {} : { filter };
+}
+
+function lowerSpecialAggregateCall(
+  node: Extract<ScoutQlExprAst, { kind: "call" }>,
+  filter: ScoutQlPredicate | undefined,
+):
+  | { matched: true; expr: ScoutQlAggregateExpr | undefined }
+  | { matched: false } {
+  if (node.name === "kda") {
+    return { matched: true, expr: withFilter(kdaMacro(), filter) };
+  }
+  if (node.name === "per_minute") {
+    const arg =
+      node.args[0] === undefined ? undefined : lowerScalar(node.args[0]);
+    return {
+      matched: true,
+      expr:
+        arg === undefined ? undefined : withFilter(perMinuteMacro(arg), filter),
+    };
+  }
+  if (node.name === "count" && node.star) {
+    return {
+      matched: true,
+      expr: { kind: "count-star", ...filterPart(filter) },
+    };
+  }
+  return { matched: false };
+}
+
 function lowerAggregateCall(
   node: Extract<ScoutQlExprAst, { kind: "call" }>,
   ctx: AggregateLowerContext,
@@ -122,38 +155,20 @@ function lowerAggregateCall(
   if (filter === undefined && node.filter !== undefined) {
     return undefined;
   }
-  if (node.name === "kda") {
-    return withFilter(kdaMacro(), filter);
-  }
-  if (node.name === "per_minute") {
-    const arg =
-      node.args[0] === undefined ? undefined : lowerScalar(node.args[0]);
-    return arg === undefined
-      ? undefined
-      : withFilter(perMinuteMacro(arg), filter);
-  }
-  if (node.name === "count" && node.star) {
-    return { kind: "count-star", ...(filter === undefined ? {} : { filter }) };
+  const special = lowerSpecialAggregateCall(node, filter);
+  if (special.matched) {
+    return special.expr;
   }
   const argAst = node.args[0];
-  if (argAst === undefined) {
-    return undefined;
-  }
-  const arg = lowerScalar(argAst);
+  const arg = argAst === undefined ? undefined : lowerScalar(argAst);
   if (arg === undefined) {
     return undefined;
   }
   if (node.name === "quantile_cont") {
     const fraction = node.args[1];
-    if (fraction?.kind !== "number") {
-      return undefined;
-    }
-    return {
-      kind: "quantile",
-      arg,
-      q: fraction.value,
-      ...(filter === undefined ? {} : { filter }),
-    };
+    return fraction?.kind === "number"
+      ? { kind: "quantile", arg, q: fraction.value, ...filterPart(filter) }
+      : undefined;
   }
   return match(node.name)
     .with(
@@ -169,7 +184,7 @@ function lowerAggregateCall(
         func,
         arg,
         distinct: node.distinct,
-        ...(filter === undefined ? {} : { filter }),
+        ...filterPart(filter),
       }),
     )
     .otherwise((): undefined => undefined);

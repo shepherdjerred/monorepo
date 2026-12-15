@@ -33,8 +33,8 @@
       "tokens": 72
     },
     "packages/cooklang-for-obsidian/src/cook-parser.ts|packages/cooklang-for-obsidian/src/cook-parser.ts": {
-      "clones": 2,
-      "tokens": 185
+      "clones": 1,
+      "tokens": 101
     },
     "packages/delivery/src/infrastructure/delivery-records.ts|packages/media/src/domain/quality-guide/compile.ts": {
       "clones": 1,
@@ -1993,8 +1993,8 @@
       "tokens": 300
     },
     "packages/pr-fleet-controller/test/worktree.test.ts|packages/pr-fleet-controller/test/worktree.test.ts": {
-      "clones": 2,
-      "tokens": 203
+      "clones": 1,
+      "tokens": 115
     },
     "packages/scout-for-lol/packages/app/src/lib/explore/explore-run-analytics.test.ts|packages/scout-for-lol/packages/app/src/lib/explore/explore-run-markers.test.ts": {
       "clones": 1,

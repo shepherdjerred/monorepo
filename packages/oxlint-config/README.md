@@ -76,10 +76,9 @@ to exact `.astro:line:column` coordinates, and cleans up the shadow directory.
   a fast `ts.createProgram` pass (pre-filtered on `.parse(`) across `.ts`,
   `.tsx`, and `.astro` files to preserve 100% fidelity for
   `custom-rules/no-redundant-zod-parse`.
-- **Suppressions (`oxlint-suppressions.json`)**: Enforces exact per-`(file, rule)`
-  error counts, failing on both regressions (`actual > expected`) and stale
-  suppressions (`actual < expected`). Supports `--suppress-all` and
-  `--prune-suppressions`.
+- **Zero suppression files**: File-based `oxlint-suppressions.json` baselines
+  are retired and banned by `bun run quality-ratchet`. Fix diagnostics directly
+  rather than adding baseline files.
 
 ## Rule Parity Notes
 

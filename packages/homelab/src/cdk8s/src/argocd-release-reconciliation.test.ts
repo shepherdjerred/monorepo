@@ -114,12 +114,88 @@ async function runReconciliation(origin: string, pollIntervalMs?: string) {
   }
 }
 
+function initialApplicationStatus(appName: string): Response {
+  if (appName === "external") {
+    return Response.json({
+      status: {
+        // Comparison already reflects the staged source, but deployment
+        // history still has different Helm values at the same version.
+        history: [
+          {
+            id: 1,
+            revision: "1.0.0",
+            source: {
+              repoURL: "https://charts.example.com",
+              chart: "external",
+              targetRevision: "1.0.0",
+              helm: { valuesObject: { storage: { size: "10Gi" } } },
+            },
+          },
+        ],
+        sync: { status: "Synced", revision: "1.0.0" },
+        operationState: {
+          phase: "Succeeded",
+          syncResult: { revision: "1.0.0" },
+        },
+      },
+    });
+  }
+  if (appName === "stable-external") {
+    return Response.json({
+      status: {
+        history: [
+          {
+            id: 3,
+            revision: "2.0.0",
+            source: {
+              repoURL: "https://charts.example.com",
+              chart: "stable-external",
+              targetRevision: "2.0.0",
+              helm: { valuesObject: { feature: { enabled: true } } },
+            },
+          },
+        ],
+        sync: { status: "OutOfSync", revision: "2.0.0" },
+        operationState: {
+          phase: "Succeeded",
+          syncResult: { revision: "2.0.0" },
+        },
+      },
+    });
+  }
+  return Response.json({
+    status: {
+      history: [{ id: 1, revision: "2.0.0-41" }],
+      sync: { status: "OutOfSync", revision: "2.0.0-42" },
+    },
+  });
+}
+
 function reconciliationServer(pruneStable: boolean) {
   const syncOrder: string[] = [];
   const observedCompletedApplications = new Set<string>();
   const requestedOperations = new Map<string, Record<string, unknown>>();
   const requestedRevisions = new Map<string, string>();
   const requestedSyncs = new Map<string, z.infer<typeof SyncRequestSchema>>();
+  const handleApplicationGet = (appName: string): Response => {
+    const operation = requestedOperations.get(appName);
+    const requestedRevision = requestedRevisions.get(appName);
+    if (operation !== undefined && requestedRevision !== undefined) {
+      observedCompletedApplications.add(appName);
+      return Response.json({
+        status: {
+          history: [{ id: 4, revision: requestedRevision }],
+          sync: { status: "Synced", revision: requestedRevision },
+          operationState: {
+            phase: "Succeeded",
+            operation,
+            syncResult: { revision: requestedRevision },
+          },
+        },
+      });
+    }
+    return initialApplicationStatus(appName);
+  };
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -183,79 +259,9 @@ function reconciliationServer(pruneStable: boolean) {
         return new Response("not found", { status: 404 });
       }
       const appName = getMatch[1];
-      if (appName === undefined) {
-        return new Response("missing app", { status: 500 });
-      }
-      const operation = requestedOperations.get(appName);
-      const requestedRevision = requestedRevisions.get(appName);
-      if (operation !== undefined && requestedRevision !== undefined) {
-        observedCompletedApplications.add(appName);
-        return Response.json({
-          status: {
-            history: [{ id: 4, revision: requestedRevision }],
-            sync: { status: "Synced", revision: requestedRevision },
-            operationState: {
-              phase: "Succeeded",
-              operation,
-              syncResult: { revision: requestedRevision },
-            },
-          },
-        });
-      }
-      if (appName === "external") {
-        return Response.json({
-          status: {
-            // Comparison already reflects the staged source, but deployment
-            // history still has different Helm values at the same version.
-            history: [
-              {
-                id: 1,
-                revision: "1.0.0",
-                source: {
-                  repoURL: "https://charts.example.com",
-                  chart: "external",
-                  targetRevision: "1.0.0",
-                  helm: { valuesObject: { storage: { size: "10Gi" } } },
-                },
-              },
-            ],
-            sync: { status: "Synced", revision: "1.0.0" },
-            operationState: {
-              phase: "Succeeded",
-              syncResult: { revision: "1.0.0" },
-            },
-          },
-        });
-      }
-      if (appName === "stable-external") {
-        return Response.json({
-          status: {
-            history: [
-              {
-                id: 3,
-                revision: "2.0.0",
-                source: {
-                  repoURL: "https://charts.example.com",
-                  chart: "stable-external",
-                  targetRevision: "2.0.0",
-                  helm: { valuesObject: { feature: { enabled: true } } },
-                },
-              },
-            ],
-            sync: { status: "OutOfSync", revision: "2.0.0" },
-            operationState: {
-              phase: "Succeeded",
-              syncResult: { revision: "2.0.0" },
-            },
-          },
-        });
-      }
-      return Response.json({
-        status: {
-          history: [{ id: 1, revision: "2.0.0-41" }],
-          sync: { status: "OutOfSync", revision: "2.0.0-42" },
-        },
-      });
+      return appName === undefined
+        ? new Response("missing app", { status: 500 })
+        : handleApplicationGet(appName);
     },
   });
   return { server, syncOrder, requestedRevisions, requestedSyncs };

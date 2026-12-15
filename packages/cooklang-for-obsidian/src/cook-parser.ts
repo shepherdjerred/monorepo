@@ -156,6 +156,107 @@ function parseQuantityBody(
   return { quantity, units: "" };
 }
 
+type ParsedSigil = {
+  token: StepToken;
+  nextPos: number;
+};
+
+function findBraceSpan(
+  tokens: IToken[],
+  from: number,
+): { braceIdx: number; rbraceIdx: number } | null {
+  const braceIdx = findBraceBeforeSigil(tokens, from);
+  if (braceIdx === -1) return null;
+  const rbraceIdx = findMatchingRBrace(tokens, braceIdx + 1);
+  return rbraceIdx === -1 ? null : { braceIdx, rbraceIdx };
+}
+
+function tryParseIngredient(
+  tokens: IToken[],
+  pos: number,
+  ingredients: Ingredient[],
+): ParsedSigil | null {
+  const span = findBraceSpan(tokens, pos + 1);
+  if (span !== null) {
+    const name = collectImages(tokens, pos + 1, span.braceIdx).trim();
+    const { quantity, units } = parseQuantityBody(
+      tokens,
+      span.braceIdx + 1,
+      span.rbraceIdx,
+    );
+    const ingredient: Ingredient = { name, quantity, units };
+    ingredients.push(ingredient);
+    return {
+      token: { type: "ingredient", value: name, ref: ingredient },
+      nextPos: span.rbraceIdx + 1,
+    };
+  }
+  const nextTok = tokens[pos + 1];
+  if (nextTok?.tokenType === Word) {
+    const name = nextTok.image;
+    const ingredient: Ingredient = { name, quantity: "", units: "" };
+    ingredients.push(ingredient);
+    return {
+      token: { type: "ingredient", value: name, ref: ingredient },
+      nextPos: pos + 2,
+    };
+  }
+  return null;
+}
+
+function tryParseCookware(
+  tokens: IToken[],
+  pos: number,
+  cookware: Cookware[],
+): ParsedSigil | null {
+  const span = findBraceSpan(tokens, pos + 1);
+  if (span !== null) {
+    const name = collectImages(tokens, pos + 1, span.braceIdx).trim();
+    const cw: Cookware = { name };
+    cookware.push(cw);
+    return {
+      token: { type: "cookware", value: name, ref: cw },
+      nextPos: span.rbraceIdx + 1,
+    };
+  }
+  const nextTok = tokens[pos + 1];
+  if (nextTok?.tokenType === Word) {
+    const name = nextTok.image;
+    const cw: Cookware = { name };
+    cookware.push(cw);
+    return {
+      token: { type: "cookware", value: name, ref: cw },
+      nextPos: pos + 2,
+    };
+  }
+  return null;
+}
+
+function tryParseTimer(
+  tokens: IToken[],
+  pos: number,
+  timers: Timer[],
+): ParsedSigil | null {
+  const span = findBraceSpan(tokens, pos + 1);
+  if (span === null) return null;
+  const name = collectImages(tokens, pos + 1, span.braceIdx).trim();
+  const { quantity, units } = parseQuantityBody(
+    tokens,
+    span.braceIdx + 1,
+    span.rbraceIdx,
+  );
+  const timer: Timer = { name, quantity, units };
+  timers.push(timer);
+  return {
+    token: {
+      type: "timer",
+      value: quantity + (units ? " " + units : ""),
+      ref: timer,
+    },
+    nextPos: span.rbraceIdx + 1,
+  };
+}
+
 /** Parse a step line's token array into StepTokens. */
 function parseTokenStream(
   tokens: IToken[],
@@ -178,114 +279,29 @@ function parseTokenStream(
     const tok = tokens[pos];
     if (tok === undefined) break;
 
-    // ── @ingredient ─────────────────────────────────────────────────
-    if (tok.tokenType === AtSign) {
-      // Look ahead: is there a { before the next sigil?
-      const braceIdx = findBraceBeforeSigil(tokens, pos + 1);
-      if (braceIdx !== -1) {
-        const rbraceIdx = findMatchingRBrace(tokens, braceIdx + 1);
-        if (rbraceIdx !== -1) {
-          // Braced form: @name{qty%unit}
-          flush();
-          const name = collectImages(tokens, pos + 1, braceIdx).trim();
-          const { quantity, units } = parseQuantityBody(
-            tokens,
-            braceIdx + 1,
-            rbraceIdx,
-          );
-          const ingredient: Ingredient = { name, quantity, units };
-          ingredients.push(ingredient);
-          result.push({ type: "ingredient", value: name, ref: ingredient });
-          pos = rbraceIdx + 1;
-          continue;
-        }
-      }
-
-      // Bare form: @word (single word after @)
-      const nextTok = tokens[pos + 1];
-      if (nextTok?.tokenType === Word) {
-        flush();
-        const name = nextTok.image;
-        const ingredient: Ingredient = { name, quantity: "", units: "" };
-        ingredients.push(ingredient);
-        result.push({ type: "ingredient", value: name, ref: ingredient });
-        pos += 2;
-        continue;
-      }
-
-      // Not a valid ingredient marker — treat @ as text
-      textBuf += tok.image;
-      pos++;
-      continue;
+    let parsed: ParsedSigil | null = null;
+    switch (tok.tokenType) {
+      case AtSign:
+        parsed = tryParseIngredient(tokens, pos, ingredients);
+        break;
+      case HashSign:
+        parsed = tryParseCookware(tokens, pos, cookware);
+        break;
+      case TildeSign:
+        parsed = tryParseTimer(tokens, pos, timers);
+        break;
+      default:
+        break;
     }
 
-    // ── #cookware ────────────────────────────────────────────────────
-    if (tok.tokenType === HashSign) {
-      const braceIdx = findBraceBeforeSigil(tokens, pos + 1);
-      if (braceIdx !== -1) {
-        const rbraceIdx = findMatchingRBrace(tokens, braceIdx + 1);
-        if (rbraceIdx !== -1) {
-          flush();
-          const name = collectImages(tokens, pos + 1, braceIdx).trim();
-          const cw: Cookware = { name };
-          cookware.push(cw);
-          result.push({ type: "cookware", value: name, ref: cw });
-          pos = rbraceIdx + 1;
-          continue;
-        }
-      }
-
-      // Bare form: #word
-      const nextTok = tokens[pos + 1];
-      if (nextTok?.tokenType === Word) {
-        flush();
-        const name = nextTok.image;
-        const cw: Cookware = { name };
-        cookware.push(cw);
-        result.push({ type: "cookware", value: name, ref: cw });
-        pos += 2;
-        continue;
-      }
-
+    if (parsed === null) {
       textBuf += tok.image;
       pos++;
-      continue;
+    } else {
+      flush();
+      result.push(parsed.token);
+      pos = parsed.nextPos;
     }
-
-    // ── ~timer ──────────────────────────────────────────────────────
-    if (tok.tokenType === TildeSign) {
-      const braceIdx = findBraceBeforeSigil(tokens, pos + 1);
-      if (braceIdx !== -1) {
-        const rbraceIdx = findMatchingRBrace(tokens, braceIdx + 1);
-        if (rbraceIdx !== -1) {
-          flush();
-          const name = collectImages(tokens, pos + 1, braceIdx).trim();
-          const { quantity, units } = parseQuantityBody(
-            tokens,
-            braceIdx + 1,
-            rbraceIdx,
-          );
-          const timer: Timer = { name, quantity, units };
-          timers.push(timer);
-          result.push({
-            type: "timer",
-            value: quantity + (units ? " " + units : ""),
-            ref: timer,
-          });
-          pos = rbraceIdx + 1;
-          continue;
-        }
-      }
-
-      // No valid timer brace — treat ~ as text
-      textBuf += tok.image;
-      pos++;
-      continue;
-    }
-
-    // ── Plain text ──────────────────────────────────────────────────
-    textBuf += tok.image;
-    pos++;
   }
 
   flush();
@@ -308,58 +324,76 @@ function tokenizeCooklangLine(
 
 // ── Line-level preprocessing (hand-written, unchanged) ──────────────────────
 
+type FrontmatterState = {
+  currentKey: string;
+  currentValue: string;
+  inMultiline: boolean;
+};
+
+function applyFrontmatterLine(
+  line: string,
+  state: FrontmatterState,
+  metadata: RecipeMetadata,
+): void {
+  if (state.inMultiline && (line.startsWith("  ") || line.trim() === "")) {
+    const prefix = state.currentValue ? "\n" : "";
+    state.currentValue += prefix + line.replace(/^ {2}/, "");
+    return;
+  }
+  if (state.inMultiline) {
+    metadata[state.currentKey] = state.currentValue.trim();
+    state.inMultiline = false;
+  }
+
+  const match = /^([\w.-]+):\s*(.*)/.exec(line);
+  if (match?.[1] === undefined) return;
+  state.currentKey = match[1];
+  const val = match[2] ?? "";
+  if (val === "|" || val === ">") {
+    state.inMultiline = true;
+    state.currentValue = "";
+  } else {
+    metadata[state.currentKey] = val.trim();
+  }
+}
+
+function parseFrontmatterBlock(frontmatterBlock: string): RecipeMetadata {
+  const metadata: RecipeMetadata = {};
+  const state: FrontmatterState = {
+    currentKey: "",
+    currentValue: "",
+    inMultiline: false,
+  };
+
+  for (const line of frontmatterBlock.split("\n")) {
+    applyFrontmatterLine(line, state, metadata);
+  }
+
+  if (state.inMultiline && state.currentKey) {
+    metadata[state.currentKey] = state.currentValue.trim();
+  }
+
+  return metadata;
+}
+
 /** Parse YAML frontmatter from a .cook file. Returns metadata + remaining body. */
 function parseFrontmatter(text: string): {
   metadata: RecipeMetadata;
   body: string;
 } {
-  const metadata: RecipeMetadata = {};
   const trimmed = text.trimStart();
   if (!trimmed.startsWith("---")) {
-    return { metadata, body: text };
+    return { metadata: {}, body: text };
   }
 
   const endIndex = trimmed.indexOf("\n---", 3);
   if (endIndex === -1) {
-    return { metadata, body: text };
+    return { metadata: {}, body: text };
   }
 
   const frontmatterBlock = trimmed.slice(3, endIndex).trim();
   const body = trimmed.slice(endIndex + 4).trim();
-
-  let currentKey = "";
-  let currentValue = "";
-  let inMultiline = false;
-
-  for (const line of frontmatterBlock.split("\n")) {
-    if (inMultiline) {
-      if (line.startsWith("  ") || line.trim() === "") {
-        currentValue += (currentValue ? "\n" : "") + line.replace(/^ {2}/, "");
-        continue;
-      } else {
-        metadata[currentKey] = currentValue.trim();
-        inMultiline = false;
-      }
-    }
-
-    const match = /^([\w.-]+):\s*(.*)/.exec(line);
-    if (match?.[1] !== undefined) {
-      currentKey = match[1];
-      const val = match[2] ?? "";
-      if (val === "|" || val === ">") {
-        inMultiline = true;
-        currentValue = "";
-      } else {
-        metadata[currentKey] = val.trim();
-      }
-    }
-  }
-
-  if (inMultiline && currentKey) {
-    metadata[currentKey] = currentValue.trim();
-  }
-
-  return { metadata, body };
+  return { metadata: parseFrontmatterBlock(frontmatterBlock), body };
 }
 
 /** Try to parse a section header line like "== Section Name ==" or "= Name".
@@ -418,6 +452,31 @@ function parseCooklangBody(
   return { ingredients, cookware, timers, sections };
 }
 
+const PLAIN_INGREDIENT_RE =
+  /^([\d½¼¾⅓⅔⅛⅜⅝⅞/\s.-]+)?((?:ounces?|oz|pounds?|lbs?|cups?|tablespoons?|tbsp|teaspoons?|tsp|cloves?|medium|large|small|pieces?|slices?|cans?|grams?|g|ml|liters?|pinch(?:es)?|heads?|bunche?s?|stalks?|sprigs?|inches?|dashes?)[.)]*\s+)?(.+)/i;
+
+function parsePlainTextIngredientStep(
+  trimmed: string,
+  ingredients: Ingredient[],
+): Step {
+  if (trimmed.endsWith(":")) {
+    return { tokens: [{ type: "text", value: trimmed }], raw: trimmed };
+  }
+  const ingMatch = PLAIN_INGREDIENT_RE.exec(trimmed);
+  const ingredient: Ingredient = ingMatch
+    ? {
+        name: (ingMatch[3] ?? trimmed).trim(),
+        quantity: (ingMatch[1] ?? "").trim(),
+        units: (ingMatch[2] ?? "").trim(),
+      }
+    : { name: trimmed, quantity: "", units: "" };
+  ingredients.push(ingredient);
+  return {
+    tokens: [{ type: "ingredient", value: trimmed, ref: ingredient }],
+    raw: trimmed,
+  };
+}
+
 /** Parse a plain-text recipe (no Cooklang markup). */
 function parsePlainTextBody(
   body: string,
@@ -430,7 +489,6 @@ function parsePlainTextBody(
 
   for (const line of body.split("\n")) {
     const trimmed = line.trim();
-
     if (!trimmed) continue;
 
     const sectionName = parseSectionHeader(trimmed);
@@ -442,49 +500,10 @@ function parsePlainTextBody(
       continue;
     }
 
-    if (/ingredients/i.test(currentSection.name)) {
-      if (
-        (trimmed.endsWith(":") ||
-          (trimmed === trimmed.charAt(0).toUpperCase() + trimmed.slice(1) &&
-            !/^\d/.test(trimmed) &&
-            trimmed.split(" ").length <= 4 &&
-            !trimmed.includes(","))) &&
-        trimmed.endsWith(":")
-      ) {
-        currentSection.steps.push({
-          tokens: [{ type: "text", value: trimmed }],
-          raw: trimmed,
-        });
-        continue;
-      }
-
-      const ingMatch =
-        /^([\d½¼¾⅓⅔⅛⅜⅝⅞/\s.-]+)?((?:ounces?|oz|pounds?|lbs?|cups?|tablespoons?|tbsp|teaspoons?|tsp|cloves?|medium|large|small|pieces?|slices?|cans?|grams?|g|ml|liters?|pinch(?:es)?|heads?|bunche?s?|stalks?|sprigs?|inches?|dashes?)[.)]*\s+)?(.+)/i.exec(
-          trimmed,
-        );
-      const ingredient: Ingredient = ingMatch
-        ? {
-            name: (ingMatch[3] ?? trimmed).trim(),
-            quantity: (ingMatch[1] ?? "").trim(),
-            units: (ingMatch[2] ?? "").trim(),
-          }
-        : {
-            name: trimmed,
-            quantity: "",
-            units: "",
-          };
-      ingredients.push(ingredient);
-      currentSection.steps.push({
-        tokens: [{ type: "ingredient", value: trimmed, ref: ingredient }],
-        raw: trimmed,
-      });
-      continue;
-    }
-
-    currentSection.steps.push({
-      tokens: [{ type: "text", value: trimmed }],
-      raw: trimmed,
-    });
+    const step = /ingredients/i.test(currentSection.name)
+      ? parsePlainTextIngredientStep(trimmed, ingredients)
+      : { tokens: [{ type: "text" as const, value: trimmed }], raw: trimmed };
+    currentSection.steps.push(step);
   }
 
   if (currentSection.name !== "" || currentSection.steps.length > 0) {

@@ -62,6 +62,48 @@ function renderedScatterPoints(
   );
 }
 
+function formatGameBasis(
+  showGameBasis: boolean,
+  games: number | undefined,
+): string {
+  return showGameBasis && games !== undefined
+    ? ` (Based on ${games.toString()} games)`
+    : "";
+}
+
+function seriesPointTooltipLines(
+  snapshot: VisualizationSnapshot,
+  series: VisualizationSnapshot["series"][number],
+  pointLabel: string,
+): string[] {
+  const value = series.points.find(
+    (candidate) => candidate.label === pointLabel,
+  );
+  if (value === undefined) return [];
+  const games = evidenceGames(value.evidence);
+  const comparisonGames =
+    value.comparisonEvidence === undefined || value.comparisonEvidence === null
+      ? undefined
+      : evidenceGames(value.comparisonEvidence);
+  const showGameBasis = series.metric !== "rank_position";
+  const lines = [
+    `${echartsFormat.encodeHTML(series.label)}: ${formatSeriesValue(snapshot, series, value.value)}${formatGameBasis(showGameBasis, games)}`,
+  ];
+  if (snapshot.temporal?.comparison !== undefined) {
+    const comparisonBasis = formatGameBasis(showGameBasis, comparisonGames);
+    lines.push(
+      `Baseline: ${formatSeriesValue(snapshot, series, value.comparisonValue ?? null)}${comparisonBasis} · Δ ${formatSeriesAbsoluteDelta(snapshot, series, value.absoluteDelta ?? null)} · ${formatPercent(value.percentageDelta ?? null)}`,
+    );
+  }
+  const hasLowSample =
+    isLowSampleGameCount(games) ||
+    (comparisonGames !== undefined && isLowSampleGameCount(comparisonGames));
+  if (hasLowSample && isPercentageSeries(snapshot, series)) {
+    lines.push("Fewer than 10 games — treat this rate as indicative only.");
+  }
+  return lines;
+}
+
 export function pointTooltipText(
   snapshot: VisualizationSnapshot,
   point: TemporalSeriesPoint,
@@ -69,40 +111,7 @@ export function pointTooltipText(
 ): string {
   const lines = [`<strong>${echartsFormat.encodeHTML(point.label)}</strong>`];
   for (const series of seriesItems) {
-    const value = series.points.find(
-      (candidate) => candidate.label === point.label,
-    );
-    if (value === undefined) continue;
-    const games = evidenceGames(value.evidence);
-    const comparisonGames =
-      value.comparisonEvidence === undefined ||
-      value.comparisonEvidence === null
-        ? undefined
-        : evidenceGames(value.comparisonEvidence);
-    const showGameBasis = series.metric !== "rank_position";
-    const gameBasis = showGameBasis
-      ? ` (Based on ${games.toString()} games)`
-      : "";
-    lines.push(
-      `${echartsFormat.encodeHTML(series.label)}: ${formatSeriesValue(snapshot, series, value.value)}${gameBasis}`,
-    );
-    if (snapshot.temporal?.comparison !== undefined) {
-      const comparisonBasis =
-        showGameBasis && comparisonGames !== undefined
-          ? ` (Based on ${comparisonGames.toString()} games)`
-          : "";
-      lines.push(
-        `Baseline: ${formatSeriesValue(snapshot, series, value.comparisonValue ?? null)}${comparisonBasis} · Δ ${formatSeriesAbsoluteDelta(snapshot, series, value.absoluteDelta ?? null)} · ${formatPercent(value.percentageDelta ?? null)}`,
-      );
-    }
-    if (
-      isPercentageSeries(snapshot, series) &&
-      (isLowSampleGameCount(games) ||
-        (comparisonGames !== undefined &&
-          isLowSampleGameCount(comparisonGames)))
-    ) {
-      lines.push("Fewer than 10 games — treat this rate as indicative only.");
-    }
+    lines.push(...seriesPointTooltipLines(snapshot, series, point.label));
   }
   return lines.join("<br/>");
 }

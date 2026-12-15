@@ -173,6 +173,75 @@ it("classifies 62 included and 58 excluded PVCs, including Storm Account, Hub Se
   ).toBe("disabled");
 });
 
+type BackupPolicyAuditState = {
+  pvcCount: number;
+  operatorManagedPvcCount: number;
+  admissionKinds: Map<string, number>;
+};
+
+function verifyOperatorPostgresqlPvcs(manifest: unknown): number {
+  const operatorPostgresql = OperatorPostgresqlSchema.safeParse(manifest);
+  if (!operatorPostgresql.success) {
+    return 0;
+  }
+  const { metadata, spec } = operatorPostgresql.data;
+  for (let index = 0; index < spec.numberOfInstances; index += 1) {
+    const name = `pgdata-${metadata.name}-${index.toString()}`;
+    const policy = getPvcBackupPolicy(metadata.namespace, name);
+    expect(policy).toMatchObject({
+      namespace: metadata.namespace,
+      name,
+    });
+  }
+  return spec.numberOfInstances;
+}
+
+function inspectSynthesizedManifest(
+  filename: string,
+  manifest: unknown,
+  state: BackupPolicyAuditState,
+): void {
+  const parsed = ManifestSchema.safeParse(manifest);
+  if (!parsed.success) {
+    return;
+  }
+  // `cluster-admission` mirrors the root's admission objects one for one
+  // (cluster-baseline.test.ts), so count each policy where the root has it.
+  if (filename !== `${CLUSTER_ADMISSION_CHART}.k8s.yaml`) {
+    const currentCount = state.admissionKinds.get(parsed.data.kind) ?? 0;
+    state.admissionKinds.set(parsed.data.kind, currentCount + 1);
+  }
+  if (parsed.data.metadata.name === "delivery-tsmc-copy-reclaim.sjer.red") {
+    const key = `copy:${parsed.data.kind}`;
+    state.admissionKinds.set(key, (state.admissionKinds.get(key) ?? 0) + 1);
+  }
+  if (
+    parsed.data.kind === "MutatingAdmissionPolicy" &&
+    parsed.data.metadata.name.startsWith("pvc-backup-")
+  ) {
+    expect(
+      MutatingAdmissionPolicySchema.parse(manifest).spec.matchConstraints,
+    ).toEqual({
+      matchPolicy: "Equivalent",
+      namespaceSelector: {},
+      objectSelector: {},
+    });
+  }
+  state.operatorManagedPvcCount += verifyOperatorPostgresqlPvcs(manifest);
+  if (parsed.data.kind !== "PersistentVolumeClaim") {
+    return;
+  }
+  state.pvcCount += 1;
+  const namespace = parsed.data.metadata.namespace;
+  if (namespace === undefined) {
+    throw new Error(
+      `Synthesized PVC ${parsed.data.metadata.name} has no namespace`,
+    );
+  }
+  const policy = getPvcBackupPolicy(namespace, parsed.data.metadata.name);
+  expect(parsed.data.metadata.labels).toMatchObject(getPvcBackupLabels(policy));
+}
+
 describe("PVC backup policy", () => {
   it("classifies every synthesized and operator-managed PVC", async () => {
     const outdir = await mkdtemp(
@@ -183,74 +252,22 @@ describe("PVC backup policy", () => {
     await setupCharts(app);
     app.synth();
 
-    let pvcCount = 0;
-    let operatorManagedPvcCount = 0;
-    const admissionKinds = new Map<string, number>();
+    const state: BackupPolicyAuditState = {
+      pvcCount: 0,
+      operatorManagedPvcCount: 0,
+      admissionKinds: new Map<string, number>(),
+    };
     for (const filename of await readdir(outdir)) {
       if (!filename.endsWith(".yaml")) {
         continue;
       }
       const rendered = await Bun.file(path.join(outdir, filename)).text();
       for (const document of parseAllDocuments(rendered)) {
-        const manifest = document.toJS();
-        const parsed = ManifestSchema.safeParse(manifest);
-        if (!parsed.success) {
-          continue;
-        }
-        // `cluster-admission` mirrors the root's admission objects one for one
-        // (cluster-baseline.test.ts), so count each policy where the root has it.
-        if (filename !== `${CLUSTER_ADMISSION_CHART}.k8s.yaml`) {
-          const currentCount = admissionKinds.get(parsed.data.kind) ?? 0;
-          admissionKinds.set(parsed.data.kind, currentCount + 1);
-        }
-        if (
-          parsed.data.metadata.name === "delivery-tsmc-copy-reclaim.sjer.red"
-        ) {
-          const key = `copy:${parsed.data.kind}`;
-          admissionKinds.set(key, (admissionKinds.get(key) ?? 0) + 1);
-        }
-        if (
-          parsed.data.kind === "MutatingAdmissionPolicy" &&
-          parsed.data.metadata.name.startsWith("pvc-backup-")
-        ) {
-          expect(
-            MutatingAdmissionPolicySchema.parse(manifest).spec.matchConstraints,
-          ).toEqual({
-            matchPolicy: "Equivalent",
-            namespaceSelector: {},
-            objectSelector: {},
-          });
-        }
-        const operatorPostgresql = OperatorPostgresqlSchema.safeParse(manifest);
-        if (operatorPostgresql.success) {
-          const { metadata, spec } = operatorPostgresql.data;
-          for (let index = 0; index < spec.numberOfInstances; index += 1) {
-            const name = `pgdata-${metadata.name}-${index.toString()}`;
-            const policy = getPvcBackupPolicy(metadata.namespace, name);
-            expect(policy).toMatchObject({
-              namespace: metadata.namespace,
-              name,
-            });
-            operatorManagedPvcCount += 1;
-          }
-        }
-        if (parsed.data.kind !== "PersistentVolumeClaim") {
-          continue;
-        }
-        pvcCount += 1;
-        const namespace = parsed.data.metadata.namespace;
-        if (namespace === undefined) {
-          throw new Error(
-            `Synthesized PVC ${parsed.data.metadata.name} has no namespace`,
-          );
-        }
-        const policy = getPvcBackupPolicy(namespace, parsed.data.metadata.name);
-        expect(parsed.data.metadata.labels).toMatchObject(
-          getPvcBackupLabels(policy),
-        );
+        inspectSynthesizedManifest(filename, document.toJS(), state);
       }
     }
 
+    const { pvcCount, operatorManagedPvcCount, admissionKinds } = state;
     expect(pvcCount).toBeGreaterThan(0);
     expect(operatorManagedPvcCount).toBeGreaterThan(0);
     // Includes one CI RAM scratch mutation per lane profile (verify,

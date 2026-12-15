@@ -73,66 +73,79 @@ const nativeTypeScriptPathAssignment =
   "PATH=node_modules/@typescript/native/bin:$PATH";
 const nativeTypeScriptCommand = `${nativeTypeScriptPathAssignment} tsc`;
 const nativeTypeScriptVersion = "npm:typescript@7.0.2";
+type ShellTokenizerState = {
+  commands: string[][];
+  tokens: string[];
+  token: string;
+  quote: "'" | '"' | undefined;
+  escaped: boolean;
+};
+
+function finishShellToken(state: ShellTokenizerState): void {
+  if (state.token.length === 0) return;
+  state.tokens.push(state.token);
+  state.token = "";
+}
+
+function finishShellCommand(state: ShellTokenizerState): void {
+  finishShellToken(state);
+  if (state.tokens.length === 0) return;
+  state.commands.push(state.tokens);
+  state.tokens = [];
+}
+
+function advanceShellTokenizer(
+  state: ShellTokenizerState,
+  script: string,
+  index: number,
+): number {
+  const character = script[index];
+  if (character === undefined) return index;
+  if (state.escaped) {
+    state.token += character;
+    state.escaped = false;
+    return index;
+  }
+  if (character === "\\") {
+    state.escaped = true;
+    return index;
+  }
+  if (state.quote !== undefined) {
+    if (character === state.quote) state.quote = undefined;
+    else state.token += character;
+    return index;
+  }
+  if (character === "'" || character === '"') {
+    state.quote = character;
+    return index;
+  }
+  if (/\s/.test(character)) {
+    finishShellToken(state);
+    if (character === "\n") finishShellCommand(state);
+    return index;
+  }
+  if (character === ";" || character === "|" || character === "&") {
+    finishShellCommand(state);
+    return script[index + 1] === character ? index + 1 : index;
+  }
+  state.token += character;
+  return index;
+}
+
 function tokenizeShellCommands(script: string): string[][] {
-  const commands: string[][] = [];
-  let tokens: string[] = [];
-  let token = "";
-  let quote: "'" | '"' | undefined;
-  let escaped = false;
-
-  function finishToken(): void {
-    if (token.length === 0) return;
-    tokens.push(token);
-    token = "";
-  }
-
-  function finishCommand(): void {
-    finishToken();
-    if (tokens.length === 0) return;
-    commands.push(tokens);
-    tokens = [];
-  }
-
+  const state: ShellTokenizerState = {
+    commands: [],
+    tokens: [],
+    token: "",
+    quote: undefined,
+    escaped: false,
+  };
   for (let index = 0; index < script.length; index += 1) {
-    const character = script[index];
-    if (character === undefined) continue;
-    if (escaped) {
-      token += character;
-      escaped = false;
-      continue;
-    }
-    if (character === "\\") {
-      escaped = true;
-      continue;
-    }
-    if (quote !== undefined) {
-      if (character === quote) {
-        quote = undefined;
-      } else {
-        token += character;
-      }
-      continue;
-    }
-    if (character === "'" || character === '"') {
-      quote = character;
-      continue;
-    }
-    if (/\s/.test(character)) {
-      finishToken();
-      if (character === "\n") finishCommand();
-      continue;
-    }
-    if (character === ";" || character === "|" || character === "&") {
-      finishCommand();
-      if (script[index + 1] === character) index += 1;
-      continue;
-    }
-    token += character;
+    index = advanceShellTokenizer(state, script, index);
   }
-
-  if (escaped) token += "\\";
-  finishCommand();
-  return commands;
+  if (state.escaped) state.token += "\\";
+  finishShellCommand(state);
+  return state.commands;
 }
 
 function isShellEnvironmentAssignment(token: string): boolean {
@@ -158,6 +171,28 @@ function splitShellWords(value: string): string[] {
 // `--split-string` splits its value into command words. Recurses so the real
 // executable (which may be `tsc`, `bunx`, or `bun x`/`bun run`) is classified
 // normally afterward.
+function parseEnvSplitStringOption(
+  option: string,
+  nextToken: string | undefined,
+): { words: string[]; nextOffset: number } | undefined {
+  if (option === "-S" || option === "--split-string") {
+    return { words: splitShellWords(nextToken ?? ""), nextOffset: 2 };
+  }
+  // Attached short form: `env -S'tsc --noEmit'` tokenizes into the single
+  // token `-Stsc --noEmit` (GNU getopt lets a short option's value ride in the
+  // same argument). Everything after `-S` is the split-string value.
+  if (option.startsWith("-S")) {
+    return { words: splitShellWords(option.slice(2)), nextOffset: 1 };
+  }
+  if (option.startsWith(envSplitStringPrefix)) {
+    return {
+      words: splitShellWords(option.slice(envSplitStringPrefix.length)),
+      nextOffset: 1,
+    };
+  }
+  return undefined;
+}
+
 function unwrapEnvWrapper(tokens: string[]): string[] {
   let index = 0;
   while (isShellEnvironmentAssignment(tokens[index] ?? "")) index += 1;
@@ -168,28 +203,14 @@ function unwrapEnvWrapper(tokens: string[]): string[] {
   while (index < tokens.length) {
     const option = tokens[index];
     if (option === undefined) break;
-    if (option === "-S" || option === "--split-string") {
-      const words = splitShellWords(tokens[index + 1] ?? "");
+    const split = parseEnvSplitStringOption(option, tokens[index + 1]);
+    if (split !== undefined) {
       return [
         ...assignments,
-        ...unwrapEnvWrapper([...words, ...tokens.slice(index + 2)]),
-      ];
-    }
-    // Attached short form: `env -S'tsc --noEmit'` tokenizes into the single
-    // token `-Stsc --noEmit` (GNU getopt lets a short option's value ride in the
-    // same argument). Everything after `-S` is the split-string value.
-    if (option !== "-S" && option.startsWith("-S")) {
-      const words = splitShellWords(option.slice(2));
-      return [
-        ...assignments,
-        ...unwrapEnvWrapper([...words, ...tokens.slice(index + 1)]),
-      ];
-    }
-    if (option.startsWith(envSplitStringPrefix)) {
-      const words = splitShellWords(option.slice(envSplitStringPrefix.length));
-      return [
-        ...assignments,
-        ...unwrapEnvWrapper([...words, ...tokens.slice(index + 1)]),
+        ...unwrapEnvWrapper([
+          ...split.words,
+          ...tokens.slice(index + split.nextOffset),
+        ]),
       ];
     }
     if (envValueOptions.has(option)) {
@@ -376,6 +397,42 @@ function resolveWorkspaceDirectories(
   );
 }
 
+async function collectRequiredScriptErrors(opts: {
+  root: string;
+  directory: string;
+  packageJson: z.infer<typeof PackageJsonSchema>;
+  scriptNames: Parameters<typeof requiredScriptName>[1];
+  usedExemptions: Set<string>;
+}): Promise<string[]> {
+  const errors: string[] = [];
+  for (const script of requiredScripts) {
+    const scriptName = requiredScriptName(script, opts.scriptNames);
+    const command = opts.packageJson.scripts?.[scriptName];
+    if (command !== undefined && !isNoopScript(command)) continue;
+    if (
+      await satisfiedByTransitTask(
+        opts.root,
+        opts.directory,
+        opts.packageJson.scripts,
+        script,
+      )
+    ) {
+      continue;
+    }
+    const key = `${opts.directory}:${script}`;
+    if (exemptions.has(key)) {
+      opts.usedExemptions.add(key);
+      continue;
+    }
+    errors.push(
+      command === undefined
+        ? `${opts.directory} missing ${scriptName} script`
+        : `${opts.directory} has no-op stub ${scriptName} script: ${command}`,
+    );
+  }
+  return errors;
+}
+
 export async function findComplianceErrors(root: string): Promise<string[]> {
   const rootPackageJson = RootPackageJsonSchema.parse(
     await Bun.file(`${root}/package.json`).json(),
@@ -406,34 +463,15 @@ export async function findComplianceErrors(root: string): Promise<string[]> {
   for (const [directory, packageJson] of packages) {
     errors.push(...collectTypeScriptToolchainErrors(directory, packageJson));
     if (directory === "scripts") continue;
-    for (const script of requiredScripts) {
-      const scriptName = requiredScriptName(
-        script,
-        localVerification.scriptNames.get(directory),
-      );
-      const command = packageJson.scripts?.[scriptName];
-      if (command !== undefined && !isNoopScript(command)) continue;
-      if (
-        await satisfiedByTransitTask(
-          root,
-          directory,
-          packageJson.scripts,
-          script,
-        )
-      ) {
-        continue;
-      }
-      const key = `${directory}:${script}`;
-      if (exemptions.has(key)) {
-        usedExemptions.add(key);
-        continue;
-      }
-      errors.push(
-        command === undefined
-          ? `${directory} missing ${scriptName} script`
-          : `${directory} has no-op stub ${scriptName} script: ${command}`,
-      );
-    }
+    errors.push(
+      ...(await collectRequiredScriptErrors({
+        root,
+        directory,
+        packageJson,
+        scriptNames: localVerification.scriptNames.get(directory),
+        usedExemptions,
+      })),
+    );
   }
   // An exemption whose script now exists and does real work is stale; failing
   // on it keeps the list from silently outliving the gaps it once covered.

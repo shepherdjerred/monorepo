@@ -276,6 +276,82 @@ function listingPullRequest(
   return pullRequest;
 }
 
+function parsePullRequestReviewRef(
+  firstComment: Record<string, unknown>,
+): ParsedReviewThread["review"] {
+  const pullRequestReview = recordField(firstComment, "pullRequestReview");
+  if (pullRequestReview === null) return null;
+  const reviewId = stringField(pullRequestReview, "id");
+  if (reviewId === null) return null;
+  return {
+    id: reviewId,
+    submittedAt: stringField(pullRequestReview, "submittedAt"),
+  };
+}
+
+function parseFirstThreadComment(
+  node: Record<string, unknown>,
+  provider: ReviewProvider,
+): {
+  authorLogin: string | null;
+  url: string | null;
+  priority: number | null;
+  title: string | null;
+  review: ParsedReviewThread["review"];
+} {
+  const comments = recordField(node, "comments");
+  const commentNodes = comments === null ? [] : arrayField(comments, "nodes");
+  const firstComment = asRecord(commentNodes[0]);
+  if (firstComment === null) {
+    return {
+      authorLogin: null,
+      url: null,
+      priority: null,
+      title: null,
+      review: null,
+    };
+  }
+  const author = recordField(firstComment, "author");
+  const body = stringField(firstComment, "body");
+  return {
+    authorLogin: author === null ? null : stringField(author, "login"),
+    url: stringField(firstComment, "url"),
+    priority: provider.parseSeverity(body),
+    // A thread is addressable, so a consumer *could* re-read it — but the
+    // title is what identifies this finding as the same one the provider may
+    // also have rendered into its review comment, which is what stops it
+    // being counted twice.
+    title: provider.parseFindingTitle?.(body) ?? null,
+    review: parsePullRequestReviewRef(firstComment),
+  };
+}
+
+function parseThreadNode(
+  rawNode: unknown,
+  provider: ReviewProvider,
+): ParsedReviewThread | null {
+  const node = asRecord(rawNode);
+  if (node === null) return null;
+  const first = parseFirstThreadComment(node, provider);
+  return {
+    thread: {
+      authorLogin: first.authorLogin,
+      isResolved: boolField(node, "isResolved"),
+      isOutdated: boolField(node, "isOutdated"),
+      path: stringField(node, "path"),
+      line: numberField(node, "line"),
+      url: first.url,
+      priority: first.priority,
+      title: first.title,
+      threadId: stringField(node, "id"),
+      commentId: null,
+      // Assigned by attributeRaisedInReview once every page has been read.
+      raisedInReview: null,
+    },
+    review: first.review,
+  };
+}
+
 export function parseThreadPage(
   payload: unknown,
   provider: ReviewProvider,
@@ -303,55 +379,8 @@ export function parseThreadPage(
 
   const threads: ParsedReviewThread[] = [];
   for (const rawNode of arrayField(reviewThreads, "nodes")) {
-    const node = asRecord(rawNode);
-    if (node === null) continue;
-    const comments = recordField(node, "comments");
-    const commentNodes = comments === null ? [] : arrayField(comments, "nodes");
-    const firstComment = asRecord(commentNodes[0]);
-    let authorLogin: string | null = null;
-    let url: string | null = null;
-    let priority: number | null = null;
-    let title: string | null = null;
-    let review: ParsedReviewThread["review"] = null;
-    if (firstComment !== null) {
-      const author = recordField(firstComment, "author");
-      const body = stringField(firstComment, "body");
-      authorLogin = author === null ? null : stringField(author, "login");
-      url = stringField(firstComment, "url");
-      priority = provider.parseSeverity(body);
-      // A thread is addressable, so a consumer *could* re-read it — but the
-      // title is what identifies this finding as the same one the provider may
-      // also have rendered into its review comment, which is what stops it
-      // being counted twice.
-      title = provider.parseFindingTitle?.(body) ?? null;
-      const pullRequestReview = recordField(firstComment, "pullRequestReview");
-      if (pullRequestReview !== null) {
-        const reviewId = stringField(pullRequestReview, "id");
-        if (reviewId !== null) {
-          review = {
-            id: reviewId,
-            submittedAt: stringField(pullRequestReview, "submittedAt"),
-          };
-        }
-      }
-    }
-    threads.push({
-      thread: {
-        authorLogin,
-        isResolved: boolField(node, "isResolved"),
-        isOutdated: boolField(node, "isOutdated"),
-        path: stringField(node, "path"),
-        line: numberField(node, "line"),
-        url,
-        priority,
-        title,
-        threadId: stringField(node, "id"),
-        commentId: null,
-        // Assigned by attributeRaisedInReview once every page has been read.
-        raisedInReview: null,
-      },
-      review,
-    });
+    const parsed = parseThreadNode(rawNode, provider);
+    if (parsed !== null) threads.push(parsed);
   }
 
   const pageInfo = recordField(reviewThreads, "pageInfo");
@@ -378,16 +407,50 @@ export function parseThreadPage(
  * is the conservative choice — a finding that cannot be placed early is treated
  * as late, and the caller's policy already fails such findings closed.
  */
+type ReviewGroup = {
+  submittedAt: string | null;
+  seenAt: number;
+  threads: ReviewThread[];
+};
+
+function compareReviewGroups(left: ReviewGroup, right: ReviewGroup): number {
+  if (left.submittedAt === right.submittedAt) return left.seenAt - right.seenAt;
+  if (left.submittedAt === null) return 1;
+  return right.submittedAt === null
+    ? -1
+    : left.submittedAt.localeCompare(right.submittedAt);
+}
+
+function recordThreadInGroups(
+  groups: Map<string, ReviewGroup>,
+  entry: ParsedReviewThread,
+  index: number,
+  provider: ReviewProvider,
+): void {
+  if (entry.review === null) return;
+  if (!isProviderAuthor(provider, entry.thread.authorLogin)) return;
+  const existing = groups.get(entry.review.id);
+  if (existing === undefined) {
+    groups.set(entry.review.id, {
+      submittedAt: entry.review.submittedAt,
+      seenAt: index,
+      threads: [entry.thread],
+    });
+    return;
+  }
+  if (existing.submittedAt === null && entry.review.submittedAt !== null) {
+    existing.submittedAt = entry.review.submittedAt;
+  }
+  existing.threads.push(entry.thread);
+}
+
 export function attributeRaisedInReview(
   parsed: readonly ParsedReviewThread[],
   provider: ReviewProvider,
   alwaysBlockingPriority: number,
   providerReviews: readonly ProviderReview[] = [],
 ): ReviewThread[] {
-  const groups = new Map<
-    string,
-    { submittedAt: string | null; seenAt: number; threads: ReviewThread[] }
-  >();
+  const groups = new Map<string, ReviewGroup>();
   for (const [index, review] of providerReviews.entries()) {
     if (!isProviderAuthor(provider, review.authorLogin)) continue;
     groups.set(review.id, {
@@ -397,31 +460,10 @@ export function attributeRaisedInReview(
     });
   }
   for (const [index, entry] of parsed.entries()) {
-    if (entry.review === null) continue;
-    if (!isProviderAuthor(provider, entry.thread.authorLogin)) continue;
-    const existing = groups.get(entry.review.id);
-    if (existing === undefined) {
-      groups.set(entry.review.id, {
-        submittedAt: entry.review.submittedAt,
-        seenAt: index,
-        threads: [entry.thread],
-      });
-      continue;
-    }
-    if (existing.submittedAt === null && entry.review.submittedAt !== null) {
-      existing.submittedAt = entry.review.submittedAt;
-    }
-    existing.threads.push(entry.thread);
+    recordThreadInGroups(groups, entry, index, provider);
   }
 
-  const ordered = [...groups.values()].sort((left, right) => {
-    if (left.submittedAt === right.submittedAt)
-      return left.seenAt - right.seenAt;
-    if (left.submittedAt === null) return 1;
-    return right.submittedAt === null
-      ? -1
-      : left.submittedAt.localeCompare(right.submittedAt);
-  });
+  const ordered = [...groups.values()].sort(compareReviewGroups);
 
   for (const [index, group] of ordered.entries()) {
     const hadBlockingSeverity = group.threads.some(

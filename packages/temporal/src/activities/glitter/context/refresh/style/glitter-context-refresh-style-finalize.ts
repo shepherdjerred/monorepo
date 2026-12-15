@@ -24,6 +24,40 @@ export function priorFieldValues(
   return styleCard[field] ?? [];
 }
 
+function shouldRetainPriorDecision(
+  decision: PriorDecision,
+  entryLabel: string,
+  knownEvidenceIds: ReadonlySet<string>,
+): boolean {
+  requireKnownEvidence(
+    decision.evidenceMessageIds,
+    knownEvidenceIds,
+    `${entryLabel} decision`,
+  );
+  if (decision.decision === "retain") {
+    if (decision.removalBasis !== null || decision.rationale !== null) {
+      throw new Error(`retained ${entryLabel} has removal metadata`);
+    }
+    return true;
+  }
+  if (decision.removalBasis === null || decision.rationale === null) {
+    throw new Error(`removed ${entryLabel} lacks a typed rationale`);
+  }
+  if (
+    decision.removalBasis === "contradicted" &&
+    decision.evidenceMessageIds.length === 0
+  ) {
+    throw new Error(`contradicted ${entryLabel} lacks evidence`);
+  }
+  if (
+    decision.removalBasis === "explicit-low-confidence-judgment" &&
+    decision.confidence > 0.3
+  ) {
+    throw new Error(`low-confidence removal for ${entryLabel} exceeds 0.3`);
+  }
+  return false;
+}
+
 function retainedPriorIndexes(input: {
   label: string;
   priorLength: number;
@@ -51,40 +85,14 @@ function retainedPriorIndexes(input: {
         `style synthesis omitted ${input.label}[${String(index)}]`,
       );
     }
-    requireKnownEvidence(
-      decision.evidenceMessageIds,
-      input.knownEvidenceIds,
-      `${input.label}[${String(index)}] decision`,
-    );
-    if (decision.decision === "retain") {
-      if (decision.removalBasis !== null || decision.rationale !== null) {
-        throw new Error(
-          `retained ${input.label}[${String(index)}] has removal metadata`,
-        );
-      }
+    if (
+      shouldRetainPriorDecision(
+        decision,
+        `${input.label}[${String(index)}]`,
+        input.knownEvidenceIds,
+      )
+    ) {
       retained.add(index);
-      continue;
-    }
-    if (decision.removalBasis === null || decision.rationale === null) {
-      throw new Error(
-        `removed ${input.label}[${String(index)}] lacks a typed rationale`,
-      );
-    }
-    if (
-      decision.removalBasis === "contradicted" &&
-      decision.evidenceMessageIds.length === 0
-    ) {
-      throw new Error(
-        `contradicted ${input.label}[${String(index)}] lacks evidence`,
-      );
-    }
-    if (
-      decision.removalBasis === "explicit-low-confidence-judgment" &&
-      decision.confidence > 0.3
-    ) {
-      throw new Error(
-        `low-confidence removal for ${input.label}[${String(index)}] exceeds 0.3`,
-      );
     }
   }
   return retained;

@@ -46,6 +46,54 @@ function parseEngineNanos(content: string, engine: Engine): number {
   return Number.isFinite(value) ? value : 0;
 }
 
+function recordFdinfoEngines(
+  fdPath: string,
+  content: string,
+  state: Map<string, EngineSnapshot>,
+): void {
+  const previous = state.get(fdPath) ?? emptySnapshot();
+  const next = emptySnapshot();
+
+  for (const engine of ENGINES) {
+    const current = parseEngineNanos(content, engine);
+    next[engine] = current;
+    const delta = current - previous[engine];
+    if (delta > 0) {
+      gpuEngineSecondsTotal.inc({ engine }, delta / 1e9);
+    }
+  }
+
+  state.set(fdPath, next);
+}
+
+async function scrapeProcessFdinfo(
+  fdinfoDir: string,
+  state: Map<string, EngineSnapshot>,
+  seen: Set<string>,
+): Promise<void> {
+  let fds: string[];
+  try {
+    fds = await readdir(fdinfoDir);
+  } catch {
+    // Process disappeared between readdir and now, or we lack permission.
+    return;
+  }
+
+  for (const fd of fds) {
+    if (!/^\d+$/.test(fd)) continue;
+    const fdPath = `${fdinfoDir}/${fd}`;
+    let content: string;
+    try {
+      content = await readFile(fdPath, "utf8");
+    } catch {
+      continue;
+    }
+    if (!content.includes("drm-driver:\ti915")) continue;
+    seen.add(fdPath);
+    recordFdinfoEngines(fdPath, content, state);
+  }
+}
+
 /**
  * One scrape pass over `/proc/PID/fdinfo/*`. Exported for tests.
  */
@@ -65,46 +113,12 @@ export async function scrapeGpuFdinfoOnce(
 
   for (const pid of pids) {
     if (!/^\d+$/.test(pid)) continue;
-    const fdinfoDir = `${procRoot}/${pid}/fdinfo`;
-    let fds: string[];
-    try {
-      fds = await readdir(fdinfoDir);
-    } catch {
-      // Process disappeared between readdir and now, or we lack permission.
-      continue;
-    }
-
-    for (const fd of fds) {
-      if (!/^\d+$/.test(fd)) continue;
-      const path = `${fdinfoDir}/${fd}`;
-      let content: string;
-      try {
-        content = await readFile(path, "utf8");
-      } catch {
-        continue;
-      }
-      if (!content.includes("drm-driver:\ti915")) continue;
-
-      seen.add(path);
-      const previous = state.get(path) ?? emptySnapshot();
-      const next = emptySnapshot();
-
-      for (const engine of ENGINES) {
-        const current = parseEngineNanos(content, engine);
-        next[engine] = current;
-        const delta = current - previous[engine];
-        if (delta > 0) {
-          gpuEngineSecondsTotal.inc({ engine }, delta / 1e9);
-        }
-      }
-
-      state.set(path, next);
-    }
+    await scrapeProcessFdinfo(`${procRoot}/${pid}/fdinfo`, state, seen);
   }
 
   // Drop tracking for fds that no longer exist; their next reappearance starts at zero.
-  for (const path of state.keys()) {
-    if (!seen.has(path)) state.delete(path);
+  for (const fdPath of state.keys()) {
+    if (!seen.has(fdPath)) state.delete(fdPath);
   }
 }
 

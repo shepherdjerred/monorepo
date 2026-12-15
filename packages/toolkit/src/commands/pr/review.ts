@@ -349,6 +349,76 @@ async function harvestCodeReviewGate(input: {
   return true;
 }
 
+async function harvestProviderGate(input: {
+  repo: string;
+  number: number;
+  prHead: string;
+  token: string;
+  blockingPriority: number;
+  retry: boolean;
+  gateDefinition: (typeof REQUIRED_REVIEW_GATES)[number];
+}): Promise<void> {
+  const { repo, number, prHead, token, blockingPriority, gateDefinition } =
+    input;
+  const provider = resolveProvider(gateDefinition.providerId);
+  const gate = await gateStatusFor({
+    repo,
+    ref: prHead,
+    token,
+    context: gateDefinition.context,
+  });
+  if (gate?.state !== "failure") {
+    const reason = gate === null ? "no gate status" : `gate is ${gate.state}`;
+    console.log(
+      `#${String(number)} ${provider.displayName}: not retryable — ${reason}`,
+    );
+    return;
+  }
+
+  const {
+    head: reviewedHead,
+    findings,
+    reviewState,
+  } = await listFindings({ repo, number, token, provider, head: prHead });
+  const verdict = harvestVerdict({
+    gate,
+    reviewedAtHead: reviewState.reviewedCommit === prHead,
+    completionSignal: reviewState.completionSignal,
+    blockingCount: findings.filter(
+      (finding) =>
+        !finding.isResolved &&
+        finding.priority !== null &&
+        finding.priority <= blockingPriority,
+    ).length,
+  });
+
+  if (!verdict.retryable) {
+    console.log(
+      `#${String(number)} ${provider.displayName}: not retryable — ${verdict.reason}`,
+    );
+    return;
+  }
+  const latestHead = await fetchHeadSha({ repo, number, token });
+  if (reviewedHead !== prHead || latestHead !== prHead) {
+    console.log(
+      `#${String(number)} ${provider.displayName}: not retryable — PR head changed during harvest; run harvest again`,
+    );
+    return;
+  }
+  // Retrying is a write, so it is opt-in. Printing the command by default
+  // makes the read-only run useful rather than merely safe.
+  if (!input.retry) {
+    console.log(
+      `#${String(number)} ${provider.displayName}: retryable — toolkit woodpecker pipeline start ${WOODPECKER_REPO} ${verdict.pipelineNumber}`,
+    );
+    return;
+  }
+  await restartCiPipeline(verdict.pipelineNumber);
+  console.log(
+    `#${String(number)} ${provider.displayName}: restarted pipeline ${verdict.pipelineNumber}`,
+  );
+}
+
 export async function reviewHarvestCommand(
   prNumbers: string[],
   options: ReviewOptions = {},
@@ -374,70 +444,15 @@ export async function reviewHarvestCommand(
       continue;
     }
     for (const gateDefinition of REQUIRED_REVIEW_GATES) {
-      const provider = resolveProvider(gateDefinition.providerId);
-      const gate = await gateStatusFor({
-        repo,
-        ref: prHead,
-        token,
-        context: gateDefinition.context,
-      });
-      if (gate?.state !== "failure") {
-        const reason =
-          gate === null ? "no gate status" : `gate is ${gate.state}`;
-        console.log(
-          `#${String(number)} ${provider.displayName}: not retryable — ${reason}`,
-        );
-        continue;
-      }
-
-      const {
-        head: reviewedHead,
-        findings,
-        reviewState,
-      } = await listFindings({
+      await harvestProviderGate({
         repo,
         number,
+        prHead,
         token,
-        provider,
-        head: prHead,
+        blockingPriority,
+        retry: options.all === true,
+        gateDefinition,
       });
-      const verdict = harvestVerdict({
-        gate,
-        reviewedAtHead: reviewState.reviewedCommit === prHead,
-        completionSignal: reviewState.completionSignal,
-        blockingCount: findings.filter(
-          (finding) =>
-            !finding.isResolved &&
-            finding.priority !== null &&
-            finding.priority <= blockingPriority,
-        ).length,
-      });
-
-      if (!verdict.retryable) {
-        console.log(
-          `#${String(number)} ${provider.displayName}: not retryable — ${verdict.reason}`,
-        );
-        continue;
-      }
-      const latestHead = await fetchHeadSha({ repo, number, token });
-      if (reviewedHead !== prHead || latestHead !== prHead) {
-        console.log(
-          `#${String(number)} ${provider.displayName}: not retryable — PR head changed during harvest; run harvest again`,
-        );
-        continue;
-      }
-      // Retrying is a write, so it is opt-in. Printing the command by default
-      // makes the read-only run useful rather than merely safe.
-      if (options.all !== true) {
-        console.log(
-          `#${String(number)} ${provider.displayName}: retryable — toolkit woodpecker pipeline start ${WOODPECKER_REPO} ${verdict.pipelineNumber}`,
-        );
-        continue;
-      }
-      await restartCiPipeline(verdict.pipelineNumber);
-      console.log(
-        `#${String(number)} ${provider.displayName}: restarted pipeline ${verdict.pipelineNumber}`,
-      );
     }
   }
 }

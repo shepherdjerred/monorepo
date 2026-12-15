@@ -41,46 +41,36 @@ import {
 
 export type VisualizationOptionMode = "interactive" | "static";
 
-export function visualizationSnapshotToOption(
+function specializedSnapshotOption(
   snapshot: VisualizationSnapshot,
   mode: VisualizationOptionMode,
-): echarts.EChartsOption {
-  if (snapshot.kind === "CALENDAR_HEATMAP") {
-    return calendarOption(snapshot, mode);
+): echarts.EChartsOption | null {
+  switch (snapshot.kind) {
+    case "CALENDAR_HEATMAP":
+      return calendarOption(snapshot, mode);
+    case "KPI_CARD":
+      return kpiOption(snapshot, mode);
+    case "DONUT_CHART":
+      return donutOption(snapshot, mode);
+    case "HEATMAP":
+      return heatmapOption(snapshot, mode);
+    case "RADAR_CHART":
+      return radarOption(snapshot, mode);
+    case "HISTOGRAM":
+      return histogramOption(snapshot, mode);
+    case "BOX_PLOT":
+      return boxPlotOption(snapshot, mode);
+    default:
+      return null;
   }
-  if (snapshot.kind === "KPI_CARD") {
-    return kpiOption(snapshot, mode);
-  }
-  if (snapshot.kind === "DONUT_CHART") {
-    return donutOption(snapshot, mode);
-  }
-  if (snapshot.kind === "HEATMAP") {
-    return heatmapOption(snapshot, mode);
-  }
-  if (snapshot.kind === "RADAR_CHART") {
-    return radarOption(snapshot, mode);
-  }
-  if (snapshot.kind === "HISTOGRAM") {
-    return histogramOption(snapshot, mode);
-  }
-  if (snapshot.kind === "BOX_PLOT") {
-    return boxPlotOption(snapshot, mode);
-  }
-  const presentation = visualizationSnapshotPresentation(snapshot);
-  const horizontal =
-    presentation.options.orientation === "horizontal" &&
-    (snapshot.kind === "BAR_CHART" || snapshot.kind === "STACKED_BAR");
-  const categories = categoryPoints(snapshot).map((point) => point.label);
-  const tooltip: echarts.TooltipComponentOption = {
-    trigger: snapshot.kind === "SCATTER_CHART" ? "item" : "axis",
-    axisPointer: { type: "cross" },
-    formatter: (input) => tooltipText(snapshot, input),
-    ...(mode === "interactive"
-      ? { textStyle: visualizationSnapshotFont(mode, VISUALIZATION_BODY_FONT) }
-      : {}),
-  };
-  const points = categoryPoints(snapshot);
-  const annotations = snapshot.annotations.flatMap((annotation) => {
+}
+
+function buildSnapshotAnnotations(
+  snapshot: VisualizationSnapshot,
+  points: TemporalSeriesPoint[],
+  horizontal: boolean,
+) {
+  return snapshot.annotations.flatMap((annotation) => {
     const point = points.find(
       (candidate) =>
         candidate.start <= annotation.timestamp &&
@@ -96,6 +86,73 @@ export function visualizationSnapshotToOption(
           },
         ];
   });
+}
+
+function buildCartesianAxes(context: {
+  snapshot: VisualizationSnapshot;
+  presentation: ReturnType<typeof visualizationSnapshotPresentation>;
+  categories: string[];
+  horizontal: boolean;
+  mode: VisualizationOptionMode;
+}): {
+  xAxis: echarts.XAXisComponentOption;
+  yAxis: echarts.YAXisComponentOption;
+} {
+  const { snapshot, presentation, categories, horizontal, mode } = context;
+  const xBase = visualizationSnapshotAxis(
+    presentation.theme,
+    presentation.options.xAxisLabel,
+    mode,
+  );
+  const yBase = visualizationSnapshotAxis(
+    presentation.theme,
+    presentation.options.yAxisLabel,
+    mode,
+  );
+  const valueLabel = visualizationSnapshotValueAxisLabel(
+    presentation.theme,
+    mode,
+    (value) => formatSnapshotAxisValue(snapshot, value),
+  );
+  const xAxis: echarts.XAXisComponentOption = horizontal
+    ? { type: "value", ...xBase, axisLabel: valueLabel }
+    : snapshot.kind === "SCATTER_CHART"
+      ? { type: "value", ...xBase }
+      : { type: "category", data: categories, ...xBase };
+  const yAxis: echarts.YAXisComponentOption = horizontal
+    ? { type: "category", data: categories, ...yBase }
+    : {
+        type: "value",
+        inverse: snapshot.kind === "BUMP_CHART",
+        ...(snapshot.kind === "BUMP_CHART" ? { min: 1, minInterval: 1 } : {}),
+        ...yBase,
+        axisLabel: valueLabel,
+        splitLine: { lineStyle: { color: presentation.theme.grid } },
+      };
+  return { xAxis, yAxis };
+}
+
+export function visualizationSnapshotToOption(
+  snapshot: VisualizationSnapshot,
+  mode: VisualizationOptionMode,
+): echarts.EChartsOption {
+  const specialized = specializedSnapshotOption(snapshot, mode);
+  if (specialized !== null) return specialized;
+  const presentation = visualizationSnapshotPresentation(snapshot);
+  const horizontal =
+    presentation.options.orientation === "horizontal" &&
+    (snapshot.kind === "BAR_CHART" || snapshot.kind === "STACKED_BAR");
+  const points = categoryPoints(snapshot);
+  const categories = points.map((point) => point.label);
+  const tooltip: echarts.TooltipComponentOption = {
+    trigger: snapshot.kind === "SCATTER_CHART" ? "item" : "axis",
+    axisPointer: { type: "cross" },
+    formatter: (input) => tooltipText(snapshot, input),
+    ...(mode === "interactive"
+      ? { textStyle: visualizationSnapshotFont(mode, VISUALIZATION_BODY_FONT) }
+      : {}),
+  };
+  const annotations = buildSnapshotAnnotations(snapshot, points, horizontal);
   const series: echarts.SeriesOption[] = [
     ...snapshot.series.map((item, index) =>
       snapshotSeriesOption({
@@ -119,6 +176,13 @@ export function visualizationSnapshotToOption(
       tooltip: { show: false },
     })),
   ];
+  const { xAxis, yAxis } = buildCartesianAxes({
+    snapshot,
+    presentation,
+    categories,
+    horizontal,
+    mode,
+  });
   return {
     ...visualizationSnapshotBaseOption(snapshot, "Scout analysis", mode),
     tooltip,
@@ -131,64 +195,8 @@ export function visualizationSnapshotToOption(
       outerBoundsMode: "same",
       outerBoundsContain: "axisLabel",
     },
-    xAxis: horizontal
-      ? {
-          type: "value",
-          ...visualizationSnapshotAxis(
-            presentation.theme,
-            presentation.options.xAxisLabel,
-            mode,
-          ),
-          axisLabel: visualizationSnapshotValueAxisLabel(
-            presentation.theme,
-            mode,
-            (value) => formatSnapshotAxisValue(snapshot, value),
-          ),
-        }
-      : snapshot.kind === "SCATTER_CHART"
-        ? {
-            type: "value",
-            ...visualizationSnapshotAxis(
-              presentation.theme,
-              presentation.options.xAxisLabel,
-              mode,
-            ),
-          }
-        : {
-            type: "category",
-            data: categories,
-            ...visualizationSnapshotAxis(
-              presentation.theme,
-              presentation.options.xAxisLabel,
-              mode,
-            ),
-          },
-    yAxis: horizontal
-      ? {
-          type: "category",
-          data: categories,
-          ...visualizationSnapshotAxis(
-            presentation.theme,
-            presentation.options.yAxisLabel,
-            mode,
-          ),
-        }
-      : {
-          type: "value",
-          inverse: snapshot.kind === "BUMP_CHART",
-          ...(snapshot.kind === "BUMP_CHART" ? { min: 1, minInterval: 1 } : {}),
-          ...visualizationSnapshotAxis(
-            presentation.theme,
-            presentation.options.yAxisLabel,
-            mode,
-          ),
-          axisLabel: visualizationSnapshotValueAxisLabel(
-            presentation.theme,
-            mode,
-            (value) => formatSnapshotAxisValue(snapshot, value),
-          ),
-          splitLine: { lineStyle: { color: presentation.theme.grid } },
-        },
+    xAxis,
+    yAxis,
     series,
   };
 }

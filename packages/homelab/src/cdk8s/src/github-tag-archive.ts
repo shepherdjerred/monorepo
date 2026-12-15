@@ -125,6 +125,39 @@ export function githubTagArchiveUrl(repo: string, version: string): string {
   return `https://codeload.github.com/${repo}/tar.gz/refs/tags/${version}`;
 }
 
+function isRetryableArchiveFailure(error: unknown): boolean {
+  return error instanceof GithubArchiveHttpError
+    ? RETRYABLE_HTTP_STATUSES.has(error.status)
+    : isRetryableGithubArchiveError(error);
+}
+
+function nextRetryDelayMs(params: {
+  repo: string;
+  url: string;
+  attempt: number;
+  totalAttempts: number;
+  error: unknown;
+}): number {
+  const { repo, url, attempt, totalAttempts, error } = params;
+  if (!isRetryableArchiveFailure(error)) {
+    throw error;
+  }
+  if (attempt === totalAttempts) {
+    throw new Error(
+      `[${repo}] Failed to fetch ${url} after ${String(totalAttempts)} attempts: ${describeError(error)}`,
+      { cause: error },
+    );
+  }
+  const delayMs = RETRY_DELAYS_MS[attempt - 1];
+  if (delayMs === undefined) {
+    throw new Error(
+      `[${repo}] Missing retry delay for attempt ${String(attempt)}`,
+      { cause: error },
+    );
+  }
+  return delayMs;
+}
+
 export async function fetchGithubTagArchive(
   repo: string,
   version: string,
@@ -152,29 +185,13 @@ export async function fetchGithubTagArchive(
 
       return new Uint8Array(await response.arrayBuffer());
     } catch (error) {
-      const retryable =
-        error instanceof GithubArchiveHttpError
-          ? RETRYABLE_HTTP_STATUSES.has(error.status)
-          : isRetryableGithubArchiveError(error);
-
-      if (!retryable) {
-        throw error;
-      }
-
-      if (attempt === totalAttempts) {
-        throw new Error(
-          `[${repo}] Failed to fetch ${url} after ${String(totalAttempts)} attempts: ${describeError(error)}`,
-          { cause: error },
-        );
-      }
-
-      const delayMs = RETRY_DELAYS_MS[attempt - 1];
-      if (delayMs === undefined) {
-        throw new Error(
-          `[${repo}] Missing retry delay for attempt ${String(attempt)}`,
-          { cause: error },
-        );
-      }
+      const delayMs = nextRetryDelayMs({
+        repo,
+        url,
+        attempt,
+        totalAttempts,
+        error,
+      });
       warnFn(
         `[${repo}] Transient archive fetch failure on attempt ${String(attempt)}/${String(totalAttempts)}: ${describeError(error)}; retrying in ${String(delayMs)}ms`,
       );

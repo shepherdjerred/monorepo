@@ -195,6 +195,140 @@ function collectPlayerRefIndexes(
   }
 }
 
+function validatePlanOutputs(
+  plan: ScoutQlPlan,
+  outputNames: ReadonlySet<string>,
+  ctx: z.RefinementCtx,
+): void {
+  if (outputNames.size !== plan.outputs.length) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["outputs"],
+      message: "Output names must be unique.",
+    });
+  }
+  plan.outputs.forEach((output, index) => {
+    if (output.expr.kind !== "grouping-ref") return;
+    const grouping = plan.groupings[output.expr.index];
+    if (grouping === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["outputs", index],
+        message: `Output "${output.name}" references grouping ${output.expr.index.toString()}, which does not exist.`,
+      });
+    } else if (grouping.name !== output.name) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["outputs", index],
+        message: `Grouping echo "${output.name}" must use the grouping's name "${grouping.name}".`,
+      });
+    }
+  });
+}
+
+function validatePlanOrderBy(
+  plan: ScoutQlPlan,
+  outputNames: ReadonlySet<string>,
+  ctx: z.RefinementCtx,
+): void {
+  for (const [index, key] of plan.orderBy.entries()) {
+    if (key.target.kind === "output" && !outputNames.has(key.target.name)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["orderBy", index],
+        message: `ORDER BY target "${key.target.name}" is not an output.`,
+      });
+    }
+    if (
+      key.target.kind === "grouping" &&
+      plan.groupings[key.target.index] === undefined
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["orderBy", index],
+        message: "ORDER BY grouping index out of range.",
+      });
+    }
+  }
+}
+
+function validatePlanGroupings(plan: ScoutQlPlan, ctx: z.RefinementCtx): void {
+  const groupGroupings = plan.groupings.filter(
+    (grouping) => grouping.kind === "group",
+  );
+  if (groupGroupings.length > 0) {
+    if (plan.source !== "player_groups") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["groupings"],
+        message: "GROUP BY group(...) is only valid for player_groups.",
+      });
+    }
+    if (plan.groupings.length !== 1) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["groupings"],
+        message: "group(...) cannot be combined with another grouping.",
+      });
+    }
+  } else if (plan.source === "player_groups") {
+    ctx.addIssue({
+      code: "custom",
+      path: ["groupings"],
+      message: "player_groups requires GROUP BY group(...).",
+    });
+  }
+}
+
+function validatePlanSourceAndRefs(
+  plan: ScoutQlPlan,
+  ctx: z.RefinementCtx,
+): void {
+  if (
+    COMPETITION_SOURCES.has(plan.source) &&
+    plan.competitionId === undefined
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["competitionId"],
+      message: `${plan.source} requires a competition_id filter.`,
+    });
+  }
+  if (
+    !COMPETITION_SOURCES.has(plan.source) &&
+    plan.competitionId !== undefined
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["competitionId"],
+      message: `competition_id is not valid for ${plan.source}.`,
+    });
+  }
+  const snapshotWindow = plan.timeWindow.kind === "snapshot";
+  if (snapshotWindow !== SNAPSHOT_SOURCES.has(plan.source)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["timeWindow"],
+      message: snapshotWindow
+        ? `${plan.source} is not a snapshot source.`
+        : `${plan.source} is a snapshot source; its window must be "snapshot".`,
+    });
+  }
+  if (plan.where !== undefined) {
+    const indexes: number[] = [];
+    collectPlayerRefIndexes(plan.where, indexes);
+    for (const index of indexes) {
+      if (index >= plan.playerRefs.length) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["playerRefs"],
+          message: "player('…') reference index out of range.",
+        });
+      }
+    }
+  }
+}
+
 export const ScoutQlPlanSchema: z.ZodType<ScoutQlPlan> = z
   .object({
     source: ScoutQlSourceSchema,
@@ -211,117 +345,10 @@ export const ScoutQlPlanSchema: z.ZodType<ScoutQlPlan> = z
   })
   .superRefine((plan, ctx) => {
     const outputNames = new Set(plan.outputs.map((output) => output.name));
-    if (outputNames.size !== plan.outputs.length) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["outputs"],
-        message: "Output names must be unique.",
-      });
-    }
-    plan.outputs.forEach((output, index) => {
-      if (output.expr.kind !== "grouping-ref") return;
-      const grouping = plan.groupings[output.expr.index];
-      if (grouping === undefined) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["outputs", index],
-          message: `Output "${output.name}" references grouping ${output.expr.index.toString()}, which does not exist.`,
-        });
-      } else if (grouping.name !== output.name) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["outputs", index],
-          message: `Grouping echo "${output.name}" must use the grouping's name "${grouping.name}".`,
-        });
-      }
-    });
-    for (const [index, key] of plan.orderBy.entries()) {
-      if (key.target.kind === "output" && !outputNames.has(key.target.name)) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["orderBy", index],
-          message: `ORDER BY target "${key.target.name}" is not an output.`,
-        });
-      }
-      if (
-        key.target.kind === "grouping" &&
-        plan.groupings[key.target.index] === undefined
-      ) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["orderBy", index],
-          message: "ORDER BY grouping index out of range.",
-        });
-      }
-    }
-    const groupGroupings = plan.groupings.filter(
-      (grouping) => grouping.kind === "group",
-    );
-    if (groupGroupings.length > 0) {
-      if (plan.source !== "player_groups") {
-        ctx.addIssue({
-          code: "custom",
-          path: ["groupings"],
-          message: "GROUP BY group(...) is only valid for player_groups.",
-        });
-      }
-      if (plan.groupings.length !== 1) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["groupings"],
-          message: "group(...) cannot be combined with another grouping.",
-        });
-      }
-    } else if (plan.source === "player_groups") {
-      ctx.addIssue({
-        code: "custom",
-        path: ["groupings"],
-        message: "player_groups requires GROUP BY group(...).",
-      });
-    }
-    if (
-      COMPETITION_SOURCES.has(plan.source) &&
-      plan.competitionId === undefined
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["competitionId"],
-        message: `${plan.source} requires a competition_id filter.`,
-      });
-    }
-    if (
-      !COMPETITION_SOURCES.has(plan.source) &&
-      plan.competitionId !== undefined
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["competitionId"],
-        message: `competition_id is not valid for ${plan.source}.`,
-      });
-    }
-    const snapshotWindow = plan.timeWindow.kind === "snapshot";
-    if (snapshotWindow !== SNAPSHOT_SOURCES.has(plan.source)) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["timeWindow"],
-        message: snapshotWindow
-          ? `${plan.source} is not a snapshot source.`
-          : `${plan.source} is a snapshot source; its window must be "snapshot".`,
-      });
-    }
-    if (plan.where !== undefined) {
-      const indexes: number[] = [];
-      collectPlayerRefIndexes(plan.where, indexes);
-      for (const index of indexes) {
-        if (index >= plan.playerRefs.length) {
-          ctx.addIssue({
-            code: "custom",
-            path: ["playerRefs"],
-            message: "player('…') reference index out of range.",
-          });
-        }
-      }
-    }
+    validatePlanOutputs(plan, outputNames, ctx);
+    validatePlanOrderBy(plan, outputNames, ctx);
+    validatePlanGroupings(plan, ctx);
+    validatePlanSourceAndRefs(plan, ctx);
   });
 
 /**

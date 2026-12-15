@@ -150,7 +150,7 @@ export function useExploreRunObserver(input: {
   return { observe, reconcileMissingRun, observedRunIds };
 }
 
-export async function observeExploreRunUntilFinished(input: {
+type ObserveExploreRunInput = {
   summary: ExploreActiveRun;
   controller: AbortController;
   observeRun: typeof observeExploreRun;
@@ -162,80 +162,127 @@ export async function observeExploreRunUntilFinished(input: {
   ) => Promise<void>;
   updateRuns: UpdateRuns;
   setErrors: Dispatch<SetStateAction<Map<string, string>>>;
-}): Promise<void> {
-  const {
-    summary,
-    controller,
-    observeRun,
-    fetchActiveRuns,
-    fetchRunOutcome,
-    finishRun,
-    updateRuns,
-    setErrors,
-  } = input;
-  let attempt = 0;
-  let missingConfirmations = 0;
-  while (!observerWasAborted(controller.signal)) {
-    const terminal: { outcome: ExploreRunOutcome | null } = { outcome: null };
-    try {
-      await observeRun({
-        runId: summary.runId,
-        signal: controller.signal,
-        onEvent: (event) => {
-          if (event.type === "error") {
-            setErrors((current) =>
-              setRunError(current, summary, event.message),
-            );
-          } else if (event.type === "done") {
-            terminal.outcome = event.outcome;
-          } else {
-            updateRuns((current) => applyRunEvent(current, summary, event));
-          }
-        },
-      });
-      if (terminal.outcome !== null) {
-        await finishRun(summary, terminal.outcome);
-        return;
-      }
-    } catch {
-      if (observerWasAborted(controller.signal)) return;
-    }
+};
 
-    const delay =
-      RECONNECT_DELAYS_MS[Math.min(attempt, RECONNECT_DELAYS_MS.length - 1)] ??
-      3000;
-    attempt += 1;
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, delay);
+async function observeRunAttempt(
+  input: Pick<
+    ObserveExploreRunInput,
+    "summary" | "controller" | "observeRun" | "updateRuns" | "setErrors"
+  >,
+): Promise<ExploreRunOutcome | null> {
+  const { summary, controller, observeRun, updateRuns, setErrors } = input;
+  const terminal: { outcome: ExploreRunOutcome | null } = { outcome: null };
+  try {
+    await observeRun({
+      runId: summary.runId,
+      signal: controller.signal,
+      onEvent: (event) => {
+        if (event.type === "error") {
+          setErrors((current) => setRunError(current, summary, event.message));
+        } else if (event.type === "done") {
+          terminal.outcome = event.outcome;
+        } else {
+          updateRuns((current) => applyRunEvent(current, summary, event));
+        }
+      },
     });
+  } catch {
+    return null;
+  }
+  return terminal.outcome;
+}
+
+type DisconnectedRunStatus =
+  | { kind: "active" }
+  | { kind: "retry" }
+  | { kind: "missing" }
+  | { kind: "finished"; outcome: ExploreRunOutcome };
+
+async function checkDisconnectedRun(
+  runId: string,
+  fetchActiveRuns: () => Promise<ExploreActiveRun[]>,
+  fetchRunOutcome: (runId: string) => Promise<ExploreRunOutcome | null>,
+): Promise<DisconnectedRunStatus> {
+  let discovered: ExploreActiveRun[];
+  try {
+    discovered = await fetchActiveRuns();
+  } catch {
+    return { kind: "retry" };
+  }
+  if (discovered.some((run) => run.runId === runId)) {
+    return { kind: "active" };
+  }
+
+  let outcome: ExploreRunOutcome | null;
+  try {
+    outcome = await fetchRunOutcome(runId);
+  } catch {
+    return { kind: "retry" };
+  }
+  if (outcome !== null) {
+    return { kind: "finished", outcome };
+  }
+  return { kind: "missing" };
+}
+
+async function waitReconnectDelay(attempt: number): Promise<void> {
+  const delay =
+    RECONNECT_DELAYS_MS[Math.min(attempt, RECONNECT_DELAYS_MS.length - 1)] ??
+    3000;
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, delay);
+  });
+}
+
+async function reconcileAfterDisconnect(
+  input: Pick<
+    ObserveExploreRunInput,
+    "summary" | "fetchActiveRuns" | "fetchRunOutcome" | "finishRun"
+  >,
+  state: { missingConfirmations: number },
+): Promise<boolean> {
+  const status = await checkDisconnectedRun(
+    input.summary.runId,
+    input.fetchActiveRuns,
+    input.fetchRunOutcome,
+  );
+  if (status.kind === "active") {
+    state.missingConfirmations = 0;
+    return false;
+  }
+  if (status.kind === "finished") {
+    await input.finishRun(input.summary, status.outcome);
+    return true;
+  }
+  if (status.kind === "missing") {
+    state.missingConfirmations += 1;
+    if (state.missingConfirmations >= 2) {
+      await input.finishRun(input.summary, "interrupted");
+      return true;
+    }
+  }
+  return false;
+}
+
+export async function observeExploreRunUntilFinished(
+  input: ObserveExploreRunInput,
+): Promise<void> {
+  const { summary, controller, finishRun } = input;
+  let attempt = 0;
+  const state = { missingConfirmations: 0 };
+  while (!observerWasAborted(controller.signal)) {
+    const terminalOutcome = await observeRunAttempt(input);
+    if (terminalOutcome !== null) {
+      await finishRun(summary, terminalOutcome);
+      return;
+    }
     if (observerWasAborted(controller.signal)) return;
 
-    let discovered: ExploreActiveRun[];
-    try {
-      discovered = await fetchActiveRuns();
-    } catch {
-      continue;
-    }
-    if (discovered.some((run) => run.runId === summary.runId)) {
-      missingConfirmations = 0;
-      continue;
-    }
+    await waitReconnectDelay(attempt);
+    attempt += 1;
+    if (observerWasAborted(controller.signal)) return;
 
-    let outcome: ExploreRunOutcome | null;
-    try {
-      outcome = await fetchRunOutcome(summary.runId);
-    } catch {
-      continue;
-    }
-    if (outcome !== null) {
-      await finishRun(summary, outcome);
-      return;
-    }
-    missingConfirmations += 1;
-    if (missingConfirmations >= 2) {
-      await finishRun(summary, "interrupted");
-      return;
-    }
+    if (await reconcileAfterDisconnect(input, state)) return;
   }
 }
 

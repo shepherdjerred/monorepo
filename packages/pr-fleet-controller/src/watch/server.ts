@@ -52,6 +52,34 @@ async function readOptionalSummary(
     : null;
 }
 
+type TailCursor = {
+  source: TailSource;
+  offset: number;
+  leftover: Buffer;
+};
+
+async function pumpTailCursor(
+  cursor: TailCursor,
+  emit: (frame: string) => boolean,
+): Promise<boolean> {
+  const size = (await tailFileSize(cursor.source.file)) ?? 0;
+  if (size <= cursor.offset) {
+    return true;
+  }
+  const bytes = Buffer.from(
+    await Bun.file(cursor.source.file).slice(cursor.offset, size).arrayBuffer(),
+  );
+  cursor.offset = size;
+  const { lines, remainder } = splitAppendedLines(cursor.leftover, bytes);
+  cursor.leftover = remainder;
+  for (const line of lines) {
+    if (!emit(`event: ${cursor.source.name}\ndata: ${line}\n\n`)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
  * SSE stream: replay each source file, then poll all of them for appended lines.
  * Each line is delivered as a named SSE event (`event` or `span`) so the client
@@ -59,11 +87,7 @@ async function readOptionalSummary(
  */
 function createEventStream(sources: TailSource[]): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
-  const cursors: {
-    source: TailSource;
-    offset: number;
-    leftover: Buffer;
-  }[] = sources.map((source) => ({
+  const cursors: TailCursor[] = sources.map((source) => ({
     source,
     offset: 0,
     leftover: Buffer.alloc(0),
@@ -72,6 +96,14 @@ function createEventStream(sources: TailSource[]): ReadableStream<Uint8Array> {
   let pumping = false;
   let pollTimer: ReturnType<typeof setInterval> | undefined;
   let pingTimer: ReturnType<typeof setInterval> | undefined;
+  const clearTimers = () => {
+    if (pollTimer !== undefined) {
+      clearInterval(pollTimer);
+    }
+    if (pingTimer !== undefined) {
+      clearInterval(pingTimer);
+    }
+  };
 
   return new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -94,25 +126,8 @@ function createEventStream(sources: TailSource[]): ReadableStream<Uint8Array> {
         pumping = true;
         try {
           for (const cursor of cursors) {
-            const size = (await tailFileSize(cursor.source.file)) ?? 0;
-            if (size <= cursor.offset) {
-              continue;
-            }
-            const bytes = Buffer.from(
-              await Bun.file(cursor.source.file)
-                .slice(cursor.offset, size)
-                .arrayBuffer(),
-            );
-            cursor.offset = size;
-            const { lines, remainder } = splitAppendedLines(
-              cursor.leftover,
-              bytes,
-            );
-            cursor.leftover = remainder;
-            for (const line of lines) {
-              if (!emit(`event: ${cursor.source.name}\ndata: ${line}\n\n`)) {
-                return;
-              }
+            if (!(await pumpTailCursor(cursor, emit))) {
+              return;
             }
           }
         } catch (error) {
@@ -120,12 +135,7 @@ function createEventStream(sources: TailSource[]): ReadableStream<Uint8Array> {
           // must surface: fail the SSE stream so the client sees an error
           // instead of a silently truncated view.
           closed = true;
-          if (pollTimer !== undefined) {
-            clearInterval(pollTimer);
-          }
-          if (pingTimer !== undefined) {
-            clearInterval(pingTimer);
-          }
+          clearTimers();
           controller.error(
             error instanceof Error ? error : new Error(String(error)),
           );
@@ -149,12 +159,7 @@ function createEventStream(sources: TailSource[]): ReadableStream<Uint8Array> {
     },
     cancel() {
       closed = true;
-      if (pollTimer !== undefined) {
-        clearInterval(pollTimer);
-      }
-      if (pingTimer !== undefined) {
-        clearInterval(pingTimer);
-      }
+      clearTimers();
     },
   });
 }
@@ -186,6 +191,57 @@ async function serveStaticAsset(pathname: string): Promise<Response> {
   );
 }
 
+async function handleOperatorAnswerRequest(
+  request: Request,
+  url: URL,
+  requestId: string | undefined,
+  controlSocket: string | undefined,
+): Promise<Response> {
+  if (controlSocket === undefined) {
+    return Response.json(
+      { error: "This dashboard is read-only" },
+      { status: 409 },
+    );
+  }
+  if (request.headers.get("origin") !== url.origin) {
+    return Response.json({ error: "Invalid request origin" }, { status: 403 });
+  }
+  const contentType = request.headers.get("content-type");
+  if (contentType?.toLowerCase().startsWith("application/json") !== true) {
+    return Response.json(
+      { error: "Answers must use application/json" },
+      { status: 415 },
+    );
+  }
+  try {
+    if (requestId === undefined) {
+      throw new Error("Missing operator request ID");
+    }
+    const answer = OperatorInputAnswerSchema.parse(await request.json());
+    if (answer.requestId !== decodeURIComponent(requestId)) {
+      throw new Error("Answer request ID does not match the URL");
+    }
+    const response = await fetch(
+      `http://controller/operator-requests/${encodeURIComponent(answer.requestId)}/answer`,
+      {
+        unix: controlSocket,
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(answer),
+      },
+    );
+    return new Response(response.body, {
+      status: response.status,
+      headers: { "content-type": "application/json" },
+    });
+  } catch (error) {
+    return Response.json(
+      { error: error instanceof Error ? error.message : String(error) },
+      { status: 400 },
+    );
+  }
+}
+
 /**
  * Start the read-only live dashboard for one run bundle. Binds loopback only,
  * serves the built client, and streams events.jsonl + spans.jsonl over SSE.
@@ -213,60 +269,15 @@ export function startWatchServer(options: {
       const answerMatch = /^\/api\/operator-requests\/([^/]+)\/answer$/.exec(
         url.pathname,
       );
-      const isOperatorAnswer =
-        answerMatch !== null && request.method === "POST";
       // This head-bound answer endpoint is the live dashboard's sole control;
       // every standalone or historical dashboard lacks a control socket.
-      if (isOperatorAnswer) {
-        if (options.controlSocket === undefined) {
-          return Response.json(
-            { error: "This dashboard is read-only" },
-            { status: 409 },
-          );
-        }
-        if (request.headers.get("origin") !== url.origin) {
-          return Response.json(
-            { error: "Invalid request origin" },
-            { status: 403 },
-          );
-        }
-        const contentType = request.headers.get("content-type");
-        if (
-          contentType?.toLowerCase().startsWith("application/json") !== true
-        ) {
-          return Response.json(
-            { error: "Answers must use application/json" },
-            { status: 415 },
-          );
-        }
-        try {
-          const requestId = answerMatch[1];
-          if (requestId === undefined) {
-            throw new Error("Missing operator request ID");
-          }
-          const answer = OperatorInputAnswerSchema.parse(await request.json());
-          if (answer.requestId !== decodeURIComponent(requestId)) {
-            throw new Error("Answer request ID does not match the URL");
-          }
-          const response = await fetch(
-            `http://controller/operator-requests/${encodeURIComponent(answer.requestId)}/answer`,
-            {
-              unix: options.controlSocket,
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify(answer),
-            },
-          );
-          return new Response(response.body, {
-            status: response.status,
-            headers: { "content-type": "application/json" },
-          });
-        } catch (error) {
-          return Response.json(
-            { error: error instanceof Error ? error.message : String(error) },
-            { status: 400 },
-          );
-        }
+      if (answerMatch !== null && request.method === "POST") {
+        return handleOperatorAnswerRequest(
+          request,
+          url,
+          answerMatch[1],
+          options.controlSocket,
+        );
       }
       switch (url.pathname) {
         case "/api/meta":

@@ -135,6 +135,62 @@ function isSameRelationship(
   );
 }
 
+function validateProposalEvidence(
+  proposal: RelationshipProposal,
+  proposalKey: string,
+  evidenceById: ReadonlyMap<
+    string,
+    { personId: string; message: CurrentMessage }
+  >,
+): Set<string> {
+  const evidenceIds = new Set(proposal.evidenceMessageIds);
+  if (evidenceIds.size !== proposal.evidenceMessageIds.length) {
+    throw new Error(`relationship proposal ${proposalKey} repeats evidence`);
+  }
+  const evidenceAuthors = new Set<string>();
+  for (const messageId of evidenceIds) {
+    const evidence = evidenceById.get(messageId);
+    if (evidence === undefined) {
+      throw new Error(
+        `relationship proposal ${proposalKey} cites unavailable message ${messageId}`,
+      );
+    }
+    evidenceAuthors.add(evidence.personId);
+  }
+  if (
+    !evidenceAuthors.has(proposal.sourceId) &&
+    !evidenceAuthors.has(proposal.targetId)
+  ) {
+    throw new Error(
+      `relationship proposal ${proposalKey} has no first-party evidence`,
+    );
+  }
+  return evidenceIds;
+}
+
+function validateProposalKey(
+  proposal: RelationshipProposal,
+  peopleIds: ReadonlySet<string>,
+  proposalKeys: Set<string>,
+): string {
+  if (
+    proposal.sourceId === proposal.targetId ||
+    !peopleIds.has(proposal.sourceId) ||
+    !peopleIds.has(proposal.targetId)
+  ) {
+    throw new Error("relationship proposal references invalid people");
+  }
+  const proposalKey = `${unorderedPair(
+    proposal.sourceId,
+    proposal.targetId,
+  )}:${proposal.kind}`;
+  if (proposalKeys.has(proposalKey)) {
+    throw new Error(`duplicate relationship proposal for ${proposalKey}`);
+  }
+  proposalKeys.add(proposalKey);
+  return proposalKey;
+}
+
 export function applyRelationshipProposals(input: {
   document: RelationshipsDocument;
   proposals: readonly RelationshipProposal[];
@@ -152,44 +208,12 @@ export function applyRelationshipProposals(input: {
   let appliedCount = 0;
 
   for (const proposal of input.proposals) {
-    if (
-      proposal.sourceId === proposal.targetId ||
-      !peopleIds.has(proposal.sourceId) ||
-      !peopleIds.has(proposal.targetId)
-    ) {
-      throw new Error("relationship proposal references invalid people");
-    }
-    const proposalKey = `${unorderedPair(
-      proposal.sourceId,
-      proposal.targetId,
-    )}:${proposal.kind}`;
-    if (proposalKeys.has(proposalKey)) {
-      throw new Error(`duplicate relationship proposal for ${proposalKey}`);
-    }
-    proposalKeys.add(proposalKey);
-
-    const evidenceIds = new Set(proposal.evidenceMessageIds);
-    if (evidenceIds.size !== proposal.evidenceMessageIds.length) {
-      throw new Error(`relationship proposal ${proposalKey} repeats evidence`);
-    }
-    const evidenceAuthors = new Set<string>();
-    for (const messageId of evidenceIds) {
-      const evidence = evidenceById.get(messageId);
-      if (evidence === undefined) {
-        throw new Error(
-          `relationship proposal ${proposalKey} cites unavailable message ${messageId}`,
-        );
-      }
-      evidenceAuthors.add(evidence.personId);
-    }
-    if (
-      !evidenceAuthors.has(proposal.sourceId) &&
-      !evidenceAuthors.has(proposal.targetId)
-    ) {
-      throw new Error(
-        `relationship proposal ${proposalKey} has no first-party evidence`,
-      );
-    }
+    const proposalKey = validateProposalKey(proposal, peopleIds, proposalKeys);
+    const evidenceIds = validateProposalEvidence(
+      proposal,
+      proposalKey,
+      evidenceById,
+    );
 
     const currentSameKind = events.filter(
       (event) =>

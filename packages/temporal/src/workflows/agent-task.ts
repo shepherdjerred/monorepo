@@ -100,8 +100,60 @@ async function dispatchFollowUp(
   }
 }
 
+function formatWorkflowError(error: unknown): string {
+  return error instanceof Error ? collectErrorMessages(error) : String(error);
+}
+
+async function sendFailureReportSafely(input: {
+  taskInput: AgentTaskInput;
+  startedAt: string;
+  error: unknown;
+  failureStage?: "follow-up-dispatch" | "workdir-cleanup";
+}): Promise<{ error: unknown } | undefined> {
+  try {
+    await reportEmailActivities.sendAgentTaskFailureReport({
+      input: input.taskInput,
+      startedAt: input.startedAt,
+      error: formatWorkflowError(input.error),
+      ...(input.failureStage === undefined
+        ? {}
+        : { failureStage: input.failureStage }),
+    });
+    return undefined;
+  } catch (failureReportError: unknown) {
+    return { error: failureReportError };
+  }
+}
+
+async function cleanupWorkdirAfterRun(input: {
+  workdir: Awaited<ReturnType<AgentTaskActivities["prepareAgentTaskWorkdir"]>>;
+  taskInput: AgentTaskInput;
+  startedAt: string;
+  shouldReportCleanupFailure: boolean;
+  existingFailure: { error: unknown } | undefined;
+}): Promise<{ error: unknown } | undefined> {
+  setWorkflowPhase("**Phase:** cleaning up the agent task work directory");
+  try {
+    await workdirActivities.cleanupAgentTaskWorkdir(input.workdir);
+    return input.existingFailure;
+  } catch (error: unknown) {
+    let terminalFailure = input.existingFailure;
+    if (input.shouldReportCleanupFailure) {
+      const reportFailure = await sendFailureReportSafely({
+        taskInput: input.taskInput,
+        startedAt: input.startedAt,
+        error,
+        failureStage: "workdir-cleanup",
+      });
+      if (reportFailure !== undefined) {
+        terminalFailure = reportFailure;
+      }
+    }
+    return terminalFailure ?? { error };
+  }
+}
+
 export async function agentTaskWorkflow(input: AgentTaskInput): Promise<void> {
-  const emailActivities = reportEmailActivities;
   await waitUntilRunAt(input.runAt);
   setWorkflowPhase("**Phase:** preparing an isolated work directory");
   const startedAt = new Date().toISOString();
@@ -124,7 +176,7 @@ export async function agentTaskWorkflow(input: AgentTaskInput): Promise<void> {
     const result = await executeAgentTask(input, workdir.workdir);
     setWorkflowPhase("**Phase:** delivering the agent task report");
     reportAttempted = true;
-    await emailActivities.sendAgentTaskEmail({ input, result });
+    await reportEmailActivities.sendAgentTaskEmail({ input, result });
     reportDelivered = true;
     await dispatchFollowUp(input, result);
   } catch (error: unknown) {
@@ -136,44 +188,26 @@ export async function agentTaskWorkflow(input: AgentTaskInput): Promise<void> {
     if (failureStage !== undefined) {
       setWorkflowPhase("**Phase:** reporting an agent task failure");
       failureReportAttempted = true;
-      try {
-        await emailActivities.sendAgentTaskFailureReport({
-          input,
-          startedAt,
-          error:
-            error instanceof Error
-              ? collectErrorMessages(error)
-              : String(error),
-          ...(failureStage === "follow-up-dispatch" ? { failureStage } : {}),
-        });
-      } catch (failureReportError: unknown) {
-        terminalFailure = { error: failureReportError };
+      const reportFailure = await sendFailureReportSafely({
+        taskInput: input,
+        startedAt,
+        error,
+        ...(failureStage === "follow-up-dispatch" ? { failureStage } : {}),
+      });
+      if (reportFailure !== undefined) {
+        terminalFailure = reportFailure;
       }
     }
   }
 
   if (workdir !== undefined) {
-    setWorkflowPhase("**Phase:** cleaning up the agent task work directory");
-    try {
-      await workdirActivities.cleanupAgentTaskWorkdir(workdir);
-    } catch (error: unknown) {
-      if (reportDelivered && !failureReportAttempted) {
-        try {
-          await emailActivities.sendAgentTaskFailureReport({
-            input,
-            startedAt,
-            error:
-              error instanceof Error
-                ? collectErrorMessages(error)
-                : String(error),
-            failureStage: "workdir-cleanup",
-          });
-        } catch (failureReportError: unknown) {
-          terminalFailure = { error: failureReportError };
-        }
-      }
-      terminalFailure ??= { error };
-    }
+    terminalFailure = await cleanupWorkdirAfterRun({
+      workdir,
+      taskInput: input,
+      startedAt,
+      shouldReportCleanupFailure: reportDelivered && !failureReportAttempted,
+      existingFailure: terminalFailure,
+    });
   }
 
   if (terminalFailure !== undefined) {

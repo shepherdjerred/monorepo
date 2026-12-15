@@ -16,62 +16,62 @@ function finite(value: unknown, fallback: number): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
 
+function commandCoord(
+  command: object,
+  key: "x" | "y" | "x1" | "y1" | "x2" | "y2",
+  fallback: number,
+): number {
+  return finite(
+    key in command ? Reflect.get(command, key) : undefined,
+    fallback,
+  );
+}
+
+function serializeCommand(
+  raw: unknown,
+  cursor: { x: number; y: number },
+): string | null {
+  if (typeof raw !== "object" || raw === null || !("type" in raw)) {
+    throw new TypeError("glyph path command is invalid");
+  }
+  if (typeof raw.type !== "string") {
+    throw new TypeError("glyph path command type is invalid");
+  }
+  if (raw.type === "Z") return "Z";
+  const x = commandCoord(raw, "x", cursor.x);
+  const y = commandCoord(raw, "y", cursor.y);
+  const x1 = commandCoord(raw, "x1", cursor.x);
+  const y1 = commandCoord(raw, "y1", cursor.y);
+  const x2 = commandCoord(raw, "x2", cursor.x);
+  const y2 = commandCoord(raw, "y2", cursor.y);
+  switch (raw.type) {
+    case "M":
+    case "L":
+      cursor.x = x;
+      cursor.y = y;
+      return `${raw.type}${String(x)} ${String(y)}`;
+    case "Q":
+      cursor.x = x;
+      cursor.y = y;
+      return `Q${String(x1)} ${String(y1)} ${String(x)} ${String(y)}`;
+    case "C":
+      cursor.x = x;
+      cursor.y = y;
+      return `C${String(x1)} ${String(y1)} ${String(x2)} ${String(y2)} ${String(x)} ${String(y)}`;
+    default:
+      return null;
+  }
+}
+
 function serializeCommands(commands: unknown): string {
   if (!Array.isArray(commands)) {
     throw new TypeError("glyph path commands missing");
   }
-  let lastX = 0;
-  let lastY = 0;
+  const cursor = { x: 0, y: 0 };
   const parts: string[] = [];
   for (const raw of commands) {
-    const command: unknown = raw;
-    if (
-      typeof command !== "object" ||
-      command === null ||
-      !("type" in command)
-    ) {
-      throw new TypeError("glyph path command is invalid");
-    }
-    const type = command.type;
-    if (typeof type !== "string") {
-      throw new TypeError("glyph path command type is invalid");
-    }
-    const x = finite("x" in command ? command.x : undefined, lastX);
-    const y = finite("y" in command ? command.y : undefined, lastY);
-    const x1 = finite("x1" in command ? command.x1 : undefined, lastX);
-    const y1 = finite("y1" in command ? command.y1 : undefined, lastY);
-    switch (type) {
-      case "M":
-        parts.push(`M${String(x)} ${String(y)}`);
-        lastX = x;
-        lastY = y;
-        break;
-      case "L":
-        parts.push(`L${String(x)} ${String(y)}`);
-        lastX = x;
-        lastY = y;
-        break;
-      case "Q":
-        parts.push(`Q${String(x1)} ${String(y1)} ${String(x)} ${String(y)}`);
-        lastX = x;
-        lastY = y;
-        break;
-      case "C": {
-        const x2 = finite("x2" in command ? command.x2 : undefined, lastX);
-        const y2 = finite("y2" in command ? command.y2 : undefined, lastY);
-        parts.push(
-          `C${String(x1)} ${String(y1)} ${String(x2)} ${String(y2)} ${String(x)} ${String(y)}`,
-        );
-        lastX = x;
-        lastY = y;
-        break;
-      }
-      case "Z":
-        parts.push("Z");
-        break;
-      default:
-        break;
-    }
+    const segment = serializeCommand(raw, cursor);
+    if (segment !== null) parts.push(segment);
   }
   return parts.join("");
 }

@@ -397,6 +397,16 @@ async function fetchOrderDetails(
   return orders;
 }
 
+function isSkippedAmazonTitle(trimmed: string): boolean {
+  return (
+    trimmed.length < 10 ||
+    trimmed.startsWith("$") ||
+    trimmed.startsWith("(") ||
+    trimmed.startsWith("List Price") ||
+    /^Amazon\s+(?:Secured|Business|Store)\s+Card/i.test(trimmed)
+  );
+}
+
 async function scrapeOrderDetail(
   page: Page,
   summary: OrderSummary,
@@ -419,17 +429,8 @@ async function scrapeOrderDetail(
 
     for (const link of titleLinks) {
       const title = await link.textContent();
-      if (title === null || title.trim() === "" || title.trim().length < 10)
-        continue;
-
-      const trimmed = title.trim();
-
-      // Skip price-like text, unit prices, and promotional links
-      if (trimmed.startsWith("$")) continue;
-      if (trimmed.startsWith("(")) continue;
-      if (trimmed.startsWith("List Price")) continue;
-      if (/^Amazon\s+(?:Secured|Business|Store)\s+Card/i.test(trimmed))
-        continue;
+      const trimmed = title?.trim() ?? "";
+      if (isSkippedAmazonTitle(trimmed)) continue;
 
       // Deduplicate: skip if we already have this title (image + text links)
       if (items.some((existing) => existing.title === trimmed)) continue;

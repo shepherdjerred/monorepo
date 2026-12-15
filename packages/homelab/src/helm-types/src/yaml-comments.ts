@@ -157,6 +157,82 @@ export function normalizeCommentLine(line: string): string {
   return normalized.trim();
 }
 
+type CleanCommentState = {
+  cleaned: string[];
+  inCodeBlock: boolean;
+  inExample: boolean;
+};
+
+function isHeadingBeforeRef(
+  lines: readonly string[],
+  index: number,
+  line: string,
+): boolean {
+  const nextNonEmpty = lines.slice(index + 1).find(Boolean);
+  return (
+    nextNonEmpty !== undefined &&
+    /^ref:/i.test(nextNonEmpty) &&
+    /\b(?:configuration|config|settings?|options?)\b/i.test(line)
+  );
+}
+
+function stepCleanCommentLine(
+  lines: readonly string[],
+  index: number,
+  state: CleanCommentState,
+): void {
+  const line = lines[index] ?? "";
+  if (!line) {
+    if (!state.inExample) {
+      state.inCodeBlock = false;
+    }
+    return;
+  }
+
+  if (line.startsWith("@default")) {
+    return;
+  }
+
+  if (/^Example:?$/i.test(line.trim())) {
+    state.inExample = true;
+    state.inCodeBlock = true;
+    state.cleaned.push(line);
+    return;
+  }
+
+  // A heading immediately followed by a reference describes the same key;
+  // it is not a disposable section separator. Keep it with the reference.
+  if (isHeadingBeforeRef(lines, index, line)) {
+    state.cleaned.push(line);
+    return;
+  }
+
+  if (isSectionHeader(line, lines[index + 1])) {
+    return;
+  }
+
+  if (state.inExample) {
+    state.cleaned.push(line);
+    if (line.startsWith("For more information") || line.startsWith("Ref:")) {
+      state.inExample = false;
+      state.inCodeBlock = false;
+    }
+    return;
+  }
+
+  const wordCount = line.split(/\s+/).length;
+  if (isCodeExample(line, wordCount)) {
+    state.inCodeBlock = true;
+    return;
+  }
+
+  if (state.inCodeBlock && !looksLikeProse(line, wordCount)) {
+    return;
+  }
+  state.inCodeBlock = false;
+  state.cleaned.push(line);
+}
+
 /**
  * Clean up YAML comment text for use in JSDoc
  * Removes Helm-specific markers and filters out code examples and section headers
@@ -166,88 +242,18 @@ export function cleanYAMLComment(comment: string): string {
     return "";
   }
 
-  // Normalize all lines
   const lines = comment.split("\n").map((line) => normalizeCommentLine(line));
-
-  // Filter out code examples and section headers, keep documentation
-  const cleaned: string[] = [];
-  let inCodeBlock = false;
-  let inExample = false; // Track if we're in an "Example:" section (keep these!)
+  const state: CleanCommentState = {
+    cleaned: [],
+    inCodeBlock: false,
+    inExample: false,
+  };
 
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? "";
-
-    // Empty lines end code blocks (but not examples)
-    if (!line) {
-      if (inCodeBlock && !inExample) {
-        inCodeBlock = false;
-      }
-      continue;
-    }
-
-    // Skip @default lines (we'll generate our own)
-    if (line.startsWith("@default")) {
-      continue;
-    }
-
-    // Check if this line starts an Example section (preserve these!)
-    if (/^Example:?$/i.test(line.trim())) {
-      inExample = true;
-      inCodeBlock = true; // Treat examples as special code blocks
-      cleaned.push(line);
-      continue;
-    }
-
-    const nextLine = lines[i + 1];
-    const wordCount = line.split(/\s+/).length;
-
-    // A heading immediately followed by a reference describes the same key;
-    // it is not a disposable section separator. Keep it with the reference.
-    const nextNonEmpty = lines.slice(i + 1).find(Boolean);
-    if (
-      nextNonEmpty !== undefined &&
-      /^ref:/i.test(nextNonEmpty) &&
-      /\b(?:configuration|config|settings?|options?)\b/i.test(line)
-    ) {
-      cleaned.push(line);
-      continue;
-    }
-
-    // Skip section headers
-    if (isSectionHeader(line, nextLine)) {
-      continue;
-    }
-
-    // If we're in an example section, keep all lines (including code)
-    if (inExample) {
-      cleaned.push(line);
-      // Check if we're exiting the example section
-      if (line.startsWith("For more information") || line.startsWith("Ref:")) {
-        inExample = false;
-        inCodeBlock = false;
-      }
-      continue;
-    }
-
-    // Check if this line is a code example
-    if (isCodeExample(line, wordCount)) {
-      inCodeBlock = true;
-      continue;
-    }
-
-    // Resume prose when we hit a proper sentence
-    if (inCodeBlock) {
-      if (looksLikeProse(line, wordCount)) {
-        inCodeBlock = false;
-      } else {
-        continue;
-      }
-    }
-
-    cleaned.push(line);
+    stepCleanCommentLine(lines, i, state);
   }
 
-  return cleaned.join("\n").trim();
+  return state.cleaned.join("\n").trim();
 }
 
 /**

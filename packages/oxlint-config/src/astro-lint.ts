@@ -27,13 +27,7 @@ import {
   runAstroTemplateEslint,
   spawnOxlintProcess,
 } from "./astro-shadow.js";
-import {
-  applySuppressions,
-  loadSuppressions,
-  normalizeRelativePath,
-  type LintDiagnostic,
-  type SuppressionsMap,
-} from "./suppressions.js";
+import { normalizeRelativePath, type LintDiagnostic } from "./suppressions.js";
 import { checkZodTypes } from "./zod-types.js";
 
 const ASTRO_IGNORED_DIRS = new Set([
@@ -227,19 +221,6 @@ function extractScriptDefineVars(
   return { expression, identifiers };
 }
 
-function filterAstroSuppressions(
-  all: SuppressionsMap,
-  astroRelPaths: ReadonlySet<string>,
-): SuppressionsMap {
-  const filtered: SuppressionsMap = {};
-  for (const [file, rules] of Object.entries(all)) {
-    if (astroRelPaths.has(file)) {
-      filtered[file] = rules;
-    }
-  }
-  return filtered;
-}
-
 /**
  * Run full type-aware Oxlint + native Rust `jsx-a11y` + typed Zod checks +
  * internal 2-rule `eslint-plugin-astro` across `.astro` files in `targets`.
@@ -286,11 +267,9 @@ export async function lintAstroFiles(
     const entryMap = new Map<string, EmittedEntry>();
     const emittedAbsFiles: string[] = [];
     const compileDiagnostics: LintDiagnostic[] = [];
-    const astroRelPaths = new Set<string>();
 
     for (const absAstro of astroFiles) {
       const origRelPath = normalizeRelativePath(cwd, absAstro);
-      astroRelPaths.add(origRelPath);
       const origText = readFileSync(absAstro, "utf8");
       const origLines = origText.split("\n");
       const origLineStarts = buildLineStarts(origText);
@@ -432,23 +411,9 @@ export async function lintAstroFiles(
       ...templateEslintDiags,
     ];
 
-    const suppressionsPath = path.join(cwd, "oxlint-suppressions.json");
-    const astroSuppressions = existsSync(suppressionsPath)
-      ? filterAstroSuppressions(
-          loadSuppressions(suppressionsPath),
-          astroRelPaths,
-        )
-      : {};
-    const applied = applySuppressions(
-      allDiagnostics,
-      astroSuppressions,
-      cwd,
-      targets,
-    );
-
     let errorCount = 0;
     let warningCount = 0;
-    for (const diag of applied.activeDiagnostics) {
+    for (const diag of allDiagnostics) {
       if (diag.severity === "error") {
         errorCount += 1;
       } else {
@@ -457,7 +422,7 @@ export async function lintAstroFiles(
     }
 
     return {
-      diagnostics: applied.activeDiagnostics,
+      diagnostics: allDiagnostics,
       errorCount,
       warningCount,
     };

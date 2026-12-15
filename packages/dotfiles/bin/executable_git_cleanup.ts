@@ -377,14 +377,9 @@ async function confirmInteractiveApply(options: CleanupOptions): Promise<void> {
   }
 }
 
-async function runCli(): Promise<void> {
-  const home = Bun.env["HOME"];
-  if (home === undefined) {
-    throw new Error("HOME is required");
-  }
-  let options: CleanupOptions;
+function parseCliOptions(home: string): CleanupOptions {
   try {
-    options = parseCleanupArguments(Bun.argv.slice(2), home);
+    return parseCleanupArguments(Bun.argv.slice(2), home);
   } catch (error) {
     if (error instanceof Error && error.message === "help") {
       console.log(usage);
@@ -392,17 +387,12 @@ async function runCli(): Promise<void> {
     }
     throw error;
   }
-  await confirmInteractiveApply(options);
+}
 
-  const repositories = [
-    ...new Bun.Glob("*/.git").scanSync({
-      cwd: options.directory,
-      onlyFiles: false,
-    }),
-  ]
-    .map((entry) => `${options.directory}/${entry.replace(/\/\.git$/u, "")}`)
-    .sort((a, b) => a.localeCompare(b));
-
+async function cleanupRepositories(
+  repositories: readonly string[],
+  options: CleanupOptions,
+): Promise<{ totalActions: number; errors: string[] }> {
   let totalActions = 0;
   const errors: string[] = [];
   for (const repo of repositories) {
@@ -418,6 +408,30 @@ async function runCli(): Promise<void> {
       );
     }
   }
+  return { totalActions, errors };
+}
+
+async function runCli(): Promise<void> {
+  const home = Bun.env["HOME"];
+  if (home === undefined) {
+    throw new Error("HOME is required");
+  }
+  const options = parseCliOptions(home);
+  await confirmInteractiveApply(options);
+
+  const repositories = [
+    ...new Bun.Glob("*/.git").scanSync({
+      cwd: options.directory,
+      onlyFiles: false,
+    }),
+  ]
+    .map((entry) => `${options.directory}/${entry.replace(/\/\.git$/u, "")}`)
+    .sort((a, b) => a.localeCompare(b));
+
+  const { totalActions, errors } = await cleanupRepositories(
+    repositories,
+    options,
+  );
   if (options.summary || options.verbose) {
     console.log(
       `${options.apply ? "Applied" : "Planned"} ${totalActions.toString()} action(s) across ${repositories.length.toString()} repositories`,

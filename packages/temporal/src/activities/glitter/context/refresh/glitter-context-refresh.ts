@@ -159,6 +159,62 @@ async function validateRefreshClone(repoDir: string): Promise<void> {
   await runCommand(["bun", "run", "build"], { cwd: packageDir });
 }
 
+async function refreshCandidateStyleCard(input: {
+  repoDir: string;
+  candidate: ReturnType<typeof selectStyleRefreshCandidates>[number];
+  existingCard: StyleCard;
+  sourceSnapshotSha256: string;
+  artifactStore: ReturnType<typeof createCorpusGenerationArtifactStore>;
+  budget: GenerationBudget;
+}): Promise<{ refreshed: boolean; skippedReason?: string }> {
+  Context.current().heartbeat({
+    phase: "style-card",
+    personId: input.candidate.person.id,
+  });
+  const path = styleCardPath(input.repoDir, input.candidate.person.id);
+  // One person's evidence failing must not discard every other person's
+  // work. A refresh is hours long and costs real money, and a single
+  // chunk the model cannot summarize used to fail the whole activity —
+  // including cards already generated earlier in this same loop.
+  try {
+    const card = await generateStyleCard({
+      candidate: input.candidate,
+      existingCard: input.existingCard,
+      sourceSnapshotSha256: input.sourceSnapshotSha256,
+      artifactStore: input.artifactStore,
+      budget: input.budget,
+    });
+    await Bun.write(path, jsonText(card));
+    return { refreshed: true };
+  } catch (error: unknown) {
+    // Skip on `GlitterEvidenceError` and nothing else. That type means the
+    // model would not produce a usable card from this person's corpus,
+    // which a retry would only reproduce from the same cached artifacts.
+    // Everything else keeps escaping so Temporal's activity retry can
+    // recover it: a transient S3 read inside the artifact cache, a failed
+    // write, a cancellation, or an exhausted budget are all about the run,
+    // and swallowing one would turn a recoverable blip into a stale card
+    // behind a PR that looks complete.
+    if (!(error instanceof GlitterEvidenceError)) throw error;
+    log("warning", "Glitter style card skipped", {
+      personId: input.candidate.person.id,
+      reason: error.message,
+    });
+    return { refreshed: false, skippedReason: error.message };
+  }
+}
+
+function requireExistingStyleCard(
+  existingCards: ReadonlyMap<string, StyleCard>,
+  personId: string,
+): StyleCard {
+  const existingCard = existingCards.get(personId);
+  if (existingCard === undefined) {
+    throw new Error(`missing existing style card for ${personId}`);
+  }
+  return existingCard;
+}
+
 export type GlitterContextRefreshActivities =
   typeof glitterContextRefreshActivities;
 
@@ -238,21 +294,18 @@ export const glitterContextRefreshActivities = {
       const relationshipGenerationInput =
         relationshipEvaluation.generationInput;
       const generationBudget = new GenerationBudget(input.maxEstimatedCostUsd);
-      const stylePreflightCost = candidates.reduce((total, candidate) => {
-        const existingCard = existingCards.get(candidate.person.id);
-        if (existingCard === undefined) {
-          throw new Error(
-            `missing existing style card for ${candidate.person.id}`,
-          );
-        }
-        return (
+      const stylePreflightCost = candidates.reduce(
+        (total, candidate) =>
           total +
           estimateStyleGenerationCost({
             candidate,
-            existingCard,
-          })
-        );
-      }, 0);
+            existingCard: requireExistingStyleCard(
+              existingCards,
+              candidate.person.id,
+            ),
+          }),
+        0,
+      );
       generationBudget.setPreflightEstimatedCostUsd(
         stylePreflightCost +
           estimateRelationshipGenerationCost(relationshipGenerationInput),
@@ -261,49 +314,23 @@ export const glitterContextRefreshActivities = {
       const refreshedPeople = new Set<string>();
       const skippedPeople: { personId: string; reason: string }[] = [];
       for (const candidate of candidates) {
-        Context.current().heartbeat({
-          phase: "style-card",
-          personId: candidate.person.id,
+        const outcome = await refreshCandidateStyleCard({
+          repoDir,
+          candidate,
+          existingCard: requireExistingStyleCard(
+            existingCards,
+            candidate.person.id,
+          ),
+          sourceSnapshotSha256: corpus.reference.snapshotSha256,
+          artifactStore: generationArtifactStore,
+          budget: generationBudget,
         });
-        const path = styleCardPath(repoDir, candidate.person.id);
-        const existingCard = existingCards.get(candidate.person.id);
-        if (existingCard === undefined) {
-          throw new Error(
-            `missing existing style card for ${candidate.person.id}`,
-          );
-        }
-        // One person's evidence failing must not discard every other person's
-        // work. A refresh is hours long and costs real money, and a single
-        // chunk the model cannot summarize used to fail the whole activity —
-        // including cards already generated earlier in this same loop.
-        try {
-          const card = await generateStyleCard({
-            candidate,
-            existingCard,
-            sourceSnapshotSha256: corpus.reference.snapshotSha256,
-            artifactStore: generationArtifactStore,
-            budget: generationBudget,
-          });
-          await Bun.write(path, jsonText(card));
-          refreshedPeople.add(candidate.person.id);
-        } catch (error: unknown) {
-          // Skip on `GlitterEvidenceError` and nothing else. That type means the
-          // model would not produce a usable card from this person's corpus,
-          // which a retry would only reproduce from the same cached artifacts.
-          // Everything else keeps escaping so Temporal's activity retry can
-          // recover it: a transient S3 read inside the artifact cache, a failed
-          // write, a cancellation, or an exhausted budget are all about the run,
-          // and swallowing one would turn a recoverable blip into a stale card
-          // behind a PR that looks complete.
-          if (!(error instanceof GlitterEvidenceError)) {
-            throw error;
-          }
-          const reason = error.message;
-          log("warning", "Glitter style card skipped", {
+        if (outcome.refreshed) refreshedPeople.add(candidate.person.id);
+        else if (outcome.skippedReason !== undefined) {
+          skippedPeople.push({
             personId: candidate.person.id,
-            reason,
+            reason: outcome.skippedReason,
           });
-          skippedPeople.push({ personId: candidate.person.id, reason });
         }
       }
       glitterContextRefreshPeople.set(

@@ -227,100 +227,122 @@ function isUnclosedScheduledEvent(
   return !startedEventIds.has(scheduledId) && !closedEventIds.has(scheduledId);
 }
 
+type TimeoutHistoryState = {
+  workflowTaskScheduled: boolean;
+  workflowTaskStarted: boolean;
+  activityScheduled: boolean;
+  activityStarted: boolean;
+  activityScheduleToStartTimedOut: boolean;
+  scheduledWorkflowTaskEventIds: Set<string>;
+  startedWorkflowTaskScheduledEventIds: Set<string>;
+  timedOutWorkflowTaskScheduledEventIds: Set<string>;
+  scheduledActivityEventIds: Set<string>;
+  startedActivityScheduledEventIds: Set<string>;
+  closedActivityScheduledEventIds: Set<string>;
+  latestTimeout: WorkflowTimeoutClassification | undefined;
+};
+
+function addIfDefined(target: Set<string>, value: string | undefined): void {
+  if (value !== undefined) {
+    target.add(value);
+  }
+}
+
+function recordHistoryEvent(state: TimeoutHistoryState, event: unknown): void {
+  const name = eventTypeName(eventType(event));
+  if (name === undefined) {
+    return;
+  }
+  const timeoutClassification = TIMEOUT_CLASSIFICATIONS[name];
+  if (timeoutClassification !== undefined) {
+    state.latestTimeout = timeoutClassification;
+  }
+  switch (name) {
+    case "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED":
+      state.workflowTaskScheduled = true;
+      addIfDefined(
+        state.scheduledWorkflowTaskEventIds,
+        scheduledEventId(event),
+      );
+      break;
+    case "EVENT_TYPE_WORKFLOW_TASK_STARTED":
+      state.workflowTaskStarted = true;
+      addIfDefined(
+        state.startedWorkflowTaskScheduledEventIds,
+        startedWorkflowTaskScheduledEventId(event),
+      );
+      break;
+    case "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED":
+      state.activityScheduled = true;
+      addIfDefined(state.scheduledActivityEventIds, scheduledEventId(event));
+      break;
+    case "EVENT_TYPE_ACTIVITY_TASK_STARTED":
+      state.activityStarted = true;
+      addIfDefined(
+        state.startedActivityScheduledEventIds,
+        startedActivityScheduledEventId(event),
+      );
+      break;
+    case "EVENT_TYPE_WORKFLOW_TASK_TIMED_OUT":
+      addIfDefined(
+        state.timedOutWorkflowTaskScheduledEventIds,
+        timedOutWorkflowTaskScheduledEventId(event),
+      );
+      break;
+    case "EVENT_TYPE_ACTIVITY_TASK_TIMED_OUT":
+      addIfDefined(
+        state.closedActivityScheduledEventIds,
+        timedOutActivityTaskScheduledEventId(event),
+      );
+      state.activityScheduleToStartTimedOut =
+        state.activityScheduleToStartTimedOut ||
+        activityTaskTimedOutAsScheduleToStart(event);
+      break;
+  }
+}
+
 export function classifyWorkflowTimeoutHistory(
   history: unknown,
 ): WorkflowTimeoutHistoryClassification {
-  let workflowTaskScheduled = false;
-  let workflowTaskStarted = false;
-  let activityScheduled = false;
-  let activityStarted = false;
-  let activityScheduleToStartTimedOut = false;
-  const scheduledWorkflowTaskEventIds = new Set<string>();
-  const startedWorkflowTaskScheduledEventIds = new Set<string>();
-  const timedOutWorkflowTaskScheduledEventIds = new Set<string>();
-  const scheduledActivityEventIds = new Set<string>();
-  const startedActivityScheduledEventIds = new Set<string>();
-  const closedActivityScheduledEventIds = new Set<string>();
-  let latestTimeout: WorkflowTimeoutClassification | undefined;
+  const state: TimeoutHistoryState = {
+    workflowTaskScheduled: false,
+    workflowTaskStarted: false,
+    activityScheduled: false,
+    activityStarted: false,
+    activityScheduleToStartTimedOut: false,
+    scheduledWorkflowTaskEventIds: new Set<string>(),
+    startedWorkflowTaskScheduledEventIds: new Set<string>(),
+    timedOutWorkflowTaskScheduledEventIds: new Set<string>(),
+    scheduledActivityEventIds: new Set<string>(),
+    startedActivityScheduledEventIds: new Set<string>(),
+    closedActivityScheduledEventIds: new Set<string>(),
+    latestTimeout: undefined,
+  };
 
   for (const event of historyEvents(history)) {
-    const name = eventTypeName(eventType(event));
-    if (name === undefined) {
-      continue;
-    }
-    const timeoutClassification = TIMEOUT_CLASSIFICATIONS[name];
-    if (timeoutClassification !== undefined) {
-      latestTimeout = timeoutClassification;
-    }
-    if (name === "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED") {
-      workflowTaskScheduled = true;
-      const id = scheduledEventId(event);
-      if (id !== undefined) {
-        scheduledWorkflowTaskEventIds.add(id);
-      }
-    }
-    if (name === "EVENT_TYPE_WORKFLOW_TASK_STARTED") {
-      workflowTaskStarted = true;
-      const scheduledId = startedWorkflowTaskScheduledEventId(event);
-      if (scheduledId !== undefined) {
-        startedWorkflowTaskScheduledEventIds.add(scheduledId);
-      }
-    }
-    if (name === "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED") {
-      activityScheduled = true;
-      const id = scheduledEventId(event);
-      if (id !== undefined) {
-        scheduledActivityEventIds.add(id);
-      }
-    }
-    if (name === "EVENT_TYPE_ACTIVITY_TASK_STARTED") {
-      activityStarted = true;
-      const scheduledId = startedActivityScheduledEventId(event);
-      if (scheduledId !== undefined) {
-        startedActivityScheduledEventIds.add(scheduledId);
-      }
-    }
-    switch (name) {
-      case "EVENT_TYPE_WORKFLOW_TASK_TIMED_OUT": {
-        const scheduledId = timedOutWorkflowTaskScheduledEventId(event);
-        if (scheduledId !== undefined) {
-          timedOutWorkflowTaskScheduledEventIds.add(scheduledId);
-        }
-        break;
-      }
-      case "EVENT_TYPE_ACTIVITY_TASK_TIMED_OUT": {
-        const scheduledId = timedOutActivityTaskScheduledEventId(event);
-        if (scheduledId !== undefined) {
-          closedActivityScheduledEventIds.add(scheduledId);
-        }
-        activityScheduleToStartTimedOut =
-          activityScheduleToStartTimedOut ||
-          activityTaskTimedOutAsScheduleToStart(event);
-        break;
-      }
-    }
+    recordHistoryEvent(state, event);
   }
 
   const pendingWorkflowTaskEventIds = pendingScheduledEventIds(
-    scheduledWorkflowTaskEventIds,
-    startedWorkflowTaskScheduledEventIds,
-    timedOutWorkflowTaskScheduledEventIds,
+    state.scheduledWorkflowTaskEventIds,
+    state.startedWorkflowTaskScheduledEventIds,
+    state.timedOutWorkflowTaskScheduledEventIds,
   );
   const pendingActivityEventIds = pendingScheduledEventIds(
-    scheduledActivityEventIds,
-    startedActivityScheduledEventIds,
-    closedActivityScheduledEventIds,
+    state.scheduledActivityEventIds,
+    state.startedActivityScheduledEventIds,
+    state.closedActivityScheduledEventIds,
   );
 
   return {
-    classification: latestTimeout ?? "unknown",
-    workflowTaskScheduled,
-    workflowTaskStarted,
+    classification: state.latestTimeout ?? "unknown",
+    workflowTaskScheduled: state.workflowTaskScheduled,
+    workflowTaskStarted: state.workflowTaskStarted,
     workflowTaskScheduledButNotStarted: pendingWorkflowTaskEventIds.length > 0,
-    activityScheduled,
-    activityStarted,
+    activityScheduled: state.activityScheduled,
+    activityStarted: state.activityStarted,
     activityScheduledButNotStarted: pendingActivityEventIds.length > 0,
-    activityScheduleToStartTimedOut,
+    activityScheduleToStartTimedOut: state.activityScheduleToStartTimedOut,
   };
 }
 

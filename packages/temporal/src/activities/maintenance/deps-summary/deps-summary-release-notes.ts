@@ -303,6 +303,61 @@ function overrideAttempt(change: DependencyChange): {
       };
 }
 
+async function datasourceReleaseNoteAttempt(
+  change: DependencyChange,
+  headers: Record<string, string>,
+): Promise<
+  { attempt: ReleaseNoteAttempt; note: ReleaseNote | undefined } | undefined
+> {
+  if (change.datasource === "github-releases") {
+    return await githubReleaseAttempt(change, headers);
+  }
+  if (change.artifactType === "helm-chart" && change.datasource === "helm") {
+    return await helmIndexAttempt(change);
+  }
+  if (
+    change.artifactType === "image" ||
+    (change.artifactType === "helm-chart" && change.datasource === "docker")
+  ) {
+    return await ociManifestAttempt(change);
+  }
+  return undefined;
+}
+
+async function resolveDependencyReleaseNote(
+  change: DependencyChange,
+  headers: Record<string, string>,
+): Promise<{ note: ReleaseNote | undefined; attempts: ReleaseNoteAttempt[] }> {
+  const attempts: ReleaseNoteAttempt[] = [];
+  const primary =
+    change.category === "internal-image" && change.newValue !== undefined
+      ? await internalBuildAttempt(change, headers)
+      : await mergedPrAttempt(change, headers);
+  attempts.push(primary.attempt);
+  let note = primary.note;
+
+  if (
+    note === undefined &&
+    change.newValue !== undefined &&
+    change.category !== "internal-image"
+  ) {
+    const datasourceResult = await datasourceReleaseNoteAttempt(
+      change,
+      headers,
+    );
+    if (datasourceResult !== undefined) {
+      attempts.push(datasourceResult.attempt);
+      note = datasourceResult.note;
+    }
+  }
+  if (note === undefined) {
+    const override = overrideAttempt(change);
+    attempts.push(override.attempt);
+    note = override.note;
+  }
+  return { note, attempts };
+}
+
 export async function fetchDependencyReleaseNotes(
   changes: DependencyChange[],
 ): Promise<ReleaseNotesResult> {
@@ -317,38 +372,10 @@ export async function fetchDependencyReleaseNotes(
   const missing: MissingReleaseNote[] = [];
   for (const [index, change] of changes.entries()) {
     safeHeartbeat({ phase: "release-notes", dependency: change.name, index });
-    const attempts: ReleaseNoteAttempt[] = [];
-    const pr =
-      change.category === "internal-image" && change.newValue !== undefined
-        ? await internalBuildAttempt(change, headers)
-        : await mergedPrAttempt(change, headers);
-    attempts.push(pr.attempt);
-    let note = pr.note;
-    if (
-      note === undefined &&
-      change.newValue !== undefined &&
-      change.category !== "internal-image"
-    ) {
-      const datasourceResult =
-        change.datasource === "github-releases"
-          ? await githubReleaseAttempt(change, headers)
-          : change.artifactType === "helm-chart" && change.datasource === "helm"
-            ? await helmIndexAttempt(change)
-            : change.artifactType === "image" ||
-                (change.artifactType === "helm-chart" &&
-                  change.datasource === "docker")
-              ? await ociManifestAttempt(change)
-              : undefined;
-      if (datasourceResult !== undefined) {
-        attempts.push(datasourceResult.attempt);
-        note = datasourceResult.note;
-      }
-    }
-    if (note === undefined) {
-      const override = overrideAttempt(change);
-      attempts.push(override.attempt);
-      note = override.note;
-    }
+    const { note, attempts } = await resolveDependencyReleaseNote(
+      change,
+      headers,
+    );
     if (note === undefined) {
       missing.push({
         dependency: change.name,

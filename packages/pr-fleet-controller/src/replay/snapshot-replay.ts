@@ -101,60 +101,93 @@ function completeTick(
   }
 }
 
+type SnapshotReplayState = {
+  tickSnapshots: Map<string, FleetSnapshot>;
+  tickChanges: Map<string, string[]>;
+  activeTickIds: Set<string>;
+  finalSnapshot: FleetSnapshot | null;
+};
+
+function recordFleetSnapshot(
+  event: RecordedRunEvent,
+  state: SnapshotReplayState,
+): void {
+  const tickId = event.correlation.tickId;
+  if (tickId === undefined || !state.activeTickIds.has(tickId)) {
+    throw new Error(
+      `fleet.snapshot references a nonexistent or inactive tick: ${tickId ?? "missing"}`,
+    );
+  }
+  const parsed = SnapshotPayloadSchema.parse(event.payload).snapshot;
+  verifySnapshot(parsed);
+  state.finalSnapshot = parsed;
+  state.tickSnapshots.set(tickId, parsed);
+}
+
+function applySnapshotEvent(
+  event: RecordedRunEvent,
+  state: SnapshotReplayState,
+): void {
+  if (event.kind === "tick.started") {
+    const tickId = event.correlation.tickId;
+    if (tickId !== undefined) {
+      state.activeTickIds.add(tickId);
+      state.tickChanges.set(tickId, []);
+    }
+    return;
+  }
+  if (event.kind === "fleet.change") {
+    collectFleetChange(event, state.activeTickIds, state.tickChanges);
+    return;
+  }
+  if (event.kind === "fleet.snapshot") {
+    recordFleetSnapshot(event, state);
+    return;
+  }
+  if (event.kind === "tick.completed") {
+    completeTick(
+      event,
+      state.activeTickIds,
+      state.tickSnapshots,
+      state.tickChanges,
+    );
+    return;
+  }
+  if (event.kind === "tick.failed") {
+    const tickId = event.correlation.tickId;
+    if (tickId !== undefined) {
+      state.tickSnapshots.delete(tickId);
+      state.tickChanges.delete(tickId);
+      state.activeTickIds.delete(tickId);
+    }
+    return;
+  }
+  if (event.kind === "shutdown.completed" || event.kind === "shutdown.failed") {
+    const snapshot = SnapshotPayloadSchema.parse(event.payload).snapshot;
+    verifySnapshot(snapshot);
+    state.finalSnapshot = snapshot;
+  }
+}
+
 export function replaySnapshots(
   events: RecordedRunEvent[],
   summary: RunSummary,
 ): FleetSnapshot | null {
-  const tickSnapshots = new Map<string, FleetSnapshot>();
-  const tickChanges = new Map<string, string[]>();
-  const activeTickIds = new Set<string>();
-  let finalSnapshot: FleetSnapshot | null = null;
+  const state: SnapshotReplayState = {
+    tickSnapshots: new Map<string, FleetSnapshot>(),
+    tickChanges: new Map<string, string[]>(),
+    activeTickIds: new Set<string>(),
+    finalSnapshot: null,
+  };
   for (const event of events) {
-    if (event.kind === "tick.started") {
-      const tickId = event.correlation.tickId;
-      if (tickId !== undefined) {
-        activeTickIds.add(tickId);
-        tickChanges.set(tickId, []);
-      }
-    }
-    if (event.kind === "fleet.change") {
-      collectFleetChange(event, activeTickIds, tickChanges);
-    }
-    if (event.kind === "fleet.snapshot") {
-      const tickId = event.correlation.tickId;
-      if (tickId === undefined || !activeTickIds.has(tickId)) {
-        throw new Error(
-          `fleet.snapshot references a nonexistent or inactive tick: ${tickId ?? "missing"}`,
-        );
-      }
-      const parsed = SnapshotPayloadSchema.parse(event.payload).snapshot;
-      verifySnapshot(parsed);
-      finalSnapshot = parsed;
-      tickSnapshots.set(tickId, parsed);
-    }
-    if (event.kind === "tick.completed") {
-      completeTick(event, activeTickIds, tickSnapshots, tickChanges);
-    }
-    if (
-      event.kind === "tick.failed" &&
-      event.correlation.tickId !== undefined
-    ) {
-      tickSnapshots.delete(event.correlation.tickId);
-      tickChanges.delete(event.correlation.tickId);
-      activeTickIds.delete(event.correlation.tickId);
-    }
-    if (
-      event.kind === "shutdown.completed" ||
-      event.kind === "shutdown.failed"
-    ) {
-      finalSnapshot = SnapshotPayloadSchema.parse(event.payload).snapshot;
-      verifySnapshot(finalSnapshot);
-    }
+    applySnapshotEvent(event, state);
   }
-  if (canonicalJson(finalSnapshot) !== canonicalJson(summary.finalSnapshot)) {
+  if (
+    canonicalJson(state.finalSnapshot) !== canonicalJson(summary.finalSnapshot)
+  ) {
     throw new Error("Summary final snapshot does not match replayed state");
   }
-  return finalSnapshot;
+  return state.finalSnapshot;
 }
 
 export function verifyShutdownBoundary(events: RecordedRunEvent[]): void {

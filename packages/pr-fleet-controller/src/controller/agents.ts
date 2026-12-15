@@ -323,92 +323,102 @@ export class FleetMaster {
     return agent.stream({ prompt, abortSignal: signal });
   }
 
-  async #runDrain(): Promise<void> {
-    let activeResponse = "";
+  async #runSingleTurn(
+    queued: readonly string[],
+    turnState: { response: string },
+  ): Promise<boolean> {
+    const prompt = [
+      "Conversation so far:",
+      ...this.#history.slice(-20),
+      "New user messages:",
+      ...queued.map((item) => `user: ${item}`),
+    ].join("\n");
+    const modelTurnId = this.#newId("master-turn");
+    const traceId = this.#traceId("master", modelTurnId);
+    const correlation = { traceId, modelTurnId };
+    this.#activeTurnCorrelation = correlation;
+    turnState.response = "";
+    this.#record(
+      "master.turn.started",
+      { prompt, messages: queued },
+      correlation,
+    );
+    const output = await this.streamTurn(prompt, this.#abort.signal, traceId);
+    for await (const text of output.textStream) {
+      turnState.response += text;
+      this.#observer.onMasterText(text);
+    }
+    if (signalIsAborted(this.#abort.signal)) {
+      this.#record(
+        "master.turn.failed",
+        { aborted: true, response: turnState.response },
+        correlation,
+      );
+      this.#activeTurnCorrelation = null;
+      return false;
+    }
+    for (const item of queued) {
+      this.#history.push(`user: ${item}`);
+    }
+    this.#history.push(`assistant: ${turnState.response}`);
+    this.#record("master.text", { text: turnState.response }, correlation);
+    this.#record(
+      "master.turn.completed",
+      { response: turnState.response },
+      correlation,
+    );
+    this.#activeTurnCorrelation = null;
+    return true;
+  }
+
+  #handleDrainError(error: unknown, activeResponse: string): void {
+    if (isTelemetryCaptureError(error)) {
+      this.#reportCaptureFailure(
+        error instanceof Error ? error : new Error(String(error)),
+      );
+      return;
+    }
     try {
-      while (this.#queue.length > 0 && !this.#abort.signal.aborted) {
-        const queued = this.#queue.splice(0);
-        const prompt = [
-          "Conversation so far:",
-          ...this.#history.slice(-20),
-          "New user messages:",
-          ...queued.map((item) => `user: ${item}`),
-        ].join("\n");
-        const modelTurnId = this.#newId("master-turn");
-        const traceId = this.#traceId("master", modelTurnId);
-        const correlation = { traceId, modelTurnId };
-        this.#activeTurnCorrelation = correlation;
-        activeResponse = "";
-        this.#record(
-          "master.turn.started",
-          { prompt, messages: queued },
-          correlation,
-        );
-        const output = await this.streamTurn(
-          prompt,
-          this.#abort.signal,
-          traceId,
-        );
-        for await (const text of output.textStream) {
-          activeResponse += text;
-          this.#observer.onMasterText(text);
-        }
-        if (signalIsAborted(this.#abort.signal)) {
-          this.#record(
-            "master.turn.failed",
-            { aborted: true, response: activeResponse },
-            correlation,
-          );
-          this.#activeTurnCorrelation = null;
-          break;
-        }
-        for (const item of queued) {
-          this.#history.push(`user: ${item}`);
-        }
-        this.#history.push(`assistant: ${activeResponse}`);
-        this.#record("master.text", { text: activeResponse }, correlation);
-        this.#record(
-          "master.turn.completed",
-          { response: activeResponse },
-          correlation,
-        );
-        this.#activeTurnCorrelation = null;
-      }
-    } catch (error) {
-      if (isTelemetryCaptureError(error)) {
+      this.#record(
+        "master.turn.failed",
+        {
+          aborted: this.#abort.signal.aborted,
+          error: error instanceof Error ? error.message : String(error),
+          response: activeResponse,
+        },
+        this.#activeTurnCorrelation ?? {},
+      );
+    } catch (captureError) {
+      if (isTelemetryCaptureError(captureError)) {
         this.#reportCaptureFailure(
-          error instanceof Error ? error : new Error(String(error)),
+          captureError instanceof Error
+            ? captureError
+            : new Error(String(captureError)),
         );
         return;
       }
-      try {
-        this.#record(
-          "master.turn.failed",
-          {
-            aborted: this.#abort.signal.aborted,
-            error: error instanceof Error ? error.message : String(error),
-            response: activeResponse,
-          },
-          this.#activeTurnCorrelation ?? {},
-        );
-      } catch (captureError) {
-        if (isTelemetryCaptureError(captureError)) {
-          this.#reportCaptureFailure(
-            captureError instanceof Error
-              ? captureError
-              : new Error(String(captureError)),
-          );
-          return;
+      throw captureError;
+    }
+    this.#activeTurnCorrelation = null;
+    // An abort during shutdown is expected, not a failure to report.
+    if (!this.#abort.signal.aborted) {
+      this.#observer.onChange(
+        `master turn failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  async #runDrain(): Promise<void> {
+    const turnState = { response: "" };
+    try {
+      while (this.#queue.length > 0 && !this.#abort.signal.aborted) {
+        const queued = this.#queue.splice(0);
+        if (!(await this.#runSingleTurn(queued, turnState))) {
+          break;
         }
-        throw captureError;
       }
-      this.#activeTurnCorrelation = null;
-      // An abort during shutdown is expected, not a failure to report.
-      if (!this.#abort.signal.aborted) {
-        this.#observer.onChange(
-          `master turn failed: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
+    } catch (error) {
+      this.#handleDrainError(error, turnState.response);
     } finally {
       this.#drain = null;
       // A message enqueued during the final await starts a fresh drain — unless

@@ -11,8 +11,10 @@ import {
   asRecord,
   type CheckConclusion,
   conclusionField,
+  fetchPaginatedRecords,
   GITHUB_API_URL,
   getJsonWithLink,
+  pickLatestByTimestamp,
   recordField,
   splitRepo,
   stringField,
@@ -165,22 +167,6 @@ function parseMatchingCheckRuns(
   return matches;
 }
 
-function pickLatestCheck(
-  checks: readonly CheckRunRecord[],
-): CheckRunRecord | null {
-  let chosen: CheckRunRecord | null = null;
-  let chosenScore = Number.NEGATIVE_INFINITY;
-  for (const check of checks) {
-    const parsed = Date.parse(check.updatedAt ?? "");
-    const score = Number.isFinite(parsed) ? parsed : Number.NEGATIVE_INFINITY;
-    if (chosen === null || score >= chosenScore) {
-      chosen = check;
-      chosenScore = score;
-    }
-  }
-  return chosen;
-}
-
 async function fetchCheckRunState(input: {
   repo: string;
   head: string;
@@ -195,7 +181,7 @@ async function fetchCheckRunState(input: {
     matches.push(...parseMatchingCheckRuns(payload, input.pattern));
     url = linkNext;
   }
-  const chosen = pickLatestCheck(matches);
+  const chosen = pickLatestByTimestamp(matches, (check) => check.updatedAt);
   if (chosen?.status !== "completed") {
     return { state: "reviewing", reviewedAt: null };
   }
@@ -226,6 +212,36 @@ export async function fetchSkipReason(input: {
 // Completion — review-at-head strategy (Codex)
 // ---------------------------------------------------------------------------
 
+function isProviderRecord(
+  item: Record<string, unknown>,
+  provider: ReviewProvider,
+): boolean {
+  const user = recordField(item, "user");
+  return isProviderAuthor(
+    provider,
+    user === null ? null : stringField(user, "login"),
+  );
+}
+
+function parseProviderReviewItem(
+  item: Record<string, unknown>,
+  provider: ReviewProvider,
+): { commitId: string | null; submittedAt: string | null } | null {
+  // A dismissed review is withdrawn: it must not satisfy completion, or
+  // a dismissal after the last observation would still read as reviewed.
+  // Fall through to an older non-dismissed review, or none.
+  if (
+    !isProviderRecord(item, provider) ||
+    stringField(item, "state") === "DISMISSED"
+  ) {
+    return null;
+  }
+  return {
+    commitId: stringField(item, "commit_id"),
+    submittedAt: stringField(item, "submitted_at"),
+  };
+}
+
 /** The latest PR review authored by the provider, if any. */
 export async function fetchLatestProviderReview(input: {
   repo: string;
@@ -238,45 +254,23 @@ export async function fetchLatestProviderReview(input: {
   /** Every commit a non-dismissed review by the provider was submitted on. */
   reviewedCommits: readonly string[];
 } | null> {
-  let url: string | null =
-    `${GITHUB_API_URL}/repos/${input.repo}/pulls/${String(input.number)}/reviews?per_page=100`;
-  let latest: { commitId: string | null; submittedAt: string | null } | null =
-    null;
-  const reviewedCommits = new Set<string>();
-  let latestScore = Number.NEGATIVE_INFINITY;
-  while (url !== null) {
-    const { payload, linkNext } = await getJsonWithLink(url, input.token);
-    const reviews = Array.isArray(payload) ? payload : [];
-    for (const rawItem of reviews) {
-      const item = asRecord(rawItem);
-      if (item === null) continue;
-      const user = recordField(item, "user");
-      const login = user === null ? null : stringField(user, "login");
-      if (!isProviderAuthor(input.provider, login)) continue;
-      // A dismissed review is withdrawn: it must not satisfy completion, or
-      // a dismissal after the last observation would still read as reviewed.
-      // Fall through to an older non-dismissed review, or none.
-      if (stringField(item, "state") === "DISMISSED") continue;
-      const submittedAt = stringField(item, "submitted_at");
-      const commitId = stringField(item, "commit_id");
-      if (commitId !== null) reviewedCommits.add(commitId);
-      const score = Date.parse(submittedAt ?? "");
-      const normalized = Number.isFinite(score)
-        ? score
-        : Number.NEGATIVE_INFINITY;
-      if (latest === null || normalized >= latestScore) {
-        latest = {
-          commitId: stringField(item, "commit_id"),
-          submittedAt,
-        };
-        latestScore = normalized;
-      }
-    }
-    url = linkNext;
-  }
-  return latest === null
-    ? null
-    : { ...latest, reviewedCommits: [...reviewedCommits] };
+  const rawReviews = await fetchPaginatedRecords(
+    `${GITHUB_API_URL}/repos/${input.repo}/pulls/${String(input.number)}/reviews?per_page=100`,
+    input.token,
+  );
+  const reviews = rawReviews
+    .map((item) => parseProviderReviewItem(item, input.provider))
+    .filter((review) => review !== null);
+  const latest = pickLatestByTimestamp(reviews, (review) => review.submittedAt);
+  if (latest === null) return null;
+  const reviewedCommits = [
+    ...new Set(
+      reviews
+        .map((review) => review.commitId)
+        .filter((commitId) => commitId !== null),
+    ),
+  ];
+  return { ...latest, reviewedCommits };
 }
 
 /**
@@ -298,33 +292,18 @@ export async function fetchProviderThumbsUp(input: {
   token: string;
   provider: ReviewProvider;
 }): Promise<{ createdAt: string | null } | null> {
-  let url: string | null =
-    `${GITHUB_API_URL}/repos/${input.repo}/issues/${String(input.number)}/reactions?per_page=100`;
-  let latest: { createdAt: string | null } | null = null;
-  let latestScore = Number.NEGATIVE_INFINITY;
-  while (url !== null) {
-    const { payload, linkNext } = await getJsonWithLink(url, input.token);
-    const reactions = Array.isArray(payload) ? payload : [];
-    for (const rawItem of reactions) {
-      const item = asRecord(rawItem);
-      if (item === null) continue;
-      if (stringField(item, "content") !== "+1") continue;
-      const user = recordField(item, "user");
-      const login = user === null ? null : stringField(user, "login");
-      if (!isProviderAuthor(input.provider, login)) continue;
-      const createdAt = stringField(item, "created_at");
-      const score = Date.parse(createdAt ?? "");
-      const normalized = Number.isFinite(score)
-        ? score
-        : Number.NEGATIVE_INFINITY;
-      if (latest === null || normalized >= latestScore) {
-        latest = { createdAt };
-        latestScore = normalized;
-      }
-    }
-    url = linkNext;
-  }
-  return latest;
+  const rawReactions = await fetchPaginatedRecords(
+    `${GITHUB_API_URL}/repos/${input.repo}/issues/${String(input.number)}/reactions?per_page=100`,
+    input.token,
+  );
+  const reactions = rawReactions
+    .filter(
+      (item) =>
+        stringField(item, "content") === "+1" &&
+        isProviderRecord(item, input.provider),
+    )
+    .map((item) => ({ createdAt: stringField(item, "created_at") }));
+  return pickLatestByTimestamp(reactions, (reaction) => reaction.createdAt);
 }
 
 // ---------------------------------------------------------------------------

@@ -149,40 +149,31 @@ function httpFailure<T>(
   return { kind: "http-error", status, error };
 }
 
-/**
- * Internal core: request → metric → parse → audit → policy dispatch.
- * Returns a discriminated result so the public variants can selectively
- * fold failures into `undefined` or rethrow. All shared plumbing
- * (metrics, health updates, breadcrumbs, Bugsink capture, S3 save,
- * unknown-key audit log) runs in here exactly once per call.
- */
-async function runRiotCall<T>(
+function isRetryableRiotFailure(
+  error: unknown,
+  status: number | undefined,
+  attempt: number,
+): boolean {
+  return (
+    status === undefined &&
+    (error instanceof RiotTransportError || isTimeoutError(error)) &&
+    attempt < RIOT_CALL_MAX_ATTEMPTS
+  );
+}
+
+async function fetchRiotPayload<T>(
   config: CallRiotConfig<T>,
   fn: () => Promise<unknown>,
-): Promise<CallResult<T>> {
-  const {
-    source,
-    schema,
-    context,
-    schemaLabel = source,
-    onValidationFailure,
-  } = config;
-  const contextSuffix = formatContext(context);
-
-  Sentry.addBreadcrumb({
-    category: "riot-api",
-    message: `Riot API call ${source}${contextSuffix}`,
-    data: { source, ...context },
-    level: "info",
-  });
-
-  let payload: unknown;
+  contextSuffix: string,
+): Promise<
+  { ok: true; payload: unknown } | { ok: false; result: CallResult<T> }
+> {
+  const { source } = config;
   let attempt = 0;
   for (;;) {
     attempt += 1;
     try {
-      payload = await withTimeout(fn());
-      break;
+      return { ok: true, payload: await withTimeout(fn()) };
     } catch (error) {
       if (error instanceof RiotPayloadCaptureError) throw error;
       riotApiRequestsTotal.inc({
@@ -190,16 +181,7 @@ async function runRiotCall<T>(
         status: isTimeoutError(error) ? "timeout" : "error",
       });
       const status = extractHttpStatus(error);
-      // Retry only recognized transient failures: a client timeout or a
-      // transport failure from the HTTP layer below (which already retried
-      // 429 and expected upstream statuses). Anything else without a
-      // status — malformed JSON, client bugs — recurs identically on
-      // retry, so it fails fast below.
-      if (
-        status === undefined &&
-        (error instanceof RiotTransportError || isTimeoutError(error)) &&
-        attempt < RIOT_CALL_MAX_ATTEMPTS
-      ) {
+      if (isRetryableRiotFailure(error, status, attempt)) {
         logger.warn(
           `[${source}] ⚠️ Transient failure (attempt ${attempt.toString()}/${RIOT_CALL_MAX_ATTEMPTS.toString()})${contextSuffix}; retrying`,
         );
@@ -207,22 +189,25 @@ async function runRiotCall<T>(
         continue;
       }
       updateRiotApiHealth(false);
-
       if (status === undefined) {
         logger.error(
           `[${source}] ❌ Error during call${contextSuffix}:`,
           error,
         );
         riotApiErrorsTotal.inc({ source, http_status: "unknown" });
-        return { kind: "transport-error", error };
+        return { ok: false, result: { kind: "transport-error", error } };
       }
-      return httpFailure(config, status, error);
+      return { ok: false, result: httpFailure(config, status, error) };
     }
   }
+}
 
-  riotApiRequestsTotal.inc({ source, status: "success" });
-  updateRiotApiHealth(true);
-
+async function parseRiotPayload<T>(
+  config: CallRiotConfig<T>,
+  payload: unknown,
+  contextSuffix: string,
+): Promise<CallResult<T>> {
+  const { source, schema, schemaLabel = source, onValidationFailure } = config;
   const parsed = parseWithUnknownKeyFallback(schema, payload);
   if (!parsed.ok) {
     logger.error(
@@ -250,6 +235,35 @@ async function runRiotCall<T>(
     );
   }
   return { kind: "success", data: parsed.data };
+}
+
+/**
+ * Internal core: request → metric → parse → audit → policy dispatch.
+ * Returns a discriminated result so the public variants can selectively
+ * fold failures into `undefined` or rethrow. All shared plumbing
+ * (metrics, health updates, breadcrumbs, Bugsink capture, S3 save,
+ * unknown-key audit log) runs in here exactly once per call.
+ */
+async function runRiotCall<T>(
+  config: CallRiotConfig<T>,
+  fn: () => Promise<unknown>,
+): Promise<CallResult<T>> {
+  const { source, context } = config;
+  const contextSuffix = formatContext(context);
+
+  Sentry.addBreadcrumb({
+    category: "riot-api",
+    message: `Riot API call ${source}${contextSuffix}`,
+    data: { source, ...context },
+    level: "info",
+  });
+
+  const fetched = await fetchRiotPayload(config, fn, contextSuffix);
+  if (!fetched.ok) return fetched.result;
+
+  riotApiRequestsTotal.inc({ source, status: "success" });
+  updateRiotApiHealth(true);
+  return await parseRiotPayload(config, fetched.payload, contextSuffix);
 }
 
 function throwRiotFailure<T>(

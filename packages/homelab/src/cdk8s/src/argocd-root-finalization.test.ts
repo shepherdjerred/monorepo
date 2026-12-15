@@ -470,6 +470,27 @@ function rootPruneObservation(state: {
   });
 }
 
+function buildSyncOperation(body: unknown): Record<string, unknown> {
+  const manifestRequest = SyncRequestSchema.safeParse(body);
+  const operation = manifestRequest.success
+    ? operationForSyncRequest(body)
+    : operationForRootSyncRequest(body);
+  return manifestRequest.success && RootSyncRequestSchema.parse(body).prune
+    ? {
+        ...operation,
+        sync: { prune: true, resources: manifestRequest.data.resources },
+      }
+    : operation;
+}
+
+function isSelectedPruneRequest(body: unknown): boolean {
+  return (
+    body !== undefined &&
+    SyncRequestSchema.safeParse(body).success &&
+    RootSyncRequestSchema.parse(body).prune
+  );
+}
+
 test.each([false, true])(
   "root finalization covers late non-Application prunes (resume=%s)",
   async (resumePrune) => {
@@ -555,19 +576,7 @@ test.each([false, true])(
         ) {
           activeRequest = await request.json();
           syncBodies.push(activeRequest);
-          const manifestRequest = SyncRequestSchema.safeParse(activeRequest);
-          requestedOperation = manifestRequest.success
-            ? operationForSyncRequest(activeRequest)
-            : operationForRootSyncRequest(activeRequest);
-          if (
-            manifestRequest.success &&
-            RootSyncRequestSchema.parse(activeRequest).prune
-          ) {
-            requestedOperation = {
-              ...requestedOperation,
-              sync: { prune: true, resources: manifestRequest.data.resources },
-            };
-          }
+          requestedOperation = buildSyncOperation(activeRequest);
           return Response.json({ operation: requestedOperation });
         }
         if (
@@ -575,12 +584,7 @@ test.each([false, true])(
           url.pathname === "/api/v1/applications/apps/operation"
         ) {
           deleteRequests += 1;
-          if (
-            activeRequest !== undefined &&
-            SyncRequestSchema.safeParse(activeRequest).success &&
-            RootSyncRequestSchema.parse(activeRequest).prune
-          )
-            removedRulePruned = true;
+          if (isSelectedPruneRequest(activeRequest)) removedRulePruned = true;
           activeRequest = undefined;
           requestedOperation = undefined;
           return Response.json({});

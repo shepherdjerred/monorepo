@@ -1,5 +1,114 @@
 import type { CommentWithMetadata } from "./yaml-comments.js";
 
+type RegexCommentState = {
+  pendingComment: string[];
+  pendingCommentIndent: number;
+  pendingDebugInfo: string[];
+};
+
+function resetPendingState(state: RegexCommentState): void {
+  state.pendingComment = [];
+  state.pendingCommentIndent = -1;
+  state.pendingDebugInfo = [];
+}
+
+function stripLeadingHashes(trimmed: string): string {
+  let commentText = trimmed;
+  while (commentText.startsWith("#")) {
+    commentText = commentText.slice(1);
+  }
+  return commentText.trim();
+}
+
+function processRegexCommentLine(
+  line: string,
+  trimmed: string,
+  lineNum: number,
+  state: RegexCommentState,
+): void {
+  const commentText = stripLeadingHashes(trimmed);
+
+  // Skip commented-out YAML keys (these are not documentation)
+  const looksLikeYAMLKeyLocal =
+    /^[\w.-]+:\s*(?:\||$|[\w.-]+$|"[^"]*"$|'[^']*'$|[[{])/.test(commentText);
+  if (looksLikeYAMLKeyLocal) {
+    state.pendingDebugInfo.push(
+      `Line ${String(lineNum)}: Commented-out YAML key detected: "${commentText}", discarding pending`,
+    );
+    resetPendingState(state);
+    return;
+  }
+
+  const commentIndent = line.search(/\S/);
+  if (state.pendingCommentIndent === -1) {
+    state.pendingComment = [commentText];
+    state.pendingCommentIndent = commentIndent;
+    state.pendingDebugInfo = [
+      `Line ${String(lineNum)}: Fresh start (indent=${String(commentIndent)}): "${commentText}"`,
+    ];
+    return;
+  }
+
+  if (
+    commentIndent === state.pendingCommentIndent ||
+    Math.abs(commentIndent - state.pendingCommentIndent) <= 2
+  ) {
+    state.pendingComment.push(commentText);
+    state.pendingDebugInfo.push(
+      `Line ${String(lineNum)}: Continuing (indent=${String(commentIndent)}): "${commentText}"`,
+    );
+    return;
+  }
+
+  state.pendingDebugInfo.push(
+    `Line ${String(lineNum)}: Different indent (${String(commentIndent)} vs ${String(state.pendingCommentIndent)}), resetting`,
+  );
+  state.pendingComment = [commentText];
+  state.pendingCommentIndent = commentIndent;
+  state.pendingDebugInfo.push(
+    `Line ${String(lineNum)}: New start: "${commentText}"`,
+  );
+}
+
+function associateRegexKeyComment(params: {
+  line: string;
+  key: string;
+  lineNum: number;
+  state: RegexCommentState;
+  comments: Map<string, CommentWithMetadata>;
+}): void {
+  const { line, key, lineNum, state, comments } = params;
+  const keyIndent = line.search(/\S/);
+
+  // Allow 2 space difference (for comment being indented slightly different)
+  if (
+    state.pendingCommentIndent === -1 ||
+    Math.abs(keyIndent - state.pendingCommentIndent) <= 2
+  ) {
+    const commentText = state.pendingComment.join("\n");
+    const debugInfo = [
+      ...state.pendingDebugInfo,
+      `Line ${String(lineNum)}: Associating with key "${key}"`,
+    ].join("\n");
+
+    comments.set(key, {
+      text: commentText,
+      metadata: {
+        source: "REGEX",
+        rawComment: commentText,
+        indent: keyIndent,
+        debugInfo,
+      },
+    });
+  } else {
+    state.pendingDebugInfo.push(
+      `Line ${String(lineNum)}: Skipping key "${key}" due to indent mismatch (${String(keyIndent)} vs ${String(state.pendingCommentIndent)})`,
+    );
+  }
+
+  resetPendingState(state);
+}
+
 /**
  * Regex-based fallback parser for comments that the YAML AST loses
  * This handles cases with commented-out YAML keys and inconsistent indentation
@@ -10,140 +119,48 @@ export function parseCommentsWithRegex(
 ): Map<string, CommentWithMetadata> {
   const comments = new Map<string, CommentWithMetadata>();
   const lines = yamlContent.split("\n");
-  let pendingComment: string[] = [];
-  let pendingCommentIndent = -1;
-  let pendingDebugInfo: string[] = [];
+  const state: RegexCommentState = {
+    pendingComment: [],
+    pendingCommentIndent: -1,
+    pendingDebugInfo: [],
+  };
 
   lines.forEach((line, lineNum) => {
     const trimmed = line.trim();
 
-    // Skip empty lines - blank lines reset pending comments
-    // This ensures comments for commented-out keys don't leak to next real key
     if (!trimmed) {
-      // Only reset if we had a commented-out key (pendingCommentIndent === -1)
-      // This allows multi-line comments for real keys to work
-      if (pendingCommentIndent === -1 && pendingComment.length > 0) {
-        pendingDebugInfo.push(
+      if (
+        state.pendingCommentIndent === -1 &&
+        state.pendingComment.length > 0
+      ) {
+        state.pendingDebugInfo.push(
           `Line ${String(lineNum)}: Blank line after commented-out key, resetting pending`,
         );
-        pendingComment = [];
-        pendingDebugInfo = [];
+        resetPendingState(state);
       }
       return;
     }
 
-    // Check if this is a comment line
     if (trimmed.startsWith("#")) {
-      // Extract comment text (handle multiple # characters)
-      let commentText = trimmed;
-      while (commentText.startsWith("#")) {
-        commentText = commentText.slice(1);
-      }
-      commentText = commentText.trim();
+      processRegexCommentLine(line, trimmed, lineNum, state);
+      return;
+    }
 
-      // Skip commented-out YAML keys (these are not documentation)
-      // Match patterns like "key: value" or "key:" but NOT prose-like text
-      // This includes quoted values like: key: "value"
-      const looksLikeYAMLKeyLocal =
-        /^[\w.-]+:\s*(?:\||$|[\w.-]+$|"[^"]*"$|'[^']*'$|[[{])/.test(
-          commentText,
-        );
-
-      if (looksLikeYAMLKeyLocal) {
-        // This is a commented-out YAML key, which means the pending comments
-        // were describing this commented-out section, not a future real key
-        // So we should discard them
-        pendingDebugInfo.push(
-          `Line ${String(lineNum)}: Commented-out YAML key detected: "${commentText}", discarding pending`,
-        );
-        pendingComment = [];
-        pendingCommentIndent = -1;
-        pendingDebugInfo = [];
-      } else {
-        const commentIndent = line.search(/\S/);
-
-        // If we just discarded comments (indent === -1), this is a fresh start
-        if (pendingCommentIndent === -1) {
-          pendingComment = [commentText];
-          pendingCommentIndent = commentIndent;
-          pendingDebugInfo = [
-            `Line ${String(lineNum)}: Fresh start (indent=${String(commentIndent)}): "${commentText}"`,
-          ];
-        } else if (
-          commentIndent === pendingCommentIndent ||
-          Math.abs(commentIndent - pendingCommentIndent) <= 2
-        ) {
-          // Same indent level, add to pending
-          pendingComment.push(commentText);
-          pendingDebugInfo.push(
-            `Line ${String(lineNum)}: Continuing (indent=${String(commentIndent)}): "${commentText}"`,
-          );
-        } else {
-          // Different indent, reset
-          pendingDebugInfo.push(
-            `Line ${String(lineNum)}: Different indent (${String(commentIndent)} vs ${String(pendingCommentIndent)}), resetting`,
-          );
-          pendingComment = [commentText];
-          pendingCommentIndent = commentIndent;
-          pendingDebugInfo.push(
-            `Line ${String(lineNum)}: New start: "${commentText}"`,
-          );
-        }
+    const keyMatch = /^([\w.-]+):\s/.exec(trimmed);
+    const key = keyMatch?.[1];
+    if (keyMatch && state.pendingComment.length > 0) {
+      if (key !== "" && key != null) {
+        associateRegexKeyComment({ line, key, lineNum, state, comments });
       }
       return;
     }
 
-    // Check if this is a YAML key line
-    const keyMatchRegex = /^([\w.-]+):\s/;
-    const keyMatch = keyMatchRegex.exec(trimmed);
-    if (keyMatch && pendingComment.length > 0) {
-      const key = keyMatch[1];
-      if (key !== "" && key != null) {
-        const keyIndent = line.search(/\S/);
-
-        // Only associate comment if indentation matches closely
-        // Allow 2 space difference (for comment being indented slightly different)
-        if (
-          pendingCommentIndent === -1 ||
-          Math.abs(keyIndent - pendingCommentIndent) <= 2
-        ) {
-          const commentText = pendingComment.join("\n");
-          const debugInfo = [
-            ...pendingDebugInfo,
-            `Line ${String(lineNum)}: Associating with key "${key}"`,
-          ].join("\n");
-
-          comments.set(key, {
-            text: commentText,
-            metadata: {
-              source: "REGEX",
-              rawComment: commentText,
-              indent: keyIndent,
-              debugInfo,
-            },
-          });
-        } else {
-          pendingDebugInfo.push(
-            `Line ${String(lineNum)}: Skipping key "${key}" due to indent mismatch (${String(keyIndent)} vs ${String(pendingCommentIndent)})`,
-          );
-        }
-
-        // Reset for next key
-        pendingComment = [];
-        pendingCommentIndent = -1;
-        pendingDebugInfo = [];
-      }
-    } else if (!trimmed.startsWith("#")) {
-      // Non-comment, non-key line - reset pending comment
-      if (pendingComment.length > 0) {
-        pendingDebugInfo.push(
-          `Line ${String(lineNum)}: Non-comment/non-key line, resetting pending`,
-        );
-      }
-      pendingComment = [];
-      pendingCommentIndent = -1;
-      pendingDebugInfo = [];
+    if (state.pendingComment.length > 0) {
+      state.pendingDebugInfo.push(
+        `Line ${String(lineNum)}: Non-comment/non-key line, resetting pending`,
+      );
     }
+    resetPendingState(state);
   });
 
   return comments;

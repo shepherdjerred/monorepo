@@ -262,6 +262,54 @@ function buildDependencySummaryChecks(
   ];
 }
 
+function buildDependencySummaryEvidence(input: {
+  observedAt: string;
+  collection: DependencyCollectionResult;
+  effectiveNotes: ReleaseNotesResult;
+  remediation: ReportRemediationV1 | undefined;
+}): ActivityReportInput["evidence"] {
+  const { collection, effectiveNotes, remediation } = input;
+  const hasChanges = collection.changes.length > 0;
+  const notesComplete = effectiveNotes.missing.length === 0;
+  return [
+    {
+      id: "repository-state",
+      source: "git origin/main",
+      observedAt: input.observedAt,
+      status: "success",
+      command: "git rev-parse origin/main",
+      excerpt: collection.headSha,
+    },
+    {
+      id: "catalog-diff",
+      source: "version-catalog.json and legacy versions.ts replay",
+      observedAt: input.observedAt,
+      status: "success",
+      command: `git rev-list --reverse ${collection.baseSha}..${collection.headSha}`,
+      excerpt:
+        collection.changes.length === 0
+          ? "No catalog events"
+          : collection.changes
+              .slice(0, 20)
+              .map((change) => changeSummary(change))
+              .join("\n")
+              .slice(0, 2000),
+    },
+    ...(hasChanges
+      ? [
+          {
+            id: "release-note-resolution",
+            source: "merged PR, datasource metadata, and catalog overrides",
+            observedAt: input.observedAt,
+            status: notesComplete ? ("success" as const) : ("failure" as const),
+            excerpt: `${effectiveNotes.notes.length.toString()} resolved; ${effectiveNotes.missing.length.toString()} unavailable`,
+          },
+        ]
+      : []),
+    ...buildReleaseNoteRemediationEvidence(input.observedAt, remediation),
+  ];
+}
+
 function buildDependencySummaryReport(input: {
   startedAt: string;
   observedAt: string;
@@ -291,45 +339,7 @@ function buildDependencySummaryReport(input: {
       ? `${collection.changes.length.toString()} catalog events from ${collection.baseSha.slice(0, 12)} to ${collection.headSha.slice(0, 12)}.`
       : "Catalog states are identical at the last accepted checkpoint and current origin/main.",
     checks: buildDependencySummaryChecks(collection, effectiveNotes),
-    evidence: [
-      {
-        id: "repository-state",
-        source: "git origin/main",
-        observedAt: input.observedAt,
-        status: "success",
-        command: "git rev-parse origin/main",
-        excerpt: collection.headSha,
-      },
-      {
-        id: "catalog-diff",
-        source: "version-catalog.json and legacy versions.ts replay",
-        observedAt: input.observedAt,
-        status: "success",
-        command: `git rev-list --reverse ${collection.baseSha}..${collection.headSha}`,
-        excerpt:
-          collection.changes.length === 0
-            ? "No catalog events"
-            : collection.changes
-                .slice(0, 20)
-                .map((change) => changeSummary(change))
-                .join("\n")
-                .slice(0, 2000),
-      },
-      ...(hasChanges
-        ? [
-            {
-              id: "release-note-resolution",
-              source: "merged PR, datasource metadata, and catalog overrides",
-              observedAt: input.observedAt,
-              status: notesComplete
-                ? ("success" as const)
-                : ("failure" as const),
-              excerpt: `${effectiveNotes.notes.length.toString()} resolved; ${effectiveNotes.missing.length.toString()} unavailable`,
-            },
-          ]
-        : []),
-      ...buildReleaseNoteRemediationEvidence(input.observedAt, remediation),
-    ],
+    evidence: buildDependencySummaryEvidence(input),
     findings: buildDependencyFindings(collection.changes, effectiveNotes.notes),
     limitations: [
       ...effectiveNotes.missing.map((missing) =>

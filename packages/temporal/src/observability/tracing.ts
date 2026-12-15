@@ -162,35 +162,39 @@ export function initializeTracing(
   return tracingRuntime;
 }
 
+async function runShutdownStep(
+  warningMessage: string,
+  action: () => Promise<void>,
+): Promise<void> {
+  try {
+    await action();
+  } catch (error) {
+    jsonLog("warning", warningMessage, {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
 export async function shutdownTracing(): Promise<void> {
-  if (batchProcessor !== undefined) {
-    try {
-      // Flush before shutdown — otherwise the in-flight batch (up to
-      // scheduledDelayMillis old) is lost when the pod stops.
-      await batchProcessor.forceFlush();
-    } catch (error) {
-      jsonLog("warning", "OTLP forceFlush failed during shutdown", {
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
+  const activeBatchProcessor = batchProcessor;
+  if (activeBatchProcessor !== undefined) {
+    // Flush before shutdown — otherwise the in-flight batch (up to
+    // scheduledDelayMillis old) is lost when the pod stops.
+    await runShutdownStep("OTLP forceFlush failed during shutdown", () =>
+      activeBatchProcessor.forceFlush(),
+    );
   }
-  if (logRecordProcessor !== undefined) {
-    try {
-      await logRecordProcessor.forceFlush();
-    } catch (error) {
-      jsonLog("warning", "OTLP log forceFlush failed during shutdown", {
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
+  const activeLogRecordProcessor = logRecordProcessor;
+  if (activeLogRecordProcessor !== undefined) {
+    await runShutdownStep("OTLP log forceFlush failed during shutdown", () =>
+      activeLogRecordProcessor.forceFlush(),
+    );
   }
-  if (loggerProvider !== undefined) {
-    try {
-      await loggerProvider.shutdown();
-    } catch (error) {
-      jsonLog("warning", "LoggerProvider shutdown failed", {
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
+  const activeLoggerProvider = loggerProvider;
+  if (activeLoggerProvider !== undefined) {
+    await runShutdownStep("LoggerProvider shutdown failed", () =>
+      activeLoggerProvider.shutdown(),
+    );
   }
   if (sdk !== undefined) {
     await sdk.shutdown();

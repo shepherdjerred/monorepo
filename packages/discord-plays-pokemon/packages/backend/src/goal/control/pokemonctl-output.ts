@@ -280,6 +280,41 @@ export function formatPokemonctlObservationOutput(
   return JSON.stringify(compactPokemonctlObservation(observation));
 }
 
+const OPTIONAL_OUTCOME_FIELDS = [
+  "inputApplied",
+  "framesElapsed",
+  "tilesMoved",
+  "attemptsMade",
+  "stepsTaken",
+  "mapChanged",
+  "facingChanged",
+  "phaseChanged",
+  "battleChanged",
+  "stateChanged",
+  "visualChanged",
+  "map",
+  "target",
+  "exitId",
+] as const;
+
+type ParsedSemanticOutcome = z.infer<typeof SemanticOutcomeSchema>;
+
+function pickDefinedOutcomeFields(
+  outcome: ParsedSemanticOutcome,
+): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  for (const field of OPTIONAL_OUTCOME_FIELDS) {
+    if (outcome[field] !== undefined) {
+      result[field] = outcome[field];
+    }
+    if (field === "visualChanged" && outcome.visualChangeRatio !== undefined) {
+      result["visualChangeRatio"] =
+        Math.round(outcome.visualChangeRatio * 10_000) / 10_000;
+    }
+  }
+  return result;
+}
+
 export function formatPokemonctlActionOutput(
   responseText: string,
   full: boolean,
@@ -291,48 +326,7 @@ export function formatPokemonctlActionOutput(
     action: outcome.action,
     status: outcome.status,
     stopReason: outcome.stopReason,
-    ...(outcome.inputApplied === undefined
-      ? {}
-      : { inputApplied: outcome.inputApplied }),
-    ...(outcome.framesElapsed === undefined
-      ? {}
-      : { framesElapsed: outcome.framesElapsed }),
-    ...(outcome.tilesMoved === undefined
-      ? {}
-      : { tilesMoved: outcome.tilesMoved }),
-    ...(outcome.attemptsMade === undefined
-      ? {}
-      : { attemptsMade: outcome.attemptsMade }),
-    ...(outcome.stepsTaken === undefined
-      ? {}
-      : { stepsTaken: outcome.stepsTaken }),
-    ...(outcome.mapChanged === undefined
-      ? {}
-      : { mapChanged: outcome.mapChanged }),
-    ...(outcome.facingChanged === undefined
-      ? {}
-      : { facingChanged: outcome.facingChanged }),
-    ...(outcome.phaseChanged === undefined
-      ? {}
-      : { phaseChanged: outcome.phaseChanged }),
-    ...(outcome.battleChanged === undefined
-      ? {}
-      : { battleChanged: outcome.battleChanged }),
-    ...(outcome.stateChanged === undefined
-      ? {}
-      : { stateChanged: outcome.stateChanged }),
-    ...(outcome.visualChanged === undefined
-      ? {}
-      : { visualChanged: outcome.visualChanged }),
-    ...(outcome.visualChangeRatio === undefined
-      ? {}
-      : {
-          visualChangeRatio:
-            Math.round(outcome.visualChangeRatio * 10_000) / 10_000,
-        }),
-    ...(outcome.map === undefined ? {} : { map: outcome.map }),
-    ...(outcome.target === undefined ? {} : { target: outcome.target }),
-    ...(outcome.exitId === undefined ? {} : { exitId: outcome.exitId }),
+    ...pickDefinedOutcomeFields(outcome),
     delta: compactActionDelta(outcome.before, outcome.after),
     before: compactPokemonctlObservationCore(outcome.before),
     after: compactPokemonctlObservation(outcome.after),

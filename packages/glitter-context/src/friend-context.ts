@@ -205,6 +205,31 @@ function rankLoreSections(
     );
 }
 
+function selectCandidatesWithinBudget(
+  candidates: readonly ContextCandidate[],
+  characterBudget: number,
+): {
+  includedCandidates: ContextCandidate[];
+  characterCount: number;
+  truncated: boolean;
+} {
+  const includedCandidates: ContextCandidate[] = [];
+  let characterCount = 0;
+  let truncated = false;
+  for (const candidate of candidates) {
+    const separatorLength = includedCandidates.length === 0 ? 0 : 2;
+    const nextCharacterCount =
+      characterCount + separatorLength + candidate.text.length;
+    if (nextCharacterCount <= characterBudget) {
+      includedCandidates.push(candidate);
+      characterCount = nextCharacterCount;
+    } else {
+      truncated = true;
+    }
+  }
+  return { includedCandidates, characterCount, truncated };
+}
+
 export function createFriendContextResolver(
   rawSource: unknown,
 ): FriendContextResolver {
@@ -401,7 +426,6 @@ export function createFriendContextResolver(
       0,
       input.maxLoreSections,
     );
-    let truncated = rankedLoreSections.length > eligibleLoreSections.length;
 
     const candidates: ContextCandidate[] = [
       ...resolvedPeople.map(({ person }) => ({
@@ -420,19 +444,14 @@ export function createFriendContextResolver(
         text: `Lore:\n${section.markdown}`,
       })),
     ];
-    const includedCandidates: ContextCandidate[] = [];
-    let characterCount = 0;
-    for (const candidate of candidates) {
-      const separatorLength = includedCandidates.length === 0 ? 0 : 2;
-      const nextCharacterCount =
-        characterCount + separatorLength + candidate.text.length;
-      if (nextCharacterCount <= input.characterBudget) {
-        includedCandidates.push(candidate);
-        characterCount = nextCharacterCount;
-      } else {
-        truncated = true;
-      }
-    }
+    const budgetSelection = selectCandidatesWithinBudget(
+      candidates,
+      input.characterBudget,
+    );
+    const { includedCandidates, characterCount } = budgetSelection;
+    const truncated =
+      rankedLoreSections.length > eligibleLoreSections.length ||
+      budgetSelection.truncated;
 
     const includedRelationshipIds = new Set(
       includedCandidates

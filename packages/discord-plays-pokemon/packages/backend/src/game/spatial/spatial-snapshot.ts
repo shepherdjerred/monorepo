@@ -179,6 +179,43 @@ type ActiveMapState = Readonly<{
   objects: readonly MapObject[];
 }>;
 
+type PlayerMapOrigin = Readonly<{
+  x: number;
+  y: number;
+  mapGroup: number;
+  mapNum: number;
+}>;
+
+function readVisibleMapObject(
+  reader: MemoryReader,
+  base: number,
+  origin: PlayerMapOrigin,
+): MapObject | null {
+  if ((reader.u8(base + OE_ACTIVE_OFFSET) & OE_ACTIVE_MASK) === 0) return null;
+  if ((reader.u8(base + OE_ISPLAYER_OFFSET) & OE_ISPLAYER_MASK) !== 0) {
+    return null;
+  }
+  if ((reader.u8(base + OE_INVISIBLE_OFFSET) & OE_INVISIBLE_MASK) !== 0) {
+    return null;
+  }
+  if (reader.u8(base + OE_MAP_GROUP_OFFSET) !== origin.mapGroup) return null;
+  if (reader.u8(base + OE_MAP_NUM_OFFSET) !== origin.mapNum) return null;
+  const ox = reader.s16(base + OE_CURRENT_COORDS_X_OFFSET);
+  const oy = reader.s16(base + OE_CURRENT_COORDS_Y_OFFSET);
+  const distance = Math.abs(ox - origin.x) + Math.abs(oy - origin.y);
+  if (distance === 0) return null;
+  const facingRaw = reader.u16(base + OE_FACING_OFFSET) & OE_FACING_MASK;
+  const graphicsId = reader.u8(base + OE_GRAPHICS_ID_OFFSET);
+  return {
+    x: ox,
+    y: oy,
+    distance,
+    facing: decodeFacing(facingRaw),
+    kind: classify(graphicsId),
+    graphicsId,
+  };
+}
+
 function readActiveMapState(
   reader: MemoryReader,
   symbols: GameSymbols,
@@ -231,35 +268,16 @@ function readActiveMapState(
 
   // Keep every active, visible same-map object for explicit map views. The
   // compact observation derives its bounded nearby subset from this list.
+  const origin: PlayerMapOrigin = { x, y, mapGroup, mapNum };
   const objects: MapObject[] = [];
   for (let i = 0; i < OBJECT_EVENTS_COUNT; i++) {
     if (i === objectEventId) continue;
-    const base = eventsBase + i * OBJECT_EVENT_SIZE;
-    if ((reader.u8(base + OE_ACTIVE_OFFSET) & OE_ACTIVE_MASK) === 0) continue;
-    if ((reader.u8(base + OE_ISPLAYER_OFFSET) & OE_ISPLAYER_MASK) !== 0) {
-      continue;
-    }
-    if ((reader.u8(base + OE_INVISIBLE_OFFSET) & OE_INVISIBLE_MASK) !== 0) {
-      continue;
-    }
-    if (reader.u8(base + OE_MAP_GROUP_OFFSET) !== mapGroup) continue;
-    if (reader.u8(base + OE_MAP_NUM_OFFSET) !== mapNum) continue;
-    const ox = reader.s16(base + OE_CURRENT_COORDS_X_OFFSET);
-    const oy = reader.s16(base + OE_CURRENT_COORDS_Y_OFFSET);
-    const dx = ox - x;
-    const dy = oy - y;
-    const distance = Math.abs(dx) + Math.abs(dy);
-    if (distance === 0) continue;
-    const facingRaw = reader.u16(base + OE_FACING_OFFSET) & OE_FACING_MASK;
-    const graphicsId = reader.u8(base + OE_GRAPHICS_ID_OFFSET);
-    objects.push({
-      x: ox,
-      y: oy,
-      distance,
-      facing: decodeFacing(facingRaw),
-      kind: classify(graphicsId),
-      graphicsId,
-    });
+    const mapObject = readVisibleMapObject(
+      reader,
+      eventsBase + i * OBJECT_EVENT_SIZE,
+      origin,
+    );
+    if (mapObject !== null) objects.push(mapObject);
   }
   objects.sort((a, b) => a.distance - b.distance);
 

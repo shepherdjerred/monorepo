@@ -25,12 +25,6 @@ function instantMilliseconds(value: string): number {
   return milliseconds;
 }
 
-function observationVersionTimestamp(observation: CorpusObservation): number {
-  return instantMilliseconds(
-    observation.editedTimestamp ?? observation.timestamp,
-  );
-}
-
 function rawChecksum(observation: CorpusObservation): string {
   return sha256(JSON.stringify(observation.raw));
 }
@@ -272,6 +266,34 @@ function selectedRawChecksum(observation: CorpusObservation): string {
   return rawChecksum(observation);
 }
 
+function choosePreferredVersion<T extends ImmutableMessageVersion>(
+  candidate: T,
+  selected: T,
+  options: {
+    observedAt: (value: T) => string;
+    preference: (candidate: T, selected: T) => number;
+    conflictMessage: string;
+  },
+): T {
+  const versionComparison =
+    instantMilliseconds(candidate.editedTimestamp ?? candidate.timestamp) -
+    instantMilliseconds(selected.editedTimestamp ?? selected.timestamp);
+  if (versionComparison > 0) return candidate;
+  if (versionComparison < 0) return selected;
+
+  const resolution = resolveSameVersion(
+    candidate,
+    selected,
+    instantMilliseconds(options.observedAt(candidate)) -
+      instantMilliseconds(options.observedAt(selected)),
+    options.conflictMessage,
+  );
+  if (resolution === "seed-content-drift") {
+    return candidate.source === "discord-rest" ? candidate : selected;
+  }
+  return options.preference(candidate, selected) > 0 ? candidate : selected;
+}
+
 export function selectCurrentObservation(
   observations: readonly CorpusObservation[],
 ): CorpusObservation {
@@ -298,35 +320,11 @@ export function selectCurrentObservation(
         `observation identity conflict for message ${first.messageId}`,
       );
     }
-
-    const versionComparison =
-      observationVersionTimestamp(candidate) -
-      observationVersionTimestamp(selected);
-    if (versionComparison > 0) {
-      selected = candidate;
-      continue;
-    }
-    if (versionComparison < 0) {
-      continue;
-    }
-
-    const resolution = resolveSameVersion(
-      candidate,
-      selected,
-      instantMilliseconds(candidate.observedAt) -
-        instantMilliseconds(selected.observedAt),
-      `conflicting payloads for message ${first.messageId} at version ${candidate.editedTimestamp ?? candidate.timestamp}`,
-    );
-    if (resolution === "seed-content-drift") {
-      if (candidate.source === "discord-rest") {
-        selected = candidate;
-      }
-      continue;
-    }
-
-    if (observationPreference(candidate, selected) > 0) {
-      selected = candidate;
-    }
+    selected = choosePreferredVersion(candidate, selected, {
+      observedAt: (observation) => observation.observedAt,
+      preference: observationPreference,
+      conflictMessage: `conflicting payloads for message ${first.messageId} at version ${candidate.editedTimestamp ?? candidate.timestamp}`,
+    });
   }
 
   return selected;
@@ -396,10 +394,6 @@ export function projectionChecksum(
   return sha256(serializeProjection(projection));
 }
 
-function currentVersionTimestamp(message: CurrentMessage): number {
-  return instantMilliseconds(message.editedTimestamp ?? message.timestamp);
-}
-
 function currentMessagePreference(
   candidate: CurrentMessage,
   selected: CurrentMessage,
@@ -436,8 +430,7 @@ export function mergeCurrentProjection(
     byId.set(message.messageId, message);
   }
 
-  const incoming = buildCurrentProjection(observations);
-  for (const message of incoming) {
+  for (const message of buildCurrentProjection(observations)) {
     const existing = byId.get(message.messageId);
     if (existing === undefined) {
       byId.set(message.messageId, message);
@@ -451,31 +444,14 @@ export function mergeCurrentProjection(
         `projection identity conflict for message ${message.messageId}`,
       );
     }
-    const comparison =
-      currentVersionTimestamp(message) - currentVersionTimestamp(existing);
-    if (comparison > 0) {
-      byId.set(message.messageId, message);
-      continue;
-    }
-    if (comparison < 0) {
-      continue;
-    }
-    const resolution = resolveSameVersion(
-      message,
-      existing,
-      instantMilliseconds(message.selectedObservedAt) -
-        instantMilliseconds(existing.selectedObservedAt),
-      `projection has conflicting payloads for message ${message.messageId} at ${message.editedTimestamp ?? message.timestamp}`,
+    byId.set(
+      message.messageId,
+      choosePreferredVersion(message, existing, {
+        observedAt: (entry) => entry.selectedObservedAt,
+        preference: currentMessagePreference,
+        conflictMessage: `projection has conflicting payloads for message ${message.messageId} at ${message.editedTimestamp ?? message.timestamp}`,
+      }),
     );
-    if (resolution === "seed-content-drift") {
-      if (message.source === "discord-rest") {
-        byId.set(message.messageId, message);
-      }
-      continue;
-    }
-    if (currentMessagePreference(message, existing) > 0) {
-      byId.set(message.messageId, message);
-    }
   }
 
   return [...byId.values()].toSorted((left, right) =>

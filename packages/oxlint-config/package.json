@@ -46,8 +46,7 @@
     "eslint-plugin-unicorn": "^79.0.0",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
-    "typescript": "catalog:",
-    "zod": "catalog:"
+    "typescript": "catalog:"
   },
   "devDependencies": {
     "@types/node": "^26.1.1",

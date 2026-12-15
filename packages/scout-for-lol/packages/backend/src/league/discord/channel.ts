@@ -253,6 +253,108 @@ function failChannelMissing(
  * @returns Promise that resolves with the sent Message
  * @throws {ChannelSendError} If the message cannot be sent
  */
+function recordSendSuccessInBackground(
+  serverId: DiscordGuildId,
+  channelId: DiscordChannelId,
+): void {
+  void (async () => {
+    try {
+      await recordSuccessfulSend(prisma, serverId, channelId);
+    } catch (dbError) {
+      logger.error(
+        `[ChannelSend] Failed to record successful send in DB:`,
+        dbError,
+      );
+      Sentry.captureException(dbError, {
+        tags: { source: "channel-send-db-record", channelId },
+      });
+    }
+  })();
+}
+
+async function classifyChannelSendError(
+  error: unknown,
+  channelId: DiscordChannelId,
+): Promise<{
+  kind: DeliveryFailureKind | "other";
+  permissionReason: string | undefined;
+  diagnosed: boolean;
+}> {
+  if (isPermissionError(error)) {
+    return {
+      kind: "permission",
+      permissionReason: undefined,
+      diagnosed: false,
+    };
+  }
+  if (isMissingChannelError(error)) {
+    return {
+      kind: "channel_missing",
+      permissionReason: undefined,
+      diagnosed: false,
+    };
+  }
+  const diagnosis = await diagnoseSendFailure(channelId);
+  return {
+    kind: diagnosis.kind,
+    permissionReason: diagnosis.permissionReason,
+    diagnosed: true,
+  };
+}
+
+async function handleChannelSendError(
+  error: unknown,
+  channelId: DiscordChannelId,
+  serverId: DiscordGuildId | undefined,
+): Promise<never> {
+  // If it's already a ChannelSendError (pre-send checks), it has already been
+  // handled — re-throw as-is.
+  if (ChannelSendErrorSchema.safeParse(error).success) {
+    throw error;
+  }
+
+  const { kind, permissionReason, diagnosed } = await classifyChannelSendError(
+    error,
+    channelId,
+  );
+  const errorMessage = formatPermissionErrorForLog(
+    channelId,
+    error,
+    permissionReason,
+  );
+
+  if (kind === "other") {
+    logger.error(`[ChannelSend] ${errorMessage}`);
+    Sentry.captureException(error, {
+      tags: { source: "channel-send", channelId, isPermissionError: "false" },
+    });
+  } else {
+    logger.warn(`[ChannelSend] ${errorMessage} (${kind})`);
+    if (serverId) {
+      escalateDeliveryFailure({
+        kind,
+        serverId,
+        channelId,
+        ...(permissionReason === undefined ? {} : { permissionReason }),
+      });
+    } else {
+      discordPermissionErrorsTotal.inc({
+        guild_id: "unknown",
+        error_type: kind,
+      });
+    }
+  }
+
+  const sendError = new ChannelSendError(
+    errorMessage,
+    channelId,
+    kind !== "other",
+    error,
+  );
+  if (diagnosed) diagnosedAfterSend.add(sendError);
+  throw sendError;
+}
+
 export async function send(
   options: string | MessagePayload | MessageCreateOptions,
   channelId: DiscordChannelId,
@@ -273,7 +375,6 @@ export async function send(
       );
     }
 
-    // Check if channel is text-based
     const channel = asTextChannel(fetchedChannel);
     if (!channel) {
       throw failChannelMissing(
@@ -284,13 +385,11 @@ export async function send(
       );
     }
 
-    // Log message info - only log string messages to avoid object stringification
     const stringResult = z.string().safeParse(options);
     logger.info(
       `[ChannelSend] Sending message to ${channelId}: ${stringResult.success ? stringResult.data : "[MessagePayload/MessageCreateOptions]"}`,
     );
 
-    // Send the message
     if (
       hasMessageReply(options) &&
       !hasReadMessageHistoryPermission(
@@ -307,89 +406,11 @@ export async function send(
       );
     }
     const sentMessage = await channel.send(options);
-
-    // Record successful send if serverId is provided
     if (serverId) {
-      void (async () => {
-        try {
-          await recordSuccessfulSend(prisma, serverId, channelId);
-        } catch (dbError) {
-          logger.error(
-            `[ChannelSend] Failed to record successful send in DB:`,
-            dbError,
-          );
-          Sentry.captureException(dbError, {
-            tags: { source: "channel-send-db-record", channelId },
-          });
-        }
-      })();
+      recordSendSuccessInBackground(serverId, channelId);
     }
-
     return sentMessage;
   } catch (error) {
-    // If it's already a ChannelSendError (pre-send checks), it has already been
-    // handled — re-throw as-is.
-    if (ChannelSendErrorSchema.safeParse(error).success) {
-      throw error;
-    }
-
-    // Classify the failure: a permission issue, an unreachable/deleted channel,
-    // or some other (likely transient) error.
-    let kind: DeliveryFailureKind | "other";
-    let permissionReason: string | undefined;
-    let diagnosed = false;
-    if (isPermissionError(error)) {
-      kind = "permission";
-    } else if (isMissingChannelError(error)) {
-      kind = "channel_missing";
-    } else {
-      // Re-fetch to diagnose, then fall through to the shared logging /
-      // escalation / throw below with the classified `kind`.
-      const diagnosis = await diagnoseSendFailure(channelId);
-      diagnosed = true;
-      kind = diagnosis.kind;
-      permissionReason = diagnosis.permissionReason;
-    }
-
-    const errorMessage = formatPermissionErrorForLog(
-      channelId,
-      error,
-      permissionReason,
-    );
-
-    if (kind === "other") {
-      // Unknown / transient (rate limit, timeout, outage): operator domain.
-      logger.error(`[ChannelSend] ${errorMessage}`);
-      Sentry.captureException(error, {
-        tags: { source: "channel-send", channelId, isPermissionError: "false" },
-      });
-    } else {
-      // Permission or deleted-channel: a delivery problem the owner can fix.
-      logger.warn(`[ChannelSend] ${errorMessage} (${kind})`);
-      if (serverId) {
-        escalateDeliveryFailure({
-          kind,
-          serverId,
-          channelId,
-          ...(permissionReason === undefined ? {} : { permissionReason }),
-        });
-      } else {
-        discordPermissionErrorsTotal.inc({
-          guild_id: "unknown",
-          error_type: kind,
-        });
-      }
-    }
-
-    // permissionError=true marks "handled delivery problem" so callers don't
-    // double-report it; false for genuinely-unexpected errors.
-    const sendError = new ChannelSendError(
-      errorMessage,
-      channelId,
-      kind !== "other",
-      error,
-    );
-    if (diagnosed) diagnosedAfterSend.add(sendError);
-    throw sendError;
+    return await handleChannelSendError(error, channelId, serverId);
   }
 }

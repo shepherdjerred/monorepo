@@ -197,6 +197,25 @@ const junitParser = new XMLParser({
   trimValues: false,
 });
 
+function prefixMatchingNodes(
+  child: z.infer<typeof XmlValueSchema>,
+  attribute: "name" | "classname",
+  prefix: string,
+): number {
+  const elements = Array.isArray(child) ? child : [child];
+  const attributeName = `@_${attribute}`;
+  for (const node of elements) {
+    if (typeof node !== "object" || node === null || Array.isArray(node)) {
+      continue;
+    }
+    const current = node[attributeName];
+    if (typeof current === "string") {
+      node[attributeName] = `${prefix}${current}`;
+    }
+  }
+  return elements.length;
+}
+
 function prefixElementAttribute(
   value: z.infer<typeof XmlValueSchema>,
   element: "testsuite" | "testcase",
@@ -217,18 +236,7 @@ function prefixElementAttribute(
   let count = 0;
   for (const [key, child] of Object.entries(value)) {
     if (key === element) {
-      const elements = Array.isArray(child) ? child : [child];
-      count += elements.length;
-      for (const node of elements) {
-        if (typeof node !== "object" || node === null || Array.isArray(node)) {
-          continue;
-        }
-        const attributeName = `@_${attribute}`;
-        const current = node[attributeName];
-        if (typeof current === "string") {
-          node[attributeName] = `${prefix}${current}`;
-        }
-      }
+      count += prefixMatchingNodes(child, attribute, prefix);
     }
     count += prefixElementAttribute(child, element, attribute, prefix);
   }

@@ -99,6 +99,108 @@ export function helmFetchRetryDelayMs(
   return Math.round(capped * (1 + 0.25 * jitterFraction));
 }
 
+async function generateChartWithRetries(
+  chart: ChartInfo,
+  outputDir: string,
+  budget: { retryWaitSpentMs: number },
+): Promise<boolean> {
+  console.log(`\n🔍 Processing ${chart.name}...`);
+  for (let attempt = 1; attempt <= MAX_FETCH_ATTEMPTS; attempt++) {
+    try {
+      await generateChartTypes(chart, outputDir);
+      console.log(`✅ Generated types for ${chart.name}`);
+      return true;
+    } catch (error) {
+      if (attempt >= MAX_FETCH_ATTEMPTS) {
+        console.error(
+          `❌ Failed to process ${chart.name} after ${MAX_FETCH_ATTEMPTS.toString()} attempts:`,
+          error,
+        );
+        return false;
+      }
+      const delayMs = helmFetchRetryDelayMs(attempt, Math.random());
+      if (budget.retryWaitSpentMs + delayMs > RETRY_TOTAL_BUDGET_MS) {
+        console.error(
+          `❌ Giving up on ${chart.name} at attempt ${attempt.toString()}: this run has spent its ${Math.round(RETRY_TOTAL_BUDGET_MS / 1000).toString()}s retry budget, so the chart registries are down rather than rate limiting:`,
+          error,
+        );
+        return false;
+      }
+      budget.retryWaitSpentMs += delayMs;
+      console.warn(
+        `⚠️  Attempt ${attempt.toString()}/${MAX_FETCH_ATTEMPTS.toString()} for ${chart.name} failed; retrying in ${Math.round(delayMs / 1000).toString()}s...`,
+      );
+      await Bun.sleep(delayMs);
+    }
+  }
+  return false;
+}
+
+async function finalizeGeneratedTypes(
+  charts: readonly ChartInfo[],
+  outputDir: string,
+): Promise<void> {
+  // Regenerate the index from the type files that actually exist on disk (every
+  // expected chart, freshly generated or retained from a prior run).
+  const indexFiles: string[] = [];
+  for (const chart of charts) {
+    if (await Bun.file(`${outputDir}/${chart.name}.types.ts`).exists()) {
+      indexFiles.push(`${chart.name}.types.ts`);
+    }
+  }
+  if (indexFiles.length === 0) {
+    return;
+  }
+
+  await generateIndexFile(indexFiles, outputDir);
+  await Bun.write(
+    `${outputDir}/${CHART_VALUES_MAP_FILE}`,
+    chartValuesMapSource(
+      indexFiles.map((file) => file.replace(".types.ts", "")),
+    ),
+  );
+  console.log(
+    `\n✅ Generated index.ts with ${indexFiles.length.toString()} exports`,
+  );
+
+  // Format programmatically with oxfmt using the repository's formatting
+  // options (printWidth: 80, sortPackageJson: false). The CLI skips
+  // `**/generated/**` via root `.oxfmtrc.json`, while the programmatic API
+  // formats generated files directly and stays identical to the repo gate.
+  // This MUST succeed: leaving the raw interface generator output (which
+  // wraps differently) would commit files that drift against the committed tree.
+  console.log("\n🎨 Running oxfmt on generated files...");
+  await formatGeneratedTypeFiles(outputDir);
+  console.log("✅ oxfmt formatting completed");
+
+  // Sanity-check that the generated type files are valid standalone
+  // TypeScript. `--ignoreConfig` is required: passing files on the command
+  // line while a tsconfig.json is present is a hard error (TS5112) otherwise.
+  // We check only `*.types.ts` (self-contained type declarations) — `index.ts`
+  // re-exports with `.ts` extensions, which need the project's
+  // `allowImportingTsExtensions` and is validated by the cdk8s project
+  // typecheck. This is a fast guardrail that the generator didn't emit broken
+  // syntax/types; the project typecheck remains the authoritative strict check.
+  console.log("\n🔧 Running TypeScript compilation check...");
+  const tscProc = Bun.spawn(
+    [
+      "sh",
+      "-c",
+      `bun x --no-install tsc --noEmit --skipLibCheck --ignoreConfig "${outputDir}"/*.types.ts`,
+    ],
+    { stdio: ["inherit", "inherit", "inherit"] },
+  );
+  const tscExitCode = await tscProc.exited;
+  if (tscExitCode !== 0) {
+    throw new Error(
+      `generated types failed tsc (exit ${tscExitCode.toString()}) — the generator emitted invalid TypeScript`,
+    );
+  }
+  console.log("✅ TypeScript compilation check passed");
+  console.log(`📁 ${indexFiles.length.toString()} type files in ${outputDir}`);
+  console.log(`🔍 Files validated with oxfmt, tsc`);
+}
+
 async function generateHelmTypes(outputDir: string) {
   // Do NOT wipe the output directory: chart fetches hit the network and can
   // flake transiently. A blanket `rm -rf` followed by per-chart regeneration
@@ -129,41 +231,10 @@ async function generateHelmTypes(outputDir: string) {
 
   // Generate types for each chart, retrying transient (network) fetch failures.
   const failures: string[] = [];
-  let retryWaitSpentMs = 0;
+  const budget = { retryWaitSpentMs: 0 };
 
   for (const chart of charts) {
-    console.log(`\n🔍 Processing ${chart.name}...`);
-    let generated = false;
-    for (let attempt = 1; attempt <= MAX_FETCH_ATTEMPTS; attempt++) {
-      try {
-        await generateChartTypes(chart, outputDir);
-        generated = true;
-        console.log(`✅ Generated types for ${chart.name}`);
-        break;
-      } catch (error) {
-        if (attempt >= MAX_FETCH_ATTEMPTS) {
-          console.error(
-            `❌ Failed to process ${chart.name} after ${MAX_FETCH_ATTEMPTS.toString()} attempts:`,
-            error,
-          );
-          break;
-        }
-        const delayMs = helmFetchRetryDelayMs(attempt, Math.random());
-        if (retryWaitSpentMs + delayMs > RETRY_TOTAL_BUDGET_MS) {
-          console.error(
-            `❌ Giving up on ${chart.name} at attempt ${attempt.toString()}: this run has spent its ${Math.round(RETRY_TOTAL_BUDGET_MS / 1000).toString()}s retry budget, so the chart registries are down rather than rate limiting:`,
-            error,
-          );
-          break;
-        }
-        retryWaitSpentMs += delayMs;
-        console.warn(
-          `⚠️  Attempt ${attempt.toString()}/${MAX_FETCH_ATTEMPTS.toString()} for ${chart.name} failed; retrying in ${Math.round(delayMs / 1000).toString()}s...`,
-        );
-        await Bun.sleep(delayMs);
-      }
-    }
-    if (!generated) {
+    if (!(await generateChartWithRetries(chart, outputDir, budget))) {
       failures.push(chart.name);
     }
   }
@@ -175,71 +246,8 @@ async function generateHelmTypes(outputDir: string) {
     outputDir,
   );
 
-  // Regenerate the index from the type files that actually exist on disk (every
-  // expected chart, freshly generated or retained from a prior run).
-  const indexFiles: string[] = [];
-  for (const chart of charts) {
-    if (await Bun.file(`${outputDir}/${chart.name}.types.ts`).exists()) {
-      indexFiles.push(`${chart.name}.types.ts`);
-    }
-  }
-  if (indexFiles.length > 0) {
-    await generateIndexFile(indexFiles, outputDir);
-    await Bun.write(
-      `${outputDir}/${CHART_VALUES_MAP_FILE}`,
-      chartValuesMapSource(
-        indexFiles.map((file) => file.replace(".types.ts", "")),
-      ),
-    );
-    console.log(
-      `\n✅ Generated index.ts with ${indexFiles.length.toString()} exports`,
-    );
-  }
-
-  if (indexFiles.length > 0) {
-    // Format programmatically with oxfmt using the repository's formatting
-    // options (printWidth: 80, sortPackageJson: false). The CLI skips
-    // `**/generated/**` via root `.oxfmtrc.json`, while the programmatic API
-    // formats generated files directly and stays identical to the repo gate.
-    // This MUST succeed: leaving the raw interface generator output (which
-    // wraps differently) would commit files that drift against the committed tree.
-    console.log("\n🎨 Running oxfmt on generated files...");
-    await formatGeneratedTypeFiles(outputDir);
-    console.log("✅ oxfmt formatting completed");
-
-    // Sanity-check that the generated type files are valid standalone
-    // TypeScript. `--ignoreConfig` is required: passing files on the command
-    // line while a tsconfig.json is present is a hard error (TS5112) otherwise.
-    // We check only `*.types.ts` (self-contained type declarations) — `index.ts`
-    // re-exports with `.ts` extensions, which need the project's
-    // `allowImportingTsExtensions` and is validated by the cdk8s project
-    // typecheck. This is a fast guardrail that the generator didn't emit broken
-    // syntax/types; the project typecheck remains the authoritative strict check.
-    console.log("\n🔧 Running TypeScript compilation check...");
-    const tscProc = Bun.spawn(
-      [
-        "sh",
-        "-c",
-        `bun x --no-install tsc --noEmit --skipLibCheck --ignoreConfig "${outputDir}"/*.types.ts`,
-      ],
-      { stdio: ["inherit", "inherit", "inherit"] },
-    );
-    const tscExitCode = await tscProc.exited;
-    if (tscExitCode !== 0) {
-      throw new Error(
-        `generated types failed tsc (exit ${tscExitCode.toString()}) — the generator emitted invalid TypeScript`,
-      );
-    }
-    console.log("✅ TypeScript compilation check passed");
-  }
-
+  await finalizeGeneratedTypes(charts, outputDir);
   console.log("\n🎉 Helm chart type generation completed!");
-  if (indexFiles.length > 0) {
-    console.log(
-      `📁 ${indexFiles.length.toString()} type files in ${outputDir}`,
-    );
-    console.log(`🔍 Files validated with oxfmt, tsc`);
-  }
 
   // Fail loudly if any chart could not be generated. The committed files for
   // those charts (if any) are left untouched, but the run is not "clean" — so

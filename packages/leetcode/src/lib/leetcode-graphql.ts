@@ -61,6 +61,67 @@ export class LeetCodeClient {
     this.lastRequestTime = Date.now();
   }
 
+  private async handleNetworkError(
+    error: unknown,
+    attempt: number,
+    maxRetries: number,
+  ): Promise<void> {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (attempt < maxRetries) {
+      const backoff = 10_000 * (attempt + 1);
+      console.error(
+        `  [network error] ${msg} — retrying in ${String(backoff / 1000)}s`,
+      );
+      await Bun.sleep(backoff);
+      return;
+    }
+    throw new Error(
+      `Network error after ${String(maxRetries + 1)} attempts: ${msg}`,
+      { cause: error },
+    );
+  }
+
+  private async handleNonOkResponse(
+    resp: Response,
+    attempt: number,
+    maxRetries: number,
+  ): Promise<void> {
+    if (resp.status === 429) {
+      const backoff = Math.min(30_000 * 2 ** attempt, 300_000);
+      console.error(
+        `  [429] Rate limited — backing off ${String(backoff / 1000)}s (attempt ${String(attempt + 1)})`,
+      );
+      await Bun.sleep(backoff);
+      return;
+    }
+
+    if (resp.status === 403) {
+      const body = await resp.text().catch(() => "");
+      throw new CloudflareBlockError(
+        `403 Forbidden — likely Cloudflare block. Response: ${body.slice(0, 200)}`,
+      );
+    }
+
+    if (resp.status >= 500 && attempt < maxRetries) {
+      const backoff = 10_000 * (attempt + 1);
+      console.error(
+        `  [${String(resp.status)}] Server error — retrying in ${String(backoff / 1000)}s`,
+      );
+      await Bun.sleep(backoff);
+      return;
+    }
+
+    const body = await resp.text().catch(() => "");
+    if (resp.status >= 500) {
+      throw new Error(
+        `Server error ${String(resp.status)} after ${String(maxRetries + 1)} attempts: ${body.slice(0, 200)}`,
+      );
+    }
+    throw new Error(
+      `Unexpected status ${String(resp.status)}: ${body.slice(0, 200)}`,
+    );
+  }
+
   async query(
     query: string,
     variables?: Record<string, unknown>,
@@ -77,60 +138,15 @@ export class LeetCodeClient {
           body: JSON.stringify({ query, variables }),
         });
       } catch (error) {
-        const msg = error instanceof Error ? error.message : String(error);
-        if (attempt < maxRetries) {
-          const backoff = 10_000 * (attempt + 1);
-          console.error(
-            `  [network error] ${msg} — retrying in ${String(backoff / 1000)}s`,
-          );
-          await Bun.sleep(backoff);
-          continue;
-        }
-        throw new Error(
-          `Network error after ${String(maxRetries + 1)} attempts: ${msg}`,
-          { cause: error },
-        );
+        await this.handleNetworkError(error, attempt, maxRetries);
+        continue;
       }
 
       if (resp.status === 200) {
         return QueryResultSchema.parse(await resp.json());
       }
 
-      if (resp.status === 429) {
-        const backoff = Math.min(30_000 * 2 ** attempt, 300_000);
-        console.error(
-          `  [429] Rate limited — backing off ${String(backoff / 1000)}s (attempt ${String(attempt + 1)})`,
-        );
-        await Bun.sleep(backoff);
-        continue;
-      }
-
-      if (resp.status === 403) {
-        const body = await resp.text().catch(() => "");
-        throw new CloudflareBlockError(
-          `403 Forbidden — likely Cloudflare block. Response: ${body.slice(0, 200)}`,
-        );
-      }
-
-      if (resp.status >= 500) {
-        if (attempt < maxRetries) {
-          const backoff = 10_000 * (attempt + 1);
-          console.error(
-            `  [${String(resp.status)}] Server error — retrying in ${String(backoff / 1000)}s`,
-          );
-          await Bun.sleep(backoff);
-          continue;
-        }
-        const body = await resp.text().catch(() => "");
-        throw new Error(
-          `Server error ${String(resp.status)} after ${String(maxRetries + 1)} attempts: ${body.slice(0, 200)}`,
-        );
-      }
-
-      const body = await resp.text().catch(() => "");
-      throw new Error(
-        `Unexpected status ${String(resp.status)}: ${body.slice(0, 200)}`,
-      );
+      await this.handleNonOkResponse(resp, attempt, maxRetries);
     }
 
     throw new Error("Exhausted retries");

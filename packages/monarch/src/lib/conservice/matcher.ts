@@ -103,6 +103,27 @@ const CATEGORY_MAP: Record<string, string> = {
   trash: "Utilities",
 };
 
+const SPLIT_FIELDS = [
+  "rent",
+  "pets",
+  "waterSewer",
+  "electric",
+  "trash",
+] as const;
+
+function buildMonthSplits(month: ConserviceMonthSummary): BiltSplit[] {
+  const splits: BiltSplit[] = [];
+  for (const field of SPLIT_FIELDS) {
+    if (month[field] > 0) {
+      splits.push({
+        category: CATEGORY_MAP[field] ?? field,
+        amount: month[field],
+      });
+    }
+  }
+  return splits;
+}
+
 export function matchBiltTransactions(
   monarchTxns: MonarchTransaction[],
   months: ConserviceMonthSummary[],
@@ -118,37 +139,20 @@ export function matchBiltTransactions(
     const txnMonth = txn.date.slice(0, 7);
     const txnAmount = Math.abs(txn.amount);
 
-    for (const month of months) {
-      if (usedBillIds.has(month.billId)) continue;
-      if (txnMonth !== month.month) continue;
-      if (Math.abs(txnAmount - month.total) > 1) continue;
+    const matchedMonth = months.find(
+      (month) =>
+        !usedBillIds.has(month.billId) &&
+        txnMonth === month.month &&
+        Math.abs(txnAmount - month.total) <= 1,
+    );
+    if (!matchedMonth) continue;
 
-      const splits: BiltSplit[] = [];
-      const fields = [
-        "rent",
-        "pets",
-        "waterSewer",
-        "electric",
-        "trash",
-      ] as const;
-
-      for (const field of fields) {
-        if (month[field] > 0) {
-          splits.push({
-            category: CATEGORY_MAP[field] ?? field,
-            amount: month[field],
-          });
-        }
-      }
-
-      matches.push({
-        monarchTransaction: txn,
-        month,
-        splits,
-      });
-      usedBillIds.add(month.billId);
-      break;
-    }
+    matches.push({
+      monarchTransaction: txn,
+      month: matchedMonth,
+      splits: buildMonthSplits(matchedMonth),
+    });
+    usedBillIds.add(matchedMonth.billId);
   }
 
   return matches;

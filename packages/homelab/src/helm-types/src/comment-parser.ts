@@ -55,9 +55,7 @@ export function cleanYAMLComment(comment: string): string {
 
   for (const currentLine of lines) {
     if (currentLine.length === 0) {
-      if (inCodeBlock) {
-        inCodeBlock = false;
-      }
+      inCodeBlock = false;
       continue;
     }
 
@@ -70,18 +68,65 @@ export function cleanYAMLComment(comment: string): string {
       continue;
     }
 
-    if (inCodeBlock) {
-      if (looksLikeProse(currentLine)) {
-        inCodeBlock = false;
-      } else {
-        continue;
-      }
+    if (inCodeBlock && !looksLikeProse(currentLine)) {
+      continue;
     }
+    inCodeBlock = false;
 
     cleaned.push(currentLine);
   }
 
   return cleaned.join("\n").trim();
+}
+
+type PendingComment = { text: string; indent: number };
+type IndentEntry = { indent: number; key: string };
+
+function popIndentStack(indentStack: IndentEntry[], indent: number): void {
+  while (indentStack.length > 0) {
+    const lastIndent = indentStack.at(-1);
+    if (!lastIndent || lastIndent.indent < indent) {
+      break;
+    }
+    indentStack.pop();
+  }
+}
+
+function recordKeyComment(params: {
+  currentLine: string;
+  key: string;
+  indent: number;
+  indentStack: IndentEntry[];
+  pendingComments: PendingComment[];
+  comments: Map<string, string>;
+}): void {
+  const { currentLine, key, indent, indentStack, pendingComments, comments } =
+    params;
+  popIndentStack(indentStack, indent);
+
+  const keyPath =
+    indentStack.length > 0
+      ? `${indentStack.map((s) => s.key).join(".")}.${key}`
+      : key;
+
+  const inlineCommentMatch = /#\s*(\S.*)$/.exec(currentLine);
+  if (inlineCommentMatch?.[1] != null && inlineCommentMatch[1] !== "") {
+    pendingComments.push({ text: inlineCommentMatch[1].trim(), indent });
+  }
+
+  // Filter pending comments to only those at the same or shallower indent level as this key
+  // This prevents comments from deeper nested properties being associated with a shallower property
+  const relevantComments = pendingComments.filter((c) => c.indent <= indent);
+  if (relevantComments.length > 0) {
+    const commentText = cleanYAMLComment(
+      relevantComments.map((c) => c.text).join("\n"),
+    );
+    if (commentText) {
+      comments.set(keyPath, commentText);
+    }
+  }
+
+  indentStack.push({ indent, key });
 }
 
 /**
@@ -91,88 +136,46 @@ export function cleanYAMLComment(comment: string): string {
 export function parseYAMLComments(yamlContent: string): Map<string, string> {
   const lines = yamlContent.split("\n");
   const comments = new Map<string, string>();
-  let pendingComments: { text: string; indent: number }[] = [];
-  const indentStack: { indent: number; key: string }[] = [];
+  let pendingComments: PendingComment[] = [];
+  const indentStack: IndentEntry[] = [];
 
-  for (const line of lines) {
-    const currentLine = line;
+  for (const currentLine of lines) {
     const trimmed = currentLine.trim();
-
-    // Skip empty lines
     if (!trimmed) {
-      // Empty lines break comment association only if we already have comments
-      // This allows comments separated by blank lines to still be associated
+      // Empty lines allow comments separated by blank lines to still be associated
       continue;
     }
 
-    // Check if line is a comment
     if (trimmed.startsWith("#")) {
       const comment = trimmed.slice(1).trim();
       if (comment) {
-        // Track the indentation level of the comment
         const commentIndent = currentLine.search(/\S/);
         pendingComments.push({ text: comment, indent: commentIndent });
       }
       continue;
     }
 
-    // Check if line has a key
     const keyMatch = /^(\s*)([\w-]+)\s*:/.exec(currentLine);
-    if (keyMatch) {
-      const indent = keyMatch[1]?.length ?? 0;
-      const key = keyMatch[2];
-      if (key === "" || key == null) {
-        continue;
-      }
-
-      // Update indent stack
-      while (indentStack.length > 0) {
-        const lastIndent = indentStack.at(-1);
-        if (!lastIndent || lastIndent.indent < indent) {
-          break;
-        }
-        indentStack.pop();
-      }
-
-      // Build full key path
-      const keyPath =
-        indentStack.length > 0
-          ? `${indentStack.map((s) => s.key).join(".")}.${key}`
-          : key;
-
-      // Check for inline comment
-      const inlineCommentMatch = /#\s*(\S.*)$/.exec(currentLine);
-      if (inlineCommentMatch?.[1] != null && inlineCommentMatch[1] !== "") {
-        pendingComments.push({ text: inlineCommentMatch[1].trim(), indent });
-      }
-
-      // Filter pending comments to only those at the same or shallower indent level as this key
-      // This prevents comments from deeper nested properties being associated with a shallower property
-      const relevantComments = pendingComments.filter(
-        (c) => c.indent <= indent,
-      );
-
-      // Associate relevant comments with this key
-      if (relevantComments.length > 0) {
-        // Join and clean comments
-        const commentText = cleanYAMLComment(
-          relevantComments.map((c) => c.text).join("\n"),
-        );
-        if (commentText) {
-          comments.set(keyPath, commentText);
-        }
-      }
-
-      // Clear pending comments after processing
+    if (!keyMatch) {
+      // Non-comment, non-key line (e.g. list items) clears pending comments
       pendingComments = [];
-
-      // Add to indent stack
-      indentStack.push({ indent, key });
-    } else {
-      // If we encounter a non-comment, non-key line, clear pending comments
-      // This handles list items and other YAML structures
-      pendingComments = [];
+      continue;
     }
+
+    const key = keyMatch[2];
+    if (key === "" || key == null) {
+      continue;
+    }
+
+    recordKeyComment({
+      currentLine,
+      key,
+      indent: keyMatch[1]?.length ?? 0,
+      indentStack,
+      pendingComments,
+      comments,
+    });
+    pendingComments = [];
   }
 
   return comments;

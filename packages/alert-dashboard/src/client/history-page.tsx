@@ -186,6 +186,123 @@ export function HistoryFilters({
   );
 }
 
+type HistoryEventItem = {
+  readonly id: string;
+  readonly occurredAt: string;
+  readonly type: string;
+  readonly occurrenceId: string;
+  readonly alert: {
+    readonly severity: keyof typeof LEDGER_TONE;
+    readonly alertname: string;
+    readonly summary: string;
+  };
+};
+
+function HistoryEventsTable({
+  eventItems,
+  hasNextPage,
+  isFetchingNextPage,
+  onFetchNextPage,
+}: {
+  readonly eventItems: readonly HistoryEventItem[];
+  readonly hasNextPage: boolean;
+  readonly isFetchingNextPage: boolean;
+  readonly onFetchNextPage: () => void;
+}): React.JSX.Element {
+  return (
+    <>
+      <div className="ledger-table-wrap">
+        <table className="ui-table ledger-table" aria-label="Events">
+          <thead>
+            <tr>
+              <th scope="col">When</th>
+              <th scope="col">Severity</th>
+              <th scope="col">Event</th>
+              <th scope="col">Alert</th>
+              <th scope="col">Summary</th>
+            </tr>
+          </thead>
+          <tbody>
+            {eventItems.map((event) => (
+              <tr
+                key={event.id}
+                className="history-event"
+                data-sev={LEDGER_TONE[event.alert.severity]}
+              >
+                <td className="mono" data-label="When">
+                  <time dateTime={event.occurredAt}>
+                    {formatInstant(event.occurredAt)}
+                  </time>
+                </td>
+                <td data-label="Severity">
+                  <AlertSeverity severity={event.alert.severity} />
+                </td>
+                <td data-label="Event">{event.type.replaceAll("_", " ")}</td>
+                <th scope="row" data-label="Alert" data-wrap>
+                  <RouterLink href={`/alerts/${event.occurrenceId}`}>
+                    {event.alert.alertname}
+                  </RouterLink>
+                </th>
+                <td className="history-summary" data-wrap data-label="Summary">
+                  {event.alert.summary}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {hasNextPage ? (
+        <div className="ui-section-foot">
+          <Button
+            disabled={isFetchingNextPage}
+            onClick={onFetchNextPage}
+            type="button"
+          >
+            {isFetchingNextPage ? "Loading older events…" : "Load older events"}
+          </Button>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function HistoryResults({
+  inputValid,
+  status,
+  eventItems,
+  hasNextPage,
+  isFetchingNextPage,
+  onFetchNextPage,
+}: {
+  readonly inputValid: boolean;
+  readonly status: "loading" | "error" | "done" | "degraded";
+  readonly eventItems: readonly HistoryEventItem[];
+  readonly hasNextPage: boolean;
+  readonly isFetchingNextPage: boolean;
+  readonly onFetchNextPage: () => void;
+}): React.JSX.Element {
+  if (!inputValid) {
+    return <State kind="error">Invalid history filters.</State>;
+  }
+  if (status === "error") {
+    return <State kind="error">History is unavailable.</State>;
+  }
+  if (status === "loading") {
+    return <State kind="loading">Loading history…</State>;
+  }
+  if (eventItems.length === 0) {
+    return <State kind="empty">No lifecycle events match this range.</State>;
+  }
+  return (
+    <HistoryEventsTable
+      eventItems={eventItems}
+      hasNextPage={hasNextPage}
+      isFetchingNextPage={isFetchingNextPage}
+      onFetchNextPage={onFetchNextPage}
+    />
+  );
+}
+
 export function HistoryPage(): React.JSX.Element {
   const trpc = useTRPC();
   const params = useRouteSearch(historySearch);
@@ -237,81 +354,16 @@ export function HistoryPage(): React.JSX.Element {
           onUpdate={update}
           params={params}
         />
-        {input.success ? (
-          eventsValue.status === "error" ? (
-            <State kind="error">History is unavailable.</State>
-          ) : eventsValue.status === "loading" ? (
-            <State kind="loading">Loading history…</State>
-          ) : eventItems.length === 0 ? (
-            <State kind="empty">No lifecycle events match this range.</State>
-          ) : (
-            <>
-              <div className="ledger-table-wrap">
-                <table className="ui-table ledger-table" aria-label="Events">
-                  <thead>
-                    <tr>
-                      <th scope="col">When</th>
-                      <th scope="col">Severity</th>
-                      <th scope="col">Event</th>
-                      <th scope="col">Alert</th>
-                      <th scope="col">Summary</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {eventItems.map((event) => (
-                      <tr
-                        key={event.id}
-                        className="history-event"
-                        data-sev={LEDGER_TONE[event.alert.severity]}
-                      >
-                        <td className="mono" data-label="When">
-                          <time dateTime={event.occurredAt}>
-                            {formatInstant(event.occurredAt)}
-                          </time>
-                        </td>
-                        <td data-label="Severity">
-                          <AlertSeverity severity={event.alert.severity} />
-                        </td>
-                        <td data-label="Event">
-                          {event.type.replaceAll("_", " ")}
-                        </td>
-                        <th scope="row" data-label="Alert" data-wrap>
-                          <RouterLink href={`/alerts/${event.occurrenceId}`}>
-                            {event.alert.alertname}
-                          </RouterLink>
-                        </th>
-                        <td
-                          className="history-summary"
-                          data-wrap
-                          data-label="Summary"
-                        >
-                          {event.alert.summary}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {events.hasNextPage ? (
-                <div className="ui-section-foot">
-                  <Button
-                    disabled={events.isFetchingNextPage}
-                    onClick={() => {
-                      void events.fetchNextPage();
-                    }}
-                    type="button"
-                  >
-                    {events.isFetchingNextPage
-                      ? "Loading older events…"
-                      : "Load older events"}
-                  </Button>
-                </div>
-              ) : null}
-            </>
-          )
-        ) : (
-          <State kind="error">Invalid history filters.</State>
-        )}
+        <HistoryResults
+          inputValid={input.success}
+          status={eventsValue.status}
+          eventItems={eventItems}
+          hasNextPage={events.hasNextPage}
+          isFetchingNextPage={events.isFetchingNextPage}
+          onFetchNextPage={() => {
+            void events.fetchNextPage();
+          }}
+        />
       </section>
     </main>
   );

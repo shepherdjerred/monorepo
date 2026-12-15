@@ -160,6 +160,33 @@ export function createResolver<D extends Record<string, ConfigKeyDefinition>>(
     lastValues.set(cacheKey, next);
   }
 
+  async function tryReadSource(
+    sourceName: ConfigSourceName,
+    source: ConfigSource,
+    resolved: ResolvedKey,
+    overrides: EvaluationOverrides | undefined,
+  ): Promise<RawResolution | undefined> {
+    try {
+      const produced = await source.get(resolved.names, overrides);
+      // `undefined` is absence — keep descending. Anything else is an ANSWER
+      // and stops resolution, including `false`. This is the property the whole
+      // package exists to guarantee.
+      if (produced === undefined) {
+        return undefined;
+      }
+      return { raw: produced.value, source: sourceName, isDefault: false };
+    } catch (error) {
+      if (error instanceof Error && error.name === FATAL_SOURCE_ERROR_NAME) {
+        throw error;
+      }
+      // A source that FAILED is not a source with no opinion. Report it and
+      // continue, but never treat the failure as an answer.
+      const message = error instanceof Error ? error.message : String(error);
+      options.hooks?.onSourceError?.(resolved.names.key, sourceName, message);
+      return undefined;
+    }
+  }
+
   async function resolveRaw(
     resolved: ResolvedKey,
     overrides: EvaluationOverrides | undefined,
@@ -172,26 +199,9 @@ export function createResolver<D extends Record<string, ConfigKeyDefinition>>(
       if (source === undefined) {
         continue;
       }
-
-      let produced;
-      try {
-        produced = await source.get(resolved.names, overrides);
-      } catch (error) {
-        if (error instanceof Error && error.name === FATAL_SOURCE_ERROR_NAME) {
-          throw error;
-        }
-        // A source that FAILED is not a source with no opinion. Report it and
-        // continue, but never treat the failure as an answer.
-        const message = error instanceof Error ? error.message : String(error);
-        options.hooks?.onSourceError?.(resolved.names.key, sourceName, message);
-        continue;
-      }
-
-      // `undefined` is absence — keep descending. Anything else is an ANSWER
-      // and stops resolution, including `false`. This is the property the whole
-      // package exists to guarantee.
-      if (produced !== undefined) {
-        return { raw: produced.value, source: sourceName, isDefault: false };
+      const hit = await tryReadSource(sourceName, source, resolved, overrides);
+      if (hit !== undefined) {
+        return hit;
       }
     }
     return { raw: resolved.default, source: "default", isDefault: true };

@@ -12,6 +12,53 @@ export type VerificationResult = {
   suggestions: EnrichmentSuggestion[];
 };
 
+function groupChangesByMerchantAccount(
+  changes: ProposedChange[],
+  groupKey: (change: ProposedChange) => string,
+): Map<string, ProposedChange[]> {
+  const merchantChanges = new Map<string, ProposedChange[]>();
+  for (const change of changes) {
+    const key = groupKey(change);
+    const list = merchantChanges.get(key);
+    if (list) {
+      list.push(change);
+    } else {
+      merchantChanges.set(key, [change]);
+    }
+  }
+  return merchantChanges;
+}
+
+function collectVerificationIssues(
+  change: ProposedChange,
+  sameMerchant: ProposedChange[] | undefined,
+): string[] {
+  const issues: string[] = [];
+
+  // Cross-transaction consistency: same merchant should generally get same category
+  if (sameMerchant && sameMerchant.length > 1 && change.type !== "split") {
+    const categories = new Set(sameMerchant.map((c) => c.proposedCategory));
+    if (categories.size > 1) {
+      issues.push(
+        `Inconsistent: same merchant "${change.merchantName}" classified as ${[...categories].join(", ")}`,
+      );
+    }
+  }
+
+  // Split validation: amounts should add up
+  if (change.type === "split" && change.splits) {
+    const splitSum = change.splits.reduce((s, item) => s + item.amount, 0);
+    const txnAmount = Math.abs(change.amount);
+    if (Math.abs(splitSum - txnAmount) > 0.02) {
+      issues.push(
+        `Split amounts don't add up: $${splitSum.toFixed(2)} vs $${txnAmount.toFixed(2)}`,
+      );
+    }
+  }
+
+  return issues;
+}
+
 export function verifyClassifications(
   changes: ProposedChange[],
   enrichedTransactions: EnrichedTransaction[],
@@ -32,41 +79,13 @@ export function verifyClassifications(
   );
   const groupKey = (change: ProposedChange): string =>
     `${change.merchantName.toLowerCase()}|${accountByTxn.get(change.transactionId) ?? ""}`;
-  const merchantChanges = new Map<string, ProposedChange[]>();
-  for (const change of changes) {
-    const key = groupKey(change);
-    const list = merchantChanges.get(key);
-    if (list) {
-      list.push(change);
-    } else {
-      merchantChanges.set(key, [change]);
-    }
-  }
+  const merchantChanges = groupChangesByMerchantAccount(changes, groupKey);
 
   for (const change of changes) {
-    const issues: string[] = [];
-
-    // Cross-transaction consistency: same merchant should generally get same category
-    const samemerchant = merchantChanges.get(groupKey(change));
-    if (samemerchant && samemerchant.length > 1) {
-      const categories = new Set(samemerchant.map((c) => c.proposedCategory));
-      if (categories.size > 1 && change.type !== "split") {
-        issues.push(
-          `Inconsistent: same merchant "${change.merchantName}" classified as ${[...categories].join(", ")}`,
-        );
-      }
-    }
-
-    // Split validation: amounts should add up
-    if (change.type === "split" && change.splits) {
-      const splitSum = change.splits.reduce((s, item) => s + item.amount, 0);
-      const txnAmount = Math.abs(change.amount);
-      if (Math.abs(splitSum - txnAmount) > 0.02) {
-        issues.push(
-          `Split amounts don't add up: $${splitSum.toFixed(2)} vs $${txnAmount.toFixed(2)}`,
-        );
-      }
-    }
+    const issues = collectVerificationIssues(
+      change,
+      merchantChanges.get(groupKey(change)),
+    );
 
     if (issues.length > 0) {
       flagged.push({

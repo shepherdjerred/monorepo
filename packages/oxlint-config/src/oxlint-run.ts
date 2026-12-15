@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, realpathSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,19 +9,10 @@ import {
   type SpawnOxlintMode,
   type SpawnOxlintResult,
 } from "./astro-shadow.js";
-import {
-  applySuppressions,
-  loadSuppressions,
-  type LintDiagnostic,
-  type SuppressionsMap,
-} from "./suppressions.js";
+import type { LintDiagnostic } from "./suppressions.js";
 import { checkZodTypes } from "./zod-types.js";
 
 const localRequire = createRequire(import.meta.url);
-const ZOD_RULE_NAMES = new Set([
-  "custom-rules/no-redundant-zod-parse",
-  "custom-rules/zod-schema-naming",
-]);
 
 type ParsedArgs = {
   oxlintArgs: string[];
@@ -154,19 +145,6 @@ function spawnOxlint(
   return spawnOxlintProcess(oxlintJsBin, oxlintConfigBinDir, args, cwd, mode);
 }
 
-function filterZodSuppressions(all: SuppressionsMap): SuppressionsMap {
-  const filtered: SuppressionsMap = {};
-  for (const [file, rules] of Object.entries(all)) {
-    for (const [ruleName, entry] of Object.entries(rules)) {
-      if (ZOD_RULE_NAMES.has(ruleName)) {
-        filtered[file] ??= {};
-        filtered[file][ruleName] = entry;
-      }
-    }
-  }
-  return filtered;
-}
-
 function formatDiagnostics(diagnostics: readonly LintDiagnostic[]): string {
   return diagnostics
     .map(
@@ -224,22 +202,9 @@ async function main(): Promise<void> {
     process.stderr.write(`${formatDiagnostics(astroResult.diagnostics)}\n`);
   }
 
-  let zodErrorCount = 0;
-  if (zodDiagnostics.length > 0) {
-    const suppressionsPath = path.join(cwd, "oxlint-suppressions.json");
-    const zodSuppressions = existsSync(suppressionsPath)
-      ? filterZodSuppressions(loadSuppressions(suppressionsPath))
-      : {};
-    const applied = applySuppressions(
-      zodDiagnostics,
-      zodSuppressions,
-      cwd,
-      parsed.targets,
-    );
-    zodErrorCount = applied.activeDiagnostics.length;
-    if (zodErrorCount > 0) {
-      process.stderr.write(`${formatDiagnostics(applied.activeDiagnostics)}\n`);
-    }
+  const zodErrorCount = zodDiagnostics.length;
+  if (zodErrorCount > 0) {
+    process.stderr.write(`${formatDiagnostics(zodDiagnostics)}\n`);
   }
 
   const nativeWarningCount = needsCombinedWarningCount

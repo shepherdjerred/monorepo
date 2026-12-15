@@ -450,129 +450,125 @@ function targetRequestsForceReplace(target: Record<string, unknown>): boolean {
   return options.has("Force=true") && options.has("Replace=true");
 }
 
+const managedField = (
+  path: readonly string[],
+  liveOnlyKeys: LiveOnlyKeys = "removes-managed-key",
+): ImmutableField => ({
+  path,
+  omission: "removes-managed-field",
+  liveOnlyKeys,
+});
+
+const clusterField = (
+  path: readonly string[],
+  liveOnlyKeys: LiveOnlyKeys = "removes-managed-key",
+): ImmutableField => ({ path, omission: "keeps-live-value", liveOnlyKeys });
+
+const defaultedField = (
+  path: readonly string[],
+  apiDefault: string,
+): ImmutableField => ({
+  path,
+  omission: "resets-to-default",
+  apiDefault,
+  liveOnlyKeys: "removes-managed-key",
+});
+
 function immutableFields(kind: string): readonly ImmutableField[] {
   switch (kind) {
     // A DaemonSet's selector is as immutable as a Deployment's; the API server
     // rejects the update rather than replacing the workload.
     case "DaemonSet":
     case "Deployment":
-      return [
-        {
-          path: ["spec", "selector"],
-          omission: "removes-managed-field",
-          liveOnlyKeys: "removes-managed-key",
-        },
-      ];
+      return [managedField(["spec", "selector"])];
     case "StatefulSet":
       return [
-        {
-          path: ["spec", "podManagementPolicy"],
-          omission: "resets-to-default",
-          apiDefault: "OrderedReady",
-          liveOnlyKeys: "removes-managed-key",
-        },
-        {
-          path: ["spec", "selector"],
-          omission: "removes-managed-field",
-          liveOnlyKeys: "removes-managed-key",
-        },
-        {
-          path: ["spec", "serviceName"],
-          omission: "removes-managed-field",
-          liveOnlyKeys: "removes-managed-key",
-        },
-        {
-          path: ["spec", "volumeClaimTemplates"],
-          omission: "removes-managed-field",
-          // Each template is a claim the API server defaults like any other:
-          // volumeMode, storageClassName, and status appear on the live copy
-          // whether or not the chart wrote them.
-          liveOnlyKeys: "api-populates",
-        },
+        defaultedField(["spec", "podManagementPolicy"], "OrderedReady"),
+        managedField(["spec", "selector"]),
+        managedField(["spec", "serviceName"]),
+        // Each template is a claim the API server defaults like any other:
+        // volumeMode, storageClassName, and status appear on the live copy
+        // whether or not the chart wrote them.
+        managedField(["spec", "volumeClaimTemplates"], "api-populates"),
       ];
     case "PersistentVolumeClaim":
       return [
-        {
-          path: ["spec", "accessModes"],
-          omission: "removes-managed-field",
-          liveOnlyKeys: "removes-managed-key",
-        },
+        managedField(["spec", "accessModes"]),
         // The API server cross-populates these two, so a claim authored with
         // only one of them reports both. Treating an omission as a change would
         // fail every such claim, so under-report rather than block releases.
         // The same cross-population adds keys inside them.
-        {
-          path: ["spec", "dataSource"],
-          omission: "keeps-live-value",
-          liveOnlyKeys: "api-populates",
-        },
-        {
-          path: ["spec", "dataSourceRef"],
-          omission: "keeps-live-value",
-          liveOnlyKeys: "api-populates",
-        },
+        clusterField(["spec", "dataSource"], "api-populates"),
+        clusterField(["spec", "dataSourceRef"], "api-populates"),
         // Binds the claim to a matching volume. The author owns it and nothing
         // defaults it, so changing or dropping it is an immutable update.
-        {
-          path: ["spec", "selector"],
-          omission: "removes-managed-field",
-          liveOnlyKeys: "removes-managed-key",
-        },
+        managedField(["spec", "selector"]),
         // Defaulted from the cluster's default StorageClass at creation, so a
         // live claim carries one whether or not the chart ever declared it.
-        {
-          path: ["spec", "storageClassName"],
-          omission: "keeps-live-value",
-          liveOnlyKeys: "removes-managed-key",
-        },
-        {
-          path: ["spec", "volumeMode"],
-          omission: "resets-to-default",
-          apiDefault: "Filesystem",
-          liveOnlyKeys: "removes-managed-key",
-        },
-        {
-          path: ["spec", "volumeName"],
-          omission: "keeps-live-value",
-          liveOnlyKeys: "removes-managed-key",
-        },
+        clusterField(["spec", "storageClassName"]),
+        defaultedField(["spec", "volumeMode"], "Filesystem"),
+        clusterField(["spec", "volumeName"]),
       ];
     case "Job":
       // spec.template is immutable on an existing Job. The API server adds
       // pod defaults (dnsPolicy and the like) that the chart never writes, so
       // only declared keys are compared. Dropping a key the chart used to set
       // can slip through; flagging those defaults would block every Job.
-      return [
-        {
-          path: ["spec", "template"],
-          omission: "removes-managed-field",
-          liveOnlyKeys: "api-populates",
-        },
-      ];
+      return [managedField(["spec", "template"], "api-populates")];
     case "Service":
       // All three are assigned by the cluster, not the chart. Each holds a
       // string or a list of strings, so there is no key inside for the API
       // server to populate.
       return [
-        {
-          path: ["spec", "clusterIP"],
-          omission: "keeps-live-value",
-          liveOnlyKeys: "removes-managed-key",
-        },
-        {
-          path: ["spec", "clusterIPs"],
-          omission: "keeps-live-value",
-          liveOnlyKeys: "removes-managed-key",
-        },
-        {
-          path: ["spec", "ipFamilies"],
-          omission: "keeps-live-value",
-          liveOnlyKeys: "removes-managed-key",
-        },
+        clusterField(["spec", "clusterIP"]),
+        clusterField(["spec", "clusterIPs"]),
+        clusterField(["spec", "ipFamilies"]),
       ];
     default:
       return [];
   }
+}
+
+function updatePathFindings(
+  resource: ManagedResource,
+  live: Record<string, unknown>,
+  target: Record<string, unknown>,
+): string[] {
+  const findings: string[] = [];
+  for (const field of immutableFields(resource.kind)) {
+    if (declaredTargetChanged(live, target, field)) {
+      findings.push(
+        `${identity(resource)} changes immutable /${field.path.join("/")}`,
+      );
+    }
+  }
+  for (const list of embeddedResourceLists(resource.kind)) {
+    findings.push(
+      ...embeddedListFindings(live, target, list, identity(resource)),
+    );
+  }
+  return findings;
+}
+
+function probeHandlerFindings(
+  resource: ManagedResource,
+  live: Record<string, unknown>,
+  target: Record<string, unknown>,
+): string[] {
+  const findings: string[] = [];
+  const liveProbes = new Map<string, string>();
+  const targetProbes = new Map<string, string>();
+  collectProbeHandlers(live, "", liveProbes);
+  collectProbeHandlers(target, "", targetProbes);
+  for (const [path, liveHandler] of liveProbes) {
+    const targetHandler = targetProbes.get(path);
+    if (targetHandler !== undefined && targetHandler !== liveHandler) {
+      findings.push(
+        `${identity(resource)} changes ${path} handler from ${liveHandler} to ${targetHandler}; use a resource-scoped replace`,
+      );
+    }
+  }
+  return findings;
 }
 
 export function analyzeApplySafety(
@@ -589,39 +585,16 @@ export function analyzeApplySafety(
     const forceReplace =
       targetRequestsForceReplace(target) || targetIsRecreatedHook(target);
     if (!forceReplace) {
-      for (const field of immutableFields(resource.kind)) {
-        if (declaredTargetChanged(live, target, field)) {
-          findings.push(
-            `${identity(resource)} changes immutable /${field.path.join("/")}`,
-          );
-        }
-      }
-      for (const list of embeddedResourceLists(resource.kind)) {
-        findings.push(
-          ...embeddedListFindings(live, target, list, identity(resource)),
-        );
-      }
+      findings.push(...updatePathFindings(resource, live, target));
     }
     // Replacement bypasses the update path, not the data: a recreated
     // database or claim loses exactly what these checks protect.
     findings.push(
       ...destructiveChangeFindings(resource, identity(resource), live, target),
+      ...imageDowngradeFindings(live, target, identity(resource)),
     );
-    findings.push(...imageDowngradeFindings(live, target, identity(resource)));
-    if (forceReplace) {
-      continue;
-    }
-    const liveProbes = new Map<string, string>();
-    const targetProbes = new Map<string, string>();
-    collectProbeHandlers(live, "", liveProbes);
-    collectProbeHandlers(target, "", targetProbes);
-    for (const [path, liveHandler] of liveProbes) {
-      const targetHandler = targetProbes.get(path);
-      if (targetHandler !== undefined && targetHandler !== liveHandler) {
-        findings.push(
-          `${identity(resource)} changes ${path} handler from ${liveHandler} to ${targetHandler}; use a resource-scoped replace`,
-        );
-      }
+    if (!forceReplace) {
+      findings.push(...probeHandlerFindings(resource, live, target));
     }
   }
   return findings;

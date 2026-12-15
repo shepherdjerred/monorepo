@@ -376,6 +376,87 @@ async function validateChannels(
   }
 }
 
+async function cleanupSingleOrphanedChannel(
+  db: ExtendedPrismaClient,
+  channelId: DiscordChannelId,
+  competitionsByOwner: Map<string, { id: number; title: string }[]>,
+): Promise<void> {
+  const parsedChannelId = DiscordChannelIdSchema.parse(channelId);
+  const deletedSubs = await db.subscription.deleteMany({
+    where: { channelId: parsedChannelId },
+  });
+
+  if (deletedSubs.count > 0) {
+    logger.info(
+      `[DataValidation]   Deleted ${deletedSubs.count.toString()} subscription(s) for channel ${channelId}`,
+    );
+    discordSubscriptionsCleanedTotal.inc(
+      { reason: "periodic_validation_channel" },
+      deletedSubs.count,
+    );
+  }
+
+  const competitions = await getCompetitionsByChannelId(db, parsedChannelId);
+  for (const competition of competitions) {
+    const existing = competitionsByOwner.get(competition.ownerId) ?? [];
+    existing.push({ id: competition.id, title: competition.title });
+    competitionsByOwner.set(competition.ownerId, existing);
+  }
+
+  logger.info(`[DataValidation] ✅ Cleaned up channel ${channelId}`);
+}
+
+function formatMissingChannelMessage(
+  competitions: { id: number; title: string }[],
+): string {
+  const plural = competitions.length > 1;
+  const competitionList = competitions
+    .map((comp) => `• **${comp.title}** (ID: ${comp.id.toString()})`)
+    .join("\n");
+  return `⚠️ **Competition Channel${plural ? "s" : ""} Missing**
+
+${plural ? `${competitions.length.toString()} of your competitions were` : "Your competition was"} in ${plural ? "channels that no longer exist" : "a channel that no longer exists"}.
+
+**Affected competition${plural ? "s" : ""}:**
+${competitionList}
+
+The ${plural ? "channels may" : "channel may"} have been deleted.
+
+**What should you do?**
+• If any competition is still active, manage it from the Scout dashboard
+• The competition data is preserved in the database
+
+If you have any questions, feel free to reach out for support.`;
+}
+
+async function notifyOwnerOfMissingChannels(
+  client: Client,
+  ownerId: string,
+  competitions: { id: number; title: string }[],
+): Promise<void> {
+  try {
+    const status = await sendDM({
+      client,
+      userId: DiscordAccountIdSchema.parse(ownerId),
+      message: formatMissingChannelMessage(competitions),
+      kind: "data_validation",
+    });
+    if (status === "sent") {
+      logger.info(
+        `[DataValidation]   Notified owner ${ownerId} about ${competitions.length.toString()} competition(s)`,
+      );
+    }
+  } catch (error) {
+    logger.error(
+      `[DataValidation]   Failed to notify owner ${ownerId}:`,
+      getErrorMessage(error),
+    );
+    Sentry.captureException(error, {
+      tags: { source: "notify-owner-channel-cleanup", ownerId },
+    });
+  }
+}
+
 /**
  * Clean up data for channels that no longer exist and notify owners
  * Groups notifications by owner to prevent spam
@@ -386,94 +467,15 @@ async function cleanupOrphanedChannels(
   channelIds: DiscordChannelId[],
 ): Promise<void> {
   try {
-    // Collect all competitions affected by deleted channels, grouped by owner
     const competitionsByOwner = new Map<
       string,
       { id: number; title: string }[]
     >();
-
     for (const channelId of channelIds) {
-      const parsedChannelId = DiscordChannelIdSchema.parse(channelId);
-
-      // Delete subscriptions for this channel
-      const deletedSubs = await db.subscription.deleteMany({
-        where: { channelId: parsedChannelId },
-      });
-
-      if (deletedSubs.count > 0) {
-        logger.info(
-          `[DataValidation]   Deleted ${deletedSubs.count.toString()} subscription(s) for channel ${channelId}`,
-        );
-        discordSubscriptionsCleanedTotal.inc(
-          { reason: "periodic_validation_channel" },
-          deletedSubs.count,
-        );
-      }
-
-      // Get competitions using this channel
-      const competitions = await getCompetitionsByChannelId(
-        db,
-        parsedChannelId,
-      );
-
-      // Group competitions by owner
-      for (const competition of competitions) {
-        const ownerId = competition.ownerId;
-        if (!competitionsByOwner.has(ownerId)) {
-          competitionsByOwner.set(ownerId, []);
-        }
-        competitionsByOwner.get(ownerId)?.push({
-          id: competition.id,
-          title: competition.title,
-        });
-      }
-
-      logger.info(`[DataValidation] ✅ Cleaned up channel ${channelId}`);
+      await cleanupSingleOrphanedChannel(db, channelId, competitionsByOwner);
     }
-
-    // Send grouped notifications to each owner
     for (const [ownerId, competitions] of competitionsByOwner.entries()) {
-      try {
-        const competitionList = competitions
-          .map((comp) => `• **${comp.title}** (ID: ${comp.id.toString()})`)
-          .join("\n");
-
-        const message = `⚠️ **Competition Channel${competitions.length > 1 ? "s" : ""} Missing**
-
-${competitions.length > 1 ? `${competitions.length.toString()} of your competitions were` : "Your competition was"} in ${competitions.length > 1 ? "channels that no longer exist" : "a channel that no longer exists"}.
-
-**Affected competition${competitions.length > 1 ? "s" : ""}:**
-${competitionList}
-
-The ${competitions.length > 1 ? "channels may" : "channel may"} have been deleted.
-
-**What should you do?**
-• If any competition is still active, manage it from the Scout dashboard
-• The competition data is preserved in the database
-
-If you have any questions, feel free to reach out for support.`;
-
-        const parsedOwnerId = DiscordAccountIdSchema.parse(ownerId);
-        const status = await sendDM({
-          client,
-          userId: parsedOwnerId,
-          message,
-          kind: "data_validation",
-        });
-        if (status === "sent") {
-          logger.info(
-            `[DataValidation]   Notified owner ${ownerId} about ${competitions.length.toString()} competition(s)`,
-          );
-        }
-      } catch (error) {
-        logger.error(
-          `[DataValidation]   Failed to notify owner ${ownerId}:`,
-          getErrorMessage(error),
-        );
-        Sentry.captureException(error, {
-          tags: { source: "notify-owner-channel-cleanup", ownerId },
-        });
-      }
+      await notifyOwnerOfMissingChannels(client, ownerId, competitions);
     }
   } catch (error) {
     logger.error(

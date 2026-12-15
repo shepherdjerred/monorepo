@@ -72,6 +72,25 @@ export class WorktreeManager {
   // only leave an orphan repair commit in it before `#submitBranch` rejects the
   // push. Those PRs must fall through to `provisionWorktree`, which rejects them
   // with an actionable cross-repository message instead of dispatching a worker.
+  #parseWorktreeBranches(output: string): { path: string; branch: string }[] {
+    const entries: { path: string; branch: string }[] = [];
+    let currentPath: string | null = null;
+    for (const line of output.split("\n")) {
+      if (line.startsWith("worktree ")) {
+        currentPath = line.slice("worktree ".length);
+      } else if (
+        currentPath !== null &&
+        line.startsWith("branch refs/heads/")
+      ) {
+        entries.push({
+          path: currentPath,
+          branch: line.slice("branch refs/heads/".length),
+        });
+      }
+    }
+    return entries;
+  }
+
   async findWorktree(
     fleetBranches: string[],
     candidateBranch: string,
@@ -82,29 +101,18 @@ export class WorktreeManager {
       "list",
       "--porcelain",
     ]);
-    let currentPath: string | null = null;
     let operatorFallback: string | null = null;
-    for (const line of output.split("\n")) {
-      if (line.startsWith("worktree ")) {
-        currentPath = line.slice("worktree ".length);
+    for (const entry of this.#parseWorktreeBranches(output)) {
+      const isFleet = this.#isFleetWorktree(entry.path);
+      if (isFleet && fleetBranches.includes(entry.branch)) {
+        return entry.path;
       }
-      if (line.startsWith("branch refs/heads/")) {
-        const branch = line.slice("branch refs/heads/".length);
-        if (currentPath !== null) {
-          if (
-            fleetBranches.includes(branch) &&
-            this.#isFleetWorktree(currentPath)
-          ) {
-            return currentPath;
-          }
-          if (
-            allowOperatorFallback &&
-            branch === candidateBranch &&
-            !this.#isFleetWorktree(currentPath)
-          ) {
-            operatorFallback ??= currentPath;
-          }
-        }
+      if (
+        !isFleet &&
+        allowOperatorFallback &&
+        entry.branch === candidateBranch
+      ) {
+        operatorFallback ??= entry.path;
       }
     }
     return operatorFallback;

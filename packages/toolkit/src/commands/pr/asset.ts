@@ -193,6 +193,89 @@ async function resolveAssetTarget(
   }
 }
 
+async function planAssetInputs(
+  prNumber: number,
+  files: readonly string[],
+  gifDir: string,
+): Promise<PlannedInput[] | null> {
+  const inputs: PlannedInput[] = [];
+  for (const file of files) {
+    let stats;
+    try {
+      stats = await stat(file);
+    } catch {
+      console.error(`Error: file or directory not found: ${file}`);
+      process.exitCode = 1;
+      return null;
+    }
+    if (stats.isFile()) {
+      inputs.push(
+        planFile(
+          prNumber,
+          file,
+          path.join(gifDir, `${String(inputs.length)}.gif`),
+        ),
+      );
+      continue;
+    }
+    if (!stats.isDirectory()) {
+      console.error(`Error: not a regular file or directory: ${file}`);
+      process.exitCode = 1;
+      return null;
+    }
+    const relativeFiles = await walkDirectoryFiles(file);
+    if (!relativeFiles.includes("index.html")) {
+      console.error(
+        `Error: directory '${file}' has no root index.html — demo-site uploads need an entry point to link to`,
+      );
+      process.exitCode = 1;
+      return null;
+    }
+    inputs.push(planDirectory(prNumber, file, relativeFiles));
+  }
+  return inputs;
+}
+
+async function renderGifsOrReportFailure(
+  inputs: PlannedInput[],
+  renderCastGif: CastGifRenderer,
+): Promise<boolean> {
+  try {
+    await renderPlannedGifs(inputs, renderCastGif);
+    return true;
+  } catch (error) {
+    if (!(error instanceof CastGifRenderError)) {
+      throw error;
+    }
+    console.error(`Error: ${error.message}`);
+    console.error(
+      `Install agg with \`${AGG_INSTALL_HINT}\` (https://docs.asciinema.org/manual/agg/). Nothing was uploaded.`,
+    );
+    process.exitCode = 1;
+    return false;
+  }
+}
+
+async function createUploadClientOrReportFailure(
+  options: AssetOptions,
+): Promise<ObjectStore | null> {
+  const profile = resolveAssetProfile(options.profile);
+  try {
+    return options.createClient === undefined
+      ? await createUploadClient(profile ?? null)
+      : await options.createClient(profile ?? AGENT_SHARE_PROFILE);
+  } catch (error) {
+    if (!(error instanceof UploadSetupError)) {
+      throw error;
+    }
+    console.error(
+      `Error: ${error.message}. Run 'chezmoi apply ~/.aws/config' to render the '${AGENT_SHARE_PROFILE}' profile. Nothing was uploaded.`,
+    );
+    process.exitCode = 1;
+    return null;
+  }
+}
+
 export async function assetCommand(
   prNumber: string | undefined,
   files: string[],
@@ -207,7 +290,6 @@ export async function assetCommand(
   if (target === null) {
     return;
   }
-  const parsed = target.pr;
 
   // Plan every upload (resolving directories and generated player pages)
   // before touching the bucket, so a bad later argument doesn't leave
@@ -215,40 +297,9 @@ export async function assetCommand(
   // GIF previews render into a private temp dir that is created only once
   // validation passes and removed after the uploads.
   const gifDir = path.join(os.tmpdir(), `toolkit-pr-asset-${randomUUID()}`);
-  const inputs: PlannedInput[] = [];
-  for (const file of target.files) {
-    let stats;
-    try {
-      stats = await stat(file);
-    } catch {
-      console.error(`Error: file or directory not found: ${file}`);
-      process.exitCode = 1;
-      return;
-    }
-
-    if (stats.isFile()) {
-      inputs.push(
-        planFile(
-          parsed,
-          file,
-          path.join(gifDir, `${String(inputs.length)}.gif`),
-        ),
-      );
-    } else if (stats.isDirectory()) {
-      const relativeFiles = await walkDirectoryFiles(file);
-      if (!relativeFiles.includes("index.html")) {
-        console.error(
-          `Error: directory '${file}' has no root index.html — demo-site uploads need an entry point to link to`,
-        );
-        process.exitCode = 1;
-        return;
-      }
-      inputs.push(planDirectory(parsed, file, relativeFiles));
-    } else {
-      console.error(`Error: not a regular file or directory: ${file}`);
-      process.exitCode = 1;
-      return;
-    }
+  const inputs = await planAssetInputs(target.pr, target.files, gifDir);
+  if (inputs === null) {
+    return;
   }
 
   // Two planned uploads with the same object key would silently overwrite.
@@ -263,38 +314,13 @@ export async function assetCommand(
 
   await mkdir(gifDir, { recursive: true });
   try {
-    try {
-      await renderPlannedGifs(inputs, renderCastGif);
-    } catch (error) {
-      if (!(error instanceof CastGifRenderError)) {
-        throw error;
-      }
-      console.error(`Error: ${error.message}`);
-      console.error(
-        `Install agg with \`${AGG_INSTALL_HINT}\` (https://docs.asciinema.org/manual/agg/). Nothing was uploaded.`,
-      );
-      process.exitCode = 1;
+    if (!(await renderGifsOrReportFailure(inputs, renderCastGif))) {
       return;
     }
-
-    const profile = resolveAssetProfile(options.profile);
-    let client: ObjectStore;
-    try {
-      client =
-        options.createClient === undefined
-          ? await createUploadClient(profile ?? null)
-          : await options.createClient(profile ?? AGENT_SHARE_PROFILE);
-    } catch (error) {
-      if (!(error instanceof UploadSetupError)) {
-        throw error;
-      }
-      console.error(
-        `Error: ${error.message}. Run 'chezmoi apply ~/.aws/config' to render the '${AGENT_SHARE_PROFILE}' profile. Nothing was uploaded.`,
-      );
-      process.exitCode = 1;
+    const client = await createUploadClientOrReportFailure(options);
+    if (client === null) {
       return;
     }
-
     for (const input of inputs) {
       for (const upload of input.uploads) {
         await uploadObject(client, PUBLIC_BUCKET, upload);

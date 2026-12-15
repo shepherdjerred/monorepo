@@ -1899,7 +1899,6 @@
         "oxlint": "catalog:",
         "oxlint-tsgolint": "catalog:",
         "typescript": "catalog:",
-        "zod": "catalog:",
       },
       "devDependencies": {
         "@types/node": "^26.1.1",

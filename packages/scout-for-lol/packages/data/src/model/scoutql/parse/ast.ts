@@ -231,6 +231,32 @@ function exprKeyList(exprs: ScoutQlExprAst[]): string | null {
   return keys.join(",");
 }
 
+function formatCompositeKey(
+  prefix: string,
+  body: string | null,
+): string | null {
+  return body === null ? null : `${prefix},${body})`;
+}
+
+function callExprKey(
+  expr: Extract<ScoutQlExprAst, { kind: "call" }>,
+): string | null {
+  const args = exprKeyList(expr.args);
+  if (args === null) {
+    return null;
+  }
+  let filterKey = "-";
+  if (expr.filter !== undefined) {
+    const key = exprKey(expr.filter);
+    if (key === null) {
+      return null;
+    }
+    filterKey = key;
+  }
+  const flags = `${String(expr.star)},${String(expr.distinct)},${String(expr.all)}`;
+  return `call(${expr.name},${flags},[${args}],${filterKey})`;
+}
+
 function compositeExprKey(
   expr: Extract<
     ScoutQlExprAst,
@@ -240,49 +266,33 @@ function compositeExprKey(
   >,
 ): string | null {
   switch (expr.kind) {
-    case "unary": {
-      const operand = exprKey(expr.operand);
-      return operand === null ? null : `unary(${expr.op},${operand})`;
-    }
-    case "binary": {
-      const key = exprKeyList([expr.left, expr.right]);
-      return key === null ? null : `binary(${expr.op},${key})`;
-    }
-    case "cast": {
+    case "unary":
+      return formatCompositeKey(`unary(${expr.op}`, exprKey(expr.operand));
+    case "binary":
+      return formatCompositeKey(
+        `binary(${expr.op}`,
+        exprKeyList([expr.left, expr.right]),
+      );
+    case "cast":
       // `x::t` and `CAST(x AS t)` normalize to the same key on purpose.
-      const operand = exprKey(expr.operand);
-      return operand === null ? null : `cast(${expr.to},${operand})`;
-    }
-    case "in": {
-      const key = exprKeyList([expr.operand, ...expr.items]);
-      return key === null ? null : `in(${String(expr.negated)},${key})`;
-    }
-    case "between": {
-      const key = exprKeyList([expr.operand, expr.low, expr.high]);
-      return key === null ? null : `between(${String(expr.negated)},${key})`;
-    }
-    case "is-null": {
-      const operand = exprKey(expr.operand);
-      return operand === null
-        ? null
-        : `is-null(${String(expr.negated)},${operand})`;
-    }
-    case "call": {
-      const args = exprKeyList(expr.args);
-      if (args === null) {
-        return null;
-      }
-      let filterKey = "-";
-      if (expr.filter !== undefined) {
-        const key = exprKey(expr.filter);
-        if (key === null) {
-          return null;
-        }
-        filterKey = key;
-      }
-      const flags = `${String(expr.star)},${String(expr.distinct)},${String(expr.all)}`;
-      return `call(${expr.name},${flags},[${args}],${filterKey})`;
-    }
+      return formatCompositeKey(`cast(${expr.to}`, exprKey(expr.operand));
+    case "in":
+      return formatCompositeKey(
+        `in(${String(expr.negated)}`,
+        exprKeyList([expr.operand, ...expr.items]),
+      );
+    case "between":
+      return formatCompositeKey(
+        `between(${String(expr.negated)}`,
+        exprKeyList([expr.operand, expr.low, expr.high]),
+      );
+    case "is-null":
+      return formatCompositeKey(
+        `is-null(${String(expr.negated)}`,
+        exprKey(expr.operand),
+      );
+    case "call":
+      return callExprKey(expr);
   }
 }
 

@@ -374,48 +374,56 @@ type HelmTemplateResult = {
   transient: boolean;
 };
 
+async function buildHelmTemplateArgs(
+  chart: ExternalChart,
+  tempDir: string,
+): Promise<string[]> {
+  const args = ["helm", "template", chart.releaseName ?? chart.appName];
+
+  if (chart.isOci) {
+    // OCI charts: helm template RELEASE oci://REGISTRY/CHART --version VERSION
+    const ociRef = `oci://${chart.repoURL.replace(/^https?:\/\//, "")}/${chart.chart}`;
+    args.push(ociRef);
+  } else {
+    // Traditional repos: helm template RELEASE CHART --repo REPO_URL --version VERSION
+    args.push(chart.chart, "--repo", chart.repoURL);
+  }
+
+  args.push("--version", chart.version);
+
+  // Write values to temp file if present
+  if (chart.values && Object.keys(chart.values).length > 0) {
+    await Bun.write(
+      path.join(tempDir, "values.json"),
+      JSON.stringify(chart.values),
+    );
+    args.push("-f", path.join(tempDir, "values.json"));
+  }
+
+  // Add --set flags for parameters
+  if (chart.parameters) {
+    for (const param of chart.parameters) {
+      args.push("--set", `${param.name}=${param.value}`);
+    }
+  }
+
+  // Skip CRD validation and Kubernetes version checks
+  args.push("--skip-crds");
+
+  if (CHARTS_WITH_EXTERNAL_SCHEMA_REFS.has(chart.chart)) {
+    args.push("--skip-schema-validation");
+  }
+
+  return args;
+}
+
 async function helmTemplate(chart: ExternalChart): Promise<HelmTemplateResult> {
   const tempDir = await mkdtemp(
     path.join(tmpdir(), `argocd-test-${chart.appName}-`),
   );
 
   try {
-    const args = ["helm", "template", chart.releaseName ?? chart.appName];
-
-    if (chart.isOci) {
-      // OCI charts: helm template RELEASE oci://REGISTRY/CHART --version VERSION
-      const ociRef = `oci://${chart.repoURL.replace(/^https?:\/\//, "")}/${chart.chart}`;
-      args.push(ociRef);
-    } else {
-      // Traditional repos: helm template RELEASE CHART --repo REPO_URL --version VERSION
-      args.push(chart.chart, "--repo", chart.repoURL);
-    }
-
-    args.push("--version", chart.version);
-
-    // Write values to temp file if present
-    if (chart.values && Object.keys(chart.values).length > 0) {
-      await Bun.write(
-        path.join(tempDir, "values.json"),
-        JSON.stringify(chart.values),
-      );
-      args.push("-f", path.join(tempDir, "values.json"));
-    }
-
-    // Add --set flags for parameters
-    if (chart.parameters) {
-      for (const param of chart.parameters) {
-        args.push("--set", `${param.name}=${param.value}`);
-      }
-    }
-
-    // Skip CRD validation and Kubernetes version checks
-    args.push("--skip-crds");
-
-    if (CHARTS_WITH_EXTERNAL_SCHEMA_REFS.has(chart.chart)) {
-      args.push("--skip-schema-validation");
-    }
-
+    const args = await buildHelmTemplateArgs(chart, tempDir);
     const totalAttempts = HELM_RETRY_DELAYS_MS.length + 1;
     let lastResult: HelmTemplateResult = {
       exitCode: 1,
@@ -439,11 +447,7 @@ async function helmTemplate(chart: ExternalChart): Promise<HelmTemplateResult> {
 
       lastResult = { exitCode, stdout, stderr, transient: isTransient };
 
-      if (exitCode === 0) {
-        return lastResult;
-      }
-
-      if (!isTransient || attempt === totalAttempts) {
+      if (exitCode === 0 || !isTransient || attempt === totalAttempts) {
         return lastResult;
       }
 

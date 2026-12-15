@@ -42,6 +42,29 @@ const FLAG_TO_FIELD = new Map<string, keyof BenchmarkArgs>([
   ["--boot-timeout-seconds", "bootTimeoutSeconds"],
 ]);
 
+function parseFlagArgument(
+  argv: readonly string[],
+  index: number,
+): { field: keyof BenchmarkArgs; flag: string; value: string; step: number } {
+  const argument = argv[index];
+  if (argument === undefined) {
+    throw new Error("argument parser reached an invalid index");
+  }
+  const equalsIndex = argument.indexOf("=");
+  const flag = equalsIndex === -1 ? argument : argument.slice(0, equalsIndex);
+  const field = FLAG_TO_FIELD.get(flag);
+  if (field === undefined) {
+    throw new Error(`unknown argument: ${argument}`);
+  }
+  const inlineValue =
+    equalsIndex === -1 ? undefined : argument.slice(equalsIndex + 1);
+  const value = inlineValue ?? argv[index + 1];
+  if (value === undefined || value.length === 0) {
+    throw new Error(`${flag} requires a value`);
+  }
+  return { field, flag, value, step: inlineValue === undefined ? 2 : 1 };
+}
+
 export function parseBenchmarkArgs(
   argv: readonly string[],
   defaultImplementationRoot: string,
@@ -50,37 +73,16 @@ export function parseBenchmarkArgs(
   const raw: Record<string, string> = {
     implementationRoot: defaultImplementationRoot,
   };
-  for (let index = 0; index < argv.length; index += 1) {
-    const argument = argv[index];
-    if (argument === undefined) {
-      throw new Error("argument parser reached an invalid index");
-    }
-    const equalsIndex = argument.indexOf("=");
-    const flag = equalsIndex === -1 ? argument : argument.slice(0, equalsIndex);
-    const field = FLAG_TO_FIELD.get(flag);
-    if (field === undefined) {
-      throw new Error(`unknown argument: ${argument}`);
-    }
-    if (field !== "implementationRoot" && raw[field] !== undefined) {
+  const seenFields = new Set<keyof BenchmarkArgs>();
+  let index = 0;
+  while (index < argv.length) {
+    const { field, flag, value, step } = parseFlagArgument(argv, index);
+    if (seenFields.has(field)) {
       throw new Error(`duplicate argument: ${flag}`);
     }
-    if (
-      field === "implementationRoot" &&
-      raw[field] !== defaultImplementationRoot
-    ) {
-      throw new Error(`duplicate argument: ${flag}`);
-    }
-    const inlineValue =
-      equalsIndex === -1 ? undefined : argument.slice(equalsIndex + 1);
-    const nextValue = argv[index + 1];
-    const value = inlineValue ?? nextValue;
-    if (value === undefined || value.length === 0) {
-      throw new Error(`${flag} requires a value`);
-    }
+    seenFields.add(field);
     raw[field] = value;
-    if (inlineValue === undefined) {
-      index += 1;
-    }
+    index += step;
   }
 
   const parsed = BenchmarkArgsSchema.parse(raw);

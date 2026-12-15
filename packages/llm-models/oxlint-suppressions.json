@@ -1,7 +1,0 @@
-{
-  "scripts/sync-from-upstreams.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  }
-}

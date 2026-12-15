@@ -111,6 +111,59 @@ export type StreamObserverOptions = {
   latencyTracker?: StreamLatencyTracker;
 };
 
+type SpeedTrackerState = {
+  prevMediaSeconds: number | undefined;
+  prevWallMs: number | undefined;
+  slowSamples: number;
+  lastSlowWarnAt: number | undefined;
+};
+
+function trackSlowEncodeRatio(
+  state: SpeedTrackerState,
+  ratio: number,
+  wallMs: number,
+): void {
+  if (ratio >= SLOW_RATIO_THRESHOLD) {
+    state.slowSamples = 0;
+    return;
+  }
+  state.slowSamples++;
+  const warnDue =
+    state.lastSlowWarnAt === undefined ||
+    wallMs - state.lastSlowWarnAt >= SLOW_WARN_INTERVAL_MS;
+  if (warnDue && state.slowSamples >= SLOW_SAMPLES_BEFORE_WARN) {
+    state.lastSlowWarnAt = wallMs;
+    logger.warn("ffmpeg encode running below realtime", {
+      speedRatio: ratio,
+      consecutiveSlowSamples: state.slowSamples,
+    });
+  }
+}
+
+function observeTimemarkSpeed(
+  state: SpeedTrackerState,
+  mediaSeconds: number | undefined,
+  wallMs: number,
+  target: { metrics: StreamMetrics; session: SessionStats },
+): void {
+  if (mediaSeconds === undefined) return;
+  if (state.prevMediaSeconds !== undefined && state.prevWallMs !== undefined) {
+    const deltaMedia = mediaSeconds - state.prevMediaSeconds;
+    const deltaWall = (wallMs - state.prevWallMs) / 1000;
+    // Require deltaMedia > 0 (not >= 0): two samples with the same
+    // timemark would otherwise write ratio=0, indistinguishable from
+    // "catastrophically behind realtime" on the dashboard.
+    if (deltaWall > 0 && deltaMedia > 0) {
+      const ratio = deltaMedia / deltaWall;
+      target.metrics.speedRatio.set(ratio);
+      target.session.lastSpeedRatio = ratio;
+      trackSlowEncodeRatio(state, ratio, wallMs);
+    }
+  }
+  state.prevMediaSeconds = mediaSeconds;
+  state.prevWallMs = wallMs;
+}
+
 /**
  * Build the observer for one Go-Live session. `session` accumulates the
  * stop-time summary; the clock and source-media correlation are injectable.
@@ -121,10 +174,12 @@ export function createStreamObserver(
 ): StreamObserver {
   const { runtime } = options.metrics;
   const now = options.now ?? (() => performance.timeOrigin + performance.now());
-  let prevMediaSeconds: number | undefined;
-  let prevWallMs: number | undefined;
-  let slowSamples = 0;
-  let lastSlowWarnAt: number | undefined;
+  const speedState: SpeedTrackerState = {
+    prevMediaSeconds: undefined,
+    prevWallMs: undefined,
+    slowSamples: 0,
+    lastSlowWarnAt: undefined,
+  };
 
   return {
     onCommand: (command) => {
@@ -145,43 +200,12 @@ export function createStreamObserver(
       if (typeof progress.currentKbps === "number") {
         options.metrics.bitrate.set(progress.currentKbps);
       }
-      const mediaSeconds = parseTimemarkSeconds(progress.timemark);
-      const wallMs = now();
-      if (
-        mediaSeconds !== undefined &&
-        prevMediaSeconds !== undefined &&
-        prevWallMs !== undefined
-      ) {
-        const deltaMedia = mediaSeconds - prevMediaSeconds;
-        const deltaWall = (wallMs - prevWallMs) / 1000;
-        // Require deltaMedia > 0 (not >= 0): two samples with the same
-        // timemark would otherwise write ratio=0, indistinguishable from
-        // "catastrophically behind realtime" on the dashboard.
-        if (deltaWall > 0 && deltaMedia > 0) {
-          const ratio = deltaMedia / deltaWall;
-          options.metrics.speedRatio.set(ratio);
-          session.lastSpeedRatio = ratio;
-          if (ratio < SLOW_RATIO_THRESHOLD) {
-            slowSamples++;
-            const warnDue =
-              lastSlowWarnAt === undefined ||
-              wallMs - lastSlowWarnAt >= SLOW_WARN_INTERVAL_MS;
-            if (warnDue && slowSamples >= SLOW_SAMPLES_BEFORE_WARN) {
-              lastSlowWarnAt = wallMs;
-              logger.warn("ffmpeg encode running below realtime", {
-                speedRatio: ratio,
-                consecutiveSlowSamples: slowSamples,
-              });
-            }
-          } else {
-            slowSamples = 0;
-          }
-        }
-      }
-      if (mediaSeconds !== undefined) {
-        prevMediaSeconds = mediaSeconds;
-        prevWallMs = wallMs;
-      }
+      observeTimemarkSpeed(
+        speedState,
+        parseTimemarkSeconds(progress.timemark),
+        now(),
+        { metrics: options.metrics, session },
+      );
     },
     onPacketReady: (stats) => {
       options.latencyTracker?.onPacketReady(stats);
