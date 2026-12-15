@@ -13,6 +13,8 @@ model TestRun {
   id             String   @id @default(uuid())
   pipelineNumber Int      @map("pipeline_number")
   workflow       String
+  testClass      String   @default("unit") @map("test_class")
+  trigger        String   @default("main")
   commitSha      String   @map("commit_sha")
   branch         String
   event          String
@@ -28,6 +30,7 @@ model TestRun {
 
   @@unique([pipelineNumber, workflow])
   @@index([startedAt])
+  @@index([trigger, testClass, startedAt])
   @@map("test_runs")
 }
 
@@ -69,6 +72,7 @@ model TestExecution {
 model CoverageRun {
   id               String   @id @default(uuid())
   runId            String   @unique @map("run_id")
+  scope            String   @default("unit")
   totalLines       Int      @map("total_lines")
   coveredLines     Int      @map("covered_lines")
   totalFunctions   Int      @map("total_functions")
@@ -80,6 +84,7 @@ model CoverageRun {
   run        TestRun             @relation(fields: [runId], references: [id], onDelete: Cascade)
   workspaces WorkspaceCoverage[]
 
+  @@index([scope, createdAt])
   @@map("coverage_runs")
 }
 
@@ -100,4 +105,61 @@ model WorkspaceCoverage {
 
   @@unique([coverageRunId, workspace, format])
   @@map("workspace_coverages")
+}
+
+model EvalRun {
+  id                 String   @id @default(uuid())
+  suite              String
+  workspace          String
+  cadence            String
+  target             String?
+  commitSha          String   @map("commit_sha")
+  branch             String
+  status             String
+  primaryMetricName  String   @map("primary_metric_name")
+  primaryMetricValue Float    @map("primary_metric_value")
+  primaryMetricUnit  String?  @map("primary_metric_unit")
+  primaryThreshold   Float?   @map("primary_threshold")
+  durationMs         Int      @map("duration_ms")
+  startedAt          DateTime @map("started_at") @db.Timestamptz(6)
+  s3Prefix           String?  @map("s3_prefix")
+  ingestedAt         DateTime @default(now()) @map("ingested_at") @db.Timestamptz(6)
+
+  metrics EvalMetric[]
+  cases   EvalCase[]
+
+  @@index([suite, startedAt])
+  @@index([startedAt])
+  @@map("eval_runs")
+}
+
+model EvalMetric {
+  id         String  @id @default(uuid())
+  evalRunId  String  @map("eval_run_id")
+  name       String
+  value      Float
+  unit       String?
+  threshold  Float?
+  comparator String?
+  passed     Boolean
+
+  evalRun EvalRun @relation(fields: [evalRunId], references: [id], onDelete: Cascade)
+
+  @@index([evalRunId])
+  @@map("eval_metrics")
+}
+
+model EvalCase {
+  id         String  @id @default(uuid())
+  evalRunId  String  @map("eval_run_id")
+  caseName   String  @map("case_name")
+  status     String
+  score      Float?
+  durationMs Int     @map("duration_ms")
+  detail     String?
+
+  evalRun EvalRun @relation(fields: [evalRunId], references: [id], onDelete: Cascade)
+
+  @@index([evalRunId])
+  @@map("eval_cases")
 }

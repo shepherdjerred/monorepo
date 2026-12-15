@@ -1,156 +1,87 @@
 import {
+  buildCoverageScopeSummaries,
   buildRunCoverageDetail,
-  sumCoverageTotals,
+  buildWorkspaceCoverageComparison,
   toCoverageTrendPoint,
   toWorkspaceCoverageRow,
 } from "./repository-coverage.ts";
+import {
+  buildEvalRunDetail,
+  buildEvalSuiteSummaries,
+  summarizeEvalRun,
+} from "./repository-evals.ts";
+import {
+  buildReadinessMatrix,
+  buildWorkspaceHealthRows,
+  type MatrixRunInput,
+} from "./repository-matrix.ts";
+import {
+  createMemoryStore,
+  ingestEvalIntoStore,
+  ingestRunIntoStore,
+  type StoredCoverageRun,
+  type StoredRun,
+} from "./repository-memory-store.ts";
 import {
   DEFAULT_LIMIT,
   buildOverviewSummary,
   computeFlakyRows,
   computeSlowestRows,
+  percent,
   summarizeRunRow,
   windowCutoff,
   type ExecutionWithCase,
+  type ListEvalRunsParams,
   type ListRunsParams,
   type ListTestsParams,
   type TestEngineRepository,
 } from "./repository.ts";
 import type {
+  CoverageScope,
   CoverageTrendPoint,
+  EvalRunDetail,
+  EvalRunSummary,
+  EvalSuiteSummary,
   FlakyTestRow,
+  IngestEvalPayload,
+  IngestEvalResult,
   IngestRunPayload,
   IngestRunResult,
-  IngestTestCase,
   OverviewSummary,
+  ReadinessMatrixRow,
   RunDetail,
   RunExecutionRow,
   RunSummaryRow,
   SlowestTestRow,
+  TriggerKind,
   WindowDays,
+  WorkspaceCoverageComparisonRow,
   WorkspaceCoverageRow,
+  WorkspaceHealthRow,
 } from "./shared/ingest-schema.ts";
 
-type StoredRun = {
-  id: string;
-  pipelineNumber: number;
-  workflow: string;
-  commitSha: string;
-  branch: string;
-  event: string;
-  prNumber: number | null;
-  status: string;
-  durationMs: number;
-  startedAt: Date;
-  s3Prefix: string | null;
-  ingestedAt: Date;
-};
-
-type StoredCase = {
-  id: string;
-  workspace: string;
-  suiteName: string;
-  caseName: string;
-  filePath: string | null;
-  runner: string;
-  firstSeenAt: Date;
-  lastSeenAt: Date;
-};
-
-type StoredExecution = {
-  id: string;
-  runId: string;
-  testCaseId: string;
-  status: string;
-  durationMs: number;
-  retries: number;
-  failureKind: string | null;
-  failureMessage: string | null;
-  createdAt: Date;
-};
-
-type StoredWorkspaceCoverage = {
-  id: string;
-  workspace: string;
-  format: string;
-  linesTotal: number;
-  linesCovered: number;
-  functionsTotal: number;
-  functionsCovered: number;
-  branchesTotal: number;
-  branchesCovered: number;
-  s3Key: string | null;
-};
-
-type StoredCoverageRun = {
-  id: string;
-  runId: string;
-  totalLines: number;
-  coveredLines: number;
-  totalFunctions: number;
-  coveredFunctions: number;
-  totalBranches: number;
-  coveredBranches: number;
-  createdAt: Date;
-  workspaces: StoredWorkspaceCoverage[];
-};
-
 export class InMemoryTestEngineRepository implements TestEngineRepository {
-  private readonly runs = new Map<string, StoredRun>();
-  private readonly runIdByPipelineWorkflow = new Map<string, string>();
-  private readonly cases = new Map<string, StoredCase>();
-  private readonly caseIdByKey = new Map<string, string>();
-  private executions: StoredExecution[] = [];
-  private readonly coverageByRunId = new Map<string, StoredCoverageRun>();
+  private readonly store = createMemoryStore();
   private readonly now: () => Date;
 
   constructor(now: () => Date = () => new Date()) {
     this.now = now;
   }
 
-  private upsertCase(tc: IngestTestCase, startedAt: Date): string {
-    const key = `${tc.workspace}\0${tc.suiteName}\0${tc.caseName}`;
-    const existingId = this.caseIdByKey.get(key);
-    if (existingId === undefined) {
-      const caseId = crypto.randomUUID();
-      this.caseIdByKey.set(key, caseId);
-      this.cases.set(caseId, {
-        id: caseId,
-        workspace: tc.workspace,
-        suiteName: tc.suiteName,
-        caseName: tc.caseName,
-        filePath: tc.filePath ?? null,
-        runner: tc.runner,
-        firstSeenAt: startedAt,
-        lastSeenAt: startedAt,
-      });
-      return caseId;
-    }
-
-    const existing = this.cases.get(existingId);
-    if (existing !== undefined) {
-      existing.filePath = tc.filePath ?? null;
-      existing.runner = tc.runner;
-      if (startedAt.getTime() >= existing.lastSeenAt.getTime()) {
-        existing.lastSeenAt = startedAt;
-      }
-      if (startedAt.getTime() < existing.firstSeenAt.getTime()) {
-        existing.firstSeenAt = startedAt;
-      }
-    }
-    return existingId;
-  }
-
   private collectCoverageInWindow(
     windowDays: WindowDays,
+    scope?: CoverageScope,
   ): { readonly cov: StoredCoverageRun; readonly run: StoredRun }[] {
     const cutoff = windowCutoff(windowDays, this.now()).getTime();
     const pairs: {
       readonly cov: StoredCoverageRun;
       readonly run: StoredRun;
     }[] = [];
-    for (const cov of this.coverageByRunId.values()) {
-      const run = this.runs.get(cov.runId);
+    for (const cov of this.store.coverageByRunId.values()) {
+      if (scope !== undefined && cov.scope !== scope) {
+        continue;
+      }
+      const run = this.store.runs.get(cov.runId);
       if (run !== undefined && run.startedAt.getTime() >= cutoff) {
         pairs.push({ cov, run });
       }
@@ -158,95 +89,124 @@ export class InMemoryTestEngineRepository implements TestEngineRepository {
     return pairs;
   }
 
-  ingestRun(payload: IngestRunPayload): Promise<IngestRunResult> {
-    const startedAt = new Date(payload.startedAt);
-    const now = this.now();
-    const runKey = `${String(payload.pipelineNumber)}\0${payload.workflow}`;
-    const existingId = this.runIdByPipelineWorkflow.get(runKey);
-    const created = existingId === undefined;
-    const runId = existingId ?? crypto.randomUUID();
+  private collectMatrixRunInputs(windowDays: WindowDays): MatrixRunInput[] {
+    const cutoff = windowCutoff(windowDays, this.now()).getTime();
+    const runsInWindow = [...this.store.runs.values()].filter(
+      (run) => run.startedAt.getTime() >= cutoff,
+    );
 
-    this.runs.set(runId, {
-      id: runId,
-      pipelineNumber: payload.pipelineNumber,
-      workflow: payload.workflow,
-      commitSha: payload.commitSha,
-      branch: payload.branch,
-      event: payload.event,
-      prNumber: payload.prNumber ?? null,
-      status: payload.status,
-      durationMs: payload.durationMs,
-      startedAt,
-      s3Prefix: payload.s3Prefix ?? null,
-      ingestedAt: now,
-    });
-    this.runIdByPipelineWorkflow.set(runKey, runId);
-
-    this.executions = this.executions.filter((exec) => exec.runId !== runId);
-
-    for (const tc of payload.testCases) {
-      const caseId = this.upsertCase(tc, startedAt);
-      this.executions.push({
-        id: crypto.randomUUID(),
-        runId,
-        testCaseId: caseId,
-        status: tc.status,
-        durationMs: tc.durationMs,
-        retries: tc.retries,
-        failureKind: tc.failureKind ?? null,
-        failureMessage: tc.failureMessage ?? null,
-        createdAt: startedAt,
-      });
-    }
-
-    let coverageWorkspacesIngested = 0;
-    if (payload.coverage !== undefined) {
-      this.coverageByRunId.delete(runId);
-      if (payload.coverage.length > 0) {
-        const totals = sumCoverageTotals(payload.coverage);
-        this.coverageByRunId.set(runId, {
-          id: crypto.randomUUID(),
-          runId,
-          ...totals,
-          createdAt: startedAt,
-          workspaces: payload.coverage.map((item) => ({
-            id: crypto.randomUUID(),
-            workspace: item.workspace,
-            format: item.format,
-            linesTotal: item.linesTotal,
-            linesCovered: item.linesCovered,
-            functionsTotal: item.functionsTotal,
-            functionsCovered: item.functionsCovered,
-            branchesTotal: item.branchesTotal,
-            branchesCovered: item.branchesCovered,
-            s3Key: item.s3Key ?? null,
-          })),
-        });
-        coverageWorkspacesIngested = payload.coverage.length;
+    const execsByRun = new Map<
+      string,
+      MatrixRunInput["executions"][number][]
+    >();
+    for (const exec of this.store.executions) {
+      const tc = this.store.cases.get(exec.testCaseId);
+      if (tc === undefined) {
+        continue;
+      }
+      const entry = {
+        testCaseId: exec.testCaseId,
+        workspace: tc.workspace,
+        runner: tc.runner,
+        status: exec.status,
+        durationMs: exec.durationMs,
+        retries: exec.retries,
+      };
+      const list = execsByRun.get(exec.runId);
+      if (list === undefined) {
+        execsByRun.set(exec.runId, [entry]);
+      } else {
+        list.push(entry);
       }
     }
 
-    return Promise.resolve({
-      runId,
-      created,
-      testCasesIngested: payload.testCases.length,
-      coverageWorkspacesIngested,
+    return runsInWindow.map((run) => {
+      const cov = this.store.coverageByRunId.get(run.id);
+      return {
+        id: run.id,
+        pipelineNumber: run.pipelineNumber,
+        workflow: run.workflow,
+        testClass: run.testClass,
+        trigger: run.trigger,
+        status: run.status,
+        durationMs: run.durationMs,
+        startedAt: run.startedAt,
+        lineCoveragePct:
+          cov === undefined ? null : percent(cov.coveredLines, cov.totalLines),
+        executions: execsByRun.get(run.id) ?? [],
+      };
     });
   }
 
-  getOverviewSummary(windowDays: WindowDays): Promise<OverviewSummary> {
-    const cutoff = windowCutoff(windowDays, this.now()).getTime();
-    const runs = [...this.runs.values()].filter(
-      (run) => run.startedAt.getTime() >= cutoff,
-    );
-    const executions = this.executions.filter(
-      (exec) => exec.createdAt.getTime() >= cutoff,
-    );
-    const latestCov = this.collectCoverageInWindow(windowDays).sort(
+  private collectLatestCoverageRowsAcrossScopes(
+    windowDays: WindowDays,
+    scope?: CoverageScope,
+  ): WorkspaceCoverageRow[] {
+    const ordered = this.collectCoverageInWindow(windowDays, scope).sort(
       (a, b) => b.run.startedAt.getTime() - a.run.startedAt.getTime(),
-    )[0];
+    );
+
+    const latest = new Map<string, WorkspaceCoverageRow>();
+    for (const { cov, run } of ordered) {
+      for (const ws of cov.workspaces) {
+        const key = `${cov.scope}\0${ws.workspace}\0${ws.format}`;
+        if (!latest.has(key)) {
+          latest.set(
+            key,
+            toWorkspaceCoverageRow(ws, cov.scope, run.id, run.startedAt),
+          );
+        }
+      }
+    }
+
+    return [...latest.values()].sort((a, b) =>
+      a.workspace.localeCompare(b.workspace),
+    );
+  }
+
+  ingestRun(payload: IngestRunPayload): Promise<IngestRunResult> {
+    return Promise.resolve(ingestRunIntoStore(this.store, payload, this.now()));
+  }
+
+  ingestEval(payload: IngestEvalPayload): Promise<IngestEvalResult> {
+    return Promise.resolve(
+      ingestEvalIntoStore(this.store, payload, this.now()),
+    );
+  }
+
+  getOverviewSummary(
+    windowDays: WindowDays,
+    trigger?: TriggerKind,
+  ): Promise<OverviewSummary> {
+    const cutoff = windowCutoff(windowDays, this.now()).getTime();
+    const runs = [...this.store.runs.values()].filter(
+      (run) =>
+        run.startedAt.getTime() >= cutoff &&
+        (trigger === undefined || run.trigger === trigger),
+    );
+    const allowedRunIds = new Set(runs.map((run) => run.id));
+    const executions = this.store.executions.filter(
+      (exec) =>
+        exec.createdAt.getTime() >= cutoff &&
+        (trigger === undefined || allowedRunIds.has(exec.runId)),
+    );
+    const coverageEntries = this.collectCoverageInWindow(windowDays).map(
+      ({ cov, run }) => ({
+        scope: cov.scope,
+        totalLines: cov.totalLines,
+        coveredLines: cov.coveredLines,
+        workspaceCount: cov.workspaces.length,
+        runId: run.id,
+        startedAt: run.startedAt,
+      }),
+    );
+    const coverageByScope = buildCoverageScopeSummaries(coverageEntries);
+    const evalSuites = buildEvalSuiteSummaries(
+      [...this.store.evalRuns.values()],
+      this.now(),
+    );
     const workspaces = [
-      ...new Set([...this.cases.values()].map((tc) => tc.workspace)),
+      ...new Set([...this.store.cases.values()].map((tc) => tc.workspace)),
     ].sort((a, b) => a.localeCompare(b));
 
     return Promise.resolve(
@@ -254,20 +214,42 @@ export class InMemoryTestEngineRepository implements TestEngineRepository {
         windowDays,
         runs,
         executions,
-        latestCoverage: latestCov?.cov ?? null,
+        coverageByScope,
+        evalSuites,
         workspaces,
       }),
+    );
+  }
+
+  getReadinessMatrix(windowDays: WindowDays): Promise<ReadinessMatrixRow[]> {
+    const runs = this.collectMatrixRunInputs(windowDays);
+    const evalSuites = buildEvalSuiteSummaries(
+      [...this.store.evalRuns.values()],
+      this.now(),
+    );
+    return Promise.resolve(buildReadinessMatrix({ runs, evalSuites }));
+  }
+
+  getWorkspaceHealth(windowDays: WindowDays): Promise<WorkspaceHealthRow[]> {
+    const runs = this.collectMatrixRunInputs(windowDays);
+    const coverageRows = this.collectLatestCoverageRowsAcrossScopes(windowDays);
+    const evalSuites = buildEvalSuiteSummaries(
+      [...this.store.evalRuns.values()],
+      this.now(),
+    );
+    return Promise.resolve(
+      buildWorkspaceHealthRows({ runs, coverageRows, evalSuites }),
     );
   }
 
   private filterExecutions(params: ListTestsParams): ExecutionWithCase[] {
     const cutoff = windowCutoff(params.windowDays, this.now()).getTime();
     const matched: ExecutionWithCase[] = [];
-    for (const exec of this.executions) {
+    for (const exec of this.store.executions) {
       if (exec.createdAt.getTime() < cutoff) {
         continue;
       }
-      const tc = this.cases.get(exec.testCaseId);
+      const tc = this.store.cases.get(exec.testCaseId);
       if (tc === undefined) {
         continue;
       }
@@ -300,8 +282,11 @@ export class InMemoryTestEngineRepository implements TestEngineRepository {
     );
   }
 
-  getCoverageTrends(windowDays: WindowDays): Promise<CoverageTrendPoint[]> {
-    const points = this.collectCoverageInWindow(windowDays)
+  getCoverageTrends(
+    windowDays: WindowDays,
+    scope: CoverageScope = "unit",
+  ): Promise<CoverageTrendPoint[]> {
+    const points = this.collectCoverageInWindow(windowDays, scope)
       .sort((a, b) => a.run.startedAt.getTime() - b.run.startedAt.getTime())
       .map(({ cov, run }) => toCoverageTrendPoint(cov, run));
     return Promise.resolve(points);
@@ -309,30 +294,25 @@ export class InMemoryTestEngineRepository implements TestEngineRepository {
 
   getCoverageByWorkspace(
     windowDays: WindowDays,
+    scope: CoverageScope = "unit",
   ): Promise<WorkspaceCoverageRow[]> {
-    const ordered = this.collectCoverageInWindow(windowDays).sort(
-      (a, b) => b.run.startedAt.getTime() - a.run.startedAt.getTime(),
-    );
-
-    const latest = new Map<string, WorkspaceCoverageRow>();
-    for (const { cov, run } of ordered) {
-      for (const ws of cov.workspaces) {
-        const key = `${ws.workspace}\0${ws.format}`;
-        if (!latest.has(key)) {
-          latest.set(key, toWorkspaceCoverageRow(ws, run.id, run.startedAt));
-        }
-      }
-    }
-
     return Promise.resolve(
-      [...latest.values()].sort((a, b) =>
-        a.workspace.localeCompare(b.workspace),
+      this.collectLatestCoverageRowsAcrossScopes(windowDays, scope),
+    );
+  }
+
+  getCoverageComparison(
+    windowDays: WindowDays,
+  ): Promise<WorkspaceCoverageComparisonRow[]> {
+    return Promise.resolve(
+      buildWorkspaceCoverageComparison(
+        this.collectLatestCoverageRowsAcrossScopes(windowDays),
       ),
     );
   }
 
   listRuns(params: ListRunsParams): Promise<RunSummaryRow[]> {
-    const runs = [...this.runs.values()]
+    const runs = [...this.store.runs.values()]
       .filter((run) => {
         if (params.workflow !== undefined && run.workflow !== params.workflow) {
           return false;
@@ -341,6 +321,15 @@ export class InMemoryTestEngineRepository implements TestEngineRepository {
           return false;
         }
         if (params.status !== undefined && run.status !== params.status) {
+          return false;
+        }
+        if (
+          params.testClass !== undefined &&
+          run.testClass !== params.testClass
+        ) {
+          return false;
+        }
+        if (params.trigger !== undefined && run.trigger !== params.trigger) {
           return false;
         }
         return true;
@@ -352,25 +341,27 @@ export class InMemoryTestEngineRepository implements TestEngineRepository {
       runs.map((run) =>
         summarizeRunRow({
           ...run,
-          executions: this.executions.filter((exec) => exec.runId === run.id),
-          coverageRun: this.coverageByRunId.get(run.id) ?? null,
+          executions: this.store.executions.filter(
+            (exec) => exec.runId === run.id,
+          ),
+          coverageRun: this.store.coverageByRunId.get(run.id) ?? null,
         }),
       ),
     );
   }
 
   getRunDetail(id: string): Promise<RunDetail | null> {
-    const run = this.runs.get(id);
+    const run = this.store.runs.get(id);
     if (run === undefined) {
       return Promise.resolve(null);
     }
 
-    const runExecs = this.executions.filter((exec) => exec.runId === id);
-    const cov = this.coverageByRunId.get(id) ?? null;
+    const runExecs = this.store.executions.filter((exec) => exec.runId === id);
+    const cov = this.store.coverageByRunId.get(id) ?? null;
 
     const executions: RunExecutionRow[] = runExecs
       .map((exec) => {
-        const tc = this.cases.get(exec.testCaseId);
+        const tc = this.store.cases.get(exec.testCaseId);
         if (tc === undefined) {
           throw new Error(`Missing test case ${exec.testCaseId}`);
         }
@@ -403,5 +394,45 @@ export class InMemoryTestEngineRepository implements TestEngineRepository {
       coverage: buildRunCoverageDetail(cov, run.id, run.startedAt),
       executions,
     });
+  }
+
+  listEvalSuites(_windowDays: WindowDays): Promise<EvalSuiteSummary[]> {
+    return Promise.resolve(
+      buildEvalSuiteSummaries([...this.store.evalRuns.values()], this.now()),
+    );
+  }
+
+  listEvalRuns(params: ListEvalRunsParams): Promise<EvalRunSummary[]> {
+    const matched = [...this.store.evalRuns.values()]
+      .filter((run) => {
+        if (params.suite !== undefined && run.suite !== params.suite) {
+          return false;
+        }
+        if (
+          params.workspace !== undefined &&
+          run.workspace !== params.workspace
+        ) {
+          return false;
+        }
+        if (params.cadence !== undefined && run.cadence !== params.cadence) {
+          return false;
+        }
+        if (params.status !== undefined && run.status !== params.status) {
+          return false;
+        }
+        return true;
+      })
+      .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())
+      .slice(0, params.limit ?? DEFAULT_LIMIT);
+
+    return Promise.resolve(matched.map((run) => summarizeEvalRun(run)));
+  }
+
+  getEvalRunDetail(id: string): Promise<EvalRunDetail | null> {
+    const run = this.store.evalRuns.get(id);
+    if (run === undefined) {
+      return Promise.resolve(null);
+    }
+    return Promise.resolve(buildEvalRunDetail(run));
   }
 }

@@ -1,33 +1,61 @@
 import type { PrismaClient } from "#generated/prisma/client.ts";
 import {
+  buildCoverageScopeSummaries,
   buildRunCoverageDetail,
-  sumCoverageTotals,
+  buildWorkspaceCoverageComparison,
   toCoverageTrendPoint,
   toWorkspaceCoverageRow,
 } from "./repository-coverage.ts";
+import {
+  buildEvalRunDetail,
+  buildEvalSuiteSummaries,
+  summarizeEvalRun,
+} from "./repository-evals.ts";
+import {
+  buildReadinessMatrix,
+  buildWorkspaceHealthRows,
+  type MatrixRunInput,
+} from "./repository-matrix.ts";
+import {
+  ingestEvalInPrisma,
+  ingestRunInPrisma,
+} from "./repository-prisma-ingest.ts";
 import {
   DEFAULT_LIMIT,
   buildOverviewSummary,
   computeFlakyRows,
   computeSlowestRows,
+  percent,
   summarizeRunRow,
   windowCutoff,
+  type ListEvalRunsParams,
   type ListRunsParams,
   type ListTestsParams,
   type TestEngineRepository,
 } from "./repository.ts";
+import { parseCoverageScope } from "./shared/classification.ts";
 import type {
+  CoverageScope,
   CoverageTrendPoint,
+  EvalRunDetail,
+  EvalRunSummary,
+  EvalSuiteSummary,
   FlakyTestRow,
+  IngestEvalPayload,
+  IngestEvalResult,
   IngestRunPayload,
   IngestRunResult,
   OverviewSummary,
+  ReadinessMatrixRow,
   RunDetail,
   RunExecutionRow,
   RunSummaryRow,
   SlowestTestRow,
+  TriggerKind,
   WindowDays,
+  WorkspaceCoverageComparisonRow,
   WorkspaceCoverageRow,
+  WorkspaceHealthRow,
 } from "./shared/ingest-schema.ts";
 
 export class PrismaTestEngineRepository implements TestEngineRepository {
@@ -55,205 +83,190 @@ export class PrismaTestEngineRepository implements TestEngineRepository {
     });
   }
 
-  async ingestRun(payload: IngestRunPayload): Promise<IngestRunResult> {
-    const startedAt = new Date(payload.startedAt);
-    const now = this.now();
-
-    return this.prisma.$transaction(
-      async (tx) => {
-        const existing = await tx.testRun.findUnique({
-          where: {
-            pipelineNumber_workflow: {
-              pipelineNumber: payload.pipelineNumber,
-              workflow: payload.workflow,
-            },
+  private async fetchMatrixRunInputs(
+    windowDays: WindowDays,
+  ): Promise<MatrixRunInput[]> {
+    const cutoff = windowCutoff(windowDays, this.now());
+    const runs = await this.prisma.testRun.findMany({
+      where: { startedAt: { gte: cutoff } },
+      include: {
+        coverageRun: { select: { totalLines: true, coveredLines: true } },
+        executions: {
+          select: {
+            testCaseId: true,
+            status: true,
+            durationMs: true,
+            retries: true,
+            testCase: { select: { workspace: true, runner: true } },
           },
-          select: { id: true },
-        });
-
-        const run = await tx.testRun.upsert({
-          where: {
-            pipelineNumber_workflow: {
-              pipelineNumber: payload.pipelineNumber,
-              workflow: payload.workflow,
-            },
-          },
-          create: {
-            pipelineNumber: payload.pipelineNumber,
-            workflow: payload.workflow,
-            commitSha: payload.commitSha,
-            branch: payload.branch,
-            event: payload.event,
-            prNumber: payload.prNumber ?? null,
-            status: payload.status,
-            durationMs: payload.durationMs,
-            startedAt,
-            s3Prefix: payload.s3Prefix ?? null,
-            ingestedAt: now,
-          },
-          update: {
-            commitSha: payload.commitSha,
-            branch: payload.branch,
-            event: payload.event,
-            prNumber: payload.prNumber ?? null,
-            status: payload.status,
-            durationMs: payload.durationMs,
-            startedAt,
-            s3Prefix: payload.s3Prefix ?? null,
-            ingestedAt: now,
-          },
-        });
-
-        await tx.testExecution.deleteMany({ where: { runId: run.id } });
-
-        const uniqueCases = new Map<
-          string,
-          (typeof payload.testCases)[number]
-        >();
-        for (const tc of payload.testCases) {
-          const key = `${tc.workspace}\0${tc.suiteName}\0${tc.caseName}`;
-          if (!uniqueCases.has(key)) {
-            uniqueCases.set(key, tc);
-          }
-        }
-
-        const caseIdByKey = new Map<string, string>();
-        if (uniqueCases.size > 0) {
-          await tx.testCase.createMany({
-            data: [...uniqueCases.values()].map((tc) => ({
-              workspace: tc.workspace,
-              suiteName: tc.suiteName,
-              caseName: tc.caseName,
-              filePath: tc.filePath ?? null,
-              runner: tc.runner,
-              firstSeenAt: startedAt,
-              lastSeenAt: startedAt,
-            })),
-            skipDuplicates: true,
-          });
-
-          const workspaces = [
-            ...new Set([...uniqueCases.values()].map((tc) => tc.workspace)),
-          ];
-          const existingCases = await tx.testCase.findMany({
-            where: { workspace: { in: workspaces } },
-            select: {
-              id: true,
-              workspace: true,
-              suiteName: true,
-              caseName: true,
-            },
-          });
-          for (const row of existingCases) {
-            const key = `${row.workspace}\0${row.suiteName}\0${row.caseName}`;
-            if (uniqueCases.has(key)) {
-              caseIdByKey.set(key, row.id);
-            }
-          }
-
-          const matchedIds = [...caseIdByKey.values()];
-          if (matchedIds.length > 0) {
-            await tx.testCase.updateMany({
-              where: { id: { in: matchedIds } },
-              data: { lastSeenAt: startedAt },
-            });
-          }
-        }
-
-        if (payload.testCases.length > 0) {
-          await tx.testExecution.createMany({
-            data: payload.testCases.map((tc) => {
-              const key = `${tc.workspace}\0${tc.suiteName}\0${tc.caseName}`;
-              const testCaseId = caseIdByKey.get(key);
-              if (testCaseId === undefined) {
-                throw new Error(`Missing testCaseId for ${key}`);
-              }
-              return {
-                runId: run.id,
-                testCaseId,
-                status: tc.status,
-                durationMs: tc.durationMs,
-                retries: tc.retries,
-                failureKind: tc.failureKind ?? null,
-                failureMessage: tc.failureMessage ?? null,
-                createdAt: startedAt,
-              };
-            }),
-          });
-        }
-
-        let coverageWorkspacesIngested = 0;
-        if (payload.coverage !== undefined) {
-          await tx.coverageRun.deleteMany({ where: { runId: run.id } });
-          if (payload.coverage.length > 0) {
-            const totals = sumCoverageTotals(payload.coverage);
-            await tx.coverageRun.create({
-              data: {
-                runId: run.id,
-                ...totals,
-                createdAt: startedAt,
-                workspaces: {
-                  create: payload.coverage.map((item) => ({
-                    workspace: item.workspace,
-                    format: item.format,
-                    linesTotal: item.linesTotal,
-                    linesCovered: item.linesCovered,
-                    functionsTotal: item.functionsTotal,
-                    functionsCovered: item.functionsCovered,
-                    branchesTotal: item.branchesTotal,
-                    branchesCovered: item.branchesCovered,
-                    s3Key: item.s3Key ?? null,
-                  })),
-                },
-              },
-            });
-            coverageWorkspacesIngested = payload.coverage.length;
-          }
-        }
-
-        return {
-          runId: run.id,
-          created: existing === null,
-          testCasesIngested: payload.testCases.length,
-          coverageWorkspacesIngested,
-        };
+        },
       },
-      { timeout: 60_000, maxWait: 10_000 },
+    });
+
+    return runs.map((run) => ({
+      id: run.id,
+      pipelineNumber: run.pipelineNumber,
+      workflow: run.workflow,
+      testClass: run.testClass,
+      trigger: run.trigger,
+      status: run.status,
+      durationMs: run.durationMs,
+      startedAt: run.startedAt,
+      lineCoveragePct:
+        run.coverageRun === null
+          ? null
+          : percent(run.coverageRun.coveredLines, run.coverageRun.totalLines),
+      executions: run.executions.map((exec) => ({
+        testCaseId: exec.testCaseId,
+        workspace: exec.testCase.workspace,
+        runner: exec.testCase.runner,
+        status: exec.status,
+        durationMs: exec.durationMs,
+        retries: exec.retries,
+      })),
+    }));
+  }
+
+  private async fetchLatestCoverageRows(
+    windowDays: WindowDays,
+    scope?: CoverageScope,
+  ): Promise<WorkspaceCoverageRow[]> {
+    const cutoff = windowCutoff(windowDays, this.now());
+    const rows = await this.prisma.workspaceCoverage.findMany({
+      where: {
+        coverageRun: {
+          ...(scope === undefined ? {} : { scope }),
+          run: { startedAt: { gte: cutoff } },
+        },
+      },
+      include: { coverageRun: { include: { run: true } } },
+      orderBy: { coverageRun: { run: { startedAt: "desc" } } },
+    });
+
+    const latestByWorkspace = new Map<string, WorkspaceCoverageRow>();
+    for (const row of rows) {
+      const resolvedScope = parseCoverageScope(row.coverageRun.scope);
+      const key = `${resolvedScope}\0${row.workspace}\0${row.format}`;
+      if (!latestByWorkspace.has(key)) {
+        latestByWorkspace.set(
+          key,
+          toWorkspaceCoverageRow(
+            row,
+            resolvedScope,
+            row.coverageRun.runId,
+            row.coverageRun.run.startedAt,
+          ),
+        );
+      }
+    }
+
+    return [...latestByWorkspace.values()].sort((a, b) =>
+      a.workspace.localeCompare(b.workspace),
     );
   }
 
-  async getOverviewSummary(windowDays: WindowDays): Promise<OverviewSummary> {
+  private async fetchAllEvalSuites(): Promise<EvalSuiteSummary[]> {
+    const evalRuns = await this.prisma.evalRun.findMany({
+      include: { cases: { select: { status: true } } },
+      orderBy: { startedAt: "asc" },
+    });
+    return buildEvalSuiteSummaries(evalRuns, this.now());
+  }
+
+  ingestRun(payload: IngestRunPayload): Promise<IngestRunResult> {
+    return ingestRunInPrisma(this.prisma, payload, this.now());
+  }
+
+  ingestEval(payload: IngestEvalPayload): Promise<IngestEvalResult> {
+    return ingestEvalInPrisma(this.prisma, payload, this.now());
+  }
+
+  async getOverviewSummary(
+    windowDays: WindowDays,
+    trigger?: TriggerKind,
+  ): Promise<OverviewSummary> {
     const cutoff = windowCutoff(windowDays, this.now());
-    const [runs, executions, latestCoverage, workspaceRows] = await Promise.all(
-      [
+    const [runs, executions, coverageRuns, evalSuites, workspaceRows] =
+      await Promise.all([
         this.prisma.testRun.findMany({
-          where: { startedAt: { gte: cutoff } },
-          select: { status: true, durationMs: true },
+          where: {
+            startedAt: { gte: cutoff },
+            ...(trigger === undefined ? {} : { trigger }),
+          },
+          select: {
+            workflow: true,
+            trigger: true,
+            status: true,
+            durationMs: true,
+            startedAt: true,
+          },
         }),
         this.prisma.testExecution.findMany({
-          where: { createdAt: { gte: cutoff } },
+          where: {
+            createdAt: { gte: cutoff },
+            ...(trigger === undefined ? {} : { run: { trigger } }),
+          },
           select: { testCaseId: true, status: true, retries: true },
         }),
-        this.prisma.coverageRun.findFirst({
+        this.prisma.coverageRun.findMany({
           where: { run: { startedAt: { gte: cutoff } } },
-          orderBy: { run: { startedAt: "desc" } },
-          select: { totalLines: true, coveredLines: true },
+          select: {
+            scope: true,
+            totalLines: true,
+            coveredLines: true,
+            runId: true,
+            run: { select: { startedAt: true } },
+            _count: { select: { workspaces: true } },
+          },
         }),
+        this.fetchAllEvalSuites(),
         this.prisma.testCase.findMany({
           select: { workspace: true },
           distinct: ["workspace"],
           orderBy: { workspace: "asc" },
         }),
-      ],
+      ]);
+
+    const coverageByScope = buildCoverageScopeSummaries(
+      coverageRuns.map((item) => ({
+        scope: item.scope,
+        totalLines: item.totalLines,
+        coveredLines: item.coveredLines,
+        workspaceCount: item._count.workspaces,
+        runId: item.runId,
+        startedAt: item.run.startedAt,
+      })),
     );
 
     return buildOverviewSummary({
       windowDays,
       runs,
       executions,
-      latestCoverage,
+      coverageByScope,
+      evalSuites,
       workspaces: workspaceRows.map((row) => row.workspace),
     });
+  }
+
+  async getReadinessMatrix(
+    windowDays: WindowDays,
+  ): Promise<ReadinessMatrixRow[]> {
+    const [runs, evalSuites] = await Promise.all([
+      this.fetchMatrixRunInputs(windowDays),
+      this.fetchAllEvalSuites(),
+    ]);
+    return buildReadinessMatrix({ runs, evalSuites });
+  }
+
+  async getWorkspaceHealth(
+    windowDays: WindowDays,
+  ): Promise<WorkspaceHealthRow[]> {
+    const [runs, coverageRows, evalSuites] = await Promise.all([
+      this.fetchMatrixRunInputs(windowDays),
+      this.fetchLatestCoverageRows(windowDays),
+      this.fetchAllEvalSuites(),
+    ]);
+    return buildWorkspaceHealthRows({ runs, coverageRows, evalSuites });
   }
 
   async listFlakyTests(params: ListTestsParams): Promise<FlakyTestRow[]> {
@@ -268,10 +281,14 @@ export class PrismaTestEngineRepository implements TestEngineRepository {
 
   async getCoverageTrends(
     windowDays: WindowDays,
+    scope: CoverageScope = "unit",
   ): Promise<CoverageTrendPoint[]> {
     const cutoff = windowCutoff(windowDays, this.now());
     const rows = await this.prisma.coverageRun.findMany({
-      where: { run: { startedAt: { gte: cutoff } } },
+      where: {
+        scope,
+        run: { startedAt: { gte: cutoff } },
+      },
       include: { run: true },
       orderBy: { run: { startedAt: "asc" } },
     });
@@ -279,34 +296,18 @@ export class PrismaTestEngineRepository implements TestEngineRepository {
     return rows.map((row) => toCoverageTrendPoint(row, row.run));
   }
 
-  async getCoverageByWorkspace(
+  getCoverageByWorkspace(
     windowDays: WindowDays,
+    scope: CoverageScope = "unit",
   ): Promise<WorkspaceCoverageRow[]> {
-    const cutoff = windowCutoff(windowDays, this.now());
-    const rows = await this.prisma.workspaceCoverage.findMany({
-      where: { coverageRun: { run: { startedAt: { gte: cutoff } } } },
-      include: { coverageRun: { include: { run: true } } },
-      orderBy: { coverageRun: { run: { startedAt: "desc" } } },
-    });
+    return this.fetchLatestCoverageRows(windowDays, scope);
+  }
 
-    const latestByWorkspace = new Map<string, WorkspaceCoverageRow>();
-    for (const row of rows) {
-      const key = `${row.workspace}\0${row.format}`;
-      if (!latestByWorkspace.has(key)) {
-        latestByWorkspace.set(
-          key,
-          toWorkspaceCoverageRow(
-            row,
-            row.coverageRun.runId,
-            row.coverageRun.run.startedAt,
-          ),
-        );
-      }
-    }
-
-    return [...latestByWorkspace.values()].sort((a, b) =>
-      a.workspace.localeCompare(b.workspace),
-    );
+  async getCoverageComparison(
+    windowDays: WindowDays,
+  ): Promise<WorkspaceCoverageComparisonRow[]> {
+    const rows = await this.fetchLatestCoverageRows(windowDays);
+    return buildWorkspaceCoverageComparison(rows);
   }
 
   async listRuns(params: ListRunsParams): Promise<RunSummaryRow[]> {
@@ -315,10 +316,16 @@ export class PrismaTestEngineRepository implements TestEngineRepository {
         ...(params.workflow === undefined ? {} : { workflow: params.workflow }),
         ...(params.branch === undefined ? {} : { branch: params.branch }),
         ...(params.status === undefined ? {} : { status: params.status }),
+        ...(params.testClass === undefined
+          ? {}
+          : { testClass: params.testClass }),
+        ...(params.trigger === undefined ? {} : { trigger: params.trigger }),
       },
       include: {
         executions: { select: { status: true, retries: true } },
-        coverageRun: { select: { totalLines: true, coveredLines: true } },
+        coverageRun: {
+          select: { scope: true, totalLines: true, coveredLines: true },
+        },
       },
       orderBy: { startedAt: "desc" },
       take: params.limit ?? DEFAULT_LIMIT,
@@ -362,5 +369,41 @@ export class PrismaTestEngineRepository implements TestEngineRepository {
       coverage: buildRunCoverageDetail(run.coverageRun, run.id, run.startedAt),
       executions,
     };
+  }
+
+  listEvalSuites(_windowDays: WindowDays): Promise<EvalSuiteSummary[]> {
+    return this.fetchAllEvalSuites();
+  }
+
+  async listEvalRuns(params: ListEvalRunsParams): Promise<EvalRunSummary[]> {
+    const runs = await this.prisma.evalRun.findMany({
+      where: {
+        ...(params.suite === undefined ? {} : { suite: params.suite }),
+        ...(params.workspace === undefined
+          ? {}
+          : { workspace: params.workspace }),
+        ...(params.cadence === undefined ? {} : { cadence: params.cadence }),
+        ...(params.status === undefined ? {} : { status: params.status }),
+      },
+      include: { cases: { select: { status: true } } },
+      orderBy: { startedAt: "desc" },
+      take: params.limit ?? DEFAULT_LIMIT,
+    });
+
+    return runs.map((run) => summarizeEvalRun(run));
+  }
+
+  async getEvalRunDetail(id: string): Promise<EvalRunDetail | null> {
+    const run = await this.prisma.evalRun.findUnique({
+      where: { id },
+      include: {
+        metrics: { orderBy: { name: "asc" } },
+        cases: { orderBy: { caseName: "asc" } },
+      },
+    });
+    if (run === null) {
+      return null;
+    }
+    return buildEvalRunDetail(run);
   }
 }

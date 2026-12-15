@@ -2,7 +2,7 @@ import { serveStatic } from "@hono/bun";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
 import { createPrismaClient } from "./db.ts";
-import { createIngestRunHandler } from "./ingest.ts";
+import { createIngestEvalHandler, createIngestRunHandler } from "./ingest.ts";
 import { InMemoryTestEngineRepository } from "./repository-memory.ts";
 import { PrismaTestEngineRepository } from "./repository-prisma.ts";
 import type { TestEngineRepository } from "./repository.ts";
@@ -13,14 +13,14 @@ export type AppOptions = {
   readonly clientRoot?: string;
   /** Repository backing tRPC queries and run ingestion. */
   readonly repository?: TestEngineRepository;
-  /** Optional Bearer token required by `POST /api/ingest/run`. */
+  /** Optional Bearer token required by `POST /api/ingest/run` and `POST /api/ingest/eval`. */
   readonly ingestToken?: string | undefined;
 };
 
 /**
  * The console's HTTP surface: `/healthz` for the kubelet and image smoke run,
- * `POST /api/ingest/run` for CI pipeline ingestion, `/trpc` for every
- * first-party caller, and the built client.
+ * `POST /api/ingest/run` and `POST /api/ingest/eval` for CI/eval ingestion,
+ * `/trpc` for every first-party caller, and the built client.
  */
 export function createApp({
   clientRoot,
@@ -32,6 +32,10 @@ export function createApp({
   app.post(
     "/api/ingest/run",
     createIngestRunHandler({ repository, ingestToken }),
+  );
+  app.post(
+    "/api/ingest/eval",
+    createIngestEvalHandler({ repository, ingestToken }),
   );
   app.all("/trpc/*", (context) =>
     fetchRequestHandler({
