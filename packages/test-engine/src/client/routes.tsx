@@ -16,11 +16,12 @@ import {
 } from "lucide-react";
 import { z } from "zod";
 import {
-  ShellFrame,
-  Sidebar,
+  ConsoleShell,
   SidebarGroup,
   SidebarItem,
+  createThemeStore,
 } from "@shepherdjerred/console-ui";
+import { CONSOLE_LINKS } from "@shepherdjerred/ops-model/tool-links.ts";
 import {
   RunStatusSchema,
   RunnerKindSchema,
@@ -58,106 +59,139 @@ const runsFilterSearch = z.object({
   status: RunStatusSchema.optional(),
 });
 
+const SWITCHER_CURRENT = { label: "Test Engine", mark: "te" } as const;
+const SWITCHER_APPS = CONSOLE_LINKS.filter(
+  ({ id }) => id !== "test-engine",
+).map(({ label, url, group }) => ({
+  label,
+  url,
+  group,
+}));
+
+const themeStore = createThemeStore();
+
+function TestEngineNav({
+  pathname,
+  close,
+}: {
+  readonly pathname: string;
+  readonly close?: (() => void) | undefined;
+}): React.JSX.Element {
+  return (
+    <>
+      <SidebarGroup label="Overview">
+        <SidebarItem
+          href="/"
+          label="Overview"
+          icon={HouseIcon}
+          current={pathname === "/"}
+          renderLink={(link) => (
+            <Link
+              to="/"
+              search={{ window: 14 }}
+              className={link.className}
+              aria-current={link["aria-current"]}
+              onClick={close}
+            >
+              {link.children}
+            </Link>
+          )}
+        />
+      </SidebarGroup>
+      <SidebarGroup label="Reliability">
+        <SidebarItem
+          href="/flakes"
+          label="Flaky Tests"
+          icon={AlertTriangleIcon}
+          current={pathname === "/flakes"}
+          renderLink={(link) => (
+            <Link
+              to="/flakes"
+              search={{ window: 14 }}
+              className={link.className}
+              aria-current={link["aria-current"]}
+              onClick={close}
+            >
+              {link.children}
+            </Link>
+          )}
+        />
+        <SidebarItem
+          href="/slow"
+          label="Slowest Tests"
+          icon={ClockIcon}
+          current={pathname === "/slow"}
+          renderLink={(link) => (
+            <Link
+              to="/slow"
+              search={{ window: 14 }}
+              className={link.className}
+              aria-current={link["aria-current"]}
+              onClick={close}
+            >
+              {link.children}
+            </Link>
+          )}
+        />
+      </SidebarGroup>
+      <SidebarGroup label="Quality">
+        <SidebarItem
+          href="/coverage"
+          label="Coverage"
+          icon={PieChartIcon}
+          current={pathname === "/coverage"}
+          renderLink={(link) => (
+            <Link
+              to="/coverage"
+              search={{ window: 14 }}
+              className={link.className}
+              aria-current={link["aria-current"]}
+              onClick={close}
+            >
+              {link.children}
+            </Link>
+          )}
+        />
+        <SidebarItem
+          href="/runs"
+          label="Runs"
+          icon={ActivityIcon}
+          current={pathname === "/runs" || pathname.startsWith("/runs/")}
+          renderLink={(link) => (
+            <Link
+              to="/runs"
+              search={{}}
+              className={link.className}
+              aria-current={link["aria-current"]}
+              onClick={close}
+            >
+              {link.children}
+            </Link>
+          )}
+        />
+      </SidebarGroup>
+    </>
+  );
+}
+
 function Shell(): React.JSX.Element {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
+  const renderNav = (close?: () => void) => (
+    <TestEngineNav pathname={pathname} close={close} />
+  );
 
   return (
-    <ShellFrame
-      sidebar={
-        <Sidebar label="Test Engine">
-          <SidebarGroup label="Overview">
-            <SidebarItem
-              href="/"
-              label="Overview"
-              icon={HouseIcon}
-              current={pathname === "/"}
-              renderLink={(link) => (
-                <Link
-                  to="/"
-                  search={{ window: 14 }}
-                  className={link.className}
-                  aria-current={link["aria-current"]}
-                >
-                  {link.children}
-                </Link>
-              )}
-            />
-          </SidebarGroup>
-          <SidebarGroup label="Reliability">
-            <SidebarItem
-              href="/flakes"
-              label="Flaky Tests"
-              icon={AlertTriangleIcon}
-              current={pathname === "/flakes"}
-              renderLink={(link) => (
-                <Link
-                  to="/flakes"
-                  search={{ window: 14 }}
-                  className={link.className}
-                  aria-current={link["aria-current"]}
-                >
-                  {link.children}
-                </Link>
-              )}
-            />
-            <SidebarItem
-              href="/slow"
-              label="Slowest Tests"
-              icon={ClockIcon}
-              current={pathname === "/slow"}
-              renderLink={(link) => (
-                <Link
-                  to="/slow"
-                  search={{ window: 14 }}
-                  className={link.className}
-                  aria-current={link["aria-current"]}
-                >
-                  {link.children}
-                </Link>
-              )}
-            />
-          </SidebarGroup>
-          <SidebarGroup label="Quality">
-            <SidebarItem
-              href="/coverage"
-              label="Coverage"
-              icon={PieChartIcon}
-              current={pathname === "/coverage"}
-              renderLink={(link) => (
-                <Link
-                  to="/coverage"
-                  search={{ window: 14 }}
-                  className={link.className}
-                  aria-current={link["aria-current"]}
-                >
-                  {link.children}
-                </Link>
-              )}
-            />
-            <SidebarItem
-              href="/runs"
-              label="Runs"
-              icon={ActivityIcon}
-              current={pathname === "/runs" || pathname.startsWith("/runs/")}
-              renderLink={(link) => (
-                <Link
-                  to="/runs"
-                  search={{}}
-                  className={link.className}
-                  aria-current={link["aria-current"]}
-                >
-                  {link.children}
-                </Link>
-              )}
-            />
-          </SidebarGroup>
-        </Sidebar>
-      }
+    <ConsoleShell
+      app={SWITCHER_CURRENT}
+      apps={SWITCHER_APPS}
+      navLabel="Test Engine"
+      theme={themeStore}
+      nav={renderNav}
     >
       <Outlet />
-    </ShellFrame>
+    </ConsoleShell>
   );
 }
 

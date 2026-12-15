@@ -37,6 +37,7 @@ export const APP_HOSTS = {
   mail: "https://mail.tailnet-1a49.ts.net",
   charts: "https://charts.tailnet-1a49.ts.net",
   ciCache: "https://ci-cache.tailnet-1a49.ts.net",
+  testEngine: "https://tests.tailnet-1a49.ts.net",
 } as const;
 
 const POSTHOG_PROJECT_ID = 549_883;
@@ -93,6 +94,12 @@ export const CONSOLE_LINKS: readonly ConsoleLink[] = [
   { id: "mail", label: "Mail", url: APP_HOSTS.mail, group: "Apps" },
   { id: "charts", label: "Charts", url: APP_HOSTS.charts, group: "Apps" },
   { id: "ci-cache", label: "CI cache", url: APP_HOSTS.ciCache, group: "Apps" },
+  {
+    id: "test-engine",
+    label: "Test Engine",
+    url: APP_HOSTS.testEngine,
+    group: "Apps",
+  },
   { id: "grafana", label: "Grafana", url: TOOL_HOSTS.grafana, group: "Tools" },
   { id: "argocd", label: "Argo CD", url: TOOL_HOSTS.argocd, group: "Tools" },
   {
