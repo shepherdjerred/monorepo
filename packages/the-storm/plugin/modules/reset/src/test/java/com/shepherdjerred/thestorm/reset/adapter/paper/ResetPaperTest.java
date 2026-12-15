@@ -4,8 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.reset.app.PendingResets;
 import com.shepherdjerred.thestorm.reset.domain.ResetConfig;
+import java.lang.reflect.Proxy;
 import java.util.Set;
 import java.util.UUID;
+import org.bukkit.command.BlockCommandSender;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.RemoteConsoleCommandSender;
 import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -66,6 +70,22 @@ final class ResetPaperTest {
   @Test
   void theConsoleMayReset() {
     assertThat(ResetCommands.allowed(server.getConsoleSender(), CONFIG)).isTrue();
+  }
+
+  @Test
+  void rconMayReset() {
+    assertThat(ResetCommands.allowed(sender(RemoteConsoleCommandSender.class), CONFIG)).isTrue();
+  }
+
+  @Test
+  void commandBlocksAndOtherNonConsoleSendersMayNotReset() {
+    assertThat(ResetCommands.allowed(sender(BlockCommandSender.class), CONFIG)).isFalse();
+  }
+
+  private static <T extends CommandSender> T sender(Class<T> type) {
+    return type.cast(
+        Proxy.newProxyInstance(
+            type.getClassLoader(), new Class<?>[] {type}, (ignored, method, args) -> null));
   }
 
   @Test

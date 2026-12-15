@@ -18,6 +18,8 @@ import java.util.Map;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.ConsoleCommandSender;
+import org.bukkit.command.RemoteConsoleCommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.permissions.Permission;
 import org.bukkit.permissions.PermissionDefault;
@@ -150,9 +152,11 @@ public final class ResetCommands {
    * sees {@code /reset} again after rejoining from a self-reset that erased their permissions.
    */
   static boolean allowed(CommandSender actor, ResetConfig config) {
-    return config.allows(
-        actor instanceof Player player
-            ? new ResetActor.Player(player.getUniqueId(), player.hasPermission(PERMISSION))
-            : new ResetActor.NonPlayer());
+    if (actor instanceof Player player) {
+      return config.allows(
+          new ResetActor.Player(player.getUniqueId(), player.hasPermission(PERMISSION)));
+    }
+    return (actor instanceof ConsoleCommandSender || actor instanceof RemoteConsoleCommandSender)
+        && config.allows(new ResetActor.NonPlayer());
   }
 }

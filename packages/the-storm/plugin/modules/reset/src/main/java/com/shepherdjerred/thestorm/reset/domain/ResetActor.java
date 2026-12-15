@@ -5,7 +5,7 @@ import java.util.UUID;
 /** Who is running {@code /reset}. */
 public sealed interface ResetActor {
 
-  /** The console, RCON or another sender that is not a player. */
+  /** The console or RCON. */
   record NonPlayer() implements ResetActor {}
 
   /**
