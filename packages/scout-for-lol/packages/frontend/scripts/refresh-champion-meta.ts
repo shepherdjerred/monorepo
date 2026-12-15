@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 import { formatChampionMeta } from "./format-champion-meta.ts";
 import {
   buildChampionMetaSnapshot,
-  buildChampionMetaSnapshots,
+  buildChampionMetaSnapshotV2,
 } from "#src/lib/champion-meta/refresh.ts";
 import {
   assertSnapshotWithinBudget,
@@ -14,16 +14,14 @@ import {
 } from "#src/lib/champion-meta/snapshot-v2-fs.ts";
 
 /**
- * Regenerate the committed champion-meta snapshots from a deployed meta API.
+ * Regenerate the committed champion-meta snapshot from a deployed meta API.
  *
- *   bun run scripts/refresh-champion-meta.ts --origin https://scout-for-lol.com --output <absolute path>
- *   bun run scripts/refresh-champion-meta.ts --origin ... --output <path> --snapshot-dir <absolute .../champion-meta>
+ *   bun run refresh-champion-meta --origin https://scout-for-lol.com --snapshot-dir <absolute .../champion-meta>
+ *   bun run refresh-champion-meta --origin ... --output <absolute path>
  *
- * `--output` is the single-file snapshot `meta/v1` consumers read, formatted
- * with the repository's pinned oxfmt so a re-run over unchanged API data is
- * byte-identical. `--snapshot-dir` also writes the split snapshot v2 (an index,
- * one file per champion and one per matchup) in place of that directory, after
- * checking it against its size budget; without it only `--output` is written.
+ * `--snapshot-dir` selects the guarded split snapshot. It takes precedence over
+ * the legacy `--output` argument still passed by deployed Temporal workers.
+ * Use `--output` alone for an ad hoc single-file export.
  */
 const { values } = parseArgs({
   options: {
@@ -34,27 +32,23 @@ const { values } = parseArgs({
 });
 const { origin, output } = values;
 const snapshotDir = values["snapshot-dir"];
-if (origin === undefined || output === undefined) {
-  throw new Error(
-    "Usage: --origin <meta API origin> --output <absolute path> [--snapshot-dir <absolute path>]",
-  );
-}
+const usage =
+  "Usage: --origin <meta API origin> (--snapshot-dir <absolute .../champion-meta> | --output <absolute path>)";
+if (origin === undefined) throw new Error(usage);
 
-const { single, split } =
-  snapshotDir === undefined
-    ? { single: await buildChampionMetaSnapshot({ origin }), split: undefined }
-    : await buildChampionMetaSnapshots({ origin });
-// The v2 guards run before anything is written, so a refused refresh writes nothing.
-if (snapshotDir !== undefined && split !== undefined) {
+if (snapshotDir !== undefined) {
+  const split = await buildChampionMetaSnapshotV2({ origin });
   const files = serializeSnapshotV2(split);
   assertSnapshotWithinBudget(files);
   const changes = await refreshSnapshotDirectory(snapshotDir, files);
   console.warn(
     `champion-meta snapshot v2: ${split.champions.size.toString()} champions, ${split.matchups.size.toString()} matchups in ${files.size.toString()} files; ${changedFileCount(changes).toString()} changed (${changes.added.length.toString()} added, ${changes.modified.length.toString()} rewritten, ${changes.removed.length.toString()} removed)`,
   );
+} else {
+  if (output === undefined) throw new Error(usage);
+  const snapshot = await buildChampionMetaSnapshot({ origin });
+  await Bun.write(output, await formatChampionMeta(JSON.stringify(snapshot)));
+  console.warn(
+    `champion-meta snapshot: ${snapshot.champions.length.toString()} champions from ${origin}`,
+  );
 }
-
-await Bun.write(output, await formatChampionMeta(JSON.stringify(single)));
-console.warn(
-  `champion-meta snapshot: ${single.champions.length.toString()} champions from ${origin}`,
-);
