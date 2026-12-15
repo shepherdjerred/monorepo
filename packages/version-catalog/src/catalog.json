@@ -94,7 +94,7 @@
         "datasource": "custom.unmined",
         "versioning": "semver"
       },
-      "value": "0.20.10",
+      "value": "0.20.11",
       "notes": [
         "Storm archive's bounded 2D preview renderer. Apple Silicon CLI artifact is checksum-pinned in the archive catalogue; never redistribute the tool binary."
       ]
@@ -837,7 +837,7 @@
       "management": {
         "managed": false
       },
-      "value": "2.10.1@sha256:04cd1a2f9b53a4f6706a881a3d42bfdc5c16562962887e46b9922834e38524b7",
+      "value": "2.12.1@sha256:ffb9544f1890a193db1d492af3c439dc25b73a028b472555964e4437f03ac947",
       "notes": [
         "macOS local agent binary; update the release version and darwin-arm64 asset SHA-256 together"
       ]
