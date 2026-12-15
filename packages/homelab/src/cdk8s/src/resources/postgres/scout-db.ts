@@ -22,10 +22,11 @@ export function scoutPostgreSQLServerName(stage: Stage): string {
 export function createScoutPostgreSQLDatabase(chart: Chart, stage: Stage) {
   const name = `scout-${stage}-postgresql`;
   const serverName = scoutPostgreSQLServerName(stage);
+  const tlsSecret = `${name}-tls`;
   createHomelabIssuedCertificate(chart, "scout-postgresql-certificate", {
     name,
     namespace: `scout-${stage}`,
-    secretName: `${name}-tls`,
+    secretName: tlsSecret,
     commonName: serverName,
     dnsNames: [serverName],
   });
@@ -34,6 +35,13 @@ export function createScoutPostgreSQLDatabase(chart: Chart, stage: Stage) {
     spec: {
       numberOfInstances: 1,
       teamId: "homelab",
+      // Let the Spilo postgres group read the projected private key.
+      spiloFsGroup: 103,
+      tls: {
+        secretName: tlsSecret,
+        certificateFile: "tls.crt",
+        privateKeyFile: "tls.key",
+      },
       postgresql: {
         version: PostgresqlSpecPostgresqlVersion.VALUE_18,
         parameters: singleInstancePostgresParameters("512MB"),
