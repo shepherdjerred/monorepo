@@ -69,7 +69,9 @@ export function deriveTagPrefixes(candidate: TagMatchCandidate): string[] {
   const rawNames = [candidate.lookupName, candidate.packageName];
 
   for (const raw of rawNames) {
-    addUniqueCaseInsensitive(prefixes, seen, raw);
+    if (raw !== undefined && !raw.includes(":")) {
+      addUniqueCaseInsensitive(prefixes, seen, raw);
+    }
   }
   for (const raw of rawNames) {
     if (raw !== undefined) {
@@ -292,9 +294,10 @@ export function candidateTagVariants(
       continue;
     }
     addVariant(variants, seen, `${prefix}@${normalized}`);
-    addVariant(variants, seen, `${prefix}_v${normalized}`);
+    addVariant(variants, seen, `${prefix}-${normalized}`);
     addVariant(variants, seen, `${prefix}-v${normalized}`);
     addVariant(variants, seen, `${prefix}/v${normalized}`);
+    deferredScoped.push(`${prefix}_v${normalized}`);
   }
 
   for (const extra of deferredScoped) {

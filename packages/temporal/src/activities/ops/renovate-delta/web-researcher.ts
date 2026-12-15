@@ -13,14 +13,19 @@ import {
 import { z } from "zod";
 import { temporalLlmRuntime } from "#activities/agent/synthesis-runtime.ts";
 import {
+  findTargetVersionMention,
+  sliceCenteredExcerpt,
+} from "./changelog-window-helpers.ts";
+import {
+  collectPublicHttpsUrls,
   extractReadableBody,
   fetchPublicHttpsText,
+  isGroundedSourceUrl,
   normalizeSourceUrl,
   normalizedSourceUrls,
   sanitizePublicHttpsUrl,
   type PublicTextFetchResult,
 } from "./http-safety.ts";
-import { normalizeVersionString, parseSemver } from "./semver-utils.ts";
 import type { ResolvedRenovateCandidate } from "./version-resolver.ts";
 
 export const RESEARCH_MODEL = "gpt-5.6-sol";
@@ -99,42 +104,6 @@ export type WebResearchOutcome =
       readonly attempts: RenovateAttempt[];
     };
 
-function findTargetVersionMention(
-  text: string,
-  candidate: ResolvedRenovateCandidate,
-): number {
-  const p = parseSemver(candidate.targetVersion);
-  const mm =
-    p !== undefined &&
-    (candidate.updateType === "major" ||
-      candidate.updateType === "minor" ||
-      p.patch === 0)
-      ? `${String(p.major)}.${String(p.minor)}`
-      : null;
-  const tokens = [
-    normalizeVersionString(candidate.targetVersion),
-    candidate.targetVersion.trim(),
-    mm,
-  ];
-  for (const token of new Set(tokens)) {
-    if (token === null || token === "") continue;
-    const esc = token.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
-    const re = new RegExp(`(?<![0-9.])v?${esc}(?![0-9]|\\.[0-9])`, "iu");
-    const m = re.exec(text);
-    if (m !== null) return m.index;
-  }
-  return -1;
-}
-
-function sliceCenteredExcerpt(text: string, idx: number): string {
-  if (text.length <= EXCERPT_MAX_CHARS) return text;
-  const maxStart = Math.max(0, text.length - EXCERPT_MAX_CHARS);
-  let start = Math.min(maxStart, Math.max(0, idx - EXCERPT_MAX_CHARS / 4));
-  const nl = start > 0 ? text.indexOf("\n", start) : -1;
-  if (nl !== -1 && nl < idx && nl - start < 200) start = nl + 1;
-  return text.slice(start, start + EXCERPT_MAX_CHARS).trim();
-}
-
 function inferLinkKind(
   url: string,
   mode: WebResearchMode,
@@ -180,11 +149,17 @@ export const runtimeWebResearchLlm: WebResearchLlm = async (input) => {
       model: RESEARCH_MODEL,
     }),
   });
-  const searchedSources = [
-    ...new Set(
-      research.sources.flatMap((s) => (s.sourceType === "url" ? [s.url] : [])),
-    ),
-  ];
+  const urlSet = new Set<string>();
+  for (const s of research.sources) {
+    if (s.sourceType === "url") urlSet.add(s.url);
+  }
+  for (const step of research.steps) {
+    for (const s of step.sources) {
+      if (s.sourceType === "url") urlSet.add(s.url);
+    }
+    collectPublicHttpsUrls(step.toolResults, urlSet);
+  }
+  const searchedSources = [...urlSet];
   const finalized = await generateValidatedObject(llm, {
     model: FINALIZE_MODEL,
     schema: WebResearchProposalSchema,
@@ -270,7 +245,7 @@ function filterGroundedUnique<T>(
     if (out.length >= limit) break;
     const rawUrl = urlOf(item);
     const norm = normalizeSourceUrl(rawUrl);
-    if (norm === undefined || !ctx.groundedUrls.has(norm)) {
+    if (norm === undefined || !isGroundedSourceUrl(norm, ctx.groundedUrls)) {
       ctx.record("error", UNGROUNDED_MSG, rawUrl);
     } else if (!seen.has(norm)) {
       seen.add(norm);
@@ -298,7 +273,13 @@ async function verifyProposedUrl(
 
   const readable = extractReadableBody(fetched.text, fetched.contentType);
   const idx =
-    readable.length < 120 ? -1 : findTargetVersionMention(readable, candidate);
+    readable.length < 120
+      ? -1
+      : findTargetVersionMention(
+          readable,
+          candidate.targetVersion,
+          candidate.updateType,
+        );
   if (idx === -1) {
     const msg =
       readable.length < 120
@@ -311,7 +292,7 @@ async function verifyProposedUrl(
   return {
     requestedUrl: rawUrl,
     url: fetched.finalUrl,
-    text: sliceCenteredExcerpt(readable, idx),
+    text: sliceCenteredExcerpt(readable, idx, EXCERPT_MAX_CHARS),
   };
 }
 
@@ -469,7 +450,11 @@ export async function researchCandidateReleaseNotes(
   const rationale = rawResult.proposal.rationale.trim().slice(0, 400);
   const noNotes = rawResult.proposal.verdict === "no-notes-published";
   if (noNotes && input.mode === "find-missing") {
-    if ([...verifiedOkNorms].some((norm) => searchedNorms.has(norm))) {
+    if (
+      [...verifiedOkNorms].some((norm) =>
+        isGroundedSourceUrl(norm, searchedNorms),
+      )
+    ) {
       record("miss", `Confirmed no upstream notes: ${rationale}`);
       return {
         outcome: "verified-no-notes",

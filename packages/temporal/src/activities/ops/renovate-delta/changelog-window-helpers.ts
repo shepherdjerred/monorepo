@@ -1,6 +1,10 @@
 import { graphemePrefix } from "@shepherdjerred/text";
 import { splitOwnerRepo } from "./registry-resolver.ts";
-import { compareSemver, normalizeVersionString } from "./semver-utils.ts";
+import {
+  compareSemver,
+  normalizeVersionString,
+  parseSemver,
+} from "./semver-utils.ts";
 
 const HEADING_LINE_PATTERN = /^(#{1,3})[ \t]+(\S.*)$/u;
 const RST_UNDERLINE_PATTERN = /^([=~-]){3,}\s*$/u;
@@ -242,4 +246,53 @@ export function packSectionsWithinLimit(
     matchedVersions.push(entry.version);
   }
   return { text, matchedVersions, truncated: true };
+}
+
+const DOCKER_VARIANT_SUFFIX =
+  /(?:-(?:amd64|arm64|arm64v8|armv7|x86_64|alpine|slim|bookworm|bullseye|trixie|ubuntu|debian|linux))+$/iu;
+
+export function findTargetVersionMention(
+  text: string,
+  targetVersion: string,
+  updateType: string,
+): number {
+  const trimmed = targetVersion.trim();
+  const strippedVariant = trimmed.replace(DOCKER_VARIANT_SUFFIX, "");
+  const leadingDotted = /^v?(\d+\.\d+\.\d+(?:\.\d+)?)/iu.exec(
+    strippedVariant,
+  )?.[1];
+  const p = parseSemver(trimmed);
+  const mm =
+    p !== undefined &&
+    (updateType === "major" || updateType === "minor" || p.patch === 0)
+      ? `${String(p.major)}.${String(p.minor)}`
+      : null;
+  const tokens = [
+    normalizeVersionString(trimmed),
+    trimmed,
+    strippedVariant,
+    leadingDotted ?? null,
+    mm,
+  ];
+  for (const token of new Set(tokens)) {
+    if (token === null || token === "") continue;
+    const esc = token.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
+    const re = new RegExp(`(?<![0-9.])v?${esc}(?![0-9]|\\.[0-9])`, "iu");
+    const m = re.exec(text);
+    if (m !== null) return m.index;
+  }
+  return -1;
+}
+
+export function sliceCenteredExcerpt(
+  text: string,
+  idx: number,
+  maxChars: number,
+): string {
+  if (text.length <= maxChars) return text;
+  const maxStart = Math.max(0, text.length - maxChars);
+  let start = Math.min(maxStart, Math.max(0, idx - maxChars / 4));
+  const nl = start > 0 ? text.indexOf("\n", start) : -1;
+  if (nl !== -1 && nl < idx && nl - start < 200) start = nl + 1;
+  return text.slice(start, start + maxChars).trim();
 }

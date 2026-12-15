@@ -103,6 +103,75 @@ export function normalizedSourceUrls(urls: readonly string[]): Set<string> {
   );
 }
 
+function groundedScopeKey(normUrl: string): string | undefined {
+  try {
+    const parsed = new URL(`https://${normUrl}`);
+    const segments = parsed.pathname.split("/").filter(Boolean);
+    if (parsed.hostname === "github.com" && segments.length >= 2) {
+      return `github:${(segments[0] ?? "").toLowerCase()}/${(segments[1] ?? "").toLowerCase()}`;
+    }
+    if (parsed.hostname === "docs.rs") {
+      const crateName = segments[0] === "crate" ? segments[1] : segments[0];
+      if (crateName !== undefined && crateName !== "") {
+        return `crate:${crateName.toLowerCase()}`;
+      }
+    }
+    if (
+      parsed.hostname === "crates.io" &&
+      segments[0] === "crates" &&
+      segments[1] !== undefined
+    ) {
+      return `crate:${segments[1].toLowerCase()}`;
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+export function isGroundedSourceUrl(
+  norm: string,
+  groundedUrls: ReadonlySet<string>,
+): boolean {
+  if (groundedUrls.has(norm)) return true;
+  const scope = groundedScopeKey(norm);
+  if (scope === undefined) return false;
+  for (const candidate of groundedUrls) {
+    if (groundedScopeKey(candidate) === scope) return true;
+  }
+  return false;
+}
+
+export function collectPublicHttpsUrls(
+  value: unknown,
+  out: Set<string>,
+  depth = 0,
+): void {
+  if (value === null || value === undefined || depth > 5) return;
+  if (typeof value === "string") {
+    const safe = sanitizePublicHttpsUrl(value);
+    if (safe !== undefined) out.add(safe);
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const entry of value) collectPublicHttpsUrls(entry, out, depth + 1);
+    return;
+  }
+  if (typeof value === "object") {
+    for (const [key, entry] of Object.entries(value)) {
+      if (
+        key === "url" ||
+        key === "sources" ||
+        key === "action" ||
+        key === "output" ||
+        key === "result"
+      ) {
+        collectPublicHttpsUrls(entry, out, depth + 1);
+      }
+    }
+  }
+}
+
 export type PublicTextFetchResult =
   | {
       readonly ok: true;

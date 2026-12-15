@@ -430,3 +430,65 @@ describe("registry-resolver GitHub canonicalization, OCI & Go", () => {
     );
   });
 });
+
+describe("registry-resolver registry-scoped Docker refs", () => {
+  test("resolves registry.k8s.io charts via repoPin.registryUrl and public.ecr.aws/aws-cli/aws-cli", async () => {
+    const dockerRegistryK8s = await resolveUpstreamRegistryInfo({
+      candidate: makeCandidate({
+        packageName: "kueue",
+        lookupName: "kueue/charts/kueue",
+        ecosystem: "docker",
+        targetVersion: "0.21.1",
+        repoPin: {
+          pinnedVersion: "0.20.8",
+          consumers: ["packages/version-catalog/src/catalog.json"],
+          aliases: ["kueue"],
+          datasource: "docker",
+          registryUrl: "https://registry.k8s.io",
+        },
+      }),
+      github: {
+        repoInfo: async ({ owner, name }) =>
+          owner === "kubernetes-sigs" && name === "kueue"
+            ? {
+                owner: "kubernetes-sigs",
+                name: "kueue",
+                defaultBranch: "main",
+                htmlUrl: "https://github.com/kubernetes-sigs/kueue",
+                homepage: "https://kueue.sigs.k8s.io/",
+              }
+            : undefined,
+      },
+      now: FIXED_NOW,
+    });
+    expect(dockerRegistryK8s.githubRepo).toEqual({
+      owner: "kubernetes-sigs",
+      name: "kueue",
+    });
+
+    const awsCliDocker = await resolveUpstreamRegistryInfo({
+      candidate: makeCandidate({
+        packageName: "public.ecr.aws/aws-cli/aws-cli",
+        ecosystem: "docker",
+        targetVersion: "2.44.0",
+      }),
+      github: {
+        repoInfo: async ({ owner, name }) =>
+          owner === "aws" && name === "aws-cli"
+            ? {
+                owner: "aws",
+                name: "aws-cli",
+                defaultBranch: "v2",
+                htmlUrl: "https://github.com/aws/aws-cli",
+                homepage: "https://aws.amazon.com/cli/",
+              }
+            : undefined,
+      },
+      now: FIXED_NOW,
+    });
+    expect(awsCliDocker.githubRepo).toEqual({
+      owner: "aws",
+      name: "aws-cli",
+    });
+  });
+});

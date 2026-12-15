@@ -501,4 +501,68 @@ describe("web-researcher verified-no-notes and upgrade-noisy fallbacks", () => {
       });
     },
   );
+
+  test("strips Docker architecture suffixes when verifying target version and accepts grounded repo subpaths", async () => {
+    const forumUrl = "https://forums.plex.tv/t/plex-media-server/30447?page=36";
+    const plexResult = await researchCandidateReleaseNotes({
+      candidate: makeCandidate({
+        packageName: "plexinc/pms-docker",
+        ecosystem: "docker",
+        effectiveFromVersion: "1.43.5.11079-b3b13e506-amd64",
+        targetVersion: "1.43.6.11212-fa660d0cd-amd64",
+      }),
+      mode: "find-missing",
+      existingLinks: [],
+      priorAttempts: [],
+      researchLlm: staticLlm({
+        searchedSources: [forumUrl],
+        proposal: {
+          verdict: "found",
+          rationale: "Official Plex Media Server release notes thread.",
+          proposedUrls: [forumUrl],
+          bestLinks: [
+            { kind: "announcement", label: "Plex Forum", url: forumUrl },
+          ],
+        },
+      }),
+      fetchImpl: async () =>
+        new Response(
+          `<html><body><h1>Plex Media Server</h1><p>Plex Media Server 1.43.6.11212-fa660d0cd is now available to everyone with stability fixes and transcoding improvements across Linux containers.</p></body></html>`,
+          { status: 200, headers: { "content-type": "text/html" } },
+        ),
+      now: FIXED_NOW,
+    });
+    expect(plexResult.outcome).toBe("found");
+
+    const crateResult = await researchCandidateReleaseNotes({
+      candidate: makeCandidate({
+        packageName: "gpui",
+        ecosystem: "cargo",
+        effectiveFromVersion: "0.3.12",
+        targetVersion: "0.3.16",
+      }),
+      mode: "find-missing",
+      existingLinks: [],
+      priorAttempts: [],
+      researchLlm: staticLlm({
+        searchedSources: ["https://crates.io/crates/gpui-pre"],
+        proposal: {
+          verdict: "no-notes-published",
+          rationale: "No per-crate changelog published for gpui-pre 0.3.16.",
+          proposedUrls: [],
+          bestLinks: [
+            {
+              kind: "docs",
+              label: "docs.rs gpui-pre 0.3.16",
+              url: "https://docs.rs/crate/gpui-pre/0.3.16",
+            },
+          ],
+        },
+      }),
+      fetchImpl: async () =>
+        new Response("gpui-pre 0.3.16 docs", { status: 200 }),
+      now: FIXED_NOW,
+    });
+    expect(crateResult.outcome).toBe("verified-no-notes");
+  });
 });
