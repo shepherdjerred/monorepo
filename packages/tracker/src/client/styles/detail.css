@@ -187,6 +187,7 @@
   border: 0;
   background: transparent;
   font-size: 22px;
+  letter-spacing: -0.02em;
   line-height: 1.3;
   font-weight: 600;
   width: 100%;
@@ -229,6 +230,7 @@
 .issue-rail {
   min-width: 0;
   border-left: 1px solid var(--ui-line);
+  background: var(--ui-head);
 }
 .vote-button[data-voted] {
   border-color: var(--ui-accent);

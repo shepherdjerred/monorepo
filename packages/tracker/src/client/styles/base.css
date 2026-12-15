@@ -1,8 +1,7 @@
 /*
  * Element defaults on top of console-ui's reset, which owns the body surface,
- * Inter, the 13px type scale, font inheritance and the focus ring. Buttons
- * and fields take the console's 28px controls: a bordered panel button with
- * a pressable edge, and the accent for the primary action.
+ * the type scale, font inheritance and the focus ring. Buttons and fields
+ * use the same flat treatment as the console's violet palette.
  *
  * Only bare element selectors live in console-ui's reserved `ui.app` layer,
  * which console-ui orders below ui.components, so console-ui's pieces keep
@@ -16,14 +15,13 @@
     cursor: pointer;
   }
   button:not([class*="ui-"]) {
-    --_edge: var(--ui-btn-edge);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
     min-height: 28px;
     padding: 0 10px;
-    border: 1px solid var(--_edge);
+    border: 1px solid var(--ui-btn-edge);
     border-radius: 6px;
     background: var(--ui-panel);
     color: var(--ui-ink);
@@ -32,22 +30,6 @@
   }
   button:not([class*="ui-"]):hover {
     background: var(--ui-hover);
-  }
-  /* The console's tactile edge on plain buttons; the action classes take
-     it below. Classed controls (icon buttons, rows, chips) stay flat. */
-  button:not([class]) {
-    box-shadow: 0 2px 0 var(--_edge);
-    transition:
-      transform 0.08s,
-      box-shadow 0.08s;
-  }
-  button:not([class]):hover:not(:disabled) {
-    transform: translateY(-1px);
-    box-shadow: 0 3px 0 var(--_edge);
-  }
-  button:not([class]):active:not(:disabled) {
-    transform: translateY(2px);
-    box-shadow: 0 0 0 var(--_edge);
   }
   button:disabled {
     opacity: 0.55;
@@ -142,28 +124,10 @@
     }
   }
 }
-/* The action buttons' edge. `:where()` keeps an element's specificity, so
-   any other Tracker class rule still overrides them, as it did when they
-   sat in the layer. */
-button:where(.primary, .danger, .secondary) {
-  box-shadow: 0 2px 0 var(--_edge);
-  transition:
-    transform 0.08s,
-    box-shadow 0.08s;
-}
-button:where(.primary, .danger, .secondary):where(:hover:not(:disabled)) {
-  transform: translateY(-1px);
-  box-shadow: 0 3px 0 var(--_edge);
-}
-button:where(.primary, .danger, .secondary):where(:active:not(:disabled)) {
-  transform: translateY(2px);
-  box-shadow: 0 0 0 var(--_edge);
-}
-button:where(.primary) {
-  --_edge: var(--ui-accent-edge);
-  border-color: var(--_edge);
-  background: var(--ui-accent);
-  color: var(--ui-on-accent);
+.primary {
+  border-color: var(--ui-accent-edge);
+  background: var(--ui-accent-edge);
+  color: var(--ui-on-fill);
 }
 .spacer {
   flex: 1;

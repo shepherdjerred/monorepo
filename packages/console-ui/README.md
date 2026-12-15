@@ -289,6 +289,9 @@ its head scrolls with it.
 `src/styles/tokens.css`, where each becomes `--ui-<name>`.
 
 - `light` / `dark`: every colour as six-digit hex (the emails inline them).
+- Tracker opts into `violet` with `data-palette="violet"` on `html` and
+  imports `styles/violet.css` after `styles/index.css` for the flush shell,
+  system fonts and flat controls. Both palettes use the same theme store.
 - `translucent`: per-theme `backdrop` and the `shadow-menu` and
   `shadow-overlay` shadows.
 - `scale`: spacing (`space-1` 4px … `space-8` 32px, `gutter` 20px),
@@ -303,8 +306,7 @@ its head scrolls with it.
 - `breakpoints`: `phone` 600 and `sidebar` 900, also exported as
   `BREAKPOINTS`.
 - `ROW_HEIGHTS` exports the `head-row`, `group-row` and `row` sizes in
-  pixels, for a virtual list's size estimates (`DataTable`, Tracker's
-  issue list).
+  pixels for `DataTable`'s virtual list estimates.
 
 `src/contrast.test.ts` enforces WCAG contrast for every colour pair the
 components draw; the pairs are listed in the

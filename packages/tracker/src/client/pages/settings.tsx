@@ -6,9 +6,9 @@ import {
   FormActions,
   Section,
   Select,
-  tokens,
   type ThemePreference,
 } from "@shepherdjerred/console-ui";
+import { paletteTokens } from "@shepherdjerred/console-ui/tokens.ts";
 import { flushSync } from "react-dom";
 import { useMutation } from "@tanstack/react-query";
 import type { BootstrapData } from "#client/data/api.ts";
@@ -106,6 +106,7 @@ type PreviewStyle = CSSProperties & {
  * and dark panels) rather than the live `--ui-*` values.
  */
 function previewStyle(value: ThemePreference): PreviewStyle {
+  const tokens = paletteTokens("violet");
   const shown = tokens[value === "dark" ? "dark" : "light"];
   return {
     "--preview-bg": shown.bg,

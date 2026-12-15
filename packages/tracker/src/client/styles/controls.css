@@ -58,13 +58,13 @@
   gap: 4px;
   min-height: 22px;
   min-width: 0;
-  padding: 1px 6px;
+  padding: 0 2px;
   border: 1px solid var(--ui-line);
   border-radius: 10px;
   background: var(--ui-head);
   color: var(--ui-muted);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--ui-weight-medium);
   white-space: nowrap;
 }
 /* Without a keyboard, key hints are noise. */

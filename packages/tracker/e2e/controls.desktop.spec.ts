@@ -38,6 +38,17 @@ test("issue columns align across filled and empty rows, and hidden columns recla
     await page.goto(listUrl);
     const parentRow = page.locator(`li[data-row-issue="${parent}"]`);
     const childRow = page.locator(`li[data-row-issue="${child}"]`);
+    await expect(parentRow).toHaveCSS("height", "48px");
+    await expect(childRow).toHaveCSS("height", "48px");
+    await expect(parentRow.locator(".effort-pill")).toHaveCSS(
+      "grid-column-start",
+      "effort",
+    );
+    const project = parentRow.locator(".row-project-name");
+    await expect(project).toBeVisible();
+    expect(
+      await project.evaluate((node) => node.scrollWidth <= node.clientWidth),
+    ).toBe(true);
     for (const selector of [
       '[data-picker="priority"]',
       ".issue-row-title",

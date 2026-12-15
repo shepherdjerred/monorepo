@@ -1,0 +1,112 @@
+/* Opt in alongside data-palette="violet". Keep the same shell, focus rings,
+   touch targets and theme store, with a flush frame and flat controls. */
+@layer ui.tokens {
+  :root[data-palette="violet"] {
+    --ui-font-sans:
+      -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --ui-font-mono: ui-monospace, "SF Mono", Consolas, monospace;
+    --ui-sidebar: 232px;
+    --ui-nav-row: 34px;
+    --ui-text-md: 12px;
+    /* Segoe UI maps medium to semibold on Windows. Reserve it for headings. */
+    --ui-weight-medium: 400;
+  }
+  @media (width > 900px) {
+    :root[data-palette="violet"] {
+      --ui-gutter: 30px;
+      --ui-header: 60px;
+    }
+  }
+}
+
+@layer ui.components {
+  .ui-panel {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .ui-side {
+    padding: var(--ui-space-4) var(--ui-space-3);
+    border-right: 1px solid var(--ui-line);
+  }
+  .ui-side-top {
+    margin-bottom: var(--ui-space-4);
+  }
+  .ui-workspace {
+    font-size: var(--ui-text-lg);
+  }
+  .ui-workspace-mark {
+    width: 25px;
+    height: 25px;
+    border-radius: var(--ui-radius-md);
+    font-size: var(--ui-text-xl);
+    background: var(--ui-accent-edge);
+    color: var(--ui-on-fill);
+  }
+  .ui-nav-label {
+    padding-bottom: var(--ui-space-2);
+    font-size: var(--ui-text-xs);
+    font-weight: var(--ui-weight-medium);
+  }
+  .ui-nav-item {
+    color: var(--ui-muted);
+    font-weight: var(--ui-weight-regular);
+  }
+  .ui-nav-item:hover {
+    color: var(--ui-ink);
+  }
+  .ui-nav-item[aria-current] {
+    color: var(--ui-accent);
+    font-weight: var(--ui-weight-strong);
+  }
+  .ui-side-foot {
+    padding-top: var(--ui-space-2);
+    border-top: 1px solid var(--ui-line);
+  }
+  .ui-header-title {
+    font-size: var(--ui-text-base);
+    font-weight: var(--ui-weight-medium);
+  }
+  .ui-filterbar .ui-search {
+    flex-basis: 180px;
+  }
+  .ui-filterbar .ui-search-input:not(:focus) {
+    border-color: transparent;
+  }
+  .ui-filterbar .ui-search-input:hover {
+    border-color: var(--ui-btn-edge);
+  }
+  .ui-filterbar-end {
+    min-width: 0;
+  }
+  @media (width <= 600px) {
+    .ui-filterbar-end :is(.ui-btn, .ui-picker) {
+      padding-inline: 6px;
+    }
+  }
+  .ui-filterbar-count {
+    font-size: var(--ui-text-xs);
+  }
+  .ui-btn,
+  .ui-btn:hover,
+  .ui-btn:active {
+    transform: none;
+    box-shadow: none;
+  }
+  .ui-btn:hover:where(:not(:disabled, [data-disabled], [aria-pressed="true"])) {
+    background: var(--ui-hover);
+  }
+  .ui-btn[data-variant="primary"]:not(:disabled, [data-disabled]) {
+    background: var(--ui-accent-edge);
+    color: var(--ui-on-fill);
+  }
+  .ui-btn[data-variant="primary"]:hover:not(:disabled, [data-disabled]) {
+    background: color-mix(in srgb, var(--ui-accent-edge) 90%, var(--ui-ink));
+  }
+  .ui-chip[data-kind="tag"]:not([data-sev]) {
+    border-radius: var(--ui-radius-lg);
+    color: var(--ui-muted);
+    font-size: var(--ui-text-xs);
+    height: 20px;
+  }
+}

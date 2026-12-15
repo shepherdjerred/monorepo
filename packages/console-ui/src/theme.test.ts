@@ -86,6 +86,25 @@ test("the cycle runs system → light → dark → system", () => {
 });
 
 describe("createThemeStore", () => {
+  test("keeps browser chrome in the selected palette across theme changes", () => {
+    const fake = fakeEnvironment();
+    fake.dataset["palette"] = "violet";
+    const metas = ["light", "dark"].map((scheme) => ({
+      media: `(prefers-color-scheme: ${scheme})`,
+      content: "",
+    }));
+    const store = createThemeStore(THEME_STORAGE_KEY, {
+      ...fake.environment,
+      themeColorMetas: () => metas,
+    });
+    const colors = () => metas.map(({ content }) => content);
+    expect(colors()).toEqual(["#f8f8fa", "#17171a"]);
+    store.setThemePreference("dark");
+    expect(colors()).toEqual(["#17171a", "#17171a"]);
+    store.setThemePreference("system");
+    expect(colors()).toEqual(["#f8f8fa", "#17171a"]);
+  });
+
   test("applies a stored preference to html[data-theme] on creation", () => {
     const fake = fakeEnvironment({ stored: { "ops-theme": "dark" } });
     const store = createThemeStore("ops-theme", fake.environment);

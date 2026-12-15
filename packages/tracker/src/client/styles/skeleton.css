@@ -36,7 +36,7 @@
   background: var(--ui-head);
 }
 .skeleton-search {
-  flex: 0 1 280px;
+  flex: 0 1 180px;
 }
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion="off"]) .bone::after {

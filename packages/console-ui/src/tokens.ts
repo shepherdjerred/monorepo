@@ -23,6 +23,11 @@ export const tokens: Readonly<Record<ThemeName, ThemeTokens>> = {
   dark: tokensJson.dark,
 };
 
+/** The same palette drives first paint, browser chrome and theme previews. */
+export function paletteTokens(palette: string | undefined) {
+  return palette === "violet" ? tokensJson.violet : tokens;
+}
+
 /**
  * Layout breakpoints in CSS pixels. Stylesheets write these numbers in their
  * media queries (CSS cannot read a custom property there); scripts use these
@@ -92,6 +97,10 @@ ${declarations(tokensJson.scale, "    ")}
 ${themed("light", "    ")}
   }
 
+  :root[data-palette="violet"] {
+${declarations(tokensJson.violet.light, "    ")}
+  }
+
   /* Touch screens keep 28px controls but give them 44px hit areas. */
   @media (pointer: coarse) {
     :root {
@@ -109,12 +118,18 @@ ${declarations(tokensJson.phone, "      ")}
     color-scheme: dark;
 ${themed("dark", "    ")}
   }
+  :root[data-palette="violet"][data-theme="dark"] {
+${declarations(tokensJson.violet.dark, "    ")}
+  }
 
   /* The same dark values: CSS cannot join a selector and a media query in one rule. */
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       color-scheme: dark;
 ${themed("dark", "      ")}
+    }
+    :root[data-palette="violet"]:not([data-theme="light"]) {
+${declarations(tokensJson.violet.dark, "      ")}
     }
   }
 }
