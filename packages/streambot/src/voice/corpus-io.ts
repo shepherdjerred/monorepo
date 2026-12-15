@@ -52,62 +52,77 @@ export type VoiceCorpusVerification = {
   readonly totalBytes: number;
 };
 
+function verifyCorpusComposition(
+  manifest: VoiceCorpusManifest,
+  spec: VoiceCorpusPhraseSpec,
+): void {
+  const expectedClipCount = voiceCorpusClipCount(spec);
+  if (manifest.entries.length !== expectedClipCount) {
+    throw new Error(
+      `Voice corpus must contain ${String(expectedClipCount)} entries, found ${String(manifest.entries.length)}`,
+    );
+  }
+  // Composition, not just count: recall() treats an empty bucket as 100%, so a 400-entry
+  // corpus with a hollowed-out category would silently weaken every acceptance number.
+  const composition: Record<string, number> = {
+    "clean-positive": spec.groupCounts.cleanPositive,
+    "stress-positive": spec.groupCounts.stressPositive,
+    "near-match-negative": spec.groupCounts.nearMatchNegative,
+    "ordinary-negative": spec.groupCounts.ordinaryNegative,
+    "background-negative": spec.groupCounts.backgroundNegative,
+  };
+  for (const [category, expected] of Object.entries(composition)) {
+    const actual = manifest.entries.filter(
+      (entry) => entry.category === category,
+    ).length;
+    if (actual !== expected) {
+      throw new Error(
+        `Voice corpus must contain ${String(expected)} ${category} entries, found ${String(actual)}`,
+      );
+    }
+  }
+}
+
+async function verifyCorpusEntry(
+  corpusDir: string,
+  entry: VoiceCorpusManifest["entries"][number],
+): Promise<number> {
+  const bytes = new Uint8Array(
+    await Bun.file(path.join(corpusDir, entry.file)).arrayBuffer(),
+  );
+  if (sha256(bytes) !== entry.sha256) {
+    throw new Error(`Voice corpus checksum mismatch: ${entry.file}`);
+  }
+  const container = decodeDiscordOpusContainer(bytes);
+  if (container.packets.length !== entry.packetCount) {
+    throw new Error(`Voice corpus packet count mismatch: ${entry.file}`);
+  }
+  if (container.durationMs !== entry.durationMs) {
+    throw new Error(`Voice corpus duration mismatch: ${entry.file}`);
+  }
+  return bytes.byteLength;
+}
+
 export async function verifyVoiceCorpus(
   corpusDir = DEFAULT_VOICE_CORPUS_DIR,
   requireComplete = true,
   spec: VoiceCorpusPhraseSpec = STREAMBOT_VOICE_PHRASE_SPEC,
 ): Promise<VoiceCorpusVerification> {
   const manifest = await loadVoiceCorpusManifest(corpusDir, spec.format);
-  const expectedClipCount = voiceCorpusClipCount(spec);
-  if (requireComplete && manifest.entries.length !== expectedClipCount) {
-    throw new Error(
-      `Voice corpus must contain ${String(expectedClipCount)} entries, found ${String(manifest.entries.length)}`,
-    );
-  }
   if (requireComplete) {
-    // Composition, not just count: recall() treats an empty bucket as 100%, so a 400-entry
-    // corpus with a hollowed-out category would silently weaken every acceptance number.
-    const composition: Record<string, number> = {
-      "clean-positive": spec.groupCounts.cleanPositive,
-      "stress-positive": spec.groupCounts.stressPositive,
-      "near-match-negative": spec.groupCounts.nearMatchNegative,
-      "ordinary-negative": spec.groupCounts.ordinaryNegative,
-      "background-negative": spec.groupCounts.backgroundNegative,
-    };
-    for (const [category, expected] of Object.entries(composition)) {
-      const actual = manifest.entries.filter(
-        (entry) => entry.category === category,
-      ).length;
-      if (actual !== expected) {
-        throw new Error(
-          `Voice corpus must contain ${String(expected)} ${category} entries, found ${String(actual)}`,
-        );
-      }
-    }
+    verifyCorpusComposition(manifest, spec);
   }
   const ids = new Set<string>();
   const files = new Set<string>();
   let totalBytes = 0;
   for (const entry of manifest.entries) {
     if (ids.has(entry.id)) throw new Error(`Duplicate corpus id: ${entry.id}`);
-    if (files.has(entry.file))
+    if (files.has(entry.file)) {
       throw new Error(`Duplicate corpus file: ${entry.file}`);
+    }
     ids.add(entry.id);
     files.add(entry.file);
-    const bytes = new Uint8Array(
-      await Bun.file(path.join(corpusDir, entry.file)).arrayBuffer(),
-    );
-    totalBytes += bytes.byteLength;
-    if (sha256(bytes) !== entry.sha256) {
-      throw new Error(`Voice corpus checksum mismatch: ${entry.file}`);
-    }
-    const container = decodeDiscordOpusContainer(bytes);
-    if (container.packets.length !== entry.packetCount) {
-      throw new Error(`Voice corpus packet count mismatch: ${entry.file}`);
-    }
-    if (container.durationMs !== entry.durationMs) {
-      throw new Error(`Voice corpus duration mismatch: ${entry.file}`);
-    }
+    totalBytes += await verifyCorpusEntry(corpusDir, entry);
   }
   if (totalBytes > VOICE_CORPUS_MAX_BYTES) {
     throw new Error(

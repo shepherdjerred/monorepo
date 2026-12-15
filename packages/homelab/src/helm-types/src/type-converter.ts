@@ -169,6 +169,20 @@ export function inferTypeFromValue(value: unknown): string | null {
   return StringSchema.safeParse(value).success ? "string" : "unknown";
 }
 
+function matchesUnionMember(inferredType: string, member: string): boolean {
+  if (
+    inferredType === "string" &&
+    member.startsWith('"') &&
+    member.endsWith('"')
+  ) {
+    return true;
+  }
+  return (
+    member === inferredType ||
+    (inferredType === "array" && member.endsWith("[]"))
+  );
+}
+
 /**
  * Check if inferred type is compatible with schema type
  */
@@ -176,8 +190,11 @@ export function typesAreCompatible(
   inferredType: string,
   schemaType: string,
 ): boolean {
-  // Exact match
-  if (inferredType === schemaType) {
+  if (
+    inferredType === schemaType ||
+    schemaType === "unknown" ||
+    inferredType === "unknown"
+  ) {
     return true;
   }
 
@@ -187,39 +204,19 @@ export function typesAreCompatible(
     .split("|")
     .map((t) => t.trim().replaceAll(/^["']|["']$/g, ""));
 
-  // If schema is a union, check if inferred type is compatible with any part
-  if (schemaTypes.length > 1) {
-    for (const st of schemaTypes) {
-      // Handle quoted strings in unions (like "default")
-      if (inferredType === "string" && st.startsWith('"') && st.endsWith('"')) {
-        return true;
-      }
-      if (st === inferredType) {
-        return true;
-      }
-      // Arrays
-      if (inferredType === "array" && st.endsWith("[]")) {
-        return true;
-      }
-    }
+  if (
+    schemaTypes.length > 1 &&
+    schemaTypes.some((st) => matchesUnionMember(inferredType, st))
+  ) {
+    return true;
   }
 
-  // Handle array types
   if (inferredType === "array" && schemaType.endsWith("[]")) {
     return true;
   }
 
   // Handle specific string literals - if schema expects specific strings and value is a string
-  if (inferredType === "string" && schemaType.includes('"')) {
-    return true;
-  }
-
-  // unknown is compatible with everything (schema might be less specific)
-  if (schemaType === "unknown" || inferredType === "unknown") {
-    return true;
-  }
-
-  return false;
+  return inferredType === "string" && schemaType.includes('"');
 }
 
 /**

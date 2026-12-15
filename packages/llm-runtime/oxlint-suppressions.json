@@ -1,7 +1,0 @@
-{
-  "src/validated-object.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  }
-}

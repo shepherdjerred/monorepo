@@ -332,6 +332,50 @@ function intervalNode(node: CstNode, span: ScoutQlSpan): ScoutQlExprAst {
   };
 }
 
+function visitCastPrimary(
+  node: CstNode,
+  depth: number,
+  state: VisitState,
+  span: ScoutQlSpan,
+): ScoutQlExprAst {
+  const [exprNode] = ruleChildren(node, "expr");
+  const [typeNode] = ruleChildren(node, "typeName");
+  if (exprNode === undefined || !guardDepth(state, depth + 1, span)) {
+    return errorNode(span);
+  }
+  return {
+    kind: "cast",
+    operand: visitExpr(exprNode, depth + 1, state, span),
+    to: typeNode === undefined ? "" : typeNameOf(typeNode),
+    form: "function",
+    span,
+  };
+}
+
+function visitLiteralPrimary(node: CstNode, span: ScoutQlSpan): ScoutQlExprAst {
+  const [numberToken] = tokenChildren(node, "NumberLiteral");
+  if (numberToken !== undefined) {
+    return { kind: "number", value: Number(numberToken.image), span };
+  }
+  const [stringToken] = tokenChildren(node, "StringLiteral");
+  if (stringToken !== undefined) {
+    return {
+      kind: "string",
+      value: decodeScoutQlString(stringToken.image),
+      span,
+    };
+  }
+  if (hasChild(node, "True")) return { kind: "boolean", value: true, span };
+  if (hasChild(node, "False")) return { kind: "boolean", value: false, span };
+  if (hasChild(node, "Null")) return { kind: "null", span };
+  if (hasChild(node, "CurrentTimestamp")) {
+    return { kind: "now", which: "timestamp", span };
+  }
+  return hasChild(node, "CurrentDate")
+    ? { kind: "now", which: "date", span }
+    : errorNode(span);
+}
+
 function visitPrimary(
   node: CstNode,
   depth: number,
@@ -346,18 +390,7 @@ function visitPrimary(
     return intervalNode(node, span);
   }
   if (hasChild(node, "Cast")) {
-    const [exprNode] = ruleChildren(node, "expr");
-    const [typeNode] = ruleChildren(node, "typeName");
-    if (exprNode === undefined || !guardDepth(state, depth + 1, span)) {
-      return errorNode(span);
-    }
-    return {
-      kind: "cast",
-      operand: visitExpr(exprNode, depth + 1, state, span),
-      to: typeNode === undefined ? "" : typeNameOf(typeNode),
-      form: "function",
-      span,
-    };
+    return visitCastPrimary(node, depth, state, span);
   }
   const [callNode] = ruleChildren(node, "callOrColumn");
   if (callNode !== undefined) {
@@ -369,33 +402,7 @@ function visitPrimary(
       ? errorNode(span)
       : visitExpr(exprNode, depth + 1, state, span);
   }
-  const [numberToken] = tokenChildren(node, "NumberLiteral");
-  if (numberToken !== undefined) {
-    return { kind: "number", value: Number(numberToken.image), span };
-  }
-  const [stringToken] = tokenChildren(node, "StringLiteral");
-  if (stringToken !== undefined) {
-    return {
-      kind: "string",
-      value: decodeScoutQlString(stringToken.image),
-      span,
-    };
-  }
-  if (hasChild(node, "True")) {
-    return { kind: "boolean", value: true, span };
-  }
-  if (hasChild(node, "False")) {
-    return { kind: "boolean", value: false, span };
-  }
-  if (hasChild(node, "Null")) {
-    return { kind: "null", span };
-  }
-  if (hasChild(node, "CurrentTimestamp")) {
-    return { kind: "now", which: "timestamp", span };
-  }
-  return hasChild(node, "CurrentDate")
-    ? { kind: "now", which: "date", span }
-    : errorNode(span);
+  return visitLiteralPrimary(node, span);
 }
 
 function visitCallOrColumn(

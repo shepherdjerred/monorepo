@@ -12,6 +12,40 @@ import {
   isPercentageSeries,
 } from "#src/html/visualization-value-format.ts";
 
+function asNumberOrNull(value: unknown): number | null {
+  return typeof value === "number" ? value : null;
+}
+
+function formatCalendarSeriesValue(
+  snapshot: VisualizationSnapshot,
+  series: VisualizationSnapshot["series"][number] | undefined,
+  value: number | null,
+): string {
+  return series === undefined
+    ? formatValue(value)
+    : formatSeriesValue(snapshot, series, value);
+}
+
+function formatCalendarComparisonLine(
+  snapshot: VisualizationSnapshot,
+  series: VisualizationSnapshot["series"][number] | undefined,
+  data: unknown[],
+): string {
+  const comparison = asNumberOrNull(data[2]);
+  const absolute = asNumberOrNull(data[3]);
+  const percentage = asNumberOrNull(data[4]);
+  const formattedComparison = formatCalendarSeriesValue(
+    snapshot,
+    series,
+    comparison,
+  );
+  const formattedAbsolute =
+    series === undefined
+      ? formatValue(absolute)
+      : formatSeriesAbsoluteDelta(snapshot, series, absolute);
+  return `Baseline: ${formattedComparison} · Δ ${formattedAbsolute} · ${formatPercent(percentage)}`;
+}
+
 export function calendarTooltipText(
   snapshot: VisualizationSnapshot,
   input: unknown,
@@ -22,13 +56,10 @@ export function calendarTooltipText(
   const data = input.data;
   if (!Array.isArray(data)) return "";
   const label = echartsFormat.encodeHTML(String(data[0]));
-  const value = typeof data[1] === "number" ? data[1] : null;
-  const sampleSize = typeof data[5] === "number" ? data[5] : 0;
+  const value = asNumberOrNull(data[1]);
+  const sampleSize = asNumberOrNull(data[5]) ?? 0;
   const series = snapshot.series[0];
-  const formattedValue =
-    series === undefined
-      ? formatValue(value)
-      : formatSeriesValue(snapshot, series, value);
+  const formattedValue = formatCalendarSeriesValue(snapshot, series, value);
   const gameBasis = calendarGameBasis(series, sampleSize);
   const lines = [`${label}: ${formattedValue}${gameBasis}`];
   if (
@@ -39,20 +70,7 @@ export function calendarTooltipText(
     lines.push("Fewer than 10 games — treat this rate as indicative only.");
   }
   if (snapshot.temporal?.comparison !== undefined) {
-    const comparison = typeof data[2] === "number" ? data[2] : null;
-    const absolute = typeof data[3] === "number" ? data[3] : null;
-    const percentage = typeof data[4] === "number" ? data[4] : null;
-    const formattedComparison =
-      series === undefined
-        ? formatValue(comparison)
-        : formatSeriesValue(snapshot, series, comparison);
-    const formattedAbsolute =
-      series === undefined
-        ? formatValue(absolute)
-        : formatSeriesAbsoluteDelta(snapshot, series, absolute);
-    lines.push(
-      `Baseline: ${formattedComparison} · Δ ${formattedAbsolute} · ${formatPercent(percentage)}`,
-    );
+    lines.push(formatCalendarComparisonLine(snapshot, series, data));
   }
   return lines.join("<br/>");
 }

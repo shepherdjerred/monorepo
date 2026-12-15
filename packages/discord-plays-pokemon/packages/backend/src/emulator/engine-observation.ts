@@ -242,6 +242,118 @@ export function decodeEngineMapTile(
   };
 }
 
+function decodeEngineWorld(
+  view: DataView,
+): NonNullable<EngineObservationV5["world"]> {
+  const avatarFlags = view.getUint8(17);
+  return {
+    mapGroup: view.getUint8(10),
+    mapNum: view.getUint8(11),
+    x: view.getInt16(12, true),
+    y: view.getInt16(14, true),
+    elevation: view.getUint8(29),
+    facing: facingFromRaw(view.getUint8(16)),
+    avatarFlags,
+    movementMode: movementModeFromFlags(avatarFlags),
+    runningState: view.getUint8(18),
+    tileTransitionState: view.getUint8(19),
+    currentMetatileBehavior: view.getUint8(20),
+    collision: {
+      north: collision(view.getUint8(21)),
+      south: collision(view.getUint8(22)),
+      west: collision(view.getUint8(23)),
+      east: collision(view.getUint8(24)),
+    },
+  };
+}
+
+function requireBinaryFlag(value: number, label: string): boolean {
+  if (value !== 0 && value !== 1) {
+    throw new RangeError(`invalid ${label}: ${String(value)}`);
+  }
+  return value === 1;
+}
+
+function decodeEngineBattle(view: DataView): EngineObservationV5["battle"] {
+  const inBattle = view.getUint8(28) !== 0;
+  const battlersCount = view.getUint8(31);
+  if (inBattle && battlersCount > 4) {
+    throw new RangeError(`invalid battler count: ${String(battlersCount)}`);
+  }
+  const moveCount = view.getUint8(115);
+  if (inBattle && moveCount > 4) {
+    throw new RangeError(`invalid battle move count: ${String(moveCount)}`);
+  }
+  const bagState = battleBagStateFromRaw(view.getUint8(132));
+  const partyInputReady = requireBinaryFlag(
+    view.getUint8(138),
+    "battle party readiness",
+  );
+  const switchAllowed = requireBinaryFlag(
+    view.getUint8(143),
+    "battle switch eligibility",
+  );
+  if (!inBattle) return null;
+  const moveLimitations = view.getUint8(142);
+  return {
+    typeFlags: view.getUint32(32, true),
+    controllerExecFlags: view.getUint32(36, true),
+    battlersCount,
+    inputBattler: view.getUint8(40) < battlersCount ? view.getUint8(40) : null,
+    activeBattler: view.getUint8(42),
+    menu: battleMenuFromRaw(view.getUint8(30)),
+    actionCursor: view.getUint8(43),
+    moveCursor: view.getUint8(44),
+    targetBattler:
+      view.getUint8(114) < battlersCount ? view.getUint8(114) : null,
+    currentMove: view.getUint16(110, true),
+    chosenMove: view.getUint16(112, true),
+    switchAllowed,
+    moves: Array.from({ length: moveCount }, (_, slot) => {
+      const offset = 116 + slot * 4;
+      return {
+        slot: slot + 1,
+        moveId: view.getUint16(offset, true),
+        currentPp: view.getUint8(offset + 2),
+        maxPp: view.getUint8(offset + 3),
+        usable: (moveLimitations & (1 << slot)) === 0,
+      };
+    }),
+    bag:
+      bagState === null
+        ? null
+        : {
+            state: bagState,
+            pocket: view.getUint8(133),
+            position: view.getUint16(134, true),
+            itemId: view.getUint16(136, true),
+          },
+    party:
+      view.getUint8(30) === 4
+        ? {
+            inputReady: partyInputReady,
+            slot: view.getUint8(139),
+            layout: view.getUint8(140),
+            action: view.getUint8(141),
+          }
+        : null,
+    battlers: Array.from({ length: battlersCount }, (_, battler) => {
+      const offset = 46 + battler * 16;
+      return {
+        battler: view.getUint8(offset),
+        side: battleSideFromRaw(view.getUint8(offset + 1)),
+        position: view.getUint8(offset + 2),
+        active: view.getUint8(offset + 3) !== 0,
+        speciesId: view.getUint16(offset + 4, true),
+        hp: view.getUint16(offset + 6, true),
+        maxHp: view.getUint16(offset + 8, true),
+        partyIndex: view.getUint16(offset + 10, true),
+        status: view.getUint32(offset + 12, true),
+      };
+    }),
+  };
+}
+
 export function decodeEngineObservation(
   bytes: Uint8Array,
 ): EngineObservationV5 {
@@ -264,111 +376,6 @@ export function decodeEngineObservation(
 
   const readiness = view.getUint8(9);
   const observationValid = (readiness & OBSERVATION_VALID) !== 0;
-  const avatarFlags = view.getUint8(17);
-  const world = observationValid
-    ? {
-        mapGroup: view.getUint8(10),
-        mapNum: view.getUint8(11),
-        x: view.getInt16(12, true),
-        y: view.getInt16(14, true),
-        elevation: view.getUint8(29),
-        facing: facingFromRaw(view.getUint8(16)),
-        avatarFlags,
-        movementMode: movementModeFromFlags(avatarFlags),
-        runningState: view.getUint8(18),
-        tileTransitionState: view.getUint8(19),
-        currentMetatileBehavior: view.getUint8(20),
-        collision: {
-          north: collision(view.getUint8(21)),
-          south: collision(view.getUint8(22)),
-          west: collision(view.getUint8(23)),
-          east: collision(view.getUint8(24)),
-        },
-      }
-    : null;
-  const inBattle = view.getUint8(28) !== 0;
-  const battlersCount = view.getUint8(31);
-  if (inBattle && battlersCount > 4) {
-    throw new RangeError(`invalid battler count: ${String(battlersCount)}`);
-  }
-  const moveCount = view.getUint8(115);
-  if (inBattle && moveCount > 4) {
-    throw new RangeError(`invalid battle move count: ${String(moveCount)}`);
-  }
-  const bagState = battleBagStateFromRaw(view.getUint8(132));
-  const partyInputReady = view.getUint8(138);
-  if (partyInputReady !== 0 && partyInputReady !== 1) {
-    throw new RangeError(
-      `invalid battle party readiness: ${String(partyInputReady)}`,
-    );
-  }
-  const switchAllowed = view.getUint8(143);
-  if (switchAllowed !== 0 && switchAllowed !== 1) {
-    throw new RangeError(
-      `invalid battle switch eligibility: ${String(switchAllowed)}`,
-    );
-  }
-  const moveLimitations = view.getUint8(142);
-  const battle = inBattle
-    ? {
-        typeFlags: view.getUint32(32, true),
-        controllerExecFlags: view.getUint32(36, true),
-        battlersCount,
-        inputBattler:
-          view.getUint8(40) < battlersCount ? view.getUint8(40) : null,
-        activeBattler: view.getUint8(42),
-        menu: battleMenuFromRaw(view.getUint8(30)),
-        actionCursor: view.getUint8(43),
-        moveCursor: view.getUint8(44),
-        targetBattler:
-          view.getUint8(114) < battlersCount ? view.getUint8(114) : null,
-        currentMove: view.getUint16(110, true),
-        chosenMove: view.getUint16(112, true),
-        switchAllowed: switchAllowed === 1,
-        moves: Array.from({ length: moveCount }, (_, slot) => {
-          const offset = 116 + slot * 4;
-          return {
-            slot: slot + 1,
-            moveId: view.getUint16(offset, true),
-            currentPp: view.getUint8(offset + 2),
-            maxPp: view.getUint8(offset + 3),
-            usable: (moveLimitations & (1 << slot)) === 0,
-          };
-        }),
-        bag:
-          bagState === null
-            ? null
-            : {
-                state: bagState,
-                pocket: view.getUint8(133),
-                position: view.getUint16(134, true),
-                itemId: view.getUint16(136, true),
-              },
-        party:
-          view.getUint8(30) === 4
-            ? {
-                inputReady: partyInputReady === 1,
-                slot: view.getUint8(139),
-                layout: view.getUint8(140),
-                action: view.getUint8(141),
-              }
-            : null,
-        battlers: Array.from({ length: battlersCount }, (_, battler) => {
-          const offset = 46 + battler * 16;
-          return {
-            battler: view.getUint8(offset),
-            side: battleSideFromRaw(view.getUint8(offset + 1)),
-            position: view.getUint8(offset + 2),
-            active: view.getUint8(offset + 3) !== 0,
-            speciesId: view.getUint16(offset + 4, true),
-            hp: view.getUint16(offset + 6, true),
-            maxHp: view.getUint16(offset + 8, true),
-            partyIndex: view.getUint16(offset + 10, true),
-            status: view.getUint32(offset + 12, true),
-          };
-        }),
-      }
-    : null;
 
   return {
     version: ENGINE_OBSERVATION_VERSION,
@@ -385,7 +392,7 @@ export function decodeEngineObservation(
       dialogInputReady: (view.getUint8(45) & 2) !== 0,
       paletteFading: view.getUint8(27) !== 0,
     },
-    world,
-    battle,
+    world: observationValid ? decodeEngineWorld(view) : null,
+    battle: decodeEngineBattle(view),
   };
 }

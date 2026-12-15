@@ -41,6 +41,51 @@ function notFound(cors: Cors): Response {
   return new Response("Not Found", { status: 404, headers: cors });
 }
 
+type SessionUser = NonNullable<
+  Awaited<ReturnType<typeof createContext>>["user"]
+>;
+
+async function serveCompetitionLeaderboardImage(
+  user: SessionUser,
+  competitionId: number,
+  cors: Cors,
+): Promise<Response> {
+  const competition = await prisma.competition.findUnique({
+    where: { id: competitionId },
+    select: { serverId: true },
+  });
+  if (competition === null) {
+    return notFound(cors);
+  }
+  const permissions = await resolveGuildPermissions(user, competition.serverId);
+  if (permissions.cannot("competitions", "read")) {
+    return new Response("Forbidden", { status: 403, headers: cors });
+  }
+  const image = await loadLeaderboardImage(competitionId);
+  return image === null ? notFound(cors) : pngResponse(image, cors);
+}
+
+async function serveReportRunImage(
+  user: SessionUser,
+  reportId: number,
+  runId: number,
+  cors: Cors,
+): Promise<Response> {
+  const run = await prisma.reportRun.findUnique({
+    where: { id: runId },
+    select: { reportId: true, serverId: true },
+  });
+  if (run?.reportId !== reportId) {
+    return notFound(cors);
+  }
+  const permissions = await resolveGuildPermissions(user, run.serverId);
+  if (permissions.cannot("reports", "read")) {
+    return new Response("Forbidden", { status: 403, headers: cors });
+  }
+  const image = await loadReportRunImage(reportId, runId);
+  return image === null ? notFound(cors) : pngResponse(image, cors);
+}
+
 /**
  * Returns a `Response` if `url` matches an image route, otherwise `null` so
  * the caller falls through to the next handler.
@@ -67,47 +112,23 @@ export async function handleImageRoute(
   if (ctx.user === null) {
     return new Response("Unauthorized", { status: 401, headers: cors });
   }
-  const user = ctx.user;
 
   try {
     if (competitionMatch !== null) {
-      const competitionId = Number(competitionMatch[1]);
-      const competition = await prisma.competition.findUnique({
-        where: { id: competitionId },
-        select: { serverId: true },
-      });
-      if (competition === null) {
-        return notFound(cors);
-      }
-      const permissions = await resolveGuildPermissions(
-        user,
-        competition.serverId,
+      return await serveCompetitionLeaderboardImage(
+        ctx.user,
+        Number(competitionMatch[1]),
+        cors,
       );
-      if (permissions.cannot("competitions", "read")) {
-        return new Response("Forbidden", { status: 403, headers: cors });
-      }
-      const image = await loadLeaderboardImage(competitionId);
-      return image === null ? notFound(cors) : pngResponse(image, cors);
     }
-
     if (reportRunMatch !== null) {
-      const reportId = Number(reportRunMatch[1]);
-      const runId = Number(reportRunMatch[2]);
-      const run = await prisma.reportRun.findUnique({
-        where: { id: runId },
-        select: { reportId: true, serverId: true },
-      });
-      if (run?.reportId !== reportId) {
-        return notFound(cors);
-      }
-      const permissions = await resolveGuildPermissions(user, run.serverId);
-      if (permissions.cannot("reports", "read")) {
-        return new Response("Forbidden", { status: 403, headers: cors });
-      }
-      const image = await loadReportRunImage(reportId, runId);
-      return image === null ? notFound(cors) : pngResponse(image, cors);
+      return await serveReportRunImage(
+        ctx.user,
+        Number(reportRunMatch[1]),
+        Number(reportRunMatch[2]),
+        cors,
+      );
     }
-
     return null;
   } catch (error) {
     // resolveGuildPermissions throws TRPCError (FORBIDDEN / NOT_FOUND) for

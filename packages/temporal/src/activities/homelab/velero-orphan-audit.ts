@@ -346,10 +346,13 @@ async function listZfsOrphanSnapshots(
       node: nodePod.node,
       pod: nodePod.pod,
     });
-    const inventory = await execInPod(
-      nodePod.pod,
-      "PATH=$PATH:/usr/local/sbin:/usr/sbin:/sbin zfs list -H -p -t filesystem,volume,snapshot -o name,type,used",
-    );
+    const inventory = await kubectlExecInPod({
+      namespace: NAMESPACE_OPENEBS,
+      container: ZFS_NODE_CONTAINER,
+      pod: nodePod.pod,
+      command:
+        "PATH=$PATH:/usr/local/sbin:/usr/sbin:/sbin zfs list -H -p -t filesystem,volume,snapshot -o name,type,used",
+    });
     datasets.push(
       ...parseZfsInventory(
         nodePod.node,
@@ -416,6 +419,50 @@ function parseZfsInventoryRow(
   return { name, type, used };
 }
 
+type ZfsSnapshotEntry = { dataset: string; snapshot: string; used: number };
+
+function recordZfsInventoryRow(
+  node: string,
+  row: ZfsInventoryRow,
+  datasets: Map<string, MutableDatasetSummary>,
+  snapshots: ZfsSnapshotEntry[],
+): void {
+  if (row.type === "snapshot") {
+    const separator = row.name.indexOf("@");
+    if (separator <= 0 || separator === row.name.length - 1) {
+      throw new TypeError(
+        `Malformed ZFS snapshot name on ${node}: ${row.name}`,
+      );
+    }
+    const dataset = row.name.slice(0, separator);
+    if (dataset.includes("/pvc-")) {
+      snapshots.push({
+        dataset,
+        snapshot: row.name.slice(separator + 1),
+        used: row.used,
+      });
+    }
+    return;
+  }
+  if (!row.name.includes("/pvc-")) return;
+  const slash = row.name.indexOf("/");
+  if (slash <= 0) {
+    throw new TypeError(`Malformed PVC dataset name on ${node}: ${row.name}`);
+  }
+  if (datasets.has(row.name)) {
+    throw new TypeError(`Duplicate PVC dataset row on ${node}: ${row.name}`);
+  }
+  datasets.set(row.name, {
+    node,
+    pool: row.name.slice(0, slash),
+    dataset: row.name,
+    orphanCount: 0,
+    orphanBytes: 0,
+    liveCount: 0,
+    managedCount: 0,
+  });
+}
+
 export function parseZfsInventory(
   node: string,
   inventory: string,
@@ -424,50 +471,16 @@ export function parseZfsInventory(
 ): VeleroOrphanDataset[] {
   const liveSet = new Set(liveBackups);
   const datasets = new Map<string, MutableDatasetSummary>();
-  const snapshots: { dataset: string; snapshot: string; used: number }[] = [];
+  const snapshots: ZfsSnapshotEntry[] = [];
 
   for (const [index, line] of inventory.split("\n").entries()) {
-    if (line.trim().length === 0) {
-      continue;
-    }
-    const row = parseZfsInventoryRow(node, index + 1, line);
-
-    if (row.type === "snapshot") {
-      const separator = row.name.indexOf("@");
-      if (separator <= 0 || separator === row.name.length - 1) {
-        throw new TypeError(
-          `Malformed ZFS snapshot name on ${node}: ${row.name}`,
-        );
-      }
-      const dataset = row.name.slice(0, separator);
-      if (dataset.includes("/pvc-")) {
-        snapshots.push({
-          dataset,
-          snapshot: row.name.slice(separator + 1),
-          used: row.used,
-        });
-      }
-      continue;
-    }
-    if (!row.name.includes("/pvc-")) {
-      continue;
-    }
-    const slash = row.name.indexOf("/");
-    if (slash <= 0) {
-      throw new TypeError(`Malformed PVC dataset name on ${node}: ${row.name}`);
-    }
-    if (datasets.has(row.name)) {
-      throw new TypeError(`Duplicate PVC dataset row on ${node}: ${row.name}`);
-    }
-    datasets.set(row.name, {
+    if (line.trim().length === 0) continue;
+    recordZfsInventoryRow(
       node,
-      pool: row.name.slice(0, slash),
-      dataset: row.name,
-      orphanCount: 0,
-      orphanBytes: 0,
-      liveCount: 0,
-      managedCount: 0,
-    });
+      parseZfsInventoryRow(node, index + 1, line),
+      datasets,
+      snapshots,
+    );
   }
 
   for (const snapshot of snapshots) {
@@ -498,13 +511,4 @@ export function parseZfsInventory(
   return [...datasets.values()].toSorted((left, right) =>
     left.dataset.localeCompare(right.dataset),
   );
-}
-
-async function execInPod(podName: string, command: string): Promise<string> {
-  return kubectlExecInPod({
-    namespace: NAMESPACE_OPENEBS,
-    container: ZFS_NODE_CONTAINER,
-    pod: podName,
-    command,
-  });
 }

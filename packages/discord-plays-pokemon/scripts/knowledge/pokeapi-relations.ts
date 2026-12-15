@@ -168,6 +168,103 @@ type SpeciesReference = Readonly<{
   evolves_from_species_id?: number | undefined;
 }>;
 
+function formatRelativePhysicalStats(value: number): string {
+  if (value < 0) return "Attack below Defense";
+  if (value > 0) return "Attack above Defense";
+  return "Attack equal to Defense";
+}
+
+function appendItemEvolutionDetails(
+  details: string[],
+  evolution: EvolutionRow,
+  references: EvolutionReferences,
+): void {
+  if (evolution.trigger_item_id !== undefined) {
+    const item = requirePokeApiReference(
+      references.items,
+      evolution.trigger_item_id,
+      "items",
+      `trigger item for species ${String(evolution.evolved_species_id)}`,
+    );
+    details.push(humanizeIdentifier(item.identifier));
+  }
+  if (evolution.held_item_id !== undefined) {
+    const item = requirePokeApiReference(
+      references.items,
+      evolution.held_item_id,
+      "items",
+      `held item for species ${String(evolution.evolved_species_id)}`,
+    );
+    details.push(`holding ${humanizeIdentifier(item.identifier)}`);
+  }
+}
+
+function appendMoveAndTradeEvolutionDetails(
+  details: string[],
+  evolution: EvolutionRow,
+  references: EvolutionReferences,
+): void {
+  if (evolution.known_move_id !== undefined) {
+    const move = requirePokeApiReference(
+      references.moves,
+      evolution.known_move_id,
+      "moves",
+      `known move for species ${String(evolution.evolved_species_id)}`,
+    );
+    details.push(`knowing ${humanizeIdentifier(move.identifier)}`);
+  }
+  if (evolution.known_move_type_id !== undefined) {
+    const type = requirePokeApiReference(
+      references.types,
+      evolution.known_move_type_id,
+      "types",
+      `known move type for species ${String(evolution.evolved_species_id)}`,
+    );
+    details.push(`knowing a ${type}-type move`);
+  }
+  if (evolution.trade_species_id !== undefined) {
+    const species = requirePokeApiReference(
+      references.species,
+      evolution.trade_species_id,
+      "pokemon_species",
+      `trade species for species ${String(evolution.evolved_species_id)}`,
+    );
+    details.push(`for ${humanizeIdentifier(species.identifier)}`);
+  }
+}
+
+function appendScalarEvolutionDetails(
+  details: string[],
+  evolution: EvolutionRow,
+): void {
+  const friendship = generation3FriendshipCondition(
+    evolution.minimum_happiness,
+  );
+  if (friendship !== undefined) {
+    details.push(friendship);
+  }
+  if (evolution.minimum_beauty !== undefined) {
+    details.push(`beauty ${String(evolution.minimum_beauty)}+`);
+  }
+  if (evolution.time_of_day.length > 0) {
+    details.push(evolution.time_of_day);
+  }
+}
+
+function appendTrailingEvolutionDetails(
+  details: string[],
+  evolution: EvolutionRow,
+): void {
+  if (evolution.gender_id !== undefined) {
+    details.push(`gender id ${String(evolution.gender_id)}`);
+  }
+  if (evolution.relative_physical_stats !== undefined) {
+    details.push(
+      formatRelativePhysicalStats(evolution.relative_physical_stats),
+    );
+  }
+}
+
 function evolutionCondition(
   evolution: EvolutionRow,
   references: EvolutionReferences,
@@ -200,75 +297,10 @@ function evolutionCondition(
   if (evolution.minimum_level !== undefined) {
     details.push(`level ${String(evolution.minimum_level)}`);
   }
-  if (evolution.trigger_item_id !== undefined) {
-    const item = requirePokeApiReference(
-      references.items,
-      evolution.trigger_item_id,
-      "items",
-      `trigger item for species ${String(evolution.evolved_species_id)}`,
-    );
-    details.push(humanizeIdentifier(item.identifier));
-  }
-  if (evolution.held_item_id !== undefined) {
-    const item = requirePokeApiReference(
-      references.items,
-      evolution.held_item_id,
-      "items",
-      `held item for species ${String(evolution.evolved_species_id)}`,
-    );
-    details.push(`holding ${humanizeIdentifier(item.identifier)}`);
-  }
-  const friendship = generation3FriendshipCondition(
-    evolution.minimum_happiness,
-  );
-  if (friendship !== undefined) {
-    details.push(friendship);
-  }
-  if (evolution.minimum_beauty !== undefined) {
-    details.push(`beauty ${String(evolution.minimum_beauty)}+`);
-  }
-  if (evolution.time_of_day.length > 0) {
-    details.push(evolution.time_of_day);
-  }
-  if (evolution.known_move_id !== undefined) {
-    const move = requirePokeApiReference(
-      references.moves,
-      evolution.known_move_id,
-      "moves",
-      `known move for species ${String(evolution.evolved_species_id)}`,
-    );
-    details.push(`knowing ${humanizeIdentifier(move.identifier)}`);
-  }
-  if (evolution.known_move_type_id !== undefined) {
-    const type = requirePokeApiReference(
-      references.types,
-      evolution.known_move_type_id,
-      "types",
-      `known move type for species ${String(evolution.evolved_species_id)}`,
-    );
-    details.push(`knowing a ${type}-type move`);
-  }
-  if (evolution.trade_species_id !== undefined) {
-    const species = requirePokeApiReference(
-      references.species,
-      evolution.trade_species_id,
-      "pokemon_species",
-      `trade species for species ${String(evolution.evolved_species_id)}`,
-    );
-    details.push(`for ${humanizeIdentifier(species.identifier)}`);
-  }
-  if (evolution.gender_id !== undefined) {
-    details.push(`gender id ${String(evolution.gender_id)}`);
-  }
-  if (evolution.relative_physical_stats !== undefined) {
-    const comparison =
-      evolution.relative_physical_stats < 0
-        ? "Attack below Defense"
-        : evolution.relative_physical_stats > 0
-          ? "Attack above Defense"
-          : "Attack equal to Defense";
-    details.push(comparison);
-  }
+  appendItemEvolutionDetails(details, evolution, references);
+  appendScalarEvolutionDetails(details, evolution);
+  appendMoveAndTradeEvolutionDetails(details, evolution, references);
+  appendTrailingEvolutionDetails(details, evolution);
   return details.join(", ");
 }
 

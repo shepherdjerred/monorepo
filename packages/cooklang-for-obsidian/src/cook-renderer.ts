@@ -240,6 +240,29 @@ function renderDirections(
   }
 }
 
+function renderInlineIngredient(
+  el: HTMLElement,
+  token: StepToken,
+  settings: CooklangSettings,
+): void {
+  const span = el.createSpan({ cls: "cook-inline-ingredient" });
+  span.createSpan({
+    text: token.ref && "name" in token.ref ? token.ref.name : token.value,
+  });
+  if (
+    settings.showInlineQuantities &&
+    token.ref &&
+    "quantity" in token.ref &&
+    token.ref.quantity
+  ) {
+    const ref = token.ref;
+    span.createSpan({
+      text: ` (${ref.quantity}${ref.units ? " " + ref.units : ""})`,
+      cls: "cook-inline-qty",
+    });
+  }
+}
+
 function renderTokens(
   el: HTMLElement,
   tokens: StepToken[],
@@ -248,23 +271,7 @@ function renderTokens(
   for (const token of tokens) {
     switch (token.type) {
       case "ingredient": {
-        const span = el.createSpan({ cls: "cook-inline-ingredient" });
-        span.createSpan({
-          text: token.ref && "name" in token.ref ? token.ref.name : token.value,
-        });
-        if (
-          settings.showInlineQuantities &&
-          token.ref &&
-          "quantity" in token.ref
-        ) {
-          const ref = token.ref;
-          if (ref.quantity) {
-            span.createSpan({
-              text: ` (${ref.quantity}${ref.units ? " " + ref.units : ""})`,
-              cls: "cook-inline-qty",
-            });
-          }
-        }
+        renderInlineIngredient(el, token, settings);
         break;
       }
       case "cookware": {

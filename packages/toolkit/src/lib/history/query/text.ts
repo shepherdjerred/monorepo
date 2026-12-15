@@ -48,6 +48,54 @@ const SENSITIVE_KEYS = new Set([
   "value",
 ]);
 
+function extractArrayText(
+  entries: readonly unknown[],
+  depth: number,
+  maxCharacters: number,
+): string {
+  const chunks: string[] = [];
+  let remaining = maxCharacters;
+  for (const entry of entries) {
+    const text = extractText(entry, depth + 1, remaining);
+    if (text.length > 0) {
+      chunks.push(text);
+      remaining -= text.length + 1;
+    }
+    if (remaining <= 0) {
+      break;
+    }
+  }
+  return chunks.join("\n").slice(0, maxCharacters);
+}
+
+function extractRecordText(
+  record: Readonly<Record<string, unknown>>,
+  depth: number,
+  maxCharacters: number,
+): string {
+  const chunks: string[] = [];
+  let remaining = maxCharacters;
+  for (const [key, child] of Object.entries(record)) {
+    if (SENSITIVE_KEYS.has(key)) {
+      continue;
+    }
+    const extractable =
+      TEXT_KEYS.has(key) || (typeof child === "object" && child !== null);
+    if (!extractable) {
+      continue;
+    }
+    const text = extractText(child, depth + 1, remaining);
+    if (text.length > 0) {
+      chunks.push(text);
+      remaining -= text.length + 1;
+    }
+    if (remaining <= 0) {
+      break;
+    }
+  }
+  return chunks.join("\n").slice(0, maxCharacters);
+}
+
 export function extractText(
   value: unknown,
   depth = 0,
@@ -60,48 +108,10 @@ export function extractText(
     return value.slice(0, maxCharacters);
   }
   if (Array.isArray(value)) {
-    const chunks: string[] = [];
-    let remaining = maxCharacters;
-    for (const entry of value) {
-      const text = extractText(entry, depth + 1, remaining);
-      if (text.length > 0) {
-        chunks.push(text);
-        remaining -= text.length + 1;
-      }
-      if (remaining <= 0) {
-        break;
-      }
-    }
-    return chunks.join("\n").slice(0, maxCharacters);
+    return extractArrayText(value, depth, maxCharacters);
   }
   const record = parseRecord(value);
-  if (record === null) {
-    return "";
-  }
-  const chunks: string[] = [];
-  let remaining = maxCharacters;
-  for (const [key, child] of Object.entries(record)) {
-    if (SENSITIVE_KEYS.has(key)) {
-      continue;
-    }
-    if (TEXT_KEYS.has(key)) {
-      const text = extractText(child, depth + 1, remaining);
-      if (text.length > 0) {
-        chunks.push(text);
-        remaining -= text.length + 1;
-      }
-    } else if (typeof child === "object" && child !== null) {
-      const nested = extractText(child, depth + 1, remaining);
-      if (nested.length > 0) {
-        chunks.push(nested);
-        remaining -= nested.length + 1;
-      }
-    }
-    if (remaining <= 0) {
-      break;
-    }
-  }
-  return chunks.join("\n").slice(0, maxCharacters);
+  return record === null ? "" : extractRecordText(record, depth, maxCharacters);
 }
 
 /** Keys that identify a tool call rather than describe what it did. */

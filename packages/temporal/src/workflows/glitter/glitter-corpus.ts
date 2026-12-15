@@ -83,6 +83,18 @@ async function capturePage(input: {
   });
 }
 
+function minSnowflake(current: string | undefined, candidate: string): string {
+  return current === undefined || BigInt(candidate) < BigInt(current)
+    ? candidate
+    : current;
+}
+
+function maxSnowflake(current: string | undefined, candidate: string): string {
+  return current === undefined || BigInt(candidate) > BigInt(current)
+    ? candidate
+    : current;
+}
+
 async function captureFullTraversal(input: {
   guildId: string;
   guildSlug: string;
@@ -124,18 +136,8 @@ async function captureFullTraversal(input: {
         `non-empty ${input.direction} page had no message IDs for ${input.channelId}`,
       );
     }
-    if (
-      oldestMessageId === undefined ||
-      BigInt(pageSmallest) < BigInt(oldestMessageId)
-    ) {
-      oldestMessageId = pageSmallest;
-    }
-    if (
-      newestMessageId === undefined ||
-      BigInt(pageLargest) > BigInt(newestMessageId)
-    ) {
-      newestMessageId = pageLargest;
-    }
+    oldestMessageId = minSnowflake(oldestMessageId, pageSmallest);
+    newestMessageId = maxSnowflake(newestMessageId, pageLargest);
     if (input.direction === "backward") {
       before = pageSmallest;
       continue;
@@ -379,6 +381,50 @@ function findBaselineState(
   return baseline.states[channelId];
 }
 
+async function executeDailyChannelChild(input: {
+  snapshotId: string;
+  guildId: string;
+  guildSlug: string;
+  channelId: string;
+  verifiedAt: string;
+  overlapCutoff: string;
+  baselineState: DailyBaseline["states"][string] | undefined;
+}): Promise<ChannelStateResult> {
+  const { baselineState, overlapCutoff, ...channelBase } = input;
+  const baseArgs = { ...channelBase, maxPages: PAGE_LIMIT_SAFETY_CEILING };
+  if (
+    baselineState === undefined ||
+    baselineState.lineageDepth >= MAX_OVERLAP_LINEAGE_DEPTH
+  ) {
+    const seed = baselineState?.seedPrefix;
+    return await executeChild(runGlitterCorpusChannelBackfill, {
+      taskQueue: TASK_QUEUES.WORKFLOWS,
+      workflowId: `glitter-corpus-backfill-${input.snapshotId}-${input.channelId}`,
+      args: [
+        {
+          ...baseArgs,
+          ...(seed === undefined || seed === null ? {} : { seedPrefix: seed }),
+          ...(baselineState === undefined
+            ? {}
+            : { retainedBaselineManifestKey: baselineState.manifestKey }),
+        },
+      ],
+    });
+  }
+  return await executeChild(runGlitterCorpusChannelOverlap, {
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    workflowId: `glitter-corpus-overlap-${input.snapshotId}-${input.channelId}`,
+    args: [
+      {
+        ...baseArgs,
+        baselineManifestKey: baselineState.manifestKey,
+        baselineNewestMessageId: baselineState.newestMessageId,
+        overlapCutoff,
+      },
+    ],
+  });
+}
+
 export async function runGlitterCorpusDaily(): Promise<GlitterCorpusSnapshotResult> {
   const baseline = await loadGlitterCorpusDailyBaseline();
   const currentInventory = await inventoryGlitterGuild({
@@ -412,57 +458,17 @@ export async function runGlitterCorpusDaily(): Promise<GlitterCorpusSnapshotResu
   }
 
   for (const entry of currentIncluded) {
-    const baselineState = findBaselineState(baseline, entry.channelId);
-    if (
-      baselineState === undefined ||
-      baselineState.lineageDepth >= MAX_OVERLAP_LINEAGE_DEPTH
-    ) {
-      states.push(
-        await executeChild(runGlitterCorpusChannelBackfill, {
-          taskQueue: TASK_QUEUES.WORKFLOWS,
-          workflowId: `glitter-corpus-backfill-${snapshotId}-${entry.channelId}`,
-          args: [
-            {
-              snapshotId,
-              guildId: currentInventory.inventory.guildId,
-              guildSlug: currentInventory.inventory.guildSlug,
-              channelId: entry.channelId,
-              verifiedAt: createdAt,
-              ...(baselineState?.seedPrefix === undefined ||
-              baselineState.seedPrefix === null
-                ? {}
-                : { seedPrefix: baselineState.seedPrefix }),
-              ...(baselineState === undefined
-                ? {}
-                : {
-                    retainedBaselineManifestKey: baselineState.manifestKey,
-                  }),
-              maxPages: PAGE_LIMIT_SAFETY_CEILING,
-            },
-          ],
-        }),
-      );
-    } else {
-      states.push(
-        await executeChild(runGlitterCorpusChannelOverlap, {
-          taskQueue: TASK_QUEUES.WORKFLOWS,
-          workflowId: `glitter-corpus-overlap-${snapshotId}-${entry.channelId}`,
-          args: [
-            {
-              snapshotId,
-              guildId: currentInventory.inventory.guildId,
-              guildSlug: currentInventory.inventory.guildSlug,
-              channelId: entry.channelId,
-              verifiedAt: createdAt,
-              baselineManifestKey: baselineState.manifestKey,
-              baselineNewestMessageId: baselineState.newestMessageId,
-              overlapCutoff,
-              maxPages: PAGE_LIMIT_SAFETY_CEILING,
-            },
-          ],
-        }),
-      );
-    }
+    states.push(
+      await executeDailyChannelChild({
+        snapshotId,
+        guildId: currentInventory.inventory.guildId,
+        guildSlug: currentInventory.inventory.guildSlug,
+        channelId: entry.channelId,
+        verifiedAt: createdAt,
+        overlapCutoff,
+        baselineState: findBaselineState(baseline, entry.channelId),
+      }),
+    );
   }
 
   const currentIds = new Set(currentIncluded.map((entry) => entry.channelId));

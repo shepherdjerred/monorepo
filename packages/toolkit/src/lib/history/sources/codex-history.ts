@@ -87,12 +87,12 @@ export async function scanCodexHistoryJsonl(
     });
 }
 
-export async function readCodexHistoryJsonl(
+function selectedLineNumbers(
   filePath: string,
   selectedSourceIds: ReadonlySet<string>,
-): Promise<ReadonlyMap<string, readonly HistoryMessage[]>> {
+): Set<number> {
   const prefix = `${filePath}:line:`;
-  const selectedLines = new Set(
+  return new Set(
     [...selectedSourceIds].flatMap((id) => {
       if (!id.startsWith(prefix)) {
         return [];
@@ -101,6 +101,38 @@ export async function readCodexHistoryJsonl(
       return Number.isInteger(line) && line > 0 ? [line] : [];
     }),
   );
+}
+
+function recordLinePrompt(
+  messages: Map<string, readonly HistoryMessage[]>,
+  line: string,
+  context: {
+    readonly filePath: string;
+    readonly lineNumber: number;
+    readonly fallbackMtimeMs: number;
+  },
+): void {
+  if (line.length === 0) {
+    return;
+  }
+  const prompt = promptFromLine(line);
+  if (prompt === null) {
+    return;
+  }
+  const createdAt = parseTimestamp(
+    prompt.timestamp,
+    new Date(context.fallbackMtimeMs),
+  );
+  messages.set(sourceId(context.filePath, context.lineNumber), [
+    { role: "user", text: prompt.text, createdAt },
+  ]);
+}
+
+export async function readCodexHistoryJsonl(
+  filePath: string,
+  selectedSourceIds: ReadonlySet<string>,
+): Promise<ReadonlyMap<string, readonly HistoryMessage[]>> {
+  const selectedLines = selectedLineNumbers(filePath, selectedSourceIds);
   if (selectedLines.size === 0) {
     return new Map();
   }
@@ -118,44 +150,27 @@ export async function readCodexHistoryJsonl(
     done = chunk.done;
     buffered += decoder.decode(chunk.value, { stream: !done });
     let newline = buffered.indexOf("\n");
-    while (newline !== -1) {
+    while (newline !== -1 && lineNumber < latestSelectedLine) {
       lineNumber += 1;
       const line = buffered.slice(0, newline).trim();
       buffered = buffered.slice(newline + 1);
-      if (selectedLines.has(lineNumber) && line.length > 0) {
-        const prompt = promptFromLine(line);
-        if (prompt !== null) {
-          const createdAt = parseTimestamp(
-            prompt.timestamp,
-            new Date(info.mtimeMs),
-          );
-          messages.set(sourceId(filePath, lineNumber), [
-            { role: "user", text: prompt.text, createdAt },
-          ]);
-        }
-      }
-      if (lineNumber >= latestSelectedLine) {
-        break;
+      if (selectedLines.has(lineNumber)) {
+        recordLinePrompt(messages, line, {
+          filePath,
+          lineNumber,
+          fallbackMtimeMs: info.mtimeMs,
+        });
       }
       newline = buffered.indexOf("\n");
     }
   }
-  if (
-    lineNumber < latestSelectedLine &&
-    buffered.trim().length > 0 &&
-    selectedLines.has(lineNumber + 1)
-  ) {
-    const finalLine = lineNumber + 1;
-    const prompt = promptFromLine(buffered.trim());
-    if (prompt !== null) {
-      const createdAt = parseTimestamp(
-        prompt.timestamp,
-        new Date(info.mtimeMs),
-      );
-      messages.set(sourceId(filePath, finalLine), [
-        { role: "user", text: prompt.text, createdAt },
-      ]);
-    }
+  const finalLine = lineNumber + 1;
+  if (lineNumber < latestSelectedLine && selectedLines.has(finalLine)) {
+    recordLinePrompt(messages, buffered.trim(), {
+      filePath,
+      lineNumber: finalLine,
+      fallbackMtimeMs: info.mtimeMs,
+    });
   }
   await reader.cancel();
   return messages;

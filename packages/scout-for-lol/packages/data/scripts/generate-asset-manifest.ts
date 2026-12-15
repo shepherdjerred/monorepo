@@ -6,8 +6,8 @@ const packageRoot = resolve(import.meta.dir, "..");
 const assetsRoot = resolve(packageRoot, "src/data-dragon/assets");
 const imageRoot = resolve(assetsRoot, "img");
 const manifestPath = resolve(assetsRoot, "manifest.json");
-const versionSchema = z.object({ version: z.string().min(1) });
-const version = versionSchema.parse(
+const VersionSchema = z.object({ version: z.string().min(1) });
+const version = VersionSchema.parse(
   await Bun.file(resolve(assetsRoot, "version.json")).json(),
 ).version;
 

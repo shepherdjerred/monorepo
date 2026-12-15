@@ -65,6 +65,55 @@ type ProviderIssueComments = {
   acknowledgement: ReviewIssueComment | null;
 };
 
+function parseProviderIssueComment(
+  rawItem: unknown,
+  provider: ReviewProvider,
+): ReviewIssueComment | null {
+  const item = asRecord(rawItem);
+  if (item === null) return null;
+  const user = recordField(item, "user");
+  const login = user === null ? null : stringField(user, "login");
+  if (!isProviderAuthor(provider, login)) return null;
+  const body = stringField(item, "body");
+  if (body === null) return null;
+  const updatedAt =
+    stringField(item, "updated_at") ?? stringField(item, "created_at");
+  return {
+    body,
+    updatedAt,
+    url: stringField(item, "html_url"),
+    id: numberField(item, "id"),
+  };
+}
+
+function classifyProviderIssueComment(
+  comment: ReviewIssueComment,
+  completion: Extract<ReviewProvider["completion"], { kind: "issue-comment" }>,
+  review: LatestComment,
+  acknowledgement: LatestComment,
+): void {
+  // An acknowledgement quotes the review comment's title, so classify it
+  // first: only a comment that is not an acknowledgement can be the review.
+  if (comment.body.includes(completion.acknowledgement.marker)) {
+    acknowledgement.offer(comment);
+    return;
+  }
+  if (
+    completion.inProgress !== null &&
+    comment.body.includes(completion.inProgress.marker)
+  ) {
+    // The provider substitutes this placeholder for its rendered review
+    // while it re-reads the head, and it carries the review marker. It is
+    // the newest review-marked comment for as long as the re-review runs,
+    // so offering it would make the gate parse a review that does not
+    // exist yet instead of waiting for the one being written.
+    return;
+  }
+  if (comment.body.includes(completion.marker)) {
+    review.offer(comment);
+  }
+}
+
 async function scanProviderIssueComments(
   input: {
     repo: string;
@@ -94,38 +143,14 @@ async function scanProviderIssueComments(
       );
     }
     for (const rawItem of payload) {
-      const item = asRecord(rawItem);
-      if (item === null) continue;
-      const user = recordField(item, "user");
-      const login = user === null ? null : stringField(user, "login");
-      if (!isProviderAuthor(input.provider, login)) continue;
-      const body = stringField(item, "body");
-      if (body === null) continue;
-      const updatedAt =
-        stringField(item, "updated_at") ?? stringField(item, "created_at");
-      const comment = {
-        body,
-        updatedAt,
-        url: stringField(item, "html_url"),
-        id: numberField(item, "id"),
-      };
-      // An acknowledgement quotes the review comment's title, so classify it
-      // first: only a comment that is not an acknowledgement can be the review.
-      if (body.includes(completion.acknowledgement.marker)) {
-        acknowledgement.offer(comment);
-      } else if (
-        completion.inProgress !== null &&
-        body.includes(completion.inProgress.marker)
-      ) {
-        // The provider substitutes this placeholder for its rendered review
-        // while it re-reads the head, and it carries the review marker. It is
-        // the newest review-marked comment for as long as the re-review runs,
-        // so offering it would make the gate parse a review that does not
-        // exist yet instead of waiting for the one being written.
-        continue;
-      } else if (body.includes(completion.marker)) {
-        review.offer(comment);
-      }
+      const comment = parseProviderIssueComment(rawItem, input.provider);
+      if (comment === null) continue;
+      classifyProviderIssueComment(
+        comment,
+        completion,
+        review,
+        acknowledgement,
+      );
     }
     url = linkNext;
   }

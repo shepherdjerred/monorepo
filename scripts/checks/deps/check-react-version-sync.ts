@@ -192,6 +192,67 @@ function workspaceDeps(workspace: unknown): Record<string, string> {
   return merged;
 }
 
+type LockstepPair = (typeof LOCKSTEP_PAIRS)[number];
+type WorkspaceDeclaration = { path: string; deps: Record<string, string> };
+
+function checkPairSpecifierStyles(
+  file: string,
+  pair: LockstepPair,
+  declaringBoth: readonly WorkspaceDeclaration[],
+): Violation[] {
+  const violations: Violation[] = [];
+  // (1) Early warning: mismatched specifier styles in the declaration let the
+  // range float ahead of the pin on the very first install.
+  for (const { path, deps } of declaringBoth) {
+    const aSpec = deps[pair.a];
+    const bSpec = deps[pair.b];
+    if (aSpec === undefined || bSpec === undefined) continue;
+    if (isRange(aSpec) !== isRange(bSpec)) {
+      violations.push({
+        file,
+        message: `[${path}] ${pair.a} ("${aSpec}") and ${pair.b} ("${bSpec}") use mismatched specifier styles (one exact pin, one range). Pin both exactly to the same version, or use the same range for both.`,
+      });
+    }
+  }
+  return violations;
+}
+
+function checkPairResolvedVersions(
+  file: string,
+  pair: LockstepPair,
+  packages: Record<string, unknown>,
+): Violation[] {
+  // (2) Authoritative: the resolved versions that actually ship.
+  const aVersions = resolvedVersions(packages, pair.a);
+  const bVersions = resolvedVersions(packages, pair.b);
+  if (aVersions.size === 0 || bVersions.size === 0) return [];
+
+  if (pair.match === "exact") {
+    // Subset semantics: every pair.b version must have a matching pair.a version.
+    // A bare pair.a with no pair.b (e.g. React Native) is fine.
+    const missing = [...bVersions].filter((v) => !aVersions.has(v));
+    if (missing.length === 0) return [];
+    return [
+      {
+        file,
+        message: `${pair.b} (${missing.join(", ")}) has no matching ${pair.a} version (${pair.a} resolves to: ${[...aVersions].sort().join(", ")}) — React throws "Incompatible React versions" at runtime. Run \`bun install\` after aligning the pins.`,
+      },
+    ];
+  }
+
+  const aMajors = new Set([...aVersions].map((v) => major(v)));
+  const bMajors = new Set([...bVersions].map((v) => major(v)));
+  // Subset semantics: every pair.b major must have a matching pair.a major.
+  const missingMajors = [...bMajors].filter((m) => !aMajors.has(m));
+  if (missingMajors.length === 0) return [];
+  return [
+    {
+      file,
+      message: `${pair.b} major(s) (${missingMajors.join(", ")}) have no matching ${pair.a} major (${pair.a} resolves to major(s): ${[...aMajors].sort().join(", ")}).`,
+    },
+  ];
+}
+
 async function checkLockfile(file: string): Promise<Violation[]> {
   const violations: Violation[] = [];
   let parsed: unknown;
@@ -219,48 +280,10 @@ async function checkLockfile(file: string): Promise<Violation[]> {
       ({ deps }) => deps[pair.a] !== undefined && deps[pair.b] !== undefined,
     );
     if (declaringBoth.length === 0) continue;
-
-    // (1) Early warning: mismatched specifier styles in the declaration let the
-    // range float ahead of the pin on the very first install.
-    for (const { path, deps } of declaringBoth) {
-      const aSpec = deps[pair.a];
-      const bSpec = deps[pair.b];
-      if (aSpec === undefined || bSpec === undefined) continue;
-      if (isRange(aSpec) !== isRange(bSpec)) {
-        violations.push({
-          file,
-          message: `[${path}] ${pair.a} ("${aSpec}") and ${pair.b} ("${bSpec}") use mismatched specifier styles (one exact pin, one range). Pin both exactly to the same version, or use the same range for both.`,
-        });
-      }
-    }
-
-    // (2) Authoritative: the resolved versions that actually ship.
-    const aVersions = resolvedVersions(packages, pair.a);
-    const bVersions = resolvedVersions(packages, pair.b);
-    if (aVersions.size === 0 || bVersions.size === 0) continue;
-
-    if (pair.match === "exact") {
-      // Subset semantics: every pair.b version must have a matching pair.a version.
-      // A bare pair.a with no pair.b (e.g. React Native) is fine.
-      const missing = [...bVersions].filter((v) => !aVersions.has(v));
-      if (missing.length > 0) {
-        violations.push({
-          file,
-          message: `${pair.b} (${missing.join(", ")}) has no matching ${pair.a} version (${pair.a} resolves to: ${[...aVersions].sort().join(", ")}) — React throws "Incompatible React versions" at runtime. Run \`bun install\` after aligning the pins.`,
-        });
-      }
-    } else {
-      const aMajors = new Set([...aVersions].map((v) => major(v)));
-      const bMajors = new Set([...bVersions].map((v) => major(v)));
-      // Subset semantics: every pair.b major must have a matching pair.a major.
-      const missingMajors = [...bMajors].filter((m) => !aMajors.has(m));
-      if (missingMajors.length > 0) {
-        violations.push({
-          file,
-          message: `${pair.b} major(s) (${missingMajors.join(", ")}) have no matching ${pair.a} major (${pair.a} resolves to major(s): ${[...aMajors].sort().join(", ")}).`,
-        });
-      }
-    }
+    violations.push(
+      ...checkPairSpecifierStyles(file, pair, declaringBoth),
+      ...checkPairResolvedVersions(file, pair, packages),
+    );
   }
   return violations;
 }

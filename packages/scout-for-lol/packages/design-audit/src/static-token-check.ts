@@ -35,6 +35,43 @@ function closeElement(elements: OpenElement[], name: string): void {
   }
 }
 
+function scanElementsForToken(
+  source: string,
+  token: TokenName,
+  addFinding: (token: TokenName, offset: number) => void,
+): void {
+  const foreground = new RegExp(
+    String.raw`\btext-scout-${token}(?!-ink)(?:\/[0-9]+)?\b`,
+    "g",
+  );
+  const backgroundOnLine = new RegExp(
+    String.raw`\bbg-scout-${token}(?![/\w-])`,
+  );
+  const elements = /<\/?([a-z][a-z0-9-]*)\b[^<>]*>/gi;
+  const openElements: OpenElement[] = [];
+  for (const match of source.matchAll(elements)) {
+    const tag = match[0];
+    const name = match[1];
+    if (name === undefined) continue;
+    if (tag.startsWith("</")) {
+      closeElement(openElements, name);
+      continue;
+    }
+    foreground.lastIndex = 0;
+    const hasBackground = backgroundOnLine.test(tag);
+    const hasForeground = foreground.test(tag);
+    if (
+      hasForeground &&
+      (hasBackground || openElements.some((element) => element.hasBackground))
+    ) {
+      addFinding(token, match.index);
+    }
+    if (!tag.endsWith("/>")) {
+      openElements.push({ name, hasBackground });
+    }
+  }
+}
+
 export function findInvalidTokenPairs(
   source: string,
   file: string,
@@ -56,37 +93,7 @@ export function findInvalidTokenPairs(
   };
 
   for (const token of tokens) {
-    const foreground = new RegExp(
-      String.raw`\btext-scout-${token}(?!-ink)(?:\/[0-9]+)?\b`,
-      "g",
-    );
-    const backgroundOnLine = new RegExp(
-      String.raw`\bbg-scout-${token}(?![/\w-])`,
-    );
-    const elements = /<\/?([a-z][a-z0-9-]*)\b[^<>]*>/gi;
-    const openElements: OpenElement[] = [];
-    for (const match of source.matchAll(elements)) {
-      const tag = match[0];
-      const name = match[1];
-      if (name === undefined) continue;
-      if (tag.startsWith("</")) {
-        closeElement(openElements, name);
-        continue;
-      }
-      foreground.lastIndex = 0;
-      const hasBackground = backgroundOnLine.test(tag);
-      const hasForeground = foreground.test(tag);
-      if (
-        hasForeground &&
-        (hasBackground || openElements.some((element) => element.hasBackground))
-      ) {
-        addFinding(token, match.index);
-      }
-      if (!tag.endsWith("/>")) {
-        openElements.push({ name, hasBackground });
-      }
-    }
-
+    scanElementsForToken(source, token, addFinding);
     const fieldPair = new RegExp(
       String.raw`\bbg: "bg-scout-${token}[ \t]*"[\s\S]{0,180}?(?:title|titleText|text): "text-scout-${token}(?!-ink)`,
     );

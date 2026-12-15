@@ -216,6 +216,69 @@ function toStreamTerminal(
     : { ...terminal, message: toStreamMessage(terminal.message) };
 }
 
+function createTurnCancellation(input: {
+  abortSignal?: AbortSignal | undefined;
+  abortOutcome?:
+    | (() => Extract<ExploreTurnOutcome, "stopped" | "interrupted">)
+    | undefined;
+  timeoutMs: number;
+}) {
+  const controller = new AbortController();
+  let cancellationOutcome: Extract<
+    ExploreTurnOutcome,
+    "stopped" | "interrupted"
+  > | null = null;
+  const abort = (
+    outcome: Exclude<typeof cancellationOutcome, null>,
+    reason: unknown,
+  ): void => {
+    if (controller.signal.aborted) return;
+    cancellationOutcome = outcome;
+    controller.abort(reason);
+  };
+  const timeout = setTimeout(() => {
+    abort("interrupted", "Explore turn timed out.");
+  }, input.timeoutMs);
+  const abortFromCaller = () => {
+    abort(input.abortOutcome?.() ?? "stopped", input.abortSignal?.reason);
+  };
+  input.abortSignal?.addEventListener("abort", abortFromCaller);
+  if (input.abortSignal?.aborted === true) {
+    abortFromCaller();
+  }
+  return {
+    signal: controller.signal,
+    outcome: () => resolveCancellationOutcome(cancellationOutcome),
+    cleanup: () => {
+      clearTimeout(timeout);
+      input.abortSignal?.removeEventListener("abort", abortFromCaller);
+    },
+  };
+}
+
+function createTurnEventRecorder(
+  trace: ExploreTraceEntry[],
+  emit: (event: ExploreStreamEvent) => void | Promise<void>,
+) {
+  let streamedAnswer = "";
+  let streamedAnswerCapped = false;
+  return {
+    getStreamedAnswer: () => streamedAnswer,
+    record: async (event: ExploreStreamEvent): Promise<void> => {
+      if (event.type === "answer_delta") {
+        const available = EXPLORE_ANSWER_MAX_LENGTH - streamedAnswer.length;
+        if (!streamedAnswerCapped && available > 0) {
+          const text = graphemePrefix(event.text, available);
+          streamedAnswer += text;
+          streamedAnswerCapped = text.length < event.text.length;
+        }
+      }
+      recordExploreTraceEvent(trace, event);
+      await emit(event);
+    },
+  };
+}
+
 /**
  * Run and persist one Explore turn independently of its delivery adapter.
  *
@@ -253,29 +316,11 @@ export async function runPersistedExploreTurn(
       "This conversation already has an answer running.",
     );
   }
-  const abortController = new AbortController();
-  let cancellationOutcome: Extract<
-    ExploreTurnOutcome,
-    "stopped" | "interrupted"
-  > | null = null;
-  const abort = (
-    outcome: Exclude<typeof cancellationOutcome, null>,
-    reason: unknown,
-  ): void => {
-    if (abortController.signal.aborted) return;
-    cancellationOutcome = outcome;
-    abortController.abort(reason);
-  };
-  const timeout = setTimeout(() => {
-    abort("interrupted", "Explore turn timed out.");
-  }, dependencies.timeoutMs);
-  const abortFromCaller = () => {
-    abort(input.abortOutcome?.() ?? "stopped", input.abortSignal?.reason);
-  };
-  input.abortSignal?.addEventListener("abort", abortFromCaller);
-  if (input.abortSignal?.aborted === true) {
-    abortFromCaller();
-  }
+  const cancellation = createTurnCancellation({
+    abortSignal: input.abortSignal,
+    abortOutcome: input.abortOutcome,
+    timeoutMs: dependencies.timeoutMs,
+  });
 
   let runStatus = "error";
   const startedAt = dependencies.now();
@@ -289,24 +334,9 @@ export async function runPersistedExploreTurn(
   };
 
   const trace: ExploreTraceEntry[] = [];
-  let streamedAnswer = "";
-  // Once a delta is cut at the cap, later deltas must not append: the cut may
-  // have dropped a whole grapheme, and appending past it would skip text.
-  let streamedAnswerCapped = false;
+  const recorder = createTurnEventRecorder(trace, input.emit);
   let persistedMessage: ExploreMessage | null = null;
   let generatedTitleRollback: GeneratedTitleRollback | null = null;
-  const record = async (event: ExploreStreamEvent): Promise<void> => {
-    if (event.type === "answer_delta") {
-      const available = EXPLORE_ANSWER_MAX_LENGTH - streamedAnswer.length;
-      if (!streamedAnswerCapped && available > 0) {
-        const text = graphemePrefix(event.text, available);
-        streamedAnswer += text;
-        streamedAnswerCapped = text.length < event.text.length;
-      }
-    }
-    recordExploreTraceEvent(trace, event);
-    await input.emit(event);
-  };
 
   try {
     await input.emit({
@@ -315,7 +345,7 @@ export async function runPersistedExploreTurn(
       conversationId: input.started.conversationId,
       questionMessageId: input.started.messageId,
     });
-    throwIfAborted(abortController.signal);
+    throwIfAborted(cancellation.signal);
     const result = await dependencies.executeAgent({
       ...chosenModel(input.started.model),
       runId: input.ticket.runId,
@@ -335,13 +365,11 @@ export async function runPersistedExploreTurn(
       originChannelId: input.originChannelId ?? null,
       surface: input.surface,
       coach: input.coach ?? null,
-      abortSignal: abortController.signal,
-      emit: record,
+      abortSignal: cancellation.signal,
+      emit: recorder.record,
     });
-    throwIfAborted(abortController.signal);
+    throwIfAborted(cancellation.signal);
     persistedMessage = await appendExploreAnswer(dependencies.client, {
-      // The same guilds the agent resolved its capabilities from, recorded on
-      // the turn so a later replay needs no archaeology to reproduce it.
       guildIds: input.guildIds,
       conversationId: input.started.conversationId,
       parentMessageId: input.started.messageId,
@@ -357,7 +385,7 @@ export async function runPersistedExploreTurn(
       trace: finalizeExploreTrace(trace),
       expectedCurrentLeafId: input.started.expectedCurrentLeafId,
     });
-    throwIfAborted(abortController.signal);
+    throwIfAborted(cancellation.signal);
     let title = input.started.title;
     if (result.answer.title !== null) {
       const titleUpdate = await applyGeneratedTitle(dependencies.client, {
@@ -367,7 +395,7 @@ export async function runPersistedExploreTurn(
       title = titleUpdate.title;
       generatedTitleRollback = titleUpdate.rollback;
     }
-    throwIfAborted(abortController.signal);
+    throwIfAborted(cancellation.signal);
     finishTicket();
     runStatus = "success";
     const terminal: ExploreTurnTerminalEvent = {
@@ -383,17 +411,12 @@ export async function runPersistedExploreTurn(
     await input.emit(toStreamTerminal(terminal));
     return { ...terminal, outcome: "succeeded" };
   } catch (error) {
-    const outcome = abortController.signal.aborted
-      ? resolveCancellationOutcome(cancellationOutcome)
+    const outcome = cancellation.signal.aborted
+      ? cancellation.outcome()
       : "failed";
     runStatus = outcome === "failed" ? "error" : "cancelled";
     if (outcome === "failed") recordTurnFailure(error);
 
-    // A failure after the complete answer was saved — the title update, the
-    // quota read, the final emit — still leaves a whole answer. Replacing it
-    // with the streamed prefix and an "interrupted" caveat is how a finished
-    // prod game review came to be labelled as cut off. Salvage is for answers
-    // that never finished.
     const salvaged =
       outcome === "failed" && persistedMessage !== null
         ? persistedMessage
@@ -403,7 +426,7 @@ export async function runPersistedExploreTurn(
             generation: turnProvenance(input.started, input.coach),
             guildIds: input.guildIds,
             stopped: outcome === "stopped",
-            text: streamedAnswer,
+            text: recorder.getStreamedAnswer(),
             trace,
             existingMessageId: persistedMessage?.id ?? null,
             generatedTitleRollback,
@@ -436,8 +459,7 @@ export async function runPersistedExploreTurn(
     await input.emit(toStreamTerminal(terminal));
     return { ...terminal, outcome };
   } finally {
-    clearTimeout(timeout);
-    input.abortSignal?.removeEventListener("abort", abortFromCaller);
+    cancellation.cleanup();
     finishTicket();
     scoutExploreActiveRuns.dec();
     scoutExploreTurnsTotal.inc({ status: runStatus });

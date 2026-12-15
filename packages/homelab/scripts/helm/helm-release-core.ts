@@ -114,6 +114,28 @@ const KubernetesListSchema = z.looseObject({
   items: z.array(z.unknown()).optional(),
 });
 
+function isPlainObject(value: unknown): boolean {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function collectApplicationItems(resources: readonly unknown[]): unknown[] {
+  const applications: unknown[] = [];
+  for (const item of resources) {
+    if (!isPlainObject(item)) {
+      continue;
+    }
+    const itemResource = KubernetesResourceSchema.parse(item);
+    if (itemResource.kind !== "Application") {
+      continue;
+    }
+    if (itemResource.metadata?.name === undefined) {
+      throw new Error("Argo Application is missing metadata.name");
+    }
+    applications.push(item);
+  }
+  return applications;
+}
+
 function applicationObjects(manifest: string): unknown[] {
   const applications: unknown[] = [];
   for (const [index, document] of parseAllDocuments(manifest).entries()) {
@@ -125,7 +147,7 @@ function applicationObjects(manifest: string): unknown[] {
       );
     }
     const json = document.toJSON() as unknown;
-    if (json === null || typeof json !== "object" || Array.isArray(json)) {
+    if (!isPlainObject(json)) {
       continue;
     }
     const resource = KubernetesResourceSchema.parse(json);
@@ -133,18 +155,7 @@ function applicationObjects(manifest: string): unknown[] {
       resource.kind === "List"
         ? (KubernetesListSchema.parse(json).items ?? [])
         : [json];
-    for (const item of resources) {
-      if (item === null || typeof item !== "object" || Array.isArray(item)) {
-        continue;
-      }
-      const itemResource = KubernetesResourceSchema.parse(item);
-      if (itemResource.kind === "Application") {
-        if (itemResource.metadata?.name === undefined) {
-          throw new Error("Argo Application is missing metadata.name");
-        }
-        applications.push(item);
-      }
-    }
+    applications.push(...collectApplicationItems(resources));
   }
   return applications;
 }

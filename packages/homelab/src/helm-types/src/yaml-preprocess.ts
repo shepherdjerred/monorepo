@@ -192,6 +192,29 @@ function tryUncommentLine(
     : { uncommented: null, newConsecutive };
 }
 
+function updatePreprocessBlockState(
+  context: { line: string; trimmed: string; lines: string[]; index: number },
+  state: PreprocessState,
+): void {
+  const { line, trimmed, lines, index } = context;
+  if (state.inExampleBlock && shouldExitExampleBlock(trimmed)) {
+    state.inExampleBlock = false;
+  }
+
+  if (prevLineHasBlockScalar(lines, index)) {
+    state.inBlockScalar = true;
+  }
+
+  if (state.inBlockScalar && !isBlockScalarContent(line, trimmed)) {
+    state.inBlockScalar = false;
+  }
+
+  if (!trimmed.startsWith("#") && /^[\w.-]+:/.test(trimmed)) {
+    state.lastRealKeyIndent = line.search(/\S/);
+    state.consecutiveCommentedKeys = 0;
+  }
+}
+
 export function preprocessYAMLComments(yamlContent: string): string {
   const lines = yamlContent.split("\n");
   const processedLines: string[] = [];
@@ -212,22 +235,7 @@ export function preprocessYAMLComments(yamlContent: string): string {
       continue;
     }
 
-    if (state.inExampleBlock && shouldExitExampleBlock(trimmed)) {
-      state.inExampleBlock = false;
-    }
-
-    if (prevLineHasBlockScalar(lines, i)) {
-      state.inBlockScalar = true;
-    }
-
-    if (state.inBlockScalar && !isBlockScalarContent(line, trimmed)) {
-      state.inBlockScalar = false;
-    }
-
-    if (!trimmed.startsWith("#") && /^[\w.-]+:/.test(trimmed)) {
-      state.lastRealKeyIndent = line.search(/\S/);
-      state.consecutiveCommentedKeys = 0;
-    }
+    updatePreprocessBlockState({ line, trimmed, lines, index: i }, state);
 
     if (state.inExampleBlock || state.inBlockScalar) {
       processedLines.push(line);
@@ -249,8 +257,7 @@ export function preprocessYAMLComments(yamlContent: string): string {
     }
 
     // Reset consecutive count if not a commented key
-    const isCommentedKey = /^[ \t]*#+\s*[\w.-]+:\s*(?:\S.*)?$/.test(line);
-    if (!isCommentedKey) {
+    if (!/^[ \t]*#+\s*[\w.-]+:\s*(?:\S.*)?$/.test(line)) {
       state.consecutiveCommentedKeys = 0;
     }
 

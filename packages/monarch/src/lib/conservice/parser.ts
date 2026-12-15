@@ -19,26 +19,31 @@ function isSummaryLine(text: string): boolean {
   return SUMMARY_PREFIXES.some((prefix) => lower.startsWith(prefix));
 }
 
+const SERVICE_TYPE_CHARGE_IDS: Record<string, number> = {
+  garage: 19,
+  "one-time concessions": 137,
+  rent: 4,
+  "rent service fee": 1132,
+  "pet rent": 112,
+  "water heating": 1,
+  "sewer capacity": 30,
+  "water adjustment": 677,
+  "sewer adjustment": 612,
+  "trash adjustment": 1553,
+  "common area electricity": 6,
+  "electric based on sqft": 32,
+  electricity: 38,
+  trash: 3,
+  "service fee": 19,
+};
+
 function serviceTypeToChargeTypeId(serviceType: string): number {
   const lower = serviceType.toLowerCase();
-
-  if (lower === "garage") return 19;
-  if (lower === "one-time concessions") return 137;
-  if (lower === "rent") return 4;
-  if (lower === "rent service fee") return 1132;
-  if (lower === "pet rent") return 112;
-  if (lower === "water heating") return 1;
-  if (lower === "sewer capacity") return 30;
-  if (lower === "water adjustment") return 677;
-  if (lower === "sewer adjustment") return 612;
-  if (lower === "trash adjustment") return 1553;
-  if (lower === "common area electricity") return 6;
-  if (lower === "electric based on sqft") return 32;
-  if (lower === "electricity") return 38;
-  if (lower === "trash") return 3;
+  const exact = SERVICE_TYPE_CHARGE_IDS[lower];
+  if (exact !== undefined) return exact;
   if (lower.startsWith("water")) return 8;
   if (lower.startsWith("sewer")) return 2;
-  return lower === "service fee" ? 19 : 19;
+  return 19;
 }
 
 type TextItem = { x: number; str: string };
@@ -52,6 +57,59 @@ type ExtractResult = {
   allText: string;
 };
 
+function addTextItemToLineMap(
+  lineMap: Map<number, TextItem[]>,
+  x: number,
+  y: number,
+  str: string,
+): void {
+  let lineY = y;
+  for (const existingY of lineMap.keys()) {
+    if (Math.abs(existingY - y) <= 3) {
+      lineY = existingY;
+      break;
+    }
+  }
+  const items = lineMap.get(lineY);
+  if (items) {
+    items.push({ x, str });
+  } else {
+    lineMap.set(lineY, [{ x, str }]);
+  }
+}
+
+function extractPageLines(rawItems: readonly unknown[]): ExtractResult {
+  const lineMap = new Map<number, TextItem[]>();
+  let allText = "";
+
+  for (const rawItem of rawItems) {
+    if (rawItem === null || typeof rawItem !== "object" || !("str" in rawItem))
+      continue;
+    const str = typeof rawItem.str === "string" ? rawItem.str : "";
+    const rawTransform: unknown =
+      "transform" in rawItem ? rawItem.transform : undefined;
+    const tArr = Array.isArray(rawTransform) ? rawTransform : [];
+    const tY: unknown = tArr[5];
+    const tX: unknown = tArr[4];
+    const y = Math.round(typeof tY === "number" ? tY : 0);
+    const x = typeof tX === "number" ? tX : 0;
+
+    allText += str + " ";
+
+    if (str.trim() === "" || x < CHARGE_TABLE_MIN_X) continue;
+    addTextItemToLineMap(lineMap, x, y, str);
+  }
+
+  const chargeLines = [...lineMap.entries()]
+    .toSorted((a, b) => b[0] - a[0])
+    .map(([, items]) => {
+      const ordered = items.toSorted((a, b) => a.x - b.x);
+      return ordered.map((i) => i.str).join("  ");
+    });
+
+  return { chargeLines, allText };
+}
+
 async function extractLines(filePath: string): Promise<ExtractResult> {
   const buffer = await Bun.file(filePath).arrayBuffer();
   const doc = await getDocument({ data: new Uint8Array(buffer) }).promise;
@@ -62,46 +120,9 @@ async function extractLines(filePath: string): Promise<ExtractResult> {
   for (let pageNum = 1; pageNum <= doc.numPages; pageNum++) {
     const page = await doc.getPage(pageNum);
     const content = await page.getTextContent();
-
-    // Group right-column items by Y coordinate for charge lines
-    const lineMap = new Map<number, TextItem[]>();
-    for (const rawItem of content.items) {
-      if (!("str" in rawItem)) continue;
-      const str = rawItem.str;
-      const rawTransform: unknown = rawItem.transform;
-      const tArr = Array.isArray(rawTransform) ? rawTransform : [];
-      const tY: unknown = tArr[5];
-      const tX: unknown = tArr[4];
-      const y = Math.round(typeof tY === "number" ? tY : 0);
-      const x = typeof tX === "number" ? tX : 0;
-
-      allText += str + " ";
-
-      if (str.trim() === "" || x < CHARGE_TABLE_MIN_X) continue;
-
-      let lineY = y;
-      for (const existingY of lineMap.keys()) {
-        if (Math.abs(existingY - y) <= 3) {
-          lineY = existingY;
-          break;
-        }
-      }
-      const items = lineMap.get(lineY);
-      if (items) {
-        items.push({ x, str });
-      } else {
-        lineMap.set(lineY, [{ x, str }]);
-      }
-    }
-
-    const sortedLines = [...lineMap.entries()]
-      .toSorted((a, b) => b[0] - a[0])
-      .map(([, items]) => {
-        const ordered = items.toSorted((a, b) => a.x - b.x);
-        return ordered.map((i) => i.str).join("  ");
-      });
-
-    chargeLines.push(...sortedLines);
+    const pageResult = extractPageLines(content.items);
+    chargeLines.push(...pageResult.chargeLines);
+    allText += pageResult.allText;
   }
 
   return { chargeLines, allText };

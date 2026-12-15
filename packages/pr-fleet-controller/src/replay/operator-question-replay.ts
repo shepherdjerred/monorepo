@@ -96,52 +96,66 @@ function verifyAnswer(
   }
 }
 
+type QuestionLifecycleEntry = {
+  request: OperatorInputRequest;
+  open: boolean;
+};
+
+function recordAskedQuestion(
+  event: RecordedRunEvent,
+  requests: Map<string, QuestionLifecycleEntry>,
+): void {
+  const request = OperatorInputRequestSchema.parse(event.payload["request"]);
+  if (requests.has(request.id)) {
+    throw new Error(`Operator request ID was reused: ${request.id}`);
+  }
+  assertCorrelation(event, request);
+  requests.set(request.id, { request, open: true });
+}
+
+function recordTerminalQuestion(
+  event: RecordedRunEvent,
+  requests: Map<string, QuestionLifecycleEntry>,
+): "answered" | "superseded" {
+  const requestId = z.string().min(1).parse(event.payload["requestId"]);
+  const lifecycle = requests.get(requestId);
+  if (lifecycle === undefined) {
+    throw new Error(`${event.kind} has no matching request: ${requestId}`);
+  }
+  if (!lifecycle.open) {
+    throw new Error(
+      `Operator request ${requestId} has multiple terminal events`,
+    );
+  }
+  assertCorrelation(event, lifecycle.request);
+  lifecycle.open = false;
+  if (event.kind === "operator.question.answered") {
+    verifyAnswer(event, lifecycle.request);
+    return "answered";
+  }
+  z.string().min(1).parse(event.payload["reason"]);
+  return "superseded";
+}
+
 function verifyOperatorQuestionLifecycle(
   events: RecordedRunEvent[],
 ): OperatorQuestionReplayState {
-  const requests = new Map<
-    string,
-    { request: OperatorInputRequest; open: boolean }
-  >();
+  const requests = new Map<string, QuestionLifecycleEntry>();
   let answered = 0;
   let superseded = 0;
   for (const event of events) {
     if (event.kind === "operator.question.asked") {
-      const request = OperatorInputRequestSchema.parse(
-        event.payload["request"],
-      );
-      if (requests.has(request.id)) {
-        throw new Error(`Operator request ID was reused: ${request.id}`);
-      }
-      assertCorrelation(event, request);
-      requests.set(request.id, { request, open: true });
-      continue;
-    }
-    if (
-      event.kind !== "operator.question.answered" &&
-      event.kind !== "operator.question.superseded"
+      recordAskedQuestion(event, requests);
+    } else if (
+      event.kind === "operator.question.answered" ||
+      event.kind === "operator.question.superseded"
     ) {
-      continue;
+      if (recordTerminalQuestion(event, requests) === "answered") {
+        answered += 1;
+      } else {
+        superseded += 1;
+      }
     }
-    const requestId = z.string().min(1).parse(event.payload["requestId"]);
-    const lifecycle = requests.get(requestId);
-    if (lifecycle === undefined) {
-      throw new Error(`${event.kind} has no matching request: ${requestId}`);
-    }
-    if (!lifecycle.open) {
-      throw new Error(
-        `Operator request ${requestId} has multiple terminal events`,
-      );
-    }
-    assertCorrelation(event, lifecycle.request);
-    if (event.kind === "operator.question.answered") {
-      verifyAnswer(event, lifecycle.request);
-      answered += 1;
-    } else {
-      z.string().min(1).parse(event.payload["reason"]);
-      superseded += 1;
-    }
-    lifecycle.open = false;
   }
   const openRequests = new Map<string, OperatorInputRequest>();
   for (const [id, lifecycle] of requests) {

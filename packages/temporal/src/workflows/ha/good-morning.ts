@@ -371,18 +371,10 @@ export async function goodMorningWakeUp(): Promise<void> {
   );
 }
 
-export async function goodMorningGetUp(): Promise<void> {
-  if (!(await anyoneHome())) {
-    log.info("Good-morning get-up skipped", { reason: "no-one-home" });
-    await setOutcome("skipped", "no-one-home");
-    return;
-  }
-
-  await callServiceUnchecked("scene", "turn_on", {
-    entity_id: BEDROOM_BRIGHT,
-    transition: 60,
-  });
-
+async function joinAvailableExtraPlayers(): Promise<{
+  joinedExtraPlayers: string[];
+  mediaDegraded: boolean;
+}> {
   let mediaDegraded = false;
   const availableExtraPlayers: string[] = [];
   for (const player of EXTRA_MEDIA_PLAYERS) {
@@ -397,42 +389,64 @@ export async function goodMorningGetUp(): Promise<void> {
     }
   }
 
-  let joinedExtraPlayers: string[] = [];
-  if (availableExtraPlayers.length > 0) {
-    const joined = await tryOptionalMediaPlayerService("join", {
-      entity_id: BEDROOM_MEDIA,
-      group_members: availableExtraPlayers,
-    });
-    if (joined) {
-      joinedExtraPlayers = availableExtraPlayers;
-    } else {
-      mediaDegraded = true;
-    }
+  if (availableExtraPlayers.length === 0) {
+    return { joinedExtraPlayers: [], mediaDegraded };
   }
+  const joined = await tryOptionalMediaPlayerService("join", {
+    entity_id: BEDROOM_MEDIA,
+    group_members: availableExtraPlayers,
+  });
+  return joined
+    ? { joinedExtraPlayers: availableExtraPlayers, mediaDegraded }
+    : { joinedExtraPlayers: [], mediaDegraded: true };
+}
 
-  const allPlayers = [BEDROOM_MEDIA, ...joinedExtraPlayers];
+async function rampGetUpVolume(
+  allPlayers: readonly string[],
+): Promise<boolean> {
+  let mediaDegraded = false;
   for (let step = 0; step < 2; step += 1) {
     for (const player of allPlayers) {
       if (player === BEDROOM_MEDIA) {
         await callServiceUnchecked("media_player", "volume_up", {
           entity_id: player,
         });
-      } else {
-        const available = await tryOptionalMediaPlayerService("volume_up", {
+      } else if (
+        !(await tryOptionalMediaPlayerService("volume_up", {
           entity_id: player,
-        });
-        if (!available) {
-          mediaDegraded = true;
-        }
+        }))
+      ) {
+        mediaDegraded = true;
       }
     }
     if (step < 1) {
       await sleep("5 seconds");
     }
   }
+  return mediaDegraded;
+}
+
+export async function goodMorningGetUp(): Promise<void> {
+  if (!(await anyoneHome())) {
+    log.info("Good-morning get-up skipped", { reason: "no-one-home" });
+    await setOutcome("skipped", "no-one-home");
+    return;
+  }
+
+  await callServiceUnchecked("scene", "turn_on", {
+    entity_id: BEDROOM_BRIGHT,
+    transition: 60,
+  });
+
+  const { joinedExtraPlayers, mediaDegraded: joinDegraded } =
+    await joinAvailableExtraPlayers();
+  const rampDegraded = await rampGetUpVolume([
+    BEDROOM_MEDIA,
+    ...joinedExtraPlayers,
+  ]);
   await setOutcome(
     "executed",
-    mediaDegraded
+    joinDegraded || rampDegraded
       ? "getup-routine-complete-optional-media-degraded"
       : "getup-routine-complete",
   );

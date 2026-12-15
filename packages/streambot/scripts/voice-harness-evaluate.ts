@@ -158,51 +158,78 @@ async function rawFileToPackets(
   }
 }
 
+async function evaluateSingleTrial(
+  models: LocalVoiceModels,
+  trial: Trial,
+  ffmpegPath: string,
+  lifecycleDeps: VoiceLifecycleDeps,
+) {
+  const packets = await rawFileToPackets(trial.file, ffmpegPath);
+  try {
+    return await evaluateDiscordOpusPackets(models, packets, lifecycleDeps);
+  } finally {
+    for (const packet of packets) packet.fill(0);
+  }
+}
+
+type TrialTotals = {
+  positivePasses: number;
+  positiveTotal: number;
+  negativePasses: number;
+  negativeTotal: number;
+  candidatePositive: number;
+  candidateNegative: number;
+};
+
+function recordTrialResult(
+  totals: TrialTotals,
+  trial: Trial,
+  result: { readonly activated: boolean; readonly candidate: boolean },
+): boolean {
+  const passed = result.activated === (trial.expected === "wake");
+  if (trial.expected === "wake") {
+    totals.positiveTotal += 1;
+    if (result.candidate) totals.candidatePositive += 1;
+    if (passed) totals.positivePasses += 1;
+  } else {
+    totals.negativeTotal += 1;
+    if (result.candidate) totals.candidateNegative += 1;
+    if (passed) totals.negativePasses += 1;
+  }
+  return passed;
+}
+
 async function evaluateRuntime(
   models: LocalVoiceModels,
   trials: readonly Trial[],
   ffmpegPath: string,
   lifecycleDeps: VoiceLifecycleDeps,
 ): Promise<RuntimeResult> {
-  let positivePasses = 0;
-  let positiveTotal = 0;
-  let negativePasses = 0;
-  let negativeTotal = 0;
-  let candidatePositive = 0;
-  let candidateNegative = 0;
+  const totals: TrialTotals = {
+    positivePasses: 0,
+    positiveTotal: 0,
+    negativePasses: 0,
+    negativeTotal: 0,
+    candidatePositive: 0,
+    candidateNegative: 0,
+  };
   const classifications = new Map<string, boolean>();
   for (const trial of trials) {
-    const packets = await rawFileToPackets(trial.file, ffmpegPath);
-    const result = await (async () => {
-      try {
-        return await evaluateDiscordOpusPackets(models, packets, lifecycleDeps);
-      } finally {
-        for (const packet of packets) packet.fill(0);
-      }
-    })();
+    const result = await evaluateSingleTrial(
+      models,
+      trial,
+      ffmpegPath,
+      lifecycleDeps,
+    );
     classifications.set(trial.file, result.activated);
-    const passed = result.activated === (trial.expected === "wake");
-    if (trial.expected === "wake") {
-      positiveTotal += 1;
-      if (result.candidate) candidatePositive += 1;
-      if (passed) positivePasses += 1;
-    } else {
-      negativeTotal += 1;
-      if (result.candidate) candidateNegative += 1;
-      if (passed) negativePasses += 1;
-    }
+    const passed = recordTrialResult(totals, trial, result);
     console.log(
       `${passed ? "PASS" : "FAIL"} [${models.runtime}] expected=${trial.expected} sherpa=${result.candidate ? "candidate" : "none"} local=${result.activated ? "pass" : "reject"} ${trial.file}`,
     );
   }
   return {
     runtime: models.runtime,
-    positivePasses,
-    positiveTotal,
-    negativePasses,
-    negativeTotal,
-    candidatePositive,
-    candidateNegative,
+    ...totals,
     classifications,
   };
 }

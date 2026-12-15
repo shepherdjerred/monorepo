@@ -274,6 +274,57 @@ export function usageOnlyCodexDocument(
   } satisfies HistoryDocument;
 }
 
+async function collectCodexThreadFileMessages(
+  filePath: string,
+  fileRecords: readonly HistoryRecord[],
+  catalogByThread: ReadonlyMap<string, HistoryDocument>,
+  result: Map<string, readonly HistoryMessage[]>,
+): Promise<void> {
+  const threadIds = fileRecords.map((record) =>
+    record.sourceId.slice(filePath.length + 1),
+  );
+  const messages = await codexThreadMessages(filePath, threadIds);
+  for (const record of fileRecords) {
+    const threadId = record.sourceId.slice(filePath.length + 1);
+    const threadMessages = messages.get(threadId);
+    if (threadMessages === undefined) {
+      continue;
+    }
+    result.set(record.sourceId, [
+      ...threadMessages,
+      ...codexCatalogMessages(catalogByThread.get(threadId)),
+    ]);
+  }
+}
+
+async function collectCodexHistoryFileMessages(
+  filePath: string,
+  fileRecords: readonly HistoryRecord[],
+  result: Map<string, readonly HistoryMessage[]>,
+): Promise<void> {
+  const selected = new Set(fileRecords.map((record) => record.sourceId));
+  const messages = await readCodexHistoryJsonl(filePath, selected);
+  for (const record of fileRecords) {
+    const recordMessages = messages.get(record.sourceId);
+    if (recordMessages !== undefined) {
+      result.set(record.sourceId, recordMessages);
+    }
+  }
+}
+
+function collectCodexCatalogFileMessages(
+  fileRecords: readonly HistoryRecord[],
+  catalogBySourceId: ReadonlyMap<string, HistoryDocument>,
+  result: Map<string, readonly HistoryMessage[]>,
+): void {
+  for (const record of fileRecords) {
+    const document = catalogBySourceId.get(record.sourceId);
+    if (document !== undefined) {
+      result.set(record.sourceId, codexCatalogMessages(document));
+    }
+  }
+}
+
 export async function readCodex(
   paths: HistoryPaths,
   records: readonly HistoryRecord[],
@@ -299,39 +350,20 @@ export async function readCodex(
       const byPath = Map.groupBy(records, (record) => record.path);
       for (const [filePath, fileRecords] of byPath) {
         if (/thread_history_.*\.sqlite$/u.test(filePath)) {
-          const threadIds = fileRecords.map((record) =>
-            record.sourceId.slice(filePath.length + 1),
+          await collectCodexThreadFileMessages(
+            filePath,
+            fileRecords,
+            catalogByThread,
+            result,
           );
-          const messages = await codexThreadMessages(filePath, threadIds);
-          for (const record of fileRecords) {
-            const threadId = record.sourceId.slice(filePath.length + 1);
-            const threadMessages = messages.get(threadId);
-            if (threadMessages === undefined) {
-              continue;
-            }
-            result.set(record.sourceId, [
-              ...threadMessages,
-              ...codexCatalogMessages(catalogByThread.get(threadId)),
-            ]);
-          }
         } else if (filePath === paths.codexHistoryJsonl) {
-          const selected = new Set(
-            fileRecords.map((record) => record.sourceId),
-          );
-          const messages = await readCodexHistoryJsonl(filePath, selected);
-          for (const record of fileRecords) {
-            const recordMessages = messages.get(record.sourceId);
-            if (recordMessages !== undefined) {
-              result.set(record.sourceId, recordMessages);
-            }
-          }
+          await collectCodexHistoryFileMessages(filePath, fileRecords, result);
         } else {
-          for (const record of fileRecords) {
-            const document = catalogBySourceId.get(record.sourceId);
-            if (document !== undefined) {
-              result.set(record.sourceId, codexCatalogMessages(document));
-            }
-          }
+          collectCodexCatalogFileMessages(
+            fileRecords,
+            catalogBySourceId,
+            result,
+          );
         }
       }
       return result;

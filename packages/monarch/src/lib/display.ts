@@ -84,6 +84,21 @@ export function displayEnrichmentStats(
   }
 }
 
+function displaySplitChanges(splits: readonly ProposedChange[]): void {
+  if (splits.length === 0) return;
+  console.log("\n=== Proposed Splits ===\n");
+  for (const c of splits) {
+    console.log(
+      `  ${c.transactionDate} | $${Math.abs(c.amount).toFixed(2)} | ${c.merchantName} → SPLIT:`,
+    );
+    for (const s of c.splits ?? []) {
+      console.log(
+        `    ├─ ${truncate(s.itemName, 40)} | $${s.amount.toFixed(2)} → ${green(s.categoryName)}`,
+      );
+    }
+  }
+}
+
 export function displayChanges(changes: ProposedChange[]): void {
   const recategorizes = changes.filter((c) => c.type === "recategorize");
   const splits = changes.filter((c) => c.type === "split");
@@ -103,22 +118,7 @@ export function displayChanges(changes: ProposedChange[]): void {
     }
   }
 
-  if (splits.length > 0) {
-    console.log("\n=== Proposed Splits ===\n");
-
-    for (const c of splits) {
-      console.log(
-        `  ${c.transactionDate} | $${Math.abs(c.amount).toFixed(2)} | ${c.merchantName} → SPLIT:`,
-      );
-      if (c.splits) {
-        for (const s of c.splits) {
-          console.log(
-            `    ├─ ${truncate(s.itemName, 40)} | $${s.amount.toFixed(2)} → ${green(s.categoryName)}`,
-          );
-        }
-      }
-    }
-  }
+  displaySplitChanges(splits);
 
   if (flags.length > 0) {
     console.log("\n=== Flagged for Review ===\n");

@@ -166,6 +166,56 @@ async function runDerivedOnly(
   await writeEnrichmentNotes(enriched);
 }
 
+async function applyOrSaveChanges(
+  config: ReturnType<typeof getConfig>,
+  finalChanges: ProposedChange[],
+  enrichedTransactions: EnrichedTransaction[],
+): Promise<void> {
+  if (config.output !== undefined) {
+    await saveChanges(config.output, finalChanges);
+    return;
+  }
+  if (!config.apply) {
+    log.info(
+      "Dry run complete. Use --apply to apply, or --output <path> to save to file.",
+    );
+    return;
+  }
+  if (!config.interactive) {
+    const confirmed = await promptConfirm(
+      `About to apply ${String(finalChanges.length)} changes. Continue?`,
+    );
+    if (!confirmed) {
+      log.info("Aborted.");
+      return;
+    }
+  }
+  // Quitting the interactive review is a request to stop mutating the
+  // account, not just to stop applying categories.
+  if ((await applyChanges(finalChanges, config.interactive)) === "quit") {
+    log.info("Stopped before writing enrichment notes.");
+    return;
+  }
+  await writeEnrichmentNotes(enrichedTransactions);
+}
+
+function logTier3Failures(): void {
+  const tier3Failures = getTier3FailureCounts();
+  const tier3FailureTotal = Object.values(tier3Failures).reduce(
+    (a, b) => a + b,
+    0,
+  );
+  if (tier3FailureTotal > 0) {
+    log.warn(
+      `Tier 3 failures (transactions left uncategorized): ${Object.entries(
+        tier3Failures,
+      )
+        .map(([reason, count]) => `${reason}=${String(count)}`)
+        .join(", ")}`,
+    );
+  }
+}
+
 async function main(): Promise<void> {
   const config = getConfig();
 
@@ -335,51 +385,13 @@ async function main(): Promise<void> {
   });
 
   displayUsageSummary(getUsageSummary());
-
-  const tier3Failures = getTier3FailureCounts();
-  const tier3FailureTotal = Object.values(tier3Failures).reduce(
-    (a, b) => a + b,
-    0,
-  );
-  if (tier3FailureTotal > 0) {
-    log.warn(
-      `Tier 3 failures (transactions left uncategorized): ${Object.entries(
-        tier3Failures,
-      )
-        .map(([reason, count]) => `${reason}=${String(count)}`)
-        .join(", ")}`,
-    );
-  }
+  logTier3Failures();
 
   if (config.suggest) {
     displaySuggestions(suggestions);
   }
 
-  // === Apply or Save ===
-  if (config.output !== undefined) {
-    await saveChanges(config.output, finalChanges);
-  } else if (config.apply) {
-    if (!config.interactive) {
-      const confirmed = await promptConfirm(
-        `About to apply ${String(finalChanges.length)} changes. Continue?`,
-      );
-      if (!confirmed) {
-        log.info("Aborted.");
-        return;
-      }
-    }
-    // Quitting the interactive review is a request to stop mutating the
-    // account, not just to stop applying categories.
-    if ((await applyChanges(finalChanges, config.interactive)) === "quit") {
-      log.info("Stopped before writing enrichment notes.");
-      return;
-    }
-    await writeEnrichmentNotes(enrichedTransactions);
-  } else {
-    log.info(
-      "Dry run complete. Use --apply to apply, or --output <path> to save to file.",
-    );
-  }
+  await applyOrSaveChanges(config, finalChanges, enrichedTransactions);
 }
 
 try {

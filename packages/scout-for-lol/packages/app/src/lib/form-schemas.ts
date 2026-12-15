@@ -216,6 +216,89 @@ export const CompetitionCriteriaFormSchema = z.object({
   minGames: z.string(),
 });
 
+type CompetitionCriteriaFormValue = z.infer<
+  typeof CompetitionCriteriaFormSchema
+>;
+
+function validateMaxParticipants(
+  maxParticipants: string,
+  context: z.RefinementCtx,
+): void {
+  const participants = IntegerInputSchema.safeParse(maxParticipants);
+  if (!participants.success) return;
+  const parsed = CompetitionMaxParticipantsSchema.safeParse(
+    Number(participants.data),
+  );
+  if (parsed.success) return;
+  for (const issue of parsed.error.issues) {
+    context.addIssue({
+      code: "custom",
+      path: ["maxParticipants"],
+      message: issue.message,
+    });
+  }
+}
+
+function isPositiveIntegerInput(value: string): boolean {
+  return IntegerInputSchema.safeParse(value).success && Number(value) >= 1;
+}
+
+function validateCompetitionCriteriaInputs(
+  criteria: CompetitionCriteriaFormValue,
+  context: z.RefinementCtx,
+): void {
+  if (
+    criteria.criteriaType === "MOST_WINS_CHAMPION" &&
+    !isPositiveIntegerInput(criteria.championId)
+  ) {
+    context.addIssue({
+      code: "custom",
+      path: ["criteria", "championId"],
+      message: "Pick a champion.",
+    });
+  }
+  if (
+    criteria.criteriaType === "HIGHEST_WIN_RATE" &&
+    !isPositiveIntegerInput(criteria.minGames)
+  ) {
+    context.addIssue({
+      code: "custom",
+      path: ["criteria", "minGames"],
+      message: "Minimum games must be a positive whole number.",
+    });
+  }
+}
+
+function buildRawCompetitionCriteria(criteria: CompetitionCriteriaFormValue) {
+  switch (criteria.criteriaType) {
+    case "MOST_WINS_CHAMPION":
+      return {
+        type: criteria.criteriaType,
+        championId: Number(criteria.championId),
+        queues: criteria.queues,
+      };
+    case "HIGHEST_WIN_RATE":
+      return {
+        type: criteria.criteriaType,
+        minGames: Number(criteria.minGames),
+        queues: criteria.queues,
+      };
+    case "HIGHEST_RANK":
+    case "MOST_RANK_CLIMB":
+      return {
+        type: criteria.criteriaType,
+        queues: criteria.queues,
+        aggregation: criteria.aggregation,
+      };
+    case "MOST_GAMES_PLAYED":
+    case "MOST_WINS_PLAYER":
+      return {
+        type: criteria.criteriaType,
+        queues: criteria.queues,
+      };
+  }
+}
+
 export const CompetitionFormValueSchema = z
   .object({
     title: CompetitionTitleSchema,
@@ -229,69 +312,10 @@ export const CompetitionFormValueSchema = z
     criteria: CompetitionCriteriaFormSchema,
   })
   .superRefine((value, context) => {
-    const participants = IntegerInputSchema.safeParse(value.maxParticipants);
-    if (participants.success) {
-      const parsed = CompetitionMaxParticipantsSchema.safeParse(
-        Number(participants.data),
-      );
-      if (!parsed.success) {
-        for (const issue of parsed.error.issues) {
-          context.addIssue({
-            code: "custom",
-            path: ["maxParticipants"],
-            message: issue.message,
-          });
-        }
-      }
-    }
+    validateMaxParticipants(value.maxParticipants, context);
+    validateCompetitionCriteriaInputs(value.criteria, context);
 
-    if (value.criteria.criteriaType === "MOST_WINS_CHAMPION") {
-      const championId = IntegerInputSchema.safeParse(
-        value.criteria.championId,
-      );
-      if (!championId.success || Number(value.criteria.championId) < 1) {
-        context.addIssue({
-          code: "custom",
-          path: ["criteria", "championId"],
-          message: "Pick a champion.",
-        });
-      }
-    }
-    if (value.criteria.criteriaType === "HIGHEST_WIN_RATE") {
-      const minGames = IntegerInputSchema.safeParse(value.criteria.minGames);
-      if (!minGames.success || Number(value.criteria.minGames) < 1) {
-        context.addIssue({
-          code: "custom",
-          path: ["criteria", "minGames"],
-          message: "Minimum games must be a positive whole number.",
-        });
-      }
-    }
-
-    const rawCriteria =
-      value.criteria.criteriaType === "MOST_WINS_CHAMPION"
-        ? {
-            type: value.criteria.criteriaType,
-            championId: Number(value.criteria.championId),
-            queues: value.criteria.queues,
-          }
-        : value.criteria.criteriaType === "HIGHEST_WIN_RATE"
-          ? {
-              type: value.criteria.criteriaType,
-              minGames: Number(value.criteria.minGames),
-              queues: value.criteria.queues,
-            }
-          : value.criteria.criteriaType === "HIGHEST_RANK" ||
-              value.criteria.criteriaType === "MOST_RANK_CLIMB"
-            ? {
-                type: value.criteria.criteriaType,
-                queues: value.criteria.queues,
-                aggregation: value.criteria.aggregation,
-              }
-            : {
-                type: value.criteria.criteriaType,
-                queues: value.criteria.queues,
-              };
+    const rawCriteria = buildRawCompetitionCriteria(value.criteria);
     if (
       !CompetitionConfigurationSchema.safeParse({
         gameVariant: value.gameVariant,

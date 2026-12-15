@@ -6,6 +6,25 @@ import { z } from "zod";
 
 export type HelmParameter = { name: string; value: string };
 
+const ObjectSchema = z.record(z.string(), z.unknown());
+const ArraySchema = z.array(z.unknown());
+const PrimitiveSchema = z.union([z.string(), z.number(), z.boolean()]);
+
+function formatParameterValue(value: unknown): string {
+  const arrayParseResult = ArraySchema.safeParse(value);
+  if (arrayParseResult.success) {
+    return JSON.stringify(arrayParseResult.data);
+  }
+  const nestedObjectResult = ObjectSchema.safeParse(value);
+  if (nestedObjectResult.success) {
+    return JSON.stringify(nestedObjectResult.data);
+  }
+  const primitiveResult = PrimitiveSchema.safeParse(value);
+  return primitiveResult.success
+    ? String(primitiveResult.data)
+    : JSON.stringify(value);
+}
+
 /**
  * Convert a typed Helm values object to ArgoCD parameters array (dot notation)
  */
@@ -16,44 +35,19 @@ export function valuesToParameters(
   const parameters: HelmParameter[] = [];
 
   for (const [key, value] of Object.entries(values)) {
-    const fullKey = prefix ? `${prefix}.${key}` : key;
-
     if (value === null || value === undefined) {
       continue;
     }
 
-    // Use Zod to validate if value is a plain object (not array)
-    const ObjectSchema = z.record(z.string(), z.unknown());
-    const ArraySchema = z.array(z.unknown());
-
+    const fullKey = prefix ? `${prefix}.${key}` : key;
     const objectParseResult = ObjectSchema.safeParse(value);
     if (objectParseResult.success && !ArraySchema.safeParse(value).success) {
       // Recursively handle nested objects
       parameters.push(...valuesToParameters(objectParseResult.data, fullKey));
     } else {
-      // Convert values to strings with proper handling
-      let stringValue: string;
-      const arrayParseResult = ArraySchema.safeParse(value);
-      const nestedObjectResult = z
-        .record(z.string(), z.unknown())
-        .safeParse(value);
-
-      if (arrayParseResult.success) {
-        stringValue = JSON.stringify(arrayParseResult.data);
-      } else if (nestedObjectResult.success) {
-        stringValue = JSON.stringify(nestedObjectResult.data);
-      } else {
-        // Handle primitive values - at this point it should be string, number, boolean
-        const PrimitiveSchema = z.union([z.string(), z.number(), z.boolean()]);
-        const primitiveResult = PrimitiveSchema.safeParse(value);
-
-        stringValue = primitiveResult.success
-          ? String(primitiveResult.data)
-          : JSON.stringify(value);
-      }
       parameters.push({
         name: fullKey,
-        value: stringValue,
+        value: formatParameterValue(value),
       });
     }
   }

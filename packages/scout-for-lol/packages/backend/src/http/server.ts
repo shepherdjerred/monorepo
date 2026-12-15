@@ -215,6 +215,105 @@ async function handleApiRoutes(
   );
 }
 
+async function handleOperationalRoutes(
+  request: Request,
+  url: URL,
+): Promise<Response | null> {
+  if (url.pathname === "/ping") {
+    return new Response("pong", {
+      status: 200,
+      headers: {
+        "Content-Type": "text/plain",
+        ...corsHeadersFor(request),
+      },
+    });
+  }
+  if (url.pathname === "/livez") {
+    return handleLivez({ cors: corsHeadersFor(request) });
+  }
+  if (url.pathname === "/healthz") {
+    return handleHealthz({ cors: corsHeadersFor(request) });
+  }
+  if (url.pathname === "/api/version") {
+    return handleVersion(request, corsHeadersFor(request));
+  }
+  if (url.pathname !== "/metrics") return null;
+
+  try {
+    const metrics = await getMetrics();
+    return new Response(metrics, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/plain; version=0.0.4; charset=utf-8",
+      },
+    });
+  } catch (error) {
+    logger.error("❌ Error generating metrics:", error);
+    Sentry.captureException(error, {
+      tags: { source: "http-server-metrics" },
+    });
+    return new Response("Internal Server Error", {
+      status: 500,
+      headers: { "Content-Type": "text/plain" },
+    });
+  }
+}
+
+async function handleTrpcRequest(request: Request): Promise<Response> {
+  try {
+    const response = await fetchRequestHandler({
+      endpoint: "/trpc",
+      req: request,
+      router: appRouter,
+      // Allow the client to send read queries over POST (methodOverride) so
+      // large inputs — e.g. the report preview's up-to-4,000-char ScoutQL —
+      // travel in the request body instead of a GET URL that Cloudflare/Caddy
+      // could reject for length. Mutations already POST.
+      allowMethodOverride: true,
+      createContext: () => createContext(request),
+      onError({ error, path }) {
+        // Log expected client faults at info: they are normal traffic (an
+        // anonymous page load, a stale guild) and logging them at error
+        // buried the genuine faults in noise. Only real server bugs are
+        // logged at error and shipped to Bugsink.
+        const expected = EXPECTED_CLIENT_ERROR_CODES.has(error.code);
+        const description = `tRPC ${error.code} on ${path ?? "unknown"}:`;
+        if (expected) {
+          logger.info(description, error.message);
+        } else {
+          logger.error(description, error);
+          Sentry.captureException(error, {
+            tags: { source: "trpc", path },
+          });
+        }
+      },
+    });
+
+    const headers = new Headers(response.headers);
+    Object.entries(corsHeadersFor(request)).forEach(([key, value]) => {
+      headers.set(key, value);
+    });
+
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  } catch (error) {
+    logger.error("❌ tRPC request error:", error);
+    Sentry.captureException(error, {
+      tags: { source: "http-server-trpc" },
+    });
+    return new Response("Internal Server Error", {
+      status: 500,
+      headers: {
+        "Content-Type": "text/plain",
+        ...corsHeadersFor(request),
+      },
+    });
+  }
+}
+
 /**
  * Route dispatch. Extracted from `fetch` so every response flows through
  * {@link withHttpMetrics}, including the 404 fallback and error paths.
@@ -231,71 +330,16 @@ async function dispatch(request: Request, url: URL): Promise<Response> {
     });
   }
 
-  // Startup probe - simple process alive check
-  if (url.pathname === "/ping") {
-    return new Response("pong", {
-      status: 200,
-      headers: {
-        "Content-Type": "text/plain",
-        ...corsHeadersFor(request),
-      },
-    });
-  }
+  const operationalResponse = await handleOperationalRoutes(request, url);
+  if (operationalResponse !== null) return operationalResponse;
 
-  // Liveness probe - restarts the pod on a sustained Riot API or Discord
-  // gateway failure
-  if (url.pathname === "/livez") {
-    return handleLivez({ cors: corsHeadersFor(request) });
-  }
-
-  // Readiness probe - checks Riot API health
-  if (url.pathname === "/healthz") {
-    return handleHealthz({ cors: corsHeadersFor(request) });
-  }
-
-  // Build/deploy identity: version, git SHA, tRPC contract hash
-  if (url.pathname === "/api/version") {
-    return handleVersion(request, corsHeadersFor(request));
-  }
-
-  // Metrics endpoint for Prometheus
-  if (url.pathname === "/metrics") {
-    try {
-      const metrics = await getMetrics();
-      return new Response(metrics, {
-        status: 200,
-        headers: {
-          "Content-Type": "text/plain; version=0.0.4; charset=utf-8",
-        },
-      });
-    } catch (error) {
-      logger.error("❌ Error generating metrics:", error);
-      Sentry.captureException(error, {
-        tags: { source: "http-server-metrics" },
-      });
-      return new Response("Internal Server Error", {
-        status: 500,
-        headers: {
-          "Content-Type": "text/plain",
-        },
-      });
-    }
-  }
-
-  // Web auth: Discord OAuth start/install/callback/logout — see
-  // handleAuthRoutes for the individual routes and their error handling.
-  const riotAuthResponse = await handleRiotAuthRoutes(request, url);
-  if (riotAuthResponse !== null) return riotAuthResponse;
-  const authResponse = await handleAuthRoutes(request, url);
-  if (authResponse !== null) {
-    return authResponse;
-  }
+  const authResponse =
+    (await handleRiotAuthRoutes(request, url)) ??
+    (await handleAuthRoutes(request, url));
+  if (authResponse !== null) return authResponse;
 
   // Dev-only instant sign-in (no Discord OAuth round-trip). Gated on BOTH
-  // environment=dev AND the explicit, default-off ENABLE_DEV_LOGIN flag, so a
-  // beta/prod deploy that omits ENVIRONMENT (which defaults to "dev") still
-  // fails closed rather than exposing an unauthenticated session-minting
-  // endpoint. Set only by scripts/dev/dev-web.ts.
+  // environment=dev AND the explicit, default-off ENABLE_DEV_LOGIN flag.
   if (
     configuration.environment === "dev" &&
     configuration.enableDevLogin &&
@@ -304,90 +348,16 @@ async function dispatch(request: Request, url: URL): Promise<Response> {
     return await handleDevLogin(request, prisma);
   }
 
-  const reportAiResponse = await handleReportAiRoute(
-    request,
-    url,
-    corsHeadersFor(request),
-  );
-  if (reportAiResponse !== null) {
-    return reportAiResponse;
-  }
+  const featureResponse =
+    (await handleReportAiRoute(request, url, corsHeadersFor(request))) ??
+    (await handleExploreRoute(request, url, corsHeadersFor(request))) ??
+    (await handleImageRoutes(request, url));
+  if (featureResponse !== null) return featureResponse;
 
-  // Explore: the SSE run-observer endpoint (session + allowlist) and the
-  // unauthenticated shared-transcript read.
-  const exploreResponse = await handleExploreRoute(
-    request,
-    url,
-    corsHeadersFor(request),
-  );
-  if (exploreResponse !== null) {
-    return exploreResponse;
-  }
-
-  // Generated chart PNGs for the web app (<img src>), cookie-authorized.
-  const imageResponse = await handleImageRoutes(request, url);
-  if (imageResponse !== null) {
-    return imageResponse;
-  }
-
-  // tRPC API endpoint
   if (url.pathname.startsWith("/trpc")) {
-    try {
-      const response = await fetchRequestHandler({
-        endpoint: "/trpc",
-        req: request,
-        router: appRouter,
-        // Allow the client to send read queries over POST (methodOverride) so
-        // large inputs — e.g. the report preview's up-to-4,000-char ScoutQL —
-        // travel in the request body instead of a GET URL that Cloudflare/Caddy
-        // could reject for length. Mutations already POST.
-        allowMethodOverride: true,
-        createContext: () => createContext(request),
-        onError({ error, path }) {
-          // Log expected client faults at info: they are normal traffic (an
-          // anonymous page load, a stale guild) and logging them at error
-          // buried the genuine faults in noise. Only real server bugs are
-          // logged at error and shipped to Bugsink.
-          const expected = EXPECTED_CLIENT_ERROR_CODES.has(error.code);
-          const description = `tRPC ${error.code} on ${path ?? "unknown"}:`;
-          if (expected) {
-            logger.info(description, error.message);
-          } else {
-            logger.error(description, error);
-            Sentry.captureException(error, {
-              tags: { source: "trpc", path },
-            });
-          }
-        },
-      });
-
-      // Add CORS headers to tRPC response
-      const headers = new Headers(response.headers);
-      Object.entries(corsHeadersFor(request)).forEach(([key, value]) => {
-        headers.set(key, value);
-      });
-
-      return new Response(response.body, {
-        status: response.status,
-        statusText: response.statusText,
-        headers,
-      });
-    } catch (error) {
-      logger.error("❌ tRPC request error:", error);
-      Sentry.captureException(error, {
-        tags: { source: "http-server-trpc" },
-      });
-      return new Response("Internal Server Error", {
-        status: 500,
-        headers: {
-          "Content-Type": "text/plain",
-          ...corsHeadersFor(request),
-        },
-      });
-    }
+    return await handleTrpcRequest(request);
   }
 
-  // 404 for all other routes
   return new Response("Not Found", {
     status: 404,
     headers: {

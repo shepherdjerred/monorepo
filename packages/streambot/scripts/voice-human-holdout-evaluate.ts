@@ -109,6 +109,66 @@ const reportPath = path.resolve(inputDir, "..", phrase.humanHoldoutReportName);
 // all have to delete the recordings. The `.context` guard above stays outside it — cleanup must
 // never be armed for a path that was not established as a holdout directory. Runtimes open one at
 // a time and register as they do, so a second failed initialization cannot strand the first.
+type HoldoutManifest = z.infer<typeof InputSchema>;
+
+function validateHoldoutManifest(manifest: HoldoutManifest): void {
+  for (const speaker of manifest.speakers) {
+    const positives = speaker.clips.filter(
+      (clip) => clip.category === "positive",
+    ).length;
+    const nearMatches = speaker.clips.filter(
+      (clip) => clip.category === "near-match",
+    ).length;
+    const backgrounds = speaker.clips.filter(
+      (clip) => clip.category === "background",
+    ).length;
+    if (positives !== 5 || nearMatches !== 3 || backgrounds !== 2) {
+      throw new Error(
+        `${speaker.label} must have five positives, three near-matches, and two background clips`,
+      );
+    }
+  }
+  // Thirty clips means thirty recordings: a manifest pointing several groups at the same
+  // files would inflate the holdout's sample count without adding evidence.
+  const clipPaths = manifest.speakers.flatMap((speaker) =>
+    speaker.clips.map((clip) => clip.file),
+  );
+  if (new Set(clipPaths).size !== clipPaths.length) {
+    throw new Error("Holdout clip paths must be distinct across all groups");
+  }
+}
+
+async function evaluateHoldoutClip(
+  clipFile: string,
+  native: LocalVoiceModels,
+  wasm: LocalVoiceModels,
+): Promise<{ nativeActivated: boolean; wasmActivated: boolean }> {
+  const absolute = path.resolve(inputDir, clipFile);
+  if (!absolute.startsWith(`${inputDir}${path.sep}`)) {
+    throw new Error("Human holdout clip escapes its input directory");
+  }
+  const packets = await rawFileToPackets(
+    absolute,
+    Bun.env["FFMPEG_PATH"] ?? "ffmpeg",
+  );
+  const nativePackets = cloneDiscordOpusPackets(packets);
+  const wasmPackets = cloneDiscordOpusPackets(packets);
+  try {
+    const [nativeResult, wasmResult] = await Promise.all([
+      evaluateDiscordOpusPackets(native, nativePackets, lifecycleDeps),
+      evaluateDiscordOpusPackets(wasm, wasmPackets, lifecycleDeps),
+    ]);
+    return {
+      nativeActivated: nativeResult.activated,
+      wasmActivated: wasmResult.activated,
+    };
+  } finally {
+    for (const packet of packets) packet.fill(0);
+    for (const packet of nativePackets) packet.fill(0);
+    for (const packet of wasmPackets) packet.fill(0);
+  }
+}
+
 const report = await (async () => {
   const opened: LocalVoiceModels[] = [];
   const openRuntime = async (
@@ -125,30 +185,7 @@ const report = await (async () => {
     const manifest = InputSchema.parse(
       await Bun.file(path.join(inputDir, "manifest.json")).json(),
     );
-    for (const speaker of manifest.speakers) {
-      const positives = speaker.clips.filter(
-        (clip) => clip.category === "positive",
-      ).length;
-      const nearMatches = speaker.clips.filter(
-        (clip) => clip.category === "near-match",
-      ).length;
-      const backgrounds = speaker.clips.filter(
-        (clip) => clip.category === "background",
-      ).length;
-      if (positives !== 5 || nearMatches !== 3 || backgrounds !== 2) {
-        throw new Error(
-          `${speaker.label} must have five positives, three near-matches, and two background clips`,
-        );
-      }
-    }
-    // Thirty clips means thirty recordings: a manifest pointing several groups at the same
-    // files would inflate the holdout's sample count without adding evidence.
-    const clipPaths = manifest.speakers.flatMap((speaker) =>
-      speaker.clips.map((clip) => clip.file),
-    );
-    if (new Set(clipPaths).size !== clipPaths.length) {
-      throw new Error("Holdout clip paths must be distinct across all groups");
-    }
+    validateHoldoutManifest(manifest);
     const native = await openRuntime("native");
     const wasm = await openRuntime("wasm");
     let positivePasses = 0;
@@ -156,33 +193,18 @@ const report = await (async () => {
     let identical = true;
     for (const speaker of manifest.speakers) {
       for (const clip of speaker.clips) {
-        const absolute = path.resolve(inputDir, clip.file);
-        if (!absolute.startsWith(`${inputDir}${path.sep}`)) {
-          throw new Error("Human holdout clip escapes its input directory");
-        }
-        const packets = await rawFileToPackets(
-          absolute,
-          Bun.env["FFMPEG_PATH"] ?? "ffmpeg",
+        const { nativeActivated, wasmActivated } = await evaluateHoldoutClip(
+          clip.file,
+          native,
+          wasm,
         );
-        const nativePackets = cloneDiscordOpusPackets(packets);
-        const wasmPackets = cloneDiscordOpusPackets(packets);
-        const [nativeResult, wasmResult] = await (async () => {
-          try {
-            return await Promise.all([
-              evaluateDiscordOpusPackets(native, nativePackets, lifecycleDeps),
-              evaluateDiscordOpusPackets(wasm, wasmPackets, lifecycleDeps),
-            ]);
-          } finally {
-            for (const packet of packets) packet.fill(0);
-            for (const packet of nativePackets) packet.fill(0);
-            for (const packet of wasmPackets) packet.fill(0);
-          }
-        })();
-        identical &&= nativeResult.activated === wasmResult.activated;
-        if (clip.category === "positive" && nativeResult.activated)
+        identical &&= nativeActivated === wasmActivated;
+        if (nativeActivated && clip.category === "positive") {
           positivePasses += 1;
-        if (clip.category !== "positive" && !nativeResult.activated)
+        }
+        if (!nativeActivated && clip.category !== "positive") {
           negativePasses += 1;
+        }
       }
     }
     const aggregate = {

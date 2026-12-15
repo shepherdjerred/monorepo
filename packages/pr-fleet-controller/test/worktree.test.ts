@@ -257,11 +257,35 @@ describe("findWorktree prefers a fleet worktree, falls back to the operator's", 
 // `reset --hard` uncommitted operator edits. Script the branch-check, the
 // pull-ref fetch/rev-parse, and a `status --porcelain` whose output signals
 // whether the operator worktree is dirty.
+function formatPorcelainPaths(
+  statusEntries: readonly string[],
+  predicate: (line: string) => boolean,
+): string {
+  const paths = statusEntries
+    .filter((line) => predicate(line))
+    .map((line) => line.slice(3));
+  return paths.length === 0 ? "" : `${paths.join("\n")}\n`;
+}
+
+function porcelainDiffMatches(line: string, staged: boolean): boolean {
+  const code = line.slice(0, 2);
+  return staged
+    ? !code.startsWith(" ") && !code.startsWith("?")
+    : !code.endsWith(" ") && !code.endsWith("?");
+}
+
 function scriptOperatorWorktree(pr: PrIdentity, porcelainStatus: string) {
   const pullRef = `refs/remotes/pull/${String(pr.number)}/head`;
   const resets: string[] = [];
+  const statusEntries = porcelainStatus
+    .trimEnd()
+    .split("\n")
+    .filter((line) => line.length > 0);
   const mustRun = (executable: string, args: string[]): Promise<string> => {
-    if (executable === "git" && args[0] === "rev-parse") {
+    if (executable !== "git") {
+      return Promise.resolve("");
+    }
+    if (args[0] === "rev-parse") {
       if (args[1] === "--abbrev-ref") {
         return Promise.resolve(`${pr.headRefName}\n`);
       }
@@ -269,29 +293,20 @@ function scriptOperatorWorktree(pr: PrIdentity, porcelainStatus: string) {
         return Promise.resolve(`${pr.headSha}\n`);
       }
     }
-    const statusEntries = porcelainStatus
-      .trimEnd()
-      .split("\n")
-      .filter((line) => line.length > 0);
-    if (executable === "git" && args[0] === "diff") {
+    if (args[0] === "diff") {
       const staged = args.includes("--cached");
-      const paths = statusEntries
-        .filter((line) => {
-          const code = line.slice(0, 2);
-          return staged
-            ? !code.startsWith(" ") && !code.startsWith("?")
-            : !code.endsWith(" ") && !code.endsWith("?");
-        })
-        .map((line) => line.slice(3));
-      return Promise.resolve(paths.length === 0 ? "" : `${paths.join("\n")}\n`);
+      return Promise.resolve(
+        formatPorcelainPaths(statusEntries, (line) =>
+          porcelainDiffMatches(line, staged),
+        ),
+      );
     }
-    if (executable === "git" && args[0] === "ls-files") {
-      const paths = statusEntries
-        .filter((line) => line.startsWith("??"))
-        .map((line) => line.slice(3));
-      return Promise.resolve(paths.length === 0 ? "" : `${paths.join("\n")}\n`);
+    if (args[0] === "ls-files") {
+      return Promise.resolve(
+        formatPorcelainPaths(statusEntries, (line) => line.startsWith("??")),
+      );
     }
-    if (executable === "git" && args[0] === "reset") {
+    if (args[0] === "reset") {
       resets.push(args[2] ?? "");
     }
     return Promise.resolve("");

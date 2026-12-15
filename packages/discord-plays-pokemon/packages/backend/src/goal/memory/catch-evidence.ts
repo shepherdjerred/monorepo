@@ -109,18 +109,25 @@ export function createCatchEvidenceSettler(
     };
   }
 
-  function observe(sample: CatchEvidenceSample): void {
-    validateSample(sample, lastFrame, lastCapturedAtMs);
-    lastFrame = sample.frame;
-    lastCapturedAtMs = sample.capturedAtMs;
+  function matchesInitialDelta(
+    snapshot: GameSnapshot,
+    event: PendingCatch,
+  ): boolean {
+    return snapshotContainsSpeciesDelta(
+      initialSnapshot,
+      snapshot,
+      event.species,
+      event.nationalDexNumber,
+    );
+  }
 
-    if (sample.catches.length > 0 && pending.length > 0) {
+  function recordNewCatches(sample: CatchEvidenceSample): void {
+    if (pending.length > 0) {
       captured.push(
         ...pending.map((event) => capture(event, previousSnapshot)),
       );
       pending = [];
     }
-
     for (const signal of sample.catches) {
       const event: PendingCatch = {
         occurredAt: signal.occurredAt,
@@ -132,44 +139,44 @@ export function createCatchEvidenceSettler(
       };
       if (
         sample.snapshot !== null &&
-        snapshotContainsSpeciesDelta(
-          initialSnapshot,
-          sample.snapshot,
-          event.species,
-          event.nationalDexNumber,
-        )
+        matchesInitialDelta(sample.snapshot, event)
       ) {
         captured.push(capture(event, sample.snapshot));
       } else {
         pending.push(event);
       }
     }
+  }
 
-    if (sample.catches.length === 0) {
-      const stillPending: PendingCatch[] = [];
-      for (const event of pending) {
-        const withinWindow =
-          sample.frame <= event.deadlineFrame &&
-          sample.capturedAtMs <= event.deadlineAtMs;
-        if (withinWindow) {
-          if (
-            sample.snapshot !== null &&
-            snapshotContainsSpeciesDelta(
-              initialSnapshot,
-              sample.snapshot,
-              event.species,
-              event.nationalDexNumber,
-            )
-          ) {
-            captured.push(capture(event, sample.snapshot));
-          } else {
-            stillPending.push(event);
-          }
-        } else {
-          captured.push(capture(event, previousSnapshot));
-        }
+  function settlePendingCatches(sample: CatchEvidenceSample): void {
+    const stillPending: PendingCatch[] = [];
+    for (const event of pending) {
+      const withinWindow =
+        sample.frame <= event.deadlineFrame &&
+        sample.capturedAtMs <= event.deadlineAtMs;
+      if (!withinWindow) {
+        captured.push(capture(event, previousSnapshot));
+      } else if (
+        sample.snapshot !== null &&
+        matchesInitialDelta(sample.snapshot, event)
+      ) {
+        captured.push(capture(event, sample.snapshot));
+      } else {
+        stillPending.push(event);
       }
-      pending = stillPending;
+    }
+    pending = stillPending;
+  }
+
+  function observe(sample: CatchEvidenceSample): void {
+    validateSample(sample, lastFrame, lastCapturedAtMs);
+    lastFrame = sample.frame;
+    lastCapturedAtMs = sample.capturedAtMs;
+
+    if (sample.catches.length > 0) {
+      recordNewCatches(sample);
+    } else {
+      settlePendingCatches(sample);
     }
 
     if (sample.snapshot !== null) {

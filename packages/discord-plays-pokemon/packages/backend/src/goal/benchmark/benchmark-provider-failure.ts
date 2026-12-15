@@ -64,6 +64,30 @@ const QUOTA_PATTERN =
 const AUTHENTICATION_PATTERN =
   /\b(?:auth(?:entication|orization)?|unauthorized|forbidden|log(?:ged)? in|login|required credentials?|api key|oauth|401|403)\b/i;
 
+function scanJsonlFailureEvent(jsonl: string): {
+  turnStarted: boolean;
+  failureEvent: FailureEvent | undefined;
+} {
+  let turnStarted = false;
+  let failureEvent: FailureEvent | undefined;
+  for (const line of jsonl.split("\n")) {
+    const record = parseRecord(line);
+    if (record === undefined) continue;
+    const type = record["type"];
+    if (type === "turn.started") turnStarted = true;
+    if (
+      failureEvent === undefined &&
+      (type === "error" || type === "turn.failed")
+    ) {
+      failureEvent = {
+        type,
+        message: failureMessage(record, type),
+      };
+    }
+  }
+  return { turnStarted, failureEvent };
+}
+
 export function classifyCodexProviderFailure(
   input: ProviderFailureClassificationInput,
 ): BenchmarkProviderFailure | null {
@@ -80,40 +104,21 @@ export function classifyCodexProviderFailure(
     });
   }
 
-  let turnStarted = false;
-  let failureEvent: FailureEvent | undefined;
-  for (const line of input.jsonl.split("\n")) {
-    const record = parseRecord(line);
-    if (record === undefined) continue;
-    const type = record["type"];
-    if (type === "turn.started") turnStarted = true;
-    if (
-      failureEvent === undefined &&
-      (type === "error" || type === "turn.failed")
-    ) {
-      failureEvent = {
-        type,
-        message: failureMessage(record, type),
-      };
-    }
+  const { turnStarted, failureEvent } = scanJsonlFailureEvent(input.jsonl);
+  if (failureEvent === undefined) {
+    return null;
   }
-
-  if (failureEvent !== undefined) {
-    const phase =
-      turnStarted || failureEvent.type === "turn.failed" ? "turn" : "startup";
-    const fallbackKind =
-      phase === "turn" ? "provider-turn" : "provider-startup";
-    return providerFailure({
-      kind: classifiedKind(failureEvent.message, fallbackKind),
-      phase,
-      source: "codex-jsonl",
-      message: failureEvent.message,
-      eventType: failureEvent.type,
-      codexExitCode: input.codexExitCode,
-    });
-  }
-
-  return null;
+  const phase =
+    turnStarted || failureEvent.type === "turn.failed" ? "turn" : "startup";
+  const fallbackKind = phase === "turn" ? "provider-turn" : "provider-startup";
+  return providerFailure({
+    kind: classifiedKind(failureEvent.message, fallbackKind),
+    phase,
+    source: "codex-jsonl",
+    message: failureEvent.message,
+    eventType: failureEvent.type,
+    codexExitCode: input.codexExitCode,
+  });
 }
 
 function parseRecord(line: string): Record<string, unknown> | undefined {

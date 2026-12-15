@@ -465,15 +465,7 @@ function randomGrouping(
   };
 }
 
-function randomPlanInput(rnd: Rnd): PlanQueryInput {
-  const prematch = rnd() < 0.3;
-  const global = rnd() < 0.3;
-  const usePlayerRef = rnd() < 0.4;
-  const pool: ColumnPool = {
-    ...(prematch ? PREMATCH_POOL : MATCH_POOL),
-    playerRef: usePlayerRef,
-  };
-
+function randomOutputs(rnd: Rnd, pool: ColumnPool): ScoutQlOutput[] {
   const outputCount = 1 + Math.floor(rnd() * 3);
   const outputs: ScoutQlOutput[] = [];
   for (let index = 0; index < outputCount; index += 1) {
@@ -492,11 +484,13 @@ function randomPlanInput(rnd: Rnd): PlanQueryInput {
           : { kind: "sample" },
     });
   }
-  const groupingCount = Math.floor(rnd() * 3);
-  const groupings: ScoutQlGrouping[] = [];
-  for (let index = 0; index < groupingCount; index += 1) {
-    groupings.push(randomGrouping(rnd, pool, index));
-  }
+  return outputs;
+}
+
+function randomOrderBy(
+  rnd: Rnd,
+  groupingCount: number,
+): ScoutQlPlan["orderBy"] {
   const orderBy: ScoutQlPlan["orderBy"] = [];
   if (rnd() < 0.6) {
     orderBy.push({
@@ -504,12 +498,30 @@ function randomPlanInput(rnd: Rnd): PlanQueryInput {
       direction: rnd() < 0.5 ? "asc" : "desc",
     });
   }
-  if (groupings.length > 0 && rnd() < 0.4) {
+  if (groupingCount > 0 && rnd() < 0.4) {
     orderBy.push({
       target: { kind: "grouping", index: 0 },
       direction: rnd() < 0.5 ? "asc" : "desc",
     });
   }
+  return orderBy;
+}
+
+function randomPlanInput(rnd: Rnd): PlanQueryInput {
+  const prematch = rnd() < 0.3;
+  const global = rnd() < 0.3;
+  const usePlayerRef = rnd() < 0.4;
+  const pool: ColumnPool = {
+    ...(prematch ? PREMATCH_POOL : MATCH_POOL),
+    playerRef: usePlayerRef,
+  };
+
+  const outputs = randomOutputs(rnd, pool);
+  const groupingCount = Math.floor(rnd() * 3);
+  const groupings = Array.from({ length: groupingCount }, (_, index) =>
+    randomGrouping(rnd, pool, index),
+  );
+  const orderBy = randomOrderBy(rnd, groupings.length);
   const plan = makePlan({
     source: prematch ? "prematch_participants" : "match_participants",
     outputs,

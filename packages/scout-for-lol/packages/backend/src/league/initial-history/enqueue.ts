@@ -125,6 +125,33 @@ async function installSharedCursorIfHandedOff(input: {
   });
 }
 
+function resolveFailedResumePhase(
+  existing: InitialMatchHistoryImport,
+): "queued" | "matches" | "rank" {
+  if (existing.cursorHandedOffAt !== null) return "rank";
+  return existing.matchIdsJson === null ? "queued" : "matches";
+}
+
+function resolveRecentCompleteResumePhase(
+  existing: InitialMatchHistoryImport,
+): "publish" | "matches" | "rank" {
+  if (existing.lastImportedAt !== null) return "publish";
+  StoredMatchIdsSchema.parse(JSON.parse(existing.matchIdsJson ?? "null"));
+  return existing.cursorHandedOffAt === null ? "matches" : "rank";
+}
+
+function wasImportedRecently(
+  existing: InitialMatchHistoryImport,
+  requestedAt: Date,
+): boolean {
+  const lastFetchAt = existing.lastImportedAt ?? existing.snapshotAt;
+  return (
+    lastFetchAt !== null &&
+    requestedAt.getTime() - lastFetchAt.getTime() <
+      INITIAL_HISTORY_REFETCH_COOLDOWN_MS
+  );
+}
+
 export async function enqueueInitialMatchHistoryImport(input: {
   puuid: LeaguePuuid;
   region: Region;
@@ -166,12 +193,6 @@ export async function enqueueInitialMatchHistoryImport(input: {
   }
 
   if (existing.phase === "failed") {
-    const resumedPhase =
-      existing.cursorHandedOffAt === null
-        ? existing.matchIdsJson === null
-          ? "queued"
-          : "matches"
-        : "rank";
     await installSharedCursorIfHandedOff({
       db: input.db,
       puuid: input.puuid,
@@ -182,7 +203,7 @@ export async function enqueueInitialMatchHistoryImport(input: {
       where: { puuid: input.puuid },
       data: {
         region: input.region,
-        phase: resumedPhase,
+        phase: resolveFailedResumePhase(existing),
         requestedAt,
         nextAttemptAt: requestedAt,
         completedAt: null,
@@ -193,17 +214,11 @@ export async function enqueueInitialMatchHistoryImport(input: {
     return;
   }
 
-  const lastFetchAt = existing.lastImportedAt ?? existing.snapshotAt;
-  const importedRecently =
-    lastFetchAt !== null &&
-    requestedAt.getTime() - lastFetchAt.getTime() <
-      INITIAL_HISTORY_REFETCH_COOLDOWN_MS;
-  if (importedRecently && existing.phase === "complete") {
-    let resumedPhase = "publish";
-    if (existing.lastImportedAt === null) {
-      StoredMatchIdsSchema.parse(JSON.parse(existing.matchIdsJson ?? "null"));
-      resumedPhase = existing.cursorHandedOffAt === null ? "matches" : "rank";
-    }
+  if (
+    existing.phase === "complete" &&
+    wasImportedRecently(existing, requestedAt)
+  ) {
+    const resumedPhase = resolveRecentCompleteResumePhase(existing);
     await installSharedCursorIfHandedOff({
       db: input.db,
       puuid: input.puuid,

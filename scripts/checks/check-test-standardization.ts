@@ -143,34 +143,52 @@ function isExpectedTemporalWorkflowStep(
   return targetCount > 0;
 }
 
+function isCheckableSourceFile(
+  file: string,
+  activeRoots: readonly string[],
+): boolean {
+  if (!sourceExtensions.test(file)) return false;
+  if (
+    file === "scripts/checks/check-test-standardization.ts" ||
+    file === "scripts/checks/check-test-standardization.test.ts" ||
+    file.startsWith("sandbox/")
+  ) {
+    return false;
+  }
+  return (
+    file.startsWith("scripts/") ||
+    file.startsWith("ci/") ||
+    activeRoots.some((root) => file.startsWith(`${root}/`))
+  );
+}
+
+async function collectSourceViolations(
+  existingFiles: readonly string[],
+  activeRoots: readonly string[],
+): Promise<string[]> {
+  const violations: string[] = [];
+  for (const file of existingFiles) {
+    if (!isCheckableSourceFile(file, activeRoots)) continue;
+    const violation = sourceViolation(file, await Bun.file(file).text());
+    if (violation !== undefined) violations.push(violation);
+  }
+  return violations;
+}
+
 async function main(): Promise<void> {
   const rootManifest = RootPackageSchema.parse(
     await Bun.file(path.join(repositoryRoot, "package.json")).json(),
   );
-  const activeRoots = new Set(rootManifest.workspaces);
+  const activeRoots = [...new Set(rootManifest.workspaces)];
   const trackedFilesOutput =
     await Bun.$`git ls-files -co --exclude-standard`.text();
   const trackedFiles = trackedFilesOutput.trim().split("\n").filter(Boolean);
-  const violations: string[] = [];
-
+  const existingFiles: string[] = [];
   for (const file of trackedFiles) {
-    if (!sourceExtensions.test(file)) continue;
-    if (!(await Bun.file(file).exists())) continue;
-    if (
-      file === "scripts/checks/check-test-standardization.ts" ||
-      file === "scripts/checks/check-test-standardization.test.ts"
-    ) {
-      continue;
-    }
-    if (file.startsWith("sandbox/")) continue;
-    const active =
-      file.startsWith("scripts/") ||
-      file.startsWith("ci/") ||
-      [...activeRoots].some((root) => file.startsWith(`${root}/`));
-    if (!active) continue;
-    const violation = sourceViolation(file, await Bun.file(file).text());
-    if (violation !== undefined) violations.push(violation);
+    if (await Bun.file(file).exists()) existingFiles.push(file);
   }
+
+  const violations = await collectSourceViolations(existingFiles, activeRoots);
 
   for (const workspace of activeRoots) {
     const file = path.join(workspace, "package.json");
@@ -183,10 +201,6 @@ async function main(): Promise<void> {
     violations.push(
       ...manifestStepViolations(workspace.package, workspace.steps),
     );
-  }
-  const existingFiles: string[] = [];
-  for (const file of trackedFiles) {
-    if (await Bun.file(file).exists()) existingFiles.push(file);
   }
   violations.push(
     ...unrunTestFiles(manifest, existingFiles, rootManifest.workspaces),

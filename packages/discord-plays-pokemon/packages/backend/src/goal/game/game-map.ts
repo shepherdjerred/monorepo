@@ -90,6 +90,20 @@ function objectMarker(kind: "npc" | "item" | "tree" | "rock"): string {
   }
 }
 
+function renderMapCell(
+  emulator: Emulator,
+  player: Readonly<{ x: number; y: number }>,
+  objects: ReadonlyMap<string, string>,
+  coord: Readonly<{ x: number; y: number }>,
+): string {
+  if (coord.x === player.x && coord.y === player.y) return "P";
+  const marker = objects.get(`${String(coord.x)},${String(coord.y)}`);
+  if (marker !== undefined) return marker;
+  const tile = emulator.engineMapTile(coord.x, coord.y);
+  if (tile === null) return "?";
+  return tile.passable ? "." : "#";
+}
+
 export function readGameMap(emulator: Emulator, radius: number): GameMapViewV1 {
   if (!Number.isInteger(radius) || radius < 1 || radius > 20) {
     throw new RangeError("map radius must be an integer from 1 through 20");
@@ -122,17 +136,7 @@ export function readGameMap(emulator: Emulator, radius: number): GameMapViewV1 {
   for (let y = minY; y <= maxY; y += 1) {
     let cells = "";
     for (let x = minX; x <= maxX; x += 1) {
-      if (x === world.x && y === world.y) {
-        cells += "P";
-        continue;
-      }
-      const marker = objects.get(`${String(x)},${String(y)}`);
-      if (marker !== undefined) {
-        cells += marker;
-        continue;
-      }
-      const tile = emulator.engineMapTile(x, y);
-      cells += tile === null ? "?" : tile.passable ? "." : "#";
+      cells += renderMapCell(emulator, world, objects, { x, y });
     }
     rows.push({ y, cells });
   }

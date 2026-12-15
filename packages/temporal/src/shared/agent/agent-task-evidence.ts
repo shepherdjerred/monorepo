@@ -93,6 +93,33 @@ function toolUseSource(tool: ToolUse): {
   };
 }
 
+function buildClaudeReceipt(
+  content: z.infer<typeof ClaudeContentSchema>,
+  use: ToolUse,
+  observedAt: string,
+  redact: (value: string) => string,
+): ReportEvidenceReceiptV1 {
+  const output = redact(stringifyEvidence(content.content));
+  const excerpt = bounded(output);
+  const source = toolUseSource(use);
+  const redactedUrl = source.url === undefined ? undefined : redact(source.url);
+  return {
+    id: content.tool_use_id ?? "",
+    source: source.source,
+    origin: "provider",
+    observedAt,
+    status: content.is_error === true ? "failure" : "success",
+    ...(source.command === undefined
+      ? {}
+      : { command: redact(source.command) }),
+    ...(redactedUrl === undefined || !z.url().safeParse(redactedUrl).success
+      ? {}
+      : { url: redactedUrl }),
+    ...(excerpt === undefined ? {} : { excerpt }),
+    contentSha256: sha256(output),
+  };
+}
+
 function extractClaudeReceipts(
   events: readonly unknown[],
   observedAt: string,
@@ -117,26 +144,7 @@ function extractClaudeReceipts(
       }
       const use = uses.get(content.tool_use_id);
       if (use === undefined) continue;
-      const output = redact(stringifyEvidence(content.content));
-      const excerpt = bounded(output);
-      const source = toolUseSource(use);
-      const redactedUrl =
-        source.url === undefined ? undefined : redact(source.url);
-      receipts.push({
-        id: content.tool_use_id,
-        source: source.source,
-        origin: "provider",
-        observedAt,
-        status: content.is_error === true ? "failure" : "success",
-        ...(source.command === undefined
-          ? {}
-          : { command: redact(source.command) }),
-        ...(redactedUrl === undefined || !z.url().safeParse(redactedUrl).success
-          ? {}
-          : { url: redactedUrl }),
-        ...(excerpt === undefined ? {} : { excerpt }),
-        contentSha256: sha256(output),
-      });
+      receipts.push(buildClaudeReceipt(content, use, observedAt, redact));
     }
   }
   return receipts;

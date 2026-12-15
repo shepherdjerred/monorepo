@@ -32,33 +32,7 @@ import type {
   HistorySourceResult,
 } from "#lib/history/types.ts";
 
-function conductorMessages(
-  database: Database,
-  sessionIds: readonly string[],
-  maxCharacters = Number.POSITIVE_INFINITY,
-): ReadonlyMap<string, readonly HistoryMessage[]> {
-  if (sessionIds.length === 0) {
-    return new Map();
-  }
-  const messages = new Map<string, HistoryMessage[]>(
-    sessionIds.map((sessionId) => [sessionId, []]),
-  );
-  for (const batch of batches(sessionIds)) {
-    const messageRows = rows(
-      database,
-      `SELECT id, session_id, length(COALESCE(content, full_message, '')) AS content_length
-         FROM session_messages
-        WHERE session_id IN (${placeholders(batch.length)})
-        ORDER BY session_id, created_at, id`,
-      RowSchema,
-      batch,
-    );
-    const readMessage = database.prepare(
-      `SELECT role, content, full_message, created_at
-         FROM session_messages WHERE id = ?`,
-    );
-    const readBoundedMessage = database.prepare(
-      `WITH selected AS (
+const BOUNDED_MESSAGE_SQL = `WITH selected AS (
          SELECT role, created_at, COALESCE(content, full_message, '') AS raw
            FROM session_messages WHERE id = ?
        )
@@ -122,7 +96,70 @@ function conductorMessages(
                      ELSE raw END,
                 1, ?
               ) AS indexed_text
-         FROM selected`,
+         FROM selected`;
+
+function parseConductorMessageRow(
+  row: Record<string, unknown>,
+  maxCharacters: number,
+): readonly HistoryMessage[] {
+  const raw =
+    stringValue(rowValue(row, "content")) ??
+    stringValue(rowValue(row, "full_message"));
+  const indexedText = stringValue(rowValue(row, "indexed_text"));
+  const boundedEnvelope = stringValue(rowValue(row, "bounded_envelope"));
+  if (raw === null && indexedText === null && boundedEnvelope === null) {
+    return [];
+  }
+  const timestamp = stringValue(rowValue(row, "created_at"));
+  const blockType = stringValue(rowValue(row, "block_type"));
+  const envelopeType = stringValue(rowValue(row, "envelope_type"));
+  const nestedRole = stringValue(rowValue(row, "nested_role"));
+  const parsed =
+    raw === null
+      ? (parseJsonLine(boundedEnvelope ?? "") ?? {
+          type: envelopeType,
+          message: {
+            role: nestedRole,
+            content:
+              blockType === null
+                ? indexedText
+                : [{ type: blockType, text: indexedText }],
+          },
+        })
+      : (parseJsonLine(raw) ?? raw);
+  return parseConversationEnvelope(
+    parsed,
+    historyMessageRole(rowValue(row, "role")),
+    timestamp === null ? null : parseTimestamp(timestamp, new Date(0)),
+    maxCharacters,
+  );
+}
+
+function conductorMessages(
+  database: Database,
+  sessionIds: readonly string[],
+  maxCharacters = Number.POSITIVE_INFINITY,
+): ReadonlyMap<string, readonly HistoryMessage[]> {
+  if (sessionIds.length === 0) {
+    return new Map();
+  }
+  const messages = new Map<string, HistoryMessage[]>(
+    sessionIds.map((sessionId) => [sessionId, []]),
+  );
+  const readMessage = database.prepare(
+    `SELECT role, content, full_message, created_at
+       FROM session_messages WHERE id = ?`,
+  );
+  const readBoundedMessage = database.prepare(BOUNDED_MESSAGE_SQL);
+  for (const batch of batches(sessionIds)) {
+    const messageRows = rows(
+      database,
+      `SELECT id, session_id, length(COALESCE(content, full_message, '')) AS content_length
+         FROM session_messages
+        WHERE session_id IN (${placeholders(batch.length)})
+        ORDER BY session_id, created_at, id`,
+      RowSchema,
+      batch,
     );
     for (const metadata of messageRows) {
       const sessionId = String(rowValue(metadata, "session_id"));
@@ -140,37 +177,10 @@ function conductorMessages(
             )
           : readMessage.get(messageId),
       );
-      const raw =
-        stringValue(rowValue(row, "content")) ??
-        stringValue(rowValue(row, "full_message"));
-      const indexedText = stringValue(rowValue(row, "indexed_text"));
-      const boundedEnvelope = stringValue(rowValue(row, "bounded_envelope"));
-      if (raw === null && indexedText === null && boundedEnvelope === null) {
+      const entries = parseConductorMessageRow(row, maxCharacters);
+      if (entries.length === 0) {
         continue;
       }
-      const timestamp = stringValue(rowValue(row, "created_at"));
-      const blockType = stringValue(rowValue(row, "block_type"));
-      const envelopeType = stringValue(rowValue(row, "envelope_type"));
-      const nestedRole = stringValue(rowValue(row, "nested_role"));
-      const parsed =
-        raw === null
-          ? (parseJsonLine(boundedEnvelope ?? "") ?? {
-              type: envelopeType,
-              message: {
-                role: nestedRole,
-                content:
-                  blockType === null
-                    ? indexedText
-                    : [{ type: blockType, text: indexedText }],
-              },
-            })
-          : (parseJsonLine(raw) ?? raw);
-      const entries = parseConversationEnvelope(
-        parsed,
-        historyMessageRole(rowValue(row, "role")),
-        timestamp === null ? null : parseTimestamp(timestamp, new Date(0)),
-        maxCharacters,
-      );
       const existing = messages.get(sessionId) ?? [];
       existing.push(...entries);
       messages.set(sessionId, existing);

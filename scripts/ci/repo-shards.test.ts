@@ -73,6 +73,10 @@ async function turboTasks(): Promise<Record<string, unknown>> {
   return config.tasks;
 }
 
+function matchesGlob(pattern: Bun.Glob, target: string): boolean {
+  return pattern.match(target);
+}
+
 describe("turbo.json mirror", () => {
   test("every check has one root task per shard whose inputs embed the shard globs", async () => {
     const tasks = await turboTasks();
@@ -114,7 +118,7 @@ describe("turbo.json mirror", () => {
       for (const [shard, patterns] of globs) {
         let included = false;
         for (const { exclude, glob } of patterns) {
-          if (glob.match(file)) included = !exclude;
+          if (matchesGlob(glob, file)) included = !exclude;
         }
         expect(
           included,

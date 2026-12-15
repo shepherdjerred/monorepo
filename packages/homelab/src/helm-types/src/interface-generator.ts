@@ -57,6 +57,41 @@ function collectNestedInterfaces(
   }
 }
 
+function formatPropertyJsDoc(
+  prop: TypeScriptInterface["properties"][string],
+): string {
+  const hasDescription = prop.description != null && prop.description !== "";
+  if (!hasDescription && prop.default === undefined) {
+    return "";
+  }
+
+  let doc = `  /**\n`;
+  if (hasDescription && prop.description != null) {
+    // Format multi-line descriptions properly with " * " prefix
+    // Escape */ sequences to prevent premature comment closure
+    const escapedDescription = prop.description.replaceAll(
+      "*/",
+      String.raw`*\/`,
+    );
+    for (const line of escapedDescription.split("\n")) {
+      doc += `   * ${line}\n`;
+    }
+  }
+
+  if (prop.default !== undefined) {
+    const defaultStr = formatDefaultValue(prop.default);
+    if (defaultStr !== "" && defaultStr != null) {
+      if (hasDescription) {
+        doc += `   *\n`;
+      }
+      doc += `   * @default ${defaultStr}\n`;
+    }
+  }
+
+  doc += `   */\n`;
+  return doc;
+}
+
 function generateInterfaceCode(iface: TypeScriptInterface): string {
   const hasProperties = Object.keys(iface.properties).length > 0;
 
@@ -78,47 +113,41 @@ function generateInterfaceCode(iface: TypeScriptInterface): string {
 
   for (const [key, prop] of Object.entries(iface.properties)) {
     const optional = prop.optional ? "?" : "";
-
-    // Generate JSDoc comment if we have description or default
-    if (
-      (prop.description != null && prop.description !== "") ||
-      prop.default !== undefined
-    ) {
-      code += `  /**\n`;
-
-      if (prop.description != null && prop.description !== "") {
-        // Format multi-line descriptions properly with " * " prefix
-        // Escape */ sequences to prevent premature comment closure
-        const escapedDescription = prop.description.replaceAll(
-          "*/",
-          String.raw`*\/`,
-        );
-        const descLines = escapedDescription.split("\n");
-        for (const line of descLines) {
-          code += `   * ${line}\n`;
-        }
-      }
-
-      if (prop.default !== undefined) {
-        const defaultStr = formatDefaultValue(prop.default);
-        const hasDescription =
-          prop.description != null && prop.description !== "";
-        if (defaultStr !== "" && hasDescription && defaultStr != null) {
-          code += `   *\n`;
-        }
-        if (defaultStr !== "" && defaultStr != null) {
-          code += `   * @default ${defaultStr}\n`;
-        }
-      }
-
-      code += `   */\n`;
-    }
-
+    code += formatPropertyJsDoc(prop);
     code += `  ${key}${optional}: ${prop.type};\n`;
   }
 
   code += "};\n";
   return code;
+}
+
+function formatArrayDefault(items: unknown[]): string {
+  if (items.length === 0) {
+    return "[]";
+  }
+  if (items.length <= 3) {
+    try {
+      return JSON.stringify(items);
+    } catch {
+      return "[...]";
+    }
+  }
+  return `[...] (${String(items.length)} items)`;
+}
+
+function formatRecordDefault(record: Record<string, unknown>): string {
+  const keys = Object.keys(record);
+  if (keys.length === 0) {
+    return "{}";
+  }
+  if (keys.length <= 3) {
+    try {
+      return JSON.stringify(record);
+    } catch {
+      return "{...}";
+    }
+  }
+  return `{...} (${String(keys.length)} keys)`;
 }
 
 /**
@@ -132,49 +161,23 @@ function formatDefaultValue(value: unknown): string | null {
     return null;
   }
 
-  // Handle arrays
   const arrayCheck = ArraySchema.safeParse(value);
   if (arrayCheck.success) {
-    if (arrayCheck.data.length === 0) {
-      return "[]";
-    }
-    if (arrayCheck.data.length <= 3) {
-      try {
-        return JSON.stringify(arrayCheck.data);
-      } catch {
-        return "[...]";
-      }
-    }
-    return `[...] (${String(arrayCheck.data.length)} items)`;
+    return formatArrayDefault(arrayCheck.data);
   }
 
-  // Handle objects
   const recordCheck = RecordSchema.safeParse(value);
   if (recordCheck.success) {
-    const keys = Object.keys(recordCheck.data);
-    if (keys.length === 0) {
-      return "{}";
-    }
-    if (keys.length <= 3) {
-      try {
-        return JSON.stringify(recordCheck.data);
-      } catch {
-        return "{...}";
-      }
-    }
-    return `{...} (${String(keys.length)} keys)`;
+    return formatRecordDefault(recordCheck.data);
   }
 
-  // Primitives
   const stringCheck = StringSchema.safeParse(value);
   if (stringCheck.success) {
-    // Truncate long strings
     return stringCheck.data.length > 50
       ? `"${stringCheck.data.slice(0, 47)}..."`
       : `"${stringCheck.data}"`;
   }
 
-  // Handle other primitives (numbers, booleans, etc.)
   const numberCheck = ActualNumberSchema.safeParse(value);
   if (numberCheck.success) {
     return String(numberCheck.data);
@@ -185,7 +188,6 @@ function formatDefaultValue(value: unknown): string | null {
     return String(booleanCheck.data);
   }
 
-  // Fallback for unknown types - try JSON.stringify
   try {
     return JSON.stringify(value);
   } catch {

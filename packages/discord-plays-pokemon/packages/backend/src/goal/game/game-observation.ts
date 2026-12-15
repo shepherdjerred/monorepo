@@ -170,6 +170,75 @@ function contextFromEngine(
   };
 }
 
+function collectEarnedBadges(badges: readonly boolean[]): string[] {
+  const earnedBadges: string[] = [];
+  for (let index = 0; index < badges.length; index += 1) {
+    if (badges[index] !== true) continue;
+    const badge = BADGES[index];
+    if (badge === undefined) {
+      throw new RangeError(`unknown badge index: ${String(index)}`);
+    }
+    earnedBadges.push(badge.name);
+  }
+  return earnedBadges;
+}
+
+function buildWorldObservation(
+  engineWorld: ReturnType<Emulator["engineObservation"]>["world"],
+  spatial: ReturnType<typeof readSpatialSnapshot>,
+): GameObservationV2["world"] {
+  if (engineWorld === null) return null;
+  return {
+    map: mapName(engineWorld.mapGroup, engineWorld.mapNum),
+    mapGroup: engineWorld.mapGroup,
+    mapNum: engineWorld.mapNum,
+    x: engineWorld.x,
+    y: engineWorld.y,
+    elevation: engineWorld.elevation,
+    facing: engineWorld.facing,
+    movementMode: engineWorld.movementMode,
+    runningState: engineWorld.runningState,
+    tileTransitionState: engineWorld.tileTransitionState,
+    onTileBehavior:
+      spatial?.onTileBehavior ??
+      `metatile behavior ${String(engineWorld.currentMetatileBehavior)}`,
+    collision: engineWorld.collision,
+    nearby:
+      spatial?.nearby.map((object) => ({
+        dx: object.dx,
+        dy: object.dy,
+        distance: object.manhattan,
+        facing: object.facing,
+        kind: object.kind,
+        graphicsId: object.graphicsId,
+      })) ?? [],
+  };
+}
+
+function buildBattleObservation(
+  battle: ReturnType<Emulator["engineObservation"]>["battle"],
+): GameObservationV2["battle"] {
+  if (battle === null) return null;
+  return {
+    ...battle,
+    moves: battle.moves.map((move) => ({
+      ...move,
+      move: moveName(move.moveId),
+    })),
+    bag:
+      battle.bag === null
+        ? null
+        : {
+            ...battle.bag,
+            item: itemName(battle.bag.itemId),
+          },
+    battlers: battle.battlers.map((battler) => ({
+      ...battler,
+      species: speciesName(battler.speciesId),
+    })),
+  };
+}
+
 export function readGameObservation(emulator: Emulator): GameObservationV2 {
   const engine = emulator.engineObservation();
   const reader = emulator.memoryReader();
@@ -177,48 +246,6 @@ export function readGameObservation(emulator: Emulator): GameObservationV2 {
   const spatial = readSpatialSnapshot(reader, symbols);
   const snapshot = readGameSnapshot(reader, symbols);
   const details = readGameSaveDetails(reader, symbols);
-  const engineWorld = engine.world;
-
-  const world =
-    engineWorld === null
-      ? null
-      : {
-          map: mapName(engineWorld.mapGroup, engineWorld.mapNum),
-          mapGroup: engineWorld.mapGroup,
-          mapNum: engineWorld.mapNum,
-          x: engineWorld.x,
-          y: engineWorld.y,
-          elevation: engineWorld.elevation,
-          facing: engineWorld.facing,
-          movementMode: engineWorld.movementMode,
-          runningState: engineWorld.runningState,
-          tileTransitionState: engineWorld.tileTransitionState,
-          onTileBehavior:
-            spatial?.onTileBehavior ??
-            `metatile behavior ${String(engineWorld.currentMetatileBehavior)}`,
-          collision: engineWorld.collision,
-          nearby:
-            spatial?.nearby.map((object) => ({
-              dx: object.dx,
-              dy: object.dy,
-              distance: object.manhattan,
-              facing: object.facing,
-              kind: object.kind,
-              graphicsId: object.graphicsId,
-            })) ?? [],
-        };
-
-  const earnedBadges: string[] = [];
-  if (snapshot !== null) {
-    for (let index = 0; index < snapshot.badges.length; index += 1) {
-      if (snapshot.badges[index] !== true) continue;
-      const badge = BADGES[index];
-      if (badge === undefined) {
-        throw new RangeError(`unknown badge index: ${String(index)}`);
-      }
-      earnedBadges.push(badge.name);
-    }
-  }
 
   return {
     schemaVersion: 2,
@@ -231,28 +258,8 @@ export function readGameObservation(emulator: Emulator): GameObservationV2 {
       engine.readiness.dialogInputReady,
     ),
     readiness: engine.readiness,
-    battle:
-      engine.battle === null
-        ? null
-        : {
-            ...engine.battle,
-            moves: engine.battle.moves.map((move) => ({
-              ...move,
-              move: moveName(move.moveId),
-            })),
-            bag:
-              engine.battle.bag === null
-                ? null
-                : {
-                    ...engine.battle.bag,
-                    item: itemName(engine.battle.bag.itemId),
-                  },
-            battlers: engine.battle.battlers.map((battler) => ({
-              ...battler,
-              species: speciesName(battler.speciesId),
-            })),
-          },
-    world,
+    battle: buildBattleObservation(engine.battle),
+    world: buildWorldObservation(engine.world, spatial),
     game:
       snapshot === null || details === null
         ? null
@@ -273,7 +280,7 @@ export function readGameObservation(emulator: Emulator): GameObservationV2 {
               maxHp: mon.maxHp,
               isEgg: mon.isEgg,
             })),
-            badges: earnedBadges,
+            badges: collectEarnedBadges(snapshot.badges),
             pokedexOwned: countDexOwned(snapshot.dexOwned),
             lastCatch:
               snapshot.caughtMonSpecies === 0

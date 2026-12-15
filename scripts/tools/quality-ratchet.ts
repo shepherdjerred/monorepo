@@ -162,6 +162,102 @@ export async function grepSuppressions(
   return counts;
 }
 
+export const SUPPRESSION_FILE_NAMES = new Set([
+  "oxlint-suppressions.json",
+  "eslint-suppressions.json",
+]);
+
+export async function findSuppressionFiles(cwd?: string): Promise<string[]> {
+  const excludeDirArgs = [
+    ...QUALITY_RATCHET_EXCLUDED_DIRECTORIES,
+    "sandbox",
+  ].flatMap((directory) => ["--glob", `!**/${directory}/**`]);
+  const proc = Bun.spawn(
+    [
+      "rg",
+      "--files",
+      "--hidden",
+      "--no-ignore",
+      "--glob",
+      "*oxlint-suppressions.json",
+      "--glob",
+      "*eslint-suppressions.json",
+      ...excludeDirArgs,
+    ],
+    {
+      stdout: "pipe",
+      stderr: "pipe",
+      ...(cwd === undefined ? {} : { cwd }),
+    },
+  );
+  const [result, stderr, exitCode] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  if (exitCode !== 0 && exitCode !== 1) {
+    throw new Error(
+      `rg failed scanning suppression files (exit ${String(exitCode)}): ${stderr.trim()}`,
+    );
+  }
+  return result
+    .split("\n")
+    .map((line) => line.trim().replaceAll("\\", "/"))
+    .filter((file) => {
+      if (file === "") return false;
+      const base = file.split("/").at(-1) ?? file;
+      return SUPPRESSION_FILE_NAMES.has(base);
+    })
+    .sort();
+}
+
+async function checkRuleAgainstBaseline(
+  rule: GrepRule,
+  allowed: Readonly<Record<string, number>>,
+  summaryLines: string[],
+): Promise<boolean> {
+  const current = await grepSuppressions(rule);
+  const allowedTotal = Object.values(allowed).reduce((a, b) => a + b, 0);
+  const currentTotal = [...current.values()].reduce((a, b) => a + b, 0);
+  summaryLines.push(
+    `  ${rule.key}: ${String(currentTotal)} / ${String(allowedTotal)} allowed`,
+  );
+
+  let failed = false;
+  // Check for suppressions in files not in the allowlist
+  for (const [file, count] of current) {
+    const allowedForFile = allowed[file];
+    if (allowedForFile === undefined) {
+      console.error(
+        `FAIL: ${rule.key} found in unallowed file: ${file} (${String(count)} occurrences)`,
+      );
+      failed = true;
+    } else if (count > allowedForFile) {
+      console.error(
+        `FAIL: ${rule.key} count increased in ${file} (${String(count)} > ${String(allowedForFile)} allowed)`,
+      );
+      failed = true;
+    }
+  }
+
+  // Fail if an allowed file has fewer suppressions than allowed (ratchet must be tightened)
+  for (const [file, allowedCount] of Object.entries(allowed)) {
+    const actualCount = current.get(file) ?? 0;
+    if (actualCount === 0) {
+      console.error(
+        `FAIL: ${file} has 0 ${rule.key} suppressions but ${String(allowedCount)} allowed — remove from allowlist`,
+      );
+      failed = true;
+    } else if (actualCount < allowedCount) {
+      console.error(
+        `FAIL: ${file} has ${String(actualCount)} ${rule.key} suppressions but ${String(allowedCount)} allowed — tighten to ${String(actualCount)}`,
+      );
+      failed = true;
+    }
+  }
+  return failed;
+}
+
 async function main() {
   const baselineText = await Bun.file(".quality-baseline.json").text();
   const baseline: Baseline = BaselineSchema.parse(JSON.parse(baselineText));
@@ -169,46 +265,22 @@ async function main() {
   let failed = false;
   const summaryLines: string[] = [];
 
-  for (const rule of RULES) {
-    const allowed = baseline[rule.key];
-    const current = await grepSuppressions(rule);
-    const allowedTotal = Object.values(allowed).reduce((a, b) => a + b, 0);
-    const currentTotal = [...current.values()].reduce((a, b) => a + b, 0);
-
-    summaryLines.push(
-      `  ${rule.key}: ${String(currentTotal)} / ${String(allowedTotal)} allowed`,
+  const suppressionFiles = await findSuppressionFiles();
+  summaryLines.push(
+    `  suppression-files: ${String(suppressionFiles.length)} / 0 allowed`,
+  );
+  for (const file of suppressionFiles) {
+    console.error(
+      `FAIL: file-based lint suppression baseline is banned: ${file}`,
     );
+    failed = true;
+  }
 
-    // Check for suppressions in files not in the allowlist
-    for (const [file, count] of current) {
-      const allowedForFile = allowed[file];
-      if (allowedForFile === undefined) {
-        console.error(
-          `FAIL: ${rule.key} found in unallowed file: ${file} (${String(count)} occurrences)`,
-        );
-        failed = true;
-      } else if (count > allowedForFile) {
-        console.error(
-          `FAIL: ${rule.key} count increased in ${file} (${String(count)} > ${String(allowedForFile)} allowed)`,
-        );
-        failed = true;
-      }
-    }
-
-    // Fail if an allowed file has fewer suppressions than allowed (ratchet must be tightened)
-    for (const [file, allowedCount] of Object.entries(allowed)) {
-      const actualCount = current.get(file) ?? 0;
-      if (actualCount === 0) {
-        console.error(
-          `FAIL: ${file} has 0 ${rule.key} suppressions but ${String(allowedCount)} allowed — remove from allowlist`,
-        );
-        failed = true;
-      } else if (actualCount < allowedCount) {
-        console.error(
-          `FAIL: ${file} has ${String(actualCount)} ${rule.key} suppressions but ${String(allowedCount)} allowed — tighten to ${String(actualCount)}`,
-        );
-        failed = true;
-      }
+  for (const rule of RULES) {
+    if (
+      await checkRuleAgainstBaseline(rule, baseline[rule.key], summaryLines)
+    ) {
+      failed = true;
     }
   }
 

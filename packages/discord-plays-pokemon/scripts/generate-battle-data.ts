@@ -57,13 +57,12 @@ function addUniqueName(
   names.set(symbol, displayName);
 }
 
-export function parseContiguousIds(
+function extractNumericDefines(
   source: string,
   prefix: string,
   countSymbol: string,
-): Map<string, number> {
+): { definitions: { symbol: string; id: number }[]; count: number } {
   const definitions: { symbol: string; id: number }[] = [];
-  let count: number | undefined;
   const definePattern = /^#define\s+([A-Z0-9_]+)\s+(\d+)\s*$/gm;
   for (const match of source.matchAll(definePattern)) {
     const symbol = match[1];
@@ -72,26 +71,43 @@ export function parseContiguousIds(
       throw new Error("invalid numeric definition");
     }
     if (symbol === countSymbol) {
-      count = Number(idText);
-      break;
+      return { definitions, count: Number(idText) };
     }
     if (symbol.startsWith(prefix)) {
       definitions.push({ symbol, id: Number(idText) });
     }
   }
+  throw new Error(`${countSymbol} not found`);
+}
 
-  if (count === undefined) {
-    throw new Error(`${countSymbol} not found`);
+function validateContiguousRange(
+  symbolsById: ReadonlyMap<number, string>,
+  count: number,
+  prefix: string,
+): void {
+  for (let id = 0; id < count; id += 1) {
+    if (!symbolsById.has(id)) {
+      throw new Error(`${prefix} catalog is missing ID ${String(id)}`);
+    }
   }
+}
 
+export function parseContiguousIds(
+  source: string,
+  prefix: string,
+  countSymbol: string,
+): Map<string, number> {
+  const { definitions, count } = extractNumericDefines(
+    source,
+    prefix,
+    countSymbol,
+  );
   const ids = new Map<string, number>();
   const symbolsById = new Map<number, string>();
-
   for (const { symbol, id } of definitions) {
     if (ids.has(symbol)) {
       throw new Error(`duplicate ID definition for ${symbol}`);
     }
-
     if (id < 0 || id >= count) {
       throw new Error(
         `${symbol} has ID ${String(id)} outside 0..${String(count - 1)}`,
@@ -106,12 +122,7 @@ export function parseContiguousIds(
     ids.set(symbol, id);
     symbolsById.set(id, symbol);
   }
-
-  for (let id = 0; id < count; id += 1) {
-    if (!symbolsById.has(id)) {
-      throw new Error(`${prefix} catalog is missing ID ${String(id)}`);
-    }
-  }
+  validateContiguousRange(symbolsById, count, prefix);
   if (ids.size !== count) {
     throw new Error(
       `${prefix} catalog has ${String(ids.size)} definitions, expected ${String(count)}`,

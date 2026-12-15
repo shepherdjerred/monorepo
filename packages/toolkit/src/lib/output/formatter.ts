@@ -23,59 +23,50 @@ function getStatusText(status: HealthStatus): string {
   }
 }
 
-export function formatHealthReport(report: HealthReport): string {
-  const lines: string[] = [];
-
-  // Header
-  lines.push(`## PR Health Report: #${String(report.prNumber)}`);
-  lines.push("");
-  lines.push(`**URL:** ${report.prUrl}`);
-  if (report.staleBase !== undefined) {
-    lines.push(`**Base Freshness:** ${formatStaleBaseLine(report.staleBase)}`);
-  }
-  lines.push("");
-
-  // Overall status
+function formatStatusSummary(report: HealthReport): string {
   const unhealthyCount = report.checks.filter(
     (c) => c.status === "UNHEALTHY",
   ).length;
   const pendingCount = report.checks.filter(
     (c) => c.status === "PENDING",
   ).length;
-
-  let statusSummary = `### Status: ${getStatusEmoji(report.overallStatus)} ${getStatusText(report.overallStatus)}`;
+  const base = `### Status: ${getStatusEmoji(report.overallStatus)} ${getStatusText(report.overallStatus)}`;
   if (unhealthyCount > 0) {
-    statusSummary += ` (${String(unhealthyCount)} issue${unhealthyCount > 1 ? "s" : ""})`;
-  } else if (pendingCount > 0) {
-    statusSummary += ` (${String(pendingCount)} pending)`;
+    return `${base} (${String(unhealthyCount)} issue${unhealthyCount > 1 ? "s" : ""})`;
   }
-  lines.push(statusSummary);
+  if (pendingCount > 0) {
+    return `${base} (${String(pendingCount)} pending)`;
+  }
+  return base;
+}
+
+function formatCheckSection(check: HealthReport["checks"][number]): string[] {
+  const lines = [
+    `### ${check.name}: ${getStatusEmoji(check.status)} ${getStatusText(check.status)}`,
+    ...check.details.map((detail) => `- ${detail}`),
+  ];
+  if (check.commands != null && check.commands.length > 0) {
+    lines.push("", "To investigate:", "```bash", ...check.commands, "```");
+  }
   lines.push("");
+  return lines;
+}
 
-  // Individual checks
+export function formatHealthReport(report: HealthReport): string {
+  const lines: string[] = [
+    `## PR Health Report: #${String(report.prNumber)}`,
+    "",
+    `**URL:** ${report.prUrl}`,
+  ];
+  if (report.staleBase !== undefined) {
+    lines.push(`**Base Freshness:** ${formatStaleBaseLine(report.staleBase)}`);
+  }
+  lines.push("", formatStatusSummary(report), "");
+
   for (const check of report.checks) {
-    lines.push(
-      `### ${check.name}: ${getStatusEmoji(check.status)} ${getStatusText(check.status)}`,
-    );
-
-    for (const detail of check.details) {
-      lines.push(`- ${detail}`);
-    }
-
-    if (check.commands != null && check.commands.length > 0) {
-      lines.push("");
-      lines.push("To investigate:");
-      lines.push("```bash");
-      for (const cmd of check.commands) {
-        lines.push(cmd);
-      }
-      lines.push("```");
-    }
-
-    lines.push("");
+    lines.push(...formatCheckSection(check));
   }
 
-  // Next steps
   if (report.nextSteps.length > 0) {
     lines.push("### Next Steps");
     for (const [i, step] of report.nextSteps.entries()) {

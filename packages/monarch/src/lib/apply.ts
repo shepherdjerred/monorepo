@@ -77,34 +77,54 @@ async function applySingleChange(change: ProposedChange): Promise<boolean> {
 // continue with further mutations — notes included — on that answer.
 export type ApplyOutcome = "completed" | "quit";
 
+async function applyChangesInteractive(
+  changes: ProposedChange[],
+): Promise<{ applied: number; failed: number; outcome: ApplyOutcome }> {
+  let applied = 0;
+  let failed = 0;
+  for (const change of changes) {
+    const action = await promptInteractive(change);
+    if (action === "quit") {
+      log.info(
+        `Stopped. Applied ${String(applied)} of ${String(changes.length)} changes.`,
+      );
+      return { applied, failed, outcome: "quit" };
+    }
+    if (action === "skip") continue;
+    if (await applySingleChange(change)) applied++;
+    else failed++;
+  }
+  return { applied, failed, outcome: "completed" };
+}
+
+async function applyChangesBatch(
+  changes: ProposedChange[],
+): Promise<{ applied: number; failed: number }> {
+  let applied = 0;
+  let failed = 0;
+  log.info("Applying changes...");
+  for (const change of changes) {
+    if (await applySingleChange(change)) applied++;
+    else failed++;
+  }
+  return { applied, failed };
+}
+
 export async function applyChanges(
   changes: ProposedChange[],
   interactive: boolean,
 ): Promise<ApplyOutcome> {
-  let applied = 0;
-  let failed = 0;
+  let applied: number;
+  let failed: number;
 
   if (interactive) {
-    for (const change of changes) {
-      const action = await promptInteractive(change);
-      if (action === "quit") {
-        log.info(
-          `Stopped. Applied ${String(applied)} of ${String(changes.length)} changes.`,
-        );
-        return "quit";
-      }
-      if (action === "skip") continue;
-      const ok = await applySingleChange(change);
-      if (ok) applied++;
-      else failed++;
+    const result = await applyChangesInteractive(changes);
+    if (result.outcome === "quit") {
+      return "quit";
     }
+    ({ applied, failed } = result);
   } else {
-    log.info("Applying changes...");
-    for (const change of changes) {
-      const ok = await applySingleChange(change);
-      if (ok) applied++;
-      else failed++;
-    }
+    ({ applied, failed } = await applyChangesBatch(changes));
   }
 
   log.info(

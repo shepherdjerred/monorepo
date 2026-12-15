@@ -254,6 +254,67 @@ export class DiscordRestClient {
     return outcome.request;
   }
 
+  async #handleNetworkError(
+    error: unknown,
+    path: string,
+    attempt: number,
+  ): Promise<void> {
+    this.#hooks?.cancellationSignal.throwIfAborted();
+    if (!(error instanceof DiscordNetworkRequestError)) {
+      throw error;
+    }
+    if (attempt === MAX_RETRIES) {
+      glitterCorpusDiscordRequestsTotal.inc({
+        outcome: "fatal-network-error",
+      });
+      throw new Error(
+        `Discord request failed after ${String(attempt + 1)} attempts: ${path}`,
+        { cause: error },
+      );
+    }
+    glitterCorpusDiscordRequestsTotal.inc({
+      outcome: "retryable-network-error",
+    });
+    const delayMs = retryDelayMs(attempt);
+    await this.#wait(delayMs, {
+      phase: "network-retry-wait",
+      path,
+      attempt,
+      delayMs,
+    });
+  }
+
+  async #waitForRetryableResponse(
+    request: CompletedDiscordRequest,
+    path: string,
+    attempt: number,
+  ): Promise<void> {
+    if (request.response.status === 429) {
+      glitterCorpusDiscordRequestsTotal.inc({ outcome: "rate-limited" });
+      const retryDelay = request.rateLimitRetryDelayMs;
+      if (retryDelay === null) {
+        throw new Error("Discord 429 response lacks a retry delay");
+      }
+      await this.#wait(retryDelay, {
+        phase: "rate-limit-wait",
+        path,
+        attempt,
+        delayMs: retryDelay,
+      });
+      return;
+    }
+    glitterCorpusDiscordRequestsTotal.inc({
+      outcome: "retryable-server-error",
+    });
+    const delayMs = retryDelayMs(attempt);
+    await this.#wait(delayMs, {
+      phase: "server-retry-wait",
+      path,
+      attempt,
+      delayMs,
+    });
+  }
+
   async get<T>(
     path: string,
     schema: z.ZodType<T>,
@@ -276,29 +337,7 @@ export class DiscordRestClient {
       try {
         request = await this.#performLeasedRequest(path, rateLimitHolder);
       } catch (error: unknown) {
-        this.#hooks?.cancellationSignal.throwIfAborted();
-        if (!(error instanceof DiscordNetworkRequestError)) {
-          throw error;
-        }
-        if (attempt === MAX_RETRIES) {
-          glitterCorpusDiscordRequestsTotal.inc({
-            outcome: "fatal-network-error",
-          });
-          throw new Error(
-            `Discord request failed after ${String(attempt + 1)} attempts: ${path}`,
-            { cause: error },
-          );
-        }
-        glitterCorpusDiscordRequestsTotal.inc({
-          outcome: "retryable-network-error",
-        });
-        const delayMs = retryDelayMs(attempt);
-        await this.#wait(delayMs, {
-          phase: "network-retry-wait",
-          path,
-          attempt,
-          delayMs,
-        });
+        await this.#handleNetworkError(error, path, attempt);
         attempt += 1;
         continue;
       }
@@ -330,30 +369,7 @@ export class DiscordRestClient {
         );
       }
 
-      if (request.response.status === 429) {
-        glitterCorpusDiscordRequestsTotal.inc({ outcome: "rate-limited" });
-        const retryDelay = request.rateLimitRetryDelayMs;
-        if (retryDelay === null) {
-          throw new Error("Discord 429 response lacks a retry delay");
-        }
-        await this.#wait(retryDelay, {
-          phase: "rate-limit-wait",
-          path,
-          attempt,
-          delayMs: retryDelay,
-        });
-      } else {
-        glitterCorpusDiscordRequestsTotal.inc({
-          outcome: "retryable-server-error",
-        });
-        const delayMs = retryDelayMs(attempt);
-        await this.#wait(delayMs, {
-          phase: "server-retry-wait",
-          path,
-          attempt,
-          delayMs,
-        });
-      }
+      await this.#waitForRetryableResponse(request, path, attempt);
       attempt += 1;
     }
 

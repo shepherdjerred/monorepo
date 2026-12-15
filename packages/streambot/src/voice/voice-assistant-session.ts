@@ -171,117 +171,7 @@ export class VoiceAssistantSession {
                 await options.commandsForUser(turn.userId),
               );
         await turn.attempt.run(async () => {
-          this.telemetry.turnStarted();
-          try {
-            const consumedFollowUpCount = turn.followUp
-              ? this.followUpCount
-              : 0;
-            if (turn.followUp) {
-              this.clearFollowUp();
-            }
-            const rateLimit = this.cloudVerificationLimiter.tryAcquire();
-            if (!rateLimit.allowed) {
-              voiceCloudVerificationRateLimitsTotal.inc({
-                reason: rateLimit.reason,
-              });
-              voiceTurnsTotal.inc({ outcome: "cloud-rate-limited" });
-              turn.attempt.cloudOutcome(`rate-limited-${rateLimit.reason}`);
-              // The quota reason stays silent because its public announcement has already
-              // explained the pause. Other bounded backoffs get one local retry prompt.
-              if (
-                options.feedbackClips !== undefined &&
-                rateLimit.reason !== "quota"
-              ) {
-                const release = options.holdTeardown();
-                try {
-                  await speakClip(
-                    options.streamer,
-                    options.feedbackClips.retry,
-                    turn.attempt,
-                  );
-                } finally {
-                  release();
-                }
-              }
-              turn.attempt.finish("cloud-rate-limited");
-              return;
-            }
-            const userId = UserIdSchema.parse(turn.userId);
-            const release = options.holdTeardown();
-            const transaction = new AbortController();
-            this.activeTransaction = transaction;
-            try {
-              const result = await runRealtimeVoiceTurn(options.config.voice, {
-                ...turn,
-                userId,
-                service: turnService,
-                streamer: options.streamer,
-                signal: transaction.signal,
-                telemetry: this.telemetry,
-                decisionsFetch: options.decisionsFetch,
-                decisionsRuntime: options.decisionsRuntime,
-                ...(options.feedbackClips === undefined
-                  ? {}
-                  : { feedbackClips: options.feedbackClips }),
-                ...(options.createRealtimeTransport === undefined
-                  ? {}
-                  : { createTransport: options.createRealtimeTransport }),
-                wakeRequired: !turn.followUp,
-              });
-              if (!result.wakeVerified) {
-                this.cloudVerificationLimiter.recordTranscriptRejection();
-              }
-              this.updateFollowUp(
-                turn.userId,
-                turn.followUp,
-                result,
-                consumedFollowUpCount,
-              );
-              turn.attempt.finish(voiceTurnOutcome(result));
-            } catch (error) {
-              if (transaction.signal.aborted) {
-                turn.attempt.cloudOutcome("interrupted");
-                turn.attempt.finish("interrupted");
-                return;
-              }
-              if (isQuotaExhaustedError(error)) {
-                const alreadyAnnounced =
-                  this.cloudVerificationLimiter.isQuotaExhausted();
-                this.cloudVerificationLimiter.recordQuotaExhausted();
-                voiceTranscriptVerificationsTotal.inc({ outcome: "quota" });
-                turn.attempt.cloudOutcome("quota");
-                turn.attempt.finish("quota", error);
-                log.warn("voice cloud verification is out of quota", {
-                  error: getErrorMessage(error),
-                  captureId: turn.attempt.captureId,
-                });
-                if (!alreadyAnnounced) {
-                  await options.announce(
-                    "⚠️ Streambot's voice budget for this period is used up, so voice commands are paused until it resets. Playback and slash commands are unaffected.",
-                  );
-                }
-                return;
-              }
-              turn.attempt.cloudOutcome("error");
-              turn.attempt.finish("error", error);
-              Sentry.captureException(error);
-              log.warn("voice command transaction failed", {
-                error: getErrorMessage(error),
-                captureId: turn.attempt.captureId,
-              });
-              await options.announce(
-                "⚠️ Streambot couldn't process that voice command. Playback is still healthy; try “Hey Streambot” again.",
-              );
-            } finally {
-              if (this.activeTransaction === transaction) {
-                this.activeTransaction = null;
-              }
-              release();
-            }
-          } finally {
-            this.telemetry.turnFinished();
-            options.afterTurn?.(turn.userId);
-          }
+          await this.runVoiceTurn(options, turn, turnService);
         });
       },
       ...(options.createDecoder === undefined
@@ -355,6 +245,157 @@ export class VoiceAssistantSession {
     this.captureManager?.closeSession(this.identity);
     this.streamer.setVoiceReceiveObserver(null);
     this.telemetry.close();
+  }
+
+  private async runVoiceTurn(
+    options: VoiceAssistantSessionOptions,
+    turn: Parameters<
+      ConstructorParameters<typeof VoiceAudioLifecycle>[0]["onTurn"]
+    >[0],
+    turnService: PlaybackCommandService,
+  ): Promise<void> {
+    this.telemetry.turnStarted();
+    try {
+      const consumedFollowUpCount = turn.followUp ? this.followUpCount : 0;
+      if (turn.followUp) {
+        this.clearFollowUp();
+      }
+      const rateLimit = this.cloudVerificationLimiter.tryAcquire();
+      if (!rateLimit.allowed) {
+        await this.handleRateLimitedTurn(
+          options,
+          turn.attempt,
+          rateLimit.reason,
+        );
+        return;
+      }
+      await this.executeVoiceTurnTransaction({
+        options,
+        turn,
+        turnService,
+        consumedFollowUpCount,
+      });
+    } finally {
+      this.telemetry.turnFinished();
+      options.afterTurn?.(turn.userId);
+    }
+  }
+
+  private async handleRateLimitedTurn(
+    options: VoiceAssistantSessionOptions,
+    attempt: VoiceAttemptHandle,
+    reason: string,
+  ): Promise<void> {
+    voiceCloudVerificationRateLimitsTotal.inc({ reason });
+    voiceTurnsTotal.inc({ outcome: "cloud-rate-limited" });
+    attempt.cloudOutcome(`rate-limited-${reason}`);
+    // The quota reason stays silent because its public announcement has already
+    // explained the pause. Other bounded backoffs get one local retry prompt.
+    if (reason !== "quota" && options.feedbackClips !== undefined) {
+      const release = options.holdTeardown();
+      try {
+        await speakClip(options.streamer, options.feedbackClips.retry, attempt);
+      } finally {
+        release();
+      }
+    }
+    attempt.finish("cloud-rate-limited");
+  }
+
+  private async executeVoiceTurnTransaction(input: {
+    options: VoiceAssistantSessionOptions;
+    turn: Parameters<
+      ConstructorParameters<typeof VoiceAudioLifecycle>[0]["onTurn"]
+    >[0];
+    turnService: PlaybackCommandService;
+    consumedFollowUpCount: number;
+  }): Promise<void> {
+    const { options, turn, turnService, consumedFollowUpCount } = input;
+    const userId = UserIdSchema.parse(turn.userId);
+    const release = options.holdTeardown();
+    const transaction = new AbortController();
+    this.activeTransaction = transaction;
+    try {
+      const result = await runRealtimeVoiceTurn(options.config.voice, {
+        ...turn,
+        userId,
+        service: turnService,
+        streamer: options.streamer,
+        signal: transaction.signal,
+        telemetry: this.telemetry,
+        decisionsFetch: options.decisionsFetch,
+        decisionsRuntime: options.decisionsRuntime,
+        ...(options.feedbackClips === undefined
+          ? {}
+          : { feedbackClips: options.feedbackClips }),
+        ...(options.createRealtimeTransport === undefined
+          ? {}
+          : { createTransport: options.createRealtimeTransport }),
+        wakeRequired: !turn.followUp,
+      });
+      if (!result.wakeVerified) {
+        this.cloudVerificationLimiter.recordTranscriptRejection();
+      }
+      this.updateFollowUp(
+        turn.userId,
+        turn.followUp,
+        result,
+        consumedFollowUpCount,
+      );
+      turn.attempt.finish(voiceTurnOutcome(result));
+    } catch (error) {
+      await this.handleVoiceTurnError(
+        options,
+        turn.attempt,
+        transaction,
+        error,
+      );
+    } finally {
+      if (this.activeTransaction === transaction) {
+        this.activeTransaction = null;
+      }
+      release();
+    }
+  }
+
+  private async handleVoiceTurnError(
+    options: VoiceAssistantSessionOptions,
+    attempt: VoiceAttemptHandle,
+    transaction: AbortController,
+    error: unknown,
+  ): Promise<void> {
+    if (transaction.signal.aborted) {
+      attempt.cloudOutcome("interrupted");
+      attempt.finish("interrupted");
+      return;
+    }
+    if (isQuotaExhaustedError(error)) {
+      const alreadyAnnounced = this.cloudVerificationLimiter.isQuotaExhausted();
+      this.cloudVerificationLimiter.recordQuotaExhausted();
+      voiceTranscriptVerificationsTotal.inc({ outcome: "quota" });
+      attempt.cloudOutcome("quota");
+      attempt.finish("quota", error);
+      log.warn("voice cloud verification is out of quota", {
+        error: getErrorMessage(error),
+        captureId: attempt.captureId,
+      });
+      if (!alreadyAnnounced) {
+        await options.announce(
+          "⚠️ Streambot's voice budget for this period is used up, so voice commands are paused until it resets. Playback and slash commands are unaffected.",
+        );
+      }
+      return;
+    }
+    attempt.cloudOutcome("error");
+    attempt.finish("error", error);
+    Sentry.captureException(error);
+    log.warn("voice command transaction failed", {
+      error: getErrorMessage(error),
+      captureId: attempt.captureId,
+    });
+    await options.announce(
+      "⚠️ Streambot couldn't process that voice command. Playback is still healthy; try “Hey Streambot” again.",
+    );
   }
 
   private clearFollowUp(): void {

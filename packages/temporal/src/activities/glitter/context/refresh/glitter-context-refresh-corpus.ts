@@ -79,6 +79,52 @@ async function resolveSnapshotReference(input: {
   };
 }
 
+async function loadVerifiedChannelProjection(input: {
+  manifestObject: { key: string; sha256: string };
+  guildId: string;
+  reader: GlitterCorpusObjectReader;
+  messageIds: Set<string>;
+}): Promise<CurrentMessage[]> {
+  const manifest = ChannelStateManifestSchema.parse(
+    parseJson(
+      await input.reader.readVerified(
+        input.manifestObject.key,
+        input.manifestObject.sha256,
+      ),
+    ),
+  );
+  const projection = parseProjection(
+    await input.reader.readVerified(
+      manifest.projectionObjectKey,
+      manifest.projectionSha256,
+    ),
+  );
+  if (projection.length !== manifest.uniqueMessageCount) {
+    throw new Error(
+      `projection count mismatch for channel ${manifest.channelId}`,
+    );
+  }
+  for (const message of projection) {
+    if (message.guildId !== input.guildId) {
+      throw new Error(
+        `projection message ${message.messageId} has the wrong guild`,
+      );
+    }
+    if (message.channelId !== manifest.channelId) {
+      throw new Error(
+        `projection message ${message.messageId} has the wrong channel`,
+      );
+    }
+    if (input.messageIds.has(message.messageId)) {
+      throw new Error(
+        `duplicate message ${message.messageId} across verified projections`,
+      );
+    }
+    input.messageIds.add(message.messageId);
+  }
+  return projection;
+}
+
 export async function loadVerifiedGlitterCorpusWithReader(input: {
   guildId: string;
   snapshot?: GlitterCorpusSnapshotPin;
@@ -116,44 +162,13 @@ export async function loadVerifiedGlitterCorpusWithReader(input: {
   const messages: CurrentMessage[] = [];
   const messageIds = new Set<string>();
   for (const manifestObject of snapshot.channelManifestObjects) {
-    const manifest = ChannelStateManifestSchema.parse(
-      parseJson(
-        await input.reader.readVerified(
-          manifestObject.key,
-          manifestObject.sha256,
-        ),
-      ),
-    );
-    const projection = parseProjection(
-      await input.reader.readVerified(
-        manifest.projectionObjectKey,
-        manifest.projectionSha256,
-      ),
-    );
-    if (projection.length !== manifest.uniqueMessageCount) {
-      throw new Error(
-        `projection count mismatch for channel ${manifest.channelId}`,
-      );
-    }
-    for (const message of projection) {
-      if (message.guildId !== snapshot.guildId) {
-        throw new Error(
-          `projection message ${message.messageId} has the wrong guild`,
-        );
-      }
-      if (message.channelId !== manifest.channelId) {
-        throw new Error(
-          `projection message ${message.messageId} has the wrong channel`,
-        );
-      }
-      if (messageIds.has(message.messageId)) {
-        throw new Error(
-          `duplicate message ${message.messageId} across verified projections`,
-        );
-      }
-      messageIds.add(message.messageId);
-      messages.push(message);
-    }
+    const channelMessages = await loadVerifiedChannelProjection({
+      manifestObject,
+      guildId: snapshot.guildId,
+      reader: input.reader,
+      messageIds,
+    });
+    messages.push(...channelMessages);
   }
   if (messages.length !== snapshot.uniqueMessageCount) {
     throw new Error(

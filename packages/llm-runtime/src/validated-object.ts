@@ -261,6 +261,104 @@ async function generateStructuredAttempt<SCHEMA extends z.ZodType>(input: {
   });
 }
 
+function throwWithBillableAttempts(
+  error: unknown,
+  attempts: readonly StructuredOutputAttempt[],
+  message: string,
+): never {
+  if (attempts.some((prior) => prior.outcome === "semantic-error")) {
+    throw new StructuredOutputTransportError(
+      message,
+      attempts,
+      aggregateUsage(attempts),
+      { cause: error },
+    );
+  }
+  throw error;
+}
+
+function handleSemanticAttemptError<SCHEMA extends z.ZodType>(params: {
+  error: unknown;
+  runtime: LlmRuntime;
+  input: GenerateValidatedObjectInput<SCHEMA>;
+  provider: ReturnType<typeof requireNativeRoute>["provider"];
+  semanticAttempt: number;
+  attempts: StructuredOutputAttempt[];
+  metadata: LlmCallMetadata[];
+}): { priorIssueSummary: string; priorFinishReason: string | undefined } {
+  const {
+    error,
+    runtime,
+    input,
+    provider,
+    semanticAttempt,
+    attempts,
+    metadata,
+  } = params;
+  if (isImmediateFailure(error)) {
+    // A 400–404 on a corrective attempt (e.g. a 402 after the first
+    // billable call drained the balance) still follows billable
+    // attempts; discarding their usage would let budget-metering
+    // callers undercount exactly when the account is under pressure.
+    throwWithBillableAttempts(
+      error,
+      attempts,
+      `Provider call failed on semantic attempt ${String(semanticAttempt)} for ${input.workload} after earlier billable attempts`,
+    );
+  }
+  if (isTransportFailure(error)) {
+    attempts.push({
+      attempt: semanticAttempt,
+      outcome: "transport-error",
+      error: errorMessage(error),
+      usage: emptyTokenBreakdown(),
+    });
+    runtime.metrics?.structuredAttempts.inc({
+      service: runtime.service,
+      workload: input.workload,
+      model: input.model,
+      outcome: "transport_error",
+    });
+    // A transport failure after a billable semantic attempt must not
+    // discard the tokens those attempts already spent: budget-metering
+    // callers only see usage on the thrown error.
+    throwWithBillableAttempts(
+      error,
+      attempts,
+      `Transport failure on semantic attempt ${String(semanticAttempt)} for ${input.workload} after earlier billable attempts`,
+    );
+  }
+  if (!NoObjectGeneratedError.isInstance(error)) throw error;
+
+  const callMetadata = parseNativeUsage({
+    requestedModel: input.model,
+    provider,
+    responseId: error.response?.id,
+    resolvedModel: error.response?.modelId,
+    usage: error.usage,
+  });
+
+  const priorIssueSummary = issueSummary(error);
+  metadata.push(callMetadata);
+  attempts.push({
+    attempt: semanticAttempt,
+    outcome: "semantic-error",
+    issueSummary: priorIssueSummary,
+    error: errorMessage(error),
+    usage: callMetadata.tokens,
+    metadata: callMetadata,
+    finishReason: error.finishReason,
+    generatedText: error.text,
+  });
+  runtime.metrics?.structuredAttempts.inc({
+    service: runtime.service,
+    workload: input.workload,
+    model: input.model,
+    outcome: "semantic_error",
+  });
+  return { priorIssueSummary, priorFinishReason: error.finishReason };
+}
+
 export async function generateValidatedObject<SCHEMA extends z.ZodType>(
   runtime: LlmRuntime,
   input: GenerateValidatedObjectInput<SCHEMA>,
@@ -359,76 +457,16 @@ export async function generateValidatedObject<SCHEMA extends z.ZodType>(
             attempts,
           };
         } catch (error: unknown) {
-          if (isImmediateFailure(error)) {
-            // A 400–404 on a corrective attempt (e.g. a 402 after the first
-            // billable call drained the balance) still follows billable
-            // attempts; discarding their usage would let budget-metering
-            // callers undercount exactly when the account is under pressure.
-            if (attempts.some((prior) => prior.outcome === "semantic-error")) {
-              throw new StructuredOutputTransportError(
-                `Provider call failed on semantic attempt ${String(semanticAttempt)} for ${input.workload} after earlier billable attempts`,
-                attempts,
-                aggregateUsage(attempts),
-                { cause: error },
-              );
-            }
-            throw error;
-          }
-          if (isTransportFailure(error)) {
-            attempts.push({
-              attempt: semanticAttempt,
-              outcome: "transport-error",
-              error: errorMessage(error),
-              usage: emptyTokenBreakdown(),
-            });
-            runtime.metrics?.structuredAttempts.inc({
-              service: runtime.service,
-              workload: input.workload,
-              model: input.model,
-              outcome: "transport_error",
-            });
-            // A transport failure after a billable semantic attempt must not
-            // discard the tokens those attempts already spent: budget-metering
-            // callers only see usage on the thrown error.
-            if (attempts.some((prior) => prior.outcome === "semantic-error")) {
-              throw new StructuredOutputTransportError(
-                `Transport failure on semantic attempt ${String(semanticAttempt)} for ${input.workload} after earlier billable attempts`,
-                attempts,
-                aggregateUsage(attempts),
-                { cause: error },
-              );
-            }
-            throw error;
-          }
-          if (!NoObjectGeneratedError.isInstance(error)) throw error;
-
-          const callMetadata = parseNativeUsage({
-            requestedModel: input.model,
-            provider,
-            responseId: error.response?.id,
-            resolvedModel: error.response?.modelId,
-            usage: error.usage,
-          });
-
-          priorIssueSummary = issueSummary(error);
-          priorFinishReason = error.finishReason;
-          metadata.push(callMetadata);
-          attempts.push({
-            attempt: semanticAttempt,
-            outcome: "semantic-error",
-            issueSummary: priorIssueSummary,
-            error: errorMessage(error),
-            usage: callMetadata.tokens,
-            metadata: callMetadata,
-            finishReason: error.finishReason,
-            generatedText: error.text,
-          });
-          runtime.metrics?.structuredAttempts.inc({
-            service: runtime.service,
-            workload: input.workload,
-            model: input.model,
-            outcome: "semantic_error",
-          });
+          ({ priorIssueSummary, priorFinishReason } =
+            handleSemanticAttemptError({
+              error,
+              runtime,
+              input,
+              provider,
+              semanticAttempt,
+              attempts,
+              metadata,
+            }));
         }
       }
 

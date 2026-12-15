@@ -116,6 +116,56 @@ function asNonRetryableSdkFailure(error: AgentTurnExecutionError): Error {
   });
 }
 
+function handleSdkRunFailure(
+  error: unknown,
+  provider: AgentTaskInput["provider"],
+  model: string,
+): never {
+  agentTaskRunsTotal.inc({ provider, outcome: "sdk_failed" });
+  agentTaskSdkRunsTotal.inc({ provider, model, outcome: "failed" });
+  const isTurnError = error instanceof AgentTurnExecutionError;
+  const classified = isTurnError ? asNonRetryableSdkFailure(error) : error;
+  captureWithContext(classified, {
+    provider,
+    model,
+    phase: "agent-sdk",
+    generationStarted: isTurnError ? error.generationStarted : undefined,
+    possiblyAppliedEffects: isTurnError
+      ? error.possiblyAppliedEffects
+      : undefined,
+  });
+  throw classified;
+}
+
+function decodeAgentTaskPayloadOrFail(input: {
+  provider: AgentTaskInput["provider"];
+  result: AgentTaskSdkResult;
+  config: ReturnType<typeof buildAgentTaskSdkConfig>;
+  redactTokens: readonly (string | undefined)[];
+}): AgentTaskResultPayload | AgentTaskResultPayloadV2 {
+  try {
+    return decodeAgentTaskPayload({
+      provider: input.provider,
+      structuredOutput: input.result.output,
+      finalText: input.result.finalText,
+      schemaFingerprint: input.config.schemaFingerprint,
+      contractVersion: input.config.contractVersion,
+      durationMs: input.result.durationMs,
+      redact: (value) => redactSecrets(value, input.redactTokens),
+    });
+  } catch (error: unknown) {
+    // The agent already spent its tokens and may already have run tools.
+    // Replaying it cannot fix an invalid schema, so fail the activity for
+    // good rather than letting Temporal retry an effectful run.
+    throw ApplicationFailure.create({
+      message: `${input.provider} native agent completed, but its structured output failed validation: ${error instanceof Error ? error.message : String(error)}`,
+      ...(error instanceof Error ? { cause: error } : {}),
+      nonRetryable: true,
+      type: "AgentSdkOutputContractFailure",
+    });
+  }
+}
+
 async function runAgent(
   input: RunAgentTaskInput,
   sdkRunner: AgentTaskSdkRunner,
@@ -230,30 +280,7 @@ async function runAgent(
           },
         });
       } catch (error: unknown) {
-        agentTaskRunsTotal.inc({ provider, outcome: "sdk_failed" });
-        agentTaskSdkRunsTotal.inc({
-          provider,
-          model: config.model,
-          outcome: "failed",
-        });
-        const classified =
-          error instanceof AgentTurnExecutionError
-            ? asNonRetryableSdkFailure(error)
-            : error;
-        captureWithContext(classified, {
-          provider,
-          model: config.model,
-          phase: "agent-sdk",
-          generationStarted:
-            error instanceof AgentTurnExecutionError
-              ? error.generationStarted
-              : undefined,
-          possiblyAppliedEffects:
-            error instanceof AgentTurnExecutionError
-              ? error.possiblyAppliedEffects
-              : undefined,
-        });
-        throw classified;
+        handleSdkRunFailure(error, provider, config.model);
       } finally {
         clearInterval(mountedSecretRefreshTimer);
         clearInterval(heartbeatTimer);
@@ -310,28 +337,12 @@ async function runAgent(
       }
 
       const redactTokens = secretTokenState.tokens;
-      let decodedPayload: AgentTaskResultPayload | AgentTaskResultPayloadV2;
-      try {
-        decodedPayload = decodeAgentTaskPayload({
-          provider,
-          structuredOutput: result.output,
-          finalText: result.finalText,
-          schemaFingerprint: config.schemaFingerprint,
-          contractVersion: config.contractVersion,
-          durationMs: result.durationMs,
-          redact: (value) => redactSecrets(value, redactTokens),
-        });
-      } catch (error: unknown) {
-        // The agent already spent its tokens and may already have run tools.
-        // Replaying it cannot fix an invalid schema, so fail the activity for
-        // good rather than letting Temporal retry an effectful run.
-        throw ApplicationFailure.create({
-          message: `${provider} native agent completed, but its structured output failed validation: ${error instanceof Error ? error.message : String(error)}`,
-          ...(error instanceof Error ? { cause: error } : {}),
-          nonRetryable: true,
-          type: "AgentSdkOutputContractFailure",
-        });
-      }
+      const decodedPayload = decodeAgentTaskPayloadOrFail({
+        provider,
+        result,
+        config,
+        redactTokens,
+      });
       if (input.recordSuccess !== false) {
         agentTaskRunsTotal.inc({ provider, outcome: "success" });
       }

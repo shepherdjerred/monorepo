@@ -114,6 +114,48 @@ export const EXTENSIBLE_TYPE_PATTERNS: Record<string, string[]> = {
   ],
 };
 
+const EXTENSIBLE_PROPERTY_NAMES = new Set([
+  "cm", // ConfigMap data
+  "data",
+  "config",
+  "configs",
+  "settings",
+  "parameters",
+  "options",
+  "extraenv",
+  "annotations",
+  "labels",
+  "nodeaffinity",
+  "toleration",
+]);
+
+function matchesExtensiblePattern(
+  patterns: readonly string[] | undefined,
+  keyPath: string,
+): boolean {
+  if (!patterns) {
+    return false;
+  }
+  return patterns.some(
+    (pattern) =>
+      pattern === keyPath ||
+      (pattern === "" && keyPath.split(".").length === 1) ||
+      (pattern !== "" && keyPath.startsWith(`${pattern}.`)),
+  );
+}
+
+function commentSuggestsExtensible(yamlComment?: string): boolean {
+  if (yamlComment === "" || yamlComment == null) {
+    return false;
+  }
+  const commentLower = yamlComment.toLowerCase();
+  return (
+    /\b(?:arbitrary|custom|additional|extra|any)\s+(?:keys?|properties?|fields?|values?)\b/i.test(
+      commentLower,
+    ) || /\bkey[\s-]?value\s+pairs?\b/i.test(commentLower)
+  );
+}
+
 /**
  * Pattern-based detection for extensible types.
  * Returns true if the property should allow arbitrary keys.
@@ -124,64 +166,19 @@ export function shouldAllowArbitraryProps(
   propertyName: string,
   yamlComment?: string,
 ): boolean {
-  // Check configured patterns for this chart
-  const patterns = EXTENSIBLE_TYPE_PATTERNS[chartName];
-  if (patterns) {
-    for (const pattern of patterns) {
-      if (
-        pattern === keyPath ||
-        (pattern === "" && keyPath.split(".").length === 1)
-      ) {
-        return true;
-      }
-      // Also match if keyPath starts with pattern
-      if (pattern && keyPath.startsWith(`${pattern}.`)) {
-        return true;
-      }
-    }
+  if (matchesExtensiblePattern(EXTENSIBLE_TYPE_PATTERNS[chartName], keyPath)) {
+    return true;
   }
 
-  // Pattern-based detection from property names
   const lowerProp = propertyName.toLowerCase();
   const lowerPath = keyPath.toLowerCase();
-
-  // Common names that suggest extensibility
-  const extensibleNames = [
-    "cm", // ConfigMap data
-    "data",
-    "config",
-    "configs",
-    "settings",
-    "parameters",
-    "options",
-    "extraenv",
-    "annotations",
-    "labels",
-    "nodeaffinity",
-    "toleration",
-  ];
-
-  if (extensibleNames.includes(lowerProp)) {
+  if (
+    EXTENSIBLE_PROPERTY_NAMES.has(lowerProp) ||
+    lowerPath.includes("persistence") ||
+    lowerPath.includes("storage")
+  ) {
     return true;
   }
 
-  // Check for persistence/storage which often has provider-specific fields
-  if (lowerPath.includes("persistence") || lowerPath.includes("storage")) {
-    return true;
-  }
-
-  // Check YAML comments for hints
-  if (yamlComment !== "" && yamlComment != null) {
-    const commentLower = yamlComment.toLowerCase();
-    if (
-      /\b(?:arbitrary|custom|additional|extra|any)\s+(?:keys?|properties?|fields?|values?)\b/i.test(
-        commentLower,
-      ) ||
-      /\bkey[\s-]?value\s+pairs?\b/i.test(commentLower)
-    ) {
-      return true;
-    }
-  }
-
-  return false;
+  return commentSuggestsExtensible(yamlComment);
 }

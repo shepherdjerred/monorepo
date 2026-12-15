@@ -288,6 +288,125 @@ export async function assertS3ObjectsMatchSource(opts: {
  * immutable metadata pass, so equal-size/timestamp-corrupted mutable assets
  * repair without an eventually consistent listing deleting them again.
  */
+function immutableAssetsSyncCommand(opts: {
+  source: string;
+  dest: string;
+  endpoint: string;
+  immutablePrefixes: readonly string[];
+  dryRun: boolean;
+}): string[] {
+  return [
+    "aws",
+    "s3",
+    "sync",
+    opts.source,
+    opts.dest,
+    "--endpoint-url",
+    opts.endpoint,
+    "--exclude",
+    "*",
+    ...opts.immutablePrefixes.flatMap((prefix) => ["--include", `${prefix}*`]),
+    "--cache-control",
+    "public, max-age=31536000, immutable",
+    ...(opts.dryRun ? ["--dryrun"] : []),
+  ];
+}
+
+function formatSyncDryRunPlan(
+  immutablePrefixes: readonly string[],
+  forceMutableUpload: boolean,
+): string {
+  const action = forceMutableUpload ? "force-copy " : "sync ";
+  return immutablePrefixes.length > 0
+    ? `pass 1 [${immutablePrefixes.join(", ")}] immutable (no --delete); ${action}everything else no-cache (--delete, excluding immutable prefixes)`
+    : `${action}everything no-cache (--delete)`;
+}
+
+async function runS3SyncPasses(opts: {
+  source: string;
+  dest: string;
+  endpoint: string;
+  immutablePrefixes: readonly string[];
+  deletePassExcludes: string[];
+  forceMutableUpload: boolean;
+  dryRun: boolean;
+  runtime: { cwd: string; env: Record<string, string>; signal?: AbortSignal };
+}): Promise<void> {
+  const {
+    source,
+    dest,
+    endpoint,
+    immutablePrefixes,
+    deletePassExcludes,
+    forceMutableUpload,
+    dryRun,
+    runtime,
+  } = opts;
+  const pruneCommand = [
+    ...mutableSitePruneCommand({
+      source,
+      dest,
+      endpoint,
+      excludes: deletePassExcludes,
+    }),
+    ...(dryRun ? ["--dryrun"] : []),
+  ];
+
+  // A recursive force copy is needed because release archives preserve source
+  // timestamps, but SeaweedFS can return a stale listing immediately after a
+  // write. Prune first, then overwrite mutable files, so the deleting sync
+  // never sees files that this release has just uploaded.
+  if (forceMutableUpload) {
+    await run(pruneCommand, runtime);
+    await run(
+      forceMutableUploadCommand({
+        source,
+        dest,
+        endpoint,
+        excludes: deletePassExcludes,
+        dryRun,
+      }),
+      runtime,
+    );
+  }
+
+  // Pass 1: immutable, fingerprinted assets — no --delete.
+  if (immutablePrefixes.length > 0) {
+    if (forceMutableUpload) {
+      await run(
+        forceMutableUploadCommand({
+          source,
+          dest,
+          endpoint,
+          excludes: ["*"],
+          includes: immutablePrefixes.map((prefix) => `${prefix}*`),
+          cacheControl: "public, max-age=31536000, immutable",
+          dryRun,
+        }),
+        runtime,
+      );
+    }
+    await run(
+      immutableAssetsSyncCommand({
+        source,
+        dest,
+        endpoint,
+        immutablePrefixes,
+        dryRun,
+      }),
+      runtime,
+    );
+  }
+
+  // Pass 2 (or single pass): everything else, no-cache + --delete, excluding
+  // the immutable prefixes so `--delete` never prunes retained hashed assets.
+  // Forced uploads already ran this pass before their overwrite, which avoids
+  // the eventual-consistency deletion race described above.
+  if (!forceMutableUpload) {
+    await run(pruneCommand, runtime);
+  }
+}
+
 export async function s3SyncStaticSite(opts: {
   signal?: AbortSignal;
   source: string;
@@ -310,7 +429,6 @@ export async function s3SyncStaticSite(opts: {
     env,
     forceMutableUpload = false,
   } = opts;
-  const extraExcludes = opts.extraExcludes ?? [];
   const runtime = {
     cwd,
     env,
@@ -319,16 +437,11 @@ export async function s3SyncStaticSite(opts: {
   const dest = `s3://${bucket}/`;
   const deletePassExcludes = [
     ...immutablePrefixes.map((p) => `${p}*`),
-    ...extraExcludes,
+    ...(opts.extraExcludes ?? []),
   ];
 
   if (opts.dryRun) {
-    const plan =
-      immutablePrefixes.length > 0
-        ? `pass 1 [${immutablePrefixes.join(", ")}] immutable (no --delete); ` +
-          `${forceMutableUpload ? "force-copy " : "sync "}everything else no-cache ` +
-          `(--delete, excluding immutable prefixes)`
-        : `${forceMutableUpload ? "force-copy " : "sync "}everything no-cache (--delete)`;
+    const plan = formatSyncDryRunPlan(immutablePrefixes, forceMutableUpload);
     console.log(
       `DRYRUN: would sync ${source} -> ${dest} via ${endpoint} — ${plan}`,
     );
@@ -339,156 +452,16 @@ export async function s3SyncStaticSite(opts: {
       );
       return;
     }
-    // Creds present — surface exactly what the sync would move via --dryrun.
-    if (forceMutableUpload) {
-      await run(
-        [
-          ...mutableSitePruneCommand({
-            source,
-            dest,
-            endpoint,
-            excludes: deletePassExcludes,
-          }),
-          "--dryrun",
-        ],
-        runtime,
-      );
-      await run(
-        forceMutableUploadCommand({
-          source,
-          dest,
-          endpoint,
-          excludes: deletePassExcludes,
-          dryRun: true,
-        }),
-        runtime,
-      );
-    }
-    if (immutablePrefixes.length > 0) {
-      if (forceMutableUpload) {
-        await run(
-          forceMutableUploadCommand({
-            source,
-            dest,
-            endpoint,
-            excludes: ["*"],
-            includes: immutablePrefixes.map((prefix) => `${prefix}*`),
-            cacheControl: "public, max-age=31536000, immutable",
-            dryRun: true,
-          }),
-          runtime,
-        );
-      }
-      await run(
-        [
-          "aws",
-          "s3",
-          "sync",
-          source,
-          dest,
-          "--endpoint-url",
-          endpoint,
-          "--exclude",
-          "*",
-          ...immutablePrefixes.flatMap((p) => ["--include", `${p}*`]),
-          "--cache-control",
-          "public, max-age=31536000, immutable",
-          "--dryrun",
-        ],
-        runtime,
-      );
-    }
-    if (!forceMutableUpload) {
-      await run(
-        [
-          ...mutableSitePruneCommand({
-            source,
-            dest,
-            endpoint,
-            excludes: deletePassExcludes,
-          }),
-          "--dryrun",
-        ],
-        runtime,
-      );
-    }
-    return;
   }
 
-  // A recursive force copy is needed because release archives preserve source
-  // timestamps, but SeaweedFS can return a stale listing immediately after a
-  // write. Prune first, then overwrite mutable files, so the deleting sync
-  // never sees files that this release has just uploaded.
-  if (forceMutableUpload) {
-    await run(
-      mutableSitePruneCommand({
-        source,
-        dest,
-        endpoint,
-        excludes: deletePassExcludes,
-      }),
-      runtime,
-    );
-    await run(
-      forceMutableUploadCommand({
-        source,
-        dest,
-        endpoint,
-        excludes: deletePassExcludes,
-        dryRun: false,
-      }),
-      runtime,
-    );
-  }
-
-  // Pass 1: immutable, fingerprinted assets — no --delete.
-  if (immutablePrefixes.length > 0) {
-    if (forceMutableUpload) {
-      await run(
-        forceMutableUploadCommand({
-          source,
-          dest,
-          endpoint,
-          excludes: ["*"],
-          includes: immutablePrefixes.map((prefix) => `${prefix}*`),
-          cacheControl: "public, max-age=31536000, immutable",
-          dryRun: false,
-        }),
-        runtime,
-      );
-    }
-    await run(
-      [
-        "aws",
-        "s3",
-        "sync",
-        source,
-        dest,
-        "--endpoint-url",
-        endpoint,
-        "--exclude",
-        "*",
-        ...immutablePrefixes.flatMap((p) => ["--include", `${p}*`]),
-        "--cache-control",
-        "public, max-age=31536000, immutable",
-      ],
-      runtime,
-    );
-  }
-
-  // Pass 2 (or single pass): everything else, no-cache + --delete, excluding
-  // the immutable prefixes so `--delete` never prunes retained hashed assets.
-  // Forced uploads already ran this pass before their overwrite, which avoids
-  // the eventual-consistency deletion race described above.
-  if (!forceMutableUpload) {
-    await run(
-      mutableSitePruneCommand({
-        source,
-        dest,
-        endpoint,
-        excludes: deletePassExcludes,
-      }),
-      runtime,
-    );
-  }
+  await runS3SyncPasses({
+    source,
+    dest,
+    endpoint,
+    immutablePrefixes,
+    deletePassExcludes,
+    forceMutableUpload,
+    dryRun: opts.dryRun,
+    runtime,
+  });
 }

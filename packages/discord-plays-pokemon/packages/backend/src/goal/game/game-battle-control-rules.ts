@@ -292,13 +292,38 @@ function requireInputBattler(battle: BattleState): number {
   return battle.inputBattler;
 }
 
+function requireNoPartySlot(partySlot: number | undefined): void {
+  if (partySlot !== undefined) {
+    throw new Error("requested item does not accept a party slot");
+  }
+}
+
+function requireWildBattle(battle: BattleState, message: string): void {
+  if ((battle.typeFlags & BATTLE_TYPE_TRAINER) !== 0) {
+    throw new Error(message);
+  }
+}
+
+function requirePartyItemInteraction(
+  observation: GameObservationV2,
+  itemId: number,
+  preflight: BattleItemPreflight,
+): void {
+  if (preflight.partySlot === undefined) {
+    throw new Error("requested item requires a party slot");
+  }
+  requirePartyMember(observation, preflight.partySlot);
+  if (!preflight.canUseOnPartyMon(itemId, preflight.partySlot)) {
+    throw new Error("requested item has no effect on the requested party slot");
+  }
+}
+
 function requireItemInteraction(
   observation: GameObservationV2,
   battle: BattleState,
   itemId: number,
   preflight: BattleItemPreflight,
 ): void {
-  const partySlot = preflight.partySlot;
   const use = itemBattleUse(itemId);
   switch (use) {
     case "unavailable":
@@ -308,36 +333,21 @@ function requireItemInteraction(
         "requested item requires a move choice that this action does not accept",
       );
     case "party":
-      if (partySlot === undefined) {
-        throw new Error("requested item requires a party slot");
-      }
-      requirePartyMember(observation, partySlot);
-      if (!preflight.canUseOnPartyMon(itemId, partySlot)) {
-        throw new Error(
-          "requested item has no effect on the requested party slot",
-        );
-      }
+      requirePartyItemInteraction(observation, itemId, preflight);
       return;
     case "poke-ball":
-      if ((battle.typeFlags & BATTLE_TYPE_TRAINER) !== 0) {
-        throw new Error("Poké Balls cannot be used in trainer battles");
-      }
-      if (partySlot !== undefined) {
-        throw new Error("requested item does not accept a party slot");
-      }
+      requireWildBattle(battle, "Poké Balls cannot be used in trainer battles");
+      requireNoPartySlot(preflight.partySlot);
       return;
     case "escape":
-      if ((battle.typeFlags & BATTLE_TYPE_TRAINER) !== 0) {
-        throw new Error("escape items cannot be used in trainer battles");
-      }
-      if (partySlot !== undefined) {
-        throw new Error("requested item does not accept a party slot");
-      }
+      requireWildBattle(
+        battle,
+        "escape items cannot be used in trainer battles",
+      );
+      requireNoPartySlot(preflight.partySlot);
       return;
     case "direct":
-      if (partySlot !== undefined) {
-        throw new Error("requested item does not accept a party slot");
-      }
+      requireNoPartySlot(preflight.partySlot);
       if (!preflight.canUseOnBattler(itemId, requireInputBattler(battle))) {
         throw new Error("requested item has no effect on the input battler");
       }

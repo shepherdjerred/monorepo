@@ -137,6 +137,42 @@ function isNumericLiteral(expr: ScoutQlExprAst): boolean {
   );
 }
 
+function isAdditiveCall(expr: CallNode): boolean {
+  // NULLIF(total, 0) is the divide-by-zero guard, not a transform: it maps a
+  // sentinel to NULL and leaves the total otherwise intact. Recognizing it
+  // is what lets `SUM(a) / NULLIF(SUM(b), 0)` earn ratio evidence. The
+  // quotient itself is still non-additive, so `cumulative` still refuses it.
+  if (expr.name === "nullif" && expr.args.length === 2) {
+    const [value, sentinel] = expr.args;
+    return (
+      value !== undefined &&
+      sentinel !== undefined &&
+      isNumericLiteral(sentinel) &&
+      isAdditive(value)
+    );
+  }
+  return expr.name === "sum" || (expr.name === "count" && !expr.distinct);
+}
+
+function isAdditiveBinary(
+  expr: Extract<ScoutQlExprAst, { kind: "binary" }>,
+): boolean {
+  const { op, left, right } = expr;
+  if (op === "+" || op === "-") {
+    return isAdditive(left) && isAdditive(right);
+  }
+  if (op === "*") {
+    return (
+      (isAdditive(left) && isNumericLiteral(right)) ||
+      (isNumericLiteral(left) && isAdditive(right))
+    );
+  }
+  if (op === "/") {
+    return isAdditive(left) && isNumericLiteral(right);
+  }
+  return false;
+}
+
 /**
  * SUM/COUNT composed with +/-, or scaled by a numeric literal, stays a total
  * you can accumulate. Anything else (AVG, MEDIAN, a ratio, a rounding) does
@@ -144,35 +180,10 @@ function isNumericLiteral(expr: ScoutQlExprAst): boolean {
  */
 export function isAdditive(expr: ScoutQlExprAst): boolean {
   if (expr.kind === "call") {
-    // NULLIF(total, 0) is the divide-by-zero guard, not a transform: it maps a
-    // sentinel to NULL and leaves the total otherwise intact. Recognizing it
-    // is what lets `SUM(a) / NULLIF(SUM(b), 0)` earn ratio evidence. The
-    // quotient itself is still non-additive, so `cumulative` still refuses it.
-    if (expr.name === "nullif" && expr.args.length === 2) {
-      const [value, sentinel] = expr.args;
-      return (
-        value !== undefined &&
-        sentinel !== undefined &&
-        isNumericLiteral(sentinel) &&
-        isAdditive(value)
-      );
-    }
-    return expr.name === "sum" || (expr.name === "count" && !expr.distinct);
+    return isAdditiveCall(expr);
   }
   if (expr.kind === "binary") {
-    const { op, left, right } = expr;
-    if (op === "+" || op === "-") {
-      return isAdditive(left) && isAdditive(right);
-    }
-    if (op === "*") {
-      return (
-        (isAdditive(left) && isNumericLiteral(right)) ||
-        (isNumericLiteral(left) && isAdditive(right))
-      );
-    }
-    if (op === "/") {
-      return isAdditive(left) && isNumericLiteral(right);
-    }
+    return isAdditiveBinary(expr);
   }
   return false;
 }

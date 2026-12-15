@@ -208,33 +208,26 @@ function replayLifecycle(
     failed: string;
   },
 ): ReplayLifecycle {
-  const {
-    started: startedKind,
-    completed: completedKind,
-    failed: failedKind,
-  } = kinds;
+  const trackedKinds = new Set([
+    kinds.started,
+    kinds.completed,
+    kinds.failed,
+    ...(kinds.cancelled === undefined ? [] : [kinds.cancelled]),
+  ]);
   const open = new Set<string>();
   const seen = new Set<string>();
   let started = 0;
   let completed = 0;
   let cancelled = 0;
   let failed = 0;
-  for (const event of events) {
-    if (
-      event.kind !== startedKind &&
-      event.kind !== completedKind &&
-      event.kind !== failedKind &&
-      event.kind !== kinds.cancelled
-    ) {
-      continue;
-    }
+  for (const event of events.filter((item) => trackedKinds.has(item.kind))) {
     const key = lifecycleKey(event, category);
     if (key === null) {
       throw new Error(`${event.kind} is missing its lifecycle correlation ID`);
     }
-    if (event.kind === startedKind) {
+    if (event.kind === kinds.started) {
       if (seen.has(key)) {
-        throw new Error(`${startedKind} reused lifecycle ${key}`);
+        throw new Error(`${kinds.started} reused lifecycle ${key}`);
       }
       seen.add(key);
       open.add(key);
@@ -242,15 +235,11 @@ function replayLifecycle(
       continue;
     }
     if (!open.delete(key)) {
-      throw new Error(`${event.kind} has no matching ${startedKind}: ${key}`);
+      throw new Error(`${event.kind} has no matching ${kinds.started}: ${key}`);
     }
-    if (event.kind === completedKind) {
-      completed += 1;
-    } else if (event.kind === kinds.cancelled) {
-      cancelled += 1;
-    } else {
-      failed += 1;
-    }
+    if (event.kind === kinds.completed) completed += 1;
+    else if (event.kind === kinds.cancelled) cancelled += 1;
+    else failed += 1;
   }
   return { started, completed, cancelled, failed, open: [...open].sort() };
 }
@@ -280,6 +269,40 @@ function verifyBundleSchemaVersions(bundle: RunBundle): void {
   }
 }
 
+function verifyManifestBindings(
+  manifest: RunManifest,
+  events: RecordedRunEvent[],
+  runStarted: RecordedRunEvent,
+): void {
+  const initializedBindings = events.filter(
+    (event) => event.kind === "controller.initialized",
+  );
+  if (manifest.controllerSourceResolved) {
+    if (initializedBindings.length > 1) {
+      throw new Error(
+        "Resolved manifest must have exactly one event-chain binding",
+      );
+    }
+    const resolvedBinding = initializedBindings[0] ?? runStarted;
+    if (resolvedBinding.payload["manifestHash"] !== hashEvent(manifest)) {
+      throw new Error(
+        "Resolved manifest digest does not match the event chain",
+      );
+    }
+    return;
+  }
+  if (initializedBindings.length > 0) {
+    throw new Error(
+      "Unresolved manifest has a controller initialization event",
+    );
+  }
+  if (runStarted.payload["manifestHash"] !== hashEvent(manifest)) {
+    throw new Error(
+      "Unresolved manifest digest does not match the event chain",
+    );
+  }
+}
+
 function verifyBundleMetadata(
   bundle: RunBundle,
   options: { currentControllerVersion: string; allowVersionMismatch: boolean },
@@ -301,33 +324,7 @@ function verifyBundleMetadata(
   if (runStarted?.kind !== "run.started") {
     throw new Error("Run bundle must begin with run.started");
   }
-  const initializedBindings = events.filter(
-    (event) => event.kind === "controller.initialized",
-  );
-  if (manifest.controllerSourceResolved) {
-    if (initializedBindings.length > 1) {
-      throw new Error(
-        "Resolved manifest must have exactly one event-chain binding",
-      );
-    }
-    const resolvedBinding = initializedBindings[0] ?? runStarted;
-    if (resolvedBinding.payload["manifestHash"] !== hashEvent(manifest)) {
-      throw new Error(
-        "Resolved manifest digest does not match the event chain",
-      );
-    }
-  } else {
-    if (initializedBindings.length > 0) {
-      throw new Error(
-        "Unresolved manifest has a controller initialization event",
-      );
-    }
-    if (runStarted.payload["manifestHash"] !== hashEvent(manifest)) {
-      throw new Error(
-        "Unresolved manifest digest does not match the event chain",
-      );
-    }
-  }
+  verifyManifestBindings(manifest, events, runStarted);
   const mismatchedEvent = events.find(
     (event) => event.runId !== manifest.runId,
   );

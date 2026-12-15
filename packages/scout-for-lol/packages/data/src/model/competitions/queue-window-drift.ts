@@ -163,63 +163,62 @@ type QueueUnit = {
   windows: QueueWindow[];
 };
 
+function requireQueueWindows(
+  file: QueueWindowsFile,
+  queue: QueueType,
+): QueueWindow[] {
+  const windows = file.queues[queue];
+  if (windows === undefined) {
+    throw new Error(`queue-windows file is missing windows for "${queue}"`);
+  }
+  return windows;
+}
+
+function buildDoomBotsUnit(
+  file: QueueWindowsFile,
+  doomBotsKeys: QueueType[],
+): QueueUnit {
+  const firstKey = doomBotsKeys[0];
+  if (firstKey === undefined) {
+    throw new Error("unreachable: doomBotsKeys is non-empty");
+  }
+  const windows = requireQueueWindows(file, firstKey);
+  // Doom Bots difficulties move in lockstep — every difficulty must carry an
+  // identical window history. Fail loudly on divergent manual edits.
+  for (const key of doomBotsKeys) {
+    const keyWindows = requireQueueWindows(file, key);
+    if (!windowsEqual(keyWindows, windows)) {
+      throw new Error(
+        `Doom Bots difficulties are out of lockstep: "${key}" window history ` +
+          `differs from "${firstKey}". All Doom Bots queues must share an ` +
+          `identical history; reconcile the divergent manual edit before the ` +
+          `watcher runs.`,
+      );
+    }
+  }
+  return { keys: [...doomBotsKeys], windows };
+}
+
 function buildUnits(file: QueueWindowsFile): QueueUnit[] {
   const limitedQueues = Object.keys(file.queues).map((key) =>
     QueueTypeSchema.parse(key),
   );
   const limitedSet = new Set<QueueType>(limitedQueues);
-
-  const units: QueueUnit[] = [];
   const doomBotsKeys = DOOM_BOTS_QUEUES.filter((queue) =>
     limitedSet.has(queue),
   );
   const doomBotsSet = new Set<QueueType>(doomBotsKeys);
-
   const singles = limitedQueues
     .filter((queue) => !doomBotsSet.has(queue))
     .sort((a, b) => a.localeCompare(b));
 
-  for (const queue of singles) {
-    const windows = file.queues[queue];
-    if (windows === undefined) {
-      throw new Error(`queue-windows file is missing windows for "${queue}"`);
-    }
-    units.push({ keys: [queue], windows });
-  }
-
+  const units: QueueUnit[] = singles.map((queue) => ({
+    keys: [queue],
+    windows: requireQueueWindows(file, queue),
+  }));
   if (doomBotsKeys.length > 0) {
-    const firstKey = doomBotsKeys[0];
-    if (firstKey === undefined) {
-      throw new Error("unreachable: doomBotsKeys is non-empty");
-    }
-    const windows = file.queues[firstKey];
-    if (windows === undefined) {
-      throw new Error(
-        `queue-windows file is missing windows for "${firstKey}"`,
-      );
-    }
-    // Doom Bots difficulties move in lockstep — every difficulty must carry an
-    // identical window history. A divergent manual edit is a broken invariant,
-    // not something to silently paper over by adopting the first difficulty's
-    // windows (which the next open/reopen/close would then overwrite across all
-    // three, destroying the divergent data). Fail loudly instead.
-    for (const key of doomBotsKeys) {
-      const keyWindows = file.queues[key];
-      if (keyWindows === undefined) {
-        throw new Error(`queue-windows file is missing windows for "${key}"`);
-      }
-      if (!windowsEqual(keyWindows, windows)) {
-        throw new Error(
-          `Doom Bots difficulties are out of lockstep: "${key}" window history ` +
-            `differs from "${firstKey}". All Doom Bots queues must share an ` +
-            `identical history; reconcile the divergent manual edit before the ` +
-            `watcher runs.`,
-        );
-      }
-    }
-    units.push({ keys: [...doomBotsKeys], windows });
+    units.push(buildDoomBotsUnit(file, doomBotsKeys));
   }
-
   return units;
 }
 
@@ -467,6 +466,43 @@ function tryClose(
   };
 }
 
+function evaluateUnitDrift(
+  unit: QueueUnit,
+  perQueue: Map<QueueType, Map<string, number>>,
+  today: string,
+  todayMs: number,
+): { change?: UnitChange; warning?: QueueWindowWarning } {
+  const primaryKey = unit.keys[0];
+  if (primaryKey === undefined) {
+    throw new Error("unreachable: queue unit has no keys");
+  }
+  // A future-announced window (last window starts after today) is not yet active.
+  const lastWindow = unit.windows.at(-1);
+  if (lastWindow !== undefined && lastWindow.start > today) {
+    return {};
+  }
+
+  const unitObs = mergeUnitObservations(unit, perQueue);
+  const openChange = tryOpenOrReopen({ windows: unit.windows, unitObs, today });
+  if (openChange !== undefined) {
+    return { change: openChange };
+  }
+
+  const closeOutcome = tryClose(unit.windows, unitObs, todayMs);
+  if (closeOutcome === undefined) return {};
+  if (closeOutcome.type === "close") {
+    return { change: closeOutcome.change };
+  }
+  return {
+    warning: {
+      kind: closeOutcome.kind,
+      queue: primaryKey,
+      total: closeOutcome.total,
+      message: `${unit.keys.join("/")}: open-ended window has no recent matches but ${closeOutcome.reason}; not auto-closing`,
+    },
+  };
+}
+
 export function proposeQueueWindowEdits(
   input: ProposeQueueWindowEditsInput,
 ): ProposeQueueWindowEditsResult {
@@ -480,86 +516,43 @@ export function proposeQueueWindowEdits(
       `lookbackDays must be at least ${MIN_DRIFT_LOOKBACK_DAYS.toString()} (got ${lookbackDays.toString()}): a close is only proposable while the window is between ${CLOSE_MIN_WINDOW_AGE_DAYS.toString()} and lookbackDays days old, and that band must span at least ${CLOSE_MIN_ELIGIBLE_RUNS.toString()} daily runs for the proposal PR to be reviewable`,
     );
   }
-  const obsStartMs = todayMs - lookbackDays * DAY_MS;
-  const obsEndMs = todayMs - DAY_MS;
-
   const { perQueue, unknownTotals } = aggregateObservations(
     counts,
-    obsStartMs,
-    obsEndMs,
+    todayMs - lookbackDays * DAY_MS,
+    todayMs - DAY_MS,
   );
 
   const edits: QueueWindowEdit[] = [];
-  const warnings: QueueWindowWarning[] = [];
-
-  for (const [queueId, total] of [...unknownTotals.entries()].sort((a, b) =>
-    a[0].localeCompare(b[0]),
-  )) {
-    warnings.push({
+  const warnings: QueueWindowWarning[] = [...unknownTotals.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([queueId, total]) => ({
       kind: "unknown-queue-id",
       queueId,
       total,
       message: `unmapped queue id ${queueId} had ${total.toString()} match(es) in the observation window`,
-    });
-  }
+    }));
 
   const nextQueues: Record<string, QueueWindow[]> = Object.fromEntries(
     Object.entries(file.queues),
   );
 
-  const units = buildUnits(file);
-  for (const unit of units) {
-    const primaryKey = unit.keys[0];
-    if (primaryKey === undefined) {
-      throw new Error("unreachable: queue unit has no keys");
-    }
-
-    // A future-announced window (last window starts after today, e.g. a mode
-    // manually recorded ahead of its start with end:null) is not yet active.
-    // Skip drift evaluation entirely: treating it as open would emit a
-    // misleading sparse-no-close warning every day, and an "open" append with
-    // enough pre-start observations would insert an out-of-order window that
-    // fails schema validation. Nothing to do until its start date arrives.
-    const lastWindow = unit.windows.at(-1);
-    if (lastWindow !== undefined && lastWindow.start > today) {
-      continue;
-    }
-
-    const unitObs = mergeUnitObservations(unit, perQueue);
-
-    const openChange = tryOpenOrReopen({
-      windows: unit.windows,
-      unitObs,
+  for (const unit of buildUnits(file)) {
+    const { change, warning } = evaluateUnitDrift(
+      unit,
+      perQueue,
       today,
-    });
-
-    let change: UnitChange | undefined = openChange;
-    if (change === undefined) {
-      const closeOutcome = tryClose(unit.windows, unitObs, todayMs);
-      if (closeOutcome !== undefined) {
-        if (closeOutcome.type === "close") {
-          change = closeOutcome.change;
-        } else {
-          warnings.push({
-            kind: closeOutcome.kind,
-            queue: primaryKey,
-            total: closeOutcome.total,
-            message: `${unit.keys.join("/")}: open-ended window has no recent matches but ${closeOutcome.reason}; not auto-closing`,
-          });
-        }
-      }
-    }
-
-    if (change !== undefined) {
-      for (const key of unit.keys) {
-        nextQueues[key] = change.windows;
-        edits.push({
-          queue: key,
-          kind: change.kind,
-          date: change.date,
-          message: change.describe(key),
-        });
-      }
+      todayMs,
+    );
+    if (warning !== undefined) warnings.push(warning);
+    if (change === undefined) continue;
+    for (const key of unit.keys) {
+      nextQueues[key] = change.windows;
+      edits.push({
+        queue: key,
+        kind: change.kind,
+        date: change.date,
+        message: change.describe(key),
+      });
     }
   }
 

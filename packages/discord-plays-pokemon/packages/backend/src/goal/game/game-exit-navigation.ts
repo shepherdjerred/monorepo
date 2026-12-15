@@ -96,18 +96,8 @@ function connectionActivations(
   ) {
     return [];
   }
-  const xStep =
-    connection.span.start.x === connection.span.end.x
-      ? 0
-      : connection.span.start.x < connection.span.end.x
-        ? 1
-        : -1;
-  const yStep =
-    connection.span.start.y === connection.span.end.y
-      ? 0
-      : connection.span.start.y < connection.span.end.y
-        ? 1
-        : -1;
+  const xStep = Math.sign(connection.span.end.x - connection.span.start.x);
+  const yStep = Math.sign(connection.span.end.y - connection.span.start.y);
   if (xStep !== 0 && yStep !== 0) {
     throw new Error("map connection span must be horizontal or vertical");
   }
@@ -215,14 +205,29 @@ function exitResult(options: {
   };
 }
 
-function findPathStep(options: {
+type PathStepOptions = {
   topology: EngineMapTopologyV1;
   readMapTile: ExitNavigationOptions["readMapTile"];
   start: Readonly<{ x: number; y: number }>;
   activations: readonly ExitActivation[];
   blockedTiles: ReadonlySet<string>;
   blockedEdges: ReadonlySet<string>;
-}): ExitPathStep | null {
+};
+
+function isTraversableNeighbor(
+  options: PathStepOptions,
+  current: Readonly<{ x: number; y: number }>,
+  next: Readonly<{ x: number; y: number }>,
+  visited: ReadonlySet<string>,
+): boolean {
+  if (!inBounds(options.topology, next)) return false;
+  const key = coordinateKey(next.x, next.y);
+  if (visited.has(key) || options.blockedTiles.has(key)) return false;
+  if (options.blockedEdges.has(movementEdgeKey(current, next))) return false;
+  return options.readMapTile(next.x, next.y)?.passable === true;
+}
+
+function findPathStep(options: PathStepOptions): ExitPathStep | null {
   const activationByPosition = new Map<string, ExitActivation>();
   for (const activation of options.activations) {
     activationByPosition.set(
@@ -249,11 +254,8 @@ function findPathStep(options: {
         x: current.x + candidate.dx,
         y: current.y + candidate.dy,
       };
-      if (!inBounds(options.topology, next)) continue;
+      if (!isTraversableNeighbor(options, current, next, visited)) continue;
       const key = coordinateKey(next.x, next.y);
-      if (visited.has(key) || options.blockedTiles.has(key)) continue;
-      if (options.blockedEdges.has(movementEdgeKey(current, next))) continue;
-      if (options.readMapTile(next.x, next.y)?.passable !== true) continue;
       visited.add(key);
       const initial = firstStep.get(currentKey) ?? candidate.direction;
       firstStep.set(key, initial);

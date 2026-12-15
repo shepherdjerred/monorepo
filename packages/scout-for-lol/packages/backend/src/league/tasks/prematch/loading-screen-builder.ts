@@ -1,5 +1,4 @@
 import {
-  type QueueType,
   type RawCurrentGameInfo,
   type RawCurrentGameParticipant,
   type LoadingScreenData,
@@ -10,7 +9,6 @@ import {
   type LoadingScreenLayout,
   type LoadingScreenTeam,
   type Region,
-  type StandardLoadingScreenParticipant,
   parseTeam,
   mapIdToName,
   makeQueueDisplayName,
@@ -22,9 +20,7 @@ import {
   LoadingScreenChampionIdSchema,
   ArenaTeamIdSchema,
   GameIdSchema,
-  inferStandardLanesWithCurrentPriors,
   resolveQueueTypeFromGame,
-  mayHavePartialRoster,
   resolveClassicChampionKey,
   getClassicChampionId,
   getClassicSpellId,
@@ -43,13 +39,9 @@ import {
 } from "#src/league/model/rank.ts";
 import { createLogger } from "#src/logger.ts";
 import { classicAssetResolutionFailuresTotal } from "#src/metrics/index.ts";
-import {
-  RecoverableLoadingScreenDataError,
-  UnsupportedLoadingScreenQueueError,
-  buildIncompleteLobbyMessage,
-  buildLopsidedTeamMessage,
-} from "./loading-screen-errors.ts";
+import { UnsupportedLoadingScreenQueueError } from "./loading-screen-errors.ts";
 import { orderClassicParticipants } from "./loading-screen-classic.ts";
+import { inferStandardParticipants } from "./loading-screen-lanes.ts";
 import {
   fetchParticipantMasteries,
   withSelectedChampionMastery,
@@ -241,131 +233,6 @@ function buildClassicParticipant(
       masteries,
     ),
   };
-}
-
-function laneInferenceKey(index: number): string {
-  return `participant:${index.toString()}`;
-}
-
-function buildStandardParticipant(
-  participant: RankedBuiltParticipant,
-  lane: StandardLoadingScreenParticipant["lane"],
-): StandardLoadingScreenParticipant {
-  if (participant.team !== "blue" && participant.team !== "red") {
-    throw new Error(
-      "Standard loading-screen participant has non-standard team",
-    );
-  }
-  return {
-    ...participant,
-    team: participant.team,
-    lane,
-  };
-}
-
-/**
- * Assign lanes to a standard roster, keeping its shape honest.
- *
- * `bots` are already final — they carry the lane the client assigned — so they
- * are never handed to the inference. They still count as occupying their side:
- * in a game against bots, Riot's roster can leave a whole side empty, and that
- * side is not empty at all.
- */
-function inferStandardParticipants(
-  participants: readonly RankedBuiltParticipant[],
-  bots: readonly StandardLoadingScreenParticipant[],
-  gameInfo: RawCurrentGameInfo,
-  queueType: QueueType | undefined,
-): StandardLoadingScreenParticipant[] {
-  // A custom lobby is legitimately not a full ten — a tournament code carries
-  // a teamSize of 1-5. Every other queue arriving short is the partial
-  // pre-start-lobby snapshot the poller defers on, so it must keep raising.
-  const isCustomLobby = mayHavePartialRoster(queueType);
-  const rosterSize = participants.length + bots.length;
-
-  if (!isCustomLobby && rosterSize !== 10) {
-    throw new RecoverableLoadingScreenDataError(
-      buildIncompleteLobbyMessage(rosterSize, gameInfo),
-    );
-  }
-
-  const result = new Map<number, StandardLoadingScreenParticipant>();
-
-  for (const team of ["blue", "red"]) {
-    const indexedTeam = participants
-      .map((participant, index) => ({ participant, index }))
-      .filter((entry) => entry.participant.team === team);
-    const sideBots = bots.filter((bot) => bot.team === team).length;
-    const sideSize = indexedTeam.length + sideBots;
-    // Nobody on a side is broken in every mode, custom included.
-    if (sideSize === 0 || (!isCustomLobby && sideSize !== 5)) {
-      throw new RecoverableLoadingScreenDataError(
-        buildLopsidedTeamMessage(team, sideSize, gameInfo),
-      );
-    }
-
-    // The lane-prior model reads summoner spells, so it can only speak for a
-    // participant who has them. Riot reports them for every real player; a
-    // participant without them is one no lane can be inferred for.
-    const inferable = indexedTeam.flatMap((entry) =>
-      entry.participant.spell1Id === undefined ||
-      entry.participant.spell2Id === undefined
-        ? []
-        : [
-            {
-              participantKey: laneInferenceKey(entry.index),
-              championId: entry.participant.championId,
-              spell1Id: entry.participant.spell1Id,
-              spell2Id: entry.participant.spell2Id,
-            },
-          ],
-    );
-
-    if (
-      indexedTeam.length !== 5 ||
-      sideBots > 0 ||
-      inferable.length !== indexedTeam.length
-    ) {
-      // The lane-prior model assigns one player per role across a full five.
-      // On a shorter side, one shared with bots, or one it cannot read in
-      // full, its answer would be invented, so omit the lane.
-      for (const entry of indexedTeam) {
-        result.set(
-          entry.index,
-          buildStandardParticipant(entry.participant, undefined),
-        );
-      }
-      continue;
-    }
-
-    const inference = inferStandardLanesWithCurrentPriors(inferable);
-
-    for (const assignment of inference.assignments) {
-      const parsedIndex = Number(
-        assignment.participantKey.replace("participant:", ""),
-      );
-      const participant = participants[parsedIndex];
-      if (participant === undefined) {
-        throw new Error(`Missing participant for ${assignment.participantKey}`);
-      }
-      result.set(
-        parsedIndex,
-        buildStandardParticipant(participant, assignment.lane),
-      );
-    }
-  }
-
-  const inferred = participants.map((_, index) => {
-    const participant = result.get(index);
-    if (participant === undefined) {
-      throw new Error(
-        `Lane inference did not produce participant at index ${index.toString()}`,
-      );
-    }
-    return participant;
-  });
-
-  return [...inferred, ...bots];
 }
 
 /**

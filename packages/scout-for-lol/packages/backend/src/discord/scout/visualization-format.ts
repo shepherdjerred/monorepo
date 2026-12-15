@@ -41,44 +41,33 @@ export function displayWidth(value: string): number {
   return width;
 }
 
+function isZeroWidthCharacter(character: string, codePoint: number): boolean {
+  return (
+    codePoint === 0x20_0d ||
+    /\p{Mark}/u.test(character) ||
+    (codePoint >= 0xfe_00 && codePoint <= 0xfe_0e)
+  );
+}
+
 function displayGraphemeWidth(segment: string): number {
   let width = 0;
   let regionalIndicatorCount = 0;
-  let hasKeycapMark = false;
-  let hasEmojiVariationSelector = false;
+  let forceWide = false;
   for (const character of segment) {
     const codePoint = character.codePointAt(0);
-    if (codePoint === undefined) {
-      continue;
-    }
+    if (codePoint === undefined) continue;
     if (codePoint >= 0x1_f1_e6 && codePoint <= 0x1_f1_ff) {
       regionalIndicatorCount += 1;
       continue;
     }
-    if (codePoint === 0x20_0d) {
+    if (codePoint === 0x20_e3 || codePoint === 0xfe_0f) {
+      forceWide = true;
       continue;
     }
-    if (codePoint === 0x20_e3) {
-      hasKeycapMark = true;
-      continue;
-    }
-    if (codePoint === 0xfe_0f) {
-      hasEmojiVariationSelector = true;
-      continue;
-    }
-    if (
-      /\p{Mark}/u.test(character) ||
-      (codePoint >= 0xfe_00 && codePoint <= 0xfe_0e)
-    ) {
-      continue;
-    }
+    if (isZeroWidthCharacter(character, codePoint)) continue;
     width = Math.max(width, isWideCodePoint(codePoint) ? 2 : 1);
   }
-  return hasKeycapMark ||
-    hasEmojiVariationSelector ||
-    regionalIndicatorCount === 2
-    ? 2
-    : width;
+  return forceWide || regionalIndicatorCount === 2 ? 2 : width;
 }
 
 function isWideCodePoint(codePoint: number): boolean {

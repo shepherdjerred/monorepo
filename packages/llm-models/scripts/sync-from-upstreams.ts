@@ -191,6 +191,69 @@ export type ReconcileContext = {
   now: Date;
 };
 
+type TextPricing = Extract<
+  ReturnType<typeof resolvePricing>,
+  { modality: "text" }
+>;
+
+type ReconcileRecorder = {
+  note: (
+    measured: MeasuredField,
+    field: CrossCheckField,
+    before: number,
+    after: number,
+  ) => void;
+  reject: (
+    measured: MeasuredField,
+    field: CrossCheckField,
+    reason: string,
+  ) => void;
+};
+
+function isAcceptedPrice(
+  acceptance: ModelEntry["acceptedUpstreamPricing"],
+  field: "input" | "output",
+  upstreamValue: number,
+  catalogValue: number,
+): boolean {
+  const acknowledged = acceptance?.[field];
+  return (
+    acknowledged !== undefined &&
+    Math.abs(acknowledged.upstream - upstreamValue) <= EPSILON &&
+    // The catalog half matters as much as the upstream half. Without it, an
+    // intermediate plausible price applies, upstream swings back to the
+    // accepted number, and this would suppress a value nobody adjudicated.
+    Math.abs(acknowledged.catalog - catalogValue) <= EPSILON
+  );
+}
+
+function reconcilePriceField(
+  params: {
+    field: "input" | "output";
+    measured: MeasuredField | undefined;
+    activePricing: TextPricing;
+    acceptance: ModelEntry["acceptedUpstreamPricing"];
+  },
+  recorder: ReconcileRecorder,
+): void {
+  const { field, measured, activePricing, acceptance } = params;
+  const current = activePricing[field];
+  if (
+    measured === undefined ||
+    isAcceptedPrice(acceptance, field, measured.value, current) ||
+    Math.abs(current - measured.value) <= EPSILON
+  ) {
+    return;
+  }
+  const decision = priceDecision(current, measured.value);
+  if (decision.kind === "apply") {
+    recorder.note(measured, field, current, decision.value);
+    activePricing[field] = decision.value;
+  } else {
+    recorder.reject(measured, field, decision.reason);
+  }
+}
+
 export function reconcile(
   id: string,
   entry: ModelEntry,
@@ -203,22 +266,16 @@ export function reconcile(
   }
   const applied: string[] = [];
   const rejectedByField: Partial<Record<CrossCheckField, string>> = {};
-  const note = (
-    measured: MeasuredField,
-    field: CrossCheckField,
-    before: number,
-    after: number,
-  ): void => {
-    applied.push(
-      `  ${id}.${field}: ${String(before)} -> ${String(after)} (${measured.source})`,
-    );
-  };
-  const reject = (
-    measured: MeasuredField,
-    field: CrossCheckField,
-    reason: string,
-  ): void => {
-    rejectedByField[field] = `  ${id}.${field}: ${reason} (${measured.source})`;
+  const recorder: ReconcileRecorder = {
+    note: (measured, field, before, after) => {
+      applied.push(
+        `  ${id}.${field}: ${String(before)} -> ${String(after)} (${measured.source})`,
+      );
+    },
+    reject: (measured, field, reason) => {
+      rejectedByField[field] =
+        `  ${id}.${field}: ${reason} (${measured.source})`;
+    },
   };
 
   /**
@@ -234,50 +291,15 @@ export function reconcile(
     recorded !== undefined && now < new Date(recorded.expiresAt)
       ? recorded
       : undefined;
-  const accepted = (
-    field: "input" | "output",
-    upstreamValue: number,
-    catalogValue: number,
-  ): boolean => {
-    const acknowledged = acceptance?.[field];
-    return (
-      acknowledged !== undefined &&
-      Math.abs(acknowledged.upstream - upstreamValue) <= EPSILON &&
-      // The catalog half matters as much as the upstream half. Without it, an
-      // intermediate plausible price applies, upstream swings back to the
-      // accepted number, and this would suppress a value nobody adjudicated.
-      Math.abs(acknowledged.catalog - catalogValue) <= EPSILON
-    );
-  };
 
-  const inputField = upstream.input;
-  if (
-    inputField !== undefined &&
-    !accepted("input", inputField.value, activePricing.input) &&
-    Math.abs(activePricing.input - inputField.value) > EPSILON
-  ) {
-    const decision = priceDecision(activePricing.input, inputField.value);
-    if (decision.kind === "apply") {
-      note(inputField, "input", activePricing.input, decision.value);
-      activePricing.input = decision.value;
-    } else {
-      reject(inputField, "input", decision.reason);
-    }
-  }
-  const outputField = upstream.output;
-  if (
-    outputField !== undefined &&
-    !accepted("output", outputField.value, activePricing.output) &&
-    Math.abs(activePricing.output - outputField.value) > EPSILON
-  ) {
-    const decision = priceDecision(activePricing.output, outputField.value);
-    if (decision.kind === "apply") {
-      note(outputField, "output", activePricing.output, decision.value);
-      activePricing.output = decision.value;
-    } else {
-      reject(outputField, "output", decision.reason);
-    }
-  }
+  reconcilePriceField(
+    { field: "input", measured: upstream.input, activePricing, acceptance },
+    recorder,
+  );
+  reconcilePriceField(
+    { field: "output", measured: upstream.output, activePricing, acceptance },
+    recorder,
+  );
   const contextField = upstream.contextWindow;
   if (
     contextField !== undefined &&
@@ -287,7 +309,7 @@ export function reconcile(
   ) {
     const reason = contextRejection(entry.contextWindow, contextField.value);
     if (reason === undefined) {
-      note(
+      recorder.note(
         contextField,
         "contextWindow",
         entry.contextWindow,
@@ -295,7 +317,7 @@ export function reconcile(
       );
       entry.contextWindow = contextField.value;
     } else {
-      reject(contextField, "contextWindow", reason);
+      recorder.reject(contextField, "contextWindow", reason);
     }
   }
   return {
