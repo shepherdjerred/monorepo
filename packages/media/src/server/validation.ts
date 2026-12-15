@@ -2,6 +2,7 @@ import type { ErrorHandler } from "hono";
 import { z } from "zod";
 import type { MediaActor } from "#application/auth.ts";
 import { MediaError } from "#application/errors.ts";
+import { PlexLoginFailure, plexUnavailable } from "#application/plex-login.ts";
 
 export const CancelSchema = z.strictObject({
   expectedVersion: z.number().int().nonnegative(),
@@ -44,6 +45,27 @@ export function readCookie(request: Request, name: string): string | undefined {
   return undefined;
 }
 
+export function mediaRequestFailure(error: Error, requestId: string) {
+  const event = "media_request_failed";
+  if (error instanceof PlexLoginFailure)
+    return {
+      event,
+      requestId,
+      loginStage: error.stage,
+      category: error.category,
+    };
+  return {
+    event,
+    requestId,
+    category:
+      error instanceof TypeError
+        ? "type_contract"
+        : error instanceof SyntaxError
+          ? "serialized_contract"
+          : "unexpected",
+  };
+}
+
 /**
  * The application's error contract: a `MediaError` is an expected outcome and
  * is returned as its code and status; anything else is reported with the
@@ -53,12 +75,16 @@ export function mediaErrorResponse(
   onError: (error: Error, requestId: string) => void,
 ): ErrorHandler<{ Variables: { actor: MediaActor; requestId: string } }> {
   return (error, c) => {
-    if (error instanceof MediaError)
+    if (!(error instanceof MediaError)) onError(error, c.get("requestId"));
+    const expected =
+      error instanceof PlexLoginFailure && error.category === "plex_unavailable"
+        ? plexUnavailable()
+        : error;
+    if (expected instanceof MediaError)
       return c.json(
-        { error: { code: error.code, message: error.message } },
-        error.status,
+        { error: { code: expected.code, message: expected.message } },
+        expected.status,
       );
-    onError(error, c.get("requestId"));
     return c.json(
       {
         error: {

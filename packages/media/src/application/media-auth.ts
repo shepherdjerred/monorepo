@@ -1,4 +1,5 @@
 import { MediaError } from "./errors.ts";
+import { loginStep } from "./plex-login.ts";
 import {
   matchesHash,
   randomToken,
@@ -48,7 +49,9 @@ export class MediaAuth {
 
   async poll(id: string, browserToken: string) {
     const now = this.now();
-    const login = await this.store.getLogin(id);
+    const login = await loginStep("login_lookup", () =>
+      this.store.getLogin(id),
+    );
     if (
       !login ||
       login.expiresAt <= now ||
@@ -60,17 +63,24 @@ export class MediaAuth {
         401,
       );
     }
-    const deviceState = this.cipher.decrypt(
-      login.encryptedDevice,
-      `login:${id}`,
-    );
-    const identity = await this.plex.resolvePin(
-      login.pinId,
-      login.pinCode,
-      deviceState,
+    const { deviceState, identity } = await loginStep(
+      "resolve_pin",
+      async () => {
+        const state = this.cipher.decrypt(login.encryptedDevice, `login:${id}`);
+        return {
+          deviceState: state,
+          identity: await this.plex.resolvePin(
+            login.pinId,
+            login.pinCode,
+            state,
+          ),
+        };
+      },
     );
     if (!identity) return null;
-    const access = await this.plex.resolveServerAccess(identity.token);
+    const access = await loginStep("library_access", () =>
+      this.plex.resolveServerAccess(identity.token),
+    );
     if (access?.accountId !== identity.accountId) {
       throw new MediaError(
         "server_access_required",
@@ -81,25 +91,27 @@ export class MediaAuth {
     const sessionToken = randomToken();
     const csrfToken = randomToken();
     const expiresAt = new Date(now.getTime() + this.options.sessionLifetimeMs);
-    const actor = await this.store.completeLogin({
-      loginId: id,
-      now,
-      accountId: identity.accountId,
-      displayName: identity.displayName,
-      ownerAccountId: this.options.ownerAccountId,
-      access: permissionSnapshot(access),
-      encryptedCredential: this.cipher.encrypt(
-        JSON.stringify({
-          token: identity.token,
-          serverToken: access.serverToken,
-          deviceState,
-        }),
-        `plex:${identity.accountId}`,
-      ),
-      sessionId: tokenHash(sessionToken),
-      csrfHash: tokenHash(csrfToken),
-      expiresAt,
-    });
+    const actor = await loginStep("login_commit", () =>
+      this.store.completeLogin({
+        loginId: id,
+        now,
+        accountId: identity.accountId,
+        displayName: identity.displayName,
+        ownerAccountId: this.options.ownerAccountId,
+        access: permissionSnapshot(access),
+        encryptedCredential: this.cipher.encrypt(
+          JSON.stringify({
+            token: identity.token,
+            serverToken: access.serverToken,
+            deviceState,
+          }),
+          `plex:${identity.accountId}`,
+        ),
+        sessionId: tokenHash(sessionToken),
+        csrfHash: tokenHash(csrfToken),
+        expiresAt,
+      }),
+    );
     return { actor, sessionToken, csrfToken, expiresAt };
   }
 
