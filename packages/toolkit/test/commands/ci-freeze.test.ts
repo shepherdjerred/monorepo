@@ -232,3 +232,30 @@ test("a provider error preserves JSON and removes both resolved credentials", as
     vi.unstubAllEnvs();
   }
 });
+
+test("skips authenticate on help and invalid flags, and resolves credentials before reading live state", async () => {
+  const exitCode = process.exitCode;
+  const log = vi.spyOn(console, "log").mockImplementation(vi.fn());
+  const error = vi.spyOn(console, "error").mockImplementation(vi.fn());
+  const authenticate = vi.fn(async () => {
+    throw new Error("broker called");
+  });
+  try {
+    await ciFreezeCommand(["plan", "--help"], authenticate);
+    expect(authenticate).not.toHaveBeenCalled();
+
+    await ciFreezeCommand(["plan", "--head", "short"], authenticate);
+    expect(authenticate).not.toHaveBeenCalled();
+
+    await ciFreezeCommand(["plan", "--json"], authenticate);
+    expect(authenticate).toHaveBeenCalledTimes(1);
+    expect(process.exitCode).toBe(2);
+    expect(log).toHaveBeenLastCalledWith(
+      '{"outcome":"error","ready":false,"error":"broker called"}',
+    );
+  } finally {
+    process.exitCode = exitCode;
+    log.mockRestore();
+    error.mockRestore();
+  }
+});

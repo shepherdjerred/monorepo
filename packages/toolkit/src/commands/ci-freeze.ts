@@ -199,7 +199,11 @@ export function formatFreezePlan(
   ].join("\n");
 }
 
-export async function ciFreezeCommand(args: string[]): Promise<void> {
+/** Parses before `authenticate`, so help and bad flags need no credentials. */
+export async function ciFreezeCommand(
+  args: string[],
+  authenticate?: () => Promise<void>,
+): Promise<void> {
   const json = args.includes("--json");
   const secrets: string[] = [];
   try {
@@ -226,6 +230,7 @@ export async function ciFreezeCommand(args: string[]): Promise<void> {
         "--head must be a full 40-character hexadecimal commit SHA",
       );
     }
+    await authenticate?.();
     const token = await githubToken();
     secrets.push(token);
     const woodpecker = await loadWoodpeckerConfig();

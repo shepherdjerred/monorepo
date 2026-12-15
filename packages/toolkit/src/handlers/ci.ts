@@ -145,7 +145,10 @@ function standaloneCommand(
     case "source-proof":
       return () => ciSourceProofCommand(args);
     case "freeze":
-      return () => ciFreezeCommand(args);
+      return () =>
+        ciFreezeCommand(args, async () => {
+          await resolveCredentials(requiredCredentialsFor("ci", "freeze"));
+        });
     case "analyze":
       return () =>
         reportingFailures(() =>
