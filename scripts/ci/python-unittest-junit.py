@@ -21,7 +21,14 @@ ExcInfo = (
     tuple[type[BaseException], BaseException, TracebackType]
     | tuple[None, None, None]
 )
-TestRecord = tuple[str, str, float, str | None]
+TestRecord = tuple[str, str, str, float, str | None]
+
+
+def _split_test_id(test_id: str) -> tuple[str, str]:
+    if "." in test_id:
+        classname, name = test_id.rsplit(".", 1)
+        return classname, name
+    return "", test_id
 
 
 def _format_exc_info(err: ExcInfo) -> str:
@@ -60,34 +67,54 @@ class RecordingTestResult(_BaseTextTestResult):
         started = self._started_at.pop(test.id(), None)
         return 0.0 if started is None else max(0.0, time.monotonic() - started)
 
+    def _record(
+        self, test: unittest.TestCase, status: str, detail: str | None
+    ) -> None:
+        classname, name = _split_test_id(test.id())
+        self.records.append(
+            (classname, name, status, self._elapsed(test), detail)
+        )
+
     def addSuccess(self, test: unittest.TestCase) -> None:
         super().addSuccess(test)
-        self.records.append((test.id(), "passed", self._elapsed(test), None))
+        self._record(test, "passed", None)
 
     def addFailure(self, test: unittest.TestCase, err: ExcInfo) -> None:
         super().addFailure(test, err)
-        self.records.append(
-            (test.id(), "failed", self._elapsed(test), _format_exc_info(err))
-        )
+        self._record(test, "failed", _format_exc_info(err))
 
     def addError(self, test: unittest.TestCase, err: ExcInfo) -> None:
         super().addError(test, err)
-        self.records.append(
-            (test.id(), "failed", self._elapsed(test), _format_exc_info(err))
-        )
+        self._record(test, "failed", _format_exc_info(err))
 
     def addSkip(self, test: unittest.TestCase, reason: str) -> None:
         super().addSkip(test, reason)
-        self.records.append((test.id(), "skipped", self._elapsed(test), reason))
+        self._record(test, "skipped", reason)
 
     def addExpectedFailure(self, test: unittest.TestCase, err: ExcInfo) -> None:
         super().addExpectedFailure(test, err)
-        self.records.append((test.id(), "passed", self._elapsed(test), None))
+        self._record(test, "passed", None)
 
     def addUnexpectedSuccess(self, test: unittest.TestCase) -> None:
         super().addUnexpectedSuccess(test)
+        self._record(test, "failed", "unexpected success")
+
+    def addSubTest(
+        self,
+        test: unittest.TestCase,
+        subtest: unittest.TestCase,
+        err: ExcInfo | None,
+    ) -> None:
+        super().addSubTest(test, subtest, err)
+        if err is None:
+            return
+        parent_id = test.id()
+        classname, base_name = _split_test_id(parent_id)
+        sub_id = subtest.id()
+        suffix = sub_id.removeprefix(parent_id).strip()
+        name = f"{base_name} {suffix}" if suffix else base_name
         self.records.append(
-            (test.id(), "failed", self._elapsed(test), "unexpected success")
+            (classname, name, "failed", self._elapsed(test), _format_exc_info(err))
         )
 
 
@@ -95,9 +122,9 @@ def write_junit(path: str, suite_name: str, records: list[TestRecord]) -> None:
     parent = os.path.dirname(path)
     if parent:
         os.makedirs(parent, exist_ok=True)
-    failures = sum(1 for _, status, _, _ in records if status == "failed")
-    skipped = sum(1 for _, status, _, _ in records if status == "skipped")
-    total_time = sum(elapsed for _, _, elapsed, _ in records)
+    failures = sum(1 for _, _, status, _, _ in records if status == "failed")
+    skipped = sum(1 for _, _, status, _, _ in records if status == "skipped")
+    total_time = sum(elapsed for _, _, _, elapsed, _ in records)
 
     root = ET.Element("testsuites")
     suite = ET.SubElement(
@@ -111,11 +138,8 @@ def write_junit(path: str, suite_name: str, records: list[TestRecord]) -> None:
             "time": f"{total_time:.3f}",
         },
     )
-    for test_id, status, elapsed, detail in records:
-        if "." in test_id:
-            classname, name = test_id.rsplit(".", 1)
-        else:
-            classname, name = suite_name, test_id
+    for raw_classname, name, status, elapsed, detail in records:
+        classname = raw_classname or suite_name
         tc = ET.SubElement(
             suite,
             "testcase",
@@ -126,10 +150,18 @@ def write_junit(path: str, suite_name: str, records: list[TestRecord]) -> None:
             },
         )
         if status == "failed":
+            summary = next(
+                (
+                    line.strip()
+                    for line in reversed((detail or "").splitlines())
+                    if line.strip()
+                ),
+                "unittest failure",
+            )
             fail = ET.SubElement(
                 tc,
                 "failure",
-                {"message": (detail or "unittest failure").splitlines()[-1][:500]},
+                {"message": summary[:500]},
             )
             fail.text = (detail or "")[:2000]
         elif status == "skipped":
