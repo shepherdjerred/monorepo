@@ -1,25 +1,33 @@
 # `@shepherdjerred/test-engine`
 
-Standalone test analytics and coverage ops console for the monorepo.
+Standalone test analytics, 3-scope coverage, and evaluation ops console for the monorepo.
 
 ## Capabilities
 
-- **Ingestion (`POST /api/ingest/run`)**: Accepts normalized CI test run payloads (run metadata, per-case executions, and per-workspace coverage summaries) with Bearer token authentication (`TEST_ENGINE_INGEST_TOKEN`) and idempotent upsert keyed by `(pipelineNumber, workflow)`.
-- **Coverage parsers (`src/shared/coverage-parser.ts`)**: Pure parsers for `lcov.info`, Go `coverage.out`, and .NET Cobertura XML (`coverage.cobertura.xml`).
+- **Test Run Ingestion (`POST /api/ingest/run`)**: Accepts normalized CI and local test run payloads (run metadata with `testClass`, `trigger`, and `coverageScope`, per-case executions across `vitest`, `vitest-browser`, `playwright`, `bun`, `cargo`, `go`, `dotnet`, `junit`, and `pytest`, plus per-workspace coverage summaries) with Bearer token authentication (`TEST_ENGINE_INGEST_TOKEN`) and idempotent upsert keyed by `(pipelineNumber, workflow)`.
+- **Eval Ingestion (`POST /api/ingest/eval`)**: Accepts scheduled and manual evaluation scorecards (`suite`, `workspace`, `cadence`, `target`, primary metric/threshold, multi-metric rubrics, per-case verdicts, and optional S3 raw artifact prefixes).
+- **Coverage parsers (`src/shared/coverage-parser.ts`)**: Pure parsers for `lcov.info`, Go `coverage.out`, and .NET Cobertura XML (`coverage.cobertura.xml`). Coverage snapshots are isolated per scope (`unit`, `browser`, `extended`) so nightly browser and extended snapshots never skew unit trends.
 - **Typed tRPC API (`src/router.ts`)**:
-  - `overview.summary`
-  - `flakes.list`
-  - `tests.slowest`
-  - `coverage.trends` & `coverage.byWorkspace`
-  - `runs.list` & `runs.detail`
-- **Ops Console UI (`src/client/`)**: Built on `@shepherdjerred/console-ui`, TanStack Router, TanStack Query, and tRPC with views for Overview (`/`), Flaky Tests (`/flakes`), Slowest Tests (`/slow`), Coverage (`/coverage`), Runs (`/runs`), and Run Detail (`/runs/$runId`).
+  - `overview.summary`, `overview.matrix` (`Test Class × Trigger`), `overview.workspaces`
+  - `flakes.list` & `tests.slowest`
+  - `coverage.trends`, `coverage.byWorkspace` (scoped), & `coverage.comparison`
+  - `evals.suites`, `evals.runs`, & `evals.detail`
+  - `runs.list` (filterable by `testClass`, `trigger`, `status`, `workflow`, `branch`) & `runs.detail`
+- **Ops Console UI (`src/client/`)**: Built on `@shepherdjerred/console-ui`, TanStack Router, TanStack Query, and tRPC with views for Overview (`/`), Workspaces (`/workspaces` with right-hand inspector sheet), Flaky Tests (`/flakes`), Slowest Tests (`/slow`), 3-Scope Coverage (`/coverage`), Evals (`/evals`), Runs (`/runs`), and Run Detail (`/runs/$runId`).
 
-## Local development
+## Local development & opt-in local upload
 
 ```bash
 bun run --cwd packages/test-engine generate
 bun run --cwd packages/test-engine dev        # API on :7420
 bun run --cwd packages/test-engine dev:client # Vite on :7421
+
+# Opt-in upload of a local test/coverage run (tagged trigger="local"):
+TEST_ENGINE_INGEST_URL=https://tests.tailnet-1a49.ts.net \
+  TEST_ENGINE_INGEST_TOKEN="<token>" \
+  bun scripts/ci/test-engine/upload.ts \
+  --workflow local-browser --class browser \
+  --junit-dir .ci-reports/junit --coverage-scope browser
 ```
 
 ## Verification
@@ -32,8 +40,8 @@ bun run --cwd packages/test-engine test:browser
 
 ## Bootstrap environment variables
 
-| Variable                   | Purpose                                                    |
-| -------------------------- | ---------------------------------------------------------- |
-| `DATABASE_URL`             | PostgreSQL connection string (in-memory fallback if unset) |
-| `PORT` / `HOST`            | HTTP bind address (defaults to `0.0.0.0:7420`)             |
-| `TEST_ENGINE_INGEST_TOKEN` | Bearer token required on `POST /api/ingest/run` when set   |
+| Variable                   | Purpose                                                                       |
+| -------------------------- | ----------------------------------------------------------------------------- |
+| `DATABASE_URL`             | PostgreSQL connection string (in-memory fallback if unset)                    |
+| `PORT` / `HOST`            | HTTP bind address (defaults to `0.0.0.0:7420`)                                |
+| `TEST_ENGINE_INGEST_TOKEN` | Bearer token required on `POST /api/ingest/run` and `/api/ingest/eval` if set |

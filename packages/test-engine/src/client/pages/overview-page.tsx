@@ -1,12 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import {
+  Chip,
   DataTable,
   FigureStrip,
   HeaderBar,
+  Meter,
+  RelativeTime,
   Section,
   Sparkline,
   State,
+  StatusGlyph,
   formatCount,
   type DataTableColumn,
   type Severity,
@@ -18,27 +22,37 @@ import {
   pipelineLinkColumn,
   relativeTimeColumn,
   statusColumn,
+  testClassColumn,
+  triggerColumn,
 } from "@shepherdjerred/test-engine/client/columns.tsx";
 import { useTRPC } from "@shepherdjerred/test-engine/client/trpc.ts";
 import {
+  COVERAGE_SCOPE_LABELS,
+  EVAL_CADENCE_LABELS,
   WindowTabs,
   coverageSeverity,
-  formatMs,
+  evalStatusSeverity,
+  formatDeltaPct,
+  formatEvalMetric,
   formatPct,
-  shortSha,
+  passRateSeverity,
 } from "@shepherdjerred/test-engine/client/ui-helpers.tsx";
 import type {
-  CoverageTrendPoint,
+  CoverageScopeSummary,
+  EvalSuiteSummary,
   FlakyTestRow,
   OverviewSummary,
   RunSummaryRow,
   WindowDays,
 } from "@shepherdjerred/test-engine/shared/ingest-schema.ts";
+import { ReadinessMatrixSection } from "./readiness-matrix-section.tsx";
 
 const FLAKY_COLUMNS = flakyBaseColumns("Flakes / Runs");
 
 const RECENT_RUN_COLUMNS: readonly DataTableColumn<RunSummaryRow>[] = [
   pipelineLinkColumn((row) => row.id),
+  testClassColumn(),
+  triggerColumn(),
   statusColumn(),
   branchCommitColumn(),
   {
@@ -57,29 +71,80 @@ const RECENT_RUN_COLUMNS: readonly DataTableColumn<RunSummaryRow>[] = [
   relativeTimeColumn("started", "Started", (row) => row.startedAt),
 ];
 
-function passRateSeverity(rate: number | null): Severity {
-  if (rate === null) return "unknown";
-  if (rate >= 95) return "ok";
-  if (rate >= 80) return "warning";
-  return "error";
+const EMPTY_SCOPES: readonly CoverageScopeSummary[] = (
+  ["unit", "browser", "extended"] as const
+).map((scope) => ({
+  scope,
+  latestLinePct: null,
+  deltaLinePct: null,
+  workspaceCount: 0,
+  latestRunId: null,
+  latestStartedAt: null,
+}));
+
+function nightlySeverity(passed: number, total: number): Severity {
+  if (total === 0) return "unknown";
+  if (passed === total) return "ok";
+  return passed === 0 ? "error" : "warning";
+}
+
+function evalsSummarySeverity(
+  passing: number,
+  total: number,
+  stale: number,
+): Severity {
+  if (total === 0) return "unknown";
+  if (passing < total) return "error";
+  return stale > 0 ? "warning" : "ok";
 }
 
 function OverviewSummaryStrip({
   data,
-  latestTrend,
+  windowDays,
 }: {
   readonly data: OverviewSummary;
-  readonly latestTrend: CoverageTrendPoint | undefined;
+  readonly windowDays: WindowDays;
 }): React.JSX.Element {
+  const unitScope = data.coverageByScope.find((item) => item.scope === "unit");
+  const unitPct = unitScope?.latestLinePct ?? data.latestLineCoveragePct;
+  const passRate =
+    data.mainTotalRuns > 0 ? data.mainPassRate : data.runPassRate;
+  const passHint =
+    data.mainTotalRuns > 0
+      ? `${formatCount(data.mainPassedRuns)} of ${formatCount(data.mainTotalRuns)} main runs`
+      : `${formatCount(data.passedRuns)} of ${formatCount(data.totalRuns)} runs`;
+  const evalsHint =
+    data.evalSuitesTotal === 0
+      ? "No eval runs yet"
+      : data.evalSuitesStale > 0
+        ? `${String(data.evalSuitesStale)} stale (>7d)`
+        : "All suites fresh";
+
   return (
     <FigureStrip
-      label="Test engine summary"
+      label="Test engine readiness summary"
       figures={[
         {
-          label: "Run pass rate",
-          value: formatPct(data.runPassRate),
-          hint: `${formatCount(data.passedRuns)} of ${formatCount(data.totalRuns)} runs`,
-          severity: passRateSeverity(data.runPassRate),
+          label: "Main pass rate",
+          value: formatPct(passRate),
+          hint: passHint,
+          severity: passRateSeverity(passRate),
+          href: "/runs",
+        },
+        {
+          label: "Nightly (02:00 PT)",
+          value:
+            data.nightlyWorkflowCount === 0
+              ? "—"
+              : `${String(data.nightlyPassedCount)}/${String(data.nightlyWorkflowCount)}`,
+          hint:
+            data.nightlyWorkflowCount === 0
+              ? "No nightly runs"
+              : "Extended, coverage & smoke",
+          severity: nightlySeverity(
+            data.nightlyPassedCount,
+            data.nightlyWorkflowCount,
+          ),
           href: "/runs",
         },
         {
@@ -90,24 +155,35 @@ function OverviewSummaryStrip({
           href: "/flakes",
         },
         {
-          label: "Avg run duration",
-          value: formatMs(data.avgRunDurationMs),
-          hint: `${String(data.workspaces.length)} workspaces`,
-          href: "/slow",
+          label: "Unit coverage",
+          value: formatPct(unitPct),
+          hint:
+            formatDeltaPct(unitScope?.deltaLinePct ?? null) ??
+            `${String(data.workspaces.length)} workspaces`,
+          severity: coverageSeverity(unitPct),
+          href: "/coverage",
         },
         {
-          label: "Line coverage",
-          value: formatPct(data.latestLineCoveragePct),
-          hint:
-            latestTrend === undefined
-              ? "No coverage runs"
-              : `Pipeline #${String(latestTrend.pipelineNumber)}`,
-          severity: coverageSeverity(data.latestLineCoveragePct),
-          href: "/coverage",
+          label: "Evals passing",
+          value:
+            data.evalSuitesTotal === 0
+              ? "—"
+              : `${String(data.evalSuitesPassing)}/${String(data.evalSuitesTotal)}`,
+          hint: evalsHint,
+          severity: evalsSummarySeverity(
+            data.evalSuitesPassing,
+            data.evalSuitesTotal,
+            data.evalSuitesStale,
+          ),
+          href: "/evals",
         },
       ]}
       renderLink={(linkProps) => (
-        <Link to={linkProps.href} className={linkProps.className}>
+        <Link
+          to={linkProps.href}
+          search={linkProps.href === "/runs" ? {} : { window: windowDays }}
+          className={linkProps.className}
+        >
           {linkProps.children}
         </Link>
       )}
@@ -115,45 +191,125 @@ function OverviewSummaryStrip({
   );
 }
 
-function CoverageTrendBody({
-  trends,
+function CoverageScopesPreview({
+  scopes,
   windowDays,
 }: {
-  readonly trends: readonly CoverageTrendPoint[];
+  readonly scopes: readonly CoverageScopeSummary[];
   readonly windowDays: WindowDays;
 }): React.JSX.Element {
-  const latest = trends.at(-1);
-  if (latest === undefined || trends.length === 0) {
+  return (
+    <Section
+      title="Nightly coverage (3 scopes)"
+      actions={
+        <Link
+          to="/coverage"
+          search={{ window: windowDays, scope: "compare" }}
+          className="te-link"
+        >
+          Compare all 3
+        </Link>
+      }
+    >
+      <div className="te-scope-grid">
+        {scopes.map((item) => {
+          const delta = formatDeltaPct(item.deltaLinePct);
+          return (
+            <Link
+              key={item.scope}
+              to="/coverage"
+              search={{ window: windowDays, scope: item.scope }}
+              className="te-scope-tile"
+            >
+              <div className="te-scope-head">
+                <span className="te-scope-title">
+                  {COVERAGE_SCOPE_LABELS[item.scope]}
+                </span>
+                <span className="te-subtle">
+                  {String(item.workspaceCount)} ws
+                </span>
+              </div>
+              <span className="te-scope-value">
+                {formatPct(item.latestLinePct)}
+              </span>
+              {item.latestLinePct === null ? (
+                <span className="te-subtle">No nightly snapshot yet</span>
+              ) : (
+                <Meter
+                  value={item.latestLinePct}
+                  max={100}
+                  severity={coverageSeverity(item.latestLinePct)}
+                  label={`${COVERAGE_SCOPE_LABELS[item.scope]} line coverage`}
+                  text={delta ?? `${formatPct(item.latestLinePct)} lines`}
+                />
+              )}
+            </Link>
+          );
+        })}
+      </div>
+    </Section>
+  );
+}
+
+function EvalsPreviewBody({
+  suites,
+  isPending,
+  errorMessage,
+}: {
+  readonly suites: readonly EvalSuiteSummary[] | undefined;
+  readonly isPending: boolean;
+  readonly errorMessage: string | undefined;
+}): React.JSX.Element {
+  if (isPending) {
+    return <State kind="loading">Loading eval suites…</State>;
+  }
+  if (errorMessage !== undefined) {
+    return <State kind="error">Failed to load evals: {errorMessage}</State>;
+  }
+  if (suites === undefined || suites.length === 0) {
     return (
       <State kind="empty">
-        No coverage snapshots recorded in the last {String(windowDays)} days.
+        No eval runs ingested yet. Scheduled weekly and opt-in manual evals
+        report to <span className="te-mono">/api/ingest/eval</span>.
       </State>
     );
   }
   return (
-    <div className="te-trend-bar">
-      <div className="te-inline">
-        <Sparkline
-          values={trends.map((point) => point.linePct)}
-          width={220}
-          height={36}
-          severity={coverageSeverity(latest.linePct)}
-          label={`Line coverage trend over ${String(trends.length)} runs`}
-        />
-        <div className="te-case-cell">
-          <span className="te-case-name">
-            Latest: {formatPct(latest.linePct)} lines
-          </span>
-          <span className="te-subtle">
-            Functions {formatPct(latest.functionPct)} · Branches{" "}
-            {formatPct(latest.branchPct)}
-          </span>
+    <div className="te-eval-list">
+      {suites.slice(0, 5).map((suite) => (
+        <div key={suite.suite} className="te-eval-row">
+          <div className="te-inline-wrap">
+            <StatusGlyph
+              severity={evalStatusSeverity(suite.latestStatus)}
+              label={<span className="te-case-name">{suite.suite}</span>}
+            />
+            <Chip severity={suite.cadence === "scheduled" ? "info" : "unknown"}>
+              {EVAL_CADENCE_LABELS[suite.cadence]}
+            </Chip>
+            {suite.stale ? <Chip severity="warning">Stale</Chip> : null}
+          </div>
+          <div className="te-inline">
+            {suite.trend.length >= 2 ? (
+              <Sparkline
+                values={suite.trend.map((point) => point.value)}
+                width={64}
+                height={20}
+                severity={evalStatusSeverity(suite.latestStatus)}
+                label={`${suite.suite} trend`}
+              />
+            ) : null}
+            <span className="te-mono">
+              {formatEvalMetric(
+                suite.primaryMetricValue,
+                suite.primaryMetricUnit,
+              )}
+            </span>
+            <span className="te-subtle">
+              <RelativeTime value={suite.latestStartedAt} />
+            </span>
+          </div>
         </div>
-      </div>
-      <span className="te-subtle te-mono">
-        #{latest.pipelineNumber} · {latest.branch} ·{" "}
-        {shortSha(latest.commitSha)}
-      </span>
+      ))}
     </div>
   );
 }
@@ -237,10 +393,11 @@ export function OverviewPage(): React.JSX.Element {
   const windowDays: WindowDays = search.window;
 
   const summary = useQuery(trpc.overview.summary.queryOptions({ windowDays }));
+  const matrix = useQuery(trpc.overview.matrix.queryOptions({ windowDays }));
+  const evalSuites = useQuery(trpc.evals.suites.queryOptions({ windowDays }));
   const flakes = useQuery(
-    trpc.flakes.list.queryOptions({ windowDays, limit: 8 }),
+    trpc.flakes.list.queryOptions({ windowDays, limit: 6 }),
   );
-  const trends = useQuery(trpc.coverage.trends.queryOptions({ windowDays }));
   const runs = useQuery(trpc.runs.list.queryOptions({ limit: 8 }));
 
   const setWindow = (next: WindowDays): void => {
@@ -262,35 +419,43 @@ export function OverviewPage(): React.JSX.Element {
             Failed to load overview: {summary.error.message}
           </State>
         ) : (
-          <OverviewSummaryStrip
-            data={summary.data}
-            latestTrend={trends.data?.at(-1)}
-          />
+          <OverviewSummaryStrip data={summary.data} windowDays={windowDays} />
         )}
 
-        <Section
-          title="Coverage trend"
-          count={trends.data?.length}
-          actions={
-            <Link
-              to="/coverage"
-              search={{ window: windowDays }}
-              className="te-link"
-            >
-              View coverage
-            </Link>
-          }
-        >
-          {trends.isPending ? (
-            <State kind="loading">Loading coverage trend…</State>
-          ) : trends.isError ? (
-            <State kind="error">
-              Failed to load coverage trend: {trends.error.message}
-            </State>
-          ) : (
-            <CoverageTrendBody trends={trends.data} windowDays={windowDays} />
-          )}
-        </Section>
+        <ReadinessMatrixSection
+          rows={matrix.data}
+          isPending={matrix.isPending}
+          errorMessage={matrix.isError ? matrix.error.message : undefined}
+          windowDays={windowDays}
+        />
+
+        <div className="te-two-col">
+          <CoverageScopesPreview
+            scopes={summary.data?.coverageByScope ?? EMPTY_SCOPES}
+            windowDays={windowDays}
+          />
+          <Section
+            title="Eval scorecards"
+            count={evalSuites.data?.length}
+            actions={
+              <Link
+                to="/evals"
+                search={{ window: windowDays }}
+                className="te-link"
+              >
+                All evals
+              </Link>
+            }
+          >
+            <EvalsPreviewBody
+              suites={evalSuites.data}
+              isPending={evalSuites.isPending}
+              errorMessage={
+                evalSuites.isError ? evalSuites.error.message : undefined
+              }
+            />
+          </Section>
+        </div>
 
         <Section
           title="Top flaky tests"

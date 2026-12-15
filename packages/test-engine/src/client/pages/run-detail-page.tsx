@@ -24,6 +24,9 @@ import {
 } from "@shepherdjerred/test-engine/client/columns.tsx";
 import { useTRPC } from "@shepherdjerred/test-engine/client/trpc.ts";
 import {
+  COVERAGE_SCOPE_LABELS,
+  TEST_CLASS_LABELS,
+  TRIGGER_LABELS,
   formatMs,
   formatPct,
   shortSha,
@@ -155,6 +158,15 @@ export function RunDetailPage(): React.JSX.Element {
             label="Run metadata"
             items={[
               { label: "Workflow", value: run.workflow, mono: true },
+              { label: "Test class", value: TEST_CLASS_LABELS[run.testClass] },
+              { label: "Trigger", value: TRIGGER_LABELS[run.trigger] },
+              {
+                label: "Coverage scope",
+                value:
+                  run.coverageScope === null
+                    ? "—"
+                    : COVERAGE_SCOPE_LABELS[run.coverageScope],
+              },
               { label: "Branch", value: run.branch, mono: true },
               { label: "Commit", value: run.commitSha, mono: true },
               { label: "Event", value: run.event },

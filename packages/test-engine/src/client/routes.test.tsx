@@ -28,10 +28,13 @@ async function renderRoute(entry: string): Promise<string> {
 describe("test-engine routes SSR", () => {
   test.each([
     ["/?window=7", "Test Engine"],
+    ["/workspaces?window=14", "Workspaces"],
     ["/flakes?window=14", "Flaky Tests"],
     ["/slow?window=30", "Slowest Tests"],
-    ["/coverage?window=14", "Coverage"],
-    ["/runs", "Runs"],
+    ["/coverage?window=14&scope=unit", "Coverage"],
+    ["/coverage?window=14&scope=compare", "Coverage"],
+    ["/evals?window=14", "Evals"],
+    ["/runs?testClass=browser&trigger=main", "Runs"],
     ["/runs/run-123", "Run detail"],
   ])("renders %s with shell and header", async (path, expectedHeading) => {
     const html = await renderRoute(path);

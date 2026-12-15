@@ -11,10 +11,14 @@ import {
 } from "@shepherdjerred/console-ui";
 import {
   branchCommitColumn,
+  buildTestClassFilter,
+  buildTriggerFilter,
   durationColumn,
   pipelineLinkColumn,
   relativeTimeColumn,
   statusColumn,
+  testClassColumn,
+  triggerColumn,
 } from "@shepherdjerred/test-engine/client/columns.tsx";
 import { useTRPC } from "@shepherdjerred/test-engine/client/trpc.ts";
 import {
@@ -37,8 +41,10 @@ const STATUS_OPTIONS = [
 
 const COLUMNS: readonly DataTableColumn<RunSummaryRow>[] = [
   pipelineLinkColumn((row) => row.id),
+  testClassColumn(),
+  triggerColumn(),
   statusColumn(),
-  branchCommitColumn({ header: "Branch / Commit", showPr: true }),
+  branchCommitColumn({ header: "Branch / Commit", showPr: true, fill: false }),
   {
     key: "cases",
     header: "Tests",
@@ -80,6 +86,8 @@ export function RunsPage(): React.JSX.Element {
       workflow: search.workflow,
       branch: search.branch,
       status: search.status,
+      testClass: search.testClass,
+      trigger: search.trigger,
       limit: 100,
     }),
   );
@@ -91,16 +99,24 @@ export function RunsPage(): React.JSX.Element {
       : undefined;
     void navigate({
       to: "/runs",
-      search: {
-        workflow: search.workflow,
-        branch: search.branch,
-        status,
-      },
+      search: { ...search, status },
     });
   };
 
   const rows = runs.data ?? [];
   const filters: readonly DataTableFilter[] = [
+    buildTestClassFilter(search.testClass, (testClass) => {
+      void navigate({
+        to: "/runs",
+        search: { ...search, testClass },
+      });
+    }),
+    buildTriggerFilter(search.trigger, (trigger) => {
+      void navigate({
+        to: "/runs",
+        search: { ...search, trigger },
+      });
+    }),
     {
       key: "status",
       label: "Status",
@@ -115,7 +131,7 @@ export function RunsPage(): React.JSX.Element {
     <>
       <HeaderBar title="Runs" meta={`${String(rows.length)} runs`} />
       <main id="main">
-        <Section title="Ingested CI runs" count={rows.length}>
+        <Section title="Ingested test runs" count={rows.length}>
           {runs.isPending ? (
             <State kind="loading">Loading runs…</State>
           ) : runs.isError ? (
@@ -133,9 +149,9 @@ export function RunsPage(): React.JSX.Element {
               columns={COLUMNS}
               filters={filters}
               searchText={(row) =>
-                `${String(row.pipelineNumber)} ${row.workflow} ${row.branch} ${row.commitSha}`
+                `${String(row.pipelineNumber)} ${row.workflow} ${row.testClass} ${row.trigger} ${row.branch} ${row.commitSha}`
               }
-              searchPlaceholder="Filter by pipeline, workflow, branch, or SHA…"
+              searchPlaceholder="Filter by pipeline, workflow, class, trigger, branch, or SHA…"
               defaultSort={{ key: "startedAt", direction: "descending" }}
             />
           )}

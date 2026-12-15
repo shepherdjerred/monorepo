@@ -3,7 +3,15 @@ import {
   formatDuration,
   type Severity,
 } from "@shepherdjerred/console-ui";
-import type { WindowDays } from "@shepherdjerred/test-engine/shared/ingest-schema.ts";
+import type {
+  CoverageScope,
+  EvalCadence,
+  EvalStatus,
+  ReadinessMatrixCell,
+  ReadinessMatrixClass,
+  TriggerKind,
+  WindowDays,
+} from "@shepherdjerred/test-engine/shared/ingest-schema.ts";
 
 export const WINDOW_OPTIONS: readonly {
   readonly value: string;
@@ -13,6 +21,52 @@ export const WINDOW_OPTIONS: readonly {
   { value: "14", label: "14d" },
   { value: "30", label: "30d" },
 ];
+
+export const TEST_CLASS_LABELS: Readonly<Record<ReadinessMatrixClass, string>> =
+  {
+    unit: "Unit",
+    integration: "Integration",
+    browser: "Browser",
+    e2e: "E2E",
+    smoke: "Smoke",
+    "design-audit": "Design audit",
+    evals: "Evals",
+  };
+
+export const TEST_CLASS_PIPS: Readonly<Record<ReadinessMatrixClass, string>> = {
+  unit: "U",
+  integration: "I",
+  browser: "B",
+  e2e: "E",
+  smoke: "S",
+  "design-audit": "D",
+  evals: "V",
+};
+
+export const TRIGGER_LABELS: Readonly<Record<TriggerKind, string>> = {
+  pr: "Pull request",
+  main: "Main",
+  nightly: "Nightly",
+  local: "Local",
+};
+
+export const TRIGGER_SHORT_LABELS: Readonly<Record<TriggerKind, string>> = {
+  pr: "PR",
+  main: "main",
+  nightly: "Nightly",
+  local: "Local",
+};
+
+export const COVERAGE_SCOPE_LABELS: Readonly<Record<CoverageScope, string>> = {
+  unit: "Unit",
+  browser: "Browser",
+  extended: "Extended",
+};
+
+export const EVAL_CADENCE_LABELS: Readonly<Record<EvalCadence, string>> = {
+  scheduled: "Scheduled",
+  manual: "Manual",
+};
 
 export function parseWindowDays(raw: string): WindowDays {
   if (raw === "7") return 7;
@@ -44,12 +98,32 @@ export function statusSeverity(status: string): Severity {
     case "passed":
       return "ok";
     case "flaky":
+    case "degraded":
       return "warning";
     case "failed":
       return "error";
+    case "scheduled":
+      return "info";
     default:
       return "unknown";
   }
+}
+
+export function evalStatusSeverity(status: EvalStatus): Severity {
+  return statusSeverity(status);
+}
+
+export function matrixCellSeverity(
+  status: ReadinessMatrixCell["status"],
+): Severity {
+  return statusSeverity(status);
+}
+
+export function passRateSeverity(rate: number | null): Severity {
+  if (rate === null) return "unknown";
+  if (rate >= 95) return "ok";
+  if (rate >= 80) return "warning";
+  return "error";
 }
 
 export function flakeSeverity(ratePct: number): Severity {
@@ -65,6 +139,18 @@ export function coverageSeverity(pct: number | null): Severity {
   return "error";
 }
 
+export function triggerSeverity(trigger: TriggerKind): Severity {
+  switch (trigger) {
+    case "main":
+      return "ok";
+    case "nightly":
+      return "info";
+    case "pr":
+    case "local":
+      return "unknown";
+  }
+}
+
 export function shortSha(sha: string): string {
   return sha.slice(0, 7);
 }
@@ -73,6 +159,31 @@ export function formatPct(value: number | null): string {
   return value === null ? "—" : `${value.toFixed(1)}%`;
 }
 
+export function formatDeltaPct(value: number | null): string | undefined {
+  if (value === null) return undefined;
+  const sign = value > 0 ? "+" : "";
+  return `${sign}${value.toFixed(1)}pp vs prior`;
+}
+
 export function formatMs(value: number | null): string {
   return value === null ? "—" : formatDuration(value);
+}
+
+export function formatEvalMetric(
+  value: number,
+  unit: string | null | undefined,
+): string {
+  if (unit === "ratio") {
+    return `${(value * 100).toFixed(1)}%`;
+  }
+  if (unit === "pct" || unit === "%") {
+    return `${value.toFixed(1)}%`;
+  }
+  if (unit === "ms") {
+    return formatDuration(value);
+  }
+  if (unit === "count" || Number.isInteger(value)) {
+    return String(value);
+  }
+  return value.toFixed(3);
 }

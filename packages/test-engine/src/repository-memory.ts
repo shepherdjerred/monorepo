@@ -323,11 +323,20 @@ export class InMemoryTestEngineRepository implements TestEngineRepository {
         if (params.status !== undefined && run.status !== params.status) {
           return false;
         }
-        if (
-          params.testClass !== undefined &&
-          run.testClass !== params.testClass
-        ) {
-          return false;
+        if (params.testClass !== undefined) {
+          const matchesDirect = run.testClass === params.testClass;
+          const matchesMixedBrowser =
+            params.testClass === "browser" &&
+            run.testClass === "e2e" &&
+            this.store.executions.some(
+              (exec) =>
+                exec.runId === run.id &&
+                this.store.cases.get(exec.testCaseId)?.runner ===
+                  "vitest-browser",
+            );
+          if (!matchesDirect && !matchesMixedBrowser) {
+            return false;
+          }
         }
         if (params.trigger !== undefined && run.trigger !== params.trigger) {
           return false;
@@ -396,9 +405,13 @@ export class InMemoryTestEngineRepository implements TestEngineRepository {
     });
   }
 
-  listEvalSuites(_windowDays: WindowDays): Promise<EvalSuiteSummary[]> {
+  listEvalSuites(windowDays: WindowDays): Promise<EvalSuiteSummary[]> {
     return Promise.resolve(
-      buildEvalSuiteSummaries([...this.store.evalRuns.values()], this.now()),
+      buildEvalSuiteSummaries(
+        [...this.store.evalRuns.values()],
+        this.now(),
+        windowDays,
+      ),
     );
   }
 
