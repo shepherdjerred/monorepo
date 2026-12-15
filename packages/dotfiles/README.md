@@ -356,8 +356,8 @@ beside every interactive agent launched inside a Herdr terminal (when
 that conversation changes, and every ten minutes. Recovery runs it through the
 wrapper, so bypass flags and credential scrubbing apply as
 for a normal launch. The reporter exits when the agent does, and does nothing
-for one-shot launches (`-p`, `codex exec`), kimi, or Windows, where hc cannot
-resume.
+for one-shot launches (`-p`, `codex exec`) and Kimi. Windows recovery uses
+the [PowerShell profile wrappers](../dotfiles-windows/README.md#agent-wrappers).
 
 The conversation comes from the identity hooks for Claude Code and Cursor
 (matched on `AGENT_LAUNCH_ID`). Codex uses its hook record when the live

@@ -72,6 +72,15 @@
                   "timeout": 10
                 }
               ]
+            },
+            {
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "toolkit agent identity-hook claude-code --local-only",
+                  "timeout": 3
+                }
+              ]
             }
           ]
         }

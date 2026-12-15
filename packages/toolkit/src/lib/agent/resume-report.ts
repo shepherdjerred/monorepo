@@ -3,6 +3,7 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { Database } from "bun:sqlite";
 import { z } from "zod";
+import { resumeArgv, validSessionId } from "./resume-command.ts";
 import {
   defaultAgentReporterPaths,
   LocalSessionRecordSchema,
@@ -94,41 +95,6 @@ export function encodeResumeFrame(input: ResumeFrameInput): string {
   return frame;
 }
 
-const RESUME_ARGS: Readonly<
-  Record<string, (sessionId: string) => readonly string[]>
-> = {
-  claude: (id) => ["--resume", id],
-  codex: (id) => ["resume", id],
-  agy: (id) => ["--resume", id],
-  grok: (id) => ["--resume", id],
-  muse: (id) => ["resume", id],
-  "cursor-agent": (id) => ["--resume", id],
-};
-
-const SESSION_ID = /^\w[\w-]*$/u;
-
-export function supportsResume(wrapperName: string): boolean {
-  return Object.hasOwn(RESUME_ARGS, wrapperName);
-}
-
-/**
- * The command hc runs after recovery. It goes through the agent-bin wrapper so
- * the usual bypass flags, theme, and credential scrubbing apply again.
- */
-export function resumeArgv(
-  wrapperName: string,
-  sessionId: string,
-  home: string,
-): string[] | null {
-  if (!supportsResume(wrapperName) || !SESSION_ID.test(sessionId)) return null;
-  const build = RESUME_ARGS[wrapperName];
-  if (build === undefined) return null;
-  return [
-    path.join(home, ".local", "share", "agent-bin", wrapperName),
-    ...build(sessionId),
-  ];
-}
-
 const NON_INTERACTIVE_COMMANDS = new Set([
   "exec",
   "review",
@@ -168,10 +134,6 @@ export type ResolveContext = {
   /** A conversation named on the launch line (`--resume <id>`), if any. */
   readonly explicitId: string | null;
 };
-
-function validSessionId(value: string | undefined): string | null {
-  return value !== undefined && SESSION_ID.test(value) ? value : null;
-}
 
 /** The conversation id a launch line names, e.g. `--resume <id>` or `resume <id>`. */
 export function explicitSessionId(
@@ -420,6 +382,7 @@ export type ResumeReportOptions = {
   readonly cwd: string;
   readonly token: string;
   readonly pollMs: number;
+  readonly windows?: { readonly safeMode: boolean };
   /** Re-send an unchanged record this often, in case hc missed an update. */
   readonly refreshMs: number;
 };
@@ -437,7 +400,12 @@ async function reportOnce(
 ): Promise<void> {
   const sessionId = await deps.resolve();
   if (sessionId === null) return;
-  const argv = resumeArgv(options.wrapperName, sessionId, options.home);
+  const argv = resumeArgv(
+    options.wrapperName,
+    sessionId,
+    options.home,
+    options.windows,
+  );
   if (argv === null) return;
   const now = deps.nowMs();
   if (
@@ -496,5 +464,9 @@ export async function runResumeReportLoop(
  * frame. (`Bun.file("/dev/tty").writer()` fails with EINVAL from kqueue.)
  */
 export async function writeToTerminal(frame: string): Promise<void> {
+  if (process.platform === "win32") {
+    await Bun.write(Bun.stdout, frame);
+    return;
+  }
   await Bun.write("/dev/tty", frame);
 }

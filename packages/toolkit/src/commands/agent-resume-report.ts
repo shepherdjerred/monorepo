@@ -2,12 +2,13 @@ import { appendFile, mkdir } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { z } from "zod";
+import { supportsResume } from "#lib/agent/resume-command.ts";
 import {
   explicitSessionId,
   isInteractiveLaunch,
   resolveSession,
   runResumeReportLoop,
-  supportsResume,
   writeToTerminal,
 } from "#lib/agent/resume-report.ts";
 import { required } from "./tracker/options.ts";
@@ -44,9 +45,9 @@ async function appendLog(file: string, line: string): Promise<void> {
 /**
  * `toolkit agent resume-report --pid PID --name WRAPPER [-- AGENT_ARGS...]`
  *
- * Runs beside an agent for its whole life (started by agent-exec). It exits
- * quietly outside a Herdr terminal, for one-shot launches, and for harnesses
- * without a resume command.
+ * Runs beside an agent for its whole life. The Windows PowerShell wrapper
+ * passes launch arguments as a JSON array on stdin and owns the reporter's
+ * lifetime. On Unix the agent itself is the resume record's owner.
  */
 export async function handleResumeReportSubcommand(
   args: string[],
@@ -54,27 +55,35 @@ export async function handleResumeReportSubcommand(
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
-    options: { pid: { type: "string" }, name: { type: "string" } },
+    options: {
+      pid: { type: "string" },
+      name: { type: "string" },
+      "windows-wrapper": { type: "boolean" },
+    },
   });
   const pid = parsePid(values.pid);
   const wrapperName = required(values.name, "--name");
   const token = Bun.env["OSC7577_TOKEN"];
   const terminal = Bun.env["HC_TERMINAL_ID"];
+  const windows = process.platform === "win32";
   if (
     token === undefined ||
     token === "" ||
     terminal === undefined ||
     terminal === "" ||
-    process.platform === "win32" ||
-    !supportsResume(wrapperName) ||
-    !isInteractiveLaunch(positionals)
+    windows !== (values["windows-wrapper"] === true) ||
+    !supportsResume(wrapperName)
   ) {
     return;
   }
+  const startedAtMs = Date.now();
+  const agentArgs = windows
+    ? z.array(z.string()).parse(await Bun.stdin.json())
+    : positionals;
+  if (!isInteractiveLaunch(agentArgs)) return;
   const home = os.homedir();
   const cwd = process.cwd();
-  const startedAtMs = Date.now();
-  const explicitId = explicitSessionId(wrapperName, positionals);
+  const explicitId = explicitSessionId(wrapperName, agentArgs);
   const logFile = path.join(
     home,
     ".local",
@@ -84,18 +93,23 @@ export async function handleResumeReportSubcommand(
   );
   await runResumeReportLoop(
     {
-      pid,
+      // The wrapper may return to a live shell. Owning the record with the
+      // reporter means the wrapper's finally block retires it on agent exit.
+      pid: windows ? process.pid : pid,
       wrapperName,
       home,
       cwd,
       token,
       pollMs: POLL_MS,
       refreshMs: REFRESH_MS,
+      ...(windows
+        ? { windows: { safeMode: Bun.env["AGENT_SAFE"] === "1" } }
+        : {}),
     },
     {
       nowMs: () => Date.now(),
       sleep: (ms) => Bun.sleep(ms),
-      isAlive: processIsAlive,
+      isAlive: () => processIsAlive(pid),
       resolve: () =>
         resolveSession(wrapperName, {
           home,

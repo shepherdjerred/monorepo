@@ -403,3 +403,26 @@ trusted_hash = "preserve"
     }
   }
 }, 30_000);
+
+test("Windows Claude settings generate both the local identity and Herdr state hooks", async () => {
+  const windowsSource = path.resolve(
+    import.meta.dir,
+    "../../../dotfiles-windows",
+  );
+  const template = await Bun.file(
+    path.join(
+      windowsSource,
+      "private_dot_claude/modify_settings.json.ps1.tmpl",
+    ),
+  ).arrayBuffer();
+  const rendered = Bun.spawnSync(
+    ["chezmoi", "--source", windowsSource, "execute-template"],
+    { stdin: new Uint8Array(template), stdout: "pipe", stderr: "pipe" },
+  );
+  expect(rendered.exitCode, new TextDecoder().decode(rendered.stderr)).toBe(0);
+  const modifier = new TextDecoder().decode(rendered.stdout);
+  expect(modifier).toContain(
+    "toolkit agent identity-hook claude-code --local-only",
+  );
+  expect(modifier).toContain("herdr-agent-state.ps1");
+});

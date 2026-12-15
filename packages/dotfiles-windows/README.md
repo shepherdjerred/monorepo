@@ -42,10 +42,10 @@ fish comes from MSYS2. Two settings make it behave like a native shell:
   `PATH` into fish, so native tools such as `claude`, `codex` and `op` resolve.
 
 `~/.local/bin/fish.cmd` puts `fish` on the Windows `PATH`, so it starts from
-PowerShell, cmd and other programs that search `PATH`. Herdr opens that same
-login fish: `%APPDATA%\herdr-core\config.toml` sets `shell` to
-`C:\msys64\usr\bin\fish.exe -l`. Windows Terminal's default profile is fish,
-and the user `SHELL` variable points at `fish.exe`. `COMSPEC` stays `cmd.exe`.
+PowerShell, cmd and other programs that search `PATH`. Windows Terminal's
+default profile is fish, the user `SHELL` variable points at `fish.exe`, and
+`COMSPEC` stays `cmd.exe`. Herdr uses PowerShell 7 for new terminals and
+recovery. Its `shell` setting is in `%APPDATA%\herdr-core\config.toml`.
 
 The interactive prompt matches the Mac. Winget installs Starship, Atuin,
 Carapace, eza, bat, fd, vivid, Neovim, btop, gping, ov, and fzf (see
@@ -79,10 +79,9 @@ are a copy of the shared fish config; update both when they change.
 ## Agent wrappers
 
 The PowerShell 7 profile's `Invoke-AgentCli` is the Windows counterpart of the
-macOS `agent-exec` wrappers. Herdr's terminals are fish, so menu launches use
-the fish wrappers in `config.fish`. The PowerShell profile still applies when
-a terminal is PowerShell. Each
-of `claude`, `codex`, `agy`, `cursor-agent`, `grok`, `kimi` and `muse` becomes
+macOS `agent-exec` wrappers. Herdr uses PowerShell 7 for new terminals and
+recovery. Windows Terminal, noctty, and the editors keep their fish defaults.
+Each of `claude`, `codex`, `agy`, `cursor-agent`, `grok`, `kimi` and `muse` becomes
 a wrapper when it is installed. The wrapper removes provider API keys and
 homelab tokens, adds the agent's approval and sandbox bypass flags (none with
 `AGENT_SAFE=1`), and points the editor at Git's `true.exe` with `cat` as the
@@ -104,6 +103,15 @@ Herdr's argv cannot set a variable; the new-worktree dialog uses it for plan
 modes. fish
 defines the same wrappers with `__agent_exec`; change both together. The
 agent git and `gh` identity used on the Macs is not set up here.
+
+In a kept Herdr terminal, supported interactive PowerShell wrappers start
+`toolkit agent resume-report` in the same console. A registered conversation
+reopens through the profile with `AGENT_SAFE=1` preserved when it was set
+at launch. The existing process must finish and be relaunched through the
+profile before it can register. Claude's SessionStart identity hook records
+the conversation locally for Toolkit's resume reporter. Check `resume.words`
+in `%LOCALAPPDATA%\herdr-core\default\terminals.json` and the reporter log in
+`~/.local/state/agent-resume/<terminal>.log`.
 
 ## Software record and `update`
 

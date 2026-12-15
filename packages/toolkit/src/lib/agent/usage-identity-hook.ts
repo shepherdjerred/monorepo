@@ -58,8 +58,12 @@ export async function runLocalUsageHook(
   environment: Readonly<Record<string, string | undefined>>,
   options: { event?: IdentityHookEvent; sessionsDir?: string } = {},
 ): Promise<void> {
-  if (harness !== "cursor" && harness !== "codex") {
-    throw new Error("Local usage hooks support cursor or codex");
+  if (
+    harness !== "cursor" &&
+    harness !== "codex" &&
+    harness !== "claude-code"
+  ) {
+    throw new Error("Local usage hooks support claude-code, cursor, or codex");
   }
   const terminal = LocalTerminalIdSchema.safeParse(
     environment["HC_TERMINAL_ID"],

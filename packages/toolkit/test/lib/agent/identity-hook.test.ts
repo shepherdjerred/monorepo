@@ -7,8 +7,10 @@ import type {
   RegisterAgentExpandedInput,
 } from "@shepherdjerred/agent-identity/registry-contract";
 import { runIdentityHook } from "#lib/agent/identity-hook.ts";
+import { resolveSession } from "#lib/agent/resume-report.ts";
 import { runLocalUsageHook } from "#lib/agent/usage-identity-hook.ts";
 import {
+  defaultAgentReporterPaths,
   LocalSessionRecordSchema,
   readJsonDirectory,
 } from "#lib/agent/state.ts";
@@ -23,6 +25,42 @@ afterEach(async () => {
   for (const dir of tempDirs.splice(0)) {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("a local-only Claude SessionStart supplies the resume reporter with the current session", async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), "identity-hook-claude-"));
+  tempDirs.push(home);
+  const env = { HC_TERMINAL_ID: "t43", AGENT_LAUNCH_ID: "current" };
+  const options = { sessionsDir: defaultAgentReporterPaths(home).sessionsDir };
+  const context = {
+    home,
+    cwd: home,
+    env,
+    startedAtMs: 0,
+    explicitId: null,
+  };
+
+  await runLocalUsageHook(
+    "claude-code",
+    { session_id: "startup-id" },
+    env,
+    options,
+  );
+  await expect(resolveSession("claude", context)).resolves.toBe("startup-id");
+
+  await runLocalUsageHook(
+    "claude-code",
+    { session_id: "resume-id" },
+    env,
+    options,
+  );
+  await expect(resolveSession("claude", context)).resolves.toBe("resume-id");
+  await expect(
+    resolveSession("claude", {
+      ...context,
+      env: { ...env, AGENT_LAUNCH_ID: "next-launch" },
+    }),
+  ).resolves.toBeNull();
 });
 
 test("records local-only Cursor observations without exporting shell commands or contacting the registry", async () => {

@@ -1,2 +1,2 @@
-# New terminals and recovery. Login fish matches noctty.
-shell = ['C:\msys64\usr\bin\fish.exe', '-l']
+# Windows Herdr Core can recover a registered program only through PowerShell.
+shell = ['pwsh.exe']
